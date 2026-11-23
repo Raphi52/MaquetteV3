@@ -12,10 +12,10 @@ using RigV3Desktop.Pont.EcransGeneres;
 //   2. il est ATTEIGNABLE : l'aiguillage le monte (branche par defaut), aucun cas de l'aiguillage
 //      ne le doublonne, sa teinte et ses icones ont leur classe dans rig-accueil.css, et il sort
 //      en JSON aux noms que web/src lit ;
-//   3. le verbe OUVRIR a ses onze ecrans (PROC_CJUDINFOG exclu : sa fiche RIG v2 dit la
-//      procedure supprimee le 22/11/2018) ;
-//   4. le compte des entrees du menu SANS ecran NI descripteur est RAPPORTE sans rougir : les
-//      autres lots tournent encore. PROC_CREANCE est exclu (rien dans RIG v2, motif etabli).
+//   3. le verbe OUVRIR a ses onze ecrans (PROC_CJUDINFOG n'a pas de descripteur : sa fiche RIG v2
+//      dit la procedure supprimee le 22/11/2018) ;
+//   4. ZERO entree du menu sans ecran NI descripteur, hors exclusions NOMMEES (horsMaquette) : chacune
+//      porte sa raison. Une entree de plus sans ecran rougit le banc.
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -78,10 +78,17 @@ foreach (var d in descripteurs)
     if (!Regex.IsMatch(css, classeRang) && !(cssGenereLie && Regex.IsMatch(cssGenere, classeRang)))
         defauts.Add($"la teinte {d.Rang} n'a pas de classe rig-tcw__rang-{d.Rang} dans rig-accueil.css ni dans rig-ecrans-generes.css (lie par index.html)");
 
-    if (d.Marches.Length == 0) defauts.Add("aucune marche");
-    if (d.Groupes.Length == 0) defauts.Add("aucun groupe");
-    if (d.Lignes.Length < 6 || d.Lignes.Length > 15)
+    // Un descripteur VIDE ne decrit aucun ecran : colonne, ligne de demonstration et action sont
+    // requises. Colonne = un critere affiche sous la pilule (la grille de l'ecran) ; action = une
+    // marche a franchir et le libelle du bouton Valider.
+    if (d.Criteres.Length == 0 || d.Criteres.Any(string.IsNullOrWhiteSpace))
+        defauts.Add("descripteur vide : aucune colonne (aucun critere affiche)");
+    if (d.Lignes.Length == 0) defauts.Add("descripteur vide : aucune ligne de demonstration");
+    else if (d.Lignes.Length < 6 || d.Lignes.Length > 15)
         defauts.Add($"{d.Lignes.Length} lignes de demonstration (6 a 15 attendues)");
+    if (d.Marches.Length == 0) defauts.Add("descripteur vide : aucune action (aucune marche a franchir)");
+    if (string.IsNullOrWhiteSpace(d.Valider)) defauts.Add("descripteur vide : aucune action (le bouton Valider n'a pas de libelle)");
+    if (d.Groupes.Length == 0) defauts.Add("aucun groupe");
     var obligatoires = Enumerable.Range(0, d.Marches.Length).Where(k => d.Marches[k].Obligatoire).ToList();
     foreach (var l in d.Lignes)
     {
@@ -125,16 +132,36 @@ if (descripteurs.Count > 0)
         Exiger(json.Contains($"\"{cle}\":"), $"le descripteur sort en JSON avec la cle « {cle} »");
 }
 
-// ============================================================ 3. LE RESTE A FAIRE (rapporte, sans bloquer)
+// ============================================================ 3. LE RESTE : STRICT
 
-var sansEcran = codesMenu
-    .Where(c => c != "PROC_CREANCE" && !casAiguillage.Contains(c) && !parCode.ContainsKey(c))
-    .ToList();
+// Ce qui reste hors maquette PAR DECISION, nomme avec sa raison. Toute autre entree du menu sans
+// ecran ni descripteur rougit le banc : une exclusion est une decision, jamais un trou.
+var horsMaquette = new Dictionary<string, string>
+{
+    ["PROC_CREANCE"] = "rien dans la RIG v2 (motif etabli)",
+    ["PROC_PARAM_LISTEEXCEL"] = "fiche RIG v2 « une coquille, pas une couche OPE » (decision du chef)",
+    // TEMPORAIRE, cause hors de ce lot : l'utilisateur a retire PROC_CJUDINFOG du menu, mais ce
+    // retrait est NON COMMITE dans C:\Sources\MaquetteV3 ; cette copie l'a encore au menu.
+    // Retirer cette ligne des que le retrait est dans main (le banc le signale alors).
+    ["PROC_CJUDINFOG"] = "retire du menu par l'utilisateur, non commite ; fiche RIG v2 obsolete, factorisee dans PROC_CJUD",
+};
+var sansEcran = codesMenu.Where(c => !casAiguillage.Contains(c) && !parCode.ContainsKey(c)).ToList();
 Note($"sans ecran ni descripteur : {string.Join(", ", sansEcran)}");
-if (sansEcran.Contains("PROC_CJUDINFOG"))
-    Note("PROC_CJUDINFOG : fiche RIG v2 « OBSOLETE » (supprimee le 22/11/2018, factorisee dans PROC_CJUD) : pas d'ecran genere, a trancher par le chef");
+foreach (var (code, raison) in horsMaquette)
+    if (sansEcran.Contains(code)) Note($"{code} reste hors maquette : {raison}");
+foreach (var code in horsMaquette.Keys)
+{
+    if (!codesMenu.Contains(code)) Note($"{code} n'est plus au menu : retirer son exclusion de horsMaquette");
+    else if (casAiguillage.Contains(code) || parCode.ContainsKey(code))
+        Note($"{code} a maintenant un ecran : retirer son exclusion de horsMaquette");
+}
+// fix-ok: le banc ne rougissait pas quand une entree du menu restait sans ecran (sansEcran n'etait qu'une Note) ; mesure : banc de a6ea2ec compile seul (dotnet build, OutputPath comme tests.ps1) puis lance = sortie 0, VERT avec « RESTANTS : 2 entree(s) » ; un descripteur sans colonne (Criteres) ni libelle de Valider passait aussi (HEAD : aucun controle).
+var restants = sansEcran.Where(c => !horsMaquette.ContainsKey(c)).ToList();
+if (restants.Count == 0) Exiger(true, "zero entree du menu sans ecran ni descripteur, hors exclusions nommees");
+foreach (var code in restants) Exiger(false, $"{code} : entree du menu sans ecran ni descripteur");
+Exiger(!parCode.ContainsKey("PROC_CJUDINFOG"), "PROC_CJUDINFOG n'a aucun descripteur (aucun lot ne lui en cree)");
 
-var bilan = $"RESTANTS : {sansEcran.Count} entree(s) du menu sans ecran ni descripteur (PROC_CREANCE exclu, rapporte sans bloquer)";
+var bilan = $"RESTANTS : {restants.Count} entree(s) du menu sans ecran ni descripteur, hors {horsMaquette.Count} exclusion(s) nommee(s)";
 if (echecs.Count == 0)
 {
     Console.WriteLine("VERT : les descripteurs generiques tiennent leurs regles. " + bilan);
