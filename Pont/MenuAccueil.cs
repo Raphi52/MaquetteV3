@@ -291,6 +291,10 @@ public static class MenuAccueil
                 new("Aide du greffe",         "le wiki interne",                    "PROC_WIKI"),
                 new("Page web interne",       "ouvrir un site dans RIG",            "PROC_WEB_BROWSER")
             ]),
+            // « Ancienne touche, nouvelle touche » est AUSSI sous « Mon poste » : voulu, pas
+            // un doublon (docs/reconstruction/socle-exploitation.md, ecarts du lot 17,
+            // referent Socle). Sans elle ce sous-menu tomberait a 2 entrees, sous le
+            // minimum de 3 de MenuGestesCheck. Confirme par l'utilisateur le 24/11/2026.
             new("Prendre en main la V3",
             [
                 new("Premiers pas",           "les gestes principaux de la V3",     "PROC_PREMIERS_PAS"),
