@@ -143,7 +143,8 @@ public static class EcranGenere
         if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new("exemple", "Sans serveur : la fiche ne se lit pas.", null);
         try
         {
-            return new("base", null, await serveur.LireAsync<FicheEcran>(RoutesEcransGeneres.FichePour(greffe, p.Code, id)));
+            // Un TIFF de « Voir une image » arrive a l'ecran page par page (PagesImage.cs, lot 17 du plan « RIG v3 complet »).
+            return new("base", null, PagesImage.EnPages(await serveur.LireAsync<FicheEcran>(RoutesEcransGeneres.FichePour(greffe, p.Code, id))));
         }
         catch (ErreurServeur e) when (e.CodeHttp == 404)
         {

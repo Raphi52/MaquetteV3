@@ -27,10 +27,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// dans un fichier .xml et l'ouvre (PROC_CJUD.cs:437-455, RPJCE_FLUXGetFile). RIG v3 le lit A LA DEMANDE (LireXmlAsync), un
 /// enrolement a la fois : la liste ne transporte pas les flux. Les octets sont de l'UTF-8 (XmlDocument.Load de la V2 sans
 /// declaration ; les flux de RIG_DEV n'en ont pas, mesure le 26/11/2026).
-/// NON LUS, nommes : le nombre de pieces (ult_LabelNbPiece, OPE_CJUDINFOG.cs:106-113) vient du flux entrant de la base EDI du
-/// greffe (FluxEntrant.GetFluxEntrant, CodeGreffeEdi), absente de la base V3 ; les anomalies (ETP_CJUDINFOG.Anomalie) sont
-/// calculees par la V2 en lisant le XML pour creer l'instance (Instance.CreateInstanceFromXmlRPJCEnr, PROC_CJUD.cs:461), lecture
-/// que RIG v3 n'a pas portee.
+/// LES ANOMALIES (ETP_CJUDINFOG.Anomalie) : calculees comme la V2 en lisant ce meme XML pour creer l'instance
+/// (Instance.CreateInstanceFromXmlRPJCEnr, PROC_CJUD.cs:457-479), avec le XML : AnomaliesEnrolement.cs (lot 17 du plan « RIG v3
+/// complet », 28/11/2026).
+/// NON LU, nomme : le nombre de pieces (ult_LabelNbPiece, OPE_CJUDINFOG.cs:106-113) vient du flux entrant de la base EDI du
+/// greffe (FluxEntrant.GetFluxEntrant, CodeGreffeEdi), absente de la base V3.
 /// ORDRE : du plus recent au plus ancien (date de creation), comme une file de reception.
 /// </summary>
 public static class LectureConsultationJud
@@ -81,8 +82,10 @@ public static class LectureConsultationJud
             new SqlParameter("@id", SqlDbType.Int) { Value = id });
         if (!await lu.ReadAsync(ct)) return new FluxEnrolementLu(id, false, null);
         if (lu["RPJCE_FLUX"] is not byte[] flux) return new FluxEnrolementLu(id, true, null);
+        await lu.CloseAsync();
         using var texte = new StreamReader(new MemoryStream(flux), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return new FluxEnrolementLu(id, true, await texte.ReadToEndAsync(ct));
+        // Les anomalies : RIG v2 les calcule en lisant ce meme flux pour creer l'instance (AnomaliesEnrolement.cs, lot 17).
+        return new FluxEnrolementLu(id, true, await texte.ReadToEndAsync(ct)) { Anomalies = await AnomaliesEnrolement.CalculerAsync(baseGreffe, flux, ct) };
     }
 
     /// <summary>« A » Accepté, « R » Refusé (ULT_COMBO_ACCEPTE_REFUSE.cs:20-21) ; rien : pas encore traite.</summary>

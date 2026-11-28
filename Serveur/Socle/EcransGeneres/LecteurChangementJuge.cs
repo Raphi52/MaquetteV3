@@ -30,15 +30,28 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (ETRE_JUGE_COMM_EN_ATTENTE sans ordonnance signee, :225 ; sans juge choisi : pour tout juge de la PC) ;
 ///   - « À traiter » (AFaire) sinon.
 /// FICHE (IFicheEcran) : « Juges et mandataires » (les juges en mission et les mandataires MDJ, RDC, LQJ, LIQ, MJ en mission,
-/// :303-338) et « Contrôles » (les erreurs ci-dessus, au mot pres).
+/// :303-338) et « Contrôles » (les erreurs ci-dessus, au mot pres) ; et les trois etapes de saisie de l'ecran, lues en base (lot 17 du
+/// plan « RIG v3 complet », 28/11/2026 -- elles disaient « Non lu ») :
+///   - « Paramètres » : les reglages CHJCM_CODE_AFFAIRE et CHJCM_MODE_FACTU (PARAMETRAGE de RIG v2, repris dans soc.Reglage ;
+///     ChangementJugeParametres.cs:16-17, affiches par OPE_PARAMETRE_CHJCM.cs:87-97), le mode par le libelle de son bouton
+///     (OPE_PARAMETRE_CHJCM.Designer.cs:118-123 : F « Facturer », T « Tarifer ») ;
+///   - « Nouveau juge » et « Décision », pour une PC dont un changement de juge est EN ATTENTE (ETRE_JUGE_COMM_EN_ATTENTE sans
+///     ordonnance signee) : ce que ce changement a saisi -- le nouveau juge (ETJCMA_ID_JUG_NOUVEAU), la date de l'acte de l'ordonnance
+///     (INSTN_DATE_ACTE), sa decision (type, date prevue, juge, nature et deposant GED : DECISION_JUDICIAIRE, ecrite par
+///     EcrivainChangementJuge.cs comme PROC_CHJCM._Sauver) ;
+///   - sinon, ce que l'ecran de RIG v2 presaisit : aucun nouveau juge (ChangementJugeSaisies.cs:29), la date de l'acte du jour (:73),
+///     le type de decision seulement si le code affaire du parametrage n'en permet qu'UN (CODE_AFFAIRE.GetLstCodesTypesDecisionsPossible,
+///     TableRef\CODE_AFFAIRE.cs:159-185 et ConstructionRegEx :220-241 ; OPE_DECISION_JUDICIAIRE.cs:156-165) avec la nature et le
+///     deposant GED de ce type (:182-190), ni date prevue ni juge de la decision.
+///   Les juges sont nommes par leur abrege, comme les listes de RIG v2 et la saisie qu'EcrivainChangementJuge accepte.
+///   NON RENDU : « Ordonnances et résumé » -- le rapport de suivi est construit en memoire a la validation (ChangementJugeRapport,
+///   archive en Excel hors de la base, PROC_CHJCM._GenererRapport).
 ///
-/// LE GESTE N'EST PAS ECRIT (« Valider » reste une demonstration) : RIG v2 ne change pas le juge de la PC, il FABRIQUE une ordonnance
-/// du president par PC (Ordonnance.CreateOrdonnance, Ordonnance.cs:242-294) -- une instance NUMEROTEE (numero de role et repertoire
-/// general, Ordonnance.cs:154-160 : dans la V3, num.Attribuer, hors des tables v2.* et rec.* qu'un ecran genere ecrit), une
-/// affaire, une demande, une decision, ses evenements, une facture hors forfait (non reprise par la V3), les editions -- puis
-/// ETRE_JUGE_COMM_EN_ATTENTE (PROC_CHJCM.cs:255-263), que MPC consomme. Une partie seule (le changement en attente sans
-/// l'ordonnance qu'il vise) serait un etat que RIG v2 ne produit jamais.
+/// LE GESTE : EcrivainChangementJuge.cs (lot 6 du plan « RIG v3 complet ») -- l'ordonnance du president par PC et le changement en
+/// attente.
 /// </summary>
+// fix-ok: mesure le 28/11/2026 (EcransGeneresBaseCheck, PROC_CHM.gestes blocs 5 et 6 rouges : « Paramètres › Code affaire ... (lue :
+// absent) ») -- la fiche ne rendait que « Juges et mandataires » et « Contrôles » : les trois etapes de saisie restaient « Non lu ».
 internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_CHM";
@@ -197,11 +210,106 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
             while (await r.ReadAsync(ct)) organes.Add([FormeLigne.Texte(r, "Fonction"), FormeLigne.Texte(r, "Nom")]);
         return new FicheEcran(Procedure, id, nom,
         [
+            .. await SaisieAsync(baseGreffe, n, maintenant, ct),
             new SectionFiche(SectionOrganes, [new(ChampOrganes, "") { Colonnes = ["Fonction", "Nom"], Lignes = [.. organes] }]),
             new SectionFiche(SectionControles, [new(ChampErreurs, "")
             {
                 Colonnes = ["Erreur"], Lignes = erreurs.Count == 0 ? [["Aucune : la PC peut être traitée."]] : [.. erreurs.Select(e => new[] { e })],
             }]),
         ]);
+    }
+
+    // Le changement en attente le plus recent de la PC (sans ordonnance signee) : ce qu'il a saisi (en tete du fichier, FICHE).
+    private const string EnAttente = """
+        SELECT TOP (1) n.JUG_ABREGE AS Nouveau, i.INSTN_DATE_ACTE, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, jd.JUG_ABREGE AS JugeDecision,
+               d.DCJDC_NATURE_DOC_GED, d.DCJDC_NOM_DEPOSANT_GED
+        FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a
+        JOIN v2.JUGE AS n ON n.JUG_ID_JUG = a.ETJCMA_ID_JUG_NOUVEAU
+        LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC
+        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
+        LEFT JOIN v2.JUGE AS jd ON jd.JUG_ID_JUG = d.DCJDC_ID_JUG
+        WHERE a.ETJCMA_ID_PRCLL = @id AND a.ETJCMA_DATE_ORDOSIGN IS NULL
+        ORDER BY a.ETJCMA_DATE_CREATION DESC, a.ETJCMA_ID_ETJCMA DESC
+        """;
+
+    /// <summary>« Paramètres », « Nouveau juge » et « Décision » de la PC <paramref name="pc"/> (en tete du fichier, FICHE).</summary>
+    private static async Task<SectionFiche[]> SaisieAsync(SqlConnection cn, int pc, DateTime maintenant, CancellationToken ct)
+    {
+        var reglages = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using (var r = await LectureV2.LireAsync(cn, "SELECT Code, Valeur FROM soc.Reglage WHERE Code IN (@code, @mode)", ct,
+                         new SqlParameter("@code", EcrivainChangementJuge.ParamCodeAffaire), new SqlParameter("@mode", EcrivainChangementJuge.ParamModeFactu)))
+            while (await r.ReadAsync(ct)) reglages[FormeLigne.Texte(r, "Code")] = FormeLigne.Texte(r, "Valeur");
+        var code = reglages.GetValueOrDefault(EcrivainChangementJuge.ParamCodeAffaire) ?? "";
+        var mode = reglages.GetValueOrDefault(EcrivainChangementJuge.ParamModeFactu) ?? "";
+        var parametres = new SectionFiche(EcrivainChangementJuge.SectionParametres,
+        [
+            new(EcrivainChangementJuge.ChampCodeAffaire, code),
+            new(EcrivainChangementJuge.ChampModeFacturation, mode switch { "F" => "Facturer", "T" => "Tarifer", _ => mode }),
+        ]);
+        string nouveau = "", dateActe = FormeLigne.DateFiche(maintenant.Date), type = "", datePrevue = "", juge = "", nature = "", deposant = "";
+        var attente = false;
+        await using (var r = await LectureV2.LireAsync(cn, EnAttente, ct, new SqlParameter("@id", pc)))
+            if (await r.ReadAsync(ct))
+            {
+                attente = true;
+                nouveau = FormeLigne.Texte(r, "Nouveau");
+                dateActe = FormeLigne.DateFiche(FormeLigne.DateDe(r, "INSTN_DATE_ACTE"));
+                type = FormeLigne.Texte(r, "DCJDC_TYPE_DECISION");
+                datePrevue = FormeLigne.DateFiche(FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"));
+                juge = FormeLigne.Texte(r, "JugeDecision");
+                nature = FormeLigne.Texte(r, "DCJDC_NATURE_DOC_GED");
+                deposant = FormeLigne.Texte(r, "DCJDC_NOM_DEPOSANT_GED");
+            }
+        if (!attente && await TypePresaisiAsync(cn, code, ct) is { } presaisi) (type, nature, deposant) = presaisi;
+        return
+        [
+            parametres,
+            new SectionFiche(EcrivainChangementJuge.SectionNouveauJuge,
+                [new(EcrivainChangementJuge.ChampNouveauJuge, nouveau), new(EcrivainChangementJuge.ChampDateActe, dateActe)]),
+            new SectionFiche(EcrivainChangementJuge.SectionDecision,
+            [
+                new(EcrivainChangementJuge.ChampTypeDecision, type), new(EcrivainChangementJuge.ChampDatePrevue, datePrevue),
+                new(EcrivainChangementJuge.ChampJugeDecision, juge), new(EcrivainChangementJuge.ChampNatureGed, nature),
+                new(EcrivainChangementJuge.ChampDeposantGed, deposant),
+            ]),
+        ];
+    }
+
+    /// <summary>Le type de decision que RIG v2 presaisit pour le code affaire <paramref name="code"/>, avec sa nature et son deposant
+    /// GED : le seul type que le code permet (OPE_DECISION_JUDICIAIRE.cs:156-165, :182-190) ; null s'il en permet plusieurs ou aucun,
+    /// ou si le code n'existe pas (la V2 ne remplit alors pas la liste).</summary>
+    private static async Task<(string Type, string Nature, string Deposant)?> TypePresaisiAsync(SqlConnection cn, string code, CancellationToken ct)
+    {
+        string oui, non;
+        await using (var r = await LectureV2.LireAsync(cn, """
+            SELECT R_CODEAFFAIR_TYPE_DECISION_OUI, R_CODEAFFAIR_TYPE_DECISION_NON FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @code
+            """, ct, new SqlParameter("@code", code)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            oui = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_DECISION_OUI");
+            non = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_DECISION_NON");
+        }
+        var permis = TypesDecision(oui);
+        var exclus = TypesDecision(non);
+        var possibles = new List<(string, string, string)>();
+        await using (var r = await LectureV2.LireAsync(cn, """
+            SELECT R_TYPEDECISI_VALEUR, R_TYPEDECISI_NATURE_DOC_GED, R_TYPEDECISI_NOM_DEPOSANT_GED FROM v2.TYPE_DECISION
+            """, ct))
+            while (await r.ReadAsync(ct))
+            {
+                var valeur = FormeLigne.Texte(r, "R_TYPEDECISI_VALEUR");
+                if ((permis is null || permis.IsMatch(valeur)) && (exclus is null || !exclus.IsMatch(valeur)))
+                    possibles.Add((valeur, FormeLigne.Texte(r, "R_TYPEDECISI_NATURE_DOC_GED"), FormeLigne.Texte(r, "R_TYPEDECISI_NOM_DEPOSANT_GED")));
+            }
+        return possibles.Count == 1 ? possibles[0] : null;
+    }
+
+    /// <summary>ConstructionRegEx (TableRef\CODE_AFFAIRE.cs:220-241), au caractere pres : les valeurs separees par « ; », chacune
+    /// exacte, ou a « * » (remplace par « . » puis suivi de « *$ ») ; sans casse ; null pour une liste vide.</summary>
+    internal static System.Text.RegularExpressions.Regex? TypesDecision(string liste)
+    {
+        var motif = string.Join("|", liste.Split(';').Where(s => s.Trim().Length > 0)
+            .Select(s => s.Contains('*', StringComparison.Ordinal) ? "(^" + s.Replace('*', '.') + "*$)" : "(^" + s + "$)"));
+        return motif.Length == 0 ? null : new System.Text.RegularExpressions.Regex(motif, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 }

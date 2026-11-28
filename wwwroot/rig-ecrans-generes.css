@@ -125,6 +125,16 @@
 .rig-eg-page__titre { font-size: 13px; }
 .rig-eg-page__detail { font-size: 12px; color: var(--rig-texte-3); }
 .rig-eg-page__vide { font-size: 11.5px; color: var(--rig-texte-3); }
+/* Le document lui-meme (lot 17 du plan « RIG v3 complet ») : la page prend la largeur de la colonne ; un PDF dans le lecteur du
+   navigateur, une image ajustee a la page (ou a sa taille reelle, « Ajuster à la fenêtre »), avec ses boutons de pages. Ajustee =
+   agrandie OU reduite pour tenir dans la page, proportions gardees : le ZoomToFit que RIG v2 fait a l'ouverture (Ult_ImageBox.cs:464,
+   RigImageBox.ZoomToFit, RigControls\RigImageBox.cs:2332-2357 : le zoom est le rapport de la fenetre a l'image, sans plafond). */
+.rig-eg-page--document { width: 100%; aspect-ratio: auto; height: min(72vh, 780px); padding: 0; overflow: auto; justify-content: flex-start; }
+.rig-eg-page__pdf { width: 100%; height: 100%; border: 0; background: #fff; }
+.rig-eg-page__image { width: 100%; height: 100%; margin: auto; object-fit: contain; image-rendering: auto; }
+.rig-eg-page__image--reelle { width: auto; height: auto; max-width: none; max-height: none; margin: 0; object-fit: none; }
+.rig-eg-pages { align-items: center; }
+.rig-eg-pages__numero { font-size: 12px; color: var(--rig-texte-2); padding: 0 6px; }
 @media (max-width: 1100px) { .rig-eg-visionneuse { grid-template-columns: minmax(0, 1fr); } }
 
 /* Le recapitulatif d'une operation avant confirmation. */

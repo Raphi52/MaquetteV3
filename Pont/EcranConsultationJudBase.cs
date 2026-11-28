@@ -11,7 +11,8 @@ namespace RigV3Desktop.Pont;
 /// Branche au serveur, l'ecran montre les enrolements RPJC de la base du greffe (Serveur/Socle/EcransMain/
 /// LectureConsultationJud.cs) : l'affaire est le role de l'instance creee a l'acceptation, ou la reference RPVA de la demande
 /// tant qu'il n'y en a pas ; le dossier ouvert au clic est ce role. Le XML se lit a la demande, un enrolement a la fois
-/// (« Visualiser le XML » : XmlAsync). Le nombre de pieces et les anomalies ne sont pas lus (null : l'ecran le dit). SANS
+/// (« Visualiser le XML » : XmlAsync), avec les anomalies que le serveur y calcule comme RIG v2 (lot 17 du plan « RIG v3 complet »).
+/// Le nombre de pieces n'est pas lu (null : l'ecran le dit). SANS
 /// serveur : la demonstration (Exemple), marquee « exemple ». En panne : le motif et aucune ligne.
 /// </summary>
 public static partial class EcranConsultationJud
@@ -45,7 +46,7 @@ public static partial class EcranConsultationJud
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "le XML de l'enrôlement", (s, g) =>
             s.LireAsync<FluxEnrolementLu>(RoutesConsultationJud.XmlPour(g, n)));
         if (lu.Valeur is not { } v) return new(lu.Mode, null, lu.Message ?? "Sans serveur : le XML ne se lit pas.");
-        return new(lu.Mode, v.Xml, !v.Existe ? Disparu : v.Xml is null ? SansFlux : null);
+        return new(lu.Mode, v.Xml, !v.Existe ? Disparu : v.Xml is null ? SansFlux : null, v.Anomalies);
     }
 
     /// <summary>
