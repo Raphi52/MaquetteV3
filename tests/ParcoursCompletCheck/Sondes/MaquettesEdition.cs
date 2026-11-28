@@ -1,4 +1,5 @@
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3Desktop.Pont;
 
@@ -19,6 +20,9 @@ namespace ParcoursCompletCheck;
 /// n'avait pas MQTT_EXTENSION (500 au 28/11) --, les tables liées créées si absentes ; une maquette RIG et son paramètre. Codes S44_*.
 /// fix-ok: cause mesurée par le banc du parcours (28/11/2026, avant cette sonde) : « SqlException : Invalid column name 'MQTT_EXTENSION' » à la
 /// lecture des maquettes ; fichier neuf écrit en trois temps (colonnes de CEP_EDITION et COURRIER_JUDICIAIRE lues par la même requête).
+/// LOT 20 (28/11/2026) : un champ À LISTE repris (imprimante, lot) joué puis relu, et son jumeau refusé (ListesAsync).
+/// fix-ok: pas un correctif à l'aveugle -- le lot 20 AJOUTE cette preuve en plusieurs endroits (tables des listes, lignes vivant le temps du
+/// geste, étape), mesuré par le message « leurs listes de RIG v2 ne sont pas encore reprises » de l'écran au 28/11/2026.
 /// </summary>
 public sealed class SondeMaquettesEdition : ISondeEcran
 {
@@ -65,15 +69,49 @@ public sealed class SondeMaquettesEdition : ISondeEcran
                 COUJU_CODE_PRMED varchar(40) NOT NULL);
         {ColonnesLot9.Ajouter("COURRIER_JUDICIAIRE", ("COUJU_CODE", "varchar(20) NULL"), ("COUJU_LIBELLE", "varchar(100) NULL"),
             ("COUJU_CODE_PRMED", "varchar(40) NULL"))}
+        -- Lot 20 : les tables des listes du formulaire (LectureMaquettesEdition.ListesAsync), aux types de RIG_DEV (INFORMATION_SCHEMA de
+        -- SQL-DEV\DEV, lu le 28/11/2026).
+        IF OBJECT_ID('v2.IMPRIMANTE_EDITION') IS NULL
+            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL);
+        {ColonnesLot9.Ajouter("IMPRIMANTE_EDITION", ("IMPED_NOM_PHYSIQUE", "varchar(255) NULL"))}
+        IF OBJECT_ID('v2.TAG_POSTSCRIPT') IS NULL
+            CREATE TABLE v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG varchar(255) NOT NULL, TAGPS_NOM_IMPRIMANTE varchar(255) NOT NULL);
+        IF OBJECT_ID('v2.LOT') IS NULL CREATE TABLE v2.LOT (LOT_NOM varchar(255) NOT NULL PRIMARY KEY);
+        {ColonnesLot9.Ajouter("LOT", ("LOT_ACTIF", "bit NULL"), ("LOT_DIRECT", "bit NULL"))}
+        IF OBJECT_ID('v2.MODELE_PROCESSUS') IS NULL
+            CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int NOT NULL PRIMARY KEY, MDPRC_TYPE_MODELE varchar(3) NOT NULL,
+                MDPRC_CODE_PROSS varchar(40) NOT NULL);
+        {ColonnesLot9.Ajouter("MODELE_PROCESSUS", ("MDPRC_LIBELLE", "varchar(70) NULL"), ("MDPRC_ETAT", "varchar(1) NULL"),
+            ("MDPRC_VERSION_MOTEUR", "int NULL"))}
+        IF OBJECT_ID('v2.ENTITE') IS NULL CREATE TABLE v2.ENTITE (ENTT_CODE_ENTITE varchar(16) NOT NULL PRIMARY KEY, ENTT_LIBELLE varchar(32) NOT NULL);
+        {ColonnesLot9.Ajouter("ENTITE", ("ENTT_TETE_DE_BRANCHE", "varchar(20) NULL"))}
         """, $"""
         INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_EXTENSION, MQTT_TYPE_MAQUETTE, MQTT_ENTETE_FORMAT_PLIEUSE)
             VALUES ('{Maquette}', 'Maquette de la sonde 44', 'docx', 'RIG', 0);
         INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_ENTITE_SOURCE, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE,
             PRMED_TYPE_GENERATION, PRMED_NOMBRE_EXEMPLAIRES, PRMED_RECTO_VERSO, PRMED_AGRAFAGE, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION,
-            PRMED_READ_ONLY, PRMED_GARDER_EDITION_LOT1)
-            VALUES ('{Parametre}', 'Parametre de la sonde 44', '<PARAMETRES CODE_PROCESSUS="EDIT_S44" NOMBRE_EXEMPLAIRES="1" RECTO_VERSO="0" />',
-                'INSTANCE', 'EDIT_S44', '{Maquette}', 'FUSION_RIG', 1, 0, 0, 1, 0, 0, 0);
+            PRMED_READ_ONLY, PRMED_GARDER_EDITION_LOT1, PRMED_IMPRIMANTE, PRMED_TYPE_PAPIER)
+            VALUES ('{Parametre}', 'Parametre de la sonde 44',
+                '<PARAMETRES CODE_PROCESSUS="EDIT_S44" NOMBRE_EXEMPLAIRES="1" RECTO_VERSO="0" IMPRIMANTE="{ImprimanteA}" TYPE_PAPIER="NORMAL" />',
+                'INSTANCE', 'EDIT_S44', '{Maquette}', 'FUSION_RIG', 1, 0, 0, 1, 0, 0, 0, '{ImprimanteA}', 'NORMAL');
         """);
+
+    // Lot 20 : les valeurs des listes de la sonde. Leurs lignes (deux imprimantes : A a le bac NORMAL, B le bac LRAR ; un lot du greffe, une
+    // file d'Amitel, un lot inactif hors liste) ne vivent que le temps du geste (ListesAjoutees / ListesRetirees) : IMPRIMANTE_EDITION, LOT et
+    // TAG_POSTSCRIPT sont aussi lues par d'autres écrans du banc (PROC_IMP_WIN, PROC_GESTLOT…), dont les lignes attendues ne les portent pas.
+    private const string ImprimanteA = "S20_IMP_A", ImprimanteB = "S20_IMP_B", LotGreffe = "S20LOT_GREFFE", LotAmitel = "AMIS20";
+
+    private const string ListesAjoutees = $"""
+        INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE) VALUES ('{ImprimanteA}', 'PS'), ('{ImprimanteB}', '{ImprimanteB}');
+        INSERT INTO v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE) VALUES ('BAC_NORMAL', '{ImprimanteA}'), ('BAC_LRAR', '{ImprimanteB}');
+        INSERT INTO v2.LOT (LOT_NOM, LOT_ACTIF, LOT_DIRECT) VALUES ('{LotGreffe}', 1, 0), ('{LotAmitel}', 1, 0), ('S20LOT_INACTIF', 0, 0);
+        """;
+
+    private const string ListesRetirees = $"""
+        DELETE FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE IN ('{ImprimanteA}', '{ImprimanteB}');
+        DELETE FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE IN ('{ImprimanteA}', '{ImprimanteB}');
+        DELETE FROM v2.LOT WHERE LOT_NOM IN ('{LotGreffe}', '{LotAmitel}', 'S20LOT_INACTIF');
+        """;
 
     /// <summary>Le paramètre de la sonde, lu par le pont dans sa maquette ; null s'il n'y est pas.</summary>
     private static ParametreEditionVue? Lu(VueMaquettes vue)
@@ -101,9 +139,59 @@ public sealed class SondeMaquettesEdition : ISondeEcran
         var p = Lu(apres);
         var liste = await c.Valeur($"SELECT PRMED_LISTE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = '{Parametre}'");
         var xml = liste.Contains("NOMBRE_EXEMPLAIRES=\"2\"", StringComparison.Ordinal) && liste.Contains("RECTO_VERSO=\"1\"", StringComparison.Ordinal);
-        return apres.Mode == "serveur" && p is { NbExemplaires: "2", RectoVerso: true } && p.Libelle == p0.Libelle && xml
-            ? new(true, true, $"Valider le paramètre d'édition fait (« {r.Message} »), relu par le pont : {Parametre} de la maquette {Maquette} passe de " +
-                              $"1 exemplaire recto seul à 2 exemplaires recto/verso, sa copie XML PRMED_LISTE aussi ; jumeau refusé (« Nb exemplaires » à 0)")
-            : new(true, false, $"Valider le paramètre rendu fait, mais relu {apres.Mode} « {p} », PRMED_LISTE « {liste} »");
+        if (!(apres.Mode == "serveur" && p is { NbExemplaires: "2", RectoVerso: true } && p.Libelle == p0.Libelle && xml))
+            return new(true, false, $"Valider le paramètre rendu fait, mais relu {apres.Mode} « {p} », PRMED_LISTE « {liste} »");
+
+        // Lot 20 : un champ À LISTE repris (imprimante et lot), choisi dans les listes lues en base comme RIG v2, joué puis relu.
+        await c.Sql(ListesAjoutees);
+        try
+        {
+            return await ListesAsync(c, $"Valider le paramètre d'édition fait (« {r.Message} »), relu par le pont : {Parametre} de la maquette {Maquette} " +
+                                        "passe de 1 exemplaire recto seul à 2 exemplaires recto/verso, sa copie XML PRMED_LISTE aussi ; jumeau refusé " +
+                                        "(« Nb exemplaires » à 0)");
+        }
+        finally { await c.Sql(ListesRetirees); }
+    }
+
+    /// <summary>
+    /// Lot 20 (OPE_PARAM_EDT_MAJ.cs:411-430) : les listes du formulaire lues par le pont ; le JUMEAU refusé -- un lot de substitution derrière un
+    /// lot qui n'est pas une file d'Amitel (:422-430, le champ est en lecture) ; puis l'imprimante B et un lot du greffe, choisis dans ces listes,
+    /// enregistrés : le papier NORMAL, absent des bacs de B, est vidé avec l'avertissement de RIG v2 (:411-420) ; relus par le pont, et dans
+    /// PRMED_LISTE (IMPRIMANTE et LOT posés, TYPE_PAPIER retiré).
+    /// </summary>
+    private static async Task<PreuveSonde> ListesAsync(ContexteSonde c, string lot14)
+    {
+        var vue = await EcranMaquettesEdition.MaquettesAsync(c.Client, c.Greffe);
+        var l = vue.Listes;
+        if (!(l.Imprimantes.Any(i => i is { Valeur: ImprimanteA, Libelle: $"{ImprimanteA} (PS)" }) && l.Imprimantes.Any(i => i.Valeur == ImprimanteB)
+              && l.PapiersParImprimante.Contains(new PapierImprimante(ImprimanteB, "LRAR")) && !l.PapiersParImprimante.Contains(new PapierImprimante(ImprimanteB, "NORMAL"))
+              && l.Lots.Any(x => x.Valeur == LotGreffe) && !l.Lots.Any(x => x.Valeur == "S20LOT_INACTIF")
+              && l.LotsSubstitution.Any(x => x.Valeur == LotGreffe) && !l.LotsSubstitution.Any(x => x.Valeur == LotAmitel)))
+            return new(true, false, $"{lot14} ; mais les listes lues ne sont pas celles de RIG v2 : imprimantes {string.Join(",", l.Imprimantes.Select(i => i.Libelle))}, " +
+                                    $"papiers {string.Join(",", l.PapiersParImprimante.Select(x => $"{x.Imprimante}:{x.Papier}"))}, lots {string.Join(",", l.Lots.Select(x => x.Valeur))}");
+
+        var journal = await c.Journal();
+        var refus = await EcranMaquettesEdition.ParametreAsync(c.Client, c.Greffe, new GesteEcran(TypeGeste.Enregistrer, [Parametre],
+            new Dictionary<string, string> { [EcritureParametresEdition.ChampLotSubstitution] = LotGreffe }));
+        const string MessageSubstitution = "« Lot si boite interne greffe et impr. Amitel » ne se saisit que pour un lot de file d'Amitel, hors EDIT_DJ " +
+                                           "et EDIT_DJPR (RIG v2) : rien n'est enregistré.";
+        if (refus.Fait || refus.Message != MessageSubstitution || await c.Journal() != journal)
+            return new(true, false, $"{lot14} ; jumeau refusé attendu (lot de substitution sans file d'Amitel), rendu : {(refus.Fait ? "fait" : "refusé")} « {refus.Message} »");
+
+        var r = await EcranMaquettesEdition.ParametreAsync(c.Client, c.Greffe, new GesteEcran(TypeGeste.Enregistrer, [Parametre],
+            new Dictionary<string, string> { [EcritureParametresEdition.ChampImprimante] = ImprimanteB, [EcritureParametresEdition.ChampLot] = LotGreffe }));
+        const string Avertissement = "Le type papier selectionné (NORMAL) auparavant n'est pas disponible avec cette imprimante.";
+        if (!r.Fait || !r.Message.Contains(Avertissement, StringComparison.Ordinal) || await c.Journal() == journal)
+            return new(true, false, $"{lot14} ; imprimante et lot : {(r.Fait ? "fait" : "refusé")} « {r.Message} » (l'avertissement du papier attendu)");
+
+        var p = Lu(await EcranMaquettesEdition.MaquettesAsync(c.Client, c.Greffe));
+        var liste = await c.Valeur($"SELECT PRMED_LISTE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = '{Parametre}'");
+        var xml = liste.Contains($"IMPRIMANTE=\"{ImprimanteB}\"", StringComparison.Ordinal) && liste.Contains($"LOT=\"{LotGreffe}\"", StringComparison.Ordinal)
+                  && !liste.Contains("TYPE_PAPIER", StringComparison.Ordinal);
+        return p is { Imprimante: ImprimanteB, TypePapier: "", Lot: LotGreffe, NbExemplaires: "2" } && xml
+            ? new(true, true, $"{lot14}. Lot 20 : listes de RIG v2 lues en base par le pont (imprimantes, bacs par imprimante, lots actifs, lots de " +
+                              $"substitution sans file d'Amitel) ; imprimante {ImprimanteA} -> {ImprimanteB} et lot -> {LotGreffe} enregistrés puis relus, le " +
+                              $"papier NORMAL vidé avec l'avertissement de RIG v2, PRMED_LISTE à jour ; jumeau refusé (lot de substitution sans file d'Amitel)")
+            : new(true, false, $"{lot14} ; imprimante et lot rendus faits (« {r.Message} »), mais relus « {p} », PRMED_LISTE « {liste} »");
     }
 }

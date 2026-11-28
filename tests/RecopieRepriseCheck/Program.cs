@@ -719,6 +719,38 @@ await using (var baseAgents = await BaseJetable.CreerAsync("RecopieRepriseAgentD
         $"Donnees de dev (SOC-001) : l'agent choisi est actif, administrateur d'Amitel, avec un service et un role, et gere les droits " +
         $"s'il le peut ({gere.Compte} « {gere.Nom} ») ; sinon le premier admis ({sansGestion.Compte}) ; jamais un compte hors Amitel, Amitel non " +
         $"administrateur, desactive, sans role ou sans service ; aucun : la preparation s'arrete et le dit (« {aucun} »)");
+
+    // G2. Les modeles de courriel de la copie (DonneesDev.ReprendreCourrielsAsync, lot 20 du plan « RIG v3 complet », 28/11/2026) : repris
+    // dans la base V3, un modele cree dans la V3 garde ; un jeu deja repris n'est jamais recopie ; une copie sans EMAIL_MODEL ne touche a rien.
+    // Contre-epreuve mesuree : avec une table temporaire creee par une commande parametree, la remise levait « Invalid object name
+    // '#ModelesV3' » apres la reprise, et le modele de la V3 etait perdu (base de dev, 28/11/2026).
+    await using (var copieDev = await BaseJetable.CreerAsync("RecopieRepriseCourrielsDev"))
+    await using (var sansModele = await BaseJetable.CreerAsync("RecopieRepriseSansCourriel"))
+    {
+        await Executer(copieDev.Connexion, """
+            CREATE TABLE dbo.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_SUJET varchar(200) NOT NULL,
+                EMAILMOD_CORPS varchar(4000) NOT NULL, EMAILMOD_CORPS_HTML bit NOT NULL);
+            INSERT INTO dbo.EMAIL_MODEL VALUES ('V2_UN', 'Sujet un', 'Corps un', 0), ('V2_DEUX', 'Sujet deux', 'Corps deux', 1);
+            """);
+        await Executer(baseAgents.Connexion, "INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur) VALUES ('V3_PROPRE', 'Sujet V3', 'Corps V3', 0, 'v3@banc.fr');");
+        string Modeles() => "SELECT Type + ':' + Sujet + ':' + ISNULL(Expediteur, '-') FROM soc.ModeleMessage ORDER BY Type;";
+
+        var aucunModele = await PreparationDonneesDev.ReprendreCourrielsAsync(sansModele.Connexion, baseAgents.Connexion, seulementSiAbsents: true, CancellationToken.None);
+        var avant = await LireLignes(baseAgents.Connexion, Modeles());
+        var bilan = await PreparationDonneesDev.ReprendreCourrielsAsync(copieDev.Connexion, baseAgents.Connexion, seulementSiAbsents: true, CancellationToken.None);
+        var repris = await LireLignes(baseAgents.Connexion, Modeles());
+        Exiger(aucunModele is null && avant.SequenceEqual(["V3_PROPRE:Sujet V3:v3@banc.fr"]) && bilan is { Modeles: 2 }
+               && repris.SequenceEqual(["V2_DEUX:Sujet deux:-", "V2_UN:Sujet un:-", "V3_PROPRE:Sujet V3:v3@banc.fr"]),
+            $"Donnees de dev : les modeles de courriel de la copie repris dans la base V3 ({bilan?.Modeles} repris), le modele cree dans la V3 garde " +
+            $"tel quel ; une copie sans EMAIL_MODEL ne touche a rien ({string.Join(", ", repris)})");
+
+        await Executer(baseAgents.Connexion, "UPDATE soc.ModeleMessage SET Sujet = 'Change en V3' WHERE Type = 'V2_UN';");
+        var deja = await PreparationDonneesDev.ReprendreCourrielsAsync(copieDev.Connexion, baseAgents.Connexion, seulementSiAbsents: true, CancellationToken.None);
+        var apres = await LireLignes(baseAgents.Connexion, Modeles());
+        Exiger(deja is null && apres.Contains("V2_UN:Change en V3:-"),
+            $"Donnees de dev : un jeu deja repris (un modele de la copie dans la base V3) n'est pas recopie, un modele change dans la V3 le reste " +
+            $"({string.Join(", ", apres)})");
+    }
 }
 }
 finally

@@ -16,6 +16,10 @@
 // ouvre le detail du courriel reste seul), vues = le critere « Issue » existant (une puce part au serveur comme la liste
 // deroulante), issue en point colore, modele en pastille, destinataire en avatar + adresse + objet, pied. Les criteres,
 // le clic sur une ligne et le detail ne changent pas. fix-ok: ajout du socle des listes en plusieurs pas (lot 5), pas un correctif.
+//
+// N° DEMANDE (plan « RIG v3 complet », lot 20, 28/11/2026) : le filtre et la colonne « N° demande » de RIG v2 (OPE_LISTE_MAILS_LOT1.cs:100,
+// :248-251 : le n° de la demande de la ligne d'edition envoyee, EGAL a la saisie), appliques par le serveur
+// (Serveur/Socle/Courriels/TracesCourriels.ListerAsync, parametre « demande » de RoutesCourriels.Envois).
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { appeler } from '../pont'
@@ -37,6 +41,8 @@ export interface CourrielSuivi {
   erreur: string | null
   agent: string | null
   fichierDepot: string | null
+  /** Le n° de la demande de la ligne d'edition envoyee (colonne « N° demande » de RIG v2) ; null sans ligne d'edition. */
+  demande?: string | null
 }
 
 export interface EtapeCourriel {
@@ -64,6 +70,8 @@ export interface FiltreCourriels {
   destinataire: string | null
   modele: string | null
   etat: string | null
+  /** « N° demande » de RIG v2 : egal au n° de la demande de la ligne d'edition envoyee. */
+  demande?: string | null
 }
 
 export interface VueEcranCourriels {
@@ -118,6 +126,7 @@ export function EcranCourriels() {
   const [destinataire, setDestinataire] = useState('')
   const [modele, setModele] = useState('')
   const [etat, setEtat] = useState('')
+  const [numDemande, setNumDemande] = useState('')
   const [choisi, setChoisi] = useState<string | null>(null)
   const [detail, setDetail] = useState<VueDetailCourriel | null>(null)
   const [occupe, setOccupe] = useState(false)
@@ -131,6 +140,7 @@ export function EcranCourriels() {
     setDestinataire(v.filtre.destinataire ?? '')
     setModele(v.filtre.modele ?? '')
     setEtat(v.filtre.etat ?? '')
+    setNumDemande(v.filtre.demande ?? '')
     setChoisi(null)
     setDetail(null)
   }
@@ -147,7 +157,8 @@ export function EcranCourriels() {
     finally { setOccupe(false) }
   }
   const filtre = (change: Partial<FiltreCourriels> = {}): FiltreCourriels =>
-    ({ du: sansVide(du), au: sansVide(au), destinataire: sansVide(destinataire), modele: sansVide(modele), etat: sansVide(etat), ...change })
+    ({ du: sansVide(du), au: sansVide(au), destinataire: sansVide(destinataire), modele: sansVide(modele), etat: sansVide(etat),
+      demande: sansVide(numDemande), ...change })
   const valider = (e: FormEvent) => { e.preventDefault(); void chercher(filtre()) }
   const ouvrir = async (envoi: CourrielSuivi) => {
     setChoisi(envoi.suivi)
@@ -199,6 +210,10 @@ export function EcranCourriels() {
             <input className="rig-saisie-champ__saisie" value={destinataire} onChange={(e) => setDestinataire(e.target.value)} />
           </label>
           <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">N° demande</span>
+            <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => setNumDemande(e.target.value)} />
+          </label>
+          <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Modèle</span>
             <input className="rig-saisie-champ__saisie" value={modele} onChange={(e) => setModele(e.target.value)} />
           </label>
@@ -213,7 +228,7 @@ export function EcranCourriels() {
           <div className="rig-criteres__actions">
             <button type="submit" className="rig-bouton rig-bouton--fort" disabled={occupe}>Chercher</button>
             <button type="button" className="rig-bouton" disabled={occupe}
-                    onClick={() => void chercher({ du: null, au: null, destinataire: null, modele: null, etat: null })}>
+                    onClick={() => void chercher({ du: null, au: null, destinataire: null, modele: null, etat: null, demande: null })}>
               Tout afficher
             </button>
           </div>
@@ -239,10 +254,10 @@ export function EcranCourriels() {
           <table className="rig-table rig-lm-table" style={GrilleRepartie}>
             <colgroup>
               <col style={{ width: '120px' }} /><col style={{ width: '200px' }} /><col style={{ width: '110px' }} />
-              <col /><col style={{ width: '60px' }} />
+              <col style={{ width: '110px' }} /><col /><col style={{ width: '60px' }} />
             </colgroup>
             <thead>
-              <tr>{['Le', 'Issue', 'Modèle', 'Destinataire et objet', 'Pièces'].map((t) => <th key={t} title={t} style={Coupe}>{t}</th>)}</tr>
+              <tr>{['Le', 'Issue', 'Modèle', 'N° demande', 'Destinataire et objet', 'Pièces'].map((t) => <th key={t} title={t} style={Coupe}>{t}</th>)}</tr>
             </thead>
             <tbody>
               {affiches.map((e) => (
@@ -250,16 +265,17 @@ export function EcranCourriels() {
                   <td>{quand(e.debut)}</td>
                   <td title={Etats[e.etat].libelle}><PointEtat teinte={Etats[e.etat].teinte}>{Etats[e.etat].libelle}</PointEtat></td>
                   <td title={e.typeModele ?? ''}>{e.typeModele ? <Pastille teinte="ardoise">{e.typeModele}</Pastille> : '—'}</td>
+                  <td className="rig-table__mono">{e.demande ?? '—'}</td>
                   <CelluleIdentite nom={e.destinataires ?? '—'} objet={e.sujet ?? '—'}
                                    titre={`${e.destinataires ?? '—'} — ${e.erreur ?? e.sujet ?? ''}`} />
                   <td>{e.nbPieces ?? 0}</td>
                 </tr>
               ))}
               {vue.envois.length === 0 && (
-                <tr><td colSpan={5} className="rig-table__vide">Aucun courriel pour cette recherche.</td></tr>
+                <tr><td colSpan={6} className="rig-table__vide">Aucun courriel pour cette recherche.</td></tr>
               )}
               {vue.envois.length > 0 && affiches.length === 0 && (
-                <tr><td colSpan={5} className="rig-table__vide">
+                <tr><td colSpan={6} className="rig-table__vide">
                   {`Aucun des ${vue.envois.length} courriels ne contient « ${filtreRapide.trim()} ».`}
                 </td></tr>
               )}

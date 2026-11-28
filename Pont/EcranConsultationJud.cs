@@ -2,18 +2,19 @@ namespace RigV3Desktop.Pont;
 
 /// <summary>
 /// Un enrolement de l'ecran (les champs de « DossierJud » dans web/src/ecrans/EcranConsultationJud.tsx) ; dates aaaa-mm-jj.
-/// <paramref name="NbPieces"/> et <paramref name="Anomalies"/> sont null quand la V3 ne les lit pas (flux entrant de la base EDI,
-/// lecture du XML par la V2 : Serveur/Socle/EcransMain/LectureConsultationJud.cs). <paramref name="Xml"/> est null pour un
-/// enrolement de la base : son XML se lit a la demande, par <paramref name="Id"/> (EcranConsultationJud.Xml) ; la demonstration
-/// porte le sien et n'a pas d'Id.
+/// <paramref name="NbPieces"/> est null quand la V3 ne le lit pas (flux entrant de la base EDI : Serveur/Socle/EcransMain/
+/// LectureConsultationJud.cs). <paramref name="Xml"/> et <paramref name="Anomalies"/> sont null pour un enrolement de la base : ils
+/// se lisent a la demande, par <paramref name="Id"/> (EcranConsultationJud.Xml : les anomalies sont calculees par le serveur en lisant
+/// le XML, comme RIG v2 -- lot 17 du plan « RIG v3 complet ») ; la demonstration porte les siens et n'a pas d'Id.
 /// </summary>
 public sealed record LigneConsultationJud(string Affaire, string Denomination, string EtatDemat, string EtatTraitement, string TypeRejet,
                                           string Creation, string? Traitement, int? NbPieces, string? Anomalies, string MotifRejet,
                                           string? Xml, string Dossier, string? Id = null);
 
 /// <summary>Le XML d'un enrolement lu a la demande : <paramref name="Xml"/>, ou <paramref name="Message"/> qui dit pourquoi il
-/// n'y en a pas (pas de flux, enrolement disparu, panne).</summary>
-public sealed record XmlConsultationJud(string Mode, string? Xml, string? Message);
+/// n'y en a pas (pas de flux, enrolement disparu, panne) ; et <paramref name="Anomalies"/>, que le serveur calcule en lisant ce XML
+/// comme RIG v2 (null sans XML). Lot 17 du plan « RIG v3 complet ».</summary>
+public sealed record XmlConsultationJud(string Mode, string? Xml, string? Message, string? Anomalies = null);
 
 /// <summary>Ce que l'ecran montre : ses enrolements, d'ou ils viennent (Pont/LectureEcranMain.cs) et leur total.</summary>
 public sealed record VueConsultationJud(LigneConsultationJud[] Lignes, string Mode = "demo", string? Message = null, int Total = 0);

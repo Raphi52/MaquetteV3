@@ -304,6 +304,51 @@ describe('EcranCommandesWeb', () => {
     expect(screen.queryByText(/Rattachée au dossier/)).toBeNull()
   })
 
+  // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f), tests ecrits en plusieurs passes ; cause mesuree : capture
+  // lot19\04-dev-non-faillite-VCNGT-relue-validee-documents-dans-la-file.png, l'en-tete « Origine de la règle » ne disait pas l'etat
+  // d'un document de la file des editions.
+  it('commande validee lue en base : ses documents sont ceux de la file des editions, pas « envoyés » (lot 19)', async () => {
+    // Le pont rend fileEditions et les editions posees pour la demande de la validation (Pont/EcranCommandesWebBase.cs, Envoye) ;
+    // sans fileEditions, l'ecran dirait « envoyé(s) » des documents qui attendent encore le service d'edition de RIG v2.
+    const envoyes = [
+      { document: 'lettre d\'envoi REQUI', bac: 'Normal', exemplaires: '1', origine: 'file des éditions · en attente du service d\'édition' },
+      { document: 'Editer un état d\'inscriptions - nouvelle génération', bac: 'Sécurisé', exemplaires: '2',
+        origine: 'file des éditions · en attente du service d\'édition' },
+    ]
+    const validee = (fileEditions: boolean) => ({ ...vueDeBase(), panneau: { ...panneau(), etat: { icone: 'check', libelle: 'Validée' },
+      certificats: null, pied: null, etapes: [],
+      traitee: { rejetee: false, motif: '', reference: 'D2633200014', envoyes, rattachement: null, fileEditions } } })
+    session(validee(true))
+    const { unmount } = render(<EcranCommandesWeb />)
+    expect((await screen.findByText(/Demande n° D2633200014 · 2 document\(s\)/)).textContent).toBe('Demande n° D2633200014 · 2 document(s) dans la file des éditions')
+    expect(screen.getByText('Editer un état d\'inscriptions - nouvelle génération')).toBeTruthy()
+    expect(screen.getByText('État dans la file')).toBeTruthy()
+    expect(screen.queryByText('Origine de la règle')).toBeNull()
+    expect(screen.queryByText('Aucun document n\'a été édité pour cette demande.')).toBeNull()
+    unmount()
+    retirerFauxPont()
+    session(validee(false))
+    render(<EcranCommandesWeb />)
+    expect((await screen.findByText(/Demande n° D2633200014 · 2 document\(s\)/)).textContent).toBe('Demande n° D2633200014 · 2 document(s) envoyé(s)')
+    expect(screen.getByText('Origine de la règle')).toBeTruthy()
+  })
+
+  it('types d\'inscription : les types recus sans case sont dits sous les cases (lot 19)', async () => {
+    // Inscriptions_NonReconnus de NeoRIG : un type du flux sans case (ANAEM) ne disparait pas de la commande. Jumeau : sans, rien.
+    const types = (nonReconnus: string | null) => ({ ...vueDeBase(), panneau: { ...panneau(), certificats: null, choixDeplie: true,
+      types: { dateTravail: '28/11/2026', toutCoche: true, quantite: 1, nonReconnus,
+               items: [{ regroupement: false, code: 'D', libelle: 'Déclaration de créance', enfant: false, coche: true }] } } })
+    session(types('Types reçus sans case correspondante : Privilège de l\'ANAEM'))
+    const { unmount } = render(<EcranCommandesWeb />)
+    expect(await screen.findByText('Types reçus sans case correspondante : Privilège de l\'ANAEM')).toBeTruthy()
+    unmount()
+    retirerFauxPont()
+    session(types(null))
+    render(<EcranCommandesWeb />)
+    await screen.findByText('Déclaration de créance')
+    expect(screen.queryByText(/Types reçus sans case/)).toBeNull()
+  })
+
   it('non-opposition : sans controle, le cadre « Controle de delivrance » dit la raison du pont (en base, type pourtant coche)', async () => {
     // Lot 20 : il disait toujours « Cochez un type de certificat », meme un type coche, quand le pont (en base) ne joue pas le controle.
     const raison = 'Contrôle de délivrance non joué : il cherche l\'entreprise du SIREN de la commande.'

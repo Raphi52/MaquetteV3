@@ -188,10 +188,15 @@ describe('EcranConsultationJud', () => {
       .toEqual(['4 affaires affichees', 'Pieces 20', 'En attente 2'])
   })
 
+  // fix-ok: mesure le 28/11/2026 (capture du lot 8 et EcranConsultationJud.tsx:130) -- « Anomalies » affichait « Non lu par RIG v3 » :
+  // le serveur ne les calculait pas ; il les rend desormais avec le XML (AnomaliesEnrolement.cs), l'ecran les lit au choix d'une ligne.
+  const AnomaliesLues = 'Pas de valeur trouvée pour la nature d\'affaire infogreffe : NC9\r\n'
+    + 'La valeur n\'est pas paramétrée sous RIG pour la table CIVILITE et pour ce code XX ( - )'
   // La base du greffe (lot 6 du plan « RIG v3 100 % fonctionnel ») : le pont rend les enrolements de DEMAT_RPJC_ENR, sans
-  // pieces (flux entrant de la base EDI) ni anomalies (calculees par la V2 en lisant le XML) : l'ecran le dit, il n'affiche ni
-  // 0 ni un champ vide. Le XML (RPJCE_FLUX) se lit A LA DEMANDE, par l'id de l'enrolement, comme « Visualiser le XML » de la V2.
-  it('branche sur la base : ses enrolements, sans bandeau « exemple » ; pieces et anomalies dites non lues, XML lu a la demande', async () => {
+  // pieces (flux entrant de la base EDI) : l'ecran le dit, il n'affiche ni 0 ni un champ vide. Le XML (RPJCE_FLUX) se lit A LA
+  // DEMANDE, par l'id de l'enrolement, comme « Visualiser le XML » de la V2 ; avec lui, les ANOMALIES que le serveur y calcule comme la
+  // V2 (lot 17 du plan « RIG v3 complet ») : choisir un enrolement les lit et les montre ; sans XML, le champ dit pourquoi.
+  it('branche sur la base : ses enrolements, sans bandeau « exemple » ; pieces non lues, anomalies et XML lus a la demande', async () => {
     const base = {
       mode: 'serveur', message: null, total: 2,
       lignes: [
@@ -200,8 +205,9 @@ describe('EcranConsultationJud', () => {
       ],
     }
     const xml = (id: unknown) => (id === '1640001'
-      ? { mode: 'serveur', xml: '<demandeEnrolement><referenceDemande>715928</referenceDemande></demandeEnrolement>', message: null }
-      : { mode: 'serveur', xml: null, message: 'Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).' })
+      ? { mode: 'serveur', xml: '<demandeEnrolement><referenceDemande>715928</referenceDemande></demandeEnrolement>', message: null,
+          anomalies: AnomaliesLues }
+      : { mode: 'serveur', xml: null, message: 'Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).', anomalies: null })
     const { container, pont } = await ouvrir(vi.fn(), base, null, { 'EcranConsultationJud.Xml': xml })
     expect(synthese(container)).toBe('2 affaires · 1 en attente · 0 rejet')
     expect(container.textContent).not.toMatch(/exemple/i)
@@ -209,7 +215,9 @@ describe('EcranConsultationJud', () => {
     expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
       .toEqual(['2 affaires affichees', 'Pieces —', 'En attente 1'])
     fireEvent.click(screen.getByText('2025J00412'))
-    expect((screen.getByLabelText('Anomalies') as HTMLTextAreaElement).value).toMatch(/^Non lu par RIG v3 : la V2 les calcule en lisant le XML/)
+    // Une zone de texte ramene « \r\n » a « \n » (regle HTML de sa valeur) : les deux lignes de la V2.
+    await vi.waitFor(() => expect((screen.getByLabelText('Anomalies') as HTMLTextAreaElement).value).toBe(AnomaliesLues.replace(/\r\n/g, '\n')))
+    expect(container.textContent).not.toContain('Non lu par RIG v3 : la V2 les calcule')
     fireEvent.click(screen.getByRole('button', { name: 'Visualiser le XML' }))
     await vi.waitFor(() => expect(container.querySelector('pre.rig-code')!.textContent)
       .toBe('<demandeEnrolement><referenceDemande>715928</referenceDemande></demandeEnrolement>'))
@@ -219,6 +227,7 @@ describe('EcranConsultationJud', () => {
     await vi.waitFor(() => expect(container.querySelector('pre.rig-code')!.textContent)
       .toBe('Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).'))
     expect(pont.appels).toHaveBeenCalledWith('EcranConsultationJud.Xml', '1640002')
+    expect((screen.getByLabelText('Anomalies') as HTMLTextAreaElement).value).toBe('Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).')
   })
 
   it('base en panne : le motif et aucune ligne, jamais la demonstration', async () => {

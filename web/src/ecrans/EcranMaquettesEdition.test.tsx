@@ -155,7 +155,7 @@ describe('EcranMaquettesEdition : gestes d\'un parametre de la base', () => {
   })
   const bouton = (nom: string) => screen.getByRole('button', { name: nom }) as HTMLButtonElement
 
-  it('Enregistrer envoie les champs changes, annonce le message et relit la base ; les listes non reprises sont en lecture', async () => {
+  it('Enregistrer envoie les champs changes, annonce le message et relit la base ; ce que RIG v2 ne laisse pas saisir est en lecture', async () => {
     let lectures = 0
     const pont = installerFauxPont({
       'EcranMaquettesEdition.Maquettes': () => vueBase(false, ++lectures > 1 ? '1' : '2'),
@@ -163,9 +163,13 @@ describe('EcranMaquettesEdition : gestes d\'un parametre de la base', () => {
     })
     const { container } = render(<EcranMaquettesEdition />)
     await screen.findByText('Tables liees a M_ACTE')
-    for (const l of ['Imprimante', 'Type de papier', 'Lot standard', 'Lot LRAR', 'Lot iLRAR', 'Lot de substitution', "Code parametre d'edition",
-                     "Nature d'edition", 'Requete SQL', 'Autres parametres'])
-      expect((screen.getByLabelText(l) as HTMLInputElement).disabled).toBe(true)
+    // Lot 20 : les listes de RIG v2 se saisissent ; en lecture, le code d'un parametre existant (cache, :122), le lot de substitution
+    // hors file d'Amitel (:422-430), la requete hors REPORT_SQL (:146), les autres parametres pour un agent du greffe (:208).
+    for (const l of ['Imprimante', 'Type de papier', 'Lot standard', 'Lot LRAR', 'Lot iLRAR', "Nature d'edition", 'Code processus', 'Code entite source'])
+      expect([l, (screen.getByLabelText(l) as HTMLInputElement).disabled]).toEqual([l, false])
+    for (const l of ['Lot de substitution', "Code parametre d'edition", 'Requete SQL', 'Autres parametres'])
+      expect([l, (screen.getByLabelText(l) as HTMLInputElement).disabled]).toEqual([l, true])
+    expect(screen.queryByText(/ne sont pas encore reprises/)).toBeNull()
     expect(bouton('Entete au format plieuse').disabled).toBe(true)
     expect(bouton("Garder l'edition en lot 1").disabled).toBe(true)   // agent du greffe
     expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull()
@@ -211,5 +215,92 @@ describe('EcranMaquettesEdition : gestes d\'un parametre de la base', () => {
     expect((screen.getByLabelText("Libelle du parametre") as HTMLInputElement).disabled).toBe(true)
     expect(bouton('Agrafage').disabled).toBe(true)
     expect(bouton('Enregistrer').disabled).toBe(true)
+  })
+})
+
+// Les listes de RIG v2 (lot 20) : lues par le serveur (VueMaquettes.listes), elles remplissent les champs du parametre ; leurs regles
+// d'OPE_PARAM_EDT_MAJ : papier d'une autre imprimante (:411-420), lot de substitution derriere une file d'Amitel (:422-430), question
+// du code processus (:508-513), autres parametres pour Amitel (:208).
+describe('EcranMaquettesEdition : listes de RIG v2 d\'un parametre de la base', () => {
+  afterEach(retirerFauxPont)
+  const choix = (valeur: string, libelle = valeur, saisissable = true) => ({ valeur, libelle, saisissable })
+  const listes = {
+    imprimantes: [choix('IMP_A', 'IMP_A (physique A)'), choix('IMP_B')],
+    papiersParImprimante: [{ imprimante: 'IMP_A', papier: 'NORMAL' }, { imprimante: 'IMP_B', papier: 'LRAR' }],
+    papiersSansImprimante: [choix('NORMAL'), choix('SECURISE'), choix('LRAR'), choix('PLIEUSE', 'PLIEUSE', false)],
+    lots: [choix('AMIJUD'), choix('LRAR_USER'), choix('RETAUD')], lotsSubstitution: [choix('LRAR_USER'), choix('RETAUD')],
+    natures: ['RECLAMATION', 'REFUS', 'BORDEREAU', 'FACTURE'].map((n) => choix(n)),
+    processus: [choix('EDIT_INS', 'Instance'), choix('EDIT_PC', 'Procedure'), choix('EDIT_VIEUX', 'Ancien', false)],
+    entites: [choix('INSTANCE'), choix('PROC_COLL')],
+  }
+  const parametre = (code: string, processus: string, autres = '') => ({
+    code, libelle: `libelle ${code}`, processus, entiteSource: 'INSTANCE', nature: 'REFUS', imprimante: 'IMP_A', typePapier: 'NORMAL', lot: 'RETAUD',
+    lotLrar: '', lotIlrar: '', lotSubstitution: '', nbExemplaires: '1', rectoVerso: false, agrafage: false, afficherAvantImpression: false,
+    docNonModifiable: false, impression: true, garderEditionLot1: false, typeGeneration: 'FUSION_RIG', requeteSql: '', autresParametres: autres,
+  })
+  const vue = (agentAmitel: boolean, deuxieme = 'EDIT_INS'): VueMaquettes => ({
+    maquettes: [{ code: 'M_ACTE', libelle: 'Acte', process: 'EDIT_INS', typeDoc: 'html', typeMaquette: 'RIG', maj: '', tables: [],
+                  entetePlieuse: false, parametres: [parametre('P_UN', 'EDIT_INS', 'NUM_GROUPE=G1'), parametre('P_DEUX', deuxieme)] }],
+    total: 1, mode: 'serveur', message: null, agentAmitel, listes,
+  })
+  const liste = (l: string) => screen.getByLabelText(l) as HTMLSelectElement
+  const options = (l: string) => [...liste(l).options].map((o) => o.textContent)
+  const bouton = (nom: string) => screen.getByRole('button', { name: nom }) as HTMLButtonElement
+
+  it('les listes lues en base : saisissables seulement, la valeur gardee en tete ; un autre papier vide, une file d\'Amitel ouvre la substitution', async () => {
+    const pont = installerFauxPont({
+      'EcranMaquettesEdition.Maquettes': () => vue(false),
+      'EcranMaquettesEdition.Parametre': () => ({ fait: true, message: "Paramètre d'édition P_UN enregistré.", sansEcrivain: false, ids: ['P_UN'] }),
+    })
+    render(<EcranMaquettesEdition />)
+    await screen.findByText('Tables liees a M_ACTE')
+    expect(options('Imprimante')).toEqual(['(non renseignée)', 'IMP_A — IMP_A (physique A)', 'IMP_B'])
+    expect(options('Type de papier')).toEqual(['(non renseigné)', 'NORMAL'])                 // les bacs de IMP_A
+    expect(options('Code processus')).toEqual(['(non renseigné)', 'EDIT_INS — Instance', 'EDIT_PC — Procedure'])   // l'etat 3 ne se choisit pas
+    expect(options("Nature d'edition")).toEqual(['(non renseignée)', 'RECLAMATION', 'REFUS', 'BORDEREAU', 'FACTURE'])
+    expect(liste('Lot de substitution').disabled).toBe(true)                                  // RETAUD n'est pas une file d'Amitel
+    // Une autre imprimante sans le papier NORMAL : le papier est vide, avec l'avertissement de RIG v2.
+    fireEvent.change(liste('Imprimante'), { target: { value: 'IMP_B' } })
+    expect(liste('Type de papier').value).toBe('')
+    expect(screen.getByRole('status').textContent).toBe('Le type papier selectionné (NORMAL) auparavant n\'est pas disponible avec cette imprimante')
+    fireEvent.change(liste('Type de papier'), { target: { value: 'LRAR' } })
+    // Une file d'Amitel ouvre le lot de substitution (ses lots, sans les files d'Amitel).
+    fireEvent.change(liste('Lot standard'), { target: { value: 'AMIJUD' } })
+    expect(liste('Lot de substitution').disabled).toBe(false)
+    expect(options('Lot de substitution')).toEqual(['(non renseigné)', 'LRAR_USER', 'RETAUD'])
+    fireEvent.change(liste('Lot de substitution'), { target: { value: 'LRAR_USER' } })
+    fireEvent.change(liste('Code processus'), { target: { value: 'EDIT_PC' } })
+    fireEvent.change(liste("Nature d'edition"), { target: { value: 'FACTURE' } })
+    expect((screen.getByLabelText('Autres parametres') as HTMLTextAreaElement).value).toBe('NUM_GROUPE=G1')
+    expect((screen.getByLabelText('Autres parametres') as HTMLTextAreaElement).disabled).toBe(true)   // agent du greffe
+    fireEvent.click(bouton('Enregistrer'))   // code processus change sur deux parametres : recopie par le serveur, pas de question
+    await screen.findByText("Paramètre d'édition P_UN enregistré.")
+    expect(pont.appels).toHaveBeenCalledWith('EcranMaquettesEdition.Parametre', 'Enregistrer', 'P_UN', {
+      Imprimante: 'IMP_B', 'Type papier': 'LRAR', Lot: 'AMIJUD', 'Lot si boite interne greffe et impr. Amitel': 'LRAR_USER',
+      "Nature de l'édition": 'FACTURE', 'Code processus': 'EDIT_PC',
+    })
+  })
+
+  it('un autre parametre de la maquette a un autre code processus : la question de RIG v2 ; Non n\'envoie rien, Oui enregistre', async () => {
+    const pont = installerFauxPont({
+      'EcranMaquettesEdition.Maquettes': () => vue(true, 'EDIT_PC'),
+      'EcranMaquettesEdition.Parametre': () => ({ fait: true, message: "Paramètre d'édition P_UN enregistré.", sansEcrivain: false, ids: ['P_UN'] }),
+    })
+    render(<EcranMaquettesEdition />)
+    await screen.findByText('Tables liees a M_ACTE')
+    const autres = screen.getByLabelText('Autres parametres') as HTMLTextAreaElement
+    expect(autres.disabled).toBe(false)                                                       // agent d'Amitel
+    fireEvent.change(autres, { target: { value: 'NUM_GROUPE=G2' } })
+    fireEvent.click(bouton('Enregistrer'))
+    expect(screen.getByRole('group', { name: 'Question de RIG v2' }).textContent)
+      .toContain("Un autre paramètre édition de la maquette dispose d'un code processus différent de celui-ci. Voulez-vous continuer ?")
+    fireEvent.click(bouton('Non'))
+    expect(screen.queryByRole('group', { name: 'Question de RIG v2' })).toBeNull()
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranMaquettesEdition.Parametre')).toHaveLength(0)
+    fireEvent.click(bouton('Enregistrer'))
+    fireEvent.click(bouton('Oui'))
+    await screen.findByText("Paramètre d'édition P_UN enregistré.")
+    expect(pont.appels).toHaveBeenCalledWith('EcranMaquettesEdition.Parametre', 'Enregistrer', 'P_UN',
+      { 'Autres paramètres (1 paramètre maximum par ligne)': 'NUM_GROUPE=G2' })
   })
 })

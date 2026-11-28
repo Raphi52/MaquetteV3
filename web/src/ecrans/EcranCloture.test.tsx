@@ -7,6 +7,8 @@ import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont(); oublierVuesDeSession() })
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, une seule audience pour toutes les PC (en-tête « NON
+// REPRIS » d'EcritureCloture.EnrolerAsync) ; la grille par liquidateur change l'appel au pont : test existant adapté, test des deux lignes ajouté.
 
 // Valeurs attendues : celles de l'ecran Blazor (EcranCloture.razor), JeuDemo.Aujourdhui = 09/09/2026 :
 // seule la limite d'examen du 05/09/2026 (SAS TRANSPORTS MARNE) est depassee.
@@ -299,8 +301,10 @@ describe('EcranCloture : le courrier aux debiteurs', () => {
 // Le geste PRINCIPAL (refus du chef du 28/11/2026) : « Enrôlement sur saisine d'office », le mode 1 de RIG v2 (OPE_SELECT_PC.cs:1776-1899),
 // écrit par le serveur (EcritureCloture.EnrolerAsync, prouvé par Sondes/Cloture.cs) sur les PC affichées, à l'audience choisie par sa date
 // et son heure ; fait, l'onglet « Enrolement / requete » relit les instances de clôture de la base (EcranCloture.Enrolements).
-// L'entrée qui ferait échouer ces tests si l'écran était faux : le clic « Enrôler sur saisine d'office » avec la date 2026-12-12, l'heure
-// 09:30 et l'appel 09:45 -- le pont doit recevoir exactement [4100102], '2026-12-12', '09:30', '', '09:45', false.
+// L'entrée qui ferait échouer ces tests si l'écran était faux : le clic « Enrôler sur saisine d'office » avec, sur la ligne du liquidateur,
+// la date 2026-12-12, l'heure 09:30 et l'appel 09:45 -- le pont doit recevoir exactement [4100102] et cette seule ligne de grille, false.
+// Lot 22 : la grille d'enrôlement de RIG v2 a UNE LIGNE PAR LIQUIDATEUR (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409), chacune son audience
+// et son « Huissier utilisé si vide ci-dessus ».
 describe('EcranCloture : l enrolement sur saisine d office', () => {
   const pc = {
     role: 'P4100102', affaire: 'SONDE ENROLEMENT SO', demandeur: '', defendeur: 'SONDE ENROLEMENT SO', chambre: '', audience: '', heureAppel: '',
@@ -327,12 +331,14 @@ describe('EcranCloture : l enrolement sur saisine d office', () => {
     })
     const { container } = render(<EcranCloture ouvrirDossier={vi.fn()} />)
     await screen.findByText('SONDE ENROLEMENT SO')
-    fireEvent.change(screen.getByLabelText("Date d'audience"), { target: { value: '2026-12-12' } })
-    fireEvent.change(screen.getByLabelText("Heure d'audience"), { target: { value: '09:30' } })
-    fireEvent.change(screen.getByLabelText("Heure d'appel"), { target: { value: '09:45' } })
+    const liq = 'MAITRE SONDE Liquidateur'
+    fireEvent.change(screen.getByLabelText(`Date d'audience — ${liq}`), { target: { value: '2026-12-12' } })
+    fireEvent.change(screen.getByLabelText(`Heure de début — ${liq}`), { target: { value: '09:30' } })
+    fireEvent.change(screen.getByLabelText(`Heure d'appel — ${liq}`), { target: { value: '09:45' } })
     fireEvent.click(screen.getByRole('button', { name: "Enrôler sur saisine d'office" }))
     expect((await screen.findByRole('status')).textContent).toContain('1 instance(s) de clôture créée(s), 2026F00001')
-    expect(pont.appels).toHaveBeenCalledWith('EcranCloture.EnrolerSurSaisineOffice', [4100102], '2026-12-12', '09:30', '', '09:45', false)
+    expect(pont.appels).toHaveBeenCalledWith('EcranCloture.EnrolerSurSaisineOffice', [4100102],
+      [{ liquidateur: liq, dateAudience: '2026-12-12', heureAudience: '09:30', classement: '', heureAppel: '09:45', huissier: '' }], false)
     // Relu : l'onglet « Enrolement / requete » montre l'instance, son appel, sa convocation et le 4CLO survenu.
     await vi.waitFor(() => expect(container.querySelector('tbody')!.textContent).toContain('2026F00001'))
     const ligne = container.querySelector('tbody tr')!
@@ -388,6 +394,66 @@ describe('EcranCloture : l enrolement sur saisine d office', () => {
     expect(pied()).toContain('2 affaires affichees')
     expect(pied()).toContain('A facturer 1')
     expect(container.querySelector('.rig-lm-cartes')).not.toBeNull()
+  })
+
+  // Lot 22 : deux PC de deux liquidateurs -- deux lignes de grille, chacune son audience ; la PC du second n'a pas d'huissier, sa ligne le
+  // dit et l'huissier se choisit dans le répertoire. L'entrée qui ferait échouer ce test si l'écran était faux : une seule ligne envoyée
+  // (l'audience commune d'avant), ou l'huissier absent de la ligne du second liquidateur.
+  it('la grille d enrolement a une ligne par liquidateur, son audience et son huissier ; l onglet relu montre l huissier de la convocation', async () => {
+    const second = { ...pc, role: 'P4100104', affaire: 'SONDE SANS HUISSIER', defendeur: 'SONDE SANS HUISSIER', numPc: 'P4100104',
+                     liquidateurs: 'MAITRE SECOND Liquidateur', huissier: '', id: 4100104 }
+    const premier = { ...pc, huissier: 'SONDE HUISSIER' }
+    const huissiers = [{ id: 4100185, nom: 'SCP SONDE CHOISIE' }, { id: 4100186, nom: 'SCP AUTRE HUISSIER' }]
+    let fait = false
+    const relues = [
+      { ...enrolee, huissierConvocation: 'SONDE HUISSIER' },
+      { ...enrolee, idInstance: 4100501, role: '2026F00002', idPc: 4100104, numPc: 'P4100104', defendeur: 'SONDE SANS HUISSIER',
+        audience: '2026-12-19', heureAudience: '14:00', heureAppel: '14:15', huissierConvocation: 'SCP SONDE CHOISIE' },
+    ]
+    const pont = installerFauxPont({
+      'EcranCloture.Affaires': () => ({ mode: 'serveur', message: null, lignes: fait ? [] : [premier, second], total: fait ? 0 : 2,
+                                        aujourdhui: '2026-11-28', huissiers }),
+      'EcranCloture.EnrolerSurSaisineOffice': () => {
+        fait = true
+        return { fait: true, sansEcrivain: false, ids: ['4100500', '4100501'], message: "Enrôlement sur saisine d'office : 2 instance(s) de clôture créée(s)." }
+      },
+      'EcranCloture.Enrolements': () => ({ mode: 'serveur', message: null, lignes: fait ? relues : [], total: fait ? 2 : 0 }),
+    })
+    const { container } = render(<EcranCloture ouvrirDossier={vi.fn()} />)
+    await screen.findByText('SONDE SANS HUISSIER')
+    const grille = () => container.querySelector('section[aria-label="Grille d\'enrolement"]')!
+    // Deux lignes, triées par liquidateur : chacune « 1/1 » ; la ligne du second dit sa PC sans huissier, celle du premier non.
+    const rangs = [...grille().querySelectorAll('tbody tr')]
+    expect(rangs.map((tr) => tr.querySelectorAll('td')[1]!.textContent)).toEqual(['MAITRE SECOND Liquidateur', 'MAITRE SONDE Liquidateur'])
+    expect(rangs.map((tr) => tr.querySelector('td')!.textContent)).toEqual(['1/1', '1/1'])
+    expect(rangs[0]!.textContent).toContain('1 affaire sans huissier')
+    expect(rangs[1]!.textContent).not.toContain('sans huissier')
+    // Le choix de l'huissier : les huissiers du répertoire.
+    const choix = screen.getByLabelText('Huissier utilisé si vide ci-dessus — MAITRE SECOND Liquidateur') as HTMLSelectElement
+    expect([...choix.options].map((o) => o.textContent)).toEqual(['(aucun)', 'SCP SONDE CHOISIE', 'SCP AUTRE HUISSIER'])
+
+    for (const [liq, date, heure, appel] of [['MAITRE SONDE Liquidateur', '2026-12-12', '09:30', '09:45'],
+                                             ['MAITRE SECOND Liquidateur', '2026-12-19', '14:00', '14:15']] as const) {
+      fireEvent.change(screen.getByLabelText(`Date d'audience — ${liq}`), { target: { value: date } })
+      fireEvent.change(screen.getByLabelText(`Heure de début — ${liq}`), { target: { value: heure } })
+      fireEvent.change(screen.getByLabelText(`Heure d'appel — ${liq}`), { target: { value: appel } })
+    }
+    fireEvent.change(choix, { target: { value: '4100185' } })
+    fireEvent.click(screen.getByRole('button', { name: "Enrôler sur saisine d'office" }))
+    expect((await screen.findByRole('status')).textContent).toContain('2 instance(s) de clôture créée(s)')
+    expect(pont.appels).toHaveBeenCalledWith('EcranCloture.EnrolerSurSaisineOffice', [4100102, 4100104], [
+      { liquidateur: 'MAITRE SECOND Liquidateur', dateAudience: '2026-12-19', heureAudience: '14:00', classement: '', heureAppel: '14:15', huissier: '4100185' },
+      { liquidateur: 'MAITRE SONDE Liquidateur', dateAudience: '2026-12-12', heureAudience: '09:30', classement: '', heureAppel: '09:45', huissier: '' },
+    ], false)
+    // Relu : chaque instance à sa propre audience, la convocation avec son huissier.
+    await vi.waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(2))
+    const [un, deux] = [...container.querySelectorAll('tbody tr')]
+    expect(un!.textContent).toContain('12/12/2026 09:30')
+    expect(un!.textContent).toContain('huissier SONDE HUISSIER')
+    expect(deux!.textContent).toContain('19/12/2026 14:00')
+    expect(deux!.textContent).toContain('huissier SCP SONDE CHOISIE')
+    // La grille ne vaut que pour « Selection PC ».
+    expect(container.querySelector('section[aria-label="Grille d\'enrolement"]')).toBeNull()
   })
 
   it('refuse par le serveur : le refus en alerte, l etape « Selection PC » reste ; sans serveur : pas de bouton', async () => {

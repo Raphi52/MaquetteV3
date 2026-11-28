@@ -24,10 +24,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// PDF -- le mode dossier lit un repertoire du poste et les pieces non lues sont tenues en memoire le temps de la fenetre
 /// (OPE_PDF, FilesToBeRead), rien de cela n'est dans la base.
 ///
-/// CE QUI MANQUE pour MONTRER les pages du document (nomme, non fait par ce lot) : une adresse du serveur qui rende ses octets
-/// (GDRG_FICHIER est une archive ZIP a decompresser, GedRig.GetFile, RigMetier\Divers\GedRig.cs:600-660 ; GDRG_FICHIER_PDF
-/// est lisible tel quel), son relais par le pont (Pont/EcranGenere.cs) et son affichage par la visionneuse
-/// (web/src/ecrans/formes/FormeDocument.tsx, qui montre la fiche de la piece ouverte, pas ses pages).
+/// LES PAGES DU DOCUMENT (plan « RIG v3 complet », lot 17, 28/11/2026) : la fiche porte le fichier lui-meme (FicheEcran.Document),
+/// choisi comme RIG v2 le sert -- l'archive GDRG_FICHIER decompressee, ou la version PDF en cache pour Voir un PDF (FichierGed.cs) ;
+/// la visionneuse (web/src/ecrans/formes/FormeDocument.tsx) l'affiche : un PDF dans le lecteur PDF du navigateur, comme le
+/// navigateur integre de la V2 (OPE_PDF._ChargerFichier, ultApercuWebBrowser.Valeur = FileName, OPE_PDF.cs:295-299), une image page a
+/// page (OPE_IMAGE.cs:27-36).
 ///
 /// GROUPES : Voir un PDF -- « PDF archivé » ; Voir une image -- « TIFF », « Image » (png, jpeg, bmp, gif).
 /// REGLE D'ETAT (les colonnes de GED_RIG) :
@@ -35,6 +36,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   extrait par un agent (GDRG_LOGIN_NT_EXTRACTION)      -> EnCours « Extrait » ;
 ///   autre                                                 -> Validee « Disponible ».
 /// </summary>
+// fix-ok: mesure le 28/11/2026 (serveur de dev 5080, GET .../PROC_PDF/fiches/304BD3A1-81CB-48BD-BA1C-DCD9AC03ADBD : sections seules,
+// aucun octet) -- la fiche ne portait pas le fichier : la visionneuse disait « ses pages ne sont pas encore affichées par RIG v3 ».
 internal abstract class LecteurPiecesGed : IFicheEcran
 {
     public abstract string Procedure { get; }
@@ -59,9 +62,10 @@ internal abstract class LecteurPiecesGed : IFicheEcran
         ORDER BY g.GDRG_DATE_ARCHIVAGE DESC, g.GDRG_NUM_DOCUMENT
         """;
 
-    // La fiche : le document de ce numero, s'il est du format de la visionneuse (un PDF ne s'ouvre pas dans Voir une image).
+    // La fiche : le document de ce numero, s'il est du format de la visionneuse (un PDF ne s'ouvre pas dans Voir une image), et ses
+    // octets (FichierGed.cs). La date de la version PDF : une base sans cette colonne (un banc) n'en a pas.
     private const string Fiche = $"""
-        SELECT {Colonnes}
+        SELECT {Colonnes}, g.GDRG_FICHIER AS Archive, g.GDRG_FICHIER_PDF AS VersionPdf, /*datePdf*/ AS DatePdf
         FROM v2.GED_RIG AS g
         WHERE g.GDRG_NUM_DOCUMENT = @id AND LOWER(LTRIM(RTRIM(g.GDRG_EXTENSION))) IN (/*extensions*/)
         """;
@@ -71,16 +75,40 @@ internal abstract class LecteurPiecesGed : IFicheEcran
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
-        await using var r = await LectureV2.LireAsync(baseGreffe, AuxExtensions(Fiche), ct, [new("@id", id), .. ParametresExtensions()]);
+        var datePdf = await LectureV2.ValeurAsync(baseGreffe, "SELECT COL_LENGTH('v2.GED_RIG', 'GDRG_DATE_FICHIER_PDF')", ct) is not null
+            ? "g.GDRG_DATE_FICHIER_PDF" : "CAST(NULL AS datetime)";
+        await using var r = await LectureV2.LireAsync(baseGreffe, AuxExtensions(Fiche).Replace("/*datePdf*/", datePdf, StringComparison.Ordinal), ct,
+                                                     [new("@id", id), .. ParametresExtensions()]);
         if (!await r.ReadAsync(ct)) return null;
         var ligne = Ligne(r);
-        return new FicheEcran(Procedure, id, ligne.Nom, Sections(ligne, CriteresConsultation.EntierDe(r, "GDRG_NB_PAGE")));
+        var octets = new OctetsGed(r["Archive"] as byte[], r["VersionPdf"] as byte[], FormeLigne.DateDe(r, "DatePdf"),
+                                   FormeLigne.DateDe(r, "GDRG_DATE_ARCHIVAGE"), FormeLigne.Texte(r, "GDRG_NOM_FICHIER"));
+        return new FicheEcran(Procedure, id, ligne.Nom, Sections(ligne, CriteresConsultation.EntierDe(r, "GDRG_NB_PAGE")))
+        {
+            Document = Document(octets),
+        };
     }
 
     /// <summary>Les sections de la fiche, aux titres et libelles du descripteur (en tete du fichier).</summary>
     /// <param name="ligne">La ligne du document : son nom (le fichier) et ses precisions (la piece).</param>
     /// <param name="pages">GDRG_NB_PAGE ; null s'il n'est pas connu.</param>
     protected abstract SectionFiche[] Sections(LigneLue ligne, int? pages);
+
+    /// <summary>Les octets d'un document de GED_RIG : son archive (GDRG_FICHIER), sa version PDF et sa date, sa date d'archivage, le
+    /// nom de son fichier.</summary>
+    protected sealed record OctetsGed(byte[]? Archive, byte[]? VersionPdf, DateTime? DatePdf, DateTime? Archivage, string NomFichier);
+
+    /// <summary>Le document que la visionneuse montre (FichierGed.cs) : ses pages, ou pourquoi elle n'en montre pas.</summary>
+    protected abstract DocumentFiche Document(OctetsGed o);
+
+    /// <summary>L'archive decompressee (GedRig.GetFile) au format <paramref name="types"/> ; sans archive, la version PDF (en tete de
+    /// FichierGed.cs).</summary>
+    protected static DocumentFiche DeLArchive(OctetsGed o, IReadOnlyCollection<string> types, string nature)
+    {
+        if (o.Archive is null) return FichierGed.Document(o.VersionPdf, null, types, nature);
+        var fichier = FichierGed.Extraire(o.Archive, o.NomFichier, out var motif);
+        return FichierGed.Document(fichier, motif, types, nature);
+    }
 
     private string AuxExtensions(string sql)
         => sql.Replace("/*extensions*/", string.Join(", ", Extensions.Select((_, k) => $"@e{k}")), StringComparison.Ordinal);
@@ -130,6 +158,13 @@ internal sealed class LecteurPiecesPdf : LecteurPiecesGed
         new(Ouverture, [new ChampFiche(Fichier, ligne.Nom)]),
         new(Lecture, [new ChampFiche(Piece, ligne.Precisions)]),
     ];
+
+    private static readonly string[] TypePdf = ["application/pdf"];
+
+    // La version PDF en cache si elle est plus recente que l'archivage (ServiceFichiers\METIER\GedRig.cs:60-74), sinon l'archive.
+    protected override DocumentFiche Document(OctetsGed o) => o.VersionPdf is { Length: > 0 } && o.DatePdf > o.Archivage
+        ? FichierGed.Document(o.VersionPdf, null, TypePdf, "un PDF")
+        : DeLArchive(o, TypePdf, "un PDF");
 }
 
 /// <summary>« Voir une image » (PROC_IMAGE) : les images de la GED (LecteurPiecesGed).</summary>
@@ -153,4 +188,10 @@ internal sealed class LecteurImagesGed : LecteurPiecesGed
 
     private static SectionFiche Fenetre(LigneLue ligne)
         => new(Ouverture, [new ChampFiche(Fichier, ligne.Nom), new ChampFiche(Titre, $"Aperçu du fichier '{ligne.Nom}'")]);
+
+    // Ult_ImageBox ouvre une image, ou un PDF (le parametre Filename de proc_image.md:24-28) ; un TIFF de plusieurs pages est decoupe
+    // en pages par le pont (Pont/EcransGeneres/PagesImage.cs), la page s'affichant dans la fenetre.
+    private static readonly string[] Types = ["image/tiff", "image/png", "image/jpeg", "image/gif", "image/bmp", "application/pdf"];
+
+    protected override DocumentFiche Document(OctetsGed o) => DeLArchive(o, Types, "une image");
 }

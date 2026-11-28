@@ -15,8 +15,9 @@ namespace RigV3.Contrats.Socle;
 public static class RoutesCourriels
 {
     /// <summary>GET : les envois du greffe, un par numero de suivi, les plus recents d'abord (<see cref="CourrielSuivi"/>[]).
-    /// Filtres facultatifs : <c>?du=2026-11-21&amp;au=2026-11-21&amp;destinataire=…&amp;modele=…&amp;etat=echec&amp;max=500</c>.
-    /// Reserve a la fonction <see cref="FonctionCourrielsEnvoyes"/>.</summary>
+    /// Filtres facultatifs : <c>?du=2026-11-21&amp;au=2026-11-21&amp;destinataire=…&amp;modele=…&amp;etat=echec&amp;max=500&amp;demande=…</c>
+    /// (<c>demande</c> : le n° de la demande de la ligne d'edition envoyee, egal, comme le filtre « N° demande » de RIG v2,
+    /// OPE_LISTE_MAILS_LOT1.cs:248-251). Reserve a la fonction <see cref="FonctionCourrielsEnvoyes"/>.</summary>
     public const string Envois = "/socle/greffes/{greffe}/courriels";
 
     /// <summary>GET : un envoi, son texte et chacune de ses etapes (<see cref="DetailCourriel"/>) ; 404 s'il est inconnu.
@@ -95,9 +96,10 @@ public static class RoutesCourriels
 
     /// <summary>L'adresse de <see cref="Envois"/> avec ses filtres (vides omis).</summary>
     public static string Filtrer(string greffe, DateOnly? du = null, DateOnly? au = null, string? destinataire = null,
-                                 string? modele = null, string? etat = null, int? max = null)
+                                 string? modele = null, string? etat = null, int? max = null, string? demande = null)
     {
         var filtres = new List<string>();
+        if (!string.IsNullOrWhiteSpace(demande)) filtres.Add("demande=" + Uri.EscapeDataString(demande.Trim()));
         if (du is { } d) filtres.Add("du=" + d.ToString("yyyy-MM-dd"));
         if (au is { } a) filtres.Add("au=" + a.ToString("yyyy-MM-dd"));
         if (!string.IsNullOrWhiteSpace(destinataire)) filtres.Add("destinataire=" + Uri.EscapeDataString(destinataire.Trim()));
@@ -170,7 +172,14 @@ public sealed record CourrielSuivi(
     int? IdCourriel,
     string? Erreur,
     string? Agent,
-    string? FichierDepot);
+    string? FichierDepot)
+{
+    /// <summary>Le n° de la demande de la ligne d'edition envoyee (LIGNE_EDITION.LGEDT_ID_DMND -> DEMANDE.DMND_NUM_DEMANDE), la colonne
+    /// « N° demande » de RIG v2 (OPE_LISTE_MAILS_LOT1.cs:100, :213, :220) ; null si l'envoi n'a pas de ligne d'edition.
+    /// fix-ok: pas un correctif a l'aveugle -- le lot 20 AJOUTE le filtre « N° demande » de RIG v2 en trois endroits (route, adresse,
+    /// colonne), absent de la V3 au 28/11/2026 (EcranCourriels.tsx : filtres periode, destinataire, modele, etat seuls).</summary>
+    public string? Demande { get; init; }
+}
 
 /// <summary>Une etape de la trace d'un envoi (soc.TraceEnvoi).</summary>
 public sealed record EtapeCourriel(

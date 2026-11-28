@@ -5,6 +5,9 @@ using Microsoft.Data.SqlClient;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : mesure, Ranger rangeait tout type hors parties en « ignores » (non
+// repris), donc l'huissier choisi a la Cloture ne pouvait viser aucune edition ; ajout des remplacants de RIG v2 (doc, parametre, rangement).
+
 /// <summary>
 /// Les EDITIONS d'un evenement de procedure SURVENU sur une instance, comme RIG v2 les cree a la validation (le courrier du titre
 /// executoire, de la non-avenue, du certificat de non-opposition, de l'opposition...). Plan « RIG v3 100 % fonctionnel », lot 8,
@@ -45,6 +48,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     cedex », le pays s'il n'est pas FRA (v2.PAYS) ; separees par « | » comme sur RIG_DEV (DEMANDE_EDITION 4450095 :
 ///     « 7 Rue Eugène Ravanat|38320 EYBENS », 0x...7C...). Sans adresse, ou pour le document interne, la colonne reste vide.
 /// Sans maquette pour le code, aucune edition (RIG v2 rend une liste vide).
+/// LES REMPLACANTS (lot 22 du plan du parcours complet, 28/11/2026) : DestinatairesEditionsLot2.DicoEntitesRemplaçantes
+/// (DestinatairesEditionsLot2.cs:976-985, :1217-1227) -- un destinataire pose par le geste remplace les entites de son code et s'ajoute
+/// a la liste ; un type de destinataire de la maquette qui est son code le trouve (GetSpecifiquesActeursJudiciaires, :207-211 : un code
+/// qui n'est ni une partie ni un type institutionnel se cherche tel quel). Ex. : l'huissier « HUI » de la Cloture (OPE_SELECT_PC.cs:1926-1962).
 ///
 /// NON REPRIS (rendu dans NonRepris, le message du geste le dit) : une condition autre que NA, NP, AS, IE (opposition devant une
 /// juridiction exterieure, VOIE_RECOURS I1408) et, sur une instance sans procedure collective ni prevention, PM, PP, RC, NI, RM, EX,
@@ -63,11 +70,17 @@ internal static class EditionsEvenement
 
     private sealed record Destinataire(string Code, string Valeur, string Designation, string? Adresse = null);
 
+    /// <summary>Un destinataire remplacant (DicoEntitesRemplaçantes) : son code, sa valeur, sa designation et l'adresse (rec.Adresse) de son
+    /// bloc adresse.</summary>
+    internal sealed record Remplacant(string Code, string Valeur, string Designation, int? IdAdresse);
+
     private const string DocumentInterne = "Document interne";
 
     /// <summary>Les editions de l'evenement <paramref name="idEvenement"/> (survenu, sur une instance), rattachees a la demande
-    /// <paramref name="idDemande"/> (son numero <paramref name="numeroDemande"/> va dans les parametres de generation).</summary>
-    internal static async Task<Bilan> CreerAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int idEvenement, CancellationToken ct)
+    /// <paramref name="idDemande"/> (son numero <paramref name="numeroDemande"/> va dans les parametres de generation) ;
+    /// <paramref name="remplacants"/> : les destinataires que le geste substitue a ceux de leur code.</summary>
+    internal static async Task<Bilan> CreerAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int idEvenement, CancellationToken ct,
+                                                 IReadOnlyList<Remplacant>? remplacants = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null
@@ -132,6 +145,13 @@ internal static class EditionsEvenement
 
         var exterieure = await OppositionExterieureAsync(geste, idInstance, ct);
         var entites = await EntitesInstanceAsync(geste, idInstance, ct);
+        // Les remplacants (RecupDestEditLot2, DestinatairesEditionsLot2.cs:1217-1227) : leur code retire, eux ajoutes.
+        foreach (var r in remplacants ?? [])
+        {
+            entites.RemoveAll(e => e.Code == r.Code);
+            entites.Add(new Destinataire(r.Code, r.Valeur, r.Designation,
+                                         r.IdAdresse is { } a && await BlocAdresseAsync(geste, a, ct) is { Length: > 0 } bloc ? bloc : null));
+        }
         var lotsActifs = await LotsActifsAsync(geste, ct);
         var colEdition = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         var compte = geste.Agent.CompteWindows.ToUpperInvariant();
@@ -456,6 +476,8 @@ internal static class EditionsEvenement
             List<Destinataire> trouves;
             if (type == "DI") trouves = [interne];
             else if (CodesParties.Contains(type)) trouves = entites.Where(e => e.Code == $"PART_{type}").ToList();
+            // Un remplacant (seul code brut de la liste) : cherche tel quel, comme RIG v2 (:207-211).
+            else if (entites.Any(e => e.Code == type)) trouves = entites.Where(e => e.Code == type).ToList();
             else { ignores.Add(entree.Trim()); continue; }
             void Ajouter(List<Destinataire> cible) { foreach (var t in trouves) if (!cible.Contains(t)) cible.Add(t); }
             foreach (var m in type == "DI" ? [mode] : mode.Split('-'))
