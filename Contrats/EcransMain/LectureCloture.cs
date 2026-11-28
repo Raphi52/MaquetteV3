@@ -2,6 +2,9 @@ namespace RigV3.Contrats.EcransMain;
 
 // « Clôture » (PROC_CLOT, web/src/ecrans/EcranCloture.tsx), écran fait main lu dans la base du greffe (plan « RIG v3 100 %
 // fonctionnel », lot 20, 27/11/2026 ; marche du lot 17). Le lecteur : Serveur/Socle/EcransMain/LectureCloture.cs.
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : l'écart mesuré est l'en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync
+// (une même audience pour toutes les PC, huissier de la grille refusé, pas de récapitulatif) ; retouches d'un même ajout (grille par
+// liquidateur, huissier de la PC et du répertoire, huissier de la convocation relu).
 
 /// <summary>L'adresse de la lecture : POST <see cref="RechercheCloture"/>, rend <see cref="AffairesClotureLues"/>.</summary>
 public static class RoutesCloture
@@ -23,10 +26,14 @@ public static class RoutesCloture
     /// POST un geste (<c>GesteEcran</c>, Type = Creer, Ids = les PC cochées) : le mode « Enrôlement sur saisine d'office » de RIG v2
     /// (eModeCloture.ENROLEMENT_SUR_SAISINE_OFFICE, le mode que RIG v2 présélectionne depuis l'alerte : OPE_EXAMEN_CLOT.cs:57-59 ;
     /// traitements OPE_SELECT_PC.cs:1776-1899) -- par PC, une instance de clôture numérotée, sa demande « Enrôl sur SO », son appel à
-    /// l'audience choisie pour le liquidateur, l'évènement de convocation et ses éditions, le 4CLO de la PC survenu. Valeurs : l'audience
-    /// (<see cref="ChampDateAudience"/>, <see cref="ChampHeureAudience"/>), <see cref="ChampClassement"/>, <see cref="ChampHeureAppel"/>,
-    /// <see cref="ChampFacturer"/>. Rend un <c>ResultatGeste</c> dont Ids = les instances créées (422 : le refus de RIG v2). Écriture :
-    /// Serveur/Socle/EcransMain/EcritureCloture.cs (lot 11 du plan du parcours complet, refus du chef du 28/11/2026).
+    /// l'audience de la ligne de SON liquidateur, l'évènement de convocation et ses éditions (l'huissier de la PC, ou celui de la ligne
+    /// s'il manque, en destinataire « HUI »), le 4CLO de la PC survenu ; puis le récapitulatif des enrôlements (CLOT_RECAP) dans la file.
+    /// Valeurs : la GRILLE D'ENRÔLEMENT de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409), une ligne par liquidateur -- la clé
+    /// <c>GesteEcran.Cle(liquidateur, champ)</c>, le liquidateur tel que la grille « Sélection PC » le nomme
+    /// (<see cref="AffaireClotureLue.Liquidateurs"/>), et ses champs <see cref="ChampDateAudience"/>, <see cref="ChampHeureAudience"/>,
+    /// <see cref="ChampClassement"/>, <see cref="ChampHeureAppel"/>, <see cref="ChampHuissier"/> ; et <see cref="ChampFacturer"/>, seul.
+    /// Rend un <c>ResultatGeste</c> dont Ids = les instances créées (422 : le refus de RIG v2). Écriture :
+    /// Serveur/Socle/EcransMain/EcritureCloture.cs (lots 11 et 22 du plan du parcours complet).
     /// </summary>
     public const string EnrolementSo = "/ecrans-main/{greffe}/cloture/enrolement-so";
 
@@ -38,6 +45,11 @@ public static class RoutesCloture
     /// colTypeClassement, colHeureAppel : OPE_SELECT_PC.cs:345-397).</summary>
     public const string ChampDateAudience = "Date d'audience", ChampHeureAudience = "Heure d'audience", ChampClassement = "Type de classement",
                         ChampHeureAppel = "Heure d'appel";
+
+    /// <summary>Le champ « Huissier si vide dans la liste du haut » de la ligne du liquidateur (colHuissier, OPE_SELECT_PC.cs:399-407 ;
+    /// le nom que donne le message de RIG v2, :1717) : l'identifiant d'un huissier du répertoire (<see cref="HuissierRepertorie"/>), pris
+    /// pour les PC du liquidateur qui n'en ont pas (:1926-1934).</summary>
+    public const string ChampHuissier = "Huissier si vide dans la liste du haut";
 }
 
 /// <summary>
@@ -51,24 +63,31 @@ public sealed record RechercheCloture(DateOnly? Du, DateOnly? Au);
 /// Une procédure collective à examiner pour la clôture (grille « Sélection PC » de RIG v2) : son numéro, le nom de l'affaire,
 /// le dossier RCS, la limite de l'examen (l'évènement 4CLO futur), « au forfait » (PRCLL_FORFAIT_FACTURE : jamais facturée)
 /// et ses liquidateurs en mission ; <paramref name="DernierCourrier"/>, la date du dernier évènement du courrier aux débiteurs
-/// (réglage CLOT_EVE_PRO_INCITR : la colonne « Dernier courrier envoyé » de RIG v2, OPE_SELECT_PC.cs:678-682), null sans courrier.
+/// (réglage CLOT_EVE_PRO_INCITR : la colonne « Dernier courrier envoyé » de RIG v2, OPE_SELECT_PC.cs:678-682), null sans courrier ;
+/// <paramref name="Huissier"/>, le premier huissier de la PC (colHuissier, :641-664 : INTERVENANT_PC « HUI »), vide sans huissier.
 /// </summary>
 public sealed record AffaireClotureLue(int Id, string NumPc, string NomAffaire, string Dossier, DateTime? LimiteExamen,
-                                       bool AuForfait, string Liquidateurs, DateTime? DernierCourrier = null);
+                                       bool AuForfait, string Liquidateurs, DateTime? DernierCourrier = null, string Huissier = "");
 
-/// <summary>Les procédures trouvées (au plus le plafond), par numéro de PC, et leur total.</summary>
-public sealed record AffairesClotureLues(AffaireClotureLue[] Lignes, int Total);
+/// <summary>Les procédures trouvées (au plus le plafond), par numéro de PC, et leur total ; <paramref name="Huissiers"/>, la liste du
+/// champ « Huissier si vide dans la liste du haut » de la grille d'enrôlement.</summary>
+public sealed record AffairesClotureLues(AffaireClotureLue[] Lignes, int Total, HuissierRepertorie[]? Huissiers = null);
+
+/// <summary>Un huissier du répertoire du greffe (INTERVENANT_PC_REPER de profession « HUI » : la liste de colHuissier,
+/// OPE_SELECT_PC.cs:407) : son identifiant et son nom de destinataire (IntervenantPCReper.NomDestinataire, IntervenantPCReper.cs:48-62).</summary>
+public sealed record HuissierRepertorie(int Id, string Nom);
 
 /// <summary>
 /// Une instance de clôture enrôlée (étape « Résultats » de RIG v2, OPE_RESULTATS.cs:267-299) : son n° de rôle et de répertoire, la PC,
 /// le premier demandeur et le premier défendeur (« [n] » devant s'il y en a plusieurs, :278), l'acte de saisine (son libellé), la date
 /// d'enrôlement, l'audience de son premier appel (date, heure, chambre) et son type de classement et heure d'appel ; la date du dernier
-/// évènement de convocation de l'instance (<paramref name="Convocation"/>, son code) ; la date à laquelle le 4CLO de la PC est survenu.
+/// évènement de convocation de l'instance (<paramref name="Convocation"/>, son code) ; la date à laquelle le 4CLO de la PC est survenu ;
+/// <paramref name="HuissierConvocation"/>, l'huissier à qui une édition de cette convocation est adressée (destinataire « HUI »), vide sinon.
 /// </summary>
 public sealed record EnrolementClotureLu(int IdInstance, string NumRole, string NumRepGeneral, int IdPc, string NumPc, string Demandeur,
                                          string Defendeur, string ActeSaisine, DateTime? Enrolement, DateTime? Audience, string HeureAudience,
                                          string Chambre, string TypeClassement, string HeureAppel, string Convocation, DateTime? DateConvocation,
-                                         DateTime? ExamenSurvenu);
+                                         DateTime? ExamenSurvenu, string HuissierConvocation = "");
 
 /// <summary>Les instances de clôture enrôlées (au plus le plafond), les plus récentes d'abord, et leur total.</summary>
 public sealed record EnrolementsClotureLus(EnrolementClotureLu[] Lignes, int Total);

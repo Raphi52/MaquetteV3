@@ -48,6 +48,14 @@
 //   - le second, « Courrier aux débiteurs » (mode 5, OPE_SELECT_PC.cs:1761-1775) ; « Dernier courrier envoyé » (ligne dépliée) se relit.
 // fix-ok: pas un correctif -- retouches d'un même ajout (bouton, annonce, relecture), mesuré au 28/11 : PROC_CLOT sans geste, puis refus du
 // chef du 28/11 (le courrier est secondaire) : le bloc et le bouton de l'enrôlement, l'onglet relu en base.
+//
+// LA GRILLE D'ENRÔLEMENT (lot 22 du plan, 28/11/2026) : comme RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409), sous la liste « Selection
+// PC », UNE LIGNE PAR LIQUIDATEUR des PC affichées (« Nombre d'affaires » n/m, Liquidateurs, Date d'audience, Heure de début, Type de
+// classement, Heure d'appel, « Huissier utilisé si vide ci-dessus » : les huissiers du répertoire) ; chaque PC est appelée à l'audience de
+// la ligne de SON liquidateur, et une PC sans huissier prend celui de sa ligne. Le serveur refuse comme RIG v2 (:1689-1726). L'onglet
+// « Enrolement / requete » relit aussi l'huissier de la convocation.
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f : écart mesuré, une seule audience pour toutes les PC et aucun huissier à choisir
+// (en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync) ; retouches d'un même ajout (grille, envoi, relecture).
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -111,6 +119,48 @@ interface LigneEnrol {
   convocation: string
   dateConvocation: string
   examenSurvenu: string
+  /** L'huissier à qui une édition de la convocation est adressée (destinataire « HUI ») ; vide ou absent sinon. */
+  huissierConvocation?: string
+}
+
+/** Un huissier du répertoire du greffe (Contrats/EcransMain/LectureCloture.cs, HuissierRepertorie). */
+interface HuissierRepertorie {
+  id: number
+  nom: string
+}
+
+/** Ce que l'agent saisit sur la ligne d'un liquidateur de la grille d'enrôlement (OPE_SELECT_PC.cs:345-407). */
+interface ChampsGrille {
+  dateAudience: string
+  heureAudience: string
+  classement: string
+  heureAppel: string
+  /** L'identifiant d'un huissier du répertoire, en texte ; vide : aucun. */
+  huissier: string
+}
+
+const GrilleVide: ChampsGrille = { dateAudience: '', heureAudience: '', classement: '', heureAppel: '', huissier: '' }
+
+/** Ligne de la grille d'enrôlement (ultDGVEnrolement) : un liquidateur, ses PC affichées sur ses PC de la liste, et celles sans huissier. */
+interface LigneGrilleEnrolement {
+  liquidateur: string
+  affichees: number
+  total: number
+  sansHuissier: number
+}
+
+/** Les liquidateurs d'une PC, tels que la grille les nomme (« A/B » s'il y en a plusieurs) ; aucun pour « Pas de liquidateur… ». */
+const liquidateursDe = (l: LigneClot): string[] =>
+  l.liquidateurs.startsWith('Pas de liquidateur') ? [] : l.liquidateurs.split('/').map((n) => n.trim()).filter((n) => n !== '')
+
+/** La grille d'enrôlement de RIG v2 (LoadDGVEnrolement, OPE_SELECT_PC.cs:760-858) : une ligne par liquidateur des PC affichées, par nom ;
+ *  « Nombre d'affaires » = ses PC affichées / ses PC de la liste. */
+function grilleEnrolement(affichees: LigneClot[], toutes: LigneClot[]): LigneGrilleEnrolement[] {
+  return distinctsTries(affichees.flatMap(liquidateursDe)).map((liquidateur) => {
+    const siennes = affichees.filter((l) => liquidateursDe(l).includes(liquidateur))
+    return { liquidateur, affichees: siennes.length, total: toutes.filter((l) => liquidateursDe(l).includes(liquidateur)).length,
+             sansHuissier: siennes.filter((l) => l.huissier === '').length }
+  })
 }
 
 /** Les instances de clôture enrôlées (Pont/EcranClotureBase.cs, VueEnrolementsCloture). */
@@ -130,6 +180,8 @@ export interface VueCloture {
   total: number
   /** aaaa-mm-jj : la date qui dit si une limite d'examen est depassee. */
   aujourdhui: string
+  /** Les huissiers du répertoire (la liste du champ « Huissier » de la grille d'enrôlement) ; absent ou vide sans serveur. */
+  huissiers?: HuissierRepertorie[]
 }
 
 const Classements = ['Insuffisance d\'actif', 'Extinction du passif', 'Conversion en liquidation', 'Report']
@@ -234,12 +286,12 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [relecture, setRelecture] = useState(0)
   const [envoi, setEnvoi] = useState(false)
-  // La ligne du liquidateur de la grille d'enrôlement de RIG v2 (OPE_SELECT_PC.cs:345-397) : l'audience par sa date et son heure,
-  // le type de classement (vide : CLOT_SO_TYPECLA), l'heure d'appel.
-  const [dateAudience, setDateAudience] = useState('')
-  const [heureAudience, setHeureAudience] = useState('')
-  const [classementEnrol, setClassementEnrol] = useState('')
-  const [heureAppel, setHeureAppel] = useState('')
+  // Les lignes de la grille d'enrôlement de RIG v2 (OPE_SELECT_PC.cs:345-407), par liquidateur : l'audience par sa date et son heure,
+  // le type de classement (vide : CLOT_SO_TYPECLA), l'heure d'appel, l'huissier pris pour ses PC sans huissier.
+  const [grille, setGrille] = useState<Record<string, ChampsGrille>>({})
+  const champsDe = (liquidateur: string): ChampsGrille => grille[liquidateur] ?? GrilleVide
+  const changerChamp = (liquidateur: string, champ: keyof ChampsGrille, valeur: string) =>
+    setGrille((avant) => ({ ...avant, [liquidateur]: { ...(avant[liquidateur] ?? GrilleVide), [champ]: valeur } }))
   // Les instances de clôture enrôlées, lues quand l'onglet « Enrolement / requete » s'ouvre en base.
   const [enrolements, setEnrolements] = useState<VueEnrolements | null>(null)
 
@@ -270,14 +322,15 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const enRetard = enRetardLe(aujourdhui)
   const criteres: CriteresCloture = { critAffaire, critChambre, critDu, critAu, critAFacturer, critExamenDepasse, critTypes }
 
-  /** « Enrôler sur saisine d'office » (mode de clôture 1 de RIG v2) des PC affichées, à l'audience choisie : écrit par le serveur ;
-   *  fait, les procédures sont relues (une PC enrôlée quitte la sélection) et l'onglet « Enrolement / requete » montre les instances. */
+  /** « Enrôler sur saisine d'office » (mode de clôture 1 de RIG v2) des PC affichées, selon la grille d'enrôlement (une ligne par
+   *  liquidateur) : écrit par le serveur ; fait, les procédures sont relues (une PC enrôlée quitte la sélection) et l'onglet
+   *  « Enrolement / requete » montre les instances. */
   async function enroler() {
     setEnvoi(true)
     try {
       const ids = trouvees.map((l) => l.id).filter((id): id is number => typeof id === 'number')
-      const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurSaisineOffice', ids, dateAudience, heureAudience, classementEnrol,
-                                               heureAppel, false)
+      const lignesGrille = lignesEnrolement.map((g) => ({ liquidateur: g.liquidateur, ...champsDe(g.liquidateur) }))
+      const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurSaisineOffice', ids, lignesGrille, false)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) { setRelecture((n) => n + 1); setEtapeSelection(false) }
     } catch {
@@ -324,6 +377,9 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   }
 
   const trouvees = filtrer(criteres, aujourdhui, lignes, enBase)
+  // La grille d'enrôlement des PC affichées (en base seulement : le geste est écrit par le serveur).
+  const lignesEnrolement = enBase ? grilleEnrolement(trouvees, lignes) : []
+  const huissiers = vue?.huissiers ?? []
 
   const { vues, active: vueActive, enregistrer: enregistrerVue } = useVuesDeSession('Cloture', VuesPrereglees, criteres, memesCriteres)
 
@@ -390,40 +446,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           </button>
         </div>
 
-        {enBase && (
-          <div className="rig-criteres__bloc">
-            <div className="rig-kicker">Enrolement sur saisine d'office</div>
-            <div className="rig-criteres__paire">
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Date d'audience</span>
-                <input className="rig-saisie-champ__saisie" type="date" value={dateAudience} onChange={(e) => setDateAudience(e.target.value)} />
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Heure d'audience</span>
-                <input className="rig-saisie-champ__saisie" value={heureAudience} placeholder="09:30" maxLength={5}
-                       onChange={(e) => setHeureAudience(e.target.value)} />
-              </label>
-            </div>
-            <div className="rig-criteres__paire">
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Type de classement</span>
-                <input className="rig-saisie-champ__saisie" value={classementEnrol} placeholder="par défaut" maxLength={5}
-                       onChange={(e) => setClassementEnrol(e.target.value)} />
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Heure d'appel</span>
-                <input className="rig-saisie-champ__saisie" value={heureAppel} placeholder="09:45" maxLength={5}
-                       onChange={(e) => setHeureAppel(e.target.value)} />
-              </label>
-            </div>
-          </div>
-        )}
-
         <div className="rig-criteres__actions">
           <button className="rig-bouton" onClick={effacer}>Effacer</button>
           {enBase && (
             <button className="rig-bouton rig-bouton--fort" disabled={envoi || trouvees.length === 0}
-                    title="Mode de clôture « Enrôlement sur saisine d'office » de RIG v2 : une instance de clôture par PC affichée, appelée à l'audience choisie, sa convocation, l'examen de clôture survenu"
+                    title="Mode de clôture « Enrôlement sur saisine d'office » de RIG v2 : une instance de clôture par PC affichée, appelée à l'audience de la ligne de son liquidateur (grille d'enrôlement), sa convocation, l'examen de clôture survenu, le récapitulatif"
                     onClick={() => void enroler()}>Enrôler sur saisine d'office</button>
           )}
           {enBase && (
@@ -542,7 +569,10 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                                                           e.heureAppel && `appel a ${e.heureAppel}`].filter(Boolean).join(' · ')}>
                     {dateCourte(e.audience)} {e.heureAudience}
                   </td>
-                  <td className="rig-table__mono">{e.convocation} {dateCourte(e.dateConvocation)}</td>
+                  <td className="rig-table__mono" title={e.huissierConvocation ? `convocation adressee a l'huissier ${e.huissierConvocation}` : undefined}>
+                    {e.convocation} {dateCourte(e.dateConvocation)}
+                    {e.huissierConvocation ? <div className="rig-lm-identite__objet">huissier {e.huissierConvocation}</div> : null}
+                  </td>
                   <td>{e.examenSurvenu !== '' && <PointEtat teinte="vert">{dateCourte(e.examenSurvenu)}</PointEtat>}</td>
                 </tr>
               ))}
@@ -632,6 +662,70 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
             <span>A facturer <b>{aFacturer}</b></span>
             <span>Limite depassee <b>{depassees}</b></span>
           </PiedListe>
+        )}
+
+        {etapeSelection && lignesEnrolement.length > 0 && (
+          // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.
+          <section aria-label="Grille d'enrolement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
+            <div className="rig-kicker">Enrolement sur saisine d'office : une ligne par liquidateur</div>
+            <table className="rig-table">
+              <thead>
+                <tr>
+                  <th>Nombre d'affaires</th>
+                  <th>Liquidateurs</th>
+                  <th>Date d'audience</th>
+                  <th>Heure de début</th>
+                  <th>Type de classement</th>
+                  <th>Heure d'appel</th>
+                  <th>Huissier utilisé si vide ci-dessus</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lignesEnrolement.map((g) => {
+                  const c = champsDe(g.liquidateur)
+                  return (
+                    <tr key={g.liquidateur}>
+                      <td className="rig-table__mono">{g.affichees}/{g.total}</td>
+                      <td title={g.liquidateur}>{g.liquidateur}</td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" type="date" aria-label={`Date d'audience — ${g.liquidateur}`} value={c.dateAudience}
+                               onChange={(e) => changerChamp(g.liquidateur, 'dateAudience', e.target.value)} />
+                      </td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" aria-label={`Heure de début — ${g.liquidateur}`} value={c.heureAudience}
+                               placeholder="09:30" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAudience', e.target.value)} />
+                      </td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" aria-label={`Type de classement — ${g.liquidateur}`} value={c.classement}
+                               placeholder="par défaut" maxLength={5} size={8} onChange={(e) => changerChamp(g.liquidateur, 'classement', e.target.value)} />
+                      </td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" aria-label={`Heure d'appel — ${g.liquidateur}`} value={c.heureAppel}
+                               placeholder="09:45" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAppel', e.target.value)} />
+                      </td>
+                      <td>
+                        {/* Le choix et, dessous, les PC du liquidateur sans huissier : une liste à toute la largeur cachait la note (capture
+                            00-ouverture du lot 22, « … »). */}
+                        <select className="rig-saisie-champ__saisie" style={{ width: 'auto', maxWidth: '100%' }}
+                                aria-label={`Huissier utilisé si vide ci-dessus — ${g.liquidateur}`} value={c.huissier}
+                                onChange={(e) => changerChamp(g.liquidateur, 'huissier', e.target.value)}>
+                          <option value="">(aucun)</option>
+                          {huissiers.map((h) => <option key={h.id} value={String(h.id)}>{h.nom}</option>)}
+                        </select>
+                        {g.sansHuissier > 0 && (
+                          <div>
+                            <PointEtat teinte={c.huissier === '' ? 'orange' : 'vert'}>
+                              {g.sansHuissier}{g.sansHuissier > 1 ? ' affaires sans huissier' : ' affaire sans huissier'}
+                            </PointEtat>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </section>
         )}
       </ListeModerne>
     </div>

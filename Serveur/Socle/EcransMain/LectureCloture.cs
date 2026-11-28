@@ -1,5 +1,8 @@
 // fix-ok: pas un correctif -- lot 11 du plan-f4fb097f (28/11/2026) : la grille lit « Dernier courrier envoyé » (le geste du courrier
 // aux débiteurs, EcritureCloture.cs, l'écrit) et partage son filtre AExaminer avec ce geste ; trois retouches d'un même ajout.
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : l'écart mesuré est l'en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync
+// (huissier de la grille refusé) : la grille lit l'huissier de chaque PC et le répertoire des huissiers, l'onglet relit l'huissier de la
+// convocation ; retouches d'un même ajout.
 using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
@@ -31,9 +34,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - « Dernier courrier envoyé » (:678-682) : la plus grande date des évènements de la PC au code du mode de clôture
 ///     (ParamCLOT_CodeEvePro, PROC_CLOT.cs:208-247) -- celui du courrier aux débiteurs (CLOT_EVE_PRO_INCITR, :232), le seul mode que
 ///     l'écran V3 joue (EcritureCloture.cs, lot 11 du plan du parcours complet, 28/11/2026).
-/// NON LU : chambre, date et heure d'audience, type de classement, huissier -- ce sont les choix de l'agent dans la grille
-/// d'enrôlement (OPE_SELECT_PC.cs:827, RechercheAudienceCabinet :1398), pas des données de la base ; les
-/// dirigeants (ListeDirigeantsPC) ; l'étape « Enrôlement / requête » (OPE_ENROLEMENT_REQUETE, mode 2-3).
+///   - « Huissier » (:641-664) : le PREMIER huissier de la PC (INTERVENANT_PC « HUI », son nom de destinataire,
+///     IntervenantPC.NomDestinataire) ; et la liste du champ « Huissier si vide dans la liste du haut » de la grille d'enrôlement
+///     (:399-407) : les huissiers du répertoire (INTERVENANT_PC_REPER de profession « HUI »), lot 22 du plan du parcours complet.
+///     Une base sans ces tables (un banc) n'a ni huissier ni liste.
+/// NON LU : chambre, date et heure d'audience, type de classement -- ce sont les choix de l'agent dans la grille d'enrôlement
+/// (OPE_SELECT_PC.cs:827, RechercheAudienceCabinet :1398), pas des données de la base ; les dirigeants (ListeDirigeantsPC) ;
+/// l'étape « Enrôlement / requête » (OPE_ENROLEMENT_REQUETE, mode 2-3).
 /// </summary>
 public static class LectureCloture
 {
@@ -63,12 +70,14 @@ public static class LectureCloture
         """;
 
     // « Dernier courrier envoyé » (:678-682) : la plus grande date des évènements de la PC au code du courrier aux débiteurs
-    // (@courrier, réglage CLOT_EVE_PRO_INCITR : le seul mode de clôture que l'écran V3 joue, EcritureCloture.cs).
-    private static readonly string Requete = $"""
+    // (@courrier, réglage CLOT_EVE_PRO_INCITR : le seul mode de clôture que l'écran V3 joue, EcritureCloture.cs). « Huissier » :
+    // l'expression du premier huissier de la PC (HuissierPc).
+    private static string Requete(string huissier) => $"""
         SELECT TOP (@plafond) p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_FORFAIT_FACTURE, d.NumeroGestion,
                lim.Limite, {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateurs, COUNT(*) OVER () AS Total,
                (SELECT MAX(c.EVNPR_DATE) FROM v2.EVENEMENT_PROCEDURE AS c
-                WHERE c.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND c.EVNPR_CODE_EVE_PRO = @courrier) AS DernierCourrier
+                WHERE c.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND c.EVNPR_CODE_EVE_PRO = @courrier) AS DernierCourrier,
+               {huissier} AS Huissier
         FROM v2.PROCEDURE_COLLECTIVE AS p
         CROSS APPLY (SELECT TOP (1) {Limite} AS Limite FROM v2.EVENEMENT_PROCEDURE AS e
                      WHERE {Evenement4Clo} ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS lim
@@ -93,22 +102,87 @@ public static class LectureCloture
         object Jour(DateOnly? d) => d is { } v ? v.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
         var lignes = new List<AffaireClotureLue>();
         var total = 0;
-        await using var r = await LectureV2.LireAsync(baseGreffe, Requete, ct,
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "v2.CIVILITE");
+        await using (var r = await LectureV2.LireAsync(baseGreffe, Requete(HuissierPc(colonnes, "p")), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
             new SqlParameter("@au", SqlDbType.DateTime) { Value = Jour(recherche.Au) },
             await Code("@code1", CodeAffaireSo), await Code("@code2", CodeAffaire), await Code("@code3", CodeAffaireAv2006),
-            await Code("@courrier", CodeCourrier));
-        while (await r.ReadAsync(ct))
-        {
-            total = Convert.ToInt32(r["Total"], CultureInfo.InvariantCulture);
-            lignes.Add(new AffaireClotureLue(Convert.ToInt32(r["PRCLL_ID_PRCLL"], CultureInfo.InvariantCulture),
-                FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(),
-                FormeLigne.Texte(r, "NumeroGestion").Trim(), FormeLigne.DateDe(r, "Limite"), r["PRCLL_FORFAIT_FACTURE"] is true,
-                FormeLigne.Texte(r, "Liquidateurs").Trim(), FormeLigne.DateDe(r, "DernierCourrier")));
-        }
-        return new AffairesClotureLues([.. lignes], total);
+            await Code("@courrier", CodeCourrier)))
+            while (await r.ReadAsync(ct))
+            {
+                total = Convert.ToInt32(r["Total"], CultureInfo.InvariantCulture);
+                lignes.Add(new AffaireClotureLue(Convert.ToInt32(r["PRCLL_ID_PRCLL"], CultureInfo.InvariantCulture),
+                    FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(),
+                    FormeLigne.Texte(r, "NumeroGestion").Trim(), FormeLigne.DateDe(r, "Limite"), r["PRCLL_FORFAIT_FACTURE"] is true,
+                    FormeLigne.Texte(r, "Liquidateurs").Trim(), FormeLigne.DateDe(r, "DernierCourrier"), FormeLigne.Texte(r, "Huissier").Trim()));
+            }
+        var huissiers = new List<HuissierRepertorie>();
+        if (RepertoireLisible(colonnes))
+            await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
+                SELECT h.INTRPR_ID_INTRPR,
+                       {NomDestinataire(colonnes, "h.INTRPR_CIVILITE", "h.INTRPR_NOM", Colonne(colonnes, "v2.INTERVENANT_PC_REPER", "h", "INTRPR_COMPLEMENT_NOM"))} AS Nom
+                FROM v2.INTERVENANT_PC_REPER AS h WHERE h.INTRPR_QUALIF_PROFESSION = 'HUI' ORDER BY Nom, h.INTRPR_ID_INTRPR
+                """, ct))
+                while (await r.ReadAsync(ct))
+                    huissiers.Add(new HuissierRepertorie(Convert.ToInt32(r["INTRPR_ID_INTRPR"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Nom")));
+        return new AffairesClotureLues([.. lignes], total, [.. huissiers]);
     }
+
+    // ================================================================ LES HUISSIERS (grille d'enrôlement, lot 22)
+
+    /// <summary>Les colonnes (« table.colonne ») des <paramref name="tables"/> dans la base du greffe : une base de banc n'en porte qu'une
+    /// partie, une base de greffe toutes (RIG_DEV).</summary>
+    internal static async Task<HashSet<string>> ColonnesAsync(SqlConnection baseGreffe, CancellationToken ct, params string[] tables)
+    {
+        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var table in tables)
+        {
+            await using var r = await LectureV2.LireAsync(baseGreffe, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", ct,
+                new SqlParameter("@t", table));
+            while (await r.ReadAsync(ct)) colonnes.Add($"{table}.{r.GetString(0)}");
+        }
+        return colonnes;
+    }
+
+    /// <summary>La colonne <paramref name="colonne"/> de l'alias <paramref name="alias"/> si <paramref name="table"/> la porte, NULL sinon.</summary>
+    internal static string Colonne(HashSet<string> colonnes, string table, string alias, string colonne)
+        => colonnes.Contains($"{table}.{colonne}") ? $"{alias}.{colonne}" : "CAST(NULL AS varchar(1))";
+
+    /// <summary>Le répertoire des huissiers se lit : INTERVENANT_PC_REPER porte son identifiant, sa civilité, son nom et sa profession.</summary>
+    internal static bool RepertoireLisible(HashSet<string> colonnes)
+        => new[] { "INTRPR_ID_INTRPR", "INTRPR_CIVILITE", "INTRPR_NOM", "INTRPR_QUALIF_PROFESSION" }.All(c => colonnes.Contains($"v2.INTERVENANT_PC_REPER.{c}"));
+
+    /// <summary>
+    /// NomDestinataire d'un intervenant (IntervenantPC.cs:28-45, IntervenantPCReper.cs:48-62) : PM et ND, le nom et son complément ; sinon
+    /// l'abrégé d'édition de la civilité (v2.CIVILITE, à défaut la civilité elle-même), le nom et son complément ; sans blancs autour.
+    /// </summary>
+    internal static string NomDestinataire(HashSet<string> colonnes, string civilite, string nom, string complement)
+    {
+        var abrege = colonnes.Contains("v2.CIVILITE.R_CIVILITE_ABREGE_EDIT") && colonnes.Contains("v2.CIVILITE.R_CIVILITE_VALEUR")
+            ? $"(SELECT TOP (1) c.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS c WHERE c.R_CIVILITE_VALEUR = {civilite})" : "CAST(NULL AS varchar(5))";
+        return $"""
+            LTRIM(RTRIM(CASE WHEN {civilite} IN ('PM', 'ND') THEN '' ELSE ISNULL({abrege}, ISNULL({civilite}, '')) + ' ' END
+                        + ISNULL({nom}, '') + ' ' + ISNULL({complement}, '')))
+            """;
+    }
+
+    /// <summary>Le premier huissier de la PC d'alias <paramref name="pc"/> (ProcColl.ListeIntervenantsPCFiltre("HUI").FirstOrDefault(),
+    /// OPE_SELECT_PC.cs:644) : son nom de destinataire ; vide sans huissier, ou si la base n'a pas INTERVENANT_PC.</summary>
+    internal static string HuissierPc(HashSet<string> colonnes, string pc)
+    {
+        if (!new[] { "INTRP_ID_PRCLL", "INTRP_CIVILITE", "INTRP_NOM", "INTRP_FONCTION_PC" }.All(c => colonnes.Contains($"v2.INTERVENANT_PC.{c}")))
+            return "CAST('' AS varchar(1))";
+        return $"""
+            ISNULL((SELECT TOP (1) {NomDestinataire(colonnes, "h.INTRP_CIVILITE", "h.INTRP_NOM", Colonne(colonnes, "v2.INTERVENANT_PC", "h", "INTRP_COMPLEMENT_NOM"))}
+                    FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = {pc}.PRCLL_ID_PRCLL AND h.INTRP_FONCTION_PC = 'HUI'
+                    ORDER BY {OrdreHuissiers(colonnes)}), '')
+            """;
+    }
+
+    /// <summary>L'ordre des huissiers d'une PC (alias h) : leur numéro d'ordre s'il existe, puis leur identifiant.</summary>
+    internal static string OrdreHuissiers(HashSet<string> colonnes)
+        => colonnes.Contains("v2.INTERVENANT_PC.INTRP_NUM_ORDRE") ? "h.INTRP_NUM_ORDRE, h.INTRP_ID_INTRP" : "h.INTRP_ID_INTRP";
 
     // ================================================================ LES ENRÔLEMENTS (onglet « Enrôlement / requête »)
 
@@ -124,14 +198,14 @@ public static class LectureCloture
     /// (« [n] » devant s'il y en a plusieurs, :278), l'audience du premier appel (:284) ; et ce que l'enrôlement sur saisine d'office pose
     /// (EcritureCloture.EnrolerAsync) : le classement et l'heure de l'appel, la dernière convocation survenue de l'instance, le 4CLO survenu
     /// de la PC. La V2 ne liste à cette étape que les enrôlements sur requête ; la V3 y montre les trois codes, pour relire aussi ceux sur
-    /// saisine d'office.
+    /// saisine d'office. <paramref name="huissier"/> : l'huissier de la convocation (<see cref="HuissierConvocation"/>).
     /// </summary>
-    private static readonly string RequeteEnrolements = """
+    private static string RequeteEnrolements(string huissier) => $"""
         SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, i.INSTN_DATE_ENROLEMENT,
                ISNULL(ap.R_CODEACTEPR_LIBELLE_ECRAN, ISNULL(i.INSTN_CODE_ACTE_PROCE, '')) AS Acte, dem.Designation AS Demandeur,
                CASE WHEN def.Nombre > 1 THEN '[' + CONVERT(varchar(10), def.Nombre) + '] ' ELSE '' END + ISNULL(def.Designation, '') AS Defendeur,
                app.AUDNC_DATE, app.AUDNC_HEURE, app.AUDNC_CHAMBRE, app.APPAF_TYPE_CLASSEMENT, app.APPAF_HEURE_APPEL,
-               conv.EVNPR_CODE_EVE_PRO AS Convocation, conv.EVNPR_DATE AS DateConvocation,
+               conv.EVNPR_CODE_EVE_PRO AS Convocation, conv.EVNPR_DATE AS DateConvocation, {huissier} AS HuissierConvocation,
                (SELECT MAX(e.EVNPR_DATE) FROM v2.EVENEMENT_PROCEDURE AS e
                 WHERE e.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND e.EVNPR_CODE_EVE_PRO LIKE '4CLO%' AND e.EVNPR_SURVENU = 1) AS ExamenSurvenu,
                COUNT(*) OVER () AS Total
@@ -145,7 +219,7 @@ public static class LectureCloture
         OUTER APPLY (SELECT TOP (1) a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_CHAMBRE, aa.APPAF_TYPE_CLASSEMENT, aa.APPAF_HEURE_APPEL
                      FROM v2.APPEL_AFFAIRE AS aa LEFT JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
                      WHERE aa.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY aa.APPAF_NUM_ORDRE, aa.APPAF_ID_APPAF) AS app
-        OUTER APPLY (SELECT TOP (1) e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS e
+        OUTER APPLY (SELECT TOP (1) e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS e
                      WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1 AND e.EVNPR_CODE_EVE_PRO IN (@conv1, @conv2, @conv3)
                      ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS conv
         WHERE i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3)
@@ -162,7 +236,8 @@ public static class LectureCloture
         object Jour(DateOnly? d) => d is { } v ? v.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
         var lignes = new List<EnrolementClotureLu>();
         var total = 0;
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEnrolements, ct,
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.EVENEMENT_PROCEDURE", "v2.DEMANDE_EDITION");
+        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEnrolements(HuissierConvocation(colonnes)), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
             new SqlParameter("@au", SqlDbType.DateTime) { Value = Jour(recherche.Au) },
@@ -176,8 +251,21 @@ public static class LectureCloture
                 T("INSTN_NUM_REP_GENERAL"), Convert.ToInt32(r["PRCLL_ID_PRCLL"], CultureInfo.InvariantCulture), T("PRCLL_NUM_PC"), T("Demandeur"),
                 T("Defendeur"), T("Acte"), FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"), FormeLigne.DateDe(r, "AUDNC_DATE"), T("AUDNC_HEURE"),
                 T("AUDNC_CHAMBRE"), T("APPAF_TYPE_CLASSEMENT"), T("APPAF_HEURE_APPEL"), T("Convocation"), FormeLigne.DateDe(r, "DateConvocation"),
-                FormeLigne.DateDe(r, "ExamenSurvenu")));
+                FormeLigne.DateDe(r, "ExamenSurvenu"), T("HuissierConvocation")));
         }
         return new EnrolementsClotureLus([.. lignes], total);
     }
+
+    /// <summary>L'huissier de la convocation <c>conv</c> : le destinataire « HUI » de la première de ses éditions qui le vise (l'huissier
+    /// de la PC, ou celui choisi dans la grille d'enrôlement : EcritureCloture.EnrolerAsync, OPE_SELECT_PC.cs:1926-1962) ; vide sinon, ou
+    /// si la base ne porte pas ces colonnes.</summary>
+    private static string HuissierConvocation(HashSet<string> colonnes)
+        => new[] { "v2.EVENEMENT_PROCEDURE.EVNPR_NUMERO_SOURCE", "v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE",
+                   "v2.DEMANDE_EDITION.DMNED_CODE_ENTITE_DESTINATAIRE", "v2.DEMANDE_EDITION.DMNED_DESIGNATION_DESTINATAIRE" }.All(colonnes.Contains)
+            ? """
+              (SELECT TOP (1) de.DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION AS de
+               JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
+               WHERE ev.EVNPR_ID_EVNPR = conv.EVNPR_ID_EVNPR AND de.DMNED_CODE_ENTITE_DESTINATAIRE = 'HUI' ORDER BY de.DMNED_ID_DMNED)
+              """
+            : "CAST('' AS varchar(1))";
 }

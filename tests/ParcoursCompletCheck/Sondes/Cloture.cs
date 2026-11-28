@@ -6,32 +6,42 @@ namespace ParcoursCompletCheck;
 
 // fix-ok: mesuré au banc du 28/11/2026 14:58 -- « Invalid column name 'INTRP_NUM_ORDRE' / 'INTRP_CIVILITE' / 'INTRP_FONCTION_PC' » (erreur 207
 // du Jeu) : la v2.INTERVENANT_PC du banc vient de PROC_SUPP_ACTEUR_JUD.sql:34, sans ces colonnes ; le Jeu les ajoute.
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, l'en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync ;
+// la sonde joue désormais deux PC de deux liquidateurs, chacune son audience, l'une sans huissier (jeu, jumelle, relecture : un même ajout).
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, Pont/EcranCloture.cs + EcranClotureBase.cs). Lot 11 du plan « RIG v3 complet, mesuré par le banc du parcours
 /// complet » (28/11/2026), refaite après le refus du chef du 28/11 (« le courrier aux débiteurs est secondaire »).
 ///
 /// LE GESTE PRINCIPAL, l'« Enrôlement sur saisine d'office » (mode 1, celui que RIG v2 présélectionne depuis l'alerte : OPE_EXAMEN_CLOT.cs:
-/// 57-59 ; OPE_SELECT_PC.cs:1776-1899 ; écriture : Serveur/Socle/EcransMain/EcritureCloture.EnrolerAsync), joué par le pont sur la PC
-/// P4100102 de la grille :
-///   1. la JUMELLE refusée : le jour de l'audience à 23:59, sans audience -- RIG v2 ouvre alors la création d'audience, la V3 refuse ;
-///      rien au journal ;
-///   2. l'enrôlement à l'audience du jour + 14 à 09:30, appel à 09:45, classement par défaut (CLOT_SO_TYPECLA = PC) ;
-///   3. RELU PAR LE PONT (EcranCloture.EnrolementsAsync, l'onglet « Enrolement / requete ») : l'instance FCLIA7 de la PC, son n° de rôle
-///      JRPC et son répertoire JGAFF, le demandeur du réglage (« Saisine d'office ») et la PC défenderesse, l'acte QLI, son APPEL à
-///      l'audience (date, heure, classement PC, heure d'appel), la CONVOCATION ED_CLOTLJ survenue du jour, le 4CLO de la PC SURVENU du jour ;
-///      et la PC a quitté la grille « Sélection PC » (une instance de clôture l'en exclut, OPE_SELECT_PC.cs:522-523). Contrôle SQL : la
-///      demande EF validée et ses liens 2J, 2P, 2V (RIG_DEV, demande 7028286), ses deux éditions de convocation en file.
-/// Ce qui ferait échouer la sonde si le geste était faux : le 4CLO de la PC laissé futur (ExamenSurvenu vide), l'appel absent ou à une
-/// autre audience, la jumelle écrite.
+/// 57-59 ; OPE_SELECT_PC.cs:1776-1899 ; écriture : Serveur/Socle/EcransMain/EcritureCloture.EnrolerAsync), joué par le pont sur DEUX PC de
+/// la grille, de DEUX liquidateurs (lot 22, la grille d'enrôlement de RIG v2 : une ligne par liquidateur, OPE_SELECT_PC.cs:311-409, :1841) --
+/// P4100102 (« Maitre SONDE Liquidateur », son propre huissier hors répertoire) et P5200101 (« Maitre SECOND Liquidateur », SANS huissier) :
+///   1. la JUMELLE sans audience refusée : le jour de l'audience à 23:59 -- RIG v2 ouvre alors la création d'audience, la V3 refuse ;
+///   2. la JUMELLE sans huissier refusée : la ligne du second liquidateur sans « Huissier si vide dans la liste du haut » alors que sa PC n'en
+///      a pas (« Verif Huissier », :1711-1726) ; rien au journal pour l'une ni l'autre ;
+///   3. l'enrôlement des deux : la première à l'audience du jour + 14 à 09:30 (appel 09:45), la seconde à celle du jour + 21 à 14:00 (appel
+///      14:15) avec l'huissier du répertoire 5200181 choisi sur sa ligne ; classement par défaut (CLOT_SO_TYPECLA = PC) ;
+///   4. RELU PAR LE PONT (EcranCloture.EnrolementsAsync, l'onglet « Enrolement / requete ») : pour chaque PC, l'instance FCLIA7, son n° de
+///      rôle JRPC et son répertoire JGAFF, le demandeur du réglage (« Saisine d'office ») et la PC défenderesse, l'acte QLI, son APPEL à SA
+///      propre audience (date, heure, classement PC, heure d'appel), la CONVOCATION ED_CLOTLJ survenue du jour et l'huissier à qui elle est
+///      adressée (« SONDE HUISSIER », celui de la PC ; « SCP SONDE CHOISIE », celui choisi pour la PC qui n'en a pas : :1926-1962), le 4CLO
+///      de la PC SURVENU du jour ; et les PC ont quitté la grille « Sélection PC » (OPE_SELECT_PC.cs:522-523). Contrôle SQL : les demandes EF
+///      validées et leurs liens 2J, 2P, 2V (RIG_DEV, demande 7028286), deux éditions de convocation en file par instance, celle « Convoc.
+///      clôture par huissier » de la seconde adressée (HUI) à l'huissier choisi, et UN récapitulatif CLOT_RECAP de plus dans la file, sur une
+///      demande CLOT validée (RecapitulatifSaisine, :2323-2349).
+/// Ce qui ferait échouer la sonde si le geste était faux : les deux PC à la même audience, la convocation de la seconde sans huissier ou à
+/// un autre, le récapitulatif absent, le 4CLO de la PC laissé futur, une jumelle écrite.
 ///
 /// LE SECOND, le « Courrier aux débiteurs » (mode 5, OPE_SELECT_PC.cs:1761-1775), sur la PC P4100101 : relu par la colonne « Dernier
 /// courrier envoyé » et son courrier dans la file des éditions.
 ///
-/// LE JEU (identifiants 41001xx, lot 11), comme RIG_DEV (lu le 28/11/2026) : les réglages CLOT_* et DEMANDEUR_SO_* (mode « Huissier »,
-/// convocation ED_CLOTLJ), le code affaire FCLIA7 (JRPC, type 08, répertoire, nature 4HE, acte QLI), les éditions de ED_CLOTLJ pour le
-/// document interne (01CLOTLJ, CONV_HUIS_CLOT : CEP_EDITION 6 et 870) ; un liquidateur et un huissier sur chaque PC ; les tables et
-/// colonnes que la lecture et les gestes touchent, aux types de RIG_DEV.
+/// LE JEU (identifiants 41001xx, lot 11 ; 52001xx, lot 22), comme RIG_DEV (lu le 28/11/2026) : les réglages CLOT_* et DEMANDEUR_SO_* (mode
+/// « Huissier », convocation ED_CLOTLJ), le code affaire FCLIA7 (JRPC, type 08, répertoire, nature 4HE, acte QLI), les éditions de
+/// ED_CLOTLJ (01CLOTLJ pour le document interne, CEP_EDITION 6 ; CONV_HUIS_CLOT, CEP_EDITION 870, que RIG_DEV garde au document interne et
+/// que le jeu ADRESSE À L'HUISSIER, « HUI », pour que le choix de l'huissier se voie -- écart dit dans le jeu), le paramètre CLOT_RECAP ;
+/// deux liquidateurs, un huissier sur les PC du premier, aucun sur celles du second, deux huissiers au répertoire ; deux audiences ; les
+/// tables et colonnes que la lecture et les gestes touchent, aux types de RIG_DEV.
 /// </summary>
 public sealed class SondeCloture : ISondeEcran
 {
@@ -41,20 +51,27 @@ public sealed class SondeCloture : ISondeEcran
     private const string NumPcSo = "P4100102";
     private const int PcCapture = 4100103;
     private const string NumPcCapture = "P4100103";
+    // Lot 22 (identifiants 52001xx) : la PC du second liquidateur, sans huissier ; sa jumelle laissée à l'écran ; l'huissier du répertoire choisi.
+    private const int PcSecond = 5200101;
+    private const string NumPcSecond = "P5200101";
+    private const int PcCaptureSecond = 5200102;
+    private const string NumPcCaptureSecond = "P5200102";
+    private const int HuissierChoisi = 5200181;
 
     /// <summary>
     /// PREUVE EN IMAGE (lot 11, 28/11/2026) : avec RIGV3_SONDE_CLOTURE_PAUSE = un chemin de fichier, la sonde, son Jeu joué et avant son
     /// geste, y écrit le greffe et la base du banc puis ATTEND que le fichier disparaisse (45 min au plus) -- comme le mode RIGV3_BANC_GARDER
     /// d'EcransGeneresBaseCheck. Un serveur lancé à part sur la base commune du banc (le fichier rigv3-parcours-*.txt du banc la nomme) sert
-    /// alors à l'application la PC P4100103, à enrôler à l'écran ; la sonde reprend ensuite sur P4100102. Sans la variable : rien ne change.
+    /// alors à l'application les PC P4100103 (premier liquidateur, avec huissier) et P5200102 (second liquidateur, sans huissier : lot 22),
+    /// à enrôler à l'écran par la grille ; la sonde reprend ensuite sur P4100102 et P5200101. Sans la variable : rien ne change.
     /// </summary>
     public const string VariablePause = "RIGV3_SONDE_CLOTURE_PAUSE";
 
     private static async Task PauseCaptureAsync(ContexteSonde c)
     {
         if (Environment.GetEnvironmentVariable(VariablePause) is not { Length: > 0 } fichier) return;
-        await File.WriteAllTextAsync(fichier, $"greffe={c.Greffe}\nbase={await c.Valeur("SELECT DB_NAME()")}\npc={NumPcCapture}\n");
-        Console.WriteLine($"Sonde Clôture en pause pour une preuve à l'écran (PC {NumPcCapture}) : supprimer {fichier} pour reprendre.");
+        await File.WriteAllTextAsync(fichier, $"greffe={c.Greffe}\nbase={await c.Valeur("SELECT DB_NAME()")}\npc={NumPcCapture},{NumPcCaptureSecond}\n");
+        Console.WriteLine($"Sonde Clôture en pause pour une preuve à l'écran (PC {NumPcCapture} et {NumPcCaptureSecond}) : supprimer {fichier} pour reprendre.");
         var fin = DateTime.Now.AddMinutes(45);
         while (File.Exists(fichier) && DateTime.Now < fin) await Task.Delay(1000);
     }
@@ -170,6 +187,21 @@ public sealed class SondeCloture : ISondeEcran
         IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_NUM_ORDRE') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_NUM_ORDRE smallint NULL;
         IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_CIVILITE') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_CIVILITE varchar(7) NULL;
         IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_FONCTION_PC') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_FONCTION_PC varchar(5) NULL;
+        -- Lot 22 : l'huissier de la PC tel que la grille et la convocation le lisent, et le répertoire des huissiers (types de RIG_DEV).
+        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_COMPLEMENT_NOM varchar(35) NULL;
+        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_ID_INTRPR') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_ID_INTRPR int NULL;
+        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_NUMERO_SOURCE varchar(36) NULL;
+        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_ID_ADRBS') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_ID_ADRBS int NULL;
+        IF OBJECT_ID(N'v2.INTERVENANT_PC_REPER') IS NULL
+            CREATE TABLE v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR int NOT NULL PRIMARY KEY, INTRPR_CIVILITE varchar(7) NOT NULL, INTRPR_NOM varchar(35) NOT NULL,
+                INTRPR_QUALIF_PROFESSION varchar(5) NOT NULL);
+        IF COL_LENGTH('v2.INTERVENANT_PC_REPER', 'INTRPR_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.INTERVENANT_PC_REPER ADD INTRPR_COMPLEMENT_NOM varchar(35) NULL;
+        IF COL_LENGTH('v2.INTERVENANT_PC_REPER', 'INTRPR_ID_ADRBS') IS NULL ALTER TABLE v2.INTERVENANT_PC_REPER ADD INTRPR_ID_ADRBS int NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(40) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_DESTINATAIRE varchar(10) NULL;
+        IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(300) NULL;
         IF OBJECT_ID(N'v2.CODE_EVE_PRO') IS NULL
             CREATE TABLE v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEEVEPRO_LIBELLE_ECRAN varchar(35) NOT NULL);
         IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_TYPE_EVE_PRO') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_TYPE_EVE_PRO varchar(1) NULL;
@@ -231,9 +263,17 @@ public sealed class SondeCloture : ISondeEcran
         IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'CLOTINCITR')
             INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
             VALUES (4100121, 'CLOTINCITR', 'P', 'INCIT_RDEB_CLOT_PC', 'DIR', '');
+        -- La convocation par huissier ADRESSÉE À L'HUISSIER (« HUI ») : le paramétrage d'un greffe qui l'envoie à l'huissier, celui où le choix
+        -- de l'huissier de la grille se voit (OPE_SELECT_PC.cs:1926-1962). RIG_DEV la garde en document interne ('' = DI, CEP_EDITION 870) :
+        -- là, ni RIG v2 ni la V3 n'écrivent l'huissier dans une édition (lot 22).
         IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'ED_CLOTLJ')
             INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
-            VALUES (4100122, 'ED_CLOTLJ', 'I', '01CLOTLJ', 'DI', '-NAIMP'), (4100123, 'ED_CLOTLJ', 'I', 'CONV_HUIS_CLOT', '', '-NAIMP');
+            VALUES (4100122, 'ED_CLOTLJ', 'I', '01CLOTLJ', 'DI', '-NAIMP'), (4100123, 'ED_CLOTLJ', 'I', 'CONV_HUIS_CLOT', 'HUI', '-NAIMP');
+        -- Le récapitulatif des enrôlements (RecapitulatifSaisine, OPE_SELECT_PC.cs:2324), comme RIG_DEV (lu le 28/11/2026).
+        IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'CLOT_RECAP')
+            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT)
+            VALUES ('CLOT_RECAP', 'CLOT : Récapitulatif', 'FUSION_RIG', '<PARAMETRES LIBELLE_DOCUMENT="CLOT : Récapitulatif" CODE_MAQUETTE="LOT2_CLOT_RECAP" TYPE_GENERATION="FUSION_RIG" />',
+                    'LOT2_CLOT_RECAP', 'CLOT : Récapitulatif');
         INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE)
         SELECT p.Code, p.Libelle, 'FUSION_RIG', p.Liste, p.Maquette FROM (VALUES
             ('INCIT_RDEB_CLOT_PC', 'Incitation requête débiteur clôture PC', '', 'LOT2_INCIT_REQ_CLOT'),
@@ -266,8 +306,28 @@ public sealed class SondeCloture : ISondeEcran
         INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (4100191, 'MAITRE', 'SONDE', 'Liquidateur');
         INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
         VALUES (4100195, 4100191, {Pc}, 1, 'LIQ', 0), (4100196, 4100191, {PcSo}, 1, 'LIQ', 0);
-        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC)
-        VALUES (4100181, {PcSo}, 1, 'SCP', 'SONDE HUISSIER', 'HUI');
+        -- Son huissier, hors du répertoire (« NON_REPERTORIE », :660) : personne morale, nommé « SONDE HUISSIER ».
+        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
+        VALUES (4100181, {PcSo}, 1, 'PM', 'SONDE HUISSIER', 'HUI', 'SONDE-HUISSIER-4100181');
+
+        -- Lot 22 : P5200101, d'un SECOND liquidateur et SANS huissier, et P5200102, la même laissée à l'écran (PauseCaptureAsync) ;
+        -- le répertoire des huissiers (deux, de profession HUI) ; une seconde audience, le jour + 21 à 14:00.
+        INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (5200191, 'MAITRE', 'SECOND', 'Liquidateur');
+        IF @identite = 1 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
+        INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE, PRCLL_FORFAIT_FACTURE)
+        VALUES ({PcSecond}, '{NumPcSecond}', 'SONDE SANS HUISSIER', 0, NULL, 0), ({PcCaptureSecond}, '{NumPcCaptureSecond}', 'CAPTURE SANS HUISSIER', 0, NULL, 0);
+        IF @identite = 1 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
+        IF @eve = 1 SET IDENTITY_INSERT v2.EVENEMENT_PROCEDURE ON;
+        INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE,
+            EVNPR_DATE_MAXI, EVNPR_TYPE_EVE_PRO, EVNPR_NUM_ORDRE)
+        VALUES (5200111, {PcSecond}, '4CLO', NULL, 0, 0, DATEADD(DAY, 10, @aujourdhui), '4', 1),
+               (5200112, {PcCaptureSecond}, '4CLO', NULL, 0, 0, DATEADD(DAY, 12, @aujourdhui), '4', 1);
+        IF @eve = 1 SET IDENTITY_INSERT v2.EVENEMENT_PROCEDURE OFF;
+        INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
+        VALUES (5200195, 5200191, {PcSecond}, 1, 'LIQ', 0), (5200196, 5200191, {PcCaptureSecond}, 1, 'LIQ', 0);
+        INSERT INTO v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION)
+        VALUES ({HuissierChoisi}, 'PM', 'SCP SONDE CHOISIE', 'HUI'), (5200182, 'PM', 'SCP AUTRE HUISSIER', 'HUI');
+        INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_DATE, AUDNC_HEURE, AUDNC_AUDIENCE) VALUES (5200131, DATEADD(DAY, 21, @aujourdhui), '14:00', 1);
 
         -- P4100103 : la même, laissée à l'écran pour la preuve en image (PauseCaptureAsync) ; la sonde n'y touche pas.
         IF @identite = 1 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
@@ -281,8 +341,8 @@ public sealed class SondeCloture : ISondeEcran
         IF @eve = 1 SET IDENTITY_INSERT v2.EVENEMENT_PROCEDURE OFF;
         INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
         VALUES (4100197, 4100191, {PcCapture}, 1, 'LIQ', 0);
-        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC)
-        VALUES (4100182, {PcCapture}, 1, 'SCP', 'SONDE HUISSIER', 'HUI');
+        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
+        VALUES (4100182, {PcCapture}, 1, 'PM', 'SONDE HUISSIER', 'HUI', 'SONDE-HUISSIER-4100182');
 
         -- L'audience de clôture du jour + 14 à 09:30, seule ce jour-là.
         INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_DATE, AUDNC_HEURE, AUDNC_AUDIENCE) VALUES (4100131, DATEADD(DAY, 14, @aujourdhui), '09:30', 1);
@@ -297,69 +357,119 @@ public sealed class SondeCloture : ISondeEcran
         return courrier.Fait && courrier.Relu ? new(true, true, $"{enrolement.Detail} — en second, {courrier.Detail}") : courrier;
     }
 
-    /// <summary>Le geste principal : l'enrôlement sur saisine d'office de P4100102, sa jumelle refusée, puis sa relecture par le pont.</summary>
+    /// <summary>Le geste principal : l'enrôlement sur saisine d'office de P4100102 (premier liquidateur, son propre huissier) et de P5200101
+    /// (second liquidateur, sans huissier), chacune à l'audience de la ligne de SON liquidateur dans la grille d'enrôlement ; ses deux
+    /// jumelles refusées (sans audience, sans huissier) ; puis la relecture par le pont et le contrôle SQL.</summary>
     private static async Task<PreuveSonde> EnrolementAsync(ContexteSonde c)
     {
         static string J(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var avant = await EcranCloture.AffairesAsync(c.Client, c.Greffe, null, null);
-        if (avant.Lignes.FirstOrDefault(l => l.NumPc == NumPcSo) is not { Id: { } id })
-            return new(false, false, $"la PC {NumPcSo} du jeu n'est pas dans la grille ({avant.Mode}{(avant.Message is null ? "" : " « " + avant.Message + " »")}, " +
-                                     $"{avant.Lignes.Length} ligne(s))");
+        if (avant.Lignes.FirstOrDefault(l => l.NumPc == NumPcSo) is not { Id: { } id } premiere
+            || avant.Lignes.FirstOrDefault(l => l.NumPc == NumPcSecond) is not { Id: { } idSecond } seconde)
+            return new(false, false, $"les PC {NumPcSo} et {NumPcSecond} du jeu ne sont pas toutes deux dans la grille ({avant.Mode}" +
+                                     $"{(avant.Message is null ? "" : " « " + avant.Message + " »")}, {avant.Lignes.Length} ligne(s))");
+        // La grille lue par le pont : un liquidateur par PC, l'huissier de la première, aucun pour la seconde, l'huissier à choisir au répertoire.
+        var (liq1, liq2) = (premiere.Liquidateurs, seconde.Liquidateurs);
+        if (liq1 == liq2 || premiere.Huissier != "SONDE HUISSIER" || seconde.Huissier != ""
+            || avant.Huissiers.FirstOrDefault(h => h.Id == HuissierChoisi) is not { Nom: "SCP SONDE CHOISIE" })
+            return new(false, false, $"grille lue fausse : liquidateurs « {liq1} » / « {liq2} », huissiers « {premiere.Huissier} » / « {seconde.Huissier} », " +
+                                     $"répertoire [{string.Join(", ", avant.Huissiers.Select(h => $"{h.Id} {h.Nom}"))}]");
+        var ligne1 = new LigneEnrolementSo(liq1, J(c.Jour.AddDays(14)), "09:30", "", "09:45", "");
+        var ligne2 = new LigneEnrolementSo(liq2, J(c.Jour.AddDays(21)), "14:00", "", "14:15", HuissierChoisi.ToString(CultureInfo.InvariantCulture));
 
-        // 1. La jumelle : le jour de l'audience du jeu, mais à 23:59, où aucune audience n'existe -> refusée, rien au journal. (Une date
-        //    seule ne suffit pas : la base du banc porte les audiences d'autres jeux, dont une le jour + 15 -- mesuré le 28/11/2026.)
+        // 1. La jumelle de l'audience : le jour de l'audience du jeu, mais à 23:59, où aucune audience n'existe -> refusée, rien au journal.
+        //    (Une date seule ne suffit pas : la base du banc porte les audiences d'autres jeux, dont une le jour + 15 -- mesuré le 28/11/2026.)
         var journal = await c.Journal();
-        var jumelle = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id], J(c.Jour.AddDays(14)), "23:59", "", "", facturer: false);
+        var jumelle = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id], [ligne1 with { HeureAudience = "23:59" }], facturer: false);
         if (jumelle.Fait || jumelle.SansEcrivain || !jumelle.Message.Contains("Aucune audience", StringComparison.Ordinal))
             return new(false, false, $"jumelle sans audience : attendu un refus « Aucune audience… », rendu {(jumelle.Fait ? "fait" : "refus")} « {jumelle.Message} »");
-        if (await c.Journal() != journal) return new(false, false, "jumelle refusée mais écrite au journal des gestes");
+        if (await c.Journal() != journal) return new(false, false, "jumelle sans audience refusée mais écrite au journal des gestes");
 
-        // 2. L'enrôlement à l'audience du jour + 14 (09:30), appel à 09:45, classement par défaut.
-        var r = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id], J(c.Jour.AddDays(14)), "09:30", "", "09:45", facturer: false);
+        // 2. La jumelle de l'huissier : les deux PC, chaque ligne son audience, mais la ligne du second liquidateur sans huissier alors que sa PC
+        //    n'en a pas -> « Verif Huissier » de RIG v2 (OPE_SELECT_PC.cs:1711-1726) refuse, rien au journal. Son jumeau accepté : le geste 3.
+        var sansHuissier = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id, idSecond], [ligne1, ligne2 with { Huissier = "" }], facturer: false);
+        var refusHuissier = $"Certaines affaires du liquidateur {liq2} n'ont pas d'huissier renseigné.";
+        if (sansHuissier.Fait || sansHuissier.SansEcrivain || !sansHuissier.Message.Contains(refusHuissier, StringComparison.Ordinal)
+            || sansHuissier.Message.Contains(liq1, StringComparison.Ordinal))
+            return new(false, false, $"jumelle sans huissier : attendu le seul refus « {refusHuissier}… », rendu {(sansHuissier.Fait ? "fait" : "refus")} « {sansHuissier.Message} »");
+        if (await c.Journal() != journal) return new(false, false, "jumelle sans huissier refusée mais écrite au journal des gestes");
+
+        // 3. L'enrôlement des deux PC : la première à l'audience du jour + 14 (09:30, appel 09:45), la seconde à celle du jour + 21 (14:00, appel
+        //    14:15) avec l'huissier choisi dans la grille ; classement par défaut (CLOT_SO_TYPECLA = PC).
+        string Recapitulatifs() => $"""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
+            WHERE d.DMND_CODE_PROSS = 'CLOT' AND d.DMND_ETAT_DEMANDE = 'V' AND de.DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP'
+              AND de.DMNED_LIBELLE_DOCUMENT LIKE 'CLOT : R%capitulatif'
+            """;
+        var recapAvant = await c.Valeur(Recapitulatifs());
+        var r = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id, idSecond], [ligne1, ligne2], facturer: false);
         if (!r.Fait) return new(false, false, $"Enrôlement sur saisine d'office : {(r.SansEcrivain ? "démonstration" : "refusé")} « {r.Message} »");
         if (await c.Journal() == journal) return new(true, false, "Enrôlement rendu fait sans trace au journal des gestes");
 
-        // 3. Relu par le pont : l'instance, son appel, sa convocation, le 4CLO survenu ; la PC a quitté la grille.
+        // 4. Relu par le pont (EcranCloture.EnrolementsAsync, l'onglet « Enrolement / requete ») : deux instances, chacune son appel à SA
+        //    audience, sa convocation adressée à SON huissier (celui de la PC ; celui choisi dans la grille pour la PC qui n'en a pas), le 4CLO
+        //    survenu ; les deux PC ont quitté la grille.
         var jour = DateOnly.FromDateTime(c.Jour);
         var lus = await EcranCloture.EnrolementsAsync(c.Client, c.Greffe, jour, jour);
         var e = lus.Lignes.FirstOrDefault(l => l.NumPc == NumPcSo);
-        if (e is null) return new(true, false, $"Enrôlement fait (« {r.Message} ») mais aucune instance de clôture relue pour {NumPcSo} ({lus.Mode}, {lus.Lignes.Length} ligne(s))");
-        var attendu = new[]
+        var e2 = lus.Lignes.FirstOrDefault(l => l.NumPc == NumPcSecond);
+        if (e is null || e2 is null)
+            return new(true, false, $"Enrôlement fait (« {r.Message} ») mais instance non relue : {NumPcSo} {(e is null ? "absente" : "relue")}, {NumPcSecond} " +
+                                    $"{(e2 is null ? "absente" : "relue")} ({lus.Mode}, {lus.Lignes.Length} ligne(s))");
+        IEnumerable<string> Faux(LigneEnrolementCloture x, string defendeur, DateTime audience, string heure, string appel, string huissier) => new[]
         {
             // La série JRPC du banc peut venir d'un autre jeu (lettre J, mesuré le 28/11/2026) : seule l'année du rôle est sûre.
-            ("rôle JRPC", e.Role.StartsWith($"{c.Jour.Year}", StringComparison.Ordinal)), ("répertoire JGAFF", e.Repertoire.StartsWith($"{c.Jour.Year}", StringComparison.Ordinal)),
-            ("demandeur", e.Demandeur == "Saisine d'office"), ("défendeur", e.Defendeur == "SONDE ENROLEMENT SO"),
-            ("acte", e.ActeSaisine == "requête du liquidateur"), ("enrôlement", e.Enrolement == J(c.Jour)),
-            ("audience", e.Audience == J(c.Jour.AddDays(14)) && e.HeureAudience == "09:30"), ("classement", e.Classement == "PC"),
-            ("heure d'appel", e.HeureAppel == "09:45"), ("convocation", e.Convocation == "ED_CLOTLJ" && e.DateConvocation == J(c.Jour)),
-            ("4CLO survenu", e.ExamenSurvenu == J(c.Jour)),
-        };
-        if (attendu.Where(a => !a.Item2).Select(a => a.Item1).ToArray() is { Length: > 0 } faux)
-            return new(true, false, $"Enrôlement fait mais relu faux ({string.Join(", ", faux)}) : rôle « {e.Role} », répertoire « {e.Repertoire} », " +
-                                    $"{e.Demandeur} # {e.Defendeur}, acte « {e.ActeSaisine} », audience {e.Audience} {e.HeureAudience}, classement « {e.Classement} », " +
-                                    $"appel « {e.HeureAppel} », convocation {e.Convocation} {e.DateConvocation}, 4CLO survenu « {e.ExamenSurvenu} »");
+            ("rôle JRPC", x.Role.StartsWith($"{c.Jour.Year}", StringComparison.Ordinal)), ("répertoire JGAFF", x.Repertoire.StartsWith($"{c.Jour.Year}", StringComparison.Ordinal)),
+            ("demandeur", x.Demandeur == "Saisine d'office"), ("défendeur", x.Defendeur == defendeur),
+            ("acte", x.ActeSaisine == "requête du liquidateur"), ("enrôlement", x.Enrolement == J(c.Jour)),
+            ("audience", x.Audience == J(audience) && x.HeureAudience == heure), ("classement", x.Classement == "PC"), ("heure d'appel", x.HeureAppel == appel),
+            ("convocation", x.Convocation == "ED_CLOTLJ" && x.DateConvocation == J(c.Jour)), ("huissier de la convocation", x.HuissierConvocation == huissier),
+            ("4CLO survenu", x.ExamenSurvenu == J(c.Jour)),
+        }.Where(a => !a.Item2).Select(a => $"{x.NumPc} {a.Item1}");
+        static string Decrire(LigneEnrolementCloture x) => $"{x.NumPc} : rôle « {x.Role} », répertoire « {x.Repertoire} », {x.Demandeur} # {x.Defendeur}, " +
+            $"acte « {x.ActeSaisine} », audience {x.Audience} {x.HeureAudience}, classement « {x.Classement} », appel « {x.HeureAppel} », convocation " +
+            $"{x.Convocation} {x.DateConvocation} à l'huissier « {x.HuissierConvocation} », 4CLO survenu « {x.ExamenSurvenu} »";
+        if (Faux(e, "SONDE ENROLEMENT SO", c.Jour.AddDays(14), "09:30", "09:45", "SONDE HUISSIER")
+                .Concat(Faux(e2, "SONDE SANS HUISSIER", c.Jour.AddDays(21), "14:00", "14:15", "SCP SONDE CHOISIE")).ToArray() is { Length: > 0 } faux)
+            return new(true, false, $"Enrôlement fait mais relu faux ({string.Join(", ", faux)}) : {Decrire(e)} ; {Decrire(e2)}");
         var apres = await EcranCloture.AffairesAsync(c.Client, c.Greffe, null, null);
-        if (apres.Lignes.Any(l => l.NumPc == NumPcSo)) return new(true, false, $"Enrôlement fait mais la PC {NumPcSo} reste dans la grille « Sélection PC »");
+        if (apres.Lignes.FirstOrDefault(l => l.NumPc is NumPcSo or NumPcSecond) is { } restee)
+            return new(true, false, $"Enrôlement fait mais la PC {restee.NumPc} reste dans la grille « Sélection PC »");
 
-        // Contrôle SQL : la demande EF validée, ses liens 2J / 2P / 2V, ses deux éditions de convocation en file.
-        var demande = await c.Valeur($"""
+        // Contrôle SQL : chaque demande EF validée et liée 2J / 2P / 2V ; deux éditions de convocation en file par instance, celle « Convoc.
+        // clôture par huissier » de la seconde adressée (« HUI ») à l'huissier choisi ; UN récapitulatif de plus dans la file, sur une demande
+        // CLOT validée.
+        async Task<string> Demande(LigneEnrolementCloture x, int pc, string defendeur) => await c.Valeur($"""
             SELECT COUNT(*) FROM v2.DEMANDE AS d
-            WHERE d.DMND_CODE_PROSS = 'EF' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NUM_INDICATIF = '{e.Role}' AND d.DMND_LES_NUMEROS = '{e.Role} {e.Repertoire}'
-              AND d.DMND_NOM = 'Saisine d''office # SONDE ENROLEMENT SO'
-              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '{e.IdInstance}')
-              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '{PcSo}')
+            WHERE d.DMND_CODE_PROSS = 'EF' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NUM_INDICATIF = '{x.Role}' AND d.DMND_LES_NUMEROS = '{x.Role} {x.Repertoire}'
+              AND d.DMND_NOM = 'Saisine d''office # {defendeur}'
+              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '{x.IdInstance}')
+              AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '{pc}')
               AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2V')
             """);
-        var editions = await c.Valeur($"""
+        async Task<string> Editions(LigneEnrolementCloture x, string condition = "") => await c.Valeur($"""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
-            WHERE ev.EVNPR_ID_INSTN = {e.IdInstance} AND ev.EVNPR_CODE_EVE_PRO = 'ED_CLOTLJ' AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            WHERE ev.EVNPR_ID_INSTN = {x.IdInstance} AND ev.EVNPR_CODE_EVE_PRO = 'ED_CLOTLJ' AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' {condition}
             """);
-        return demande == "1" && editions == "2"
-            ? new(true, true, $"Enrôlement sur saisine d'office fait (« {r.Message} ») ; jumelle sans audience refusée, rien écrit ; relu par le pont : instance " +
-                              $"{e.Role} (répertoire {e.Repertoire}) de la PC {NumPcSo}, {e.Demandeur} # {e.Defendeur}, appel à l'audience du {e.Audience} " +
-                              $"{e.HeureAudience} (classement {e.Classement}, appel {e.HeureAppel}), convocation {e.Convocation} du {e.DateConvocation}, " +
-                              $"4CLO survenu le {e.ExamenSurvenu}, PC sortie de la grille ; contrôle SQL : demande EF validée liée 2J/2P/2V, 2 éditions en file")
-            : new(true, false, $"Enrôlement relu par le pont, mais contrôle SQL : {demande} demande EF conforme, {editions} édition(s) de convocation en file (2 attendues)");
+        var (demande1, demande2) = (await Demande(e, PcSo, "SONDE ENROLEMENT SO"), await Demande(e2, PcSecond, "SONDE SANS HUISSIER"));
+        var (editions1, editions2) = (await Editions(e), await Editions(e2));
+        var convocationHuissier = await Editions(e2, """
+            AND de.DMNED_LIBELLE_DOCUMENT LIKE 'Convoc.%huissier' AND de.DMNED_CODE_ENTITE_DESTINATAIRE = 'HUI'
+            AND de.DMNED_DESIGNATION_DESTINATAIRE = 'SCP SONDE CHOISIE'
+            """);
+        var recapApres = await c.Valeur(Recapitulatifs());
+        var recapitulatif = int.Parse(recapApres, CultureInfo.InvariantCulture) - int.Parse(recapAvant, CultureInfo.InvariantCulture);
+        return demande1 == "1" && demande2 == "1" && editions1 == "2" && editions2 == "2" && convocationHuissier == "1" && recapitulatif == 1
+            ? new(true, true, $"Enrôlement sur saisine d'office de deux PC de deux liquidateurs fait (« {r.Message} ») ; jumelles refusées (sans audience ; " +
+                              $"sans huissier : « {refusHuissier} »), rien écrit ; relu par le pont : instance {e.Role} de {NumPcSo} ({liq1}) à l'audience du " +
+                              $"{e.Audience} {e.HeureAudience} (appel {e.HeureAppel}), convocation {e.Convocation} à son huissier « {e.HuissierConvocation} » ; " +
+                              $"instance {e2.Role} de {NumPcSecond} ({liq2}) à l'audience du {e2.Audience} {e2.HeureAudience} (appel {e2.HeureAppel}), " +
+                              $"convocation à l'huissier choisi « {e2.HuissierConvocation} » ; 4CLO survenus, PC sorties de la grille ; contrôle SQL : demandes " +
+                              "EF validées liées 2J/2P/2V, 2 éditions en file par instance (la convocation de la seconde adressée HUI à l'huissier choisi), " +
+                              "1 récapitulatif CLOT_RECAP de plus dans la file")
+            : new(true, false, $"Enrôlement relu par le pont, mais contrôle SQL : demandes EF conformes {demande1}/{demande2}, éditions de convocation " +
+                               $"{editions1}/{editions2} (2 attendues chacune), convocation adressée à l'huissier choisi {convocationHuissier} (1 attendue), " +
+                               $"récapitulatifs ajoutés {recapitulatif} (1 attendu)");
     }
 
     /// <summary>Le geste second : le courrier aux débiteurs de P4100101, relu par sa colonne « Dernier courrier envoyé ».</summary>
