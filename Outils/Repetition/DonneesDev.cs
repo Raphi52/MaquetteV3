@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Serveur.Recopie;
+using RigV3.Serveur.Socle.Courriels;
 
 namespace RigV3.Repetition;
 
@@ -50,7 +51,11 @@ public sealed record DonneesDev(
 ///     Il est aussi inscrit dans la base commune, ou les routes communes (aiguillage, supervision) le jugent.
 ///  4. Le fichier <see cref="OptionsDonneesDev.Fichier"/>. Les bases d'une preparation precedente sont supprimees APRES la
 ///     reussite : un echec laisse l'ancien jeu en service.
-/// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait.
+///  5. Les modeles de courriel du greffe (<see cref="ReprendreCourrielsAsync"/>, plan « RIG v3 complet », lot 20, 28/11/2026) : ni le
+///     transfert ni ses reprises ne les copient (RepriseCourriels n'etait appelee que par son banc, tests/SocleCourrielsCheck), la
+///     messagerie de la copie n'en avait donc aucun. Ils sont repris de la copie anonymisee, avec leurs listes de diffusion.
+/// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait, sauf les
+/// modeles de courriel d'un jeu prepare avant le lot 20 (sa base V3 n'a aucun modele de la V2) : ils sont repris une fois.
 /// Tout s'ecrit sur le serveur des bancs de ce poste (<see cref="BaseJetable.ExigerServeurLocal"/>), jamais ailleurs.
 /// </summary>
 public static class PreparationDonneesDev
@@ -66,6 +71,7 @@ public static class PreparationDonneesDev
     {
         void Noter(string ligne) => o.Sortie?.WriteLine($"{DateTime.Now:HH:mm:ss} {ligne}");
         var serveur = BaseJetable.ServeurDesBancs();
+        var chaine = (string nom) => new SqlConnectionStringBuilder(serveur) { InitialCatalog = nom }.ConnectionString;
         var precedentes = Lire(o.Fichier);
         if (precedentes is not null && !o.Refaire)
         {
@@ -73,6 +79,9 @@ public static class PreparationDonneesDev
             if (manque is null)
             {
                 Noter($"donnees de developpement deja pretes ({precedentes.PrepareesLe:dd/MM/yyyy HH:mm}) : {precedentes.BaseV3}, agent {precedentes.Compte} ; --refaire pour les refaire");
+                // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
+                if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
+                    Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
                 return precedentes;
             }
             Noter($"la base {manque} du jeu precedent n'existe plus : le jeu est refait");
@@ -89,12 +98,12 @@ public static class PreparationDonneesDev
             // Les tables que les reprises de la phase 1 lisent (comptes, droits, reglages, compteurs, categories, anciens numeros : 21 au 24/11), EN
             // ENTIER : reduites a 200 lignes, un agent perdait ses roles (HABILIT_UTILISATEUR_ROLE_USER : 2 900 lignes dans
             // RIG_DEV) et les compteurs leurs valeurs (NUMERO_METIER : 26 561). Mesure du 2026-11-24.
-            TablesEntieres = TablesDuSocle(),
+            // Les tables des modeles de courriel aussi (etape 5) : une liste de diffusion sans son modele serait refusee.
+            TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels],
             Garder = true,
             Sortie = o.Sortie,
         }, ct);
         var b = rep.Bases.Single();
-        var chaine = (string nom) => new SqlConnectionStringBuilder(serveur) { InitialCatalog = nom }.ConnectionString;
         if (b.Etat != "fini" || b.Copie is null || b.BaseV3 is null)
         {
             foreach (var nom in new[] { b.BaseV3, b.Copie }.OfType<string>()) await Repetition.SupprimerAsync(chaine(nom));
@@ -117,6 +126,10 @@ public static class PreparationDonneesDev
             var nomGreffe = $"{new SqlConnectionStringBuilder(o.Source).InitialCatalog} anonymisée";
             await InscrireDansLaCommuneAsync(chaine(commune), o.Greffe, nomGreffe, b.Copie, b.BaseV3, idCompte, ct);
             Noter($"base commune {commune} : greffe {o.Greffe} « {nomGreffe} » au catalogue (base V3 {b.BaseV3}, base V2 {b.Copie}) ; agent {compte} ({nomAgent})");
+
+            // 5. Les modeles de courriel du greffe.
+            var courriels = await ReprendreCourrielsAsync(chaine(b.Copie), chaine(b.BaseV3), seulementSiAbsents: false, ct);
+            Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
 
             // 4. Le fichier, puis l'ancien jeu supprime.
             var pretes = new DonneesDev(new SqlConnectionStringBuilder(serveur).DataSource, b.Copie, b.BaseV3, commune, o.Greffe, nomGreffe,
@@ -209,6 +222,86 @@ public static class PreparationDonneesDev
     }
 
     private static bool EstNomSimple(string nom) => nom.Length > 0 && nom.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+
+    /// <summary>Les tables V2 que lit la reprise des modeles de courriel (RepriseCourriels, SOC-006 T05).</summary>
+    public static readonly string[] TablesDesCourriels = ["EMAIL_MODEL", "LISTE_DISTRIBUTION_MAIL", "EMAIL_MODEL_LISTE_DISTRIB_DEFAUT"];
+
+    private static string Bilan(BilanRepriseCourriels b)
+        => $"{b.Modeles} modele(s), {b.Listes} liste(s) de diffusion, {b.ListesParDefaut} liste(s) par defaut";
+
+    /// <summary>
+    /// L'etape 5 : les modeles de courriel de la copie V2 <paramref name="copie"/> (EMAIL_MODEL, LISTE_DISTRIBUTION_MAIL,
+    /// EMAIL_MODEL_LISTE_DISTRIB_DEFAUT) repris dans la base V3 <paramref name="baseV3"/> par la reprise du socle
+    /// (<see cref="RepriseCourriels.ReprendreAsync"/>), puis compares ligne par ligne (<see cref="RepriseCourriels.ComparerAsync"/>, CA01) : un
+    /// ecart leve. Rend null sans rien ecrire si la copie n'a aucun modele, ou si <paramref name="seulementSiAbsents"/> et que la base V3 a
+    /// deja un modele de la copie (deja repris : un jeu n'est repris qu'une fois). La reprise remplace les trois tables de la V3 ; un modele
+    /// cree dans la V3 (type absent de la copie) est remis apres elle, sans ses listes. Rien d'autre n'est touche : ni les comptes, ni les
+    /// preferences des agents (soc.Compte et suivantes).
+    /// fix-ok: cause mesuree le 28/11/2026 -- le serveur de dev (port 5080, base rigv3_rep_RIGDEV_v3_20261124_072234) rendait pour
+    /// /socle/greffes/3801/modeles-courriel le seul modele « CAPTURE_LOT14 » cree par une capture, aucun des 41 de RIG_DEV.dbo.EMAIL_MODEL :
+    /// RepriseCourriels.ReprendreAsync n'avait qu'un appelant, tests/SocleCourrielsCheck/Program.cs:234.
+    /// </summary>
+    public static async Task<BilanRepriseCourriels?> ReprendreCourrielsAsync(string copie, string baseV3, bool seulementSiAbsents, CancellationToken ct)
+    {
+        BaseJetable.ExigerServeurLocal(copie);
+        BaseJetable.ExigerServeurLocal(baseV3);
+        await using var v2 = new SqlConnection(copie);
+        await using var v3 = new SqlConnection(baseV3);
+        await v2.OpenAsync(ct);
+        await v3.OpenAsync(ct);
+
+        // La copie se LIT (un SELECT seul) ; une copie sans la table n'a aucun modele.
+        var typesV2 = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = new SqlCommand("SELECT EMAILMOD_TYPE FROM dbo.EMAIL_MODEL WHERE OBJECT_ID('dbo.EMAIL_MODEL') IS NOT NULL", v2))
+        {
+            try
+            {
+                await using var r = await cmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct)) typesV2.Add(r.GetString(0).Trim());
+            }
+            catch (SqlException e) when (e.Number == 208) { }   // Invalid object name : la copie n'a pas EMAIL_MODEL
+        }
+        if (typesV2.Count == 0) return null;
+
+        var typesV3 = new List<string>();
+        await using (var cmd = new SqlCommand("SELECT Type FROM soc.ModeleMessage", v3))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+            while (await r.ReadAsync(ct)) typesV3.Add(r.GetString(0));
+        if (seulementSiAbsents && typesV3.Any(typesV2.Contains)) return null;
+
+        // Les modeles crees dans la V3 (absents de la copie) : lus EN MEMOIRE avant la reprise, qui remplace la table, puis remis aussitot
+        // apres elle, avant tout controle (un ecart leve ensuite ne les perd pas).
+        // fix-ok: cause mesuree le 28/11/2026 -- une table temporaire « SELECT * INTO #ModelesV3 … WHERE Type IN (@t0) » creee par une
+        // commande PARAMETREE vit dans le sp_executesql de cette commande : la remise rendait « Invalid object name '#ModelesV3' » APRES la
+        // reprise validee, et le modele CAPTURE_LOT14 de la base de dev (cree par une capture du lot 14) a ete perdu.
+        var propres = typesV3.Where(t => !typesV2.Contains(t)).ToArray();
+        var gardes = new System.Data.DataTable();
+        if (propres.Length > 0)
+        {
+            await using var garde = new SqlCommand(
+                $"SELECT * FROM soc.ModeleMessage WHERE Type IN ({string.Join(", ", propres.Select((_, i) => $"@t{i}"))})", v3);
+            garde.Parameters.AddRange(propres.Select((t, i) => new SqlParameter($"@t{i}", t)).ToArray());
+            await using var r = await garde.ExecuteReaderAsync(ct);
+            gardes.Load(r);
+        }
+        var bilan = await RepriseCourriels.ReprendreAsync(v2, v3, ct);
+        if (gardes.Rows.Count > 0)
+        {
+            using var remise = new SqlBulkCopy(v3, SqlBulkCopyOptions.KeepNulls | SqlBulkCopyOptions.CheckConstraints, null)
+            {
+                DestinationTableName = "soc.ModeleMessage",
+            };
+            foreach (System.Data.DataColumn c in gardes.Columns) remise.ColumnMappings.Add(c.ColumnName, c.ColumnName);
+            await remise.WriteToServerAsync(gardes, ct);
+        }
+        // Le controle de la reprise (CA01) : les modeles remis, absents de la copie par definition, n'y sont pas des ecarts.
+        var ecarts = (await RepriseCourriels.ComparerAsync(v2, v3, ct))
+            .Where(e => !(e.Table == "EMAIL_MODEL" && e.Colonne == "(ligne)" && propres.Contains(e.Cle, StringComparer.OrdinalIgnoreCase))).ToList();
+        if (ecarts.Count > 0)
+            throw new InvalidOperationException($"modeles de courriel : {ecarts.Count} ecart(s) entre la copie et la base V3 apres leur reprise, dont " +
+                                                string.Join(" ; ", ecarts.Take(3).Select(e => $"{e.Table} {e.Cle} {e.Colonne} : « {e.ValeurV2} » / « {e.ValeurV3} »")));
+        return bilan;
+    }
 
     /// <summary>Les tables V2 que lisent les reprises du transfert (IRepriseTransfert : comptes et droits, reglages,
     /// compteurs), trouvees comme le transfert les trouve : une reprise ajoutee y entre seule.</summary>

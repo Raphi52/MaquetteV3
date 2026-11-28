@@ -82,7 +82,24 @@ describe('EcranCourriels', () => {
     fireEvent.change(screen.getByLabelText('Issue'), { target: { value: 'echec' } })
     await waitFor(async () => expect(await synthese()).toBe('1 courriel · 1 échec · greffe 3801'))
     const appel = pont.appels.mock.calls.find((c) => c[0] === 'EcranCourriels.Chercher')!
-    expect(appel[1]).toEqual({ du: '2026-11-21', au: null, destinataire: 'societe', modele: null, etat: 'echec' })
+    expect(appel[1]).toEqual({ du: '2026-11-21', au: null, destinataire: 'societe', modele: null, etat: 'echec', demande: null })
+  })
+
+  it('le filtre « N° demande » de RIG v2 part au serveur, et chaque envoi montre le n° de sa demande (lot 20)', async () => {
+    const pont = installerFauxPont({
+      'EcranCourriels.Ouvrir': () => vue(),
+      'EcranCourriels.Chercher': (f: unknown) => vue({ filtre: f as VueEcranCourriels['filtre'], envois: [envoi({ demande: '2026D000042' })] }),
+    })
+    render(<EcranCourriels />)
+    await synthese()
+    expect(screen.getAllByRole('columnheader').map((t) => t.textContent)).toEqual(['Le', 'Issue', 'Modèle', 'N° demande', 'Destinataire et objet', 'Pièces'])
+    fireEvent.change(screen.getByLabelText('N° demande'), { target: { value: ' 2026D000042 ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Chercher' }))
+    await waitFor(async () => expect(await synthese()).toBe('1 courriel · 0 échec · greffe 3801'))
+    expect(pont.appels).toHaveBeenCalledWith('EcranCourriels.Chercher',
+      { du: '2026-11-21', au: null, destinataire: null, modele: null, etat: null, demande: '2026D000042' })
+    expect(screen.getAllByRole('row')[1]!.querySelectorAll('td')[3]!.textContent).toBe('2026D000042')
+    expect((screen.getByLabelText('N° demande') as HTMLInputElement).value).toBe('2026D000042')   // le filtre applique, remontre
   })
 
   it('les vues sont le critere « Issue » : une puce part au serveur comme la liste deroulante', async () => {
@@ -101,7 +118,8 @@ describe('EcranCourriels', () => {
     expect(puce('Toutes').getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(puce('Échec'))
     await waitFor(async () => expect(await synthese()).toBe('1 courriel · 1 échec · greffe 3801'))
-    expect(pont.appels).toHaveBeenCalledWith('EcranCourriels.Chercher', { du: '2026-11-21', au: null, destinataire: null, modele: null, etat: 'echec' })
+    expect(pont.appels).toHaveBeenCalledWith('EcranCourriels.Chercher',
+      { du: '2026-11-21', au: null, destinataire: null, modele: null, etat: 'echec', demande: null })
     expect((screen.getByLabelText('Issue') as HTMLSelectElement).value).toBe('echec')
     expect(puce('Échec').getAttribute('aria-pressed')).toBe('true')
     // La liste ne porte plus que les echecs : seul le compte de la puce choisie est connu.

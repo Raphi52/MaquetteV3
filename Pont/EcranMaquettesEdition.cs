@@ -9,7 +9,14 @@ namespace RigV3Desktop.Pont;
 /// </summary>
 public sealed record ParametreEditionVue(string Code, string Libelle, string Processus, string Nature, string Imprimante, string TypePapier,
     string Lot, string LotLrar, string LotIlrar, string LotSubstitution, string NbExemplaires, bool RectoVerso, bool Agrafage,
-    bool AfficherAvantImpression, bool DocNonModifiable, bool Impression, bool GarderEditionLot1, string TypeGeneration, string RequeteSql);
+    bool AfficherAvantImpression, bool DocNonModifiable, bool Impression, bool GarderEditionLot1, string TypeGeneration, string RequeteSql)
+{
+    /// <summary>Le code entité source (lot 20).</summary>
+    public string EntiteSource { get; init; } = "";
+
+    /// <summary>Les « Autres paramètres » de RIG v2, une « CLE=valeur » par ligne (lot 20).</summary>
+    public string AutresParametres { get; init; } = "";
+}
 
 /// <summary>
 /// Une maquette, telle que l'affiche l'écran (Maquette) : « Ecran d'origine » = les codes processus de ses paramètres d'édition,
@@ -25,6 +32,9 @@ public sealed record MaquetteVue(string Code, string Libelle, string Process, st
 public sealed record VueMaquettes(MaquetteVue[] Maquettes, int Total, string Mode, string? Message)
 {
     public bool AgentAmitel { get; init; }
+
+    /// <summary>Les listes du formulaire d'un paramètre, lues dans la base du greffe comme RIG v2 (lot 20) ; vides en démonstration.</summary>
+    public ListesParametreEdition Listes { get; init; } = ListesParametreEdition.Aucune;
 }
 
 /// <summary>
@@ -37,6 +47,10 @@ public sealed record VueMaquettes(MaquetteVue[] Maquettes, int Total, string Mod
 /// l'écran, marquée « exemple ». En panne : le motif et aucune maquette. Les gestes d'un PARAMÈTRE d'édition, Enregistrer et Supprimer,
 /// s'écrivent dans la base du greffe (<see cref="Parametre"/>, Serveur/Socle/EcransMain/EcritureParametresEdition.cs) ; ceux d'une
 /// MAQUETTE (Modifier, Dupliquer, Supprimer, Valider) passent par son document Word en GED dans RIG v2 et ne sont pas repris.
+/// Lot 20 (28/11/2026) : les listes du formulaire (imprimantes, papiers, lots, natures, codes processus et entité source) et, par
+/// paramètre, son entité source et ses « Autres paramètres » passent du serveur à l'écran.
+/// fix-ok: pas un correctif à l'aveugle -- un AJOUT en trois endroits (vue d'un paramètre, vue de l'écran, recopie), mesuré par le
+/// message « leurs listes de RIG v2 ne sont pas encore reprises » de l'écran (EcranMaquettesEdition.tsx:397, 28/11/2026).
 /// </summary>
 public static class EcranMaquettesEdition
 {
@@ -49,7 +63,7 @@ public static class EcranMaquettesEdition
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les maquettes", (s, g) =>
             s.LireAsync<MaquettesLues>(RoutesEcransMain.Pour(RoutesMaquettesEdition.Maquettes, g)));
         if (lu.Valeur is not { } v) return new VueMaquettes([], 0, lu.Mode, lu.Message);
-        return new VueMaquettes([.. v.Lignes.Select(Vue)], v.Total, lu.Mode, null) { AgentAmitel = v.AgentAmitel };
+        return new VueMaquettes([.. v.Lignes.Select(Vue)], v.Total, lu.Mode, null) { AgentAmitel = v.AgentAmitel, Listes = v.Listes };
     }
 
     /// <summary>
@@ -78,5 +92,9 @@ public static class EcranMaquettesEdition
     private static ParametreEditionVue Vue(ParametreEditionLu p) => new(p.Code, p.Libelle, p.CodeProcessus, p.NatureEdition, p.Imprimante,
         p.TypePapier, p.Lot, p.LotLrar, p.LotIlrar, p.LotSubstitution,
         p.NombreExemplaires?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", p.RectoVerso, p.Agrafage,
-        p.AfficherAvantImpression, p.LectureSeule, p.Impression, p.GarderEditionLot1, p.TypeGeneration, p.RequeteSql);
+        p.AfficherAvantImpression, p.LectureSeule, p.Impression, p.GarderEditionLot1, p.TypeGeneration, p.RequeteSql)
+    {
+        EntiteSource = p.CodeEntiteSource,
+        AutresParametres = p.AutresParametres,
+    };
 }

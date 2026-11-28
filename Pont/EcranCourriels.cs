@@ -4,11 +4,14 @@ using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
 
-/// <summary>Les filtres de la liste, comme ceux de l'ecran V2 (OPE_LISTE_MAILS_LOT1) : periode, destinataire, modele, etat.</summary>
+/// <summary>Les filtres de la liste, comme ceux de l'ecran V2 (OPE_LISTE_MAILS_LOT1) : periode, destinataire, modele, etat, n° de demande.</summary>
 /// <param name="Du">Premier jour (« 2026-11-21 ») ; vide = sans borne.</param>
 /// <param name="Au">Dernier jour, inclus ; vide = sans borne.</param>
 /// <param name="Etat">Un des etats de <see cref="EtatsCourriel"/> ; vide = tous.</param>
-public sealed record FiltreCourriels(string? Du, string? Au, string? Destinataire, string? Modele, string? Etat);
+/// <param name="Demande">Le n° de la demande de la ligne d'edition envoyee, EGAL (« N° demande » de RIG v2, OPE_LISTE_MAILS_LOT1.cs:248-251,
+/// lot 20) ; vide = toutes. fix-ok: pas un correctif a l'aveugle -- un AJOUT en trois endroits (filtre, adresse, demonstration) du
+/// critere que RIG v2 offre et que la V3 n'avait pas au 28/11/2026.</param>
+public sealed record FiltreCourriels(string? Du, string? Au, string? Destinataire, string? Modele, string? Etat, string? Demande = null);
 
 /// <summary>Ce que l'ecran « Courriels envoyés » affiche.</summary>
 /// <param name="Mode">« serveur », « demo » (sans RIGV3_SERVEUR), « sans-greffe », « refuse » (403 : pas MAIL_LOT1) ou « erreur ».</param>
@@ -58,7 +61,7 @@ public static class EcranCourriels
         try
         {
             var envois = await serveur.LireAsync<CourrielSuivi[]>(RoutesCourriels.Filtrer(greffe, Jour(f.Du), Jour(f.Au),
-                f.Destinataire, f.Modele, f.Etat));
+                f.Destinataire, f.Modele, f.Etat, demande: f.Demande));
             return new VueEcranCourriels("serveur", null, greffe, f, envois);
         }
         catch (ErreurServeur e) when (e.CodeHttp is 401 or 403)
@@ -147,7 +150,8 @@ public static class EcranCourriels
             (du is null || DateOnly.FromDateTime(e.Debut) >= du) && (au is null || DateOnly.FromDateTime(e.Debut) <= au)
             && (string.IsNullOrWhiteSpace(f.Destinataire) || (e.Destinataires ?? "").Contains(f.Destinataire.Trim(), StringComparison.OrdinalIgnoreCase))
             && (string.IsNullOrWhiteSpace(f.Modele) || (e.TypeModele ?? "").Contains(f.Modele.Trim(), StringComparison.OrdinalIgnoreCase))
-            && (string.IsNullOrWhiteSpace(f.Etat) || e.Etat == f.Etat)).ToArray();
+            && (string.IsNullOrWhiteSpace(f.Etat) || e.Etat == f.Etat)
+            && (string.IsNullOrWhiteSpace(f.Demande) || e.Demande == f.Demande.Trim())).ToArray();
         return new("demo", null, null, f, envois);
     }
 
