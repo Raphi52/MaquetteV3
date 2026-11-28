@@ -1,6 +1,9 @@
 // fix-ok: pas un correctif -- lot 11 du plan-f4fb097f (28/11/2026) : le geste « Courrier aux débiteurs » (mesuré au 28/11 : PROC_CLOT
 // « geste non prouvé ») et ce qu'il relit (Id de la PC, dernier courrier) ; puis, refus du chef du 28/11 (« le courrier est secondaire »),
 // le geste principal « Enrôlement sur saisine d'office » et sa relecture (records, doc, méthodes) : trois retouches d'un même ajout.
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, une seule audience pour toutes les PC et pas d'huissier à
+// choisir (en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync) ; la grille d'enrôlement par liquidateur passe au serveur, l'huissier de
+// la PC et la liste du répertoire en reviennent ; retouches d'un même ajout.
 using System.Globalization;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -18,17 +21,32 @@ public sealed record LigneCloture(string Role, string Affaire, string Demandeur,
 
 /// <summary>Une instance de clôture enrôlée (onglet « Enrolement / requete », web/src/ecrans/EcranCloture.tsx, LigneEnrol) ; dates
 /// aaaa-mm-jj, vide = non lu. Les colonnes de l'étape « Résultats » de RIG v2 (OPE_RESULTATS.cs:267-299) et ce que l'enrôlement a posé.</summary>
+/// <param name="HuissierConvocation">L'huissier à qui une édition de la convocation est adressée (destinataire « HUI »), vide sinon.</param>
 public sealed record LigneEnrolementCloture(int IdInstance, string Role, string Repertoire, int IdPc, string NumPc, string Demandeur,
                                             string Defendeur, string ActeSaisine, string Enrolement, string Audience, string HeureAudience,
                                             string Chambre, string Classement, string HeureAppel, string Convocation, string DateConvocation,
-                                            string ExamenSurvenu);
+                                            string ExamenSurvenu, string HuissierConvocation = "");
+
+/// <summary>
+/// Une ligne de la GRILLE D'ENRÔLEMENT de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409), une par liquidateur des PC cochées
+/// (web/src/ecrans/EcranCloture.tsx, LigneGrille) : <paramref name="Liquidateur"/> tel que la grille « Sélection PC » le nomme
+/// (LigneCloture.Liquidateurs) ; la date (aaaa-mm-jj) et l'heure de son audience ; son type de classement (vide : CLOT_SO_TYPECLA) ; son heure
+/// d'appel ; <paramref name="Huissier"/>, l'identifiant d'un huissier du répertoire pris pour ses PC sans huissier (vide : aucun).
+/// </summary>
+public sealed record LigneEnrolementSo(string Liquidateur, string? DateAudience, string? HeureAudience, string? Classement, string? HeureAppel,
+                                       string? Huissier);
 
 /// <summary>Les instances de clôture enrôlées lues, et d'où (Pont/LectureEcranMain.cs) ; vide en démonstration.</summary>
 public sealed record VueEnrolementsCloture(string Mode, string? Message, LigneEnrolementCloture[] Lignes, int Total);
 
 /// <summary>Ce que l'ecran Cloture affiche, et d'ou (Pont/LectureEcranMain.cs).</summary>
 /// <param name="Aujourdhui">La date qui dit si une limite d'examen est depassee : la vraie en base, celle du jeu sinon.</param>
-public sealed record VueCloture(string Mode, string? Message, LigneCloture[] Lignes, int Total, string Aujourdhui);
+public sealed record VueCloture(string Mode, string? Message, LigneCloture[] Lignes, int Total, string Aujourdhui)
+{
+    /// <summary>Les huissiers du répertoire du greffe : la liste du champ « Huissier si vide dans la liste du haut » de la grille
+    /// d'enrôlement (OPE_SELECT_PC.cs:407) ; vide sans serveur.</summary>
+    public HuissierRepertorie[] Huissiers { get; init; } = [];
+}
 
 /// <summary>
 /// L'entree de l'ecran « Cloture » (PROC_CLOT). Plan « RIG v3 100 % fonctionnel », lot 20 (27/11/2026), sur la marche du lot 17.
@@ -36,7 +54,8 @@ public sealed record VueCloture(string Mode, string? Message, LigneCloture[] Lig
 /// Branche au serveur, l'ecran montre les procedures collectives dont l'examen de cloture approche, lues dans la base du greffe
 /// (Serveur/Socle/EcransMain/LectureCloture.cs : la requete de la grille « Selection PC » de RIG v2, ses filtres cites) ; les
 /// dates Du / Au sont celles de RIG v2, sur la LIMITE d'examen. Ce que la base ne porte pas reste vide : chambre, audience,
-/// heure, classement et huissier sont choisis par l'agent a l'enrolement dans RIG v2. « Dernier courrier » est celui du courrier
+/// heure et classement sont choisis par l'agent a l'enrolement dans RIG v2 (la grille d'enrolement, une ligne par liquidateur) ;
+/// « Huissier » est le premier huissier de la PC (lot 22). « Dernier courrier » est celui du courrier
 /// aux debiteurs (CLOT_EVE_PRO_INCITR, LectureCloture.cs). SANS serveur : mode « demo », aucune ligne (l'ecran garde ses
 /// affaires d'exemple, marquees). En panne : le motif et aucune ligne.
 ///
@@ -66,7 +85,7 @@ public static partial class EcranCloture
         if (lu.Mode == LectureEcransMain.Demo) return new VueCloture(lu.Mode, null, [], 0, DateDuJour());
         var aujourdhui = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (lu.Valeur is not { } v) return new VueCloture(lu.Mode, lu.Message, [], 0, aujourdhui);
-        return new VueCloture(lu.Mode, null, [.. v.Lignes.Select(Ligne)], v.Total, aujourdhui);
+        return new VueCloture(lu.Mode, null, [.. v.Lignes.Select(Ligne)], v.Total, aujourdhui) { Huissiers = v.Huissiers ?? [] };
     }
 
     /// <summary>« Courrier aux débiteurs » sur les PC <paramref name="ids"/> (les lignes cochees) ; <paramref name="facturer"/> : le bouton
@@ -85,28 +104,28 @@ public static partial class EcranCloture
                            new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" }) { Nom = "Courrier aux débiteurs" });
     }
 
-    /// <summary>« Enrôlement sur saisine d'office » des PC <paramref name="ids"/> (les lignes cochees), a l'audience du
-    /// <paramref name="dateAudience"/> (aaaa-mm-jj) et <paramref name="heureAudience"/> (vide : la seule de ce jour), au
-    /// <paramref name="classement"/> (vide : le réglage CLOT_SO_TYPECLA) et a <paramref name="heureAppel"/> ; <paramref name="facturer"/> :
-    /// le bouton FACTURATION de RIG v2. Le resultat porte les instances creees (Ids).</summary>
+    /// <summary>« Enrôlement sur saisine d'office » des PC <paramref name="ids"/> (les lignes cochees), selon la grille d'enrôlement
+    /// <paramref name="lignes"/> -- une ligne par liquidateur : son audience, son classement, son heure d'appel, son huissier ;
+    /// <paramref name="facturer"/> : le bouton FACTURATION de RIG v2. Le resultat porte les instances creees (Ids).</summary>
     [JSInvokable("EcranCloture.EnrolerSurSaisineOffice")]
-    public static Task<ResultatGeste> EnrolerSurSaisineOffice(int[] ids, string? dateAudience, string? heureAudience, string? classement,
-                                                              string? heureAppel, bool facturer)
-        => CreerEnrolementsAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ids, dateAudience, heureAudience, classement, heureAppel, facturer);
+    public static Task<ResultatGeste> EnrolerSurSaisineOffice(int[] ids, LigneEnrolementSo[] lignes, bool facturer)
+        => CreerEnrolementsAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ids, lignes, facturer);
 
-    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ».</summary>
-    public static async Task<ResultatGeste> CreerEnrolementsAsync(ClientServeur? serveur, string? greffe, int[] ids, string? dateAudience,
-                                                                 string? heureAudience, string? classement, string? heureAppel, bool facturer)
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ». Chaque champ
+    /// d'une ligne part sous la clé « liquidateur › champ » (RoutesCloture.EnrolementSo).</summary>
+    public static async Task<ResultatGeste> CreerEnrolementsAsync(ClientServeur? serveur, string? greffe, int[] ids, LigneEnrolementSo[] lignes,
+                                                                 bool facturer)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        var valeurs = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" };
+        foreach (var l in lignes)
+            foreach (var (champ, valeur) in new[] { (RoutesCloture.ChampDateAudience, l.DateAudience), (RoutesCloture.ChampHeureAudience, l.HeureAudience),
+                                                    (RoutesCloture.ChampClassement, l.Classement), (RoutesCloture.ChampHeureAppel, l.HeureAppel),
+                                                    (RoutesCloture.ChampHuissier, l.Huissier) })
+                valeurs[GesteEcran.Cle(l.Liquidateur.Trim(), champ)] = valeur?.Trim() ?? "";
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCloture.EnrolementSo, greffe),
-            new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], new Dictionary<string, string>
-            {
-                [RoutesCloture.ChampDateAudience] = dateAudience?.Trim() ?? "", [RoutesCloture.ChampHeureAudience] = heureAudience?.Trim() ?? "",
-                [RoutesCloture.ChampClassement] = classement?.Trim() ?? "", [RoutesCloture.ChampHeureAppel] = heureAppel?.Trim() ?? "",
-                [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non",
-            }) { Nom = "Enrôlement sur saisine d'office" });
+            new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur saisine d'office" });
     }
 
     /// <summary>Les instances de clôture enrôlées (onglet « Enrolement / requete ») : <paramref name="du"/> et <paramref name="au"/> bornent
@@ -124,7 +143,7 @@ public static partial class EcranCloture
         static string J(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
         return new VueEnrolementsCloture(lu.Mode, null, [.. v.Lignes.Select(e => new LigneEnrolementCloture(e.IdInstance, e.NumRole,
             e.NumRepGeneral, e.IdPc, e.NumPc, e.Demandeur, e.Defendeur, e.ActeSaisine, J(e.Enrolement), J(e.Audience), e.HeureAudience,
-            e.Chambre, e.TypeClassement, e.HeureAppel, e.Convocation, J(e.DateConvocation), J(e.ExamenSurvenu)))], v.Total);
+            e.Chambre, e.TypeClassement, e.HeureAppel, e.Convocation, J(e.DateConvocation), J(e.ExamenSurvenu), e.HuissierConvocation))], v.Total);
     }
 
     private static LigneCloture Ligne(AffaireClotureLue a) => new(
@@ -133,7 +152,7 @@ public static partial class EcranCloture
         // Jamais de facture pour une PC au forfait (OPE_SELECT_PC.cs:2006). Le dernier courrier : jj/mm/aaaa, comme la grille V2 (:680).
         AFacturer: !a.AuForfait, DernierCourrier: a.DernierCourrier?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "",
         Dossier: a.Dossier, NumPc: a.NumPc, HeureDebut: "", Dirigeants: "",
-        Liquidateurs: a.Liquidateurs.Length > 0 ? a.Liquidateurs : SansLiquidateur, Forfait: "", Huissier: "", CodePostalVille: "",
+        Liquidateurs: a.Liquidateurs.Length > 0 ? a.Liquidateurs : SansLiquidateur, Forfait: "", Huissier: a.Huissier, CodePostalVille: "",
         ActeSaisine: "", Depot: "", Facturation: "", AuForfait: a.AuForfait, Id: a.Id);
 
     private static DateOnly? Jour(string? iso)

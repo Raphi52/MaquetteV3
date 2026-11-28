@@ -8,6 +8,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 // fix-ok: pas un correctif -- lot 11 du plan-f4fb097f, refus du chef du 28/11/2026 (mesuré : la sonde ne jouait que le courrier, mode 5,
 // secondaire) : ajout du geste principal, l'enrôlement sur saisine d'office (EnrolerAsync) ; retouches d'un même ajout (ids, message, en-tête).
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, l'en-tête « NON REPRIS » d'EnrolerAsync (une audience pour
+// toutes les PC, PC sans huissier refusée, pas de récapitulatif CLOT_RECAP) ; ajout de la grille par liquidateur, de l'huissier et du
+// récapitulatif de RIG v2 (OPE_SELECT_PC.cs:1689-1726, :1841, :1926-1962, :2323-2349) ; retouches d'un même ajout.
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, écran fait main web/src/ecrans/EcranCloture.tsx) : les gestes de l'« Examen des clôtures » de RIG v2 sur les
@@ -212,8 +215,12 @@ public static class EcritureCloture
 
     private sealed record CodeAffaireSo(string Valeur, string TypeNumRole, string TypeInstance, string? Nature, string? Acte, string NatAffPart);
 
+    /// <summary>Une PC cochée : <paramref name="Liquidateur"/>, son liquidateur tel que la grille le nomme (la clé de sa ligne d'enrôlement) ;
+    /// son premier huissier (<paramref name="Huissier"/>, son nom de destinataire, null sans huissier), l'huissier du répertoire auquel il
+    /// renvoie (INTRP_ID_INTRPR), son numéro source et son adresse.</summary>
     private sealed record PcAEnroler(int Id, string Numero, string Nom, bool AuForfait, string? DebiteurPrincipal, int? Adresse, int? Dossier,
-                                     int? NonInscrit, int? Repertoire, string Liquidateur, int Liquidateurs, int Huissiers);
+                                     int? NonInscrit, int? Repertoire, string Liquidateur, int Liquidateurs, string? Huissier,
+                                     int? HuissierRepertorie, string? SourceHuissier, int? AdresseHuissier);
 
     /// <summary>
     /// L'ENRÔLEMENT SUR SAISINE D'OFFICE des PC <c>Ids</c> du geste : le mode 1 de RIG v2, celui qu'il présélectionne quand l'examen
@@ -226,12 +233,17 @@ public static class EcritureCloture
     ///   - chaque PC cochée est une PC de la grille (LectureCloture.AExaminer) avec UN liquidateur en mission (une PC sans liquidateur est
     ///     bloquée, :534 ; avec plusieurs, sa ligne porte « [n] nom » et ne rejoint aucune ligne d'enrôlement, :624-627 et :1841 : RIG v2
     ///     lui crée une instance SANS appel -- la V3 refuse plutôt) ; une PC verrouillée est décochée (:1667-1683) ;
-    ///   - l'audience (« Verif Tableau Enrolement », :1689-1705) : choisie par sa date et son heure, comme la grille (UltColDateAudience /
-    ///     UltColHeureAudience, :1180-1300 ; AudienceCabinet.GetListAudienceCabinetParDate : AUDNC_DATE du jour, AUDNC_AUDIENCE = 1, l'heure
-    ///     si elle est saisie) -- une seule est prise ; plusieurs : « N audiences correspondent au(x) critère(s), veuillez lancer la
-    ///     recherche. » (:1353) ; aucune : RIG v2 ouvre la création d'audience (:1317-1344), que la V3 ne reprend pas ; le type de classement
-    ///     (défaut CLOT_SO_TYPECLA, :826-828) ;
-    ///   - en mode huissier (:1711-1726), un huissier par PC : celui de la PC (INTERVENANT_PC « HUI », :641-664) ;
+    ///   - LA GRILLE D'ENRÔLEMENT, une ligne par liquidateur des PC cochées (ultDGVEnrolement, :311-409 ; LoadDGVEnrolement, :760-858 ;
+    ///     Valeurs « liquidateur › champ », RoutesCloture.EnrolementSo) -- chaque PC est appelée à l'audience de la ligne de SON liquidateur
+    ///     (:1841) ; « Verif Tableau Enrolement » (:1689-1705) : l'audience de chaque ligne, choisie par sa date et son heure comme la grille
+    ///     (UltColDateAudience / UltColHeureAudience, :1180-1300 ; AudienceCabinet.GetListAudienceCabinetParDate : AUDNC_DATE du jour,
+    ///     AUDNC_AUDIENCE = 1, l'heure si elle est saisie) -- une seule est prise ; plusieurs : « N audiences correspondent au(x) critère(s),
+    ///     veuillez lancer la recherche. » (:1353) ; aucune : RIG v2 ouvre la création d'audience (:1317-1344, un autre écran, PROC_AUDIENCE,
+    ///     que la V3 ne reprend pas ici : refusé) ; le type de classement (défaut CLOT_SO_TYPECLA, :826-828) ;
+    ///   - « Verif Huissier » en mode huissier (:1711-1726) : une ligne dont le « Huissier si vide dans la liste du haut » est vide refuse dès
+    ///     qu'une de ses PC n'a pas d'huissier (INTERVENANT_PC « HUI », :641-664) ; l'huissier de la ligne est un huissier du répertoire
+    ///     (INTERVENANT_PC_REPER « HUI », :407 ; sinon le message de RIG v2, :1960). Les erreurs de ces deux vérifications sont rendues
+    ///     ensemble, comme la liste d'erreurs de RIG v2 ;
     ///   - la facture (GenererFacture, :2352-2365) : FACTURATION enfoncé sur une PC hors forfait dont l'évènement porte un article est
     ///     REFUSÉ (la V3 n'a pas de moteur de facturation).
     /// CE QUI S'ÉCRIT, par PC (Traitements, :1776-1892 ; Sauvegarde, :2435-2482) :
@@ -249,14 +261,19 @@ public static class EcritureCloture
     ///     composition quand l'audience n'en a qu'une, état de retour « A » (EcrivainRetourAudience.InsererAppelAsync ; RIG_DEV, appel de
     ///     l'instance 497988 : « A », préparation « 0 ») ;
     ///   - l'évènement de CONVOCATION survenu du jour sur l'instance (AddEvenementProcedureSurvenu, :1871-1872 : EvenementsProcedureV2) et
-    ///     ses éditions dans la file (Editions, :1918-1972 : EditionsEvenement, ce qu'elles ne reprennent pas est dit) ;
-    ///   - le 4CLO de la PC SURVENU : le premier évènement 4CLO futur seul passe survenu, daté du jour (:1881-1886).
-    /// NON REPRIS (nommés) : une audience par liquidateur (la V3 prend la même pour toutes les PC cochées) ; la création d'audience ; le
-    /// dépôt d'un évènement « avec dépôt » (:1873-1878 : refusé) ; l'huissier choisi dans la grille et son remplacement dans les
-    /// destinataires (:1926-1962) ; la civilité et le SIREN de l'entreprise de la PC (ENTREPRISE, que la base V3 ne lit pas : civilité PM,
-    /// la valeur de RIG v2 sans entreprise, :1443-1445) ; les autres débiteurs de la PC (refusé) ; le récapitulatif des enrôlements
-    /// (RecapitulatifSaisine, CLOT_RECAP) ; la facture.
-    /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync).
+    ///     ses éditions dans la file (Editions, :1918-1972 : EditionsEvenement, ce qu'elles ne reprennent pas est dit) ; en mode huissier, le
+    ///     destinataire « HUI » de ces éditions est REMPLACÉ (:1924-1962, DicoEntitesRemplaçantes) : l'huissier de la PC (sa fiche du
+    ///     répertoire, ou lui-même s'il n'y est pas : « NON_REPERTORIE »), sinon celui de la ligne de son liquidateur ;
+    ///   - le 4CLO de la PC SURVENU : le premier évènement 4CLO futur seul passe survenu, daté du jour (:1881-1886) ;
+    /// puis, une fois pour le geste, le RÉCAPITULATIF des enrôlements (RecapitulatifSaisine, :2323-2349) dans la file des éditions.
+    /// NON REPRIS (nommés) : la création d'audience (un autre écran, PROC_AUDIENCE : refusé, l'audience doit exister) ; le dépôt d'un
+    /// évènement « avec dépôt » (:1873-1878 : refusé) ; la civilité et le SIREN de l'entreprise de la PC (ENTREPRISE, que la base V3 ne lit
+    /// pas : civilité PM, la valeur de RIG v2 sans entreprise, :1443-1445) ; les autres débiteurs de la PC (refusé) ; une PC à plusieurs
+    /// huissiers hors répertoire (RIG v2 adresse la convocation à chacun ; la V3 au premier, celui que la grille montre, :644) ; le
+    /// courriel de l'huissier dans les destinataires (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
+    /// récapitulatif (son en-tête « Résumé des N enrôlements… » et son pied, :2328-2331 : EditionsV2.DemandeEditionWordAsync ne l'écrit
+    /// pas) ; la facture (le moteur de facturation, pas un écran : refusée bouton enfoncé, voir plus haut).
+    /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync) ; famille « demande », le récapitulatif.
     /// </summary>
     public static async Task<IssueGeste> EnrolerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -309,12 +326,16 @@ public static class EcritureCloture
         if (string.IsNullOrWhiteSpace(acte))
             return IssueGeste.Refuser($"Aucun acte de saisine d'office (ISO 20) dans la base du greffe ni sur le code affaire {code.Valeur} : rien n'est enregistré.");
 
-        // Les PC cochées : de la grille, un liquidateur, pas verrouillées (:1667-1683) ; en mode huissier, un huissier (:1711-1726).
+        // Les PC cochées : de la grille, un liquidateur, pas verrouillées (:1667-1683), et leur premier huissier (colHuissier, :641-664).
         var codes = new List<(string Nom, object Valeur)>();
         foreach (var (nom, reglage) in new[] { ("@code1", LectureCloture.CodeAffaireSo), ("@code2", LectureCloture.CodeAffaire),
                                               ("@code3", LectureCloture.CodeAffaireAv2006) })
             codes.Add((nom, await ReglageAsync(geste, reglage.Code, ct) is { Length: > 0 } c ? c : DBNull.Value));
         var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEBITEUR_PC_AUTRE')", ct) is int;
+        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "v2.CIVILITE" })
+            foreach (var colonne in await RelancesRsurv.ColonnesAsync(geste, table, ct)) colonnes.Add($"{table}.{colonne}");
+        string ColHui(string colonne) => LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC", "h", colonne);
         var aEnroler = new List<PcAEnroler>();
         var decochees = new List<string>();
         foreach (var id in ids)
@@ -325,21 +346,25 @@ public static class EcritureCloture
                        p.PRCLL_ID_DSRCS, p.PRCLL_ID_NINSC, p.PRCLL_ID_RPRTR,
                        (SELECT COUNT(*) FROM v2.GERER_PC AS g
                         WHERE g.GRRPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0) AS Liquidateurs,
-                       (SELECT TOP (1) LTRIM(RTRIM(ISNULL(mp.MNDPC_CIVILITE + ' ', '') + mp.MNDPC_NOM + ISNULL(' ' + mp.MNDPC_COMPLEMENT_NOM, '')))
-                        FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                        WHERE g.GRRPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0
-                        ORDER BY g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC) AS Liquidateur,
-                       (SELECT COUNT(*) FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = p.PRCLL_ID_PRCLL AND h.INTRP_FONCTION_PC = 'HUI') AS Huissiers
+                       {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateur,
+                       hui.Nom AS Huissier, hui.Repertorie AS HuissierRepertorie, hui.Source AS SourceHuissier, hui.Adresse AS AdresseHuissier
                 FROM v2.PROCEDURE_COLLECTIVE AS p
+                OUTER APPLY (SELECT TOP (1)
+                                    {LectureCloture.NomDestinataire(colonnes, "h.INTRP_CIVILITE", "h.INTRP_NOM", ColHui("INTRP_COMPLEMENT_NOM"))} AS Nom,
+                                    {ColHui("INTRP_ID_INTRPR")} AS Repertorie, {ColHui("INTRP_NUMERO_SOURCE")} AS Source, {ColHui("INTRP_ID_ADRBS")} AS Adresse
+                             FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = p.PRCLL_ID_PRCLL AND h.INTRP_FONCTION_PC = 'HUI'
+                             ORDER BY {LectureCloture.OrdreHuissiers(colonnes)}) AS hui
                 WHERE p.PRCLL_ID_PRCLL = @id AND {LectureCloture.AExaminer}
                 """, ct, [new SqlParameter("@id", id), .. codes.Select(c => new SqlParameter(c.Nom, System.Data.SqlDbType.VarChar, 40) { Value = c.Valeur })]))
                 if (await r.ReadAsync(ct))
                 {
                     int? Id(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
+                    string? Texte(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } t ? t : null;
                     pc = new PcAEnroler(id, FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(),
-                        r["PRCLL_FORFAIT_FACTURE"] is true, FormeLigne.Texte(r, "PRCLL_NOM_DEBITEUR_PRINCIPAL").Trim() is { Length: > 0 } dp ? dp : null,
+                        r["PRCLL_FORFAIT_FACTURE"] is true, Texte("PRCLL_NOM_DEBITEUR_PRINCIPAL"),
                         Id("PRCLL_ID_ADRBS"), Id("PRCLL_ID_DSRCS"), Id("PRCLL_ID_NINSC"), Id("PRCLL_ID_RPRTR"), FormeLigne.Texte(r, "Liquidateur").Trim(),
-                        Convert.ToInt32(r["Liquidateurs"], CultureInfo.InvariantCulture), Convert.ToInt32(r["Huissiers"], CultureInfo.InvariantCulture));
+                        Convert.ToInt32(r["Liquidateurs"], CultureInfo.InvariantCulture), Texte("Huissier"), Id("HuissierRepertorie"),
+                        Texte("SourceHuissier"), Id("AdresseHuissier"));
                 }
             if (pc is null)
                 return IssueGeste.Refuser($"La procédure collective {id} n'est pas dans la sélection de la clôture (PC du greffe, non clôturée, " +
@@ -347,8 +372,8 @@ public static class EcritureCloture
             if (pc.Liquidateurs == 0) return IssueGeste.Refuser($"La PC n°{pc.Numero} : {EcranClotureSansLiquidateur} Rien n'est enregistré.");
             if (pc.Liquidateurs > 1)
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a {pc.Liquidateurs} liquidateurs : RIG v2 l'enrôle sans appel à l'audience (sa ligne « [{pc.Liquidateurs}] " +
-                                          $"{pc.Liquidateur} » ne rejoint aucun liquidateur de la grille d'enrôlement, OPE_SELECT_PC.cs:1841). Non repris par RIG v3 : " +
-                                          "rien n'est enregistré, faire cet enrôlement dans RIG v2.");
+                                          $"{pc.Liquidateur.Split('/')[0]} » ne rejoint aucun liquidateur de la grille d'enrôlement, OPE_SELECT_PC.cs:1841). Non repris par " +
+                                          "RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
             if (autresDebiteurs && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_PC_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
                                                                  new SqlParameter("@pc", id)) is int n && n > 0)
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a d'autres débiteurs : une partie défenderesse par débiteur (Instance.cs:1465-1489) n'est pas " +
@@ -359,46 +384,85 @@ public static class EcritureCloture
             else aEnroler.Add(pc);
         }
         if (aEnroler.Count == 0) return IssueGeste.Refuser(string.Join(" ", [.. decochees, AucuneSelection]));
-        var liquidateurs = string.Join(", ", aEnroler.Select(p => p.Liquidateur).Distinct());
+        // Le répertoire des huissiers (la liste de colHuissier, :407 : INTERVENANT_PC_REPER de profession « HUI »), en mode huissier.
+        var repertoireHuissiers = new Dictionary<int, (string Nom, int? Adresse)>();
+        if (parHuissier && LectureCloture.RepertoireLisible(colonnes))
+            await using (var r = await geste.LireAsync($"""
+                SELECT h.INTRPR_ID_INTRPR,
+                       {LectureCloture.NomDestinataire(colonnes, "h.INTRPR_CIVILITE", "h.INTRPR_NOM", LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC_REPER", "h", "INTRPR_COMPLEMENT_NOM"))} AS Nom,
+                       {LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC_REPER", "h", "INTRPR_ID_ADRBS")} AS Adresse
+                FROM v2.INTERVENANT_PC_REPER AS h WHERE h.INTRPR_QUALIF_PROFESSION = 'HUI'
+                """, ct))
+                while (await r.ReadAsync(ct))
+                    repertoireHuissiers[Convert.ToInt32(r["INTRPR_ID_INTRPR"], CultureInfo.InvariantCulture)] =
+                        (FormeLigne.Texte(r, "Nom"), r["Adresse"] is DBNull ? null : Convert.ToInt32(r["Adresse"], CultureInfo.InvariantCulture));
 
-        // L'audience et le classement de la ligne du liquidateur (:1689-1705), l'audience lue par sa date et son heure (:1180-1369).
-        if (Saisi(RoutesCloture.ChampDateAudience).Length == 0) return IssueGeste.Refuser(SansAudience + liquidateurs);
-        if (AudiencesV2.Date(Saisi(RoutesCloture.ChampDateAudience)) is not { } dateAudience)
-            return IssueGeste.Refuser($"« {RoutesCloture.ChampDateAudience} » : date illisible ({Saisi(RoutesCloture.ChampDateAudience)}).");
-        var heureAudience = Saisi(RoutesCloture.ChampHeureAudience) is { Length: > 0 } ha ? ha : null;
-        var audiences = new List<(int Id, string Libelle, int Compositions, int? Composition)>();
-        await using (var r = await geste.LireAsync($"""
-            SELECT a.AUDNC_ID_ADNC, {AudiencesV2.Libelle} AS Libelle,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Compositions,
-                   (SELECT MIN(c.CMPST_ID_CMAUD) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Composition
-            FROM v2.AUDIENCE_CABINET AS a {AudiencesV2.Jointures}
-            WHERE a.AUDNC_DATE >= @jour AND a.AUDNC_DATE < DATEADD(day, 1, @jour) AND a.AUDNC_AUDIENCE = 1 AND (@heure IS NULL OR a.AUDNC_HEURE = @heure)
-            ORDER BY a.AUDNC_HEURE, a.AUDNC_ID_ADNC
-            """, ct, new SqlParameter("@jour", dateAudience), new SqlParameter("@heure", (object?)heureAudience ?? DBNull.Value)))
-            while (await r.ReadAsync(ct))
-                audiences.Add((Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle"),
-                               Convert.ToInt32(r["Compositions"], CultureInfo.InvariantCulture),
-                               r["Composition"] is DBNull ? null : Convert.ToInt32(r["Composition"], CultureInfo.InvariantCulture)));
-        var criteres = $"le {dateAudience:dd/MM/yyyy}{(heureAudience is null ? "" : $" à {heureAudience}")}";
-        if (audiences.Count == 0)
-            return IssueGeste.Refuser($"Aucune audience {criteres} dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, " +
-                                      "OPE_SELECT_PC.cs:1317-1344), que la V3 ne reprend pas. Rien n'est enregistré.");
-        if (audiences.Count > 1)
-            return IssueGeste.Refuser($"{audiences.Count} audiences correspondent au(x) critère(s), veuillez lancer la recherche. " +
-                                      $"Précisez « {RoutesCloture.ChampHeureAudience} » ({criteres}).");
-        var audience = audiences[0];
-        var classement = Saisi(RoutesCloture.ChampClassement) is { Length: > 0 } tc ? tc : await ReglageAsync(geste, "CLOT_SO_TYPECLA", ct);
-        if (classement.Length == 0)
-            return IssueGeste.Refuser("En enrôlement sur SO, vous devez spécifier un type de classement pour les audiences selectionnées pour le liquidateur " + liquidateurs);
-        if (await RelancesRsurv.Scalaire(geste, "SELECT R_TYPECLASSE_VALEUR FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct,
-                                         new SqlParameter("@t", classement)) is null or DBNull)
-            return IssueGeste.Refuser($"Le type de classement « {classement} » n'est pas dans la base du greffe.");
-        var heureAppel = Saisi(RoutesCloture.ChampHeureAppel) is { Length: > 0 } hp ? hp : null;
-        if (heureAppel is { Length: > 5 }) return IssueGeste.Refuser($"« {RoutesCloture.ChampHeureAppel} » : cinq caractères au plus (« 09:30 »).");
-        if (parHuissier && aEnroler.FirstOrDefault(p => p.Huissiers == 0) is { } sansHuissier)
-            return IssueGeste.Refuser($"Certaines affaires du liquidateur {sansHuissier.Liquidateur} n'ont pas d'huissier renseigné. Vous devez renseigner le champ " +
-                                      $"'Huissier si vide dans la liste du haut' pour le liquidateur {sansHuissier.Liquidateur} (PC n°{sansHuissier.Numero}). " +
-                                      "Le choix d'un huissier dans la grille d'enrôlement n'est pas repris par RIG v3 : rien n'est enregistré.");
+        // LA GRILLE D'ENRÔLEMENT (ultDGVEnrolement, :311-409 ; LoadDGVEnrolement, :760-858) : une ligne par liquidateur des PC cochées, par
+        // nom ; sa date et son heure d'audience (l'audience lue comme la grille, :1180-1369), son type de classement (défaut CLOT_SO_TYPECLA,
+        // :826-828), son heure d'appel et, en mode huissier, son « Huissier si vide dans la liste du haut ». Les erreurs de « Verif Tableau
+        // Enrolement » puis de « Verif Huissier » (:1689-1726) sont rendues ensemble, comme la liste d'erreurs de RIG v2.
+        var classementDefaut = await ReglageAsync(geste, "CLOT_SO_TYPECLA", ct);
+        var grille = new Dictionary<string, LigneGrille>(StringComparer.Ordinal);
+        var erreurs = new List<string>();
+        foreach (var liquidateur in aEnroler.Select(p => p.Liquidateur).Distinct().Order(StringComparer.Ordinal))
+        {
+            string Champ(string champ) => Saisi(GesteEcran.Cle(liquidateur, champ));
+            (int Id, string Libelle, int Compositions, int? Composition)? audience = null;
+            if (Champ(RoutesCloture.ChampDateAudience).Length == 0) erreurs.Add(SansAudience + liquidateur);
+            else
+            {
+                if (AudiencesV2.Date(Champ(RoutesCloture.ChampDateAudience)) is not { } dateAudience)
+                    return IssueGeste.Refuser($"« {RoutesCloture.ChampDateAudience} » du liquidateur {liquidateur} : date illisible ({Champ(RoutesCloture.ChampDateAudience)}).");
+                var heureAudience = Champ(RoutesCloture.ChampHeureAudience) is { Length: > 0 } ha ? ha : null;
+                var audiences = new List<(int Id, string Libelle, int Compositions, int? Composition)>();
+                await using (var r = await geste.LireAsync($"""
+                    SELECT a.AUDNC_ID_ADNC, {AudiencesV2.Libelle} AS Libelle,
+                           (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Compositions,
+                           (SELECT MIN(c.CMPST_ID_CMAUD) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Composition
+                    FROM v2.AUDIENCE_CABINET AS a {AudiencesV2.Jointures}
+                    WHERE a.AUDNC_DATE >= @jour AND a.AUDNC_DATE < DATEADD(day, 1, @jour) AND a.AUDNC_AUDIENCE = 1 AND (@heure IS NULL OR a.AUDNC_HEURE = @heure)
+                    ORDER BY a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+                    """, ct, new SqlParameter("@jour", dateAudience), new SqlParameter("@heure", (object?)heureAudience ?? DBNull.Value)))
+                    while (await r.ReadAsync(ct))
+                        audiences.Add((Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle"),
+                                       Convert.ToInt32(r["Compositions"], CultureInfo.InvariantCulture),
+                                       r["Composition"] is DBNull ? null : Convert.ToInt32(r["Composition"], CultureInfo.InvariantCulture)));
+                var criteres = $"le {dateAudience:dd/MM/yyyy}{(heureAudience is null ? "" : $" à {heureAudience}")}";
+                if (audiences.Count == 0)
+                    return IssueGeste.Refuser($"Aucune audience {criteres} dans la base du greffe (liquidateur {liquidateur}) : RIG v2 ouvre alors la création " +
+                                              "d'audience (PROC_AUDIENCE, OPE_SELECT_PC.cs:1317-1344), un autre écran que la V3 ne reprend pas ici. Rien n'est enregistré.");
+                if (audiences.Count > 1)
+                    return IssueGeste.Refuser($"{audiences.Count} audiences correspondent au(x) critère(s), veuillez lancer la recherche. " +
+                                              $"Précisez « {RoutesCloture.ChampHeureAudience} » du liquidateur {liquidateur} ({criteres}).");
+                audience = audiences[0];
+            }
+            var classement = Champ(RoutesCloture.ChampClassement) is { Length: > 0 } tc ? tc : classementDefaut;
+            if (classement.Length == 0)
+                erreurs.Add("En enrôlement sur SO, vous devez spécifier un type de classement pour les audiences selectionnées pour le liquidateur " + liquidateur);
+            else if (await RelancesRsurv.Scalaire(geste, "SELECT R_TYPECLASSE_VALEUR FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct,
+                                                  new SqlParameter("@t", classement)) is null or DBNull)
+                return IssueGeste.Refuser($"Le type de classement « {classement} » du liquidateur {liquidateur} n'est pas dans la base du greffe.");
+            var heureAppel = Champ(RoutesCloture.ChampHeureAppel) is { Length: > 0 } hp ? hp : null;
+            if (heureAppel is { Length: > 5 })
+                return IssueGeste.Refuser($"« {RoutesCloture.ChampHeureAppel} » du liquidateur {liquidateur} : cinq caractères au plus (« 09:30 »).");
+            // L'huissier de la ligne : un huissier du répertoire ; RIG v2 lève sinon (:1959-1960).
+            int? huissier = null;
+            if (parHuissier && Champ(RoutesCloture.ChampHuissier) is { Length: > 0 } saisi)
+            {
+                if (!int.TryParse(saisi, NumberStyles.None, CultureInfo.InvariantCulture, out var idHuissier) || !repertoireHuissiers.ContainsKey(idHuissier))
+                    return IssueGeste.Refuser("L'huissier n'a pas été trouvé bien que renseigné dans la combobox. Veuillez contacter AMITEL. " +
+                                              $"(« {saisi} », liquidateur {liquidateur} : pas un huissier du répertoire du greffe.) Rien n'est enregistré.");
+                huissier = idHuissier;
+            }
+            grille[liquidateur] = new LigneGrille(liquidateur, audience is { } a ? new AudienceChoisie(a.Id, a.Libelle, a.Compositions, a.Composition) : null,
+                                                  classement, heureAppel, huissier);
+        }
+        // « Verif Huissier » (:1711-1726) : une ligne sans huissier dont une PC cochée n'en a pas.
+        if (parHuissier)
+            foreach (var ligne in grille.Values.Where(l => l.Huissier is null && aEnroler.Any(p => p.Liquidateur == l.Liquidateur && p.Huissier is null)))
+                erreurs.Add($"Certaines affaires du liquidateur {ligne.Liquidateur} n'ont pas d'huissier renseigné. Vous devez renseigner le champ " +
+                            $"'{RoutesCloture.ChampHuissier}' pour le liquidateur {ligne.Liquidateur}.");
+        if (erreurs.Count > 0) return IssueGeste.Refuser($"{string.Join(" ", erreurs)} Rien n'est enregistré.");
         if (string.Equals(Saisi(RoutesCloture.ChampFacturer), "oui", StringComparison.OrdinalIgnoreCase) && aEnroler.Any(p => !p.AuForfait)
             && await EvenementsProcedureV2.FactureNonRepriseAsync(geste, new EditionsEvenementV2.Instance(0, "", null, code.Nature, code.NatAffPart, acte),
                                                                    codeEve, "l'enrôlement sur saisine d'office", ct) is { } facture)
@@ -454,11 +518,14 @@ public static class EcritureCloture
             var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessusEnrolement,
                 new EditionsV2.ObjetDemande(affaire, nom, role, $"{role} {repertoire}", VerrouDemandeV2.SequenceurInstance, idInstance), ct);
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
+            // L'appel à l'audience de la ligne de SON liquidateur (« enrolRow.Cells["colLiquidateur"] == PCrow.rowTraite… », :1841-1866).
+            var ligne = grille[pc.Liquidateur];
+            var audience = ligne.Audience!;
             traces.Add(await EcrivainRetourAudience.InsererAppelAsync(geste, instance, role, 1, audience.Id,
-                                                                     audience.Compositions == 1 ? audience.Composition : null, classement, audience.Libelle, ct));
-            if (heureAppel is not null)
+                                                                     audience.Compositions == 1 ? audience.Composition : null, ligne.Classement, audience.Libelle, ct));
+            if (ligne.HeureAppel is not null)
                 await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_HEURE_APPEL = @h WHERE APPAF_ID_INSTN = @i AND APPAF_NUM_ORDRE = 1", ct,
-                    new SqlParameter("@h", heureAppel), new SqlParameter("@i", instance));
+                    new SqlParameter("@h", ligne.HeureAppel), new SqlParameter("@i", instance));
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, instance, codeEve, jour, avecFutur: true, ct);
             foreach (var (sequenceur, valeur) in new[] { (LecteurProceduresCollectives.SequenceurPc, EditionsV2.Texte(pc.Id)),
                                                          (SequenceurEvenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
@@ -466,7 +533,15 @@ public static class EcritureCloture
                 {
                     ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
                 }, ct);
-            bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct));
+            // « Remplaçement de l'Huissier dans les destinataires » (:1924-1962), en mode huissier : l'huissier de la PC s'il est du
+            // répertoire (sa fiche), sinon celui de la PC tel quel (« NON_REPERTORIE » : RIG v2 garde l'entité HUI de la PC, :1937 ;
+            // DestinatairesEditionsLot2.cs:1769-1790) ; une PC sans huissier prend celui de la ligne de son liquidateur (:1930-1934).
+            EditionsEvenement.Remplacant? huissier = !parHuissier ? null
+                : pc.HuissierRepertorie is { } idPc && repertoireHuissiers.TryGetValue(idPc, out var fiche) ? new("HUI", "", fiche.Nom, fiche.Adresse)
+                : pc.Huissier is { } nomPc ? new("HUI", pc.SourceHuissier ?? "", nomPc, pc.AdresseHuissier)
+                : ligne.Huissier is { } idLigne ? new("HUI", "", repertoireHuissiers[idLigne].Nom, repertoireHuissiers[idLigne].Adresse)
+                : null;
+            bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct, huissier is null ? null : [huissier]));
 
             // Le 4CLO de la PC survenu (:1881-1886) : le premier évènement 4CLO futur seul.
             var examen = await RelancesRsurv.Scalaire(geste, """
@@ -478,22 +553,53 @@ public static class EcritureCloture
                 await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE = @d, EVNPR_SURVENU = 1 WHERE EVNPR_ID_EVNPR = @e", ct,
                     new SqlParameter("@d", jour), new SqlParameter("@e", idExamen));
 
-            faites.Add($"{role} (PC {pc.Numero})");
+            faites.Add($"{role} (PC {pc.Numero}, {pc.Liquidateur}) appelée à l'{audience.Libelle} (classement {ligne.Classement}" +
+                       $"{(ligne.HeureAppel is null ? "" : $", appel à {ligne.HeureAppel}")}){(huissier is null ? "" : $", huissier {huissier.Designation}")}");
             instances.Add(idInstance);
             traces.Add(new TraceGeste("affaire", $"l'instance {role}", idInstance, "a cree", null, new
             {
                 NumeroRole = role, Repertoire = repertoire, Pc = pc.Numero, NomCourant = nom, CodeAffaire = code.Valeur, Demande = numero,
-                Audience = audience.Libelle, TypeClassement = classement, HeureAppel = heureAppel, Convocation = codeEve,
-                IdConvocation = convocation.IdSurvenu, Examen4Clo = examen,
+                Liquidateur = pc.Liquidateur, Audience = audience.Libelle, TypeClassement = ligne.Classement, HeureAppel = ligne.HeureAppel,
+                Convocation = codeEve, IdConvocation = convocation.IdSurvenu, Huissier = huissier?.Designation, Examen4Clo = examen,
             }));
         }
 
-        var message = $"Enrôlement sur saisine d'office : {faites.Count} instance(s) de clôture créée(s), {string.Join(", ", faites)}, appelée(s) à " +
-                      $"l'{audience.Libelle} (classement {classement}{(heureAppel is null ? "" : $", appel à {heureAppel}")}) ; convocation {codeEve} du " +
-                      $"{jour:dd/MM/yyyy}, examen de clôture (4CLO) survenu.{EditionsEvenement.Message(bilans)}";
+        // LE RÉCAPITULATIF DES ENRÔLEMENTS (RecapitulatifSaisine, :2323-2349, appelé en tête des éditions, :1919) : un document Word du
+        // paramètre CLOT_RECAP sur la demande du processus (Processus.demande : une demande « CLOT » validée, comme les récapitulatifs de
+        // RIG_DEV, demandes 7036654 et 5362814, lues le 28/11/2026), dans la file des éditions (EditionsV2.DemandeEditionWordAsync, décision du
+        // lot 1). Sans paramètre, RIG v2 avertit et enrôle quand même (:2345-2347) ; un paramètre sans maquette le fait lever (refus).
+        var (idProcessus, numeroProcessus, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, null, ct);
+        if (refusProcessus is not null) return IssueGeste.Refuser($"{refusProcessus} Rien n'est enregistré.");
+        string recapitulatif;
+        if (await EditionsV2.ParametreAsync(geste, ParametreRecapitulatif, ct) is null)
+            recapitulatif = " Attention ! Impossible de générer le récapitulatif des enrôlements car aucun paramètre d'édition n'y est rattaché. " +
+                            $"Veuillez contacter Amitel. Code : {ParametreRecapitulatif}";
+        else
+        {
+            var (idRecapitulatif, refusRecapitulatif) = await EditionsV2.DemandeEditionWordAsync(geste, idProcessus, ParametreRecapitulatif, ct);
+            if (refusRecapitulatif is not null) return IssueGeste.Refuser($"{refusRecapitulatif} Rien n'est enregistré.");
+            recapitulatif = $" Récapitulatif des {faites.Count} enrôlement(s) ({ParametreRecapitulatif}) dans la file des éditions, demande {numeroProcessus}.";
+            traces.Add(new TraceGeste("demande", "le récapitulatif des enrôlements sur saisine d'office", EditionsV2.Texte(idRecapitulatif), "a cree", null,
+                new { Parametre = ParametreRecapitulatif, Demande = numeroProcessus, Enrolements = faites.Count }));
+        }
+
+        var message = $"Enrôlement sur saisine d'office : {faites.Count} instance(s) de clôture créée(s) : {string.Join(" ; ", faites)}. Convocation " +
+                      $"{codeEve} du {jour:dd/MM/yyyy}, examen de clôture (4CLO) survenu.{EditionsEvenement.Message(bilans)}{recapitulatif}";
         if (decochees.Count > 0) message += " " + string.Join(" ", decochees);
         return IssueGeste.Ecrit(message, [.. instances], [.. traces]);
     }
+
+    /// <summary>Le paramètre d'édition du récapitulatif des enrôlements (RecapitulatifSaisine, OPE_SELECT_PC.cs:2324 ; RIG_DEV :
+    /// « CLOT : Récapitulatif », maquette LOT2_CLOT_RECAP, lu le 28/11/2026).</summary>
+    public const string ParametreRecapitulatif = "CLOT_RECAP";
+
+    /// <summary>L'audience trouvée pour une ligne de la grille d'enrôlement : son id, son libellé, ses compositions (la seule, s'il n'y en a
+    /// qu'une, va sur l'appel).</summary>
+    private sealed record AudienceChoisie(int Id, string Libelle, int Compositions, int? Composition);
+
+    /// <summary>Une ligne de la grille d'enrôlement (ultDGVEnrolement) : le liquidateur, son audience (null : non choisie, refusée),
+    /// son type de classement, son heure d'appel, l'huissier du répertoire pris pour ses PC sans huissier.</summary>
+    private sealed record LigneGrille(string Liquidateur, AudienceChoisie? Audience, string Classement, string? HeureAppel, int? Huissier);
 
     /// <summary>La phrase de RIG v2 pour une PC sans liquidateur (OPE_SELECT_PC.cs:534), celle de la grille (Pont/EcranClotureBase.cs).</summary>
     private const string EcranClotureSansLiquidateur = "Pas de liquidateur présent dans la procédure collective.";
