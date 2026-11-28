@@ -1,6 +1,10 @@
 // Ecran PROC_COMMANDES_WEB — « Traitement des commandes » de NeoRIG, porte dans
 // la maquette pour le voir avec ses themes.
 //
+// fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) : « Ce qui a été envoyé » dit « dans la file des éditions » pour
+// les documents poses en base (fileEditions), la zone des types dit les types recus sans case (nonReconnus) ; cause mesuree :
+// captures lot7\commandes-web-7 et -8 (aucune edition posee, types du flux non lus).
+//
 // MISE EN PAGE « PROUE » : direction n° 1 choisie par l'utilisateur au /draft du
 // 19/11/2026, l'accueil applique tel quel. En haut, la RECHERCHE EN PILULE de
 // l'accueil, qui filtre a chaque frappe (l'en-tete date + compte « à traiter »
@@ -94,8 +98,16 @@ export interface EnveloppeCw { reference: string; membres: MembreCw[]; etat: str
 export interface ChampCw { libelle: string; valeur: string }
 export interface DocumentCw { document: string; bac: string; exemplaires: string; origine: string }
 export interface SaisieCw { famille: string; familles: OptionCw[]; denomination: string; siren: string; requerant: string }
-/** Une commande traitee ; rattachement : le dossier et la demande de sa validation lus en base (lot 7 du plan « RIG v3 complet »). */
-export interface TraiteeCw { rejetee: boolean; motif: string; reference: string; envoyes: DocumentCw[]; rattachement?: string | null }
+/** Une commande traitee ; rattachement : le dossier et la demande de sa validation lus en base (lot 7 du plan « RIG v3 complet ») ;
+ *  fileEditions : ses documents sont ceux de la file des editions de la base, qui attendent le service d'edition de RIG v2 (lot 19). */
+export interface TraiteeCw {
+  rejetee: boolean
+  motif: string
+  reference: string
+  envoyes: DocumentCw[]
+  rattachement?: string | null
+  fileEditions?: boolean
+}
 /** distingue : cette adresse departage le dossier des autres dossiers trouves (voir EntiteCw.distinctions). */
 export interface LigneEntiteCw { nature: string; adresse: string; nbInscriptions: number; distingue: boolean }
 export interface EntiteCw {
@@ -147,7 +159,8 @@ export interface RapprochementCw {
   rechercheOuverte: boolean
 }
 export interface ItemTypeCw { regroupement: boolean; code: string; libelle: string; enfant: boolean; coche: boolean }
-export interface TypesCw { dateTravail: string; toutCoche: boolean; items: ItemTypeCw[]; quantite: number }
+/** nonReconnus : les types recus sans case (« Types reçus sans case correspondante : … »), nul sinon. */
+export interface TypesCw { dateTravail: string; toutCoche: boolean; items: ItemTypeCw[]; quantite: number; nonReconnus?: string | null }
 export interface SousTypeCw { valeur: string; libelle: string; inerte: boolean; coche: boolean }
 export interface ControleCw { derniereFormalite: string; delai: string; seuil: number; issue: string; motif: string | null }
 export interface NonOppositionCw {
@@ -241,10 +254,13 @@ function Compteur({ cible, valeur, actif, geste }: { cible: string; valeur: numb
   )
 }
 
-function Documents({ documents, titreLigne }: { documents: DocumentCw[]; titreLigne?: string }) {
+/** colonneOrigine : l'en-tete de la derniere colonne -- la regle qui produit le document (apercu), ou son etat dans la file des
+ *  editions pour les documents poses en base (lot 19). */
+function Documents({ documents, titreLigne, colonneOrigine = 'Origine de la règle' }:
+  { documents: DocumentCw[]; titreLigne?: string; colonneOrigine?: string }) {
   return (
     <table className="rig-table rig-tcw__table">
-      <thead><tr><th>Document</th><th>Bac</th><th>Ex.</th><th>Origine de la règle</th></tr></thead>
+      <thead><tr><th>Document</th><th>Bac</th><th>Ex.</th><th>{colonneOrigine}</th></tr></thead>
       <tbody>
         {documents.map((d, i) => (
           <tr key={i} title={titreLigne}>
@@ -465,6 +481,7 @@ function ZoneTypes({ t, geste }: { t: TypesCw; geste: Geste }) {
           </div>
         </>
       )}
+      {t.nonReconnus && <div className="rig-tcw__discret">{t.nonReconnus}</div>}
     </section>
   )
 }
@@ -659,8 +676,12 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
               <div className="rig-tcw__discret">Aucun document n'a été édité pour cette demande.</div>
             ) : (
               <>
-                <div className="rig-tcw__discret">Demande n° {p.traitee.reference} · {p.traitee.envoyes.length} document(s) envoyé(s)</div>
-                <Documents documents={p.traitee.envoyes} />
+                <div className="rig-tcw__discret">
+                  Demande n° {p.traitee.reference} · {p.traitee.envoyes.length} document(s)
+                  {p.traitee.fileEditions ? ' dans la file des éditions' : ' envoyé(s)'}
+                </div>
+                <Documents documents={p.traitee.envoyes}
+                           colonneOrigine={p.traitee.fileEditions ? 'État dans la file' : 'Origine de la règle'} />
               </>
             )}
             <div className="rig-tcw__discret">Commande traitée : consultation seule, aucune action possible.</div>

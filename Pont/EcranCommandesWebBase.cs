@@ -110,9 +110,13 @@ public static partial class EcranCommandesWeb
 /// Ce que la session fait d'une commande LUE EN BASE (mode « serveur »).
 ///
 /// LA LECTURE : une ligne de COMMANDE_WEB devient une CommandeRecue -- famille, etat et origine traduits comme NeoRIG
-/// (FamilleCommandeWeb.cs:12-19, EtatCommandeWeb.cs:35-40, OrigineCommandeWeb.cs:16-28). L'adresse, l'e-mail, les types
-/// d'inscription et le sous-type viennent du flux XML de la commande, que la V3 ne lit pas : ils restent vides. Une commande
-/// validee montre le dossier auquel sa demande la rattache (<see cref="Rattachements"/>).
+/// (FamilleCommandeWeb.cs:12-19, EtatCommandeWeb.cs:35-40, OrigineCommandeWeb.cs:16-28). Du FLUX XML de la commande (lu par le
+/// serveur, LectureCommandesWeb.cs, lot 19 du plan « RIG v3 complet ») : les types d'inscription commandes, traduits en cases comme
+/// le panneau de NeoRIG (DetailCommandeWebNode.cs:1224-1244, CasesTypeInscription.CasePour : <see cref="CasePour"/>) et pre-coches ;
+/// les types sans case sont dits (« Types reçus sans case correspondante »), un flux illisible aussi ; l'adresse de livraison, la
+/// reference client, les numeros de gestion et d'affaire. NON LUS : l'e-mail (l'envoi par courriel n'est pas repris) et le sous-type.
+/// Une commande validee montre le dossier auquel sa demande la rattache (<see cref="Rattachements"/>) et les EDITIONS posees dans la
+/// file pour cette demande (« Ce qui a été envoyé »).
 ///
 /// LE RAPPROCHEMENT est cherche dans la base (EcranCommandesWeb.RechercherAsync) : <see cref="Choisir"/> et
 /// <see cref="RelancerRapprochement"/> le DEMANDENT (<see cref="PrendreRechercheDemandee"/>), le pont le pose
@@ -125,6 +129,9 @@ public static partial class EcranCommandesWeb
 /// REFUSENT et disent pourquoi (<see cref="SansEcriture"/>) : le rejet notifie Infogreffe (INotificationRejetCommandeWeb, un service
 /// externe) ; la saisie au guichet et l'adresse corrigee s'enregistrent par le traitement des clients, que la V3 n'a pas.
 /// </summary>
+// fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f), ecrit en plusieurs passes. Causes mesurees sur les captures du
+// lot 7 : commandes-web-8, « Valider 0 / 3 » et « Aucun type d'inscription n'a été reçu » (TypesRecus jamais rempli en base : le flux
+// n'etait pas lu) ; commandes-web-7, « Aucun document n'a été édité » (Envoyes jamais rempli en base, aucune edition posee).
 public sealed partial class SessionCommandesWeb
 {
     /// <summary>Les gestes qui modifient une commande (Agir) : refuses quand les commandes viennent de la base, sauf Mettre en
@@ -150,10 +157,42 @@ public sealed partial class SessionCommandesWeb
         "Rien n'est enregistré : dans NéoRIG, rejeter une commande web la notifie à Infogreffe (service externe), et la saisie au guichet "
         + "passe par le choix des clients. RIG v3 ne les reprend pas encore : seules la mise en attente et la validation s'enregistrent.";
 
-    /// <summary>L'etape « Types d'inscription commandés » en base : les types viennent du flux XML de la commande.</summary>
+    /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun
+    /// (Inscriptions_Aucune de NeoRIG, Libelles.resx:425-427) : rien a cocher, l'etat d'endettement n'a rien a editer.</summary>
     public const string SansTypesRecus =
-        "Les types d'inscription commandés viennent du flux XML de la commande, que RIG v3 ne lit pas encore : l'état d'endettement ne "
-        + "se valide pas ici.";
+        "Aucun type d'inscription n'a été reçu avec cette commande : il n'y a rien à cocher, l'état d'endettement ne se valide pas.";
+
+    /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande est mal forme.</summary>
+    public const string FluxIllisible =
+        "Le flux XML reçu avec cette commande est illisible : ses types d'inscription n'ont pas pu être lus, l'état d'endettement ne se "
+        + "valide pas.";
+
+    /// <summary>
+    /// Les cases du panneau et les codes RIG (TYPE_INSCRIPTION) que chacune couvre, dans l'ordre de CasesTypeInscription.Toutes de
+    /// NeoRIG (src\RIG.Domain\Rcs\CommandesWeb\CasesTypeInscription.cs:34-68), regroupements a plat : les cases de
+    /// <see cref="TraitementCommandes.CasesTypes"/>, avec les codes RIG que la maquette ne porte pas.
+    /// </summary>
+    private static readonly (string Case, string[] CodesRig)[] CodesRigDesCases =
+    [
+        ("PE/CN", ["P", "E"]), ("D", ["D"]), ("F", ["F"]), ("W", ["W"]), ("WA", ["WA"]), ("IN", ["I"]), ("U", ["U"]), ("SP", ["SP"]),
+        ("X", ["X"]), ("G/PNOM/K", ["G", "O", "K"]), ("SS", ["S"]), ("PT", ["T"]), ("PV", ["V"]), ("PN/NJ/FA/PNAG", ["N", "J", "A", "B"]),
+        ("NP", ["NP", "Y"]), ("Z", ["Z"]), ("CB", ["C"]), ("L/R", ["L", "R"]), ("HF", ["H"]), ("JF", ["JF"]), ("SF", ["SF"]), ("Q", ["Q"]),
+        ("SM", ["SM"]),
+    ];
+
+    /// <summary>CasesTypeInscription.CasePour (CasesTypeInscription.cs:71-72) : la case simple qui couvre le code RIG recu (compare a
+    /// son code de case ou a ses codes RIG) ; null sans case.</summary>
+    internal static string? CasePour(string code)
+        => CodesRigDesCases.FirstOrDefault(k => string.Equals(k.Case, code, StringComparison.OrdinalIgnoreCase)
+                                                || k.CodesRig.Contains(code, StringComparer.OrdinalIgnoreCase)).Case;
+
+    /// <summary>Les types lus dans le flux de chaque commande en base (son identifiant) : leurs codes RIG font la valeur « Types » de
+    /// Valider (CasesTypeInscription.TypesEdites : les types recus dont la case est restee cochee).</summary>
+    private readonly Dictionary<int, TypeInscriptionLu[]> TypesLus = [];
+
+    /// <summary>Les libelles des types recus sans case, par commande ; les commandes au flux illisible.</summary>
+    private readonly Dictionary<int, string[]> TypesSansCase = [];
+    private readonly HashSet<int> FluxIllisibles = [];
 
     /// <summary>Le dossier retenu (sa cle) a valider, en base ; vide sinon.</summary>
     private readonly Dictionary<string, EntiteRapprochee> Retenues = new(StringComparer.Ordinal);
@@ -190,7 +229,19 @@ public sealed partial class SessionCommandesWeb
         Toutes.Clear();
         Toutes.AddRange(lues.Lignes.Select(Commande));
         Rattachements.Clear();
-        foreach (var c in lues.Lignes) Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande);
+        TypesLus.Clear();
+        TypesSansCase.Clear();
+        FluxIllisibles.Clear();
+        foreach (var c in lues.Lignes)
+        {
+            Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande);
+            TypesLus[c.Id] = c.Types ?? [];
+            // Inscriptions_NonReconnus (DetailCommandeWebNode.cs:1238-1243, :1292-1295) : un type recu dont aucun code n'a de case.
+            if ((c.Types ?? []).Where(t => !t.CodesRig.Any(code => CasePour(code) is not null)).Select(t => t.Libelle).ToArray()
+                is { Length: > 0 } sansCase)
+                TypesSansCase[c.Id] = sansCase;
+            if (c.FluxIllisible) FluxIllisibles.Add(c.Id);
+        }
         Rafraichir();
     }
 
@@ -221,10 +272,34 @@ public sealed partial class SessionCommandesWeb
         => EnBase && Action(geste, valeur) == ActionCommande.Valider && Selection is { } c
            && BlocageValider(c, DocumentsEnCours(c)) is null && Entite(c.CibleRetenue) is { NonInscrit: false } cible
            && cible.Cle.StartsWith('D') && int.TryParse(cible.Cle[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var dossier)
-            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)],
-                             new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier.ToString(CultureInfo.InvariantCulture) })
-              { Nom = "Valider" }
+            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], ValeursValidation(c, cible, dossier)) { Nom = "Valider" }
             : null;
+
+    /// <summary>
+    /// Ce que Valider envoie : le dossier retenu, et LE CHOIX dont le serveur compose les documents a editer (lot 19 du plan, comme
+    /// l'ecran de NeoRIG passe ses documents a TraiterCommandeWebService.ValiderAsync) -- un etat d'endettement : les codes RIG des types
+    /// recus dont la case est restee cochee (CasesTypeInscription.TypesEdites, CasesTypeInscription.cs:79-104) et la quantite ; un
+    /// certificat de non-faillite : la quantite de chaque certificat, zero quand il est bloque sur le dossier retenu (comme
+    /// <see cref="DocumentsEnCours(CommandeRecue)"/>), et le certificat de faillite delivre a la place.
+    /// </summary>
+    private Dictionary<string, string> ValeursValidation(CommandeRecue c, EntiteRapprochee cible, int dossier)
+    {
+        var valeurs = new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier.ToString(CultureInfo.InvariantCulture) };
+        switch (TraitementCommandes.Groupe(c.Famille))
+        {
+            case FamilleCommande.EtatEndettement:
+                valeurs[RoutesTraitementCommandesWeb.ChampTypes] = string.Join(",", (TypesLus.GetValueOrDefault(c.Id) ?? [])
+                    .SelectMany(t => t.CodesRig).Where(code => CasePour(code) is { } k && TypesCoches.Contains(k)).Distinct(StringComparer.OrdinalIgnoreCase));
+                valeurs[RoutesTraitementCommandesWeb.ChampQuantite] = QuantiteInscriptions.ToString(CultureInfo.InvariantCulture);
+                break;
+            case FamilleCommande.Faillite:
+                valeurs[RoutesTraitementCommandesWeb.ChampCertificats] = string.Join(";", Certificats.Select(kv =>
+                    $"{kv.Key}={(TraitementCommandes.MotifBlocage(kv.Key, cible) is not null ? 0 : kv.Value).ToString(CultureInfo.InvariantCulture)}"));
+                valeurs[RoutesTraitementCommandesWeb.ChampCertificatDeFaillite] = CertificatDeFaillite ? "1" : "0";
+                break;
+        }
+        return valeurs;
+    }
 
     private static ActionCommande? Action(string geste, JsonElement valeur)
         => geste == "Decider" && valeur.ValueKind == JsonValueKind.String && Enum.TryParse<ActionCommande>(valeur.GetString(), out var a) ? a : null;
@@ -272,8 +347,22 @@ public sealed partial class SessionCommandesWeb
         "Contrôle de délivrance non joué : il lit la date de la dernière formalité du dossier, que RIG v3 ne reprend pas encore. "
         + "Le certificat de non-opposition ne se valide pas ici.";
 
-    /// <summary>Une commande de la base, en CommandeRecue (les regles de l'ecran).</summary>
-    internal static CommandeRecue Commande(CommandeWebLue c) => new()
+    /// <summary>Une commande de la base, en CommandeRecue (les regles de l'ecran) : ses types recus en cases, ses editions de la file
+    /// en documents envoyes.</summary>
+    internal static CommandeRecue Commande(CommandeWebLue c)
+    {
+        var commande = Recue(c);
+        commande.Envoyes.AddRange((c.Editions ?? []).Select(Envoye));
+        return commande;
+    }
+
+    /// <summary>Une edition de la file (DEMANDE_EDITION) en document « Ce qui a été envoyé » : son libelle, son bac (le papier),
+    /// ses exemplaires, et sa phase -- C, creee : elle attend le service d'edition de RIG v2.</summary>
+    internal static DocumentEdite Envoye(EditionCommandeLue e)
+        => new(e.Document.Length > 0 ? e.Document : e.Maquette, e.Papier == "SECURISE" ? "Sécurisé" : "Normal", e.Exemplaires,
+               e.Phase == "C" ? "file des éditions · en attente du service d'édition" : $"file des éditions · phase {e.Phase}");
+
+    private static CommandeRecue Recue(CommandeWebLue c) => new()
     {
         Id = c.Id,
         Reference = c.Reference,
@@ -299,5 +388,11 @@ public sealed partial class SessionCommandesWeb
         Siren = c.Siren,
         Requerant = c.Requerant,
         Motif = c.Motif,
+        // Les cases des types recus, une fois chacune, dans l'ordre du flux.
+        TypesRecus = [.. (c.Types ?? []).SelectMany(t => t.CodesRig).Select(CasePour).OfType<string>().Distinct(StringComparer.Ordinal)],
+        AdresseLivraison = c.Livraison ?? [],
+        ReferenceClient = c.ReferenceClient,
+        NumeroGestion = c.NumeroGestion,
+        NumeroAffaire = c.NumeroAffaire,
     };
 }

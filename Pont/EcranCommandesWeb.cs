@@ -43,8 +43,14 @@ public sealed record EnveloppeCw(string Reference, MembreCw[] Membres, string Et
 public sealed record ChampCw(string Libelle, string Valeur);
 public sealed record DocumentCw(string Document, string Bac, string Exemplaires, string Origine);
 public sealed record SaisieCw(string Famille, OptionCw[] Familles, string Denomination, string Siren, string Requerant);
-/// <summary>Une commande traitee ; <c>Rattachement</c> : le dossier et la demande de sa validation, lus en base (nul sinon).</summary>
-public sealed record TraiteeCw(bool Rejetee, string Motif, string Reference, DocumentCw[] Envoyes, string? Rattachement = null);
+// fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) : la vue des types (NonReconnus), l'etape des types (flux illisible)
+// et « Ce qui a été envoyé » (FileEditions) suivent la lecture du flux et des editions ; cause mesuree : captures lot7\commandes-web-7
+// (« Aucun document n'a été édité ») et -8 (« Aucun type d'inscription n'a été reçu », Valider 0 / 3).
+/// <summary>Une commande traitee ; <c>Rattachement</c> : le dossier et la demande de sa validation, lus en base (nul sinon) ;
+/// <c>FileEditions</c> : les documents sont ceux de la file des editions de la base (la demande de la validation, <c>Reference</c>),
+/// qui attendent le service d'edition de RIG v2 (lot 19 du plan « RIG v3 complet ») ; faux en demonstration (documents envoyes).</summary>
+public sealed record TraiteeCw(bool Rejetee, string Motif, string Reference, DocumentCw[] Envoyes, string? Rattachement = null,
+                               bool FileEditions = false);
 
 /// <summary>Distingue : cette adresse departage le dossier des autres (voir EntiteCw.Distinctions).</summary>
 public sealed record LigneEntiteCw(string Nature, string Adresse, int NbInscriptions, bool Distingue);
@@ -78,7 +84,8 @@ public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue
                                      bool RechercheOuverte);
 
 public sealed record ItemTypeCw(bool Regroupement, string Code, string Libelle, bool Enfant, bool Coche);
-public sealed record TypesCw(string DateTravail, bool ToutCoche, ItemTypeCw[] Items, int Quantite);
+/// <summary>Les types commandes ; <c>NonReconnus</c> : les types recus sans case (Inscriptions_NonReconnus de NeoRIG), nul sinon.</summary>
+public sealed record TypesCw(string DateTravail, bool ToutCoche, ItemTypeCw[] Items, int Quantite, string? NonReconnus = null);
 
 public sealed record SousTypeCw(string Valeur, string Libelle, bool Inerte, bool Coche);
 public sealed record ControleCw(string DerniereFormalite, string Delai, int Seuil, string Issue, string? Motif);
@@ -566,9 +573,12 @@ public sealed partial class SessionCommandesWeb
             FamilleCommande.Faillite => new Marche("Certificats",
                 choix.CertificatDeFaillite || choix.Certificats.Values.Any(q => q > 0) ? null : rienADelivrer,
                 ResumeCertificats(choix)),
-            // En base, une commande sans type recu (le flux XML n'est pas lu) ne peut rien cocher : l'etape dit pourquoi.
+            // En base, une commande sans type recu (son flux XML n'en porte aucun, ou il est illisible) ne peut rien cocher :
+            // l'etape dit pourquoi.
             _ => new Marche("Types d'inscription commandés",
-                TypesCochesCommandes(c, choix) > 0 ? null : EnBase && c.TypesRecus.Length == 0 ? SansTypesRecus : rienADelivrer,
+                TypesCochesCommandes(c, choix) > 0 ? null
+                : EnBase && FluxIllisibles.Contains(c.Id) ? FluxIllisible
+                : EnBase && c.TypesRecus.Length == 0 ? SansTypesRecus : rienADelivrer,
                 ResumeTypes(c, choix)),
         };
         return [dossier, choisi, new Marche("Édition", rienADelivrer, TraitementCommandes.BarreEdition(docs))];
@@ -995,7 +1005,9 @@ public sealed partial class SessionCommandesWeb
             ? []
             : DonneesRecues(c).Select(d => new ChampCw(d.Libelle, Tiret(d.Valeur))).ToArray();
         var traitee = c.EstTraitee
-            ? new TraiteeCw(c.Etat == EtatCommande.Rejetee, c.Motif, c.Reference, Documents(c.Envoyes), RattachementDe(c))
+            ? new TraiteeCw(c.Etat == EtatCommande.Rejetee, c.Motif,
+                            EnBase && Rattachements.TryGetValue(c.Id, out var r) && r.Demande.Length > 0 ? r.Demande : c.Reference,
+                            Documents(c.Envoyes), RattachementDe(c), FileEditions: EnBase)
             : null;
 
         // Les zones du detail, selon le groupe du type (le @switch du .razor).
@@ -1151,7 +1163,8 @@ public sealed partial class SessionCommandesWeb
                 items.Add(new ItemTypeCw(false, k.Code, k.Libelle, false, TypesCoches.Contains(k.Code)));
             }
         }
-        return new TypesCw(dt, TousTypesCoches(cases), items.ToArray(), QuantiteInscriptions);
+        return new TypesCw(dt, TousTypesCoches(cases), items.ToArray(), QuantiteInscriptions,
+                           TypesSansCase.TryGetValue(c.Id, out var sansCase) ? $"Types reçus sans case correspondante : {string.Join(", ", sansCase)}" : null);
     }
 
     /// <summary>Ce que lisait le RenderFragment ZoneNonOpposition du .razor.</summary>

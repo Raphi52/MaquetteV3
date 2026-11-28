@@ -15,10 +15,29 @@ public static class RoutesCommandesWeb
 /// FamilleCommandeWeb de NéoRIG), type de produit, origine (SL, IG, MAN), SIREN, dénomination, requérant, état (A, T, V, R,
 /// S), motif et date de traitement ; la demande de la commande (CMDWB_ID_DMND) : son numéro et le numéro de gestion du dossier
 /// qu'elle porte (DMND_NUM_INDICATIF, posé par « Valider », lot 7 du plan « RIG v3 complet »), vides sans demande.
+/// LU DANS LE FLUX XML de la commande (CMDWB_FLUX, lot 19 du plan « RIG v3 complet ») : les types d'inscription commandés
+/// (<paramref name="Types"/>), l'adresse de livraison (<paramref name="Livraison"/>, ses lignes non vides puis « code postal
+/// ville »), la référence client, le numéro de gestion et d'affaire ; <paramref name="FluxIllisible"/> : un flux présent mais
+/// mal formé (ce qui en vient manque, et l'écran le dit). <paramref name="Editions"/> : les éditions posées dans la file des
+/// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon.
 /// </summary>
 public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi, DateTime? DateCommande, int Famille, string TypeProduit,
                                     string Origine, string Siren, string Denomination, string Requerant, string Etat, string Motif,
-                                    DateTime? DateTraitement, string NumeroDemande = "", string DossierDemande = "");
+                                    DateTime? DateTraitement, string NumeroDemande = "", string DossierDemande = "",
+                                    TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
+                                    string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
+                                    EditionCommandeLue[]? Editions = null);
+
+/// <summary>
+/// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre
+/// (TYPE_INSCRIPTION.R_TYPEINSCRI_VALEUR dont R_TYPEINSCRI_PARIS est ce code, « N » ; « 10 » couvre Y et Z) et ce que l'écran
+/// affiche (leurs R_TYPEINSCRI_LIBELLE_ECRAN). Un code sans équivalent garde <c>CodesRig</c> vide et son code pour libellé.
+/// </summary>
+public sealed record TypeInscriptionLu(string Code, string[] CodesRig, string Libelle);
+
+/// <summary>Une édition de la file (DEMANDE_EDITION) : son libellé, sa maquette, son papier, ses exemplaires et sa phase (C : créée,
+/// en attente du service d'édition de RIG v2).</summary>
+public sealed record EditionCommandeLue(string Document, string Maquette, string Papier, int Exemplaires, string Phase);
 
 /// <summary>Les commandes lues (au plus le plafond), de la plus ancienne à la plus récente, et leur total.</summary>
 public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total);

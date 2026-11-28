@@ -18,10 +18,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// NOT NULL que la V2 laisse a leur DEFAULT (sys.default_constraints de LIGNE_EDITION sur RIG_DEV, lu le 28/11/2026 : LGEDT_IMPRIMER
 /// ((1)), les autres drapeaux ((0))) recoivent ce defaut, que la base V3 ne recopie pas. Une colonne absente de la base (un banc)
 /// n'est pas ecrite.
-/// NON REPRIS (nomme) : LGEDT_ID_UTLST (l'utilisateur V2 de l'agent, Utilisateur.GetUtilisateurCourantInDBInt : la V3 identifie l'agent
-/// par son compte, la trace est le journal des gestes) ; LGEDT_ID_INFDS (le destinataire, pose par le tableau des editions de RIG v2 a
-/// la validation : la ligne attend son traitement, comme une ligne que la V2 n'a pas encore imprimee).
+/// LGEDT_ID_UTLST (l'utilisateur V2 de l'agent, Utilisateur.GetUtilisateurCourantInDBInt) et LGEDT_ID_INFDS (le destinataire) : ecrits
+/// quand l'appelant les donne (la validation d'une commande web, lot 19) ; sinon vides -- la V3 identifie l'agent par son compte (la
+/// trace est le journal des gestes) et le tableau des editions de RIG v2 pose le destinataire a la validation de la ligne.
 /// </summary>
+// fix-ok: pas un correctif -- lot 19 (plan-f4fb097f) etend AjouterAsync de parametres facultatifs (nombre, bac, recto verso,
+// destinataire, agent) au lieu d'ecrire une troisieme copie de l'ecriture d'une ligne lot un (EcritureRequisitions.LigneEditionAsync
+// en est une, decision du lot 11) ; les deux appelants existants (EcritureArchivage, EcritureManquants) gardent leurs valeurs.
 internal static class LignesEditionV2
 {
     /// <summary>Le sceau que RIG v2 passe quand l'appelant n'en choisit pas (« aucun » : PROC_ARCHIRAD.cs:206).</summary>
@@ -32,9 +35,13 @@ internal static class LignesEditionV2
         => Regex.Match(codeModeleDoc, ".*_[0-9]*_(...)") is { Success: true } m ? m.Groups[1].Value : "IMP";
 
     /// <summary>Ajoute a la demande <paramref name="idDemande"/> la ligne d'edition de <paramref name="codeModeleDoc"/>, de rang
-    /// <paramref name="numOrdre"/>, un exemplaire, non differee, bac NORMAL, sans recto verso ; rend son identifiant.</summary>
+    /// <paramref name="numOrdre"/>, non differee ; par defaut un exemplaire, bac NORMAL, sans recto verso ; rend son identifiant.
+    /// <paramref name="idDestinataire"/> et <paramref name="idUtilisateur"/> (LGEDT_ID_INFDS, LGEDT_ID_UTLST) : poses quand l'appelant
+    /// les connait -- la validation d'une commande web ecrit son destinataire et l'agent, comme le REQUI que NeoRIG reprend
+    /// (EcritureRequiV2.LigneLot1, lot 19 du plan, EcritureCommandesWeb.cs).</summary>
     internal static async Task<int> AjouterAsync(GesteEnCours geste, int idDemande, string codeModeleDoc, short numOrdre, string? imprimante,
-                                                string sceau, CancellationToken ct)
+                                                string sceau, CancellationToken ct, short nombre = 1, string bac = "NORMAL",
+                                                bool rectoVerso = false, int? idDestinataire = null, int? idUtilisateur = null)
     {
         // CE QUI FAIT LA LIGNE : toujours écrit. Une base qui n'a pas une de ces colonnes lève (rien d'écrit) : une ligne sans sa
         // demande, son modèle ou son état n'est pas une édition (décision du lot 7 du plan, 28/11/2026 : l'écrivain ne filtre jamais les
@@ -42,14 +49,15 @@ internal static class LignesEditionV2
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["LGEDT_ID_DMND"] = idDemande, ["LGEDT_CODE_MODELE_DOC"] = codeModeleDoc, ["LGEDT_TRANSMISSION"] = Transmission(codeModeleDoc),
-            ["LGEDT_NUM_ORDRE"] = numOrdre, ["LGEDT_NOMBRE"] = (short)1, ["LGEDT_ETAT_EDT"] = "I", ["LGEDT_ETAT"] = "0", ["LGEDT_ETAT_TRS"] = "I",
-            ["LGEDT_SCEAU"] = sceau, ["LGEDT_IMP_BAC"] = "NORMAL",
+            ["LGEDT_NUM_ORDRE"] = numOrdre, ["LGEDT_NOMBRE"] = nombre, ["LGEDT_ETAT_EDT"] = "I", ["LGEDT_ETAT"] = "0", ["LGEDT_ETAT_TRS"] = "I",
+            ["LGEDT_SCEAU"] = sceau, ["LGEDT_IMP_BAC"] = bac,
         };
         // Le reste : l'imprimante, et les drapeaux à leur DEFAULT de RIG_DEV (voir l'en-tête), écrits si la base les porte.
         var accessoires = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["LGEDT_DESTINATION_PHYSIQUE"] = string.IsNullOrWhiteSpace(imprimante) ? null : imprimante, ["LGEDT_DIFFERE"] = false,
-            ["LGEDT_NOMBRE_MODIF"] = false, ["LGEDT_WORD_VISIBLE"] = false, ["LGEDT_RECTO_VERSO"] = false,
+            ["LGEDT_NOMBRE_MODIF"] = false, ["LGEDT_WORD_VISIBLE"] = false, ["LGEDT_RECTO_VERSO"] = rectoVerso,
+            ["LGEDT_ID_INFDS"] = idDestinataire, ["LGEDT_ID_UTLST"] = idUtilisateur,
             ["LGEDT_IMPRIMER"] = true, ["LGEDT_TRAITEE"] = false, ["LGEDT_RETENTION"] = false, ["LGEDT_HORS_EDITION_MQT"] = false,
             ["LGEDT_EN_COURS"] = false, ["LGEDT_A_EDITER"] = false, ["LGEDT_A_TRANSMETTRE"] = false, ["LGEDT_FICHIER_SOURCE"] = false,
             ["LGEDT_CERTIFICAT_ELECTRONIQUE"] = false, ["LGEDT_EST_PDF"] = false, ["LGEDT_NON_SUPPRESSIBLE"] = false,
