@@ -34,15 +34,16 @@ internal sealed class ModuleCourriels : IModuleServeur
     {
         var courriels = routes.MapGroup(string.Empty).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // demande : le filtre « N° demande » de RIG v2 (OPE_LISTE_MAILS_LOT1.cs:248-251), lot 20 du plan « RIG v3 complet ».
         courriels.MapGet(RoutesCourriels.Envois, async (string greffe, DateOnly? du, DateOnly? au, string? destinataire, string? modele,
-                                                        string? etat, int? max, HttpContext http, CatalogueGreffes c,
+                                                        string? etat, int? max, string? demande, HttpContext http, CatalogueGreffes c,
                                                         ServiceDroits droits, BaseRig commune, CancellationToken ct) =>
         {
             if (await SansLaFonction(http, droits, commune, greffe, ct) is { } refus) return refus;
             if (!string.IsNullOrWhiteSpace(etat) && !EtatsCourriel.Tous.Contains(etat.Trim()))
                 return Refus(StatusCodes.Status400BadRequest, $"Etat « {etat} » inconnu : {string.Join(", ", EtatsCourriel.Tous)}.");
             return await SurBaseDuGreffe(c, greffe, ct, async cn =>
-                Results.Ok(await TracesCourriels.ListerAsync(cn, du, au, destinataire, modele, etat, max, ct)));
+                Results.Ok(await TracesCourriels.ListerAsync(cn, du, au, destinataire, modele, etat, max, ct, demande)));
         });
 
         courriels.MapGet(RoutesCourriels.Envoi, async (string greffe, Guid suivi, HttpContext http, CatalogueGreffes c,

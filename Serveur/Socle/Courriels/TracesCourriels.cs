@@ -104,29 +104,48 @@ public static class TracesCourriels
     /// <summary>
     /// Les envois du greffe, un par numero de suivi, les plus recents d'abord, <paramref name="max"/> au plus (500 par
     /// defaut, jamais illimite, comme OPE_LISTE_MAILS_LOT1 de la V2). Bornes de date incluses, sur le jour du debut.
+    /// <paramref name="demande"/> (lot 20 du plan « RIG v3 complet », 28/11/2026) : le filtre « N° demande » de RIG v2, EGAL au n° de la
+    /// demande de la ligne d'edition envoyee (« X.numDem = … », OPE_LISTE_MAILS_LOT1.cs:248-251 ; numDem = DEMANDE.DMND_NUM_DEMANDE par
+    /// LIGNE_EDITION.LGEDT_ID_DMND, :213, :220) ; la V3 relie l'envoi a sa ligne par soc.TraceEnvoi.IdLigneEdition. Chaque envoi porte ce
+    /// numero (CourrielSuivi.Demande, la colonne « N° demande », :100).
     /// </summary>
     public static async Task<CourrielSuivi[]> ListerAsync(SqlConnection cn, DateOnly? du, DateOnly? au, string? destinataire,
-                                                          string? modele, string? etat, int? max, CancellationToken ct)
+                                                          string? modele, string? etat, int? max, CancellationToken ct, string? demande = null)
     {
         var plafond = max is > 0 ? Math.Min(max.Value, RoutesCourriels.MaximumParDefaut) : RoutesCourriels.MaximumParDefaut;
+        // Les tables V2 de la ligne d'edition et de sa demande peuvent manquer (base d'un banc) : sans elles, aucun numero, et le filtre
+        // « N° demande » ne retient rien -- la V2 teste de meme la presence d'une table avant de la joindre (_TableHistoExiste, :189-201).
+        bool avecDemande;
+        await using (var test = new SqlCommand("""
+            SELECT CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_DMND') IS NOT NULL AND COL_LENGTH('v2.DEMANDE', 'DMND_NUM_DEMANDE') IS NOT NULL
+                        THEN 1 ELSE 0 END;
+            """, cn))
+            avecDemande = Convert.ToInt32(await test.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 1;
+        var numero = avecDemande ? "d.DMND_NUM_DEMANDE" : "CAST(NULL AS varchar(11))";
+        var jointure = avecDemande
+            ? "LEFT JOIN v2.LIGNE_EDITION AS le ON le.LGEDT_ID_LGEDT = e.IdLigneEdition LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = le.LGEDT_ID_DMND"
+            : "";
         await using var cmd = new SqlCommand($"""
             WITH Envois AS (
                 SELECT t.Suivi, MIN(t.DateCreation) AS Debut, {EtatSql} AS Etat,
                        MAX(t.TypeModele) AS TypeModele, MAX(t.Expediteur) AS Expediteur, MAX(t.Destinataires) AS Destinataires,
                        MAX(t.Copie) AS Copie, MAX(t.Sujet) AS Sujet, MAX(t.NbPieces) AS NbPieces, MAX(t.IdCourriel) AS IdCourriel,
                        MAX(CASE WHEN t.Succes = 0 THEN t.ErreurMessage END) AS Erreur, MAX(t.UtilisateurWindows) AS Agent,
-                       MAX(t.FichierDepot) AS FichierDepot
+                       MAX(t.FichierDepot) AS FichierDepot, MAX(t.IdLigneEdition) AS IdLigneEdition
                 FROM soc.TraceEnvoi t
                 GROUP BY t.Suivi)
-            SELECT TOP (@max) Suivi, Debut, Etat, TypeModele, Expediteur, Destinataires, Copie, Sujet, NbPieces, IdCourriel, Erreur, Agent, FichierDepot
-            FROM Envois
-            WHERE (@du IS NULL OR Debut >= @du)
-              AND (@au IS NULL OR Debut < DATEADD(DAY, 1, @au))
-              AND (@dest IS NULL OR Destinataires LIKE '%' + @dest + '%' OR Copie LIKE '%' + @dest + '%')
-              AND (@modele IS NULL OR TypeModele LIKE '%' + @modele + '%')
-              AND (@etat IS NULL OR Etat = @etat)
-            ORDER BY Debut DESC;
+            SELECT TOP (@max) e.Suivi, e.Debut, e.Etat, e.TypeModele, e.Expediteur, e.Destinataires, e.Copie, e.Sujet, e.NbPieces, e.IdCourriel,
+                   e.Erreur, e.Agent, e.FichierDepot, {numero} AS Demande
+            FROM Envois AS e {jointure}
+            WHERE (@du IS NULL OR e.Debut >= @du)
+              AND (@au IS NULL OR e.Debut < DATEADD(DAY, 1, @au))
+              AND (@dest IS NULL OR e.Destinataires LIKE '%' + @dest + '%' OR e.Copie LIKE '%' + @dest + '%')
+              AND (@modele IS NULL OR e.TypeModele LIKE '%' + @modele + '%')
+              AND (@etat IS NULL OR e.Etat = @etat)
+              AND (@demande IS NULL OR {numero} = @demande)
+            ORDER BY e.Debut DESC;
             """, cn);
+        cmd.Parameters.Add(Texte("@demande", Vide(demande), 50));
         cmd.Parameters.Add(new SqlParameter("@max", SqlDbType.Int) { Value = plafond });
         cmd.Parameters.Add(new SqlParameter("@du", SqlDbType.DateTime) { Value = du is { } d ? d.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@au", SqlDbType.DateTime) { Value = au is { } a ? a.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
@@ -135,7 +154,7 @@ public static class TracesCourriels
         cmd.Parameters.Add(Texte("@etat", Vide(etat), 20));
         var envois = new List<CourrielSuivi>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) envois.Add(Envoi(r));
+        while (await r.ReadAsync(ct)) envois.Add(Envoi(r) with { Demande = Chaine(r, 13) });
         return [.. envois];
     }
 

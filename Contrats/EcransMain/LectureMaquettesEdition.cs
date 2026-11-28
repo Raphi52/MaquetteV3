@@ -31,7 +31,38 @@ public sealed record TableLieeLue(string Code, string Libelle, string Type);
 public sealed record ParametreEditionLu(string Code, string Libelle, string CodeProcessus, string NatureEdition, string Imprimante,
     string TypePapier, string Lot, string LotLrar, string LotIlrar, string LotSubstitution, int? NombreExemplaires, bool RectoVerso,
     bool Agrafage, bool AfficherAvantImpression, bool LectureSeule, bool Impression, bool GarderEditionLot1, string TypeGeneration,
-    string RequeteSql, TableLieeLue[] TablesLiees);
+    string RequeteSql, TableLieeLue[] TablesLiees)
+{
+    /// <summary>Le code entité source (PRMED_CODE_ENTITE_SOURCE, liste ComboBoxCodeEntiteSource d'OPE_PARAM_EDT_MAJ).</summary>
+    public string CodeEntiteSource { get; init; } = "";
+
+    /// <summary>
+    /// Les « Autres paramètres » de RIG v2 (OPE_PARAM_EDT_MAJ.cs:180-207) : les clés du XML PRMED_LISTE hors des champs du formulaire,
+    /// une « CLE=valeur » par ligne.
+    /// </summary>
+    public string AutresParametres { get; init; } = "";
+}
+
+/// <summary>
+/// Un choix d'une liste de RIG v2 (Ult_ComboBox : VALEUR, LIBELLE, SAISIE). <see cref="Saisissable"/> faux : la valeur se montre quand la
+/// base la porte, elle ne se choisit pas (SAISIE = 0).
+/// </summary>
+public sealed record ChoixListe(string Valeur, string Libelle, bool Saisissable = true);
+
+/// <summary>Un type de papier d'une imprimante (TAG_POSTSCRIPT, ULT_COMBO_TYPE_PAPIER.GetTypePapierByImprimante, :40-58).</summary>
+public sealed record PapierImprimante(string Imprimante, string Papier);
+
+/// <summary>
+/// Les listes du formulaire d'un paramètre d'édition, lues dans la base du greffe comme celles d'OPE_PARAM_EDT_MAJ de RIG v2
+/// (Rig_Ult_Metier\COMBO\EDITION) : imprimantes, types de papier (par imprimante, et sans imprimante), lots (Lot, LRAR, ILRAR ; ceux du lot
+/// de substitution, sans les files d'Amitel), natures, codes processus, codes entité source. Leur lecture :
+/// Serveur/Socle/EcransMain/LectureMaquettesEdition.cs.
+/// </summary>
+public sealed record ListesParametreEdition(ChoixListe[] Imprimantes, PapierImprimante[] PapiersParImprimante, ChoixListe[] PapiersSansImprimante,
+    ChoixListe[] Lots, ChoixListe[] LotsSubstitution, ChoixListe[] Natures, ChoixListe[] Processus, ChoixListe[] Entites)
+{
+    public static readonly ListesParametreEdition Aucune = new([], [], [], [], [], [], [], []);
+}
 
 /// <summary>
 /// Une maquette de RIG v2 (une ligne de MAQUETTE) : les colonnes de la liste d'OPE_MAQUETTE (code, libellé, type :
@@ -47,4 +78,7 @@ public sealed record MaquettesLues(MaquetteLue[] Lignes, int Total)
     /// <summary>Vrai : l'agent est d'Amitel. RIG v2 ne lui ouvre qu'à lui Supprimer un paramètre d'édition (enableSupp,
     /// OPE_PARAM_EDT_MAJ.cs:111) et la case « Garder l'édition en lot 1 » d'une fusion RIG (:140-141).</summary>
     public bool AgentAmitel { get; init; }
+
+    /// <summary>Les listes du formulaire d'un paramètre d'édition (<see cref="ListesParametreEdition"/>).</summary>
+    public ListesParametreEdition Listes { get; init; } = ListesParametreEdition.Aucune;
 }

@@ -39,6 +39,7 @@ internal sealed record BancLot15(Func<string, (string Nom, object? Valeur)[], Ta
     {
         await MaquettesAsync();
         await GestesParametresAsync();
+        await ListesParametresAsync();
     }
 
     // ============================================================ EDITION DES MAQUETTES (LectureMaquettesEdition.cs)
@@ -73,6 +74,22 @@ internal sealed record BancLot15(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_DEVELOPPE_EDIT varchar(1000) NULL;
             IF COL_LENGTH('v2.TYPE_DECISION', 'R_TYPEDECISI_PARAMETRE_EDITION') IS NULL ALTER TABLE v2.TYPE_DECISION ADD R_TYPEDECISI_PARAMETRE_EDITION varchar(20) NULL;
             IF COL_LENGTH('v2.VIDIGED_PARAMETRAGE', 'VGPRM_PARAMETRE_EDITION_CFEC') IS NULL ALTER TABLE v2.VIDIGED_PARAMETRAGE ADD VGPRM_PARAMETRE_EDITION_CFEC varchar(20) NULL;
+            -- Lot 20 du plan « RIG v3 complet » (28/11/2026) : l'entite source et le XML d'un parametre, et les tables des listes du formulaire
+            -- (LectureMaquettesEdition.ListesAsync), lus des la lecture des maquettes ; types de RIG_DEV.
+            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LISTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LISTE varchar(4000) NULL;
+            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_ENTITE_SOURCE varchar(16) NULL;
+            IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
+                CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL);
+            IF OBJECT_ID(N'v2.TAG_POSTSCRIPT') IS NULL
+                CREATE TABLE v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG varchar(255) NOT NULL, TAGPS_NOM_IMPRIMANTE varchar(255) NOT NULL);
+            IF OBJECT_ID(N'v2.LOT') IS NULL CREATE TABLE v2.LOT (LOT_NOM varchar(255) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.LOT', 'LOT_ACTIF') IS NULL ALTER TABLE v2.LOT ADD LOT_ACTIF bit NULL;
+            IF COL_LENGTH('v2.LOT', 'LOT_DIRECT') IS NULL ALTER TABLE v2.LOT ADD LOT_DIRECT bit NULL;
+            IF OBJECT_ID(N'v2.MODELE_PROCESSUS') IS NULL
+                CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int NOT NULL PRIMARY KEY, MDPRC_TYPE_MODELE varchar(3) NOT NULL,
+                    MDPRC_CODE_PROSS varchar(40) NOT NULL, MDPRC_LIBELLE varchar(70) NULL, MDPRC_ETAT varchar(1) NULL, MDPRC_VERSION_MOTEUR int NULL);
+            IF OBJECT_ID(N'v2.ENTITE') IS NULL
+                CREATE TABLE v2.ENTITE (ENTT_CODE_ENTITE varchar(16) NOT NULL PRIMARY KEY, ENTT_LIBELLE varchar(32) NOT NULL, ENTT_TETE_DE_BRANCHE varchar(20) NULL);
             """);
         await Sql("""
             INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_EXTENSION, MQTT_TYPE_MAQUETTE, MQTT_ENTETE_FORMAT_PLIEUSE) VALUES
@@ -194,6 +211,10 @@ internal sealed record BancLot15(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_PARAMETRE_EDITION) VALUES
                 ('TD15G', 'Decision des gestes', 'L15G_T');
             INSERT INTO v2.COURRIER_JUDICIAIRE (COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED) VALUES ('CJ15G', 'Courrier des gestes', 'L15G_C');
+            -- Lot 20 : le code entite source est obligatoire pour une maquette RIG (Designer :391) ; L15P_A et L15P_B, inseres avant sa
+            -- colonne, recoivent celui de leur code processus (ComboBoxCodeProcess_ChangementValeur, :448, :446).
+            UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE_ENTITE_SOURCE = CASE PRMED_CODE WHEN 'L15P_A' THEN 'INSTANCE' ELSE 'PROC_COLL' END
+            WHERE PRMED_CODE IN ('L15P_A', 'L15P_B');
             """);
 
         var nl = Environment.NewLine;
@@ -300,8 +321,9 @@ internal sealed record BancLot15(Func<string, (string Nom, object? Valeur)[], Ta
         await RefusAmitel("maquette REDA", TypeGeste.Enregistrer, "L15P_R", new() { [E] = "2" },
             "Les paramètres d'une maquette REDA se lisent sans se modifier (RIG v2 : formulaire en lecture seule).");
         // Un champ que la V3 n'ecrit pas, rien de change, un code absent, un geste que l'ecran n'a pas.
-        await RefusRoute("champ Imprimante", TypeGeste.Enregistrer, "L15G_LOT", new() { ["Imprimante"] = "IMP15" },
-            "« Imprimante » ne s'enregistre pas encore dans RIG v3 : rien n'est enregistré.");
+        // Lot 20 : l'imprimante s'enregistre (ListesParametresAsync) ; la maquette d'un parametre (ComboBoxMaquette) reste hors de la V3.
+        await RefusRoute("champ Maquette", TypeGeste.Enregistrer, "L15G_LOT", new() { ["Maquette"] = "L15_ACTE" },
+            "« Maquette » ne s'enregistre pas encore dans RIG v3 : rien n'est enregistré.");
         await RefusRoute("aucun champ change", TypeGeste.Enregistrer, "L15G_LOT", new() { [E] = "3" },
             "Paramètre d'édition L15G_LOT : aucun champ n'a changé, rien n'est enregistré.");
         await RefusRoute("code absent", TypeGeste.Enregistrer, "L15G_NUL", new() { [E] = "1" }, "Paramètre d'édition introuvable dans la base du greffe (L15G_NUL).");
@@ -340,5 +362,172 @@ internal sealed record BancLot15(Func<string, (string Nom, object? Valeur)[], Ta
             $"pont Parametre : ecrit puis relu (4 exemplaires), refus de RIG v2 au mot pres, demonstration sans serveur ({pRefus.Message} / {relue?.NbExemplaires})");
         Exiger((await EcranMaquettesEdition.MaquettesAsync(Client, Greffe)) is { AgentAmitel: false },
             "pont Maquettes : l'agent du banc n'est pas d'Amitel (Supprimer cache a l'ecran)");
+    }
+
+    // ============================================================ LES LISTES DE RIG v2 D'UN PARAMETRE (lot 20 du plan « RIG v3 complet »)
+    // fix-ok: cause mesuree le 28/11/2026 -- ce banc etait ROUGE (« Invalid column name 'PRMED_CODE_ENTITE_SOURCE' / 'PRMED_LISTE' ») des que
+    // la lecture du lot 20 a lu l'entite source et le XML : leurs colonnes sont creees avec la table ; « champ Imprimante refuse » devient
+    // « champ Maquette refuse » (l'imprimante s'enregistre) ; L15P_A et L15P_B recoivent leur entite source (obligatoire, Designer :391).
+    // Les listes lues (LectureMaquettesEdition.ListesAsync, requetes de Rig_Ult_Metier\COMBO\EDITION) et les regles d'OPE_PARAM_EDT_MAJ
+    // (EcritureParametresEdition.cs) : papier d'une autre imprimante (:411-420), lot de substitution (:422-430), code processus et entite
+    // (:433-478, recopie sur la maquette :505-507), requete (:146), autres parametres (:208, :343-354), maquette CRYSTAL (:126-132), valeur
+    // hors liste = avertissement (Ult_ComboBox.cs:343-353). Chaque refus : 422, ligne et journal inchanges, et son jumeau accepte.
+    private async Task ListesParametresAsync()
+    {
+        await Sql("""
+            INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE) VALUES ('IMP15', 'PS'), ('IMP15B', 'IMP15B'), ('IMP15C', NULL);
+            INSERT INTO v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE) VALUES
+                ('BAC_NORMAL', 'IMP15'), ('BAC_SECURISE', 'IMP15'), ('BAC_LRAR', 'IMP15B'), ('BAC_PLIEUSE', 'IMP15B');
+            UPDATE v2.LOT SET LOT_ACTIF = 1, LOT_DIRECT = 0 WHERE LOT_NOM IN ('AMI15', 'LOT15X');
+            INSERT INTO v2.LOT (LOT_NOM, LOT_ACTIF, LOT_DIRECT) VALUES ('LOT15Y', 1, 0), ('LOT15_DIRECT', 1, 1), ('LOT15_INACTIF', 0, 0),
+                ('CommandeWeb', 1, 0), ('LRAR_banc.main', 1, 0), ('LR_banc.main', 1, NULL);
+            INSERT INTO v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC, MDPRC_TYPE_MODELE, MDPRC_CODE_PROSS, MDPRC_LIBELLE, MDPRC_ETAT, MDPRC_VERSION_MOTEUR) VALUES
+                (2500701, 'DOC', 'EDIT_INS', 'Instance', '1', 2), (2500702, 'DOC', 'EDIT_PC', 'Procedure collective', '1', 3),
+                (2500703, 'DOC', 'EDIT_VIEUX', 'Ancien', '3', 2), (2500704, 'DOC', 'EDIT_V1', 'Moteur 1', '1', 1), (2500705, 'PRO', 'PRC_X', 'Pas un DOC', '1', 2);
+            INSERT INTO v2.ENTITE (ENTT_CODE_ENTITE, ENTT_LIBELLE, ENTT_TETE_DE_BRANCHE) VALUES
+                ('INSTANCE', 'Instance', 'X'), ('PROC_COLL', 'Procedure', 'X'), ('DECISION_JUD', 'Decision', 'X'), ('SANS_TETE', 'Sans tete', NULL);
+            INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_EXTENSION, MQTT_TYPE_MAQUETTE, MQTT_ENTETE_FORMAT_PLIEUSE) VALUES
+                ('L15_LST', 'Listes du banc', 'html', 'RIG', 0), ('L15_LSQ', 'Requete du banc', 'html', 'RIG', 0);
+            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_CODE_PROCESSUS, PRMED_CODE_ENTITE_SOURCE, PRMED_CODE_MAQUETTE,
+                PRMED_TYPE_GENERATION, PRMED_NOMBRE_EXEMPLAIRES, PRMED_RECTO_VERSO, PRMED_AGRAFAGE, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION,
+                PRMED_READ_ONLY, PRMED_GARDER_EDITION_LOT1, PRMED_IMPRIMANTE, PRMED_TYPE_PAPIER, PRMED_LOT, PRMED_NATURE_EDITION, PRMED_LISTE) VALUES
+                ('L15L_A', 'Parametre a listes', 'EDIT_INS', 'INSTANCE', 'L15_LST', 'FUSION_RIG', 1, 0, 0, 1, 0, 0, 0, 'IMP15', 'NORMAL', 'LOT15X', 'REFUS',
+                 '<PARAMETRES IMPRIMANTE="IMP15" TYPE_PAPIER="NORMAL" LOT="LOT15X" CODE_PROCESSUS="EDIT_INS" CODE_ENTITE_SOURCE="INSTANCE" NUM_GROUPE="G1" />'),
+                ('L15L_B', 'Second de la maquette', 'EDIT_INS', 'INSTANCE', 'L15_LST', 'FUSION_RIG', 1, 0, 0, 1, 0, 0, 0, NULL, NULL, NULL, NULL, ''),
+                ('L15L_Q', 'Parametre REPORT_SQL', 'EDIT_PC', 'PROC_COLL', 'L15_LSQ', 'REPORT_SQL', 1, 0, 0, 1, 0, 0, 0, NULL, NULL, NULL, NULL, ''),
+                ('L15L_C', 'Parametre Crystal', 'EDIT_INS', 'INSTANCE', 'L15_CRYS', 'FUSION_CRYSTAL', 1, 0, 0, 1, 0, 0, 0, NULL, NULL, NULL, NULL, '');
+            """);
+
+        // LES LISTES lues, agent du greffe puis d'Amitel.
+        var greffe = (await SurLaBase(cn => LectureMaquettesEdition.LireAsync(cn, agentAmitel: false, CancellationToken.None))).Listes;
+        var amitel = (await SurLaBase(cn => LectureMaquettesEdition.LireAsync(cn, agentAmitel: true, CancellationToken.None))).Listes;
+        string Choix(IEnumerable<ChoixListe> c) => string.Join(",", c.Select(x => x.Saisissable ? $"{x.Valeur}={x.Libelle}" : $"({x.Valeur})"));
+        Exiger(Choix(greffe.Imprimantes) == "IMP15=IMP15 (PS),IMP15B=IMP15B,IMP15C=IMP15C",
+            $"listes : imprimantes, le nom physique entre parentheses s'il differe (ULT_COMBO_IMPRIMANTE.cs:17-23) ({Choix(greffe.Imprimantes)})");
+        Exiger(string.Join(",", greffe.PapiersParImprimante.Select(x => $"{x.Imprimante}:{x.Papier}")) == "IMP15:NORMAL,IMP15:SECURISE,IMP15B:LRAR,IMP15B:PLIEUSE"
+               && Choix(greffe.PapiersSansImprimante) == "NORMAL=NORMAL,SECURISE=SECURISE,LRAR=LRAR,(PLIEUSE)",
+            $"listes : bacs « BAC_ » par imprimante ; sans imprimante NORMAL, SECURISE, LRAR, les autres en lecture (ULT_COMBO_TYPE_PAPIER.cs:14-58) " +
+            $"({Choix(greffe.PapiersSansImprimante)})");
+        string Lots(IEnumerable<ChoixListe> c) => string.Join(",", c.Select(x => x.Valeur).Order(StringComparer.Ordinal));
+        Exiger(Lots(greffe.Lots) == "LOT15X,LOT15Y,LRAR_USER,LR_USER" && Lots(amitel.Lots) == "AMI15,LOT15X,LOT15Y,LRAR_USER,LR_USER"
+               && Lots(amitel.LotsSubstitution) == Lots(greffe.Lots),
+            $"listes : lots actifs hors lot direct et CommandeWeb, un lot d'agent en « _USER », les files d'Amitel pour Amitel seul et jamais en " +
+            $"substitution (ULT_COMBO_LOT.cs:27-58, Designer :330) ({Lots(greffe.Lots)} / {Lots(amitel.Lots)} / {Lots(amitel.LotsSubstitution)})");
+        Exiger(Choix(greffe.Processus) == "EDIT_INS=Instance,EDIT_PC=Procedure collective,(EDIT_VIEUX)"
+               && Choix(greffe.Entites) == "INSTANCE=Instance,PROC_COLL=Procedure" && Choix(greffe.Natures) == "RECLAMATION=RECLAMATION,REFUS=REFUS,BORDEREAU=BORDEREAU,FACTURE=FACTURE",
+            $"listes : processus DOC en moteur 2 ou 3, l'etat 3 en lecture ; entites tete de branche hors DECISION_JUD ; natures de l'enumeration " +
+            $"({Choix(greffe.Processus)} / {Choix(greffe.Entites)})");
+        var lu = (await SurLaBase(cn => LectureMaquettesEdition.LireAsync(cn, agentAmitel: false, CancellationToken.None))).Lignes
+            .Single(m => m.Code == "L15_LST").Parametres.Single(p => p.Code == "L15L_A");
+        Exiger(lu is { CodeEntiteSource: "INSTANCE", AutresParametres: "NUM_GROUPE=G1" },
+            $"listes : un parametre lit son entite source et ses autres parametres (les cles du XML hors du formulaire, :180-207) ({lu.CodeEntiteSource} / {lu.AutresParametres})");
+
+        // LES GESTES.
+        var route = RoutesEcransMain.Pour(RoutesMaquettesEdition.Parametre, Greffe);
+        async Task<(HttpStatusCode Statut, ResultatGeste? R)> Route(string code, Dictionary<string, string> valeurs)
+        {
+            var reponse = await Http.PostAsJsonAsync(route, new GesteEcran(TypeGeste.Enregistrer, [code], valeurs), Json);
+            return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ResultatGeste>(Json));
+        }
+        async Task<ResultatGeste> Amitel(string code, Dictionary<string, string> valeurs)
+        {
+            await using var cn = new SqlConnection(Connexion);
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand("SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.main'", cn);
+            var moi = new Appelant((int)(await cmd.ExecuteScalarAsync())!, "banc.main", "Banc Amitel", EstAmitel: true, MarqueAdministrateur: false,
+                                   GereLesDroits: false);
+            return await EcrivainsEcrans.JouerAsync(EcritureParametresEdition.Ecran, "BancLot20", (g, t) => EcritureParametresEdition.JouerAsync(g, true, t),
+                cn, new GesteEcran(TypeGeste.Enregistrer, [code], valeurs), moi, DateTime.Now, new DistributeurNumeros(), CancellationToken.None);
+        }
+        Task<string?> Champs(string code) => SurLaBase(async cn =>
+        {
+            await using var cmd = new SqlCommand("""
+                SELECT CONCAT(PRMED_IMPRIMANTE, '|', PRMED_TYPE_PAPIER, '|', PRMED_LOT, '|', PRMED_LOT_SUBSTITUTION, '|', PRMED_NATURE_EDITION, '|',
+                    PRMED_CODE_PROCESSUS, '|', PRMED_CODE_ENTITE_SOURCE, '|', PRMED_REQUETE_SQL, '|', PRMED_LISTE)
+                FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c
+                """, cn);
+            cmd.Parameters.AddWithValue("@c", code);
+            return (string?)await cmd.ExecuteScalarAsync();
+        });
+        Task<int> Journal() => SurLaBase(async cn =>
+        {
+            await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Journal", cn);
+            return (int)(await cmd.ExecuteScalarAsync())!;
+        });
+        async Task Ecrit(string quoi, string code, Dictionary<string, string> valeurs, string message, string champs, bool amitelSeul = false)
+        {
+            var journal = await Journal();
+            var (statut, r) = amitelSeul ? (HttpStatusCode.OK, await Amitel(code, valeurs)) : await Route(code, valeurs);
+            var lus = await Champs(code);
+            Exiger(statut == HttpStatusCode.OK && r is { Fait: true } && r.Message == message && lus == champs && await Journal() == journal + 1,
+                $"parametre a listes, {quoi} : ecrit, relu, une ligne au journal ({(int)statut} « {r?.Message} » / {lus})");
+        }
+        async Task Refus(string quoi, string code, Dictionary<string, string> valeurs, string message)
+        {
+            var (avant, journal) = (await Champs(code), await Journal());
+            var (statut, r) = await Route(code, valeurs);
+            Exiger(statut == HttpStatusCode.UnprocessableEntity && r is { Fait: false } && r.Message == message && await Champs(code) == avant
+                   && await Journal() == journal,
+                $"parametre a listes, {quoi} : refuse (422) au message de RIG v2, rien d'ecrit ({(int)statut} « {r?.Message} »)");
+        }
+        const string Enregistre = "Paramètre d'édition L15L_A enregistré.";
+        string Xml(string imprimante, string lot, string processus, string entite, string fin)
+            => $"<PARAMETRES IMPRIMANTE=\"{imprimante}\" LOT=\"{lot}\" CODE_PROCESSUS=\"{processus}\" CODE_ENTITE_SOURCE=\"{entite}\" {fin}/>";
+
+        // Imprimante (:411-420) : une autre imprimante sans le papier NORMAL le vide, avec l'avertissement de RIG v2 ; jumeau : l'imprimante et
+        // un de ses bacs choisis ensemble -- le papier garde, aucun avertissement.
+        await Ecrit("imprimante IMP15B sans le bac NORMAL", "L15L_A", new() { [EcritureParametresEdition.ChampImprimante] = "IMP15B" },
+            $"{Enregistre} Le type papier selectionné (NORMAL) auparavant n'est pas disponible avec cette imprimante.",
+            $"IMP15B||LOT15X||REFUS|EDIT_INS|INSTANCE||{Xml("IMP15B", "LOT15X", "EDIT_INS", "INSTANCE", "NUM_GROUPE=\"G1\" ")}");
+        await Ecrit("imprimante IMP15 et son bac SECURISE", "L15L_A",
+            new() { [EcritureParametresEdition.ChampImprimante] = "IMP15", [EcritureParametresEdition.ChampTypePapier] = "SECURISE" }, Enregistre,
+            $"IMP15|SECURISE|LOT15X||REFUS|EDIT_INS|INSTANCE||{Xml("IMP15", "LOT15X", "EDIT_INS", "INSTANCE", "NUM_GROUPE=\"G1\" TYPE_PAPIER=\"SECURISE\" ")}");
+
+        // Lot de substitution (:422-430) : en lecture derriere un lot du greffe ; jumeau : derriere la file d'Amitel AMI15 (hors de la liste de
+        // l'agent du greffe : « Valeur inexistante », un avertissement) ; un lot du greffe ensuite le vide.
+        const string MessageSubstitution = "« Lot si boite interne greffe et impr. Amitel » ne se saisit que pour un lot de file d'Amitel, hors EDIT_DJ " +
+                                           "et EDIT_DJPR (RIG v2) : rien n'est enregistré.";
+        await Refus("substitution derriere le lot LOT15X", "L15L_A", new() { [EcritureParametresEdition.ChampLotSubstitution] = "LOT15Y" }, MessageSubstitution);
+        await Ecrit("substitution derriere la file d'Amitel AMI15", "L15L_A",
+            new() { [EcritureParametresEdition.ChampLot] = "AMI15", [EcritureParametresEdition.ChampLotSubstitution] = "LOT15Y" },
+            $"{Enregistre} Valeur inexistante : Lot (AMI15).",
+            $"IMP15|SECURISE|AMI15|LOT15Y|REFUS|EDIT_INS|INSTANCE||{Xml("IMP15", "AMI15", "EDIT_INS", "INSTANCE", "NUM_GROUPE=\"G1\" TYPE_PAPIER=\"SECURISE\" ")}");
+        await Ecrit("retour au lot LOT15X, la substitution videe", "L15L_A", new() { [EcritureParametresEdition.ChampLot] = "LOT15X" }, Enregistre,
+            $"IMP15|SECURISE|LOT15X||REFUS|EDIT_INS|INSTANCE||{Xml("IMP15", "LOT15X", "EDIT_INS", "INSTANCE", "NUM_GROUPE=\"G1\" TYPE_PAPIER=\"SECURISE\" ")}");
+
+        // Code processus (:433-478, :505-507) : vide, refuse (obligatoire) ; EDIT_PC pose PROC_COLL et se recopie sur L15L_B, l'autre parametre
+        // de la maquette, avec le message de RIG v2.
+        await Refus("code processus vide", "L15L_A", new() { [EcritureParametresEdition.ChampProcessus] = "" }, "« Code processus » est obligatoire.");
+        await Ecrit("code processus EDIT_PC", "L15L_A", new() { [EcritureParametresEdition.ChampProcessus] = "EDIT_PC" },
+            $"{Enregistre} Vous avez modifié le code processus, l'ensemble des paramètres éditions liés à cette maquette seront impactés de la même manière.",
+            $"IMP15|SECURISE|LOT15X||REFUS|EDIT_PC|PROC_COLL||{Xml("IMP15", "LOT15X", "EDIT_PC", "PROC_COLL", "NUM_GROUPE=\"G1\" TYPE_PAPIER=\"SECURISE\" ")}");
+        Exiger(await Champs("L15L_B") == "|||||EDIT_PC|PROC_COLL||<PARAMETRES CODE_PROCESSUS=\"EDIT_PC\" CODE_ENTITE_SOURCE=\"PROC_COLL\" />",
+            $"parametre a listes : le code processus et l'entite source recopies sur l'autre parametre de la maquette, colonnes et XML ({await Champs("L15L_B")})");
+
+        // Requete SQL (:146) : refusee hors REPORT_SQL ; jumeau sur un parametre REPORT_SQL.
+        await Refus("requete SQL d'une fusion RIG", "L15L_A", new() { [EcritureParametresEdition.ChampRequeteSql] = "SELECT 2" },
+            "« Requête SQL » ne se montre que pour une génération REPORT_SQL (RIG v2) : rien n'est enregistré.");
+        await Ecrit("requete SQL d'un REPORT_SQL", "L15L_Q", new() { [EcritureParametresEdition.ChampRequeteSql] = "SELECT 2" },
+            "Paramètre d'édition L15L_Q enregistré.", "|||||EDIT_PC|PROC_COLL|SELECT 2|");
+
+        // Autres parametres (:208, :343-354) : refuses a l'agent du greffe ; Amitel pose les cles d'une ligne a un seul « = », jamais celle d'un champ.
+        const string Autres = EcritureParametresEdition.ChampAutresParametres;
+        await Refus("autres parametres, agent du greffe", "L15L_A", new() { [Autres] = "NUM_GROUPE=G2" },
+            $"« {Autres} » se lisent sans se saisir pour un agent du greffe (RIG v2 : saisie réservée à Amitel) : rien n'est enregistré.");
+        await Ecrit("autres parametres, agent d'Amitel", "L15L_A", new() { [Autres] = "NUM_GROUPE=G2\nIMPRIMANTE=X\nsans egal\nA=B=C\r\nNOUVELLE=1" },
+            $"{Enregistre} Autres paramètres : IMPRIMANTE se réécrit depuis son champ dans RIG v2, elle n'est pas enregistrée.",
+            $"IMP15|SECURISE|LOT15X||REFUS|EDIT_PC|PROC_COLL||{Xml("IMP15", "LOT15X", "EDIT_PC", "PROC_COLL", "NUM_GROUPE=\"G2\" TYPE_PAPIER=\"SECURISE\" NOUVELLE=\"1\" ")}",
+            amitelSeul: true);
+
+        // Une valeur hors de sa liste : ecrite, avec l'avertissement « Valeur inexistante » (Ult_ComboBox.cs:343-353).
+        await Ecrit("nature hors liste", "L15L_A", new() { [EcritureParametresEdition.ChampNature] = "INCONNUE" },
+            $"{Enregistre} Valeur inexistante : Nature de l'édition (INCONNUE).",
+            $"IMP15|SECURISE|LOT15X||INCONNUE|EDIT_PC|PROC_COLL||{Xml("IMP15", "LOT15X", "EDIT_PC", "PROC_COLL", "NUM_GROUPE=\"G2\" TYPE_PAPIER=\"SECURISE\" NOUVELLE=\"1\" ")}");
+
+        // Une maquette CRYSTAL (:126-132) : code processus en lecture ; jumeau : un autre champ s'enregistre, processus et entite vides.
+        await Refus("code processus d'une maquette CRYSTAL", "L15L_C", new() { [EcritureParametresEdition.ChampProcessus] = "EDIT_PC" },
+            "« Code processus » se vide et se lit sans se saisir pour une maquette CRYSTAL (RIG v2) : rien n'est enregistré.");
+        await Ecrit("exemplaires d'une maquette CRYSTAL", "L15L_C", new() { [EcritureParametresEdition.ChampExemplaires] = "2" },
+            "Paramètre d'édition L15L_C enregistré.", "||||||||<PARAMETRES NOMBRE_EXEMPLAIRES=\"2\" />");
     }
 }
