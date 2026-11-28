@@ -30,6 +30,31 @@ INSERT INTO v2.PARAMETRAGE_LISTE_XLS (PRMLX_TYPE_LISTE, PRMLX_TEXTE, PRMLX_NUM_O
     ('INS', '', 1, 'BANC11DEF', 'LISTE', 1, 'BANC11_LISTE'),
     ('IDJ', 'DCJDC_DATE AS [Date DJ]', 1, 'Date DJ', 'SELECT', 1, 'BANC11_IDJ1'),
     ('AFF', '', 1, 'RIEN', 'LISTE', 1, 'BANC11_AFFL');
+-- Pour le CLASSEUR de « Lancer l'export Excel » (lot 21 du plan-f4fb097f, PROC_LISTEEXCEL.gestes) -- la requete de la V2 : celle de la
+-- liste par defaut (sa composition sur la clause FROM du type), sinon PARAMETRAGE_LISTE.PRMLS_REQUETE (OPE_RECHERCHE.cs:444-452) :
+--   INS : sa liste par defaut BANC11DEF (plus haut, « Num Rôle » puis « Nom ») sur sa clause FROM « FROM INSTANCE » ;
+--   IDJ : sa ligne LISTE nomme BANC21IDJ, une liste SANS colonne (comme ENTRETIENPREV, liste par defaut d'IEP dans RIG_DEV) ;
+--   AFF : pas de liste par defaut (« RIEN ») -> sa requete RANGEE ; aucun champ, comme SDJ dans RIG_DEV (lu le 28/11/2026). Sa forme
+--         est celle de RIG_DEV : une date (format date courte), la duree jusqu'a « ##DateExcel## » (la date de debut, :450), une
+--         sous-requete sur « dbo.DECISION_JUDICIAIRE » et « TYPE_DECISION With (nolock) » (les tables de la V2 prennent le schema v2), un
+--         decimal (format « 0.00 », derniere colonne : la ligne de total en fait la somme) ;
+--   GIE : une requete rangee BROUILLEE, comme les textes de la copie de dev (son anonymisation, segment « TEXTE ») : SQL Server la refuse ;
+--   SDJ : une ligne sans requete (le titre se lit, la requete manque) ; SDJ n'est pas un type declare du jeu : l'ecran ne la montre pas.
+-- Les lignes de PARAMETRAGE_LISTE ne nomment pas leur liste LISTEXLS_<type> : l'export les lit par leur valeur (GetParametrageListeXls,
+-- :224 et :446), et « Listes Excel » (PROC_PARAM_LISTEEXCEL, jeu suivant, meme definition de table) ne montre que les LISTEXLS_*.
+INSERT INTO v2.PARAMETRAGE_LISTE_XLS (PRMLX_TYPE_LISTE, PRMLX_TEXTE, PRMLX_NUM_ORDRE, PRMLX_LIBELLE, PRMLX_TYPE_TEXTE, PRMLX_NUM_ORDRE_INIT, PRMLX_CODE_CHAMP) VALUES
+    ('IDJ', '', 1, 'BANC21IDJ', 'LISTE', 1, 'BANC21_IDJL');
+INSERT INTO v2.PARAMETRAGE_LISTE_XLS_LISTE (PRMLLXLIST_ID_PRMLLXLIST, PRMLLXLIST_CODE, PRMLLXLIST_LIBELLE, PRMLLXLIST_TYPE) VALUES
+    (2110504, 'BANC21IDJ', 'Liste vide du banc 21', 'IDJ');
+IF OBJECT_ID(N'v2.PARAMETRAGE_LISTE') IS NULL
+    CREATE TABLE v2.PARAMETRAGE_LISTE (PRMLS_ID_PRMLS int NOT NULL PRIMARY KEY, PRMLS_VALEUR varchar(50) NULL, PRMLS_SYNONYME varchar(20) NULL,
+        PRMLS_LIBELLE varchar(100) NULL, PRMLS_REQUETE varchar(max) NULL, PRMLS_LISTE varchar(50) NULL);
+INSERT INTO v2.PARAMETRAGE_LISTE (PRMLS_ID_PRMLS, PRMLS_VALEUR, PRMLS_SYNONYME, PRMLS_LIBELLE, PRMLS_REQUETE, PRMLS_LISTE) VALUES
+    (2110701, 'AFF', NULL, 'Liste affaires en cours',
+     'SELECT INSTN_DATE_ENROLEMENT AS [Date Enrôlement], INSTN_NUM_ROLE AS [Num Rôle], dateDiff(day,INSTN_DATE_ENROLEMENT,convert(datetime,''##DateExcel##'',103)) as [Durée en jours], (SELECT TOP 1 R_TYPEDECISI_LIBELLE_ECRAN FROM dbo.DECISION_JUDICIAIRE INNER JOIN TYPE_DECISION With (nolock) ON R_TYPEDECISI_VALEUR = DCJDC_TYPE_DECISION WHERE DCJDC_ID_INSTN = INSTN_ID_INSTN) AS [Dernière DJ], (SELECT CAST(COUNT(*) AS decimal(9,2)) FROM DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = INSTN_ID_INSTN) AS [Nb DJ] FROM INSTANCE WITH (nolock)',
+     NULL),
+    (2110702, 'GIE', NULL, 'Liste citations/affaires signifiées', 'SELECT IKTOG_FMLF_TJKITFXCOF PC [Fmlf gooïr.] FROM  INSTANCE', NULL),
+    (2110703, 'SDJ', NULL, 'Liste des instances sans DJ', NULL, NULL);
 -- Les listes parametrees : BANC11DEF (la liste par defaut d'INS, deux colonnes), BANC11B sans libelle (son code tient lieu de nom,
 -- aucune colonne), BANC11PC d'un type d'un autre ecran (ecartee -- jumelle BANC11DEF).
 INSERT INTO v2.PARAMETRAGE_LISTE_XLS_LISTE (PRMLLXLIST_ID_PRMLLXLIST, PRMLLXLIST_CODE, PRMLLXLIST_LIBELLE, PRMLLXLIST_TYPE) VALUES

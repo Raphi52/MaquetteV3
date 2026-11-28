@@ -352,6 +352,34 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
       clic.mockRestore()
     }
   })
+  // Lot 21 du plan-f4fb097f : l'« Export Excel » rend un CLASSEUR (.xlsx, un zip) en base64 (FichierGeste.EnBase64) ; l'ecran enregistre
+  // ses OCTETS, pas le texte base64. Entree qui le fait echouer si la correction est fausse : des octets hors ASCII (0xFF, 0x00), qu'un
+  // enregistrement du texte rendrait en « UEsDBP8A ».
+  it('un fichier rendu en base64 (le classeur de l’Export Excel) est enregistre octet pour octet', async () => {
+    const d = descripteur({ forme: 'Consultation', gestes: ['Exporter'] })
+    const lue: LigneEcranVue = { nom: 'Liste des instances', precisions: '', groupe: 'Instances', etat: 'EnCours', faites: [], id: 'INS~~~F|19680301|19680331' }
+    installerFauxPont({
+      'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [lue], exemples: [] }),
+      'EcranGenere.Geste': () => ({ fait: true, message: 'Classeur enregistré.', sansEcrivain: false, ids: ['9'],
+                                    fichier: { nom: 'Liste des instances du 01-03-1968 au 31-03-1968.xlsx', contenu: 'UEsDBP8A', enBase64: true } }),
+    })
+    const recu: { blob?: Blob } = {}
+    Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { recu.blob = b; return 'blob:classeur' }), revokeObjectURL: vi.fn() })
+    const noms: string[] = []
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { noms.push(this.download) })
+    try {
+      const { container } = render(<EcranGenere descripteur={d} />)
+      const o = outils(container)
+      await waitFor(() => expect(o.noms()).toEqual(['Liste des instances']))
+      fireEvent.click(o.ligne('Liste des instances'))
+      fireEvent.click(o.bouton('Exporter'))
+      await waitFor(() => expect(o.annonce()).toBe('Classeur enregistré.'))
+      expect(noms).toEqual(['Liste des instances du 01-03-1968 au 31-03-1968.xlsx'])
+      expect([...new Uint8Array(await recu.blob!.arrayBuffer())]).toEqual([0x50, 0x4b, 0x03, 0x04, 0xff, 0x00])
+    } finally {
+      clic.mockRestore()
+    }
+  })
 })
 
 describe('Forme Saisie : creer en etapes, aux vrais champs', () => {

@@ -70,4 +70,9 @@ public sealed record ResultatGeste(bool Fait, string Message)
 }
 
 /// <summary>Un fichier rendu par un geste : son nom (celui de RIG v2) et son texte entier.</summary>
-public sealed record FichierGeste(string Nom, string Contenu);
+public sealed record FichierGeste(string Nom, string Contenu)
+{
+    /// <summary>Vrai : <see cref="Contenu"/> porte les OCTETS du fichier en base64 (un classeur .xlsx, que l'ecran enregistre tel quel) ;
+    /// faux : son texte. Lot 21 du plan-f4fb097f (28/11/2026) : le classeur de l'« Export Excel » (EcrivainListesExcel.cs).</summary>
+    public bool EnBase64 { get; init; }
+}

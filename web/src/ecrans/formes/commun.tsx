@@ -63,8 +63,9 @@ export type TypeGesteVue = 'Enregistrer' | 'Creer' | 'Ajouter' | 'Modifier' | 'S
 /** Ce que le geste a donne (ResultatGeste). */
 export interface ResultatGesteVue {
   fait: boolean; message: string; sansEcrivain: boolean; ids: string[]
-  /** Le fichier que le geste rend pour le poste (Contrats ResultatGeste.Fichier : un export que RIG v2 ecrit dans un dossier choisi). */
-  fichier?: { nom: string; contenu: string } | null
+  /** Le fichier que le geste rend pour le poste (Contrats ResultatGeste.Fichier : un export que RIG v2 ecrit dans un dossier choisi) ;
+   *  enBase64 : contenu porte ses OCTETS en base64 (le classeur .xlsx de l'Export Excel), sinon son texte. */
+  fichier?: { nom: string; contenu: string; enBase64?: boolean } | null
 }
 
 /** Les trois etats qui portent les gestes : le descripteur les nomme ainsi (EcransGeneresCheck le verifie). */
@@ -237,7 +238,9 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
     annoncer(r === null || r.sansEcrivain ? demonstration : r.fait ? r.message : { refus: r.message })
     // fix-ok: cause mesuree (vitest « un geste fait qui rend un fichier », rouge : aucun telechargement) -- le resultat d'un geste n'avait
     // pas de fichier et l'ecran n'en enregistrait aucun : l'export des Listes Excel restait une demande jamais executee (reception lot 2).
-    if (r?.fait && r.fichier) telechargerTexte(r.fichier.nom, r.fichier.contenu)
+    if (r?.fait && r.fichier)
+      telechargerTexte(r.fichier.nom, r.fichier.enBase64 ? Uint8Array.from(atob(r.fichier.contenu), (c) => c.charCodeAt(0)) : r.fichier.contenu,
+        r.fichier.enBase64 ? 'application/octet-stream' : undefined)
     if (r?.fait) apres?.()
     return r
   }

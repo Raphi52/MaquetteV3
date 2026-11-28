@@ -541,8 +541,9 @@ export function exporterCsv(nomFichier: string, entetes: readonly string[], lign
   telechargerTexte(nomFichier, '﻿' + texteCsv(entetes, lignes), 'text/csv;charset=utf-8')
 }
 
-/** Enregistre <texte> sur le poste sous <nomFichier> (le telechargement de la fenetre) : un export de liste, un fichier qu'un geste rend. */
-export function telechargerTexte(nomFichier: string, texte: string, type = 'text/plain;charset=utf-8'): void {
+/** Enregistre <texte> sur le poste sous <nomFichier> (le telechargement de la fenetre) : un export de liste, un fichier qu'un geste rend
+ *  -- son texte, ou ses octets (un classeur .xlsx de l'Export Excel, lot 21 du plan-f4fb097f). */
+export function telechargerTexte(nomFichier: string, texte: string | Uint8Array<ArrayBuffer>, type = 'text/plain;charset=utf-8'): void {
   const blob = new Blob([texte], { type })
   const url = URL.createObjectURL(blob)
   const lien = document.createElement('a')

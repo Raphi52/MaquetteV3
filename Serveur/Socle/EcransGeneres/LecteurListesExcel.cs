@@ -32,7 +32,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   (OPE_RECHERCHE.cs:55-101 -> CountNbOccurencesInstance -> ExcelInstance.CountNbOccurence, ExcelInstance.cs:9-104) : une ligne par
 ///   type (« Type de liste » rempli : ce type seul), « SELECT COUNT(*) » sur la partie FROM de sa requete (PARAMETRAGE_LISTE.PRMLS_REQUETE
 ///   de LISTEXLS_<type>, la derniere clause FROM, :22-33) avec la clause WHERE du type (:38-66). Les sept FROM sont lus dans RIG_DEV
-///   (SQL-DEV\DEV, lecture seule, 27/11/2026) et recrits ici sous le schema v2 : la V3 n'execute aucun texte SQL lu dans la base.
+///   (SQL-DEV\DEV, lecture seule, 27/11/2026) et recrits ici sous le schema v2 : le COMPTE n'execute aucun texte SQL lu dans la base
+///   (l'export, lui, execute en lecture seule les champs et la clause FROM du parametrage : EcrivainListesExcel.cs).
 ///   Les jointures de referentiel par valeur (NAT_AFF_PART, NATURE_AFFAIRE, CODE_ACTE_PROCE, CODE_AFFAIRE, CODE_EVE_PRO, RESSORT,
 ///   CHAMBRE, CODE_CABINET : leur cle) et par identifiant (APPEL_AFFAIRE, AUDIENCE_CABINET, PROCEDURE_COLLECTIVE) ne changent pas le
 ///   compte : seules restent celles qui le changent ou que la clause lit --
@@ -56,8 +57,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   ETAT : plus de 65 536 lignes -> EnAttente « Bloquee : trop de lignes » (TextNbOccurence_ChangementValeur, OPE_RECHERCHE.cs:466-472 :
 ///   le bouton Excel est grise) ; sinon EnCours « Comptee ». Cellules : le type, son nombre de lignes. Id : le type, sa periode et ses
 ///   criteres (Comptage, plus bas), que « Lancer l'export Excel » relit -- une ligne de GIE non comptee n'en a pas.
-/// L'EXPORT : EcrivainListesExcel.cs (lot 5 du plan-f4fb097f) le pose dans la file des editions. « Exportee » n'est pas pose ici : la
-///   demande d'edition se relit dans la file des editions (PROC_POOLEDITION).
+/// L'EXPORT : EcrivainListesExcel.cs (lots 5 et 21 du plan-f4fb097f) rend le classeur de RIG v2 -- la requete du parametrage avec la
+///   clause WHERE du comptage (Comptage.Clause) -- et le pose dans la file des editions. « Exportee » n'est pas pose ici : la demande
+///   d'edition se relit dans la file des editions (PROC_POOLEDITION).
 /// </summary>
 internal sealed class LecteurListesExcel : IRechercheEcran
 {
@@ -80,37 +82,34 @@ internal sealed class LecteurListesExcel : IRechercheEcran
     /// <summary>Les cases de OPE_TYPE_INSTANCE (:18-29), dans leur ordre.</summary>
     internal static readonly string[] TypesInstance = ["RA", "RC", "MD", "DD", "PP", "LS", "IP", "OP", "JC", "R", "F", "J"];
 
-    /// <summary>La partie FROM de chaque type (voir l'en-tete) et sa clause WHERE ; « @du » / « @au » : les jours saisis.</summary>
-    private static readonly Dictionary<string, string> Comptages = new()
+    /// <summary>La partie FROM de chaque type (voir l'en-tete) et sa clause WHERE (celle de la V2, ExcelInstance.cs:38-66, que l'export
+    /// pose aussi apres la clause FROM du parametrage) ; « @du » / « @au » : les jours saisis.</summary>
+    // fix-ok: pas un correctif a l'aveugle -- l'export (lot 21) pose la clause WHERE de la V2 apres la clause FROM du PARAMETRAGE
+    // (OPE_RECHERCHE.cs:452 « sql + " " + sqlWhere », ExcelInstance.cs:38-101) : le FROM et le WHERE d'un type sont donc separes ici.
+    private static readonly Dictionary<string, (string From, string Where)> Comptages = new()
     {
-        ["INS"] = "FROM v2.INSTANCE WHERE (INSTN_DATE_ENROLEMENT BETWEEN @du AND @au)",
-        ["IDJ"] = """
+        ["INS"] = ("FROM v2.INSTANCE", "WHERE (INSTN_DATE_ENROLEMENT BETWEEN @du AND @au)"),
+        ["IDJ"] = ("""
             FROM v2.INSTANCE INNER JOIN v2.DECISION_JUDICIAIRE AS DJPrincip ON INSTN_ID_INSTN = DJPrincip.DCJDC_ID_INSTN
             LEFT OUTER JOIN v2.TYPE_DECISION ON R_TYPEDECISI_VALEUR = DJPrincip.DCJDC_TYPE_DECISION
-            WHERE (ISNULL(DJPrincip.DCJDC_DATE, DJPrincip.DCJDC_DATE_PREVUE) BETWEEN @du AND @au)
-            """,
-        ["IEF"] = """
-            FROM v2.INSTANCE INNER JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_INSTN = INSTN_ID_INSTN
-            WHERE (ISNULL(EVNPR_DATE_MAXI, ISNULL(EVNPR_DATE_MINI, EVNPR_DATE_FIXE)) BETWEEN @du AND @au) AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0
-            """,
-        ["IEP"] = """
+            """, "WHERE (ISNULL(DJPrincip.DCJDC_DATE, DJPrincip.DCJDC_DATE_PREVUE) BETWEEN @du AND @au)"),
+        ["IEF"] = ("FROM v2.INSTANCE INNER JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_INSTN = INSTN_ID_INSTN",
+            "WHERE (ISNULL(EVNPR_DATE_MAXI, ISNULL(EVNPR_DATE_MINI, EVNPR_DATE_FIXE)) BETWEEN @du AND @au) AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0"),
+        ["IEP"] = ("""
             FROM v2.INSTANCE INNER JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_INSTN = INSTN_ID_INSTN
             LEFT OUTER JOIN v2.DEPOT_PC ON DPTPC_ID_EVNPR = EVNPR_ID_EVNPR
-            WHERE (EVNPR_DATE BETWEEN @du AND @au)
-            """,
-        ["SDJ"] = """
-            FROM v2.INSTANCE LEFT OUTER JOIN v2.DECISION_JUDICIAIRE ON INSTN_ID_INSTN = DCJDC_ID_INSTN
-            WHERE (INSTN_DATE_ENROLEMENT BETWEEN @du AND @au) AND DCJDC_DATE IS NULL
-            """,
-        ["GIE"] = "FROM v2.INSTANCE WHERE (INSTN_DATE_ENROLEMENT BETWEEN @du AND @au)",
-        ["AFF"] = """
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN IN (SELECT DISTINCT INSTN_ID_INSTN FROM v2.INSTANCE
+            """, "WHERE (EVNPR_DATE BETWEEN @du AND @au)"),
+        ["SDJ"] = ("FROM v2.INSTANCE LEFT OUTER JOIN v2.DECISION_JUDICIAIRE ON INSTN_ID_INSTN = DCJDC_ID_INSTN",
+            "WHERE (INSTN_DATE_ENROLEMENT BETWEEN @du AND @au) AND DCJDC_DATE IS NULL"),
+        ["GIE"] = ("FROM v2.INSTANCE", "WHERE (INSTN_DATE_ENROLEMENT BETWEEN @du AND @au)"),
+        ["AFF"] = ("FROM v2.INSTANCE", """
+            WHERE INSTN_ID_INSTN IN (SELECT DISTINCT INSTN_ID_INSTN FROM v2.INSTANCE
                 LEFT OUTER JOIN v2.DECISION_JUDICIAIRE ON DCJDC_ID_INSTN = INSTN_ID_INSTN
                 WHERE INSTN_DATE_ENROLEMENT < @du
                   AND (SELECT COUNT(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE INNER JOIN v2.TYPE_DECISION ON R_TYPEDECISI_VALEUR = DCJDC_TYPE_DECISION
                        WHERE R_TYPEDECISI_ADD_EXPERTISE <> 1 AND R_TYPEDECISI_SURSIS_STATUER <> 1 AND (ISNULL(DCJDC_AVANT_DIRE_DROIT, 0) <> '1')
                          AND DCJDC_ID_INSTN = INSTN_ID_INSTN AND ISNULL(DCJDC_DATE, DCJDC_DATE_PREVUE) < @du) = 0)
-            """,
+            """),
     };
 
     // Les types de l'ecran, dans leur ordre (une sous-requete : LectureV2 n'admet qu'un SELECT seul, sans WITH).
@@ -247,8 +246,16 @@ internal sealed class LecteurListesExcel : IRechercheEcran
         /// <summary>La requete du compte (une colonne « Nombre ») et ses filtres en plus de la periode et des types, en mots.</summary>
         internal (string Sql, SqlParameter[] Parametres, List<string> Filtres) Requete()
         {
+            var (where, parametres, filtres) = Clause();
+            return ($"SELECT COUNT(*) AS Nombre {Comptages[Type].From} {where}", parametres, filtres);
+        }
+
+        /// <summary>La clause WHERE de la V2 avec les criteres (ExcelInstance.cs:38-101), parametres lies, et ses filtres en mots : le
+        /// compte la pose apres sa partie FROM, l'export apres la clause FROM du parametrage (EcrivainListesExcel.cs).</summary>
+        internal (string Where, SqlParameter[] Parametres, List<string> Filtres) Clause()
+        {
             var filtres = new List<string>();
-            var sql = new System.Text.StringBuilder("SELECT COUNT(*) AS Nombre ").Append(Comptages[Type]);
+            var sql = new System.Text.StringBuilder(Comptages[Type].Where);
             var parametres = new List<SqlParameter> { new("@du", Du), new("@au", Au) };
             if (Type == "IDJ")
             {

@@ -63,7 +63,9 @@ using RigV3Desktop.Pont.EcransGeneres;
 //          controle: <SELECT d'une valeur> => <attendu>   facultatif : ce que RIG v2 ecrit en plus (dates, etats...)
 //          fichier: <nom>                           facultatif (fait) : le fichier que le geste rend pour le poste (ResultatGeste.
 //                                                   Fichier, un export de RIG v2), puis ses lignes non vides, sans les blancs de fin
-//                                                   (lot 16 du plan-f4fb097f : « exportListeExcel_<type>.sql » des Listes Excel)
+//                                                   (lot 16 du plan-f4fb097f : « exportListeExcel_<type>.sql » des Listes Excel) ;
+//                                                   un classeur .xlsx (Fichier.EnBase64, lot 21 : l'Export Excel) : ses lignes
+//                                                   relues dans le zip, format en tete de ClasseurLu.cs
 //          agent: <compte Windows>                  facultatif : le bloc est joue au nom de ce compte (cree par le .sql du jeu,
 //                                                   admis dans le greffe) au lieu de l'agent du banc -- un geste que la V2 reserve a
 //                                                   un utilisateur Amitel (PROC_REDAA, les sections : OPE_EDT_SECTION.cs:64-72, lot 15)
@@ -656,9 +658,11 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         if (bloc.Fichier is { } nomFichier)
         {
             // Le fichier rendu : son nom, une fin de ligne au bout (le WriteLine de RIG v2), ses lignes non vides sans les blancs de fin.
+            // Un fichier en base64 (un classeur .xlsx, lot 21) : ses lignes relues dans le zip par ClasseurLu.cs.
             var contenu = r?.Fichier?.Contenu ?? "";
-            var lignesFichier = contenu.Split(Fdl).Select(x => x.TrimEnd()).Where(x => x.Length > 0).ToArray();
-            Exiger(r?.Fichier?.Nom == nomFichier && contenu.EndsWith(Fdl, StringComparison.Ordinal) && lignesFichier.SequenceEqual(bloc.LignesFichier),
+            var classeur = r?.Fichier is { EnBase64: true } ? ClasseurLu.Lignes(Convert.FromBase64String(contenu)) : null;
+            var lignesFichier = classeur ?? contenu.Split(Fdl).Select(x => x.TrimEnd()).Where(x => x.Length > 0).ToArray();
+            Exiger(r?.Fichier?.Nom == nomFichier && (classeur is not null || contenu.EndsWith(Fdl, StringComparison.Ordinal)) && lignesFichier.SequenceEqual(bloc.LignesFichier),
                 $"{quoi} : le fichier rendu « {nomFichier} », {bloc.LignesFichier.Count} lignes (rendu « {r?.Fichier?.Nom ?? "aucun"} » : {string.Join(" / ", lignesFichier)})");
         }
         var apres = (await Lire(code)).Lignes;
