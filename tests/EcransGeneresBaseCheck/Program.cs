@@ -785,6 +785,29 @@ Exiger(ficheParPont is { Mode: "base", Fiche: { LectureSeule: false } } && fiche
        && ficheExemple.Mode == "exemple",
     $"pont, fiches : une instance lue dans la base ({ficheParPont.Mode}), une verrouillee en lecture seule avec le message de RIG v2 " +
     $"({ficheVerrouParPont.Fiche?.Motif}), une procedure sans lecteur de fiche en exemple ({ficheExemple.Message})");
+// Les PAGES d'un document (lot 17 du plan « RIG v3 complet » : les visionneuses lisaient la fiche sans le fichier). Par le pont, sur
+// PROC_PDF.sql et PROC_IMAGE.sql : un PDF archive tel quel (L6-PDF-01, « %PDF ») se montre ; un document sans octet (L6-PDF-03) dit
+// pourquoi, au message de RIG v2 (ServiceFichiers\METIER\GedRig.cs:98) ; le TIFF de 3 pages range dans l'archive ZIP de L6-IMG-01 a
+// cote d'« a-lire.txt » est ouvert par son nom (GedRig.FindFile) et decoupe en 3 pages PNG ; une image tronquee (L6-IMG-02, 4 octets :
+// la signature PNG en a 8) n'est pas montree -- le jumeau refuse de L6-IMG-01. Sans archive (GDRG_FICHIER vide), la version PDF
+// (L6-PDF-02, un vrai PDF d'une page de 706 octets) est montree entiere, a l'octet pres.
+var pdfParPont = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF", "PROC_PDF", "L6-PDF-01");
+var pdfVersionSeule = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF", "PROC_PDF", "L6-PDF-02");
+Exiger(pdfVersionSeule.Fiche?.Document is { Type: "application/pdf", Pages: [{ Length: 706 } versionPdf], Motif: null }
+       && versionPdf.AsSpan().StartsWith("%PDF-1.4\n"u8) && versionPdf.AsSpan().EndsWith("%%EOF\n"u8),
+    $"pont, pages des visionneuses : sans archive, la version PDF entiere (706 octets) ; rendu {Decrire(pdfVersionSeule.Fiche?.Document)}");
+var pdfSansFichier = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF", "PROC_PDF", "L6-PDF-03");
+var tiffParPont = await EcranGenere.FicheAsync(client, Greffe, "PROC_IMAGE", "PROC_IMAGE", "L6-IMG-01");
+var pngTronque = await EcranGenere.FicheAsync(client, Greffe, "PROC_IMAGE", "PROC_IMAGE", "L6-IMG-02");
+Exiger(pdfParPont.Fiche?.Document is { Type: "application/pdf", Pages: [[0x25, 0x50, 0x44, 0x46]], Motif: null }
+       && pdfSansFichier.Fiche?.Document is { Pages: [], Motif: "Le fichier n'est pas dans la GED_RIG" }
+       && tiffParPont.Fiche?.Document is { Type: "image/png", Pages.Length: 3, Motif: null } tiff
+       && tiff.Pages.All(p => p.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+       && pngTronque.Fiche?.Document is { Pages: [], Motif: { } refusImage } && refusImage.StartsWith("Le fichier de la GED n'est pas une image", StringComparison.Ordinal),
+    $"pont, pages des visionneuses : PDF {Decrire(pdfParPont.Fiche?.Document)} ; PDF sans fichier {Decrire(pdfSansFichier.Fiche?.Document)} ; " +
+    $"TIFF de l'archive {Decrire(tiffParPont.Fiche?.Document)} ; PNG tronque {Decrire(pngTronque.Fiche?.Document)}");
+static string Decrire(DocumentFiche? d) => d is null ? "aucun document"
+    : $"« {d.Type} », {d.Pages.Length} page(s) de {string.Join("/", d.Pages.Select(p => p.Length))} octets{(d.Motif is { } m ? $", motif « {m} »" : "")}";
 // fix-ok: mesure le 26/11/2026 (lot 3) -- ce controle attendait « Instance judiciaire » SEULE dans Cherchees ; les quatre autres
 // procedures de l'ecran reuni cherchent depuis dans la base. Il attend maintenant chaque membre qui a un lecteur qui cherche.
 var chercheeParPont = await EcranGenere.LignesAsync(client, Greffe, corriger.Code, new RechercheEcran("12003", new Dictionary<string, string>()));

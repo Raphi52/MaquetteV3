@@ -26,8 +26,10 @@
 // etat du flux et traitement aux libelles de RIG v2 (eDematEtat ; Accepté / Refusé / En attente), type et motif de rejet,
 // dates, role de l'instance creee a l'acceptation. « Visualiser le XML » lit le flux RPJCE_FLUX de l'enrolement A LA DEMANDE
 // (EcranConsultationJud.Xml, par son id), comme la V2 qui l'ecrit dans un fichier et l'ouvre (PROC_CJUD.cs:437-455). Le nombre
-// de pieces (flux entrant de la base EDI du greffe) et les anomalies (que la V2 calcule en lisant le XML pour creer l'instance,
-// PROC_CJUD.cs:461) ne sont pas lus : l'ecran le dit au lieu d'afficher 0. Sans serveur, les quatre enrolements de demonstration du pont,
+// de pieces (flux entrant de la base EDI du greffe) n'est pas lu : l'ecran le dit au lieu d'afficher 0. LES ANOMALIES (plan « RIG v3
+// complet », lot 17, 28/11/2026) : le serveur les calcule comme la V2 en lisant ce XML pour creer l'instance (PROC_CJUD.cs:457-479,
+// Serveur/Socle/EcransMain/AnomaliesEnrolement.cs) et les rend avec lui ; choisir ou deplier un enrolement de la base les lit, une fois
+// par enrolement ; sans XML, le champ dit pourquoi. Sans serveur, les quatre enrolements de demonstration du pont,
 // marques « exemple » (ProvenanceEcran) ; en panne, le motif et aucune ligne. La vue « Non dematerialisees » est retiree :
 // aucun etat de RIG v2 ne la porte (DematEtat.cs:13-49).
 
@@ -54,7 +56,7 @@ interface DossierJud {
   traitement: string | null
   /** null : non lu par RIG v3 (flux entrant de la base EDI du greffe). */
   nbPieces: number | null
-  /** null : non lues par RIG v3 (la V2 les calcule en lisant le XML pour creer l'instance). */
+  /** null : un enrolement de la base, dont les anomalies se lisent avec son XML (calculees par le serveur comme la V2). */
   anomalies: string | null
   motifRejet: string
   /** null : un enrolement de la base, dont le XML se lit a la demande par son id. */
@@ -64,8 +66,8 @@ interface DossierJud {
   id?: string | null
 }
 
-/** Le XML d'un enrolement lu a la demande (Pont/EcranConsultationJud.cs, XmlConsultationJud). */
-interface XmlConsultationJud { mode: string; xml: string | null; message: string | null }
+/** Le XML d'un enrolement lu a la demande et ses anomalies (Pont/EcranConsultationJud.cs, XmlConsultationJud). */
+interface XmlConsultationJud { mode: string; xml: string | null; message: string | null; anomalies?: string | null }
 
 /** Ce que le pont rend (Pont/EcranConsultationJud.cs, VueConsultationJud). */
 interface VueConsultationJud {
@@ -124,10 +126,8 @@ const TeinteDemat: Record<string, Teinte> = {
 }
 const TeinteTraitement: Record<string, Teinte> = { Accepté: 'vert', 'En attente': 'orange', Refusé: 'rouge' }
 
-/** Ce que RIG v3 ne lit pas : les pieces (flux entrant de la base EDI du greffe, OPE_CJUDINFOG.cs:106-113) et les anomalies
- *  (Instance.CreateInstanceFromXmlRPJCEnr, PROC_CJUD.cs:461). */
+/** Ce que RIG v3 ne lit pas : les pieces (flux entrant de la base EDI du greffe, OPE_CJUDINFOG.cs:106-113). */
 const NonLu = 'Non lu par RIG v3 : la V2 le compte dans le flux entrant de la base EDI du greffe'
-const AnomaliesNonLues = 'Non lu par RIG v3 : la V2 les calcule en lisant le XML pour créer l’instance'
 
 /** Les colonnes du tableau a une ligne : chevron, Affaire, Etat demat., Etat traitement, Date creation, Pieces, menu. */
 const NbColonnes = 7
@@ -142,8 +142,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
   const [critTraitementAu, setCritTraitementAu] = useState('')
   const [rejetsSeuls, setRejetsSeuls] = useState(false)
   const [xmlOuvert, setXmlOuvert] = useState(false)
-  // Le XML lu a la demande pour l'enrolement choisi (id), ou ce qui dit pourquoi il n'y en a pas.
-  const [xmlLu, setXmlLu] = useState<{ id: string; texte: string } | null>(null)
+  // Le XML et les anomalies lus a la demande, par enrolement (id) : une lecture chacun.
+  const [lus, setLus] = useState<Record<string, XmlConsultationJud>>({})
   const [selection, setSelection] = useState<DossierJud | null>(null)
   // La ligne depliee par son chevron (une a la fois).
   const [ouverte, setOuverte] = useState<string | null>(null)
@@ -210,15 +210,27 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
 
   const s = selection
 
-  // « Visualiser le XML » sur un enrolement de la base : son flux se lit au pont, une fois par enrolement choisi.
-  const idXml = xmlOuvert && s && s.xml === null && s.id ? s.id : null
+  // Un enrolement de la base choisi ou deplie : son XML et ses anomalies se lisent au pont, une fois par enrolement.
+  const aLire = (d: DossierJud | null | undefined) => (d && d.xml === null && d.id ? d.id : null)
+  const idChoisi = aLire(s)
+  const idDeplie = aLire(source.find((d) => d.affaire === ouverte))
   useEffect(() => {
-    if (idXml === null) return
+    const ids = [idChoisi, idDeplie].filter((id): id is string => id !== null && !(id in lus))
+    if (ids.length === 0) return
     let perime = false
-    void appeler<XmlConsultationJud>('EcranConsultationJud.Xml', idXml)
-      .then((r) => { if (!perime) setXmlLu({ id: idXml, texte: r.xml ?? r.message ?? '' }) })
+    for (const id of new Set(ids)) {
+      void appeler<XmlConsultationJud>('EcranConsultationJud.Xml', id)
+        .then((r) => { if (!perime) setLus((avant) => ({ ...avant, [id]: r })) })
+    }
     return () => { perime = true }
-  }, [idXml])
+  }, [idChoisi, idDeplie, lus])
+  /** Les anomalies d'un enrolement : celles de la demonstration, ou celles que le serveur a calculees en lisant son XML. */
+  const anomaliesDe = (d: DossierJud) => {
+    if (d.anomalies !== null) return d.anomalies
+    const lu = d.id ? lus[d.id] : undefined
+    return lu === undefined ? 'Lecture des anomalies dans le XML de l’enrôlement…' : lu.anomalies ?? lu.message ?? ''
+  }
+  const xmlDe = (d: DossierJud) => d.xml ?? (d.id && lus[d.id] ? lus[d.id]!.xml ?? lus[d.id]!.message ?? '' : 'Lecture du XML…')
 
   return (
     <div className="rig-proc__corps">
@@ -346,7 +358,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                       { libelle: 'Type de rejet', valeur: dos.typeRejet },
                       { libelle: 'Date traitement', valeur: dos.traitement ? dateCourte(dos.traitement) : '' },
                       { libelle: 'Dossier', valeur: dos.dossier },
-                      { libelle: 'Anomalies', valeur: dos.anomalies ?? AnomaliesNonLues },
+                      { libelle: 'Anomalies', valeur: anomaliesDe(dos) },
                     ]} />
                   )}
                   </Fragment>
@@ -364,7 +376,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
             <div className="rig-kicker">Detail de {s.affaire}</div>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Anomalies</span>
-              <textarea className="rig-saisie-champ__saisie" rows={3} readOnly value={s.anomalies ?? AnomaliesNonLues} />
+              <textarea className="rig-saisie-champ__saisie" rows={3} readOnly value={anomaliesDe(s)} placeholder="Aucune anomalie" />
             </label>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Motif de rejet</span>
@@ -410,7 +422,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
               </div>
             )}
             <Annonce texte={annonce} />
-            {xmlOuvert && <pre className="rig-code">{s.xml ?? (xmlLu !== null && xmlLu.id === s.id ? xmlLu.texte : 'Lecture du XML…')}</pre>}
+            {xmlOuvert && <pre className="rig-code">{xmlDe(s)}</pre>}
           </div>
         )}
 

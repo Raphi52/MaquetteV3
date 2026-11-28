@@ -35,7 +35,13 @@ public sealed record EnrolementsLus(EnrolementLu[] Lignes, int Total);
 
 /// <summary>Le flux XML d'un enrolement (RPJCE_FLUX) : <paramref name="Existe"/> faux si l'enrolement n'est plus dans la base ;
 /// <paramref name="Xml"/> null s'il n'a pas de flux.</summary>
-public sealed record FluxEnrolementLu(int Id, bool Existe, string? Xml);
+public sealed record FluxEnrolementLu(int Id, bool Existe, string? Xml)
+{
+    /// <summary>Les anomalies que RIG v2 calcule en lisant ce XML pour creer l'instance (ETP_CJUDINFOG.Anomalie ;
+    /// Serveur/Socle/EcransMain/AnomaliesEnrolement.cs) : une par ligne, vide s'il n'y en a pas ; null sans flux. Lot 17 du plan
+    /// « RIG v3 complet », 28/11/2026.</summary>
+    public string? Anomalies { get; init; }
+}
 
 /// <summary>
 /// Les champs du geste « traiter l'enrolement », sous leurs titres de RIG v2 (OPE_CJUDINFOG.Designer.cs : MetierTitre de l'operation

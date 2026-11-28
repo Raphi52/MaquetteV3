@@ -10,6 +10,14 @@ valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du
 valeur: Décision › Décision = Valider
 resultat: refuse
 message: « Type de mention » est obligatoire.
+# La fiche de la demande (lot 17) : les debiteurs de l'inscription 2026-13701 (DEBITEUR_END, Inscription.cs:521, par identifiant) et ses
+# biens concernes par numero d'ordre (BIEN_CONCERNE, Inscription.cs:752 : 3600152, ordre 1, devant 3600151) ; pas de bateau (etape
+# masquee par la V2, PROC_MMA.cs:72-78 : une sous-liste vide).
+fiche: 1317103
+Bateau › Données du bateau =
+Débiteurs et biens › Débiteurs › 1 = SARL | ALPHA BANC | Alpha Banc SARL | 123456789
+Débiteurs et biens › Biens concernés › 1 = FDC | FC | Fonds de commerce du banc | 1 | 150000.50
+Débiteurs et biens › Biens concernés › 2 = MAT | OUT | Tour numerique du banc | 2 | 18000.00
 ---
 # 2. Valider la demande en reclamation de l'inscription 2026-13701 : la mention (registre EAR 2026), sa formalite, la demande
 #    validee, nommee de ses debiteurs, ses numeros = le SIREN du premier (PROC_MMA.cs:114-139). C'est le bloc que rejoue le parcours.
@@ -58,6 +66,18 @@ valeur: Mention en marge › Mention marginale = Contestation du banc
 valeur: Décision › Décision = Valider
 resultat: refuse
 message: L'inscription 2026-13702 est maritime : sa mention suit l'état de transmission blockchain des hypothèques maritimes, que la V3 ne reprend pas. Valider cette demande dans RIG v2.
+# La fiche de la demande (lot 17) : le bateau de l'inscription maritime 2026-13702 (rec.Bateau 1317901), aux champs d'OPEG_BATEAU et
+# dans leur ordre (OPEG_BATEAU.cs:150-166) ; ni debiteur ni bien (des sous-listes vides).
+fiche: 1317104
+Bateau › Données du bateau › 1 = Abrégé | L17BAT
+Bateau › Données du bateau › 2 = N° d'enregistrement | 137901
+Bateau › Données du bateau › 3 = Nom du bateau | L17 MOUETTE
+Bateau › Données du bateau › 4 = Date d'immatriculation | 15/06/2020
+Bateau › Données du bateau › 5 = Lieu d'immatriculation | La Rochelle
+Bateau › Données du bateau › 6 = Propriétaire | ARMEMENT DU BANC
+Bateau › Données du bateau › 11 = Port | LR
+Débiteurs et biens › Débiteurs =
+Débiteurs et biens › Biens concernés =
 ---
 # 6. Réclamer : non repris -- les motifs de l'evenement attendu (ETP_RECLAM_REFUS) et la lettre de reclamation (LOT2_RECLAM_INS).
 #    Jumeau accepte : bloc 2, Valider.

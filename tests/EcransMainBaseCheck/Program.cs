@@ -657,19 +657,100 @@ await Sql("UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_FLUX = @flux WHERE RPJCE_ID_RPJCE 
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
     await cn.OpenAsync();
-    Exiger(await LectureConsultationJud.LireXmlAsync(cn, 1640001, CancellationToken.None) == new FluxEnrolementLu(1640001, true, FluxBanc)
+    Exiger(await LectureConsultationJud.LireXmlAsync(cn, 1640001, CancellationToken.None) == new FluxEnrolementLu(1640001, true, FluxBanc) { Anomalies = AnomaliesEnrolement.SaisieNonOuverte }
            && await LectureConsultationJud.LireXmlAsync(cn, 1640002, CancellationToken.None) == new FluxEnrolementLu(1640002, true, null)
            && await LectureConsultationJud.LireXmlAsync(cn, 1649999, CancellationToken.None) == new FluxEnrolementLu(1649999, false, null),
         "consultation judiciaire, XML : le flux de l'enrolement en UTF-8 ; sans flux, null ; absent, Existe faux");
 }
-Exiger(await http.GetFromJsonAsync<FluxEnrolementLu>(RoutesConsultationJud.XmlPour(Greffe, 1640001), json) == new FluxEnrolementLu(1640001, true, FluxBanc),
+Exiger(await http.GetFromJsonAsync<FluxEnrolementLu>(RoutesConsultationJud.XmlPour(Greffe, 1640001), json) == new FluxEnrolementLu(1640001, true, FluxBanc) { Anomalies = AnomaliesEnrolement.SaisieNonOuverte },
     "route du XML de la consultation judiciaire : le flux de la lecture");
-Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640001")) == new XmlConsultationJud("serveur", FluxBanc, null)
+Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640001")) == new XmlConsultationJud("serveur", FluxBanc, null, AnomaliesEnrolement.SaisieNonOuverte)
        && (await EcranConsultationJud.XmlAsync(client, Greffe, "1640002")) == new XmlConsultationJud("serveur", null, EcranConsultationJud.SansFlux)
        && (await EcranConsultationJud.XmlAsync(client, Greffe, "1649999")) == new XmlConsultationJud("serveur", null, EcranConsultationJud.Disparu)
        && (await EcranConsultationJud.XmlAsync(client, Greffe, "abc")) is { Xml: null, Message: EcranConsultationJud.Disparu }
        && (await EcranConsultationJud.XmlAsync(client, GreffeAbsent, "1640001")) is { Mode: "erreur", Xml: null, Message: not null },
     "pont Consultation judiciaire, « Visualiser le XML » : le flux ; sans flux, absent ou id illisible, il le dit ; greffe absent, le motif");
+// LES ANOMALIES (lot 17 du plan « RIG v3 complet ») : calculees comme RIG v2 en lisant le XML pour creer l'instance. Deux delivrances
+// portent SIG1 : la V2 nomme alors la premiere VALEUR RIG retenue (D1), pas le code recu (TableRef.cs:26 puis :53).
+// (Instance.CreateInstanceFromXmlRPJCEnr, Instance.cs:3568-3756 ; PROC_CJUD.cs:457-479). L'enrolement 1640005 porte un XML complet
+// dont chaque partie declenche une regle de la V2 ; ses jumeaux acceptes sont dans les tables : le code affaire AS64 est parametre
+// (aucune anomalie), le mandataire inactif du meme CNBF n'est pas compte, une civilite connue (M) ne dirait rien. Le flux du banc
+// (1640001, sans dateHeureDemande) et le XML d'une copie anonymisee (sans demandeEnrolement) font « ERREUR CHARGEMENT » dans la V2
+// (Instance.cs:3750-3752), qui ne l'affiche pas : sa saisie s'arrete sur l'instance nulle (PROC_CJUD.cs:462) -- l'ecran le dit ; un XML
+// illisible aussi.
+await Sql("""
+    ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_INFOGREFFE varchar(255) NULL;
+    ALTER TABLE v2.NATURE_AFFAIRE ADD R_NATUREAFFA_ISO varchar(255) NULL, R_NATUREAFFA_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1,
+        R_NATUREAFFA_SYNONYME varchar(16) NULL;
+    ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_INFOGREFFE varchar(255) NULL;
+    CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY, R_CIVILITE_INFOGREFFE varchar(255) NULL);
+    CREATE TABLE v2.DELIVRANCE (R_DELIVRANCE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_DELIVRANCE_INFOGREFFE varchar(255) NULL);
+    CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPEVOIE_INFOGREFFE varchar(255) NULL);
+    CREATE TABLE v2.TYPE_COMPLEMENT_VOIE (R_TYPECOMPLE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPECOMPLE_INFOGREFFE varchar(255) NULL);
+    CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_PAYS_INFOGREFFE varchar(255) NULL);
+    CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL, EXPCE_LIBELLE varchar(100) NOT NULL,
+        EXPCE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1);
+    CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_ABREGE varchar(16) NULL, MNDTR_NOM varchar(70) NULL,
+        MNDTR_ACTIF bit NOT NULL, MNDTR_NUMERO_CNBF varchar(20) NULL);
+    """);
+await Sql("""
+    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_INFOGREFFE) VALUES ('CA64', 'JRCT', 'XX;AS64');
+    INSERT INTO v2.CIVILITE VALUES ('M', 'M'), ('MME', 'MME');
+    INSERT INTO v2.DELIVRANCE VALUES ('D1', 'SIG1'), ('D2', 'XX;SIG1');
+    INSERT INTO v2.PAYS VALUES ('FRA', 'FR');
+    INSERT INTO v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE) VALUES ('FORME_JURIDIQUE_UTI', 'FJ99', 'Forme du banc');
+    INSERT INTO v2.MANDATAIRE VALUES (1640301, 'MARTIN', 'MARTIN Paul', 1, 'CNBF64'), (1640302, 'DURAND', 'DURAND Pierre', 1, 'CNBF64'),
+        (1640303, 'ANCIEN', 'ANCIEN Avocat', 0, 'CNBF64');
+    INSERT INTO v2.DEMAT_RPJC_ENR (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_REFERENCE_DEMANDE) VALUES (1640005, '20200101', '1', 'R164005');
+    """);
+const string XmlComplet = """
+    <demandeEnrolement>
+      <dateHeureDemande>2026-03-10T09:00:00</dateHeureDemande><referenceDemande>R164005</referenceDemande>
+      <assignation><codeTypeAssignation>AS64</codeTypeAssignation><codeNatureContentieux>NC9</codeNatureContentieux></assignation>
+      <demandeur>
+        <demandeurPersonneMorale><denomination>ECLUSE SARL</denomination><formeJuridique>FJ99</formeJuridique></demandeurPersonneMorale>
+        <avocatDemandeur><qualiteAvocat>2</qualiteAvocat>
+          <avocatPersonnePhysique><nom>MARTIN</nom><prenom>Paul</prenom><numeroCnbf>CNBF64</numeroCnbf></avocatPersonnePhysique></avocatDemandeur>
+        <adresseDemandeur><numeroDeVoie>3</numeroDeVoie><libelleDeVoie>rue du Banc</libelleDeVoie><codePostal>75001</codePostal><codePays>FR</codePays></adresseDemandeur>
+      </demandeur>
+      <defendeur>
+        <defendeurPersonnePhysique><civilite>XX</civilite><nom>DUPONT</nom><prenom>Jean</prenom></defendeurPersonnePhysique>
+        <codeModeSignification>SIG1</codeModeSignification>
+      </defendeur>
+      <audience><dateAudience>2031-04-02</dateAudience><heureAudience>09:30</heureAudience></audience>
+    </demandeEnrolement>
+    """;
+await Sql("UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_FLUX = @flux WHERE RPJCE_ID_RPJCE = 1640005;", ("@flux", System.Text.Encoding.UTF8.GetBytes(XmlComplet)));
+string AnomaliesAttendues = string.Join("\r\n",
+    "Pas de valeur trouvée pour la nature d'affaire infogreffe : NC9",
+    "La valeur n'est pas paramétrée sous RIG pour la table FORME_JURIDIQUE_UTI et pour ce code FJ99 ( - Forme du banc)",
+    "Attention, il y a plusieurs mandataires renvoyés pour le même numéro CNBF : CNBF64. Le mandataire pré saisi est le dernier mandataire saisi sous RIG.",
+    "L'avocat de numero CNBF n°CNBF64 n'a pas les mêmes données que dans RIG : -  Nom dans fichier INFOGREFFE: MARTIN - Nom dans RIG : DURAND Pierre",
+    "Demandeur : ECLUSE SARL Adresse non récupérée. 3 rue du Banc 75001",
+    "La valeur n'est pas paramétrée sous RIG pour la table CIVILITE et pour ce code XX ( - )",
+    "On a plusieurs valeurs RIG possibles pour la table DELIVRANCE Infogreffe : D1",
+    "On a plusieurs valeurs RIG possibles pour la table DELIVRANCE Infogreffe : D1",
+    "Aucune audience ne correspond au(x) critère(s).",
+    " Date Audience : 02/04/2031 Heure audience : 09:30 Chambre :  Section : ");
+await using (var cn = new SqlConnection(greffe.Connexion))
+{
+    await cn.OpenAsync();
+    var complet = await LectureConsultationJud.LireXmlAsync(cn, 1640005, CancellationToken.None);
+    var anonymise = await AnomaliesEnrolement.CalculerAsync(cn,
+        System.Text.Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?><document-anonymise>Document anonymisé — copie de travail</document-anonymise>"),
+        CancellationToken.None);
+    var illisible = await AnomaliesEnrolement.CalculerAsync(cn, System.Text.Encoding.UTF8.GetBytes("<demandeEnrolement>"), CancellationToken.None);
+    Exiger(complet.Anomalies == AnomaliesAttendues,
+        $"consultation judiciaire, anomalies : celles de RIG v2 pour le XML complet de 1640005 -- lues :\n{complet.Anomalies}\n-- attendues :\n{AnomaliesAttendues}");
+    Exiger((await LectureConsultationJud.LireXmlAsync(cn, 1640001, CancellationToken.None)).Anomalies == AnomaliesEnrolement.SaisieNonOuverte
+           && anonymise == AnomaliesEnrolement.SaisieNonOuverte
+           && anonymise.StartsWith("ERREUR CHARGEMENT : RIG v2 n'ouvre pas la saisie de cet enrôlement", StringComparison.Ordinal) && illisible is { } motif && motif.StartsWith("Le XML de l'enrôlement est illisible", StringComparison.Ordinal)
+           && (await LectureConsultationJud.LireXmlAsync(cn, 1640002, CancellationToken.None)).Anomalies is null,
+        $"consultation judiciaire, anomalies : un XML sans dateHeureDemande ou sans demandeEnrolement -> « ERREUR CHARGEMENT » (anonymise : {anonymise}) ; " +
+        $"illisible, il le dit ({illisible}) ; sans flux, aucune");
+}
+Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640005")) is { Anomalies: { } parPont } && parPont == AnomaliesAttendues,
+    "pont Consultation judiciaire : les anomalies calculees par le serveur arrivent a l'ecran avec le XML");
 Exiger((await EcranConsultationJud.VueAsync(null, null)) is { Mode: "demo", Lignes.Length: 4 }, "pont Consultation judiciaire sans serveur : la demonstration, mode « demo »");
 Exiger((await EcranConsultationJud.VueAsync(client, GreffeAbsent)) is { Mode: "erreur", Lignes.Length: 0, Message: not null },
     "pont Consultation judiciaire, greffe absent : le motif, AUCUNE ligne");

@@ -39,12 +39,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// demande est ouverte (RIG v2 ajoute une mention vierge pour la saisie, _AddOpeMentionMarginaleVierge, PROC_MMA.cs:62-66), celle
 /// que la demande a ecrite (DMND_ID_FMEDT -> FORMALITE_ENDETTEMENT -> MENTION_MARGINALE, PROC_MMA.cs:134-138) une fois close ; et
 /// « Dernière mention de l'inscription », en lecture (MENTION_MARGINALE par date decroissante, proc_mma.md « Chargement des
-/// mentions marginales ») ; « Décision » -- l'issue lue de l'etat de la demande, saisissable tant qu'elle est ouverte.
+/// mentions marginales ») ; « Décision » -- l'issue lue de l'etat de la demande, saisissable tant qu'elle est ouverte. En lecture (lot 17
+/// du plan « RIG v3 complet », 28/11/2026 -- ces sections disaient « Non lu ») : « Bateau » -- le bateau d'une inscription maritime
+/// (rec.Bateau), aux champs d'OPEG_BATEAU ; « Débiteurs et biens » -- les debiteurs (DEBITEUR_END) et les biens concernes
+/// (BIEN_CONCERNE) de l'inscription, comme PROC_MMA les charge (PROC_MMA.cs:72-84 ; Inscription.cs:521, :752). NON RENDU :
+/// « Créance et facturation » (la creance, l'article facture et les frais postaux de la saisie).
 ///
 /// GESTES : EcrivainMentionsEnMarge.cs (lot 6 du plan « RIG v3 complet », 28/11/2026) -- Valider ecrit la mention et valide la
 /// demande, sans la facture ni les editions (nommees) ; Réclamer, Refuser et Attendre sont refuses en le disant (les motifs de
 /// l'evenement attendu et les lettres ne sont pas repris).
 /// </summary>
+// fix-ok: mesure le 28/11/2026 (EcransGeneresBaseCheck, PROC_MMA.gestes blocs 1 et 5 rouges : « Bateau › Données du bateau ... (lue :
+// absent) ») -- la fiche ne rendait que « Mention en marge » et « Décision » : Bateau et Débiteurs et biens restaient « Non lu ».
 internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_MMA";
@@ -56,10 +62,12 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
     internal const string CritereNumero = "Numéro d'inscription";
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
-    internal const string SectionMention = "Mention en marge", SectionDecision = "Décision";
+    internal const string SectionMention = "Mention en marge", SectionBateau = "Bateau", SectionDebiteursBiens = "Débiteurs et biens",
+                          SectionDecision = "Décision";
 
     internal const string ChampType = "Type de mention", ChampMention = "Mention marginale", ChampDate = "Date de la mention",
-                          ChampDerniere = "Dernière mention de l'inscription", ChampDecision = "Décision";
+                          ChampDerniere = "Dernière mention de l'inscription", ChampBateau = "Données du bateau", ChampDebiteurs = "Débiteurs",
+                          ChampBiens = "Biens concernés", ChampDecision = "Décision";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero];
 
@@ -141,8 +149,13 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
                            WHERE f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT) AS md
               """
             : "OUTER APPLY (SELECT CAST(NULL AS varchar(5)) AS MNMRG_TYPE_MMA, CAST(NULL AS varchar(max)) AS MNMRG_TEXTE_MENTION, CAST(NULL AS datetime) AS MNMRG_DATE) AS md";
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT d.DMND_NOM, d.DMND_ETAT_DEMANDE, i.NumeroInscription AS INEDT_NUM_INSCRIPTION, m.MNMRG_TEXTE_MENTION, m.MNMRG_DATE,
+        string nom, etat;
+        int inscription;
+        int? bateau;
+        SectionFiche mention;
+        await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
+            SELECT d.DMND_NOM, d.DMND_ETAT_DEMANDE, i.Id AS IdInscription, i.IdBateau, i.NumeroInscription AS INEDT_NUM_INSCRIPTION,
+                   m.MNMRG_TEXTE_MENTION, m.MNMRG_DATE,
                    md.MNMRG_TYPE_MMA AS TypeDemande, md.MNMRG_TEXTE_MENTION AS TexteDemande, md.MNMRG_DATE AS DateDemande
             FROM v2.DEMANDE AS d
             JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR
@@ -150,22 +163,81 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
                          WHERE mm.MNMRG_ID_INSCR = i.Id ORDER BY mm.MNMRG_DATE DESC, mm.MNMRG_ID_MNMRG DESC) AS m
             {mentionDemande}
             WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS = 'MMA'
-            """, ct, new SqlParameter("@id", n));
-        if (!await r.ReadAsync(ct)) return null;
-        var nom = FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } x ? x : $"MMA sur l'inscription {FormeLigne.Texte(r, "INEDT_NUM_INSCRIPTION")}";
-        // Ouverte (ni validee, ni terminee, ni refusee) : la mention vierge et la decision se saisissent (EcrivainMentionsEnMarge).
-        var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
+            """, ct, new SqlParameter("@id", n)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            nom = FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } x ? x : $"MMA sur l'inscription {FormeLigne.Texte(r, "INEDT_NUM_INSCRIPTION")}";
+            inscription = Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture);
+            bateau = r["IdBateau"] is DBNull ? null : Convert.ToInt32(r["IdBateau"], CultureInfo.InvariantCulture);
+            // Ouverte (ni validee, ni terminee, ni refusee) : la mention vierge et la decision se saisissent (EcrivainMentionsEnMarge).
+            etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
+            var ouvert = etat is not ("V" or "T" or "O");
+            mention = new SectionFiche(SectionMention,
+            [
+                M(ChampType, FormeLigne.Texte(r, "TypeDemande"), ouvert), M(ChampMention, FormeLigne.Texte(r, "TexteDemande"), ouvert),
+                M(ChampDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateDemande")), ouvert),
+                new(ChampDerniere, FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "MNMRG_DATE")), FormeLigne.Texte(r, "MNMRG_TEXTE_MENTION"))),
+            ]);
+        }
         var ouverte = etat is not ("V" or "T" or "O");
-        static ChampFiche M(string libelle, string valeur, bool modifiable) => new(libelle, valeur) { Modifiable = modifiable };
         return new FicheEcran(Procedure, id, nom,
         [
-            new SectionFiche(SectionMention,
+            mention,
+            new SectionFiche(SectionBateau, [CriteresConsultation.Tableau(ChampBateau, ["Donnée", "Valeur"], await BateauAsync(baseGreffe, bateau, ct))]),
+            new SectionFiche(SectionDebiteursBiens,
             [
-                M(ChampType, FormeLigne.Texte(r, "TypeDemande"), ouverte), M(ChampMention, FormeLigne.Texte(r, "TexteDemande"), ouverte),
-                M(ChampDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateDemande")), ouverte),
-                new(ChampDerniere, FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "MNMRG_DATE")), FormeLigne.Texte(r, "MNMRG_TEXTE_MENTION"))),
+                CriteresConsultation.Tableau(ChampDebiteurs, ["Civilité", "Désignation", "Dénomination", "Siren"],
+                    await CriteresConsultation.SousListeAsync(baseGreffe, Debiteurs,
+                        d => [FormeLigne.Texte(d, "DBEND_CIVILITE"), FormeLigne.Texte(d, "DBEND_DESIGNATION"), FormeLigne.Texte(d, "DBEND_DENOMINATION"),
+                              FormeLigne.Texte(d, "DBEND_NUM_SIREN")],
+                        ct, new SqlParameter("@i", inscription))),
+                CriteresConsultation.Tableau(ChampBiens, ["Type de bien", "Catégorie", "Description du bien", "Quantité", "Valeur"],
+                    await CriteresConsultation.SousListeAsync(baseGreffe, Biens,
+                        b => [FormeLigne.Texte(b, "BNCNC_TYPE_BIEN"), FormeLigne.Texte(b, "BNCNC_TYPE_CATEGORIE_BIEN"), FormeLigne.Texte(b, "BNCNC_DESCRIPTION"),
+                              FormeLigne.Texte(b, "BNCNC_NOMBRE"),
+                              b["BNCNC_VALEUR"] is decimal v ? v.ToString("0.00", CultureInfo.InvariantCulture) : ""],
+                        ct, new SqlParameter("@i", inscription))),
             ]),
             new SectionFiche(SectionDecision, [M(ChampDecision, Decision(etat), ouverte)]),
         ]);
+    }
+
+    private static ChampFiche M(string libelle, string valeur, bool modifiable) => new(libelle, valeur) { Modifiable = modifiable };
+
+    // Les debiteurs de l'inscription (Inscription._LoadDebiteursEnd, Inscription.cs:521 : sans ORDER BY, l'ordre de la cle) et ses biens
+    // concernes par numero d'ordre (_LoadBiensConcernes, :752). Les champs : ceux qu'OPEG_DEBITEUR et OPEG_BIEN_CONCERNE lient en tete
+    // (OPEG_DEBITEUR.cs:436-439, OPEG_BIEN_CONCERNE.cs:145-154), aux titres de leurs Designer.
+    private const string Debiteurs = """
+        SELECT DBEND_CIVILITE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i
+        ORDER BY DBEND_ID_DBEND
+        """;
+
+    private const string Biens = """
+        SELECT BNCNC_TYPE_BIEN, BNCNC_TYPE_CATEGORIE_BIEN, BNCNC_DESCRIPTION, BNCNC_NOMBRE, BNCNC_VALEUR FROM v2.BIEN_CONCERNE
+        WHERE BNCNC_ID_INSCR = @i ORDER BY BNCNC_NUM_ORDRE, BNCNC_ID_BNCNC
+        """;
+
+    /// <summary>Les donnees du bateau d'une inscription maritime (rec.Bateau, REC-014), une ligne par champ d'OPEG_BATEAU dans l'ordre ou
+    /// il les lie (OPEG_BATEAU.cs:150-166), aux titres de son Designer ; aucune ligne sans bateau (la V2 masque alors l'etape,
+    /// PROC_MMA.cs:72-78).</summary>
+    private static async Task<string[][]> BateauAsync(SqlConnection baseGreffe, int? bateau, CancellationToken ct)
+    {
+        if (bateau is null) return [];
+        await using var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT Abrege, NumeroEnregistrement, Nom, DateImmatriculation, LieuImmatriculation, Proprietaire, Historique, NumeroMatriculeDouane,
+                   NumeroOmi, NumeroCinHinWin, Port, Registre, DomaineCommerce, Longueur, Jauge, Nationalite, NomGardien
+            FROM rec.Bateau WHERE Id = @b
+            """, ct, new SqlParameter("@b", bateau.Value));
+        if (!await r.ReadAsync(ct)) return [];
+        string T(string colonne) => FormeLigne.Texte(r, colonne);
+        return
+        [
+            ["Abrégé", T("Abrege")], ["N° d'enregistrement", T("NumeroEnregistrement")], ["Nom du bateau", T("Nom")],
+            ["Date d'immatriculation", FormeLigne.Date(FormeLigne.DateDe(r, "DateImmatriculation"))], ["Lieu d'immatriculation", T("LieuImmatriculation")],
+            ["Propriétaire", T("Proprietaire")], ["Historique", T("Historique")], ["Numéro matricule douane", T("NumeroMatriculeDouane")],
+            ["Numéro OMI", T("NumeroOmi")], ["Numéro CIN", T("NumeroCinHinWin")], ["Port", T("Port")], ["Registre", T("Registre")],
+            ["Domaine de commerce", T("DomaineCommerce")], ["Longueur", T("Longueur")], ["Jauge", T("Jauge")], ["Nationalité", T("Nationalite")],
+            ["Nom du gardien", T("NomGardien")],
+        ];
     }
 }
