@@ -8,6 +8,14 @@ namespace RigV3.Contrats.EcransMain;
 public static class RoutesComptabilisation
 {
     public const string Journees = "/ecrans-main/{greffe}/comptabilisation";
+
+    /// <summary>
+    /// POST un geste (<c>RigV3.Contrats.EcransGeneres.GesteEcran</c>, Type = Confirmer, Ids = les journées « aaaa-mm-jj » dont le nœud
+    /// des factures est coché) : « Comptabiliser » de RIG v2 (OPE_COMPTABILISATION.sauve) pour les factures. Rend un <c>ResultatGeste</c>
+    /// dont Ids = les journées faites (422 : le refus de RIG v2). Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12 ;
+    /// l'écriture : EcritureComptabilisation.cs.
+    /// </summary>
+    public const string Comptabiliser = "/ecrans-main/{greffe}/comptabilisation/factures";
 }
 
 /// <summary>

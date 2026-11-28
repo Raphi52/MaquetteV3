@@ -37,6 +37,7 @@ import {
   CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, montant as texteMontant, normaliser, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 interface Ventilation {
   identifiant: string
@@ -49,7 +50,14 @@ interface Ventilation {
   soldeAffaire: number
   /** centimes */
   soldeClient: number
+  /** L'affaire et le client de la ventilation lue en base (Pont/EcranEncaissements.cs) : ce que « Valider » envoie. */
+  idAffaire?: number
+  idClient?: number
 }
+
+// Les modes de la saisie et leur code de RIG v2 (MODE_PAIEMENT : CH, VI, CB, ES) : « Valider » envoie le code, le serveur refuse un mode
+// absent de la table ou non utilisable en saisie (Serveur/Socle/EcransMain/EcritureEncaissements.cs).
+const CodesModes: Readonly<Record<string, string>> = { Cheque: 'CH', Virement: 'VI', 'Carte bancaire': 'CB', Especes: 'ES' }
 
 const Lignes: Ventilation[] = [
   { identifiant: 'V-2026-8801', affaire: '2026B00811 — Immatriculation', client: 'SELARL LEROY & ASSOCIES', abrege: 'LEROY', montant: 19485, soldeAffaire: 19485, soldeClient: 81240 },
@@ -109,6 +117,10 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
     : ['V-2026-8801', 'V-2026-8802']))
 
   const numeroDossier = dossier?.numero ?? null
+  // « Valider » (le geste de RIG v2, écrit par le serveur) : son compte rendu, et la relecture du départ qu'il déclenche.
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
   useEffect(() => {
     let perime = false
     void appeler<VueEncaissement>('EcranEncaissements.Depart', numeroDossier)
@@ -126,7 +138,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
       })
       .catch(() => { /* pas de pont (tests, page hors WebView2) : la demonstration reste */ })
     return () => { perime = true }
-  }, [numeroDossier])
+  }, [numeroDossier, relecture])
 
   useEffect(() => {
     let perime = false
@@ -151,6 +163,26 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
 
   const ventile = lignes.filter((l) => choisies.has(l.identifiant)).reduce((s, l) => s + l.montant, 0)
   const nonVentile = montant - ventile
+
+  /** « Valider » : l'encaissement et ses ventilations choisies, écrits par le serveur ; fait, le départ du dossier est relu (le reste dû). */
+  async function valider() {
+    if (!vue) return
+    setEnvoi(true)
+    try {
+      const choix = vue.ventilations.filter((l) => choisies.has(l.identifiant))
+      const r = await appeler<ResultatGesteVue>('EcranEncaissements.Enregistrer', {
+        payeur, mode: CodesModes[modePaiement] ?? modePaiement, date: dateVirement, banque, numTitre, montant, commentaire,
+        affaireInitiale: vue.ventilations[0]?.idAffaire ?? null,
+        ventilations: choix.map((l) => ({ idAffaire: l.idAffaire ?? 0, idClient: l.idClient ?? 0, montant: l.montant })),
+      })
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   // Les filtres des cartes : les ventilations choisies seulement, un client. Ils montrent, ils ne cochent rien.
   const [seulementChoisies, setSeulementChoisies] = useState(false)
@@ -234,6 +266,16 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         {repris !== null && (
           <span className="rig-etat rig-etat--attente">Encaissement repris : {repris}</span>
         )}
+
+        {/* fix-ok: ajout du geste, pas un correctif -- mesure le 28/11/2026 au banc du parcours : PROC_ENCAISS « geste non prouve » ;
+            l'ecran n'avait aucun bouton pour valider un encaissement (lot 12). */}
+        {vue && (
+          <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || choisies.size === 0}
+                  onClick={() => { void valider() }}>
+            Valider l'encaissement
+          </button>
+        )}
+        <Annonce texte={annonce} />
       </aside>
 
       <ListeModerne etiquette="Ventilations">

@@ -1,0 +1,157 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.EcransMain;
+
+/// <summary>
+/// « Factures » (PROC_FACTURE, écran fait main web/src/ecrans/EcranFactures.tsx) : le geste « Valider » de la facture que RIG v2 ouvre
+/// sur la demande TARIFÉE d'un dossier (PROC_FACTURE.DoInitObject :393-397, Facture.CreateFactureFromTarification) -- la facture
+/// numérotée, ses articles rattachés, ses montants. Joué par la route POST RoutesFactures.Facturer (ModuleFactures.cs) dans la transaction
+/// et le journal des gestes du socle (EcrivainsEcrans.JouerAsync) : écritures v2.* seulement. Plan « RIG v3 complet, mesuré par le banc du
+/// parcours complet », lot 12, 28/11/2026 ; la lecture : LectureFactures.cs (mêmes règles pour le client et les articles).
+///
+/// SOURCE (ancien RIG, D:\RigApplication\Source) :
+///   - la facture de la demande (LectureFactures.cs) : le client du premier article tarifé de la demande (PROC_FACTURE.cs:393-397), et
+///     TOUS les articles non facturés de l'affaire pour ce client (CreateFactureFromTarification, RigMetier\Facture\Facture.cs:154-158) ;
+///     une demande qui a déjà sa facture n'en reçoit pas une seconde (Facture.GetFactureByNumDemande, :468-471 : RIG v2 la rouvre) ;
+///   - Facture.Sauve (:744-815), une facture neuve non tarifée : son numéro, l'utilisateur, la désignation et l'adresse du client
+///     (_setAdresseFacture, :826-848 : « civilité nom prénom », l'adresse par défaut), les articles rattachés à la facture
+///     (SaveArticleUtilise : ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE s'il manque), puis FACTU_MONTANT_TVA = somme arrondie au centime de
+///     prix HT x taux x quantité, FACTU_MONTANT_TTC = TVA + somme (prix HT x quantité + BODACC + INPI + autres débours), la TVA mise à
+///     0 quand le TTC est nul (:776-788) ; la date de création = maintenant (CreateFacture, :157) ; FACTU_NIVEAU_RELANCE 0 (son DEFAULT,
+///     FACTURE.sql:13) ; la demande marquée facturée (Demande.cs:2611, DMND_FACTURE) ;
+///   - le NUMÉRO : RIG v2 tire la série FACTU (Numerotation.Generer, :763) ; la V3 tient SA série de factures, FACV3, au préfixe propre
+///     (NUM-020 CA02, Base\migrations\NUM-005_reprise.sql:559-560 et :856-858) -- num.Attribuer dans la transaction : un refus ne consomme
+///     aucun numéro.
+/// NON REPRIS (nommés, compte rendu du lot 12) : le flux XML de la facture rangé dans la GED (GenererFluxXML / SetFluxXML, :790-795,
+/// FACTU_NUMERO_GED_DONNEES_XML) et la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
+/// de la facture ; l'adresse décomposée d'AdresseBase (FACTU_ID_ADRBS, type de voie, BP, CEDEX) -- la V3 recopie les colonnes de
+/// l'adresse par défaut du client (rec.ClientAdresse) ; le tiers payeur d'un compte PC (SauveTiersPayeur, :197-225 : refusé) ; les
+/// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements) ; la signature NF525 de la facture (chaîne FAC de la
+/// V3, ServiceChaines.SignerFactureAsync : « lots Facturation », docs/reconstruction/socle-chaines.md:147).
+/// TRACE : famille « facture », « a cree ».
+/// </summary>
+public static class EcritureFactures
+{
+    /// <summary>Le nom de l'écran au journal des gestes.</summary>
+    public const string Ecran = "Factures";
+
+    /// <summary>La série des factures de la V3 (NUM-020 CA02).</summary>
+    public const string Serie = "FACV3";
+
+    /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
+    public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Creer];
+
+    private sealed record Article(int Id, decimal PrixUht, decimal Taux, int Quantite, decimal Bodacc, decimal Inpi, decimal Autre);
+
+    /// <summary>Facture la demande tarifée dont le numéro est la Valeur <see cref="RoutesFactures.ChampDemande"/>.</summary>
+    public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var numeroDemande = DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampDemande) ?? "";
+        if (numeroDemande.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesFactures.ChampDemande));
+
+        int idDemande;
+        int? affaire;
+        string? facture;
+        await using (var r = await geste.LireAsync("""
+            SELECT d.DMND_ID_DMND, d.DMND_ID_AFFRE,
+                   (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE ORDER BY f.FACTU_NUMERO_FACTURE)
+            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @demande
+            """, ct, new SqlParameter("@demande", numeroDemande)))
+        {
+            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"La demande {numeroDemande} n'existe pas dans la base de ce greffe.");
+            idDemande = r.GetInt32(0);
+            affaire = r.IsDBNull(1) ? null : r.GetInt32(1);
+            facture = r.IsDBNull(2) ? null : r.GetString(2).Trim();
+        }
+        if (facture is not null) return IssueGeste.Refuser($"La demande {numeroDemande} a déjà sa facture n°{facture} : RIG v2 la rouvre, il n'en crée pas une seconde.");
+        if (affaire is null) return IssueGeste.Refuser($"La demande {numeroDemande} n'a pas d'affaire : rien n'est tarifé, la facture serait vide.");
+
+        // Le client du premier article tarifé de la demande, puis tous les articles non facturés de l'affaire pour lui (LectureFactures.cs).
+        int client;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE
+            WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_NUM_DEMANDE = @demande AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL AND ARTUT_ID_CLIEN IS NOT NULL
+            ORDER BY ARTUT_ID_ARTUT
+            """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@demande", numeroDemande)))
+        {
+            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"La demande {numeroDemande} n'a aucun article tarifé à facturer.");
+            client = r.GetInt32(0);
+        }
+        var articles = new List<Article>();
+        await using (var r = await geste.LireAsync("""
+            SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_PRIX_UHT, 0), CAST(ROUND(ISNULL(ARTUT_TAUX_TVA, 0), 2) AS decimal(9, 2)), ISNULL(ARTUT_QUANTITE, 0),
+                   ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0)
+            FROM v2.ARTICLE_UTILISE WITH (UPDLOCK)
+            WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_ID_CLIEN = @client AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL
+            ORDER BY ARTUT_NUM_DEMANDE, ARTUT_ID_ARTUT
+            """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@client", client)))
+            while (await r.ReadAsync(ct))
+                articles.Add(new Article(r.GetInt32(0), r.GetDecimal(1), r.GetDecimal(2), Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture),
+                    r.GetDecimal(4), r.GetDecimal(5), r.GetDecimal(6)));
+
+        // Le client et son adresse par défaut (_setAdresseFacture) ; un compte PC a un tiers payeur, non repris.
+        string designation, abrege;
+        bool comptePc;
+        await using (var r = await geste.LireAsync("""
+            SELECT LTRIM(RTRIM(CONCAT(ISNULL(RTRIM(c.Civilite), ''), ' ', ISNULL(RTRIM(c.Nom), ''), ' ', ISNULL(RTRIM(c.Prenom), '')))), ISNULL(RTRIM(c.Abrege), ''), c.EstComptePc
+            FROM rec.Client AS c WHERE c.Id = @client
+            """, ct, new SqlParameter("@client", client)))
+        {
+            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le client n° {client} des articles tarifés n'existe pas dans la base de ce greffe.");
+            designation = r.GetString(0);
+            abrege = r.GetString(1);
+            comptePc = r.GetBoolean(2);
+        }
+        if (comptePc)
+            return IssueGeste.Refuser($"Le client {abrege} est un compte de procédure collective : son tiers payeur (Facture.Sauve, SauveTiersPayeur) n'est pas repris " +
+                                      "par la V3. Rien n'est facturé.");
+        (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays) adresse = (null, null, null, null, null);
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
+            """, ct, new SqlParameter("@client", client)))
+            if (await r.ReadAsync(ct))
+                adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3));
+
+        // Facture.Sauve (:776-788) : TVA arrondie au centime, TTC, TVA à 0 quand le TTC est nul.
+        var tva = decimal.Round(articles.Sum(a => a.PrixUht * (a.Taux / 100m) * a.Quantite), 2, MidpointRounding.AwayFromZero);
+        var ttc = tva + articles.Sum(a => a.PrixUht * a.Quantite + a.Bodacc + a.Inpi + a.Autre);
+        if (ttc == 0) tva = 0;
+
+        var n = await geste.AttribuerNumeroAsync(new Contrats.Numerotation.DemandeNumero(Serie, geste.Maintenant.Year), ct);
+        if (n.Code != Contrats.Numerotation.CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
+            return IssueGeste.Refuser($"Numérotation {Serie} : {n.Message ?? "aucun numéro donné"} (code {n.Code}). La facture n'est pas enregistrée.");
+        var numero = n.Numero;
+
+        await geste.EcrireAsync("""
+            INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_ID_UTLST,
+                FACTU_DESIGNATION_FACTURATION, FACTU_LIGNE_ADRESSE_FACTURATION, FACTU_SUITE_ADRESSE_FACTURATION, FACTU_CODE_POSTAL_FACTURATION,
+                FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_PAYS_FACTURATION, FACTU_MONTANT_TVA, FACTU_NIVEAU_RELANCE)
+            VALUES (@numero, @ttc, @maintenant, @demande, @client, @utilisateur, @designation, @ligne, @suite, @cp, @localite, @pays, @tva, 0)
+            """, ct, new SqlParameter("@numero", numero), new SqlParameter("@ttc", ttc), new SqlParameter("@maintenant", geste.Maintenant),
+            new SqlParameter("@demande", numeroDemande), new SqlParameter("@client", client),
+            new SqlParameter("@utilisateur", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value),
+            new SqlParameter("@designation", designation.Length > 255 ? designation[..255] : designation),
+            new SqlParameter("@ligne", (object?)(adresse.Ligne is { Length: > 0 } l ? l : ".") ?? DBNull.Value),
+            new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
+            new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
+            new SqlParameter("@tva", tva));
+        foreach (var a in articles)
+            await geste.EcrireAsync("""
+                UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUMERO_FACTURE = @numero, ARTUT_NUM_DEMANDE = ISNULL(ARTUT_NUM_DEMANDE, @demande) WHERE ARTUT_ID_ARTUT = @id
+                """, ct, new SqlParameter("@numero", numero), new SqlParameter("@demande", numeroDemande), new SqlParameter("@id", a.Id));
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FACTURE", ct))
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
+
+        return IssueGeste.Ecrit($"Facture n°{numero} de {CriteresConsultation.Euros(ttc)} TTC (dont TVA {CriteresConsultation.Euros(tva)}) enregistrée pour {abrege}, " +
+                                $"{articles.Count} article(s) de la demande {numeroDemande}.", [numero],
+            new TraceGeste("facture", $"la facture n°{numero}", numero, "a cree", null,
+                new { Numero = numero, Demande = numeroDemande, Client = abrege, MontantTtc = ttc, MontantTva = tva, Articles = articles.Select(a => a.Id) }));
+    }
+
+    private static string? Texte(SqlDataReader r, int i, int longueur)
+        => r.IsDBNull(i) ? null : r.GetString(i).Trim() is { Length: > 0 } t ? (t.Length > longueur ? t[..longueur] : t) : null;
+}

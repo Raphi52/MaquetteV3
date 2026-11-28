@@ -7,6 +7,17 @@ namespace RigV3.Contrats.EcransMain;
 public static class RoutesFactures
 {
     public const string Demande = "/ecrans-main/{greffe}/factures/{dossier}";
+
+    /// <summary>
+    /// POST un geste (<c>RigV3.Contrats.EcransGeneres.GesteEcran</c>, Type = Creer, Ids vide) : « Valider » la facture que RIG v2 ouvre
+    /// sur la demande tarifée <see cref="ChampDemande"/> (CreateFactureFromTarification puis Facture.Sauve). Rend un <c>ResultatGeste</c>
+    /// dont Ids = [le numéro de la facture] (422 : le refus de RIG v2). Plan « RIG v3 complet, mesuré par le banc du parcours complet »,
+    /// lot 12 ; l'écriture : EcritureFactures.cs.
+    /// </summary>
+    public const string Facturer = "/ecrans-main/{greffe}/factures";
+
+    /// <summary>Le numéro de la demande à facturer (DMND_NUM_DEMANDE, celui de <see cref="DemandeDuDossier"/>).</summary>
+    public const string ChampDemande = "Demande";
 }
 
 /// <summary>

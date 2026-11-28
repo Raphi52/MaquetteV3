@@ -1,10 +1,23 @@
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
+
+// fix-ok: pas un correctif a l'aveugle -- mesure le 28/11/2026 (tests/ParcoursCompletCheck, parcours-complet.md) : PROC_ENCAISS rouge,
+// « geste non prouve : aucune sonde » ; les editions de ce fichier ajoutent le geste Enregistrer, sa saisie et les ids de la ventilation.
 
 namespace RigV3Desktop.Pont;
 
 /// <summary>Une ventilation de depart, telle que l'affiche web/src/ecrans/EcranEncaissements.tsx (Ventilation) : montants en CENTIMES,
 /// soldes DUS (le solde de RIG v2 change de signe : positif = ce qui reste du, la convention de l'ecran).</summary>
-public sealed record VentilationVue(string Identifiant, string Affaire, string Client, string Abrege, long Montant, long SoldeAffaire, long SoldeClient);
+public sealed record VentilationVue(string Identifiant, string Affaire, string Client, string Abrege, long Montant, long SoldeAffaire, long SoldeClient,
+                                    int IdAffaire = 0, int IdClient = 0);
+
+/// <summary>Une ventilation saisie : l'affaire, le client, le montant en CENTIMES.</summary>
+public sealed record VentilationSaisie(int IdAffaire, int IdClient, long Montant);
+
+/// <summary>La saisie d'un encaissement (« Valider » de RIG v2) : le mode par son CODE (CH, VI…), la date « aaaa-mm-jj » (vide : le
+/// jour), le montant en CENTIMES, l'affaire de départ (null depuis l'accueil) et les ventilations.</summary>
+public sealed record EncaissementSaisi(string Payeur, string Mode, string? Date, string Banque, string NumTitre, long Montant, string Commentaire,
+                                       int? AffaireInitiale, VentilationSaisie[] Ventilations);
 
 /// <summary>L'encaissement de depart d'un dossier (payeur, montant en centimes, ses ventilations) et d'ou il vient
 /// (Pont/LectureEcranMain.cs). Mode « demo » : rien, l'ecran garde sa demonstration, marquee « exemple ».</summary>
@@ -51,8 +64,43 @@ public static class EcranEncaissements
         return new VueEncaissement(v.Payeur, Centimes(v.Montant),
             [.. v.Ventilations.Select(x => new VentilationVue(x.IdAffaire.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 x.Affaire.Length > 0 ? $"{x.IdAffaire} — {x.Affaire}" : x.IdAffaire.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                x.Client, x.Abrege, Centimes(x.Montant), Centimes(-x.SoldeAffaire), Centimes(-x.SoldeClient)))],
+                x.Client, x.Abrege, Centimes(x.Montant), Centimes(-x.SoldeAffaire), Centimes(-x.SoldeClient), x.IdAffaire, x.IdClient))],
             lu.Mode, null);
+    }
+
+    /// <summary>
+    /// « Valider » la saisie d'un encaissement (PROC_ENCAISS de RIG v2) : l'encaissement et ses ventilations, écrits par le serveur
+    /// (Serveur/Socle/EcransMain/EcritureEncaissements.cs, plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12,
+    /// 28/11/2026) ; le résultat porte l'id de l'encaissement (Ids). Sans serveur : « Démonstration », rien d'écrit.
+    /// </summary>
+    [JSInvokable("EcranEncaissements.Enregistrer")]
+    public static Task<ResultatGeste> Enregistrer(EncaissementSaisi saisie) => EnregistrerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, saisie);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/>.</summary>
+    public static async Task<ResultatGeste> EnregistrerAsync(ClientServeur? serveur, string? greffe, EncaissementSaisi saisie)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        static string Euros(long centimes) => (centimes / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var valeurs = new Dictionary<string, string>
+        {
+            [RoutesEncaissements.ChampPayeur] = saisie.Payeur?.Trim() ?? "",
+            [RoutesEncaissements.ChampMode] = saisie.Mode?.Trim() ?? "",
+            [RoutesEncaissements.ChampDate] = saisie.Date?.Trim() ?? "",
+            [RoutesEncaissements.ChampBanque] = saisie.Banque?.Trim() ?? "",
+            [RoutesEncaissements.ChampTitre] = saisie.NumTitre?.Trim() ?? "",
+            [RoutesEncaissements.ChampMontant] = Euros(saisie.Montant),
+            [RoutesEncaissements.ChampCommentaire] = saisie.Commentaire?.Trim() ?? "",
+            [RoutesEncaissements.ChampAffaireInitiale] = saisie.AffaireInitiale?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        };
+        for (var i = 0; i < saisie.Ventilations.Length; i++)
+        {
+            var v = saisie.Ventilations[i];
+            valeurs[RoutesEncaissements.ChampVentilation(i + 1)] = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{v.IdAffaire}|{v.IdClient}|{Euros(v.Montant)}");
+        }
+        return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesEncaissements.Enregistrer, greffe),
+            new GesteEcran(TypeGeste.Creer, [], valeurs));
     }
 
     /// <summary>Un montant en centimes entiers, exact (decimal, arrondi au centime comme RIG v2 arrondit ses soldes).</summary>
