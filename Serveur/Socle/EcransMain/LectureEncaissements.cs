@@ -16,7 +16,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// montant -Affaire.GetSolde(client) (Affaire.cs:291-316 : ventilations de l'affaire pour ce client moins les factures TTC distinctes de
 /// ce client qui ont un article sur l'affaire), un couple au solde nul n'a pas de ventilation (:106) ; le montant de l'encaissement est
 /// la somme (:102), le payeur le nom du client de la PREMIÈRE facture (:103). Les factures du dossier : celles des demandes du dossier
-/// (FACTU_NUM_DEMANDE = DMND_NUM_DEMANDE ; le dossier par son numéro de gestion RCS, ou le numéro indicatif de la demande), dans
+/// (FACTU_NUM_DEMANDE = DMND_NUM_DEMANDE ; le dossier par son numéro de gestion RCS, le numéro indicatif de la demande, ou le numéro
+/// de l'affaire -- la page d'une affaire ouverte depuis « Mes affaires » porte ce numéro, et RIG v2 encaisse les factures de l'affaire
+/// ouverte ; sans lui, une affaire due ouvrait un encaissement « solde nul », mesuré le 29/11/2026 sur les données de dev), dans
 /// l'ordre de leur numéro ; leur affaire : DMND_ID_AFFRE. Les soldes de la grille : Affaire.GetSolde (Affaire.cs:318-337 :
 /// ventilations moins articles TTC, la requête de LectureAffaires.cs) et Client.SoldeClient (Client.cs:1181-1195 : le dernier solde
 /// validé + ventilations - factures depuis, pour un compte C hors PC ; sinon ventilations - factures).
@@ -45,7 +47,8 @@ public static class LectureEncaissements
         LEFT JOIN rec.DossierRcs AS ds ON ds.Id = d.DMND_ID_DSRCS
         OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
                      WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
-        WHERE (ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier) AND d.DMND_ID_AFFRE IS NOT NULL
+        WHERE (ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier OR d.DMND_ID_AFFRE = TRY_CONVERT(int, @dossier))
+          AND d.DMND_ID_AFFRE IS NOT NULL
         ORDER BY f.FACTU_NUMERO_FACTURE
         """;
 

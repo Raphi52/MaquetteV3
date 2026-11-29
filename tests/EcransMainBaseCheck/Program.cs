@@ -1807,6 +1807,18 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger((await LectureFactures.LireAsync(cn, "L12DOS02", DateTime.Now, CancellationToken.None)) is { Numero: "D12E002", Abrege: "L12ENB", Adresse: "", Solde: -65.00m }
            && await LectureFactures.LireAsync(cn, "L12AUCUN", DateTime.Now, CancellationToken.None) is null,
         "demande du dossier L12DOS02 : son client sans adresse ; un dossier sans demande : aucune");
+    // Le dossier ouvert par son NUMERO D'AFFAIRE (« Mes affaires » → Ouvrir : EcranRechAffaires.tsx ouvre l'affaire par son numero, et
+    // Encaissements / Factures recoivent ce numero) : les factures et la demande de CETTE affaire, comme RIG v2 encaisse les factures de
+    // l'affaire ouverte. Mesure le 29/11/2026 sur les donnees de dev (lot 7 du plan « copie de dev enrichie ») : l'affaire 5505041,
+    // due de 13,40, ouvrait un encaissement « solde nul ». Le jumeau : un numero d'affaire sans demande ne lit rien.
+    var parAffaire = await LectureEncaissements.LireAsync(cn, "2201102", DateTime.Now, CancellationToken.None);
+    Exiger(parAffaire is { Payeur: "CLIENT ENC B", Montant: 60.00m } && parAffaire.Factures.SequenceEqual(["F12E103"])
+           && parAffaire.Ventilations.SingleOrDefault() is { IdAffaire: 2201102, IdClient: 2201302, SoldeAffaire: -60.00m }
+           && await LectureEncaissements.LireAsync(cn, "2209999", DateTime.Now, CancellationToken.None) is { Montant: 0m, Ventilations.Length: 0 },
+        $"encaissement du dossier 2201102 (numero d'affaire) : les factures de ses demandes, 60,00 ; un numero d'affaire sans demande : vide ({parAffaire.Montant} ; {parAffaire.Ventilations.Length})");
+    Exiger((await LectureFactures.LireAsync(cn, "2201102", DateTime.Now, CancellationToken.None)) is { Numero: "D12E002", Abrege: "L12ENB", Facture: "F12E103" }
+           && await LectureFactures.LireAsync(cn, "2209999", DateTime.Now, CancellationToken.None) is null,
+        "demande du dossier 2201102 (numero d'affaire) : la premiere demande de l'affaire et sa facture ; un numero d'affaire sans demande : aucune");
     // Les articles : ceux de SA facture, montants exacts tels qu'en base (aucun recalcul), par ARTUT_ID_ARTUT.
     Exiger(demandeAlpha is { Facture: "F12E101", Articles: [
                { Id: 2201401, Code: "IMM01", Libelle: "Immatriculation societe", Quantite: 1, PrixUht: 36.75m, TauxTva: 20m, Bodacc: 105.90m, Inpi: 0m, Autre: 0m, Ttc: 150.00m, Commentaire: "" },

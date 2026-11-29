@@ -12,7 +12,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE : la règle de l'écran (Pont/EcranFactures.cs, DemandeDe) -- la PREMIÈRE demande portée par le dossier ; dans la base, par le
-/// numéro de gestion de son dossier RCS ou le numéro indicatif de la demande, la plus ancienne (DMND_ID_DMND). Puis la facture comme
+/// numéro de gestion de son dossier RCS, le numéro indicatif de la demande ou le numéro de son affaire (la page d'une affaire ouverte
+/// depuis « Mes affaires » porte ce numéro : comme LectureEncaissements.cs), la plus ancienne (DMND_ID_DMND). Puis la facture comme
 /// RIG v2 l'ouvre sur cette demande (PROC_FACTURE.cs:352-398, DoInitObject) :
 ///   - la demande a une facture (Facture.GetFactureByNumDemande, Facture.cs:468-471, la première -- ici par numéro) : son client
 ///     (FACTU_ID_CLIEN) et SES articles, ARTUT_NUMERO_FACTURE = la facture, par ARTUT_ID_ARTUT (Facture.cs:988-990) ;
@@ -48,7 +49,7 @@ public static class LectureFactures
         LEFT JOIN rec.Client AS c ON c.Id = COALESCE(fa.FACTU_ID_CLIEN, ta.ARTUT_ID_CLIEN)
         OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
                      WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
-        WHERE ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier
+        WHERE ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier OR d.DMND_ID_AFFRE = TRY_CONVERT(int, @dossier)
         ORDER BY d.DMND_ID_DMND
         """;
 
