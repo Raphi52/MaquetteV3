@@ -100,7 +100,8 @@ public static class PreparationDonneesDev
             // ENTIER : reduites a 200 lignes, un agent perdait ses roles (HABILIT_UTILISATEUR_ROLE_USER : 2 900 lignes dans
             // RIG_DEV) et les compteurs leurs valeurs (NUMERO_METIER : 26 561). Mesure du 2026-11-24.
             // Les tables des modeles de courriel aussi (etape 5) : une liste de diffusion sans son modele serait refusee.
-            TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels],
+            // Et les parametres d'edition : une edition V2 posee par un geste en lit le sien (EditionsV2.cs, PARAMETRE_EDITION).
+            TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels, .. TablesDesEditions],
             Elargir = Elargissement,
             Garder = true,
             Sortie = o.Sortie,
@@ -228,6 +229,11 @@ public static class PreparationDonneesDev
     /// <summary>Les tables V2 que lit la reprise des modeles de courriel (RepriseCourriels, SOC-006 T05).</summary>
     public static readonly string[] TablesDesCourriels = ["EMAIL_MODEL", "LISTE_DISTRIBUTION_MAIL", "EMAIL_MODEL_LISTE_DISTRIB_DEFAUT"];
 
+    /// <summary>Les parametres d'edition du greffe, en entier (945 lignes, 0,8 Mo dans RIG_DEV le 29/11/2026) : coupee a 200 lignes, la
+    /// copie n'avait pas LOT2_ETAT_END_RSM, et un etat d'endettement valide sur la copie de dev n'editait rien (« la maquette
+    /// LOT2_ETAT_END_RSM n'est pas paramétrée », EcritureCommandesWeb.cs ; lot 8 du plan « copie de dev enrichie »).</summary>
+    public static readonly string[] TablesDesEditions = ["PARAMETRE_EDITION"];
+
     /// <summary>Les procedures collectives que l'ecran de cloture propose a l'examen (LectureCloture.AExaminer, OPE_SELECT_PC.cs:441-454) :
     /// non exterieures, non cloturees, un evenement 4CLO futur, aucune instance de cloture (codes des reglages CLOT_CODE_AFFAIRE*).</summary>
     private const string PcAExaminer = """
@@ -249,6 +255,15 @@ public static class PreparationDonneesDev
                         GROUP BY ej.ETJCM_ID_JUG HAVING COUNT(*) > 1)
         AND NOT EXISTS (SELECT 1 FROM dbo.ETRE_JUGE_COMM_EN_ATTENTE a WHERE a.ETJCMA_ID_PRCLL = PRCLL_ID_PRCLL AND a.ETJCMA_DATE_ORDOSIGN IS NULL)
         """;
+
+    /// <summary>Un depot d'evenement au coffre-fort, valide par le prestataire (etat 4 : re-transmissible), dont l'evenement a son document
+    /// numerise (VIDIGED_INDEX hors audience et cabinet) : ce que « Re-transmettre » exige (EcritureCoffreFort.cs).</summary>
+    // fix-ok: causes mesurees le 29/11/2026 sur la copie de dev (lot 8) puis sur RIG_DEV par ces memes filtres : Surveillance BODACC et Rappels
+    // RBE a 0 ligne (2 et 15 311 dans RIG_DEV, hors des 200 premieres), « Document non numérisé » au coffre-fort (14 sur 14 numerises dans
+    // RIG_DEV), maquette LOT2_ETAT_END_RSM absente (PARAMETRE_EDITION coupee a 200 de ses 945 lignes).
+    private const string DepotEvenementNumerise =
+        "CFEC_TYPE_ENTITE = 'EVENEMENT_PROCEDURE' AND CFEC_ETAT = '4' " +
+        "AND EXISTS (SELECT 1 FROM dbo.VIDIGED_INDEX x WHERE x.VGIDX_ID_EVNPR = CFEC_ID_ENTITE AND x.VGIDX_TYPE_ENTITE NOT IN ('AUDIENCE', 'CABINET'))";
 
     /// <summary>Les commandes web que lit l'ecran des commandes (LectureCommandesWeb : familles 2, 5, 11, 12, 13), validees, avec leur flux XML.</summary>
     private const string CommandesWebValidees = "CMDWB_FLUX IS NOT NULL AND CMDWB_FAMILLE IN (2, 5, 11, 12, 13) AND CMDWB_ETAT = 'V'";
@@ -287,6 +302,9 @@ public static class PreparationDonneesDev
             new("ETRE_JUGE_COMM", ["ETJCM_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
             new("ETRE_JUGE_COMM_EN_ATTENTE", ["ETJCMA_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
             new("GERER_PC", ["GRRPC_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
+            // Le dossier d'une annonce BODACC (rec.ActionRegistre.IdAnnonceBodacc) : sans lui, « Modifier l'annonce » de la Surveillance
+            // BODACC est refuse (« Sans dossier RCS »).
+            new("ACTION_RCS", ["ACTRC_ID_BDCRC"], "BODACC", ["BDCCR_ID_BDCRC"]),
         ],
         Cas =
         [
@@ -306,6 +324,22 @@ public static class PreparationDonneesDev
             new("archives GED en PDF", "GED_RIG",
                 "LOWER(LTRIM(RTRIM(GDRG_EXTENSION))) = 'pdf' AND GDRG_FICHIER IS NOT NULL AND DATALENGTH(GDRG_FICHIER) <= 2000000", 20,
                 "GDRG_DATE_ARCHIVAGE DESC"),
+            // Lot 8 du meme plan (29/11/2026), mesures sur RIG_DEV ; sur la copie d'avant, ces trois ecrans montraient 0 ligne ou refusaient.
+            // Surveillance BODACC : les annonces a corriger au controle qualite (LecteurRejetsBodacc.cs ; 2 dans RIG_DEV, ids 715481 et
+            // 735977, la copie s'arretait a l'id 200).
+            new("annonces BODACC a corriger au controle qualite", "BODACC",
+                "BDCCR_CONTROLE_QUALITE IS NOT NULL AND BDCCR_CONTROLE_QUALITE_VERIFIE = 0 AND BDCCR_DATE_PUBLICITE >= '20080101' " +
+                "AND BDCCR_TYPE_BODACC IN (SELECT t.R_TYPEBODACC_VALEUR FROM dbo.TYPE_BODACC t WHERE t.R_TYPEBODACC_BORDEREAU IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C'))", 20),
+            // Rappels RBE : les demandes de rappel et de relance du registre des beneficiaires (LecteurRappelsRbe.cs ; 15 311 dans RIG_DEV,
+            // la premiere a l'id 4 670 554).
+            new("demandes de rappel du registre des beneficiaires", "DEMANDE",
+                "DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND DMND_ETAT_DEMANDE <> 'X' AND DMND_ID_DSRCS IS NOT NULL", 30),
+            // Coffre-fort, « Re-transmettre » : des depots d'evenement valides, et le document numerise de leur evenement (EcritureCoffreFort.cs,
+            // VIDIGED_INDEX) ; les 14 depots d'evenement de la copie avaient le leur dans RIG_DEV, pas dans la copie : « Document non numérisé ».
+            new("depots d'evenement au coffre-fort, au document numerise", "DEMAT_CFEC", DepotEvenementNumerise, 20),
+            new("documents numerises des depots d'evenement", "VIDIGED_INDEX",
+                $"VGIDX_TYPE_ENTITE NOT IN ('AUDIENCE', 'CABINET') AND VGIDX_ID_EVNPR IN (SELECT TOP (20) c.CFEC_ID_ENTITE FROM dbo.DEMAT_CFEC c " +
+                $"WHERE {DepotEvenementNumerise.Replace("CFEC_", "c.CFEC_")} ORDER BY c.CFEC_ID_CFEC DESC)", 40),
         ],
     };
 
