@@ -268,6 +268,25 @@ public static class PreparationDonneesDev
     /// <summary>Les commandes web que lit l'ecran des commandes (LectureCommandesWeb : familles 2, 5, 11, 12, 13), validees, avec leur flux XML.</summary>
     private const string CommandesWebValidees = "CMDWB_FLUX IS NOT NULL AND CMDWB_FAMILLE IN (2, 5, 11, 12, 13) AND CMDWB_ETAT = 'V'";
 
+    /// <summary>Les 20 demandes TARIFEES les plus recentes : des articles non factures, dans l'affaire de la demande, avec un client -- ce
+    /// que « Valider la facture » lit et ecrit (LectureFactures.cs, EcritureFactures.cs).</summary>
+    private const string DemandesTarifees = """
+        SELECT TOP (20) d.DMND_NUM_DEMANDE FROM dbo.DEMANDE d
+        WHERE d.DMND_ID_AFFRE IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.ARTICLE_UTILISE t WHERE t.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+              AND t.ARTUT_ID_AFFRE = d.DMND_ID_AFFRE AND t.ARTUT_ID_CLIEN IS NOT NULL AND NULLIF(t.ARTUT_NUMERO_FACTURE, '') IS NULL)
+        ORDER BY d.DMND_ID_DMND DESC
+        """;
+
+    /// <summary>La colonne <paramref name="colonne"/> des 20 demandes facturees les plus recentes dont une edition de facture a abouti
+    /// (phase E, P, G ou GT) : la liste de la Refacturation (LecteurRefacturation.cs, OPE_REVIEW.cs:72-88).</summary>
+    private static string DemandesFactureesEditees(string colonne) => $"""
+        SELECT TOP (20) d.{colonne} FROM dbo.DEMANDE d
+        WHERE EXISTS (SELECT 1 FROM dbo.FACTURE x WHERE x.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)
+          AND EXISTS (SELECT 1 FROM dbo.DEMANDE_EDITION de WHERE de.DMNED_ID_DMND = d.DMND_ID_DMND AND de.DMNED_CODE_PROCESSUS = 'FACT'
+                      AND de.DMNED_PHASE_TRAITEMENT IN ('E', 'P', 'G', 'GT'))
+        ORDER BY d.DMND_ID_DMND DESC
+        """;
+
     /// <summary>
     /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
     /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
@@ -289,6 +308,8 @@ public static class PreparationDonneesDev
             new("FACTURE", ["FACTU_NUM_DEMANDE"], "DEMANDE", ["DMND_NUM_DEMANDE"]),
             new("EMAIL_ENVOI_TRACE", ["EMTRC_ID_EMAILENV"], "EMAIL_ENVOYE", ["EMAILENV_ID_EMAILENV"]),
             new("EMAIL_ENVOI_TRACE", ["EMTRC_ID_LGEDT"], "LIGNE_EDITION", ["LGEDT_ID_LGEDT"]),
+            // La demande d'un article (aucune cle etrangere dans RIG_DEV) : la facture d'une demande tarifee se lit et s'emet par elle.
+            new("ARTICLE_UTILISE", ["ARTUT_NUM_DEMANDE"], "DEMANDE", ["DMND_NUM_DEMANDE"]),
         ],
         Enfants =
         [
@@ -340,6 +361,15 @@ public static class PreparationDonneesDev
             new("documents numerises des depots d'evenement", "VIDIGED_INDEX",
                 $"VGIDX_TYPE_ENTITE NOT IN ('AUDIENCE', 'CABINET') AND VGIDX_ID_EVNPR IN (SELECT TOP (20) c.CFEC_ID_ENTITE FROM dbo.DEMAT_CFEC c " +
                 $"WHERE {DepotEvenementNumerise.Replace("CFEC_", "c.CFEC_")} ORDER BY c.CFEC_ID_CFEC DESC)", 40),
+            // Lot 7 du meme plan (29/11/2026), mesures sur RIG_DEV par ces filtres (lecture seule) : la copie n'avait aucun article tarife
+            // non facture (RIG_DEV : 8 069 sur 2 499 demandes) ni aucune edition de facture aboutie (RIG_DEV : 320 330 factures
+            // reeditables) -- « Valider la facture » et la Refacturation n'y etaient pas jouables. Les articles non factures des 20
+            // demandes tarifees (95 dans RIG_DEV) ; les factures des 20 demandes facturees et editees (20) et leurs editions FACT (20).
+            new("articles des demandes tarifees non facturees", "ARTICLE_UTILISE",
+                $"NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL AND ARTUT_NUM_DEMANDE IN ({DemandesTarifees})", 200),
+            new("factures dont une edition a abouti", "FACTURE", $"FACTU_NUM_DEMANDE IN ({DemandesFactureesEditees("DMND_NUM_DEMANDE")})", 100),
+            new("editions de facture de ces factures", "DEMANDE_EDITION",
+                $"DMNED_CODE_PROCESSUS = 'FACT' AND DMNED_ID_DMND IN ({DemandesFactureesEditees("DMND_ID_DMND")})", 100),
         ],
     };
 
