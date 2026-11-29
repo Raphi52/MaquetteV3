@@ -9,6 +9,33 @@ public static class RoutesClients
 {
     public const string Clients = "/ecrans-main/{greffe}/clients";
     public const string Fiche = "/ecrans-main/{greffe}/clients/{id}";
+
+    /// <summary>
+    /// POST un geste (<c>RigV3.Contrats.EcransGeneres.GesteEcran</c>, Type = Enregistrer) : « Valider » la fiche client de RIG v2
+    /// (PROC_FCLIENT.DoSauveBeforeEtape) -- Ids vide crée un client en compte (« Nouveau » de la liste), Ids = [son id] le modifie ; les
+    /// champs par leur clé ci-dessous (un champ absent garde sa valeur). Rend un <c>ResultatGeste</c> dont Ids = [l'id du client] (422 :
+    /// le refus de RIG v2). Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12 ; l'écriture : EcritureClients.cs.
+    /// </summary>
+    public const string Enregistrer = "/ecrans-main/{greffe}/clients/enregistrer";
+
+    // Les champs de la fiche de RIG v2 (OPE_IDENTIFICATION, OPE_ENTREPRISE, OPE_PARAMETRAGE, OPE_INFORMATIONS).
+    public const string ChampAbrege = "Abrégé";
+    public const string ChampNom = "Nom";
+    public const string ChampPrenom = "Prénom";
+    public const string ChampCompte = "N° de compte";
+    /// <summary>L'état du compte : A (actif), B (bloqué), S (en sommeil).</summary>
+    public const string ChampEtat = "État du compte";
+    public const string ChampGroupe = "Groupe";
+    public const string ChampMail = "Courriel";
+    public const string ChampSiren = "SIREN";
+    public const string ChampTelephone = "Téléphone";
+    public const string ChampPortable = "Portable";
+    public const string ChampModePaiement = "Mode de paiement";
+    /// <summary>La provision (CLIEN_SEUIL_COMPTE), en euros, point décimal.</summary>
+    public const string ChampProvision = "Provision";
+    /// <summary>Le relevé de factures : « 1 » ou « 0 ».</summary>
+    public const string ChampReleveFacture = "Relevé de factures";
+    public const string ChampNotes = "Bloc-notes";
 }
 
 /// <summary>Un client en compte (la grille d'OPE_RESULTAT de PROC_GCLIENT) : id, compte, abrégé, nom, groupe, statut (A, B, S) et type.</summary>

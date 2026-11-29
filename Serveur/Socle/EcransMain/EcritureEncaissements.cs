@@ -1,0 +1,201 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.EcransMain;
+
+/// <summary>
+/// « Encaissements » (PROC_ENCAISS, écran fait main web/src/ecrans/EcranEncaissements.tsx) : le geste « Valider » d'une saisie
+/// d'encaissement de RIG v2 -- l'encaissement et ses ventilations. Joué par la route POST RoutesEncaissements.Enregistrer
+/// (ModuleEncaissements.cs) dans la transaction et le journal des gestes du socle (EcrivainsEcrans.JouerAsync) : écritures v2.* seulement.
+/// Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 28/11/2026 ; la lecture : LectureEncaissements.cs.
+///
+/// SOURCE (ancien RIG, D:\RigApplication\Source) :
+///   - les refus de la saisie : OPE_FORM_SAISIE.DoVerifier (:298-314 ; le signe permis par le mode, :138-139 : négatif seulement pour RBT,
+///     REG, PV, PROFI, positif sauf RBT ; pour un mode de type VI, la date ni avant GetDateVirementMini -- RigMetier\Facture\
+///     Encaissement.cs:276-296, le dernier solde validé de CLIENT_SOLDE et le mois qui suit la dernière TVA validée de
+///     PARAMETRE_FACTURATION -- ni après le jour) ; OPE_VENTILATIONS.DoVerifier (:141-154 : la somme des ventilations égale au montant,
+///     leur signe celui de l'encaissement, au moins une sur l'affaire de départ, aucun client en sommeil) ;
+///     GridViewEncaissementVentilations.DoVerifier (:242-256 : une affaire et un client à chaque ventilation, aucun montant nul, aucun
+///     couple affaire/client en double) ; PROC_ENCAISS.DoVerifier (:123-138 : « Antédatage impossible » quand un client ventilé a un relevé
+///     validé à la date de l'encaissement ou après) ; le mode, un de MODE_PAIEMENT utilisable en saisie (le combo de la saisie) ;
+///   - l'écriture : PROC_ENCAISS.DoSauveBeforeEtape (:148-198) -- Encaissement.Sauve (Encaissement.cs:344-412 : la date saisie gardée,
+///     ForcageDateEncaiss ; l'utilisateur ; le payeur coupé à sa longueur ; chaque ventilation à la date de l'encaissement) après
+///     CreateEncaissement (:139-149 : montant, date, utilisateur, GUID), puis la demande close « Création de l'encaissement numéro
+///     &lt;id&gt;, de &lt;payeur&gt;, du jj/mm/aaaa » au code ENCAISS, sur l'affaire de départ (:173-177, :190 ; DemandeClotureeV2).
+/// NON REPRIS (nommés, compte rendu du lot 12) : l'arrivée que RIG v2 crée à l'ouverture de la saisie (PROC_ENCAISS.cs:81-84 :
+/// ENCMT_ID_ARRV reste vide) ; le reçu de l'encaissement (DoGenererLesDemandesEditions, :140-146 : un PDF hors base) ; le tiers payeur
+/// d'un compte PC (Encaissement.appliquerTiersPayeur) et la provision reprise du mode PV (ENCAISSEMENT_REPRIS) : refusés ; la
+/// modification d'un encaissement existant ; la signature NF525 de l'encaissement (chaîne ENC de la V3, ServiceChaines.
+/// SignerEncaissementAsync : « lots Facturation », docs/reconstruction/socle-chaines.md:147).
+/// TRACE : famille « encaissement », « a cree ».
+/// </summary>
+public static class EcritureEncaissements
+{
+    /// <summary>Le nom de l'écran au journal des gestes.</summary>
+    public const string Ecran = "Encaissements";
+
+    /// <summary>Le code du processus de la demande écrite (Processus.MetierCodeProcessus de PROC_ENCAISS).</summary>
+    public const string CodeProcessus = "ENCAISS";
+
+    /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
+    public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Creer];
+
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+
+    // fix-ok: fichier neuf du lot 12 ; ses retouches suivent des causes mesurees : CS0136 (« id » deja declare, dotnet msbuild -t:Compile
+    // le 28/11/2026) et PARAMETRE_FACTURATION lue seulement si sa colonne PMFCT_DATE_MISE_A_JOUR existe (table des bancs sans elle).
+    private sealed record Ventilation(int Affaire, int Client, decimal Montant);
+
+    /// <summary>Enregistre l'encaissement et ses ventilations des Valeurs du geste.</summary>
+    public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        string S(string cle) => DemandeClotureeV2.Saisi(geste, cle) ?? "";
+        var mode = S(RoutesEncaissements.ChampMode).ToUpperInvariant();
+        if (mode.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesEncaissements.ChampMode));
+        if (!decimal.TryParse(S(RoutesEncaissements.ChampMontant), NumberStyles.Number, CultureInfo.InvariantCulture, out var montant))
+            return IssueGeste.Refuser($"« {RoutesEncaissements.ChampMontant} » n'est pas un montant : {S(RoutesEncaissements.ChampMontant)}.");
+        montant = decimal.Round(montant, 2);
+        var date = geste.Maintenant.Date;
+        if (S(RoutesEncaissements.ChampDate) is { Length: > 0 } texteDate)
+        {
+            if (!DateTime.TryParseExact(texteDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                return IssueGeste.Refuser($"« {RoutesEncaissements.ChampDate} » n'est pas une date : {texteDate}.");
+        }
+        int? affaireInitiale = null;
+        if (S(RoutesEncaissements.ChampAffaireInitiale) is { Length: > 0 } texteAffaire)
+        {
+            if (!int.TryParse(texteAffaire, NumberStyles.Integer, CultureInfo.InvariantCulture, out var a))
+                return IssueGeste.Refuser($"Affaire de départ illisible : « {texteAffaire} ».");
+            affaireInitiale = a;
+        }
+        var ventilations = new List<Ventilation>();
+        for (var n = 1; geste.Demande.Valeurs.TryGetValue(RoutesEncaissements.ChampVentilation(n), out var texte); n++)
+        {
+            var parts = texte.Split('|');
+            if (parts.Length != 3 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var affaire)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var client)
+                || !decimal.TryParse(parts[2], NumberStyles.Number, CultureInfo.InvariantCulture, out var m))
+                return IssueGeste.Refuser($"Ventilation {n} illisible : « {texte} » (affaire|client|montant).");
+            ventilations.Add(new Ventilation(affaire, client, decimal.Round(m, 2)));
+        }
+
+        // Le mode : un de la liste de la saisie (MODE_PAIEMENT utilisable en saisie), et le signe qu'il permet (:138-139).
+        string typeMode;
+        await using (var r = await geste.LireAsync("""
+            SELECT ISNULL(RTRIM(R_MODEPAIEME_TYPE), '') FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = @mode AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
+            """, ct, new SqlParameter("@mode", mode)))
+        {
+            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le mode de paiement « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_PAIEMENT).");
+            typeMode = r.GetString(0);
+        }
+        if (montant < 0 && mode is not ("RBT" or "REG" or "PV" or "PROFI"))
+            return IssueGeste.Refuser("Vous ne pouvez pas saisir de montant négatif pour ce mode de paiement.");
+        if (montant > 0 && mode == "RBT") return IssueGeste.Refuser("Vous ne pouvez pas saisir de montant positif pour ce mode de paiement.");
+        if (mode == "PV")
+            return IssueGeste.Refuser("Un encaissement de provision reprise (mode PV, ENCAISSEMENT_REPRIS) ne se saisit pas encore dans la V3 : rien n'est enregistré.");
+        if (typeMode == "VI")
+        {
+            var mini = await DateVirementMiniAsync(geste, ct);
+            if (date < mini)
+                return IssueGeste.Refuser("La date du virement doit être postérieure à la date de la dernière validation des relevés de comptes et à la date de la " +
+                                          $"dernière validation de TVA. L'antédatage du virement ne peut se faire qu'à partir de {mini.ToString("D", Francais)}.");
+            if (date.Date > geste.Maintenant.Date) return IssueGeste.Refuser("La date du virement ne peut être postérieure à la date du jour.");
+        }
+
+        // Les ventilations (GridViewEncaissementVentilations.DoVerifier, OPE_VENTILATIONS.DoVerifier).
+        if (ventilations.Count == 0) return IssueGeste.Refuser("Aucune ventilation : RIG v2 n'enregistre pas un encaissement sans ventilation (Encaissement.Sauve, :385-388).");
+        if (ventilations.Any(v => v.Montant == 0m))
+            return IssueGeste.Refuser("Une ou plusieurs ventilations ont le montant à zéro");
+        if (ventilations.GroupBy(v => (v.Affaire, v.Client)).Any(g => g.Count() > 1))
+            return IssueGeste.Refuser("Plusieurs ventilations ont été détectées sur le même couple Affaire/Client");
+        if (ventilations.Sum(v => v.Montant) != montant)
+            return IssueGeste.Refuser("La somme des ventilations déclarées n'est pas égale au montant de l'encaissement");
+        if (ventilations.Any(v => montant * v.Montant < 0))
+            return IssueGeste.Refuser($"Vous ne pouvez pas saisir un montant {(montant > 0 ? "négatif" : "positif")} pour cette ventilation.");
+        if (affaireInitiale is { } initiale && ventilations.All(v => v.Affaire != initiale))
+            return IssueGeste.Refuser($"Au moins une des ventilations doit être liée à l'affaire numéro {initiale}");
+        var clients = new Dictionary<int, (string Abrege, string Statut, bool ComptePc)>();
+        foreach (var v in ventilations)
+        {
+            await using (var r = await geste.LireAsync("SELECT 1 FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", v.Affaire)))
+                if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Une ou plusieurs ventilations ne sont pas liées à une Affaire, Demande, Facture ou Instance");
+            if (clients.ContainsKey(v.Client)) continue;
+            await using var c = await geste.LireAsync("SELECT ISNULL(RTRIM(Abrege), ''), ISNULL(Statut, ''), EstComptePc FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", v.Client));
+            if (!await c.ReadAsync(ct)) return IssueGeste.Refuser("Une ou plusieurs ventilations ne sont pas liées à un Client");
+            clients[v.Client] = (c.GetString(0), c.GetString(1), c.GetBoolean(2));
+        }
+        if (clients.Values.FirstOrDefault(c => c.Statut == "S") is { Abrege.Length: > 0 } sommeil)
+            return IssueGeste.Refuser($"Le client {sommeil.Abrege} est en sommeil, vous ne pouvez modifier la ventilation sur ce client.");
+        if (clients.Values.FirstOrDefault(c => c.ComptePc) is { Abrege.Length: > 0 } pc)
+            return IssueGeste.Refuser($"Le client {pc.Abrege} est un compte de procédure collective : son tiers payeur (Encaissement.appliquerTiersPayeur) " +
+                                      "n'est pas repris par la V3. Rien n'est enregistré.");
+        // PROC_ENCAISS.DoVerifier (:123-138) : le dernier relevé validé d'un client ventilé, à la date de l'encaissement ou après.
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_SOLDE", ct))
+        {
+            DateTime? releve = null;
+            foreach (var idClient in clients.Keys)
+                await using (var r = await geste.LireAsync("""
+                    SELECT TOP (1) CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @c AND CLISO_DATE_SOLDE <= @jour ORDER BY CLISO_DATE_SOLDE DESC
+                    """, ct, new SqlParameter("@c", idClient), new SqlParameter("@jour", geste.Maintenant.Date)))
+                    if (await r.ReadAsync(ct) && r.GetDateTime(0) is var d && d >= date && (releve is null || d > releve)) releve = d;
+            if (releve is { } dernier)
+                return IssueGeste.Refuser("Antédatage impossible : un ou plusieurs clients ventilés ont leur dernière relevé validé après la date de virement que vous voulez " +
+                                          $"saisir. Veuillez choisir une date postérieure à {dernier.ToString("dd/MM/yyyy", Francais)}");
+        }
+
+        // L'écriture : Encaissement.Sauve puis ses ventilations, à sa date (:396-401).
+        var payeur = S(RoutesEncaissements.ChampPayeur);
+        if (payeur.Length > 100) payeur = payeur[..100];
+        string? Coupe(string cle, int longueur) => S(cle) is { Length: > 0 } v ? (v.Length > longueur ? v[..longueur] : v) : null;
+        var id = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+        {
+            ["ENCMT_MONTANT"] = montant, ["ENCMT_DATE_ENCAISSEMENT"] = date, ["ENCMT_DESIGNATION_PAYEUR"] = payeur.Length == 0 ? null : payeur,
+            ["ENCMT_NUMERO_TITRE"] = Coupe(RoutesEncaissements.ChampTitre, 32), ["ENCMT_MODE_PAIEMENT"] = mode,
+            ["ENCMT_DESIGNATION_BANQUE"] = Coupe(RoutesEncaissements.ChampBanque, 100), ["ENCMT_ID_UTLST"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
+            ["ENCMT_GUID"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["ENCMT_COMMENTAIRE"] = Coupe(RoutesEncaissements.ChampCommentaire, 255),
+        }, ct);
+        foreach (var v in ventilations)
+            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+            {
+                ["VENTI_MONTANT"] = v.Montant, ["VENTI_DATE_VENTILATION"] = date, ["VENTI_ID_CLIEN"] = v.Client, ["VENTI_ID_AFFRE"] = v.Affaire,
+                ["VENTI_ID_ENCMT"] = id,
+            }, ct);
+
+        var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
+            $"Création de l'encaissement numéro {id}, de {payeur}, du {date.ToString("dd/MM/yyyy", Francais)}", affaireInitiale, ct);
+        if (demande is null) return IssueGeste.Refuser(refus!);
+
+        var idTexte = id.ToString(CultureInfo.InvariantCulture);
+        return IssueGeste.Ecrit($"Encaissement n°{id} de {CriteresConsultation.Euros(montant)} enregistré ({mode}, {ventilations.Count} ventilation(s) ; demande n°{demande.Numero}).",
+            [idTexte], new TraceGeste("encaissement", $"l'encaissement n°{id} de {payeur}", idTexte, "a cree", null,
+                new { Montant = montant, Mode = mode, Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Payeur = payeur,
+                      Ventilations = ventilations.Select(v => new { v.Affaire, v.Client, v.Montant }) }));
+    }
+
+    /// <summary>Encaissement.GetDateVirementMini (:276-296) : le plus récent du dernier solde de CLIENT_SOLDE (tous clients) et du premier jour
+    /// du mois qui suit la dernière TVA validée (PARAMETRE_FACTURATION, identifiant « Tmmaa ») ; DateTime.MinValue sans l'un ni l'autre.</summary>
+    private static async Task<DateTime> DateVirementMiniAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var mini = DateTime.MinValue;
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_SOLDE", ct))
+            await using (var r = await geste.LireAsync("SELECT MAX(CLISO_DATE_SOLDE) FROM v2.CLIENT_SOLDE", ct))
+                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) mini = r.GetDateTime(0);
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.PARAMETRE_FACTURATION", "PMFCT_DATE_MISE_A_JOUR", ct))
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) PMFCT_IDENTIFIANT FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T%' AND PMFCT_VALEUR = 'Validée'
+                ORDER BY PMFCT_DATE_MISE_A_JOUR DESC
+                """, ct))
+                if (await r.ReadAsync(ct) && r.GetString(0).Trim() is { Length: >= 5 } t
+                    && int.TryParse(t[1..3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mois)
+                    && int.TryParse(t[3..5], NumberStyles.Integer, CultureInfo.InvariantCulture, out var an) && mois is >= 1 and <= 12)
+                {
+                    var siecle = (geste.Maintenant.Year - an) / 100;
+                    var tva = new DateTime(siecle * 100 + an, mois, 1).AddMonths(1);
+                    if (tva > mini) mini = tva;
+                }
+        return mini;
+    }
+}

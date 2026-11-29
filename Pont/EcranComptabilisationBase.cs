@@ -9,15 +9,34 @@ namespace RigV3Desktop.Pont;
 ///
 /// Branché au serveur, l'écran montre l'arbre de RIG v2 : les journées à comptabiliser, leurs factures et leurs encaissements remis
 /// ou non remis, ou le message bloquant de RIG v2 quand des factures n'ont pas de demande (Serveur/Socle/EcransMain/
-/// LectureComptabilisation.cs, qui cite RIG v2). Les quatre traitements (comptabiliser les factures, les encaissements, remettre en
-/// banque, lettrer les PV et REG) ne sont PAS branchés : ils écrivent la date de comptabilisation, les remis et le lettrage
-/// (OPE_COMPTABILISATION.sauve, :253-360), non repris ici. SANS serveur : la démonstration (Exemple), marquée « exemple ». En panne :
+/// LectureComptabilisation.cs, qui cite RIG v2). « Comptabiliser » les FACTURES des journées cochées s'écrit par le serveur
+/// (ValiderFacturesAsync, lot 12 du plan du parcours complet, 28/11/2026 : EcritureComptabilisation.cs, qui refuse le transfert en
+/// comptabilité et le lettrage, non repris) ; les encaissements (remis, PV, REG) ne sont pas branchés. SANS serveur : la démonstration (Exemple), marquée « exemple ». En panne :
 /// le motif et aucune journée.
 /// </summary>
 public static partial class EcranComptabilisation
 {
     [JSInvokable("EcranComptabilisation.Journees")]
     public static Task<VueComptabilisation> Journees() => JourneesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe);
+
+    /// <summary>
+    /// « Comptabiliser » les factures des journées <paramref name="journees"/> (« aaaa-mm-jj », le nœud des factures coché dans l'arbre
+    /// de RIG v2) : écrit par le serveur (Serveur/Socle/EcransMain/EcritureComptabilisation.cs, plan « RIG v3 complet, mesuré par le banc
+    /// du parcours complet », lot 12, 28/11/2026). Sans serveur : « Démonstration », rien d'écrit.
+    /// </summary>
+    [JSInvokable("EcranComptabilisation.Comptabiliser")]
+    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> Comptabiliser(string[] journees)
+        => ValiderFacturesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, journees);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/>.</summary>
+    public static async Task<RigV3.Contrats.EcransGeneres.ResultatGeste> ValiderFacturesAsync(ClientServeur? serveur, string? greffe, string[] journees)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new RigV3.Contrats.EcransGeneres.ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesComptabilisation.Comptabiliser, greffe),
+            new RigV3.Contrats.EcransGeneres.GesteEcran(RigV3.Contrats.EcransGeneres.TypeGeste.Confirmer, [.. journees.Select(j => j.Trim())],
+                new Dictionary<string, string>()));
+    }
 
     /// <summary>Les journées du greffe <paramref name="greffe"/> (null serveur : la démonstration).</summary>
     public static async Task<VueComptabilisation> JourneesAsync(ClientServeur? serveur, string? greffe)

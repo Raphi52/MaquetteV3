@@ -23,6 +23,8 @@ public sealed record DemandeFacturee(string Numero, string Client, string? Nom =
 /// tarification). Sans serveur, la demonstration (JeuDemo), inchangee. En panne : une demande vide qui porte le motif, jamais celle de
 /// la demonstration. Avec un serveur, un dossier sans demande, ou l'ecran ouvert depuis l'accueil, rend une demande VIDE en mode
 /// « serveur » : la facture vide de RIG v2 (PROC_FACTURE.cs:400-424, CreateEmptyFacture), jamais la demonstration.
+/// « Valider » la facture d'une demande tarifée s'ecrit par le serveur (Facturer, lot 12 du plan « RIG v3 complet, mesuré par le banc
+/// du parcours complet », 28/11/2026 : EcritureFactures.cs).
 /// </summary>
 public static class EcranFactures
 {
@@ -43,6 +45,26 @@ public static class EcranFactures
     /// </summary>
     [JSInvokable("EcranFactures.DemandeDe")]
     public static Task<DemandeFacturee?> DemandeDe(string? dossier) => DemandeDeAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, dossier);
+
+    /// <summary>
+    /// « Valider » la facture de la demande tarifée <paramref name="demande"/> (son numéro, celui de <see cref="DemandeDeAsync"/>) :
+    /// numérotée, ses articles rattachés et ses montants, écrits par le serveur (Serveur/Socle/EcransMain/EcritureFactures.cs, plan
+    /// « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 28/11/2026) ; le résultat porte le numéro de la facture (Ids).
+    /// Sans serveur : « Démonstration », rien d'écrit.
+    /// </summary>
+    [JSInvokable("EcranFactures.Facturer")]
+    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> Facturer(string demande)
+        => ValiderFactureAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, demande);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/>.</summary>
+    public static async Task<RigV3.Contrats.EcransGeneres.ResultatGeste> ValiderFactureAsync(ClientServeur? serveur, string? greffe, string demande)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new RigV3.Contrats.EcransGeneres.ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesFactures.Facturer, greffe),
+            new RigV3.Contrats.EcransGeneres.GesteEcran(RigV3.Contrats.EcransGeneres.TypeGeste.Creer, [],
+                new Dictionary<string, string> { [RoutesFactures.ChampDemande] = demande?.Trim() ?? "" }));
+    }
 
     /// <summary>La demande du dossier <paramref name="dossier"/> du greffe <paramref name="greffe"/> (null serveur : la demonstration ;
     /// dossier vide, l'ecran ouvert depuis l'accueil).</summary>

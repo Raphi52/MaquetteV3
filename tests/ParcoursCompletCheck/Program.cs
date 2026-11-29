@@ -132,6 +132,7 @@ try
     await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
     {
         s.WebHost.UseTestServer();
+        CoffreMemoireBanc.Inscrire(s.Services);
         s.Logging.ClearProviders();
         s.Logging.AddProvider(erreursServeur);   // la cause d'un 500, rendue dans le tableau
         s.Logging.SetMinimumLevel(LogLevel.Error);

@@ -7,6 +7,29 @@ namespace RigV3.Contrats.EcransMain;
 public static class RoutesBanques
 {
     public const string Banques = "/ecrans-main/{greffe}/banques";
+
+    /// <summary>
+    /// POST un geste (<c>RigV3.Contrats.EcransGeneres.GesteEcran</c>, Type = Enregistrer) : le bouton « Valider » du détail d'une
+    /// banque de RIG v2 (OPE_BANQDETAIL.Valider) -- Ids vide crée la banque (bouton « Ajouter »), Ids = [son id] la modifie ; les
+    /// champs par leur clé ci-dessous. Rend un <c>ResultatGeste</c> dont Ids = [l'id de la banque] (422 : le refus de RIG v2).
+    /// Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12 (28/11/2026) ; l'écriture : EcritureBanques.cs.
+    /// </summary>
+    public const string Enregistrer = "/ecrans-main/{greffe}/banques/enregistrer";
+
+    // Les champs du détail de RIG v2 (OPE_BANQIDENTITE, OPE_BANQADRESSE, OPE_PARAMCOMPTABLE, OPE_BANQCHEQUE).
+    public const string ChampCode = "Code";
+    public const string ChampNom = "Désignation";
+    public const string ChampLigneAdresse = "Adresse";
+    public const string ChampSuiteAdresse = "Complément d'adresse";
+    public const string ChampCodePostal = "Code postal";
+    public const string ChampLocalite = "Ville";
+    public const string ChampCompte = "Compte";
+    public const string ChampModeleLettreCheque = "Modèle de lettre chèque";
+    public const string ChampCompteurLettreCheque = "N° de lettre chèque";
+    /// <summary>Les trois émissions de lettres chèques : « 1 » ou « 0 ».</summary>
+    public const string ChampPourTropPercu = "Trop perçu";
+    public const string ChampPourNotification = "Notification";
+    public const string ChampPourFournisseur = "Fournisseur";
 }
 
 /// <summary>

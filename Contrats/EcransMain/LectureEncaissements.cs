@@ -7,6 +7,32 @@ namespace RigV3.Contrats.EcransMain;
 public static class RoutesEncaissements
 {
     public const string Depart = "/ecrans-main/{greffe}/encaissements/{dossier}";
+
+    /// <summary>
+    /// POST un geste (<c>RigV3.Contrats.EcransGeneres.GesteEcran</c>, Type = Creer, Ids vide) : « Valider » la saisie d'un encaissement
+    /// de RIG v2 (PROC_ENCAISS.DoSauveBeforeEtape) -- les champs par leur clé ci-dessous, une ventilation par clé
+    /// <see cref="ChampVentilation"/> (« idAffaire|idClient|montant », montant en euros, point décimal). Rend un <c>ResultatGeste</c> dont
+    /// Ids = [l'id de l'encaissement] (422 : le refus de RIG v2). Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12 ;
+    /// l'écriture : EcritureEncaissements.cs.
+    /// </summary>
+    public const string Enregistrer = "/ecrans-main/{greffe}/encaissements";
+
+    // Les champs de la saisie de RIG v2 (Saisie\OPE_FORM_SAISIE).
+    public const string ChampPayeur = "Payeur";
+    /// <summary>Le CODE du mode de paiement (R_MODEPAIEME_VALEUR : CH, VI…).</summary>
+    public const string ChampMode = "Mode";
+    /// <summary>aaaa-mm-jj ; vide : le jour.</summary>
+    public const string ChampDate = "Date de virement";
+    public const string ChampBanque = "Banque";
+    public const string ChampTitre = "N° de titre";
+    /// <summary>Le montant encaissé, en euros, point décimal.</summary>
+    public const string ChampMontant = "Montant encaissé";
+    public const string ChampCommentaire = "Commentaire";
+    /// <summary>L'affaire d'où la saisie est ouverte (IdAffaireInitial de PROC_ENCAISS) : une ventilation au moins doit la viser.</summary>
+    public const string ChampAffaireInitiale = "Affaire de départ";
+
+    /// <summary>La clé de la ventilation n° <paramref name="n"/> (à partir de 1).</summary>
+    public static string ChampVentilation(int n) => $"Ventilation {n}";
 }
 
 /// <summary>
