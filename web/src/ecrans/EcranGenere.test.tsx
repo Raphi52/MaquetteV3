@@ -505,6 +505,20 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
     expect(pied(container)).toContain('Total montant 1 130,00 €')
   })
+  // Mesure sur la copie de dev (lot 8 du plan-a07e514f, capture 10b) : FIBEN au 4e trimestre 2025 titrait « 60 relevés · du
+  // 01/10/2025 au 31/12/2025 » et ses onglets « Tout 60 / Transmission FIBEN 2 / Relevé BODACC 58 », pour 1 ligne a l'ecran.
+  // Entrees qui le font echouer si la correction est fausse : E3, hors de la periode (compter toutes les lignes donne 3 et
+  // « Espèces 2 ») ; puis l'onglet « Espèces » choisi (compter les lignes de l'onglet seul met « Chèque » a 0).
+  it('l’en-tete et les onglets comptent les lignes de la periode, chaque onglet ce qu’il montre', async () => {
+    const { container } = await monter(etat())
+    fireEvent.change(container.querySelector('input[aria-label="Période : au"]')!, { target: { value: '2026-03-13' } })
+    const onglets = () => [...container.querySelectorAll('button.rig-lm-vue')].map((b) => b.textContent)
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('2 dossiers · du … au 13/03/2026')
+    expect(onglets()).toEqual(['Tout 2', 'Espèces 1', 'Chèque 1'])
+    fireEvent.click([...container.querySelectorAll('button.rig-lm-vue')].find((b) => b.textContent?.startsWith('Espèces'))!)
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(onglets()).toEqual(['Tout 2', 'Espèces 1', 'Chèque 1'])
+  })
   it('le geste de la fiche ne produit rien et le dit', async () => {
     const { bouton, annonce } = await monter(etat())
     fireEvent.click(bouton('Éditer'))

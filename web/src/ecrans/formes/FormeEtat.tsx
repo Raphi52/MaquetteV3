@@ -44,12 +44,14 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const colonneDate = d.colonnes.findIndex((c) => c.type === 'Date')
   // Le texte filtre ici les lignes que la base n'a pas cherchees ; les parametres partent a la base si elle cherche.
   const { visibles: trouvees, enBase } = useRecherche(lues, texte, parametres, false)
-  const visibles = trouvees.filter((l) => {
-    if (groupe !== Tous && l.groupe !== groupe) return false
+  // Les lignes de l'etat (filtre, parametres, periode), tous onglets : l'en-tete et chaque onglet les comptent, comme la base les
+  // compte quand elle cherche. fix-ok: compter `lignes` titrait FIBEN « 60 relevés · du 01/10/2025 au 31/12/2025 » pour 1 ligne.
+  const retenues = trouvees.filter((l) => {
     if (enBase) return true
     const jour = colonneDate >= 0 ? cellules(d, l)[colonneDate] ?? '' : ''
     return jour === '' || ((du === '' || jour >= du) && (au === '' || jour <= au))
   })
+  const visibles = retenues.filter((l) => groupe === Tous || l.groupe === groupe)
   // Les totaux : chaque colonne montant ou nombre, en tout et par groupe.
   const totalisees = d.colonnes.map((c, k) => ({ c, k })).filter(({ c }) => c.type === 'Montant' || c.type === 'Nombre')
   // fix-ok: un total sans aucune valeur lue (lignes d'exemple sans cellules) s'ecrivait « 0,00 € » : un faux chiffre. Il dit « — ».
@@ -87,12 +89,12 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
         </div>
       </aside>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<>{synthese(d, vue, lignes)}{du || au ? <> · du {du ? dateCourte(du) : '…'} au {au ? dateCourte(au) : '…'}</> : null}</>}
+        <EnteteListe titre={d.titre} synthese={<>{synthese(d, vue, retenues)}{du || au ? <> · du {du ? dateCourte(du) : '…'} au {au ? dateCourte(au) : '…'}</> : null}</>}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
-        <VuesListe vues={[{ cle: Tous, libelle: 'Tout', compte: lignes.length },
-                          ...d.groupes.map((g) => ({ cle: g, libelle: g, compte: lignes.filter((l) => l.groupe === g).length }))]}
+        <VuesListe vues={[{ cle: Tous, libelle: 'Tout', compte: retenues.length },
+                          ...d.groupes.map((g) => ({ cle: g, libelle: g, compte: retenues.filter((l) => l.groupe === g).length }))]}
                    active={groupe} choisir={poserGroupe}>
           {gestesDe(d).map((g, k) => (
             <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
