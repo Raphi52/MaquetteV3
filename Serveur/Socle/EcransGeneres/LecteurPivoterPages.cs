@@ -30,7 +30,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - sinon AFaire « À pivoter ». Validee « Enregistré » n'a pas de ligne : RIG v2 ne marque pas un document pivote.
 /// LA FICHE (IFicheEcran) : le document que PDF_WRITER ouvre -- section « Fichier source » (nom, format, pages, taille, et « Pages
 ///   tournées » : la rotation de chaque page lue dans le fichier, PagesPdf.cs, ce que les vignettes de PDF_WRITER montrent). Un document
-///   que la V2 n'ouvre pas dans PDF_WRITER (TIF, fichier absent) s'ouvre en lecture seule, avec le motif de la ligne.
+///   que la V2 n'ouvre pas dans PDF_WRITER (TIF, fichier absent) s'ouvre en lecture seule, avec le motif de la ligne. Sections
+///   « Sélection », « Rotation » (modifiables : les saisies du geste, lot 18 du meme plan) et « Enregistrement » (le fichier de sortie).
 /// LA ROTATION et son enregistrement (« Enregistrer le PDF ») : EcrivainPivoterPages.cs (lot 5, 28/11/2026).
 /// fix-ok: les citations relues par grep le 28/11/2026 (PROC_PDF_WRITER.cs:60-61 et :89, PROC_NUM_PROC.cs:162-163, :191, :203) ; la
 /// 1re redaction donnait :58-59 pour FilenameIn / FilenameOut. Les autres editions de ce fichier neuf : une coquille de commentaire et la
@@ -85,17 +86,27 @@ internal sealed class LecteurPivoterPages : IFicheEcran
                 ? FormeLigne.Texte(r, "DOCOC_NOM_FICHIER") : $"absent de la base : « {Corrompu} »";
         }
         var tournees = "";
-        if (l.Etat is "AFaire" or "EnCours")
+        var ouvert = l.Etat is "AFaire" or "EnCours";
+        var nombre = 0;
+        if (ouvert)
         {
             await using var f = await LectureV2.LireAsync(baseGreffe, "SELECT DOCOC_FICHIER FROM v2.DOCUMENT_OCERISE WHERE DOCOC_ID_DOCOC = @document", ct,
                                                          new SqlParameter("@document", document));
             await f.ReadAsync(ct);
-            try { tournees = Tournees(PagesPdf.Rotations((byte[])f[0])); }
+            try { var rotations = PagesPdf.Rotations((byte[])f[0]); nombre = rotations.Length; tournees = Tournees(rotations); }
             catch (PagesPdf.PdfIllisible e) { tournees = $"fichier illisible : {e.Message}"; }
         }
+        // Les saisies de « Enregistrer le PDF » (EcrivainPivoterPages), que la forme Document envoie avec le geste : les pages et la
+        // rotation se saisissent sur un document que PDF_WRITER ouvre ; un document d'UNE page n'a ni cases ni plage, sa page est tournee
+        // (PROC_PDF_WRITER.cs:74-78). Le fichier de sortie : le document lui-meme, recopie sous le nom que DocumentOcerise.Sauve ecrit.
+        var choix = ouvert && nombre != 1;
         return new FicheEcran(Procedure, id, l.Nom,
             [new SectionFiche("Fichier source", [new("Fichier source", fichier), new("Format", l.Groupe), new("Pages", pages), new("Taille", taille),
-                                                 new("Pages tournées", tournees)])])
+                                                 new("Pages tournées", tournees)]),
+             new SectionFiche("Sélection", [new("Pages cochées", ouvert && nombre == 1 ? "1" : "") { Modifiable = choix },
+                                            new("Plage de pages", "") { Modifiable = choix }]),
+             new SectionFiche("Rotation", [new("Rotation", "") { Modifiable = ouvert }]),
+             new SectionFiche("Enregistrement", [new("Fichier de sortie", ouvert ? EcrivainPivoterPages.NomSauve(l.Nom) : "")])])
         {
             LectureSeule = l.Etat is "EnAttente" or "Rejetee",
             Motif = l.Etat switch { "EnAttente" => $"Ce TIF {EditeurTif}.", "Rejetee" => Corrompu, _ => null },

@@ -43,7 +43,8 @@ public sealed record SectionFiche(string Titre, ChampFiche[] Champs);
 /// <summary>Un champ lu : son libelle (celui du descripteur) et sa valeur dans la base.</summary>
 public sealed record ChampFiche(string Libelle, string Valeur)
 {
-    /// <summary>Vrai : l'ecrivain de la procedure sait l'enregistrer (geste Enregistrer, cle « Section › Libelle »).
+    /// <summary>Vrai : l'ecrivain de la procedure sait l'enregistrer (geste Enregistrer, cle « Section › Libelle ») ; dans une
+    /// visionneuse (forme Document), il le prend avec son geste Agir (les pages et la rotation de « Pivoter des pages »).
     /// Faux : lu seulement.</summary>
     public bool Modifiable { get; init; }
 

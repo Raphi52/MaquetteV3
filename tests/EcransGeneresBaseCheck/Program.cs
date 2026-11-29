@@ -873,7 +873,9 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
 
     // Le socle fonctionnel (en-tete, 7) : les criteres cherches sont ceux que l'ecran envoie (les criteres, ou les
     // parametres d'une audience : FormeAudience, useRecherche) ; une fiche lue a ses sections et ses champs (le resultat
-    // d'une operation compris), et n'a de champ modifiable que si un ecrivain l'enregistre (Enregistrer ou Modifier).
+    // d'une operation compris), et n'a de champ modifiable que si un ecrivain l'enregistre (Enregistrer ou Modifier) -- ou, dans
+    // une visionneuse (forme Document), si son ecrivain le prend avec son geste Agir : FormeDocument.tsx envoie les champs saisis de
+    // la fiche avec le geste (les pages et la rotation de « Pivoter des pages », lot 18 du plan « RIG v3 complet »).
     if (lecteur is IRechercheEcran chercheur)
     {
         var envoyes = d.Criteres.Concat(d.Forme == FormeEcran.Audience ? d.Parametres.Select(p => p.Libelle) : []).ToArray();
@@ -885,7 +887,8 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
         var avecId = lues.Lignes.Where(l => l.Id is not null).Take(3).ToList();
         Exiger(avecId.Count > 0, $"{code} : lit des fiches, et ses lignes du banc portent leur Id ({avecId.Count})");
         var gestes = ecrivains.ParProcedure.GetValueOrDefault(code)?.Gestes ?? [];
-        var enregistre = gestes.Contains(TypeGeste.Enregistrer) || gestes.Contains(TypeGeste.Modifier);
+        var enregistre = gestes.Contains(TypeGeste.Enregistrer) || gestes.Contains(TypeGeste.Modifier)
+                         || (d.Forme == FormeEcran.Document && gestes.Contains(TypeGeste.Agir));
         var sectionsLues = d.Sections.Concat(d.Resultat).ToArray();
         foreach (var l in avecId)
         {
