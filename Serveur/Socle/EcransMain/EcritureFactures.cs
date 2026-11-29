@@ -116,8 +116,10 @@ public static class EcritureFactures
             if (await r.ReadAsync(ct))
                 adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3));
 
-        // Facture.Sauve (:776-788) : TVA arrondie au centime, TTC, TVA à 0 quand le TTC est nul.
-        var tva = decimal.Round(articles.Sum(a => a.PrixUht * (a.Taux / 100m) * a.Quantite), 2, MidpointRounding.AwayFromZero);
+        // Facture.Sauve (:776-788) : TVA arrondie au centime, TTC, TVA à 0 quand le TTC est nul. L'arrondi est celui de Math.Round(x, 2)
+        // (Facture.cs:786), AU PAIR : 20,125 donne 20,12. fix-ok: mesuré le 29/11/2026 au banc du parcours (Sondes/Factures.cs, formalité
+        // 1,25 HT à 10 %) : l'arrondi « au-dessus » (AwayFromZero) écrivait TVA 20,13 / TTC 171,38 au lieu de 20,12 / 171,37.
+        var tva = decimal.Round(articles.Sum(a => a.PrixUht * (a.Taux / 100m) * a.Quantite), 2, MidpointRounding.ToEven);
         var ttc = tva + articles.Sum(a => a.PrixUht * a.Quantite + a.Bodacc + a.Inpi + a.Autre);
         if (ttc == 0) tva = 0;
 

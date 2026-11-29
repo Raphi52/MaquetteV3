@@ -35,8 +35,15 @@
 // (EcranFicheClient.Clients) et la fiche du pont (Pont/EcranFicheClientBase.cs ; Serveur/Socle/EcransMain/LectureClients.cs, FicheAsync :
 // identification, parametrage, informations, contacts CLIENT_CONTACT et les six derniers soldes CLIENT_SOLDE de PROC_FCLIENT). En base,
 // le compte montre les SOLDES de RIG v2 (date et solde) : Debit et Credit, ajouts de la maquette, y restent a zero ; aucun contact
-// n'est « principal » (RIG v2 n'a pas ce champ). L'ecran n'ecrit rien. Sans serveur, les fiches d'exemple, marquees.
+// n'est « principal » (RIG v2 n'a pas ce champ). Sans serveur, les fiches d'exemple, marquees.
 // check: branchement neuf (lot 14), pas un correctif -- remplacements cibles, prouves par EcranFicheClient.test.tsx (vitest).
+//
+// LE GESTE (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 29/11/2026) : en base, la raison sociale, le
+// courriel, les telephones et les notes se modifient, puis « Valider la fiche » (PROC_FCLIENT de RIG v2) envoie les champs CHANGES au
+// pont (Pont/EcranFicheClientBase.cs, Enregistrer ; Serveur/Socle/EcransMain/EcritureClients.cs, regles citees) ; un refus de RIG v2
+// s'affiche, rien n'est ecrit ; fait, la fiche et la liste sont relues. Rien de change : le bouton est eteint (RIG v2 ne sauve rien,
+// PROC_FCLIENT.cs:61-75). fix-ok: cause constatee par le chef a la reception du lot 12 (29/11/2026) : aucun appel a
+// « EcranFicheClient.Enregistrer » dans cet ecran, la fiche ne se modifiait que par le banc.
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -47,6 +54,10 @@ import { euros } from '../format'
 import {
   CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, VuesListe, montant, normaliser,
 } from '../composants/ListeModerne'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+
+/** Les champs de la fiche modifiables en base, nommés comme la saisie du pont (ClientSaisi, Pont/EcranFicheClientBase.cs). */
+type ChampModifiable = 'nom' | 'mail' | 'telPrincipal' | 'telPortable' | 'notes'
 
 interface FicheCli {
   abrege: string
@@ -136,25 +147,38 @@ export function EcranFicheClient() {
 
   // La liste du choix : celle de l'ecran Clients (EcranFicheClient.Clients, la meme lecture) ; en base, le premier client est choisi au depart.
   const [liste, setListe] = useState<VueClients | null>(null)
+  // « Valider la fiche » : les champs saisis (absents = ceux de la base), le compte rendu, et la relecture qu'il déclenche.
+  const [saisie, setSaisie] = useState<Partial<Record<ChampModifiable, string>>>({})
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
   useEffect(() => {
     let perime = false
     void appeler<VueClients>('EcranFicheClient.Clients').then((v) => {
       if (perime) return
       setListe(v)
-      if (v.mode === 'serveur' && v.clients[0]) setAbrege(String(v.clients[0].id))
+      // Le premier client au départ ; relue après un geste, la liste garde le client choisi.
+      const premier = v.clients[0]
+      if (v.mode === 'serveur' && premier) setAbrege((avant) => (v.clients.some((c) => String(c.id) === avant) ? avant : String(premier.id)))
     })
     return () => { perime = true }
-  }, [])
+  }, [relecture])
   const enBase = liste?.mode === 'serveur'
   // La fiche du client choisi, lue en base (EcranFicheClient.Fiche).
   const [lue, setLue] = useState<VueFicheClient | null>(null)
   useEffect(() => {
     if (!enBase) return
     let perime = false
-    setLue(null)
-    void appeler<VueFicheClient>('EcranFicheClient.Fiche', Number(abrege)).then((v) => { if (!perime) setLue(v) })
+    void appeler<VueFicheClient>('EcranFicheClient.Fiche', Number(abrege)).then((v) => {
+      if (perime) return
+      setLue(v)
+      setSaisie({})
+    })
     return () => { perime = true }
-  }, [enBase, abrege])
+  }, [enBase, abrege, relecture])
+  // Un autre client choisi : sa fiche n'est pas encore lue (relue après un geste, celle d'avant reste affichée jusqu'à la réponse),
+  // et le compte rendu du précédent ne vaut pas pour lui.
+  useEffect(() => { setLue(null); setSaisie({}); setAnnonce(null) }, [abrege])
   const choix = enBase ? liste.clients.map((c) => ({ valeur: String(c.id), libelle: `${c.abrege} — ${c.nom}` }))
     : liste?.mode === 'demo' ? Fiches.map((f) => ({ valeur: f.abrege, libelle: `${f.abrege} — ${f.nom}` })) : []
   const fiche = enBase ? lue?.fiche ?? undefined : liste?.mode === 'demo' ? Fiches.find((f) => f.abrege === abrege) : undefined
@@ -162,6 +186,29 @@ export function EcranFicheClient() {
   const contactsClient = enBase ? lue?.contacts ?? [] : Contacts.filter((c) => c.abrege === abrege)
   const provenance = enBase && lue !== null ? lue : liste
   const solde = mouvementsClient.at(-1)?.solde ?? 0
+
+  // En base, un champ modifiable montre la saisie, sinon la valeur lue ; seuls les champs CHANGÉS partent au pont.
+  const modifiable = enBase && lue?.mode === 'serveur'
+  const valeurDe = (champ: ChampModifiable) => saisie[champ] ?? fiche?.[champ] ?? ''
+  const changes = (Object.keys(saisie) as ChampModifiable[]).filter((c) => fiche !== undefined && saisie[c] !== fiche[c])
+  const saisir = (champ: ChampModifiable) => (e: { target: { value: string } }) => setSaisie((avant) => ({ ...avant, [champ]: e.target.value }))
+
+  /** « Valider la fiche » : les champs changés écrits par le serveur ; faite, la fiche et la liste sont relues ; refusée, le motif de
+   *  RIG v2 s'affiche et rien n'est écrit. */
+  async function validerFiche() {
+    if (!fiche || changes.length === 0) return
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranFicheClient.Enregistrer', Number(abrege),
+        Object.fromEntries(changes.map((c) => [c, saisie[c]])))
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   // Le filtre des cartes (debits ou credits) et « Aller a un mouvement… » (Ctrl K) : ils montrent, ils ne
   // changent ni le solde ni les totaux, qui restent ceux du compte.
@@ -215,7 +262,7 @@ export function EcranFicheClient() {
           <div className="rig-kicker">Entreprise</div>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Raison sociale</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.nom} readOnly />
+            <input className="rig-saisie-champ__saisie" value={valeurDe('nom')} readOnly={!modifiable} onChange={saisir('nom')} />
           </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">N de compte</span>
@@ -261,7 +308,7 @@ export function EcranFicheClient() {
           </div>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">E-mail du client</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.mail} readOnly />
+            <input className="rig-saisie-champ__saisie" value={valeurDe('mail')} readOnly={!modifiable} onChange={saisir('mail')} />
           </label>
         </div>
 
@@ -271,11 +318,11 @@ export function EcranFicheClient() {
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Principal</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.telPrincipal} readOnly />
+              <input className="rig-saisie-champ__saisie" value={valeurDe('telPrincipal')} readOnly={!modifiable} onChange={saisir('telPrincipal')} />
             </label>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Portable</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.telPortable} readOnly />
+              <input className="rig-saisie-champ__saisie" value={valeurDe('telPortable')} readOnly={!modifiable} onChange={saisir('telPortable')} />
             </label>
           </div>
         </div>
@@ -343,9 +390,20 @@ export function EcranFicheClient() {
           </div>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Notes client</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2} readOnly value={fiche.notes} />
+            <textarea className="rig-saisie-champ__saisie" rows={2} readOnly={!modifiable} value={valeurDe('notes')} onChange={saisir('notes')} />
           </label>
         </div>
+
+        {modifiable && (
+          <div className="rig-criteres__actions">
+            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || changes.length === 0}
+                    title={changes.length === 0 ? 'Rien n\'est modifié : RIG v2 ne sauve rien.' : undefined}
+                    onClick={() => { void validerFiche() }}>
+              Valider la fiche
+            </button>
+          </div>
+        )}
+        <Annonce texte={annonce} />
       </aside>
 
       <ListeModerne etiquette={ongletCompte ? 'Compte' : 'Contacts'}>

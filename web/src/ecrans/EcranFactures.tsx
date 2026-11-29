@@ -59,6 +59,7 @@ import {
 } from '../composants/ListeModerne'
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -263,6 +264,11 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   // La ligne depliee par son chevron, et le filtre pose par une carte.
   const [ouverte, setOuverte] = useState<string | null>(null)
   const [filtre, setFiltre] = useState<FiltreArticles | null>(null)
+  // « Valider la facture » (le geste de RIG v2, écrit par le serveur : Pont/EcranFactures.cs, Facturer) : son compte rendu, et la
+  // relecture de la demande qu'il déclenche (elle porte alors SA facture).
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
 
   useEffect(() => {
     let perime = false
@@ -293,7 +299,7 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
       if (d.client) setClient((avant) => avant || nomAffaire)
     }).catch(() => { /* pas de pont (page hors WebView2) : la demonstration reste, marquee « exemple » */ })
     return () => { perime = true }
-  }, [numeroAffaire, nomAffaire])
+  }, [numeroAffaire, nomAffaire, relecture])
 
   // Le client nomme par l'affaire : l'abrege de sa demande, la societe de l'affaire
   // (toutes les demandes du jeu de demonstration abregent la denomination de leur
@@ -327,6 +333,22 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
     setEncaisseTexte(texte)
     const valeur = Number.parseFloat(texte)
     if (Number.isFinite(valeur)) setEncaisse(valeur)
+  }
+
+  /** « Valider la facture » de la demande tarifée : numérotée et écrite par le serveur ; faite, la demande est relue (sa facture, ses
+   *  articles rattachés) ; refusée, le motif de RIG v2 s'affiche et rien n'est écrit. */
+  async function validerFacture() {
+    if (!demande?.numero) return
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranFactures.Facturer', demande.numero)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
   }
 
   // La demonstration : la facture de l'accueil, ou celle d'une affaire tiree du tarif d'exemple. La base : les articles lus, seuls.
@@ -467,6 +489,22 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
                        {retires.size > 0 && ` · ${retires.size} retire${retires.size > 1 ? 's' : ''}`}
                        {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste a encaisser '}<b>{montant(reste / 100)}</b></>} />
         <ProvenanceEcran mode={provenance} message={demande?.message} quoi="Lignes de facture" />
+
+        {/* fix-ok: ajout du geste, cause constatée par le chef à la réception du lot 12 (29/11/2026) : aucun appel à
+            « EcranFactures.Facturer » dans cet écran, la facture ne se validait que par le banc. Base seulement, une demande tarifée
+            sans facture : le serveur facture TOUS ses articles non facturés (CreateFactureFromTarification, Facture.cs:154-158),
+            d'où le bouton éteint tant qu'un article est retiré du total. Sous la tête de liste et non dans le panneau de gauche,
+            replié au départ (ListeModerne.tsx). */}
+        {enBase && demande?.numero && !demande.facture && !sansArticle && !tarifer && (
+          <div className="rig-criteres__actions" style={{ padding: '0 var(--rig-esp-3)' }}>
+            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || retires.size > 0}
+                    title={retires.size > 0 ? 'Tous les articles tarifés de la demande sont facturés : remettez les articles retirés.' : undefined}
+                    onClick={() => { void validerFacture() }}>
+              Valider la facture
+            </button>
+          </div>
+        )}
+        <Annonce texte={annonce} />
 
         {!sansArticle && (
           <CartesChiffrees cartes={[

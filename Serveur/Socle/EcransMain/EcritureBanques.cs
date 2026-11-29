@@ -131,10 +131,16 @@ public static class EcritureBanques
         }
         else
         {
+            // OPE_BANQIDENTITE.DoVerifier (:68-74) sauve la banque et clôt sa demande « Modification banque » SANS tester qu'un champ a
+            // changé : une fiche revalidée telle quelle est enregistrée (seules les colonnes changées sont réécrites, aucune ici).
+            // fix-ok: mesuré le 29/11/2026 au banc du parcours (Sondes/Banques.cs, revalidation sans changement) : la V3 refusait
+            // « Aucune modification : rien n'est enregistré. », un refus que RIG v2 n'a pas.
             var changees = colonnes.Where(c => !Equals(Normal(avant.GetValueOrDefault(c)), Normal(ecrites[c]))).ToArray();
-            if (changees.Length == 0) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
-            var parametres = changees.Select(c => new SqlParameter("@" + c, ecrites[c] ?? DBNull.Value)).Append(new SqlParameter("@id", id.Value)).ToArray();
-            await geste.EcrireAsync($"UPDATE v2.BANQUE SET {string.Join(", ", changees.Select(c => $"{c} = @{c}"))} WHERE BANQU_ID_BANQU = @id", ct, parametres);
+            if (changees.Length > 0)
+            {
+                var parametres = changees.Select(c => new SqlParameter("@" + c, ecrites[c] ?? DBNull.Value)).Append(new SqlParameter("@id", id.Value)).ToArray();
+                await geste.EcrireAsync($"UPDATE v2.BANQUE SET {string.Join(", ", changees.Select(c => $"{c} = @{c}"))} WHERE BANQU_ID_BANQU = @id", ct, parametres);
+            }
             verbe = "a modifie";
         }
 

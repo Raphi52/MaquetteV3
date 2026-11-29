@@ -23,8 +23,16 @@
 // BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026) : les clients viennent du pont
 // (Pont/EcranClientsBase.cs) -- les clients en compte de la base du greffe, groupe, statut et type de RIG v2
 // (Serveur/Socle/EcransMain/LectureClients.cs, OPE_CRITERES et DgvRow.GetTypeClient cites) ; les criteres et les vues les filtrent
-// ici, comme ceux de RIG v2. L'ecran n'ecrit rien. Sans serveur, les clients d'exemple ci-dessous, marques ; en panne, le motif.
+// ici, comme ceux de RIG v2. Sans serveur, les clients d'exemple ci-dessous, marques ; en panne, le motif.
 // check: branchement neuf (lot 14), pas un correctif -- remplacements cibles, prouves par EcranClients.test.tsx (vitest).
+//
+// LE GESTE (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 29/11/2026) : en base, « Nouveau client »
+// (FORM_GCLIENT.cs:24-28 de RIG v2 : la fiche client ouverte vide, puis « Valider ») ouvre la saisie des champs obligatoires de RIG v2
+// (abrege, nom, numero de compte, groupe, etat du compte : OPE_IDENTIFICATION) ; « Creer le client » l'envoie au pont
+// (Pont/EcranClientsBase.cs, Creer ; Serveur/Socle/EcransMain/EcritureClients.cs, regles citees). Un refus de RIG v2 s'affiche, rien
+// n'est ecrit ; fait, la liste est relue et le client cree y est cherche par son abrege.
+// fix-ok: cause constatee par le chef a la reception du lot 12 (29/11/2026) : aucun appel a « EcranClients.Creer » dans cet ecran,
+// un client ne se creait que par le banc.
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -33,6 +41,13 @@ import { contientSansCasse, estBlanc } from '../criteres'
 import {
   CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, useVuesDeSession, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+
+/** La saisie d'un nouveau client : les champs obligatoires de RIG v2 (OPE_IDENTIFICATION), l'etat du compte par son code. */
+interface NouveauClient { abrege: string; nom: string; compte: string; groupe: string; etatCompte: string }
+const NouveauVide: NouveauClient = { abrege: '', nom: '', compte: '', groupe: '', etatCompte: 'A' }
+/** Les etats du compte de RIG v2 et leur code (« A » par defaut, OPE_IDENTIFICATION.cs:89). */
+const EtatsCompte: readonly (readonly [string, string])[] = [['A', 'Actif'], ['B', 'Bloque'], ['S', 'En sommeil']]
 
 interface ClientRcs {
   id: number
@@ -124,12 +139,44 @@ export function EcranClients({ selectionner }: ProprietesEcranClients) {
 
   // La vue du pont : null tant qu'il n'a pas repondu (aucun client).
   const [vue, setVue] = useState<VueClients | null>(null)
+  // « Nouveau client » : la saisie ouverte (null : fermee), le compte rendu, et la relecture de la liste qu'il declenche.
+  const [nouveau, setNouveau] = useState<NouveauClient | null>(null)
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
   useEffect(() => {
     let perime = false
     void appeler<VueClients>('EcranClients.Clients').then((v) => { if (!perime) setVue(v) })
     return () => { perime = true }
-  }, [])
+  }, [relecture])
   const Clients = clientsDe(vue)
+
+  /** « Creer le client » : ecrit par le serveur ; fait, la liste est relue et le client cherche par son abrege ; refuse, le motif de
+   *  RIG v2 s'affiche, la saisie reste. */
+  async function creer() {
+    if (!nouveau) return
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranClients.Creer', nouveau)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) {
+        setMotCle(nouveau.abrege.trim())
+        setNouveau(null)
+        setRelecture((n) => n + 1)
+      }
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+  const champNouveau = (libelle: string, cle: Exclude<keyof NouveauClient, 'etatCompte'>) => (
+    <label className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">{libelle}</span>
+      <input className="rig-saisie-champ__saisie" value={nouveau?.[cle] ?? ''}
+             onChange={(e) => { const v = e.target.value; setNouveau((avant) => avant && { ...avant, [cle]: v }) }} />
+    </label>
+  )
 
   function poserCriteres(c: CriteresClients) {
     setMotCle(c.motCle)
@@ -212,6 +259,40 @@ export function EcranClients({ selectionner }: ProprietesEcranClients) {
         <VuesListe vues={vues.map((v) => ({ cle: v.cle, libelle: v.libelle, compte: filtrer(Clients, v.criteres).length }))} active={vueActive}
                    choisir={(cle) => { const v = vues.find((x) => x.cle === cle); if (v) poserCriteres(v.criteres) }}
                    enregistrer={enregistrerVue} />
+
+        {/* En base seulement : sans serveur, rien ne s'ecrirait. Sous la tete de liste, le panneau de gauche etant replie au depart. */}
+        {vue?.mode === 'serveur' && (
+          nouveau === null ? (
+            <div className="rig-criteres__actions" style={{ padding: '0 var(--rig-esp-3)' }}>
+              <button type="button" className="rig-bouton" onClick={() => { setNouveau(NouveauVide); setAnnonce(null) }}>Nouveau client</button>
+            </div>
+          ) : (
+            <form className="rig-criteres__bloc" style={{ padding: '0 var(--rig-esp-3)' }} aria-label="Nouveau client"
+                  onSubmit={(e) => { e.preventDefault(); void creer() }}>
+              <div className="rig-kicker">Nouveau client</div>
+              <div className="rig-criteres__paire">
+                {champNouveau('Abrege', 'abrege')}
+                {champNouveau('N de compte', 'compte')}
+              </div>
+              {champNouveau('Nom', 'nom')}
+              <div className="rig-criteres__paire">
+                {champNouveau('Groupe', 'groupe')}
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Etat du compte</span>
+                  <select className="rig-saisie-champ__saisie" value={nouveau.etatCompte}
+                          onChange={(e) => { const v = e.target.value; setNouveau((avant) => avant && { ...avant, etatCompte: v }) }}>
+                    {EtatsCompte.map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="rig-criteres__actions">
+                <button type="submit" className="rig-bouton rig-bouton--fort" disabled={envoi}>Creer le client</button>{' '}
+                <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => { setNouveau(null); setAnnonce(null) }}>Annuler</button>
+              </div>
+            </form>
+          )
+        )}
+        <Annonce texte={annonce} />
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">

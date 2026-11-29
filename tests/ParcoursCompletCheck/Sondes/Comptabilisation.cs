@@ -20,6 +20,10 @@ public sealed class SondeComptabilisation : ISondeEcran
 
     public string Code => "PROC_COMPTABILISATION";
 
+    /// <summary>La pause de la preuve en image (JeuComptable.PauseCaptureAsync) : les factures orphelines rattachées à leur demande (l'arbre
+    /// n'est plus bloqué), AVANT le geste -- la journée du 12/03/2015 est à comptabiliser depuis le bouton de l'écran.</summary>
+    public const string VariablePause = "RIGV3_SONDE_COMPTA_PAUSE";
+
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
         INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200301, '20150312', 'SONDE 12 COMPTABILISATION');
         INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_AFFRE, DMND_NUM_INDICATIF, DMND_NOM)
@@ -60,6 +64,7 @@ public sealed class SondeComptabilisation : ISondeEcran
                       GROUP BY f.FACTU_NUM_DEMANDE) AS x;
                 """);
         }
+        await JeuComptable.PauseCaptureAsync(c, VariablePause, $"journee={Journee}");
         var avant = await EcranComptabilisation.JourneesAsync(client, c.Greffe);
         if (avant.Mode != "serveur" || avant.Anomalie is { } anomalie)
             return new(false, false, $"l'arbre des journées ne se lit pas par le pont ({avant.Mode}{(avant.Anomalie is null ? "" : " — " + avant.Anomalie)} {avant.Message})");

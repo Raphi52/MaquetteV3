@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace ParcoursCompletCheck;
 
 /// <summary>
@@ -21,6 +23,22 @@ internal static class JeuComptable
 
     /// <summary>Le mode de paiement des encaissements des sondes (type CH, utilisable en saisie).</summary>
     internal const string Mode = "S12CH";
+
+    /// <summary>
+    /// PREUVE EN IMAGE (comme Sondes/Cloture.cs, lot 11) : avec la variable <paramref name="variable"/> = un chemin de fichier, la sonde y
+    /// écrit le greffe, la base du banc et <paramref name="quoi"/>, puis ATTEND que le fichier disparaisse (45 min au plus) : un serveur
+    /// lancé à part sur la base commune du banc (le fichier rigv3-parcours-*.txt du banc la nomme) sert alors ses données à l'application,
+    /// où le geste se joue depuis le bouton de l'écran. Sans la variable : rien ne change. Réception du lot 12 (29/11/2026) : « captures
+    /// d'un geste joué depuis le bouton puis relu, par écran ».
+    /// </summary>
+    internal static async Task PauseCaptureAsync(ContexteSonde c, string variable, string quoi)
+    {
+        if (Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } fichier) return;
+        await File.WriteAllTextAsync(fichier, $"greffe={c.Greffe}\nbase={await c.Valeur("SELECT DB_NAME()")}\n{quoi}\n");
+        Console.WriteLine($"Sonde en pause pour une preuve à l'écran ({quoi}) : supprimer {fichier} pour reprendre.");
+        var fin = DateTime.Now.AddMinutes(45);
+        while (File.Exists(fichier) && DateTime.Now < fin) await Task.Delay(1000);
+    }
 
     internal const string Structure = $"""
         IF NOT EXISTS (SELECT 1 FROM soc.Compte WHERE CompteWindows = '{Agent}')

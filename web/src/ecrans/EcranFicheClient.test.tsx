@@ -105,4 +105,63 @@ describe('EcranFicheClient', () => {
     await vi.waitFor(() => expect((screen.getByLabelText('Etat du compte') as HTMLInputElement).value).toBe('Bloque'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 8)
   })
+
+  // Réception du lot 12 (29/11/2026) : aucun bouton n'appelait EcranFicheClient.Enregistrer, la fiche ne se modifiait que par le banc.
+  // En base, la raison sociale et le courriel se saisissent ; « Valider la fiche » n'envoie que les champs CHANGÉS ; refus affiché, la
+  // saisie reste, rien de relu ; fait, la fiche est relue. Entrée qui ferait échouer ce test si le bouton était faux : le client 7 et
+  // la saisie { nom: 'cla renommee', mail: 'cla@exemple.fr' } (sans les champs non touchés) envoyés au pont, et la valeur de la base
+  // (« CLA RENOMMEE », mise en majuscules par le faux serveur) affichée après le succès seulement -- seule une relecture la montre.
+  it('en base, « Valider la fiche » : champs changés écrits par le pont, refus affiché, relu après succès', async () => {
+    const liste: VueClients = { mode: 'serveur', message: null, total: 1, clients: [
+      { id: 7, compte: 'C7', abrege: 'CLA', nom: 'CLA SARL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' }] }
+    let nom = 'CLA SARL'
+    let mail = ''
+    let refuser = true
+    const fiche = (): VueFicheClient => ({ mode: 'serveur', message: null, mouvements: [], contacts: [],
+      fiche: { abrege: 'CLA', nom, compte: 'C7', siren: '', adresse: '', type: 'En compte', etatCompte: 'Actif', groupe: 'Avocats', naissance: '',
+        numPc: '', mail, telPrincipal: '', telPortable: '', modePaiement: 'CH', provision: 0, releveFacture: true, factuPremiere: '',
+        factuDerniere: '', encaissPremier: '', encaissDernier: '', nbFactures: 0, nbEncaissements: 0, derniereModif: '',
+        synchroInfogreffe: 'Non transmis', notes: '' } })
+    const pont = installerFauxPont({
+      'EcranFicheClient.Clients': () => liste,
+      'EcranFicheClient.Fiche': fiche,
+      'EcranFicheClient.Enregistrer': (_id: unknown, saisie: unknown) => {
+        if (refuser) return { fait: false, message: 'L\'abrégé d\'un client transmis à Infogreffe ne se modifie pas.' }
+        // Le « serveur » écrit le nom en majuscules : relu, l'écran montre la valeur de la base, pas la saisie.
+        ;({ nom, mail } = saisie as { nom: string; mail: string })
+        nom = nom.toUpperCase()
+        return { fait: true, message: 'Client CLA modifié (demande n°D2633300071).', ids: ['7'] }
+      },
+    })
+    render(<EcranFicheClient />)
+    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA SARL'))
+    const valider = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Valider la fiche' })
+    expect(valider().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Raison sociale'), { target: { value: 'cla renommee' } })
+    fireEvent.change(screen.getByLabelText('E-mail du client'), { target: { value: 'cla@exemple.fr' } })
+    expect(valider().disabled).toBe(false)
+    fireEvent.click(valider())
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus L\'abrégé d\'un client transmis à Infogreffe ne se modifie pas.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Enregistrer', 7, { nom: 'cla renommee', mail: 'cla@exemple.fr' })
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(1)
+    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('cla renommee')
+
+    refuser = false
+    fireEvent.click(valider())
+    expect((await screen.findByRole('status')).textContent).toBe('Client CLA modifié (demande n°D2633300071).')
+    // La valeur de la BASE (en majuscules) ne peut venir que de la relecture : la saisie est en minuscules.
+    // fix-ok: mesuré le 29/11/2026 (tests.ps1 Vitest, 1 rouge à la ligne « valider().disabled ») -- l'attente portait sur des valeurs
+    // que la SAISIE affichait déjà : elle passait avant le retour de la relecture, le bouton encore actif. Le test attend la valeur relue.
+    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA RENOMMEE'))
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(2)
+    expect((screen.getByLabelText('E-mail du client') as HTMLInputElement).value).toBe('cla@exemple.fr')
+    expect(valider().disabled).toBe(true)
+  })
+
+  // Sans serveur (démonstration), la fiche reste en lecture et aucun bouton ne s'offre : rien ne s'écrirait (jumeau du précédent).
+  it('en démonstration, la fiche reste en lecture, sans « Valider la fiche »', async () => {
+    await ouvrir()
+    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).readOnly).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Valider la fiche' })).toBeNull()
+  })
 })

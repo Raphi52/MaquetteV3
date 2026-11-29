@@ -25,7 +25,13 @@
 // regles de RIG v2 citees), ou, sans serveur, la demonstration, marquee « exemple ». Comme RIG v2 : de la plus
 // ancienne journee a la plus recente ; une facture sans demande bloque l'arbre (le message d'anomalie de RIG v2,
 // aucune journee) ; le libelle du parametre EXPRESSO_FIGERFACTAUTO ne s'affiche que si le greffe l'a a « 0 ».
-// Les quatre traitements ne sont pas branches : leurs boutons ne font rien.
+//
+// LE GESTE (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 29/11/2026) : « Comptabiliser les factures » de la
+// journee choisie s'ecrit par le serveur (Pont/EcranComptabilisationBase.cs, Comptabiliser ; EcritureComptabilisation.cs, regles de RIG v2
+// citees) ; un refus de RIG v2 s'affiche, rien n'est ecrit ; fait, les journees sont relues. Les trois autres traitements (encaissements,
+// remise en banque, lettrage) ne sont pas repris par la V3 : leurs boutons sont eteints et le disent au survol.
+// fix-ok: cause constatee par le chef a la reception du lot 12 (29/11/2026) : « Comptabiliser les factures » sans onClick (:209), le
+// geste du pont n'etait joue que par le banc.
 
 import { useEffect, useState } from 'react'
 import { dateCourte } from '../criteres'
@@ -35,6 +41,10 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import {
   CartesChiffrees, EnteteListe, ListeModerne, MontantBarre, Pastille, PiedListe, PointEtat, montant, type Teinte,
 } from '../composants/ListeModerne'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+
+/** Le survol d'un traitement de RIG v2 que la V3 ne reprend pas encore. */
+const NonRepris = 'Non repris par la V3 : ce traitement se fait encore dans RIG v2.'
 
 // v2 : Classes/EncaissementRemis.cs
 export interface Remis {
@@ -95,16 +105,21 @@ export function EcranComptabilisation() {
   const [selection, setSelection] = useState<string | null>(null)
   // Le filtre pose par une carte : un mode de paiement, ou les encaissements non remis.
   const [filtre, setFiltre] = useState<string | null>(null)
+  // « Comptabiliser les factures » : son compte rendu, et la relecture des journees qu'il declenche.
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
 
   useEffect(() => {
     let perime = false
     void appeler<VueComptabilisation>('EcranComptabilisation.Journees').then((v) => {
       if (perime) return
       setVue(v)
-      setSelection(v.journees[0]?.date ?? null)
+      // Relue apres un geste : la journee choisie reste choisie si elle est encore a comptabiliser.
+      setSelection((avant) => (avant !== null && v.journees.some((j) => j.date === avant) ? avant : v.journees[0]?.date ?? null))
     })
     return () => { perime = true }
-  }, [])
+  }, [relecture])
 
   const journees = vue?.journees ?? []
   const jour = journees.find((j) => j.date === selection) ?? null
@@ -112,6 +127,21 @@ export function EcranComptabilisation() {
   function choisirJournee(j: Journee) {
     setSelection(j.date)
     setFiltre(null)
+  }
+
+  /** « Comptabiliser les factures » de la journee : figees par le serveur ; faites, les journees sont relues ; refusees, le motif de
+   *  RIG v2 s'affiche et rien n'est ecrit. */
+  async function comptabiliserFactures(j: Journee) {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranComptabilisation.Comptabiliser', [j.date])
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
   }
 
   return (
@@ -145,11 +175,16 @@ export function EcranComptabilisation() {
         )}
       </aside>
 
-      {jour ? <JourneeChoisie jour={jour} filtre={filtre} setFiltre={setFiltre} /> : (
+      {jour ? (
+        <JourneeChoisie jour={jour} filtre={filtre} setFiltre={setFiltre} envoi={envoi} annonce={annonce}
+                        comptabiliser={() => { void comptabiliserFactures(jour) }} />
+      ) : (
         <ListeModerne etiquette="Journees a comptabiliser">
           {/* La tete porte le bouton « Criteres » : sans elle, le panneau de gauche, replie au depart (ListeModerne), ne se
               rouvrirait plus (mesure le 27/11/2026 sur la copie de dev : anomalie seule, panneau invisible). */}
           <EnteteListe titre="Journees a comptabiliser" synthese={<>{vue?.total ?? 0}{' jour(s) a comptabiliser'}</>} />
+          {/* La derniere journee comptabilisee : le compte rendu reste lisible sous la liste vide. */}
+          <Annonce texte={annonce} />
           {vue?.anomalie ? (
             // RIG v2 : DialogBox.Show(« ANOMALIE : ... »), puis l'arbre vide (OPE_COMPTABILISATION.cs:186-193).
             <p className="rig-eg-note" role="alert" style={{ whiteSpace: 'pre-line' }}>
@@ -164,10 +199,13 @@ export function EcranComptabilisation() {
   )
 }
 
-function JourneeChoisie({ jour, filtre, setFiltre }: {
+function JourneeChoisie({ jour, filtre, setFiltre, envoi, annonce, comptabiliser }: {
   jour: Journee
   filtre: string | null
   setFiltre: (f: string | null) => void
+  envoi: boolean
+  annonce: CompteRendu
+  comptabiliser: () => void
 }) {
   // Les chiffres de la tete, des cartes et du pied, en centimes : sur les remis de la journee.
   const remis = jour.remis
@@ -206,11 +244,15 @@ function JourneeChoisie({ jour, filtre, setFiltre }: {
       ]} />
 
       <div className="rig-criteres__actions">
-        <button className="rig-bouton">Comptabiliser les factures</button>{' '}
-        <button className="rig-bouton">Comptabiliser les encaissements</button>{' '}
-        <button className="rig-bouton rig-bouton--plat">Remettre en banque</button>{' '}
-        <button className="rig-bouton rig-bouton--plat">Lettrage des PV et REG</button>
+        {/* Une journee sans facture n'a rien a figer (« Aucune facture a comptabiliser », EcritureComptabilisation.cs). */}
+        <button type="button" className="rig-bouton" disabled={envoi || jour.nbFactures === 0} onClick={comptabiliser}>
+          Comptabiliser les factures
+        </button>{' '}
+        <button type="button" className="rig-bouton" disabled title={NonRepris}>Comptabiliser les encaissements</button>{' '}
+        <button type="button" className="rig-bouton rig-bouton--plat" disabled title={NonRepris}>Remettre en banque</button>{' '}
+        <button type="button" className="rig-bouton rig-bouton--plat" disabled title={NonRepris}>Lettrage des PV et REG</button>
       </div>
+      <Annonce texte={annonce} />
 
       <div className="rig-table-cadre">
         <table className="rig-table rig-lm-table">

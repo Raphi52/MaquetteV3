@@ -8,7 +8,12 @@ namespace RigV3Desktop.Pont;
 /// localité »), le compteur des lettres chèques en texte, les modes de paiement par leur code (Banque.GetListeModePaiementBanque).
 /// </summary>
 public sealed record BanqueVue(string Code, string Designation, string Compte, string Journal, string Adresse, string MaquetteCheque,
-    string[] Modes, string NumLettreCheque, bool ChequeFournisseur, bool ChequeNotification, bool ChequeTropPercu);
+    string[] Modes, string NumLettreCheque, bool ChequeFournisseur, bool ChequeNotification, bool ChequeTropPercu,
+    int Id = 0, string LigneAdresse = "", string SuiteAdresse = "", string CodePostal = "", string Localite = "")
+{
+    // L'id (BANQU_ID_BANQU) et l'adresse en ses quatre champs : ce que « Valider » de l'écran renvoie pour MODIFIER la banque choisie
+    // (Enregistrer), lot 12 du plan du parcours complet, 29/11/2026 (réception : le geste ne se jouait que par le banc).
+}
 
 /// <summary>Le détail saisi d'une banque (« Valider » de RIG v2) : identité, adresse, compte, lettres chèques.</summary>
 public sealed record BanqueSaisie(string Code, string Designation, string LigneAdresse, string SuiteAdresse, string CodePostal, string Localite,
@@ -80,5 +85,5 @@ public static class EcranBanques
     private static BanqueVue Vue(BanqueLue b) => new(b.Code, b.Nom, b.Compte, b.Journal,
         string.Join("\n", new[] { b.LigneAdresse, b.SuiteAdresse, $"{b.CodePostal} {b.Localite}".Trim() }.Where(l => l.Length > 0)),
         b.ModeleLettreCheque, b.Modes, b.CompteurLettreCheque?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
-        b.PourFournisseur, b.PourNotification, b.PourTropPercu);
+        b.PourFournisseur, b.PourNotification, b.PourTropPercu, b.Id, b.LigneAdresse, b.SuiteAdresse, b.CodePostal, b.Localite);
 }

@@ -400,6 +400,58 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     sansRienDeLaDemo(container)
   })
 
+  // Réception du lot 12 (29/11/2026) : la facture ne se validait que par le banc, aucun bouton n'appelait EcranFactures.Facturer.
+  // Le refus de RIG v2 s'affiche (badge « Refus ») et rien n'est relu ; fait, la demande est relue et porte SA facture. Entrée qui
+  // ferait échouer ce test si le bouton était faux : le numéro de demande D12FAC001 attendu par Facturer, et une SECONDE lecture de
+  // DemandeDe après le succès seulement.
+  it('branche : « Valider la facture » écrit par le pont, refus affiché, relu après succès', async () => {
+    let facture = ''
+    let refuser = true
+    const pont = installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-29',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC001', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0, mode: 'serveur',
+                                          message: null, facture, articles: ArticlesLus }),
+      'EcranFactures.Facturer': () => {
+        if (refuser) return { fait: false, message: 'Le client L12FAC est un compte de procédure collective : rien n’est facturé.' }
+        facture = 'V3-26-000001'
+        return { fait: true, message: 'Facture n°V3-26-000001 de 181,94 € TTC enregistrée.', ids: ['V3-26-000001'] }
+      },
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    const bouton = await screen.findByRole('button', { name: 'Valider la facture' })
+    fireEvent.click(bouton)
+    const refus = await screen.findByRole('alert')
+    expect(refus.textContent).toBe('Refus Le client L12FAC est un compte de procédure collective : rien n’est facturé.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.Facturer', 'D12FAC001')
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranFactures.DemandeDe')).toHaveLength(1)
+
+    refuser = false
+    fireEvent.click(screen.getByRole('button', { name: 'Valider la facture' }))
+    expect((await screen.findByRole('status')).textContent).toBe('Facture n°V3-26-000001 de 181,94 € TTC enregistrée.')
+    expect(await screen.findByText('Articles de la facture V3-26-000001')).toBeTruthy()
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranFactures.DemandeDe')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
+    expect(compte(container)).toBe('3 articles · total TTC 181,94 € · reste a encaisser 181,94 €')
+  })
+
+  // Le serveur facture TOUS les articles tarifés de la demande : un article retiré du total éteint le bouton (jumeau accepté : rien
+  // de retiré, le bouton est actif). Sans serveur (démonstration), aucun bouton : rien ne s'écrirait.
+  it('« Valider la facture » éteint quand un article est retiré, absent en démonstration', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-29',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC001', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0, mode: 'serveur',
+                                          message: null, facture: '', articles: ArticlesLus }),
+    })
+    render(<EcranFactures dossier={AmiensBillards} />)
+    const bouton = await screen.findByRole<HTMLButtonElement>('button', { name: 'Valider la facture' })
+    expect(bouton.disabled).toBe(false)
+    fireEvent.click(screen.getByText('Second').closest('tr')!)
+    expect(bouton.disabled).toBe(true)
+    cleanup(); retirerFauxPont()
+    ouvrir()
+    expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
+  })
+
   // Le jumeau de la demonstration de 004182 (IMM01 du tarif d'exemple) : sur la base, un dossier sans demande n'a rien a facturer.
   it('branche, dossier sans demande dans la base : aucun article, pas le tarif d\'exemple', async () => {
     installerFauxPont({

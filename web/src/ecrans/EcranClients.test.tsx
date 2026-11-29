@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranClients, type VueClients } from './EcranClients'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { oublierVuesDeSession } from '../composants/ListeModerne'
@@ -143,6 +143,48 @@ describe('EcranClients', () => {
     expect(screen.queryByRole('note')).toBeNull()
     fireEvent.click(screen.getAllByRole('button', { name: /^Actifs/ })[0]!)
     expect(abreges(container)).toEqual(['CLA'])
+  })
+
+  // Réception du lot 12 (29/11/2026) : aucun bouton n'appelait EcranClients.Creer, un client ne se créait que par le banc.
+  // « Nouveau client » ouvre la saisie des champs obligatoires de RIG v2 ; refus affiché, la saisie reste, rien de relu ; fait, la liste
+  // est relue et le client créé y est cherché par son abrégé. Entrée qui ferait échouer ce test si le bouton était faux : la saisie
+  // { abrege: 'CLN', nom: 'CLN SAS', compte: '41100099', groupe: 'CL', etatCompte: 'A' } envoyée au pont, et une SECONDE lecture
+  // de la liste après le succès seulement.
+  it('en base, « Nouveau client » : créé par le pont, refus affiché, liste relue après succès', async () => {
+    const client = (id: number, abrege: string) => ({ id, compte: 'C' + id, abrege, nom: abrege + ' SAS', groupe: 'Clients', statut: 'Actif', type: 'En compte' })
+    let clients = [client(7, 'CLA'), client(8, 'CLB')]
+    let refuser = true
+    const pont = installerFauxPont({
+      'EcranClients.Clients': () => ({ mode: 'serveur', message: null, total: clients.length, clients }),
+      'EcranClients.Creer': () => {
+        if (refuser) return { fait: false, message: 'Veuillez choisir un abrégé différent.' }
+        clients = [...clients, client(9, 'CLN')]
+        return { fait: true, message: 'Client CLN créé (demande n°D2633300070).', ids: ['9'] }
+      },
+    })
+    const { container } = render(<EcranClients selectionner={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouveau client' }))
+    const saisie = screen.getByRole('form', { name: 'Nouveau client' })
+    for (const [libelle, v] of [['Abrege', 'CLN'], ['Nom', 'CLN SAS'], ['N de compte', '41100099'], ['Groupe', 'CL']] as const)
+      fireEvent.change(within(saisie).getByLabelText(libelle), { target: { value: v } })
+    fireEvent.click(within(saisie).getByRole('button', { name: 'Creer le client' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus Veuillez choisir un abrégé différent.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranClients.Creer', { abrege: 'CLN', nom: 'CLN SAS', compte: '41100099', groupe: 'CL', etatCompte: 'A' })
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranClients.Clients')).toHaveLength(1)
+    expect(screen.getByRole('form', { name: 'Nouveau client' })).toBeTruthy()
+
+    refuser = false
+    fireEvent.click(within(saisie).getByRole('button', { name: 'Creer le client' }))
+    expect((await screen.findByRole('status')).textContent).toBe('Client CLN créé (demande n°D2633300070).')
+    await vi.waitFor(() => expect(abreges(container)).toEqual(['CLN']))
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranClients.Clients')).toHaveLength(2)
+    expect(screen.queryByRole('form')).toBeNull()
+  })
+
+  // Sans serveur (démonstration), aucun « Nouveau client » : rien ne s'écrirait (jumeau du test précédent).
+  it('en démonstration, pas de « Nouveau client »', async () => {
+    await ouvrir(vi.fn())
+    expect(screen.queryByRole('button', { name: 'Nouveau client' })).toBeNull()
   })
 
   // La liste lue est coupee (plafond du serveur) : l'ecran le dit au lieu de compter « 2 sur 2 ».

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranComptabilisation, type Journee, type VueComptabilisation } from './EcranComptabilisation'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
@@ -75,6 +75,54 @@ describe('EcranComptabilisation', () => {
     // Les boutons de .rig-criteres__actions gardent le blanc que Razor laissait entre eux.
     expect(container.querySelector('.rig-criteres__actions')!.textContent)
       .toBe('Comptabiliser les factures Comptabiliser les encaissements Remettre en banque Lettrage des PV et REG')
+  })
+
+  // Réception du lot 12 (29/11/2026) : « Comptabiliser les factures » n'avait pas d'onClick, le geste n'était joué que par le banc.
+  // Refus de RIG v2 affiché (badge « Refus »), rien de relu ; fait, les journées sont relues et la journée figée disparaît. Entrée qui
+  // ferait échouer ce test si le bouton était faux : la journée choisie '2026-09-08' (et non la première, '2026-09-09') envoyée au
+  // pont, et une SECONDE lecture des journées après le succès seulement.
+  it('« Comptabiliser les factures » de la journée choisie : refus affiché, relu après succès', async () => {
+    let restantes = journees
+    let refuser = true
+    const pont = installerFauxPont({
+      'EcranComptabilisation.Journees': () => vue({ journees: restantes, total: restantes.length }),
+      'EcranComptabilisation.Comptabiliser': (jours: unknown) => {
+        if (refuser) return { fait: false, message: 'Les factures du 08/09/2026 ne se comptabilisent pas : 6 affaire(s) sont en cours de traitement.' }
+        restantes = journees.filter((j) => !(jours as string[]).includes(j.date))
+        return { fait: true, message: '6 facture(s) comptabilisée(s) sur 1 journée(s).', ids: jours }
+      },
+    })
+    render(<EcranComptabilisation />)
+    fireEvent.click(await screen.findByRole('button', { name: '08/09/2026 — 6 facture(s), 6 encaissement(s)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Comptabiliser les factures' }))
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('Refus Les factures du 08/09/2026 ne se comptabilisent pas : 6 affaire(s) sont en cours de traitement.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranComptabilisation.Comptabiliser', ['2026-09-08'])
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranComptabilisation.Journees')).toHaveLength(1)
+
+    refuser = false
+    fireEvent.click(screen.getByRole('button', { name: 'Comptabiliser les factures' }))
+    expect((await screen.findByRole('status')).textContent).toBe('6 facture(s) comptabilisée(s) sur 1 journée(s).')
+    await waitFor(() => expect(screen.queryByRole('button', { name: '08/09/2026 — 6 facture(s), 6 encaissement(s)' })).toBeNull())
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranComptabilisation.Journees')).toHaveLength(2)
+    expect(screen.getByText('2 jour(s) a comptabiliser')).toBeTruthy()
+  })
+
+  // Les traitements que la V3 ne reprend pas sont éteints et le disent ; une journée sans facture éteint « Comptabiliser les
+  // factures » (jumeau accepté : la journée du 07/09, 3 factures, l'allume).
+  it('traitements non repris éteints ; une journée sans facture n\'a rien à comptabiliser', async () => {
+    brancher({ journees: [...journees, { date: '2026-09-06', nbFactures: 0, montantTotalTTC: 0, nbAffairesEnCours: 0, nbSansDemande: 0,
+      remis: [{ numeroRemis: 0, modePaiement: 'Cheque', typeMode: 'CH', nbEncaissement: 1, sommeEncaissement: 1000, dateEncaissement: '2026-09-06' }] }] })
+    render(<EcranComptabilisation />)
+    fireEvent.click(await screen.findByRole('button', { name: '07/09/2026 — 3 facture(s), 0 encaissement(s)' }))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Comptabiliser les factures' }).disabled).toBe(false)
+    for (const nom of ['Comptabiliser les encaissements', 'Remettre en banque', 'Lettrage des PV et REG']) {
+      const b = screen.getByRole<HTMLButtonElement>('button', { name: nom })
+      expect(b.disabled).toBe(true)
+      expect(b.title).toBe('Non repris par la V3 : ce traitement se fait encore dans RIG v2.')
+    }
+    fireEvent.click(screen.getByRole('button', { name: '06/09/2026 — 0 facture(s), 1 encaissement(s)' }))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Comptabiliser les factures' }).disabled).toBe(true)
   })
 
   it('les cartes filtrent les remis : un mode, ou les non remis ; une autre journee enleve le filtre', async () => {

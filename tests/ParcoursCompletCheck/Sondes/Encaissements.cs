@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO;
 using RigV3Desktop.Pont;
 
 namespace ParcoursCompletCheck;
@@ -29,16 +28,9 @@ public sealed class SondeEncaissements : ISondeEcran
     /// </summary>
     // fix-ok: pas un correctif -- la sonde est verte au banc (28/11/2026, parcours-complet.md : PROC_ENCAISS VERT) ; cet ajout est la pause
     // de la preuve en image, la fenetre ne pouvant pas encore saisir un encaissement sur des donnees de base (affaires de JeuDemo).
+    // fix-ok: 29/11/2026, pas un correctif -- la pause est mise en commun (JeuComptable.PauseCaptureAsync) avec Factures et
+    // Comptabilisation, qui en ont besoin pour les captures de reception ; System.IO ne sert plus ici.
     public const string VariablePause = "RIGV3_SONDE_ENCAISS_PAUSE";
-
-    private static async Task PauseCaptureAsync(ContexteSonde c, string encaissement)
-    {
-        if (Environment.GetEnvironmentVariable(VariablePause) is not { Length: > 0 } fichier) return;
-        await File.WriteAllTextAsync(fichier, $"greffe={c.Greffe}\nbase={await c.Valeur("SELECT DB_NAME()")}\nencaissement={encaissement}\n");
-        Console.WriteLine($"Sonde Encaissements en pause pour une preuve à l'écran (encaissement {encaissement}) : supprimer {fichier} pour reprendre.");
-        var fin = DateTime.Now.AddMinutes(45);
-        while (File.Exists(fichier) && DateTime.Now < fin) await Task.Delay(1000);
-    }
 
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
         INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200201, @aujourdhui, 'SONDE 12 ENCAISSEMENT');
@@ -75,7 +67,7 @@ public sealed class SondeEncaissements : ISondeEcran
         var preuve = $"encaissement n°{id} ; SELECT : montant {montant}, ventilé {ventile} sur l'affaire {v.IdAffaire}, mode {mode} ; relu par le pont sur {Dossier} : " +
                      $"{relu.Ventilations.Length} ventilation(s), reste dû {(relu.Montant / 100m).ToString("0.00", CultureInfo.InvariantCulture)} (avant : 240.00) ; " +
                      $"jumeau à 90,00 ventilés refusé « {jumeau.Message} »";
-        await PauseCaptureAsync(c, id);
+        await JeuComptable.PauseCaptureAsync(c, VariablePause, $"encaissement={id}");
         return relu is { Mode: "serveur", Montant: 14000, Ventilations: [{ Montant: 14000 }] } && montant == "100.00" && ventile == "100.00"
                && mode == JeuComptable.Mode && !jumeau.Fait && jumeau.Message.Contains("somme des ventilations", StringComparison.Ordinal)
             ? new(true, true, $"Valider l'encaissement fait (« {r.Message} ») : {preuve}")
