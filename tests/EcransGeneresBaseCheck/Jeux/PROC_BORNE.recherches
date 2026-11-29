@@ -1,0 +1,24 @@
+# « Bornes d'accueil » : la case « erreurs » de la V2 (OPE_BORNE_LOG.cs:26-29), dans la base -- les essais dont une valeur contient
+# « erreur » ou « impossible ». Ecartes : 400003, 400001, 300001 (aucune valeur d'erreur ; leurs jumeaux, la recherche sans la case, bloc 3).
+critere: Erreurs seulement = oui
+lignes:
+Essai 400002 · FactService.getRechercheEntreprise | le {J-1} 20:00 · codeGreffe 9201 · siren 552100554 · erreur Erreur : dossier introuvable | Recherches | AFaire | []
+Essai 300003 · Paiement | le {J-1} 22:00 · Montant 3.10 · Retour Paiement impossible : carte refusee | Autres appels | AFaire | []
+Essai 300002 · GetKbis | le {J-2} 22:00 · Siren 542065479 · Retour Erreur : societe introuvable | Autres appels | AFaire | []
+---
+# Le texte « kbis », sur la fonction et les parametres des essais lus : PrixKbis, et les deux GetKbis (« Kbis delivre » aussi).
+texte: kbis
+lignes:
+Essai 400001 · FactService.PrixKbis | le {J-1} 19:00 · codeGreffe 9201 · PrixKbis 3.94 · réponse Ok | Calcul de prix | Validee | []
+Essai 300002 · GetKbis | le {J-2} 22:00 · Siren 542065479 · Retour Erreur : societe introuvable | Autres appels | AFaire | []
+Essai 300001 · GetKbis | le {J-3} 22:00 · Siren 552100554 · Retour Kbis delivre | Autres appels | Validee | []
+---
+# Jumeau : la case non cochee (« non ») garde tous les essais.
+critere: Erreurs seulement = non
+lignes:
+Essai 400003 · FactService.NouvelleDemandeBorne | le {J-1} 21:00 · codeGreffe 9201 · réponse Ok | Commandes | Validee | []
+Essai 400002 · FactService.getRechercheEntreprise | le {J-1} 20:00 · codeGreffe 9201 · siren 552100554 · erreur Erreur : dossier introuvable | Recherches | AFaire | []
+Essai 400001 · FactService.PrixKbis | le {J-1} 19:00 · codeGreffe 9201 · PrixKbis 3.94 · réponse Ok | Calcul de prix | Validee | []
+Essai 300003 · Paiement | le {J-1} 22:00 · Montant 3.10 · Retour Paiement impossible : carte refusee | Autres appels | AFaire | []
+Essai 300002 · GetKbis | le {J-2} 22:00 · Siren 542065479 · Retour Erreur : societe introuvable | Autres appels | AFaire | []
+Essai 300001 · GetKbis | le {J-3} 22:00 · Siren 552100554 · Retour Kbis delivre | Autres appels | Validee | []

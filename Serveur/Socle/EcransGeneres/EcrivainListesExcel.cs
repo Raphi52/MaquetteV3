@@ -198,7 +198,7 @@ internal sealed class EcrivainListesExcel : IEcrivainEcran
     }
 
     /// <summary>Les tables et vues du schema v2 de la base du greffe : celles de RIG v2 qu'elle a reprises.</summary>
-    private static async Task<HashSet<string>> TablesV2Async(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<HashSet<string>> TablesV2Async(GesteEnCours geste, CancellationToken ct)
     {
         var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var r = await geste.LireAsync("SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID(N'v2') AND o.type IN ('U', 'V')", ct);

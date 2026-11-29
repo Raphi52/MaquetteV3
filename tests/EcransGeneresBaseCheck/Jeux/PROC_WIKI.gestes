@@ -1,0 +1,77 @@
+# Gestes de « Aide du greffe » (EcrivainAideGreffe.cs), lot 4 du plan « Copie de dev de RIG v3 enrichie », sur Communs\PROC_WIKI.sql et
+# PROC_WIKI.sql : le menu d'un article dans RIG v2 (SectionSearchResults.cs:375-420), « Archiver » (WikiArticle.ArchiverWikiArticle,
+# WikiArticle.cs:422-430), « Remettre en vigueur » (:431-439) et « Supprimer » (Wiki.SupprimerArticle, Wiki.cs:195-228), reserves a un
+# utilisateur d'Amitel (Wiki.cs:344-371). Les gestes sont joues dans l'ordre : chaque « lignes: » porte ceux d'avant.
+#
+# Refus 1 : l'agent du banc n'est pas d'Amitel -- RIG v2 grise le menu. Jumeau accepte : le bloc 4 (meme geste, agent d'Amitel).
+geste: Agir Archiver
+ids: 300001
+resultat: refuse
+message: « Archiver » est réservé à un agent d'Amitel : RIG v2 grise ce menu pour les autres.
+---
+# Refus 2 : 300003 est deja archive -- la V2 n'offre « Archiver » qu'a un article en vigueur (:387). Jumeau accepte : le bloc 4 (300001).
+geste: Agir Archiver
+ids: 300003
+agent: banc.amitel.l4
+resultat: refuse
+message: L'article est déjà archivé : RIG v2 n'offre que « Remettre en vigueur » ou « Supprimer ».
+---
+# Refus 3 : 400001 est archive mais verrouille par l'utilisateur 21 (Wiki.cs:199-201 ; son nom, table UTILISATEUR de la base WIKI, n'est
+# pas repris). Jumeau accepte : le bloc 6 (400002, archive, non verrouille).
+geste: Agir Supprimer
+ids: 400001
+agent: banc.amitel.l4
+resultat: refuse
+message: Impossible car l'article est verrouillé par l'utilisateur n° 21.
+---
+# FAIT : archiver 300001 -- WART_DATE_ARCHIVAGE pose (au jour du geste), rien d'autre ; l'article passe aux archives.
+geste: Agir Archiver
+ids: 300001
+agent: banc.amitel.l4
+resultat: fait
+message: Article « Sauvegarde du poste » archivé.
+controle: SELECT CONCAT(CASE WHEN WART_DATE_ARCHIVAGE IS NULL THEN 'en vigueur' ELSE 'archive' END, '|', CASE WHEN WART_DATE_MODIFICATION IS NULL THEN 'non modifie' ELSE 'modifie' END) FROM commun.WIKI_ARTICLE WHERE WART_ID_ARTICLE = 300001 => archive|non modifie
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Aide du greffe' AND Famille = 'reglage' AND Verbe = 'a modifie' AND IdObjet = '300001' AND Objet = N'l''article d''aide « Sauvegarde du poste »' => 1
+lignes:
+Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Archive a supprimer (banc lot 4) | Utilisateurs · catégories Impression · publié le {J-30} · archivé le {J-5} | Utilisateurs | AFaire | []
+Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
+Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
+---
+# Refus 4 : 300002 est en vigueur -- la V2 n'offre « Remettre en vigueur » qu'a une archive (:388). Jumeau accepte : le bloc 7 (300003).
+geste: Agir Remettre en vigueur
+ids: 300002
+agent: banc.amitel.l4
+resultat: refuse
+message: L'article est en vigueur : RIG v2 n'offre « Remettre en vigueur » et « Supprimer » qu'à un article archivé.
+---
+# FAIT : supprimer 400002 -- sa categorie, son fichier, puis l'article, dans la transaction du geste (Wiki.cs:207-218).
+geste: Agir Supprimer
+ids: 400002
+agent: banc.amitel.l4
+resultat: fait
+message: Article « Archive a supprimer (banc lot 4) » supprimé.
+controle: SELECT CONCAT((SELECT COUNT(*) FROM commun.WIKI_ARTICLE WHERE WART_ID_ARTICLE = 400002), '|', (SELECT COUNT(*) FROM commun.WIKI_ARTICLE_CATEGORIE WHERE WARTC_ID_ARTICLE = 400002), '|', (SELECT COUNT(*) FROM commun.WIKI_ARTICLE_FILE WHERE WARTF_ID_ARTICLE = 400002)) => 0|0|0
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Aide du greffe' AND Famille = 'reglage' AND Verbe = 'a supprime' AND IdObjet = '400002' => 1
+lignes:
+Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
+Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
+---
+# FAIT : remettre en vigueur 300003 -- WART_DATE_ARCHIVAGE a NULL ; l'article revient aux articles en vigueur.
+geste: Agir Remettre en vigueur
+ids: 300003
+agent: banc.amitel.l4
+resultat: fait
+message: Article « Notes de version 2019 » remis en vigueur.
+controle: SELECT COUNT(*) FROM commun.WIKI_ARTICLE WHERE WART_ID_ARTICLE = 300003 AND WART_DATE_ARCHIVAGE IS NULL => 1
+lignes:
+Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} | Développement | Validee | []
+Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []

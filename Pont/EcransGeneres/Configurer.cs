@@ -35,6 +35,12 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // script .sql pose sur le poste) : forme Consultation, LecteurParametrageListesExcel.cs ; l'export, EcrivainParametrageListesExcel.cs.
 // fix-ok: pas un correctif -- ecran neuf du lot 2, mesure manquant le 28/11/2026 par le banc ParcoursCompletCheck (« aucun ecran : ni
 // descripteur ni composant ») ; son geste Exporter suit la decision du lot 3 (un export de la V2 pose son edition dans la file).
+//
+// PROC_REQUETES, PROC_BORNE, PROC_WIKI (lot 4 du plan « Copie de dev de RIG v3 enrichie », 29/11/2026) : leurs tables (COMMUN_RIG et
+// base WIKI) sont reprises au schema commun de la base du greffe depuis le lot 3 ; chaque descripteur est realigne sur le code V2 que son
+// lecteur et son ecrivain lisent (Lecteur/EcrivainRequetesMetier.cs, LecteurJournalBornes.cs, Lecteur/EcrivainAideGreffe.cs), et ce que
+// la V3 ne reprend pas est dit dans ses consignes. fix-ok: pas un correctif -- branchement de trois ecrans mesures rouges « exemple :
+// aucun lecteur au serveur » par ParcoursCompletCheck (parcours-complet.md du 29/11/2026 14:51, sur 660a21b + lots 1 et 3).
 
 public sealed class DomaineConfigurer : IDomaineEcrans
 {
@@ -266,37 +272,41 @@ public sealed class DomaineConfigurer : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_WIKI", Titre = "Aide du greffe", Sujet = "articles d'aide",
-            // Lot 15 (27/11/2026) : RESTE EN EXEMPLE, cause nommee -- les articles sont dans la base « WIKI » du Support Desk d'Amitel
-            // (RigGreffe.CodeGreffeWiki_Exploit = "WIKI", RigTools\TOOLS\RigGreffe.cs:44 ; tables WIKI_ARTICLE, WIKI_ARTICLE_CATEGORIE,
-            // WIKI_ARTICLE_FILE, proc_wiki.md:125-131), absente de la base V3 du greffe. Aucun appel reseau externe.
+            // Lot 4 du plan « Copie de dev de RIG v3 enrichie » (29/11/2026) : BRANCHE -- les tables WIKI_* de la base WIKI du support
+            // (RigGreffe.cs:44) sont reprises au schema commun de la base du greffe (lot 3, REC-001_base-commune.sql), lues par
+            // LecteurAideGreffe.cs ; les gestes du menu d'un article dans RIG v2 (SectionSearchResults.Designer.cs:172-191), reserves a
+            // un agent d'Amitel (Wiki.cs:344-371), ecrits par EcrivainAideGreffe.cs. Groupes : les domaines du wiki (eWikiDomaine,
+            // WikiDomaine.cs:150-155) ; etats : archive, verrouille par un utilisateur du wiki, en vigueur (LecteurAideGreffe.cs).
+            // NON REPRIS, dit dans les consignes : Editer (tableau de bord et editeur Word/RTF), Imprimer, Envoyer par courriel,
+            // Telecharger, Copier le lien ; le nom de l'auteur (table UTILISATEUR de la base WIKI, non reprise : son numero est montre) ;
+            // la recherche par domaine, categorie et auteur (l'ecran filtre les articles lus par leur texte).
             Forme = FormeEcran.Document,
             Recherche = "Rechercher un article, un mot-clé…",
-            Criteres = ["Catégorie", "Auteur", "Titre"],
-            // Bouton final cite par la fiche v2 : VALIDER (proc_wiki.md, Detail OPE)
-            Valider = "Valider",
+            // Criteres de la recherche de la V2 (SectionSearchResults.cs:540-582) ; l'ecran Document filtre par le texte seul.
+            Criteres = ["Domaine", "Catégorie", "Auteur", "Titre ou mot-clé", "Archives"],
+            Gestes = ["Archiver", "Remettre en vigueur", "Supprimer"],
+            Valider = "Archiver",
             Rang = 7,
-            Etats = EtatsEcran.Trois("À rédiger", "En rédaction", "Publié"),
-            Groupes = ["Exploitation", "Développement", "Foire aux questions"],
+            Etats = EtatsEcran.Trois("Archivé", "Verrouillé", "En vigueur"),
+            Groupes = ["Exploitation", "Développement", "Utilisateurs", "Amitel", "Autres domaines"],
             Sections =
             [
-                new MarcheEcran("Titre et catégorie", "Le titre et la catégorie rangent l'article sous sa rubrique du wiki.", true,
-                    ["Titre", "Catégorie"]),
-                new MarcheEcran("Contenu", "Le texte est saisi dans l'éditeur, ou un document (RTF, PDF, DOC) est joint. Un fichier Word est copié localement avant édition : pas de lien direct vers le fichier source.", true,
-                    ["Texte", "Document joint"]),
-                new MarcheEcran("Auteur", "Le nom d'auteur s'affiche sous l'article, en forme abrégée (« X. EXEMPLE ») ou complète.", false,
-                    ["Auteur"]),
-                new MarcheEcran("Enregistrement et suppression", "Enregistrer écrit l'article. Supprimer demande une double confirmation ; un article verrouillé par un autre utilisateur ne peut pas être supprimé.", true,
-                    ["Enregistrer", "Supprimer"]),
+                new MarcheEcran("Article", "Le titre, les mots-clés, le domaine et les catégories rangent l'article dans le wiki du support d'Amitel, le même pour tous les greffes.", true,
+                    ["Titre", "Mots-clés", "Domaine", "Catégories", Champ.Nombre("Fiche team")]),
+                new MarcheEcran("Publication", "Archiver retire l'article des articles en vigueur ; « Remettre en vigueur » l'y remet ; seul un article archivé se supprime (catégories et document compris), et pas s'il est verrouillé par un utilisateur du wiki. Ces trois gestes sont réservés à un agent d'Amitel. L'auteur et l'utilisateur qui verrouille sont montrés par leur numéro : les noms des utilisateurs du wiki ne sont pas repris dans RIG v3.", true,
+                    [Champ.Date("Publié le"), Champ.Date("Mis à jour le"), Champ.Date("Archivé le"), "Auteur", "Verrouillé par"]),
+                new MarcheEcran("Document joint", "Un PDF s'affiche ici. Un document RTF ou Word ne s'affiche pas (RIG v2 l'ouvre dans son éditeur) : son texte est lu. Non repris dans RIG v3 : Éditer l'article (tableau de bord et éditeur), Imprimer, Envoyer par courriel, Télécharger et Copier le lien.", false,
+                    ["Type", Champ.Zone("Texte du document")]),
             ],
             Lignes =
             [
-                new LigneEcran("Sauvegarde du poste", "Exploitation · publié · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Exploitation", "Validee", [0, 1, 3]),
-                new LigneEcran("Reprise après incident", "Exploitation · texte à relire · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Exploitation", "EnCours", [0, 1]),
-                new LigneEcran("Droits des utilisateurs", "Exploitation · titre saisi · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Exploitation", "EnCours", [0]),
-                new LigneEcran("Nouveautés de la version", "Développement · publié · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Développement", "Validee", [0, 1, 2, 3]),
-                new LigneEcran("Notes de version", "Développement · à rédiger · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Développement", "AFaire", []),
-                new LigneEcran("Comment ouvrir une affaire", "Foire aux questions · publié · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Foire aux questions", "Validee", [0, 1, 3]),
-                new LigneEcran("Imprimer une attestation", "Foire aux questions · en rédaction · exemple : articles de la base WIKI du support Amitel, absente de la base du greffe", "Foire aux questions", "EnCours", [0, 1]),
+                new LigneEcran("Sauvegarde du poste", "Exploitation · en vigueur · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Exploitation", "Validee", []),
+                new LigneEcran("Reprise après incident", "Exploitation · verrouillé par un utilisateur du wiki · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Exploitation", "EnCours", []),
+                new LigneEcran("Droits des utilisateurs", "Utilisateurs · en vigueur · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Utilisateurs", "Validee", []),
+                new LigneEcran("Nouveautés de la version", "Développement · en vigueur · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Développement", "Validee", []),
+                new LigneEcran("Notes de version 2019", "Développement · archivé · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Développement", "AFaire", []),
+                new LigneEcran("Comment ouvrir une affaire", "Utilisateurs · en vigueur · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Utilisateurs", "Validee", []),
+                new LigneEcran("Procédure interne du support", "Amitel · en vigueur · exemple : articles de la base WIKI du support Amitel, lus quand le serveur répond", "Amitel", "Validee", []),
             ],
         },
 
@@ -537,36 +547,44 @@ public sealed class DomaineConfigurer : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_BORNE", Titre = "Bornes d'accueil", Sujet = "essais de bornes",
-            // Lot 15 (27/11/2026) : RESTE EN EXEMPLE, cause nommee -- la V2 lit le journal des bornes dans COMMUN_RIG.BORNE_LOG_PARAMETRE
-            // (proc_borne.md:43, :83-95 ; base commune absente de la base V3 du greffe) et pilote les bornes par le service SOAP ServiceKbisSoap
-            // (service externe, jamais appele), sur les seules bases de developpement 9995 / 9999. Rien n'est ecrit dans RIG.
+            // Lot 4 du plan « Copie de dev de RIG v3 enrichie » (29/11/2026) : les DONNEES sont branchees -- le journal des appels au
+            // service des bornes (BORNE_LOG, BORNE_LOG_PARAMETRE de COMMUN_RIG, reprises au schema commun de la base du greffe au lot 3),
+            // lu comme l'onglet journal de la V2 (OPE_BORNE_LOG.cs:18-48) par LecteurJournalBornes.cs : un essai par ligne, range sous
+            // l'onglet de la V2 qui appelle sa fonction, « En erreur » par le filtre de la V2 (« erreur » ou « impossible »).
+            // LES GESTES RESTENT EN DEMONSTRATION, cause nommee dans les consignes : « Calculer un prix », les recherches et la commande
+            // de test appellent le service SOAP des bornes (ServiceKbisSoapClient : OPE_BORNE.cs:36, OPE_BORNE_AUTRE.cs:30,
+            // OPE_BORNE_CMD.cs:41) qui calcule par le moteur de facturation (FactService.cs:154) et ecrit lui-meme ce journal ; RIG v3
+            // n'appelle aucun service externe. La V2 refuse en plus la commande et les recherches hors des greffes 9995 et 9999
+            // (« Interdit hors environnements de dev », OPE_BORNE_CMD.cs:36-39). Aucun ecrivain : rien n'est ecrit.
             Forme = FormeEcran.Operation,
-            Recherche = "Rechercher un essai, un article, une borne…",
-            Criteres = ["Article", "Dossier de test", "Journal"],
-            // Bouton final cite par la fiche v2 : VALIDER (proc_borne.md, Detail OPE)
-            Valider = "Valider",
+            Recherche = "Rechercher un essai, une fonction, une valeur…",
+            // La case « erreurs » de l'onglet journal de la V2 (ult_chkErreurs, OPE_BORNE_LOG.cs:26-29) : « oui » pour la cocher.
+            Criteres = ["Erreurs seulement"],
+            // Les boutons des trois onglets de la V2 (OPE_BORNE.cs:29, OPE_BORNE_AUTRE, OPE_BORNE_CMD) : un appel au service des bornes chacun.
+            Gestes = ["Calculer un prix", "Rechercher sur la borne", "Lancer la commande de test"],
+            Valider = "Calculer un prix",
             Rang = 7,
-            Etats = EtatsEcran.Trois("À lancer", "En cours", "Terminé"),
-            Groupes = ["Calcul de prix", "Commandes de test", "Journal"],
+            Etats = EtatsEcran.Trois("En erreur", "En cours", "Sans erreur"),
+            Groupes = ["Calcul de prix", "Recherches", "Commandes", "Autres appels"],
             Sections =
             [
-                new MarcheEcran("Article", "Calcul du prix d'un article de la borne. Lecture seule : rien n'est écrit dans RIG.", true,
-                    ["Article", "Prix calculé"]),
-                new MarcheEcran("Sondes", "Lectures de contrôle de la borne, sans effet sur les dossiers.", false,
-                    ["Sonde", "Résultat de lecture"]),
-                new MarcheEcran("Commande", "Scénario complet de commande : il crée ou valide des demandes côté serveur de la borne, jamais dans RIG. Réservé aux bases de développement (codes greffe 9995 et 9999).", true,
-                    ["Dossier", "Acte", "Montant"]),
-                new MarcheEcran("Journal", "Visualiseur des journaux de la borne, en lecture seule.", false,
-                    ["Journal"]),
+                new MarcheEcran("Calcul de prix", "Non repris dans RIG v3 : RIG v2 demande le prix d'un article (par défaut « TARIF#211/TTC+822/TTC ») au service SOAP des bornes, qui le calcule par le moteur de facturation. RIG v3 n'appelle aucun service externe : rien n'est calculé ni écrit.", false,
+                    [Champ.Liste("Greffe", "6901", "3102", "9995", "9999"), "Article", Champ.Montant("Prix calculé")]),
+                new MarcheEcran("Recherches", "Non repris dans RIG v3 : recherche d'une entreprise, détail d'un dossier, bilans et actes, par le service des bornes. RIG v2 les réserve aux greffes de développement 9995 et 9999 (« Interdit hors environnements de dev »).", false,
+                    ["Recherche", Champ.Zone("Réponse de la borne")]),
+                new MarcheEcran("Commande de test", "Non repris dans RIG v3 : scénario de commande (Kbis, acte, paiement) passé par le service des bornes, qui crée la demande du greffe. RIG v2 le réserve aux greffes de développement 9995 et 9999 (« Interdit hors environnements de dev »).", false,
+                    [Champ.Liste("Client", "Client divers", "Client en compte"), Champ.Liste("Paiement", "Espèces", "Carte bancaire")]),
+                new MarcheEcran("Journal", "Le journal des appels au service des bornes, lu dans la base : un essai par ligne et ses paramètres. « Erreurs seulement » ne garde que les essais dont une valeur contient « erreur » ou « impossible », comme RIG v2 ; la lecture porte sur les 2 000 dernières lignes du journal.", false,
+                    ["Essai", "Fonction", Champ.Tableau("Paramètres")]),
             ],
             Lignes =
             [
-                new LigneEcran("Extrait Kbis · article 1", "Calcul de prix · terminé · exemple : journal BORNE_LOG_PARAMETRE de COMMUN_RIG, absent de la base du greffe ; bornes pilotées par un service externe", "Calcul de prix", "Validee", [0, 2]),
-                new LigneEcran("Bilan · article 2", "Calcul de prix · à lancer · exemple : journal BORNE_LOG_PARAMETRE de COMMUN_RIG, absent de la base du greffe ; bornes pilotées par un service externe", "Calcul de prix", "AFaire", []),
-                new LigneEcran("Scénario de commande A", "Commandes de test · terminé · exemple : journal BORNE_LOG_PARAMETRE de COMMUN_RIG, absent de la base du greffe ; bornes pilotées par un service externe", "Commandes de test", "Validee", [0, 1, 2, 3]),
-                new LigneEcran("Scénario de commande B", "Commandes de test · en cours · exemple : journal BORNE_LOG_PARAMETRE de COMMUN_RIG, absent de la base du greffe ; bornes pilotées par un service externe", "Commandes de test", "EnCours", [0, 1]),
-                new LigneEcran("Sonde de lecture C", "Commandes de test · à lancer · exemple : journal BORNE_LOG_PARAMETRE de COMMUN_RIG, absent de la base du greffe ; bornes pilotées par un service externe", "Commandes de test", "AFaire", []),
-                new LigneEcran("Journal du 12/03/2026", "Journal · lecture seule · exemple : journal BORNE_LOG_PARAMETRE de COMMUN_RIG, absent de la base du greffe ; bornes pilotées par un service externe", "Journal", "EnCours", [3]),
+                new LigneEcran("Essai 3 · FactService.PrixKbis", "codeGreffe 9201 · PrixKbis 3.94 · réponse Ok · exemple : journal des bornes, lu quand le serveur répond", "Calcul de prix", "Validee", []),
+                new LigneEcran("Essai 2 · FactService.getRechercheEntreprise", "codeGreffe 9201 · siren 552100554 · erreur Dossier introuvable · exemple : journal des bornes, lu quand le serveur répond", "Recherches", "AFaire", []),
+                new LigneEcran("Essai 1 · FactService.NouvelleDemandeBorne", "codeGreffe 9201 · numDemande 26333B0001 · réponse Ok · exemple : journal des bornes, lu quand le serveur répond", "Commandes", "Validee", []),
+                new LigneEcran("Essai 4 · FactService.PrixArticleLyon", "codeGreffe 9201 · codeArticle 213 · erreur L'article n'existe pas · exemple : journal des bornes, lu quand le serveur répond", "Calcul de prix", "AFaire", []),
+                new LigneEcran("Essai 5 · FactService.AjouterKbis", "codeGreffe 9201 · numDemande 26333B0001 · réponse Ok · exemple : journal des bornes, lu quand le serveur répond", "Commandes", "Validee", []),
+                new LigneEcran("Essai 6 · getClientCompte", "codeGreffe 9201 · paiement impossible · exemple : journal des bornes, lu quand le serveur répond", "Recherches", "AFaire", []),
             ],
         },
 
@@ -810,42 +828,46 @@ public sealed class DomaineConfigurer : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_REQUETES", Titre = "Requetes metier", Sujet = "requêtes",
-            // Lot 15 (27/11/2026) : RESTE EN EXEMPLE, cause nommee -- le catalogue des requetes est la table REQUETE de COMMUN_RIG (RigTools
-            // SQL\COMMON\REQUETE.cs:13 ; Requete.Delete ecrit sur Common.CodeGreffeBaseCommmunRig, proc_requetes.md:231-232), absente de la
-            // base V3 du greffe. L'execution (SELECT seul, #TOP# exige, RequetesHelper.cs:84-117) attend ce catalogue.
+            // Lot 4 du plan « Copie de dev de RIG v3 enrichie » (29/11/2026) : BRANCHE -- le catalogue (REQUETE, REQUETE_CRITERE de
+            // COMMUN_RIG) est repris au schema commun de la base du greffe (lot 3), lu par LecteurRequetesMetier.cs comme un agent du greffe
+            // le voit dans RIG v2 (OPE_REQUETE.cs:285-303) ; « Exécuter » joue la requete choisie par EcrivainRequetesMetier.cs (criteres,
+            // controle de securite RequetesHelper.CheckRequeteSql au mot pres, limite de lignes), en lecture seule, rend son resultat en
+            // classeur et place l'execution dans la file des editions. NON REPRIS, dit dans les consignes : la grille de resultat a l'ecran
+            // (la forme Etat n'a pas de grille aux colonnes libres : le classeur la remplace, comme « Exporter ») ; Ajouter, Modifier,
+            // Dupliquer, Supprimer et Voir une requete (reserves a Amitel, FORM_REQUETES.cs:44-55 : le catalogue est commun a tous les
+            // greffes) ; les favoris ; ce qu'un agent d'Amitel voit en plus (les requetes desactivees, les greffes de chaque requete).
             Forme = FormeEcran.Etat,
-            Parametres = ["Requête", "Critères"],
-            Colonnes = ["Requête"],
+            // Les parametres de la V2 : la requete et le domaine (OPE_REQUETE), les criteres de la requete (OPE_CRITERES) et la limite
+            // de lignes (ultTopMax, 10 000 par defaut).
+            Parametres = ["Requête", "Domaine", "Critères", Champ.Nombre("Lignes au plus")],
+            Colonnes = ["Requête", "Domaine", "Critères", "Description"],
             Gestes = ["Exécuter"],
-            Recherche = "Rechercher une requête préparée…",
-            Criteres = ["Requête", "Critère", "Résultat"],
-            // Bouton final cite par la fiche v2 : DoValider de la saisie de requete (proc_requetes.md, Detail OPE)
-            Valider = "Valider",
+            Recherche = "Rechercher une requête par son nom…",
+            Criteres = ["Requête", "Domaine"],
+            Valider = "Exécuter",
             Rang = 7,
-            Etats = EtatsEcran.Trois("À lancer", "En cours", "Exécutée"),
+            Etats = EtatsEcran.Trois("Critères à saisir", "En cours", "Prête à exécuter"),
             Groupes = ["Requêtes préparées", "Requêtes à critères"],
             Sections =
             [
-                new MarcheEcran("Requête", "La requête est choisie dans la liste des requêtes préparées ; sa description s'affiche.", true,
-                    ["Requête"]),
-                new MarcheEcran("Critères", "Les critères se saisissent dans un formulaire qui change selon la requête.", false,
+                new MarcheEcran("Requête", "Choisissez UNE requête : saisissez son nom dans « Requête » (ou son domaine dans « Domaine ») jusqu'à n'avoir qu'elle à l'écran. Vous voyez les requêtes actives de votre greffe ; un domaine montre aussi les désactivées, comme RIG v2.", true,
+                    ["Requête", "Domaine", "Description"]),
+                new MarcheEcran("Critères", "Chaque critère de la requête est obligatoire. Saisissez-les dans « Critères » sous la forme « Libellé = valeur », séparés par « ; » (une date en jj/mm/aaaa) ; un critère non saisi prend sa valeur par défaut. RIG v2 affiche un formulaire qui change avec la requête : RIG v3 n'en a pas.", false,
                     ["Critères"]),
-                new MarcheEcran("Exécution", "La requête est exécutée après le contrôle de sécurité du garde-fou SQL.", true,
-                    ["Exécuter"]),
-                // La grille de la requete executee, pas la liste des requetes que l'Etat affiche : titree pour ce qu'elle porte
-                // (« Resultat » se lisait comme la liste de l'ecran ; controle final du lot 1, 25/11/2026).
-                new MarcheEcran("Résultat de la requête", "Le résultat de la requête s'affiche en grille.", false,
-                    ["Lignes du résultat"]),
+                new MarcheEcran("Exécution", "« Exécuter » passe d'abord le contrôle de sécurité de RIG v2 (lecture seule : aucun mot-clé d'écriture, aucune procédure système) ; RIG v3 n'exécute qu'un SELECT seul (sans WITH, DECLARE ni table temporaire). Au plus « Lignes au plus » lignes (10 000 par défaut).", true,
+                    [Champ.Nombre("Lignes au plus")]),
+                new MarcheEcran("Résultat de la requête", "RIG v2 affiche le résultat dans une grille ; RIG v3 le rend en classeur Excel enregistré sur le poste (ce que fait « Exporter » dans RIG v2), avec le nombre de données extraites, et place l'exécution dans la file des éditions. Non repris dans RIG v3 : Ajouter, Modifier, Dupliquer, Supprimer et Voir une requête (réservés à Amitel : le catalogue est commun à tous les greffes) et les favoris.", false,
+                    [Champ.Tableau("Lignes du résultat")]),
             ],
             Lignes =
             [
-                new LigneEcran("Dossiers ouverts par mois", "Requêtes préparées · exécutée · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes préparées", "Validee", [0, 2, 3]),
-                new LigneEcran("Mandataires actifs", "Requêtes préparées · à lancer · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes préparées", "AFaire", []),
-                new LigneEcran("Tiers payeurs actifs", "Requêtes préparées · critères à saisir · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes préparées", "EnCours", [0, 1]),
-                new LigneEcran("Instances du trimestre", "Requêtes à critères · critères à saisir · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes à critères", "EnCours", [0]),
-                new LigneEcran("Affaires par cabinet", "Requêtes à critères · exécution en cours · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes à critères", "EnCours", [0, 1]),
-                new LigneEcran("Relances de paiement", "Requêtes à critères · exécutée · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes à critères", "Validee", [0, 1, 2, 3]),
-                new LigneEcran("Décisions par juge", "Requêtes à critères · à lancer · exemple : catalogue REQUETE de COMMUN_RIG, absent de la base du greffe", "Requêtes à critères", "AFaire", []),
+                new LigneEcran("Dossiers ouverts par mois", "domaine RCS · sans critère · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes préparées", "Validee", []) { Valeurs = ["Dossiers ouverts par mois", "RCS", "", "Dossiers immatriculés, par mois"] },
+                new LigneEcran("Mandataires actifs", "domaine JUDICIAIRE · sans critère · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes préparées", "Validee", []) { Valeurs = ["Mandataires actifs", "JUDICIAIRE", "", "Les mandataires actifs du greffe"] },
+                new LigneEcran("Tiers payeurs actifs", "domaine FACTURATION · sans critère · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes préparées", "Validee", []) { Valeurs = ["Tiers payeurs actifs", "FACTURATION", "", ""] },
+                new LigneEcran("Instances du trimestre", "domaine JUDICIAIRE · 2 critères : Du, Au · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes à critères", "Validee", []) { Valeurs = ["Instances du trimestre", "JUDICIAIRE", "Du, Au", "Début et fin du trimestre en cours par défaut"] },
+                new LigneEcran("Affaires par cabinet", "domaine JUDICIAIRE · 1 critère : Cabinet · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes à critères", "AFaire", []) { Valeurs = ["Affaires par cabinet", "JUDICIAIRE", "Cabinet", ""] },
+                new LigneEcran("Relances de paiement", "domaine FACTURATION · 1 critère : Depuis le · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes à critères", "AFaire", []) { Valeurs = ["Relances de paiement", "FACTURATION", "Depuis le", ""] },
+                new LigneEcran("Décisions par juge", "domaine JUDICIAIRE · 1 critère : Juge · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes à critères", "AFaire", []) { Valeurs = ["Décisions par juge", "JUDICIAIRE", "Juge", ""] },
             ],
         },
 

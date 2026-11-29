@@ -1,0 +1,11 @@
+# « Bornes d'accueil » (LecteurJournalBornes) sur Communs\PROC_BORNE.sql et PROC_BORNE.sql : le journal de l'onglet « journal » de RIG v2
+# (OPE_BORNE_LOG.cs:18-48), un essai par ligne, par essai decroissant, SANS filtre de greffe (300002 est du greffe 7501, comme en V2).
+# Groupe : la fonction du service, sous l'onglet de la V2 qui l'appelle ; GetKbis et Paiement (le lot 3) -> Autres appels.
+# Etat : une valeur qui contient « erreur » ou « impossible » (le filtre de la V2, :27-28) -> AFaire ; sinon Validee (jumeaux : 400002
+# en erreur, 400001 sans ; 300003 « impossible », 300001 sans).
+Essai 400003 · FactService.NouvelleDemandeBorne | le {J-1} 21:00 · codeGreffe 9201 · réponse Ok | Commandes | Validee | []
+Essai 400002 · FactService.getRechercheEntreprise | le {J-1} 20:00 · codeGreffe 9201 · siren 552100554 · erreur Erreur : dossier introuvable | Recherches | AFaire | []
+Essai 400001 · FactService.PrixKbis | le {J-1} 19:00 · codeGreffe 9201 · PrixKbis 3.94 · réponse Ok | Calcul de prix | Validee | []
+Essai 300003 · Paiement | le {J-1} 22:00 · Montant 3.10 · Retour Paiement impossible : carte refusee | Autres appels | AFaire | []
+Essai 300002 · GetKbis | le {J-2} 22:00 · Siren 542065479 · Retour Erreur : societe introuvable | Autres appels | AFaire | []
+Essai 300001 · GetKbis | le {J-3} 22:00 · Siren 552100554 · Retour Kbis delivre | Autres appels | Validee | []

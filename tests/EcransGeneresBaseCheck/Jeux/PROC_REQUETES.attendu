@@ -1,0 +1,11 @@
+# « Requêtes métier » (LecteurRequetesMetier) sur Communs\PROC_REQUETES.sql et PROC_REQUETES.sql : ce qu'un agent du greffe 9201 voit
+# (Requete.GetRequetes(greffe, actives seules), OPE_REQUETE.cs:301-303), par nom. Ecartees : 300003 (greffe 7501 ; jumelle 300002, dont la
+# liste « 3801;9201 » contient 9201) et 300004 (desactivee ; jumelle 300001, active, sans greffe).
+# Groupe : sans critere -> Requêtes préparées ; avec -> Requêtes à critères. Etat : tous les criteres ont une valeur par defaut (ou aucun
+# critere) -> Validee ; 300002 n'en a pas -> AFaire.
+Affaires du banc lot 4 | domaine BANC · 3 critères : Première affaire, Dernière affaire, Créée au plus tard le | Requêtes à critères | Validee | [] | valeurs: Affaires du banc lot 4 ; BANC ; Première affaire, Dernière affaire, Créée au plus tard le ; Les affaires d'un intervalle de numeros, creees au plus tard a une date.
+Affaires ouvertes du jour | domaine RCS · sans critère | Requêtes préparées | Validee | []
+Bilans deposes | domaine RCS;BILAN · 2 critères : Du, Au | Requêtes à critères | AFaire | []
+Requete en deux instructions (banc lot 4) | domaine BANC · sans critère | Requêtes préparées | Validee | []
+Requete qui supprime (banc lot 4) | domaine BANC · sans critère | Requêtes préparées | Validee | []
+Requete sur une table absente (banc lot 4) | domaine BANC · sans critère | Requêtes préparées | Validee | []
