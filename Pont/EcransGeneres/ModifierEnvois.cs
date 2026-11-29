@@ -644,42 +644,42 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_PAPERCUT", Titre = "File d'impression", Sujet = "travaux d'impression",
-            // Reste en EXEMPLE (lot 11) : la file vit dans la table PAPERCUT de la base commune COMMUN_RIG
-            // ([COMMUN_RIG].[dbo].[PAPERCUT], proc_papercut.md, Détail OPE : vue globale et vidage), absente de la base V3 du greffe
-            // (et de RIG_DEV : aucune table PAPERCUT, lu le 27/11/2026) ; « Imprimer » appelle le service WCF d'impression PaperCut.
-            // L'écran le DIT : chaque ligne d'exemple nomme la table absente (le descripteur n'a pas d'autre texte affiché au-dessus
-            // de la liste, et la mention « exemple » seule ne disait pas pourquoi).
-            // Remesuré le 28/11/2026 (lot 5, plan « RIG v3 complet ») : le COMMUN_RIG de SQL-DEV\DEV a 17 tables, ni PAPERCUT ni
-            // RIG_PARAMETRE. RIG v2 n'ouvre l'écran qu'avec PAPERCUT_ACTIF = 1 (« Papercut n'est pas actif pour le moment. »,
-            // FORM_PAPERCUT.cs:29-33), lu dans GRF_PARAM_TEST de la table des greffes (RigGreffe.cs:470-476), colonne qu'aucune base de
-            // SQL-DEV ne porte (RIG_DEV, COMMUN_RIG). Aucun lecteur ni écrivain honnête : la ligne du banc du parcours reste rouge.
-            // fix-ok: mesure le 28/11/2026 -- la 1re rédaction de cette note cherchait PAPERCUT_ACTIF dans PARAMETRAGE ; RigGreffe.ParamTest
-            // le lit dans GRF_PARAM_TEST (RigGreffe.cs:470-476), absente des deux bases de SQL-DEV (INFORMATION_SCHEMA.COLUMNS lu).
+            // La VUE GLOBALE de RIG v2, seule étape du processus (PROC_PAPERCUT.Designer.cs:26-35 ; OPE_VUE_GLOBALE.cs) : une ligne par
+            // imprimante, ses impressions et ses feuilles non encore imprimées, et deux boutons, « Imprimer » et « Vider ». Lot 6 du plan
+            // « Copie de dev de RIG v3 enrichie » (29/11/2026) : la table PAPERCUT de COMMUN_RIG est reprise au schéma commun de la base du
+            // greffe (lot 3) ; lecteur LecteurFileImpression et écrivain EcrivainFileImpression (Serveur/Socle/EcransGeneres/
+            // LecteursImpression.cs, EcrivainsImpression.cs). La V2 ne montre que la file de l'agent connecté ; un lecteur ne connaît pas
+            // l'agent : une ligne par imprimante ET par agent, et un agent n'agit que sur la sienne. « Imprimer » écrit la demande que le
+            // service d'impression écrit à la réception (la V3 n'imprime pas) ; la ligne passe « Impression demandée ». « Imprimée » n'est
+            // jamais rendu (un document imprimé sort de la liste) : l'état reste parce que tout écran porte les trois états des gestes.
+            // NON REPRIS : PAPERCUT_ACTIF (FORM_PAPERCUT.cs:29-33), dans soc.GreffeInfoV2 de la base commune V3, qu'un lecteur ne reçoit pas.
             Forme = FormeEcran.File,
             Recherche = "Rechercher une imprimante…",
-            Criteres = ["Imprimante", "Utilisateur", "Nombre de feuilles"],
-            Valider = "Imprimer la file",
+            // Les colonnes de la vue globale (OPE_VUE_GLOBALE.cs:34-48), et l'agent de la file.
+            Criteres = ["Imprimante", "Utilisateur", "Nombre d'impressions", "Nombre de feuilles"],
+            Valider = "Imprimer",
+            Gestes = ["Imprimer", "Vider"], // les deux colonnes boutons de la vue globale (OPE_VUE_GLOBALE.cs:49-59)
             Rang = 2,
-            Etats = EtatsEcran.Trois("En attente", "En cours", "Imprimée"),
-            Groupes = ["Greffe", "Accueil"],
+            Etats = EtatsEcran.Trois("En attente", "Impression demandée", "Imprimée"),
+            Groupes = ["Imprimantes"],
             Sections =
             [
-                Marche("Imprimante", "Une imprimante par ligne. Sans nom d'imprimante ou d'utilisateur, l'action est refusée.", true,
-                    "Imprimante", "Utilisateur"),
-                Marche("Impression", "Envoie les travaux au service d'impression. Un document déjà imprimé est redemandé : une confirmation est demandée avant.", true,
-                    "Travaux envoyés"),
-                Marche("Vidage", "Vider supprime les travaux en attente de l'imprimante sans les imprimer, puis rafraîchit la liste. Le nom « * » vide toutes les imprimantes de l'utilisateur.", false,
-                    "Travaux supprimés"),
+                Marche("Imprimante", "Une ligne par imprimante et par agent : les documents de sa file qui restent à imprimer, leurs impressions (travaux d'origine) et leurs feuilles. Un agent n'agit que sur sa propre file ; sans nom d'imprimante ou d'utilisateur, l'action est refusée.", true,
+                    "Imprimante", "Utilisateur", "Nombre d'impressions", "Nombre de feuilles"),
+                Marche("Impression", "« Imprimer » demande au service d'impression d'imprimer la file : la demande attend le service (« Impression demandée ») ; un document imprimé sort de la liste.", true,
+                    "Impression demandée"),
+                Marche("Vidage", "« Vider » supprime, après confirmation, tous les documents de la file sur cette imprimante, imprimés compris, sans les imprimer. Le nom « * » vide toutes les imprimantes de l'agent.", false,
+                    "Documents supprimés"),
             ],
             Lignes =
             [
-                Ligne("Imprimante Greffe 1", "3 travaux · 14 feuilles · utilisateur 1 · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Greffe", "AFaire"),
-                Ligne("Imprimante Greffe 2", "1 travail · 2 feuilles · utilisateur 1 · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Greffe", "EnCours", 0),
-                Ligne("Imprimante Greffe 3", "5 travaux · 30 feuilles · en impression · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Greffe", "EnCours", 0, 1),
-                Ligne("Imprimante Accueil", "2 travaux · 6 feuilles · imprimée · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Accueil", "Validee", 0, 1),
-                Ligne("Imprimante Salle A", "4 travaux · 22 feuilles · utilisateur 2 · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Accueil", "AFaire"),
-                Ligne("Imprimante Salle B", "1 travail · 1 feuille · imprimée · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Accueil", "Validee", 0, 1),
-                Ligne("Imprimante Salle C", "8 travaux · 40 feuilles · à vider · exemple : table PAPERCUT de COMMUN_RIG, absente de la base du greffe", "Accueil", "EnCours", 0),
+                Ligne("IMP-GREFFE-1", "3 impressions · 14 feuilles · utilisateur agent.accueil", "Imprimantes", "AFaire"),
+                Ligne("IMP-GREFFE-2", "1 impression · 2 feuilles · utilisateur agent.accueil · impression demandée le 10/03/2026 à 09:12", "Imprimantes", "EnCours"),
+                Ligne("IMP-GREFFE-3", "5 impressions · 30 feuilles · utilisateur agent.rcs", "Imprimantes", "AFaire"),
+                Ligne("IMP-ACCUEIL", "2 impressions · 6 feuilles · utilisateur agent.accueil", "Imprimantes", "AFaire"),
+                Ligne("IMP-SALLE-A", "4 impressions · 22 feuilles · utilisateur agent.audience · impression demandée le 10/03/2026 à 08:47", "Imprimantes", "EnCours"),
+                Ligne("IMP-SALLE-B", "1 impression · 1 feuille · utilisateur agent.audience", "Imprimantes", "AFaire"),
+                Ligne("IMP-SALLE-C", "8 impressions · 40 feuilles · utilisateur agent.rcs", "Imprimantes", "AFaire"),
             ],
         },
 

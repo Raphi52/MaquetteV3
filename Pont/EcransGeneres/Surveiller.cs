@@ -969,18 +969,16 @@ public sealed class DomaineSurveiller : IDomaineEcrans
         },
 
         // PROC_SUIVI_IMPRESSION n'a pas de fiche RIG v2, mais son code existe (Source\Outils\Exe\Processus\PROC_SUIVI_IMPRESSION :
-        // OPE_RECHERCHE.cs:160-207 lit TRAVAIL_IMPRESSION, BASE_COMMON_TRAVAIL_IMPRESSION de la base COMMUNE du service
-        // d'impression). Cette table n'est pas dans la base du greffe (absente de RIG_DEV, lu le 26/11/2026) ni dans la base V3 :
-        // l'écran reste sur ses lignes d'exemple, étiquetées (lot 9), et aucun geste n'écrit. Aligné sur ce code (lot 9, 27/11) :
-        // critères = MetierTitre d'OPE_RECHERCHE.Designer.cs:110-272 ; colonnes = OPE_RESULTAT.cs:69-149 ; gestes = le menu de la
-        // ligne, OPE_RESULTAT.Designer.cs:109-128 -- « Relancer » et « Relancer sur l'imprimante PS » renvoient le lot au service
-        // d'impression (ClientImpression.ImprimeLot, OPE_RESULTAT.cs:217-232 : jamais appelé d'ici), « Supprimer » détruit la ligne
-        // de TRAVAIL_IMPRESSION (:205-213). États = TRVIMPR_STATUS (EnumStatusTravail, IServiceImpression.cs:121) ; une ligne en
-        // erreur est rouge (_IsEnErreur, OPE_RESULTAT.cs:180-182). Une seule liste, sans groupe (le badge « n impressions »).
-        // Relu au lot 1 du plan-f4fb097f (28/11/2026) : TravailImpressionBD lit la base COMMUNE (RigGreffe.CodeGreffeCommon,
-        // TravailImpressionBD.cs:208-256), et TRAVAIL_IMPRESSION n'est dans AUCUNE des 30 bases de SQL-DEV\DEV (COMMUN_RIG et RIG_DEV
-        // compris, sys.tables lu le 28/11/2026) : pas de lecteur possible ; « Relancer » appelle le service d'impression (hors
-        // périmètre du plan : l'impression réelle). La ligne du banc du parcours complet reste rouge pour cette raison.
+        // OPE_RECHERCHE.cs:100-164 lit TRAVAIL_IMPRESSION, de la base COMMUNE du service d'impression, TravailImpressionBD.cs:253).
+        // Aligné sur ce code (lot 9, 27/11) : critères = MetierTitre d'OPE_RECHERCHE.Designer.cs:110-272 ; colonnes =
+        // OPE_RESULTAT.cs:69-149 ; gestes = le menu de la ligne, OPE_RESULTAT.Designer.cs:109-128. États = TRVIMPR_STATUS
+        // (EnumStatusTravail, IServiceImpression.cs:121) ; une ligne en erreur est rouge (_IsEnErreur, OPE_RESULTAT.cs:180-182).
+        // Branché au lot 6 du plan « Copie de dev de RIG v3 enrichie » (29/11/2026) : TRAVAIL_IMPRESSION est reprise au schéma commun
+        // de la base du greffe (lot 3) ; lecteur LecteurSuiviImpression (les 200 travaux les plus récents du greffe : la forme File ne
+        // transmet pas les critères) et écrivain EcrivainSuiviImpression (Serveur/Socle/EcransGeneres/LecteursImpression.cs,
+        // EcrivainsImpression.cs) : « Relancer » et « Relancer sur l'imprimante PS » écrivent le travail que le service écrit à la
+        // réception et annulent un travail qui n'avait pas réussi (_Relancer, OPE_RESULTAT.cs:217-233 -- la V3 n'imprime pas) ;
+        // « Supprimer » détruit la ligne (:205-213). Le menu de RIG v2 vaut pour toute ligne, quel que soit son état (EtatsGestes).
         // fix-ok: mesuré au contrôle final du lot 9 (27/11/2026) -- ce descripteur portait les libellés de PROC_PAPERCUT
         // (« Imprimer », « Vider la file », critères Imprimante / Titre / Période), absents de ce programme.
         new DescripteurEcran
@@ -993,6 +991,12 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                         "Afficher : toutes, erreur après le dernier succès, jamais réussies", "Top max. affichage (200 par défaut)"],
             Valider = "Relancer", // OPE_RESULTAT.Designer.cs:109 (tsmiRelancer) -> _Relancer(null), OPE_RESULTAT.cs:202-204.
             Gestes = ["Relancer", "Relancer sur l'imprimante PS", "Supprimer"], // OPE_RESULTAT.Designer.cs:109, :116, :128.
+            EtatsGestes = new Dictionary<string, string[]>
+            {
+                ["Relancer"] = ["AFaire", "EnCours", "Validee", "Rejetee"],
+                ["Relancer sur l'imprimante PS"] = ["AFaire", "EnCours", "Validee", "Rejetee"],
+                ["Supprimer"] = ["AFaire", "EnCours", "Validee", "Rejetee"],
+            },
             Rang = 5,
             Etats =
             [
@@ -1004,14 +1008,14 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Groupes = ["Impressions"],
             Sections =
             [
-                Marche("Critères", "Par défaut : les travaux d'aujourd'hui, 200 au plus. « En erreur » garde les travaux indéterminés, refusés, en échec ou annulés. Le greffe ne se choisit que chez Amitel.", true,
+                Marche("Critères", "La liste montre les 200 travaux les plus récents du greffe (RIG v2 s'ouvre sur ceux du jour). « En erreur » garde les travaux indéterminés, refusés, en échec ou annulés. Le greffe ne se choisit que chez Amitel.", true,
                     "En erreur", "Imprimante", "Utilisateur", "Programme", "Greffe", "Du", "Au", "Libellé", "Serveur appelant", "Serveur de traitement"),
                 Marche("Affichage", "Toutes les impressions, celles qui ont une erreur après le dernier succès, ou celles qui n'ont jamais réussi. « Inclure file édition » compare les lots entiers (recherche plus longue).", false,
                     "Afficher", "Inclure file édition", "Top max. affichage"),
                 Marche("Ce que montre une ligne", "Un travail d'impression par ligne ; un travail en erreur est en rouge. Un double clic montre la description XML du lot.", true,
                     "ID", "Greffe", "Etat", "Date impression", "Libellé", "Erreur", "Imprimante", "Serveur appelant", "Programme appelant",
                     "Utilisateur", "Serveur de traitement", "Durée", "Nb docs", "Nb pages"),
-                Marche("Relance", "Relancer renvoie le lot au service d'impression, sur son imprimante ou sur l'imprimante PS ; un travail en échec relancé passe « Annule ». Supprimer détruit le travail, après confirmation.", true,
+                Marche("Relance", "Relancer renvoie le lot au service d'impression, sur son imprimante ou sur l'imprimante PS ; un travail en échec relancé passe « Annule ». Supprimer détruit le travail, après confirmation. La V3 n'a pas de service d'impression : la demande relancée attend, rien ne sort sur l'imprimante.", true,
                     "Relancer", "Relancer sur l'imprimante PS", "Supprimer"),
             ],
             Lignes =

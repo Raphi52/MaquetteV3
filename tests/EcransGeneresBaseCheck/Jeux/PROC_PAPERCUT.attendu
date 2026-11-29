@@ -1,0 +1,11 @@
+# « File d'impression » (LecteurFileImpression) sur Jeux\Communs\PROC_PAPERCUT.sql et PROC_PAPERCUT.sql : une ligne par imprimante et
+# par agent, documents non imprimes et a imprimer du greffe 9201 (OPE_VUE_GLOBALE.cs:161-163), par imprimante puis par agent.
+# Impressions = travaux distincts, feuilles = leur somme.
+# Ecartes : 300002 (imprime ; jumeau 300001, meme file), 300003 (travail du greffe 7501 ; jumeau 300001, meme agent et imprimante),
+# 300004 (PPC_NE_PAS_IMPRIMER ; jumeau 300006, meme agent et imprimante).
+# IMP-GREFFE de banc.ecrans : 300005 (travail 300001, 1 feuille) et 300007 (travail 300011, 2 feuilles) -- 2 impressions.
+# IMP-GREFFE d'autre.agent : le lot PaperCut 300031 attend le service -- « Impression demandée » (EnCours) ; les deux autres files
+# n'ont aucun lot en attente (jumeaux).
+IMP-ACCUEIL | 1 impression · 2 feuilles · utilisateur banc.ecrans | Imprimantes | AFaire | []
+IMP-GREFFE | 1 impression · 3 feuilles · utilisateur autre.agent · impression demandée le {J-1} à 22:00 | Imprimantes | EnCours | []
+IMP-GREFFE | 2 impressions · 3 feuilles · utilisateur banc.ecrans | Imprimantes | AFaire | []

@@ -1,0 +1,11 @@
+# « Suivi d'impression » (LecteurSuiviImpression) : les travaux du greffe 9201 (OPE_RECHERCHE.cs:58-61), les 200 plus recents, par date de
+# soumission decroissante (OPE_RESULTAT.cs:51). Ecartes : 300013 et 300002 (greffe 7501 ; jumeaux 300012 et 300001, memes imprimantes).
+# Etat : AttenteTraitement et AttenteImpression = AFaire ; ImpressionReussie = Validee ; ImpressionEchouee = Rejetee.
+# Duree = fin - soumission (OPE_RESULTAT.cs:273-278) : 300012 et 300014 n'ont pas de fin (jumeau : 300011, 0 s).
+Travail 300021 · Relance LRAR | ImpressionEchouee · le {J-1} à 23:00 · IMP-GREFFE · programme EditionLot.exe · banc.ecrans · appelé de POSTE-12 · traité par SRV-IMP2 · 2 docs · 4 pages · 1 min 00 s · erreur : Imprimante hors ligne | Impressions | Rejetee | []
+Travail 300031 | AttenteTraitement · le {J-1} à 22:00 · IMP-GREFFE · autre.agent · appelé de SRV-IMP2 · 0 doc · 0 page | Impressions | AFaire | []
+Travail 300022 · Plumitif | ImpressionReussie · le {J-1} à 21:00 · IMP-ACCUEIL · programme RIG.exe · banc.ecrans · appelé de POSTE-12 · traité par SRV-IMP1 · 3 docs · 14 pages · 41 s | Impressions | Validee | []
+Travail 300012 · Lot editions | ImpressionEchouee · le {J-1} à 10:00 · IMP-GREFFE · programme EditionLot.exe · autre.agent · appelé de POSTE-03 · traité par SRV-IMP2 · 12 docs · 30 pages · erreur : Bac 2 vide | Impressions | Rejetee | []
+Travail 300011 · Kbis 552 100 554 | ImpressionReussie · le {J-1} à 09:00 · IMP-ACCUEIL · programme RIG.exe · banc.ecrans · appelé de POSTE-12 · traité par SRV-IMP1 · 1 doc · 2 pages · 0 s | Impressions | Validee | []
+Travail 300001 · File PaperCut | ImpressionReussie · le {J-2} à 08:00 · IMP-ACCUEIL · programme RIG.exe · banc.ecrans · appelé de POSTE-12 · traité par SRV-IMP1 · 3 docs · 6 pages · 1 h 00 min | Impressions | Validee | []
+Travail 300014 · Convocations | AttenteImpression · le {J-3} à 00:00 · IMP-GREFFE · programme RIG.exe · autre.agent · appelé de POSTE-03 · traité par SRV-IMP2 · 5 docs · 5 pages | Impressions | AFaire | []

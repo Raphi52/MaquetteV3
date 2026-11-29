@@ -1,0 +1,41 @@
+# « Suivi d'impression » (EcrivainSuiviImpression) : le menu de la ligne de RIG v2 (PROC_SUIVI_IMPRESSION\Resultat\OPE_RESULTAT.cs:201-246).
+# Lignes du jeu : PROC_SUIVI_IMPRESSION.sql et .attendu ; agent du banc : banc.ecrans.
+
+# Refus : une description de lot que le service ne relit pas (300012, « Lot des editions du soir » en texte libre : la V2 s'arrete sur
+# DataContractSerializer.ReadObject, ClientImpression.cs:49-55). Jumeau accepte : bloc 2, 300021 et sa description du service.
+geste: Agir Relancer
+ids: 300012
+resultat: refuse
+message: Le travail 300012 ne se relance pas : la description de son lot est illisible pour le service d'impression.
+---
+# Relancer 300021 (ImpressionEchouee) : le nouveau travail que le service ecrit a la reception -- AttenteTraitement, imprimante du
+# travail, titre, programme, machine emettrice et utilisateur du lot, 2 documents, aucun serveur de traitement -- et 300021, qui
+# n'avait pas reussi (EstEnEchec), passe « Annule » (_Relancer, :228-231). Travaux 300033 et 300034 : apres celui de PROC_PAPERCUT.gestes.
+geste: Agir Relancer
+ids: 300021
+resultat: fait
+message: Travail 300021 renvoyé sur l'imprimante IMP-GREFFE : travail 300033 en attente, le travail 300021 passe « Annule ». La V3 n'a pas de service d'impression : la demande attend, rien ne sort sur l'imprimante.
+controle: SELECT TRVIMPR_STATUS FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID = 300021 => Annule
+controle: SELECT COUNT(*) FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID > 300031 AND TRVIMPR_TITRE = 'Relance LRAR' AND TRVIMPR_STATUS = 'AttenteTraitement' AND TRVIMPR_NOM_IMPRIMANTE = 'IMP-GREFFE' AND TRVIMPR_PROGRAMME_EMETTEUR = 'EditionLot.exe' AND TRVIMPR_MACHINE_EMETTRICE = 'POSTE-12' AND TRVIMPR_UTILISATEUR = 'banc.ecrans' AND TRVIMPR_CODE_GREFFE = '9201' AND TRVIMPR_NB_FICHIERS = 2 AND TRVIMPR_MACHINE_SERVEUR IS NULL => 1
+---
+# Relancer sur l'imprimante PS 300022 (ImpressionReussie) : le nouveau travail part sur « PS », sa description aussi
+# (ClientImpression.cs:57) ; 300022 avait reussi : son statut ne change pas (jumeau du bloc 2).
+geste: Agir Relancer sur l'imprimante PS
+ids: 300022
+resultat: fait
+message: Travail 300022 renvoyé sur l'imprimante PS : travail 300034 en attente. La V3 n'a pas de service d'impression : la demande attend, rien ne sort sur l'imprimante.
+controle: SELECT TRVIMPR_STATUS FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID = 300022 => ImpressionReussie
+controle: SELECT COUNT(*) FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID > 300031 AND TRVIMPR_TITRE = 'Plumitif' AND TRVIMPR_NOM_IMPRIMANTE = 'PS' AND TRVIMPR_STATUS = 'AttenteTraitement' AND TRVIMPR_NB_FICHIERS = 3 AND TRVIMPR_DESCRIPTION_LOT LIKE '%<NomImprimante>PS</NomImprimante>%' => 1
+---
+# Refus : un travail d'un autre greffe (300013, 7501), qu'un agent du greffe ne voit pas (OPE_RECHERCHE.cs:58-61). Jumeau accepte : bloc 5.
+geste: Agir Supprimer
+ids: 300013
+resultat: refuse
+message: Travail d'impression introuvable parmi ceux du greffe (300013).
+---
+# Supprimer 300014 : la ligne de TRAVAIL_IMPRESSION est detruite (travail.Delete(null), :210-211).
+geste: Agir Supprimer
+ids: 300014
+resultat: fait
+message: Travail 300014 détruit.
+controle: SELECT COUNT(*) FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID IN (300013, 300014) => 1
