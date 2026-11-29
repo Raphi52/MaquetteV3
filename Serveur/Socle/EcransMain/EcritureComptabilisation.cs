@@ -28,10 +28,12 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - les cases que RIG v2 ne laisse pas cocher (TreeView\TreeViewJoursCompta.cs, CheckNodeParent :366-390) : les factures d'une
 ///     journée qui a des affaires en cours (NbAffaire &gt; 0) ; l'arbre vide sur une facture sans demande (le message d'ANOMALIE,
 ///     OPE_COMPTABILISATION.cs:186-193, :489-501) ; EXPRESSO_FIGERFACTAUTO à « 0 » : cocher la journée ne coche pas ses factures
-///     (:380-382) -- le nœud des factures se coche seul, ce que ce geste fait.
-/// NON REPRIS (refusés, nommés au compte rendu du lot 12) : le TRANSFERT en comptabilité (Compta_Ligne_Ecriture, :45-101) quand il est dû,
-/// et le LETTRAGE (EXPRESSO_LETTRAGE_ENABLED à « 1 », Lettrage.LettrerAffaire / LettrerClientCompte / LettrerFacture, :276-288) : le geste
-/// est alors refusé, rien n'est figé. Les nœuds d'encaissements (remis, PV, REG : ComptabiliserRemis, ComptabiliserEncaissSpecial) ne
+///     (:380-382) -- le nœud des factures se coche seul, ce que ce geste fait ;
+///   - le TRANSFERT en comptabilité quand il est dû (ComptabiliserFacturesJour :33-101, avant UpdateDateCompta : OPE_COMPTABILISATION.cs:276),
+///     une pièce équilibrée au journal GRPAR_COMPTA_JOURNAL_ECRITURE_AUTO_TVA : TransfererAsync. Repris au lot 7 du plan « copie de dev
+///     enrichie » (30/11/2026) : la copie de RIG_DEV (SELARL, trésorerie utilisée, exercice E2026 ouvert) refusait chaque journée.
+/// NON REPRIS (refusé, nommé au compte rendu du lot 12) : le LETTRAGE (EXPRESSO_LETTRAGE_ENABLED à « 1 », Lettrage.LettrerAffaire /
+/// LettrerClientCompte / LettrerFacture, :276-288) : le geste est alors refusé, rien n'est figé. Les nœuds d'encaissements (remis, PV, REG : ComptabiliserRemis, ComptabiliserEncaissSpecial) ne
 /// sont pas offerts par ce geste.
 /// TRACE : famille « facture », « a valide », une ligne par journée.
 /// </summary>
@@ -100,9 +102,13 @@ public static class EcritureComptabilisation
             if (enCours > 0)
                 return IssueGeste.Refuser($"Les factures du {libelleJour} ne se comptabilisent pas : {enCours} affaire(s) sont en cours de traitement " +
                                           "(RIG v2 décoche ce nœud). Rien n'est comptabilisé.");
+            int? piece = null;
             if (transfertPossible && ttc != 0)
-                return IssueGeste.Refuser($"Les factures du {libelleJour} doivent être transférées en comptabilité (trésorerie du greffe) : la V3 ne " +
-                                          "fait pas encore ce transfert (Compta_Ligne_Ecriture). Rien n'est comptabilisé ; comptabilisez cette journée dans RIG v2.");
+            {
+                var (numero, refusTransfert) = await TransfererAsync(geste, jour, libelleJour, ttc, ct);
+                if (numero is null) return IssueGeste.Refuser(refusTransfert!);
+                piece = numero;
+            }
 
             var figees = await geste.EcrireAsync("""
                 UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = @maintenant
@@ -121,10 +127,142 @@ public static class EcritureComptabilisation
             if (demandeEnc is null) return IssueGeste.Refuser(refusEnc!);
 
             traces.Add(new TraceGeste("facture", $"les factures de la journée du {libelleJour}", jour.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                "a valide", null, new { Journee = libelleJour, Factures = figees, MontantTtc = ttc, Demande = demande.Numero }));
+                "a valide", null, new { Journee = libelleJour, Factures = figees, MontantTtc = ttc, Demande = demande.Numero, PieceComptable = piece }));
         }
         return IssueGeste.Ecrit($"{total} facture(s) comptabilisée(s) sur {faites.Count} journée(s).",
             [.. faites.Select(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))], [.. traces]);
+    }
+
+    /// <summary>Le libellé des lignes de la pièce de transfert, celui de RIG v2 (Comptabilisation.cs:84-93).</summary>
+    public static string LibelleTransfert(DateTime jour) => "Transfert auto.factures du " + jour.ToString("dd/MM/yyyy", Francais);
+
+    /// <summary>
+    /// Le TRANSFERT en comptabilité des factures du <paramref name="jour"/> non comptabilisées (RigMetier\Facture\Comptabilisation.cs,
+    /// ComptabiliserFacturesJour :33-101 ; Compta\Compta_Ligne_Ecriture.cs, CreerLigneEcriture :49-68 et SauvePiece :70-150). Les montants :
+    /// prix HT x quantité de chaque article des factures du jour (ARTUT_NUMERO_FACTURE), rangés par taux de TVA (20,6 / 19,6 / 18,6, tout
+    /// autre taux sur le compte « 20 % ») ; débours BODACC, INPI, autres ; la TVA = TTC - tout le reste. La pièce : le TTC au DÉBIT du
+    /// compte collectif client, chaque autre montant non nul au CRÉDIT de son compte (un montant négatif passe de l'autre côté), au
+    /// journal GRPAR_COMPTA_JOURNAL_ECRITURE_AUTO_TVA, dans l'exercice qui couvre la journée, numérotée par le compteur du journal pour
+    /// cet exercice (COMPTA_COMPTEUR, dernier numéro + 1). Rend le numéro de la pièce, ou le refus : les « Erreur : … » de RIG v2 mot pour
+    /// mot (exercice absent ou fermé, compte manquant). Là où SauvePiece de RIG v2 ne fait que journaliser et sort sans rien écrire
+    /// (journal introuvable ou en sommeil, compteur absent) -- puis fige quand même les factures --, la V3 REFUSE : rien n'est figé sans
+    /// sa pièce. Rejoué au banc EcransMainBaseCheck (CopieDevLot7.cs).
+    /// </summary>
+    private static async Task<(int? Piece, string? Refus)> TransfererAsync(GesteEnCours geste, DateTime jour, string libelleJour, decimal ttc,
+                                                                           CancellationToken ct)
+    {
+        async Task<string> Parametre(string colonne)
+            => Convert.ToString(await DemandeClotureeV2.ParametreGreffeAsync(geste, colonne, ct), CultureInfo.InvariantCulture)?.Trim() ?? "";
+        var cptEmol196 = await Parametre("GRPAR_COMPTA_EMOL_HT_196");
+        var cptEmol20 = await Parametre("GRPAR_COMPTA_EMOL_HT_20");
+        var cptEmol186 = await Parametre("GRPAR_COMPTA_EMOL_HT_186");
+        var cptEmol206 = await Parametre("GRPAR_COMPTA_EMOL_HT_206");
+        var cptTvaAttente = await Parametre("GRPAR_COMPTA_TVA_ATTENTE");
+        var cptBodacc = await Parametre("GRPAR_COMPTA_DEB_BODACC");
+        var cptInpi = await Parametre("GRPAR_COMPTA_DEB_INPI");
+        var cptAutre = await Parametre("GRPAR_COMPTA_DEB_AUTRE_EXO");
+        var codeJournal = await Parametre("GRPAR_COMPTA_JOURNAL_ECRITURE_AUTO_TVA");
+        var cptCollectif = await Parametre("GRPAR_COMPTE_COLLECTIF_CLT");
+
+        // Compta_Exercice.GetExerciceOuvertParDate (:29-37) : l'exercice dont les dates couvrent la journée, quel que soit son état.
+        string? exercice = null, etat = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) CEXER_CODE_EXERCICE, CEXER_ETAT_COMPTABLE FROM v2.COMPTA_EXERCICE
+            WHERE CEXER_DATE_OUVERTURE <= @jour AND CEXER_DATE_CLOTURE >= @jour
+            """, ct, new SqlParameter("@jour", jour)))
+            if (await r.ReadAsync(ct))
+            {
+                exercice = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)?.Trim();
+                etat = r.IsDBNull(1) ? null : Convert.ToString(r.GetValue(1), CultureInfo.InvariantCulture)?.Trim();
+            }
+        if (string.IsNullOrEmpty(exercice)) return (null, $"Erreur : Aucun exercice ouvert au {libelleJour}");
+        if (etat != "Ouvert") return (null, $"Erreur : L'exercice concerné n'est plus ouvert au {libelleJour}");
+
+        decimal emol196 = 0, emol186 = 0, emol206 = 0, emol20 = 0, bodacc = 0, inpi = 0, autre = 0;
+        await using (var r = await geste.LireAsync("""
+            SELECT a.ARTUT_TAUX_TVA AS Taux, ISNULL(a.ARTUT_PRIX_UHT, 0) * ISNULL(a.ARTUT_QUANTITE, 0) AS Ht,
+                   ISNULL(a.ARTUT_MONTANT_BODACC, 0) AS Bodacc, ISNULL(a.ARTUT_MONTANT_INPI, 0) AS Inpi, ISNULL(a.ARTUT_MONTANT_AUTRE, 0) AS Autre
+            FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
+            WHERE f.FACTU_DATE_CREATION >= @jour AND f.FACTU_DATE_CREATION < DATEADD(day, 1, @jour) AND f.FACTU_DATE_COMPTABILISATION IS NULL
+            """, ct, new SqlParameter("@jour", jour)))
+            while (await r.ReadAsync(ct))
+            {
+                var ht = Convert.ToDecimal(r["Ht"], CultureInfo.InvariantCulture);
+                // Comparé comme RIG v2 : DBFloat.SetObj (RigTools\SQL\DBObject.cs) lit un real en (double)(float), puis « == 19.6 ». Sur
+                // RIG_DEV (ARTUT_TAUX_TVA real), 19,6 lu vaut 19.600000381... : aucun des trois cas ne répond et tout l'HT va au compte
+                // « 20 % », ce que fait RIG v2 ; une colonne float (double) répondrait.
+                switch (r.IsDBNull(0) ? 0d : Convert.ToDouble(r.GetValue(0), CultureInfo.InvariantCulture))
+                {
+                    case 20.6: emol206 += ht; break;
+                    case 19.6: emol196 += ht; break;
+                    case 18.6: emol186 += ht; break;
+                    default: emol20 += ht; break;
+                }
+                bodacc += Convert.ToDecimal(r["Bodacc"], CultureInfo.InvariantCulture);
+                inpi += Convert.ToDecimal(r["Inpi"], CultureInfo.InvariantCulture);
+                autre += Convert.ToDecimal(r["Autre"], CultureInfo.InvariantCulture);
+            }
+        var tva = ttc - emol186 - emol196 - emol206 - emol20 - bodacc - inpi - autre;
+
+        // Les comptes manquants (:68-77), dans l'ordre de RIG v2.
+        const string Manquant = "Erreur : paramétrages manquants ({0}) pour le transfert en comptabilité.";
+        foreach (var (montant, compte, quoi) in new[]
+                 {
+                     (emol186, cptEmol186, "émolument à 18.6%"), (emol196, cptEmol196, "émolument à 19.6%"), (emol206, cptEmol206, "émolument à 20.6%"),
+                     (emol20, cptEmol20, "compte émolument"), (bodacc, cptBodacc, "compte BODACC"), (inpi, cptInpi, "compte INPI"),
+                     (autre, cptAutre, "compte débours autres"), (tva, cptTvaAttente, "compte TVA attente"),
+                 })
+            if (montant != 0 && compte.Length == 0) return (null, string.Format(CultureInfo.InvariantCulture, Manquant, quoi));
+        if (codeJournal.Length == 0) return (null, string.Format(CultureInfo.InvariantCulture, Manquant, "Journal"));
+        if (cptCollectif.Length == 0) return (null, string.Format(CultureInfo.InvariantCulture, Manquant, "compte collectif"));
+
+        // SauvePiece (:70-133) : le journal, actif ; le compteur du journal pour l'exercice, lu sous verrou dans la transaction du geste.
+        string? compteur = null;
+        var enSommeil = false;
+        await using (var r = await geste.LireAsync("SELECT CJOUR_CODE_COMPTEUR, CJOUR_DATE_SOMMEIL FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct,
+                         new SqlParameter("@j", codeJournal)))
+            if (await r.ReadAsync(ct))
+            {
+                compteur = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)?.Trim();
+                enSommeil = !r.IsDBNull(1);
+            }
+        if (compteur is null)
+            return (null, $"Le code journal {codeJournal} est introuvable. Impossible d'enregistrer la pièce : rien n'est comptabilisé.");
+        if (enSommeil) return (null, $"Le journal {codeJournal} est en sommeil. Impossible d'enregistrer la pièce : rien n'est comptabilisé.");
+        int? dernier = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WITH (UPDLOCK, HOLDLOCK)
+            WHERE CCPTU_CODE_COMPTEUR = @compteur AND CCPTU_CODE_EXERCICE = @exercice
+            """, ct, new SqlParameter("@compteur", compteur), new SqlParameter("@exercice", exercice)))
+            if (await r.ReadAsync(ct)) dernier = r.IsDBNull(0) ? 0 : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+        if (dernier is null)
+            return (null, $"Le compteur du journal {codeJournal} est introuvable pour l'exercice {exercice}. Impossible d'enregistrer la pièce : rien n'est comptabilisé.");
+        var piece = dernier.Value + 1;
+        await geste.EcrireAsync("""
+            UPDATE v2.COMPTA_COMPTEUR SET CCPTU_DERNIER_CHRONO_AFFECTE = @piece WHERE CCPTU_CODE_COMPTEUR = @compteur AND CCPTU_CODE_EXERCICE = @exercice
+            """, ct, new SqlParameter("@piece", piece), new SqlParameter("@compteur", compteur), new SqlParameter("@exercice", exercice));
+
+        // Les lignes (:84-93) : le collectif, puis les contreparties non nulles dans l'ordre de RIG v2.
+        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var libelle = LibelleTransfert(jour);
+        async Task Ligne(string compte, decimal debit, decimal credit, string reference)
+            => await geste.InsererAsync("v2.COMPTA_LIGNE_ECRITURE", "CLECR_ID_LIGNE_ECRITURE", new Dictionary<string, object?>
+            {
+                ["CLECR_CODE_EXERCICE"] = exercice, ["CLECR_CODE_JOURNAL"] = codeJournal, ["CLECR_NUMERO_COMPTE"] = compte,
+                ["CLECR_NUMERO_PIECE"] = piece, ["CLECR_LIBELLE"] = libelle, ["CLECR_REFERENCE"] = reference,
+                ["CLECR_DEBIT"] = debit > 0 ? debit : 0m, ["CLECR_CREDIT"] = credit > 0 ? credit : 0m, ["CLECR_DATE_COMPTABLE"] = jour,
+                ["CLECR_DATE_CREATION"] = geste.Maintenant, ["CLECR_DATE_DERNIERE_MODIFICATION"] = geste.Maintenant, ["CLECR_MODIFIABLE"] = false,
+                ["CLECR_ID_UTILISATEUR"] = utilisateur,
+            }, ct);
+        await Ligne(cptCollectif, ttc > 0 ? ttc : 0, ttc > 0 ? 0 : -ttc, "TTC facturé");
+        foreach (var (montant, compte, reference) in new[]
+                 {
+                     (emol20, cptEmol20, "Emoluments facturé"), (emol196, cptEmol196, "Emoluments facturé"), (emol206, cptEmol206, "Emoluments facturé"),
+                     (emol186, cptEmol186, "Emoluments facturé"), (bodacc, cptBodacc, "BODACC facturé"), (inpi, cptInpi, "INPI facturé"),
+                     (autre, cptAutre, "Débours facturé"), (tva, cptTvaAttente, "TVA facturée"),
+                 })
+            if (montant != 0) await Ligne(compte, montant > 0 ? 0 : -montant, montant > 0 ? montant : 0, reference);
+        return (piece, null);
     }
 
     /// <summary>Un réglage du greffe (PARAMETRAGE de RIG v2, repris dans soc.Reglage) ; null s'il est absent.</summary>

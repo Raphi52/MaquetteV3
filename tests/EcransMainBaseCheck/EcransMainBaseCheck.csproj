@@ -27,6 +27,8 @@
     <Compile Include="ParcoursLot7.cs" />
     <!-- Le banc du lot 16 du plan « parcours complet » (le certificat de depot) : un fichier a lui, appele a la fin de Program.cs. -->
     <Compile Include="ParcoursLot16.cs" />
+    <!-- Le banc du lot 7 du plan « copie de dev enrichie » (le transfert en comptabilite) : un fichier a lui, appele a la fin de Program.cs. -->
+    <Compile Include="CopieDevLot7.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
