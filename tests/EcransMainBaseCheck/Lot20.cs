@@ -17,8 +17,9 @@ using RigV3Desktop.Pont;
 //   D. « Coffre-fort » (LectureCoffreFort) : l'historique DEMAT_CFEC, son ordre et ses couleurs ;
 //   E. « Commandes web » (LectureCommandesWeb) : la lecture, et les gestes qui ecrivent REFUSES, rien d'ecrit ;
 //   F. « Mon accueil » (LectureParametresAccueil) : les reglages RIG v2 de l'agent appelant, et de lui seul ;
-//   G. « Actualites » : RIG v2 les tient dans la base COMMUNE (COMMUN_RIG.NEWS_RIG), absente de la base V3 du greffe ; l'ecran
-//      le dit, et ses deux actualites de depart (DepotActualites.Exemples) sont marquees « exemple ».
+//   G. « Actualites » sans serveur : le fichier partage de la V3 (demonstration) ; l'ecran le dit, et ses deux actualites de depart
+//      (DepotActualites.Exemples) sont marquees « exemple ». Branche, il lit NEWS_RIG du greffe (sonde du parcours complet, lot 5 du
+//      plan « Copie de dev de RIG v3 enrichie »).
 // Chaque section : la lecture, la route par le vrai serveur, le pont (base, demonstration, panne).
 // Identifiants : a partir de 3 000 000 ((10 + 20) x 100 000, regle du plan).
 // fix-ok: controles ajoutes apres la relecture du lot 20, chacun vu ROUGE avant sa correction (27/11) : non-opposition en base
@@ -416,8 +417,9 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
     }
 
     // ============================================================ G. ACTUALITES (Pont/EcranActualites.cs)
-    // Rien a lire dans la base du greffe : RIG v2 lit (NewsRig.cs:185-204) et saisit (PROC_RigClientNewsRig, ETP_SAISIE_NEWS.cs:157-160)
-    // ses actualites dans la base commune. Le depot jetable porte les deux exemples de depart ET une actualite redigee.
+    // Sans serveur : le fichier partage de la V3. RIG v2 lit (NewsRig.cs:185-204) et saisit (PROC_RigClientNewsRig, ETP_SAISIE_NEWS.cs:157-160)
+    // ses actualites dans la base commune, que l'ecran branche lit dans la base du greffe (tests/ParcoursCompletCheck/Sondes/Actualites.cs).
+    // Le depot jetable porte les deux exemples de depart ET une actualite redigee.
     private void Actualites()
     {
         var dossier = Directory.CreateTempSubdirectory("rigv3-lot20-actualites-");
@@ -429,8 +431,11 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
                                  new Actualite("banc-l20", "Fermeture jeudi", "Le greffe ferme a 16 h.", "attente", "Greffe", maintenant.AddMinutes(-1), null)]),
                 "Actualites : le depot jetable est ecrit");
             var vue = EcranActualites.Ouvrir(depot);
-            Exiger(vue.SourceV2 == SessionActualites.SourceV2 && vue.SourceV2.Contains("COMMUN_RIG.NEWS_RIG") && vue.SourceV2.Contains("absente de la base V3"),
-                "Actualites : l'ecran nomme la table de RIG v2 (COMMUN_RIG.NEWS_RIG) et pourquoi elle n'est pas lue");
+            // fix-ok: pas un correctif -- la note exigee disait les tables « absente[s] de la base V3 », devenu faux : le lot 3 les reprend
+            // dans le schema commun, et l'ecran branche les lit (Pont/EcranActualites.cs, SessionActualites.SourceV2 reecrit au lot 5).
+            Exiger(vue is { Mode: "demo", SourceV2: SessionActualites.SourceV2 } && vue.SourceV2.Contains("COMMUN_RIG.NEWS_RIG")
+                   && vue.SourceV2.StartsWith("Démonstration", StringComparison.Ordinal),
+                "Actualites sans serveur : la demonstration, et l'ecran nomme la table de RIG v2 (COMMUN_RIG.NEWS_RIG) qu'il lit une fois branche");
             Exiger(vue.Liste.Where(l => l.Exemple).Select(l => l.Titre).Order().SequenceEqual(DepotActualites.Exemples(maintenant).Select(a => a.Titre).Order())
                    && vue.Liste.Single(l => l.Titre == "Fermeture jeudi").Exemple == false,
                 "Actualites : les deux actualites de depart sont marquees « exemple », celle redigee ne l'est pas");

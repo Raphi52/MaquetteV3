@@ -1,140 +1,192 @@
-// Ecran de la procedure PROC_CONTROLE_VIDIGED (RIG v2 : trois blocs
-// OPE_CRITERES, OPE_PAGINATION et OPE_RESULTATS). Colonnes lues dans les
-// grilles v2 : Guid, Type, Date, DateArchivage, Taille, Info, CD, Count.
+// Ecran de la procedure PROC_CONTROLE_VIDIGED (RIG v2 : trois blocs OPE_CRITERES, OPE_PAGINATION et OPE_RESULTATS, dossier
+// D:\RigApplication\Source\RIG\DLL\Processus\PROC_CONTROLE_VIDIGED\PROC).
 //
-// Porte depuis Components/Ecrans/EcranControleVidiged.razor (lot 5) : meme
-// balisage, memes classes CSS. L'ecran ne lisait rien dans Metier/ : ses
-// archives de demonstration, ses filtres et sa pagination sont ici, sans pont.
+// LU ET ECRIT DANS LA BASE DU GREFFE (lot 5 du plan « Copie de dev de RIG v3 enrichie », 29/11/2026) : RIG v2 tient ce controle dans
+// la base commune (COMMUN_RIG.CONTROLE_VIDIGED et CONTROLE_VIDIGED_EN_COURS), que le lot 3 reprend dans le schema commun de la base du
+// greffe. Le pont (Pont/EcranControleVidiged.cs) :
+//   - « Actualiser » (OPE_RESULTATS.cs:58-112) : les controles des greffes et des bases coches, non obsoletes (info renseignee) ou
+//     obsoletes seulement, par cle decroissante ; une page = « Top » lignes ; « Depuis » ne montre que les lignes archivees apres cette
+//     date ; la somme des tailles et le badge « n / total resultats » ;
+//   - « Traiter » → « Reprendre de zero » (OPE_CRITERES.cs:194-203, OPE_RESULTATS.Relancer :361-388) : les controles et traitements en
+//     cours des greffes et bases coches sont effaces. « Poursuivre », le controle lui-meme, lit les bases VidiGED du greffe, absentes de
+//     la V3 : le bouton le dit, grise.
+// Colonnes de la grille de RIG v2 (OPE_RESULTATS.cs:40-48) : Count, Date, Date d'archivage, Type, GuidVidiged, CD, Info, Taille (Ko).
 //
-// LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 3) : les resultats prennent les briques
-// de composants/ListeModerne.tsx. Tete (synthese : archives, page, sans CD), des vues = jeux de criteres de
-// gauche (toutes, sans support CD, un type d'archive), un tableau a une ligne par archive (Guid, Type en pastille,
-// DateArchivage, Info, CD en point d'etat, Count) ; Date et Taille sont dans la ligne depliee par le chevron.
-// Le critere « Guid ou info », filtre sur place sans pont, devient le champ « Aller a une archive… » (Ctrl K) de
-// la tete : meme etat, memes colonnes comparees, retire du panneau de gauche (decision du plan, lot 2). Comme le
-// champ de la Recherche d'affaires, il n'entre pas dans les vues. Criteres, pagination et surlignage des archives
-// sans CD ne changent pas. Les vues ajoutees vivent le temps de la SESSION (decision du lot 1).
-//
-// RESTE EN EXEMPLE, CAUSE DITE A L'ECRAN (plan « RIG v3 100 % fonctionnel », lot 11, 27/11/2026) : RIG v2 ne lit pas la
-// base du greffe pour ce controle. Il ecrit dans la base commune ([COMMUN_RIG].[dbo].[CONTROLE_VIDIGED] et
-// CONTROLE_VIDIGED_EN_COURS) et lit les bases Vidiged separees (DOCUMENT, FORMAT_DOCUMENT, INDEX, INDEX_DOCUMENT, CD) :
-// proc_controle_vidiged.md, Detail OPE. Aucune de ces tables n'est dans la base V3 du greffe ni dans RIG_DEV (lu le
-// 27/11/2026 : aucune table CONTROLE_VIDIGED*). Les archives ci-dessous sont donc la demonstration, et l'ecran le dit.
+// LISTE MODERNE : tete (badge et somme des tailles, « Aller a un controle… » filtre la page sur place par guid ou info), tableau a
+// une ligne par controle (le chevron deplie Date, greffe et identifiant du CD), pied. Sans serveur : des controles de demonstration,
+// marques « exemple » (ProvenanceEcran), filtres par la meme regle que le serveur.
 
-import { Fragment, useState } from 'react'
-import { Exemple } from './formes/commun'
-import { contientSansCasse, dateCourte, distinctsTries, entierLisible, estBlanc } from '../criteres'
-import {
-  CelluleChevron, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, useVuesDeSession, type Teinte, type VueEnregistree,
-} from '../composants/ListeModerne'
+import { Fragment, useEffect, useState } from 'react'
+import { appeler } from '../pont'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import type { ResultatGesteVue } from './formes/commun'
+import { contientSansCasse, entierLisible, estBlanc } from '../criteres'
+import { nombre } from '../format'
+import { CelluleChevron, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat, type Teinte } from '../composants/ListeModerne'
 
-interface ArchiveVidi {
+/** Une ligne de la grille (Contrats/EcransMain/ControleVidiged.cs, ControleVidigedLu). */
+export interface ControleVidigedLu {
+  id: number
+  rang: number
   guid: string
-  type: string
-  /** aaaa-mm-jj */
-  date: string
-  /** aaaa-mm-jj */
-  archivage: string
-  taille: string
-  info: string
+  greffe: string
+  base: string
   cd: string
-  nombre: number
+  idCd: number
+  /** Date et heure ISO. */
+  date: string
+  dateArchivage: string | null
+  tailleOctets: number
+  info: string
 }
 
-const Archives: ArchiveVidi[] = [
-  { guid: 'a41f-2026-0091', type: 'Lot de numerisation', date: '2026-08-03', archivage: '2026-08-04', taille: '412 Mo', info: 'Actes RCS aout', cd: 'CD-2026-014', nombre: 318 },
-  { guid: 'a41f-2026-0092', type: 'Lot de numerisation', date: '2026-08-10', archivage: '2026-08-11', taille: '377 Mo', info: 'Actes RCS aout', cd: 'CD-2026-014', nombre: 291 },
-  { guid: 'b77c-2026-0103', type: 'Comptes annuels', date: '2026-08-20', archivage: '2026-08-21', taille: '1,2 Go', info: 'Depots comptes 2025', cd: '', nombre: 904 },
-  { guid: 'b77c-2026-0104', type: 'Comptes annuels', date: '2026-08-27', archivage: '2026-08-28', taille: '980 Mo', info: 'Depots comptes 2025', cd: 'CD-2026-015', nombre: 733 },
-  { guid: 'c12d-2026-0110', type: 'Documents judiciaires', date: '2026-09-01', archivage: '2026-09-02', taille: '204 Mo', info: 'GED judiciaire', cd: '', nombre: 126 },
+/** Un traitement en cours (CONTROLE_VIDIGED_EN_COURS). */
+export interface ControleEnCoursLu {
+  id: number
+  guidBase: string
+  greffe: string
+  base: string
+  idDernierTraitement: number | null
+  info: string
+}
+
+/** Ce que « Actualiser » rend (ControlesVidigedLus). */
+export interface ControlesVidigedLus {
+  greffeV2: string | null
+  greffesChoisis: string[]
+  basesChoisies: string[]
+  lignes: ControleVidigedLu[]
+  total: number
+  pages: number
+  sommeOctets: number
+  enCours: ControleEnCoursLu[]
+  greffesConnus: string[]
+  bases: string[]
+}
+
+/** Ce que rend le pont (VueControleVidiged). */
+export interface VueControleVidiged {
+  mode: ModeLecture
+  message: string | null
+  controles: ControlesVidigedLus | null
+}
+
+/** Les criteres de RIG v2 (OPE_CRITERES.cs, GetCritere). */
+export interface CriteresVidiged {
+  greffes: string[]
+  bases: string[]
+  obsoleteUniquement: boolean
+  plafond: number
+  depuis: string | null
+  page: number
+}
+
+/** Les quatre bases que RIG v2 propose (OPE_CRITERES.cs:51-56). */
+export const BasesV2 = ['DEPOT', 'FORMALITE', 'INSCRIPTION', 'REQUISITION']
+
+/** Les controles de demonstration, sans serveur : greffe 9999, au format de la base. */
+const Exemples: ControleVidigedLu[] = [
+  { id: 5, rang: 0, guid: 'a41f0091-2026-4000-8000-000000000005', greffe: '9999', base: 'DEPOT', cd: 'CD-2026-014', idCd: 318, date: '2026-08-03T09:12:00', dateArchivage: '2026-08-04T00:00:00', tailleOctets: 431_000_000, info: 'Actes RCS aout' },
+  { id: 4, rang: 0, guid: 'a41f0092-2026-4000-8000-000000000004', greffe: '9999', base: 'DEPOT', cd: 'CD-2026-014', idCd: 291, date: '2026-08-10T10:40:00', dateArchivage: '2026-08-11T00:00:00', tailleOctets: 395_000_000, info: 'Actes RCS aout' },
+  { id: 3, rang: 0, guid: 'b77c0103-2026-4000-8000-000000000003', greffe: '9999', base: 'FORMALITE', cd: '', idCd: 0, date: '2026-08-20T14:05:00', dateArchivage: null, tailleOctets: 1_288_000_000, info: 'Depots comptes 2025' },
+  { id: 2, rang: 0, guid: 'b77c0104-2026-4000-8000-000000000002', greffe: '9999', base: 'INSCRIPTION', cd: 'CD-2026-015', idCd: 733, date: '2026-08-27T08:30:00', dateArchivage: '2026-08-28T00:00:00', tailleOctets: 1_027_000_000, info: '' },
+  { id: 1, rang: 0, guid: 'c12d0110-2026-4000-8000-000000000001', greffe: '9999', base: 'REQUISITION', cd: '', idCd: 0, date: '2026-09-01T16:20:00', dateArchivage: '2026-09-02T00:00:00', tailleOctets: 213_000_000, info: 'GED judiciaire' },
 ]
 
-/**
- * Les criteres de gauche, tels que saisis (la pagination n'en est pas). Une vue en est un jeu complet ; le champ
- * « Aller a une archive… » de la tete n'en fait pas partie.
- */
-interface CriteresVidiged {
-  critType: string
-  du: string
-  au: string
-  sansCd: boolean
-}
-
-const SansCritere: CriteresVidiged = { critType: '', du: '', au: '', sansCd: false }
-
-function memesCriteres(a: CriteresVidiged, b: CriteresVidiged): boolean {
-  return (Object.keys(SansCritere) as (keyof CriteresVidiged)[]).every((k) => a[k] === b[k])
-}
-
-/** Les archives qui repondent a un jeu de criteres (et au texte « Aller a… ») : la liste, et le compte de chaque vue. */
-function filtrer(c: CriteresVidiged, recherche = ''): ArchiveVidi[] {
-  let q = Archives
-  if (!estBlanc(recherche)) {
-    const t = recherche.trim()
-    q = q.filter((a) => contientSansCasse(a.guid, t) || contientSansCasse(a.info, t))
+/** « Actualiser » sur les controles de demonstration : la regle du serveur (LectureControleVidiged.cs). */
+export function actualiserDemo(c: CriteresVidiged): ControlesVidigedLus {
+  const greffes = c.greffes.length > 0 ? c.greffes : ['9999']
+  const bases = c.bases.length > 0 ? c.bases : BasesV2
+  const filtres = Exemples
+    .filter((l) => greffes.includes(l.greffe) && bases.includes(l.base) && (c.obsoleteUniquement ? l.info === '' : l.info !== ''))
+    .sort((a, b) => b.id - a.id)
+  const plafond = c.plafond > 0 ? c.plafond : 10000
+  const pages = 1 + Math.floor(filtres.length / plafond)
+  const page = Math.min(Math.max(c.page, 1), pages)
+  const lignes = filtres
+    .map((l, rang) => ({ ...l, rang: rang + 1 }))
+    .filter((l) => l.rang > (page - 1) * plafond && l.rang <= page * plafond)
+    .filter((l) => c.depuis === null || (l.dateArchivage !== null && l.dateArchivage.slice(0, 10) > c.depuis))
+  return {
+    greffeV2: '9999', greffesChoisis: greffes, basesChoisies: bases, lignes, total: filtres.length, pages,
+    sommeOctets: filtres.reduce((s, l) => s + l.tailleOctets, 0), enCours: [], greffesConnus: ['9999'], bases: BasesV2,
   }
-  if (c.critType !== '') q = q.filter((a) => a.type === c.critType)
-  if (c.du !== '') q = q.filter((a) => a.archivage >= c.du)
-  if (c.au !== '') q = q.filter((a) => a.archivage <= c.au)
-  if (c.sansCd) q = q.filter((a) => a.cd === '')
-  return q
 }
 
-const Types = distinctsTries(Archives.map((a) => a.type))
+/** La somme des tailles en Ko, Mo ou Go, comme le resume de RIG v2 (OPE_RESULTATS.GetResume :115-131 : un Go y vaut 1024 x 1024 x 1000). */
+export function resumeTaille(octets: number): string {
+  const ko = octets / 1024
+  const mo = octets / (1024 * 1024)
+  if (ko < 1024) return `${nombre(ko, 3)} Ko`
+  if (mo < 1024) return `${nombre(mo, 3)} Mo`
+  return `${nombre(octets / (1024 * 1024 * 1000), 3)} Go`
+}
 
-/** Les vues toujours la : toutes, sans support CD, puis une par type d'archive (les deux criteres de l'ecran). */
-const VuesPrereglees: VueEnregistree<CriteresVidiged>[] = [
-  { cle: 'toutes', libelle: 'Toutes', criteres: SansCritere },
-  { cle: 'sans-cd', libelle: 'Sans support CD', criteres: { ...SansCritere, sansCd: true } },
-  ...Types.map((t) => ({ cle: `type:${t}`, libelle: t, criteres: { ...SansCritere, critType: t } })),
-]
+/** « jj/mm/aaaa hh:mm » d'une date ISO ; vide pour une date absente. */
+function dateHeure(iso: string | null): string {
+  if (iso === null || iso === '') return ''
+  const [jour, heure = ''] = iso.split('T')
+  const [a, m, j] = jour!.split('-')
+  return `${j}/${m}/${a}${heure.slice(0, 5) === '00:00' || heure === '' ? '' : ' ' + heure.slice(0, 5)}`
+}
 
-/** Un type d'archive garde sa teinte : elle suit son rang dans la liste des types. */
-const TeintesType: Teinte[] = ['ardoise', 'bleu', 'violet', 'vert', 'orange']
-const teinteType = (type: string): Teinte => TeintesType[Math.max(0, Types.indexOf(type)) % TeintesType.length]!
+const TeintesBase: Record<string, Teinte> = { DEPOT: 'bleu', FORMALITE: 'violet', INSCRIPTION: 'vert', REQUISITION: 'orange' }
 
-/** Les colonnes du tableau a une ligne : chevron, Guid, Type, DateArchivage, Info, CD, Count. */
-const NbColonnes = 7
+/** Les colonnes : chevron, Count, Date d'archivage, Type, GuidVidiged, CD, Info, Taille. */
+const NbColonnes = 8
 
 export function EcranControleVidiged() {
+  const [vue, setVue] = useState<VueControleVidiged | null>(null)
+  const [criteres, setCriteres] = useState<CriteresVidiged>({ greffes: [], bases: [], obsoleteUniquement: false, plafond: 10000, depuis: null, page: 1 })
+  const [plafondTexte, setPlafondTexte] = useState('10000')
+  const [demande, setDemande] = useState<CriteresVidiged | null>(null)
   const [recherche, setRecherche] = useState('')
-  const [critType, setCritType] = useState('')
-  const [du, setDu] = useState('')
-  const [au, setAu] = useState('')
-  const [sansCd, setSansCd] = useState(false)
-  // Le texte saisi et la derniere valeur LISIBLE (le @bind d'un int).
-  const [parPageTexte, setParPageTexte] = useState('3')
-  const [parPage, setParPage] = useState(3)
-  const [page, setPage] = useState(1)
-  // La ligne depliee par son chevron (une a la fois).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [ouverte, setOuverte] = useState<number | null>(null)
+  const [annonce, setAnnonce] = useState<{ texte: string; refus: boolean } | null>(null)
+  const [envoi, setEnvoi] = useState(false)
 
-  function saisirParPage(texte: string) {
-    setParPageTexte(texte)
+  // A l'ouverture (demande null) : le greffe de la base et les quatre bases ; puis chaque « Actualiser » ou changement de page.
+  useEffect(() => {
+    let perime = false
+    void appeler<VueControleVidiged>('EcranControleVidiged.Controles', demande).then((v) => {
+      if (perime) return
+      setVue(v)
+      const lus = v.controles
+      if (demande === null && lus !== null) setCriteres((c) => ({ ...c, greffes: lus.greffesChoisis, bases: lus.basesChoisies }))
+      if (demande === null && v.mode === 'demo') setCriteres((c) => ({ ...c, greffes: ['9999'], bases: BasesV2 }))
+    })
+    return () => { perime = true }
+  }, [demande])
+
+  const enBase = vue?.mode === 'serveur'
+  const lus: ControlesVidigedLus | null = vue === null ? null : enBase ? vue.controles : vue.mode === 'demo' ? actualiserDemo(demande ?? { ...criteres, greffes: ['9999'], bases: BasesV2 }) : null
+  const greffesConnus = lus?.greffesConnus ?? []
+  const bases = lus?.bases ?? BasesV2
+  const visibles = (lus?.lignes ?? []).filter((l) => estBlanc(recherche) || contientSansCasse(l.guid, recherche.trim()) || contientSansCasse(l.info, recherche.trim()))
+  const page = demande?.page ?? 1
+
+  function basculer(liste: 'greffes' | 'bases', valeur: string) {
+    setCriteres((c) => ({ ...c, [liste]: c[liste].includes(valeur) ? c[liste].filter((x) => x !== valeur) : [...c[liste], valeur] }))
+  }
+  function saisirPlafond(texte: string) {
+    setPlafondTexte(texte)
     const n = entierLisible(texte)
-    if (n !== null) setParPage(n)
+    if (n !== null) setCriteres((c) => ({ ...c, plafond: n }))
   }
+  const actualiser = (p = 1) => setDemande({ ...criteres, page: p })
 
-  const criteres: CriteresVidiged = { critType, du, au, sansCd }
-  function poserCriteres(c: CriteresVidiged) {
-    setCritType(c.critType)
-    setDu(c.du)
-    setAu(c.au)
-    setSansCd(c.sansCd)
+  async function reprendreDeZero() {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranControleVidiged.ReprendreDeZero', criteres.greffes, criteres.bases, criteres.obsoleteUniquement)
+      setAnnonce({ texte: r.message, refus: !r.fait && !r.sansEcrivain })
+      if (r.fait) actualiser()
+    } catch {
+      setAnnonce({ texte: "Le pont n'a pas répondu : rien n'est effacé.", refus: true })
+    } finally {
+      setEnvoi(false)
+    }
   }
-  const { vues, active: vueActive, enregistrer: enregistrerVue } = useVuesDeSession('ControleVidiged', VuesPrereglees, criteres, memesCriteres)
-
-  const filtrees = filtrer(criteres, recherche)
-
-  const taille = Math.max(parPage, 1)
-  const nbPages = Math.max(1, Math.ceil(filtrees.length / taille))
-  const pageAffichee = Math.min(Math.max(page, 1), nbPages)
-  const pageCourante = filtrees.slice((pageAffichee - 1) * taille, pageAffichee * taille)
-
-  // La tete compte toutes les archives filtrees ; le pied, la page montree.
-  const sansSupport = filtrees.filter((a) => a.cd === '').length
-  const sansSupportPage = pageCourante.filter((a) => a.cd === '').length
-  const documents = pageCourante.reduce((s, a) => s + a.nombre, 0)
 
   return (
     <div className="rig-proc__corps">
@@ -142,116 +194,134 @@ export function EcranControleVidiged() {
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres</div>
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Type d'archive</span>
-          <select className="rig-saisie-champ__saisie" value={critType} onChange={(e) => setCritType(e.target.value)}>
-            <option value="">Tous</option>
-            {Types.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </label>
-
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date d'archivage</div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Du</span>
-              <input className="rig-saisie-champ__saisie" type="date" value={du} onChange={(e) => setDu(e.target.value)} />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Au</span>
-              <input className="rig-saisie-champ__saisie" type="date" value={au} onChange={(e) => setAu(e.target.value)} />
-            </label>
-          </div>
+          <div className="rig-kicker">Greffes</div>
+          {greffesConnus.map((g) => (
+            <button key={g} className={`rig-bascule${criteres.greffes.includes(g) ? ' rig-bascule--actif' : ''}`} onClick={() => basculer('greffes', g)}>
+              <span className="rig-bascule__temoin"></span><span>{g}</span>
+            </button>
+          ))}
         </div>
 
-        <button className={`rig-bascule${sansCd ? ' rig-bascule--actif' : ''}`}
-                onClick={() => setSansCd(!sansCd)}>
+        <div className="rig-criteres__bloc">
+          <div className="rig-kicker">Bases VidiGED</div>
+          {bases.map((b) => (
+            <button key={b} className={`rig-bascule${criteres.bases.includes(b) ? ' rig-bascule--actif' : ''}`} onClick={() => basculer('bases', b)}>
+              <span className="rig-bascule__temoin"></span><span>{b}</span>
+            </button>
+          ))}
+        </div>
+
+        <button className={`rig-bascule${criteres.obsoleteUniquement ? ' rig-bascule--actif' : ''}`}
+                onClick={() => setCriteres((c) => ({ ...c, obsoleteUniquement: !c.obsoleteUniquement }))}>
           <span className="rig-bascule__temoin"></span>
-          <span>Sans support CD uniquement</span>
+          <span>Obsolète uniquement</span>
         </button>
+
+        <div className="rig-criteres__paire">
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Top</span>
+            <input className="rig-saisie-champ__saisie" type="number" min="1" value={plafondTexte} onChange={(e) => saisirPlafond(e.target.value)} />
+          </label>
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Archivés depuis</span>
+            <input className="rig-saisie-champ__saisie" type="date" value={criteres.depuis ?? ''}
+                   onChange={(e) => { const d = e.target.value; setCriteres((c) => ({ ...c, depuis: d === '' ? null : d })) }} />
+          </label>
+        </div>
+
+        <div className="rig-criteres__actions">
+          <button className="rig-bouton rig-bouton--fort" onClick={() => actualiser()}>Actualiser</button>{' '}
+          <button className="rig-bouton" disabled={envoi} onClick={() => void reprendreDeZero()}
+                  title="Traiter → Reprendre de zéro : efface les contrôles et les traitements en cours des greffes et bases cochés">Reprendre de zéro</button>{' '}
+          <button className="rig-bouton rig-bouton--plat" disabled
+                  title="Poursuivre lit les bases VidiGED du greffe (documents, formats), absentes de la V3 : le contrôle ne se lance pas ici.">Poursuivre</button>
+        </div>
+
+        {annonce !== null && (
+          <div className="rig-alerte" role="status">
+            <span className={`rig-filet-v rig-filet-v--${annonce.refus ? 'alerte' : 'ok'}`}></span>
+            <span className="rig-alerte__corps"><span className="rig-alerte__detail">{annonce.texte}</span></span>
+          </div>
+        )}
 
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Pagination</div>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Lignes par page</span>
-            <input className="rig-saisie-champ__saisie" type="number" min="1" max="200" value={parPageTexte}
-                   onChange={(e) => saisirParPage(e.target.value)} />
-          </label>
           <div className="rig-criteres__actions">
-            <button className="rig-bouton rig-bouton--plat" onClick={() => setPage(Math.max(1, page - 1))}>Precedent</button>{' '}
-            <button className="rig-bouton rig-bouton--plat" onClick={() => setPage(Math.min(nbPages, page + 1))}>Suivant</button>
+            <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.max(1, page - 1))}>Precedent</button>{' '}
+            <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.min(lus?.pages ?? 1, page + 1))}>Suivant</button>
           </div>
-          {/* Le numero AFFICHE est celui tenu par les boutons, comme dans Blazor ;
-              la page montree, elle, est ramenee dans les bornes. */}
-          <span className="rig-resultats-proc__compte">Page {page} / {nbPages}</span>
+          <span className="rig-resultats-proc__compte">Page {Math.min(page, lus?.pages ?? 1)} / {lus?.pages ?? 1}</span>
         </div>
       </aside>
 
-      <ListeModerne etiquette="Archives">
+      <ListeModerne etiquette="Controles">
         <EnteteListe titre="Resultats"
-                     synthese={<>{filtrees.length}{' archive(s) — '}{pageCourante.length}{' affichee(s) · '}<b>{sansSupport}</b>{' sans CD'}</>}
-                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a une archive…' }} />
-        <p className="rig-eg-note" role="note">
-          <Exemple /> Archives de démonstration : RIG v2 tient ce contrôle dans la base commune (table CONTROLE_VIDIGED de
-          COMMUN_RIG) et dans les bases Vidiged, absentes de la base du greffe.
-        </p>
-
-        <VuesListe vues={vues.map((v) => ({ cle: v.cle, libelle: v.libelle, compte: filtrer(v.criteres).length }))} active={vueActive}
-                   choisir={(cle) => { const v = vues.find((x) => x.cle === cle); if (v) poserCriteres(v.criteres) }}
-                   enregistrer={enregistrerVue} />
+                     synthese={<><b>{lus?.lignes.length ?? 0}</b>{' / '}{lus?.total ?? 0}{' résultats · '}<b>{resumeTaille(lus?.sommeOctets ?? 0)}</b></>}
+                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un controle…' }} />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Contrôles" />
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col style={{ width: '18%' }} /><col style={{ width: '22%' }} /><col style={{ width: '13%' }} />
-              <col /><col style={{ width: '17%' }} /><col style={{ width: '10%' }} />
+              <col style={{ width: 30 }} /><col style={{ width: 56 }} /><col style={{ width: 112 }} /><col style={{ width: 120 }} />
+              <col style={{ width: '27%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: 96 }} />
             </colgroup>
             <thead>
               <tr>
                 <th aria-label="Deplier"></th>
-                <th>Guid</th>
-                <th>Type</th>
-                <th>DateArchivage</th>
-                <th>Info</th>
-                <th>CD</th>
                 <th className="rig-lm-droite">Count</th>
+                <th>Date d'archivage</th>
+                <th>Type</th>
+                <th>GuidVidiged</th>
+                <th>CD</th>
+                <th>Info</th>
+                <th className="rig-lm-droite">Taille (Ko)</th>
               </tr>
             </thead>
             <tbody>
-              {pageCourante.map((a) => {
-                const estOuverte = ouverte === a.guid
-                const classes = [a.cd === '' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
+              {visibles.map((l) => {
+                const estOuverte = ouverte === l.id
                 return (
-                  <Fragment key={a.guid}>
-                    <tr className={classes}>
-                      <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : a.guid)} />
-                      <td className="rig-table__mono">{a.guid}</td>
-                      <td title={a.type}><Pastille teinte={teinteType(a.type)}>{a.type}</Pastille></td>
-                      <td className="rig-table__mono">{dateCourte(a.archivage)}</td>
-                      <td title={a.info}>{a.info}</td>
-                      <td>{a.cd === '' ? <PointEtat teinte="rouge">Sans CD</PointEtat> : <PointEtat teinte="vert">{a.cd}</PointEtat>}</td>
-                      <td className="rig-lm-droite">{a.nombre}</td>
+                  <Fragment key={l.id}>
+                    <tr className={[l.cd === '' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')}>
+                      <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : l.id)} />
+                      <td className="rig-lm-droite">{l.rang}</td>
+                      <td className="rig-table__mono">{dateHeure(l.dateArchivage)}</td>
+                      <td><Pastille teinte={TeintesBase[l.base] ?? 'gris'}>{l.base}</Pastille></td>
+                      <td className="rig-table__mono" title={l.guid}>{l.guid}</td>
+                      <td>{l.cd === '' ? <PointEtat teinte="rouge">Sans CD</PointEtat> : <PointEtat teinte="vert">{l.cd}</PointEtat>}</td>
+                      <td title={l.info}>{l.info}</td>
+                      <td className="rig-lm-droite">{nombre(Math.round((l.tailleOctets / 1024) * 100) / 100, 2)}</td>
                     </tr>
                     {estOuverte && (
                       <LigneDetail colonnes={NbColonnes} champs={[
-                        { libelle: 'Date', valeur: dateCourte(a.date) },
-                        { libelle: 'Taille', valeur: a.taille },
+                        { libelle: 'Date', valeur: dateHeure(l.date) },
+                        { libelle: 'Greffe', valeur: l.greffe },
+                        { libelle: 'Identifiant du CD', valeur: String(l.idCd) },
                       ]} />
                     )}
                   </Fragment>
                 )
               })}
-              {pageCourante.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune archive ne repond a ces criteres.</td></tr>
+              {visibles.length === 0 && (
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun controle ne repond a ces criteres.</td></tr>
               )}
             </tbody>
           </table>
         </div>
 
+        {lus !== null && lus.enCours.length > 0 && (
+          <p className="rig-eg-note" role="note">
+            Traitements en cours :{' '}
+            {lus.enCours.map((e) => `${e.greffe} / ${e.base} (dernier document ${e.idDernierTraitement ?? '—'})`).join(' · ')}
+          </p>
+        )}
+
         <PiedListe>
-          <span><b>{pageCourante.length}</b>{pageCourante.length > 1 ? ' archives affichees' : ' archive affichee'}</span>
-          <span>Sans CD <b>{sansSupportPage}</b></span>
-          <span>Documents <b>{documents}</b></span>
+          <span><b>{visibles.length}</b>{visibles.length > 1 ? ' controles affiches' : ' controle affiche'}</span>
+          <span>Sans CD <b>{visibles.filter((l) => l.cd === '').length}</b></span>
+          <span>En cours <b>{lus?.enCours.length ?? 0}</b></span>
         </PiedListe>
       </ListeModerne>
     </div>

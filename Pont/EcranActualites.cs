@@ -10,31 +10,40 @@ public sealed record TypeActualiteVue(string Code, string Libelle, string Filet,
 /// <param name="Retire">La date de retrait « dd/MM », ou « — » pour une actualite epinglee.</param>
 /// <param name="Exemple">Une des deux actualites de depart (<see cref="DepotActualites.Exemples"/>) : un exemple, pas une
 /// actualite redigee par le greffe.</param>
+/// <param name="Id">Lue en base : NEWSR_ID_NEWS_RIG ; null dans le fichier partage.</param>
+/// <param name="PourquoiPas">Lue en base : pourquoi l'agent ne peut pas la retirer (la regle de « Modifier » de RIG v2) ; vide s'il le peut.</param>
 public sealed record LigneActualite(string Filet, string Libelle, string Titre, string Message,
-                                    string Auteur, string Horodatage, string Retire, bool Exemple = false);
+                                    string Auteur, string Horodatage, string Retire, bool Exemple = false,
+                                    int? Id = null, string PourquoiPas = "");
 
 /// <summary>Ce que l'ecran affiche : le formulaire, le compte rendu et la liste publiee.</summary>
 /// <param name="Jours">La duree saisie, en texte (le champ ne se reecrit que si elle change).</param>
 /// <param name="StatutRendu">Le filet du compte rendu : « ok » ou « alerte ».</param>
-/// <param name="SourceV2">Ou RIG v2 tient ses actualites, et pourquoi elles ne sont pas lues (<see cref="SessionActualites.SourceV2"/>).</param>
+/// <param name="SourceV2">D'ou viennent les actualites de la liste (<see cref="SessionActualites.SourceV2"/> sans serveur ;
+/// branchee : SessionActualites.SourceBase, Pont/EcranActualitesBase.cs).</param>
+/// <param name="Mode">« demo » : le fichier partage de la V3, sans serveur ; « serveur » : les actualites du greffe lues dans sa base ;
+/// autre (Pont/LectureEcranMain.cs) : le motif <paramref name="MotifLecture"/> et aucune ligne.</param>
 public sealed record VueActualites(string Session, string Titre, string Message, string Type, string Auteur,
                                    string Jours, bool PeutPublier, TypeActualiteVue[] Types,
                                    string CompteRendu, string StatutRendu, string CheminPartage,
-                                   LigneActualite[] Liste, string SourceV2 = "");
+                                   LigneActualite[] Liste, string SourceV2 = "", string Mode = "demo",
+                                   string? MotifLecture = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_ACTUALITES (web/src/ecrans/EcranActualites.tsx) : la
 /// REDACTION des actualites affichees sur l'accueil de tout le monde. Ecran A
-/// SESSION (web/src/session.tsx) : le texte part dans le fichier PARTAGE
+/// SESSION (web/src/session.tsx).
+///
+/// SANS SERVEUR (ce fichier, que tests/ActualitesCheck compile seul) : le texte part dans le fichier PARTAGE
 /// (DepotActualites) lu par les autres postes, et la liste de l'ecran est celle
 /// que ce depot ecrit -- elle vit donc ici, avec le depot.
+///
+/// BRANCHE SUR UN GREFFE : Pont/EcranActualitesBase.cs (les actualites de RIG v2, NEWS_RIG / NEWS_RIG_GREFFE de la base du
+/// greffe, et ses gestes « Ajouter » et « Modifier une actualite »). Les entrees [JSInvokable] Ouvrir et Agir y sont.
 /// </summary>
-public static class EcranActualites
+public static partial class EcranActualites
 {
     internal static readonly SessionsEcran<SessionActualites> Sessions = new();
-
-    [JSInvokable("EcranActualites.Ouvrir")]
-    public static VueActualites Ouvrir() => Ouvrir(new DepotActualites());
 
     /// <summary>Ouvre une session sur un depot donne (les bancs le pointent sur un dossier jetable).</summary>
     public static VueActualites Ouvrir(DepotActualites depot)
@@ -43,7 +52,7 @@ public static class EcranActualites
         return session.Vue(Sessions.Ouvrir(session));
     }
 
-    [JSInvokable("EcranActualites.Agir")]
+    /// <summary>Le geste sur le fichier partage seul (tests/ActualitesCheck le joue directement).</summary>
     public static VueActualites Agir(string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
@@ -58,22 +67,16 @@ public static class EcranActualites
 /// <summary>
 /// L'etat de l'ecran des actualites : le @code d'EcranActualites.razor, deplace
 /// TEL QUEL (memes champs, memes regles de publication, de retrait et de compte
-/// rendu). Metier/ n'est pas modifie.
+/// rendu). Metier/ n'est pas modifie. Branchee sur un greffe : Pont/EcranActualitesBase.cs.
 /// </summary>
-public sealed class SessionActualites
+public sealed partial class SessionActualites
 {
-    /// <summary>
-    /// D'ou RIG v2 tire ses actualites, et pourquoi la V3 ne les lit pas. L'accueil de RIG v2 (tuile « Actualites »,
-    /// FORM_ACCUEIL.cs:778, _ChargerNews :2658-2662) lit NEWS_RIG et NEWS_RIG_GREFFE de la base COMMUNE : actualites non
-    /// perimees, du greffe, par date de debut (RigAccueil\News\NewsRig.cs:185-204) ; sa saisie (PROC_RigClientNewsRig,
-    /// ETP_SAISIE_NEWS.cs:157-160) ecrit dans la meme base. Cette base commune n'est pas dans la base V3 du greffe, qui ne
-    /// recoit que les tables du greffe (Outils\Anonymisation\Copie.cs:479) : la liste de l'ecran reste le fichier partage de la V3.
-    /// </summary>
+    /// <summary>D'ou viennent les actualites sans serveur : le fichier partage de la V3, une demonstration.</summary>
     public const string SourceV2 =
-        "RIG v2 lit et saisit ses actualités dans la base commune (tables COMMUN_RIG.NEWS_RIG et NEWS_RIG_GREFFE) : cette " +
-        "base est absente de la base V3 du greffe, elles ne sont pas lues ici. Cette liste est le fichier partagé de la V3.";
+        "Démonstration : sans serveur, cette liste est le fichier partagé de la V3. Branché sur un greffe, l'écran lit et écrit les " +
+        "actualités de RIG v2 (tables COMMUN_RIG.NEWS_RIG et NEWS_RIG_GREFFE, reprises dans la base du greffe).";
 
-    private readonly DepotActualites Depot;
+    private readonly DepotActualites? Depot;
 
     private List<Actualite> Liste = new();
 
@@ -92,17 +95,25 @@ public sealed class SessionActualites
         Recharger();
     }
 
-    internal VueActualites Vue(string session) => new(
-        session, Titre, Message, Type, Auteur,
-        Jours.ToString(CultureInfo.InvariantCulture),
-        !string.IsNullOrWhiteSpace(Titre),
-        TypeActualite.Tous.Select(t => new TypeActualiteVue(t.Code, t.Libelle, t.Filet, Aide(t))).ToArray(),
-        Compte_rendu, StatutRendu, Depot.CheminPartage,
-        Liste.Select(b => new LigneActualite(
-                b.Fiche.Filet, b.Fiche.Libelle, b.Titre, b.Message, b.Auteur, b.Horodatage,
-                b.Expire is null ? "—" : b.Expire.Value.ToString("dd/MM"), IdsExemples.Contains(b.Id)))
-             .ToArray(),
-        SourceV2);
+    internal VueActualites Vue(string session)
+    {
+        VueActualites? branchee = null;
+        VueBranchee(session, ref branchee);
+        return branchee ?? new(
+            session, Titre, Message, Type, Auteur,
+            Jours.ToString(CultureInfo.InvariantCulture),
+            !string.IsNullOrWhiteSpace(Titre),
+            TypeActualite.Tous.Select(t => new TypeActualiteVue(t.Code, t.Libelle, t.Filet, Aide(t))).ToArray(),
+            Compte_rendu, StatutRendu, Depot!.CheminPartage,
+            Liste.Select(b => new LigneActualite(
+                    b.Fiche.Filet, b.Fiche.Libelle, b.Titre, b.Message, b.Auteur, b.Horodatage,
+                    b.Expire is null ? "—" : b.Expire.Value.ToString("dd/MM"), IdsExemples.Contains(b.Id)))
+                 .ToArray(),
+            SourceV2);
+    }
+
+    /// <summary>La vue d'une session branchee (Pont/EcranActualitesBase.cs) ; absente du banc qui compile ce fichier seul.</summary>
+    partial void VueBranchee(string session, ref VueActualites? vue);
 
     /// <summary>Les identifiants des deux actualites de depart, que l'accueil seme dans un fichier partage vierge
     /// (Pont/Accueil.cs, ReleveActualites) : l'ecran les marque « exemple ».</summary>
@@ -161,7 +172,7 @@ public sealed class SessionActualites
 
     private void Recharger()
     {
-        var tous = Depot.Tous();
+        var tous = Depot!.Tous();
         // Depot vierge : on part des deux actualites dictees par le metier
         // (CNG, INPI) plutot que d'un ecran vide -- le redacteur voit tout de
         // suite la forme attendue, et peut les retirer d'un clic.
@@ -197,7 +208,7 @@ public sealed class SessionActualites
     // avoir preveni tout le greffe alors que rien n'est parti.
     private void Ecrire(string reussite)
     {
-        if (Depot.Ecrire(Liste))
+        if (Depot!.Ecrire(Liste))
         {
             Compte_rendu = reussite;
             StatutRendu = "ok";

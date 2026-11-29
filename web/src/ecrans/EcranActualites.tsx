@@ -19,9 +19,17 @@
 // base V3 du greffe. Une note le dit au-dessus de la liste (vue.sourceV2, Pont/EcranActualites.cs), et les deux actualites
 // de depart semees par l'accueil (DepotActualites.Exemples) portent la mention « exemple ».
 // fix-ok: application du socle des listes modernes en plusieurs pas, pas un correctif.
+//
+// BRANCHE SUR UN GREFFE (lot 5 du plan « Copie de dev de RIG v3 enrichie », 29/11/2026 ; vue.mode « serveur ») : le lot 3 a repris
+// NEWS_RIG / NEWS_RIG_GREFFE dans la base du greffe. La liste est celle que l'accueil du greffe montre ce jour ; « Publier » est
+// « Ajouter une actualite » de RIG v2 (libelle et description obligatoires, types INCIDENT / INFO / ALERTE, signee du compte Windows :
+// la signature saisie disparait) ; « Retirer » la modifie en decochant « Actualite activee », et se grise avec la raison de RIG v2
+// quand l'actualite n'est pas a ce seul greffe ou est geree par Amitel. Sans serveur (« demo ») : le fichier partage, comme avant.
+// fix-ok: pas un correctif -- branchement neuf sur NEWS_RIG (banc du parcours : PROC_ACTUALITES montrait le fichier partage), en plusieurs edits.
 
 import { useEffect, useRef, type TextareaHTMLAttributes } from 'react'
 import { appeler } from '../pont'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
 import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, type Teinte } from '../composants/ListeModerne'
 import { Exemple } from './formes/commun'
@@ -57,6 +65,10 @@ export interface LigneActualite {
   retire: string
   /** Une des deux actualites de depart (DepotActualites.Exemples) : marquee « exemple ». */
   exemple?: boolean
+  /** Lue en base : NEWSR_ID_NEWS_RIG. */
+  id?: number | null
+  /** Lue en base : pourquoi l'agent ne peut pas la retirer (regle de « Modifier » de RIG v2) ; vide s'il le peut. */
+  pourquoiPas?: string
 }
 
 export interface VueActualites extends VueDeSession {
@@ -71,8 +83,11 @@ export interface VueActualites extends VueDeSession {
   statutRendu: string
   cheminPartage: string
   liste: LigneActualite[]
-  /** Ou RIG v2 tient ses actualites et pourquoi elles ne sont pas lues (SessionActualites.SourceV2). */
+  /** D'ou viennent les actualites de la liste (SessionActualites.SourceV2, SourceBase). */
   sourceV2?: string
+  /** « demo » : le fichier partage ; « serveur » : la base du greffe ; autre : le motif (motifLecture), aucune ligne. */
+  mode?: ModeLecture
+  motifLecture?: string | null
 }
 
 const pont: PontDeSession<VueActualites> = {
@@ -103,6 +118,8 @@ export function EcranActualites() {
   const n = vue.liste.length
   const epinglees = vue.liste.filter((b) => b.retire === '—').length
   const alertes = vue.liste.filter((b) => FiletsAlerte.has(b.filet)).length
+  // Branchee (ou en panne) : la saisie de RIG v2, signee du compte Windows ; sans serveur, le fichier partage.
+  const branchee = vue.mode !== undefined && vue.mode !== 'demo'
 
   return (
     <div className="rig-proc__corps">
@@ -141,14 +158,16 @@ export function EcranActualites() {
           </div>
         </div>
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Signature</span>
-          <Saisie className="rig-saisie-champ__saisie" valeur={vue.auteur} changer={(v) => geste('Auteur', v)} />
-        </label>
+        {!branchee && (
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Signature</span>
+            <Saisie className="rig-saisie-champ__saisie" valeur={vue.auteur} changer={(v) => geste('Auteur', v)} />
+          </label>
+        )}
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">
-            Retirer apres (jours) — 0 = epingle
+            {branchee ? 'Fin dans (jours) — 0 = sans date de fin' : 'Retirer apres (jours) — 0 = epingle'}
           </span>
           <Saisie className="rig-saisie-champ__saisie" type="number" min="0" max="365" quand="change"
                   valeur={vue.jours} changer={(v) => geste('Jours', v)} />
@@ -167,7 +186,7 @@ export function EcranActualites() {
         )}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Source partagee</div>
+          <div className="rig-kicker">{branchee ? 'Source' : 'Source partagee'}</div>
           <div className="rig-alerte__detail">{vue.cheminPartage}</div>
         </div>
       </aside>
@@ -177,12 +196,15 @@ export function EcranActualites() {
                      synthese={<><b>{n}</b>{n > 1 ? ' actualites · ' : ' actualite · '}<b>{epinglees}</b>{epinglees > 1 ? ' epinglees · ' : ' epinglee · '}
                        <b>{alertes}</b>{alertes > 1 ? ' alertes' : ' alerte'}</>} />
         {vue.sourceV2 && <p className="rig-eg-note" role="note">{vue.sourceV2}</p>}
+        {branchee && <ProvenanceEcran mode={vue.mode} message={vue.motifLecture} quoi="Actualités" />}
+        {vue.mode === 'serveur' && vue.motifLecture && <p className="rig-eg-note" role="alert">{vue.motifLecture}</p>}
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
               <col style={{ width: 112 }} /><col style={{ width: '24%' }} /><col /><col style={{ width: '20%' }} />
-              <col style={{ width: 96 }} /><col style={{ width: 64 }} /><col style={{ width: 84 }} />
+              {/* Retire : 96 comme Publie -- lue en base, la date de fin est entiere (jj/mm/aaaa), coupee a 64. */}
+              <col style={{ width: 96 }} /><col style={{ width: 96 }} /><col style={{ width: 84 }} />
             </colgroup>
             <thead>
               <tr>
@@ -205,8 +227,8 @@ export function EcranActualites() {
                   <td className="rig-table__mono">{b.horodatage}</td>
                   <td className="rig-table__mono">{b.retire}</td>
                   <td>
-                    <button className="rig-lm-outil" title="Retirer cette actualite de l'accueil"
-                            onClick={() => geste('Retirer', i)}>Retirer</button>
+                    <button className="rig-lm-outil" title={b.pourquoiPas || "Retirer cette actualite de l'accueil"}
+                            disabled={!!b.pourquoiPas} onClick={() => geste('Retirer', i)}>Retirer</button>
                   </td>
                 </tr>
               ))}

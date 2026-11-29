@@ -101,10 +101,10 @@ describe('EcranActualites', () => {
     expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Retirer', 0)
   })
 
-  // Lot 20 (plan « RIG v3 100 % fonctionnel ») : RIG v2 tient ses actualites dans la base commune (COMMUN_RIG.NEWS_RIG),
-  // absente de la base V3 du greffe. L'ecran le dit, et marque « exemple » les deux actualites de depart (Pont/EcranActualites.cs).
+  // Lot 20 (plan « RIG v3 100 % fonctionnel ») : sans serveur, la liste est le fichier partage ; l'ecran dit d'ou viennent les
+  // actualites (SessionActualites.SourceV2), et marque « exemple » les deux actualites de depart (Pont/EcranActualites.cs).
   it('dit ou RIG v2 tient ses actualites et marque « exemple » les actualites de depart, pas celles redigees', async () => {
-    const source = 'RIG v2 lit et saisit ses actualités dans la base commune (tables COMMUN_RIG.NEWS_RIG et NEWS_RIG_GREFFE) : absente.'
+    const source = 'Démonstration : sans serveur, cette liste est le fichier partagé de la V3.'
     installerFauxPont({
       'EcranActualites.Ouvrir': () => vue({
         sourceV2: source,
@@ -120,5 +120,43 @@ describe('EcranActualites', () => {
     const rangees = [...container.querySelectorAll('tbody tr')]
     expect(rangees[0]!.querySelector('.rig-tcw__exemple')!.textContent).toBe('exemple')
     expect(rangees[1]!.querySelector('.rig-tcw__exemple')).toBeNull()
+  })
+
+  // Lot 5 du plan « Copie de dev de RIG v3 enrichie » : branche, l'ecran montre les actualites du greffe (NEWS_RIG) ; la saisie est celle
+  // de RIG v2, signee du compte Windows (plus de champ Signature) ; « Retirer » se grise avec la raison de RIG v2.
+  it('branche : la source est la base, sans champ Signature, « Retirer » grise avec la raison de RIG v2', async () => {
+    const pont = installerFauxPont({
+      'EcranActualites.Ouvrir': () => vue({
+        mode: 'serveur', motifLecture: null, cheminPartage: 'Base du greffe 9201', sourceV2: 'Actualités du greffe lues dans sa base.', auteur: '', jours: '0',
+        types: [{ code: 'INCIDENT', libelle: 'Incident', filet: 'act-panne', aide: 'Signalement' }, { code: 'INFO', libelle: 'Info', filet: 'act-info', aide: 'Information' }],
+        type: 'INFO',
+        liste: [
+          { filet: 'act-info', libelle: 'Info', titre: 'Formation des agents', message: '', auteur: 'support', horodatage: '28/11/2026', retire: '—', id: 300008, pourquoiPas: '' },
+          { filet: 'act-info', libelle: 'Info', titre: 'Nouveautes de la version', message: 'Deux greffes concernes.', auteur: 'support', horodatage: '26/11/2026', retire: '—',
+            id: 300012, pourquoiPas: 'Vous ne pouvez pas modifier une actualité car celle-ci appartient à un autre greffe.' },
+        ],
+      }),
+      'EcranActualites.Agir': () => vue({ mode: 'serveur', liste: [] }),
+    })
+    const { container } = render(<EcranActualites />)
+    await screen.findByText('Formation des agents')
+    expect(screen.queryByLabelText('Signature')).toBeNull()
+    expect(screen.getByLabelText(/Fin dans \(jours\)/)).toBeTruthy()
+    expect(screen.getByText('Base du greffe 9201', { selector: '.rig-alerte__detail' })).toBeTruthy()
+    expect(container.querySelector('[role="note"]')!.textContent).toBe('Actualités du greffe lues dans sa base.')
+    const boutons = screen.getAllByRole('button', { name: 'Retirer' }) as HTMLButtonElement[]
+    expect(boutons.map((b) => b.disabled)).toEqual([false, true])
+    expect(boutons[1]!.title).toBe('Vous ne pouvez pas modifier une actualité car celle-ci appartient à un autre greffe.')
+    fireEvent.click(boutons[0]!)
+    await waitFor(() => expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Retirer', 0))
+  })
+
+  it('branche en panne : le motif, aucune ligne', async () => {
+    installerFauxPont({
+      'EcranActualites.Ouvrir': () => vue({ mode: 'erreur', motifLecture: 'La base du greffe 9201 ne répond pas.', liste: [], sourceV2: '' }),
+    })
+    render(<EcranActualites />)
+    await screen.findByText(/La base du greffe 9201 ne répond pas/)
+    expect(screen.getByText(/Aucune actualite/)).toBeTruthy()
   })
 })
