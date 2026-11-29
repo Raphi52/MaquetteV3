@@ -440,6 +440,15 @@ Exiger(panne.Mode == "erreur" && panne.Lignes.SequenceEqual(descripteurDca.Ligne
 // ============================================================ 3b. LES JEUX DES LOTS SUIVANTS
 // Un fichier par procedure (voir l'en-tete), joues APRES les sections 2 et 3 : leurs lignes ne doivent pas changer
 // ce que la route et le pont lisent des lignes de PROC_DCA et PROC_ROFSURVEILLANCES posees plus haut.
+// D'abord les tables des BASES COMMUNES de la V2 (schema commun, Base/migrations/REC-001_base-commune.sql ; lot 3 du plan
+// « Copie de dev de RIG v3 enrichie ») : Jeux/Communs/<PROCEDURE>.sql, que plusieurs ecrans lisent par
+// Serveur/Recopie/LectureCommune.cs. Ni .attendu ni lecteur exiges ici : ces lectures sont prouvees par tests/RepriseCommuneCheck
+// sur ces memes fichiers ; l'ecran qui les montre ajoute ses <PROCEDURE>.sql (meme vide) et .attendu dans Jeux/, comme tout jeu.
+foreach (var jeu in Directory.GetFiles(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux", "Communs"), "*.sql").Order(StringComparer.Ordinal))
+{
+    try { await Sql(File.ReadAllText(jeu), ("@aujourdhui", jour)); Exiger(true, $"jeu commun {Path.GetFileName(jeu)} joue"); }
+    catch (SqlException e) { Exiger(false, $"jeu commun {Path.GetFileName(jeu)} : {e.Message}"); }
+}
 var jeux = Directory.Exists(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux"))
     ? Directory.GetFiles(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux"), "*.sql").Order(StringComparer.Ordinal).ToArray()
     : [];
