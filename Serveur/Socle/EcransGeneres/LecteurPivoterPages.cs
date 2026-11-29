@@ -32,6 +32,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   tournées » : la rotation de chaque page lue dans le fichier, PagesPdf.cs, ce que les vignettes de PDF_WRITER montrent). Un document
 ///   que la V2 n'ouvre pas dans PDF_WRITER (TIF, fichier absent) s'ouvre en lecture seule, avec le motif de la ligne. Sections
 ///   « Sélection », « Rotation » (modifiables : les saisies du geste, lot 18 du meme plan) et « Enregistrement » (le fichier de sortie).
+///   Sa PAGE (FicheEcran.Document) : le PDF lui-meme, que la fenetre montre comme les vignettes de PDF_WRITER ; sans elle, la fenetre
+///   disait « La fiche de la pièce ne porte pas de fichier. » sur un document dont elle lisait les pages tournees (copie de dev, lot 8 du
+///   plan « copie de dev enrichie », 29/11/2026). Un TIF ou un fichier absent : aucune page, le motif de la ligne.
 /// LA ROTATION et son enregistrement (« Enregistrer le PDF ») : EcrivainPivoterPages.cs (lot 5, 28/11/2026).
 /// fix-ok: les citations relues par grep le 28/11/2026 (PROC_PDF_WRITER.cs:60-61 et :89, PROC_NUM_PROC.cs:162-163, :191, :203) ; la
 /// 1re redaction donnait :58-59 pour FilenameIn / FilenameOut. Les autres editions de ce fichier neuf : une coquille de commentaire et la
@@ -88,12 +91,20 @@ internal sealed class LecteurPivoterPages : IFicheEcran
         var tournees = "";
         var ouvert = l.Etat is "AFaire" or "EnCours";
         var nombre = 0;
+        var motif = l.Etat switch { "EnAttente" => $"Ce TIF {EditeurTif}.", "Rejetee" => Corrompu, _ => null };
+        // La page que la fenetre montre (FormeDocument.tsx) : le PDF que PDF_WRITER ouvre, comme ses vignettes ; un document qu'il
+        // n'ouvre pas n'en montre aucune, et dit pourquoi.
+        // fix-ok: cause mesuree le 29/11/2026 -- la fiche ne posait pas FicheEcran.Document : banc EcransGeneresBaseCheck rouge (« PDF à
+        // pivoter aucun document ; PDF au fichier vide aucun document »), vert avec cette page ; capture du document 2 de la copie de dev.
+        var page = new DocumentFiche("", [], motif);
         if (ouvert)
         {
             await using var f = await LectureV2.LireAsync(baseGreffe, "SELECT DOCOC_FICHIER FROM v2.DOCUMENT_OCERISE WHERE DOCOC_ID_DOCOC = @document", ct,
                                                          new SqlParameter("@document", document));
             await f.ReadAsync(ct);
-            try { var rotations = PagesPdf.Rotations((byte[])f[0]); nombre = rotations.Length; tournees = Tournees(rotations); }
+            var octets = (byte[])f[0];
+            page = FichierGed.Document(octets, null, TypePdf, "un PDF");
+            try { var rotations = PagesPdf.Rotations(octets); nombre = rotations.Length; tournees = Tournees(rotations); }
             catch (PagesPdf.PdfIllisible e) { tournees = $"fichier illisible : {e.Message}"; }
         }
         // Les saisies de « Enregistrer le PDF » (EcrivainPivoterPages), que la forme Document envoie avec le geste : les pages et la
@@ -109,9 +120,13 @@ internal sealed class LecteurPivoterPages : IFicheEcran
              new SectionFiche("Enregistrement", [new("Fichier de sortie", ouvert ? EcrivainPivoterPages.NomSauve(l.Nom) : "")])])
         {
             LectureSeule = l.Etat is "EnAttente" or "Rejetee",
-            Motif = l.Etat switch { "EnAttente" => $"Ce TIF {EditeurTif}.", "Rejetee" => Corrompu, _ => null },
+            Motif = motif,
+            Document = page,
         };
     }
+
+    /// <summary>Le seul format que la page montre : PDF_WRITER n'ouvre qu'un PDF (un TIF part a l'editeur TIF, en tete).</summary>
+    private static readonly string[] TypePdf = ["application/pdf"];
 
     private static string Ko(int octets) => $"{Math.Max(1, (octets + 1023) / 1024)} Ko";
 

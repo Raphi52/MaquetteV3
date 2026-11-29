@@ -820,6 +820,15 @@ Exiger(pdfParPont.Fiche?.Document is { Type: "application/pdf", Pages: [[0x25, 0
        && pngTronque.Fiche?.Document is { Pages: [], Motif: { } refusImage } && refusImage.StartsWith("Le fichier de la GED n'est pas une image", StringComparison.Ordinal),
     $"pont, pages des visionneuses : PDF {Decrire(pdfParPont.Fiche?.Document)} ; PDF sans fichier {Decrire(pdfSansFichier.Fiche?.Document)} ; " +
     $"TIFF de l'archive {Decrire(tiffParPont.Fiche?.Document)} ; PNG tronque {Decrire(pngTronque.Fiche?.Document)}");
+// « Pivoter des pages » MONTRE le PDF qu'il va tourner (lot 8 du plan « copie de dev enrichie », 29/11/2026) : sur la copie de dev, la
+// fenetre disait « La fiche de la pièce ne porte pas de fichier. » a cote des « Pages tournées » lues DANS ce fichier -- la fiche de
+// LecteurPivoterPages ne portait pas le document (FicheEcran.Document) que FormeDocument.tsx affiche. 3500101, un vrai PDF a pivoter,
+// porte son fichier (une page PDF, le fichier entier) ; jumeau : 3500106, au fichier vide, ne montre rien et dit le refus de RIG v2.
+var pivoterParPont = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF_WRITER", "PROC_PDF_WRITER", "3500101");
+var pivoterVide = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF_WRITER", "PROC_PDF_WRITER", "3500106");
+Exiger(pivoterParPont.Fiche?.Document is { Type: "application/pdf", Pages: [var pdfAPivoter], Motif: null } && pdfAPivoter.AsSpan().StartsWith("%PDF"u8)
+       && pivoterVide.Fiche?.Document is { Pages: [], Motif: "Le fichier est corrompu." },
+    $"pont, page de « Pivoter des pages » : PDF à pivoter {Decrire(pivoterParPont.Fiche?.Document)} ; PDF au fichier vide {Decrire(pivoterVide.Fiche?.Document)}");
 static string Decrire(DocumentFiche? d) => d is null ? "aucun document"
     : $"« {d.Type} », {d.Pages.Length} page(s) de {string.Join("/", d.Pages.Select(p => p.Length))} octets{(d.Motif is { } m ? $", motif « {m} »" : "")}";
 // fix-ok: mesure le 26/11/2026 (lot 3) -- ce controle attendait « Instance judiciaire » SEULE dans Cherchees ; les quatre autres
