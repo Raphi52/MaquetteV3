@@ -46,6 +46,16 @@ public sealed class Rapport
     public int LiensFermes { get; set; }
     /// <summary>Lignes parentes ajoutees par la fermeture, par table (en plus des N premieres).</summary>
     public List<(string Table, long Lignes)> AjoutsFermeture { get; } = [];
+    /// <summary>Copie elargie (OptionsCopie.Elargir) : les lignes ajoutees par chaque cas choisi.</summary>
+    public List<(string Nom, string Table, long Lignes)> Cas { get; } = [];
+    /// <summary>Copie elargie : les lignes enfants ajoutees par chaque lien enfant.</summary>
+    public List<(string Lien, string Table, long Lignes)> Enfants { get; } = [];
+    /// <summary>Toutes les lignes ajoutees aux N premieres, par table : parents, cas, enfants -- le volume d'une table reduite est
+    /// min(source, N) + ce nombre (le jugement de la repetition).</summary>
+    public Dictionary<string, long> AjoutsParTable()
+        => AjoutsFermeture.Concat(Cas.Select(c => (c.Table, c.Lignes))).Concat(Enfants.Select(e => (e.Table, e.Lignes)))
+                          .GroupBy(a => a.Item1, StringComparer.OrdinalIgnoreCase)
+                          .ToDictionary(g => g.Key, g => g.Sum(a => a.Item2), StringComparer.OrdinalIgnoreCase);
     /// <summary>Copie reduite : les tables copiees en entier (OptionsCopie.TablesEntieres).</summary>
     public List<string> TablesEntieres { get; } = [];
     public List<(string Table, long Lignes)> Volumes { get; } = [];
@@ -103,6 +113,14 @@ public sealed class Rapport
             sb.AppendLine("Dont lignes parentes ajoutées par la fermeture sur les clés étrangères :").AppendLine();
             sb.AppendLine("| Table | Lignes ajoutées |").AppendLine("|---|---:|");
             foreach (var (t, n) in AjoutsFermeture) sb.AppendLine($"| {t} | {N(n)} |");
+            sb.AppendLine();
+        }
+        if (Cas.Count > 0 || Enfants.Count > 0)
+        {
+            sb.AppendLine("Dont lignes de l'élargissement (cas choisis, puis lignes enfants des lignes copiées) :").AppendLine();
+            sb.AppendLine("| Cas ou lien enfant | Table | Lignes ajoutées |").AppendLine("|---|---|---:|");
+            foreach (var (nom, t, n) in Cas) sb.AppendLine($"| cas « {nom} » | {t} | {N(n)} |");
+            foreach (var (lien, t, n) in Enfants) sb.AppendLine($"| enfants {lien} | {t} | {N(n)} |");
             sb.AppendLine();
         }
 

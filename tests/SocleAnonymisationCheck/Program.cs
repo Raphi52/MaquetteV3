@@ -979,6 +979,93 @@ Exiger(lignesEntiere == lignesSource[entiere] && lignesSansOption < lignesSource
     $"(sans l'option : {lignesSansOption}) ; les autres tables restent reduites{(autresReduites.Count == 0 ? "" : " SAUF " + string.Join(", ", autresReduites))} ; " +
     $"{orphelinsEntiere.Orphelins} ligne(s) orpheline(s), rapport : {string.Join(", ", rapportEntiere.TablesEntieres)}");
 
+// Une copie reduite ELARGIE (OptionsCopie.Elargir : les donnees de developpement, Outils\Repetition\DonneesDev.cs) : les lignes ENFANTS
+// des lignes copiees (les parties d'un client), un lien NON DECLARE ferme vers le parent (le courriel d'une trace d'envoi, sans cle
+// dans RIG_DEV) et des CAS choisis (des clients qui ont des parties, des traces d'un courriel). Sur cinq tables de l'extrait, sans
+// documents : la copie reste courte. Jumeau : la meme copie avec les seuls cas laisse des parties et des courriels manquants.
+string[] tablesElargies = ["CLIENT", "PARTIE", "ADRESSE_BASE", "EMAIL_ENVOI_TRACE", "EMAIL_ENVOYE"];
+CasCopie[] casElargis =
+[
+    new("clients avec parties", "CLIENT", "CLIEN_ID_CLIEN IN (SELECT p.PRT_ID_CLIEN FROM dbo.PARTIE p)", 5),
+    new("traces d'un courriel", "EMAIL_ENVOI_TRACE", "EMTRC_ID_EMAILENV IN (SELECT e.EMAILENV_ID_EMAILENV FROM dbo.EMAIL_ENVOYE e)", 5),
+];
+// Les lignes que chaque cas choisit dans la source (meme filtre, meme ordre : la cle decroissante), presentes dans la copie. Le
+// rapport ne compte que les lignes AJOUTEES par un cas : une ligne choisie que la fermeture avait deja copiee n'y compte pas.
+// fix-ok: mesure du 29/11/2026 (banc en 248 s) -- le controle exigeait « +N ajoutees » par cas ; « clients avec parties » a rendu +0
+// alors que ses 5 clients etaient deja copies par la fermeture (402 parties enfants, 0 manquante) : il juge desormais la presence.
+(string Table, string Cle)[] clesDesCas = [("CLIENT", "CLIEN_ID_CLIEN"), ("EMAIL_ENVOI_TRACE", "EMTRC_ID_EMTRC")];
+async Task<long[]> CasPresentsAsync(string chaineCopie)
+{
+    var nom = new SqlConnectionStringBuilder(chaineCopie).InitialCatalog;
+    return [.. await Task.WhenAll(casElargis.Zip(clesDesCas).Select(x => EntierAsync(v2.Connexion,
+        $"SELECT COUNT_BIG(*) FROM (SELECT TOP ({x.First.Lignes}) {x.Second.Cle} AS Id FROM dbo.{x.Second.Table} WHERE ({x.First.Filtre}) " +
+        $"ORDER BY {x.Second.Cle} DESC) s WHERE s.Id IN (SELECT {x.Second.Cle} FROM [{nom}].dbo.{x.Second.Table})")))];
+}
+async Task<(Rapport Rapport, long PartiesManquantes, long CourrielsManquants, long ClesNonDeclarees)> CopieElargieAsync(BaseJetable cible, ElargissementCopie elargir)
+{
+    var r = await CopieAnonymisee.CopierAsync(new OptionsCopie
+    {
+        Source = v2.Connexion, Cible = cible.Connexion, Graine = "SOC-021", MaxLignes = Reduite, Tables = tablesElargies, Elargir = elargir,
+    });
+    var nom = new SqlConnectionStringBuilder(cible.Connexion).InitialCatalog;
+    return (r,
+        // Les parties de la source dont le client est copie, absentes de la copie (les identifiants sont gardes, CA03).
+        await EntierAsync(cible.Connexion, $"SELECT COUNT_BIG(*) FROM [{nomV2}].dbo.PARTIE s WHERE s.PRT_ID_CLIEN IN (SELECT CLIEN_ID_CLIEN FROM [{nom}].dbo.CLIENT) " +
+                                           $"AND s.PRT_ID_PRT NOT IN (SELECT PRT_ID_PRT FROM [{nom}].dbo.PARTIE)"),
+        // Les traces copiees dont le courriel existe dans la source et manque a la copie.
+        await EntierAsync(cible.Connexion, $"SELECT COUNT_BIG(*) FROM [{nom}].dbo.EMAIL_ENVOI_TRACE t WHERE t.EMTRC_ID_EMAILENV IN (SELECT EMAILENV_ID_EMAILENV FROM [{nomV2}].dbo.EMAIL_ENVOYE) " +
+                                           $"AND t.EMTRC_ID_EMAILENV NOT IN (SELECT EMAILENV_ID_EMAILENV FROM [{nom}].dbo.EMAIL_ENVOYE)"),
+        // Un lien non declare dans la source n'est jamais pose en cle dans la copie.
+        await EntierAsync(cible.Connexion, $"SELECT COUNT_BIG(*) FROM [{nom}].sys.foreign_keys WHERE parent_object_id = OBJECT_ID('[{nom}].dbo.EMAIL_ENVOI_TRACE') " +
+                                           $"AND referenced_object_id = OBJECT_ID('[{nom}].dbo.EMAIL_ENVOYE')"));
+}
+await using var elargie = await BaseJetable.CreerAsync("SocleAnonymisationElargie");
+var (rapportElargie, partiesElargie, courrielsElargie, clesElargie) = await CopieElargieAsync(elargie, new ElargissementCopie
+{
+    LiensNonDeclares = [new("EMAIL_ENVOI_TRACE", ["EMTRC_ID_EMAILENV"], "EMAIL_ENVOYE", ["EMAILENV_ID_EMAILENV"])],
+    Enfants = [new("PARTIE", ["PRT_ID_CLIEN"], "CLIENT", ["CLIEN_ID_CLIEN"])],
+    Cas = casElargis,
+});
+await using var casSeuls = await BaseJetable.CreerAsync("SocleAnonymisationCasSeuls");
+var (_, partiesCasSeuls, courrielsCasSeuls, _) = await CopieElargieAsync(casSeuls, new ElargissementCopie { Cas = casElargis });
+var ajoutsElargie = rapportElargie.AjoutsParTable();
+var volumesElargie = new List<string>();
+foreach (var t in tablesElargies)
+{
+    var n = await EntierAsync(elargie.Connexion, $"SELECT COUNT_BIG(*) FROM dbo.[{t}]");
+    var ajout = ajoutsElargie.GetValueOrDefault($"dbo.{t}");
+    if (n != Math.Min(lignesSource[t], Reduite) + ajout || n > lignesSource[t]) volumesElargie.Add($"{t} ({n} : {lignesSource[t]} dans la source, {ajout} ajoutees)");
+}
+var orphelinsElargie = await OrphelinsAsync(elargie.Connexion);
+var enfantsElargie = rapportElargie.Enfants.Sum(e => e.Lignes);
+var casElargie = await CasPresentsAsync(elargie.Connexion);
+var casFermee = await CasPresentsAsync(fermee.Connexion);
+Exiger(partiesCasSeuls > 0 && courrielsCasSeuls > 0 && casFermee.Zip(casElargis).Any(x => x.First < x.Second.Lignes),
+    $"Donnees de dev (contre-epreuve) : avec les seuls cas, {partiesCasSeuls} partie(s) d'un client copie et {courrielsCasSeuls} courriel(s) d'une trace copiee " +
+    $"manquent a la copie ; sans elargissement, lignes choisies par les cas presentes : {string.Join(", ", casFermee.Zip(casElargis).Select(x => $"{x.First} sur {x.Second.Lignes}"))} " +
+    "-- sinon le vert ci-dessous ne prouverait ni les liens ni les cas");
+Exiger(partiesElargie == 0 && courrielsElargie == 0 && clesElargie == 0 && enfantsElargie > 0 && rapportElargie.Cas.Count == 2
+       && casElargie.Zip(casElargis).All(x => x.First == x.Second.Lignes) && volumesElargie.Count == 0 && orphelinsElargie.Orphelins == 0
+       && rapportElargie.Anomalies.Count == 0,
+    $"Donnees de dev : copie reduite a {Reduite} lignes ELARGIE -- cas {string.Join(", ", rapportElargie.Cas.Zip(casElargie).Select(x => $"« {x.First.Nom} » +{x.First.Lignes} (choisies presentes : {x.Second})"))} ; " +
+    $"{enfantsElargie} ligne(s) enfant(s) ({string.Join(", ", rapportElargie.Enfants.Select(e => $"{e.Lien} +{e.Lignes}"))}), parties d'un client copie manquantes : " +
+    $"{partiesElargie} ; courriels d'une trace manquants (lien non declare) : {courrielsElargie}, pose en cle : {clesElargie} ; volumes = min(source, {Reduite}) + ajouts : " +
+    $"{(volumesElargie.Count == 0 ? "tous" : "SAUF " + string.Join(", ", volumesElargie))} ; {orphelinsElargie.Orphelins} orpheline(s) ; anomalies : {rapportElargie.Anomalies.Count}");
+// Refus : l'elargissement sans la fermeture (ses liens ne seraient pas suivis), avant toute ecriture. Jumeau accepte : la copie ci-dessus.
+await using var elargieNonFermee = await BaseJetable.CreerAsync("SocleAnonymisationElargieNonFermee");
+string? refusElargie = null;
+try
+{
+    await CopieAnonymisee.CopierAsync(new OptionsCopie
+    {
+        Source = v2.Connexion, Cible = elargieNonFermee.Connexion, MaxLignes = Reduite, FermerSurLesCles = false, Tables = tablesElargies,
+        Elargir = new ElargissementCopie { Cas = casElargis },
+    });
+}
+catch (RefusAnonymisation e) { refusElargie = e.Message; }
+Exiger(refusElargie is not null && await EntierAsync(elargieNonFermee.Connexion, "SELECT COUNT(*) FROM sys.tables") == 0,
+    $"Donnees de dev : un elargissement sans fermeture sur les cles est refuse, rien n'est ecrit : {refusElargie ?? "ACCEPTE"}");
+
 Reste("SOC-021 T01 : relecture de l'inventaire par le delegue a la protection des donnees (fichier inventaire-rig-dev.md a cote du banc) -- hors de ce poste");
 Reste("SOC-021 T03, CA07 : lancer l'outil base par base avec l'accord donne pour chaque base de production (40 greffes, SQL-PROD) -- aucun accord sur ce poste");
 Reste("SOC-021 T05 : sur un serveur de production, d'autres sessions ecrivent : le journal du serveur ne prouve plus seul l'absence d'ecriture de l'outil (la porte de lecture reste la garantie)");

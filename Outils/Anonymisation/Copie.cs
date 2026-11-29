@@ -31,12 +31,46 @@ public sealed record OptionsCopie
     /// (la reduction du lot 8, gardee pour la contre-epreuve du banc).
     /// </summary>
     public bool FermerSurLesCles { get; init; } = true;
+    /// <summary>Copie reduite FERMEE seulement : ce qui l'elargit au-dela des N premieres lignes (<see cref="ElargissementCopie"/>).</summary>
+    public ElargissementCopie? Elargir { get; init; }
     /// <summary>Regles relues (« TABLE.COLONNE » -> traitement), prioritaires sur le catalogue.</summary>
     public IEnumerable<KeyValuePair<string, Traitement>>? Remplacements { get; init; }
     /// <summary>Fichier Markdown du rapport (aucune valeur des bases n'y est ecrite).</summary>
     public string? FichierRapport { get; init; }
     public int TailleLot { get; init; } = 5000;
     public TextWriter? Journal { get; init; }
+}
+
+/// <summary>Un lien entre deux tables de la source, par leurs colonnes : l'enfant (« PARTIE », [« PRT_ID_INSTN »]) vise le parent
+/// (« INSTANCE », [« INSTN_ID_INSTN »]), colonne a colonne. Une table se nomme comme dans <see cref="OptionsCopie.Tables"/>.</summary>
+public sealed record LienCopie(string Enfant, string[] ColonnesEnfant, string Parent, string[] ColonnesParent)
+{
+    public override string ToString() => $"{Enfant}.{string.Join('+', ColonnesEnfant)} -> {Parent}.{string.Join('+', ColonnesParent)}";
+}
+
+/// <summary>Un cas qu'un usage exige : au plus <paramref name="Lignes"/> lignes de <paramref name="Table"/> qui repondent a
+/// <paramref name="Filtre"/> (une condition de la source, lue par un SELECT seul : ni « ; » ni WITH), dans l'ordre
+/// <paramref name="Ordre"/> (par defaut la cle primaire decroissante : les plus recentes). Leurs parents et enfants suivent.</summary>
+public sealed record CasCopie(string Nom, string Table, string Filtre, int Lignes, string? Ordre = null);
+
+/// <summary>
+/// L'ELARGISSEMENT D'UNE COPIE REDUITE (les donnees de developpement, Outils\Repetition\DonneesDev.cs) : les N premieres lignes de chaque
+/// table et leurs parents ne portent pas les liens metier (une instance sans ses parties, une facture sans sa demande) ni les cas
+/// qu'un geste exige (une procedure a examiner pour la cloture). Une copie reduite FERMEE s'elargit ainsi :
+///  - <see cref="ReferencesEntieres"/> : les tables de reference (une colonne R_…, convention de RIG v2 : CODE_EVE_PRO, COMMUNE…) en
+///    entier -- 242 tables, 55 576 lignes, 31 Mo dans RIG_DEV (29/11/2026), dont 23 tronquees a 200 lignes sans elle ;
+///  - <see cref="LiensNonDeclares"/> : fermes vers le parent comme une cle etrangere, jamais poses en cle dans la copie ;
+///  - <see cref="Enfants"/> : pour chaque ligne copiee du parent, ses lignes enfants de la source ;
+///  - <see cref="Cas"/> : des lignes choisies par un filtre.
+/// Cas, enfants et parents se repondent jusqu'a un tour sans ajout. Un lien ou un cas dont une table manque a la source est ignore
+/// (au rapport) ; une colonne inconnue, ou une table sans cle primaire pour un cas ou un enfant, arrete la copie.
+/// </summary>
+public sealed record ElargissementCopie
+{
+    public bool ReferencesEntieres { get; init; }
+    public IReadOnlyList<LienCopie> LiensNonDeclares { get; init; } = [];
+    public IReadOnlyList<LienCopie> Enfants { get; init; } = [];
+    public IReadOnlyList<CasCopie> Cas { get; init; } = [];
 }
 
 /// <summary>
@@ -76,6 +110,8 @@ public static class CopieAnonymisee
         if (PorteSource.EstSurCePoste(o.Source) && MemeServeur(source.DataSource, cible.DataSource)
             && string.Equals(source.InitialCatalog, cible.InitialCatalog, StringComparison.OrdinalIgnoreCase))
             throw new RefusAnonymisation("La copie et la source sont la meme base.");
+        if (o.Elargir is not null && (o.MaxLignes is null || !o.FermerSurLesCles))
+            throw new RefusAnonymisation("L'elargissement ne vaut que pour une copie reduite fermee sur ses cles (--max-lignes, fermeture).");
 
         var rapport = new Rapport
         {
@@ -114,8 +150,25 @@ public static class CopieAnonymisee
         var copiees = tables.ToDictionary(t => t.Id);
         var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t, catalogue, rapport));
         var fermeture = o.MaxLignes is not null && o.FermerSurLesCles
-            ? new FermetureSurLesCles(schema, enCopie.ToDictionary(e => e.Key, e => e.Value.Colonnes))
+            ? new FermetureSurLesCles(schema, enCopie.ToDictionary(e => e.Key, e => e.Value.Colonnes),
+                                      Liens(o.Elargir?.LiensNonDeclares, "non declare"), Liens(o.Elargir?.Enfants, "enfant"))
             : null;
+        IReadOnlyList<CleEtrangere> Liens(IReadOnlyList<LienCopie>? liens, string genre)
+        {
+            var cles = new List<CleEtrangere>();
+            foreach (var l in liens ?? [])
+            {
+                var (enfant, parent) = (Trouver(schema.Tables, l.Enfant), Trouver(schema.Tables, l.Parent));
+                if (enfant is null || parent is null || l.ColonnesEnfant.Length == 0 || l.ColonnesEnfant.Length != l.ColonnesParent.Length)
+                {
+                    if (enfant is null || parent is null) rapport.Ignores.Add($"lien {genre} {l} : table absente de la source");
+                    else throw new RefusAnonymisation($"Lien {genre} {l} : autant de colonnes de l'enfant que du parent, une au moins.");
+                    continue;
+                }
+                cles.Add(new CleEtrangere($"{genre} {l}", enfant.Id, parent.Id, false, false, 0, 0, [.. l.ColonnesEnfant.Zip(l.ColonnesParent)]));
+            }
+            return cles;
+        }
         foreach (var t in tables)
         {
             ct.ThrowIfCancellationRequested();
@@ -146,7 +199,7 @@ public static class CopieAnonymisee
         // fix-ok: repetition du lot 8 sur RIG_DEV (repetition-20261121-105245.md) arretee sur FK_RoleFonction_Fonction : les 200
         // premieres lignes de HABILIT_ROLE_USER_PROCESSUS visent des fonctions hors des 200 premieres de PROCESSUS_ET_FONCTIONALITE
         // (cle FK_HABILIT_ROLE_USER_PROCESSUS_HRFON_CODE_PROC_... de RIG_DEV, lue le 2026-11-22 : 789 cles, toutes verifiees).
-        if (fermeture is not null) await FermerAsync(src, cn, fermeture, enCopie, anonymiseur, o, rapport, journal, ct);
+        if (fermeture is not null) await FermerAsync(src, cn, fermeture, enCopie, schema, anonymiseur, o, rapport, journal, ct);
         foreach (var t in tables)
         {
             rapport.Volumes.Add((t.Libelle, enCopie[t.Id].Lignes));
@@ -235,18 +288,26 @@ public static class CopieAnonymisee
         var choisies = new List<TableSql>();
         foreach (var d in demandees)
         {
-            var t = toutes.FirstOrDefault(t => string.Equals(t.Libelle, d, StringComparison.OrdinalIgnoreCase))
-                    ?? toutes.FirstOrDefault(t => string.Equals(t.Nom, d, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new RefusAnonymisation($"Table « {d} » absente de la source.");
+            var t = Trouver(toutes, d) ?? throw new RefusAnonymisation($"Table « {d} » absente de la source.");
             if (!choisies.Contains(t)) choisies.Add(t);
         }
         return choisies;
     }
 
-    /// <summary>La table est-elle demandee en entier (meme lecture des noms que <see cref="Choisir"/>) ?</summary>
-    internal static bool EstEntiere(TableSql t, IReadOnlyCollection<string>? entieres)
-        => entieres is not null && entieres.Any(n => string.Equals(t.Libelle, n, StringComparison.OrdinalIgnoreCase)
-                                                    || string.Equals(t.Nom, n, StringComparison.OrdinalIgnoreCase));
+    /// <summary>La table nommee « TABLE » ou « dbo.TABLE » ; null si la source ne l'a pas.</summary>
+    private static TableSql? Trouver(List<TableSql> toutes, string nom)
+        => toutes.FirstOrDefault(t => string.Equals(t.Libelle, nom, StringComparison.OrdinalIgnoreCase))
+           ?? toutes.FirstOrDefault(t => string.Equals(t.Nom, nom, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>La table est-elle demandee en entier (meme lecture des noms que <see cref="Choisir"/>) ? Avec l'elargissement, une
+    /// table de reference (<see cref="EstReference"/>) l'est aussi.</summary>
+    internal static bool EstEntiere(TableSql t, IReadOnlyCollection<string>? entieres, ElargissementCopie? elargir = null)
+        => (entieres is not null && entieres.Any(n => string.Equals(t.Libelle, n, StringComparison.OrdinalIgnoreCase)
+                                                     || string.Equals(t.Nom, n, StringComparison.OrdinalIgnoreCase)))
+           || (elargir?.ReferencesEntieres == true && EstReference(t));
+
+    /// <summary>Une table de reference de RIG v2 : ses colonnes portent le prefixe R_ (R_CODEEVEPRO_VALEUR…).</summary>
+    internal static bool EstReference(TableSql t) => t.Colonnes.Any(c => c.Nom.StartsWith("R_", StringComparison.OrdinalIgnoreCase));
 
     private static bool MemeServeur(string a, string b)
         => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -344,7 +405,7 @@ public static class CopieAnonymisee
         if (e.Colonnes.Count == 0) return 0;
         // Une table sans cle primaire (104 dans RIG_DEV) : ses N premieres lignes dans l'ordre du serveur, comme au lot 8.
         var cle = schema.Index.FirstOrDefault(i => i.Table == t.Id && i.Primaire)?.Colonnes.Where(c => !c.Inclus).Select(c => Ddl.Q(c.Colonne)).ToList();
-        var max = EstEntiere(t, o.TablesEntieres) ? null : o.MaxLignes;
+        var max = EstEntiere(t, o.TablesEntieres, o.Elargir) ? null : o.MaxLignes;
         if (o.MaxLignes is not null && max is null) rapport.TablesEntieres.Add(t.Libelle);
         var sql = $"SELECT {(max is { } m ? $"TOP ({m}) " : "")}{string.Join(", ", e.Selection)} " +
                   $"FROM {t.Complet} WITH (NOLOCK)" +
@@ -428,14 +489,52 @@ public static class CopieAnonymisee
     /// <summary>
     /// LA FERMETURE (Fermeture.cs) : tour par tour, les lignes parentes que visent les lignes copiees et qui manquent,
     /// relues dans la source (SELECT seul) et copiees anonymisees, jusqu'a un tour sans ajout. Au rapport : tours, duree,
-    /// lignes ajoutees par table.
+    /// lignes ajoutees par table. Avec l'elargissement (<see cref="OptionsCopie.Elargir"/>) : les cas d'abord, puis a chaque tour les
+    /// lignes enfants des liens enfants, en plus des parents ; au rapport, les lignes de chaque cas et de chaque lien enfant.
+    /// fix-ok: cause mesuree le 29/11/2026 sur RIG_DEV (SQL-DEV\DEV, lecture seule) -- la copie de dev ne gardait que les 200 premieres
+    /// lignes et leurs PARENTS : 0 des 200 factures copiees n'avait sa demande (FACTU_NUM_DEMANDE, lien sans cle dans RIG_DEV, alors que
+    /// 200 sur 200 l'ont dans la source), 229 parties dans RIG_DEV pour les 200 instances copiees mais aucune copiee (PARTIE est l'ENFANT
+    /// d'INSTANCE), 0 des 1 266 PC a examiner, 0 des 16 285 PDF archives dans les 200 premiers GED_RIG, CODE_EVE_PRO coupe a 200 de ses 645
+    /// codes. Une copie complete (860 tables, 129,7 millions de lignes, 63 Go ; 26 000 lignes/s mesurees sur PARTIE + INSTANCE) depasse 1 h 30.
     /// </summary>
     private static async Task FermerAsync(PorteSource src, SqlConnection cn, FermetureSurLesCles fermeture, Dictionary<int, TableEnCopie> enCopie,
-        Anonymiseur anonymiseur, OptionsCopie o, Rapport rapport, TextWriter journal, CancellationToken ct)
+        SchemaSource schema, Anonymiseur anonymiseur, OptionsCopie o, Rapport rapport, TextWriter journal, CancellationToken ct)
     {
         var chrono = System.Diagnostics.Stopwatch.StartNew();
         var ajouts = new Dictionary<int, long>();
+        var enfants = fermeture.LiensEnfants.ToDictionary(l => l, _ => 0L);
         rapport.Fermee = true;
+
+        // Lit dans la source les lignes de la table e qui repondent a sql, et ecrit celles qui manquent a la copie.
+        async Task<long> AjouterAsync(TableEnCopie e, string sql, SqlParameter[] parametres)
+        {
+            await using var lecteur = await src.LireAsync(sql, ct, parametres);
+            return await EcrireAsync(lecteur, cn, e, anonymiseur, fermeture, sauterDejaCopiees: true, o.TailleLot, ct);
+        }
+
+        foreach (var cas in o.Elargir?.Cas ?? [])
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Trouver(schema.Tables, cas.Table) is not { } t || !enCopie.TryGetValue(t.Id, out var e))
+            {
+                rapport.Ignores.Add($"cas « {cas.Nom} » : table {cas.Table} absente de la source ou non copiee");
+                continue;
+            }
+            if (!fermeture.Identifiee(t.Id))
+                throw new RefusAnonymisation($"Cas « {cas.Nom} » : {t.Libelle} n'a pas de cle primaire, une ligne y serait copiee deux fois.");
+            var ordre = cas.Ordre ?? string.Join(", ", schema.Index.FirstOrDefault(i => i.Table == t.Id && i.Primaire)?.Colonnes.Where(c => !c.Inclus)
+                                                                  .Select(c => $"{Ddl.Q(c.Colonne)} DESC") ?? []);
+            if (ordre.Length == 0) throw new RefusAnonymisation($"Cas « {cas.Nom} » : {t.Libelle} n'a pas de cle primaire, le cas doit donner son ordre.");
+            long n;
+            try { n = await AjouterAsync(e, $"SELECT TOP ({cas.Lignes}) {string.Join(", ", e.Selection)} FROM {t.Complet} WITH (NOLOCK) WHERE ({cas.Filtre}) ORDER BY {ordre}", []); }
+            catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+            {
+                throw new InvalidOperationException($"Cas « {cas.Nom} » ({t.Libelle}) : {ex.Message}", ex);
+            }
+            rapport.Cas.Add((cas.Nom, t.Libelle, n));
+            journal.WriteLine($"  cas « {cas.Nom} » : {n} lignes de {t.Libelle} ajoutees");
+        }
+
         for (var tour = 1; ; tour++)
         {
             long ajouteesTour = 0;
@@ -447,10 +546,9 @@ public static class CopieAnonymisee
                 var e = enCopie[l.Parent.Id];
                 try
                 {
-                    foreach (var (sql, parametres) in FermetureSurLesCles.Lectures(l, e.Selection, manquantes))
+                    foreach (var (sql, parametres) in FermetureSurLesCles.Lectures(l.Parent, l.Visees, e.Selection, manquantes))
                     {
-                        await using var lecteur = await src.LireAsync(sql, ct, parametres);
-                        var n = await EcrireAsync(lecteur, cn, e, anonymiseur, fermeture, sauterDejaCopiees: true, o.TailleLot, ct);
+                        var n = await AjouterAsync(e, sql, parametres);
                         ajouteesTour += n;
                         ajouts[l.Parent.Id] = ajouts.GetValueOrDefault(l.Parent.Id) + n;
                     }
@@ -460,14 +558,35 @@ public static class CopieAnonymisee
                     throw new InvalidOperationException($"Fermeture, table {l.Parent.Libelle} (cle {l.Enfant.Libelle}.{l.Cle.Nom}) : {ex.Message}", ex);
                 }
             }
+            foreach (var l in fermeture.LiensEnfants)
+            {
+                ct.ThrowIfCancellationRequested();
+                var valeurs = fermeture.EnfantsAChercher(l);
+                if (valeurs.Count == 0) continue;
+                var e = enCopie[l.Enfant.Id];
+                try
+                {
+                    foreach (var (sql, parametres) in FermetureSurLesCles.Lectures(l.Enfant, l.ColonnesEnfantSql, e.Selection, valeurs))
+                    {
+                        var n = await AjouterAsync(e, sql, parametres);
+                        ajouteesTour += n;
+                        enfants[l] += n;
+                    }
+                }
+                catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+                {
+                    throw new InvalidOperationException($"Lignes enfants {l.Libelle} : {ex.Message}", ex);
+                }
+            }
             rapport.ToursFermeture = tour;
-            journal.WriteLine($"  fermeture sur les cles, tour {tour} : {ajouteesTour} lignes parentes ajoutees");
+            journal.WriteLine($"  fermeture sur les cles, tour {tour} : {ajouteesTour} lignes {(enfants.Count == 0 ? "parentes" : "parentes et enfants")} ajoutees");
             if (ajouteesTour == 0) break;
         }
         rapport.DureeFermetureMs = chrono.ElapsedMilliseconds;
         rapport.LiensFermes = fermeture.Liens.Count;
         foreach (var (table, n) in ajouts.Where(a => a.Value > 0).OrderBy(a => enCopie[a.Key].Table.Libelle, StringComparer.Ordinal))
             rapport.AjoutsFermeture.Add((enCopie[table].Table.Libelle, n));
+        foreach (var (l, n) in enfants) rapport.Enfants.Add((l.Libelle, l.Enfant.Libelle, n));
         foreach (var h in fermeture.HorsFermeture) rapport.Ignores.Add($"cle {h} : hors fermeture (colonne calculee), posee sans verification");
     }
 

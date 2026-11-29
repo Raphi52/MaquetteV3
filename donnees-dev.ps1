@@ -1,7 +1,7 @@
 # Branche RIG V3 sur les DONNEES DE DEVELOPPEMENT : une copie ANONYMISEE de RIG_DEV,
 # au lieu des donnees de demonstration (Metier/JeuDemo.cs).
 #
-#   .\donnees-dev.ps1            prepare les bases (la 1re fois : ~19 min), demarre le
+#   .\donnees-dev.ps1            prepare les bases (la 1re fois : ~24 min), demarre le
 #                                serveur V3, pose RIGV3_SERVEUR / RIGV3_COMPTE / RIGV3_GREFFES
 #   .\donnees-dev.ps1 -Lancer    ... puis lance l'application (bin\Debug) branchee
 #   .\donnees-dev.ps1 -Refaire   refait la copie (RIG_DEV a change, migration nouvelle)
@@ -12,6 +12,9 @@
 # Ce qui est prepare (Outils\Repetition\DonneesDev.cs, commande "donnees-dev") :
 #   - RIG_DEV est LU sur SQL-DEV\DEV (SELECT seul) ; la copie s'ecrit deja anonymisee
 #     sur le SQL Server Docker de ce poste (noms, adresses, documents remplaces : SOC-021) ;
+#   - elle garde 200 lignes par table et leurs parents, ELARGIE aux tables de reference entieres,
+#     aux lignes enfants des liens metier (parties d'une instance, lignes d'une facture...) et
+#     aux cas des gestes du parcours (DonneesDev.cs, Elargissement) ;
 #   - elle est transferee dans une base V3 (comptes, droits, reglages, compteurs) ;
 #   - une base commune porte le greffe 3801 au catalogue ;
 #   - l'agent est un administrateur d'Amitel de la copie (son compte est un pseudonyme :
@@ -155,7 +158,7 @@ if (-not $etatSql) {
 for ($i = 0; $i -lt 60 -and ((& docker ps --filter 'name=^rigv3-sql$' --format '{{.Status}}') -notlike '*healthy*'); $i++) { Start-Sleep -Seconds 2 }
 
 # --- 2. Les bases (deja pretes : quelques secondes) -------------------------------------
-Ecrire 'Donnees de developpement : verification des bases (la premiere preparation prend ~19 min)...'
+Ecrire 'Donnees de developpement : verification des bases (la premiere preparation prend ~24 min)...'
 $options = @('run', '--project', (Join-Path $racine 'Outils\Repetition\RigV3.Repetition.csproj'), '--', 'donnees-dev', '--fichier', $fichierDonnees)
 if ($Refaire) { $options += '--refaire' }
 & dotnet @options

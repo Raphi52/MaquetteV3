@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
+using RigV3.Outils.Anonymisation;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Courriels;
 
@@ -13,7 +14,7 @@ public sealed record OptionsDonneesDev
     public required string Source { get; init; }
     /// <summary>Une source hors de ce poste : son nom de base (SOC-021 CA07).</summary>
     public string? Accord { get; init; }
-    /// <summary>Copie reduite et fermee sur ses cles (200 : ~19 min pour RIG_DEV ; les tables du socle, elles, sont copiees en entier).</summary>
+    /// <summary>Copie reduite et fermee sur ses cles (200 et l'elargissement : 24 min pour RIG_DEV le 29/11/2026 ; les tables du socle, elles, sont copiees en entier).</summary>
     public long? MaxLignes { get; init; } = 200;
     /// <summary>Le code du greffe inscrit au catalogue : 3801 (Grenoble) pour RIG_DEV, celui de ses agents.</summary>
     public string Greffe { get; init; } = "3801";
@@ -100,6 +101,7 @@ public static class PreparationDonneesDev
             // RIG_DEV) et les compteurs leurs valeurs (NUMERO_METIER : 26 561). Mesure du 2026-11-24.
             // Les tables des modeles de courriel aussi (etape 5) : une liste de diffusion sans son modele serait refusee.
             TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels],
+            Elargir = Elargissement,
             Garder = true,
             Sortie = o.Sortie,
         }, ct);
@@ -225,6 +227,87 @@ public static class PreparationDonneesDev
 
     /// <summary>Les tables V2 que lit la reprise des modeles de courriel (RepriseCourriels, SOC-006 T05).</summary>
     public static readonly string[] TablesDesCourriels = ["EMAIL_MODEL", "LISTE_DISTRIBUTION_MAIL", "EMAIL_MODEL_LISTE_DISTRIB_DEFAUT"];
+
+    /// <summary>Les procedures collectives que l'ecran de cloture propose a l'examen (LectureCloture.AExaminer, OPE_SELECT_PC.cs:441-454) :
+    /// non exterieures, non cloturees, un evenement 4CLO futur, aucune instance de cloture (codes des reglages CLOT_CODE_AFFAIRE*).</summary>
+    private const string PcAExaminer = """
+        PRCLL_EXTERIEUR = 0 AND PRCLL_CODE_CLOTURE IS NULL
+        AND EXISTS (SELECT 1 FROM dbo.EVENEMENT_PROCEDURE e WHERE e.EVNPR_ID_PRCLL = PRCLL_ID_PRCLL AND e.EVNPR_CODE_EVE_PRO LIKE '4CLO%'
+                    AND e.EVNPR_SURVENU = 0 AND e.EVNPR_DELAI_EXPIRE = 0)
+        AND NOT EXISTS (SELECT 1 FROM dbo.INSTANCE i WHERE i.INSTN_ID_PRCLL = PRCLL_ID_PRCLL AND i.INSTN_CODE_AFFAIRE IN
+                        (SELECT p.PARAM_VALEUR FROM dbo.PARAMETRAGE p WHERE p.PARAM_CODE IN ('CLOT_CODE_AFFAIRE_SO', 'CLOT_CODE_AFFAIRE', 'CLOT_CODE_AFFAIRE_AV2006')))
+        """;
+
+    /// <summary>Les PC que « Changer le juge-commissaire » traite sans les refuser (LecteurChangementJuge.ErreursBloquantes,
+    /// ChangementJugeCommissairePc.cs:195-221) : non exterieures, au forfait facture (aucun controle du client), un juge-commissaire
+    /// titulaire en mission qui n'y est qu'une fois, aucun changement en attente d'ordonnance.</summary>
+    private const string PcJugeNonBloquee = """
+        PRCLL_EXTERIEUR = 0 AND PRCLL_FORFAIT_FACTURE = 1
+        AND EXISTS (SELECT 1 FROM dbo.ETRE_JUGE_COMM ej JOIN dbo.JUGE j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
+                    WHERE ej.ETJCM_ID_PRCLL = PRCLL_ID_PRCLL AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN ('JCT', 'JC'))
+        AND NOT EXISTS (SELECT 1 FROM dbo.ETRE_JUGE_COMM ej WHERE ej.ETJCM_ID_PRCLL = PRCLL_ID_PRCLL AND ej.ETJCM_FIN_MISSION = 0
+                        GROUP BY ej.ETJCM_ID_JUG HAVING COUNT(*) > 1)
+        AND NOT EXISTS (SELECT 1 FROM dbo.ETRE_JUGE_COMM_EN_ATTENTE a WHERE a.ETJCMA_ID_PRCLL = PRCLL_ID_PRCLL AND a.ETJCMA_DATE_ORDOSIGN IS NULL)
+        """;
+
+    /// <summary>Les commandes web que lit l'ecran des commandes (LectureCommandesWeb : familles 2, 5, 11, 12, 13), validees, avec leur flux XML.</summary>
+    private const string CommandesWebValidees = "CMDWB_FLUX IS NOT NULL AND CMDWB_FAMILLE IN (2, 5, 11, 12, 13) AND CMDWB_ETAT = 'V'";
+
+    /// <summary>
+    /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
+    /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
+    /// (mesure du 29/11/2026 : 860 tables, 129,7 millions de lignes, 63 Go ; la copie anonymisee lit 26 000 lignes/s, soit 83 min pour
+    /// les lignes seules, avant le controle et le transfert -- estime a 2 h 20 au moins, docs\reconstruction\recopie.md). Elle s'elargit :
+    ///  - les tables de reference en entier (CODE_EVE_PRO avait 200 de ses 645 codes, dont 9 des 35 codes avec depot) ;
+    ///  - les liens sans cle etrangere dans RIG_DEV, fermes vers le parent : la demande d'une facture (0 des 200 factures copiees ne
+    ///    l'avait, 200 dans RIG_DEV), le courriel et la ligne d'edition d'une trace d'envoi ;
+    ///  - les lignes ENFANTS des lignes copiees, pour les liens metier : les parties d'une instance (export Excel des instances), les
+    ///    lignes d'une facture, les pieces d'un depot, la ventilation d'un encaissement, et d'une procedure collective ses instances,
+    ///    evenements, juges-commissaires et mandataires ; les evenements d'une instance ;
+    ///  - des lignes choisies pour chaque cas qu'un geste du parcours exige (<see cref="CasCopie"/>), mesures sur RIG_DEV le 29/11/2026.
+    /// </summary>
+    public static ElargissementCopie Elargissement { get; } = new()
+    {
+        ReferencesEntieres = true,
+        LiensNonDeclares =
+        [
+            new("FACTURE", ["FACTU_NUM_DEMANDE"], "DEMANDE", ["DMND_NUM_DEMANDE"]),
+            new("EMAIL_ENVOI_TRACE", ["EMTRC_ID_EMAILENV"], "EMAIL_ENVOYE", ["EMAILENV_ID_EMAILENV"]),
+            new("EMAIL_ENVOI_TRACE", ["EMTRC_ID_LGEDT"], "LIGNE_EDITION", ["LGEDT_ID_LGEDT"]),
+        ],
+        Enfants =
+        [
+            new("PARTIE", ["PRT_ID_INSTN"], "INSTANCE", ["INSTN_ID_INSTN"]),
+            new("EVENEMENT_PROCEDURE", ["EVNPR_ID_INSTN"], "INSTANCE", ["INSTN_ID_INSTN"]),
+            new("ARTICLE_UTILISE", ["ARTUT_NUMERO_FACTURE"], "FACTURE", ["FACTU_NUMERO_FACTURE"]),
+            new("ACTE_DEPOSE", ["ACTDP_ID_DPTRC"], "DEPOT_RCS", ["DPTRC_ID_DPTRC"]),
+            new("VENTILATION", ["VENTI_ID_ENCMT"], "ENCAISSEMENT", ["ENCMT_ID_ENCMT"]),
+            new("INSTANCE", ["INSTN_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
+            new("EVENEMENT_PROCEDURE", ["EVNPR_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
+            new("ETRE_JUGE_COMM", ["ETJCM_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
+            new("ETRE_JUGE_COMM_EN_ATTENTE", ["ETJCMA_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
+            new("GERER_PC", ["GRRPC_ID_PRCLL"], "PROCEDURE_COLLECTIVE", ["PRCLL_ID_PRCLL"]),
+        ],
+        Cas =
+        [
+            // Comptabilisation : des factures a comptabiliser, reliees a leur demande et a son affaire (3 438 dans RIG_DEV).
+            new("factures a comptabiliser reliees a leur demande", "FACTURE",
+                "FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_NUM_DEMANDE IN (SELECT d.DMND_NUM_DEMANDE FROM dbo.DEMANDE d " +
+                "JOIN dbo.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE)", 40),
+            new("procedures collectives a examiner pour la cloture", "PROCEDURE_COLLECTIVE", PcAExaminer, 30),   // 603 dans RIG_DEV
+            new("procedures collectives avec juge-commissaire non bloquees", "PROCEDURE_COLLECTIVE", PcJugeNonBloquee, 30),   // 9 830
+            // Courriels envoyes : toutes les etapes des envois partis (27 envois, 263 traces dans RIG_DEV).
+            new("courriels envoyes", "EMAIL_ENVOI_TRACE",
+                "EMTRC_CORRELATION_ID IN (SELECT t.EMTRC_CORRELATION_ID FROM dbo.EMAIL_ENVOI_TRACE t WHERE t.EMTRC_ETAPE = 'EMAIL_ENVOYE')", 500),
+            new("commandes web validees avec leur flux", "COMMANDE_WEB", CommandesWebValidees, 50),   // 44
+            new("editions des commandes web validees", "DEMANDE_EDITION",
+                $"DMNED_ID_DMND IN (SELECT c.CMDWB_ID_DMND FROM dbo.COMMANDE_WEB c WHERE {CommandesWebValidees.Replace("CMDWB_", "c.CMDWB_")})", 200),   // 69
+            // Voir un PDF : les archives PDF les plus recentes, de 2 Mo au plus (16 285 PDF archives dans RIG_DEV, aucun parmi les 200 premiers).
+            new("archives GED en PDF", "GED_RIG",
+                "LOWER(LTRIM(RTRIM(GDRG_EXTENSION))) = 'pdf' AND GDRG_FICHIER IS NOT NULL AND DATALENGTH(GDRG_FICHIER) <= 2000000", 20,
+                "GDRG_DATE_ARCHIVAGE DESC"),
+        ],
+    };
 
     private static string Bilan(BilanRepriseCourriels b)
         => $"{b.Modeles} modele(s), {b.Listes} liste(s) de diffusion, {b.ListesParDefaut} liste(s) par defaut";

@@ -23,6 +23,8 @@ public sealed record OptionsRepetition
     public long? MaxLignes { get; init; }
     /// <summary>Copie reduite : les tables copiees en entier malgre <see cref="MaxLignes"/> (OptionsCopie.TablesEntieres).</summary>
     public IReadOnlyCollection<string>? TablesEntieres { get; init; }
+    /// <summary>Copie reduite : ce qui l'elargit -- references en entier, liens, lignes enfants, cas choisis (OptionsCopie.Elargir).</summary>
+    public ElargissementCopie? Elargir { get; init; }
     /// <summary>Valeurs personnelles tirees de la source et cherchees dans la copie (REC-008 T05 : 1 000).</summary>
     public int Echantillon { get; init; } = 1000;
     public int TailleLot { get; init; } = 50_000;
@@ -131,6 +133,7 @@ public static class Repetition
                         Accord = o.Accord,
                         MaxLignes = o.MaxLignes,
                         TablesEntieres = o.TablesEntieres,
+                        Elargir = o.Elargir,
                         Graine = o.Graine,
                         FichierRapport = Path.Combine(o.DossierRapport, $"{propre}-anonymisation.md"),
                     }, ct);
@@ -140,7 +143,9 @@ public static class Repetition
                               ? $" ; copie reduite FERMEE sur ses cles : {anon.LiensFermes} cles suivies, {anon.AjoutsFermeture.Sum(a => a.Lignes)} lignes parentes " +
                                 $"ajoutees dans {anon.AjoutsFermeture.Count} tables en {anon.ToursFermeture} tours ({anon.DureeFermetureMs / 1000.0:0.0} s), " +
                                 $"{anon.ClesVerifiees.Count} cles verifiees, {anon.ClesNonVerifiees.Count} sans verification"
-                              : ""));
+                              : "") + (anon.Cas.Count + anon.Enfants.Count == 0 ? ""
+                              : $" ; ELARGIE : {string.Join(", ", anon.Cas.Select(c => $"cas « {c.Nom} » +{c.Lignes}"))}" +
+                                $"{(anon.Cas.Count > 0 && anon.Enfants.Count > 0 ? ", " : "")}{string.Join(", ", anon.Enfants.Select(e => $"enfants {e.Lien} +{e.Lignes}"))}"));
                     if (anon.Anomalies.Count > 0)
                     {
                         bases.Add(Fin("anonymisation", "anomalies de la copie : " + string.Join(" ; ", anon.Anomalies.Take(5))));
@@ -149,7 +154,7 @@ public static class Repetition
                     chrono.Restart();
                     var r = await ControleCopie.ControlerAsync(chaine, copie, o.Accord, o.Echantillon, ct);
                     dControle = chrono.ElapsedMilliseconds;
-                    var (vert, reduite) = JugerControle(r, o.MaxLignes, anon.AjoutsFermeture.ToDictionary(a => a.Table, a => a.Lignes, StringComparer.OrdinalIgnoreCase));
+                    var (vert, reduite) = JugerControle(r, o.MaxLignes, anon.AjoutsParTable());
                     controle = $"{(vert ? "vert" : "ROUGE")} : {r.ColonnesControlees} colonnes personnelles, {r.EchantillonValeurs} valeurs et {r.EchantillonMots} mots " +
                                $"tires de la source, retrouves dans la copie : {(r.Fuites.Count == 0 ? "aucun" : string.Join(", ", r.Fuites.Take(10)))} ; " +
                                $"{r.TablesComparees} tables, " + (reduite ??
@@ -224,8 +229,9 @@ public static class Repetition
     /// (--max-lignes) : volumes et lignes gardees y different par construction (docs\reconstruction\socle-anonymisation.md,
     /// « Volumes et lignes gardees different par construction ») ; on exige alors qu'aucune valeur reelle ne soit retrouvee,
     /// que les colonnes a vider le soient, que la marque soit la, qu'aucune colonne gardee ne porte de prenoms, et que chaque
-    /// volume soit celui de la reduction : min(source, N), plus les lignes parentes que la fermeture sur les cles a ajoutees a
-    /// cette table (<paramref name="ajoutsFermeture"/>, rapport de la copie) ; les numeros gardes ne sont pas juges. Limite
+    /// volume soit celui de la reduction : min(source, N), plus les lignes que la fermeture sur les cles et l'elargissement (cas,
+    /// lignes enfants) ont ajoutees a cette table (<paramref name="ajoutsFermeture"/> : Rapport.AjoutsParTable de la copie) ; les
+    /// numeros gardes ne sont pas juges. Limite
     /// ecrite au rapport : dans une copie reduite, la plupart des valeurs tirees n'y sont pas -- l'absence de fuite se prouve
     /// sur une copie complete.
     /// </summary>
@@ -238,7 +244,7 @@ public static class Repetition
         var completees = r.VolumesDifferents.Except(horsReduction).Count(v => Ajouts(v[..v.LastIndexOf(" (", StringComparison.Ordinal)]) > 0);
         var vert = r.Fuites.Count == 0 && r.NonVidees.Count == 0 && r.Marquee && !r.Gardees.Any(g => g.Prenoms) && !r.GardeesNonJugees && horsReduction.Count == 0;
         return (vert, $"copie REDUITE a {max} lignes par table : {r.VolumesDifferents.Count - horsReduction.Count} volumes reduits comme demande" +
-                      (ajoutsFermeture is null ? "" : $" (dont {completees} completes par la fermeture sur les cles : {ajoutsFermeture.Values.Sum()} lignes parentes)") +
+                      (ajoutsFermeture is null ? "" : $" (dont {completees} completes par la fermeture sur les cles et l'elargissement : {ajoutsFermeture.Values.Sum()} lignes ajoutees)") +
                       (horsReduction.Count > 0 ? $", HORS REDUCTION : {string.Join(", ", horsReduction)}" : "") +
                       " ; numeros gardes non juges (les lignes tirees de la source n'y sont pas toutes) ; l'absence de fuite se prouve sur une copie complete");
     }
