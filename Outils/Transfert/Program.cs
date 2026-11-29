@@ -14,6 +14,13 @@ using RigV3.Transfert;
 //       --provisoires (repetition seulement, REC-008) : une table sans regle recoit une regle provisoire, marquee.
 //   RigV3.Transfert rapport --v3 <chaine de la base V3> | --liste <fichier : une chaine par ligne> [--exploitation]
 //       le rapport du matin (REC-005 CA04) : pour chaque base, « termine » ou « interrompu » et son point de reprise.
+//   RigV3.Transfert commun --v3 <chaine de la base V3> --greffe <code> [--exploitation]
+//       reprend les tables des bases communes de la V2 (COMMUN_RIG, service d'impression, WIKI) au schema commun de la base
+//       V3 (Serveur/Recopie/RepriseCommune.cs) depuis les bases designees par REGLAGE : variables d'environnement
+//       RepriseCommune__CommunV2 (obligatoire), RepriseCommune__ImpressionV2, RepriseCommune__WikiV2 ; imprime le bilan
+//       table par table. Sans --exploitation, la base V3 et chaque source doivent etre sur CE poste.
+//       Code : 0 sans ecart ; 1 une table en ecart (annulee seule) ; 2 refuse (aucune base commune reglee, base V3 sans la
+//       migration REC-001_base-commune) ; 3 commande mal formee ou serveur refuse.
 //   RigV3.Transfert inventaire --v2 <chaine> [--tables AFFAIRE,DEMANDE]
 //       lit le catalogue d'une base de reference (lecture seule) et imprime les colonnes attendues de chaque table,
 //       a recopier dans la regle de la table (Serveur/Recopie) ; sans --tables : les tables des regles du serveur.

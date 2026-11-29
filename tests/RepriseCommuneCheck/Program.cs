@@ -14,6 +14,7 @@ using RigV3.Serveur.Recopie;
 //      banc lui-meme (valeurs, NULL, textes de plus de 8 000 caracteres, binaires, identifiants gardes), le journal commun.Reprise ;
 //      puis les refus et leurs jumeaux : famille non reglee / reglee, table absente / presente, colonne manquante / complete, valeur
 //      trop longue / a la taille, colonne en trop nommee / aucune ; une V3 modifiee apres coup : ecart vu / aucun ecart avant ;
+//      enfin le programme qui lit ces reglages et la lance (« RigV3.Transfert commun »), ses refus et leur jumeau ;
 //   3. LES LECTURES (Serveur\Recopie\LectureCommune.cs) sur les jeux du banc des ecrans (tests\EcransGeneresBaseCheck\Jeux\Communs) :
 //      chaque filtre de la V2 et son jumeau, l'ordre de la V2, le greffe de la base.
 // Il ne lit AUCUN serveur de la V2 : les tables reprises n'existent qu'en production (COMMUN_RIG de SQL-PROD), que ce lot n'a pas le
@@ -349,7 +350,7 @@ Exiger(Issue("WIKI_CATEGORIE").Issue == RepriseCommune.Reprise && Issue("WIKI_AR
        && Issue("WIKI_ARTICLE").Ecrites == 0 && await Valeur(v3.Connexion, "SELECT WCAT_LIBELLE FROM commun.WIKI_CATEGORIE") as string == new string('c', 50),
     "jumeau : 50 caracteres, la taille de la colonne V3 -- repris (et une table vide de la source donne une table V3 vide)");
 
-// 2f. Le reglage par les variables d'environnement (RepriseCommune__CommunV2), comme le serveur et les outils le lisent.
+// 2f. Le reglage par les variables d'environnement (RepriseCommune__CommunV2), comme l'outil (2g) le lit.
 Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", communV2.Connexion);
 Environment.SetEnvironmentVariable("RepriseCommune__ImpressionV2", null);
 Environment.SetEnvironmentVariable("RepriseCommune__WikiV2", null);
@@ -359,6 +360,51 @@ var sansReglage = SourcesCommunes.DepuisReglages(new ConfigurationBuilder().AddE
 Exiger(parEnvironnement.Commun == communV2.Connexion && parEnvironnement.Impression == communV2.Connexion && parEnvironnement.Wiki is null
        && sansReglage is { Commun: null, Impression: null, Wiki: null },
     "reglage : RepriseCommune__CommunV2 (environnement) designe la base commune ; sans elle, aucune base designee (jumeau)");
+
+// 2g. Le programme qui LIT ces reglages et lance la reprise : « RigV3.Transfert commun » (Outils\Transfert\LigneDeCommande.cs),
+// appele sans processus a part. Refus et jumeaux : aucune base commune reglee / reglee ; une source hors de ce poste (nom en
+// .invalid, que rien ne resout : aucun serveur n'est contacte) / sur ce poste ; une base V3 sans la migration / migree ; sans
+// --greffe / avec. Le jumeau accepte : chaque table relue et comparee une a une a sa source, le journal a son nom et son greffe.
+async Task<(int Code, string Sortie)> Outil(params string[] args)
+{
+    var s = new StringWriter();
+    return (await RigV3.Transfert.LigneDeCommande.ExecuterAsync(args, s), s.ToString());
+}
+await using var v3Outil = await BaseJetable.CreerAsync("RepComOutil");
+await Migrateur.AppliquerAsync(v3Outil.Connexion, migrations);
+await using var v3Nue = await BaseJetable.CreerAsync("RepComOutilNue");
+const string Distante = "Server=serveur-du-greffe.invalid;Database=COMMUN_RIG;Integrated Security=true;Connect Timeout=2";
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", null);
+var outilSansReglage = await Outil("commun", "--v3", v3Outil.Connexion, "--greffe", Greffe);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", communV2.Connexion);
+Environment.SetEnvironmentVariable("RepriseCommune__WikiV2", Distante);
+var outilDistant = await Outil("commun", "--v3", v3Outil.Connexion, "--greffe", Greffe);
+Environment.SetEnvironmentVariable("RepriseCommune__WikiV2", wikiV2.Connexion);
+var outilSansMigration = await Outil("commun", "--v3", v3Nue.Connexion, "--greffe", Greffe);
+var outilSansGreffe = await Outil("commun", "--v3", v3Outil.Connexion);
+var journalAvant = Convert.ToInt32(await Valeur(v3Outil.Connexion, "SELECT COUNT(*) FROM commun.Reprise"));
+var outil = await Outil("commun", "--v3", v3Outil.Connexion, "--greffe", Greffe);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", null);
+Environment.SetEnvironmentVariable("RepriseCommune__WikiV2", null);
+Exiger(outilSansReglage.Code == 2 && outilSansReglage.Sortie.Contains(SourcesCommunes.ReglageCommun)
+       && outilDistant.Code == 3 && outilDistant.Sortie.Contains("serveur-du-greffe.invalid")
+       && outilSansMigration.Code == 2 && outilSansMigration.Sortie.Contains("REC-001_base-commune")
+       && outilSansGreffe.Code == 3 && journalAvant == 0,
+    $"outil : refus sans base commune reglee (code {outilSansReglage.Code}), avec une source hors de ce poste (code {outilDistant.Code}), " +
+    $"sur une base V3 sans la migration (code {outilSansMigration.Code}), sans --greffe (code {outilSansGreffe.Code}) ; rien d'ecrit ({journalAvant} au journal)");
+Exiger(outil.Code == 0 && outil.Sortie.Contains("SANS ECART"),
+    $"jumeau : base commune reglee, sources et base V3 sur ce poste, base migree, --greffe donne -- code {outil.Code}{Environment.NewLine}{outil.Sortie}");
+foreach (var t in RepriseCommune.Tables)
+{
+    var ecarts = await Comparer(EstWiki(t) ? wikiV2.Connexion : communV2.Connexion, v3Outil.Connexion, t);
+    var lignes = Convert.ToInt32(await Valeur(v3Outil.Connexion, $"SELECT COUNT(*) FROM commun.[{t.Nom}]"));
+    Exiger(ecarts.Count == 0 && lignes > 0,
+        $"outil {t.Nom} : {lignes} lignes reprises par la commande, comparees une a une a la source {string.Join(" ; ", ecarts.Take(5))}");
+}
+var journalOutil = await Lignes(v3Outil.Connexion, "SELECT CodeGreffe, Issue, Auteur FROM commun.Reprise");
+Exiger(journalOutil.Count == RepriseCommune.Tables.Count
+       && journalOutil.All(j => (string)j[0]! == Greffe && (string)j[1]! == RepriseCommune.Reprise && (string)j[2]! == "RigV3.Transfert commun"),
+    $"outil : une ligne de journal par table, greffe {Greffe}, auteur « RigV3.Transfert commun » ({journalOutil.Count} lignes)");
 
 // ============================================================ 3. LES LECTURES, SUR LES JEUX DU BANC DES ECRANS
 

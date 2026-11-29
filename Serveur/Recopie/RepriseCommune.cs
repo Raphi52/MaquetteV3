@@ -11,14 +11,16 @@ namespace RigV3.Serveur.Recopie;
 // Sept ecrans de RIG v2 lisent des tables qui ne sont pas dans la base du greffe : COMMUN_RIG (requetes metier, journal des
 // bornes, actualites, file PaperCut, controle des scans), la base du service d'impression (TRAVAIL_IMPRESSION) et la base WIKI
 // du support. La migration leur donne une place dans la base V3 du greffe, au schema commun, aux colonnes de la V2. Cette
-// reprise les y copie TELLES QUELLES depuis les bases V2 DESIGNEES PAR REGLAGE (configuration du serveur ou de l'outil) :
+// reprise les y copie TELLES QUELLES depuis les bases V2 DESIGNEES PAR REGLAGE :
 //
 //   RepriseCommune:CommunV2      chaine de connexion de la base commune V2 (COMMUN_RIG)                      obligatoire
 //   RepriseCommune:ImpressionV2  celle de la base du service d'impression ; absente = la base commune         facultatif
 //                                (la V2 lit TRAVAIL_IMPRESSION par RigGreffe.CodeGreffeCommon, TravailImpressionBD.cs:256)
 //   RepriseCommune:WikiV2        celle de la base WIKI du support (RigGreffe.CodeGreffeWiki_Exploit)          facultatif
 //
-// (variables d'environnement : RepriseCommune__CommunV2...). Pour chaque table de commun, dans UNE transaction de la base V3 :
+// (variables d'environnement : RepriseCommune__CommunV2...). La lance : « RigV3.Transfert commun --v3 <chaine> --greffe <code> »
+// (Outils\Transfert), qui lit ces reglages ; ni le transfert de nuit ni la copie de dev ne l'appellent d'eux-memes.
+// Pour chaque table de commun, dans UNE transaction de la base V3 :
 //   1. la table source (dbo.<NOM>) doit exister, et porter chaque colonne de la table V3 -- une table absente de la source, ou
 //      une famille sans base reglee, est NOMMEE au bilan et au journal (Issue absente / non designee), la table V3 reste vide ;
 //      une colonne de la V3 absente de la source est un ecart (rien n'est ecrit pour la table) ; une colonne de la source que la

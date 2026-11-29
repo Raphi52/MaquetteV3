@@ -54,6 +54,11 @@ dotnet run --project Outils\Transfert\RigV3.Transfert.csproj -- transferer `
 
 # Les colonnes attendues d'une table, relevées dans une base de référence (lecture seule)
 dotnet run --project Outils\Transfert\RigV3.Transfert.csproj -- inventaire --v2 "<chaîne de RIG_DEV>" --tables AFFAIRE,DEMANDE
+
+# Les tables des bases communes de la V2 (COMMUN_RIG, service d'impression, WIKI) au schéma commun de la base V3
+# (RepriseCommune.cs) : sources désignées par réglage ; code 0 sans écart, 1 écart, 2 refusé, 3 commande ou serveur refusé
+$env:RepriseCommune__CommunV2 = "<chaîne de la base commune V2>"   # obligatoire ; __ImpressionV2 et __WikiV2 facultatifs
+dotnet run --project Outils\Transfert\RigV3.Transfert.csproj -- commun --v3 "<chaîne de RIGV3_<GREFFE>>" --greffe <code> [--exploitation]
 ```
 
 Codes de sortie : **0** fini, **1** arrêté (un écart), **2** refusé avant toute écriture, **3** commande mal
@@ -190,7 +195,7 @@ pas leur classe.
 | `Serveur\Recopie\Regles.cs` | règles, reprises, découverte et refus des doublons |
 | `Serveur\Recopie\ReglesRec001.cs` | les tables telles quelles de REC-001 (9 au lot 1 ; AFFAIRE, DEMANDE, ARRIVEE depuis le lot 10, les autres dans `FichesV3.cs`) |
 | `Serveur\Recopie\ReprisesPhase1.cs` | réglages, comptes et droits, compteurs : appelés, pas refaits |
-| `Outils\Transfert\` (`RigV3.Transfert`) | l'outil de l'exploitant : `transferer`, `inventaire` |
+| `Outils\Transfert\` (`RigV3.Transfert`) | l'outil de l'exploitant : `transferer`, `inventaire`, `commun` (reprise des bases communes) |
 | `tests\RecopieTransfertCheck\` | le banc : base V2 jetable tirée de RIG_DEV (`ExtraitRigDev.cs`), un contrôle par critère |
 
 Preuve : `.\tests.ps1 RecopieTransfert` (il lui faut `docker compose up -d` et la lecture de RIG_DEV ; autre serveur :
