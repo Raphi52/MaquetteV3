@@ -8,8 +8,9 @@ using RigV3.Serveur.Socle.EcransGeneres;
 namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
-/// « Actualités » (PROC_ACTUALITES, écran fait main web/src/ecrans/EcranActualites.tsx) : les gestes « Ajouter une actualité » (Creer) et
-/// « Modifier une actualité » (Modifier ; le bouton « Retirer » de l'écran V3 la modifie en décochant « Actualité activée ») de RIG v2,
+/// « Actualités » (PROC_ACTUALITES, écran fait main web/src/ecrans/EcranActualites.tsx) : les gestes « Ajouter une actualité » (Creer),
+/// « Dupliquer... » (Creer avec l'actualité copiée pour seul identifiant) et « Modifier... » (Modifier : libellé, description, type,
+/// dates, lien, « Actualité activée » ; le bouton « Retirer » de l'écran V3 la modifie en décochant « Actualité activée ») de RIG v2,
 /// écrits dans les tables communes de la base du greffe (commun.NEWS_RIG, commun.NEWS_RIG_GREFFE), dans la transaction et le journal des
 /// gestes du socle (GesteFaitMain, route RoutesActualites.Gestes). La lecture : LectureActualitesGreffe.cs. Lot 5 du plan « Copie de dev de
 /// RIG v3 enrichie » (29/11/2026).
@@ -28,15 +29,15 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     l'heure (:398) ; une actualité neuve prend son propre identifiant pour origine (:401-404) ; ses greffes vont dans NEWS_RIG_GREFFE
 ///     (:406-411) ; _TronqueChaines (:443-470) coupe libellé, type et lien à la taille de leur colonne (TronquageAuto vaut vrai, :12) ;
 ///   - la règle du bouton « Modifier » (ETP_RECHERCHE\OPE_RESULTAT.cs:265-311) : LectureActualitesGreffe.PourquoiNonModifiable.
+///   - « Dupliquer... » (OPE_RESULTAT.DupliquerNews :533-536, ouvert à tous) et ETP_SAISIE_NEWS.cs:88-101 : la saisie part d'une copie de
+///     l'actualité choisie, sans identifiant ni origine ; elle s'enregistre comme une actualité neuve.
 /// NON REPRIS (nommés, et dits par la note de l'écran : SessionActualites.SourceBase, Pont/EcranActualitesBase.cs) : dans le menu de la
-/// liste (ETP_RECHERCHE\OPE_RESULTAT.Designer.cs:94-148), « Modifier... » au-delà de la désactivation (corriger le texte d'une actualité :
-/// l'écran V3 n'a que « Retirer »), « Dupliquer... » (ouvert à tous : une saisie neuve préremplie, OPE_RESULTAT.cs:533-536) et, réservés
-/// à Amitel (OPE_RESULTAT.cs:329-342), « Supprimer... » (l'actualité, ses versions, ses greffes et ses alertes, :537-585) et
-/// « Versions suivantes... » / « Versions précédentes... » ; les alertes aux agents d'une LIVRAISON (_DoSauveAlertesUsers, ALERTE_UTILISATEUR de chaque greffe) et le
+/// liste (ETP_RECHERCHE\OPE_RESULTAT.Designer.cs:94-148), réservés à Amitel (OPE_RESULTAT.cs:329-342), « Supprimer... » (l'actualité, ses
+/// versions, ses greffes et ses alertes, :537-585) et « Versions suivantes... » / « Versions précédentes... » ; les alertes aux agents d'une LIVRAISON (_DoSauveAlertesUsers, ALERTE_UTILISATEUR de chaque greffe) et le
 /// paramètre « Redémarrer Rig » (OPE_SAISIE.DoSauve) -- saisies d'Amitel ; le choix des greffes d'un agent d'Amitel (OPE_GREFFE) : la V3
 /// lie l'actualité au greffe de l'écran ; le contrôle du lien (CheckLien : répertoire ou document du poste, TypeNewsRig.cs:58-81) ; le
 /// texte riche de la description (RTF d'une livraison) ; NEWSR_CODE_GREFFE, que RIG v2 n'exploite plus (ETP_SAISIE_NEWS.cs:126) : la
-/// version modifiée le recopie, une actualité neuve le laisse vide.
+/// version modifiée et la copie le recopient, une actualité ajoutée le laisse vide.
 /// TRACE : famille « reglage » (l'actualité est un réglage d'affichage de l'accueil du greffe), « a cree » / « a modifie ».
 /// </summary>
 public static class EcritureActualites
@@ -63,49 +64,80 @@ public static class EcritureActualites
         return geste.Demande.Type == TypeGeste.Creer ? await CreerAsync(geste, greffe, ct) : await ModifierAsync(geste, greffe, ct);
     }
 
+    /// <summary>« Ajouter une actualité » (Ids vide) ou « Dupliquer... » (Ids = [l'actualité copiée]) : une actualité NEUVE.</summary>
     private static async Task<IssueGeste> CreerAsync(GesteEnCours geste, string greffe, CancellationToken ct)
     {
-        var v = geste.Demande.Valeurs;
         // CreateNews(…, DateTime.Today, true, …) : début aujourd'hui, activée (ETP_SAISIE_NEWS.cs:67).
-        var saisie = Lire(v, new Version(0, 0, "", geste.Maintenant.Date, null, true, "", "", "", null, null), out var refus);
+        var depart = new Version(0, 0, "", geste.Maintenant.Date, null, true, "", "", "", null, null);
+        int? copiee = null;
+        IReadOnlyList<string> greffes = [greffe];
+        if (geste.Demande.Ids.Length > 0)
+        {
+            if (geste.Demande.Ids is not [var copieeTexte] || !int.TryParse(copieeTexte, NumberStyles.None, CultureInfo.InvariantCulture, out var idCopiee))
+                return IssueGeste.Refuser("Choisissez une seule actualité à dupliquer.");
+            // « Dupliquer » (OPE_RESULTAT.cs:533-536, ouvert à tous, quelle que soit la version) : la saisie part d'une copie de tous les
+            // champs (_CloneNewsRig, SqlBase.Copie), sans identifiant ni origine, non obsolète (ETP_SAISIE_NEWS.cs:88-101).
+            var lue = await LireVersionAsync(geste, idCopiee, ct);
+            if (lue is null) return IssueGeste.Refuser($"L'actualité {idCopiee} n'existe pas dans la base de ce greffe.");
+            depart = lue.Value.Version;
+            // Un agent de greffe ne reprend pas le type LETTRE_RIG (:95-97) : il en choisit un.
+            if (depart.Type == "LETTRE_RIG" && !geste.Agent.EstAmitel) depart = depart with { Type = "" };
+            // Un agent de greffe lie la copie à SON greffe (:98-100) ; un agent d'Amitel reprend les greffes de l'actualité copiée (:107-110).
+            if (geste.Agent.EstAmitel && await GreffesAsync(geste, idCopiee, ct) is { Count: > 0 } siens) greffes = siens;
+            copiee = idCopiee;
+        }
+        var saisie = Lire(geste.Demande.Valeurs, depart, out var refus);
         if (refus is not null) return IssueGeste.Refuser(refus);
         if (Controle(saisie!, geste.Agent.EstAmitel) is { } faux) return IssueGeste.Refuser(faux);
 
-        var id = await InsererVersionAsync(geste, saisie! with { CodeGreffe = null }, origine: null, ct);
+        // Une actualité ajoutée laisse vide NEWSR_CODE_GREFFE ; une copie garde celui de l'actualité copiée (SqlBase.Copie).
+        var id = await InsererVersionAsync(geste, copiee is null ? saisie! with { CodeGreffe = null } : saisie!, origine: null, ct);
         // Une actualité neuve prend son identifiant pour origine (NewsRig.Sauve :401-404).
         await geste.EcrireAsync("UPDATE commun.NEWS_RIG SET NEWSR_ID_NEWS_ORIGINE = @id WHERE NEWSR_ID_NEWS_RIG = @id", ct,
             new SqlParameter("@id", SqlDbType.Int) { Value = id });
-        await LierAuGreffeAsync(geste, id, greffe, ct);
+        foreach (var g in greffes) await LierAuGreffeAsync(geste, id, g, ct);
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
-        return IssueGeste.Ecrit($"Actualité « {saisie!.Libelle} » ajoutée pour le greffe {greffe}.", [idTexte],
+        var pour = string.Join(", ", greffes);
+        return IssueGeste.Ecrit(copiee is null ? $"Actualité « {saisie!.Libelle} » ajoutée pour le greffe {pour}."
+                                               : $"Actualité « {saisie!.Libelle} » dupliquée de l'actualité {copiee} pour le greffe {pour}.", [idTexte],
             new TraceGeste("reglage", $"l'actualité « {saisie.Libelle} »", idTexte, "a cree", null, Champs(saisie)));
+    }
+
+    /// <summary>Une version de NEWS_RIG et si elle est obsolète ; null si elle n'existe pas.</summary>
+    private static async Task<(Version Version, bool Obsolete)?> LireVersionAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT NEWSR_ID_NEWS_RIG, NEWSR_ID_NEWS_ORIGINE, NEWSR_TYPE_NEWS, NEWSR_DATE_DEBUT, NEWSR_DATE_FIN, NEWSR_ACTIF, NEWSR_TITRE,
+                   NEWSR_DESCRIPTION, NEWSR_LIEN, NEWSR_CODE_GREFFE, NEWSR_SERVICES_GREFFE, NEWSR_OBSOLETE
+            FROM commun.NEWS_RIG WHERE NEWSR_ID_NEWS_RIG = @id
+            """, ct, new SqlParameter("@id", SqlDbType.Int) { Value = id });
+        if (!await r.ReadAsync(ct)) return null;
+        return (new Version(r.GetInt32(0), r.IsDBNull(1) ? r.GetInt32(0) : r.GetInt32(1), Texte(r, 2), r.GetDateTime(3),
+                    r.IsDBNull(4) ? null : r.GetDateTime(4), r.GetBoolean(5), Texte(r, 6), Texte(r, 7), Texte(r, 8),
+                    r.IsDBNull(9) ? null : r.GetString(9), r.IsDBNull(10) ? null : r.GetString(10)),
+                r.GetBoolean(11));
+    }
+
+    /// <summary>Les greffes d'une version (NEWS_RIG_GREFFE).</summary>
+    private static async Task<List<string>> GreffesAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        var greffes = new List<string>();
+        await using var r = await geste.LireAsync("SELECT NEWSR_CODE_GREFFE FROM commun.NEWS_RIG_GREFFE WHERE NEWSR_ID_NWSRG = @id ORDER BY NEWSR_CODE_GREFFE",
+                                                  ct, new SqlParameter("@id", SqlDbType.Int) { Value = id });
+        while (await r.ReadAsync(ct)) greffes.Add(r.GetString(0));
+        return greffes;
     }
 
     private static async Task<IssueGeste> ModifierAsync(GesteEnCours geste, string greffe, CancellationToken ct)
     {
         if (geste.Demande.Ids is not [var idTexte] || !int.TryParse(idTexte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return IssueGeste.Refuser("Choisissez une actualité à modifier.");
-        Version? avant = null;
-        await using (var r = await geste.LireAsync("""
-                         SELECT NEWSR_ID_NEWS_RIG, NEWSR_ID_NEWS_ORIGINE, NEWSR_TYPE_NEWS, NEWSR_DATE_DEBUT, NEWSR_DATE_FIN, NEWSR_ACTIF, NEWSR_TITRE,
-                                NEWSR_DESCRIPTION, NEWSR_LIEN, NEWSR_CODE_GREFFE, NEWSR_SERVICES_GREFFE, NEWSR_OBSOLETE
-                         FROM commun.NEWS_RIG WHERE NEWSR_ID_NEWS_RIG = @id
-                         """, ct, new SqlParameter("@id", SqlDbType.Int) { Value = id }))
-        {
-            if (await r.ReadAsync(ct))
-            {
-                if (r.GetBoolean(11)) return IssueGeste.Refuser("Cette version de l'actualité est obsolète : modifiez la dernière version.");
-                avant = new Version(r.GetInt32(0), r.IsDBNull(1) ? r.GetInt32(0) : r.GetInt32(1), Texte(r, 2), r.GetDateTime(3),
-                    r.IsDBNull(4) ? null : r.GetDateTime(4), r.GetBoolean(5), Texte(r, 6), Texte(r, 7), Texte(r, 8),
-                    r.IsDBNull(9) ? null : r.GetString(9), r.IsDBNull(10) ? null : r.GetString(10));
-            }
-        }
-        if (avant is null) return IssueGeste.Refuser($"L'actualité {id} n'existe pas dans la base de ce greffe.");
+        var lue = await LireVersionAsync(geste, id, ct);
+        if (lue is null) return IssueGeste.Refuser($"L'actualité {id} n'existe pas dans la base de ce greffe.");
+        if (lue.Value.Obsolete) return IssueGeste.Refuser("Cette version de l'actualité est obsolète : modifiez la dernière version.");
+        var avant = lue.Value.Version;
 
-        var greffes = new List<string>();
-        await using (var r = await geste.LireAsync("SELECT NEWSR_CODE_GREFFE FROM commun.NEWS_RIG_GREFFE WHERE NEWSR_ID_NWSRG = @id ORDER BY NEWSR_CODE_GREFFE",
-                         ct, new SqlParameter("@id", SqlDbType.Int) { Value = id }))
-            while (await r.ReadAsync(ct)) greffes.Add(r.GetString(0));
+        var greffes = await GreffesAsync(geste, id, ct);
         if (LectureActualitesGreffe.PourquoiNonModifiable(avant.Type, greffes, greffe, geste.Agent.EstAmitel) is { } interdit)
             return IssueGeste.Refuser(interdit);
 

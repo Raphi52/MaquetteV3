@@ -23,11 +23,16 @@ public sealed record LigneActualite(string Filet, string Libelle, string Titre, 
 /// branchee : SessionActualites.SourceBase, Pont/EcranActualitesBase.cs).</param>
 /// <param name="Mode">« demo » : le fichier partage de la V3, sans serveur ; « serveur » : les actualites du greffe lues dans sa base ;
 /// autre (Pont/LectureEcranMain.cs) : le motif <paramref name="MotifLecture"/> et aucune ligne.</param>
+/// <param name="Edition">Branchee, ce que le formulaire saisit : « ajout » (« Ajouter une actualite » de RIG v2), « modification »
+/// (« Modifier... » d'une actualite de la liste) ou « duplication » (« Dupliquer... ») ; sans serveur, toujours « ajout ».</param>
+/// <param name="Du">Branchee : « Du », la date de debut (aaaa-mm-jj) ; <paramref name="Au"/> : la date de fin, vide = sans fin.</param>
+/// <param name="Lien">Branchee : le lien de l'actualite (facultatif) ; <paramref name="Activee"/> : « Actualite activee ».</param>
 public sealed record VueActualites(string Session, string Titre, string Message, string Type, string Auteur,
                                    string Jours, bool PeutPublier, TypeActualiteVue[] Types,
                                    string CompteRendu, string StatutRendu, string CheminPartage,
                                    LigneActualite[] Liste, string SourceV2 = "", string Mode = "demo",
-                                   string? MotifLecture = null);
+                                   string? MotifLecture = null, string Edition = "ajout", string Du = "", string Au = "",
+                                   string Lien = "", bool Activee = true);
 
 /// <summary>
 /// Pont de l'ecran PROC_ACTUALITES (web/src/ecrans/EcranActualites.tsx) : la

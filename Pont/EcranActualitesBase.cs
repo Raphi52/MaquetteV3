@@ -9,9 +9,11 @@ namespace RigV3Desktop.Pont;
 /// L'ecran PROC_ACTUALITES BRANCHE SUR UN GREFFE (mode « serveur ») : lot 5 du plan « Copie de dev de RIG v3 enrichie »
 /// (29/11/2026). Le lot 3 a repris les tables NEWS_RIG / NEWS_RIG_GREFFE de COMMUN_RIG dans le schema commun de la base du greffe.
 /// La liste : celles que l'accueil du greffe montre ce jour (<see cref="ActualitesAsync"/>, Serveur/Socle/EcransMain/
-/// LectureActualitesGreffe.cs) ; « Publier » = « Ajouter une actualite » de RIG v2 (<see cref="CreerAsync"/>) ; « Retirer » =
-/// « Modifier une actualite » en decochant « Actualite activee » (<see cref="ModifierAsync"/>) : une nouvelle version inactive,
-/// l'ancienne obsolete (Serveur/Socle/EcransMain/EcritureActualites.cs). Sans serveur : le fichier partage (Pont/EcranActualites.cs).
+/// LectureActualitesGreffe.cs) ; « Publier » = « Ajouter une actualite » de RIG v2 (<see cref="CreerAsync"/>) ; « Modifier » reprend
+/// une actualite dans le formulaire, « Enregistrer » ecrit la correction (<see cref="ModifierAsync"/> : une nouvelle version, l'ancienne
+/// obsolete) ; « Dupliquer » reprend sa copie, « Publier » l'ecrit (<see cref="CreerAsync"/> avec copieDe : une actualite neuve) ;
+/// « Retirer » = « Modifier une actualite » en decochant « Actualite activee » : une nouvelle version inactive, l'ancienne obsolete
+/// (Serveur/Socle/EcransMain/EcritureActualites.cs). Sans serveur : le fichier partage (Pont/EcranActualites.cs).
 /// Fichier a part : tests/ActualitesCheck compile Pont/EcranActualites.cs seul, sans le client du serveur ni les contrats.
 /// </summary>
 public static partial class EcranActualites
@@ -43,9 +45,10 @@ public static partial class EcranActualites
         => LectureEcransMain.LireAsync(serveur, greffe, "les actualités du greffe", (s, g) =>
             s.LireAsync<ActualitesLues>(RoutesEcransMain.Pour(RoutesActualites.Actualites, g)));
 
-    /// <summary>« Ajouter une actualite » : les <paramref name="valeurs"/> par cle <see cref="ChampsActualite"/>.</summary>
-    public static Task<ResultatGeste> CreerAsync(ClientServeur? serveur, string? greffe, IReadOnlyDictionary<string, string> valeurs)
-        => GesteAsync(serveur, greffe, new GesteEcran(TypeGeste.Creer, [], valeurs));
+    /// <summary>« Ajouter une actualite » : les <paramref name="valeurs"/> par cle <see cref="ChampsActualite"/> ; avec
+    /// <paramref name="copieDe"/>, « Dupliquer... » cette actualite (une actualite neuve, partie de sa copie).</summary>
+    public static Task<ResultatGeste> CreerAsync(ClientServeur? serveur, string? greffe, IReadOnlyDictionary<string, string> valeurs, int? copieDe = null)
+        => GesteAsync(serveur, greffe, new GesteEcran(TypeGeste.Creer, copieDe is { } c ? [c.ToString(CultureInfo.InvariantCulture)] : [], valeurs));
 
     /// <summary>« Modifier une actualite » <paramref name="id"/> : les champs changes seulement.</summary>
     public static Task<ResultatGeste> ModifierAsync(ClientServeur? serveur, string? greffe, int id, IReadOnlyDictionary<string, string> valeurs)
@@ -65,9 +68,13 @@ public sealed partial class SessionActualites
     /// <summary>D'ou viennent les actualites d'une session branchee.</summary>
     public const string SourceBase =
         "Actualités du greffe lues dans sa base (tables NEWS_RIG et NEWS_RIG_GREFFE de RIG v2) : celles que l'accueil montre ce jour. " +
-        "« Retirer » désactive l'actualité, comme « Modifier » de RIG v2 avec « Actualité activée » décochée. " +
-        "Non repris de RIG v2 : la correction du texte d'une actualité par « Modifier », « Dupliquer » et, réservés à Amitel, " +
-        "« Supprimer », « Versions suivantes » et « Versions précédentes ».";
+        "« Modifier » la corrige comme RIG v2 (une nouvelle version, l'ancienne devient obsolète), « Dupliquer » en publie une copie " +
+        "pour ce greffe, « Retirer » la désactive (« Modifier » avec « Actualité activée » décochée). " +
+        "Non repris de RIG v2 : l'historique des versions déplié dans la liste et, réservés à Amitel, « Supprimer », " +
+        "« Versions suivantes » et « Versions précédentes ».";
+
+    /// <summary>Ce que le formulaire saisit (VueActualites.Edition).</summary>
+    private const string Ajout = "ajout", Modification = "modification", Duplication = "duplication";
 
     /// <summary>Les types qu'un greffe saisit dans RIG v2 (TypeNewsRig.cs:12-24, ListeTypeNewsGreffe :37-41) et Amitel en plus, avec la
     /// couleur V3 la plus proche et la description de la V2 en infobulle.</summary>
@@ -90,6 +97,17 @@ public sealed partial class SessionActualites
     private string Mode = LectureEcransMain.Demo;
     private string? MotifLecture;
 
+    // La saisie de RIG v2 au-dela du libelle, de la description et du type (OPE_SAISIE.Designer.cs:115-184) : « Du », « Au » (vide :
+    // sans fin), le lien et « Actualite activee » -- reprise de l'actualite et renvoyee telle quelle : l'ecran n'a pas la case,
+    // « Retirer » la decoche ; et ce qu'elle saisit : une actualite neuve, la modification d'une actualite (EnCours : son
+    // identifiant) ou la copie d'une actualite (EnCours : l'actualite copiee).
+    private string Du = string.Empty;
+    private string Au = string.Empty;
+    private string Lien = string.Empty;
+    private bool Activee = true;
+    private string Edition = Ajout;
+    private int? EnCours;
+
     private bool Branchee => Serveur is not null;
 
     /// <summary>Une session branchee : saisie de RIG v2 (debut aujourd'hui, sans date de fin, ETP_SAISIE_NEWS.cs:67), type INFO.</summary>
@@ -97,9 +115,9 @@ public sealed partial class SessionActualites
     {
         Serveur = serveur;
         Greffe = greffe;
-        Type = "INFO";
         Auteur = string.Empty;
         Jours = 0;
+        Vider();
     }
 
     partial void VueBranchee(string session, ref VueActualites? vue)
@@ -109,7 +127,7 @@ public sealed partial class SessionActualites
             Mode == "serveur" && !string.IsNullOrWhiteSpace(Titre) && !string.IsNullOrWhiteSpace(Message),
             TypesSaisis.Select(t => TypesV2.GetValueOrDefault(t) ?? new TypeActualiteVue(t, t, "act-info", t)).ToArray(),
             Compte_rendu, StatutRendu, Greffe is null ? "" : $"Base du greffe {Greffe}",
-            LuesEnBase.Select(LigneDeLaBase).ToArray(), SourceBase, Mode, MotifLecture);
+            LuesEnBase.Select(LigneDeLaBase).ToArray(), SourceBase, Mode, MotifLecture, Edition, Du, Au, Lien, Activee);
     }
 
     /// <summary>Une actualite de la base, aux colonnes de l'ecran : type, libelle, description, auteur (le compte Windows que RIG v2
@@ -134,37 +152,92 @@ public sealed partial class SessionActualites
             MotifLecture = "La base de ce greffe n'a jamais reçu la reprise des bases communes (RigV3.Transfert commun) : aucune actualité à lire.";
     }
 
-    /// <summary>Un geste ; branchee, « Publier » et « Retirer » sont joues par le serveur puis la liste est relue.</summary>
+    /// <summary>Un geste ; branchee, « Publier », « Enregistrer » et « Retirer » sont joues par le serveur puis la liste est relue.</summary>
     internal async Task AgirAsync(string geste, JsonElement valeur)
     {
         if (!Branchee) { Agir(geste, valeur); return; }
         switch (geste)
         {
-            case "Publier": await PublierEnBaseAsync(); break;
+            // « Publier » enregistre une actualite neuve ou la copie en cours ; « Enregistrer », la modification en cours.
+            case "Publier":
+            case "Enregistrer": await EnregistrerEnBaseAsync(geste); break;
             case "Retirer": await RetirerEnBaseAsync(valeur.GetInt32()); break;
+            case "Modifier": Reprendre(valeur.GetInt32(), Modification); break;
+            case "Dupliquer": Reprendre(valeur.GetInt32(), Duplication); break;
+            case "Annuler": Vider(); Compte_rendu = string.Empty; break;
             // Le type de RIG v2 ne fixe pas de duree (sa saisie n'a qu'une date de fin, vide par defaut).
             case "ChoisirType": Type = Texte(valeur); break;
+            case "Du": Du = Texte(valeur).Trim(); break;
+            case "Au": Au = Texte(valeur).Trim(); break;
+            case "Lien": Lien = Texte(valeur); break;
             default: Agir(geste, valeur); break;
         }
     }
 
-    /// <summary>« Ajouter une actualite » de RIG v2 : libelle, description, type, debut aujourd'hui, fin dans <see cref="Jours"/> jours
-    /// (0 : sans fin), activee.</summary>
-    private async Task PublierEnBaseAsync()
+    /// <summary>La saisie d'une actualite neuve : celle de CreateNews(…, DateTime.Today, true, …) (ETP_SAISIE_NEWS.cs:67), type INFO.</summary>
+    private void Vider()
     {
-        var aujourdhui = DateTime.Today;
+        Titre = string.Empty;
+        Message = string.Empty;
+        Type = "INFO";
+        Du = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Au = string.Empty;
+        Lien = string.Empty;
+        Activee = true;
+        Edition = Ajout;
+        EnCours = null;
+    }
+
+    /// <summary>« Modifier... » ou « Dupliquer... » de RIG v2 (OPE_RESULTAT.ModifierNews / DupliquerNews) : le formulaire reprend
+    /// l'actualite de la liste telle que la base la tient (ETP_SAISIE_NEWS.DoChargerDonnees, _CloneNewsRig).</summary>
+    private void Reprendre(int rang, string edition)
+    {
+        if (rang < 0 || rang >= LuesEnBase.Length) return;
+        var a = LuesEnBase[rang];
+        // « Modifier... » se grise avec la raison de RIG v2 (OPE_RESULTAT._SelectionChanged :265-311) ; « Dupliquer... » est ouvert a tous.
+        if (edition == Modification && a.PourquoiPas.Length > 0) { Compte_rendu = $"Refusé : {a.PourquoiPas}"; StatutRendu = "alerte"; return; }
+        Titre = a.Libelle;
+        Message = a.Description;
+        // Un type que l'agent ne saisit pas (LETTRE_RIG pour un greffe, ETP_SAISIE_NEWS.cs:95-97, ou hors de la liste de RIG v2) : la
+        // copie le laisse a choisir ; la modification le garde, le serveur ne controle qu'un type change.
+        Type = edition == Duplication && !TypesSaisis.Contains(a.Type, StringComparer.Ordinal) ? string.Empty : a.Type;
+        Du = a.DateDebut.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Au = a.DateFin?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+        Lien = a.Lien;
+        Activee = a.Activee;
+        Edition = edition;
+        EnCours = a.Id;
+        Compte_rendu = edition == Modification
+            ? $"Modification de l'actualité {a.Id} : corrigez-la puis « Enregistrer » (une nouvelle version remplacera celle-ci)."
+            : $"Copie de l'actualité {a.Id} : corrigez-la puis « Publier » (une actualité neuve pour ce greffe).";
+        StatutRendu = "ok";
+    }
+
+    /// <summary>« Ajouter une actualite », « Dupliquer... » ou « Modifier... » de RIG v2 : la saisie entiere (libelle, description,
+    /// type, Du, Au, lien, activee), comme OPE_SAISIE la sauve.</summary>
+    private async Task EnregistrerEnBaseAsync(string geste)
+    {
+        if (geste == "Enregistrer" && Edition != Modification)
+        {
+            Compte_rendu = "Refusé : choisissez « Modifier » sur une actualité de la liste avant d'enregistrer.";
+            StatutRendu = "alerte";
+            return;
+        }
         var valeurs = new Dictionary<string, string>
         {
             [ChampsActualite.Type] = Type,
             [ChampsActualite.Libelle] = Titre.Trim(),
             [ChampsActualite.Description] = Message.Trim(),
-            [ChampsActualite.Du] = aujourdhui.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            [ChampsActualite.Au] = Jours > 0 ? aujourdhui.AddDays(Jours).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
-            [ChampsActualite.Activee] = bool.TrueString,
+            [ChampsActualite.Du] = Du,
+            [ChampsActualite.Au] = Au,
+            [ChampsActualite.Lien] = Lien.Trim(),
+            [ChampsActualite.Activee] = Activee.ToString(),
         };
-        var r = await EcranActualites.CreerAsync(Serveur, Greffe, valeurs);
+        var r = Edition == Modification
+            ? await EcranActualites.ModifierAsync(Serveur, Greffe, EnCours!.Value, valeurs)
+            : await EcranActualites.CreerAsync(Serveur, Greffe, valeurs, Edition == Duplication ? EnCours : null);
         CompteRendu(r);
-        if (r.Fait) { Titre = string.Empty; Message = string.Empty; }
+        if (r.Fait) Vider();
         await RechargerDeLaBaseAsync();
     }
 

@@ -141,7 +141,15 @@ describe('EcranActualites', () => {
     const { container } = render(<EcranActualites />)
     await screen.findByText('Formation des agents')
     expect(screen.queryByLabelText('Signature')).toBeNull()
-    expect(screen.getByLabelText(/Fin dans \(jours\)/)).toBeTruthy()
+    // La saisie de RIG v2 : « Du », « Au » et le lien, plus de duree en jours ; « Actualite activee » : « Retirer » la decoche.
+    expect(screen.queryByLabelText(/jours/)).toBeNull()
+    expect(screen.getByLabelText('Du')).toBeTruthy()
+    expect(screen.getByLabelText(/^Au/)).toBeTruthy()
+    expect(screen.getByLabelText('Lien')).toBeTruthy()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    // « Modifier » se grise avec « Retirer » ; « Dupliquer » est ouvert a tous (OPE_RESULTAT._SelectionChanged).
+    expect((screen.getAllByRole('button', { name: 'Modifier' }) as HTMLButtonElement[]).map((b) => b.disabled)).toEqual([false, true])
+    expect((screen.getAllByRole('button', { name: 'Dupliquer' }) as HTMLButtonElement[]).map((b) => b.disabled)).toEqual([false, false])
     expect(screen.getByText('Base du greffe 9201', { selector: '.rig-alerte__detail' })).toBeTruthy()
     expect(container.querySelector('[role="note"]')!.textContent).toBe('Actualités du greffe lues dans sa base.')
     const boutons = screen.getAllByRole('button', { name: 'Retirer' }) as HTMLButtonElement[]
@@ -149,6 +157,59 @@ describe('EcranActualites', () => {
     expect(boutons[1]!.title).toBe('Vous ne pouvez pas modifier une actualité car celle-ci appartient à un autre greffe.')
     fireEvent.click(boutons[0]!)
     await waitFor(() => expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Retirer', 0))
+  })
+
+  // Refus du chef (lot 5) : RIG v2 a « Modifier... » complet et « Dupliquer... » (OPE_RESULTAT.Designer.cs:94-148).
+  // fix-ok: tests ajoutes pour deux gestes neufs, rouges sur l'ecran d'origine (3 sur 9) puis verts ; la case « Actualite activee »
+  // retiree (SoclePreferencesCheck:466-474 tient tout <input> brut pour un critere de recherche).
+  const ligneBase = { filet: 'act-fraude', libelle: 'Alerte', titre: 'Portail INPI indisponible', message: 'Depuis 9 h.', auteur: 'agent',
+    horodatage: '29/11/2026', retire: '02/12/2026', id: 300013, pourquoiPas: '' }
+  const vueBase = (partiel: Partial<VueActualites> = {}) => vue({ mode: 'serveur', motifLecture: null, cheminPartage: 'Base du greffe 9201',
+    auteur: '', jours: '0', type: 'ALERTE', du: '2026-11-29', au: '', lien: '', edition: 'ajout', liste: [ligneBase], ...partiel })
+
+  it('branche : « Modifier » reprend l\'actualite, « Enregistrer la modification » remonte les dates corrigees', async () => {
+    const pont = installerFauxPont({
+      'EcranActualites.Ouvrir': () => vueBase(),
+      'EcranActualites.Agir': (_s: unknown, geste: unknown, valeur: unknown) => {
+        if (geste === 'Modifier') return vueBase({ edition: 'modification', titre: 'Portail INPI indisponible', message: 'Depuis 9 h.', au: '2026-12-02', peutPublier: true })
+        if (geste === 'Au') return vueBase({ edition: 'modification', titre: 'Portail INPI indisponible', message: 'Depuis 9 h.', au: String(valeur), peutPublier: true })
+        if (geste === 'Annuler') return vueBase()
+        return vueBase({ compteRendu: 'Actualité « Portail INPI indisponible » modifiée.' })
+      },
+    })
+    render(<EcranActualites />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+    await screen.findByText('Modifier une actualite')
+    expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Modifier', 0)
+    expect((screen.getByLabelText('Titre') as HTMLInputElement).value).toBe('Portail INPI indisponible')
+    expect((screen.getByLabelText(/^Au/) as HTMLInputElement).value).toBe('2026-12-02')
+    expect(screen.queryByRole('button', { name: 'Publier l\'actualite' })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText(/^Au/), { target: { value: '2026-12-05' } })
+    await waitFor(() => expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Au', '2026-12-05'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer la modification' }))
+    await screen.findByText('Actualité « Portail INPI indisponible » modifiée.')
+    expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Enregistrer', null)
+    expect(screen.getByText('Nouvelle actualite')).toBeTruthy()
+  })
+
+  it('branche : « Dupliquer » reprend la copie, « Publier la copie » l\'ecrit ; « Annuler » revient a la saisie neuve', async () => {
+    const pont = installerFauxPont({
+      'EcranActualites.Ouvrir': () => vueBase(),
+      'EcranActualites.Agir': (_s: unknown, geste: unknown) => geste === 'Dupliquer'
+        ? vueBase({ edition: 'duplication', titre: 'Portail INPI indisponible', message: 'Depuis 9 h.', type: '', peutPublier: true })
+        : vueBase(),
+    })
+    render(<EcranActualites />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dupliquer' }))
+    await screen.findByText('Dupliquer une actualite')
+    expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Dupliquer', 0)
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Depuis 9 h.')
+    expect(screen.getByRole('button', { name: 'Publier la copie' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await screen.findByText('Nouvelle actualite')
+    expect(pont.appels).toHaveBeenLastCalledWith('EcranActualites.Agir', 's1', 'Annuler', null)
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
   })
 
   it('branche en panne : le motif, aucune ligne', async () => {
