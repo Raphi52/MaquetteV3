@@ -49,6 +49,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 // les « ';' » de la requete de RecupInfoGreffe, que le calcul prenait pour une erreur de lecture du XML.
 // fix-ok: mesure le 28/11/2026 (serveur de dev 5417, GET .../consultation-jud/{1,50,100,150,201}/xml : « ERREUR CHARGEMENT » sur les XML
 // anonymises) -- RIG v2 ne montre jamais ce texte : PROC_CJUD.cs:462 lit l'instance nulle rendue avec lui (git show HEAD, D:\RigApplication).
+// fix-ok: mesure le 29/11/2026 (SocleSupervisionCheck, SOC-017 CA03 : 7 « catch (Exception) when (e is not OperationCanceledException) »
+// sans trace, lignes 88, 286, 312, 365, 427, 544, 606) -- chaque catch ne prend plus que ce que le XML lu comme la V2 leve (noeud absent,
+// date illisible, lecture SQL que la V2 attrape aussi) ; un defaut de la V3 remonte a la route et va au journal technique.
 public static class AnomaliesEnrolement
 {
     /// <summary>Ce que RIG v2 ecrit quand le XML ne se lit pas en instance (Instance.cs:3752).</summary>
@@ -85,9 +88,12 @@ public static class AnomaliesEnrolement
             await calcul.InstanceAsync(doc);
             anomalies = calcul.A;
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (e is NullReferenceException or SqlException)
         {
-            // Instance.cs:3752 ecrit ErreurChargement et rend null ; PROC_CJUD.cs:462 s'arrete sur ce null (en tete du fichier).
+            // Un noeud que la V2 lit sans le tester manque (le « ! » du calcul, en tete du fichier), ou la lecture des natures d'affaire,
+            // faite dans le meme try par la V2, echoue : Instance.cs:3750-3755 attrape tout, ecrit ErreurChargement et rend null ;
+            // PROC_CJUD.cs:462 s'arrete sur ce null. Toute autre erreur est un defaut de la V3 : elle remonte a la route, qui la met au
+            // journal technique (SOC-017 CA03).
             return SaisieNonOuverte;
         }
         // PROC_CJUD.cs:478 : la premiere fin de ligne est retiree.
@@ -283,8 +289,10 @@ public static class AnomaliesEnrolement
                 }
                 return partie;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (e is NullReferenceException or FormatException)
             {
+                // Le nom (ou la denomination) lu sans test, la date d'assignation illisible (DateTime.Parse) : Partie.cs:557-560 rend
+                // null. Les erreurs SQL de RecupInfoGreffe et des mandataires sont rendues par leurs propres catch, comme dans la V2.
                 return null;
             }
         }
@@ -309,9 +317,9 @@ public static class AnomaliesEnrolement
                     if (chaine != null) A += NL + chaine;
                 }
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (e is NullReferenceException or FormatException)
             {
-                // Partie.Personne rend faux, sans rien dire.
+                // Le prenom lu sans test, la date de naissance illisible : Partie.Personne (Partie.cs:882-884) rend faux, sans rien dire.
             }
         }
 
@@ -362,9 +370,10 @@ public static class AnomaliesEnrolement
                     if (avocat.SelectSingleNode("adresseAvocat") is { } adresse) await AdresseAsync(adresse);
                 }
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (NullReferenceException)
             {
-                // Partie.Avocat rend faux, sans rien dire.
+                // Le second avocat lu sans test (personne physique, nom, prenom, CNBF) : Partie.Avocat (Partie.cs:982-984) rend faux,
+                // sans rien dire.
             }
         }
 
@@ -392,42 +401,39 @@ public static class AnomaliesEnrolement
 
         /// <summary>GetouCreateAdresseFromXMLRPJC (Partie.cs:640-695) sans rien creer : 1 si l'adresse passe les regles de forme de
         /// CreateAdresseBase, -1 sinon, avec FormatAdresseNonRecupereree ; ses anomalies (indice, type de voie, pays) vont au texte
-        /// quand <paramref name="anomalies"/> (le second avocat de la V2 les ecrit ailleurs, :940-942).</summary>
+        /// quand <paramref name="anomalies"/> (le second avocat de la V2 les ecrit ailleurs, :940-942).
+        /// Sans le try de la V2 (Partie.cs:641, :775-778 : -1 sur toute erreur) : il couvre la connexion et la CREATION de l'adresse
+        /// en base, que la V3 ne fait pas ; ici chaque noeud est lu avec son test (Lu) et RecupInfoGreffe rend sa propre anomalie sur
+        /// une erreur SQL (InfoGreffeAsync). Rien de ce que la V2 attrapait ne leve : une erreur est un defaut de la V3, la route la
+        /// met au journal technique (SOC-017 CA03).</summary>
         private async Task<(int Id, string? Motif)> AdresseAsync(XmlNode noeud, bool anomalies = true)
         {
-            try
+            string? Lu(string nom) => noeud.SelectSingleNode(nom) is { } n ? n.InnerXml : null;
+            var numero = Lu("numeroDeVoie");
+            string? indice = null, typeVoie = null, chaine;
+            if (noeud.SelectSingleNode("indiceDeRepetition") is { } i)
             {
-                string? Lu(string nom) => noeud.SelectSingleNode(nom) is { } n ? n.InnerXml : null;
-                var numero = Lu("numeroDeVoie");
-                string? indice = null, typeVoie = null, chaine;
-                if (noeud.SelectSingleNode("indiceDeRepetition") is { } i)
-                {
-                    (indice, chaine) = await InfoGreffeAsync("TYPE_COMPLEMENT_VOIE", i.InnerXml);
-                    if (chaine != null && anomalies) A += NL + chaine;
-                }
-                if (noeud.SelectSingleNode("typeDeVoie") is { } t)
-                {
-                    (typeVoie, chaine) = await InfoGreffeAsync("TYPE_VOIE", t.InnerXml);
-                    if (chaine != null && anomalies) A += NL + chaine;
-                }
-                var libelle = Lu("libelleDeVoie");
-                var localite = Lu("localite");
-                var complement = Lu("complementDeLocalisation");
-                var codePostal = Lu("codePostal");
-                var bureau = Lu("bureauDistributeur");
-                if (localite == null && bureau != null) localite = bureau;
-                var (pays, chainePays) = await InfoGreffeAsync("PAYS", Lu("codePays"));
-                var id = Valide(numero, indice, typeVoie, libelle, codePostal, localite, pays) ? 1 : -1;
-                if (chainePays != null && anomalies) A += NL + chainePays;
-                string? motif = null;
-                if (id == -1 && (numero != null || indice != null || typeVoie != null || libelle != null || complement != null || codePostal != null || localite != null))
-                    motif += NonRecuperee(numero, indice, typeVoie, libelle, complement, codePostal, localite);
-                return (id, motif);
+                (indice, chaine) = await InfoGreffeAsync("TYPE_COMPLEMENT_VOIE", i.InnerXml);
+                if (chaine != null && anomalies) A += NL + chaine;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            if (noeud.SelectSingleNode("typeDeVoie") is { } t)
             {
-                return (-1, null);
+                (typeVoie, chaine) = await InfoGreffeAsync("TYPE_VOIE", t.InnerXml);
+                if (chaine != null && anomalies) A += NL + chaine;
             }
+            var libelle = Lu("libelleDeVoie");
+            var localite = Lu("localite");
+            var complement = Lu("complementDeLocalisation");
+            var codePostal = Lu("codePostal");
+            var bureau = Lu("bureauDistributeur");
+            if (localite == null && bureau != null) localite = bureau;
+            var (pays, chainePays) = await InfoGreffeAsync("PAYS", Lu("codePays"));
+            var id = Valide(numero, indice, typeVoie, libelle, codePostal, localite, pays) ? 1 : -1;
+            if (chainePays != null && anomalies) A += NL + chainePays;
+            string? motif = null;
+            if (id == -1 && (numero != null || indice != null || typeVoie != null || libelle != null || complement != null || codePostal != null || localite != null))
+                motif += NonRecuperee(numero, indice, typeVoie, libelle, complement, codePostal, localite);
+            return (id, motif);
         }
 
         /// <summary>Les regles de forme de CreateAdresseBase (AdresseBase.cs:223-260, Forcer faux), un texte vide valant absent.</summary>
@@ -541,9 +547,10 @@ public static class AnomaliesEnrolement
                 if (noeud.SelectSingleNode("paiementCompteAbonne")?.SelectSingleNode("paiementValide")?.SelectSingleNode("adressePayeur") is { } abonne)
                     await Voie(abonne, false, true);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (NullReferenceException)
             {
-                // CreateNoteProcedureFromXmlRPJCEnr rend null, sans rien dire.
+                // Le noeud lu sans test (un « paiement » absent du XML) : CreateNoteProcedureFromXmlRPJCEnr (NoteProcedure.cs:465-468)
+                // rend null. Les erreurs SQL de RecupInfoGreffe sont rendues par son propre catch, comme dans la V2.
             }
         }
 
@@ -603,8 +610,11 @@ public static class AnomaliesEnrolement
                 }
                 return anomalies;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (e is NullReferenceException or FormatException or System.Data.SqlTypes.SqlTypeException or SqlException)
             {
+                // Le noeud « audience » absent (lu sans test), sa date illisible (DateTime.Parse) ou hors des bornes d'un datetime SQL
+                // (SqlTypeException a l'envoi du parametre), la lecture d'AUDIENCE_CABINET en echec : GetAudienceFromXmlRPJC
+                // (AudienceCabinet.cs:1026-1029) rend null, sans anomalie.
                 return null;
             }
         }

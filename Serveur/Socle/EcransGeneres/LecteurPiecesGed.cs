@@ -190,7 +190,7 @@ internal sealed class LecteurImagesGed : LecteurPiecesGed
         => new(Ouverture, [new ChampFiche(Fichier, ligne.Nom), new ChampFiche(Titre, $"Aperçu du fichier '{ligne.Nom}'")]);
 
     // Ult_ImageBox ouvre une image, ou un PDF (le parametre Filename de proc_image.md:24-28) ; un TIFF de plusieurs pages est decoupe
-    // en pages par le pont (Pont/EcransGeneres/PagesImage.cs), la page s'affichant dans la fenetre.
+    // en pages par le pont (Pont/PagesImage.cs), la page s'affichant dans la fenetre.
     private static readonly string[] Types = ["image/tiff", "image/png", "image/jpeg", "image/gif", "image/bmp", "application/pdf"];
 
     protected override DocumentFiche Document(OctetsGed o) => DeLArchive(o, Types, "une image");

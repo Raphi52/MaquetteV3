@@ -50,13 +50,10 @@ public sealed record VueFicheEcran(string Mode, string? Message, FicheEcran? Fic
 /// EcrivainEcran.cs). Rien a ajouter ici pour brancher un ecran de plus : une procedure sans lecteur garde ses exemples,
 /// marques comme tels ; sans ecrivain, un geste dit « Demonstration : rien n'est enregistre ».
 /// Le greffe : celui de la session (<see cref="SessionAgent.CodeGreffe"/>). Modele : Pont/EcranManquants.cs.
+/// La phrase <see cref="Demonstration"/>, que les ecrans faits main disent aussi : Pont/EcranGenereDemonstration.cs.
 /// </summary>
-public static class EcranGenere
+public static partial class EcranGenere
 {
-    /// <summary>La phrase de tout geste qui n'ecrit rien faute d'ecrivain ou de serveur (web/src/ecrans/formes/commun.tsx,
-    /// DEMONSTRATION).</summary>
-    public const string Demonstration = "Démonstration : rien n’est enregistré";
-
     [JSInvokable("EcranGenere.Lignes")]
     public static Task<VueLignesEcran> Lignes(string code) => LignesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code);
 

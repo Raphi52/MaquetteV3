@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows.Media.Imaging;
 using RigV3.Contrats.EcransGeneres;
 
-namespace RigV3Desktop.Pont.EcransGeneres;
+namespace RigV3Desktop.Pont;
 
 /// <summary>
 /// LES PAGES D'UN TIFF pour « Voir une image » (plan « RIG v3 complet », lot 17, 28/11/2026). Le serveur rend le fichier tel que la GED
@@ -10,6 +10,8 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 /// pas ce format). RIG v2 en montre les pages une a une (Ult_ImageBox.NbPages et NextPage, RigAutomate\ULT\Ult_ImageBox.cs:52-58,
 /// :856-877 ; la navigation n'apparait qu'au-dela d'une page, OPE_IMAGE.cs:28-36) : le pont decoupe donc le TIFF en ses images
 /// (le decodeur TIFF de Windows, celui de WPF), une page PNG chacune, dans l'ordre du fichier. Tout autre document passe tel quel.
+/// HORS de Pont/EcransGeneres/ (lot 23 du plan, 29/11/2026) : ce dossier se compile SANS WPF (les bancs SocleBetaCheck et
+/// SoclePreferencesCheck le prennent en entier, en net10.0) ; le decodeur TIFF est du WPF. Il est appele par Pont/EcranGenere.cs.
 /// </summary>
 public static class PagesImage
 {
