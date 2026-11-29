@@ -525,7 +525,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             Groupes = ["Au forfait", "Hors forfait"],
             Sections =
             [
-                Marche("Paramètres", "Lecture seule par défaut. Seuls le code affaire et le mode de facturation sont enregistrés.", true,
+                // Facultative a l'ecran : l'ecrivain prend le code affaire et le mode de facturation dans les reglages du greffe
+                // (EcrivainChangementJuge.ParametresAsync) et refuse une autre valeur. Obligatoire, elle bloquait Valider sur une
+                // section que l'agent n'a rien a saisir (bureau cache, donnees de dev, 29/11/2026).
+                Marche("Paramètres", "Lecture seule par défaut. Seuls le code affaire et le mode de facturation sont enregistrés.", false,
                     "Code affaire", "Mode de facturation"),
                 Marche("Nouveau juge", "Date de l'acte jamais postérieure à aujourd'hui. Le nouveau juge (son abrégé ou son nom) doit être différent de l'ancien.", true,
                     "Nouveau juge-commissaire", Champ.Date("Date de l'acte")),

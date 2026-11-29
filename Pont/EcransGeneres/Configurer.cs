@@ -144,7 +144,10 @@ public sealed class DomaineConfigurer : IDomaineEcrans
             Groupes = ["Magistrats et greffe", "Mandataires PC", "Intervenants PC"],
             Sections =
             [
-                new MarcheEcran("Acteur remplacé", "Cochez UN acteur : juge, parquetier, greffier assermenté, mandataire PC ou intervenant PC. L'expert a son propre écran.", true,
+                // Facultative a l'ecran : l'acteur remplace est la ligne COCHEE (EcrivainRemplacementActeur lit les ids) ; ses champs
+                // sont les criteres de la recherche. Obligatoire, elle redemandait l'acteur choisi et bloquait Confirmer (la regle des
+                // gestes des jeux, tests/EcransGeneresCheck, 29/11/2026).
+                new MarcheEcran("Acteur remplacé", "Cochez UN acteur : juge, parquetier, greffier assermenté, mandataire PC ou intervenant PC. L'expert a son propre écran.", false,
                     ["Type d'acteur", "Acteur remplacé"]),
                 new MarcheEcran("Liaisons reprises", "Ouvrez la ligne : la liste des entités liées et les affaires touchées passeront au remplaçant, dans une seule transaction, puis l'acteur sera supprimé. Une trace datée est gardée.", false,
                     [Champ.Tableau("Liaisons"), Champ.Tableau("Affaires touchées")]),

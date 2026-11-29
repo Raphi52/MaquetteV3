@@ -577,6 +577,45 @@ Exiger(parCode.GetValueOrDefault("PROC_ADDCREANCE") is { Forme: FormeEcran.Saisi
 Exiger(parCode.GetValueOrDefault("PROC_REJET") is { Forme: FormeEcran.Operation } rejet
        && rejet.Sections.Where(s => s.Champs.Any()).Select(s => s.Titre).SequenceEqual(new[] { "Destinataire", "Motif" }),
     "« Rejets d'encaissement » : seuls le destinataire et le motif se saisissent, le cheque choisi se lit sur sa ligne");
+// La meme regle pour TOUT jeu de gestes : le geste « fait » que le banc des gestes poste au serveur doit passer le controle que
+// l'ecran fait avant de l'envoyer -- Confirmer d'une Operation sur la liste, Creer d'une Saisie : chaque section (ou etape)
+// OBLIGATOIRE qui a un champ saisissable doit en avoir un rempli (web/src/ecrans/formes/commun.tsx, manquantes). Sinon le
+// geste est vert au banc et impossible a l'ecran. Mesure le 29/11/2026 sur le bureau cache, donnees de dev (lot 7 du plan
+// « copie de dev enrichie ») : « Changer le juge-commissaire » declarait obligatoire « Paramètres » (code affaire, mode de
+// facturation), que le serveur prend dans les reglages du greffe (EcrivainChangementJuge.ParametresAsync) -- Valider
+// refusait toujours « « Paramètres » est obligatoire ».
+var jeuxDesGestes = Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux");
+var gestesBloquesAEcran = new List<string>();
+var gestesControles = 0;
+foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Order(StringComparer.Ordinal))
+{
+    var code = Path.GetFileNameWithoutExtension(fichierGestes);
+    if (!parCode.TryGetValue(code, out var d)) continue;
+    // Le type que l'ecran envoie, et les parties qu'il controle (FormeOperation.tsx confirmer, FormeSaisie.tsx creer).
+    var (typeEcran, parties) = d.Forme switch
+    {
+        FormeEcran.Operation when !d.ObjetUnique => ("Confirmer", d.Sections),
+        FormeEcran.Saisie => ("Creer", d.Parties),
+        _ => ("", Array.Empty<MarcheEcran>()),
+    };
+    if (typeEcran.Length == 0) continue;
+    foreach (var bloc in Regex.Split(File.ReadAllText(fichierGestes), @"^---[ \t]*\r?$", RegexOptions.Multiline))
+    {
+        var lignesBloc = bloc.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
+        var geste = lignesBloc.FirstOrDefault(l => l.StartsWith("geste:", StringComparison.Ordinal))?["geste:".Length..].Trim() ?? "";
+        if (!lignesBloc.Contains("resultat: fait") || geste.Split(' ')[0] != typeEcran) continue;
+        var saisies = lignesBloc.Where(l => l.StartsWith("valeur:", StringComparison.Ordinal)).Select(l => l["valeur:".Length..].Split(" = ", 2))
+            .Where(p => p.Length == 2 && p[1].Trim().Length > 0).Select(p => p[0].Trim()).ToHashSet(StringComparer.Ordinal);
+        var manque = parties.Where(s => s.Obligatoire && s.Champs.Any(c => c.Type != TypeChamp.Tableau)
+                                        && !s.Champs.Any(c => c.Type != TypeChamp.Tableau && saisies.Contains($"{s.Titre} › {c.Libelle}")))
+            .Select(s => s.Titre).ToList();
+        gestesControles++;
+        if (manque.Count > 0) gestesBloquesAEcran.Add($"{code} « {geste} » : « {string.Join(" », « ", manque)} » vide");
+    }
+}
+Exiger(gestesControles > 0 && gestesBloquesAEcran.Count == 0,
+    $"les {gestesControles} gestes « fait » des jeux (Confirmer d'une Operation, Creer d'une Saisie) passent le controle des sections " +
+    $"obligatoires de leur ecran{(gestesBloquesAEcran.Count == 0 ? "" : " -- bloques a l'ecran : " + string.Join(" ; ", gestesBloquesAEcran))}");
 // « Suivi des preventions » (PROC_IPSUIVI) saisit les dates des actes d'UNE injonction de payer, retrouvee par son « N° IP »
 // (OPE_IPSUIVI.Designer.cs:389) : le Detail OPE fait foi (proc_ipsuivi.md:161), role reel :173. Le haut de la fiche (dix
 // etats, prise en charge, cloture) n'existe pas dans le code : rangee en File d'apres lui, elle est une Fiche (controle

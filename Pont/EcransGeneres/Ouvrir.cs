@@ -453,7 +453,9 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                     "Code événement", Champ.Date("Date")),
                 Marche("Doublon", "Même numéro, même code et même date entre deux étapes du lot : refusé à la validation.", false,
                     "Contrôle de doublon"),
-                Marche("Dépôt", "À la validation, la demande fille est créée et rattachée à la demande du lot ; le dépôt est numéroté. La facture de chaque PC n'est pas reprise par la V3.", true,
+                // Facultative a l'ecran : « Dépôt créé » est le RESULTAT de la validation (EcrivainDepotsPcEnMasse), rien a y saisir ;
+                // obligatoire, elle bloquait Creer (la regle des gestes des jeux, tests/EcransGeneresCheck, 29/11/2026).
+                Marche("Dépôt", "À la validation, la demande fille est créée et rattachée à la demande du lot ; le dépôt est numéroté. La facture de chaque PC n'est pas reprise par la V3.", false,
                     "Dépôt créé"),
             ],
             Lignes =
