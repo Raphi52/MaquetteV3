@@ -22,11 +22,11 @@ public sealed class Anonymiseur(Pseudonymes pseudonymes, CatalogueRegles catalog
             case Traitement.Vider:
                 return accepteNull ? DBNull.Value : valeur switch { string => "", byte[] => Array.Empty<byte>(), _ => valeur };
             case Traitement.Document:
-                // La source ne rend que la signature du document (Copie : DocumentsFictifs.ExpressionSignature) ; un document
-                // arrive ici en clair = la lecture n'a pas pris la signature : on s'arrete plutot que de le recopier.
-                return valeur is string etiquette && SignatureDocument.TryLire(etiquette, out var signature)
-                    ? DocumentsFictifs.Fabriquer(signature)
-                    : throw new InvalidOperationException("Document lu en clair : la source doit rendre sa signature (format et taille), jamais son contenu.");
+                // Le document lu dans la source, en memoire : il ne sert qu'a sa FORME (format, taille, pages, fichiers d'une
+                // archive, structure d'un XML) ; c'est le document fictif qui est ecrit (Documents.cs).
+                return valeur is byte[] document
+                    ? DocumentsFictifs.Remplacer(document, ValeurDocument)
+                    : throw new InvalidOperationException($"Colonne « document » lue en {valeur.GetType().Name} : attendu ses octets (varbinary, image).");
             case Traitement.DateNaissance:
                 return valeur switch
                 {
@@ -54,6 +54,10 @@ public sealed class Anonymiseur(Pseudonymes pseudonymes, CatalogueRegles catalog
         Traitement.DateNaissance => pseudonymes.DateTexte(v),
         _ => pseudonymes.Texte(v),
     };
+
+    /// <summary>Une valeur d'un XML porte par un document (Documents.cs) : la regle de son element ou attribut
+    /// (<see cref="CatalogueRegles.PourXmlDocument"/>) ; null = a vider.</summary>
+    public string? ValeurDocument(string nom, string valeur) => Texte(catalogue.PourXmlDocument(nom, valeur), valeur);
 
     /// <summary>
     /// Un XML (fragment accepte : le journal en ecrit un element par ligne touchee). Noms d'elements et

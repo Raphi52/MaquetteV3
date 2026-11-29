@@ -167,6 +167,62 @@ public sealed partial class CatalogueRegles
     }
 
     /// <summary>
+    /// La regle d'une valeur d'un XML porte par un DOCUMENT (flux d'une commande web CMDWB_FLUX, flux EDI, XML de la GED :
+    /// Documents.cs) -- sa structure est gardee, ses valeurs non. Son schema n'est pas celui d'une table de la base : a
+    /// l'inverse d'une colonne, une valeur que rien ne reconnait est REMPLACEE (on prefere abimer un libelle que laisser passer
+    /// un nom, une adresse ou un numero) :
+    ///  1. un segment personnel du nom (NOM, ADRESSE, MAIL, TEL, NAISSANCE…, et les composes) donne sa regle, meme a cote d'un
+    ///     segment technique ; un segment de fichier (FICHIER, CHEMIN, REPERTOIRE) en fait un nom de fichier ; un segment de
+    ///     numero (NUM, NUMERO, NO, REF, REFERENCE) la fait remplacer, meme a cote d'un segment technique (« Num role ») ;
+    ///  2. sinon un segment technique (TYPE, CODE, NATURE, ETAT…) ou de forme (<see cref="FormesDeDocument"/> : DATE, NB…)
+    ///     garde la valeur : types d'inscription (typePrivilege), natures, codes, dates, compteurs ;
+    ///  3. sinon une valeur qui n'est qu'une date, une heure ou un booleen est gardee ;
+    ///  4. tout le reste est remplace mot a mot : numeros (siren, referenceCommande), references, denominations, libelles.
+    /// <paramref name="nom"/> : le nom local de l'element ou de l'attribut (« typePrivilege ») ; « » pour un commentaire.
+    /// fix-ok: 2026-11-29 -- le flux d'une commande web devenait « &lt;document-anonymise&gt; » : l'etat d'endettement ne
+    /// se validait plus en dev (ses types d'inscription sont les typePrivilege du flux) ; structure mesuree sur RIG_DEV
+    /// (documentParIdentifiantCommande : referenceCommande, dateHeureCommande, coordonneesLivraison/adresseLigne1-4, codePostal,
+    /// identifiantPrivilegeNantissement/siren, nomDenoRequisition, adresseRequisition, typePrivilege x 28, nbExemplaires).
+    /// </summary>
+    public Traitement PourXmlDocument(string nom, string valeur)
+    {
+        var lu = Lire(nom);
+        var segments = Segments(nom);
+        if (lu.Marqueur is { } marqueur) return lu.NomDeFichier ? Traitement.Fichier : Personnels[marqueur];
+        if (segments.Any(s => s is "FICHIER" or "FICHIERS" or "CHEMIN" or "REPERTOIRE")) return Traitement.Fichier;
+        // fix-ok: sonde RIG_DEV du 2026-11-29 -- « Num role » (62) et « NumRole » (48), numeros de role des affaires, gardes par
+        // le segment technique ROLE dans les XML d'edition de la GED.
+        if (segments.Any(s => s is "NUM" or "NUMERO" or "NUMEROS" or "NO" or "REF" or "REFERENCE")) return Traitement.Mots;
+        if (segments.Any(s => Techniques.Contains(s) || FormesDeDocument.Contains(s))) return Traitement.Garder;
+        return DateOuBooleen().IsMatch(valeur.Trim()) ? Traitement.Garder : Traitement.Mots;
+    }
+
+    /// <summary>
+    /// Un CHAMP d'un XML de document : un attribut le NOMME, un autre porte sa VALEUR -- les XML d'edition archives dans la GED,
+    /// « &lt;ULT LIBELLE="Date Naissance" VALEUR="…"/&gt; » (sonde RIG_DEV du 2026-11-29 : 73 598 champs dans 257 XML). Le nom du
+    /// champ est garde (c'est le schema du document, pas une personne) ; sa valeur prend la regle de CE nom
+    /// (<see cref="PourXmlDocument"/>) : une date de naissance est remplacee, une date d'evenement gardee.
+    /// fix-ok: sonde RIG_DEV du 2026-11-29 -- l'attribut « VALEUR » ne disant rien, une date y etait gardee : les champs « Date
+    /// Naissance » (72), « date naissance dirigeant » (31), « date naissance » (16) passaient en clair ; vu rouge au banc.
+    /// </summary>
+    public static bool NommeUnChamp(string attribut) => attribut.ToUpperInvariant() is "LIBELLE" or "NOM" or "NAME" or "CHAMP";
+
+    /// <inheritdoc cref="NommeUnChamp"/>
+    public static bool ValeurDUnChamp(string attribut) => attribut.ToUpperInvariant() is "VALEUR" or "VALUE";
+
+    /// <summary>Les segments d'un nom d'element qui disent la FORME d'une valeur de document, pas une personne : dates et heures
+    /// (dateHeureCommande), compteurs (nbExemplaires, nbDocumentsTotal), pays et devise (codes, gardes aussi dans les tables),
+    /// version et famille d'un flux.</summary>
+    private static readonly HashSet<string> FormesDeDocument = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "DATE", "HEURE", "NB", "NOMBRE", "QUANTITE", "PAYS", "DEVISE", "VERSION", "FAMILLE",
+    };
+
+    /// <summary>Une date (2025-11-12, 2025-11-12T10:42:00.000+01:00, 12/11/2025), une heure (10:42, 10:42:00) ou un booleen.</summary>
+    [GeneratedRegex(@"^(?:\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?|\d{2}/\d{2}/\d{4}|\d{2}:\d{2}(?::\d{2})?|(?i:true|false))$")]
+    private static partial Regex DateOuBooleen();
+
+    /// <summary>
     /// Les colonnes que le nom designe comme personnelles mais qu'un segment technique ou le catalogue garde : le
     /// rapport les liste « a relire ». Une colonne qui n'est pas du texte (cle entiere, indicateur, date) ne porte pas
     /// de nom : elle n'y est pas -- sauf un telephone range dans un nombre, que les regles de texte ne touchent pas.

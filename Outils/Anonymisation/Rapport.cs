@@ -114,8 +114,9 @@ public sealed class Rapport
 
         sb.AppendLine("## Documents remplacés (CA01, CA03, CA04)").AppendLine();
         sb.AppendLine("Colonnes binaires qui portent un document (GED, Kbis, flux, pièces numérisées) : chaque document est remplacé par un " +
-                      $"document FICTIF du même format, complété à la même taille (« {DocumentsFictifs.TexteFictif} »). La source n'a rendu " +
-                      "que le format et la taille de chacun : aucun octet d'un document réel n'est sorti de la source. NULL reste NULL.").AppendLine();
+                      $"document FICTIF du même format, complété à la même taille (« {DocumentsFictifs.TexteFictif} »), qui en garde la forme : " +
+                      "pages d'un PDF ou d'un TIFF, fichiers d'une archive, structure et codes d'un XML (noms, adresses et numéros remplacés). " +
+                      "Le document réel, lu en mémoire pour sa forme, n'est écrit nulle part. NULL reste NULL.").AppendLine();
         sb.AppendLine("| Colonne | Type | Documents | Remplacés | Formats | Octets |").AppendLine("|---|---|---:|---:|---|---:|");
         foreach (var c in Colonnes.Where(c => c.Document))
             sb.AppendLine($"| {c.Table}.{c.Colonne} | {c.Type} | {N(c.Valeurs)} | {N(c.Modifiees)} | " +

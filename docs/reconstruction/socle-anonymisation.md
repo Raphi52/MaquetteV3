@@ -126,7 +126,7 @@ valeurs tirées, sans relire la table.
 | **La copie a la forme de la source** : colonnes, classements, identités, défauts, index, clés étrangères (vérifiées quand la source les vérifie), contraintes, vues, fonctions, procédures, déclencheurs | Les tests et les répétitions tournent sur la vraie structure. Un module qui ne se crée pas (il dépend d'un serveur lié, d'une colonne disparue) est listé, sans arrêter la copie. |
 | **Marque « chaînes invalidées par l'anonymisation »** dès qu'une ligne signée change (CA05) | La signature couvre le nom du client (fiche team #1316). La marque est dans `anonymisation.Copie`, dans la propriété de base `RIGV3_ANONYMISATION` et en tête du rapport. |
 | **Lecture seule de la source** : accord par base, `ApplicationIntent=ReadOnly`, chaque requête par `LectureV2.ExigerLecture` (la porte de la reprise, liée et non recopiée) ; copie **sur ce poste** seulement (`BaseJetable.ExigerServeurLocal`), base neuve ou vide, jamais la source | CA07. Les refus tombent **avant** toute connexion. Le rapport note les écritures recensées par le serveur source avant et après. |
-| **Document (colonne binaire) : document fictif du même format, à la même taille** ; NULL reste NULL ; la source ne rend que le format et la taille (2026-11-23) | Un Kbis, un acte, un flux EDI portent des noms : aucun octet réel ne doit arriver dans la copie, même un instant. Même format et même taille gardent les volumes (CA03) et ce que les tests ouvrent (une archive reste une archive, un PDF s'ouvre). Voir « Les documents ». |
+| **Document (colonne binaire) : document fictif du même format, à la même taille et de la même forme** (pages, fichiers d'une archive, structure et codes d'un XML) ; NULL reste NULL (2026-11-23, forme depuis le 2026-11-29) | Un Kbis, un acte, un flux EDI portent des noms : aucun octet réel ne doit arriver dans la copie. Même format et même taille gardent les volumes (CA03) ; la même forme garde ce que les écrans montrent sur la copie de dev (« Voir un PDF », « Pivoter des pages », types d'inscription d'un état d'endettement). Voir « Les documents ». |
 | **Copie réduite fermée sur ses clés étrangères** (lot 18), clés posées **avec** vérification | Les N premières lignes de chaque table ne tiennent pas ensemble : au lot 8, la répétition sur RIG_DEV s'arrêtait dans la reprise des droits (un rôle visait une fonction non copiée). Fermée, une copie réduite a des liens justes comme une copie complète, et la vérification des clés par SQL Server le prouve à chaque copie. |
 
 ## La copie réduite, fermée sur ses clés (lot 18, `Outils\Anonymisation\Fermeture.cs`)
@@ -213,17 +213,35 @@ Une colonne `binary`, `varbinary` ou `image` porte un **document** — GED, Kbis
 document non). Un document est remplacé ; un binaire technique est gardé, sa raison écrite dans l'inventaire et le
 rapport, et le contrôle vérifie qu'il ne porte pas de document (`Regles.cs`, `CatalogueRegles.Binaire`).
 
-1. La source ne rend **que la signature** de chaque document : son format, reconnu à ses premiers octets **par le
-   serveur**, et sa taille (`DocumentsFictifs.ExpressionSignature`, `Outils\Anonymisation\Documents.cs`). Aucun octet
-   d'un document réel ne sort de la source, même en mémoire. Effet de bord : la copie ne lit plus les gros binaires
-   (la lecture quadratique de SqlClient#593 ne les touche plus).
-2. La copie reçoit un document **fictif** du même format, complété à la **même taille** : PDF d'une page A4 qui écrit
-   « Document anonymisé — copie de travail » (ouvert par le lecteur PDF de Windows, `Windows.Data.Pdf`, le 2026-11-23),
-   PostScript qui l'imprime, image blanche (TIFF, PNG, JPEG, GIF, BMP), archive ZIP d'un fichier texte qui le dit
-   (intègre au contrôle de `zipfile` de Python), XML, JSON, RTF ou texte qui le disent ; sinon des octets neutres
-   derrière la signature du format (OLE2, GZIP), ou des zéros. NULL reste NULL, un document vide reste vide.
-3. Le document fictif ne dépend que de la signature : deux documents de même format et de même taille reçoivent le
-   même. Il ne contient rien de la source.
+1. La copie **lit** chaque document de la source, en mémoire seulement, pour en garder la **forme** (depuis le
+   2026-11-29 ; du 2026-11-23 au 2026-11-29, la source n'en rendait que la signature, et chaque archive devenait un ZIP
+   d'un seul texte : « Voir un PDF », « Pivoter des pages » et l'état d'endettement n'avaient rien à montrer en dev).
+   Rien du document réel n'est écrit, ni dans la copie ni au rapport. Le **contrôle**, lui, ne sort toujours de la
+   source que la signature (format et taille, `DocumentsFictifs.ExpressionSignature`, calculée par le serveur) et une
+   empreinte ; la copie calcule la même signature sur le document lu (`SignatureDocument.De`), le banc vérifie l'égalité.
+2. La copie reçoit un document **fictif** du même format, à la **même taille**, de la **même forme**
+   (`DocumentsFictifs.Remplacer`, `Outils\Anonymisation\Documents.cs`) :
+   - PDF : autant de pages, chacune avec sa rotation (lues par `Serveur\Socle\EcransGeneres\PagesPdf.cs`, le lecteur de
+     « Voir un PDF »), qui n'écrivent que « Document anonymisé — copie de travail » et « Page n sur N » ;
+   - TIFF : autant de pages, blanches ;
+   - archive ZIP : autant de fichiers, chacun du format du sien et remplacé selon ces mêmes règles (un PDF de 3 pages y
+     reste un PDF de 3 pages), sous un nom neutre `document-N.ext` qui garde l'extension ; stockés, ou comprimés si la
+     source l'était trop pour tenir dans sa taille (en dernier recours, les valeurs d'un XML y sont masquées : `x`, `0`) ;
+   - XML (flux des commandes web `CMDWB_FLUX`, flux EDI, XML de la GED) : ses caractères de structure gardés (déclaration,
+     balises, espaces de noms, références d'entité), chaque valeur traitée par la règle de son élément ou attribut
+     (`CatalogueRegles.PourXmlDocument`, `Regles.cs`) : segment personnel → remplacée (nom, adresse, courriel…) ;
+     segment de code ou de forme (`TYPE`, `CODE`, `NATURE`, `DATE`, `NB`…) → gardée (types d'inscription `typePrivilege`,
+     natures, dates, compteurs) ; valeur qui n'est qu'une date ou un booléen → gardée ; tout le reste → remplacée mot à
+     mot (numéros, références, dénominations). Encodage gardé (UTF-8, ISO-8859-1, Windows-1252 sans déclaration) ;
+   - tout autre format, ou un document que son lecteur ne lit pas (PDF chiffré, XML mal formé ou à DTD) : le fictif de
+     sa seule signature -- PDF d'une page, PostScript qui imprime le texte, image blanche (PNG, JPEG, GIF, BMP), JSON,
+     RTF ou texte qui le disent, octets neutres derrière la signature (OLE2, GZIP), zéros (format inconnu).
+   NULL reste NULL, un document vide reste vide.
+   Mesuré le 2026-11-29 sur RIG_DEV (lecture seule) : forme gardée pour 199 des 200 derniers documents de la GED de
+   200 Ko au plus (le dernier : une archive de pages HTML, illisibles en XML), les 30 derniers de 200 Ko à 5 Mo (archives
+   d'un PDF de 2 à 14 pages), 20 Kbis, 40 flux de commandes web (types d'inscription gardés), 20 flux RPJC.
+3. Le document fictif ne contient rien de la source : sa taille, son format et sa forme seulement (et, dans un XML, les
+   valeurs de code gardées par la règle).
 4. Le rapport de copie a une section « Documents remplacés » (colonnes, nombre, formats, octets) et la liste des
    binaires gardés avec leur raison (CA04).
 

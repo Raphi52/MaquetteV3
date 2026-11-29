@@ -16,6 +16,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- Le lecteur PDF de « Voir un PDF » et « Pivoter des pages » : le banc y relit les pages des documents fictifs. -->
+    <Compile Include="../../Serveur/Socle/EcransGeneres/PagesPdf.cs" Link="PagesPdf.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Outils/Anonymisation/RigV3.Anonymisation.csproj" />

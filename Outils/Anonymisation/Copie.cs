@@ -302,8 +302,8 @@ public static class CopieAnonymisee
     {
         public required TableSql Table { get; init; }
         public required List<ColonneSql> Colonnes { get; init; }
-        /// <summary>Ce que le SELECT de la source lit pour chaque colonne : la colonne, ou pour un document sa SEULE signature
-        /// (format et taille, DocumentsFictifs.ExpressionSignature) -- un document reel ne sort jamais de la source.</summary>
+        /// <summary>Ce que le SELECT de la source lit pour chaque colonne : la colonne elle-meme -- un document aussi, dont le
+        /// document fictif garde la forme (Documents.cs) ; il n'est jamais ecrit.</summary>
         public required string[] Selection { get; init; }
         public required Regle[] Regles { get; init; }
         public required ColonneTraitee?[] Traitees { get; init; }
@@ -330,9 +330,7 @@ public static class CopieAnonymisee
             return new TableEnCopie
             {
                 Table = t, Colonnes = colonnes, Regles = regles, Traitees = traitees,
-                Selection = [.. colonnes.Select((c, i) => regles[i].Traitement == Traitement.Document
-                    ? $"{DocumentsFictifs.ExpressionSignature(Ddl.Q(c.Nom))} AS {Ddl.Q(c.Nom)}"
-                    : Ddl.Q(c.Nom))],
+                Selection = [.. colonnes.Select(c => Ddl.Q(c.Nom))],
                 Signatures = [.. colonnes.Select((c, i) => (c, i)).Where(x => CatalogueRegles.Segments(x.c.Nom).Any(s => s is "SIGN" or "SIGNATURE")).Select(x => x.i)],
                 Index = colonnes.Select((c, i) => (c.Nom, i)).ToDictionary(x => x.Nom, x => x.i, StringComparer.OrdinalIgnoreCase),
             };
@@ -374,9 +372,8 @@ public static class CopieAnonymisee
         FermetureSurLesCles? fermeture, bool sauterDejaCopiees, int tailleLot, CancellationToken ct)
     {
         using var lot = new DataTable();
-        // Un document arrive en signature (texte) et repart en document fictif (octets).
         for (var i = 0; i < lecteur.FieldCount; i++)
-            lot.Columns.Add(e.Colonnes[i].Nom, e.Regles[i].Traitement == Traitement.Document ? typeof(byte[]) : lecteur.GetFieldType(i));
+            lot.Columns.Add(e.Colonnes[i].Nom, lecteur.GetFieldType(i));
         using var bulk = new SqlBulkCopy(cn, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls | SqlBulkCopyOptions.TableLock, null)
         {
             DestinationTableName = e.Table.Complet,
@@ -389,8 +386,8 @@ public static class CopieAnonymisee
         var valeurs = new object[e.Colonnes.Count];
         // Lecture SYNCHRONE des lignes : en asynchrone, SqlClient lit une grosse valeur en un temps quadratique
         // (dotnet/SqlClient#593, ouvert ; 20 Mo : 52 s). fix-ok: mesure du 2026-11-22 sur la fermeture de RIG_DEV : 4 lignes de
-        // GED_RIG (GDRG_FICHIER, image) en 137 s, client a 100 % d'un coeur, serveur en ASYNC_NETWORK_IO. Depuis la regle des
-        // documents (meme jour), un document n'est plus lu du tout -- sa signature seule -- ; les gros textes et XML restent.
+        // GED_RIG (GDRG_FICHIER, image) en 137 s, client a 100 % d'un coeur, serveur en ASYNC_NETWORK_IO. Depuis le 2026-11-29, un
+        // document est lu pour garder sa forme (Documents.cs) : comme les gros textes et XML, en lecture synchrone.
         while (lecteur.Read())
         {
             ct.ThrowIfCancellationRequested();
@@ -403,7 +400,7 @@ public static class CopieAnonymisee
                 if (e.Traitees[i] is not { } traitee || avant[i] is DBNull) continue;
                 traitee.Valeurs++;
                 valeurs[i] = anonymiseur.Appliquer(e.Regles[i], avant[i], e.Colonnes[i].AccepteNull, n => e.Index.TryGetValue(n, out var k) ? avant[k] : null);
-                if (traitee.Document && SignatureDocument.TryLire(avant[i] as string, out var signature))
+                if (traitee.Document && avant[i] is byte[] document && SignatureDocument.De(document) is var signature)
                 {
                     var format = signature.Format.ToString();
                     traitee.Formats[format] = traitee.Formats.GetValueOrDefault(format) + 1;

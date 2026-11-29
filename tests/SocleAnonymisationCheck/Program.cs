@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Data;
 using System.Diagnostics;
 using System.IO.Compression;
@@ -8,6 +9,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Outils.Anonymisation;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 // Banc de SOC-021 « fabriquer une copie anonymisee de la base d'un greffe pour les tests » (lot 6 du plan de
 // reconstruction, phase 2, 2026-11-21). Un controle par critere CAxx, qui cite son id ; la contre-epreuve
@@ -227,10 +229,18 @@ var extrait = new (string Table, string? Filtre)[]
     // Un nom de fichier qui porte des noms (24 % de prenoms, 37 % de noms sur RIG_DEV) ; extension a garder.
     ("CREANCE_TRANSITOIRE", Remplis("CREANCE_TRANSITOIRE", "CRTRA_ID_CRTRA", "CRTRA_NOM_FICHIER")),
     // Des DOCUMENTS (regle des binaires) : les 40 derniers documents de la GED de 200 Ko au plus (RIG_DEV, 2026-11-23 :
-    // 38 ZIP et 2 XML ; GDRG_FICHIER_PDF et _PS y sont NULL) et les 20 derniers Kbis en PDF (7 a 20 Ko).
+    // 38 ZIP et 2 XML ; GDRG_FICHIER_PDF et _PS y sont NULL) et les 20 derniers Kbis en PDF (7 a 20 Ko). Pour la FORME
+    // (2026-11-29) : 10 documents de la GED de 200 Ko a 2 Mo -- des archives d'un PDF de plusieurs pages (sonde RIG_DEV : 2 a
+    // 14 pages) -- et les flux XML des commandes web (COMMANDE_WEB.CMDWB_FLUX), dont 10 etats d'endettement (famille 2) : leurs
+    // types d'inscription commandes sont les typePrivilege du flux.
     ("GED_RIG", "GDRG_NUM_DOCUMENT IN (SELECT TOP 40 GDRG_NUM_DOCUMENT FROM dbo.GED_RIG WITH (NOLOCK) WHERE GDRG_FICHIER IS NOT NULL " +
-                "AND DATALENGTH(GDRG_FICHIER) BETWEEN 1 AND 200000 ORDER BY GDRG_NUM_DOCUMENT DESC)"),
+                "AND DATALENGTH(GDRG_FICHIER) BETWEEN 1 AND 200000 ORDER BY GDRG_NUM_DOCUMENT DESC) " +
+                "OR GDRG_NUM_DOCUMENT IN (SELECT TOP 10 GDRG_NUM_DOCUMENT FROM dbo.GED_RIG WITH (NOLOCK) WHERE GDRG_FICHIER IS NOT NULL " +
+                "AND DATALENGTH(GDRG_FICHIER) BETWEEN 200001 AND 2000000 ORDER BY GDRG_NUM_DOCUMENT DESC)"),
     ("KBIS_XML", "KBIS_ID_KBIS IN (SELECT TOP 20 KBIS_ID_KBIS FROM dbo.KBIS_XML WITH (NOLOCK) WHERE KBIS_PDF IS NOT NULL ORDER BY KBIS_ID_KBIS DESC)"),
+    ("COMMANDE_WEB", "CMDWB_ID_CMDWB IN (SELECT TOP 10 CMDWB_ID_CMDWB FROM dbo.COMMANDE_WEB WITH (NOLOCK) WHERE CMDWB_FLUX IS NOT NULL ORDER BY CMDWB_ID_CMDWB DESC) " +
+                     "OR CMDWB_ID_CMDWB IN (SELECT TOP 10 CMDWB_ID_CMDWB FROM dbo.COMMANDE_WEB WITH (NOLOCK) WHERE CMDWB_FLUX IS NOT NULL AND CMDWB_FAMILLE = 2 " +
+                     "ORDER BY CMDWB_ID_CMDWB DESC)"),
 };
 // Les 1 500 dernieres lignes ou le champ porte des lettres : assez de personnes pour que les prenoms courants s'y repetent
 // (le lexique du controle ne retient qu'un mot vu 3 fois dans 2 tables ; a 300 lignes, 81 prenoms seulement).
@@ -271,6 +281,39 @@ string[] clesVoulues = ["FK_PARTIE_PRT_ID_CLIEN_CLIENT_CLIEN_ID_CLIEN", "FK_DEMA
 Exiger(clesVoulues.All(clesSource.Contains),
     $"base V2 jetable : extrait de RIG_DEV en {chrono.Elapsed.TotalSeconds:0} s ({string.Join(", ", lignesSource.Select(x => $"{x.Key} {x.Value}"))}) ; " +
     $"{clesSource.Count} cles etrangeres de RIG_DEV verifiees sur l'extrait, dont {string.Join(", ", clesVoulues)}");
+
+// LES CAS DE FORME (2026-11-29, plan « copie de dev enrichie », lot 1) : trois documents faits par le banc, aux valeurs
+// personnelles connues (motsDesCas), poses dans l'extrait comme des lignes de plus -- une archive de la GED d'un PDF de 3 pages
+// (la 2e tournee de 90 degres), une image TIFF de 2 pages (GED), le flux XML d'un etat d'endettement avec ses types
+// d'inscription (COMMANDE_WEB.CMDWB_FLUX). La copie doit en garder la forme sans aucun de ces mots (section FORME, plus bas).
+string[] motsDesCas = ["DUPONT", "Jean-Marie", "Lilas", "Montreuil", "MARTIN", "Durand", "Boulangerie", "512345678", "2015B01234", "77881"];
+var pdfCas = PdfDuBanc("Acte de cession -- DUPONT Jean-Marie, 12 rue des Lilas, 93100 Montreuil", 3, tournee: 2);
+var casForme = new (string Nom, string Table, string Cle, string Colonne, byte[] Source)[]
+{
+    ("archive de la GED d'un PDF de 3 pages", "GED_RIG", "GDRG_NUM_DOCUMENT", "GDRG_FICHIER", ZipDuBanc("Acte DUPONT Jean-Marie.pdf", pdfCas)),
+    ("image TIFF de 2 pages", "GED_RIG", "GDRG_NUM_DOCUMENT", "GDRG_FICHIER", TiffDuBanc(2, "DUPONT Jean-Marie, 12 rue des Lilas", "MARTIN Paul")),
+    ("flux d'un etat d'endettement", "COMMANDE_WEB", "CMDWB_ID_CMDWB", "CMDWB_FLUX", FluxDuBanc()),
+};
+var clesCas = new string[casForme.Length];
+for (var i = 0; i < casForme.Length; i++)
+{
+    var (_, table, cle, colonne, source) = casForme[i];
+    // Une ligne de l'extrait recopiee, le document remplace ; la cle est une identite (COMMANDE_WEB) ou un texte (GED_RIG).
+    var colonnes = (await LireAsync(v2.Connexion, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('dbo.{table}') AND is_computed = 0 AND is_identity = 0 ORDER BY column_id"))
+        .Rows.Cast<DataRow>().Select(r => (string)r[0]).ToList();
+    var identite = !colonnes.Contains(cle);
+    await using var cn = new SqlConnection(v2.Connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand(
+        $"INSERT INTO dbo.[{table}] ({string.Join(", ", colonnes.Select(c => $"[{c}]"))}) SELECT TOP 1 " +
+        $"{string.Join(", ", colonnes.Select(c => c == colonne ? "@document" : c == cle ? "@cle" : $"[{c}]"))} FROM dbo.[{table}] ORDER BY [{cle}] DESC; " +
+        $"SELECT CONVERT(nvarchar(100), {(identite ? "SCOPE_IDENTITY()" : "@cle")});", cn);
+    cmd.Parameters.Add(new SqlParameter("@document", SqlDbType.VarBinary, -1) { Value = source });
+    cmd.Parameters.AddWithValue("@cle", $"BANC-FORME-{i + 1}");
+    clesCas[i] = (string)(await cmd.ExecuteScalarAsync())!;
+    lignesSource[table] = await EntierAsync(v2.Connexion, $"SELECT COUNT_BIG(*) FROM dbo.[{table}]");
+}
+Info($"cas de forme poses dans l'extrait : {string.Join(", ", casForme.Select((c, i) => $"{c.Table}.{c.Colonne} {clesCas[i]} ({c.Nom}, {c.Source.Length} octets)"))}");
 
 // ====================================================================================================
 // 2. La copie (graine fixe : le banc se rejoue a l'identique), la source observee avant et apres
@@ -556,17 +599,22 @@ foreach (var (table, cols) in new[] { ("CLIENT", "CLIEN_ID_CLIEN, CLIEN_PRENOM, 
 Exiger(memes.Count == 0, $"SOC-021 T02 : regles deterministes : meme graine, memes valeurs fictives dans les deux copies (CLIENT, FACTURE, PARTIE, AUDIT){(memes.Count == 0 ? "" : " -- ecarts : " + string.Join(", ", memes))}");
 
 // ====================================================================================================
-// SOC-021 CA01, CA03, CA04, CA06 -- DOCUMENTS (regle des binaires du lot 18) : chaque document de la source devient un
-// document FICTIF du meme format et de la meme taille ; aucun n'est retrouve dans la copie
+// SOC-021 CA01, CA03, CA04, CA06 -- DOCUMENTS (regle des binaires du lot 18 ; forme gardee depuis le 2026-11-29) : chaque document
+// de la source devient un document FICTIF du meme format, de la meme taille et de la meme FORME ; aucun n'est retrouve dans la copie
 // ====================================================================================================
 // fix-ok: lot 18 (2026-11-22) -- la copie recopiait les Kbis et les actes tels quels (GED_RIG.GDRG_FICHIER, KBIS_XML.KBIS_PDF :
 // 1 367 documents, 531 Mo dans la copie reduite de RIG_DEV). Le banc compte LUI-MEME, source et copie etant sur ce serveur, sans
-// se fier au rapport ni au controle de l'outil : empreinte SHA-256 de chaque document des deux cotes, taille, NULL ; puis il
-// OUVRE chaque document de la copie avec un lecteur du format de la source (archive ZIP, XML, table xref du PDF).
+// se fier au rapport ni au controle de l'outil : empreinte SHA-256 de chaque document des deux cotes, taille, NULL.
+// fix-ok: 2026-11-29 -- chaque archive de la GED devenait un ZIP d'un seul document-anonyme.txt et chaque flux XML une phrase :
+// « Voir un PDF », « Pivoter des pages » et l'etat d'endettement n'avaient rien a montrer sur la copie de dev. Le banc juge la FORME
+// avec ses propres lecteurs, source et copie (MemeForme) : fichiers d'une archive, pages d'un PDF et leur rotation par le lecteur
+// de « Voir un PDF » (Serveur/Socle/EcransGeneres/PagesPdf.cs), pages d'un TIFF, structure et types d'inscription d'un XML ; un
+// PDF de la copie n'ecrit que le texte fictif ; une valeur d'un XML a nom personnel n'est jamais gardee a sa place.
 var colonnesDocuments = new (string Table, string Cle, string Colonne)[]
 {
     ("GED_RIG", "GDRG_NUM_DOCUMENT", "GDRG_FICHIER"), ("GED_RIG", "GDRG_NUM_DOCUMENT", "GDRG_FICHIER_PDF"),
     ("GED_RIG", "GDRG_NUM_DOCUMENT", "GDRG_FICHIER_PS"), ("KBIS_XML", "KBIS_ID_KBIS", "KBIS_PDF"),
+    ("COMMANDE_WEB", "CMDWB_ID_CMDWB", "CMDWB_FLUX"),
 };
 async Task<BilanDocuments> DocumentsAsync(string chaineCopie, string? exemples = null)
 {
@@ -577,25 +625,29 @@ async Task<BilanDocuments> DocumentsAsync(string chaineCopie, string? exemples =
     foreach (var (table, cle, col) in colonnesDocuments)
     {
         var lignes = await LireAsync(chaineCopie,
-            $"SELECT CONVERT(varbinary(8), SUBSTRING(CONVERT(varbinary(max), s.[{col}]), 1, 8)), CONVERT(bigint, DATALENGTH(s.[{col}])), " +
+            $"SELECT CONVERT(varbinary(max), s.[{col}]), {DocumentsFictifs.ExpressionSignature($"s.[{col}]")}, " +
             $"HASHBYTES('SHA2_256', CONVERT(varbinary(max), s.[{col}])), CONVERT(varbinary(max), c.[{col}]) " +
             $"FROM {S(table)} s JOIN [{nomC}].dbo.[{table}] c ON c.[{cle}] = s.[{cle}]");
         foreach (DataRow l in lignes.Rows)
         {
             var colonne = $"{table}.{col}";
-            if (l[1] is DBNull != l[3] is DBNull) b.NullsDifferents.Add(colonne);
-            if (l[1] is DBNull) { b.Nulls++; continue; }
+            if (l[0] is DBNull != l[3] is DBNull) b.NullsDifferents.Add(colonne);
+            if (l[0] is DBNull) { b.Nulls++; continue; }
             if (l[3] is not byte[] doc) continue;
+            var source = (byte[])l[0];
             b.Documents++;
-            var format = FormatSource((byte[])l[0]);
+            var format = FormatSource(source);
             b.Formats[format] = b.Formats.GetValueOrDefault(format) + 1;
-            if (doc.LongLength != (long)l[1]) b.AutreTaille.Add(colonne);
+            if (doc.LongLength != source.LongLength) b.AutreTaille.Add(colonne);
+            // La signature lue sur le document entier (SignatureDocument.De, la copie) est celle que le serveur calcule (le controle).
+            if (SignatureDocument.De(source).Etiquette != (string)l[1]) b.SignaturesDifferentes.Add($"{colonne} ({l[1]})");
             var empreinteSource = Convert.ToHexString((byte[])l[2]);
             var empreinteCopie = Convert.ToHexString(SHA256.HashData(doc));
             if (empreinteSource == empreinteCopie) b.ASaPlace.Add(colonne);
             empreintesSource.Add(empreinteSource);
             empreintesCopie.Add(empreinteCopie);
-            if (!Lisible(format, doc, (byte[])l[0])) b.Illisibles.Add($"{colonne} ({format})");
+            if (MemeForme(source, doc, b) is { } ecart) b.AutreForme.Add($"{colonne} : {ecart}");
+            else b.FormesGardees[FormeResumee(source)] = b.FormesGardees.GetValueOrDefault(FormeResumee(source)) + 1;
             if (exemples is not null && !b.Exemples.ContainsKey(format))
             {
                 b.Exemples[format] = Path.Combine(exemples, $"document-fictif-{format.ToLowerInvariant()}.{format.ToLowerInvariant()}");
@@ -611,34 +663,127 @@ Directory.CreateDirectory(exemplesFictifs);
 var documents = await DocumentsAsync(copie.Connexion, exemplesFictifs);
 var sectionDocuments = texteRapport.Contains("## Documents remplacés") && texteRapport.Contains("## Champs libres")
     ? texteRapport[texteRapport.IndexOf("## Documents remplacés", StringComparison.Ordinal)..texteRapport.IndexOf("## Champs libres", StringComparison.Ordinal)] : "";
-Exiger(documents.Documents >= 40 && documents.Formats.Count >= 3 && documents.Nulls > 0 && documents.ASaPlace.Count == 0 && documents.Ailleurs == 0
-       && documents.AutreTaille.Count == 0 && documents.Illisibles.Count == 0 && documents.NullsDifferents.Count == 0
-       && sectionDocuments.Contains("dbo.GED_RIG.GDRG_FICHIER") && sectionDocuments.Contains("dbo.KBIS_XML.KBIS_PDF"),
+Exiger(documents.Documents >= 70 && documents.Formats.Count >= 3 && documents.Nulls > 0 && documents.ASaPlace.Count == 0 && documents.Ailleurs == 0
+       && documents.AutreTaille.Count == 0 && documents.SignaturesDifferentes.Count == 0 && documents.NullsDifferents.Count == 0
+       && sectionDocuments.Contains("dbo.GED_RIG.GDRG_FICHIER") && sectionDocuments.Contains("dbo.KBIS_XML.KBIS_PDF") && sectionDocuments.Contains("dbo.COMMANDE_WEB.CMDWB_FLUX"),
     $"SOC-021 CA01, CA03, CA04, CA06 : documents remplacés : aucun document de la source retrouvé, même format, même taille -- {documents.Documents} documents " +
     $"({string.Join(", ", documents.Formats.Select(f => $"{f.Key} {f.Value}"))}) : retrouves a leur place {documents.ASaPlace.Count}, ailleurs dans la copie {documents.Ailleurs} (empreintes SHA-256) ; " +
-    $"autre taille {documents.AutreTaille.Count} ; illisibles dans le format de la source {documents.Illisibles.Count}{(documents.Illisibles.Count == 0 ? "" : " (" + string.Join(", ", documents.Illisibles.Distinct()) + ")")} " +
-    $"(archive ZIP ouverte, XML lu, table xref du PDF suivie) ; {documents.Nulls} NULL restes NULL ; colonnes listees au rapport (CA04) : " +
-    $"{(sectionDocuments.Contains("GDRG_FICHIER") && sectionDocuments.Contains("KBIS_PDF") ? "GED_RIG.GDRG_FICHIER, KBIS_XML.KBIS_PDF" : "NON")}");
-Exiger(controle.ColonnesDocuments >= 2 && controle.DocumentsTires > 0 && controle.DocumentsRetrouves.Count == 0 && controle.DocumentsAutreForme.Count == 0
+    $"autre taille {documents.AutreTaille.Count} ; signature lue par la copie = signature du serveur : {(documents.SignaturesDifferentes.Count == 0 ? "oui" : "NON " + string.Join(", ", documents.SignaturesDifferentes.Distinct()))} ; " +
+    $"{documents.Nulls} NULL restes NULL ; colonnes listees au rapport (CA04) : " +
+    $"{(sectionDocuments.Contains("GDRG_FICHIER") && sectionDocuments.Contains("KBIS_PDF") && sectionDocuments.Contains("CMDWB_FLUX") ? "GED_RIG.GDRG_FICHIER, KBIS_XML.KBIS_PDF, COMMANDE_WEB.CMDWB_FLUX" : "NON")}");
+Exiger(documents.AutreForme.Count == 0 && documents.PdfNonFictifs.Count == 0 && documents.PersonnellesGardees.Count == 0
+       && documents.FormesGardees.Keys.Any(f => f.StartsWith("Zip(.pdf Pdf(", StringComparison.Ordinal) && !f.Contains("Pdf(1 p.", StringComparison.Ordinal))
+       && documents.FormesGardees.Keys.Any(f => f.StartsWith("Xml(", StringComparison.Ordinal) && f.Contains("typePrivilege", StringComparison.Ordinal)),
+    $"SOC-021 CA01, CA03 : FORME gardee (lecteurs du banc : archive, pages du PDF par PagesPdf.cs, pages du TIFF, structure du XML) -- " +
+    $"{documents.FormesGardees.Values.Sum()} documents sur {documents.Documents} : {string.Join(" ; ", documents.FormesGardees.OrderByDescending(f => f.Value).Take(12).Select(f => $"{f.Value} x {f.Key}"))} ; " +
+    $"autre forme {(documents.AutreForme.Count == 0 ? "aucune" : string.Join(" ; ", documents.AutreForme.Take(5)))} ; " +
+    $"PDF de la copie qui ecrivent autre chose que le texte fictif : {(documents.PdfNonFictifs.Count == 0 ? "aucun" : string.Join(", ", documents.PdfNonFictifs.Take(5)))} ; " +
+    $"valeurs d'un XML a nom personnel (nom, adresse, siren, numero, reference, mail…) gardees a leur place : " +
+    $"{(documents.PersonnellesGardees.Count == 0 ? "aucune" : string.Join(", ", documents.PersonnellesGardees.Distinct().Take(10)))}");
+Info("valeurs gardees a leur place dans les XML de la copie (codes, types, dates, compteurs), par element : " +
+     string.Join(", ", documents.ValeursGardees.OrderByDescending(v => v.Value).Take(20).Select(v => $"{v.Key} {v.Value}")));
+Exiger(controle.ColonnesDocuments >= 3 && controle.DocumentsTires > 0 && controle.DocumentsRetrouves.Count == 0 && controle.DocumentsAutreForme.Count == 0
        && controle.GenresLusSource.Contains("format et taille"),
     $"SOC-021 CA06 : le controle de l'outil tire {controle.DocumentsTires} documents de {controle.ColonnesDocuments} colonnes « document » (empreinte calculee sur le serveur de la source) : " +
     $"retrouves {(controle.DocumentsRetrouves.Count == 0 ? "aucun" : string.Join(", ", controle.DocumentsRetrouves))}, autre forme " +
     $"{(controle.DocumentsAutreForme.Count == 0 ? "aucune" : string.Join(", ", controle.DocumentsAutreForme))}");
 
-// CONTRE-EPREUVE ROUGE : la regle des binaires retiree (remplacements « Garder » sur les deux colonnes de documents). Le compte du
+// LES CAS DE FORME, relus dans la copie (poses dans l'extrait, section 1) : chacun garde sa forme exacte, sans aucun mot du banc.
+var casCopie = new byte[casForme.Length][];
+for (var i = 0; i < casForme.Length; i++)
+    casCopie[i] = (byte[])(await ScalaireAsync(copie.Connexion,
+        $"SELECT CONVERT(varbinary(max), [{casForme[i].Colonne}]) FROM dbo.[{casForme[i].Table}] WHERE CONVERT(nvarchar(100), [{casForme[i].Cle}]) = N'{clesCas[i]}'"))!;
+string? MotDuBanc(byte[] d)
+{
+    // Le document et, pour une archive, le nom et le contenu decomprime de chacun de ses fichiers : un mot du banc ne s'y lit nulle part.
+    var textes = new List<string> { Encoding.Latin1.GetString(d), Encoding.UTF8.GetString(d) };
+    if (FormatSource(d) == "Zip")
+        using (var z = new ZipArchive(new MemoryStream(d)))
+            foreach (var e in z.Entries)
+            {
+                using var f = e.Open();
+                var ms = new MemoryStream();
+                f.CopyTo(ms);
+                textes.Add(Encoding.Latin1.GetString(ms.ToArray()));
+                textes.Add(e.FullName);
+            }
+    return motsDesCas.FirstOrDefault(m => textes.Any(t => t.Contains(m, StringComparison.OrdinalIgnoreCase)));
+}
+{
+    // 1. L'archive de la GED d'un PDF de 3 pages : un PDF de 3 pages (la 2e tournee), que le lecteur de la V3 ouvre et fait pivoter.
+    var (source, archive) = (casForme[0].Source, casCopie[0]);
+    using var zip = new ZipArchive(new MemoryStream(archive));
+    var entree = zip.Entries.Single();
+    using var flux = entree.Open();
+    var pdf = new MemoryStream();
+    flux.CopyTo(pdf);
+    var pdfCopie = pdf.ToArray();
+    var rotations = PagesPdf.Rotations(pdfCopie);
+    var pivote = PagesPdf.Rotations(PagesPdf.Pivoter(pdfCopie, new Dictionary<int, int> { [1] = 90 }));
+    var texteCopie = Encoding.Latin1.GetString(pdfCopie);
+    await File.WriteAllBytesAsync(Path.Combine(exemplesFictifs, "cas-archive-pdf-3-pages.zip"), archive);
+    await File.WriteAllBytesAsync(Path.Combine(exemplesFictifs, "cas-pdf-3-pages.pdf"), pdfCopie);
+    Exiger(archive.Length == source.Length && entree.FullName == "document-1.pdf" && rotations.SequenceEqual([0, 90, 0]) && PdfLisible(pdfCopie) && PdfFictif(pdfCopie)
+           && Enumerable.Range(1, 3).All(p => texteCopie.Contains($"(Page {p} sur 3) Tj", StringComparison.Ordinal)) && pivote.SequenceEqual([90, 90, 0])
+           && MotDuBanc(archive) is null && MemeForme(source, archive, new BilanDocuments()) is null,
+        $"FORME, archive de la GED d'un PDF de 3 pages ({source.Length} octets) : la copie ({archive.Length} octets) est une archive d'un fichier « {entree.FullName} », " +
+        $"un PDF de {rotations.Length} pages, rotations {string.Join(' ', rotations)} (lecteur de « Voir un PDF », PagesPdf.cs), qui n'ecrit que « Document anonymisé — copie de travail » " +
+        $"et « Page n sur 3 » ; « Pivoter des pages » (page 1, +90) le relit en {string.Join(' ', pivote)} ; mot du banc dans la copie : {MotDuBanc(archive) ?? "aucun"}");
+}
+{
+    // 2. L'image TIFF de 2 pages : un TIFF de 2 pages, sans la description ni l'auteur de la source.
+    var (source, tiff) = (casForme[1].Source, casCopie[1]);
+    await File.WriteAllBytesAsync(Path.Combine(exemplesFictifs, "cas-tiff-2-pages.tif"), tiff);
+    Exiger(tiff.Length == source.Length && FormatSource(tiff) == "Tiff" && PagesTiffDuBanc(tiff) == 2 && MotDuBanc(tiff) is null && MemeForme(source, tiff, new BilanDocuments()) is null,
+        $"FORME, image TIFF de {PagesTiffDuBanc(source)} pages ({source.Length} octets) : la copie est un {FormatSource(tiff)} de {PagesTiffDuBanc(tiff)} pages lisibles " +
+        $"(IFD chainees, bande de chaque page dans le fichier), meme taille ; mot du banc dans la copie : {MotDuBanc(tiff) ?? "aucun"}");
+}
+{
+    // 3. Le flux d'un etat d'endettement : meme structure, memes types d'inscription et memes codes ; noms, adresses, numeros remplaces.
+    var (source, fluxCopie) = (casForme[2].Source, casCopie[2]);
+    await File.WriteAllBytesAsync(Path.Combine(exemplesFictifs, "cas-flux-etat-endettement.xml"), fluxCopie);
+    var xs = XDocument.Load(new MemoryStream(source));
+    var xc = XDocument.Load(new MemoryStream(fluxCopie));
+    string[] Valeurs(XDocument x, string nom) => [.. x.Descendants().Where(e => e.Name.LocalName == nom).Select(e => e.Value)];
+    string[] types = Valeurs(xc, "typePrivilege");
+    string[] gardes = ["typePrivilege", "typeDeProduit", "codeGreffe", "codePostal", "codePays", "dateHeureCommande", "nbExemplaires", "typeMedia"];
+    string[] remplaces = ["referenceCommande", "referenceClient", "identificationClient", "adresseLigne1", "adresseLigne2", "bureauDistributeur", "adresseEmail",
+                          "siren", "nomDenoRequisition", "adresse", "numeroGestion", "raisonSociale"];
+    var gardesFaux = gardes.Where(n => Valeurs(xs, n).Length == 0 || !Valeurs(xs, n).SequenceEqual(Valeurs(xc, n))).ToList();
+    var remplacesFaux = remplaces.Where(n => Valeurs(xs, n).Length == 0 || Valeurs(xs, n).Length != Valeurs(xc, n).Length
+                                             || Valeurs(xs, n).Zip(Valeurs(xc, n)).Any(p => p.First == p.Second || p.First.Length != p.Second.Length)).ToList();
+    var nomAttribut = xc.Descendants().Select(e => e.Attribute("nom")).FirstOrDefault(a => a is not null)?.Value;
+    Exiger(fluxCopie.Length == source.Length && types.SequenceEqual(["01", "02", "10", "20", "29"]) && gardesFaux.Count == 0 && remplacesFaux.Count == 0
+           && nomAttribut is { Length: 11 } && nomAttribut != "MARTIN Paul" && xc.Root!.Name.NamespaceName == xs.Root!.Name.NamespaceName
+           && MotDuBanc(fluxCopie) is null && MemeForme(source, fluxCopie, new BilanDocuments()) is null,
+        $"FORME, flux XML d'un etat d'endettement (CMDWB_FLUX, {source.Length} octets) : meme taille, meme structure (elements, attributs, espace de noms) ; " +
+        $"types d'inscription (typePrivilege) {string.Join(' ', types)} ; gardes ({string.Join(", ", gardes)}) : {(gardesFaux.Count == 0 ? "identiques" : "DIFFERENTS " + string.Join(", ", gardesFaux))} ; " +
+        $"remplaces a la meme longueur ({string.Join(", ", remplaces)}, attribut nom) : {(remplacesFaux.Count == 0 && nomAttribut != "MARTIN Paul" ? "tous" : "NON " + string.Join(", ", remplacesFaux))} " +
+        $"-- denomination « {Valeurs(xc, "nomDenoRequisition").FirstOrDefault()} », siren {Valeurs(xc, "siren").FirstOrDefault()} ; mot du banc dans la copie : {MotDuBanc(fluxCopie) ?? "aucun"}");
+}
+// CONTRE-EPREUVE ROUGE de la forme : le document fictif de la seule signature (la regle d'avant le 2026-11-29) n'a la forme d'aucun
+// des trois cas -- sinon le vert ci-dessus ne prouverait pas que la forme est gardee.
+var formesPerdues = casForme.Select(c => MemeForme(c.Source, DocumentsFictifs.Fabriquer(SignatureDocument.De(c.Source)), new BilanDocuments())).ToList();
+Exiger(formesPerdues.All(e => e is not null),
+    $"FORME (contre-epreuve) : avec le seul fictif de la signature, le banc voit la forme perdue : {string.Join(" ; ", casForme.Select((c, i) => $"{c.Nom} : {formesPerdues[i] ?? "NON VUE"}"))}");
+
+// CONTRE-EPREUVE ROUGE : la regle des binaires retiree (remplacements « Garder » sur les colonnes de documents). Le compte du
 // banc DOIT retrouver les documents, le controle de l'outil aussi -- par les colonnes « document » avec ses regles, et par les
 // binaires GARDES quand il prend la regle fausse : sinon le vert ci-dessus ne prouverait pas que les documents sont remplaces.
-KeyValuePair<string, Traitement>[] sansRegleBinaires = [new("GED_RIG.GDRG_FICHIER", Traitement.Garder), new("KBIS_XML.KBIS_PDF", Traitement.Garder)];
+KeyValuePair<string, Traitement>[] sansRegleBinaires =
+    [new("GED_RIG.GDRG_FICHIER", Traitement.Garder), new("KBIS_XML.KBIS_PDF", Traitement.Garder), new("COMMANDE_WEB.CMDWB_FLUX", Traitement.Garder)];
 await using var documentsEnClair = await BaseJetable.CreerAsync("SocleAnonymisationDocuments");
 await CopieAnonymisee.CopierAsync(new OptionsCopie { Source = v2.Connexion, Cible = documentsEnClair.Connexion, Graine = "SOC-021", Remplacements = sansRegleBinaires });
 var documentsSabot = await DocumentsAsync(documentsEnClair.Connexion);
 var controleDocuments = await ControleCopie.ControlerAsync(v2.Connexion, documentsEnClair.Connexion, null, 200);
 var controleRegleFausse = await ControleCopie.ControlerAsync(v2.Connexion, documentsEnClair.Connexion, null, 200, remplacements: sansRegleBinaires);
 var gardesAvecDocuments = controleRegleFausse.BinairesGardes.Where(g => g.Documents > 0).Select(g => g.Colonne).ToList();
-Exiger(documentsSabot.ASaPlace.Count == documentsSabot.Documents && documentsSabot.Documents >= 40
+Exiger(documentsSabot.ASaPlace.Count == documentsSabot.Documents && documentsSabot.Documents >= 70
        && !controleDocuments.Vert && controleDocuments.DocumentsRetrouves.Any(d => d.StartsWith("dbo.GED_RIG.GDRG_FICHIER ", StringComparison.Ordinal))
        && controleDocuments.DocumentsRetrouves.Any(d => d.StartsWith("dbo.KBIS_XML.KBIS_PDF ", StringComparison.Ordinal))
-       && !controleRegleFausse.Vert && gardesAvecDocuments.Contains("dbo.GED_RIG.GDRG_FICHIER") && gardesAvecDocuments.Contains("dbo.KBIS_XML.KBIS_PDF"),
+       && controleDocuments.DocumentsRetrouves.Any(d => d.StartsWith("dbo.COMMANDE_WEB.CMDWB_FLUX ", StringComparison.Ordinal))
+       && !controleRegleFausse.Vert && gardesAvecDocuments.Contains("dbo.GED_RIG.GDRG_FICHIER") && gardesAvecDocuments.Contains("dbo.KBIS_XML.KBIS_PDF")
+       && gardesAvecDocuments.Contains("dbo.COMMANDE_WEB.CMDWB_FLUX"),
     $"SOC-021 CA06 (contre-epreuve) : regle des binaires retiree -> le banc retrouve {documentsSabot.ASaPlace.Count} documents sur {documentsSabot.Documents} ; " +
     $"le controle de l'outil aussi : {string.Join(", ", controleDocuments.DocumentsRetrouves)} ; avec la regle fausse, il voit des documents dans les binaires gardes : " +
     $"{string.Join(", ", controleRegleFausse.BinairesGardes.Where(g => g.Documents > 0).Select(g => $"{g.Colonne} ({g.Documents} sur {g.Valeurs} : {g.Formats})"))}");
@@ -913,46 +1058,318 @@ static string FormatSource(byte[] tete)
     if (t.StartsWith("%PDF"u8)) return "Pdf";
     if (t.StartsWith("%!"u8)) return "PostScript";
     if (t.StartsWith("PK\u0003\u0004"u8) || t.StartsWith("PK\u0005\u0006"u8)) return "Zip";
+    if (t.StartsWith("II*\0"u8) || t.StartsWith("MM\0*"u8)) return "Tiff";
     ReadOnlySpan<byte> marqueUtf8 = [0xEF, 0xBB, 0xBF];
     if (t.StartsWith(marqueUtf8)) t = t[3..];
     return t.StartsWith("<"u8) ? "Xml" : "Autre";
 }
 
 /// <summary>
-/// Le document de la copie se lit-il comme un document du format de la source, et ne dit-il que le texte fictif ? ZIP : l'archive
-/// s'ouvre et son unique fichier le porte ; XML : il se charge et sa racine le porte ; PDF : voir <see cref="PdfLisible"/> ;
-/// PostScript : il l'imprime ; autre format : il garde la signature de la source.
+/// Le document de la copie a-t-il la FORME de celui de la source ? Meme format ; une archive : autant de fichiers, chacun sous le
+/// nom neutre « document-N.ext » (extension de la source gardee) et de la meme forme ; un PDF : memes pages et rotations, et il
+/// n'ecrit que le texte fictif ; un TIFF : memes pages ; un XML : meme structure et memes types d'inscription (les valeurs gardees
+/// a leur place sont comptees dans <paramref name="b"/>). Un document que son lecteur ne lit pas n'a pas de forme a garder : la
+/// copie, le fictif de sa signature, doit se lire. Null : meme forme ; sinon l'ecart, en mots.
 /// </summary>
-static bool Lisible(string format, byte[] doc, byte[] teteSource)
+static string? MemeForme(byte[] source, byte[] copie, BilanDocuments b)
 {
-    const string texte = "Document anonymisé — copie de travail";
+    var format = FormatSource(source);
+    if (FormatSource(copie) != format) return $"format {format} -> {FormatSource(copie)}";
+    if (format == "Pdf" && !PdfFictif(copie)) b.PdfNonFictifs.Add($"PDF de {copie.Length} octets");
+    if (format == "Zip")
+    {
+        List<(string Nom, byte[] Contenu)> s, c;
+        try { s = FichiersDuBanc(source); }
+        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { return null; }
+        try { c = FichiersDuBanc(copie); }
+        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException) { return "archive de la copie illisible"; }
+        if (s.Count != c.Count) return $"{s.Count} fichier(s) -> {c.Count}";
+        for (var i = 0; i < s.Count; i++)
+        {
+            var dossier = s[i].Nom.EndsWith('/') || s[i].Nom.EndsWith('\\');
+            var attendu = dossier ? $"dossier-{i + 1}/" : $"document-{i + 1}{ExtensionDuBanc(s[i].Nom)}";
+            if (c[i].Nom != attendu) return $"fichier {i + 1} nomme « {c[i].Nom} » au lieu de « {attendu} »";
+            if (!dossier && MemeForme(s[i].Contenu, c[i].Contenu, b) is { } ecart) return $"fichier {i + 1} ({ExtensionDuBanc(s[i].Nom)}) : {ecart}";
+        }
+        return null;
+    }
+    var (fs, fc) = (FormeDuBanc(source), FormeDuBanc(copie));
+    if (format == "Xml" && fs == fc) ValeursGardeesDuBanc(source, copie, b);
+    if (fs == fc) return null;
+    return fs.EndsWith("(illisible)", StringComparison.Ordinal) && !fc.EndsWith("(illisible)", StringComparison.Ordinal) ? null : $"{fs} -> {fc}";
+}
+
+/// <summary>La forme d'un document qui n'est pas une archive, lue par le banc : pages et rotations d'un PDF (PagesPdf.cs, le lecteur
+/// de « Voir un PDF »), pages d'un TIFF, structure (noms d'elements et d'attributs, en empreinte) et types d'inscription d'un XML.</summary>
+static string FormeDuBanc(byte[] d)
+{
+    var format = FormatSource(d);
     try
     {
         switch (format)
         {
             case "Pdf":
-                return PdfLisible(doc);
-            case "Zip":
-            {
-                using var zip = new ZipArchive(new MemoryStream(doc), ZipArchiveMode.Read);
-                if (zip.Entries.Count != 1) return false;
-                using var lu = new StreamReader(zip.Entries[0].Open(), Encoding.UTF8);
-                return lu.ReadToEnd().StartsWith(texte, StringComparison.Ordinal);
-            }
+                var rotations = PagesPdf.Rotations(d);
+                return $"Pdf({rotations.Length} p. : {string.Join(' ', rotations)})";
+            case "Tiff":
+                return PagesTiffDuBanc(d) is var pages and > 0 ? $"Tiff({pages} p.)" : "Tiff(illisible)";
             case "Xml":
-                return XDocument.Load(new MemoryStream(doc)).Root?.Value.Contains(texte, StringComparison.Ordinal) == true;
-            case "PostScript":
-                var ps = Encoding.Latin1.GetString(doc);
-                return ps.StartsWith("%!PS", StringComparison.Ordinal) && ps.Contains("copie de travail) show", StringComparison.Ordinal) && ps.EndsWith("%%EOF\n", StringComparison.Ordinal);
+                var x = XDocument.Load(new MemoryStream(d));
+                var structure = string.Join("/", x.Descendants().Select(e =>
+                    $"{e.Name.LocalName}[{string.Join(",", e.Attributes().Where(a => !a.IsNamespaceDeclaration).Select(a => a.Name.LocalName))}]"));
+                var types = x.Descendants().Where(e => e.Name.LocalName == "typePrivilege").Select(e => e.Value).ToList();
+                return $"Xml({Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(structure)))[..12]}, {x.Descendants().Count()} elements" +
+                       $"{(types.Count == 0 ? "" : ", typePrivilege " + string.Join(' ', types))})";
             default:
-                return doc.AsSpan().StartsWith(teteSource.AsSpan(0, Math.Min(4, teteSource.Length)));
+                return $"{format}/{SignatureDocument.De(d).Format}";
         }
     }
-    catch (Exception e) when (e is InvalidDataException or System.Xml.XmlException or IOException)
+    catch (Exception e) when (e is not OutOfMemoryException) { return $"{format}(illisible)"; }
+}
+
+/// <summary>La forme en quelques mots, pour le compte des formes gardees (« Zip(.pdf Pdf(3 p.)) », « Xml(typePrivilege x 5) »).</summary>
+static string FormeResumee(byte[] d)
+{
+    var format = FormatSource(d);
+    try
     {
-        return false;
+        return format switch
+        {
+            "Pdf" => $"Pdf({PagesPdf.Rotations(d).Length} p.)",
+            "Tiff" => $"Tiff({PagesTiffDuBanc(d)} p.)",
+            "Xml" => XDocument.Load(new MemoryStream(d)).Descendants().Count(e => e.Name.LocalName == "typePrivilege") is var n and > 0 ? $"Xml(typePrivilege x {n})" : "Xml",
+            "Zip" => "Zip(" + string.Join(" | ", FichiersDuBanc(d).Select(f => $"{ExtensionDuBanc(f.Nom)} {FormeResumee(f.Contenu)}")) + ")",
+            _ => $"{format}/{SignatureDocument.De(d).Format}",
+        };
+    }
+    catch (Exception e) when (e is not OutOfMemoryException) { return $"{format}(illisible)"; }
+}
+
+/// <summary>
+/// Les valeurs d'un XML gardees A LEUR PLACE dans la copie (meme element ou attribut, meme rang), comptees par nom ; une valeur
+/// gardee dont le nom a un segment personnel (NOM, ADRESSE, MAIL, SIREN, NUMERO, REFERENCE, NAISSANCE…) est une fuite. Un
+/// CHAMP nomme par un attribut (LIBELLE, NOM…) et valant par un autre (VALEUR) -- les XML d'edition de la GED :
+/// « &lt;ULT LIBELLE="Date Naissance" VALEUR="…"/&gt; » -- est juge par le nom qu'il porte : sa VALEUR gardee sous un
+/// libelle personnel (« Date Naissance ») est une fuite.
+/// </summary>
+// fix-ok: sonde RIG_DEV du 2026-11-29 (400 documents de la GED, lecture seule) -- 73 598 champs LIBELLE/VALEUR dans 257 XML ; la
+// regle des dates gardait la VALEUR des champs « Date Naissance » (72), « date naissance dirigeant » (31), « date naissance » (16)…
+static void ValeursGardeesDuBanc(byte[] source, byte[] copie, BilanDocuments b)
+{
+    var es = XDocument.Load(new MemoryStream(source)).Descendants().ToList();
+    var ec = XDocument.Load(new MemoryStream(copie)).Descendants().ToList();
+    string[] personnels = ["NOM", "NOMS", "PRENOM", "PRENOMS", "PATRONYME", "ADRESSE", "MAIL", "EMAIL", "COURRIEL", "SIREN", "SIRET", "NUMERO",
+                           "NUM", "NO", "REF", "REFERENCE", "DENOMINATION", "DENO", "RAISON", "TELEPHONE", "TEL", "IDENTIFICATION", "NAISSANCE", "NAISS", "NAIS"];
+    bool Personnel(string nom) => Regex.Split(nom, @"[_\W]+|(?<=\p{Ll})(?=\p{Lu})").Any(s => personnels.Contains(s.ToUpperInvariant()));
+    for (var i = 0; i < es.Count && i < ec.Count; i++)
+    {
+        var paires = new List<(string Nom, string Source, string Copie)>();
+        if (!es[i].HasElements) paires.Add((es[i].Name.LocalName, es[i].Value, ec[i].Value));
+        var champ = es[i].Attributes().FirstOrDefault(a => a.Name.LocalName.ToUpperInvariant() is "LIBELLE" or "NOM" or "NAME" or "CHAMP")?.Value;
+        // Les attributs de l'infrastructure XML (xsi:noNamespaceSchemaLocation, xml:lang) ne portent pas de valeur du document.
+        foreach (var a in es[i].Attributes().Where(a => !a.IsNamespaceDeclaration
+                                                         && a.Name.NamespaceName is not ("http://www.w3.org/2001/XMLSchema-instance" or "http://www.w3.org/XML/1998/namespace")))
+            if (ec[i].Attribute(a.Name) is { } ac)
+                paires.Add((champ is not null && a.Name.LocalName.ToUpperInvariant() is "VALEUR" or "VALUE" ? $"@{a.Name.LocalName} « {champ} »" : "@" + a.Name.LocalName, a.Value, ac.Value));
+        foreach (var (nom, valeur, _) in paires.Where(p => p.Source == p.Copie && p.Source.Any(char.IsLetterOrDigit)))
+        {
+            var cle = nom.Contains('«') ? nom[..nom.IndexOf(' ')] : nom;
+            b.ValeursGardees[cle] = b.ValeursGardees.GetValueOrDefault(cle) + 1;
+            var nomPorte = nom.Contains('«') ? nom[(nom.IndexOf('«') + 2)..^2] : nom.TrimStart('@');
+            // Une date seule ne designe quelqu'un que si c'est une naissance ; un nom, une adresse, un numero, toujours.
+            var dateSeule = Regex.IsMatch(valeur.Trim(), @"^(?:\d{4}-\d{2}-\d{2}[T :.\d+\-Z]*|\d{2}/\d{2}/\d{4}|\d{2}:\d{2}(?::\d{2})?|(?i:true|false))$");
+            if (Personnel(nomPorte) && (!dateSeule || Regex.IsMatch(nomPorte, "naiss", RegexOptions.IgnoreCase))) b.PersonnellesGardees.Add(nom);
+        }
     }
 }
+
+static List<(string Nom, byte[] Contenu)> FichiersDuBanc(byte[] archive)
+{
+    using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
+    return [.. zip.Entries.Select(e =>
+    {
+        using var f = e.Open();
+        var ms = new MemoryStream();
+        f.CopyTo(ms);
+        return (e.FullName, ms.ToArray());
+    })];
+}
+
+static string ExtensionDuBanc(string nom) => Regex.Match(nom, @"\.[A-Za-z0-9]{1,5}$").Value;
+
+/// <summary>Un PDF qui n'ecrit QUE le texte fictif : aucun flux comprime, et chaque chaine litterale du fichier est
+/// « Document anonymisé — copie de travail » ou « Page n sur N ».</summary>
+static bool PdfFictif(byte[] pdf)
+{
+    var s = Encoding.Latin1.GetString(pdf);
+    var litteraux = Regex.Matches(s, @"\((?:[^()\\]|\\.)*\)").Select(m => m.Value).ToList();
+    return litteraux.Count > 0 && !s.Contains("/Filter", StringComparison.Ordinal)
+           && litteraux.All(l => l == @"(Document anonymis\351 \227 copie de travail)" || Regex.IsMatch(l, @"^\(Page \d+ sur \d+\)$"));
+}
+
+/// <summary>Les pages d'un TIFF : ses IFD chainees depuis l'en-tete (petit- ou gros-boutiste) ; une page dont l'unique bande sort du
+/// fichier, une IFD hors du fichier ou une boucle : 0 (illisible).</summary>
+static int PagesTiffDuBanc(byte[] d)
+{
+    if (d.Length < 8) return 0;
+    var petit = d[0] == (byte)'I';
+    long U(long o, int n)
+    {
+        long v = 0;
+        for (var k = 0; k < n; k++) v |= (long)d[o + (petit ? k : n - 1 - k)] << (8 * k);
+        return v;
+    }
+    var pages = 0;
+    var vues = new HashSet<long>();
+    for (var ifd = U(4, 4); ifd != 0; pages++)
+    {
+        if (ifd + 2 > d.Length || !vues.Add(ifd)) return 0;
+        var n = U(ifd, 2);
+        if (ifd + 2 + 12 * n + 4 > d.Length) return 0;
+        long offset = -1, octets = -1;
+        for (var k = 0; k < n; k++)
+        {
+            var e = ifd + 2 + 12 * k;
+            if (U(e + 4, 4) != 1) continue;   // une valeur multiple (plusieurs bandes) : pas verifiee ici
+            var valeur = U(e + 2, 2) == 3 ? U(e + 8, 2) : U(e + 8, 4);
+            if (U(e, 2) == 273) offset = valeur;
+            if (U(e, 2) == 279) octets = valeur;
+        }
+        if (offset >= 0 && (octets <= 0 || offset + octets > d.Length)) return 0;
+        ifd = U(ifd + 2 + 12 * n, 4);
+    }
+    return pages;
+}
+
+// ---- Les cas de forme, faits par le banc : des valeurs personnelles connues (motsDesCas), dans des documents bien formes.
+
+/// <summary>Un PDF de <paramref name="pages"/> pages (table xref classique) qui ecrit <paramref name="texte"/> sur chacune, la page
+/// <paramref name="tournee"/> tournee de 90 degres, avec un dictionnaire /Info (auteur et titre a noms de personnes).</summary>
+static byte[] PdfDuBanc(string texte, int pages, int tournee)
+{
+    var objets = new List<string>
+    {
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        $"<< /Type /Pages /Kids [{string.Join(' ', Enumerable.Range(0, pages).Select(p => $"{4 + 2 * p} 0 R"))}] /Count {pages} >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    };
+    for (var p = 0; p < pages; p++)
+    {
+        var flux = $"BT /F1 12 Tf 72 760 Td ({texte} -- page {p + 1}) Tj ET";
+        objets.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]{(p + 1 == tournee ? " /Rotate 90" : "")} /Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * p} 0 R >>");
+        objets.Add($"<< /Length {flux.Length} >>\nstream\n{flux}\nendstream");
+    }
+    objets.Add("<< /Author (DUPONT Jean-Marie) /Title (Acte MARTIN Paul) >>");
+    var sb = new StringBuilder("%PDF-1.4\n");
+    var positions = new List<int>();
+    for (var i = 0; i < objets.Count; i++)
+    {
+        positions.Add(sb.Length);
+        sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"{i + 1} 0 obj\n{objets[i]}\nendobj\n");
+    }
+    var xref = sb.Length;
+    sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"xref\n0 {objets.Count + 1}\n0000000000 65535 f \n");
+    foreach (var p in positions) sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"{p:D10} 00000 n \n");
+    sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"trailer\n<< /Size {objets.Count + 1} /Root 1 0 R /Info {objets.Count} 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+    return Encoding.Latin1.GetBytes(sb.ToString());
+}
+
+/// <summary>Une archive ZIP d'un fichier comprime, comme celles de la GED.</summary>
+static byte[] ZipDuBanc(string nom, byte[] contenu)
+{
+    var ms = new MemoryStream();
+    using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+    using (var f = zip.CreateEntry(nom, CompressionLevel.Optimal).Open())
+        f.Write(contenu);
+    return ms.ToArray();
+}
+
+/// <summary>Un TIFF petit-boutiste de <paramref name="pages"/> pages 8 x 8 en gris, chacune avec sa description (ImageDescription,
+/// 270) et son auteur (Artist, 315) : des noms de personnes dans les champs du format.</summary>
+static byte[] TiffDuBanc(int pages, string description, string auteur)
+{
+    var d = Encoding.ASCII.GetBytes(description + "\0");
+    var a = Encoding.ASCII.GetBytes(auteur + "\0");
+    const int champs = 11, tailleIfd = 2 + champs * 12 + 4, points = 64;
+    var parPage = (tailleIfd + d.Length + a.Length + points + 1) & ~1;   // l'IFD suivante sur un mot
+    var b = new byte[8 + pages * parPage];
+    "II*\0"u8.CopyTo(b);
+    BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(4), 8);
+    for (var p = 0; p < pages; p++)
+    {
+        var ifd = 8 + p * parPage;
+        var (od, oa) = (ifd + tailleIfd, ifd + tailleIfd + d.Length);
+        var px = oa + a.Length;
+        d.CopyTo(b, od);
+        a.CopyTo(b, oa);
+        b.AsSpan(px, points).Fill(0x80);
+        (ushort Tag, ushort Type, uint Nombre, uint Valeur)[] e =
+        [
+            (256, 3, 1, 8), (257, 3, 1, 8), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 1), (270, 2, (uint)d.Length, (uint)od),
+            (273, 4, 1, (uint)px), (277, 3, 1, 1), (278, 3, 1, 8), (279, 4, 1, points), (315, 2, (uint)a.Length, (uint)oa),
+        ];
+        BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(ifd), champs);
+        for (var k = 0; k < e.Length; k++)
+        {
+            var s = b.AsSpan(ifd + 2 + 12 * k);
+            BinaryPrimitives.WriteUInt16LittleEndian(s, e[k].Tag);
+            BinaryPrimitives.WriteUInt16LittleEndian(s[2..], e[k].Type);
+            BinaryPrimitives.WriteUInt32LittleEndian(s[4..], e[k].Nombre);
+            if (e[k].Type == 3) BinaryPrimitives.WriteUInt16LittleEndian(s[8..], (ushort)e[k].Valeur);
+            else BinaryPrimitives.WriteUInt32LittleEndian(s[8..], e[k].Valeur);
+        }
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(ifd + 2 + 12 * champs), p + 1 < pages ? (uint)(ifd + parPage) : 0);
+    }
+    return b;
+}
+
+/// <summary>Le flux d'un etat d'endettement, de la forme de ceux de RIG_DEV (documentParIdentifiantCommande, mesure le 2026-11-29),
+/// avec un espace de noms, une reference d'entite, une lettre accentuee et un attribut a nom de personne.</summary>
+static byte[] FluxDuBanc() => Encoding.UTF8.GetBytes("""
+    <?xml version="1.0" encoding="utf-8"?>
+    <documentParIdentifiantCommande xmlns="urn:rigv3:banc:commande-web">
+      <identifiantCommande>
+        <referenceCommande>77881-UCRID</referenceCommande>
+        <dateHeureCommande>2026-11-28T10:42:00</dateHeureCommande>
+        <typeMedia>C1</typeMedia>
+      </identifiantCommande>
+      <referenceClient>Dossier DUPONT succession</referenceClient>
+      <identificationClient>jean-marie.dupont@boulangerie-durand.fr</identificationClient>
+      <demandeur civilite="M" nom="MARTIN Paul"/>
+      <coordonneesLivraison>
+        <adresseLigne1>Boulangerie Durand &amp; Fils</adresseLigne1>
+        <adresseLigne2>12 rue des Lilas</adresseLigne2>
+        <codePostal>93100</codePostal>
+        <bureauDistributeur>Montreuil</bureauDistributeur>
+        <codePays>FR</codePays>
+        <adresseEmail>contact@boulangerie-durand.fr</adresseEmail>
+      </coordonneesLivraison>
+      <document>
+        <identifiantSuiviCommande>202611280000077881</identifiantSuiviCommande>
+        <identifiantDocument>
+          <typeDeProduit>ETAT-END</typeDeProduit>
+          <identifiantPrivilegeNantissement>
+            <codeGreffe>9301</codeGreffe>
+            <siren>512345678</siren>
+            <numeroGestion>2015B01234</numeroGestion>
+            <nomDenoRequisition>DUPONT Jean-Marie</nomDenoRequisition>
+            <raisonSociale>Boulangerie Durand Société</raisonSociale>
+            <adresseRequisition>
+              <adresse>12 rue des Lilas</adresse>
+              <codePostal>93100</codePostal>
+              <bureauDistributeur>Montreuil</bureauDistributeur>
+            </adresseRequisition>
+            <typePrivilege>01</typePrivilege>
+            <typePrivilege>02</typePrivilege>
+            <typePrivilege>10</typePrivilege>
+            <typePrivilege>20</typePrivilege>
+            <typePrivilege>29</typePrivilege>
+          </identifiantPrivilegeNantissement>
+        </identifiantDocument>
+        <nbExemplaires>2</nbExemplaires>
+      </document>
+    </documentParIdentifiantCommande>
+    """);
 
 /// <summary>
 /// Un PDF lisible : en-tete « %PDF-1. », « startxref » qui mene a la table xref, chaque objet « n » de la table a sa position
@@ -1002,7 +1419,17 @@ sealed class BilanDocuments
     /// <summary>Documents de la copie dont l'empreinte est celle d'un document de la source, ou qu'il soit.</summary>
     public int Ailleurs { get; set; }
     public List<string> AutreTaille { get; } = [];
-    public List<string> Illisibles { get; } = [];
+    /// <summary>Documents dont la signature lue par la copie (SignatureDocument.De) n'est pas celle du serveur.</summary>
+    public List<string> SignaturesDifferentes { get; } = [];
+    /// <summary>Documents de la copie qui n'ont pas la forme de la source (<see cref="MemeForme"/>), avec l'ecart.</summary>
+    public List<string> AutreForme { get; } = [];
+    /// <summary>Formes gardees, par forme resumee (« Zip(.pdf Pdf(3 p.)) »).</summary>
+    public SortedDictionary<string, long> FormesGardees { get; } = new(StringComparer.Ordinal);
+    /// <summary>PDF de la copie qui ecrivent autre chose que le texte fictif.</summary>
+    public List<string> PdfNonFictifs { get; } = [];
+    /// <summary>Valeurs d'un XML gardees a leur place, par nom d'element ou d'attribut ; celles a nom personnel (une fuite).</summary>
+    public SortedDictionary<string, int> ValeursGardees { get; } = new(StringComparer.Ordinal);
+    public List<string> PersonnellesGardees { get; } = [];
     public List<string> NullsDifferents { get; } = [];
     /// <summary>Un document fictif par format, ecrit a cote du banc pour qu'on l'ouvre a la main.</summary>
     public Dictionary<string, string> Exemples { get; } = [];

@@ -24,6 +24,9 @@
     <!-- La seule porte de la V3 vers une base V2 (un SELECT seul) : la meme que la reprise,
          liee et non recopiee, pour qu'un durcissement du garde-fou vaille pour les deux. -->
     <Compile Include="../../Serveur/Socle/Greffes/LectureV2.cs" Link="LectureV2.cs" />
+    <!-- Le lecteur PDF de « Voir un PDF » et « Pivoter des pages » : un document fictif garde le nombre de pages et la
+         rotation que CE lecteur lit dans la source (Documents.cs). -->
+    <Compile Include="../../Serveur/Socle/EcransGeneres/PagesPdf.cs" Link="PagesPdf.cs" />
   </ItemGroup>
 
 </Project>
