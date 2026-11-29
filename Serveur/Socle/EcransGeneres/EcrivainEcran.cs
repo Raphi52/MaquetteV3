@@ -28,9 +28,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      Operation, Decider pour une Audience). Un type absent = « Demonstration » a l'ecran, rien d'ecrit ;
 //   3. JouerAsync recoit le geste en cours (GesteEnCours) : la base V3 du greffe DEJA ouverte, et UNE transaction
 //      ouverte par le socle. L'ecrivain lit par geste.LireAsync / ValeurAsync et ecrit par geste.EcrireAsync, qui
-//      REFUSE toute ecriture hors des tables de l'ancien RIG recopiees (v2.*) et des fiches reprises (rec.*) : jamais
-//      soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias. Une ligne
-//      NEUVE passe par geste.InsererAsync (table v2.* ou rec.*, rend son identifiant : l'IDENTITY de la base, ou MAX + 1
+//      REFUSE toute ecriture hors des tables de l'ancien RIG recopiees (v2.*), des fiches reprises (rec.*) et des tables
+//      des bases communes V2 reprises dans la base du greffe (commun.*, Base\migrations\REC-001_base-commune.sql : la file
+//      PaperCut, les travaux d'impression... que leurs ecrans RIG v2 ecrivent) : jamais soc.*, jamais une autre base. Un
+//      UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias. Une ligne
+//      NEUVE passe par geste.InsererAsync (table v2.*, rec.* ou commun.*, rend son identifiant : l'IDENTITY de la base, ou MAX + 1
 //      sous verrou dans une table qui n'en a pas). Un NUMERO (role, depot, PC, demande...) passe par
 //      geste.AttribuerNumeroAsync, et un numero rendu par geste.RestituerNumeroAsync : les programmes num.Attribuer et
 //      num.Restituer de la base V3 (Base\migrations\NUM-001_compteurs.sql), les SEULS appels de programme permis, dans la
@@ -144,7 +146,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 
     /// <summary>
     /// Une ecriture (INSERT, UPDATE, DELETE, MERGE) dans la transaction du geste ; rend le nombre de lignes touchees.
-    /// Leve si une table ecrite n'est pas v2.* ou rec.* (mode d'emploi, point 3).
+    /// Leve si une table ecrite n'est pas v2.*, rec.* ou commun.* (mode d'emploi, point 3).
     /// </summary>
     public async Task<int> EcrireAsync(string sql, CancellationToken ct, params SqlParameter[] parametres)
     {
@@ -155,7 +157,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     }
 
     /// <summary>
-    /// Ajoute UNE ligne a <paramref name="table"/> (v2.* ou rec.*) avec <paramref name="valeurs"/> (colonne -> valeur, null =
+    /// Ajoute UNE ligne a <paramref name="table"/> (v2.*, rec.* ou commun.*) avec <paramref name="valeurs"/> (colonne -> valeur, null =
     /// NULL) et rend son identifiant <paramref name="colonneId"/>. La base V3 du greffe recopie l'IDENTITY de RIG_DEV sur les
     /// cles des tables V2 (INSTANCE, PARTIE, PROCEDURE_COLLECTIVE...) : la base donne l'id, comme a la V2. Une table qui n'en a
     /// pas (DEMANDE dans RIG_DEV, ou les tables que creent les jeux des bancs) recoit MAX + 1, lu sous verrou (UPDLOCK,
@@ -230,7 +232,10 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public async Task<ReglageEcrit> ModifierReglageAsync(string code, string valeur, CancellationToken ct)
         => await EcritureReglage.ModifierAsync(Base, Transaction, await AuteurReglage.DeLAgentAsync(Base, Transaction, Agent, ct), code, valeur, ct);
 
-    /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans v2.* ou rec.*, ou change la structure de la base.</summary>
+    /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans v2.*, rec.* ou commun.*, ou change la structure de la base.</summary>
+    // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
+    // « Supprimer » (PROC_SUIVI_IMPRESSION) ecrivent commun.PAPERCUT et commun.TRAVAIL_IMPRESSION, que cette garde refusait (mesure :
+    // banc du parcours, « aucun ecrivain ») ; soc.* et dbo.* restent refuses (banc EcransGeneresBaseCheck, section 3c).
     public static void ExigerEcritureV2(string sql)
     {
         if (MotDeStructure().IsMatch(sql))
@@ -238,12 +243,13 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         var cibles = Cible().Matches(sql).Select(m => m.Groups["table"].Value.Replace("[", "").Replace("]", "")).ToList();
         if (cibles.Count == 0)
             throw new InvalidOperationException($"Geste refuse par le socle : aucune table ecrite reconnue (INSERT INTO, UPDATE, DELETE FROM, MERGE INTO) dans « {Couper(sql)} ».");
-        var interdites = cibles.Where(t => !t.StartsWith("v2.", StringComparison.OrdinalIgnoreCase) && !t.StartsWith("rec.", StringComparison.OrdinalIgnoreCase)).ToList();
+        var interdites = cibles.Where(t => !t.StartsWith("v2.", StringComparison.OrdinalIgnoreCase) && !t.StartsWith("rec.", StringComparison.OrdinalIgnoreCase)
+                                           && !t.StartsWith("commun.", StringComparison.OrdinalIgnoreCase)).ToList();
         if (interdites.Count > 0)
-            throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que v2.* et rec.* de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
+            throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que v2.*, rec.* et commun.* de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
     }
 
-    [GeneratedRegex(@"^(v2|rec)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(v2|rec|commun)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
     private static partial Regex TableEcrite();
 
     [GeneratedRegex(@"^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]

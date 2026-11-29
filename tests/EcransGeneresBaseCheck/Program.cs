@@ -47,7 +47,7 @@ using RigV3Desktop.Pont.EcransGeneres;
 //
 // LE SOCLE FONCTIONNEL (plan « RIG v3 100 % fonctionnel », lot 2, 26/11/2026) : la recherche, la fiche et les GESTES. Le
 // banc trouve aussi les ECRIVAINS (EcrivainEcran.cs) et les joue par la route POST, au nom de l'agent du banc :
-//   5. le socle : la garde d'ecriture (v2.* et rec.* seulement), la route des gestes (401, 404, sans ecrivain =
+//   5. le socle : la garde d'ecriture (v2.*, rec.* et commun.* seulement), la route des gestes (401, 404, sans ecrivain =
 //      Demonstration), le pont (geste, fiche, recherche, ecran reuni) ;
 //   6. pour BRANCHER LES GESTES D'UN ECRAN, a cote de ses jeux de lecture, deux fichiers neufs (aucune ligne d'ici) :
 //      - <PROCEDURE>.gestes (obligatoire pour tout ecrivain) : des BLOCS separes par une ligne « --- », joues dans l'ordre,
@@ -532,13 +532,14 @@ Exiger(baseDepots.Mode == "base" && baseDepots.Exemples.Length == 0 && baseDepot
 
 // ============================================================ 3c. LE SOCLE FONCTIONNEL : RECHERCHES, GESTES (en-tete, 5 et 6)
 
-// La garde d'ecriture : seules v2.* et rec.* de la base du greffe (chaque refus a son jumeau accepte).
+// La garde d'ecriture : seules v2.*, rec.* et commun.* de la base du greffe (chaque refus a son jumeau accepte).
 bool Ecrit(string sql) { try { GesteEnCours.ExigerEcritureV2(sql); return true; } catch (InvalidOperationException) { return false; } }
 Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INSTN = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
        && Ecrit("INSERT INTO rec.DossierRcs (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
+       && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
        && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
        && !Ecrit("DROP TABLE v2.INSTANCE") && !Ecrit("SELECT 1"),
-    "socle : un ecrivain n'ecrit que v2.* et rec.* (UPDATE v2 / rec accepte, soc et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
+    "socle : un ecrivain n'ecrit que v2.*, rec.* et commun.* (UPDATE v2 / rec et DELETE commun acceptes, soc et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
 
 var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ServeurRig).Assembly);
 Exiger(ecrivains.ParProcedure.ContainsKey("PROC_MJUD"),
