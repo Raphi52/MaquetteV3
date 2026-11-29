@@ -65,7 +65,9 @@ public sealed partial class SessionActualites
     /// <summary>D'ou viennent les actualites d'une session branchee.</summary>
     public const string SourceBase =
         "Actualités du greffe lues dans sa base (tables NEWS_RIG et NEWS_RIG_GREFFE de RIG v2) : celles que l'accueil montre ce jour. " +
-        "« Retirer » désactive l'actualité, comme « Modifier » de RIG v2 avec « Actualité activée » décochée.";
+        "« Retirer » désactive l'actualité, comme « Modifier » de RIG v2 avec « Actualité activée » décochée. " +
+        "Non repris de RIG v2 : la correction du texte d'une actualité par « Modifier », « Dupliquer » et, réservés à Amitel, " +
+        "« Supprimer », « Versions suivantes » et « Versions précédentes ».";
 
     /// <summary>Les types qu'un greffe saisit dans RIG v2 (TypeNewsRig.cs:12-24, ListeTypeNewsGreffe :37-41) et Amitel en plus, avec la
     /// couleur V3 la plus proche et la description de la V2 en infobulle.</summary>

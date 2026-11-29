@@ -55,6 +55,12 @@ public sealed class SondeActualites : ISondeEcran
         var s = vue.Session;
         try
         {
+            // Le menu de RIG v2 a aussi « Dupliquer... », « Supprimer... » et les versions (OPE_RESULTAT.Designer.cs:94-148), non repris :
+            // l'écran les nomme, comme « Poursuivre » au Contrôle des scans.
+            string[] nonRepris = ["Dupliquer", "Supprimer", "Versions suivantes", "Versions précédentes"];
+            if (nonRepris.Where(g => !vue.SourceV2.Contains(g, StringComparison.Ordinal)).ToArray() is { Length: > 0 } tus)
+                return new(false, false, $"la note de l'écran tait des gestes de RIG v2 non repris ({string.Join(", ", tus)}) : « {vue.SourceV2} »");
+
             // Jumeau refusé : sans description, RIG v2 n'enregistre pas (champ obligatoire de OPE_SAISIE).
             await EcranActualites.AgirAsync(s, "Titre", V(Libelle));
             var sansDescription = await EcranActualites.AgirAsync(s, "Publier", V(null));

@@ -28,7 +28,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     l'heure (:398) ; une actualité neuve prend son propre identifiant pour origine (:401-404) ; ses greffes vont dans NEWS_RIG_GREFFE
 ///     (:406-411) ; _TronqueChaines (:443-470) coupe libellé, type et lien à la taille de leur colonne (TronquageAuto vaut vrai, :12) ;
 ///   - la règle du bouton « Modifier » (ETP_RECHERCHE\OPE_RESULTAT.cs:265-311) : LectureActualitesGreffe.PourquoiNonModifiable.
-/// NON REPRIS (nommés) : les alertes aux agents d'une LIVRAISON (_DoSauveAlertesUsers, ALERTE_UTILISATEUR de chaque greffe) et le
+/// NON REPRIS (nommés, et dits par la note de l'écran : SessionActualites.SourceBase, Pont/EcranActualitesBase.cs) : dans le menu de la
+/// liste (ETP_RECHERCHE\OPE_RESULTAT.Designer.cs:94-148), « Modifier... » au-delà de la désactivation (corriger le texte d'une actualité :
+/// l'écran V3 n'a que « Retirer »), « Dupliquer... » (ouvert à tous : une saisie neuve préremplie, OPE_RESULTAT.cs:533-536) et, réservés
+/// à Amitel (OPE_RESULTAT.cs:329-342), « Supprimer... » (l'actualité, ses versions, ses greffes et ses alertes, :537-585) et
+/// « Versions suivantes... » / « Versions précédentes... » ; les alertes aux agents d'une LIVRAISON (_DoSauveAlertesUsers, ALERTE_UTILISATEUR de chaque greffe) et le
 /// paramètre « Redémarrer Rig » (OPE_SAISIE.DoSauve) -- saisies d'Amitel ; le choix des greffes d'un agent d'Amitel (OPE_GREFFE) : la V3
 /// lie l'actualité au greffe de l'écran ; le contrôle du lien (CheckLien : répertoire ou document du poste, TypeNewsRig.cs:58-81) ; le
 /// texte riche de la description (RTF d'une livraison) ; NEWSR_CODE_GREFFE, que RIG v2 n'exploite plus (ETP_SAISIE_NEWS.cs:126) : la
