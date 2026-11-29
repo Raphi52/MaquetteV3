@@ -65,8 +65,12 @@ internal sealed class LecteurAideGreffe : IFicheEcran
     private static LigneLue Ligne(LigneCommune a)
     {
         var etat = Etat(a);
+        var groupe = Groupe(a.Texte("domaine"));
+        // L'ecran Document ecrit deja le groupe (le domaine reconnu) devant la precision : le libelle du domaine n'y est repete que
+        // pour un domaine que le groupe ne nomme pas (« Autres domaines »). fix-ok: mesure le 29/11/2026 sur la capture du lot 4
+        // (10-aide-du-greffe-articles-lus.png) -- la ligne affichait « Développement · Developpement · sans catégorie ».
         var precisions = FormeLigne.Joindre(
-            a.Texte("domaine"),
+            groupe == AutresDomaines ? a.Texte("domaine") : null,
             a.Texte("categories") is { Length: > 0 } c ? $"catégories {c}" : "sans catégorie",
             $"publié le {FormeLigne.Date(a.Date("WART_DATE_CREATION"))}",
             a.Date("WART_DATE_MODIFICATION") is { } m ? $"mis à jour le {FormeLigne.Date(m)}" : null,
@@ -74,7 +78,7 @@ internal sealed class LecteurAideGreffe : IFicheEcran
             a.Date("WART_DATE_ARCHIVAGE") is { } archive ? $"archivé le {FormeLigne.Date(archive)}" : null,
             // Un article archive peut rester verrouille : la V2 en refuse alors la suppression (Wiki.cs:199-201) -- la ligne le dit.
             a.Entier("WART_ID_UTLST_EN_COURS") is { } verrou ? $"verrouillé par l'utilisateur n° {verrou.ToString(CultureInfo.InvariantCulture)}" : null);
-        return new LigneLue(a.Texte("WART_TITRE")?.Trim() ?? "", precisions, Groupe(a.Texte("domaine")), etat, [])
+        return new LigneLue(a.Texte("WART_TITRE")?.Trim() ?? "", precisions, groupe, etat, [])
         {
             Id = a.Entier("WART_ID_ARTICLE")!.Value.ToString(CultureInfo.InvariantCulture),
         };

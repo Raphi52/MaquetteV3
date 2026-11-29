@@ -3,9 +3,9 @@
 # greffe (le wiki du support est le meme pour tous).
 # Groupe : le domaine (libelle sans accent ni casse : « Developpement » -> Développement). Etat : archive -> AFaire ; sinon verrouille
 # (WART_ID_UTLST_EN_COURS) -> EnCours (300004) ; sinon Validee. 400001 est archive ET verrouille : AFaire, et la ligne dit le verrou.
-Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
-Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
-Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 | Exploitation | Validee | []
-Archive a supprimer (banc lot 4) | Utilisateurs · catégories Impression · publié le {J-30} · archivé le {J-5} | Utilisateurs | AFaire | []
-Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
-Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
+Reprise apres un arret | sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Imprimer une attestation | catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Sauvegarde du poste | catégories Sauvegarde · publié le {J-500} · fiche team 4521 | Exploitation | Validee | []
+Archive a supprimer (banc lot 4) | catégories Impression · publié le {J-30} · archivé le {J-5} | Utilisateurs | AFaire | []
+Archive verrouillee (banc lot 4) | sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Notes de version 2019 | sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []

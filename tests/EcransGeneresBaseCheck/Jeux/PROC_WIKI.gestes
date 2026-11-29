@@ -33,12 +33,12 @@ message: Article « Sauvegarde du poste » archivé.
 controle: SELECT CONCAT(CASE WHEN WART_DATE_ARCHIVAGE IS NULL THEN 'en vigueur' ELSE 'archive' END, '|', CASE WHEN WART_DATE_MODIFICATION IS NULL THEN 'non modifie' ELSE 'modifie' END) FROM commun.WIKI_ARTICLE WHERE WART_ID_ARTICLE = 300001 => archive|non modifie
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Aide du greffe' AND Famille = 'reglage' AND Verbe = 'a modifie' AND IdObjet = '300001' AND Objet = N'l''article d''aide « Sauvegarde du poste »' => 1
 lignes:
-Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
-Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
-Archive a supprimer (banc lot 4) | Utilisateurs · catégories Impression · publié le {J-30} · archivé le {J-5} | Utilisateurs | AFaire | []
-Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
-Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
-Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
+Reprise apres un arret | sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Imprimer une attestation | catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Archive a supprimer (banc lot 4) | catégories Impression · publié le {J-30} · archivé le {J-5} | Utilisateurs | AFaire | []
+Archive verrouillee (banc lot 4) | sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Notes de version 2019 | sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
+Sauvegarde du poste | catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
 ---
 # Refus 4 : 300002 est en vigueur -- la V2 n'offre « Remettre en vigueur » qu'a une archive (:388). Jumeau accepte : le bloc 7 (300003).
 geste: Agir Remettre en vigueur
@@ -56,11 +56,11 @@ message: Article « Archive a supprimer (banc lot 4) » supprimé.
 controle: SELECT CONCAT((SELECT COUNT(*) FROM commun.WIKI_ARTICLE WHERE WART_ID_ARTICLE = 400002), '|', (SELECT COUNT(*) FROM commun.WIKI_ARTICLE_CATEGORIE WHERE WARTC_ID_ARTICLE = 400002), '|', (SELECT COUNT(*) FROM commun.WIKI_ARTICLE_FILE WHERE WARTF_ID_ARTICLE = 400002)) => 0|0|0
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Aide du greffe' AND Famille = 'reglage' AND Verbe = 'a supprime' AND IdObjet = '400002' => 1
 lignes:
-Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
-Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
-Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
-Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
-Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
+Reprise apres un arret | sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Imprimer une attestation | catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Archive verrouillee (banc lot 4) | sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Notes de version 2019 | sans catégorie · publié le {J-2000} · archivé le {J-100} | Développement | AFaire | []
+Sauvegarde du poste | catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
 ---
 # FAIT : remettre en vigueur 300003 -- WART_DATE_ARCHIVAGE a NULL ; l'article revient aux articles en vigueur.
 geste: Agir Remettre en vigueur
@@ -70,8 +70,8 @@ resultat: fait
 message: Article « Notes de version 2019 » remis en vigueur.
 controle: SELECT COUNT(*) FROM commun.WIKI_ARTICLE WHERE WART_ID_ARTICLE = 300003 AND WART_DATE_ARCHIVAGE IS NULL => 1
 lignes:
-Reprise apres un arret | Developpement · sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
-Notes de version 2019 | Developpement · sans catégorie · publié le {J-2000} | Développement | Validee | []
-Imprimer une attestation | Exploitation · catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
-Archive verrouillee (banc lot 4) | Developpement · sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
-Sauvegarde du poste | Exploitation · catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
+Reprise apres un arret | sans catégorie · publié le {J-50} · verrouillé par l'utilisateur n° 14 | Développement | EnCours | []
+Notes de version 2019 | sans catégorie · publié le {J-2000} | Développement | Validee | []
+Imprimer une attestation | catégories Impression, Sauvegarde · publié le {J-200} · mis à jour le {J-20} | Exploitation | Validee | []
+Archive verrouillee (banc lot 4) | sans catégorie · publié le {J-40} · archivé le {J-6} · verrouillé par l'utilisateur n° 21 | Développement | AFaire | []
+Sauvegarde du poste | catégories Sauvegarde · publié le {J-500} · fiche team 4521 · archivé le {J+0} | Exploitation | AFaire | []
