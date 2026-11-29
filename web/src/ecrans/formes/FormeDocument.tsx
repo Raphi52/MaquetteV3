@@ -1,7 +1,15 @@
 // FORME « DOCUMENT » : une visionneuse (un PDF, une image, des pages a pivoter, une page web, l'aide du greffe). A
 // gauche les documents (les lignes), a droite la page ouverte et les outils de la fiche RIG v2. Pivoter tourne la page
-// A L'ECRAN (une vue, rien n'est ecrit) ; tout autre geste (Enregistrer le PDF, Imprimer...) le dit : rien n'est
-// enregistre tant qu'aucun ecrivain n'existe. En demonstration, aucun fichier : la page dit ce qu'elle montrerait.
+// A L'ECRAN (une vue, rien n'est ecrit) ; tout autre geste (Enregistrer le PDF, Imprimer...) part a l'ecrivain de la procedure
+// (useGeste : type Agir, son nom, le document ouvert, les champs SAISIS de sa fiche) ; sans ecrivain, ou sur une ligne d'exemple,
+// il le dit : rien n'est enregistre. En demonstration, aucun fichier : la page dit ce qu'elle montrerait.
+// LES GESTES ECRITS (lot 18 du plan « RIG v3 complet », 29/11/2026) : « Pivoter des pages » etait vert au banc du parcours
+// (EcrivainPivoterPages.cs joue par le pont) mais refuse dans la fenetre, qui n'envoyait rien. La fiche lue dit quels champs
+// l'ecrivain prend (modifiable : pages cochees, plage, rotation, LecteurPivoterPages.cs) ; ils se saisissent, partent avec le
+// geste, et la reponse du serveur s'affiche (fait, ou le refus de RIG v2, la saisie restant a l'ecran) ; fait, la fiche et la
+// liste sont relues (« Pages tournées »), comme une Fiche (FormeFiche.tsx). Sans fiche lue, les sections restent en lecture.
+// fix-ok: cause lue le 29/11/2026 dans la version d'avant -- jouer() finissait par annoncer(refus(...)) sans aucun appel au pont
+// (EcranGenere.Geste jamais envoye), et Sections etait toujours rendu « lecture » avec saisies={{}} : aucun champ ne se saisissait.
 // LA PIECE OUVERTE (plan « RIG v3 complet », lot 3, 28/11/2026) : une ligne de la base ouvre sa FICHE lue (le fichier, la piece, le
 // titre, les pages, selon la procedure).
 // SES PAGES (lot 17 du meme plan) : la fiche porte le document (FicheEcran.Document, Serveur/Socle/EcransGeneres/FichierGed.cs). Un PDF
@@ -15,9 +23,9 @@ import { EnteteListe, ListeModerne, normaliser } from '../../composants/ListeMod
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, Provenance, Sections, TableLignes, deLaBase, gestesDe, parcoursDe, refus, synthese, texteLigne,
-  useAnnonce, useFiche, useLignes,
+  useAnnonce, useFiche, useGeste, useLignes,
 } from './commun'
-import type { DocumentFicheVue } from './commun'
+import type { DocumentFicheVue, LigneTenue, Saisies } from './commun'
 
 /** Un geste de la fiche qui tourne la page : il change la vue, pas le fichier. */
 const tourne = (geste: string) => /pivot|rotation|tourner/i.test(geste)
@@ -39,25 +47,35 @@ function usePages(document: DocumentFicheVue | null | undefined): string[] {
   return urls
 }
 
+/** La ligne ouverte, retrouvee apres une relecture (qui renumerote les lignes) par son objet -- sa procedure et son id --, une ligne
+ *  d'exemple par son rang. */
+const cleLigne = (l: LigneTenue) => (l.id ? `${l.groupe}\u0000${l.id}` : `#${l.i}`)
+
 export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
-  const { vue, lignes } = useLignes(d)
+  const { vue, lignes, relire } = useLignes(d)
   const [texte, poserTexte] = useState('')
-  const [ouverte, poserOuverte] = useState<number | null>(null)
+  const [ouverte, poserOuverte] = useState<string | null>(null)
   const [angle, poserAngle] = useState(0)
   const [page, poserPage] = useState(0)
   const [ajustee, poserAjustee] = useState(true)
+  const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
+  const ecrire = useGeste(d, vue, annoncer)
   const cherche = normaliser(texte.trim())
   const visibles = lignes.filter((l) => cherche === '' || normaliser(texteLigne(l)).includes(cherche))
-  const sel = lignes.find((l) => l.i === ouverte) ?? visibles[0]
+  const sel = lignes.find((l) => cleLigne(l) === ouverte) ?? visibles[0]
   const p = sel ? parcoursDe(d, sel.groupe) : d
-  const { fiche } = useFiche(d, sel, vue)
-  const document = fiche?.fiche?.document ?? null
+  const { fiche, relire: relireFiche } = useFiche(d, sel, vue)
+  const lue = fiche?.fiche ?? null
+  const document = lue?.document ?? null
   const urls = usePages(document)
   const pdf = document?.type === 'application/pdf'
   const n = urls.length
   const courante = Math.min(page, Math.max(n - 1, 0))
   useEffect(() => { poserPage(0); poserAjustee(true) }, [document])
+  // Les saisies valent pour UN document : un autre ouvert (un clic, ou le filtre qui change la premiere ligne) repart a vide.
+  const cleOuverte = sel ? cleLigne(sel) : null
+  useEffect(() => { poserSaisies({}) }, [cleOuverte])
   const jouer = (geste: string) => {
     if (tourne(geste)) { poserAngle((a) => (a + 90) % 360); annoncer(`Page tournée à l’écran (${(angle + 90) % 360}°) : le fichier n’est pas modifié.`); return }
     if (ajuste(geste) && n > 0 && !pdf) {
@@ -65,7 +83,10 @@ export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
       poserAjustee(!ajustee)
       return
     }
-    annoncer(refus(geste, sel ? `: « ${sel.nom} » n’est pas modifié` : undefined))
+    const demonstration = refus(geste, sel ? `: « ${sel.nom} » n’est pas modifié` : undefined)
+    if (!sel) { annoncer(demonstration); return }
+    void ecrire({ type: 'Agir', nom: geste, groupe: sel.groupe, ids: [sel.id], valeurs: saisies }, demonstration,
+      () => { poserSaisies({}); relireFiche(); relire() })
   }
   // Ce que la page dit quand elle ne montre pas le document : en lecture, ce qui l'empeche (motif du serveur), ou la demonstration.
   const pourquoi = !sel ? 'Aucun document à montrer.'
@@ -83,7 +104,7 @@ export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
         <div className="rig-eg-visionneuse">
           <div className="rig-eg-visionneuse__liste">
             <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} filtre={cherche !== ''} ouverte={sel?.i ?? null}
-                         ouvrir={(l) => { poserOuverte(l.i); poserAngle(0); annoncer(null) }} />
+                         ouvrir={(l) => { poserOuverte(cleLigne(l)); poserAngle(0); annoncer(null) }} />
           </div>
           <section className="rig-eg-visionneuse__vue" aria-label={sel ? `Document — ${sel.nom}` : 'Document'}>
             <div className="rig-lm-outils" role="toolbar" aria-label="Outils de la visionneuse">
@@ -117,7 +138,9 @@ export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
               ) : <span className="rig-eg-page__vide">{pourquoi}</span>}
             </div>
             {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
-            <Sections sections={p.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+            {/* Fiche lue : ses champs modifiables (les saisies du geste) se saisissent, les autres se lisent ; sans fiche, tout se lit. */}
+            <Sections sections={p.sections} saisies={saisies} lecture={!lue || lue.lectureSeule} fiche={lue}
+                      changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
           </section>
         </div>
       </ListeModerne>
