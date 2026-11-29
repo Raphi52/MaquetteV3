@@ -1,0 +1,55 @@
+# Gestes de « Bornes d'accueil » (EcrivainBornes.cs), lot 4 du plan « Copie de dev de RIG v3 enrichie », sur Communs\PROC_BORNE.sql,
+# PROC_BORNE.sql (essais du journal, charges de L13BO06), PROC_ARTICLE.sql (L13BO06, ses taux de TVA) et PROC_TARIFS.sql (L6TI05, L6TI01).
+# La forme Operation fait choisir un essai du journal (400001) : le calcul ne le lit pas (la V2 calcule l'article saisi).
+#
+# Refus 1 : « Rechercher sur la borne » sur le greffe 9201 -- le refus de la V2 au mot pres (OPE_BORNE_AUTRE.cs:28-31). Pas de jumeau accepte :
+# sur 9995 ou 9999 la V2 appelle le service SOAP des bornes, non repris (refuse aussi, avec sa cause).
+geste: Confirmer Rechercher sur la borne
+ids: 400001
+resultat: refuse
+message: Interdit hors environnements de dev
+---
+# Refus 2 : « Lancer la commande de test » sur le greffe 9201 (OPE_BORNE_CMD.cs:36-39) ; meme absence de jumeau.
+geste: Confirmer Lancer la commande de test
+ids: 400001
+resultat: refuse
+message: Interdit hors environnements de dev
+---
+# Refus 3 : un autre greffe de la liste de la V2 -- RIG v3 calcule sur les articles du greffe ouvert. Jumeau accepte : bloc 5 (9201).
+geste: Confirmer Calculer un prix
+ids: 400001
+valeur: Calcul de prix › Greffe = 6901
+valeur: Calcul de prix › Article = TARIF#L13BO06/TTC+L6TI05/TTC
+resultat: refuse
+message: RIG v3 calcule le prix sur les articles du greffe ouvert (9201) : ouvrez le greffe 6901 pour calculer le sien (RIG v2 interrogeait son serveur des bornes).
+---
+# Refus 4 : L6TI01 a une correspondance (ARTICLE_CORRESP L6TI01 -> L6TI04) : la V2 prendrait l'article de la periode tarifaire
+# (Article.GetArticleCorrespondanceV2), non repris. Jumeau accepte : L6TI05, sans correspondance (bloc 5).
+geste: Confirmer Calculer un prix
+ids: 400001
+valeur: Calcul de prix › Article = TARIF#L6TI01/TTC
+resultat: refuse
+message: L'article « L6TI01 » a une correspondance (ARTICLE_CORRESP) : RIG v3 ne reprend pas le choix de l'article de la période tarifaire de RIG v2, le prix n'est pas calculé.
+---
+# FAIT : « TARIF#L13BO06/TTC+L6TI05/TTC » (FactService.PrixMultiArticleSansBatch, FactService.cs:154-268) :
+#   L13BO06 : taux de TVA de son groupe 20 %, remplace par le taux normal en vigueur (20 % de 2014 ; 21 % de 2030 pas encore applique) ;
+#             base TTC = son prix 1,00 ; charges = debours 1,20 (400101, pas 400100) + INPI 0,50 + BODACC 0 (400104 en sommeil) = 1,70 ;
+#   L6TI05  : un titre, base TTC = 0 + 4 x 5,50 = 22,00, sans charge ;
+#   total = (1,00 + 22,00) x 1,20 + 1,70 = 29,30, affiche comme la V2 (decimal relu du texte « prix ») : « Résultat : 29,3 ».
+# Relu : l'essai note au journal des bornes (« CalculPrixArticle », « COMMO » comme le service de la V2, ses quatre parametres) et sa trace.
+geste: Confirmer Calculer un prix
+ids: 400001
+valeur: Calcul de prix › Greffe = 9201
+valeur: Calcul de prix › Article = TARIF#L13BO06/TTC+L6TI05/TTC
+resultat: fait
+message: Résultat : 29,3
+controle: SELECT CONCAT(l.BRNLG_FONCTION, '|', l.BRNLG_CODE_GREFFE, '|', (SELECT STRING_AGG(CONCAT(p.BRNLP_NOM_PARAMETRE, '=', p.BRNLP_VALEUR_PARAMETRE), ';') WITHIN GROUP (ORDER BY p.BRNLP_ID) FROM commun.BORNE_LOG_PARAMETRE AS p WHERE p.BRNLP_BORNE_LOG_ID = l.BRNLG_ID)) FROM commun.BORNE_LOG AS l WHERE l.BRNLG_ID = (SELECT MAX(BRNLG_ID) FROM commun.BORNE_LOG) => CalculPrixArticle|COMMO|codeGreffe=9201;codeArticle=TARIF#L13BO06/TTC+L6TI05/TTC;CalculPrixArticle=29,3;réponse=Ok
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Bornes d''accueil' AND Famille = 'reglage' AND Verbe = 'a cree' AND Apres LIKE N'%"Prix":"29,3"%' => 1
+---
+# FAIT, sans article ni greffe saisis : l'article par defaut de la V2 (« TARIF#211/TTC+822/TTC », OPE_BORNE.cs:32), absent du banc : aucun
+# terme trouve, aucun taux -> -1, que la V2 affiche aussi (« Résultat : -1 ») ; l'essai est note.
+geste: Confirmer Calculer un prix
+ids: 400001
+resultat: fait
+message: Résultat : -1
+controle: SELECT STRING_AGG(CONCAT(p.BRNLP_NOM_PARAMETRE, '=', p.BRNLP_VALEUR_PARAMETRE), ';') WITHIN GROUP (ORDER BY p.BRNLP_ID) FROM commun.BORNE_LOG_PARAMETRE AS p WHERE p.BRNLP_BORNE_LOG_ID = (SELECT MAX(BRNLG_ID) FROM commun.BORNE_LOG) => codeGreffe=9201;codeArticle=TARIF#211/TTC+822/TTC;CalculPrixArticle=-1;réponse=Ok

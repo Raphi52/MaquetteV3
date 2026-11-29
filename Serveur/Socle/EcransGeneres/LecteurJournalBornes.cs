@@ -19,18 +19,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA V3 : une ligne par ESSAI (un bloc de la V2), ses parametres dans la precision et dans sa fiche ; la limite de 2 000 porte, comme en V2,
 /// sur les lignes de parametres lues.
 /// GROUPES : la fonction du service qui a ecrit l'essai (BRNLG_FONCTION, les appels de FactService.cs), rangee sous l'onglet de la V2 qui la
-/// declenche : prix (OPE_BORNE, « Calculer un prix ») -> « Calcul de prix » ; recherches d'entreprise, de dossier, de bilans et de client en
-/// compte (OPE_BORNE_AUTRE) -> « Recherches » ; demande, Kbis, acte, commande (OPE_BORNE_CMD) -> « Commandes » ; une autre fonction ->
-/// « Autres appels ».
+/// declenche : prix (OPE_BORNE, « Calculer un prix ») -> « Calcul de prix », dont « CalculPrixArticle », l'essai que RIG v3 note quand il fait
+/// ce calcul (EcrivainBornes.cs) ; recherches d'entreprise, de dossier, de bilans et de client en compte (OPE_BORNE_AUTRE) -> « Recherches » ;
+/// demande, Kbis, acte, commande (OPE_BORNE_CMD) -> « Commandes » ; une autre fonction -> « Autres appels ».
 /// ETAT : un essai dont une valeur contient « erreur » ou « impossible » (le filtre de la V2) -> AFaire « En erreur » ; sinon Validee
 /// « Sans erreur ». En cours n'existe pas : le journal ne garde que des appels finis.
 /// RECHERCHE : la case de la V2 « Erreurs seulement » (dans la base, par la lecture commune) ; le texte, sur les essais lus (fonction,
 /// noms et valeurs de leurs parametres).
-/// LES GESTES NE SONT PAS BRANCHES (nomme dans le descripteur) : « Calculer un prix », les recherches et la commande de test appellent le
-/// service SOAP des bornes (ServiceKbisSoapClient : OPE_BORNE.cs:36, OPE_BORNE_AUTRE.cs:30, OPE_BORNE_CMD.cs:41), qui calcule par le moteur
-/// de facturation (FactService.PrixMultiArticleSansBatch, :154) et ecrit lui-meme ce journal ; la V2 refuse d'ailleurs ses commandes hors
-/// des greffes de developpement 9995 et 9999 (« Interdit hors environnements de dev », OPE_BORNE_CMD.cs:36-39). RIG v3 n'appelle aucun
-/// service externe : rien n'est ecrit.
+/// LES GESTES : EcrivainBornes.cs -- « Calculer un prix » calcule au serveur V3 (la V2 le demande au service SOAP des bornes) et note
+/// l'essai dans ce journal ; les recherches et la commande de test gardent le refus de la V2 hors des greffes de developpement, et ne sont
+/// pas reprises sur 9995 et 9999 (le service des bornes, que RIG v3 n'appelle pas).
 /// </summary>
 internal sealed class LecteurJournalBornes : IRechercheEcran, IFicheEcran
 {
@@ -56,7 +54,7 @@ internal sealed class LecteurJournalBornes : IRechercheEcran, IFicheEcran
     /// <summary>La fonction du service, rangee sous l'onglet de la V2 qui l'appelle (en tete).</summary>
     internal static string Groupe(string? fonction) => (fonction ?? "").Replace("FactService.", "", StringComparison.Ordinal).Trim() switch
     {
-        "PrixKbis" or "PrixArticleLyon" or "PrixBilanActe" => CalculDePrix,
+        "PrixKbis" or "PrixArticleLyon" or "PrixBilanActe" or EcrivainBornes.Fonction => CalculDePrix,
         "getRechercheEntreprise" or "getDetailsDossier" or "getBilansEtActes" or "getClientCompte" or "getClientCompte2" => Recherches,
         "Commande" or "CommandeBilanEtActes" or "NouvelleDemandeBorne" or "AjouterKbis" or "AjouterActeBilan" or "AnnulerDemandeBorne"
             or "ValiderCommandeBorne" => Commandes,

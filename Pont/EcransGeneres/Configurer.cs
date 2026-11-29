@@ -551,16 +551,18 @@ public sealed class DomaineConfigurer : IDomaineEcrans
             // service des bornes (BORNE_LOG, BORNE_LOG_PARAMETRE de COMMUN_RIG, reprises au schema commun de la base du greffe au lot 3),
             // lu comme l'onglet journal de la V2 (OPE_BORNE_LOG.cs:18-48) par LecteurJournalBornes.cs : un essai par ligne, range sous
             // l'onglet de la V2 qui appelle sa fonction, « En erreur » par le filtre de la V2 (« erreur » ou « impossible »).
-            // LES GESTES RESTENT EN DEMONSTRATION, cause nommee dans les consignes : « Calculer un prix », les recherches et la commande
-            // de test appellent le service SOAP des bornes (ServiceKbisSoapClient : OPE_BORNE.cs:36, OPE_BORNE_AUTRE.cs:30,
-            // OPE_BORNE_CMD.cs:41) qui calcule par le moteur de facturation (FactService.cs:154) et ecrit lui-meme ce journal ; RIG v3
-            // n'appelle aucun service externe. La V2 refuse en plus la commande et les recherches hors des greffes 9995 et 9999
-            // (« Interdit hors environnements de dev », OPE_BORNE_CMD.cs:36-39). Aucun ecrivain : rien n'est ecrit.
+            // LES GESTES (EcrivainBornes.cs) : « Calculer un prix » -- la V2 le demande au service SOAP des bornes (OPE_BORNE.cs:38-50),
+            // qui calcule par le moteur de facturation (FactService.PrixMultiArticleSansBatch, RIG_FactExterne\FactService.cs:154-268) ;
+            // RIG v3, sans service des bornes, fait ce calcul au serveur sur les articles du greffe et note l'essai au journal
+            // (« CalculPrixArticle »), qui se relit dans la liste. « Rechercher sur la borne » et « Lancer la commande de test » : le refus de
+            // la V2 hors des greffes 9995 et 9999 (« Interdit hors environnements de dev », OPE_BORNE_AUTRE.cs:28-31, OPE_BORNE_CMD.cs:36-39),
+            // et sur ces greffes un refus qui nomme le service des bornes, non repris. Ecarts dits dans les consignes ci-dessous.
             Forme = FormeEcran.Operation,
             Recherche = "Rechercher un essai, une fonction, une valeur…",
             // La case « erreurs » de l'onglet journal de la V2 (ult_chkErreurs, OPE_BORNE_LOG.cs:26-29) : « oui » pour la cocher.
             Criteres = ["Erreurs seulement"],
-            // Les boutons des trois onglets de la V2 (OPE_BORNE.cs:29, OPE_BORNE_AUTRE, OPE_BORNE_CMD) : un appel au service des bornes chacun.
+            // Les boutons des trois onglets de la V2 (OPE_BORNE.cs:38, OPE_BORNE_AUTRE.cs:25-71, OPE_BORNE_CMD.cs:31-120) : un appel au service
+            // des bornes chacun ; EcrivainBornes.cs en joue un (le calcul) et refuse les deux autres.
             Gestes = ["Calculer un prix", "Rechercher sur la borne", "Lancer la commande de test"],
             Valider = "Calculer un prix",
             Rang = 7,
@@ -568,11 +570,11 @@ public sealed class DomaineConfigurer : IDomaineEcrans
             Groupes = ["Calcul de prix", "Recherches", "Commandes", "Autres appels"],
             Sections =
             [
-                new MarcheEcran("Calcul de prix", "Non repris dans RIG v3 : RIG v2 demande le prix d'un article (par défaut « TARIF#211/TTC+822/TTC ») au service SOAP des bornes, qui le calcule par le moteur de facturation. RIG v3 n'appelle aucun service externe : rien n'est calculé ni écrit.", false,
+                new MarcheEcran("Calcul de prix", "Choisissez un essai du journal, puis « Calculer un prix » : le prix TTC de l'article saisi (par défaut « TARIF#211/TTC+822/TTC », des termes « code/TTC », « code/HT » ou « code/TVA ») sur les articles du greffe ouvert. RIG v2 le demande au service SOAP des bornes ; RIG v3 fait le même calcul au serveur (prix, composition d'un titre, charges, TVA) et note l'essai au journal, sous « CalculPrixArticle ». Différences avec RIG v2 : un autre greffe que le greffe ouvert est refusé ; un article qui a une correspondance (ARTICLE_CORRESP) est refusé, le choix de la période tarifaire n'est pas repris ; l'essai choisi ne change pas le calcul ; « Prix calculé » s'affiche dans le message, il n'est pas lu.", false,
                     [Champ.Liste("Greffe", "6901", "3102", "9995", "9999"), "Article", Champ.Montant("Prix calculé")]),
-                new MarcheEcran("Recherches", "Non repris dans RIG v3 : recherche d'une entreprise, détail d'un dossier, bilans et actes, par le service des bornes. RIG v2 les réserve aux greffes de développement 9995 et 9999 (« Interdit hors environnements de dev »).", false,
+                new MarcheEcran("Recherches", "Refusé hors des greffes de développement 9995 et 9999, comme dans RIG v2 (« Interdit hors environnements de dev »). Non repris sur ces greffes : recherche d'une entreprise, détail d'un dossier, bilans et actes passent par le service SOAP des bornes, que RIG v3 n'appelle pas.", false,
                     ["Recherche", Champ.Zone("Réponse de la borne")]),
-                new MarcheEcran("Commande de test", "Non repris dans RIG v3 : scénario de commande (Kbis, acte, paiement) passé par le service des bornes, qui crée la demande du greffe. RIG v2 le réserve aux greffes de développement 9995 et 9999 (« Interdit hors environnements de dev »).", false,
+                new MarcheEcran("Commande de test", "Refusé hors des greffes de développement 9995 et 9999, comme dans RIG v2 (« Interdit hors environnements de dev »). Non repris sur ces greffes : le scénario de commande (Kbis, acte, paiement) passe par le service SOAP des bornes, qui crée la demande du greffe ; RIG v3 ne l'appelle pas.", false,
                     [Champ.Liste("Client", "Client divers", "Client en compte"), Champ.Liste("Paiement", "Espèces", "Carte bancaire")]),
                 new MarcheEcran("Journal", "Le journal des appels au service des bornes, lu dans la base : un essai par ligne et ses paramètres. « Erreurs seulement » ne garde que les essais dont une valeur contient « erreur » ou « impossible », comme RIG v2 ; la lecture porte sur les 2 000 dernières lignes du journal.", false,
                     ["Essai", "Fonction", Champ.Tableau("Paramètres")]),
