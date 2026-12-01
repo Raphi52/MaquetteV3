@@ -400,6 +400,43 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     sansRienDeLaDemo(container)
   })
 
+  // Le TTC de la facture est celui que RIG v2 montre (ArticlesDataGridView.cs:787-805) et que « Valider la facture » écrit
+  // (EcritureFactures.cs) : HT + débours + TVA arrondie au centime sur le TOTAL, au pair -- pas la somme des TTC de ligne, arrondis
+  // chacun. Entrées qui feraient échouer ce test si le total était faux : la facture 26-022834 de la copie de dev (lignes 13,40 ;
+  // facturée et encaissée 13,39) et la facture du banc du parcours (Sondes/Factures.cs : lignes 171,38 ; TVA 20,125 arrondie au pair,
+  // 171,37 -- un arrondi « au-dessus » donne 171,38). fix-ok: rouge mesuré le 01/12/2026 avant le correctif, l'écran montrait 13,40 et
+  // 171,38 (somme des TTC de ligne).
+  const factureLue = (facture: string, articles: typeof ArticlesLus) => installerFauxPont({
+    'EcranFactures.DateDuJour': () => '2026-12-01',
+    'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC002', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0,
+                                        mode: 'serveur', message: null, facture, articles }),
+  })
+
+  it('branche : le total TTC est celui de la facture de RIG v2, pas la somme des lignes arrondies (copie de dev)', async () => {
+    factureLue('26-022834', [
+      { id: 7401995, code: '26-DCADEMAT', libelle: 'Dépôt des comptes annuels dématérialisé', quantite: 1, prixUht: 0, tauxTva: 0, bodacc: 0, inpi: 0, autre: 0, ttc: 0, commentaire: '' },
+      { id: 7401996, code: '26-50', libelle: 'Dépôt des comptes annuels.', quantite: 1, prixUht: 5.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6.06, commentaire: '' },
+      { id: 7401997, code: '26-2', libelle: 'Certificat.', quantite: 1, prixUht: 1.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.24, commentaire: '' },
+      { id: 7401998, code: '26-141', libelle: 'Rédaction des avis d\'insertion', quantite: 1, prixUht: 4.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 4.84, commentaire: '' },
+      { id: 7401999, code: '801', libelle: 'Lettre simple < 20g', quantite: 1, prixUht: 1.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.26, commentaire: 'Lettre' },
+    ])
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('5 articles · total TTC 13,39 € · reste a encaisser 13,39 €'))
+    // Retiré, la lettre (1,05 HT) sort du total comme dans la grille de RIG v2 : 10,11 HT + TVA 2,02 = 12,13 (les lignes : 12,14).
+    fireEvent.click(screen.getByText('Lettre').closest('tr')!)
+    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 12,13 € · reste a encaisser 12,13 €')
+  })
+
+  it('branche : la TVA de la facture s\'arrondit au pair sur le total, comme Facture.Sauve (banc du parcours)', async () => {
+    factureLue('', [
+      { id: 4200101, code: 'S12EMOL', libelle: 'Emolument de la sonde 12', quantite: 1, prixUht: 100, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 120, commentaire: '' },
+      { id: 4200102, code: 'S12BODACC', libelle: 'Débours BODACC de la sonde 12', quantite: 1, prixUht: 0, tauxTva: 0, bodacc: 50, inpi: 0, autre: 0, ttc: 50, commentaire: '' },
+      { id: 4200103, code: 'S12FORM', libelle: 'Formalité de la sonde 12', quantite: 1, prixUht: 1.25, tauxTva: 10, bodacc: 0, inpi: 0, autre: 0, ttc: 1.38, commentaire: '' },
+    ])
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('3 articles · total TTC 171,37 € · reste a encaisser 171,37 €'))
+  })
+
   // Réception du lot 12 (29/11/2026) : la facture ne se validait que par le banc, aucun bouton n'appelait EcranFactures.Facturer.
   // Le refus de RIG v2 s'affiche (badge « Refus ») et rien n'est relu ; fait, la demande est relue et porte SA facture. Entrée qui
   // ferait échouer ce test si le bouton était faux : le numéro de demande D12FAC001 attendu par Facturer, et une SECONDE lecture de

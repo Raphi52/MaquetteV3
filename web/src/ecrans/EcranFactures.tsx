@@ -207,6 +207,33 @@ const articleLu = (a: ArticleLu): ArticleFacture => ({
   bodacc: a.bodacc, inpi: a.inpi, autre: a.autre, ttc: a.ttc, commentaire: a.commentaire,
 })
 
+/** Le TTC, en centimes, d'une facture faite d'articles lus dans la base, tel que RIG v2 le montre (ArticlesDataGridView.cs:787-805)
+ *  et que « Valider la facture » l'écrit (Facture.Sauve, Facture.cs:776-788 ; Serveur/Socle/EcransMain/EcritureFactures.cs) :
+ *  HT + débours + la TVA arrondie au centime sur le TOTAL, au pair (Math.Round). Pas la somme des TTC de ligne, arrondis chacun :
+ *  fix-ok: mesuré le 01/12/2026 sur la copie de dev, facture 26-022834 (11,16 HT à 20 %) facturée et encaissée 13,39 €, montrée
+ *  13,40 € par l'écran (6,06 + 1,24 + 4,84 + 1,26). Calcul en entiers : prix en centimes x quantité x taux en centièmes de point. */
+function ttcFactureV2(articles: readonly ArticleFacture[]): number {
+  let ht = 0
+  let debours = 0
+  let tvaDixMilliemes = 0
+  for (const a of articles) {
+    const htLigne = centimes(a.prixUht) * a.quantite
+    ht += htLigne
+    debours += centimes(a.bodacc) + centimes(a.inpi) + centimes(a.autre)
+    tvaDixMilliemes += htLigne * Math.round(a.tauxTva * 100)
+  }
+  return ht + debours + Math.sign(tvaDixMilliemes) * arrondiAuPair(Math.abs(tvaDixMilliemes), 10000)
+}
+
+/** valeur / pas arrondi à l'entier, une moitié tombant sur l'entier pair (MidpointRounding.ToEven) ; valeur positive. */
+function arrondiAuPair(valeur: number, pas: number): number {
+  const entier = Math.floor(valeur / pas)
+  const reste = valeur - entier * pas
+  if (reste * 2 > pas) return entier + 1
+  if (reste * 2 < pas) return entier
+  return entier % 2 === 0 ? entier : entier + 1
+}
+
 /** Le numero de la demande de la facture de demonstration. */
 const DemandeDemo = 'D2026-04118'
 
@@ -356,7 +383,9 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   const articles: readonly ArticleFacture[] = demonstration
     ? (dossier ? factureDe(dossier) : FactureDemo).map(article)
     : (demande?.articles ?? []).map(articleLu)
-  const total = articles.filter((a) => !retires.has(a.cle)).reduce((s, a) => s + centimes(a.ttc), 0)
+  // En base, le TTC de la facture de RIG v2 ; la démonstration additionne les TTC de son tarif d'exemple.
+  const ttcDe = (liste: readonly ArticleFacture[]) => demonstration ? liste.reduce((s, a) => s + centimes(a.ttc), 0) : ttcFactureV2(liste)
+  const total = ttcDe(articles.filter((a) => !retires.has(a.cle)))
   const reste = Math.max(0, total - centimes(encaisse))
   // Une facture d'affaire SANS article n'est ni a emettre (une facture numerotee a 0 EUR)
   // ni a encaisser, et n'est pas « soldee » : l'ecran dit pourquoi il n'y a rien.
@@ -375,7 +404,7 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
 
   // Les chiffres des cartes et du pied, en centimes. Les frais sont ceux des articles RETENUS, comme le total.
   const retenus = articles.filter((a) => !retires.has(a.cle))
-  const totalRetires = articles.filter((a) => retires.has(a.cle)).reduce((s, a) => s + centimes(a.ttc), 0)
+  const totalRetires = ttcDe(articles.filter((a) => retires.has(a.cle)))
   const frais = (champ: 'bodacc' | 'inpi' | 'autre') => retenus.reduce((s, a) => s + centimes(a[champ]), 0)
   const affiches = articles.filter((a) => {
     switch (filtre) {
