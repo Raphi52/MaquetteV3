@@ -437,8 +437,9 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
         // Outils\Impression\PROC_IMP_WIN (« Paramétrage des imprimantes greffe »). Lot 6 du plan « RIG v3 complet » (28/11/2026) :
         // l'ecran montre l'onglet « Lots » de RIG v2 -- les imprimantes LOGIQUES lot 1 (IMPRIMANTE_PS, ImprimanteLot1.cs:97) et lot 2
         // (IMPRIMANTE_EDITION, ImprimanteLot2.cs:262, types de papier dans TAG_POSTSCRIPT), tables de la BASE DU GREFFE, lues par
-        // LecteurImprimantesGreffe.cs et ecrites par EcrivainImprimantesGreffe.cs (Ajouter, Modifier ; Supprimer reste une
-        // demonstration : la V2 exige une imprimante de remplacement, OPE_IMP_LOT1.cs:208-226). Colonnes : les grilles et la saisie de
+        // LecteurImprimantesGreffe.cs et ecrites par EcrivainImprimantesGreffe.cs (Ajouter, Modifier, Supprimer ; la V2 fait choisir une
+        // imprimante de remplacement avant de supprimer, OPE_IMP_LOT1.cs:208-226 : la V3 refuse de supprimer une imprimante encore
+        // appelee par un groupe d'impression ou un lot, plan-96fcff70 lot 1, 01/12/2026). Colonnes : les grilles et la saisie de
         // la V2 (OPE_IMP_LOT1.cs:77-101, OPE_IMP_LOT2.cs:79-96, OPE_SAISIE_IMP_LOT1.Designer.cs:94-120).
         // NON MONTRES (lot 16 du plan precedent, 27/11/2026) : les onglets des imprimantes Windows, de leurs bacs (« Bacs papier »)
         // et de leurs reglages nommes (DEVMOD) -- tables IMPRIMANTE_WINDOWS, IMPRIMANTE_BAC, IMPRIMANTE_DEVMOD et

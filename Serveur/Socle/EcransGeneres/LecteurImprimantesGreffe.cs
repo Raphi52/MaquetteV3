@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// « Imprimantes du greffe » (PROC_IMP_WIN) : les imprimantes LOGIQUES du greffe, celles de l'onglet « Lots » de RIG v2 -- lot 1
 /// (IMPRIMANTE_PS) et lot 2 (IMPRIMANTE_EDITION, ses types de papier dans TAG_POSTSCRIPT), en grille. Mode d'emploi : LecteurEcran.cs.
-/// Ajouter et Modifier : EcrivainImprimantesGreffe.cs. Plan « RIG v3 complet, mesure par le banc du parcours complet », lot 6,
+/// Ajouter, Modifier et Supprimer : EcrivainImprimantesGreffe.cs. Plan « RIG v3 complet, mesure par le banc du parcours complet », lot 6,
 /// 28/11/2026.
 ///
 /// SOURCE (ancien RIG) : Outils\Impression\PROC_IMP_WIN, etape ETP_IMP_LOTS. Lot 1 : OPE_IMP_LOT1.ChargerDonnees (:62-70),

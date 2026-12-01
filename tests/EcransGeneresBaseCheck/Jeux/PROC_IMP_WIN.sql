@@ -15,6 +15,17 @@ IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
 IF OBJECT_ID(N'v2.TAG_POSTSCRIPT') IS NULL
     CREATE TABLE v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG varchar(255) NOT NULL, TAGPS_NOM_IMPRIMANTE varchar(255) NOT NULL,
         TAGPS_CHAINE_POSTSCRIPT varchar(max) NULL, TAGPS_BAC_MANUEL bit NOT NULL DEFAULT 0, PRIMARY KEY (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE));
+-- Les appels d'une imprimante, que Supprimer compte (PROC_IMP_WIN.gestes, blocs 9 et 10) : les tables de PROC_GESTLOT.sql.
+IF OBJECT_ID(N'v2.LOT') IS NULL
+    CREATE TABLE v2.LOT (LOT_NOM varchar(255) NOT NULL PRIMARY KEY, LOT_NUM_ORDRE tinyint NULL, LOT_ACTIF bit NULL,
+        LOT_IMPRESSION_AUTO bit NULL, LOT_HEURE_IMPRESSION_AUTO datetime NULL, LOT_NOM_IMPRIMANTE varchar(255) NULL, LOT_DIRECT bit NULL,
+        LOT_PERIODE_AFFICHAGE tinyint NULL DEFAULT 0, LOT_CODE_PARAMETRE_EDITION varchar(20) NULL, LOT_TAILLE_POSTSCRIPT int NULL,
+        LOT_TRI_AUTO bit NULL, LOT_VISIBLE_EDTDIFF bit NOT NULL DEFAULT 1, LOT_IS_IMPRESSION_SUPPLEMENTAIRE_ACTIVE bit NOT NULL DEFAULT 0,
+        LOT_IMPRIMANTE_SUPPLEMENTAIRE varchar(255) NULL);
+IF OBJECT_ID(N'v2.GROUPE_IMPRESSION') IS NULL
+    CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL,
+        GPIMP_DATE_DEBUT datetime NULL, GPIMP_DATE_FIN datetime NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL, GPIMP_NB_TENTATIVES tinyint NULL,
+        GPIMP_PHASE_TRAITEMENT varchar(10) NOT NULL);
 
 EXEC sp_executesql N'
 -- Lot 1 : redirigee et active (Validee), sans imprimante physique (AFaire, la valeur par defaut de RIG_DEV est « »), inactive (EnCours).
@@ -30,4 +41,11 @@ INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_
     (''Banc lot 6 Greffe'', ''RL'', 0), (''Banc lot 6 Archives'', NULL, 0);
 INSERT INTO v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE, TAGPS_CHAINE_POSTSCRIPT, TAGPS_BAC_MANUEL) VALUES
     (''BAC_NORMAL'', ''Banc lot 6 Greffe'', '''', 0), (''BAC_SECURISE'', ''Banc lot 6 Greffe'', '''', 0),
-    (''BAC_LRAR'', ''Banc lot 6 Greffe'', '''', 0), (''AGRAFE'', ''Banc lot 6 Greffe'', ''%%AGRAFE'', 0);';
+    (''BAC_LRAR'', ''Banc lot 6 Greffe'', '''', 0), (''AGRAFE'', ''Banc lot 6 Greffe'', ''%%AGRAFE'', 0);
+
+-- Deux groupes d''impression qui appellent encore « Banc lot 6 Accueil » : Supprimer la refuse (PROC_IMP_WIN.gestes, bloc 9). Leur
+-- lot est absent de la table LOT, comme BANC9-G09 (PROC_RELANCELOT.sql) : les ecrans des groupes et des editions differees joignent
+-- LOT, aucun ne les montre.
+INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_DATE_FIN, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT) VALUES
+    (''BANC-L6-G01'', ''BANC_LOT6_SANS_LOT'', @aujourdhui, @aujourdhui, ''Banc lot 6 Accueil'', ''E''),
+    (''BANC-L6-G02'', ''BANC_LOT6_SANS_LOT'', @aujourdhui, NULL, ''Banc lot 6 Accueil'', ''I'');', N'@aujourdhui datetime', @aujourdhui;

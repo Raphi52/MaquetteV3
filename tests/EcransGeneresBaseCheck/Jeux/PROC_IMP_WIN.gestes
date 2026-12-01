@@ -82,3 +82,50 @@ Imprimante › Redirigée vers l'imprimante physique = RL
 Lot 2 : types de papier › Types de papier = LRAR, NORMAL, SECURISE
 controle: SELECT COUNT(*) FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE = 'Banc lot 6 Courrier' AND TAGPS_NOM_TAG LIKE 'BAC[_]%' AND TAGPS_BAC_MANUEL = 0 => 3
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Imprimantes du greffe' AND IdObjet = '2:Banc lot 6 Courrier' AND Verbe = 'a cree' => 1
+---
+# 9. Supprimer une imprimante que des groupes d'impression appellent encore : RIG v2 renvoie d'abord ces appels vers une imprimante
+#    de remplacement qu'elle fait choisir (GroupeImpression.RenommerImprimante, OPE_IMP_LOT1.cs:208-223) ; la grille ne la demande
+#    pas, la V3 refuse et dit combien. Les groupes BANC-L6-G01 et G02 (PROC_IMP_WIN.sql). Jumeau accepte : bloc 11, une imprimante
+#    lot 1 que rien n'appelle.
+geste: Supprimer
+ids: 1:Banc lot 6 Accueil
+resultat: refuse
+message: L'imprimante lot 1 'Banc lot 6 Accueil' est encore appelée par 2 groupe(s) d'impression et 0 lot(s) : RIG v2 renvoie ces appels vers une imprimante de remplacement avant de la supprimer, ce que la grille ne demande pas. Rien n'est supprimé.
+---
+# 10. Appelee par un LOT : « Imprimante Amitel » (lot 2, PROC_SIGNJUD.sql) est l'imprimante du lot AMI_BANC9 (PROC_GESTLOT.sql) et
+#     du groupe BANC9-G07 (PROC_RELANCELOT.sql) -- la base des jeux est commune. Jumeau accepte : bloc 12, une imprimante lot 2 que
+#     rien n'appelle.
+geste: Supprimer
+ids: 2:Imprimante Amitel
+resultat: refuse
+message: L'imprimante lot 2 'Imprimante Amitel' est encore appelée par 1 groupe(s) d'impression et 1 lot(s) : RIG v2 renvoie ces appels vers une imprimante de remplacement avant de la supprimer, ce que la grille ne demande pas. Rien n'est supprimé.
+---
+# 11. Lot 1 : l'imprimante, que rien n'appelle, supprimee (OPE_IMP_LOT1.cs:224-226 : imprimante.Delete).
+geste: Supprimer
+ids: 1:Banc lot 6 Copieuse
+resultat: fait
+message: Imprimante lot 1 'Banc lot 6 Copieuse' supprimée du greffe.
+controle: SELECT COUNT(*) FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_VALEUR = 'Banc lot 6 Copieuse' => 0
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Imprimantes du greffe' AND IdObjet = '1:Banc lot 6 Copieuse' AND Famille = 'reglage' AND Verbe = 'a supprime' => 1
+---
+# 12. Lot 2 : TOUTES ses etiquettes TAG_POSTSCRIPT d'abord -- les types de papier BAC_NORMAL et BAC_A3 (bloc 5) et AGRAFE, qui n'est
+#     pas un bac (TagPostscript.GetAllTagPostscriptByImprimante, sans filtre, OPE_IMP_LOT2.cs:195-199) --, puis l'imprimante
+#     (:202-205). La liste relue ne la porte plus.
+geste: Supprimer
+ids: 2:Banc lot 6 Greffe
+resultat: fait
+message: Imprimante lot 2 'Banc lot 6 Greffe' supprimée du greffe, avec ses 3 étiquette(s) PostScript.
+lignes:
+Banc lot 6 Accueil | vers PS · utilisable pour les différés | Lot 1 | Validee | []
+Banc lot 6 Plieuse | vers Plieuse 14 | Lot 1 | Validee | []
+IMP-ARCHIVES | vers IMP-ARCHIVES | Lot 1 | Validee | []
+Banc lot 6 Archives | sans imprimante physique · aucun type de papier | Lot 2 | AFaire | []
+Banc lot 6 Courrier | vers RL · papier LRAR, NORMAL, SECURISE | Lot 2 | Validee | []
+Banc suivi sous-sol | vers IMP-SOUS-SOL · aucun type de papier | Lot 2 | Validee | []
+IMP-ETAGE | vers IMP-ETAGE · aucun type de papier | Lot 2 | Validee | []
+Imprimante Amitel | vers RL · aucun type de papier · réservée à Amitel | Lot 2 | Validee | []
+Imprimante Amitel banc 10 | vers RL · aucun type de papier · réservée à Amitel | Lot 2 | Validee | []
+Imprimante banc 10 | vers RL · aucun type de papier | Lot 2 | Validee | []
+controle: SELECT COUNT(*) FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE = 'Banc lot 6 Greffe' => 0
+controle: SELECT COUNT(*) FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = 'Banc lot 6 Greffe' => 0
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Imprimantes du greffe' AND IdObjet = '2:Banc lot 6 Greffe' AND Famille = 'reglage' AND Verbe = 'a supprime' => 1

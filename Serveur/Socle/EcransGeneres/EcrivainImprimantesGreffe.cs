@@ -5,9 +5,10 @@ using static RigV3.Serveur.Socle.EcransGeneres.LecteurImprimantesGreffe;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Imprimantes du greffe » (PROC_IMP_WIN) : AJOUTER et MODIFIER une imprimante lot 1 ou lot 2 du greffe, dans la grille. Mode
-/// d'emploi : EcrivainEcran.cs ; les lignes : LecteurImprimantesGreffe.cs. Plan « RIG v3 complet, mesure par le banc du parcours
-/// complet », lot 6, 28/11/2026.
+/// « Imprimantes du greffe » (PROC_IMP_WIN) : AJOUTER, MODIFIER et SUPPRIMER une imprimante lot 1 ou lot 2 du greffe, dans la grille.
+/// Mode d'emploi : EcrivainEcran.cs ; les lignes : LecteurImprimantesGreffe.cs. Plan « RIG v3 complet, mesure par le banc du parcours
+/// complet », lot 6, 28/11/2026 ; Supprimer : plan-96fcff70, lot 1, 01/12/2026 (la regle reprise de la branche de secours
+/// autowin/recovery/run-866c7e7a9e1f-1, 74589c59, dans la structure de ce fichier).
 ///
 /// SOURCE (ancien RIG) : Outils\Impression\PROC_IMP_WIN\ETP_IMP_LOTS -- la saisie OPE_SAISIE_IMP_LOT1 et OPE_SAISIE_IMP_LOT2, bouton
 /// « Enregistrer » (_Valider) ; les entites RigMetier\Edition\ImprimanteLot1.cs, ImprimanteLot2.cs et TagPostscript.cs.
@@ -24,22 +25,37 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     lot 1 : physique, differe, active ; lot 2 : physique et types de papier -- des types changes, la V2 supprime tous les tags
 ///     « bac_ » de l'imprimante puis cree un tag « BAC_ » + type par type de la liste separee par des virgules (:194-206) ; un type
 ///     saisi est mis en majuscules, son prefixe « BAC_ » retire, un doublon refuse (« Le type de papier '...' existe déjà. »,
-///     _AjouterTypePapier, :148-155).
+///     _AjouterTypePapier, :148-155) ;
+///   - SUPPRESSION : OPE_IMP_LOT1._Supprimer (OPE_IMP_LOT1.cs:200-231) et OPE_IMP_LOT2._Supprimer (OPE_IMP_LOT2.cs:168-212). La V2 fait
+///     choisir une imprimante de REMPLACEMENT (SaisieBox non vide, autre que la supprimee : LOT1.cs:210-222, LOT2.cs:178-191), y renvoie
+///     les appels a l'ancienne (GroupeImpression.RenommerImprimante, LOT1.cs:223, LOT2.cs:193 ; RigMetier\Edition\GroupeImpression.cs:
+///     398-415 : GROUPE_IMPRESSION.GPIMP_NOM_IMPRIMANTE, UTILISATEUR.UTLST_IMPRIMANTE_DEFAUT_LOT1 et UTLST_IMPRIMANTE_DEFAUT,
+///     LOT.LOT_NOM_IMPRIMANTE), puis : lot 1, l'imprimante (imprimante.Delete, LOT1.cs:224-226) ; lot 2, TOUTES ses etiquettes
+///     TAG_POSTSCRIPT d'abord, types de papier et autres (TagPostscript.GetAllTagPostscriptByImprimante, sans filtre sur le tag,
+///     TagPostscript.cs:47-50 ; tag.Delete, LOT2.cs:195-199), puis l'imprimante (LOT2.cs:201-209).
 /// REFUS AJOUTES PAR LA V3 (nommes) : une imprimante deja portee par la table -- la V2 n'a pas de controle et l'insertion casse sur la
 /// cle (PK_IMPRIMANTE_PS, PK_IMPRIMANTE_EDITION de RIG_DEV) ; une colonne d'un lot sur l'autre (types de papier en lot 1, differe ou
-/// active en lot 2 : la saisie de la V2 n'a pas ces champs).
-/// NON REPRIS (nommes) : la SUPPRESSION -- la V2 demande d'abord une imprimante de remplacement, vers laquelle elle renomme les appels
-/// de GROUPE_IMPRESSION (OPE_IMP_LOT1.cs:208-226, OPE_IMP_LOT2.cs:166-212 : SaisieBox obligatoire) : la grille ne la demande pas,
-/// Supprimer reste une demonstration ; la liste des imprimantes physiques proposees (ImprimanteWindows.GetAllImprimantesWindows, base
-/// commune et serveur Windows) : la V3 prend le nom saisi sans le controler ; la confirmation « Ajouter l'imprimante '...' dans le
-/// greffe ... ? » (une question, pas un controle) ; les autres onglets (base commune, LecteurImprimantesGreffe.cs).
-/// TRACE : famille « reglage », « a cree » / « a modifie ».
+/// active en lot 2 : la saisie de la V2 n'a pas ces champs) ; la SUPPRESSION d'une imprimante encore appelee par un groupe
+/// d'impression (v2.GROUPE_IMPRESSION.GPIMP_NOM_IMPRIMANTE) ou un lot (v2.LOT.LOT_NOM_IMPRIMANTE) -- la grille ne demande pas
+/// d'imprimante de remplacement : le refus dit combien, rien n'est supprime ; une imprimante que rien n'appelle est supprimee comme
+/// la V2 (le renvoi des appels n'y change rien).
+/// NON REPRIS (nommes) : l'imprimante de remplacement de la suppression et le renvoi des appels (ci-dessus) ; les imprimantes par
+/// defaut des agents (UTILISATEUR.UTLST_IMPRIMANTE_DEFAUT*, que RenommerImprimante renvoie aussi) ne sont ni controlees ni renvoyees :
+/// la V3 les tient dans la preference « Imprimante » de soc.Preference (Base\migrations\SOC-013_preferences.sql:12-13), qu'un ecrivain
+/// n'ecrit pas (EcrivainEcran.cs, point 3) ; la liste des imprimantes physiques proposees
+/// (ImprimanteWindows.GetAllImprimantesWindows, base commune et serveur Windows) : la V3 prend le nom saisi sans le controler ; les
+/// confirmations « Ajouter l'imprimante '...' dans le greffe ... ? » et « Supprimer l'imprimante lot N '...' ? » (LOT1.cs:207,
+/// LOT2.cs:175 : des questions, pas des controles ; le geste vaut confirmation) ; les autres onglets (base commune,
+/// LecteurImprimantesGreffe.cs).
+/// TRACE : famille « reglage », « a cree » / « a modifie » / « a supprime ».
 /// </summary>
 internal sealed class EcrivainImprimantesGreffe : IEcrivainEcran
 {
     public string Procedure => "PROC_IMP_WIN";
     public string Ecran => "Imprimantes du greffe";
-    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier];
+    // fix-ok: mesure le 01/12/2026 -- PROC_IMP_WIN.gestes blocs 9-12 rendaient « sans-ecrivain » (« n'écrit pas encore le geste
+    // Supprimer ») : Supprimer manquait a Gestes et aucun SupprimerAsync n'existait.
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer];
 
     /// <summary>Les types de papier d'une imprimante lot 2 ajoutee (OPE_SAISIE_IMP_LOT2.cs:190-192).</summary>
     internal static readonly string[] TypesAjout = ["NORMAL", "SECURISE", "LRAR"];
@@ -47,6 +63,7 @@ internal sealed class EcrivainImprimantesGreffe : IEcrivainEcran
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
     {
         TypeGeste.Ajouter => AjouterAsync(geste, ct),
+        TypeGeste.Supprimer => SupprimerAsync(geste, ct),
         _ => ModifierAsync(geste, ct),
     };
 
@@ -162,6 +179,39 @@ internal sealed class EcrivainImprimantesGreffe : IEcrivainEcran
         }
         return IssueGeste.Ecrit($"Imprimante {avant.Lot.ToLowerInvariant()} '{avant.Nom}' enregistrée dans le greffe.", [avant.Id],
             new TraceGeste("reglage", $"l'imprimante {avant.Lot.ToLowerInvariant()} {avant.Nom}", avant.Id, "a modifie", avant, apres));
+    }
+
+    private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var id = geste.Demande.Ids.FirstOrDefault() ?? "";
+        if (await LireAsync((sql, p) => geste.LireAsync(sql, ct, p), id) is not { } i)
+            return IssueGeste.Refuser($"Imprimante introuvable dans la base du greffe ({id}).");
+        var lot = i.Lot.ToLowerInvariant();
+        // Les appels que la V2 renvoie vers l'imprimante de remplacement (GroupeImpression.cs:403-413) : la grille n'en demande pas.
+        var groupes = await AppelsAsync(geste, "SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NOM_IMPRIMANTE = @nom", i.Nom, ct);
+        var lots = await AppelsAsync(geste, "SELECT COUNT(*) FROM v2.LOT WHERE LOT_NOM_IMPRIMANTE = @nom", i.Nom, ct);
+        if (groupes + lots > 0)
+            return IssueGeste.Refuser($"L'imprimante {lot} '{i.Nom}' est encore appelée par {groupes} groupe(s) d'impression et {lots} lot(s) : " +
+                                      "RIG v2 renvoie ces appels vers une imprimante de remplacement avant de la supprimer, ce que la grille ne demande pas. Rien n'est supprimé.");
+
+        var message = $"Imprimante {lot} '{i.Nom}' supprimée du greffe.";
+        if (i.Lot == Lot1)
+            await geste.EcrireAsync("DELETE FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_VALEUR = @nom", ct, new SqlParameter("@nom", i.Nom));
+        else
+        {
+            // Toutes ses etiquettes, pas seulement les « BAC_ » (OPE_IMP_LOT2.cs:195-199), puis l'imprimante (:201-209).
+            var etiquettes = await geste.EcrireAsync("DELETE FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE = @nom", ct, new SqlParameter("@nom", i.Nom));
+            await geste.EcrireAsync("DELETE FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = @nom", ct, new SqlParameter("@nom", i.Nom));
+            message = $"Imprimante {lot} '{i.Nom}' supprimée du greffe, avec ses {etiquettes} étiquette(s) PostScript.";
+        }
+        return IssueGeste.Ecrit(message, [i.Id], new TraceGeste("reglage", $"l'imprimante {lot} {i.Nom}", i.Id, "a supprime", i, null));
+    }
+
+    /// <summary>Le nombre de lignes qui appellent l'imprimante <paramref name="nom"/> (un « SELECT COUNT(*) ... = @nom »).</summary>
+    private static async Task<int> AppelsAsync(GesteEnCours geste, string sql, string nom, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@nom", nom));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
     }
 
     /// <summary>TagPostscript.CreateTagPostscript(« BAC_ » + type, imprimante, « », faux) puis Save (TagPostscript.cs:36-45, :68-88).</summary>
