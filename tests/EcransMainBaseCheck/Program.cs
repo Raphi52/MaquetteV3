@@ -1789,6 +1789,32 @@ await Sql("""
         (2201405, 2201103, 30.01, '', 'D12E003', 2201302, 'DEP03', 'Depot des comptes annuels', 3, 8.00, 20, NULL, NULL, 1.21, NULL),
         (2201407, 2201103, 99.00, NULL, 'D12E003', 2201301, 'IMM01', 'Autre client', 1, 82.50, 20, NULL, NULL, NULL, NULL);
     """);
+// L12DOS05 (lot 11 du plan « copie de dev enrichie », 01/12/2026) : la synthese que RIG v2 ouvre sur une facture EMISE
+// (Facture.GetSynthesisTab(false), Facture.cs:1091-1236 ; « Total encaissements », OPE_ENCAISS_GLOBAL.RefreshMontantEncaissement).
+// Affaire 2201104, facture F12E105 (D12E005, client 2201304, 13,39) ; une AUTRE facture du meme client sur l'affaire, F12E106 (D12E006,
+// 10,00), au debit ; F12E107 (D12E007, autre client 2201305, 99,00) n'en est pas. Credit : 7,50 du client et 2,50 du client d'attente
+// (2201303, compte 99999999) ; 5,00 de l'autre client et 1,00 du client sur l'affaire 2201105 n'en sont pas. Clients neufs : les soldes
+// des clients des sections ci-dessus ne bougent pas. fix-ok: rouge mesure le 01/12/2026 avant la lecture d'Encaisse et AutresFactures
+// (LectureFactures.cs) : « (0 ; 0) » sur les trois lignes ci-dessous ; l'ecran disait « reste a encaisser 13,39 € » de 26-022834 reglee.
+await Sql("""
+    SET IDENTITY_INSERT rec.Client ON;
+    INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb) VALUES
+        (2201303, 'ATTENTE', '99999999', 'CLIENT ATTENTE', '', 'C', '', 0, 0), (2201304, 'L12SYN', '411L12SYN', 'CLIENT SYNTHESE', '', 'C', '', 0, 0),
+        (2201305, 'L12AUT', '411L12AUT', 'CLIENT AUTRE', '', 'C', '', 0, 0);
+    SET IDENTITY_INSERT rec.Client OFF;
+    INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201104, 'Affaire synthese', '20260101'), (2201105, 'Affaire voisine', '20260101');
+    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ID_AFFRE) VALUES
+        (2201005, NULL, 'D12E005', 'Synthese - EPSILON', 'L12DOS05', 'V', 0, 2201104),
+        (2201006, NULL, 'D12E006', 'Synthese - seconde facture', NULL, 'V', 0, 2201104),
+        (2201007, NULL, 'D12E007', 'Synthese - autre client', NULL, 'V', 0, 2201104);
+    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_DATE_CREATION, FACTU_MONTANT_TTC) VALUES
+        ('F12E105', 'D12E005', 2201304, DATEADD(DAY, -3, CAST(GETDATE() AS date)), 13.39),
+        ('F12E106', 'D12E006', 2201304, DATEADD(DAY, -2, CAST(GETDATE() AS date)), 10.00),
+        ('F12E107', 'D12E007', 2201305, DATEADD(DAY, -2, CAST(GETDATE() AS date)), 99.00);
+    INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT, VENTI_ID_CLIEN, VENTI_DATE_VENTILATION) VALUES
+        (2201503, 2201104, 7.50, 2201304, DATEADD(DAY, -1, CAST(GETDATE() AS date))), (2201504, 2201104, 2.50, 2201303, DATEADD(DAY, -1, CAST(GETDATE() AS date))),
+        (2201505, 2201104, 5.00, 2201305, DATEADD(DAY, -1, CAST(GETDATE() AS date))), (2201506, 2201105, 1.00, 2201304, DATEADD(DAY, -1, CAST(GETDATE() AS date)));
+    """);
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
     await cn.OpenAsync();
@@ -1831,6 +1857,15 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         $"demande tarifee L12DOS03 : le client de son premier article tarife (2201302), tous ses articles non factures de l'affaire ; ni l'autre client ni le facture ({gamma?.Abrege} ; {string.Join(",", gamma?.Articles?.Select(a => a.Id) ?? [])})");
     Exiger((await LectureFactures.LireAsync(cn, "L12DOS04", DateTime.Now, CancellationToken.None)) is { Numero: "D12E004", Abrege: "", Solde: null, Facture: "", Articles: [] },
         "demande sans facture ni tarification (L12DOS04) : la facture vide de RIG v2, sans client ni article");
+    // La synthese de RIG v2. Entrees qui feraient echouer ces lignes si la lecture etait fausse : la ventilation du client d'attente
+    // (2,50, comptee), celles de l'autre client (5,00) et de l'autre affaire (1,00), ecartees ; F12E106 au debit, F12E107 non.
+    var synthese = await LectureFactures.LireAsync(cn, "L12DOS05", DateTime.Now, CancellationToken.None);
+    Exiger(synthese is { Numero: "D12E005", Abrege: "L12SYN", Facture: "F12E105", Encaisse: 10.00m, AutresFactures: 10.00m },
+        $"facture emise F12E105 (L12DOS05) : credit 7,50 du client + 2,50 du client d'attente, l'autre client et l'autre affaire ecartes ; debit des AUTRES factures du client sur l'affaire 10,00 ({synthese?.Encaisse} ; {synthese?.AutresFactures})");
+    Exiger(demandeAlpha is { Encaisse: 7.50m, AutresFactures: 0m }
+           && await LectureFactures.LireAsync(cn, "L12DOS03", DateTime.Now, CancellationToken.None) is { Facture: "", Encaisse: 0m, AutresFactures: 0m }
+           && await LectureFactures.LireAsync(cn, "L12DOS04", DateTime.Now, CancellationToken.None) is { Encaisse: 0m, AutresFactures: 0m },
+        $"synthese : F12E101 credit 7,50 (les 40,00 de l'autre client ecartes), aucune autre facture du client ; une demande tarifee sans ventilation, une facture vide : 0 ({demandeAlpha?.Encaisse} ; {demandeAlpha?.AutresFactures})");
 }
 Exiger((await http.GetFromJsonAsync<EncaissementDeDepart>(RoutesEcransMain.Pour(RoutesEncaissements.Depart, Greffe).Replace("{dossier}", "2026B12001"), json)) is { Montant: 142.50m },
     "route de l'encaissement d'un dossier : la lecture");
@@ -1849,6 +1884,8 @@ Exiger((await EcranFactures.DemandeDeAsync(client, Greffe, "2026B12001")) is { M
        && (await EcranFactures.DemandeDeAsync(client, Greffe, "L12AUCUN")) is { Mode: "serveur", Numero: "", Client: "", Articles: [] }
        && (await EcranFactures.DemandeDeAsync(client, GreffeAbsent, "2026B12001")) is { Mode: "erreur", Numero: "", Client: "", Message: not null, Articles: [] },
     "pont Factures branche : la demande, le client et les articles de la base, solde du positif ; sans demande, une facture vide (jamais la demonstration) ; greffe absent, le motif et rien");
+Exiger((await EcranFactures.DemandeDeAsync(client, Greffe, "L12DOS05")) is { Mode: "serveur", Facture: "F12E105", Encaisse: 10.00m, AutresFactures: 10.00m },
+    "pont Factures branche : la synthese de RIG v2 d'une facture emise (deja encaisse, autres factures du client sur l'affaire) passe a l'ecran");
 Exiger((await EcranFactures.DemandeDeAsync(client, Greffe, null)) is { Mode: "serveur", Numero: "", Articles: [] }
        && (await EcranFactures.DemandeDeAsync(client, null, null)) is { Mode: "sans-greffe", Articles: null or [] }
        && await EcranFactures.DemandeDeAsync(null, null, null) is null

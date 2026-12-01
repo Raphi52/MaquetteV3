@@ -42,7 +42,7 @@
 //
 // LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 4) : les articles prennent les
 // briques de composants/ListeModerne.tsx. Tete (nombre d'articles, total TTC, reste a encaisser), trois cartes :
-// Total TTC (retenus / retires, le clic filtre), Encaisse (anneau sur le total), BODACC · INPI · Autre (le clic
+// Total TTC (retenus / retires, le clic filtre), Encaisse (deja ventile sur l'affaire + saisi, anneau sur le du), BODACC · INPI · Autre (le clic
 // montre les articles qui portent ces frais). Une ligne par article (Article, Quantite, Etat, Montant TTC avec sa
 // mini-barre, Commentaire) ; prix UHT, TVA, BODACC, INPI et Autre sont dans la ligne depliee par le chevron.
 // Un article n'est ni un client, ni une entreprise, ni un dossier : sa cellule est la CelluleIdentite du socle SANS
@@ -251,6 +251,11 @@ interface DemandeFacturee {
   /** Lus dans la base : le numero de sa facture (vide si elle n'est que tarifee) et ses articles. */
   facture?: string
   articles?: readonly ArticleLu[] | null
+  /** Lus dans la base, la synthese de l'affaire de RIG v2 pour le client de la facture (Facture.GetSynthesisTab) : ce qui est DEJA
+   *  encaisse (le credit, ventilations de l'affaire pour ce client ou le client d'attente) et le TTC de ses AUTRES factures sur
+   *  l'affaire (au debit avec celle-ci). Absents : rien (demonstration, panne). */
+  encaisse?: number | null
+  autresFactures?: number | null
 }
 
 export interface ProprietesEcranFactures {
@@ -386,7 +391,16 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   // En base, le TTC de la facture de RIG v2 ; la démonstration additionne les TTC de son tarif d'exemple.
   const ttcDe = (liste: readonly ArticleFacture[]) => demonstration ? liste.reduce((s, a) => s + centimes(a.ttc), 0) : ttcFactureV2(liste)
   const total = ttcDe(articles.filter((a) => !retires.has(a.cle)))
-  const reste = Math.max(0, total - centimes(encaisse))
+  // Ce que RIG v2 montre d'une facture émise (synthèse, OPE_ENCAISSEMENT_SYNTHESE.LoadSynthesis ; « Total encaissements »,
+  // OPE_ENCAISS_GLOBAL.RefreshMontantEncaissement) : l'encaissé est ce qui est DÉJÀ ventilé sur l'affaire plus le nouvel encaissement
+  // tapé, et le reste le solde débit (cette facture + les autres du client sur l'affaire) - crédit. Le champ « Montant encaisse »
+  // reste celui d'un NOUVEL encaissement : seul, il laissait une facture payée « à encaisser ».
+  // fix-ok: mesuré le 01/12/2026 (26-022834, copie de dev, chèque de 13,39 € ventilé) -- l'écran ne lisait aucune ventilation, son
+  // « Encaisse » était le seul champ tapé (0 au départ) : test rouge « reste a encaisser 13,39 € » avant ce correctif.
+  const dejaEncaisse = enBase ? centimes(demande?.encaisse ?? 0) : 0
+  const du = total + (enBase ? centimes(demande?.autresFactures ?? 0) : 0)
+  const encaisseTotal = dejaEncaisse + centimes(encaisse)
+  const reste = Math.max(0, du - encaisseTotal)
   // Une facture d'affaire SANS article n'est ni a emettre (une facture numerotee a 0 EUR)
   // ni a encaisser, et n'est pas « soldee » : l'ecran dit pourquoi il n'y a rien.
   const nature = dossier ? natureDe(dossier) : ''
@@ -545,8 +559,8 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
                 { cle: 'retires', libelle: 'Retires', valeur: totalRetires, teinte: 'gris', texte: montant(totalRetires / 100),
                   actif: filtre === 'retires', choisir: basculerFiltre('retires') },
               ] },
-            { cle: 'encaisse', titre: 'Encaisse', valeur: montant(encaisse), complement: `sur ${montant(total / 100)}`,
-              anneau: { part: Math.min(centimes(encaisse), total), total, teinte: 'vert' } },
+            { cle: 'encaisse', titre: 'Encaisse', valeur: montant(encaisseTotal / 100), complement: `sur ${montant(du / 100)}`,
+              anneau: { part: Math.min(encaisseTotal, du), total: du, teinte: 'vert' } },
             { cle: 'frais', titre: 'BODACC · INPI · Autre', valeur: montant((frais('bodacc') + frais('inpi') + frais('autre')) / 100),
               legende: true,
               ...(filtreFrais ? { choisir: () => setFiltre(null), indication: 'Tous les articles' } : {}),
@@ -682,7 +696,7 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
           <PiedListe aide="Clic sur un article pour le retirer du total ou l'y remettre.">
             <span><b>{affiches.length}</b>{affiches.length > 1 ? ' articles affiches' : ' article affiche'}</span>
             <span>Total TTC <b>{montant(total / 100)}</b></span>
-            <span>Encaisse <b>{montant(encaisse)}</b></span>
+            <span>Encaisse <b>{montant(encaisseTotal / 100)}</b></span>
             <span>Reste <b>{montant(reste / 100)}</b></span>
           </PiedListe>
         )}

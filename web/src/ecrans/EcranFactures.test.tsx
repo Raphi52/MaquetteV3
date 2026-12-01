@@ -192,6 +192,10 @@ function ouvrirPour(dossier: ContexteDossierVue | null) {
 
 
 const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+/** La valeur (et son complement) de la carte chiffree de titre `titre`. */
+const carte = (c: HTMLElement, titre: string) =>
+  [...c.querySelectorAll('.rig-lm-carte')].find((e) => e.querySelector('.rig-lm-carte__titre')?.textContent === titre)
+    ?.querySelector('.rig-lm-carte__valeur')?.textContent
 
 // Rien de la facture de demonstration (client LEROY de Reims, demande D2026-04118,
 // « Changement de gerant ») ne doit etre emprunte par une facture d'affaire.
@@ -425,6 +429,55 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     // Retiré, la lettre (1,05 HT) sort du total comme dans la grille de RIG v2 : 10,11 HT + TVA 2,02 = 12,13 (les lignes : 12,14).
     fireEvent.click(screen.getByText('Lettre').closest('tr')!)
     expect(compte(container)).toBe('5 articles · 1 retire · total TTC 12,13 € · reste a encaisser 12,13 €')
+  })
+
+  // Une facture émise et PAYÉE : RIG v2 l'ouvre sur sa synthèse (PROC_FACTURE.cs:383-386, OPE_ENCAISSEMENT_SYNTHESE.LoadSynthesis :
+  // « Débit : 13,39 € | Crédit : 13,39 € | Solde : 0,00 € ») et l'étape Encaissement dit « Total encaissements 13,39 € »
+  // (OPE_ENCAISS_GLOBAL.RefreshMontantEncaissement) : ce qui est déjà ventilé sur l'affaire pour le client de la facture. fix-ok: mesuré
+  // le 01/12/2026 sur la copie de dev (capture lot7\118), 26-022834 réglée par chèque de 13,39 € le 29/11 : l'écran disait « Encaissé
+  // 0,00 € » et « reste à encaisser 13,39 € » (seul le montant tapé comptait). Entrée qui ferait échouer ce test si le correctif était
+  // faux : encaisse 13,39 lu par le pont, aucune saisie -- un écran qui l'ignore montre encore 13,39 de reste.
+  it('branche : une facture déjà encaissée est soldée, comme la synthèse de RIG v2 (copie de dev, 26-022834)', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-12-01',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC002', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0,
+                                          mode: 'serveur', message: null, facture: '26-022834', encaisse: 13.39, autresFactures: 0,
+                                          articles: [
+        { id: 7401996, code: '26-50', libelle: 'Dépôt des comptes annuels.', quantite: 1, prixUht: 5.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6.06, commentaire: '' },
+        { id: 7401997, code: '26-2', libelle: 'Certificat.', quantite: 1, prixUht: 1.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.24, commentaire: '' },
+        { id: 7401998, code: '26-141', libelle: 'Rédaction des avis d\'insertion', quantite: 1, prixUht: 4.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 4.84, commentaire: '' },
+        { id: 7401999, code: '801', libelle: 'Lettre simple < 20g', quantite: 1, prixUht: 1.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.26, commentaire: 'Lettre' },
+      ] }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste a encaisser 0,00 €'))
+    expect(carte(container, 'Encaisse')).toBe('13,39 € sur 13,39 €')
+    expect(solde(container).textContent).toBe('Facture soldee')
+    // Le champ « Montant encaisse » reste celui d'un NOUVEL encaissement : vide, il n'efface pas ce qui est déjà ventilé.
+    expect(valeur('Montant encaisse')).toBe('')
+  })
+
+  // Le jumeau : un règlement PARTIEL, et une autre facture du même client sur l'affaire (la synthèse de RIG v2 la compte au débit,
+  // Facture.GetSynthesisTab, Facture.cs:1129-1148). Débit 13,39 + 10,00, crédit 7,50 : il reste 15,89 ; un nouvel encaissement tapé
+  // (5,89) s'ajoute à ce qui est déjà encaissé.
+  it('branche : un règlement partiel et une autre facture du client laissent le solde de RIG v2 (débit - crédit)', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-12-01',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC002', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0,
+                                          mode: 'serveur', message: null, facture: '26-022834', encaisse: 7.5, autresFactures: 10,
+                                          articles: [
+        { id: 7401996, code: '26-50', libelle: 'Dépôt des comptes annuels.', quantite: 1, prixUht: 5.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6.06, commentaire: '' },
+        { id: 7401997, code: '26-2', libelle: 'Certificat.', quantite: 1, prixUht: 1.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.24, commentaire: '' },
+        { id: 7401998, code: '26-141', libelle: 'Rédaction des avis d\'insertion', quantite: 1, prixUht: 4.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 4.84, commentaire: '' },
+        { id: 7401999, code: '801', libelle: 'Lettre simple < 20g', quantite: 1, prixUht: 1.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.26, commentaire: 'Lettre' },
+      ] }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste a encaisser 15,89 €'))
+    expect(solde(container).textContent).toBe('Solde restant 15,89 EUR')
+    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '5.89' } })
+    expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste a encaisser 10,00 €')
+    expect(carte(container, 'Encaisse')).toBe('13,39 € sur 23,39 €')
   })
 
   it('branche : la TVA de la facture s\'arrondit au pair sur le total, comme Facture.Sauve (banc du parcours)', async () => {

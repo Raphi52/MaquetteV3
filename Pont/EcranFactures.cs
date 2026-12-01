@@ -5,10 +5,12 @@ namespace RigV3Desktop.Pont;
 /// <summary>La demande RCS d'une affaire, ce qu'une facture en reprend : son numero et l'abrege de son client (colonnes Numero et
 /// Client de JeuDemo.Demandes) ; branche sur la base (lot 12), aussi le nom, l'adresse et le solde DU du client de sa facture (le
 /// solde de RIG v2 change de signe : positif = ce que le client doit, la convention de l'ecran), le numero de sa facture, SES
-/// articles (v2.ARTICLE_UTILISE ; null en demonstration : l'ecran garde son tarif d'exemple), et d'ou vient la demande.</summary>
+/// articles (v2.ARTICLE_UTILISE ; null en demonstration : l'ecran garde son tarif d'exemple), et d'ou vient la demande. Lue dans la
+/// base, la synthese de RIG v2 pour le client de sa facture (DemandeDuDossier) : ce qui est deja encaisse sur l'affaire et le TTC de
+/// ses autres factures sur l'affaire -- l'ecran en tire « Encaisse » et le reste (null hors base).</summary>
 public sealed record DemandeFacturee(string Numero, string Client, string? Nom = null, string? Adresse = null, decimal? Solde = null,
                                      string Mode = LectureEcransMain.Demo, string? Message = null, string Facture = "",
-                                     ArticleDeFacture[]? Articles = null);
+                                     ArticleDeFacture[]? Articles = null, decimal? Encaisse = null, decimal? AutresFactures = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_FACTURE (web/src/ecrans/EcranFactures.tsx).
@@ -85,7 +87,8 @@ public static class EcranFactures
             return JeuDemo.Demandes.FirstOrDefault(d => d.Dossier == dossier) is { } d ? new DemandeFacturee(d.Numero, d.Client) : null;
         if (lu.Valeur is not { } v) return new DemandeFacturee("", "", Mode: lu.Mode, Message: lu.Message, Articles: []);
         return v.Demande is { } x
-            ? new DemandeFacturee(x.Numero, x.Abrege, x.Nom, x.Adresse, x.Solde is { } s ? -s : null, lu.Mode, null, x.Facture, x.Articles ?? [])
+            ? new DemandeFacturee(x.Numero, x.Abrege, x.Nom, x.Adresse, x.Solde is { } s ? -s : null, lu.Mode, null, x.Facture, x.Articles ?? [],
+                                  x.Encaisse, x.AutresFactures)
             : new DemandeFacturee("", "", Mode: lu.Mode, Articles: []);
     }
 }

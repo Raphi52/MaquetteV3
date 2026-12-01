@@ -24,6 +24,14 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// Le bloc client de RIG v2 (OPE_FACTURE_CLIENT : abrégé, nom, adresse, ult_lblSolde) -- l'adresse par défaut du client
 /// (rec.ClientAdresse, CLIENT_ADRESSE de RIG v2, ParDefaut), le solde Client.SoldeClient (Client.cs:1181-1195, la formule de
 /// LectureEncaissements.cs).
+/// La synthèse que RIG v2 ouvre sur une facture émise (PROC_FACTURE.cs:383-386 ; Facture.GetSynthesisTab(false), Facture.cs:1091-1236),
+/// pour le client de la facture : le CRÉDIT, ventilations de l'affaire de ce client ou du client d'attente (compte 99999999,
+/// Client.ClientAttente ; « Total encaissements » d'OPE_ENCAISS_GLOBAL.RefreshMontantEncaissement), et au DÉBIT avec elle le TTC de ses
+/// AUTRES factures sur l'affaire (Affaire.Factures : FACTURE jointe à DEMANDE par l'affaire, Facture.cs:420-431). Les articles tarifés
+/// d'autres demandes, que la synthèse ajoute aussi au débit (Facture.cs:1196-1222), n'y sont pas. Lot 11 du plan « copie de dev
+/// enrichie », 01/12/2026 : l'écran disait « reste à encaisser 13,39 € » d'une facture réglée (26-022834).
+/// fix-ok: mesuré le 01/12/2026 -- cette lecture ne rendait aucune ventilation : banc EcransMainBaseCheck rouge « (0 ; 0) » sur L12DOS05
+/// (crédit 10,00 et débit 10,00 attendus) avant l'ajout d'Encaisse et AutresFactures.
 /// </summary>
 public static class LectureFactures
 {
@@ -37,7 +45,13 @@ public static class LectureFactures
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION >= s.CLISO_DATE_SOLDE AND ff.FACTU_DATE_CREATION < @maintenant), 0)
                           ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS Solde,
-               fa.FACTU_NUMERO_FACTURE, d.DMND_ID_AFFRE
+               fa.FACTU_NUMERO_FACTURE, d.DMND_ID_AFFRE,
+               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v LEFT JOIN rec.Client AS ca ON ca.Id = v.VENTI_ID_CLIEN
+                                                          WHERE v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND (v.VENTI_ID_CLIEN = c.Id OR ca.NumeroCompte = @attente)), 0) END AS Encaisse,
+               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(ISNULL(f2.FACTU_MONTANT_TTC, 0)) FROM v2.FACTURE AS f2
+                                                          JOIN v2.DEMANDE AS d2 ON d2.DMND_NUM_DEMANDE = f2.FACTU_NUM_DEMANDE
+                                                          WHERE d2.DMND_ID_AFFRE = d.DMND_ID_AFFRE AND f2.FACTU_ID_CLIEN = c.Id
+                                                            AND f2.FACTU_NUMERO_FACTURE <> ISNULL(fa.FACTU_NUMERO_FACTURE, '')), 0) END AS AutresFactures
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS ds ON ds.Id = d.DMND_ID_DSRCS
         OUTER APPLY (SELECT TOP (1) f.FACTU_NUMERO_FACTURE, f.FACTU_ID_CLIEN FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
@@ -71,14 +85,15 @@ public static class LectureFactures
         DemandeDuDossier demande;
         int? client, affaire;
         await using (var r = await LectureV2.LireAsync(baseGreffe, Requete, ct, new SqlParameter("@dossier", dossier.Trim()),
-            new SqlParameter("@maintenant", maintenant)))
+            new SqlParameter("@maintenant", maintenant), new SqlParameter("@attente", EcritureClients.CompteClientAttente)))
         {
             if (!await r.ReadAsync(ct)) return null;
             client = r.IsDBNull(1) ? null : r.GetInt32(1);
             affaire = r.IsDBNull(r.GetOrdinal("DMND_ID_AFFRE")) ? null : r.GetInt32(r.GetOrdinal("DMND_ID_AFFRE"));
             demande = new DemandeDuDossier(FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), FormeLigne.Texte(r, "Abrege").Trim(),
                 FormeLigne.Texte(r, "Nom").Trim(), FormeLigne.Texte(r, "Adresse").Trim(), client is null ? null : CriteresConsultation.Decimal(r, "Solde"),
-                FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE").Trim());
+                FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE").Trim(), Encaisse: CriteresConsultation.Decimal(r, "Encaisse") ?? 0m,
+                AutresFactures: CriteresConsultation.Decimal(r, "AutresFactures") ?? 0m);
         }
         // Ni facture ni tarification : la facture vide de RIG v2, sans article.
         if (demande.Facture.Length == 0 && (client is null || affaire is null)) return demande with { Articles = [] };
