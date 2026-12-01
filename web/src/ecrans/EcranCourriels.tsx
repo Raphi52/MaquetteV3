@@ -21,7 +21,7 @@
 // :248-251 : le n° de la demande de la ligne d'edition envoyee, EGAL a la saisie), appliques par le serveur
 // (Serveur/Socle/Courriels/TracesCourriels.ListerAsync, parametre « demande » de RoutesCourriels.Envois).
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, type Teinte } from '../composants/ListeModerne'
@@ -145,16 +145,25 @@ export function EcranCourriels() {
     setDetail(null)
   }
 
+  // Seule la réponse de la DERNIÈRE demande s'applique. Une date tapée chiffre par chiffre lance une recherche par chiffre (an 0002,
+  // 0020, 0202, 2025) : une réponse plus lente, arrivée après une plus récente, remettait son filtre dans les champs et sa liste à
+  // l'écran. fix-ok: cause mesurée le 01/12/2026 sur la copie de dev (le champ « Du » se vidait), reproduite par EcranCourriels.test.tsx.
+  const derniere = useRef(0)
+
   useEffect(() => {
     let vivant = true
-    void appeler<VueEcranCourriels>('EcranCourriels.Ouvrir').then((v) => { if (vivant) recevoir(v) })
+    const numero = ++derniere.current
+    void appeler<VueEcranCourriels>('EcranCourriels.Ouvrir').then((v) => { if (vivant && numero === derniere.current) recevoir(v) })
     return () => { vivant = false }
   }, [])
 
   const chercher = async (f: FiltreCourriels) => {
+    const numero = ++derniere.current
     setOccupe(true)
-    try { recevoir(await appeler<VueEcranCourriels>('EcranCourriels.Chercher', f)) }
-    finally { setOccupe(false) }
+    try {
+      const v = await appeler<VueEcranCourriels>('EcranCourriels.Chercher', f)
+      if (numero === derniere.current) recevoir(v)
+    } finally { if (numero === derniere.current) setOccupe(false) }
   }
   const filtre = (change: Partial<FiltreCourriels> = {}): FiltreCourriels =>
     ({ du: sansVide(du), au: sansVide(au), destinataire: sansVide(destinataire), modele: sansVide(modele), etat: sansVide(etat),

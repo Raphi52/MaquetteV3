@@ -181,4 +181,30 @@ describe('EcranCourriels', () => {
     expect(screen.getByText('Démonstration', { selector: '.rig-etat' }).parentElement!.textContent).toContain('Sans serveur, trois envois d\'exemple')
     expect(screen.getAllByRole('row').slice(1)).toHaveLength(3)
   })
+
+  // Lot 8 du plan « copie de dev enrichie » (01/12/2026) : une date tapée chiffre par chiffre lance une recherche par chiffre (an 0002,
+  // 0020, 0202, 2025). Sur la copie de dev, le champ « Du » se vidait : une réponse plus lente, arrivée après une plus récente, remettait
+  // son filtre dans les champs et sa liste à l'écran. L'entrée qui ferait échouer une correction fausse : la réponse de « 0202-01-01 »,
+  // partie la première, arrivée la dernière.
+  it('une réponse plus ancienne que la dernière recherche ne remplace ni la saisie ni la liste (lot 8)', async () => {
+    let lente: (v: VueEcranCourriels) => void = () => {}
+    installerFauxPont({
+      'EcranCourriels.Ouvrir': () => vue(),
+      'EcranCourriels.Chercher': (f: unknown) => {
+        const filtre = f as VueEcranCourriels['filtre']
+        if (filtre.du === '0202-01-01') return new Promise<VueEcranCourriels>((r) => { lente = r })
+        return vue({ filtre, envois: [envoi({ demande: 'D2625300080' })] })
+      },
+    })
+    render(<EcranCourriels />)
+    await synthese()
+    const du = screen.getByLabelText('Du') as HTMLInputElement
+    fireEvent.change(du, { target: { value: '0202-01-01' } })
+    fireEvent.change(du, { target: { value: '2025-01-01' } })
+    await waitFor(async () => expect(await synthese()).toBe('1 courriel · 0 échec · greffe 3801'))
+    lente(vue({ filtre: { du: '0202-01-01', au: null, destinataire: null, modele: null, etat: null }, envois: [] }))
+    await new Promise((fin) => setTimeout(fin, 30))
+    expect(du.value).toBe('2025-01-01')
+    expect(await synthese()).toBe('1 courriel · 0 échec · greffe 3801')
+  })
 })
