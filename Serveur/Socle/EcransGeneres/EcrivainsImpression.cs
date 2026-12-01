@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// rien faire sinon, :87-89, :112-114 ; messages de FORM_PAPERCUT._Imprimer, :110-117) ; la file est celle de l'agent qui joue le
 /// geste -- la V2 n'en montre pas d'autre (AmiEnvironment.UserName, :75, :78) : celle d'un autre agent est refusee par le message de
 /// RIG v2 sur l'utilisateur ; « Vider » une file deja vide est refuse (la V2 executerait un DELETE sans effet).
-/// La confirmation de « Vider » (:90-96) est celle de l'ecran. Trace : famille « demande » (un travail d'impression).
+/// La question de « Vider » (:90-96) est posee par l'ecran avant le geste (Confirmations, ModifierEnvois.cs). Trace : famille « demande ».
 /// </summary>
 internal sealed class EcrivainFileImpression : IEcrivainEcran
 {
@@ -184,23 +184,40 @@ internal sealed class EcrivainFileImpression : IEcrivainEcran
 }
 
 /// <summary>
-/// « Suivi d'impression » (PROC_SUIVI_IMPRESSION) : le menu de la ligne de RIG v2 (Source\Outils\Exe\Processus\PROC_SUIVI_IMPRESSION\
-/// Resultat\OPE_RESULTAT.cs, cmsImpressions :201-246 ; OPE_RESULTAT.Designer.cs:109, :116, :128) :
-///   - « Relancer » / « Relancer sur l'imprimante PS » (_Relancer, :217-233) : renvoie la description du lot au service
-///     d'impression, sur l'imprimante du travail ou sur « PS » (ClientImpression(imprimante).ImprimeLot(xml) : le lot relu, son
-///     imprimante remplacee, ClientImpression.cs:49-58) ; le service ecrit le NOUVEAU travail (en tete du fichier : AttenteTraitement,
-///     programme, machine emettrice, utilisateur, greffe et titre du lot, nombre de fichiers = ses documents) ; puis, si l'envoi
-///     reussit et que le travail n'avait pas reussi (EstEnEchec : statut autre que ImpressionReussie, TravailImpressionBD.cs:16),
-///     son statut passe « Annule » (:228-231) ;
-///   - « Supprimer » (:205-213) : apres confirmation (celle de l'ecran), detruit la ligne de TRAVAIL_IMPRESSION (travail.Delete(null)
-///     -- sans connexion, ses documents PaperCut ne sont PAS supprimes, TravailImpressionBD.cs:283-286).
+/// « Suivi d'impression » (PROC_SUIVI_IMPRESSION) : le menu de la ligne du suivi des impressions de RIG v2 (Source\RIG\OUTILS\Batch\
+/// PROC_BATCH\SuiviImpressions\OPE_RESULTAT_IMP.cs ; le menu : OPE_RESULTAT_IMP.designer.cs:106-116 ; le programme a part
+/// Source\Outils\Exe\Processus\PROC_SUIVI_IMPRESSION n'en a que trois, Relancer, Relancer sur PS et Supprimer -- la V3 suit le plus
+/// complet, et ses regles quand ils different) :
+///   - « Relancer », « Relancer autre imprimante », « Relancer sur l'imprimante PS » (_Relancer, :392-408) : renvoie la description du
+///     lot au service d'impression, sur l'imprimante du travail, sur celle choisie, ou sur « PS » (ClientImpression(imprimante).ImprimeLot
+///     (xml) : le lot relu, son imprimante remplacee, ClientImpression.cs:49-58) ; le service ecrit le NOUVEAU travail (en tete du
+///     fichier : AttenteTraitement, programme, machine emettrice, utilisateur, greffe et titre du lot, nombre de fichiers = ses documents) ;
+///     puis le travail relance est annule (travail.Annule()) s'il n'avait pas reussi, n'est plus en cours et n'est pas relance sur « PS »
+///     (:402-406, « on ne met pas en annulé si relancer PS ! »). L'imprimante choisie (tsmiRelancer2_Click, :296-334) : la saisie de
+///     l'action « Autre imprimante », parmi la liste de RIG v2 -- « PS », les imprimantes du lot 1 (IMPRIMANTE_PS) dont le nom est
+///     l'emplacement, celles du lot 2 (IMPRIMANTE_EDITION) dont le nom logique est le nom physique (:305-307) ; vide, le message de sa
+///     boite (:313, :316) ; la question « Etes-vous sûr de vouloir imprimer sur l'imprimante ... ? » (:324) est celle de l'ecran ;
+///   - « Annuler » (_MenuAnnuler, :475-490) : apres la question de l'ecran (:479), travail.Annule() sur chaque ligne -- statut « Annule »
+///     et ses documents de la file PaperCut supprimes (TravailImpressionBD.cs:290-300) ;
+///   - « Supprimer » (ActionSupprimer, :350-376) : apres la question de l'ecran (:357), travail.Delete() -- ses documents PaperCut puis
+///     la ligne de TRAVAIL_IMPRESSION (TravailImpressionBD.Delete, :271-274 ; SqlBase.Delete(), une connexion : PaperCut compris) ;
+///   - « Vérifier si traité » (ActionVerifier, :430-458) : les travaux du meme greffe et du meme titre, soumis depuis le travail, reussis
+///     (:442-445) -- RIG v2 les ajoute a sa grille, la V3 les nomme dans son message (la liste en montre deja chaque travail) ; aucun :
+///     le message de RIG v2 (:450). Rien n'est ecrit : la consultation va au journal des gestes (« a ouvert »).
 /// CONTROLES, avant toute ecriture : un geste connu, un travail coche ; chaque travail existe parmi ceux du greffe (un agent du greffe
 /// ne voit que les siens, OPE_RECHERCHE.cs:58-61) ; pour une relance, une description de lot lisible -- la V2 la relit
-/// (DataContractSerializer.ReadObject) et s'arrete sur une description illisible. La V2 n'agit que sur UNE ligne choisie
-/// (_GetTravailImpSelected, :238-245) ; la V3 sur chaque ligne cochee. Trace : famille « demande ».
-/// NON REPRIS (nomme) : l'imprimante « PS » est ecrite telle quelle -- la V2 la resout en nom Windows dans IMPRIMANTE_WINDOWS (table de
+/// (DataContractSerializer.ReadObject) et s'arrete sur une description illisible. Ce que le menu de RIG v2 grise (CmsImpressions_Opening,
+/// :228-237) est refuse : « Annuler » et « Supprimer » un travail en cours ; « Supprimer » plusieurs travaux qui ne sont pas tous annules
+/// ou en echec de recuperation ; « Vérifier si traité » sur plusieurs lignes (son message, :433). « Annuler » un travail deja annule
+/// sans document PaperCut est refuse : Annule() n'y changerait rien. Trace : famille « demande ».
+/// ECARTS (nommes) : RIG v2 relance UNE ligne choisie (_GetTravailImpSelected, :413-420) ; la V3 chaque ligne cochee. Annuler plusieurs
+/// lignes dont une en cours : RIG v2 les annule toutes si l'une n'est pas en cours (:236) ; la V3 refuse la ligne en cours.
+/// NON REPRIS (nomme) : l'imprimante choisie est ecrite telle quelle -- la V2 la resout en nom Windows dans IMPRIMANTE_WINDOWS (table de
 /// COMMUN_RIG non reprise) et refuse une imprimante absente ou hors du service (ClientImpression.cs:20-28) ; le compte rendu du service
-/// (« Erreur : (...) », :225-226) : aucun service n'est appele.
+/// (« Erreur : (...) », :398-399) : aucun service n'est appele. « Fusionner dans un fichier PDF » (:640-675) : du code non termine dans
+/// RIG v2 (« Code non terminé. » sur tout poste autre que celui d'un developpeur), qui fusionne des fichiers du serveur d'impression
+/// (\\srvimpression1\tmp\PS), absents des tables reprises ; le droit d'action qui active le menu (_hasDroitAction, :219) : pas de droit
+/// par procedure dans la V3 (EcrivainEcran.cs).
 /// </summary>
 internal sealed class EcrivainSuiviImpression : IEcrivainEcran
 {
@@ -208,26 +225,68 @@ internal sealed class EcrivainSuiviImpression : IEcrivainEcran
     public string Ecran => "Suivi d'impression";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
-    /// <summary>Les gestes du descripteur (Surveiller.cs), au mot pres (OPE_RESULTAT.Designer.cs:109, :116, :128).</summary>
-    internal const string Relancer = "Relancer", RelancerPs = "Relancer sur l'imprimante PS", Supprimer = "Supprimer";
+    /// <summary>Les gestes du descripteur (Surveiller.cs), au mot pres (OPE_RESULTAT_IMP.designer.cs:124-181).</summary>
+    internal const string Relancer = "Relancer", RelancerAutre = "Relancer autre imprimante", RelancerPs = "Relancer sur l'imprimante PS",
+                          Annuler = "Annuler", Supprimer = "Supprimer", Verifier = "Vérifier si traité";
 
-    /// <summary>L'imprimante forcee de « Relancer sur l'imprimante PS » (tsmiRelancerSurPS_Click, :214-216).</summary>
+    /// <summary>La saisie de l'action qui porte l'imprimante de « Relancer autre imprimante » (Surveiller.cs, Parametres).</summary>
+    internal const string AutreImprimante = "Autre imprimante";
+
+    /// <summary>L'imprimante forcee de « Relancer sur l'imprimante PS » (ActionRelancerPS, :387-389), premiere de la liste (:305).</summary>
     internal const string ImprimantePs = "PS";
 
+    /// <summary>Les messages de RIG v2, au mot pres : la boite du choix d'imprimante (:316), une ligne a choisir (:433), aucun succes (:450).</summary>
+    internal const string ChoisirImprimante = "Choisissez l'imprimante sur laquelle rediriger l'impression",
+                          UneLigne = "Veuillez sélectionner une ligne.",
+                          PasRelancee = "L'impression n'a pas été relancée depuis le dernier crash.";
+
     private const string Travail = """
-        SELECT t.TRVIMPR_ID, t.TRVIMPR_DESCRIPTION_LOT, t.TRVIMPR_NOM_IMPRIMANTE, t.TRVIMPR_STATUS, t.TRVIMPR_TITRE
+        SELECT t.TRVIMPR_ID, t.TRVIMPR_DESCRIPTION_LOT, t.TRVIMPR_NOM_IMPRIMANTE, t.TRVIMPR_STATUS, t.TRVIMPR_TITRE, t.TRVIMPR_DATE_SOUMISSION,
+               (SELECT COUNT(*) FROM commun.PAPERCUT AS p WHERE p.PPC_ID_TRVIMPR = t.TRVIMPR_ID) AS DocumentsPaperCut
         FROM commun.TRAVAIL_IMPRESSION AS t
         WHERE t.TRVIMPR_ID = @id AND t.TRVIMPR_CODE_GREFFE = @g
         """;
 
-    private sealed record Lu(int Id, string? Description, string Imprimante, string Statut, string? Titre);
+    // Les imprimantes des lots 1 et 2 du greffe (ImprimanteLot1.GetAllImprimanteLot1, « SELECT ... FROM IMPRIMANTE_PS » ;
+    // ImprimanteLot2.GetAllImprimanteLot2, « FROM IMPRIMANTE_EDITION » : sans filtre), lot 1 d'abord comme la liste de RIG v2.
+    private const string Imprimantes = """
+        SELECT x.Nom, x.Physique FROM (
+            SELECT 1 AS Lot, p.R_IMPRIMANTE_VALEUR AS Nom, p.R_IMPRIMANTE_EMPLACEMENT_IMP AS Physique FROM v2.IMPRIMANTE_PS AS p
+            UNION ALL
+            SELECT 2, e.IMPED_NOM_LOGIQUE, e.IMPED_NOM_PHYSIQUE FROM v2.IMPRIMANTE_EDITION AS e
+        ) AS x
+        ORDER BY x.Lot, x.Nom
+        """;
+
+    // « Vérifier si traité » : la clause de RIG v2 (:442-445), au greffe et au titre du travail, soumis depuis lui, reussis.
+    private const string Traites = """
+        SELECT t.TRVIMPR_ID FROM commun.TRAVAIL_IMPRESSION AS t
+        WHERE t.TRVIMPR_CODE_GREFFE = @g AND t.TRVIMPR_TITRE = @titre AND t.TRVIMPR_DATE_SOUMISSION >= @soumis
+          AND t.TRVIMPR_STATUS = 'ImpressionReussie'
+        ORDER BY t.TRVIMPR_DATE_SOUMISSION, t.TRVIMPR_ID
+        """;
+
+    private sealed record Lu(int Id, string? Description, string Imprimante, string Statut, string? Titre, DateTime? Soumis, int DocumentsPaperCut)
+    {
+        public string Numero => EcrivainFileImpression.Nombre(Id);
+        public string Objet => $"le travail d'impression {Numero}{(string.IsNullOrWhiteSpace(Titre) ? "" : $" ({Titre.Trim()})")}";
+    }
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nom = geste.Demande.Nom;
-        if (nom != Relancer && nom != RelancerPs && nom != Supprimer) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
+        if (nom is not (Relancer or RelancerAutre or RelancerPs or Annuler or Supprimer or Verifier))
+            return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
-        if (ids.Length == 0) return IssueGeste.Refuser(nom == Supprimer ? "Aucun travail coché : rien n'est détruit." : "Aucun travail coché : rien n'est relancé.");
+        if (ids.Length == 0)
+            return IssueGeste.Refuser(nom switch
+            {
+                Supprimer => "Aucun travail coché : rien n'est détruit.",
+                Annuler => "Aucun travail coché : rien n'est annulé.",
+                Verifier => UneLigne,
+                _ => "Aucun travail coché : rien n'est relancé.",
+            });
+        if (nom == Verifier && ids.Length > 1) return IssueGeste.Refuser(UneLigne);
         var greffe = await EcrivainFileImpression.GreffeAsync(geste, ct);
 
         var travaux = new List<Lu>();
@@ -238,28 +297,40 @@ internal sealed class EcrivainSuiviImpression : IEcrivainEcran
                 await using (var r = await geste.LireAsync(Travail, ct, new SqlParameter("@id", numero), new SqlParameter("@g", greffe)))
                     if (await r.ReadAsync(ct))
                         lu = new Lu(numero, r["TRVIMPR_DESCRIPTION_LOT"] as string, (string)r["TRVIMPR_NOM_IMPRIMANTE"], (string)r["TRVIMPR_STATUS"],
-                                    r["TRVIMPR_TITRE"] as string);
+                                    r["TRVIMPR_TITRE"] as string, r["TRVIMPR_DATE_SOUMISSION"] as DateTime?, Convert.ToInt32(r["DocumentsPaperCut"], CultureInfo.InvariantCulture));
             if (lu is null) return IssueGeste.Refuser($"Travail d'impression introuvable parmi ceux du greffe ({id}).");
-            if (nom != Supprimer && Lot(lu.Description) is null)
-                return IssueGeste.Refuser($"Le travail {id} ne se relance pas : la description de son lot est illisible pour le service d'impression.");
             travaux.Add(lu);
         }
+
+        return nom switch
+        {
+            Annuler => await AnnulerAsync(geste, travaux, ct),
+            Supprimer => await SupprimerAsync(geste, travaux, ct),
+            Verifier => await VerifierAsync(geste, greffe!, travaux[0], ct),
+            _ => await RelancerAsync(geste, nom, travaux, ct),
+        };
+    }
+
+    private static async Task<IssueGeste> RelancerAsync(GesteEnCours geste, string nom, List<Lu> travaux, CancellationToken ct)
+    {
+        string? choisie = null;
+        if (nom == RelancerAutre)
+        {
+            var saisie = geste.Demande.Valeurs.TryGetValue(AutreImprimante, out var v) ? v.Trim() : "";
+            if (saisie.Length == 0) return IssueGeste.Refuser(ChoisirImprimante);
+            choisie = (await ImprimantesProposeesAsync(geste, ct)).FirstOrDefault(i => string.Equals(i, saisie, StringComparison.OrdinalIgnoreCase));
+            if (choisie is null)
+                return IssueGeste.Refuser($"L'imprimante {saisie} n'est pas proposée par RIG v2 pour relancer : « {ImprimantePs} », ou une imprimante du greffe "
+                                          + "(lot 1 ou lot 2) qui porte le nom de son imprimante physique.");
+        }
+        if (travaux.FirstOrDefault(t => Lot(t.Description) is null) is { } illisible)
+            return IssueGeste.Refuser($"Le travail {illisible.Numero} ne se relance pas : la description de son lot est illisible pour le service d'impression.");
 
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         foreach (var t in travaux)
         {
-            var id = EcrivainFileImpression.Nombre(t.Id);
-            var objet = $"le travail d'impression {id}{(string.IsNullOrWhiteSpace(t.Titre) ? "" : $" ({t.Titre.Trim()})")}";
-            if (nom == Supprimer)
-            {
-                await geste.EcrireAsync("DELETE FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID = @id", ct, new SqlParameter("@id", t.Id));
-                traces.Add(new TraceGeste("demande", objet, id, "a supprime",
-                    new Dictionary<string, string> { ["Statut"] = t.Statut, ["Imprimante"] = t.Imprimante }, null));
-                faits.Add($"travail {id} détruit");
-                continue;
-            }
-            var imprimante = nom == RelancerPs ? ImprimantePs : t.Imprimante;
+            var imprimante = nom == RelancerPs ? ImprimantePs : choisie ?? t.Imprimante;
             var lot = Lot(t.Description)!;
             var c = lot.Name.Namespace;
             lot.Element(c + "NomImprimante")?.SetValue(imprimante);
@@ -279,20 +350,105 @@ internal sealed class EcrivainSuiviImpression : IEcrivainEcran
                 ["TRVIMPR_PROGRAMME_EMETTEUR"] = Membre("ProgrammeEmetteur"),
             }, ct);
             traces.Add(new TraceGeste("demande", $"le travail d'impression {EcrivainFileImpression.Nombre(nouveau)}", EcrivainFileImpression.Nombre(nouveau), "a cree", null,
-                new Dictionary<string, string> { ["Relance du travail"] = id, ["Imprimante"] = imprimante, ["Statut"] = "AttenteTraitement" }));
-            var annule = t.Statut != "ImpressionReussie";
-            if (annule)
+                new Dictionary<string, string> { ["Relance du travail"] = t.Numero, ["Imprimante"] = imprimante, ["Statut"] = "AttenteTraitement" }));
+            var fait = $"travail {t.Numero} renvoyé sur l'imprimante {imprimante} : travail {nouveau} en attente";
+            // :402-406 : EstEnEchec (statut autre que ImpressionReussie), plus en cours, et pas une relance sur « PS ».
+            if (t.Statut != "ImpressionReussie" && !LecteurSuiviImpression.EnCours(t.Statut) && imprimante != ImprimantePs)
             {
-                await geste.EcrireAsync("UPDATE commun.TRAVAIL_IMPRESSION SET TRVIMPR_STATUS = 'Annule' WHERE TRVIMPR_ID = @id", ct, new SqlParameter("@id", t.Id));
-                traces.Add(new TraceGeste("demande", objet, id, "a modifie",
-                    new Dictionary<string, string> { ["Statut"] = t.Statut }, new Dictionary<string, string> { ["Statut"] = "Annule" }));
+                var supprimes = await AnnulerUnAsync(geste, t, traces, ct);
+                fait += $", le travail {t.Numero} passe « Annulé »{DocumentsSupprimes(supprimes)}";
             }
-            faits.Add($"travail {id} renvoyé sur l'imprimante {imprimante} : travail {nouveau} en attente{(annule ? $", le travail {id} passe « Annule »" : "")}");
+            faits.Add(fait);
         }
-        var message = string.Join(" ; ", faits) + ".";
-        if (nom != Supprimer) message += " La V3 n'a pas de service d'impression : la demande attend, rien ne sort sur l'imprimante.";
-        return IssueGeste.Ecrit(char.ToUpperInvariant(message[0]) + message[1..], [.. travaux.Select(t => EcrivainFileImpression.Nombre(t.Id))], [.. traces]);
+        return Ecrit(faits, " La V3 n'a pas de service d'impression : la demande attend, rien ne sort sur l'imprimante.", travaux, traces);
     }
+
+    private static async Task<IssueGeste> AnnulerAsync(GesteEnCours geste, List<Lu> travaux, CancellationToken ct)
+    {
+        foreach (var t in travaux)
+        {
+            if (LecteurSuiviImpression.EnCours(t.Statut))
+                return IssueGeste.Refuser($"Le travail {t.Numero} est en cours au service d'impression : il ne s'annule pas.");
+            if (t.Statut == "Annule" && t.DocumentsPaperCut == 0)
+                return IssueGeste.Refuser($"Le travail {t.Numero} est déjà annulé : rien ne change.");
+        }
+        var traces = new List<TraceGeste>();
+        var faits = new List<string>();
+        foreach (var t in travaux)
+            faits.Add($"travail {t.Numero} annulé{DocumentsSupprimes(await AnnulerUnAsync(geste, t, traces, ct))}");
+        return Ecrit(faits, "", travaux, traces);
+    }
+
+    /// <summary>travail.Annule() (TravailImpressionBD.cs:294-300) : statut « Annule », puis ses documents de la file PaperCut supprimes
+    /// (_DeletePaperCut, :290-293). Rend le nombre de documents supprimes.</summary>
+    private static async Task<int> AnnulerUnAsync(GesteEnCours geste, Lu t, List<TraceGeste> traces, CancellationToken ct)
+    {
+        if (t.Statut != "Annule")
+            await geste.EcrireAsync("UPDATE commun.TRAVAIL_IMPRESSION SET TRVIMPR_STATUS = 'Annule' WHERE TRVIMPR_ID = @id", ct, new SqlParameter("@id", t.Id));
+        var supprimes = await geste.EcrireAsync("DELETE FROM commun.PAPERCUT WHERE PPC_ID_TRVIMPR = @id", ct, new SqlParameter("@id", t.Id));
+        traces.Add(new TraceGeste("demande", t.Objet, t.Numero, "a modifie",
+            new Dictionary<string, string> { ["Statut"] = t.Statut, ["Documents PaperCut"] = EcrivainFileImpression.Nombre(t.DocumentsPaperCut) },
+            new Dictionary<string, string> { ["Statut"] = "Annule", ["Documents PaperCut"] = EcrivainFileImpression.Nombre(t.DocumentsPaperCut - supprimes) }));
+        return supprimes;
+    }
+
+    private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, List<Lu> travaux, CancellationToken ct)
+    {
+        foreach (var t in travaux)
+        {
+            if (LecteurSuiviImpression.EnCours(t.Statut))
+                return IssueGeste.Refuser($"Le travail {t.Numero} est en cours au service d'impression : il ne se détruit pas.");
+            if (travaux.Count > 1 && t.Statut is not ("Annule" or "RecuperationEchouee"))
+                return IssueGeste.Refuser("Plusieurs travaux ne se détruisent ensemble qu'annulés ou en échec de récupération : "
+                                          + $"le travail {t.Numero} est {t.Statut}.");
+        }
+        var traces = new List<TraceGeste>();
+        var faits = new List<string>();
+        foreach (var t in travaux)
+        {
+            var supprimes = await geste.EcrireAsync("DELETE FROM commun.PAPERCUT WHERE PPC_ID_TRVIMPR = @id", ct, new SqlParameter("@id", t.Id));
+            await geste.EcrireAsync("DELETE FROM commun.TRAVAIL_IMPRESSION WHERE TRVIMPR_ID = @id", ct, new SqlParameter("@id", t.Id));
+            traces.Add(new TraceGeste("demande", t.Objet, t.Numero, "a supprime",
+                new Dictionary<string, string> { ["Statut"] = t.Statut, ["Imprimante"] = t.Imprimante, ["Documents PaperCut"] = EcrivainFileImpression.Nombre(supprimes) }, null));
+            faits.Add($"travail {t.Numero} détruit{(supprimes == 0 ? "" : $", avec {Documents(supprimes)} de la file PaperCut")}");
+        }
+        return Ecrit(faits, "", travaux, traces);
+    }
+
+    private static async Task<IssueGeste> VerifierAsync(GesteEnCours geste, string greffe, Lu t, CancellationToken ct)
+    {
+        var reussis = new List<string>();
+        await using (var r = await geste.LireAsync(Traites, ct, new SqlParameter("@g", greffe),
+                         new SqlParameter("@titre", (object?)t.Titre ?? DBNull.Value), new SqlParameter("@soumis", (object?)t.Soumis ?? DBNull.Value)))
+            while (await r.ReadAsync(ct))
+                reussis.Add(EcrivainFileImpression.Nombre(r.GetInt32(0)));
+        if (reussis.Count == 0) return IssueGeste.Refuser(PasRelancee);
+        var liste = string.Join(", ", reussis);
+        return IssueGeste.Ecrit($"Le travail {t.Numero} est traité : impression réussie par {(reussis.Count > 1 ? "les travaux" : "le travail")} {liste}.",
+            [t.Numero], new TraceGeste("demande", t.Objet, t.Numero, "a ouvert", null, new Dictionary<string, string> { ["Impressions réussies depuis"] = liste }));
+    }
+
+    /// <summary>La liste de « Relancer autre imprimante » (:305-307) : « PS », puis les imprimantes du lot 1 dont le nom est l'emplacement
+    /// et celles du lot 2 dont le nom logique est le nom physique (comparaison exacte, comme la V2).</summary>
+    private static async Task<List<string>> ImprimantesProposeesAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var liste = new List<string> { ImprimantePs };
+        await using var r = await geste.LireAsync(Imprimantes, ct);
+        while (await r.ReadAsync(ct))
+            if (!r.IsDBNull(1) && r.GetString(0) is var nom && string.Equals(nom, r.GetString(1), StringComparison.Ordinal))
+                liste.Add(nom);
+        return liste;
+    }
+
+    private static IssueGeste Ecrit(List<string> faits, string suite, List<Lu> travaux, List<TraceGeste> traces)
+    {
+        var message = string.Join(" ; ", faits) + "." + suite;
+        return IssueGeste.Ecrit(char.ToUpperInvariant(message[0]) + message[1..], [.. travaux.Select(t => t.Numero)], [.. traces]);
+    }
+
+    private static string Documents(int n) => n > 1 ? $"{n} documents" : $"{n} document";
+
+    private static string DocumentsSupprimes(int n) => n == 0 ? "" : $", {Documents(n)} de la file PaperCut supprimé{(n > 1 ? "s" : "")}";
 
     /// <summary>La description du lot relue comme le client du service la relit (DescriptionLot de son contrat) ; null si illisible.</summary>
     private static XElement? Lot(string? description)

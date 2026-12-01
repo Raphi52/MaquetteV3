@@ -230,6 +230,13 @@ public sealed record DescripteurEcran
     /// (web/src/ecrans/formes/commun.tsx, gesteVaut). Plan « RIG v3 100 % fonctionnel », lot 16, decision du chef.</summary>
     public IReadOnlyDictionary<string, string[]> EtatsGestes { get; init; } = new Dictionary<string, string[]>();
 
+    /// <summary>Une <see cref="FormeEcran.File"/> : par geste de <see cref="Gestes"/>, la question que la fiche RIG v2 pose avant de le
+    /// jouer, au mot pres -- « Annuler » des travaux d'impression (OPE_RESULTAT_IMP.cs:479), « Vider » une file PaperCut
+    /// (OPE_VUE_GLOBALE.cs:90-96). « {Libelle} » y cite une saisie de l'action (<see cref="Parametres"/>), « {lignes} » les noms des
+    /// lignes visees. Le geste ne part qu'apres « Oui » (web/src/ecrans/formes/FormeFile.tsx) ; une saisie citee vide, la question ne
+    /// se pose pas et l'ecrivain refuse. Geste absent : il part aussitot. Lot 6 du plan « Copie de dev de RIG v3 enrichie ».</summary>
+    public IReadOnlyDictionary<string, string> Confirmations { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Les lignes de demonstration (6 a 15 ; un ecran reuni porte celles de ses membres).</summary>
     public required LigneEcran[] Lignes { get; init; }
 

@@ -196,6 +196,9 @@ export interface DescripteurEcranVue {
   /** Une File : par geste, les etats des lignes qu'il vise quand RIG v2 l'offre hors « a faire » et « en cours » (« Désactiver »
    * une demande FNIG envoyee). Geste absent : les lignes a faire et en cours, les autres sont figees. */
   etatsGestes?: Record<string, string[]>
+  /** Une File : par geste, la question que RIG v2 pose avant de le jouer (« Etes-vous sûr de vouloir annuler les travaux sélectionnés ? ») ;
+   * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
+  confirmations?: Record<string, string>
   lignes: LigneEcranVue[]
   /** Un ecran REUNI : les procedures qu'il reunit, une par groupe (titre = groupe). Chaque ligne
    * suit les parties et le bouton de SA procedure ; vide pour l'ecran d'une seule procedure. */

@@ -478,6 +478,18 @@ foreach (var d in descripteurs)
         foreach (var e in etats.Where(e => d.Etats.All(x => x.Code != e)))
             defauts.Add($"etat « {e} » du geste « {g} » absent des etats de l'ecran");
     }
+    // Les questions de RIG v2 avant un geste (lot 6 du plan « Copie de dev de RIG v3 enrichie » : « Annuler » un travail d'impression,
+    // « Vider » une file PaperCut) : une File seule les pose (FormeFile.tsx) ; chacune vise un geste de l'ecran, et ne cite que
+    // « {lignes} » ou une saisie de l'action -- une autre cle ne se remplirait jamais et la question ne se poserait pas.
+    if (d.Confirmations.Count > 0 && d.Forme != FormeEcran.File)
+        defauts.Add($"questions declarees par geste sur une forme {d.Forme} : seule une File les pose");
+    foreach (var (g, question) in d.Confirmations)
+    {
+        if (!d.Gestes.Contains(g)) defauts.Add($"question du geste « {g} », absent des gestes de l'ecran");
+        foreach (var cle in Regex.Matches(question, @"\{([^}]+)\}").Select(m => m.Groups[1].Value))
+            if (cle != "lignes" && d.Parametres.All(c => c.Libelle != cle))
+                defauts.Add($"la question du geste « {g} » cite « {cle} », ni « lignes » ni une saisie de l'action");
+    }
     // Les regles d'affichage d'un champ (lot 14, 4e reprise : un etat de PC dans Tables de reference) : chacune nomme une CASE de sa
     // section, autre que lui (sinon la grille ne lit aucune case : le champ resterait masque, ou jamais bloque). fix-ok: une regle
     // qui nomme autre chose qu'une case de sa section est un champ masque pour toujours -- banc rouge sur une regle « Régime » injectee.

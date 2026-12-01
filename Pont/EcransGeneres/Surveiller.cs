@@ -976,9 +976,14 @@ public sealed class DomaineSurveiller : IDomaineEcrans
         // Branché au lot 6 du plan « Copie de dev de RIG v3 enrichie » (29/11/2026) : TRAVAIL_IMPRESSION est reprise au schéma commun
         // de la base du greffe (lot 3) ; lecteur LecteurSuiviImpression (les 200 travaux les plus récents du greffe : la forme File ne
         // transmet pas les critères) et écrivain EcrivainSuiviImpression (Serveur/Socle/EcransGeneres/LecteursImpression.cs,
-        // EcrivainsImpression.cs) : « Relancer » et « Relancer sur l'imprimante PS » écrivent le travail que le service écrit à la
-        // réception et annulent un travail qui n'avait pas réussi (_Relancer, OPE_RESULTAT.cs:217-233 -- la V3 n'imprime pas) ;
-        // « Supprimer » détruit la ligne (:205-213). Le menu de RIG v2 vaut pour toute ligne, quel que soit son état (EtatsGestes).
+        // EcrivainsImpression.cs). Les GESTES et les ÉTATS suivent le suivi des impressions de RIG (Source\RIG\OUTILS\Batch\PROC_BATCH\
+        // SuiviImpressions, plus complet que ce programme : sept entrées au menu de la ligne, OPE_RESULTAT_IMP.designer.cs:106-116,
+        // repris au lot 6) : les trois relances écrivent le travail que le service écrit à la réception et
+        // annulent un travail en échec qui n'est plus en cours, sauf sur PS (_Relancer, OPE_RESULTAT_IMP.cs:392-408 -- la V3 n'imprime
+        // pas) ; « Annuler » (:475-490) et « Supprimer » (:350-376) après leur question (Confirmations), refusés sur un travail en cours
+        // comme la V2 grise son menu (:228-237) ; « Vérifier si traité » (:430-458) nomme les impressions réussies depuis.
+        // « Fusionner dans un fichier PDF » (:640-675) n'est pas repris : nommé dans la section « Menu de la ligne ». États : les quatre
+        // cases de RIG v2 (OPE_ETATS_IMP.cs:72-75), « En cours » coupé en attente / en impression ; « Annulé » à part.
         // fix-ok: mesuré au contrôle final du lot 9 (27/11/2026) -- ce descripteur portait les libellés de PROC_PAPERCUT
         // (« Imprimer », « Vider la file », critères Imprimante / Titre / Période), absents de ce programme.
         new DescripteurEcran
@@ -990,12 +995,27 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                         "Libellé", "Serveur appelant", "Serveur de traitement", "Inclure file édition",
                         "Afficher : toutes, erreur après le dernier succès, jamais réussies", "Top max. affichage (200 par défaut)"],
             Valider = "Relancer", // OPE_RESULTAT.Designer.cs:109 (tsmiRelancer) -> _Relancer(null), OPE_RESULTAT.cs:202-204.
-            Gestes = ["Relancer", "Relancer sur l'imprimante PS", "Supprimer"], // OPE_RESULTAT.Designer.cs:109, :116, :128.
+            // Le menu de la ligne du suivi des impressions, dans son ordre (OPE_RESULTAT_IMP.designer.cs:106-116), sans « Fusionner ».
+            Gestes = ["Relancer", "Relancer autre imprimante", "Relancer sur l'imprimante PS", "Annuler", "Supprimer", "Vérifier si traité"],
+            // L'imprimante de « Relancer autre imprimante » : la liste de sa boîte (OPE_RESULTAT_IMP.cs:305-319), saisie à côté de la liste.
+            Parametres = ["Autre imprimante"],
+            // Les relances et « Vérifier si traité » valent pour toute ligne ; « Annuler » et « Supprimer » sont grisés sur un travail en
+            // cours (CmsImpressions_Opening, OPE_RESULTAT_IMP.cs:235-236).
             EtatsGestes = new Dictionary<string, string[]>
             {
-                ["Relancer"] = ["AFaire", "EnCours", "Validee", "Rejetee"],
-                ["Relancer sur l'imprimante PS"] = ["AFaire", "EnCours", "Validee", "Rejetee"],
-                ["Supprimer"] = ["AFaire", "EnCours", "Validee", "Rejetee"],
+                ["Relancer"] = ["AFaire", "EnCours", "Validee", "Rejetee", "Annulee"],
+                ["Relancer autre imprimante"] = ["AFaire", "EnCours", "Validee", "Rejetee", "Annulee"],
+                ["Relancer sur l'imprimante PS"] = ["AFaire", "EnCours", "Validee", "Rejetee", "Annulee"],
+                ["Annuler"] = ["Validee", "Rejetee", "Annulee"],
+                ["Supprimer"] = ["Validee", "Rejetee", "Annulee"],
+                ["Vérifier si traité"] = ["AFaire", "EnCours", "Validee", "Rejetee", "Annulee"],
+            },
+            // Les questions de RIG v2, au mot près (OPE_RESULTAT_IMP.cs:324, :479, :357 -- celle d'une sélection).
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Relancer autre imprimante"] = "Etes-vous sûr de vouloir imprimer sur l'imprimante {Autre imprimante} ?",
+                ["Annuler"] = "Etes-vous sûr de vouloir annuler les travaux sélectionnés ?",
+                ["Supprimer"] = "Etes-vous sûr de vouloir detruire la sélection",
             },
             Rang = 5,
             Etats =
@@ -1003,20 +1023,21 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 new EtatEcran("AFaire", "En attente", "a-traiter"),          // AttenteTraitement, Recuperation, RecuperationReussie, AttenteImpression
                 new EtatEcran("EnCours", "En impression", "saisie-manuelle"), // LancementImpression, Impression
                 new EtatEcran("Validee", "Impression réussie", "validee"),    // ImpressionReussie
-                new EtatEcran("Rejetee", "En erreur", "rejetee"),             // Indetermine, Refuse, RecuperationEchouee, ImpressionEchouee, Annule
+                new EtatEcran("Rejetee", "En erreur", "rejetee"),             // Refuse, RecuperationEchouee, ImpressionEchouee (rouges, _IsEnErreur)
+                new EtatEcran("Annulee", "Annulé", "en-attente"),             // Annule : une case à part (OPE_ETATS_IMP.cs:73), pas en rouge
             ],
             Groupes = ["Impressions"],
             Sections =
             [
-                Marche("Critères", "La liste montre les 200 travaux les plus récents du greffe (RIG v2 s'ouvre sur ceux du jour). « En erreur » garde les travaux indéterminés, refusés, en échec ou annulés. Le greffe ne se choisit que chez Amitel.", true,
+                Marche("Critères", "La liste montre les 200 travaux les plus récents du greffe (RIG v2 s'ouvre sur ceux du jour). « En erreur » : les travaux refusés ou en échec ; « Annulé » à part ; un travail indéterminé est en attente, comme dans RIG v2. Le greffe ne se choisit que chez Amitel.", true,
                     "En erreur", "Imprimante", "Utilisateur", "Programme", "Greffe", "Du", "Au", "Libellé", "Serveur appelant", "Serveur de traitement"),
                 Marche("Affichage", "Toutes les impressions, celles qui ont une erreur après le dernier succès, ou celles qui n'ont jamais réussi. « Inclure file édition » compare les lots entiers (recherche plus longue).", false,
                     "Afficher", "Inclure file édition", "Top max. affichage"),
                 Marche("Ce que montre une ligne", "Un travail d'impression par ligne ; un travail en erreur est en rouge. Un double clic montre la description XML du lot.", true,
                     "ID", "Greffe", "Etat", "Date impression", "Libellé", "Erreur", "Imprimante", "Serveur appelant", "Programme appelant",
                     "Utilisateur", "Serveur de traitement", "Durée", "Nb docs", "Nb pages"),
-                Marche("Relance", "Relancer renvoie le lot au service d'impression, sur son imprimante ou sur l'imprimante PS ; un travail en échec relancé passe « Annule ». Supprimer détruit le travail, après confirmation. La V3 n'a pas de service d'impression : la demande relancée attend, rien ne sort sur l'imprimante.", true,
-                    "Relancer", "Relancer sur l'imprimante PS", "Supprimer"),
+                Marche("Menu de la ligne", "Relancer renvoie le lot au service d'impression, sur son imprimante, sur l'imprimante PS, ou sur l'« Autre imprimante » saisie (PS, ou une imprimante du greffe qui porte le nom de son imprimante physique) ; un travail en échec qui n'est plus en cours passe « Annulé », sauf relancé sur PS. Annuler annule les travaux (leurs documents PaperCut sont supprimés), Supprimer les détruit, après confirmation ; ni l'un ni l'autre sur un travail en cours. Vérifier si traité nomme les impressions réussies du même libellé depuis le travail. La V3 n'a pas de service d'impression : la demande relancée attend, rien ne sort sur l'imprimante. Non repris : « Fusionner dans un fichier PDF », inachevé dans RIG v2 (« Code non terminé. » hors du poste d'un développeur) et qui fusionne des fichiers du serveur d'impression, absents des tables reprises.", true,
+                    "Relancer", "Relancer autre imprimante", "Relancer sur l'imprimante PS", "Annuler", "Supprimer", "Vérifier si traité"),
             ],
             Lignes =
             [
@@ -1026,7 +1047,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 Ligne("Travail 10404 · Convocations", "greffe 3801 · ImpressionReussie · Imprimante du 1er étage · programme Convocations · 6 docs · 6 pages · 00:00:18", "Impressions", "Validee"),
                 Ligne("Travail 10405 · Relance LRAR", "greffe 3801 · ImpressionEchouee · Imprimante du 2e étage · erreur : imprimante hors ligne", "Impressions", "Rejetee"),
                 Ligne("Travail 10406 · Composition", "greffe 3801 · AttenteTraitement · Imprimante du rez-de-chaussée · programme Composition", "Impressions", "AFaire"),
-                Ligne("Travail 10407 · Statistiques", "greffe 3801 · Annule · Imprimante du 1er étage · relancé après un échec", "Impressions", "Rejetee"),
+                Ligne("Travail 10407 · Statistiques", "greffe 3801 · Annule · Imprimante du 1er étage · relancé après un échec", "Impressions", "Annulee"),
             ],
         },
 

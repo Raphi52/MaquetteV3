@@ -10,6 +10,10 @@
 // LES SAISIES DU GESTE (lot 8, 26/11/2026) : les Parametres des procedures de la file, quand elles en ont -- le cabinet et la
 // decision d'une injonction (etape obligatoire « Cabinet et decision » de PROC_ISURV) -- se saisissent a cote de la liste, comme
 // l'audience d'une Audience, et partent avec chaque geste en lot (par leur libelle). Une file sans parametre n'en montre aucun.
+// LA CONFIRMATION (lot 6 du plan « Copie de dev de RIG v3 enrichie ») : un geste que RIG v2 fait confirmer porte sa question dans le
+// descripteur (confirmations) -- « Annuler » des travaux d'impression, « Vider » une file PaperCut. Il ne part qu'apres « Oui », a la
+// place des actions ; « Non » n'envoie rien. La question cite une saisie de l'action ({Autre imprimante}) ou les lignes visees
+// ({lignes}) ; une saisie citee vide, la question ne se pose pas : le geste part, l'ecrivain le refuse avec le message de RIG v2.
 
 import { useState } from 'react'
 import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, type CarteChiffree } from '../../composants/ListeModerne'
@@ -32,6 +36,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [annonce, annoncer] = useAnnonce()
   const [saisies, poserSaisies] = useState<Saisies>({})
+  const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
 
   // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
   const comptees = lignes.filter((l) => !enExemple(vue, l))
@@ -75,6 +80,28 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
     (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
     () => { poserCochees(new Set()); relire() })
+  // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
+  const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
+    const modele = procedures.map((p) => p.confirmations?.[geste]).find((q) => q !== undefined)
+    if (modele === undefined) return null
+    let vide = false
+    const texte = modele.replace(/\{([^}]+)\}/g, (_, cle: string) => {
+      const valeur = cle === 'lignes' ? visees.map((l) => l.nom).join(', ') : (saisies[cle] ?? '').trim()
+      if (valeur === '') vide = true
+      return valeur
+    })
+    return vide ? null : texte.trim()
+  }
+  const demander = (geste: string, visees: LigneTenue[]) => {
+    const question = questionDe(geste, visees)
+    if (question === null) jouer(geste, visees)
+    else poserAConfirmer({ geste, visees, question })
+  }
+  const confirmer = () => {
+    if (aConfirmer === null) return
+    poserAConfirmer(null)
+    jouer(aConfirmer.geste, aConfirmer.visees)
+  }
   const basculer = (i: number) => poserCochees((avant) => {
     const apres = new Set(avant)
     if (!apres.delete(i)) apres.add(i)
@@ -102,21 +129,30 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         <NoteRecherche enBase={enBase} />
         <CartesChiffrees cartes={cartes} />
 
-        {/* Les gestes en lot : sur les lignes cochees (une ligne qu'aucun geste ne vise ne se coche pas). */}
-        <div className="rig-lm-outils rig-eg-lot" role="toolbar" aria-label="Actions sur la sélection">
-          <span className="rig-eg-lot__compte"><b>{choisies.length}</b> sélectionnée{choisies.length > 1 ? 's' : ''}</span>
-          {gestes.map((g, k) => {
-            const visees = portee(g)
-            return (
-              <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
-                      disabled={visees.length === 0} onClick={() => jouer(g, visees)}
-                      title={visees.length === 0 ? pourquoiGrise(g) : undefined}>{g}</button>
-            )
-          })}
-          {choisies.length > 0 && (
-            <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
-          )}
-        </div>
+        {/* Les gestes en lot : sur les lignes cochees (une ligne qu'aucun geste ne vise ne se coche pas). La question d'un geste que
+            RIG v2 fait confirmer prend leur place jusqu'a la reponse. */}
+        {aConfirmer !== null ? (
+          <div className="rig-lm-outils rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${aConfirmer.geste} »`}>
+            <span className="rig-eg-lot__compte">{aConfirmer.question}</span>
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={confirmer}>Oui</button>
+            <button type="button" className="rig-lm-outil" onClick={() => poserAConfirmer(null)}>Non</button>
+          </div>
+        ) : (
+          <div className="rig-lm-outils rig-eg-lot" role="toolbar" aria-label="Actions sur la sélection">
+            <span className="rig-eg-lot__compte"><b>{choisies.length}</b> sélectionnée{choisies.length > 1 ? 's' : ''}</span>
+            {gestes.map((g, k) => {
+              const visees = portee(g)
+              return (
+                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
+                        disabled={visees.length === 0} onClick={() => demander(g, visees)}
+                        title={visees.length === 0 ? pourquoiGrise(g) : undefined}>{g}</button>
+              )
+            })}
+            {choisies.length > 0 && (
+              <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
+            )}
+          </div>
+        )}
         <Annonce texte={annonce} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} filtre={etatChoisi !== null || filtre}
@@ -134,7 +170,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                          </div>
                        )
                      }}
-                     actions={(l) => gestesDe(parcoursDe(d, l.groupe)).map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => jouer(g, [l]) }))} />
+                     actions={(l) => gestesDe(parcoursDe(d, l.groupe)).map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))} />
         <PiedListe aide="Cochez des lignes, puis choisissez l’action.">
           <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>
           <span>Cochées <b>{choisies.length}</b></span>

@@ -108,7 +108,8 @@ internal sealed class LecteurFileImpression : ILecteurEcran
 /// <summary>
 /// « Suivi d'impression » (PROC_SUIVI_IMPRESSION) : les travaux du service d'impression. Une FILE : un travail par ligne.
 ///
-/// SOURCE (ancien RIG) : Source\Outils\Exe\Processus\PROC_SUIVI_IMPRESSION (pas de fiche proc_*.md) :
+/// SOURCE (ancien RIG) : Source\Outils\Exe\Processus\PROC_SUIVI_IMPRESSION (pas de fiche proc_*.md), et le suivi des impressions de
+/// RIG (Source\RIG\OUTILS\Batch\PROC_BATCH\SuiviImpressions : memes colonnes, OPE_RESULTAT_IMP.cs:83-200 ; ses etats et ses gestes) :
 ///   - la recherche : OPE_RECHERCHE.cs, Rechercher (:100-164), le greffe impose a un agent qui n'est pas d'Amitel (:58-61), au plus
 ///     200 travaux (_TOP_MAX_DEFAUT, :17) -- lue par LectureCommune.TravauxImpressionAsync, au greffe de la base ;
 ///   - la grille : OPE_RESULTAT.cs, LoadImpressions (:251-284) et ses colonnes (:53-170), triee par date de soumission decroissante
@@ -117,10 +118,12 @@ internal sealed class LecteurFileImpression : ILecteurEcran
 ///     documents et de pages, duree (fin - soumission, :273-278 ; la V2 ecrit « ss s » ou « mm min ss s », sans les heures : la V3
 ///     les ajoute au-dela d'une heure), erreur (TRVIMPR_RAISON_ECHEC). La colonne Greffe n'est visible que chez Amitel (:97) : un
 ///     greffe par base, la V3 ne l'ecrit pas.
-/// ETAT : TRVIMPR_STATUS (EnumStatusTravail, IServiceImpression.cs:120-146), regroupe en quatre comme le descripteur : en attente
-/// (AttenteTraitement, Recuperation, RecuperationReussie, AttenteImpression) = AFaire ; en impression (LancementImpression,
-/// Impression) = EnCours ; ImpressionReussie = Validee ; tout autre (Indetermine, Refuse, RecuperationEchouee, ImpressionEchouee,
-/// Annule) = Rejetee -- la V2 met en rouge un travail qui porte une raison d'echec (_IsEnErreur, :180-182).
+/// ETAT : TRVIMPR_STATUS (EnumStatusTravail, IServiceImpression.cs:120-146), regroupe comme les cases d'etat du suivi de RIG v2
+/// (OPE_ETATS_IMP.cs:72-75 ; leurs statuts, OPE_RECHERCHE_IMP.cs:160-178) : « En cours » (Indetermine et les statuts d'un travail en
+/// cours, TravailImpressionBD.IsEnCours) que la V3 coupe en deux -- en attente (AttenteTraitement, Recuperation, RecuperationReussie,
+/// AttenteImpression, Indetermine) = AFaire, en impression (LancementImpression, Impression) = EnCours ; « Réussi » (ImpressionReussie)
+/// = Validee ; « En erreur » (ImpressionEchouee, RecuperationEchouee, Refuse) = Rejetee, en rouge comme la V2 (_IsEnErreur,
+/// OPE_RESULTAT_IMP.cs:258-262) ; « Annulé » (Annule) = Annulee, son etat a part, ni rouge ni en erreur.
 /// NON REPRIS (nomme) : les criteres -- la forme File n'en transmet aucun (LecteurTraitementsEdition.cs) : la V3 montre les 200
 /// travaux les plus recents du greffe, ou RIG v2 s'ouvre sur ceux du jour (Du = aujourd'hui, OPE_RECHERCHE.cs:93) ; l'« Affichage »
 /// (erreurs apres le dernier succes, jamais reussies) et « Inclure file edition » ; le double clic qui montre la description XML.
@@ -173,11 +176,20 @@ internal sealed class LecteurSuiviImpression : ILecteurEcran
     /// <summary>L'etat du descripteur d'un statut du service d'impression (en tete).</summary>
     internal static string Etat(string statut) => statut switch
     {
-        "AttenteTraitement" or "Recuperation" or "RecuperationReussie" or "AttenteImpression" => "AFaire",
+        "AttenteTraitement" or "Recuperation" or "RecuperationReussie" or "AttenteImpression" or "Indetermine" => "AFaire",
         "LancementImpression" or "Impression" => "EnCours",
         "ImpressionReussie" => "Validee",
+        "Annule" => Annulee,
         _ => "Rejetee",
     };
+
+    /// <summary>L'etat d'un travail annule (Surveiller.cs) : « Annulé », a part (OPE_ETATS_IMP.cs:73).</summary>
+    internal const string Annulee = "Annulee";
+
+    /// <summary>Un travail en cours au service d'impression (TravailImpressionBD.IsEnCours, TravailImpressionBD.cs:18-28) : ni en echec,
+    /// ni annule, ni reussi, ni refuse. Indetermine en est.</summary>
+    internal static bool EnCours(string statut)
+        => statut is not ("ImpressionEchouee" or "RecuperationEchouee" or "Annule" or "ImpressionReussie" or "Refuse");
 
     // La duree de la grille (OPE_RESULTAT.cs:274-277), les heures en plus.
     private static string Duree(TimeSpan d) => d.TotalSeconds < 60 ? $"{(int)d.TotalSeconds} s"

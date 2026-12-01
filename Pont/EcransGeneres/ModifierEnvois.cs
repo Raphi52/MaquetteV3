@@ -659,6 +659,9 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             Criteres = ["Imprimante", "Utilisateur", "Nombre d'impressions", "Nombre de feuilles"],
             Valider = "Imprimer",
             Gestes = ["Imprimer", "Vider"], // les deux colonnes boutons de la vue globale (OPE_VUE_GLOBALE.cs:49-59)
+            // La question de RIG v2 avant « Vider » (_ViderPapercut, OPE_VUE_GLOBALE.cs:90-96), l'imprimante de la ligne ; « Imprimer » n'en
+            // pose pas (_Imprimer, :111-142).
+            Confirmations = new Dictionary<string, string> { ["Vider"] = "Etes-vous sûr de vouloir vider le papercut de l'imprimante : {lignes}" },
             Rang = 2,
             Etats = EtatsEcran.Trois("En attente", "Impression demandée", "Imprimée"),
             Groupes = ["Imprimantes"],
