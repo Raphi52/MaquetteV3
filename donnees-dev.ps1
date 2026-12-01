@@ -1,4 +1,4 @@
-# Branche RIG V3 sur les DONNEES DE DEVELOPPEMENT : une copie ANONYMISEE de RIG_DEV,
+# Branche RIG V3 sur les DONNEES DE DEVELOPPEMENT : une copie de RIG_DEV TELLE QUELLE,
 # au lieu des donnees de demonstration (Metier/JeuDemo.cs).
 #
 #   .\donnees-dev.ps1            prepare les bases (la 1re fois : ~24 min), demarre le
@@ -10,15 +10,15 @@
 #                                -Demo pour la demonstration)
 #
 # Ce qui est prepare (Outils\Repetition\DonneesDev.cs, commande "donnees-dev") :
-#   - RIG_DEV est LU sur SQL-DEV\DEV (SELECT seul) ; la copie s'ecrit deja anonymisee
-#     sur le SQL Server Docker de ce poste (noms, adresses, documents remplaces : SOC-021) ;
+#   - RIG_DEV est LU sur SQL-DEV\DEV (SELECT seul) ; la copie s'ecrit EN CLAIR
+#     sur le SQL Server Docker de ce poste (vrais noms, vrais documents : aucune anonymisation, 01/12/2026) ;
 #   - elle garde 200 lignes par table et leurs parents, ELARGIE aux tables de reference entieres,
 #     aux lignes enfants des liens metier (parties d'une instance, lignes d'une facture...) et
 #     aux cas des gestes du parcours (DonneesDev.cs, Elargissement) ;
 #   - elle est transferee dans une base V3 (comptes, droits, reglages, compteurs) ;
 #   - une base commune porte le greffe 3801 au catalogue ;
-#   - l'agent est un administrateur d'Amitel de la copie (son compte est un pseudonyme :
-#     la session Windows du poste n'y est pas, d'ou RIGV3_COMPTE et un serveur en
+#   - l'agent est un administrateur d'Amitel de la copie (ta session Windows n'en est pas
+#     forcement un dans RIG_DEV, d'ou RIGV3_COMPTE et un serveur en
 #     Development, seul a ecouter ce changement de compte).
 # Les noms des bases et de l'agent : %LOCALAPPDATA%\RigV3\donnees-dev.json.
 #

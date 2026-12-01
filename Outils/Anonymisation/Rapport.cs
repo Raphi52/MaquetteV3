@@ -38,6 +38,8 @@ public sealed class Rapport
     public long? EcrituresSourceAvant { get; set; }
     public long? EcrituresSourceApres { get; set; }
     public long? MaxLignes { get; set; }
+    /// <summary>Copie en clair (OptionsCopie.EnClair) : rien n'a ete anonymise, aucune marque posee.</summary>
+    public bool EnClair { get; set; }
     /// <summary>Copie reduite fermee sur ses cles etrangeres (Fermeture.cs) : ses cles sont posees avec verification.</summary>
     public bool Fermee { get; set; }
     public int ToursFermeture { get; set; }
@@ -80,11 +82,13 @@ public sealed class Rapport
         var sb = new StringBuilder();
         var fr = CultureInfo.GetCultureInfo("fr-FR");
         string N(long n) => n.ToString("N0", fr);
-        sb.AppendLine("# Copie anonymisée d'une base V2 — rapport (SOC-021)").AppendLine();
+        sb.AppendLine(EnClair ? "# Copie EN CLAIR d'une base V2 (données de développement) — rapport" : "# Copie anonymisée d'une base V2 — rapport (SOC-021)").AppendLine();
         sb.AppendLine($"- Source : `{Source}` (lue en lecture seule)");
         sb.AppendLine($"- Copie : `{Copie}`");
         sb.AppendLine($"- Début : {Debut:yyyy-MM-dd HH:mm:ss}, fin : {Fin:yyyy-MM-dd HH:mm:ss} ({(Fin - Debut).TotalSeconds:0} s)");
-        sb.AppendLine($"- Clé des valeurs fictives : {(Reproductible ? "tirée d'une GRAINE (copie reproductible ; refusée pour une source hors de ce poste)" : "aléatoire, effacée de la mémoire en fin de copie : la correspondance est détruite")}");
+        sb.AppendLine(EnClair
+            ? "- **Aucune anonymisation** : valeurs et documents de la source recopiés tels quels, aucune marque d'anonymisation posée (OptionsCopie.EnClair)"
+            : $"- Clé des valeurs fictives : {(Reproductible ? "tirée d'une GRAINE (copie reproductible ; refusée pour une source hors de ce poste)" : "aléatoire, effacée de la mémoire en fin de copie : la correspondance est détruite")}");
         sb.AppendLine($"- Accord : {(Accord is null ? "source sur ce poste, pas d'accord requis" : $"donné pour `{Accord}`")}");
         if (MaxLignes is { } m)
             sb.AppendLine(Fermee

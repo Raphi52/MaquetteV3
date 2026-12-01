@@ -31,7 +31,7 @@ public sealed record OptionsDonneesDev
 /// <see cref="OptionsDonneesDev.Fichier"/>, relu par donnees-dev.ps1 pour lancer le serveur et poser les variables de l'app.</summary>
 /// <param name="Serveur">Le serveur SQL de ce poste (Docker), tel que le catalogue l'ecrit (Data Source).</param>
 /// <param name="Commune">La base commune du serveur V3 (ConnectionStrings:RigV3) : le catalogue y porte le greffe.</param>
-/// <param name="Compte">Le compte de l'agent (pseudonyme de la copie) : RIGV3_COMPTE, ecoute par un serveur en Development seulement.</param>
+/// <param name="Compte">Le compte de l'agent, tel que RIG_DEV l'ecrit : RIGV3_COMPTE, ecoute par un serveur en Development seulement.</param>
 public sealed record DonneesDev(
     string Serveur, string Copie, string BaseV3, string Commune, string Greffe, string NomGreffe,
     string Compte, string NomAgent, string Source, long? MaxLignes, DateTime PrepareesLe, string? Rapport)
@@ -40,21 +40,22 @@ public sealed record DonneesDev(
 }
 
 /// <summary>
-/// LES DONNEES DE DEVELOPPEMENT : l'app branchee sur une copie ANONYMISEE de RIG_DEV au lieu de Metier/JeuDemo.cs.
-///  1. La repetition du transfert, gardee (<see cref="Repetition.RepeterAsync"/>) : copie anonymisee de la source sur ce
-///     poste (SOC-021, la source est LUE), son controle, puis le transfert dans une base V3 neuve (comptes, droits,
+/// LES DONNEES DE DEVELOPPEMENT : l'app branchee sur une copie de RIG_DEV TELLE QUELLE au lieu de Metier/JeuDemo.cs.
+///  1. La repetition du transfert, gardee (<see cref="Repetition.RepeterAsync"/>) : copie EN CLAIR de la source sur ce poste (la
+///     source est LUE ; vrais noms, vrais documents : aucune anonymisation, decision de l'utilisateur du 01/12/2026, conv-2258 --
+///     elle etait anonymisee depuis le 24/11 sans qu'il l'ait demande), puis le transfert dans une base V3 neuve (comptes, droits,
 ///     reglages, compteurs : les reprises de la phase 1) et le controle des deux bases.
 ///  2. La base commune du serveur, a jour des migrations, et le greffe inscrit a son catalogue (SOC-007) : serveur local,
 ///     base V2 = la copie, base V3 = la base transferee.
 ///  3. L'agent : un compte actif de la base V3, administrateur d'Amitel, avec un service et des roles (les quatre controles
-///     de SOC-001), qui gere les droits si possible (ecran « Comptes des agents »). Ses identifiants sont des pseudonymes :
-///     la session Windows du poste n'est pas dans la copie, l'app l'ouvre donc par RIGV3_COMPTE (serveur en Development).
+///     de SOC-001), qui gere les droits si possible (ecran « Comptes des agents »). La session Windows du poste n'est pas
+///     forcement un tel compte de RIG_DEV : l'app l'ouvre donc par RIGV3_COMPTE (serveur en Development).
 ///     Il est aussi inscrit dans la base commune, ou les routes communes (aiguillage, supervision) le jugent.
 ///  4. Le fichier <see cref="OptionsDonneesDev.Fichier"/>. Les bases d'une preparation precedente sont supprimees APRES la
 ///     reussite : un echec laisse l'ancien jeu en service.
 ///  5. Les modeles de courriel du greffe (<see cref="ReprendreCourrielsAsync"/>, plan « RIG v3 complet », lot 20, 28/11/2026) : ni le
 ///     transfert ni ses reprises ne les copient (RepriseCourriels n'etait appelee que par son banc, tests/SocleCourrielsCheck), la
-///     messagerie de la copie n'en avait donc aucun. Ils sont repris de la copie anonymisee, avec leurs listes de diffusion.
+///     messagerie de la copie n'en avait donc aucun. Ils sont repris de la copie, avec leurs listes de diffusion.
 /// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait, sauf les
 /// modeles de courriel d'un jeu prepare avant le lot 20 (sa base V3 n'a aucun modele de la V2) : ils sont repris une fois.
 /// Tout s'ecrit sur le serveur des bancs de ce poste (<see cref="BaseJetable.ExigerServeurLocal"/>), jamais ailleurs.
@@ -88,10 +89,11 @@ public static class PreparationDonneesDev
             Noter($"la base {manque} du jeu precedent n'existe plus : le jeu est refait");
         }
 
-        // 1. La repetition du transfert, gardee : la copie anonymisee et la base V3 servent de donnees.
+        // 1. La repetition du transfert, gardee : la copie EN CLAIR et la base V3 servent de donnees.
         var rep = await Repetition.RepeterAsync(new OptionsRepetition
         {
             Sources = [o.Source],
+            EnClair = true,
             Accord = o.Accord,
             DossierRapport = o.DossierRapport,
             DossierMigrations = o.DossierMigrations,
@@ -126,7 +128,7 @@ public static class PreparationDonneesDev
 
             // 3. L'agent, lu dans la base V3 transferee.
             var (compte, nomAgent, idCompte) = await ChoisirAgentAsync(chaine(b.BaseV3), ct);
-            var nomGreffe = $"{new SqlConnectionStringBuilder(o.Source).InitialCatalog} anonymisée";
+            var nomGreffe = new SqlConnectionStringBuilder(o.Source).InitialCatalog;
             await InscrireDansLaCommuneAsync(chaine(commune), o.Greffe, nomGreffe, b.Copie, b.BaseV3, idCompte, ct);
             Noter($"base commune {commune} : greffe {o.Greffe} « {nomGreffe} » au catalogue (base V3 {b.BaseV3}, base V2 {b.Copie}) ; agent {compte} ({nomAgent})");
 
@@ -290,7 +292,7 @@ public static class PreparationDonneesDev
     /// <summary>
     /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
     /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
-    /// (mesure du 29/11/2026 : 860 tables, 129,7 millions de lignes, 63 Go ; la copie anonymisee lit 26 000 lignes/s, soit 83 min pour
+    /// (mesure du 29/11/2026 : 860 tables, 129,7 millions de lignes, 63 Go ; la copie lit 26 000 lignes/s, soit 83 min pour
     /// les lignes seules, avant le controle et le transfert -- estime a 2 h 20 au moins, docs\reconstruction\recopie.md). Elle s'elargit :
     ///  - les tables de reference en entier (CODE_EVE_PRO avait 200 de ses 645 codes, dont 9 des 35 codes avec depot) ;
     ///  - les liens sans cle etrangere dans RIG_DEV, fermes vers le parent : la demande d'une facture (0 des 200 factures copiees ne

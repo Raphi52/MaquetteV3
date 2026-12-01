@@ -35,6 +35,13 @@ public sealed record OptionsCopie
     public ElargissementCopie? Elargir { get; init; }
     /// <summary>Regles relues (« TABLE.COLONNE » -> traitement), prioritaires sur le catalogue.</summary>
     public IEnumerable<KeyValuePair<string, Traitement>>? Remplacements { get; init; }
+    /// <summary>
+    /// Copie EN CLAIR : les valeurs et les documents de la source recopies TELS QUELS -- aucune regle appliquee, aucune marque
+    /// d'anonymisation posee (la copie ne se dit pas anonymisee : la garde de la repetition la refuse). Reduction, fermeture,
+    /// elargissement et forme de la base restent les memes. Pour les donnees de developpement seules (Outils\Repetition\DonneesDev.cs) :
+    /// l'utilisateur veut RIG_DEV tel quel, sans anonymisation (decision du 01/12/2026, conv-2258).
+    /// </summary>
+    public bool EnClair { get; init; }
     /// <summary>Fichier Markdown du rapport (aucune valeur des bases n'y est ecrite).</summary>
     public string? FichierRapport { get; init; }
     public int TailleLot { get; init; } = 5000;
@@ -120,6 +127,7 @@ public static class CopieAnonymisee
             Debut = DateTime.Now,
             Accord = PorteSource.EstSurCePoste(o.Source) ? null : o.Accord,
             MaxLignes = o.MaxLignes,
+            EnClair = o.EnClair,
         };
         var catalogue = new CatalogueRegles(o.Remplacements);
         using var pseudonymes = o.Graine is null ? Pseudonymes.Aleatoire() : Pseudonymes.DepuisGraine(o.Graine);
@@ -148,7 +156,7 @@ public static class CopieAnonymisee
             await ExecuterAsync(cn, $"IF SCHEMA_ID(N'{s.Replace("'", "''")}') IS NULL EXEC(N'CREATE SCHEMA {Ddl.Q(s).Replace("'", "''")}');", ct);
 
         var copiees = tables.ToDictionary(t => t.Id);
-        var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t, catalogue, rapport));
+        var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t, catalogue, rapport, o.EnClair));
         var fermeture = o.MaxLignes is not null && o.FermerSurLesCles
             ? new FermetureSurLesCles(schema, enCopie.ToDictionary(e => e.Key, e => e.Value.Colonnes),
                                       Liens(o.Elargir?.LiensNonDeclares, "non declare"), Liens(o.Elargir?.Enfants, "enfant"))
@@ -270,10 +278,13 @@ public static class CopieAnonymisee
         rapport.EcrituresSourceApres = await src.EcrituresServeurAsync(ct);
         rapport.RequetesSource = src.Requetes;
         rapport.Fin = DateTime.Now;
-        foreach (var t in tables)
-            foreach (var c in t.Colonnes)
-                if (catalogue.Suspicion(t.Nom, c.Nom, c.Type, c.Longueur) is { } raison) rapport.ARelire.Add(($"{t.Libelle}.{c.Nom}", raison));
-        await MarquerAsync(cn, rapport, ct);
+        if (!o.EnClair)
+        {
+            foreach (var t in tables)
+                foreach (var c in t.Colonnes)
+                    if (catalogue.Suspicion(t.Nom, c.Nom, c.Type, c.Longueur) is { } raison) rapport.ARelire.Add(($"{t.Libelle}.{c.Nom}", raison));
+            await MarquerAsync(cn, rapport, ct);
+        }
         if (o.FichierRapport is not null)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.FichierRapport))!);
@@ -375,12 +386,13 @@ public static class CopieAnonymisee
         public long Lignes { get; set; }
         public long SigneesTouchees { get; set; }
 
-        public static TableEnCopie Preparer(TableSql t, CatalogueRegles catalogue, Rapport rapport)
+        /// <param name="enClair">Copie en clair (<see cref="OptionsCopie.EnClair"/>) : aucune colonne traitee, tout est recopie.</param>
+        public static TableEnCopie Preparer(TableSql t, CatalogueRegles catalogue, Rapport rapport, bool enClair)
         {
             var colonnes = t.Colonnes.Where(c => !c.Calculee).ToList();
             var regles = colonnes.Select(c => catalogue.Pour(t.Nom, c.Nom, c.Type, c.Longueur)).ToArray();
             var traitees = new ColonneTraitee?[colonnes.Count];
-            for (var i = 0; i < colonnes.Count; i++)
+            for (var i = 0; i < colonnes.Count && !enClair; i++)
                 if (regles[i].Anonymise)
                 {
                     traitees[i] = new ColonneTraitee(t.Libelle, colonnes[i].Nom, colonnes[i].Type, colonnes[i].Longueur, regles[i]);

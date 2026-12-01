@@ -8,7 +8,7 @@
 # constate le 2026-09-10.
 #
 # Ce script fait les quatre gestes dans le bon ordre :
-#   1. prepare les DONNEES DE DEVELOPPEMENT (copie anonymisee de RIG_DEV, serveur
+#   1. prepare les DONNEES DE DEVELOPPEMENT (copie de RIG_DEV telle quelle, serveur
 #      V3 local : donnees-dev.ps1) -- le mode par defaut depuis le 2026-11-24 ;
 #      .\lancer.ps1 -Demo : la demonstration. EN PREMIER : si elles manquent
 #      (Docker arrete), rien n'est ferme et l'instance ouverte reste a l'ecran ;

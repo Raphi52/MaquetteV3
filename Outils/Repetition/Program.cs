@@ -24,7 +24,7 @@ using RigV3.Repetition;
 //       supprime une base gardee par --garder, sur le serveur des bancs de ce poste seulement.
 //   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire]
 //                    [--fichier <json>] [--rapport <dossier>]
-//       les donnees de developpement de l'app (DonneesDev.cs) : copie anonymisee de RIG_DEV (par defaut), transferee dans une
+//       les donnees de developpement de l'app (DonneesDev.cs) : copie EN CLAIR de RIG_DEV (par defaut), transferee dans une
 //       base V3, base commune avec le greffe au catalogue, agent choisi ; ecrit %LOCALAPPDATA%\RigV3\donnees-dev.json, que
 //       donnees-dev.ps1 relit pour lancer le serveur. Deja pretes : rien n'est refait (--refaire pour les refaire).
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;

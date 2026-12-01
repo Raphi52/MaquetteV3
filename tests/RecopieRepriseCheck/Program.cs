@@ -609,9 +609,14 @@ Exiger(j29.Vert && !j31.Vert && j31.Rouges.Any(r => r.Contains("derniere repetit
     $"ROUGE : « {j31.Rouges.FirstOrDefault(r => r.StartsWith("jour J"))} »");
 // Une base ENTIERE en tables mais reduite en lignes (--max-lignes) : le controle de la copie se juge sur la reduction, et le feu
 // la refuse (sa duree n'est pas celle de la base).
+// Les noms de CLIENT de sa copie anonymisee, absents de la source : la contre-epreuve de la copie EN CLAIR plus bas (meme mesure, 0 attendu).
+long nomsAnonymises = -1;
+async Task<long> NomsAbsentsDeLaSource(string copie) => await Nombre(copie, "SELECT COUNT(*) FROM dbo.CLIENT c WHERE c.CLIEN_NOM IS NOT NULL " +
+                                                                           $"AND NOT EXISTS (SELECT 1 FROM [{v2.Nom}].dbo.CLIENT s WHERE s.CLIEN_NOM = c.CLIEN_NOM)");
 var repReduite = await Repetition.RepeterAsync(new OptionsRepetition
 {
     Sources = [v2.Connexion], DossierRapport = dossierRep, DossierMigrations = migrations, MaxLignes = 100, Echantillon = 200, TailleLot = 5000, Graine = "banc-rec008",
+    AvantTransfert = async (copie, _) => { nomsAnonymises = await NomsAbsentsDeLaSource(copie); return "banc : noms de la copie anonymisee mesures"; },
 });
 var br = repReduite.Bases.Single();
 var feuReduit = Feu.Juger(quarante with { Bases = [.. quarante.Bases.Select(b => b with { MaxLignes = 100 })] }, [], new OptionsFeu());
@@ -625,6 +630,31 @@ Exiger(br.MaxLignes == 100 && br.CopieAnonymisee && br.ControleCopie!.StartsWith
 Exiger(br.Etat == "fini" && br.ControleCopie?.Contains("par la fermeture sur les cles") == true,
     $"REC-008 (lot 18) : base entiere en copie reduite FERMEE sur ses cles : la repetition va au bout (etat {br.Etat}" +
     $"{(br.Motif is null ? "" : ", « " + br.Motif[..Math.Min(140, br.Motif.Length)] + " »")})");
+// Les donnees de developpement (DonneesDev.cs) : copie EN CLAIR (OptionsRepetition.EnClair, decision de l'utilisateur du 01/12/2026,
+// conv-2258) -- les noms de la source passent tels quels (CLIENT.CLIEN_NOM, que la regle NOM brouille sinon : la copie anonymisee
+// reduite ci-dessus en a nomsAnonymises absents de la source), aucune marque d'anonymisation, ni controle de fuite ni garde, et la
+// repetition va au bout (transfert, controle des bases). La copie se mesure avant le transfert (AvantTransfert) : la repetition la
+// supprime ensuite elle-meme.
+long nomsCopies = -1, nomsInconnus = -1, marques = -1;
+var repClair = await Repetition.RepeterAsync(new OptionsRepetition
+{
+    Sources = [v2.Connexion], EnClair = true, DossierRapport = dossierRep, DossierMigrations = migrations, MaxLignes = 100, TailleLot = 5000,
+    AvantTransfert = async (copie, _) =>
+    {
+        nomsCopies = await Nombre(copie, "SELECT COUNT(*) FROM dbo.CLIENT WHERE CLIEN_NOM IS NOT NULL");
+        nomsInconnus = await NomsAbsentsDeLaSource(copie);
+        marques = await Nombre(copie, "SELECT COUNT(*) FROM sys.schemas WHERE name = N'anonymisation'");   // CopieAnonymisee.SchemaMarque
+        return "banc : noms et marque de la copie en clair mesures";
+    },
+});
+var bc = repClair.Bases.Single();
+var rapportClair = Directory.GetFiles(dossierRep, "*-copie.md").SingleOrDefault();
+Exiger(bc.Etat == "fini" && !bc.CopieAnonymisee && bc.ControleCopie?.StartsWith("sans objet : copie EN CLAIR") == true && nomsCopies > 0 && nomsInconnus == 0
+       && nomsAnonymises > 0 && marques == 0 && rapportClair is not null && (await File.ReadAllTextAsync(rapportClair)).Contains("Aucune anonymisation")
+       && repClair.Journal.Any(l => l.Contains("la copie s'ecrit EN CLAIR")),
+    $"Donnees de dev (01/12/2026) : copie EN CLAIR -- {nomsCopies} noms de CLIENT copies, {nomsInconnus} absent(s) de la source (0 attendu ; " +
+    $"{nomsAnonymises} dans la copie anonymisee, contre-epreuve), " +
+    $"{marques} marque d'anonymisation, controle « {bc.ControleCopie} », etat {bc.Etat}{(bc.Motif is null ? "" : " (" + bc.Motif + ")")}");
 Reste("REC-008 sur les 40 bases des greffes : leur lecture demande l'accord pour chaque base (regle d'acces SQL des agents) et se fait chez Amitel, l'anonymisation sur le " +
       "serveur du greffe ; RigV3.Repetition repeter --sources <liste> --accord <BASE> le fait ; ce banc le prouve sur une base du poste");
 try { Directory.Delete(dossierRep, recursive: true); } catch (IOException) { }

@@ -1,6 +1,6 @@
 ﻿# Lance RIG V3 en mode developpement, avec reprise a chaud.
 #
-#   .\dev.ps1          sur les DONNEES DE DEVELOPPEMENT (copie anonymisee de RIG_DEV,
+#   .\dev.ps1          sur les DONNEES DE DEVELOPPEMENT (copie de RIG_DEV telle quelle,
 #                      serveur V3 local : donnees-dev.ps1), le mode par defaut depuis le
 #                      2026-11-24 -- NeoRIG est le vrai projet, plus une maquette
 #   .\dev.ps1 -Demo    sur les donnees de demonstration (Metier/JeuDemo.cs), sans serveur

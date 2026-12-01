@@ -16,6 +16,14 @@ Story du carnet `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\carnet\so
 Pour la suite : REC-008 (répétitions du transfert) part d'une copie faite par cet outil. Elle se reconnaît à
 `anonymisation.Copie` et à la propriété de base `RIGV3_ANONYMISATION` (décision notée au plan).
 
+**Les données de développement ne sont PAS anonymisées** (décision de l'utilisateur du 2026-12-01, conv-2258 : « je ne
+veux pas d'anonymisation, j'ai jamais demandé ça »). `donnees-dev.ps1` copie RIG_DEV **telle quelle** par le même outil,
+option `OptionsCopie.EnClair` (`OptionsRepetition.EnClair`, posée par `Outils\Repetition\DonneesDev.cs` seul) : aucune règle,
+aucune marque, ni contrôle de fuite ni garde ; réduction, fermeture et élargissement inchangés. Du 24/11 au 01/12 elle était
+anonymisée sans que personne ne l'ait demandé. Les mesures et lots de ce document qui parlent de « la copie de dev »
+anonymisée datent de cette période. Banc : `tests\RecopieRepriseCheck` (copie en clair : noms de CLIENT identiques à la
+source, contre-épreuve sur la copie anonymisée).
+
 ## Mode d'emploi
 
 ```

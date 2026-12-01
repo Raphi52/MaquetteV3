@@ -32,6 +32,10 @@ public sealed record OptionsRepetition
     public bool Garder { get; init; }
     /// <summary>Valeurs fictives reproductibles : source sur ce poste seulement (refusee sinon par l'anonymisation).</summary>
     public string? Graine { get; init; }
+    /// <summary>Les donnees de developpement (DonneesDev.cs) : chaque SOURCE est copiee EN CLAIR (OptionsCopie.EnClair), sans
+    /// controle de fuite ni garde de la marque -- l'utilisateur veut RIG_DEV tel quel (01/12/2026, conv-2258). Une repetition du
+    /// transfert sur la base d'un greffe ne le pose jamais : sa copie reste anonymisee, controlee et gardee (REC-008).</summary>
+    public bool EnClair { get; init; }
     public TextWriter? Sortie { get; init; }
     /// <summary>Joue sur la copie anonymisee (sa chaine), apres sa garde et AVANT le transfert ; rend ce qui est ecrit au
     /// journal. La repetition du retour (<see cref="RepetitionRetour"/>) y pose Base\v2\recopie-v2.sql : le suivi des
@@ -123,7 +127,10 @@ public static class Repetition
                 if (!estCopie)
                 {
                     copie = new SqlConnectionStringBuilder(serveurLocal) { InitialCatalog = $"rigv3_rep_{propre}_{etiquette}" }.ConnectionString;
-                    Noter($"{nomBase} : source {src.DataSource} lue en lecture seule (SELECT seul) par l'anonymisation ; la copie s'ecrit DEJA anonymisee " +
+                    Noter(o.EnClair
+                        ? $"{nomBase} : source {src.DataSource} lue en lecture seule (SELECT seul) ; la copie s'ecrit EN CLAIR, sans anonymisation (donnees de developpement), " +
+                          $"dans {new SqlConnectionStringBuilder(copie).InitialCatalog} ({new SqlConnectionStringBuilder(copie).DataSource})"
+                        : $"{nomBase} : source {src.DataSource} lue en lecture seule (SELECT seul) par l'anonymisation ; la copie s'ecrit DEJA anonymisee " +
                           $"dans {new SqlConnectionStringBuilder(copie).InitialCatalog} ({new SqlConnectionStringBuilder(copie).DataSource}) — aucune copie en clair n'est ecrite ni deplacee");
                     var chrono = Stopwatch.StartNew();
                     var anon = await CopieAnonymisee.CopierAsync(new OptionsCopie
@@ -135,10 +142,11 @@ public static class Repetition
                         TablesEntieres = o.TablesEntieres,
                         Elargir = o.Elargir,
                         Graine = o.Graine,
-                        FichierRapport = Path.Combine(o.DossierRapport, $"{propre}-anonymisation.md"),
+                        EnClair = o.EnClair,
+                        FichierRapport = Path.Combine(o.DossierRapport, $"{propre}-{(o.EnClair ? "copie" : "anonymisation")}.md"),
                     }, ct);
                     dAnon = chrono.ElapsedMilliseconds;
-                    Noter($"{nomBase} : copie anonymisee en {dAnon / 1000.0:0.0} s — {anon.Volumes.Count} tables, {anon.Colonnes.Count} colonnes traitees, " +
+                    Noter($"{nomBase} : copie {(o.EnClair ? "EN CLAIR" : "anonymisee")} en {dAnon / 1000.0:0.0} s — {anon.Volumes.Count} tables, {anon.Colonnes.Count} colonnes traitees, " +
                           $"{anon.Anomalies.Count} anomalie(s)" + (anon.Fermee
                               ? $" ; copie reduite FERMEE sur ses cles : {anon.LiensFermes} cles suivies, {anon.AjoutsFermeture.Sum(a => a.Lignes)} lignes parentes " +
                                 $"ajoutees dans {anon.AjoutsFermeture.Count} tables en {anon.ToursFermeture} tours ({anon.DureeFermetureMs / 1000.0:0.0} s), " +
@@ -151,38 +159,50 @@ public static class Repetition
                         bases.Add(Fin("anonymisation", "anomalies de la copie : " + string.Join(" ; ", anon.Anomalies.Take(5))));
                         continue;
                     }
-                    chrono.Restart();
-                    var r = await ControleCopie.ControlerAsync(chaine, copie, o.Accord, o.Echantillon, ct);
-                    dControle = chrono.ElapsedMilliseconds;
-                    var (vert, reduite) = JugerControle(r, o.MaxLignes, anon.AjoutsParTable());
-                    controle = $"{(vert ? "vert" : "ROUGE")} : {r.ColonnesControlees} colonnes personnelles, {r.EchantillonValeurs} valeurs et {r.EchantillonMots} mots " +
-                               $"tires de la source, retrouves dans la copie : {(r.Fuites.Count == 0 ? "aucun" : string.Join(", ", r.Fuites.Take(10)))} ; " +
-                               $"{r.LibellesTires} libelles qui citent un nom tires ; {r.Recopies.Count} colonnes gardees mesurees contre les noms de leur ligne, " +
-                               $"qui les recopient : {(r.Recopies.Any(x => x.Fuite) ? string.Join(", ", r.Recopies.Where(x => x.Fuite).Select(x => $"{x.Colonne} ({x.Part:P0})")) : "aucune")} ; " +
-                               $"libelles gardes qui citent un nom : {(r.LibellesGardes.Any(x => x.Fuite) ? string.Join(", ", r.LibellesGardes.Where(x => x.Fuite).Select(x => x.Colonne)) : "aucun")} ; " +
-                               $"{r.TablesComparees} tables, " + (reduite ??
-                               $"volumes differents : {(r.VolumesDifferents.Count == 0 ? "aucun" : string.Join(", ", r.VolumesDifferents))} ; " +
-                               $"cles et numeros gardes changes : {(r.NumerosChanges.Count == 0 ? "aucun" : string.Join(", ", r.NumerosChanges))}");
-                    Noter($"{nomBase} : controle de la copie en {dControle / 1000.0:0.0} s — {controle}");
-                    if (!vert)
+                    if (o.EnClair) controle = "sans objet : copie EN CLAIR (donnees de developpement), rien n'y est anonymise";
+                    else
                     {
-                        bases.Add(Fin("controle de la copie", controle));
-                        continue;
+                        chrono.Restart();
+                        var r = await ControleCopie.ControlerAsync(chaine, copie, o.Accord, o.Echantillon, ct);
+                        dControle = chrono.ElapsedMilliseconds;
+                        var (vert, reduite) = JugerControle(r, o.MaxLignes, anon.AjoutsParTable());
+                        controle = $"{(vert ? "vert" : "ROUGE")} : {r.ColonnesControlees} colonnes personnelles, {r.EchantillonValeurs} valeurs et {r.EchantillonMots} mots " +
+                                   $"tires de la source, retrouves dans la copie : {(r.Fuites.Count == 0 ? "aucun" : string.Join(", ", r.Fuites.Take(10)))} ; " +
+                                   $"{r.LibellesTires} libelles qui citent un nom tires ; {r.Recopies.Count} colonnes gardees mesurees contre les noms de leur ligne, " +
+                                   $"qui les recopient : {(r.Recopies.Any(x => x.Fuite) ? string.Join(", ", r.Recopies.Where(x => x.Fuite).Select(x => $"{x.Colonne} ({x.Part:P0})")) : "aucune")} ; " +
+                                   $"libelles gardes qui citent un nom : {(r.LibellesGardes.Any(x => x.Fuite) ? string.Join(", ", r.LibellesGardes.Where(x => x.Fuite).Select(x => x.Colonne)) : "aucun")} ; " +
+                                   $"{r.TablesComparees} tables, " + (reduite ??
+                                   $"volumes differents : {(r.VolumesDifferents.Count == 0 ? "aucun" : string.Join(", ", r.VolumesDifferents))} ; " +
+                                   $"cles et numeros gardes changes : {(r.NumerosChanges.Count == 0 ? "aucun" : string.Join(", ", r.NumerosChanges))}");
+                        Noter($"{nomBase} : controle de la copie en {dControle / 1000.0:0.0} s — {controle}");
+                        if (!vert)
+                        {
+                            bases.Add(Fin("controle de la copie", controle));
+                            continue;
+                        }
                     }
                 }
                 else copie = chaine;
 
-                // 2. La garde : une copie en clair ne sert jamais de jeu de repetition (C17, CA05).
+                // 2. La garde : une copie en clair ne sert jamais de jeu de repetition (C17, CA05). Seule exception : la source que les
+                // donnees de developpement viennent de copier en clair a la demande (OptionsRepetition.EnClair) ; une copie DONNEE
+                // (OptionsRepetition.Copies) passe toujours par la garde.
                 BaseJetable.ExigerServeurLocal(copie);
-                marquee = await EstAnonymiseeAsync(copie, ct);
-                if (!marquee)
+                if (o.EnClair && !estCopie)
+                    Noter($"{nomBase} : copie EN CLAIR {new SqlConnectionStringBuilder(copie).InitialCatalog} : ni controle de fuite ni garde de la marque, " +
+                          "elle sert de donnees de developpement");
+                else
                 {
-                    Noter($"{nomBase} : REFUS — {new SqlConnectionStringBuilder(copie).InitialCatalog} n'a pas la marque d'anonymisation (anonymisation.Copie) : " +
-                          "une copie en clair ne sert jamais de jeu de repetition ; elle n'est pas lue");
-                    bases.Add(Fin("copie non anonymisee", "la copie n'a pas la marque d'anonymisation (Outils\\Anonymisation) : refusee avant toute lecture"));
-                    continue;
+                    marquee = await EstAnonymiseeAsync(copie, ct);
+                    if (!marquee)
+                    {
+                        Noter($"{nomBase} : REFUS — {new SqlConnectionStringBuilder(copie).InitialCatalog} n'a pas la marque d'anonymisation (anonymisation.Copie) : " +
+                              "une copie en clair ne sert jamais de jeu de repetition ; elle n'est pas lue");
+                        bases.Add(Fin("copie non anonymisee", "la copie n'a pas la marque d'anonymisation (Outils\\Anonymisation) : refusee avant toute lecture"));
+                        continue;
+                    }
+                    Noter($"{nomBase} : copie {new SqlConnectionStringBuilder(copie).InitialCatalog} marquee anonymisee : elle sert de jeu de repetition");
                 }
-                Noter($"{nomBase} : copie {new SqlConnectionStringBuilder(copie).InitialCatalog} marquee anonymisee : elle sert de jeu de repetition");
                 if (o.AvantTransfert is { } avant) Noter($"{nomBase} : {await avant(copie, ct)}");
 
                 // 3. Le transfert, dans une base V3 neuve.
