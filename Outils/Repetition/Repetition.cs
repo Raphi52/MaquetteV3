@@ -157,6 +157,9 @@ public static class Repetition
                     var (vert, reduite) = JugerControle(r, o.MaxLignes, anon.AjoutsParTable());
                     controle = $"{(vert ? "vert" : "ROUGE")} : {r.ColonnesControlees} colonnes personnelles, {r.EchantillonValeurs} valeurs et {r.EchantillonMots} mots " +
                                $"tires de la source, retrouves dans la copie : {(r.Fuites.Count == 0 ? "aucun" : string.Join(", ", r.Fuites.Take(10)))} ; " +
+                               $"{r.LibellesTires} libelles qui citent un nom tires ; {r.Recopies.Count} colonnes gardees mesurees contre les noms de leur ligne, " +
+                               $"qui les recopient : {(r.Recopies.Any(x => x.Fuite) ? string.Join(", ", r.Recopies.Where(x => x.Fuite).Select(x => $"{x.Colonne} ({x.Part:P0})")) : "aucune")} ; " +
+                               $"libelles gardes qui citent un nom : {(r.LibellesGardes.Any(x => x.Fuite) ? string.Join(", ", r.LibellesGardes.Where(x => x.Fuite).Select(x => x.Colonne)) : "aucun")} ; " +
                                $"{r.TablesComparees} tables, " + (reduite ??
                                $"volumes differents : {(r.VolumesDifferents.Count == 0 ? "aucun" : string.Join(", ", r.VolumesDifferents))} ; " +
                                $"cles et numeros gardes changes : {(r.NumerosChanges.Count == 0 ? "aucun" : string.Join(", ", r.NumerosChanges))}");
@@ -228,7 +231,10 @@ public static class Repetition
     /// Le verdict du controle de la copie. Copie COMPLETE : celui de l'outil (ResultatControle.Vert). Copie REDUITE
     /// (--max-lignes) : volumes et lignes gardees y different par construction (docs\reconstruction\socle-anonymisation.md,
     /// « Volumes et lignes gardees different par construction ») ; on exige alors qu'aucune valeur reelle ne soit retrouvee,
-    /// que les colonnes a vider le soient, que la marque soit la, qu'aucune colonne gardee ne porte de prenoms, et que chaque
+    /// que les colonnes a vider le soient, que la marque soit la, qu'aucune colonne gardee ne porte de prenoms, ne recopie un nom ni
+    /// ne cite un mandataire (ResultatControle.SansNomEnClair, lot 10 du 2026-12-01), et que chaque
+    /// fix-ok: lu le 2026-12-01 -- ce verdict recopiait a la main une partie de ResultatControle.Vert : une mesure ajoutee au controle
+    /// (recopie de JUG_ABREGE, libelles a mandataires) n'aurait pas compte pour la copie de dev, qui est REDUITE.
     /// volume soit celui de la reduction : min(source, N), plus les lignes que la fermeture sur les cles et l'elargissement (cas,
     /// lignes enfants) ont ajoutees a cette table (<paramref name="ajoutsFermeture"/> : Rapport.AjoutsParTable de la copie) ; les
     /// numeros gardes ne sont pas juges. Limite
@@ -242,7 +248,7 @@ public static class Repetition
         var horsReduction = r.VolumesDifferents.Where(v => Regex.Match(v, @"^(.+) \((\d+) dans la source, (\d+) dans la copie\)$") is not { Success: true } m
                                                            || long.Parse(m.Groups[3].Value) != Math.Min(long.Parse(m.Groups[2].Value), max) + Ajouts(m.Groups[1].Value)).ToList();
         var completees = r.VolumesDifferents.Except(horsReduction).Count(v => Ajouts(v[..v.LastIndexOf(" (", StringComparison.Ordinal)]) > 0);
-        var vert = r.Fuites.Count == 0 && r.NonVidees.Count == 0 && r.Marquee && !r.Gardees.Any(g => g.Prenoms) && !r.GardeesNonJugees && horsReduction.Count == 0;
+        var vert = r.SansNomEnClair && horsReduction.Count == 0;
         return (vert, $"copie REDUITE a {max} lignes par table : {r.VolumesDifferents.Count - horsReduction.Count} volumes reduits comme demande" +
                       (ajoutsFermeture is null ? "" : $" (dont {completees} completes par la fermeture sur les cles et l'elargissement : {ajoutsFermeture.Values.Sum()} lignes ajoutees)") +
                       (horsReduction.Count > 0 ? $", HORS REDUCTION : {string.Join(", ", horsReduction)}" : "") +

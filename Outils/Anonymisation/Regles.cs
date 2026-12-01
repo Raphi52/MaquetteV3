@@ -24,6 +24,9 @@ public enum Traitement
     /// <summary>Colonne binaire qui porte un document : document FICTIF du meme format, a la meme taille (Documents.cs).
     /// La source n'en rend que la signature (format et taille).</summary>
     Document,
+    /// <summary>Libelle du parametrage : seuls les noms qu'il cite apres un titre (« cloture Me DUPONT », « SCP Jean MARTIN »)
+    /// sont remplaces, comme <see cref="Mots"/> ; le reste du libelle est garde (<see cref="CatalogueRegles.NomsCites"/>).</summary>
+    Libelle,
 }
 
 /// <summary>
@@ -84,7 +87,7 @@ public sealed partial class CatalogueRegles
             if (ligne.Length == 0) continue;
             var egal = ligne.IndexOf('=');
             if (egal <= 0 || !Enum.TryParse<Traitement>(ligne[(egal + 1)..].Trim(), ignoreCase: true, out var t))
-                throw new ArgumentException($"{fichier} : ligne illisible « {ligne} » (attendu TABLE.COLONNE=Garder|Mots|Courriel|Fichier|Telephone|DateNaissance|Vider|Xml|Document).");
+                throw new ArgumentException($"{fichier} : ligne illisible « {ligne} » (attendu TABLE.COLONNE=Garder|Mots|Courriel|Fichier|Telephone|DateNaissance|Vider|Xml|Document|Libelle).");
             yield return new(ligne[..egal].Trim(), t);
         }
     }
@@ -100,11 +103,13 @@ public sealed partial class CatalogueRegles
         var regle = _remplacements.GetValueOrDefault((table, colonne))
                     ?? _parLesCles.GetValueOrDefault((table, colonne))
                     ?? _explicites.GetValueOrDefault((table, colonne))
+                    ?? _libelles.GetValueOrDefault((table, colonne))
                     ?? ParLeNom(colonne, typeSql, longueur);
         return Compatible(regle, typeSql);
     }
 
     private readonly Dictionary<(string Table, string Colonne), Regle> _parLesCles = new(new ComparateurCle());
+    private readonly Dictionary<(string Table, string Colonne), Regle> _libelles = new(new ComparateurCle());
 
     /// <summary>
     /// LES DEUX COTES D'UNE CLE ETRANGERE PRENNENT LA MEME REGLE (SOC-021 CA02). Les valeurs fictives
@@ -122,8 +127,18 @@ public sealed partial class CatalogueRegles
         // UN BINAIRE DE CLE N'EST PAS UN DOCUMENT : il identifie une ligne (cle primaire, index unique, cle etrangere). Remplace
         // par un document fictif, qui ne depend que du format et de la taille, deux lignes y deviendraient egales.
         var cles = schema.Index.Where(i => i.Primaire || i.Unique).SelectMany(i => i.Colonnes.Where(c => !c.Inclus).Select(c => (i.Table, c.Colonne)))
-            .Concat(schema.Cles.SelectMany(k => k.Colonnes.Select(c => (k.Table, c.Colonne)).Concat(k.Colonnes.Select(c => (Table: k.Reference, Colonne: c.Referencee)))));
-        foreach (var (id, nom) in cles.Distinct())
+            .Concat(schema.Cles.SelectMany(k => k.Colonnes.Select(c => (k.Table, c.Colonne)).Concat(k.Colonnes.Select(c => (Table: k.Reference, Colonne: c.Referencee)))))
+            .ToHashSet();
+        // LES LIBELLES DU PARAMETRAGE (lot 10, 2026-12-01) : dans une table de reference (colonnes R_, copiee en entier dans la copie de
+        // dev), une colonne de texte que les regles GARDENT -- hors cle, le code que les ecrans lisent (R_TYPECLASSE_VALEUR) -- est un
+        // libelle : les noms qu'il cite apres un titre sont remplaces (Traitement.Libelle), le reste du libelle reste lisible. Une colonne
+        // deja traitee par son nom (R_ABREGEPIEC_NOM_PIECE) le reste, entiere.
+        foreach (var t in schema.Tables.Where(CopieAnonymisee.EstReference))
+            foreach (var c in t.Colonnes.Where(c => !c.Calculee && EstTexte(c.Type) && !cles.Contains((t.Id, c.Nom))))
+                if (!_remplacements.ContainsKey((t.Nom, c.Nom)) && !_explicites.ContainsKey((t.Nom, c.Nom)) && !ParLeNom(c.Nom, c.Type, c.Longueur).Anonymise)
+                    _libelles[(t.Nom, c.Nom)] = new Regle(Traitement.Libelle,
+                        "libelle du parametrage (table de reference) : les noms qu'il cite apres un titre (Me, Maître, SCP, MJ…) remplaces, le reste et le code gardes");
+        foreach (var (id, nom) in cles)
             if (tables.TryGetValue(id, out var t) && t.Colonnes.FirstOrDefault(c => c.Nom == nom) is { } c && EstBinaire(c.Type)
                 && !_remplacements.ContainsKey((t.Nom, nom)) && !_explicites.ContainsKey((t.Nom, nom)))
                 _parLesCles[(t.Nom, nom)] = new Regle(Traitement.Garder, "binaire technique : colonne de cle (primaire, unique ou etrangere), elle identifie une ligne -- ce n'est pas un document");
@@ -233,7 +248,7 @@ public sealed partial class CatalogueRegles
         // Un binaire GARDE est toujours a relire : la regle le croit technique (cle, empreinte), le controle le verifie.
         if (EstBinaire(typeSql))
             return Pour(table, colonne, typeSql, longueur) is { Anonymise: false } garde ? $"binaire GARDÉ : {garde.Origine}" : null;
-        if (_parLesCles.ContainsKey((table, colonne))) return null;
+        if (_parLesCles.ContainsKey((table, colonne)) || _libelles.ContainsKey((table, colonne))) return null;
         var nom = Lire(colonne);
         if (_explicites.TryGetValue((table, colonne), out var r))
             return r.Traitement == Traitement.Garder && nom.Marqueur is { } m ? $"segment « {m} », gardee par le catalogue : {r.Origine}" : null;
@@ -246,6 +261,55 @@ public sealed partial class CatalogueRegles
 
     /// <summary>Le segment personnel du nom d'une colonne (« PRENOMS », « ETAT_CIVIL »), ou null.</summary>
     public static string? Marqueur(string colonne) => Lire(colonne).Marqueur;
+
+    /// <summary>Le nom de la colonne designe le NOM d'une personne (JUG_NOM, PRT_DESIGNATION, UTLST_LOGIN, ENCMT_DESIGNATION_PAYEUR) --
+    /// pas une adresse, une date, un texte libre : ce qu'une colonne « abrege » ou « client » recopie (ControleCopie.MesurerNomsGardesAsync).</summary>
+    public static bool NommeUnePersonne(string colonne) => Lire(colonne).Marqueur is { } m && NomsDePersonne.Contains(m);
+
+    /// <summary>Le nom de la colonne designe une COORDONNEE ou une IDENTITE de personne (prenom, adresse, courriel, telephone,
+    /// naissance, compte) : une table qui en traite une decrit des personnes (JUGE, EXPERT, CREANCIER) ; une table de categories,
+    /// de communes ou de modeles, qui n'a qu'un « NOM », non.</summary>
+    public static bool DecritUnePersonne(string colonne) => Lire(colonne).Marqueur is { } m && CoordonneesDePersonne.Contains(m);
+
+    /// <summary>Le nom de la colonne a un segment technique (CODE, TYPE, ECRAN…) : un code ou un libelle d'ecran que les ecrans
+    /// lisent, garde tel quel (CA03).</summary>
+    public static bool EstUnCode(string colonne) => Segments(colonne).Any(Techniques.Contains);
+
+    private static readonly HashSet<string> NomsDePersonne = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "NOM", "NOMS", "PRENOM", "PRENOMS", "PATRONYME", "SURNOM", "PSEUDONYME", "PSEUDO", "DESIGNATION", "DENOMINATION",
+        "ENSEIGNE", "LOGIN", "PAYEUR", "DESTINATAIRE", "EXPEDITEUR", "SIGNATAIRE", "CONJOINT", "INITIALES", "ETAT_CIVIL",
+    };
+
+    private static readonly HashSet<string> CoordonneesDePersonne = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PRENOM", "PRENOMS", "PATRONYME", "ETAT_CIVIL", "CONJOINT", "ADRESSE", "VOIE", "RUE", "MAIL", "EMAIL", "COURRIEL", "MEL",
+        "MAILS", "TEL", "TELEPHONE", "PORTABLE", "FAX", "MOBILE", "GSM", "TELECOPIE", "NAISSANCE", "NAISS", "NAIS", "LOGIN",
+        "IBAN", "BIC", "RIB",
+    };
+
+    /// <summary>
+    /// LES NOMS QU'UN LIBELLE CITE APRES UN TITRE (traitement <see cref="Traitement.Libelle"/>). Mesure RIG_DEV du 2026-12-01 : des
+    /// libelles de tables de reference nomment des mandataires -- TYPE_CLASSEMENT (16 libelles « cloture Me … », « contestation
+    /// SCP … »), CODE_MENTION (« jugement remplacant Me … par Me … »), CODE_EVE_PRO.R_CODEEVEPRO_MASQUE_NARRATIF (« Me Prenom
+    /// NOM ») ; les autres titres de ces tables ne citent personne (« Maitre [Libre] », « Scp d'avocats », « gerant SELARL »).
+    /// Un nom = un ou plusieurs mots a MAJUSCULE initiale (« Bruno SAPIN », « GUYON-DAVAL ») juste apres le titre ; un mot en
+    /// minuscule, un crochet ou une ponctuation l'arrete.
+    /// fix-ok: sonde RIG_DEV du 2026-12-01 -- les libelles des tables de reference (copiees en entier dans la copie de dev) etaient
+    /// GARDES (« nom sans segment personnel », ou segment technique ECRAN/EDIT) : 16 libelles de TYPE_CLASSEMENT citaient un
+    /// mandataire en clair ; et JUGE.JUG_ABREGE, sans segment personnel, recopiait JUG_NOM sur 816 juges sur 1 014.
+    /// </summary>
+    public static IEnumerable<(int Debut, int Longueur)> NomsCites(string libelle)
+        => NomApresTitre().Matches(libelle).Select(m => (m.Groups["nom"].Index, m.Groups["nom"].Length));
+
+    /// <summary>Les titres qui precedent un nom de personne dans un libelle, tels qu'ecrits (sensibles a la casse).</summary>
+    public static readonly string[] TitresDeNom = ["Me", "ME", "Maître", "Maitre", "MAÎTRE", "MAITRE", "SCP", "MJ", "SELARL", "SELAS", "SELAFA"];
+
+    /// <summary>Les majuscules qui ouvrent un nom (A-Z et les majuscules accentuees du francais).</summary>
+    public const string MajusculesDeNom = "ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸ";
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:Me|ME|Ma[iî]tre|MA[IÎ]TRE|SCP|MJ|SELARL|SELAS|SELAFA)[ \t]+(?<nom>\p{Lu}[\p{L}\p{N}'’]*(?:(?:-|[ \t]+)\p{Lu}[\p{L}\p{N}'’]*)*)")]
+    private static partial Regex NomApresTitre();
 
     private static Regle Compatible(Regle r, string typeSql)
     {
@@ -485,6 +549,28 @@ public sealed partial class CatalogueRegles
         // et TAG_POSTSCRIPT.TAGPS_NOM_IMPRIMANTE (compose NOM_IMPRIMANTE) : meme regle, le meme faux nom des trois cotes.
         // Mesure RIG_DEV (2026-11-21) : 4 imprimantes sur 26 portent le nom d'un agent.
         Ajouter("IMPRIMANTE_EDITION", Traitement.Mots, "nom de l'imprimante (comme NOM_IMPRIMANTE)", "IMPED_NOM_LOGIQUE");
+
+        // LES COLONNES QUI RECOPIENT UN NOM (lot 10, 2026-12-01). Sans segment personnel, elles etaient gardees : la copie de dev montrait
+        // le nom en clair (JUG_ABREGE, vu au lot 7). Mesure ControleCopie.MesurerNomsGardesAsync sur RIG_DEV entier : part des lignes
+        // remplies qui recopient le nom traite de leur ligne (egal, ou son debut). Meme regle que ce nom : une valeur egale prend le
+        // MEME faux nom des deux cotes (le juge s'appelle pareil dans JUG_NOM et JUG_ABREGE, comme CLIEN_ABREGE et UTLST_ABREGE).
+        // fix-ok: sonde RIG_DEV du 2026-12-01 -- ces colonnes n'avaient aucun segment personnel ; JUG_ABREGE = JUG_NOM sur 816 juges sur 1 014.
+        Ajouter("JUGE", Traitement.Mots, "abrege du juge : recopie JUG_NOM (RIG_DEV : 85 % des lignes, 823 noms)", "JUG_ABREGE");
+        Ajouter("PARQUETIER", Traitement.Mots, "abrege du parquetier : recopie PRQTR_NOM (RIG_DEV : 91 %)", "PRQTR_ABREGE");
+        Ajouter("EXPERT", Traitement.Mots, "abrege de l'expert : recopie EXPRT_NOM (RIG_DEV : 52 %, 220 noms)", "EXPRT_ABREGE");
+        Ajouter("MANDATAIRE", Traitement.Mots, "abrege du mandataire : recopie MNDTR_NOM ou son debut (RIG_DEV : 41 %)", "MNDTR_ABREGE");
+        Ajouter("MANDATAIRE_PC", Traitement.Mots, "abrege du mandataire de la PC : recopie MNDPC_NOM (RIG_DEV : 40 %, 340 noms)", "MNDPC_ABREGE");
+        Ajouter("GREFFIER_ASSERMENTE", Traitement.Mots, "abrege du greffier : recopie GRASS_NOM (RIG_DEV : 8 sur 22)", "GRASS_ABREGE");
+        Ajouter("CREANCIER", Traitement.Mots, "abrege du creancier : recopie CREND_NOM (RIG_DEV : 33 %)", "CREND_ABREGE");
+        Ajouter("CREANCIER_REPERTO", Traitement.Mots, "abrege du creancier : recopie CRRPR_NOM (RIG_DEV : 39 %)", "CRRPR_ABREGE");
+        Ajouter("EDI_IM_CREANCIER", Traitement.Mots, "creancier importe : recopie IMCRN_NOM (RIG_DEV : abrege 100 %, groupe 34 %)", "IMCRN_ABREGE", "IMCRN_GROUPE_APPARTENANCE");
+        Ajouter("INTERVENANT_PC_REPER", Traitement.Mots, "abrege de l'intervenant : recopie INTRPR_NOM (RIG_DEV : 3 sur 3)", "INTRPR_ABREGE");
+        Ajouter("REPERTORIE", Traitement.Mots, "abrege de la partie du repertoire : recopie PRTRP_DESIGNATION (RIG_DEV : 26 %)", "PRTRP_ABREGE");
+        Ajouter("ENCAISSEMENT_RECUS_REJETES", Traitement.Mots, "client du reglement rejete : recopie ENCRR_DESIGNATION_PAYEUR (RIG_DEV : 77 %)", "ENCRR_CLIENT");
+        Ajouter("DEMAT_PAIEMENT", Traitement.Mots, "compte du client qui paie en ligne, tire de son nom (RIG_DEV : 48 % recopient DMTPMT_NOM_PAYEUR)", "DMTPMT_CLIENT_COMPTE");
+        Ajouter("ENTREPRISE", Traitement.Mots, "complement de designation : recopie ENTRP_DESIGNATION (RIG_DEV : 31 %)", "ENTRP_COMPLEMENT_DESIGN");
+        Ajouter("REPRESENTANT_PM", Traitement.Mots, "titre de sejour (piece d'identite ; RIG_DEV : 5 sur 6 portent les prenoms)", "RPPM_TITRE_SEJOUR");
+        Ajouter("SURVEILLANCE_DEPOSITAIRE", Traitement.Mots, "« a l'intention de » : une personne (RIG_DEV : 1 222 noms, 6 % egaux a SVDPT_NOM)", "SVDPT_INTENTION");
     }
 
     /// <summary>Les colonnes que le catalogue nomme (le banc verifie que chaque table de la story y est).</summary>

@@ -93,6 +93,10 @@ public static class Programme
                                      (r.DocumentsCoincidences > 0 ? $" ; {r.DocumentsCoincidences} identiques au document fictif (degeneres)" : ""));
                     var binaires = r.BinairesGardes.Where(b => b.Documents > 0).Select(b => $"{b.Colonne} ({b.Documents} sur {b.Valeurs} : {b.Formats} ; gardee : {b.Raison})").ToList();
                     sortie.WriteLine($"Binaires gardes : {r.BinairesGardes.Count} tires ; portant des documents : {(binaires.Count == 0 ? "aucun" : string.Join(", ", binaires))}");
+                    var recopies = r.Recopies.Where(x => x.Fuite).Select(x => $"{x.Colonne} ({x.Part:P0} des lignes recopient {x.Recopiee}, {x.Distinctes} noms ; gardee : {x.Raison})").ToList();
+                    var libelles = r.LibellesGardes.Where(x => x.Fuite).Select(x => $"{x.Colonne} ({x.AvecNom} sur {x.Valeurs} ; gardee : {x.Raison})").ToList();
+                    sortie.WriteLine($"Noms gardes : {r.Recopies.Count} colonnes mesurees contre les noms de leur ligne, qui les recopient : {(recopies.Count == 0 ? "aucune" : string.Join(", ", recopies))} ; " +
+                                     $"libelles gardes qui citent un nom : {(libelles.Count == 0 ? "aucun" : string.Join(", ", libelles))} ; libelles traites qui citent un nom, tires : {r.LibellesTires}");
                     return r.Vert ? 0 : 3;
                 }
                 default:

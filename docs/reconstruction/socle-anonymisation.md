@@ -203,6 +203,30 @@ dans un XML, même attribut personnel) : valeur entière, puis chaque mot de 5 c
   chaque binaire que les règles **gardent** est tiré, et une seule valeur qui a la signature d'un document (PDF, ZIP,
   TIFF…) ou plus de 1 024 octets le rend rouge. De la source ne sortent que des clés, des empreintes et des
   signatures (« Pdf:16864 »).
+- **Les noms laissés en clair dans une colonne gardée** (lot 10 du plan « copie de dev enrichie », 2026-12-01,
+  `ControleCopie.MesurerNomsGardesAsync`). La copie de dev montrait `JUGE.JUG_ABREGE` en clair (aucun segment
+  personnel ; égal à `JUG_NOM` pour 816 juges sur 1 014) et des libellés de `TYPE_CLASSEMENT` citant des mandataires
+  (« clôture Me … », « contestation SCP … ») : le contrôle ne tirait ni l'un ni l'autre. Deux mesures dans la source,
+  qui n'en sortent que des nombres :
+  - **Recopie** : dans une table de personnes (une colonne traitée y porte un prénom, une adresse, un courriel, un
+    téléphone, une naissance ou un compte), chaque colonne de texte gardée — hors clé et hors code (segment technique)
+    — contre chaque nom traité de la même ligne. Rouge si **25 %** des lignes remplies le recopient (égal, ou son
+    début de 4 caractères et plus) avec **3 noms différents** au moins. Mesuré sur RIG_DEV entier (lu en entier,
+    pages au-delà de 50 000 lignes, 6 min 40) : les abrégés de personnes recopient leur nom à 26-100 % (juges 85 %,
+    parquetiers 91 %, experts 52 %, mandataires 41 %) ; les sigles de sociétés plafonnent à 16 %, et
+    `VIDIGED_INDEX_SUPPR.VGIDS_ORIGINE` (33 %) ne recopie qu'une valeur, un nom de traitement : ni l'un ni l'autre
+    n'est rouge. Une table de catégories, de communes ou de modèles (un « NOM » seul) n'est pas mesurée.
+  - **Libellés** : dans une table de référence (colonnes `R_`), chaque colonne de texte gardée hors clé, lue en
+    entier ; une seule valeur qui cite une personne après un titre (Me, Maître, SCP, MJ, SELARL… suivi d'une
+    majuscule) la rend rouge. Les libellés **traités** (`Libelle`) qui citent un nom sont tirés et comparés à leur
+    place : un libellé resté identique y a gardé le nom.
+  Correctif des règles : les 17 colonnes rouges sont traitées par le catalogue (`Regles.cs`, même faux nom que le nom
+  recopié) ; dans une table de référence, une colonne de texte gardée hors clé devient un **libellé** : seuls les noms
+  cités après un titre sont remplacés, le reste du libellé et le code (`R_…_VALEUR`, clé) restent. **Limite** mesurée
+  le même jour : hors tables de référence, des colonnes gardées citent encore des noms après un titre — anciennes
+  tables d'import `VAX_GJPARTI.pnom` (8 697), `VAX_IJBASEMINUTE.signataire2` (8 320), `VAX_GOPARTI.pnom`, `RETRO_*`,
+  et des flux XML rangés en texte (`BORDEREAU.BRDRC_DONNEES_XML`, `PUBLICITE.PBLCT_FLUX_XML`…) ; le contrôle ne les
+  mesure pas encore (il serait rouge sur toute copie) : à traiter colonne par colonne.
 - Il vérifie aussi : mêmes volumes, colonnes gardées identiques sur des lignes tirées, secrets vides, marque.
 
 ## Les documents (règle des binaires, décidée au lot 18, faite le 2026-11-23)

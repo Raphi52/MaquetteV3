@@ -137,18 +137,64 @@ using (var p = Pseudonymes.DepuisGraine("banc"))
         // Noms d'imprimantes : 4 sur 26 portent le nom d'un agent (RIG_DEV) ; les quatre colonnes prennent le meme faux nom.
         ("GROUPE_IMPRESSION", "GPIMP_NOM_IMPRIMANTE", "varchar", "Mots", "nom d'imprimante"), ("TAG_POSTSCRIPT", "TAGPS_NOM_IMPRIMANTE", "varchar", "Mots", ""),
         ("LOT", "LOT_NOM_IMPRIMANTE", "varchar", "Mots", ""), ("IMPRIMANTE_EDITION", "IMPED_NOM_LOGIQUE", "varchar", "Mots", ""),
+        // Les colonnes gardees qui RECOPIENT un nom de leur ligne (lot 10, 2026-12-01 ; ControleCopie.MesurerNomsGardesAsync sur RIG_DEV entier) :
+        // les abreges des juges (85 % des lignes, 823 noms), parquetiers (91 %), experts (52 %), mandataires (41 %), mandataires de PC (40 %),
+        // greffiers (36 %), creanciers (33 a 100 %), du repertoire (26 %) ; le client d'un encaissement rejete (77 %), le compte d'un paiement
+        // en ligne (48 %), le complement de designation d'une entreprise (31 %), le groupe d'un creancier importe (34 %), le titre de sejour
+        // d'un representant (5 sur 6). Et « a l'intention de » d'un depositaire (1 222 noms de personnes, 6 % egaux a SVDPT_NOM).
+        ("JUGE", "JUG_ABREGE", "varchar", "Mots", "abrege du juge"), ("PARQUETIER", "PRQTR_ABREGE", "varchar", "Mots", ""),
+        ("EXPERT", "EXPRT_ABREGE", "varchar", "Mots", ""), ("MANDATAIRE", "MNDTR_ABREGE", "varchar", "Mots", ""),
+        ("MANDATAIRE_PC", "MNDPC_ABREGE", "varchar", "Mots", ""), ("GREFFIER_ASSERMENTE", "GRASS_ABREGE", "varchar", "Mots", ""),
+        ("CREANCIER", "CREND_ABREGE", "varchar", "Mots", ""), ("CREANCIER_REPERTO", "CRRPR_ABREGE", "varchar", "Mots", ""),
+        ("EDI_IM_CREANCIER", "IMCRN_ABREGE", "varchar", "Mots", ""), ("EDI_IM_CREANCIER", "IMCRN_GROUPE_APPARTENANCE", "varchar", "Mots", ""),
+        ("INTERVENANT_PC_REPER", "INTRPR_ABREGE", "varchar", "Mots", ""), ("REPERTORIE", "PRTRP_ABREGE", "varchar", "Mots", ""),
+        ("ENCAISSEMENT_RECUS_REJETES", "ENCRR_CLIENT", "varchar", "Mots", ""), ("DEMAT_PAIEMENT", "DMTPMT_CLIENT_COMPTE", "varchar", "Mots", ""),
+        ("ENTREPRISE", "ENTRP_COMPLEMENT_DESIGN", "varchar", "Mots", ""), ("REPRESENTANT_PM", "RPPM_TITRE_SEJOUR", "varchar", "Mots", ""),
+        ("SURVEILLANCE_DEPOSITAIRE", "SVDPT_INTENTION", "varchar", "Mots", ""),
+        // Jumeaux gardes : le code d'une piece deposee (lu par les ecrans, Serveur/Socle/EcransGeneres/EcrivainDepotsBeneficiaires.cs) et
+        // le nom du traitement qui a supprime un index de la GED (11 valeurs, « ArchivageRIGGeneralCAB » : un code, pas une personne).
+        ("ACTE_DEPOSE", "ACTDP_ABREGE_PIECE", "varchar", "Garder", "code d'une piece"), ("VIDIGED_INDEX_SUPPR", "VGIDS_ORIGINE", "varchar", "Garder", "nom de traitement"),
     };
     var fausses = attendues.Select(a => (a, r: cat.Pour(a.Table, a.Colonne, a.Type))).Where(x => x.r.Traitement.ToString() != x.a.Traitement)
         .Select(x => $"{x.a.Table}.{x.a.Colonne} : {x.r.Traitement} au lieu de {x.a.Traitement} ({x.r.Origine})").ToList();
     Exiger(fausses.Count == 0,
         $"SOC-021 CA01 : {attendues.Length} regles mesurees sur RIG_DEV -- prenoms d'etat civil, mot de passe SQL, denomination statutaire, nom de domaine et noms de fichiers traites ; " +
-        $"noms d'imprimantes traites ; jumeaux gardes (etat d'un domaine, date d'un changement, nom logique, type, parametre){(fausses.Count == 0 ? "" : " -- FAUSSES : " + string.Join(" ; ", fausses))}");
+        $"noms d'imprimantes traites ; abreges et colonnes qui recopient un nom traites (JUG_ABREGE…) ; jumeaux gardes (etat d'un domaine, date d'un changement, nom logique, type, parametre, " +
+        $"code d'une piece, nom de traitement){(fausses.Count == 0 ? "" : " -- FAUSSES : " + string.Join(" ; ", fausses))}");
     var relire = new[] { ("CASIER_JUDICIAIRE", "CSRJD_PRENOMS_ETAT_CIVIL", "varchar"), ("INFO_GREFFE", "PWD_SQL", "varchar"), ("CREANCE_TRANSITOIRE", "CRTRA_NOM_FICHIER", "varchar") }
         .Where(x => cat.Suspicion(x.Item1, x.Item2, x.Item3) is not null).ToList();
     Exiger(relire.Count == 0 && cat.Suspicion("ADAPTAT_LIGNE_EDIT", "ADLGE_NOM_LOGIQUE", "varchar") is not null
            && cat.Suspicion("DEMANDE_EDITION", "DMNED_ID_EMAIL_ENVOYE", "int") is null && cat.Suspicion("CASIER_JUDICIAIRE", "CSRJD_DATE_NAISS_FORCEE", "bit") is null,
         "SOC-021 T01 : la liste « gardees, a relire » de l'inventaire ne porte plus ces colonnes traitees ; elle garde les segments techniques en texte (nom logique) " +
         "et laisse les entiers et les indicateurs (une cle, un bit ne portent pas de nom)");
+}
+
+// ====================================================================================================
+// 0 ter. Les libelles du parametrage qui citent un mandataire (lot 10, 2026-12-01 : TYPE_CLASSEMENT « cloture Me … », CODE_MENTION,
+// CODE_EVE_PRO de RIG_DEV) : seuls les noms qu'ils citent apres un titre sont remplaces (Traitement.Libelle), le reste du libelle reste.
+// ====================================================================================================
+{
+    using var p = Pseudonymes.DepuisGraine("banc");
+    var a = new Anonymiseur(p, new CatalogueRegles());
+    string L(string v) => (string)a.Appliquer(new Regle(Traitement.Libelle, "banc"), v, true, _ => null);
+    var cas = new (string Source, string Attendu)[]
+    {
+        ("clôture Me DUPONT", "clôture Me " + p.Texte("DUPONT")),
+        // L'entree qui fait echouer un correctif qui ne remplacerait que le premier mot apres le titre : prenom et nom compose.
+        ("contestation SCP Véronique MARTIN-DURAND", "contestation SCP " + p.Texte("Véronique MARTIN-DURAND")),
+        ("jugement remplaçant Me DUPONT par Me Jean DURAND", $"jugement remplaçant Me {p.Texte("DUPONT")} par Me {p.Texte("Jean DURAND")}"),
+        ("le tribunal a désigné Me Paul LEROY en remplacement de Maître Anne PETIT, décédée", $"le tribunal a désigné Me {p.Texte("Paul LEROY")} en remplacement de Maître {p.Texte("Anne PETIT")}, décédée"),
+        ("contestation MJ SYNERGIE", "contestation MJ " + p.Texte("SYNERGIE")),
+        // Les jumeaux GARDES, mesures dans RIG_DEV : l'entree qui fait echouer un correctif qui remplacerait tout le libelle, ou tout
+        // mot apres un titre (« Maître [Libre] », « Scp d'avocats ») ou un titre dans un mot (« PROGRAMME Dupont »).
+        ("Désigne Maître [Libre] en qualité d'administrateur", "Désigne Maître [Libre] en qualité d'administrateur"),
+        ("Scp d'avocats", "Scp d'avocats"), ("gérant SELARL", "gérant SELARL"), ("SELARL;SRLEL", "SELARL;SRLEL"),
+        ("affaires nouvelles", "affaires nouvelles"), ("PROGRAMME Dupont", "PROGRAMME Dupont"),
+    };
+    var faux = cas.Where(c => L(c.Source) != c.Attendu).Select(c => $"« {c.Source} » -> « {L(c.Source)} »").ToList();
+    Exiger(faux.Count == 0,
+        $"SOC-021 CA01 : libelle du parametrage : {cas.Length} libelles -- les noms cites apres Me, Maître, SCP, MJ remplaces (prenom et nom compose compris), " +
+        $"le reste du libelle garde ; « Maître [Libre] », « Scp d'avocats », « gérant SELARL » gardes{(faux.Count == 0 ? "" : " -- FAUX : " + string.Join(" ; ", faux))}");
 }
 
 // ====================================================================================================
@@ -241,6 +287,10 @@ var extrait = new (string Table, string? Filtre)[]
     ("COMMANDE_WEB", "CMDWB_ID_CMDWB IN (SELECT TOP 10 CMDWB_ID_CMDWB FROM dbo.COMMANDE_WEB WITH (NOLOCK) WHERE CMDWB_FLUX IS NOT NULL ORDER BY CMDWB_ID_CMDWB DESC) " +
                      "OR CMDWB_ID_CMDWB IN (SELECT TOP 10 CMDWB_ID_CMDWB FROM dbo.COMMANDE_WEB WITH (NOLOCK) WHERE CMDWB_FLUX IS NOT NULL AND CMDWB_FAMILLE = 2 " +
                      "ORDER BY CMDWB_ID_CMDWB DESC)"),
+    // Lot 10 (2026-12-01) : les juges, dont l'abrege recopie le nom (816 sur 1 014), et une table de reference dont des libelles citent
+    // des mandataires (TYPE_CLASSEMENT : 17 libelles « cloture Me … », « contestation SCP … » sur 34).
+    ("JUGE", null),
+    ("TYPE_CLASSEMENT", null),
 };
 // Les 1 500 dernieres lignes ou le champ porte des lettres : assez de personnes pour que les prenoms courants s'y repetent
 // (le lexique du controle ne retient qu'un mot vu 3 fois dans 2 tables ; a 300 lignes, 81 prenoms seulement).
@@ -314,6 +364,27 @@ for (var i = 0; i < casForme.Length; i++)
     lignesSource[table] = await EntierAsync(v2.Connexion, $"SELECT COUNT_BIG(*) FROM dbo.[{table}]");
 }
 Info($"cas de forme poses dans l'extrait : {string.Join(", ", casForme.Select((c, i) => $"{c.Table}.{c.Colonne} {clesCas[i]} ({c.Nom}, {c.Source.Length} octets)"))}");
+
+// LE CAS DU LIBELLE (lot 10) : un type de classement du banc, aux noms connus, pose dans l'extrait (une ligne de RIG_DEV recopiee, son
+// code et ses trois libelles remplaces). Son code BANC est garde ; ses libelles ne gardent que leurs mots hors des noms cites.
+(string Colonne, string Valeur)[] libellesDuBanc =
+[
+    ("R_TYPECLASSE_LIBELLE_ECRAN", "clôture Me DUPONT"),
+    ("R_TYPECLASSE_SIMPLIFIE_EDIT", "contestation SCP Véronique MARTIN-DURAND"),
+    ("R_TYPECLASSE_DEVELOPPE_EDIT", "jugement remplaçant Me DUPONT par Me Jean DURAND"),
+];
+{
+    var colonnes = (await LireAsync(v2.Connexion, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('dbo.TYPE_CLASSEMENT') AND is_computed = 0 ORDER BY column_id"))
+        .Rows.Cast<DataRow>().Select(r => (string)r[0]).ToList();
+    string Expr(string c) => c == "R_TYPECLASSE_VALEUR" ? "N'BANC'" : libellesDuBanc.Any(l => l.Colonne == c) ? $"@l{Array.FindIndex(libellesDuBanc, l => l.Colonne == c)}" : $"[{c}]";
+    await using var cn = new SqlConnection(v2.Connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand($"INSERT INTO dbo.TYPE_CLASSEMENT ({string.Join(", ", colonnes.Select(c => $"[{c}]"))}) " +
+                                         $"SELECT TOP 1 {string.Join(", ", colonnes.Select(Expr))} FROM dbo.TYPE_CLASSEMENT ORDER BY R_TYPECLASSE_VALEUR;", cn);
+    for (var i = 0; i < libellesDuBanc.Length; i++) cmd.Parameters.AddWithValue($"@l{i}", libellesDuBanc[i].Valeur);
+    await cmd.ExecuteNonQueryAsync();
+    lignesSource["TYPE_CLASSEMENT"] = await EntierAsync(v2.Connexion, "SELECT COUNT_BIG(*) FROM dbo.TYPE_CLASSEMENT");
+}
 
 // ====================================================================================================
 // 2. La copie (graine fixe : le banc se rejoue a l'identique), la source observee avant et apres
@@ -562,6 +633,64 @@ var rapportSabot = await CopieAnonymisee.CopierAsync(new OptionsCopie
 var controleSabot = await ControleCopie.ControlerAsync(v2.Connexion, saboteur.Connexion, null, 200);
 Exiger(!controleSabot.Vert && controleSabot.Fuites.Any(f => f.StartsWith("dbo.CLIENT.CLIEN_NOM ", StringComparison.Ordinal)),
     $"SOC-021 CA06 (contre-epreuve) : CLIEN_NOM laisse en clair -> le controle le trouve : {string.Join(", ", controleSabot.Fuites)}");
+
+// ====================================================================================================
+// Lot 10 (2026-12-01) -- les noms que la copie de dev laissait en clair : l'abrege du juge (JUG_ABREGE = JUG_NOM) et les mandataires
+// cites par les libelles d'une table de reference (TYPE_CLASSEMENT « cloture Me … »).
+// fix-ok: copie de dev du 29/11 relue au lot 7 (conv-2249) et sonde RIG_DEV du 2026-12-01 -- JUG_ABREGE (aucun segment personnel)
+// et les libelles R_TYPECLASSE_* etaient GARDES, et le controle, qui ne tirait que les colonnes traitees, ne les voyait pas.
+// ====================================================================================================
+var juges = await LireAsync(copie.Connexion,
+    $"SELECT s.JUG_NOM, s.JUG_ABREGE, c.JUG_NOM, c.JUG_ABREGE FROM {S("JUGE")} s JOIN {C("JUGE")} c ON c.JUG_ID_JUG = s.JUG_ID_JUG WHERE s.JUG_ABREGE LIKE '%[A-Za-z]%'");
+var jugesEgaux = juges.Rows.Cast<DataRow>().Where(r => r[0] is string n && r[1] is string ab && string.Equals(n.Trim(), ab.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+var abregesRestes = juges.Rows.Cast<DataRow>().Count(r => r[1] is string ab && r[3] is string abc && string.Equals(ab.Trim(), abc.Trim(), StringComparison.OrdinalIgnoreCase));
+var abregesAutreNom = jugesEgaux.Count(r => !string.Equals(((string)r[2]).Trim(), ((string)r[3]).Trim(), StringComparison.OrdinalIgnoreCase));
+Exiger(jugesEgaux.Count > 100 && abregesRestes == 0 && abregesAutreNom == 0,
+    $"SOC-021 CA01, CA02 : JUGE.JUG_ABREGE : {juges.Rows.Count} abreges, aucun reste en clair ({abregesRestes}) ; les {jugesEgaux.Count} juges dont l'abrege est le nom " +
+    $"ont le MEME faux nom dans JUG_NOM et JUG_ABREGE (differents : {abregesAutreNom})");
+var classements = await LireAsync(copie.Connexion,
+    $"SELECT s.R_TYPECLASSE_VALEUR, c.R_TYPECLASSE_VALEUR, s.R_TYPECLASSE_LIBELLE_ECRAN, c.R_TYPECLASSE_LIBELLE_ECRAN, s.R_TYPECLASSE_SIMPLIFIE_EDIT, c.R_TYPECLASSE_SIMPLIFIE_EDIT, " +
+    $"s.R_TYPECLASSE_DEVELOPPE_EDIT, c.R_TYPECLASSE_DEVELOPPE_EDIT FROM {S("TYPE_CLASSEMENT")} s JOIN {C("TYPE_CLASSEMENT")} c ON c.R_TYPECLASSE_VALEUR = s.R_TYPECLASSE_VALEUR");
+var paresLibelles = classements.Rows.Cast<DataRow>().SelectMany(r => new[] { (r[2], r[3]), (r[4], r[5]), (r[6], r[7]) })
+    .Where(x => x.Item1 is string).Select(x => ((string)x.Item1, x.Item2 as string ?? "")).ToList();
+var citent = paresLibelles.Where(x => CatalogueRegles.NomsCites(x.Item1).Any()).ToList();
+var nomsRestes = citent.Count(x => CatalogueRegles.NomsCites(x.Item1).Any(n => x.Item2.Length >= n.Debut + n.Longueur && x.Item2.Substring(n.Debut, n.Longueur) == x.Item1.Substring(n.Debut, n.Longueur)));
+var horsNomsChanges = citent.Count(x => !HorsNomsEgaux(x.Item1, x.Item2));
+var sansNomChanges = paresLibelles.Count(x => !CatalogueRegles.NomsCites(x.Item1).Any() && x.Item1 != x.Item2);
+var banc = classements.Rows.Cast<DataRow>().Single(r => (string)r[0] == "BANC");
+using (var graine = Pseudonymes.DepuisGraine("SOC-021"))
+    Exiger(citent.Count >= 4 && nomsRestes == 0 && horsNomsChanges == 0 && sansNomChanges == 0 && classements.Rows.Cast<DataRow>().All(r => Equals(r[0], r[1]))
+           && (string)banc[3] == "clôture Me " + graine.Texte("DUPONT") && (string)banc[5] == "contestation SCP " + graine.Texte("Véronique MARTIN-DURAND"),
+        $"SOC-021 CA01, CA03 : TYPE_CLASSEMENT : {citent.Count} libelles citent un nom (dont le cas du banc) : nom remplace dans chacun (restes : {nomsRestes}), " +
+        $"le reste du libelle garde (change : {horsNomsChanges}) ; {paresLibelles.Count - citent.Count} libelles sans nom identiques (change : {sansNomChanges}) ; " +
+        $"codes R_TYPECLASSE_VALEUR identiques ; « clôture Me DUPONT » -> « {banc[3]} », « contestation SCP Véronique MARTIN-DURAND » -> « {banc[5]} »");
+Exiger(controle.LibellesTires > 0 && controle.Recopies.Count > 0 && !controle.Recopies.Any(x => x.Fuite) && !controle.LibellesGardes.Any(x => x.Fuite)
+       && !controle.Fuites.Any(f => f.Contains("TYPE_CLASSEMENT", StringComparison.Ordinal) || f.Contains("JUG_ABREGE", StringComparison.Ordinal)),
+    $"SOC-021 CA06 : le controle tire les {controle.LibellesTires} libelles traites qui citent un nom (aucun retrouve a sa place) et mesure {controle.Recopies.Count} colonnes gardees " +
+    $"de tables de personnes contre les noms de leur ligne ; les recopient : " +
+    $"{(controle.Recopies.Any(x => x.Fuite) ? string.Join(", ", controle.Recopies.Where(x => x.Fuite).Select(x => $"{x.Colonne[4..]} {x.Part:P0}")) : "aucune")} (la plus haute : " +
+    $"{controle.Recopies.OrderByDescending(x => x.Part).Select(x => $"{x.Colonne[4..]} {x.Part:P0}").FirstOrDefault() ?? "aucune"}) ; libelles gardes qui citent un nom : " +
+    $"{(controle.LibellesGardes.Any(x => x.Fuite) ? string.Join(", ", controle.LibellesGardes.Where(x => x.Fuite).Select(x => x.Colonne)) : "aucun")}");
+
+// CONTRE-EPREUVE ROUGE : la copie avec les ANCIENNES regles (JUG_ABREGE et les libelles de TYPE_CLASSEMENT gardes, en remplacements). Le
+// controle DOIT les voir des deux facons : avec les regles justes, a leur place (l'abrege et le libelle sont restes) ; avec les anciennes
+// regles (le controle les croit gardees a raison), par la recopie du nom et par le libelle qui cite un mandataire.
+var anciennesNoms = rapport.Colonnes.Where(c => c.Table == "dbo.TYPE_CLASSEMENT" && c.Regle.Traitement == Traitement.Libelle)
+    .Select(c => new KeyValuePair<string, Traitement>($"TYPE_CLASSEMENT.{c.Colonne}", Traitement.Garder))
+    .Append(new("JUGE.JUG_ABREGE", Traitement.Garder)).ToList();
+await using var nomsEnClair = await BaseJetable.CreerAsync("SocleAnonymisationNoms");
+await CopieAnonymisee.CopierAsync(new OptionsCopie { Source = v2.Connexion, Cible = nomsEnClair.Connexion, Graine = "SOC-021", Remplacements = anciennesNoms });
+var controleNomsJuste = await ControleCopie.ControlerAsync(v2.Connexion, nomsEnClair.Connexion, null, 200);
+var controleNomsAncien = await ControleCopie.ControlerAsync(v2.Connexion, nomsEnClair.Connexion, null, 200, remplacements: anciennesNoms);
+var recopieJuge = controleNomsAncien.Recopies.FirstOrDefault(x => x.Colonne == "dbo.JUGE.JUG_ABREGE");
+var libellesVus = controleNomsAncien.LibellesGardes.Where(x => x.Fuite).Select(x => x.Colonne).ToList();
+Exiger(anciennesNoms.Count >= 4 && !controleNomsJuste.Vert && controleNomsJuste.Fuites.Any(f => f.StartsWith("dbo.JUGE.JUG_ABREGE ", StringComparison.Ordinal))
+       && controleNomsJuste.Fuites.Any(f => f.StartsWith("dbo.TYPE_CLASSEMENT.R_TYPECLASSE_LIBELLE_ECRAN ", StringComparison.Ordinal))
+       && !controleNomsAncien.Vert && recopieJuge is { Fuite: true } && libellesVus.Contains("dbo.TYPE_CLASSEMENT.R_TYPECLASSE_LIBELLE_ECRAN"),
+    $"SOC-021 CA06 (contre-epreuve) : copie avec les anciennes regles ({anciennesNoms.Count} colonnes gardees) -> le controle aux regles justes les retrouve a leur place : " +
+    $"{string.Join(", ", controleNomsJuste.Fuites.Where(f => f.Contains("JUGE") || f.Contains("TYPE_CLASSEMENT")))} ; le controle aux anciennes regles voit " +
+    $"JUG_ABREGE recopier JUG_NOM ({recopieJuge?.Recopies} sur {recopieJuge?.Lignes} lignes, {recopieJuge?.Part:P0}) et {libellesVus.Count} libelles citer un nom " +
+    $"({string.Join(", ", controleNomsAncien.LibellesGardes.Where(x => x.Fuite).Select(x => $"{x.Colonne[4..]} {x.AvecNom}"))})");
 // Sur RIG_DEV ENTIER (pas seulement l'extrait) : les colonnes que les regles GARDENT et dont le nom a un segment personnel,
 // tirees au hasard par la porte de lecture (empreintes salees seulement). C'est la mesure qui aurait vu le refus du chef.
 chrono.Restart();
@@ -584,6 +713,27 @@ var vusRigDev = mesureAncienne.Colonnes.Where(g => g.Prenoms).Select(g => g.Colo
 Exiger(etatCivilRigDev.All(vusRigDev.Contains),
     $"SOC-021 CA06 (contre-epreuve sur {baseRigDev}) : avec l'ancienne regle, les prenoms d'etat civil gardes sont vus : " +
     string.Join(", ", mesureAncienne.Colonnes.Where(g => etatCivilRigDev.Contains(g.Colonne[4..])).Select(g => $"{g.Colonne[4..]} {g.Part:P0} de {g.Valeurs}")));
+// Lot 10 : sur RIG_DEV ENTIER, aucune colonne gardee d'une table de personnes ne recopie un nom de sa ligne et aucun libelle garde d'une
+// table de reference ne cite un nom (des nombres seulement) ; contre-epreuve : avec les anciennes regles, JUGE et TYPE_CLASSEMENT sont vus.
+chrono.Restart();
+var nomsRigDev = await ControleCopie.MesurerNomsGardesAsync(rigDev, schemaRigDev, catalogueRigDev, schemaRigDev.Tables, 200, CancellationToken.None);
+Exiger(nomsRigDev.Recopies.Count > 100 && !nomsRigDev.Recopies.Any(x => x.Fuite) && !nomsRigDev.Libelles.Any(x => x.Fuite) && nomsRigDev.GenresLus.IsSubsetOf(genresAdmis),
+    $"SOC-021 CA01, CA06 : sur {baseRigDev} entier ({chrono.Elapsed.TotalSeconds:0} s), {nomsRigDev.Recopies.Count} colonnes gardees de tables de personnes mesurees contre les noms " +
+    $"de leur ligne : aucune ne les recopie (seuil {ControleCopie.PartRecopiesMax:P0} et {ControleCopie.RecopiesMin} noms ; les plus hautes : " +
+    string.Join(", ", nomsRigDev.Recopies.OrderByDescending(x => x.Part).Take(3).Select(x => $"{x.Colonne[4..]} {x.Part:P0}, {x.Distinctes} valeurs")) + ") ; " +
+    $"libelles gardes de reference qui citent un nom : {nomsRigDev.Libelles.Count(x => x.Fuite)} sur {nomsRigDev.Libelles.Count}" +
+    (nomsRigDev.Recopies.Any(x => x.Fuite) ? $" -- RECOPIENT : {string.Join(", ", nomsRigDev.Recopies.Where(x => x.Fuite).Select(x => $"{x.Colonne[4..]} {x.Part:P0}"))}" : "") +
+    (nomsRigDev.Libelles.Any(x => x.Fuite) ? $" -- CITENT : {string.Join(", ", nomsRigDev.Libelles.Where(x => x.Fuite).Select(x => $"{x.Colonne[4..]} {x.AvecNom}"))}" : ""));
+var catalogueNomsAncien = new CatalogueRegles(new[] { "JUGE.JUG_ABREGE", "TYPE_CLASSEMENT.R_TYPECLASSE_LIBELLE_ECRAN", "TYPE_CLASSEMENT.R_TYPECLASSE_SIMPLIFIE_EDIT",
+    "TYPE_CLASSEMENT.R_TYPECLASSE_DEVELOPPE_EDIT" }.Select(c => new KeyValuePair<string, Traitement>(c, Traitement.Garder)));
+catalogueNomsAncien.AlignerSurLesCles(schemaRigDev);
+var nomsAncienRigDev = await ControleCopie.MesurerNomsGardesAsync(rigDev, schemaRigDev, catalogueNomsAncien,
+    schemaRigDev.Tables.Where(t => t.Nom is "JUGE" or "TYPE_CLASSEMENT").ToList(), 200, CancellationToken.None);
+var jugeRigDev = nomsAncienRigDev.Recopies.FirstOrDefault(x => x.Colonne == "dbo.JUGE.JUG_ABREGE");
+Exiger(jugeRigDev is { Fuite: true } && nomsAncienRigDev.Libelles.Count(x => x.Fuite) >= 3,
+    $"SOC-021 CA06 (contre-epreuve sur {baseRigDev}) : avec les anciennes regles, JUG_ABREGE recopie JUG_NOM ({jugeRigDev?.Recopies} sur {jugeRigDev?.Lignes}, " +
+    $"{jugeRigDev?.Distinctes} noms) et les libelles de TYPE_CLASSEMENT citent des mandataires : " +
+    string.Join(", ", nomsAncienRigDev.Libelles.Where(x => x.Fuite).Select(x => $"{x.Colonne[4..]} {x.AvecNom} sur {x.Valeurs}")));
 
 // La meme graine donne la meme copie (regles deterministes) : hors CLIEN_NOM, la copie sabotee est celle du banc.
 var memes = new List<string>();
@@ -1075,6 +1225,16 @@ return echecs.Count == 0 ? 0 : 1;
 
 // ----------------------------------------------------------------------------------------------------
 static string Forme(string s) => new([.. s.Select(c => char.IsDigit(c) ? '9' : char.IsLetter(c) ? (char.IsLower(c) ? 'a' : 'A') : c)]);
+
+// Le libelle de la copie a la longueur de celui de la source et les memes caracteres HORS des noms qu'il cite (CatalogueRegles.NomsCites).
+static bool HorsNomsEgaux(string source, string copie)
+{
+    if (source.Length != copie.Length) return false;
+    var noms = CatalogueRegles.NomsCites(source).ToList();
+    for (var i = 0; i < source.Length; i++)
+        if (!noms.Any(n => i >= n.Debut && i < n.Debut + n.Longueur) && source[i] != copie[i]) return false;
+    return true;
+}
 
 static async Task ExecuterAsync(string chaine, string sql)
 {

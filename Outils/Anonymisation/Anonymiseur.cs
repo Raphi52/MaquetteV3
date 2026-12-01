@@ -52,8 +52,23 @@ public sealed class Anonymiseur(Pseudonymes pseudonymes, CatalogueRegles catalog
         Traitement.Fichier => pseudonymes.Fichier(v),
         Traitement.Telephone => pseudonymes.Telephone(v),
         Traitement.DateNaissance => pseudonymes.DateTexte(v),
+        Traitement.Libelle => Libelle(v),
         _ => pseudonymes.Texte(v),
     };
+
+    /// <summary>Un libelle du parametrage : seuls les noms qu'il cite apres un titre (CatalogueRegles.NomsCites) sont remplaces, mot a
+    /// mot comme un nom (« cloture Me DUPONT » : DUPONT prend le faux nom qu'il a partout) ; le reste du libelle est garde.</summary>
+    private string Libelle(string v)
+    {
+        var sb = new StringBuilder(v.Length);
+        var i = 0;
+        foreach (var (debut, longueur) in CatalogueRegles.NomsCites(v))
+        {
+            sb.Append(v, i, debut - i).Append(pseudonymes.Texte(v.Substring(debut, longueur)));
+            i = debut + longueur;
+        }
+        return sb.Append(v, i, v.Length - i).ToString();
+    }
 
     /// <summary>Une valeur d'un XML porte par un document (Documents.cs) : la regle de son element ou attribut
     /// (<see cref="CatalogueRegles.PourXmlDocument"/>) ; null = a vider.</summary>

@@ -54,9 +54,55 @@ public sealed class ResultatControle
     /// <summary>Les binaires que les regles GARDENT, tires dans la source : un document parmi eux = la regle est fausse.</summary>
     public List<MesureBinaireGarde> BinairesGardes { get; } = [];
 
-    public bool Vert => Fuites.Count == 0 && VolumesDifferents.Count == 0 && NumerosChanges.Count == 0 && NonVidees.Count == 0 && Marquee
-                        && !Gardees.Any(g => g.Prenoms) && !GardeesNonJugees
+    /// <summary>Les colonnes GARDEES d'une table de personnes, mesurees contre chaque nom TRAITE de la meme ligne : une colonne qui
+    /// le recopie (JUGE.JUG_ABREGE = JUG_NOM) le laisse en clair (<see cref="ControleCopie.MesurerNomsGardesAsync"/>).</summary>
+    public List<MesureRecopie> Recopies { get; } = [];
+    /// <summary>Les colonnes de texte GARDEES des tables de reference, mesurees dans la source : une valeur qui cite une personne
+    /// apres un titre (« cloture Me DUPONT ») la laisse en clair (<see cref="ControleCopie.MesurerNomsGardesAsync"/>).</summary>
+    public List<MesureLibelle> LibellesGardes { get; } = [];
+    /// <summary>Libelles traites (<see cref="Traitement.Libelle"/>) tires dans la source parce qu'ils citent un nom, compares a leur
+    /// place : un libelle reste identique y laisse le nom (compte dans <see cref="Fuites"/>).</summary>
+    public int LibellesTires { get; set; }
+
+    /// <summary>Aucune valeur personnelle en clair : ni a sa place, ni recopiee dans une colonne gardee, ni citee par un libelle
+    /// garde ; colonnes a vider vides ; marque presente ; aucune colonne gardee a prenoms. Ce que juge aussi une copie REDUITE
+    /// (Repetition.JugerControle), ou volumes et lignes gardees different par construction.</summary>
+    public bool SansNomEnClair => Fuites.Count == 0 && NonVidees.Count == 0 && Marquee && !Gardees.Any(g => g.Prenoms) && !GardeesNonJugees
+                                  && !Recopies.Any(x => x.Fuite) && !LibellesGardes.Any(x => x.Fuite);
+
+    public bool Vert => SansNomEnClair && VolumesDifferents.Count == 0 && NumerosChanges.Count == 0
                         && DocumentsRetrouves.Count == 0 && DocumentsAutreForme.Count == 0 && !BinairesGardes.Any(b => b.Documents > 0);
+}
+
+/// <summary>
+/// Une colonne GARDEE <paramref name="Colonne"/> d'une table de personnes, mesuree dans la source contre la colonne de nom TRAITEE
+/// <paramref name="Recopiee"/> de la meme ligne : sur <paramref name="Lignes"/> lignes lues ou elle porte des lettres,
+/// <paramref name="Recopies"/> la recopient (meme valeur, ou son debut quand elle a 4 caracteres et plus : un abrege tronque), avec
+/// <paramref name="Distinctes"/> valeurs differentes. <paramref name="Toutes"/> : la table entiere (sinon des pages au hasard).
+/// <paramref name="Raison"/> : pourquoi elle est gardee.
+/// </summary>
+public sealed record MesureRecopie(string Colonne, string Recopiee, string Raison, int Lignes, int Recopies, int Distinctes, bool Toutes)
+{
+    public double Part => Lignes == 0 ? 0 : (double)Recopies / Lignes;
+    /// <summary>Elle recopie des noms DIFFERENTS assez souvent pour que ce soit sa nature, pas une coincidence ni un code repete : la
+    /// regle qui la garde est fausse.</summary>
+    public bool Fuite => Distinctes >= ControleCopie.RecopiesMin && Part >= ControleCopie.PartRecopiesMax;
+}
+
+/// <summary>Une colonne de texte GARDEE d'une table de reference : <paramref name="Valeurs"/> valeurs remplies lues, dont
+/// <paramref name="AvecNom"/> citent une personne apres un titre (« Me », « SCP »… suivis d'une majuscule).</summary>
+public sealed record MesureLibelle(string Colonne, string Raison, int Valeurs, int AvecNom, bool Toutes)
+{
+    public bool Fuite => AvecNom > 0;
+}
+
+/// <summary>Le resultat de <see cref="ControleCopie.MesurerNomsGardesAsync"/> et <see cref="ControleCopie.MesurerNomsGardesAsync"/> :
+/// des noms et des nombres.</summary>
+public sealed class MesureNomsGardes
+{
+    public List<MesureRecopie> Recopies { get; } = [];
+    public List<MesureLibelle> Libelles { get; } = [];
+    public HashSet<string> GenresLus { get; } = [];
 }
 
 /// <summary>
@@ -138,6 +184,15 @@ public static class ControleCopie
     /// Une colonne gardee au-dela se TRAITE (--regles TABLE.COLONNE=Mots) : on prefere abimer un libelle.
     /// </summary>
     public const double PartPrenomsMax = 0.35;
+
+    /// <summary>
+    /// Part des lignes remplies au-dela de laquelle une colonne gardee qui recopie un nom traite de sa ligne le porte par nature
+    /// (<see cref="MesurerNomsGardesAsync"/>) ; et au moins <see cref="RecopiesMin"/> noms differents (une coincidence isolee, ou un
+    /// code repete, n'en est pas un). Mesure sur RIG_DEV entier le 2026-12-01 : les abreges de personnes recopient leur nom a 26-100 %
+    /// (juges 85 %, parquetiers 91 %, experts 52 %, mandataires 41 %, repertoire 26 %) ; les sigles de societes 4 a 16 %.
+    /// </summary>
+    public const double PartRecopiesMax = 0.25;
+    public const int RecopiesMin = 3;
 
     /// <summary>Un mot du lexique doit etre frequent (<see cref="FrequenceLexique"/> fois et plus) dans les colonnes de
     /// prenoms d'au moins <see cref="TablesLexique"/> tables, la table mesuree exclue : un mot saisi a tort dans une seule
@@ -236,8 +291,8 @@ public static class ControleCopie
             var k = Ddl.Q(cle[0].Colonne);
             var fuites = new Dictionary<string, int>();
 
-            // Colonnes (hors XML) : valeur entiere normalisee comme la base la compare, et ses mots.
-            var simples = cols.Where(c => c.Regle.Traitement is not (Traitement.Vider or Traitement.Xml)).ToList();
+            // Colonnes (hors XML et libelles) : valeur entiere normalisee comme la base la compare, et ses mots.
+            var simples = cols.Where(c => c.Regle.Traitement is not (Traitement.Vider or Traitement.Xml or Traitement.Libelle)).ToList();
             if (simples.Count > 0)
             {
                 var exprs = simples.Select(c => CatalogueRegles.EstDate(c.Colonne.Type)
@@ -255,6 +310,29 @@ public static class ControleCopie
                     $"WHERE CONVERT(nvarchar(400), {k}) IN (SELECT value FROM STRING_SPLIT(@cles, NCHAR(31))){suite}",
                     ct, PSel(), PCles(source.Select(s => s.Cle).Distinct()));
                 Compter(source, dansCopie, (rang, _) => $"{t.Libelle}.{simples[int.Parse(rang, CultureInfo.InvariantCulture)].Colonne.Nom}", r, fuites);
+            }
+
+            // Libelles (Traitement.Libelle) : seuls ceux qui citent un nom dans la source sont tires (genre 3) ; a leur place, le libelle
+            // de la copie ne doit plus etre le meme -- sinon le nom y est reste. Un libelle sans nom reste identique par construction.
+            var libelles = cols.Where(c => c.Regle.Traitement == Traitement.Libelle).ToList();
+            if (libelles.Count > 0)
+            {
+                string Valeur(ColonneSql c) => $"UPPER(LTRIM(RTRIM(CONVERT(nvarchar(4000), {Ddl.Q(c.Nom)}))))";
+                var cite = libelles.Select(c => CiteUnNom($"CONVERT(nvarchar(max), {Ddl.Q(c.Colonne.Nom)})")).ToList();
+                var source = await EmpreintesSource(src, r,
+                    $"SELECT CONVERT(nvarchar(400), e.k), CONVERT(nvarchar(128), u.c), 3, HASHBYTES('SHA2_256', @sel + u.v) FROM (SELECT TOP (@n) {k} AS k, " +
+                    string.Join(", ", libelles.Select((c, i) => $"{Valeur(c.Colonne)} AS v{i}, CASE WHEN {cite[i]} THEN 1 ELSE 0 END AS n{i}")) +
+                    $" FROM {Tirage(t)} WHERE {string.Join(" OR ", cite)} ORDER BY NEWID()) e " +
+                    $"CROSS APPLY (VALUES {string.Join(", ", libelles.Select((_, i) => $"({i}, e.v{i}, e.n{i})"))}) u(c, v, cite) WHERE u.cite = 1",
+                    ct, PSel(), PN());
+                r.LibellesTires += source.Count;
+                var dansCopie = await EmpreintesCopie(copie,
+                    $"SELECT CONVERT(nvarchar(400), e.k), CONVERT(nvarchar(128), u.c), 3, HASHBYTES('SHA2_256', @sel + u.v) FROM (SELECT {k} AS k, " +
+                    string.Join(", ", libelles.Select((c, i) => $"{Valeur(c.Colonne)} AS v{i}")) +
+                    $" FROM {t.Complet} WHERE CONVERT(nvarchar(400), {k}) IN (SELECT value FROM STRING_SPLIT(@cles, NCHAR(31)))) e " +
+                    $"CROSS APPLY (VALUES {string.Join(", ", libelles.Select((_, i) => $"({i}, e.v{i})"))}) u(c, v) WHERE u.v IS NOT NULL",
+                    ct, PSel(), PCles(source.Select(s => s.Cle).Distinct()));
+                Compter(source, dansCopie, (rang, _) => $"{t.Libelle}.{libelles[int.Parse(rang, CultureInfo.InvariantCulture)].Colonne.Nom}", r, fuites);
             }
 
             // XML : chaque attribut et chaque texte, avec son nom ; seuls comptent ceux que la regle de leur
@@ -389,6 +467,14 @@ public static class ControleCopie
         r.GenresLusSource.UnionWith(mesure.GenresLus);
         Etape($"colonnes gardees a segment personnel : {mesure.Colonnes.Count} tirees, {mesure.Colonnes.Count(g => g.Prenoms)} avec des prenoms");
 
+        // ---- noms laisses en clair dans une colonne gardee : recopie d'un nom traite, libelle qui cite une personne (voir plus bas)
+        var noms = await MesurerNomsGardesAsync(src, schema, catalogue, tables, echantillon, ct);
+        r.Recopies.AddRange(noms.Recopies);
+        r.LibellesGardes.AddRange(noms.Libelles);
+        r.GenresLusSource.UnionWith(noms.GenresLus);
+        Etape($"noms gardes : {noms.Recopies.Count} colonnes mesurees contre un nom de leur ligne, {noms.Recopies.Count(x => x.Fuite)} le recopient ; " +
+              $"{noms.Libelles.Count} libelles de reference lus, {noms.Libelles.Count(x => x.Fuite)} citent une personne ; {r.LibellesTires} libelles traites tires");
+
         // ---- colonnes gardees identiques, sur des lignes tirees au hasard (CA03)
         foreach (var t in tables)
         {
@@ -509,6 +595,121 @@ public static class ControleCopie
                 }
             }
         return m;
+    }
+
+    /// <summary>
+    /// LES NOMS QUE LES REGLES LAISSENT EN CLAIR DANS UNE COLONNE GARDEE (CA06 ; lot 10 du plan « copie de dev enrichie »,
+    /// 2026-12-01). Le controle des valeurs ne tire que les colonnes que les regles traitent, et <see cref="MesurerGardeesAsync"/> les
+    /// colonnes gardees a segment personnel : JUGE.JUG_ABREGE, sans segment personnel, recopiait JUG_NOM (816 juges sur 1 014 de
+    /// RIG_DEV) et des libelles de TYPE_CLASSEMENT citaient des mandataires (« cloture Me … ») -- ni l'un ni l'autre n'etait tire, la
+    /// copie de dev les montrait en clair. Deux mesures dans la SOURCE, qui n'en rendent que des nombres :
+    ///  1. RECOPIES. Dans une table de personnes (une colonne traitee y porte une coordonnee ou une identite :
+    ///     CatalogueRegles.DecritUnePersonne), chaque colonne de texte GARDEE -- hors cle, hors code (segment technique) -- contre
+    ///     chaque colonne de NOM traitee de la meme ligne (CatalogueRegles.NommeUnePersonne) : la part des lignes tirees ou elle le
+    ///     recopie, valeur egale ou debut de 4 caracteres et plus (un abrege tronque : MANDATAIRE.MNDTR_ABREGE). Au-dela de
+    ///     <see cref="PartRecopiesMax"/>, la regle qui la garde est fausse. Une table de categories, de communes ou de modeles (un
+    ///     « NOM » seul, sans coordonnee) n'en est pas une : son libelle recopie son nom sans nommer personne.
+    ///  2. LIBELLES. Dans une table de reference (colonnes R_, copiee en entier dans la copie de dev), chaque colonne de texte GARDEE
+    ///     hors cle, lue en entier : le nombre de valeurs qui citent une personne apres un titre (CatalogueRegles.TitresDeNom). Une
+    ///     seule suffit : un libelle cite un mandataire, il se traite (<see cref="Traitement.Libelle"/>).
+    /// Une table de plus de <see cref="GrandeTable"/> lignes est lue par pages au hasard, puis en entier si les pages rendent moins de
+    /// <paramref name="echantillon"/> lignes remplies (comme <see cref="MesurerGardeesAsync"/>).
+    /// fix-ok: sonde RIG_DEV du 2026-12-01 -- le controle ne tirait que les colonnes traitees (a leur place) et les gardees a segment
+    /// personnel : JUG_ABREGE (aucun segment) et les libelles R_TYPECLASSE_* (segment technique ECRAN/EDIT ou aucun) n'etaient jamais lus.
+    /// </summary>
+    public static async Task<MesureNomsGardes> MesurerNomsGardesAsync(PorteSource src, SchemaSource schema, CatalogueRegles catalogue,
+        IReadOnlyCollection<TableSql> tables, int echantillon, CancellationToken ct)
+    {
+        var m = new MesureNomsGardes();
+        var volumes = new Dictionary<int, long>();
+        foreach (var l in await src.LignesAsync("SELECT p.object_id, SUM(p.rows) FROM sys.partitions p WHERE p.index_id IN (0, 1) GROUP BY p.object_id", ct))
+            volumes[Convert.ToInt32(l[0])] = Convert.ToInt64(l[1]);
+        m.GenresLus.Add("nombre");
+        // Les colonnes de cle (primaire, unique, etrangere, des deux cotes) : des identifiants, jamais un nom recopie.
+        var cles = schema.Index.Where(i => i.Primaire || i.Unique).SelectMany(i => i.Colonnes.Where(c => !c.Inclus).Select(c => (i.Table, c.Colonne)))
+            .Concat(schema.Cles.SelectMany(k => k.Colonnes.Select(c => (k.Table, c.Colonne)).Concat(k.Colonnes.Select(c => (Table: k.Reference, Colonne: c.Referencee)))))
+            .ToHashSet();
+        static string Norme(ColonneSql c) => $"UPPER(LTRIM(RTRIM(CONVERT(nvarchar(4000), {Ddl.Q(c.Nom)}))))";
+
+        foreach (var t in tables)
+        {
+            var textes = t.Colonnes.Where(c => !c.Calculee && CatalogueRegles.EstTexte(c.Type) && !cles.Contains((t.Id, c.Nom)))
+                .Select(c => (Colonne: c, Regle: catalogue.Pour(t.Nom, c.Nom, c.Type, c.Longueur))).ToList();
+            var gardees = textes.Where(x => !x.Regle.Anonymise).ToList();
+            if (gardees.Count == 0) continue;
+
+            if (CopieAnonymisee.EstReference(t))
+            {
+                // 2. Les libelles d'une table de reference (petite : lue en entier).
+                var valeurs = string.Join(", ", gardees.Select((x, i) => $"({i}, CONVERT(nvarchar(max), {Ddl.Q(x.Colonne.Nom)}))"));
+                await using var l = await src.LireAsync(
+                    $"SELECT p.i, SUM(CASE WHEN p.v LIKE N'%[A-Za-z]%' THEN 1 ELSE 0 END), SUM(CASE WHEN {CiteUnNom("p.v")} THEN 1 ELSE 0 END) " +
+                    $"FROM {t.Complet} WITH (NOLOCK) CROSS APPLY (VALUES {valeurs}) p(i, v) GROUP BY p.i", ct);
+                while (await l.ReadAsync(ct))
+                {
+                    var x = gardees[l.GetInt32(0)];
+                    m.Libelles.Add(new MesureLibelle($"{t.Libelle}.{x.Colonne.Nom}", x.Regle.Origine, l.GetInt32(1), l.GetInt32(2), true));
+                }
+                continue;
+            }
+
+            // 1. Les recopies, dans une table de personnes.
+            var noms = textes.Where(x => x.Regle.Anonymise && x.Regle.Traitement != Traitement.Vider && CatalogueRegles.NommeUnePersonne(x.Colonne.Nom)).ToList();
+            var candidates = gardees.Where(x => !CatalogueRegles.EstUnCode(x.Colonne.Nom)).ToList();
+            if (noms.Count == 0 || candidates.Count == 0 || !textes.Any(x => x.Regle.Anonymise && CatalogueRegles.DecritUnePersonne(x.Colonne.Nom))) continue;
+            var paires = candidates.SelectMany((k, i) => noms.Select((a, j) => (i, j))).ToList();
+            var champs = string.Join(", ", candidates.Select((x, i) => $"{Norme(x.Colonne)} AS k{i}").Concat(noms.Select((x, j) => $"{Norme(x.Colonne)} AS a{j}")));
+            var remplie = string.Join(" OR ", candidates.Select(x => $"{Ddl.Q(x.Colonne.Nom)} LIKE N'%[A-Za-z]%'"));
+            var lignes = string.Join(", ", paires.Select((p, n) => $"({n}, e.k{p.i}, e.a{p.j})").Prepend("(-1, NULL, NULL)"));
+            var n = volumes.GetValueOrDefault(t.Id);
+            var parPages = $"{t.Complet} TABLESAMPLE SYSTEM ({Math.Min(100.0, Math.Max(0.001, 100.0 * 50 * echantillon / Math.Max(1, n))).ToString("0.###", CultureInfo.InvariantCulture)} PERCENT) WITH (NOLOCK)";
+            var entiere = $"{t.Complet} WITH (NOLOCK)";
+            // fix-ok: sonde RIG_DEV du 2026-12-01 -- 200 lignes au hasard donnaient des parts instables sur les colonnes peu remplies
+            // (NTXDSS_SIGLE 1 sur 7 = 14 %, BDCRCX_SIGLE 2 sur 20) : la table est lue EN ENTIER (par pages au-dela de GrandeTable),
+            // et une valeur recopiee compte une fois (VGIDS_ORIGINE recopie 1 991 fois le meme nom de traitement, pas une personne).
+            var (lues, mesures) = await RecopiesAsync(n <= GrandeTable ? entiere : parPages);
+            var toutes = n <= GrandeTable;
+            if (!toutes && lues < echantillon) { (lues, mesures) = await RecopiesAsync(entiere); toutes = true; }
+            // Par colonne gardee, le nom qu'elle recopie le plus.
+            foreach (var g in mesures.GroupBy(x => paires[x.Paire].i))
+            {
+                var (paire, remplies, recopies, distinctes) = g.OrderByDescending(x => x.Remplies == 0 ? 0 : (double)x.Recopies / x.Remplies).ThenByDescending(x => x.Distinctes).First();
+                var (k, a) = (candidates[paires[paire].i], noms[paires[paire].j]);
+                m.Recopies.Add(new MesureRecopie($"{t.Libelle}.{k.Colonne.Nom}", a.Colonne.Nom, k.Regle.Origine, remplies, recopies, distinctes, toutes));
+            }
+
+            // Les lignes remplies de « source » : (lignes lues, puis par paire : lignes ou la colonne gardee a des lettres, lignes ou
+            // elle recopie le nom, valeurs distinctes recopiees).
+            async Task<(int Lues, List<(int Paire, int Remplies, int Recopies, int Distinctes)> Mesures)> RecopiesAsync(string source)
+            {
+                const string Recopie = "p.k LIKE N'%[A-Za-z]%' AND (p.k = p.a OR (LEN(p.k) >= 4 AND LEFT(p.a, LEN(p.k)) = p.k))";
+                var liste = new List<(int, int, int, int)>();
+                var total = 0;
+                await using var l = await src.LireAsync(
+                    $"SELECT p.n, COUNT(*), SUM(CASE WHEN p.k LIKE N'%[A-Za-z]%' THEN 1 ELSE 0 END), SUM(CASE WHEN {Recopie} THEN 1 ELSE 0 END), " +
+                    $"COUNT(DISTINCT CASE WHEN {Recopie} THEN p.k END) " +
+                    $"FROM (SELECT {champs} FROM {source} WHERE {remplie}) e CROSS APPLY (VALUES {lignes}) p(n, k, a) GROUP BY p.n", ct);
+                while (await l.ReadAsync(ct))
+                {
+                    if (l.GetInt32(0) < 0) { total = l.GetInt32(1); continue; }
+                    liste.Add((l.GetInt32(0), l.GetInt32(2), l.GetInt32(3), l.GetInt32(4)));
+                }
+                return (total, liste);
+            }
+        }
+        return m;
+    }
+
+    /// <summary>L'expression SQL vraie quand <paramref name="expr"/> (texte) cite une personne apres un titre
+    /// (CatalogueRegles.TitresDeNom suivi d'une ou deux espaces et d'une majuscule) : la regle de CatalogueRegles.NomsCites, en SQL.</summary>
+    internal static string CiteUnNom(string expr)
+    {
+        var majuscule = "[" + CatalogueRegles.MajusculesDeNom + "]";
+        var v = $"(N' ' + {expr}) COLLATE Latin1_General_BIN2";
+        return "(" + string.Join(" OR ", CatalogueRegles.TitresDeNom.SelectMany(t => new[]
+        {
+            $"{v} LIKE N'%[^A-Za-z0-9]{t} {majuscule}%'", $"{v} LIKE N'%[^A-Za-z0-9]{t}  {majuscule}%'",
+        })) + ")";
     }
 
     private static string Decoupe(string expr) => Separateurs.Aggregate(expr, (e, c) => $"REPLACE({e}, NCHAR({(int)c}), N' ')");
