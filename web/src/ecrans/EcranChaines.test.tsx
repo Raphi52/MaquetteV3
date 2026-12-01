@@ -148,7 +148,7 @@ describe('EcranChaines', () => {
       'EcranChaines.Controler': () => vue({
         echec: true, message: 'Contrôle : 1 défaut(s) d\'intégrité et 0 rupture(s) de séquence, écrits au journal non purgeable (événements 90 et 95).',
         controle: {
-          le: '2026-11-21T10:00:00Z', valeurProbante: true, reserve: null, signeesAvant: 0, archives: [], evenementsEcrits: [12], integre: false,
+          le: '2026-11-21T10:00:00Z', signeesAvant: 0, archives: [], evenementsEcrits: [12], integre: false,
           chaines: [{ code: 'FAC', libelle: 'Factures', maillons: 3, valides: 2, defauts: ['maillon 2 (facture V3-26-000002) : la signature ne correspond plus au contenu'], ruptures: [] }],
         },
       }),

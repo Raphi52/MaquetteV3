@@ -98,8 +98,6 @@ export interface BilanChaine {
 
 export interface BilanIntegrite {
   le: string
-  valeurProbante: boolean
-  reserve: string | null
   signeesAvant: number
   chaines: BilanChaine[]
   archives: string[]
