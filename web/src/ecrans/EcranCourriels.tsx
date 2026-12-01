@@ -300,21 +300,24 @@ export function EcranCourriels() {
             <p style={Note}>Suivi <span className="rig-table__mono">{d.envoi.suivi}</span>{d.envoi.agent ? ` — demandé par ${d.envoi.agent}` : ''}</p>
             {d.envoi.erreur && <p style={Note} role="alert"><span className="rig-etat rig-etat--alerte">Refus</span>{' '}{d.envoi.erreur}</p>}
             {d.envoi.fichierDepot && <p style={Note}>Boîte de dépôt : <span className="rig-table__mono">{d.envoi.fichierDepot}</span></p>}
-            <table className="rig-table" style={{ ...GrilleRepartie, marginTop: 'var(--rig-esp-2)' }}>
-              <colgroup><col style={{ width: '120px' }} /><col /><col style={{ width: '35%' }} /></colgroup>
-              <thead><tr>{['Le', 'Étape', 'Serveur ou erreur'].map((t) => <th key={t}>{t}</th>)}</tr></thead>
-              <tbody>
-                {d.etapes.map((x, i) => (
-                  <tr key={i}>
-                    <td>{quand(x.instant)}</td>
-                    <td title={x.etape} style={Coupe}>{Etapes[x.etape] ?? x.etape}</td>
-                    <td title={x.erreurMessage ?? x.smtpHote ?? ''} style={Coupe}>
-                      {x.erreurMessage ?? (x.smtpHote ? `${x.smtpHote}:${x.smtpPort ?? ''}` : '')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {/* Un courriel de RIG v2 n'a aucune etape tracee : pas de tableau vide au-dessus de son texte. */}
+            {d.etapes.length > 0 && (
+              <table className="rig-table" style={{ ...GrilleRepartie, marginTop: 'var(--rig-esp-2)' }}>
+                <colgroup><col style={{ width: '120px' }} /><col /><col style={{ width: '35%' }} /></colgroup>
+                <thead><tr>{['Le', 'Étape', 'Serveur ou erreur'].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+                <tbody>
+                  {d.etapes.map((x, i) => (
+                    <tr key={i}>
+                      <td>{quand(x.instant)}</td>
+                      <td title={x.etape} style={Coupe}>{Etapes[x.etape] ?? x.etape}</td>
+                      <td title={x.erreurMessage ?? x.smtpHote ?? ''} style={Coupe}>
+                        {x.erreurMessage ?? (x.smtpHote ? `${x.smtpHote}:${x.smtpPort ?? ''}` : '')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             {d.corps !== null && (
               d.corpsHtml
                 ? <iframe title="Texte du courriel" sandbox="" srcDoc={d.corps} style={{ ...Texte, width: '100%', height: '180px' }} />

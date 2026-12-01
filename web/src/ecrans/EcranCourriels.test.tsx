@@ -152,6 +152,24 @@ describe('EcranCourriels', () => {
     expect(detail.textContent).toContain('Remis au serveur de messagerie')
     expect(detail.textContent).toContain('Envoi refusé')
     expect(detail.textContent).toContain('5.1.1 adresse inconnue')
+    // Jumeau du courriel de RIG v2 ci-dessous : un envoi trace garde son tableau d'etapes, une ligne par etape.
+    expect([...detail.querySelectorAll('th')].map((t) => t.textContent)).toEqual(['Le', 'Étape', 'Serveur ou erreur'])
+    expect(detail.querySelectorAll('tbody tr')).toHaveLength(3)
+  })
+
+  it('le detail d\'un courriel de RIG v2, sans etape tracee : son texte seul, sans tableau d\'etapes vide (lot 8)', async () => {
+    // RIG v2 ne trace pas d'etape par courriel (TracesCourriels.DetailV2Async rend etapes = []) ; sur la copie de dev, le
+    // courriel 110221 a pour texte « . », qu'un tableau « Le | Étape » vide au-dessus faisait lire comme une etape.
+    const courrielV2: VueDetailCourriel = { mode: 'serveur', message: null,
+      detail: { envoi: vue().envois[0]!, corps: '.', corpsHtml: false, etapes: [] } }
+    installerFauxPont({ 'EcranCourriels.Ouvrir': () => vue(), 'EcranCourriels.Detail': () => courrielV2 })
+    render(<EcranCourriels />)
+    await synthese()
+    fireEvent.click(screen.getAllByRole('row')[1]!)
+    const detail = await screen.findByLabelText('Détail du courriel')
+    expect(detail.querySelector('table')).toBeNull()
+    expect(detail.textContent).not.toContain('Étape')
+    expect((await screen.findByLabelText('Texte du courriel')).textContent).toBe('.')
   })
 
   it('le texte d\'un courriel parti, « | » en sauts de ligne comme la V2', async () => {
