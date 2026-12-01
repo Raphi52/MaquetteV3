@@ -291,7 +291,7 @@ public static class PreparationDonneesDev
     /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
     /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
     /// (mesure du 29/11/2026 : 860 tables, 129,7 millions de lignes, 63 Go ; la copie lit 26 000 lignes/s, soit 83 min pour
-    /// les lignes seules, avant le controle et le transfert -- estime a 2 h 20 au moins, docs\reconstruction\recopie.md). Elle s'elargit :
+    /// les lignes seules, avant le transfert -- estime a 2 h 20 au moins, docs\reconstruction\recopie.md). Elle s'elargit :
     ///  - les tables de reference en entier (CODE_EVE_PRO avait 200 de ses 645 codes, dont 9 des 35 codes avec depot) ;
     ///  - les liens sans cle etrangere dans RIG_DEV, fermes vers le parent : la demande d'une facture (0 des 200 factures copiees ne
     ///    l'avait, 200 dans RIG_DEV), le courriel et la ligne d'edition d'une trace d'envoi ;
