@@ -38,7 +38,7 @@ INSERT INTO v2.PARAMETRAGE_LISTE_XLS (PRMLX_TYPE_LISTE, PRMLX_TEXTE, PRMLX_NUM_O
 --         est celle de RIG_DEV : une date (format date courte), la duree jusqu'a « ##DateExcel## » (la date de debut, :450), une
 --         sous-requete sur « dbo.DECISION_JUDICIAIRE » et « TYPE_DECISION With (nolock) » (les tables de la V2 prennent le schema v2), un
 --         decimal (format « 0.00 », derniere colonne : la ligne de total en fait la somme) ;
---   GIE : une requete rangee BROUILLEE, comme les textes de la copie de dev (son anonymisation, segment « TEXTE ») : SQL Server la refuse ;
+--   GIE : une requete rangee ILLISIBLE (texte brouille, qui n'est pas du SQL) : SQL Server la refuse ;
 --   SDJ : une ligne sans requete (le titre se lit, la requete manque) ; SDJ n'est pas un type declare du jeu : l'ecran ne la montre pas.
 -- Les lignes de PARAMETRAGE_LISTE ne nomment pas leur liste LISTEXLS_<type> : l'export les lit par leur valeur (GetParametrageListeXls,
 -- :224 et :446), et « Listes Excel » (PROC_PARAM_LISTEEXCEL, jeu suivant, meme definition de table) ne montre que les LISTEXLS_*.

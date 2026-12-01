@@ -789,9 +789,9 @@ Exiger(perdus.Count == 0 && SupportsFormation.Changements().Count > 0,
     $"({string.Join(", ", SupportsFormation.VocabulaireDesTextes)})" + (perdus.Count > 0 ? $" -- {string.Join(" ; ", perdus)}" : ""));
 var readme = Path.Combine(dossierFormation, "README.md");
 var texteReadme = File.Exists(readme) ? await File.ReadAllTextAsync(readme) : "";
-Exiger(new[] { "vague", "bêta", "copie anonymisée", "assistance", "outre-mer", "RigV3.Passage formation", "ecrans-par-metier.md", "libelles-qui-changent.md" }
+Exiger(new[] { "vague", "bêta", "copie de sa base", "assistance", "outre-mer", "RigV3.Passage formation", "ecrans-par-metier.md", "libelles-qui-changent.md" }
            .All(m => texteReadme.Contains(m, StringComparison.OrdinalIgnoreCase)),
-    "SOC-026 CA02-CA04 : docs\\formation\\README.md donne le plan par vague (beta avant la beta, 37 avant le jour J), l'environnement d'essai sur la copie anonymisee, " +
+    "SOC-026 CA02-CA04 : docs\\formation\\README.md donne le plan par vague (beta avant la beta, 37 avant le jour J), l'environnement d'essai sur la copie de la base du greffe, " +
     "le comptage, l'assistance du jour J et ses horaires d'outre-mer, et renvoie aux supports tires des ecrans");
 
 // Le mode d'emploi decrit chaque commande de l'outil.
@@ -800,8 +800,8 @@ var commandes = new[] { "passer", "retour", "jour-j", "repeter", "tableau", "com
 var nonDecrites = commandes.Where(c => !exploitation.Contains($"RigV3.Passage {c}")).ToList();
 Exiger(nonDecrites.Count == 0, $"docs\\reconstruction\\socle-exploitation.md decrit chaque commande de RigV3.Passage" + (nonDecrites.Count > 0 ? $" -- manquent : {string.Join(", ", nonDecrites)}" : ""));
 
-Reste("SOC-024 CA01, CA05, CA06 et SOC-025 CA01, CA03 sur les 40 vraies bases : pas d'acces aux instances de production ni aux copies anonymisees des greffes " +
-      "depuis ce poste (et aucune copie ne sert de jeu de repetition avant la nouvelle reception du lot 6, decision du chef) ; l'outil est celui qu'on lancera");
+Reste("SOC-024 CA01, CA05, CA06 et SOC-025 CA01, CA03 sur les 40 vraies bases : pas d'acces aux instances de production ni aux copies des bases des greffes " +
+      "depuis ce poste ; l'outil est celui qu'on lancera");
 Reste("SOC-019 CA01, CA04, CA05 : le certificat lui-meme (organisme accredite, audit) et celui de la V2 -- hors de ce poste ; son ecran dans la V3 : lot 17, tests\\SocleBetaCheck");
 Reste("SOC-022 CA06 et SOC-026 CA06 : le signalement d'un defaut depuis la V3 et l'aide a la premiere ouverture sont des ecrans « a maquetter » hors des fichiers de ce lot");
 }

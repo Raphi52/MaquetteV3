@@ -8,7 +8,7 @@
 # Tableau1, volets figes en B4), puis « Total » et son tableau croise dynamique vide (Excel.cs:551-603, :100-209).
 #
 # fix-ok: pas un correctif a l'aveugle -- les refus 4 a 6 suivent la requete de la V2 (PRMLS_REQUETE, OPE_RECHERCHE.cs:445-447) adoptee
-# apres la mesure sur la copie de dev (PRMLX_TEXTE brouille par l'anonymisation, 500 « Incorrect syntax near » au premier essai).
+# apres la mesure sur la copie de dev (requete rebatie depuis PRMLX_TEXTE, 500 « Incorrect syntax near » au premier essai).
 #
 # Refus 1 : deux types (INS et IDJ, le groupe « Instances » sans type choisi) -- l'ecran de RIG v2 s'ouvre sur UN type de liste.
 # Jumeau accepte : bloc 7, INS seul.

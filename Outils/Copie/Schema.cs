@@ -1,12 +1,12 @@
 using System.Globalization;
 
-namespace RigV3.Outils.Anonymisation;
+namespace RigV3.Outils.Copie;
 
 // ============================================================
 // LE SCHEMA DE LA BASE SOURCE, lu dans ses vues systeme (sys.*), et sa reecriture en DDL pour
 // la copie : tables (colonnes, types, classements, identites, valeurs par defaut, colonnes
 // calculees), index et cles primaires, cles etrangeres, contraintes, vues, fonctions,
-// procedures et declencheurs. La copie a la FORME de la source (SOC-021 « garde la forme »).
+// procedures et declencheurs. La copie a la FORME de la source.
 // ============================================================
 
 public sealed record ColonneSql(
@@ -165,13 +165,16 @@ public static class Ddl
         _ => c.Type,
     };
 
+    /// <summary>Un type texte : le seul qui porte un classement.</summary>
+    private static bool EstTexte(string t) => t is "varchar" or "nvarchar" or "char" or "nchar" or "text" or "ntext" or "sysname";
+
     public static string Colonne(ColonneSql c)
     {
         if (c.Calculee) return $"{Q(c.Nom)} AS {c.Calcul}{(c.Persistee ? " PERSISTED" : "")}";
         var s = $"{Q(c.Nom)} {Type(c)}";
         // Le classement ne s'ecrit que sur un texte : RIG_DEV porte un collation_name sur des tinyint, datetime
         // et bit (TYPE_BIEN.R_TYPEBIEN_REC_NIV…, lu le 2026-11-21), que CREATE TABLE refuse (« invalid for COLLATE »).
-        if (c.Collation is not null && CatalogueRegles.EstTexte(c.Type)) s += $" COLLATE {c.Collation}";
+        if (c.Collation is not null && EstTexte(c.Type)) s += $" COLLATE {c.Collation}";
         if (c.Identite)
             s += $" IDENTITY({(c.GraineIdentite ?? 1).ToString(CultureInfo.InvariantCulture)},{(c.PasIdentite ?? 1).ToString(CultureInfo.InvariantCulture)})";
         s += c.AccepteNull ? " NULL" : " NOT NULL";

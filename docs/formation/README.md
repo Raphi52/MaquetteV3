@@ -47,14 +47,14 @@ Chaque agent suit la formation **de son métier** avant d'ouvrir la V3 en produc
 nombres (à former, formés) : la liste nominative des présences est une donnée personnelle, elle reste chez l'équipe de
 formation.
 
-## Sur quoi : une V3 d'essai par greffe, sur sa copie anonymisée (CA02)
+## Sur quoi : une V3 d'essai par greffe, sur la copie de sa base (CA02)
 
-- **Environnement** : pour chaque greffe, une V3 d'essai alimentée par la **copie anonymisée** de sa base
-  (`Outils\Anonymisation`, SOC-021), passée à la V3 par le même outil que le jour J (`RigV3.Passage passer`, sur un
-  catalogue et une instance **de test**). Jamais la production : une répétition ou un environnement d'essai qui vise une
-  instance de production est refusé avant tout passage (`SOC-025 CA06`).
-- **Réserve** : aucune copie anonymisée ne sert tant que le lot 6 (copie anonymisée) n'est pas reçu à nouveau (décision
-  du chef du plan : les copies faites avant gardent des prénoms en clair).
+- **Environnement** : pour chaque greffe, une V3 d'essai alimentée par la **copie de sa base** (`Outils\Copie`),
+  passée à la V3 par le même outil que le jour J (`RigV3.Passage passer`, sur un catalogue et une instance **de test**).
+  Jamais la production : une répétition ou un environnement d'essai qui vise une instance de production est refusé
+  avant tout passage (`SOC-025 CA06`).
+- **Vrais noms** : la copie porte les données réelles du greffe, telles quelles. L'anonymisation des copies a été
+  retirée le 01/12/2026 sur décision de l'utilisateur : aucune donnée n'y est remplacée.
 
 ## Le déroulé proposé (à valider)
 
@@ -63,7 +63,7 @@ formation.
 | Tronc commun : ouvrir la V3, l'accueil, le menu par geste et par verbe, les onglets, la recherche (Entrée, F5, F7), l'ancien RIG ouvert depuis la V3 pour une affaire d'avant le passage | tous | 1/2 journée | `ecrans-par-metier.md` (« Tous les métiers »), fiche des touches |
 | Gestes du métier | RCS / judiciaire / endettement | 1/2 journée par métier | `ecrans-par-metier.md` (section du métier) |
 | Ce qui change de nom | tous | inclus | `libelles-qui-changent.md` |
-| Exercices sur la V3 d'essai du greffe | chaque agent | 1 h | la copie anonymisée de son greffe |
+| Exercices sur la V3 d'essai du greffe | chaque agent | 1 h | la copie de la base de son greffe |
 
 Le vocabulaire imposé par les textes — immatriculation, radiation, Kbis, dépôt des comptes, mentions — est **le même**
 que dans la V2 (CA05) ; seuls changent les noms propres à la V2, listés dans `libelles-qui-changent.md`.

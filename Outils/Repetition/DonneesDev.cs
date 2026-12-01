@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
-using RigV3.Outils.Anonymisation;
+using RigV3.Outils.Copie;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Courriels;
 
@@ -12,7 +12,7 @@ public sealed record OptionsDonneesDev
 {
     /// <summary>La base V2 lue (SELECT seul) : RIG_DEV sur SQL-DEV\DEV par defaut.</summary>
     public required string Source { get; init; }
-    /// <summary>Une source hors de ce poste : son nom de base (SOC-021 CA07).</summary>
+    /// <summary>Une source hors de ce poste : son nom de base, l'accord donne pour CETTE base.</summary>
     public string? Accord { get; init; }
     /// <summary>Copie reduite et fermee sur ses cles (200 et l'elargissement : 24 min pour RIG_DEV le 29/11/2026 ; les tables du socle, elles, sont copiees en entier).</summary>
     public long? MaxLignes { get; init; } = 200;
@@ -41,9 +41,8 @@ public sealed record DonneesDev(
 
 /// <summary>
 /// LES DONNEES DE DEVELOPPEMENT : l'app branchee sur une copie de RIG_DEV TELLE QUELLE au lieu de Metier/JeuDemo.cs.
-///  1. La repetition du transfert, gardee (<see cref="Repetition.RepeterAsync"/>) : copie EN CLAIR de la source sur ce poste (la
-///     source est LUE ; vrais noms, vrais documents : aucune anonymisation, decision de l'utilisateur du 01/12/2026, conv-2258 --
-///     elle etait anonymisee depuis le 24/11 sans qu'il l'ait demande), puis le transfert dans une base V3 neuve (comptes, droits,
+///  1. La repetition du transfert, gardee (<see cref="Repetition.RepeterAsync"/>) : copie de la source telle quelle sur ce poste
+///     (la source est LUE ; vrais noms, vrais documents), puis le transfert dans une base V3 neuve (comptes, droits,
 ///     reglages, compteurs : les reprises de la phase 1) et le controle des deux bases.
 ///  2. La base commune du serveur, a jour des migrations, et le greffe inscrit a son catalogue (SOC-007) : serveur local,
 ///     base V2 = la copie, base V3 = la base transferee.
@@ -89,11 +88,10 @@ public static class PreparationDonneesDev
             Noter($"la base {manque} du jeu precedent n'existe plus : le jeu est refait");
         }
 
-        // 1. La repetition du transfert, gardee : la copie EN CLAIR et la base V3 servent de donnees.
+        // 1. La repetition du transfert, gardee : la copie et la base V3 servent de donnees.
         var rep = await Repetition.RepeterAsync(new OptionsRepetition
         {
             Sources = [o.Source],
-            EnClair = true,
             Accord = o.Accord,
             DossierRapport = o.DossierRapport,
             DossierMigrations = o.DossierMigrations,

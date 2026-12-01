@@ -55,8 +55,8 @@ internal sealed class LecteurRemplacementActeur : IRechercheEcran, IFicheEcran
                    s.ACTSUP_REMPL_DESIGNATION AS Remplacant, s.ACTSUP_DATE_CREATION AS Le
             FROM v2.ACTEUR_SUPP AS s WHERE s.ACTSUP_TABLE_SUPP IN ({string.Join(", ", Types.Select(t => $"'{t.Table}'"))})
             """;
-        // fix-ok: mesure a la capture du 27/11/2026 (bureau cache, base de dev) -- des noms de la copie anonymisee commencent par un
-        // blanc (« AHBHIR », « DNAKK » avant « AEIDX ») : la ligne les montre sans ce blanc (FormeLigne.Texte), le tri le retire aussi.
+        // fix-ok: mesure a la capture du 27/11/2026 (bureau cache, base de dev) -- des noms de la copie de dev commencent par un
+        // blanc et passaient avant tous les autres : la ligne les montre sans ce blanc (FormeLigne.Texte), le tri le retire aussi.
         // Les retouches precedentes de ce fichier : les NULL types de l'union et la ligne d'historique sans Id (banc).
         return $"""
             SELECT TOP (@plafond) x.Rang, x.Type, x.Fait, x.Id, x.Nom, x.Abrege, x.Actif, x.Remplacant, x.Le, COUNT(*) OVER () AS Total

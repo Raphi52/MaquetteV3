@@ -675,7 +675,7 @@ Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640001")) == new X
 // (Instance.CreateInstanceFromXmlRPJCEnr, Instance.cs:3568-3756 ; PROC_CJUD.cs:457-479). L'enrolement 1640005 porte un XML complet
 // dont chaque partie declenche une regle de la V2 ; ses jumeaux acceptes sont dans les tables : le code affaire AS64 est parametre
 // (aucune anomalie), le mandataire inactif du meme CNBF n'est pas compte, une civilite connue (M) ne dirait rien. Le flux du banc
-// (1640001, sans dateHeureDemande) et le XML d'une copie anonymisee (sans demandeEnrolement) font « ERREUR CHARGEMENT » dans la V2
+// (1640001, sans dateHeureDemande) et un XML sans racine demandeEnrolement font « ERREUR CHARGEMENT » dans la V2
 // (Instance.cs:3750-3752), qui ne l'affiche pas : sa saisie s'arrete sur l'instance nulle (PROC_CJUD.cs:462) -- l'ecran le dit ; un XML
 // illisible aussi.
 await Sql("""
@@ -736,17 +736,17 @@ await using (var cn = new SqlConnection(greffe.Connexion))
 {
     await cn.OpenAsync();
     var complet = await LectureConsultationJud.LireXmlAsync(cn, 1640005, CancellationToken.None);
-    var anonymise = await AnomaliesEnrolement.CalculerAsync(cn,
-        System.Text.Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?><document-anonymise>Document anonymisé — copie de travail</document-anonymise>"),
+    var sansRacine = await AnomaliesEnrolement.CalculerAsync(cn,
+        System.Text.Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?><autreDocument>Un autre document qu'une demande d'enrôlement</autreDocument>"),
         CancellationToken.None);
     var illisible = await AnomaliesEnrolement.CalculerAsync(cn, System.Text.Encoding.UTF8.GetBytes("<demandeEnrolement>"), CancellationToken.None);
     Exiger(complet.Anomalies == AnomaliesAttendues,
         $"consultation judiciaire, anomalies : celles de RIG v2 pour le XML complet de 1640005 -- lues :\n{complet.Anomalies}\n-- attendues :\n{AnomaliesAttendues}");
     Exiger((await LectureConsultationJud.LireXmlAsync(cn, 1640001, CancellationToken.None)).Anomalies == AnomaliesEnrolement.SaisieNonOuverte
-           && anonymise == AnomaliesEnrolement.SaisieNonOuverte
-           && anonymise.StartsWith("ERREUR CHARGEMENT : RIG v2 n'ouvre pas la saisie de cet enrôlement", StringComparison.Ordinal) && illisible is { } motif && motif.StartsWith("Le XML de l'enrôlement est illisible", StringComparison.Ordinal)
+           && sansRacine == AnomaliesEnrolement.SaisieNonOuverte
+           && sansRacine.StartsWith("ERREUR CHARGEMENT : RIG v2 n'ouvre pas la saisie de cet enrôlement", StringComparison.Ordinal) && illisible is { } motif && motif.StartsWith("Le XML de l'enrôlement est illisible", StringComparison.Ordinal)
            && (await LectureConsultationJud.LireXmlAsync(cn, 1640002, CancellationToken.None)).Anomalies is null,
-        $"consultation judiciaire, anomalies : un XML sans dateHeureDemande ou sans demandeEnrolement -> « ERREUR CHARGEMENT » (anonymise : {anonymise}) ; " +
+        $"consultation judiciaire, anomalies : un XML sans dateHeureDemande ou sans demandeEnrolement -> « ERREUR CHARGEMENT » (sans racine : {sansRacine}) ; " +
         $"illisible, il le dit ({illisible}) ; sans flux, aucune");
 }
 Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640005")) is { Anomalies: { } parPont } && parPont == AnomaliesAttendues,

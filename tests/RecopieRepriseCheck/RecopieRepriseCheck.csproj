@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Banc de REC-005 (reprendre apres un incident), REC-006 (comparer chaque nuit) et REC-008 (repeter le transfert sur
-       des copies anonymisees), lot 8 du plan de reconstruction, phase 2. Il lui faut le SQL Server du poste
+       des copies des bases), lot 8 du plan de reconstruction, phase 2. Il lui faut le SQL Server du poste
        (docker compose up -d) et la lecture de RIG_DEV (SQL-DEV\DEV, compte Windows ; autre serveur : RIGV3_RIG_DEV).
        La base V2 jetable est celle du banc de REC-001 (ExtraitRigDev.cs, lie et non recopie).
        En tete de Program.cs : ce que chaque controle prouve. -->

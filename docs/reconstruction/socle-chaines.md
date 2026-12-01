@@ -14,8 +14,8 @@ départ : **Q6** du cadrage (chaque logiciel garde ses chaînes signées, la V3 
 | Test (T05) | un contrôle par critère, contre-épreuves | `tests\SocleChainesCheck` |
 | Contrats | les types échangés et les adresses | `Contrats\Socle\Chaines.cs` |
 
-**Preuve** : `.\tests.ps1 SocleChaines` rend 0 — 41 contrôles verts, au moins un par critère (CA01 à CA07), plus T01,
-T02, l'événement des séries de la V3, l'écran et la copie anonymisée ; 3 lignes « RESTE » (fin de ce document). Durée
+**Preuve** : `.\tests.ps1 SocleChaines` rend 0 — 56 contrôles verts (01/12/2026), au moins un par critère (CA01 à CA07), plus T01,
+T02, l'événement des séries de la V3 et l'écran ; 3 lignes « RESTE » (fin de ce document). Durée
 ≈ 12 s. Contre-épreuves faites, chaque fichier remis à l'identique (comparaison octet à octet) :
 
 | Défaut réinjecté | Le banc passe au rouge sur |
@@ -78,9 +78,8 @@ délibéré ») ni dans la branche courante de `D:\RigApplication` : il est dans
 - **Le contrôle** (CA04) : chaque maillon est vérifié ; une signature qui ne correspond plus est un **90** ; un trou, des
   premiers ou des derniers maillons disparus sont un **95** (un maillon dont le précédent manque est compté avec la
   rupture, pas comme une altération). Les archives : empreinte refaite, sceau, événement 30. Les événements sont écrits
-  au journal non purgeable et signés. Sur une copie anonymisée (SOC-021, propriété `RIGV3_ANONYMISATION` que le lot 6
-  pose sur toute copie, ou `anonymisation.Copie.ChainesInvalidees`), le contrôle n'écrit ni 90 ni 95 et son bilan dit
-  « sans valeur probante » ; l'ouverture et la signature y restent possibles, pour répéter le passage (SOC-025).
+  au journal non purgeable et signés. La copie d'une base se contrôle comme la base elle-même (l'anonymisation des
+  copies, qui cassait leurs chaînes, a été retirée le 01/12/2026 sur décision de l'utilisateur).
 - **Les clôtures** (CA05) : jour (`GTP`, aaaammjj), mois (`GTM`, aaaamm), exercice (`GTA/E`, aaaa), à l'heure du
   greffe (fuseau du catalogue, posé à l'ouverture). Factures et encaissements : le total de la période, le cumul
   perpétuel réel et absolu (le précédent du même type plus la période), et pour les factures le total par taux de TVA.
@@ -169,8 +168,6 @@ tâche `ClotureNocturne` (traitement `chaines-clotures`, `ServeurSocleChainesClo
 - **panne** : une erreur dans un greffe arrête SES clôtures et va au journal technique (SOC-017) avec son code ; le traitement ne passe
   pas « en erreur » (il arrêterait les autres greffes) ; un greffe dont la base ne répond pas est de plus signalé par la supervision
   (alerte « base injoignable ») ;
-- **copie anonymisée** (`RIGV3_ANONYMISATION` ou `anonymisation.Copie.ChainesInvalidees`) : jamais close automatiquement, même si
-  l’élément était déjà en file ;
 - **qui signe** : l’événement 50 porte l’auteur « Clôture automatique (partie serveur de la V3) ». Pas de ligne au journal des
   gestes : il est celui des agents (une personne, un identifiant) ; l’événement 50, signé, est la trace.
 
@@ -185,7 +182,7 @@ planificateur), `Planificateur:PauseMinutes` (30).
 l’heure de clôture du greffe : un greffe où personne ne clique a son total annuel. La route n’a pas été adaptée : elle refuse déjà un
 exercice avant le 31/12 (« pas terminé ») et l’accepte le 31/12 lui-même ; clore au premier passage après minuit aurait fait
 attendre le total d’un jour de plus que la V2. Rattrapage et « une seule fois » sont ceux du jour et du mois (une période close n’est plus
-due ; la route refuse la seconde) ; une copie anonymisée est exclue.
+due ; la route refuse la seconde).
 **L’archive fiscale scellée reste liée au total annuel** : `CloturerAsync` écrit l’événement 60, le total et l’archive dans une même
 transaction. Écart avec la V2, qui ne produit son archive qu’en un geste à part sur un exercice clos : la V3 la scelle dès le soir
 du 31/12, donc une pièce émise après l’heure de clôture ce soir-là n’y est pas. La **purge** du journal purgeable, elle, reste un geste

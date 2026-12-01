@@ -29,8 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ParametrageListe.cs:20-25 ; la ligne LISTEXLS_<type> d'abord, celle du compte) : la V2 y ecrit, a chaque enregistrement du
 ///     parametrage, la requete de la liste par defaut -- ses champs SELECT ordonnes sur sa clause FROM (OPE_LISTE_XLS_COMPOSITION.cs:351-353,
 ///     ParametrageListe.SetRequeteByTypeListe, :40-70). Le texte range fait foi, comme pour la V2 : RIG_DEV porte une requete pour SDJ sans
-///     aucun champ (lu le 28/11/2026), et la copie de dev, dont l'anonymisation brouille les textes des champs (PRMLX_TEXTE, segment
-///     « TEXTE », Outils/Anonymisation/Regles.cs:257), garde PRMLS_REQUETE intacte ;
+///     aucun champ (lu le 28/11/2026) ;
 ///   - puis la clause WHERE du comptage (ExcelInstance.cs:38-101, LecteurListesExcel.Comptage.Clause : la periode, les types d'instance,
 ///     les codes et les cases, en PARAMETRES LIES) et « ORDER BY INSTN_NUM_ROLE » (:103) ; pour AFF, « ##DateExcel## » devient la date de
 ///     debut (:450 ; une date que la V3 ecrit elle-meme, jj/mm/aaaa) ;
@@ -108,8 +107,8 @@ internal sealed class EcrivainListesExcel : IEcrivainEcran
 
         // La requete du classeur (en tete, « LA REQUETE DU CLASSEUR »).
         // fix-ok: cause mesuree le 28/11/2026 -- la requete rebatie depuis les champs (PRMLX_TEXTE) rendait 500 sur la copie de dev
-        // (« Incorrect syntax near 'Fmlf goo?r.' », serveur-dev-5121.log) : l'anonymisation y brouille PRMLX_TEXTE ; la V2 execute
-        // PRMLS_REQUETE (OPE_RECHERCHE.cs:445-447), intacte dans la copie et seule presente pour SDJ dans RIG_DEV.
+        // (« Incorrect syntax near … », serveur-dev-5121.log) alors que la V2, sans liste choisie, execute PRMLS_REQUETE
+        // (OPE_RECHERCHE.cs:445-447, relu le 01/12/2026), seule presente pour SDJ dans RIG_DEV.
         var (requete, refus) = await RequeteAsync(geste, comptage.Type, titre, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
         var selection = SchemaV2(requete!, await TablesV2Async(geste, ct));

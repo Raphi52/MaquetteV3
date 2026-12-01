@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Data.SqlClient;
 
-namespace RigV3.Outils.Anonymisation;
+namespace RigV3.Outils.Copie;
 
 /// <summary>
 /// LA FERMETURE D'UNE COPIE REDUITE SUR SES CLES ETRANGERES (lot 18 du plan, REC-008 sur RIG_DEV entier).
@@ -11,11 +11,11 @@ namespace RigV3.Outils.Anonymisation;
 /// Une copie reduite (--max-lignes N) prend les N premieres lignes de chaque table : une ligne y vise souvent une ligne
 /// parente restee dans la source (au lot 8, un role de HABILIT_ROLE_USER_PROCESSUS visait une fonction absente, et la
 /// reprise des droits s'arretait sur FK_RoleFonction_Fonction). La fermeture ajoute ces parents, de proche en proche :
-///  - pendant la copie, chaque ligne ecrite est NOTEE avec ses valeurs SOURCE (avant anonymisation) : les colonnes qui
+///  - pendant la copie, chaque ligne ecrite est NOTEE avec ses valeurs : les colonnes qui
 ///    l'identifient (cle primaire, colonnes visees par une cle etrangere) et celles qui visent un parent ;
 ///  - puis, tour par tour, pour chaque cle etrangere entre tables copiees : les valeurs visees par les enfants copies et
 ///    absentes du parent copie sont relues dans la source (SELECT seul, par paquets) et la ligne parente est copiee --
-///    anonymisee comme les autres ; une ligne deja copiee n'est jamais reecrite (cle primaire ou colonnes visees) ;
+///    comme les autres ; une ligne deja copiee n'est jamais reecrite (cle primaire ou colonnes visees) ;
 ///  - jusqu'a un tour sans ajout. La fin est garantie : chaque tour ajoute une ligne de la source ou demande une valeur
 ///    jamais demandee, et les deux sont en nombre fini. Une valeur absente de la source elle-meme (cle non verifiee dans
 ///    la source) est demandee une fois, puis laissee : la cle reste posee sans verification, comme dans la source.

@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - AppelAffaire.CreateAppelAffaireFromXmlRPJC et AudienceCabinet.GetAudienceFromXmlRPJC (AppelAffaire.cs:708-730,
 ///     AudienceCabinet.cs:965-1030) : l'audience du XML, par son numero ou sa date et son heure.
 /// Les memes erreurs que la V2 : un noeud que la V2 lit sans le tester (dateHeureDemande, referenceDemande, assignation...) manque, ou
-/// le document n'a pas de racine « demandeEnrolement » -- le XML d'une copie anonymisee --, tout se resume a « ERREUR CHARGEMENT »
+/// le document n'a pas de racine « demandeEnrolement », tout se resume a « ERREUR CHARGEMENT »
 /// (Instance.cs:3750-3752) ; une partie, une personne, un avocat, une note ou une audience illisibles se taisent, comme leurs try/catch.
 /// « ERREUR CHARGEMENT » n'est pourtant JAMAIS affiche par la V2 : CreateInstanceFromXmlRPJCEnr rend alors une instance nulle, que
 /// PROC_CJUD.cs:462 lit aussitot (_precInstance.ListePartiesFromXmlRPJCEnrDef), hors de tout try : la saisie ne s'ouvre pas. La V3
@@ -47,8 +47,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// </summary>
 // fix-ok: mesure le 28/11/2026 (EcransMainBaseCheck, 1640005 : « ERREUR CHARGEMENT » au lieu des anomalies) -- ExigerLecture levait sur
 // les « ';' » de la requete de RecupInfoGreffe, que le calcul prenait pour une erreur de lecture du XML.
-// fix-ok: mesure le 28/11/2026 (serveur de dev 5417, GET .../consultation-jud/{1,50,100,150,201}/xml : « ERREUR CHARGEMENT » sur les XML
-// anonymises) -- RIG v2 ne montre jamais ce texte : PROC_CJUD.cs:462 lit l'instance nulle rendue avec lui (git show HEAD, D:\RigApplication).
+// fix-ok: mesure le 28/11/2026 (serveur de dev 5417, GET .../consultation-jud/{1,50,100,150,201}/xml : « ERREUR CHARGEMENT » sur des XML
+// sans racine demandeEnrolement) -- RIG v2 ne montre jamais ce texte : PROC_CJUD.cs:462 lit l'instance nulle rendue avec lui (git show HEAD, D:\RigApplication).
 // fix-ok: mesure le 29/11/2026 (SocleSupervisionCheck, SOC-017 CA03 : 7 « catch (Exception) when (e is not OperationCanceledException) »
 // sans trace, lignes 88, 286, 312, 365, 427, 544, 606) -- chaque catch ne prend plus que ce que le XML lu comme la V2 leve (noeud absent,
 // date illisible, lecture SQL que la V2 attrape aussi) ; un defaut de la V3 remonte a la route et va au journal technique.

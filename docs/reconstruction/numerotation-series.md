@@ -185,7 +185,7 @@ critère ; un écart sans critère est codé comme la V2. Tous restent « à val
 
 | Reste | Raison | Qui |
 |---|---|---|
-| NUM-005 CA07, T04, T08 : rejouer la reprise sur les 40 copies anonymisées, outre-mer compris, et le jour J | aucune copie anonymisée sur ce poste ; le banc la joue sur RIG_DEV | avant le jour J (SOC-025) |
+| NUM-005 CA07, T04, T08 : rejouer la reprise sur les copies des 40 bases, outre-mer compris, et le jour J | aucune copie d'une base de greffe sur ce poste ; le banc la joue sur RIG_DEV | avant le jour J (SOC-025) |
 | NUM-005 CA08 : la reprise inverse | story NUM-022 | plan suivant |
 | NUM-005 CA01 : remplacer les trois programmes dans la même transaction | lot 7 (`Base\v2\bascule.sql`) ; `num.Reprendre` travaille déjà dans la transaction de l'appelant | lot 7 |
 | Faire appeler `num.AttribuerOrdre` et `num.Attribuer 'BDFNI'` par la V2 (mentions, établissements, avis BDF) | code de la V2 (`D:\RigApplication`), hors de ce dépôt | lot 7 / passage |

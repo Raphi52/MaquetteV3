@@ -10,8 +10,8 @@
 #                                -Demo pour la demonstration)
 #
 # Ce qui est prepare (Outils\Repetition\DonneesDev.cs, commande "donnees-dev") :
-#   - RIG_DEV est LU sur SQL-DEV\DEV (SELECT seul) ; la copie s'ecrit EN CLAIR
-#     sur le SQL Server Docker de ce poste (vrais noms, vrais documents : aucune anonymisation, 01/12/2026) ;
+#   - RIG_DEV est LU sur SQL-DEV\DEV (SELECT seul) ; la copie s'ecrit TELLE QUELLE
+#     sur le SQL Server Docker de ce poste (vrais noms, vrais documents) ;
 #   - elle garde 200 lignes par table et leurs parents, ELARGIE aux tables de reference entieres,
 #     aux lignes enfants des liens metier (parties d'une instance, lignes d'une facture...) et
 #     aux cas des gestes du parcours (DonneesDev.cs, Elargissement) ;

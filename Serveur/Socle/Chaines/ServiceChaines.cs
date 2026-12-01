@@ -350,27 +350,6 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     // Communs
     // =====================================================================================================
 
-    /// <summary>
-    /// La copie anonymisee d'une base de greffe (SOC-021, lot 6) porte la propriete RIGV3_ANONYMISATION (sur toute copie,
-    /// Outils\Anonymisation\Copie.cs) ou la ligne anonymisation.Copie (ChainesInvalidees = 1). Rend la reserve a dire, ou
-    /// null pour une vraie base. Seul le CONTROLE en tient compte (decision du lot 6 : sur une copie, il ne vaut pas
-    /// preuve) ; l'ouverture et la signature y restent possibles, pour repeter le passage (SOC-025) sur une copie.
-    /// </summary>
-    // fix-ok: la garde « copie » refusait aussi l'ouverture et la signature ; or le lot 6 pose RIGV3_ANONYMISATION sur TOUTE copie (Outils/Anonymisation/Copie.cs:382, lu) et la repetition du passage (SOC-025) s'y joue : la decision du lot 6 ne vise que la valeur probante du controle.
-    public static async Task<string?> CopieAnonymiseeAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("""
-            DECLARE @copie int = CASE WHEN EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'RIGV3_ANONYMISATION') THEN 1 ELSE 0 END;
-            IF @copie = 0 AND OBJECT_ID(N'anonymisation.Copie', N'U') IS NOT NULL AND COL_LENGTH(N'anonymisation.Copie', N'ChainesInvalidees') IS NOT NULL
-                EXEC sys.sp_executesql N'SELECT @c = CASE WHEN EXISTS (SELECT 1 FROM anonymisation.Copie WHERE ChainesInvalidees = 1) THEN 1 ELSE 0 END;',
-                     N'@c int OUTPUT', @c = @copie OUTPUT;
-            SELECT @copie;
-            """, cn, tx);
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 1
-            ? "Cette base est une copie anonymisée (SOC-021) : ses chaînes signées sont cassées par l'anonymisation, un contrôle n'y prouve rien."
-            : null;
-    }
-
     /// <summary>Le greffe, son fuseau et la cle qui signe ; une cle neuve est inscrite (et, apres la premiere, l'evenement 450).</summary>
     internal async Task<ContexteSignature> ContexteAsync(SqlConnection cn, SqlTransaction tx, CancellationToken ct)
     {

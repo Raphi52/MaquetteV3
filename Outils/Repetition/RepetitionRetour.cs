@@ -11,13 +11,13 @@ using RigV3.Serveur.Recopie;
 
 namespace RigV3.Repetition;
 
-/// <summary>Ce que la repetition du retour fait : une SOURCE (la base V2 d'un greffe beta, anonymisee ici avant tout le
-/// reste) ou une COPIE deja anonymisee sur ce poste.</summary>
+/// <summary>Ce que la repetition du retour fait : une SOURCE (la base V2 d'un greffe beta, copiee ici avant tout le
+/// reste) ou une COPIE deja faite sur ce poste.</summary>
 public sealed record OptionsRetour
 {
     public string? Source { get; init; }
     public string? Copie { get; init; }
-    /// <summary>Une source hors de ce poste : son nom de base, l'accord donne pour CETTE base (SOC-021 CA07).</summary>
+    /// <summary>Une source hors de ce poste : son nom de base, l'accord donne pour CETTE base.</summary>
     public string? Accord { get; init; }
     public required string DossierRapport { get; init; }
     public required string DossierMigrations { get; init; }
@@ -31,7 +31,6 @@ public sealed record OptionsRetour
     public double FenetreHeures { get; init; } = 10;
     public string? Greffe { get; init; }
     public bool Garder { get; init; }
-    public string? Graine { get; init; }
     public TextWriter? Sortie { get; init; }
 }
 
@@ -49,12 +48,12 @@ public sealed record RapportRetour(
     ControleNuit? ApresRetour, string? ContreEpreuve, bool Vert, string Verdict, IReadOnlyList<string> Journal);
 
 /// <summary>
-/// LA REPETITION DU RETOUR A L'ANCIEN RIG (REC-007 CA07) : « etant donne la copie anonymisee d'un greffe beta avec un
+/// LA REPETITION DU RETOUR A L'ANCIEN RIG (REC-007 CA07) : « etant donne la copie d'un greffe beta avec un
 /// mois d'affaires V3 simulees, quand on repete le retour, il se termine en une nuit et le controle quotidien (REC-006)
 /// ne trouve aucun ecart ensuite ». Dans l'ordre :
-///  1. La repetition du transfert (<see cref="Repetition.RepeterAsync"/>, REC-008), gardee : copie anonymisee (SOC-021,
-///     la source est LUE), son controle, puis Base\v2\recopie-v2.sql sur la copie AVANT le transfert, le transfert dans une
-///     base V3 neuve et le controle des deux bases.
+///  1. La repetition du transfert (<see cref="Repetition.RepeterAsync"/>, REC-008), gardee : copie de la base (la source est
+///     LUE), puis Base\v2\recopie-v2.sql sur la copie AVANT le transfert, le transfert dans une base V3 neuve et le controle
+///     des deux bases.
 ///  2. Le greffe mis en beta comme la bascule le laisse : la recopie mise en service (garde des affaires, PontRecopie),
 ///     Base\v2\pont-v2.sql, la fiche du pont (fin de beta dans 30 jours) et le corps d'origine des trois programmes de
 ///     numerotation garde (NUM-022 : sans lui, le greffe n'est pas en beta) ; la personne designee pour le retour (CA08).
@@ -77,7 +76,7 @@ public static class RepetitionRetour
 
     public static async Task<RapportRetour> RepeterAsync(OptionsRetour o, CancellationToken ct = default)
     {
-        if ((o.Source is null) == (o.Copie is null)) throw new ArgumentException("une source OU une copie anonymisee");
+        if ((o.Source is null) == (o.Copie is null)) throw new ArgumentException("une source OU une copie");
         if (o.Source is null && o.DemandesDuMois is null)
             throw new ArgumentException("--mois est exige avec --copie : une copie reduite n'a pas le volume de la source");
         var debut = DateTime.Now;
@@ -156,7 +155,6 @@ public static class RepetitionRetour
                 DossierMigrations = o.DossierMigrations,
                 MaxLignes = o.MaxLignes,
                 Garder = true,
-                Graine = o.Graine,
                 Sortie = o.Sortie,
                 AvantTransfert = async (c, jeton) =>
                 {
@@ -171,7 +169,7 @@ public static class RepetitionRetour
             copie = b.Copie is null ? null : Chaine(serveur, b.Copie);
             v3 = b.BaseV3 is null ? null : Chaine(serveur, b.BaseV3);
             journal.AddRange(rep.Journal);
-            repetition = $"{b.Etat} -- copie anonymisee {Ms(b.DureeAnonymisationMs)}, son controle {Ms(b.DureeControleCopieMs)} ({b.ControleCopie}) ; " +
+            repetition = $"{b.Etat} -- copie {Ms(b.DureeCopieMs)} ; " +
                          $"transfert {Ms(b.DureeTransfertMs)} ({b.Tables} tables, {b.Provisoires} par une regle provisoire, {b.Lignes} lignes, " +
                          $"{b.Rejets.Sum(r => r.Lignes)} rejet(s)) ; controle des deux bases {Ms(b.DureeComparaisonMs)} : {b.Ecarts} ecart(s), " +
                          $"{b.Orphelins} lien(s) orphelin(s), {b.SansCorrespondance} sans correspondance";
@@ -382,7 +380,7 @@ public static class RepetitionRetour
         var s = new StringBuilder();
         s.AppendLine($"# Répétition du retour à l'ancien RIG (REC-007 CA07) — {r.Debut:yyyy-MM-dd HH:mm} → {r.Fin:HH:mm} ({r.Poste})").AppendLine();
         s.AppendLine($"**{r.Verdict}**").AppendLine();
-        s.AppendLine($"- Source : {r.Source} ; copie anonymisée : {r.Copie ?? "—"}{(r.MaxLignes is { } n ? $" (réduite à {n} lignes par table, fermée sur ses clés)" : " (complète)")} ; base V3 : {r.BaseV3 ?? "—"}");
+        s.AppendLine($"- Source : {r.Source} ; copie : {r.Copie ?? "—"}{(r.MaxLignes is { } n ? $" (réduite à {n} lignes par table, fermée sur ses clés)" : " (complète)")} ; base V3 : {r.BaseV3 ?? "—"}");
         s.AppendLine($"- Répétition du transfert : {r.Repetition ?? "—"}");
         s.AppendLine($"- Mois simulé : {r.AffairesSimulees} affaires et {r.DemandesSimulees} demandes de la V3 — {r.MoisSimule} ; écrit en {Ms(r.DureeSimulationMs)}");
         s.AppendLine($"- Déclencheurs de date de validation de la V2 : {r.DeclencheursValidationV2 ?? "—"}");

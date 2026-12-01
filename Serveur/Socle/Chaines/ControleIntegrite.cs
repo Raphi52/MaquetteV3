@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Chaines;
 ///
 /// La V2 fait les deux en deux programmes (CertifExpressoApp mode 10 pour le 90, SP_VERIF_RUPTURE_SEQUENCE pour le 95,
 /// Note_Methodologie_Verif_Integrite_90.md) ; ici un seul passage. Les evenements en attente sont signes d'abord, comme
-/// le job de la V2. Sur une copie anonymisee (SOC-021) rien n'est signe ni ecrit : le bilan le dit, sans valeur probante.
+/// le job de la V2.
 /// </summary>
 public static class ControleIntegrite
 {
@@ -28,8 +28,7 @@ public static class ControleIntegrite
         var le = DateTime.UtcNow;
         if (await ServiceChaines.ScalaireAsync<int>(cn, null, "SELECT COUNT(*) FROM soc.Certification;", ct) == 0)
             throw new ChainesNonOuvertes("Les chaînes signées de la V3 ne sont pas ouvertes dans cette base : il n'y a rien à contrôler.");
-        var reserve = await ServiceChaines.CopieAnonymiseeAsync(cn, null, ct);
-        var signees = reserve is null ? await chaines.SignerEnAttenteAsync(cn, ct) : 0;
+        var signees = await chaines.SignerEnAttenteAsync(cn, ct);
 
         var cles = await ClesAsync(cn, ct);
         var etats = await EtatsAsync(cn, ct);
@@ -47,7 +46,7 @@ public static class ControleIntegrite
         var archives = await ArchivesAsync(cn, cles, ct);
 
         var ecrits = new List<long>();
-        if (reserve is null && (bilans.Any(b => b.Defauts.Length > 0 || b.Ruptures.Length > 0) || archives.Count > 0))
+        if (bilans.Any(b => b.Defauts.Length > 0 || b.Ruptures.Length > 0) || archives.Count > 0)
         {
             await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
             var ctx = await chaines.ContexteAsync(cn, tx, ct);
@@ -67,7 +66,7 @@ public static class ControleIntegrite
             await tx.CommitAsync(ct);
         }
         foreach (var k in cles.Values) k.Dispose();
-        return new BilanIntegrite(le, reserve is null, reserve, signees, [.. bilans], [.. archives], [.. ecrits]);
+        return new BilanIntegrite(le, signees, [.. bilans], [.. archives], [.. ecrits]);
     }
 
     // ---------------------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- LA REPETITION DU TRANSFERT SUR DES COPIES ANONYMISEES (REC-008, lot 8 du plan de reconstruction, phase 2) :
-       le script qui enchaine, base par base, l'anonymisation (Outils/Anonymisation, SOC-021), le transfert
+  <!-- LA REPETITION DU TRANSFERT SUR DES COPIES DES BASES (REC-008, lot 8 du plan de reconstruction, phase 2) :
+       le script qui enchaine, base par base, la copie telle quelle (Outils/Copie), le transfert
        (Serveur/Recopie/MoteurTransfert, REC-001 et REC-005), le controle des deux bases (REC-006) et les mesures, puis
        ecrit le rapport consolide et juge le feu vert du jour J. Ligne de commande : en tete de Program.cs.
        Mode d'emploi : docs/reconstruction/recopie.md. Banc : tests/RecopieRepriseCheck. -->
@@ -20,9 +20,9 @@
     <!-- Le lecteur des scripts sqlcmd de Base\v2 (ScriptSqlcmd) : la repetition du retour joue recopie-v2.sql et pont-v2.sql,
          les scripts memes de l'exploitation, comme l'outil du passage. -->
     <ProjectReference Include="../Passage/RigV3.Passage.csproj" />
-    <!-- L'outil d'anonymisation compile sa propre copie de LectureV2 (meme nom que celle du serveur) : PrivateAssets
+    <!-- L'outil de copie compile sa propre copie de LectureV2 (meme nom que celle du serveur) : PrivateAssets
          l'empeche de passer aux projets qui referencent celui-ci, ou les deux se heurteraient (CS0433). -->
-    <ProjectReference Include="../Anonymisation/RigV3.Anonymisation.csproj" PrivateAssets="all" />
+    <ProjectReference Include="../Copie/RigV3.Copie.csproj" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

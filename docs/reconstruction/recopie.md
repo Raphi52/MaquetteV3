@@ -158,7 +158,7 @@ pas leur classe.
 | **REC-002 / REC-004** (lot 9) recopier vers la V2 | `rec.Correspondance`, index `(TableV3, IdV3)` : de la ligne V3 à sa ligne V2. |
 | **REC-005** (lot 8) reprendre après un incident | Fait : section « Reprendre après un incident (REC-005) » ci-dessous. |
 | **REC-006** (lot 8) comparer chaque nuit | Fait : section « Comparer chaque nuit (REC-006) » ci-dessous. |
-| **REC-008** (lot 8) répéter sur les copies anonymisées | Fait : section « Répéter le transfert (REC-008) » ci-dessous. |
+| **REC-008** (lot 8) répéter sur les copies des bases | Fait : section « Répéter le transfert (REC-008) » ci-dessous. |
 | **REC-009** (lot 11) anciens logiciels | `MIGRATION_ID`, `CORRESP_*` : une règle chacune ; la règle « déjà repris = marqué » de 2017 rejoint `rec.Rejet` / `rec.LienCasse`. |
 | **REC-010 à REC-019** fiches partagées | REC-012 à REC-017 et REC-019 : faites au lot 10, chaque fiche dans sa table V3 (`Serveur\Recopie\FichesV3.cs`, section « Les fiches partagées » plus bas) ; REC-010, REC-011, REC-018 (historique, demandes liées, arrivées) : lot 11, leur table est encore « telle quelle » dans `ReglesRec001.cs`. |
 
@@ -177,7 +177,7 @@ pas leur classe.
 
 | Critère | Ce qui manque ici | Où |
 |---|---|---|
-| CA02 sur la copie anonymisée de la **plus grosse** des 40 bases, serveur de la taille de la production | les bases des greffes ne se lisent pas d'ici sans accord ; la copie anonymisée attend la nouvelle réception du lot 6 ; pas de serveur de production | REC-008, lot 8 |
+| CA02 sur la copie de la **plus grosse** des 40 bases, serveur de la taille de la production | les bases des greffes ne se lisent pas d'ici sans accord ; pas de serveur de production | REC-008, lot 8 |
 | CA05 « la recopie continue rejoue » | le lecteur de changements | REC-003, lot 9 (le point de départ exact est prouvé ici) |
 | Transférer une base **entière** | RIG_DEV a **833 tables sans règle** : le moteur refuse (T03) tant que leur story n'a pas déclaré la sienne ; une **répétition** les porte par des règles provisoires (REC-008, lot 8), pas un vrai passage | stories de domaine |
 | Écran du transfert (« à maquetter ») | l'exploitant d'Amitel lance l'outil ; aucun écran n'est dans les fichiers de ce lot | à décider |
@@ -321,16 +321,16 @@ partagées de RIG_DEV : **14 min 22 s**, dans la fenêtre 02 h → 06 h.
 
 `RigV3.Repetition repeter` (`Outils\Repetition`), base par base :
 
-1. **Anonymisation** (CA01, CA05) par l'outil de SOC-021 : la source est **lue** (SELECT seul) et la copie écrite
-   **déjà anonymisée** sur ce poste — aucune copie en clair n'existe ; puis son contrôle (un échantillon de 1 000
-   valeurs personnelles de la source cherchées dans la copie, volumes, clés et numéros gardés) doit être vert.
-2. **Garde** : le transfert ne lit qu'une copie **marquée** anonymisée (`anonymisation.Copie`) ; une copie en clair est
-   refusée avant toute lecture, et le **journal de préparation** le dit (CA05, T09).
-3. **Transfert** dans une base V3 neuve, avec des **règles provisoires** pour les tables sans règle (décision du chef,
+1. **Copie** par l'outil de copie (`Outils\Copie`, banc `tests\CopieCheck`) : la source est **lue** (SELECT seul) et
+   copiée **telle quelle** sur ce poste — vrais noms, vrais documents ; le **journal de préparation** dit d'où la
+   source a été lue et où la copie a été écrite (CA05, T09). L'anonymisation des copies, son contrôle et la garde qui
+   refusait une copie non marquée ont été retirés le 01/12/2026 sur décision de l'utilisateur : la copie d'une base de
+   greffe arrive sur le poste avec les vrais noms.
+2. **Transfert** dans une base V3 neuve, avec des **règles provisoires** pour les tables sans règle (décision du chef,
    lots 7 et 8 : `ReglesProvisoires.Completer`, « telle quelle », marquées « provisoire » au rapport, comptées dans
    `rec.Transfert.Provisoires`). Jamais par défaut : `--provisoires` de `RigV3.Transfert`, ou la répétition.
-4. **Contrôle des deux bases** (REC-006).
-5. **Rapport** `repetition-<date>.json` et `.md` (CA02) : par base, la durée du transfert, les rejets par table et
+3. **Contrôle des deux bases** (REC-006).
+4. **Rapport** `repetition-<date>.json` et `.md` (CA02) : par base, la durée du transfert, les rejets par table et
    règle (avec un exemple de motif), le retard maximal de recopie, les écarts du contrôle, les durées de chaque étape.
 
 **Le feu vert** (CA03, CA04) : `RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ]` (code 0 vert, 4 rouge)
@@ -344,7 +344,7 @@ répétition **complète** a **moins de 30 jours**.
 ```powershell
 # Une base de greffe (chez Amitel, accord donné pour CETTE base) ; plusieurs : --sources <fichier, une chaîne par ligne>
 dotnet run --project Outils\Repetition -- repeter --source "Server=…;Database=RIG_<GREFFE>;…" --accord RIG_<GREFFE> `
-    --rapport "<dossier des rapports>" [--max-lignes N] [--echantillon 1000] [--lot 50000] [--garder]
+    --rapport "<dossier des rapports>" [--max-lignes N] [--lot 50000] [--garder]
 dotnet run --project Outils\Repetition -- feu --rapports "<dossier des rapports>" --jour-j 2027-06-01
 ```
 
@@ -352,20 +352,19 @@ dotnet run --project Outils\Repetition -- feu --rapports "<dossier des rapports>
 |---|---|
 | Une règle provisoire est **rouge** au feu | Elle n'est pas une règle de reprise écrite : le jour J ne part pas sur 833 tables que personne n'a validées. Elle sert à mesurer une base entière avant les stories de domaine. |
 | Retard de recopie « non mesuré » = **rouge** | CA02 exige la mesure ; un feu vert sans elle serait un faux vert. |
-| Copies et bases V3 de la répétition **supprimées** à la fin | Elles ne servent qu'à mesurer (C17) ; `--garder` pour les inspecter. |
+| Copies et bases V3 de la répétition **supprimées** à la fin | Elles ne servent qu'à mesurer, et portent les vrais noms ; `--garder` pour les inspecter. |
 
-**Copie réduite** (`--max-lignes N`) : toutes les tables, au plus N lignes chacune. Son contrôle se juge sur la
-réduction (lot 6 : « volumes et lignes gardées diffèrent par construction ») : aucune valeur réelle retrouvée, colonnes
-à vider vidées, marque présente, aucun prénom dans une colonne gardée, et chaque volume égal à min(source, N) ; les
-numéros gardés ne sont pas jugés, et l'absence de fuite se prouve sur une copie complète (le banc le fait).
+**Copie réduite** (`--max-lignes N`) : toutes les tables, au plus N lignes chacune, fermée sur ses clés étrangères
+(lot 18, ci-dessous).
 
 **Une base entière, mesurée** (décision du chef, lots 7 et 8 ; RIG_DEV en lecture, 2026-11-21, copie réduite à
-200 lignes par table, rapport `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\repetitions\repetition-20261121-105245.md`) :
+200 lignes par table, rapport `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\repetitions\repetition-20261121-105245.md`).
+Mesure faite quand la copie remplaçait encore les données personnelles et se contrôlait ensuite (retiré depuis) :
 
 | Étape | Résultat |
 |---|---|
-| Copie anonymisée | 860 tables, 1 057 colonnes traitées, 0 anomalie, **131,9 s** |
-| Contrôle de la copie | vert sur la réduction : 36 813 valeurs et 109 286 mots tirés de RIG_DEV, **aucun retrouvé**, 396 volumes réduits comme demandé, **222 s** |
+| Copie | 860 tables, 0 anomalie, **131,9 s** |
+| Contrôle de la copie (retiré depuis) | **222 s** |
 | Transfert | le schéma entier est **accepté** : **835 règles provisoires** (dont les 104 tables sans clé primaire de RIG_DEV, copiées en une transaction) — le refus « table sans règle » (T03) ne bloque plus une répétition |
 | Arrêt | « interrompu » dans la reprise des **comptes et droits** (SOC-002) : `FK_RoleFonction_Fonction` — les 200 premières lignes de chaque table ne sont pas **fermées sur les clés** (un rôle vise une fonction non copiée) |
 
@@ -373,15 +372,14 @@ Le chronomètre d'une base **entière** demande donc soit une **copie complète*
 chez Amitel), soit une copie réduite **fermée sur ses clés étrangères** (comme l'extrait du banc, `ExtraitRigDev`). La
 seconde est faite au lot 18 : voir « Une base entière sur une copie réduite fermée » ci-dessous.
 
-**Ce qui ne se fait pas d'ici** : les 40 bases des greffes (lecture sur accord de chaque base, chez Amitel, l'anonymisation
-sur le serveur du greffe : CA05) ; le **retard de recopie** (la recopie continue, lot 9, et le simulateur d'une journée
+**Ce qui ne se fait pas d'ici** : les 40 bases des greffes (lecture sur accord de chaque base, chez Amitel) ; le
+**retard de recopie** (la recopie continue, lot 9, et le simulateur d'une journée
 d'écritures, REC-008 T04, manquent) ; la planification des répétitions avant la bêta (T03, exploitation).
 
 ### Une base entière sur une copie réduite fermée (REC-008) — lot 18
 
-La copie réduite est maintenant **fermée sur ses clés étrangères** (`Outils\Anonymisation\Fermeture.cs`, mode d'emploi dans
-`docs\reconstruction\socle-anonymisation.md`, « La copie réduite, fermée sur ses clés ») : les N premières lignes de chaque
-table, puis toutes les lignes parentes qu'elles visent, de proche en proche ; ses clés sont posées **avec** vérification.
+La copie réduite est maintenant **fermée sur ses clés étrangères** (`Outils\Copie\Fermeture.cs`, banc `tests\CopieCheck`) :
+les N premières lignes de chaque table, puis toutes les lignes parentes qu'elles visent, de proche en proche ; ses clés sont posées **avec** vérification.
 Répétition jouée sur RIG_DEV (SQL-DEV, lecture seule, accord « RIG_DEV »), copie et base V3 sur le SQL Docker du poste,
 supprimées à la fin :
 
@@ -391,12 +389,13 @@ RigV3.Repetition repeter --source "Server=SQL-DEV\DEV;Database=RIG_DEV;Integrate
 ```
 
 Rapport : `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\repetitions\repetition-20261122-003351.md` (et `.json`) ;
-rapport de la copie : `RIGDEV-anonymisation.md` à côté. Code de sortie **0** : la base est allée au bout, 17 min en tout.
+rapport de la copie à côté. Code de sortie **0** : la base est allée au bout, 17 min en tout. Mesure faite quand la copie
+remplaçait encore les données personnelles et se contrôlait ensuite (retiré depuis).
 
 | Étape | Chronomètre | Résultat |
 |---|---|---|
-| Copie anonymisée, réduite à 200 lignes par table | **282,8 s**, dont fermeture **180,3 s** | 860 tables, 1 057 colonnes traitées, 0 anomalie ; 109 342 premières lignes, puis **109 025 lignes parentes dans 112 tables, en 7 tours** (les plus grosses : `ADRESSE_BASE` 14 777, `ENTREPRISE` 10 317, `DOSSIER_RCS` 9 641, `AFFAIRE` 8 916 lignes au total) ; les **789 clés étrangères posées avec vérification**, 0 sans (relu dans `sys.foreign_keys` de la copie : 0 non vérifiée) ; 2,0 Go, dont 531 Mo de documents de `GED_RIG` (le plus gros : 510 Mo) |
-| Contrôle de la copie | **559,7 s** | **vert** : 1 057 colonnes personnelles, 308 653 valeurs et 881 565 mots tirés de RIG_DEV, **aucun retrouvé** ; 396 volumes conformes à la réduction, dont 112 complétés par la fermeture (min(source, 200) + les lignes ajoutées, pas une de plus). Plus long qu'au lot 8 (222 s) : la comparaison des colonnes gardées relit en entier les petites tables à documents (`DOCUMENT_OCERISE` : 551 lignes, 2,2 Go, 2 min à elle seule) |
+| Copie, réduite à 200 lignes par table | **282,8 s**, dont fermeture **180,3 s** | 860 tables, 0 anomalie ; 109 342 premières lignes, puis **109 025 lignes parentes dans 112 tables, en 7 tours** (les plus grosses : `ADRESSE_BASE` 14 777, `ENTREPRISE` 10 317, `DOSSIER_RCS` 9 641, `AFFAIRE` 8 916 lignes au total) ; les **789 clés étrangères posées avec vérification**, 0 sans (relu dans `sys.foreign_keys` de la copie : 0 non vérifiée) ; 2,0 Go, dont 531 Mo de documents de `GED_RIG` (le plus gros : 510 Mo) |
+| Contrôle de la copie (retiré depuis) | **559,7 s** | 396 volumes conformes à la réduction, dont 112 complétés par la fermeture (min(source, 200) + les lignes ajoutées, pas une de plus) |
 | Transfert (règles provisoires du lot 8) | **150,8 s** | **fini** : 861 tables, dont **822 par une règle provisoire** ; 198 613 lignes écrites, 1,14 Go, **0 rejet, 0 lien cassé**. Les reprises passent toutes, dont celle des **comptes et droits (SOC-002)** qui arrêtait le lot 8 : 223 comptes, 5 services, 43 rôles, 412 fonctions, 253 droits. Les trois tables à documents font la moitié du temps : `GED_RIG` 546 Mo en 43,5 s, `DOCUMENT_OCERISE` 191 Mo en 19,8 s, `INPI_REVERSEMENTS` 140 Mo en 13,8 s (10 à 12,5 Mo/s) ; les 858 autres : 73,6 s (0,09 s par table) |
 | Contrôle des deux bases (REC-006) | **6,3 s** | **fini** : 67 362 lignes comparées sur les 11 fiches partagées, **0 écart, 0 lien orphelin, 0 ligne sans correspondance** |
 | Feu vert (`RigV3.Repetition feu`) | — | **rouge**, comme prévu : copie réduite, 822 tables en règle provisoire, retard de recopie non mesuré ; tenus : la base au bout, la fenêtre de nuit, aucun rejet sans règle, aucun écart |
@@ -407,9 +406,8 @@ NUM-019), ni les réglages (SOC-003, SOC-004), ni les fiches partagées (REC-012
 contrôle des deux bases ne trouve aucun écart. L'arrêt du lot 8 venait bien de la copie (les N premières lignes ne
 tenaient pas ensemble), pas d'une reprise : aucun défaut de reprise n'est apparu, aucun n'est donc à corriger ici.
 
-**Ce qu'elle ne prouve pas** : la durée d'une base complète (copie réduite : le feu vert la refuse) ; l'absence de fuite
-(dans une copie réduite, la plupart des valeurs tirées n'y sont pas : le banc la prouve sur une copie complète de son
-extrait) ; le retard de recopie (toujours « non mesuré »).
+**Ce qu'elle ne prouve pas** : la durée d'une base complète (copie réduite : le feu vert la refuse) ; le retard de
+recopie (toujours « non mesuré »).
 
 **Extrapolation au volume réel** (estimation d'un poste de développement, **pas CA02**). RIG_DEV, catalogue lu le
 2026-11-22 : 64,0 Go, dont **47,9 Go de données** (tables sans leurs index non groupés, que le transfert ne recopie pas),
@@ -423,28 +421,23 @@ mesuré ici, plus le volume divisé par le débit mesuré de son genre ; on gard
 | Transfert : lignes | 3,8 à 4,2 Mo/s ou 29 000 à 32 000 lignes/s (banc du lot 7, « Mesures ») | 27,8 Go → **1 h 50 à 2 h 02** (aux lignes : 1 h 08 à 1 h 15) |
 | **Transfert, total** | | **≈ 2 h 20 à 2 h 40** — dans la fenêtre de nuit de 10 h (le lot 7 estimait 4 h 16 à 4 h 44 en comptant les index) |
 | Contrôle des deux bases | 10 700 lignes/s (67 362 en 6,3 s, coût fixe compris) | 16,5 millions de lignes dans les 11 fiches partagées → ≈ 26 min au plus |
-| Copie anonymisée complète | 6,7 à 7,1 Mo/s (fermeture : 1,2 Go en 180 s ; copie : 2,0 Go en 283 s) | 47,9 Go → ≈ 2 h, **sans** la reconstruction des index ni le calcul des valeurs fictives sur les textes longs, non mesurés à ce volume |
-| Contrôle de la copie | par tirage : peu sensible au volume | ≈ 10 min |
+| Copie complète | 6,7 à 7,1 Mo/s (fermeture : 1,2 Go en 180 s ; copie : 2,0 Go en 283 s, mesurées avec le remplacement des données, retiré depuis) | 47,9 Go → ≈ 2 h au plus, **sans** la reconstruction des index, non mesurée à ce volume |
 
 La nuit du passage (transfert puis contrôle) tiendrait donc en **3 h environ** ; une répétition complète (copie
-anonymisée comprise) en 5 h environ. Une copie complète reste à faire chez Amitel (serveur dimensionné) pour remplacer
+comprise) en 5 h environ. Une copie complète reste à faire chez Amitel (serveur dimensionné) pour remplacer
 cette estimation par une mesure.
 
-**Ce que la répétition a fait corriger en route** (outil de copie, `Outils\Anonymisation\Copie.cs`, `EcrireAsync`) : la
+**Ce que la répétition a fait corriger en route** (outil de copie, `Outils\Copie\Copie.cs`, `EcrireAsync`) : la
 lecture des lignes est **synchrone** — en asynchrone, SqlClient lit un gros binaire en un temps quadratique
 ([dotnet/SqlClient#593](https://github.com/dotnet/SqlClient/issues/593)) : la fermeture restait sur 4 documents de
 `GED_RIG` (dont un de 510 Mo) plus de 2 min, à 100 % d'un cœur ; ensuite 4 documents en 7 s — et un lot s'écrit dès
 64 Mo (au premier passage, lots bornés en lignes seulement, le processus de copie est monté à 4,3 Go pendant la fermeture
-de `GED_RIG` ; ensuite 255 à 640 Mo). Et un **défaut relevé** : les documents de la GED passaient en clair dans la
-copie — **corrigé le 2026-11-23** (SOC-021, `socle-anonymisation.md`, « Les documents ») : chaque document devient un
-document fictif du même format et de la même taille, et la source n'en rend plus que le format et la taille. Une copie
-de répétition faite avant cette date porte des documents réels : on la refait.
+de `GED_RIG` ; ensuite 255 à 640 Mo).
 
-**Fichiers du lot 18** : `Outils\Anonymisation\Fermeture.cs` (la fermeture), `Copie.cs` (copie par table réutilisée par
+**Fichiers du lot 18** : `Outils\Copie\Fermeture.cs` (la fermeture), `Copie.cs` (copie par table réutilisée par
 la fermeture, clés vérifiées, lecture synchrone, lots bornés en octets), `Rapport.cs` (lignes ajoutées, tours, durée) ;
-`Outils\Repetition\Repetition.cs` (contrôle d'une copie réduite fermée : min(source, N) + ajouts) ; bancs
-`tests\SocleAnonymisationCheck` (« copie réduite fermée : aucune clé étrangère orpheline », contre-épreuve sans la
-fermeture) et `tests\RecopieRepriseCheck` (la répétition d'une base réduite fermée va au bout).
+bancs `tests\CopieCheck` (« copie réduite fermée : aucune clé étrangère orpheline », contre-épreuve sans la fermeture)
+et `tests\RecopieRepriseCheck` (la répétition d'une base réduite fermée va au bout).
 
 ## Fichiers du lot 8
 
@@ -467,7 +460,7 @@ fermeture) et `tests\RecopieRepriseCheck` (la répétition d'une base réduite f
 Preuve : `.\tests.ps1 RecopieReprise` (`docker compose up -d` et la lecture de RIG_DEV). Le processus du transfert y est
 **tué** au milieu d'ARRIVEE puis relancé. Contre-épreuves faites : un point de reprise saboté arrête le transfert au
 lieu de doubler ; la reprise qui ignore son point (défaut réinjecté à la main) rougit le banc ; les écarts injectés
-puis remis : vus puis plus vus ; une copie non anonymisée est refusée ; un rejet sans règle rougit le feu.
+puis remis : vus puis plus vus ; un rejet sans règle rougit le feu.
 
 ## La recopie continue (REC-002, REC-003, REC-004) — lot 9
 
@@ -589,7 +582,7 @@ sqlcmd -S <instance> -E -f 65001 -b -i recopie-v2.sql -v BaseV2=RIG_<GREFFE> Ret
 
 | Critère | Ce qui manque | Où |
 |---|---|---|
-| REC-003 T01 : coût du suivi sur la plus grosse base | la copie anonymisée de la plus grosse base (attend la nouvelle réception du lot 6) | REC-008, lot 8 |
+| REC-003 T01 : coût du suivi sur la plus grosse base | la copie de la plus grosse base | REC-008, lot 8 |
 | REC-005 CA05 sur le vrai canal d'Amitel | prouvé sur le canal simulé de la supervision (hors production) ; l'envoi réel suit le canal du lot 2 | supervision, production |
 | REC-005 T04 : un écran pour la liste et la relance | les deux routes existent (exploitation d'Amitel) ; l'écran de supervision ne les montre pas encore | supervision |
 | REC-004 CA02 : « chaque ligne ouvre la fiche » | un dossier ouvre son affaire, un client l'écran des fiches clients ; inscription, adresse, action, arrivée et catégorie n'ont pas encore d'écran de fiche dans la V3 ; la story qui donne son écran à une de ces fiches renseigne `Cible` de sa règle dans `ReglesRec002` (`Serveur\Recopie\ReglesRecopie.cs`, ex. `ecran:PROC_FCLIENT`), sinon son écart reste sans « Ouvrir la fiche » | stories de domaine (lot 10) |
@@ -901,12 +894,12 @@ Il prolonge le retour de la numérotation (NUM-022, `Base\v2\retour.sql`) : `Ser
    à la V2 — la date de passage, atteinte, ne change plus (SOC-007 CA05), c'est cet état qui décide. Preuve : `REC-007 T02`
    de `tests\SocleAiguillageCheck` (par la route) et de `tests\RecopieRetourCheck` (l'état posé par le vrai retour).
 
-### Répéter le retour sur une copie anonymisée (REC-007 CA07)
+### Répéter le retour sur la copie d'un greffe bêta (REC-007 CA07)
 
-CA07 : « la copie anonymisée d'un greffe bêta avec un mois d'affaires V3 simulées ; on répète le retour ; il se termine en
-une nuit et le contrôle quotidien (REC-006) ne trouve aucun écart ensuite ». Le banc `RecopieRetourCheck` le prouve sur un
-extrait de RIG_DEV **en clair** et **120 affaires**, la durée d'un vrai mois étant **extrapolée**. La répétition du retour
-le joue au volume réel, sur une copie **anonymisée** :
+CA07 : « la copie d'un greffe bêta avec un mois d'affaires V3 simulées ; on répète le retour ; il se termine en une nuit
+et le contrôle quotidien (REC-006) ne trouve aucun écart ensuite ». Le banc `RecopieRetourCheck` le prouve sur un
+extrait de RIG_DEV et **120 affaires**, la durée d'un vrai mois étant **extrapolée**. La répétition du retour le joue au
+volume réel, sur une copie de la base :
 
 ```powershell
 RigV3.Repetition retour --source "Server=SQL-DEV\DEV;Database=RIG_DEV;Integrated Security=True;…" --accord RIG_DEV `
@@ -915,7 +908,7 @@ RigV3.Repetition retour --source "Server=SQL-DEV\DEV;Database=RIG_DEV;Integrated
 
 `Outils\Repetition\RepetitionRetour.cs`, dans l'ordre :
 
-1. **La répétition du transfert** (REC-008, ci-dessus), gardée : copie anonymisée (SOC-021, la source est lue), son contrôle,
+1. **La répétition du transfert** (REC-008, ci-dessus), gardée : copie de la base (la source est lue),
    puis `Base\v2\recopie-v2.sql` joué sur la copie **avant** le transfert (option `AvantTransfert` de la répétition : la
    recopie repart de la version que l'instantané du transfert a lue), le transfert et le contrôle des deux bases.
 2. **Le greffe mis en bêta** comme la bascule le laisse : mise en service de la recopie (garde des affaires),
@@ -942,14 +935,15 @@ base de banc `rigv3_banc_…`, qui doit rester, et sur une base `rigv3_rep_…`,
 le préfixe exigé élargi à `rigv3_` (défaut réinjecté), la base de banc est effacée et le banc sort rouge.
 
 **Mesure du 2026-11-23, RIG_DEV** (lecture seule, accord « RIG_DEV », à la place de Le Puy : la copie d'un greffe bêta de
-production est remise au changement de base). La copie anonymisée a été faite par le premier lancement (arrêté ensuite sur un
+production est remise au changement de base). La copie a été faite par le premier lancement (arrêté ensuite sur un
 conflit de collation dans le mois simulé, corrigé), le second l'a reprise par `--copie` ; rapports
 `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\repetitions\retour-20261123-193703.md` et `retour-20261123-195557.md`.
+Mesure faite quand la copie remplaçait encore les données personnelles et se contrôlait ensuite (retiré depuis).
 
 | Étape | Chronomètre | Résultat |
 |---|---|---|
-| Copie anonymisée, réduite à 200 lignes par table, fermée | **271,8 s** | 860 tables, 1 069 colonnes traitées, 0 anomalie ; 109 027 lignes parentes, 789 clés vérifiées |
-| Contrôle de la copie | **565,5 s** | **vert** : 308 545 valeurs et 880 127 mots tirés de RIG_DEV, **aucun retrouvé** |
+| Copie, réduite à 200 lignes par table, fermée | **271,8 s** | 860 tables, 0 anomalie ; 109 027 lignes parentes, 789 clés vérifiées |
+| Contrôle de la copie (retiré depuis) | **565,5 s** | — |
 | Transfert (avec `recopie-v2.sql` avant) | **149,1 s** | fini, 866 tables (819 par une règle provisoire), 0 rejet ; contrôle des deux bases : 67 362 lignes, 0 écart |
 | Le greffe en bêta | — | recopie en service (garde des affaires), déclencheurs de date de validation de la V2 **actifs**, pont posé, 3 corps d'origine gardés |
 | Mois simulé : le plus chargé des 36 derniers de RIG_DEV (03/2024) | **39,1 s** | **17 590 affaires, 35 180 demandes** de la V3, copiées de 200 affaires transférées |
@@ -987,7 +981,7 @@ Mesuré le 2026-11-22 : avant cette lecture, 497 liens orphelins pendant la bêt
 
 | Critère | Ce qui manque | Où |
 |---|---|---|
-| REC-007 CA07 sur la copie anonymisée d'un greffe bêta (un mois d'affaires simulées) | **joué sur RIG_DEV** le 2026-11-23 (`RigV3.Repetition retour`, ci-dessus : 35 180 demandes rendues en 52 min 47 s, contrôle de nuit à 0) ; reste la copie d'un **vrai greffe bêta** (Le Puy, Chartres, Vienne) : remise au changement de base, et il faut `VIEW DEFINITION` sur la base du greffe (`socle-anonymisation.md`) | au changement de base |
+| REC-007 CA07 sur la copie d'un greffe bêta (un mois d'affaires simulées) | **joué sur RIG_DEV** le 2026-11-23 (`RigV3.Repetition retour`, ci-dessus : 35 180 demandes rendues en 52 min 47 s, contrôle de nuit à 0) ; reste la copie d'un **vrai greffe bêta** (Le Puy, Chartres, Vienne) : remise au changement de base, et il faut `VIEW DEFINITION` sur la base du greffe (la copie le refuse sans lui : `tests/CopieCheck`) | au changement de base |
 | REC-007 dans l'outil du passage | `RigV3.Passage retour` (`Outils\Passage\MoteurPassage.cs`, `RevenirAsync`) joue `retour.sql` ; le retour des affaires se lance par sa route, avant | lot 13 / 17 |
 | REC-007 T04 (procédure de retour : préavis, fenêtre, communication) | écrite par l'exploitation d'Amitel | exploitation |
 | REC-009 T05 (comptage sur les 40 bases) | les bases des greffes ne se lisent pas d'ici sans accord | répétition REC-008 (lot 18) |
@@ -1008,7 +1002,7 @@ Mesuré le 2026-11-22 : avant cette lecture, 497 liens orphelins pendant la bêt
 | `Contrats\Socle\Aiguillage.cs`, `Serveur\Socle\Aiguillage\ModuleAiguillage.cs` | REC-007 T02 : un greffe bêta revenu, toute affaire à la V2 |
 | `Pont\EcranHistoriqueV2.cs`, `web\src\ecrans\EcranHistoriqueV2.tsx` (+ test), `web\src\ecrans\EcranRechAffaires.tsx` | l'écran, et le bloc « Ancien RIG » de la recherche d'affaires |
 | `tests\RecopieRetourCheck\` | le banc : un contrôle par critère des cinq stories |
-| `Outils\Repetition\RepetitionRetour.cs` (+ `Program.cs` : `retour`, `supprimer`) | REC-007 CA07 au volume réel : la répétition du retour sur une copie anonymisée |
+| `Outils\Repetition\RepetitionRetour.cs` (+ `Program.cs` : `retour`, `supprimer`) | REC-007 CA07 au volume réel : la répétition du retour sur la copie d'une base |
 
 Preuve : `.\tests.ps1 RecopieRetour` (il lui faut `docker compose up -d` et la lecture de RIG_DEV). Les identifiants de la V2 y
 sont décalés de 100 000 de ceux de la V3 avant toute écriture : un identifiant de la V3 écrit tel quel dans la V2 viserait une

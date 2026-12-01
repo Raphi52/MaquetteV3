@@ -2,21 +2,21 @@ using System.Globalization;
 using RigV3.Repetition;
 
 // ============================================================
-// LA REPETITION DU TRANSFERT SUR DES COPIES ANONYMISEES (REC-008 ; lot 8 du plan, 2026-11-21).
+// LA REPETITION DU TRANSFERT SUR DES COPIES DES BASES (REC-008 ; lot 8 du plan, 2026-11-21).
 // Mode d'emploi complet : docs/reconstruction/recopie.md, « Repeter le transfert ».
 //
-//   RigV3.Repetition repeter (--source <chaine V2> | --sources <fichier> | --copie <chaine copie anonymisee>)
-//                    --rapport <dossier> [--accord <BASE>] [--max-lignes N] [--echantillon 1000] [--lot 50000]
-//                    [--migrations <dossier>] [--garder] [--graine <texte>]
-//       pour chaque base : copie anonymisee sur ce poste (la source est LUE, jamais copiee en clair) et son controle,
+//   RigV3.Repetition repeter (--source <chaine V2> | --sources <fichier> | --copie <chaine copie>)
+//                    --rapport <dossier> [--accord <BASE>] [--max-lignes N] [--lot 50000]
+//                    [--migrations <dossier>] [--garder]
+//       pour chaque base : copie telle quelle sur ce poste (la source est LUE ; vrais noms, vrais documents),
 //       transfert dans une base V3 neuve (regles provisoires pour les tables sans regle), controle des deux bases,
 //       mesures ; rapport repetition-<date>.json et .md dans le dossier. --sources : une chaine par ligne.
-//       Une source hors de ce poste exige --accord <son nom de base> (SOC-021 CA07) ; la copie, elle, ne s'ecrit
-//       QUE sur ce poste. --copie : une copie deja faite, refusee si elle n'est pas marquee anonymisee (CA05).
+//       Une source hors de ce poste exige --accord <son nom de base> ; la copie, elle, ne s'ecrit
+//       QUE sur ce poste. --copie : une copie deja faite sur ce poste.
 //   RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ] [--attendues 40] [--fenetre 10] [--parallele 1]
 //       juge le feu vert de la beta ou du jour J sur la derniere repetition du dossier (CA03, CA04).
-//   RigV3.Repetition retour (--source <chaine V2> --accord <BASE> | --copie <chaine copie anonymisee> --mois N)
-//                    --rapport <dossier> [--max-lignes N] [--mois N] [--fenetre 10] [--greffe <code>] [--garder] [--graine <texte>]
+//   RigV3.Repetition retour (--source <chaine V2> --accord <BASE> | --copie <chaine copie> --mois N)
+//                    --rapport <dossier> [--max-lignes N] [--mois N] [--fenetre 10] [--greffe <code>] [--garder]
 //       la repetition du retour a l'ancien RIG (REC-007 CA07, RepetitionRetour.cs) : la repetition du transfert, le greffe
 //       mis en beta, un mois d'affaires de la V3 (N demandes ; par defaut le mois le plus charge de la source), le retour
 //       chronometre, le controle de nuit ensuite et sa contre-epreuve ; rapport retour-<date>.json et .md.
@@ -24,7 +24,7 @@ using RigV3.Repetition;
 //       supprime une base gardee par --garder, sur le serveur des bancs de ce poste seulement.
 //   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire]
 //                    [--fichier <json>] [--rapport <dossier>]
-//       les donnees de developpement de l'app (DonneesDev.cs) : copie EN CLAIR de RIG_DEV (par defaut), transferee dans une
+//       les donnees de developpement de l'app (DonneesDev.cs) : copie de RIG_DEV (par defaut), transferee dans une
 //       base V3, base commune avec le greffe au catalogue, agent choisi ; ecrit %LOCALAPPDATA%\RigV3\donnees-dev.json, que
 //       donnees-dev.ps1 relit pour lancer le serveur. Deja pretes : rien n'est refait (--refaire pour les refaire).
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;
@@ -53,10 +53,8 @@ switch (args.FirstOrDefault())
             DossierRapport = dossier,
             DossierMigrations = Opt("migrations") ?? Dossier("Base", "migrations"),
             MaxLignes = Opt("max-lignes") is { } m ? long.Parse(m, CultureInfo.InvariantCulture) : null,
-            Echantillon = Opt("echantillon") is { } e ? int.Parse(e, CultureInfo.InvariantCulture) : 1000,
             TailleLot = Opt("lot") is { } l ? int.Parse(l, CultureInfo.InvariantCulture) : 50_000,
             Garder = o.ContainsKey("garder"),
-            Graine = Opt("graine"),
             Sortie = Console.Out,
         });
         Console.WriteLine();
@@ -91,7 +89,6 @@ switch (args.FirstOrDefault())
             FenetreHeures = Opt("fenetre") is { } w ? double.Parse(w, CultureInfo.InvariantCulture) : 10,
             Greffe = Opt("greffe"),
             Garder = o.ContainsKey("garder"),
-            Graine = Opt("graine"),
             Sortie = Console.Out,
         });
         Console.WriteLine();
@@ -119,7 +116,7 @@ switch (args.FirstOrDefault())
             Console.WriteLine($"Pretes : greffe {d.Greffe} ({d.NomGreffe}), base V3 {d.BaseV3}, base commune {d.Commune}, agent {d.Compte} ({d.NomAgent}).");
             return 0;
         }
-        catch (Exception e) when (e is InvalidOperationException or Microsoft.Data.SqlClient.SqlException or IOException or RigV3.Outils.Anonymisation.RefusAnonymisation)
+        catch (Exception e) when (e is InvalidOperationException or Microsoft.Data.SqlClient.SqlException or IOException or RigV3.Outils.Copie.RefusCopie)
         {
             Console.Error.WriteLine($"Donnees de developpement NON pretes : {e.Message}");
             return 1;

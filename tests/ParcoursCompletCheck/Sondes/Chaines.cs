@@ -60,7 +60,7 @@ public sealed class SondeChaines : ISondeEcran
         var enAttente = await c.Valeur("SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Seq IS NULL");
         var preuve = $"« {vue.Message} » ; {bilan.Chaines.Sum(x => x.Maillons)} maillon(s) dans {bilan.Chaines.Length} chaîne(s), {bilan.SigneesAvant} signé(s) avant, " +
                      $"{vue.Etat?.EnAttente} en attente relu(s) par le pont, {enAttente} en base";
-        return vue.Mode == "serveur" && bilan.Integre && bilan.ValeurProbante && ecarts.Count == 0 && vue.Etat is { EnAttente: 0 } && enAttente == "0"
+        return vue.Mode == "serveur" && bilan.Integre && ecarts.Count == 0 && vue.Etat is { EnAttente: 0 } && enAttente == "0"
             ? new(true, true, $"Contrôler les chaînes fait, relu par le pont : {preuve}")
             : new(true, false, $"Contrôler les chaînes rendu, mais relu faux : {preuve}{(ecarts.Count > 0 ? " ; " + string.Join(", ", ecarts) : "")}");
     }

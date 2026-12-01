@@ -13,7 +13,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// document reel d'un greffe est dans sa GED : GED_RIG porte le fichier lui-meme (GDRG_FICHIER, et GDRG_FICHIER_PDF sa version
 /// PDF), pas un chemin. Ces lecteurs listent donc les documents de la GED au format de la visionneuse, par leur extension
 /// (GDRG_EXTENSION) : « pdf » pour Voir un PDF ; « tif », « tiff », « png », « jpg », « jpeg », « bmp », « gif » pour Voir une
-/// image (les formats d'image que reconnait la copie, Outils\Anonymisation\Documents.cs). Les plus recemment archives en tete.
+/// image (les extensions d'image de RIG v2, AmiImage.GetImageFormat, Outils\AmiDLL\AmiDrawing\AmiImage.cs:525-542, sauf « wmf »
+/// que la visionneuse de la V3 n'ouvre pas : FichierGed.Type). Les plus recemment archives en tete.
 ///
 /// OUVRIR UNE PIECE (IFicheEcran, plan « RIG v3 complet », lot 3, 28/11/2026) : la V2 ouvre UN fichier, celui qu'on lui passe
 /// (OPE_PDF : « filename », proc_pdf.md:35-40 ; OPE_IMAGE.DoChargerDonnees : « Filename », PROC_IMAGE\OPE_IMAGE.cs:23-27). La V3

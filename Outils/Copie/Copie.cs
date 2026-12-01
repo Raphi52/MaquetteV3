@@ -3,7 +3,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 
-namespace RigV3.Outils.Anonymisation;
+namespace RigV3.Outils.Copie;
 
 /// <summary>Ce que demande l'exploitant (ligne de commande : Program.cs).</summary>
 public sealed record OptionsCopie
@@ -12,10 +12,8 @@ public sealed record OptionsCopie
     public required string Source { get; init; }
     /// <summary>Chaine de la base copie : serveur de CE poste seulement ; base absente (creee) ou vide.</summary>
     public required string Cible { get; init; }
-    /// <summary>Hors de ce poste : le nom de la base source, donne comme accord pour CETTE base (CA07).</summary>
+    /// <summary>Hors de ce poste : le nom de la base source, donne comme accord pour CETTE base.</summary>
     public string? Accord { get; init; }
-    /// <summary>Graine des valeurs fictives (copie reproductible) : refusee pour une source hors poste.</summary>
-    public string? Graine { get; init; }
     /// <summary>Tables a copier (« CLIENT » ou « dbo.CLIENT ») ; vide = toutes.</summary>
     public IReadOnlyList<string>? Tables { get; init; }
     /// <summary>Copie reduite : au plus N lignes par table (les premieres dans l'ordre de la cle), puis les lignes parentes
@@ -33,15 +31,6 @@ public sealed record OptionsCopie
     public bool FermerSurLesCles { get; init; } = true;
     /// <summary>Copie reduite FERMEE seulement : ce qui l'elargit au-dela des N premieres lignes (<see cref="ElargissementCopie"/>).</summary>
     public ElargissementCopie? Elargir { get; init; }
-    /// <summary>Regles relues (« TABLE.COLONNE » -> traitement), prioritaires sur le catalogue.</summary>
-    public IEnumerable<KeyValuePair<string, Traitement>>? Remplacements { get; init; }
-    /// <summary>
-    /// Copie EN CLAIR : les valeurs et les documents de la source recopies TELS QUELS -- aucune regle appliquee, aucune marque
-    /// d'anonymisation posee (la copie ne se dit pas anonymisee : la garde de la repetition la refuse). Reduction, fermeture,
-    /// elargissement et forme de la base restent les memes. Pour les donnees de developpement seules (Outils\Repetition\DonneesDev.cs) :
-    /// l'utilisateur veut RIG_DEV tel quel, sans anonymisation (decision du 01/12/2026, conv-2258).
-    /// </summary>
-    public bool EnClair { get; init; }
     /// <summary>Fichier Markdown du rapport (aucune valeur des bases n'y est ecrite).</summary>
     public string? FichierRapport { get; init; }
     public int TailleLot { get; init; } = 5000;
@@ -81,44 +70,34 @@ public sealed record ElargissementCopie
 }
 
 /// <summary>
-/// LA COPIE ANONYMISEE D'UNE BASE V2 (SOC-021 T02).
+/// LA COPIE D'UNE BASE V2, TELLE QUELLE : valeurs et documents de la source recopies sans changement (aucune donnee n'est
+/// remplacee depuis le 01/12/2026, decision de l'utilisateur : la copie d'une base de greffe porte les vrais noms).
 ///
 ///  1. Garde-fous AVANT toute connexion : copie sur ce poste seulement (BaseJetable.ExigerServeurLocal),
-///     source hors poste seulement avec l'accord donne pour elle, graine refusee hors poste.
+///     source hors poste seulement avec l'accord donne pour elle.
 ///  2. Schema lu dans la source (lecture seule), base copie creee au classement de la source.
-///  3. Table par table : lecture en continu, REMPLACEMENT des valeurs personnelles en memoire, ecriture
-///     par lots (SqlBulkCopy) -- les valeurs reelles ne sont jamais ecrites sur l'instance de test.
-///     Identifiants, numeros, dates des affaires, montants : recopies tels quels (CA03), identites
-///     reprises a la derniere valeur de la source (les vrais compteurs). Copie reduite : puis la
-///     fermeture sur les cles etrangeres (Fermeture.cs), les lignes parentes anonymisees de meme.
+///  3. Table par table : lecture en continu, ecriture par lots (SqlBulkCopy) ; identites reprises a la
+///     derniere valeur de la source (les vrais compteurs). Copie reduite : puis la fermeture sur les cles
+///     etrangeres (Fermeture.cs).
 ///  4. Index, cles etrangeres (verifiees sur les donnees copiees quand la source les verifie),
 ///     contraintes, vues, fonctions, procedures, declencheurs.
-///  5. Marque de la copie (schema « anonymisation ») : regle de chaque colonne, et « chaines
-///     invalidees par l'anonymisation » des qu'une ligne signee a change (CA05). Rapport.
+///  5. Rapport.
 /// </summary>
-public static class CopieAnonymisee
+public static class CopieV2
 {
-    /// <summary>Le schema de la marque, dans la copie ; jamais dans une base V2 reelle.</summary>
-    public const string SchemaMarque = "anonymisation";
-    public const string ProprieteBase = "RIGV3_ANONYMISATION";
-
     public static async Task<Rapport> CopierAsync(OptionsCopie o, CancellationToken ct = default)
     {
         // ---- 1. garde-fous, sans se connecter
         BaseJetable.ExigerServeurLocal(o.Cible);
         var cible = new SqlConnectionStringBuilder(o.Cible);
         if (string.IsNullOrWhiteSpace(cible.InitialCatalog))
-            throw new RefusAnonymisation("La chaine de la copie doit nommer sa base (Database=…).");
+            throw new RefusCopie("La chaine de la copie doit nommer sa base (Database=…).");
         var source = PorteSource.Verifier(o.Source, o.Accord);
-        if (o.Graine is not null && !PorteSource.EstSurCePoste(o.Source))
-            throw new RefusAnonymisation(
-                "Graine refusee : une source hors de ce poste se copie avec une cle aleatoire, detruite en fin de copie " +
-                "(une graine connue rendrait la copie reversible).");
         if (PorteSource.EstSurCePoste(o.Source) && MemeServeur(source.DataSource, cible.DataSource)
             && string.Equals(source.InitialCatalog, cible.InitialCatalog, StringComparison.OrdinalIgnoreCase))
-            throw new RefusAnonymisation("La copie et la source sont la meme base.");
+            throw new RefusCopie("La copie et la source sont la meme base.");
         if (o.Elargir is not null && (o.MaxLignes is null || !o.FermerSurLesCles))
-            throw new RefusAnonymisation("L'elargissement ne vaut que pour une copie reduite fermee sur ses cles (--max-lignes, fermeture).");
+            throw new RefusCopie("L'elargissement ne vaut que pour une copie reduite fermee sur ses cles (--max-lignes, fermeture).");
 
         var rapport = new Rapport
         {
@@ -127,12 +106,7 @@ public static class CopieAnonymisee
             Debut = DateTime.Now,
             Accord = PorteSource.EstSurCePoste(o.Source) ? null : o.Accord,
             MaxLignes = o.MaxLignes,
-            EnClair = o.EnClair,
         };
-        var catalogue = new CatalogueRegles(o.Remplacements);
-        using var pseudonymes = o.Graine is null ? Pseudonymes.Aleatoire() : Pseudonymes.DepuisGraine(o.Graine);
-        rapport.Reproductible = pseudonymes.Reproductible;
-        var anonymiseur = new Anonymiseur(pseudonymes, catalogue);
         var journal = o.Journal ?? TextWriter.Null;
 
         await using var src = await PorteSource.OuvrirAsync(o.Source, o.Accord, ct);
@@ -143,7 +117,6 @@ public static class CopieAnonymisee
                 $"Definitions cachees par la source ({string.Join(", ", cachees)}) : le compte qui la lit n'a pas le droit VIEW DEFINITION sur cette base. " +
                 "La copie n'aurait pas la forme de la source (valeurs par defaut, contraintes, index filtres, declencheurs et procedures perdus). " +
                 "Il faut ce droit, en lecture seule, pour ce compte ; aucune base copie n'a ete creee.");
-        catalogue.AlignerSurLesCles(schema);
         var tables = Choisir(schema.Tables, o.Tables);
         journal.WriteLine($"Source {rapport.Source} : {schema.Tables.Count} tables, {tables.Count} a copier.");
 
@@ -156,7 +129,7 @@ public static class CopieAnonymisee
             await ExecuterAsync(cn, $"IF SCHEMA_ID(N'{s.Replace("'", "''")}') IS NULL EXEC(N'CREATE SCHEMA {Ddl.Q(s).Replace("'", "''")}');", ct);
 
         var copiees = tables.ToDictionary(t => t.Id);
-        var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t, catalogue, rapport, o.EnClair));
+        var enCopie = tables.ToDictionary(t => t.Id, t => TableEnCopie.Preparer(t));
         var fermeture = o.MaxLignes is not null && o.FermerSurLesCles
             ? new FermetureSurLesCles(schema, enCopie.ToDictionary(e => e.Key, e => e.Value.Colonnes),
                                       Liens(o.Elargir?.LiensNonDeclares, "non declare"), Liens(o.Elargir?.Enfants, "enfant"))
@@ -170,7 +143,7 @@ public static class CopieAnonymisee
                 if (enfant is null || parent is null || l.ColonnesEnfant.Length == 0 || l.ColonnesEnfant.Length != l.ColonnesParent.Length)
                 {
                     if (enfant is null || parent is null) rapport.Ignores.Add($"lien {genre} {l} : table absente de la source");
-                    else throw new RefusAnonymisation($"Lien {genre} {l} : autant de colonnes de l'enfant que du parent, une au moins.");
+                    else throw new RefusCopie($"Lien {genre} {l} : autant de colonnes de l'enfant que du parent, une au moins.");
                     continue;
                 }
                 cles.Add(new CleEtrangere($"{genre} {l}", enfant.Id, parent.Id, false, false, 0, 0, [.. l.ColonnesEnfant.Zip(l.ColonnesParent)]));
@@ -190,7 +163,7 @@ public static class CopieAnonymisee
                     await ExecuterAsync(cn, Ddl.CreerIndex(t, i), ct);
                     rapport.IndexCrees.Add($"{t.Libelle}.{i.Nom}");
                 }
-                lignes = await CopierTableAsync(src, cn, enCopie[t.Id], schema, anonymiseur, fermeture, o, rapport, ct);
+                lignes = await CopierTableAsync(src, cn, enCopie[t.Id], schema, fermeture, o, rapport, ct);
             }
             catch (Exception e) when (e is SqlException or InvalidOperationException)
             {
@@ -207,12 +180,8 @@ public static class CopieAnonymisee
         // fix-ok: repetition du lot 8 sur RIG_DEV (repetition-20261121-105245.md) arretee sur FK_RoleFonction_Fonction : les 200
         // premieres lignes de HABILIT_ROLE_USER_PROCESSUS visent des fonctions hors des 200 premieres de PROCESSUS_ET_FONCTIONALITE
         // (cle FK_HABILIT_ROLE_USER_PROCESSUS_HRFON_CODE_PROC_... de RIG_DEV, lue le 2026-11-22 : 789 cles, toutes verifiees).
-        if (fermeture is not null) await FermerAsync(src, cn, fermeture, enCopie, schema, anonymiseur, o, rapport, journal, ct);
-        foreach (var t in tables)
-        {
-            rapport.Volumes.Add((t.Libelle, enCopie[t.Id].Lignes));
-            if (enCopie[t.Id].SigneesTouchees > 0) rapport.TablesSigneesTouchees.Add((t.Libelle, enCopie[t.Id].SigneesTouchees));
-        }
+        if (fermeture is not null) await FermerAsync(src, cn, fermeture, enCopie, schema, o, rapport, journal, ct);
+        foreach (var t in tables) rapport.Volumes.Add((t.Libelle, enCopie[t.Id].Lignes));
 
         // ---- 4. la forme : index, cles, contraintes, modules
         foreach (var i in schema.Index.Where(i => copiees.ContainsKey(i.Table) && !(i.Type == 1 || i.Primaire)))
@@ -224,7 +193,7 @@ public static class CopieAnonymisee
             }
             catch (SqlException e)
             {
-                // Un index UNIQUE sur une colonne anonymisee qui ne tiendrait plus = deux valeurs fusionnees : grave.
+                // Un index que les donnees copiees ne tiennent pas (UNIQUE) : grave, au rapport.
                 rapport.Anomalies.Add($"index {copiees[i.Table].Libelle}.{i.Nom} non refait : {e.Message}");
             }
         }
@@ -265,7 +234,7 @@ public static class CopieAnonymisee
             try { await ExecuterAsync(cn, Ddl.CreerContrainte(t, c, verifier), ct); }
             catch (SqlException e) when (verifier)
             {
-                // Une contrainte de format (CHECK … LIKE '%@%') que la valeur fictive ne tient plus : la regle casse la forme.
+                // Une contrainte que les donnees copiees ne verifient pas : au rapport, posee sans verification.
                 rapport.Anomalies.Add($"contrainte {t.Libelle}.{c.Nom} : les donnees copiees ne la verifient pas ({e.Message}) ; posee sans verification");
                 await ExecuterAsync(cn, Ddl.CreerContrainte(t, c, false), ct);
             }
@@ -274,17 +243,10 @@ public static class CopieAnonymisee
 
         await CreerModulesAsync(cn, schema, copiees.Values.ToList(), rapport, ct);
 
-        // ---- 5. la marque et le rapport
+        // ---- 5. le rapport
         rapport.EcrituresSourceApres = await src.EcrituresServeurAsync(ct);
         rapport.RequetesSource = src.Requetes;
         rapport.Fin = DateTime.Now;
-        if (!o.EnClair)
-        {
-            foreach (var t in tables)
-                foreach (var c in t.Colonnes)
-                    if (catalogue.Suspicion(t.Nom, c.Nom, c.Type, c.Longueur) is { } raison) rapport.ARelire.Add(($"{t.Libelle}.{c.Nom}", raison));
-            await MarquerAsync(cn, rapport, ct);
-        }
         if (o.FichierRapport is not null)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.FichierRapport))!);
@@ -299,7 +261,7 @@ public static class CopieAnonymisee
         var choisies = new List<TableSql>();
         foreach (var d in demandees)
         {
-            var t = Trouver(toutes, d) ?? throw new RefusAnonymisation($"Table « {d} » absente de la source.");
+            var t = Trouver(toutes, d) ?? throw new RefusCopie($"Table « {d} » absente de la source.");
             if (!choisies.Contains(t)) choisies.Add(t);
         }
         return choisies;
@@ -363,55 +325,30 @@ public static class CopieAnonymisee
         }
         await using var tables = new SqlCommand($"SELECT COUNT(*) FROM {Ddl.Q(nom)}.sys.tables WHERE is_ms_shipped = 0", cn);
         if ((int)(await tables.ExecuteScalarAsync(ct))! > 0)
-            throw new RefusAnonymisation($"La base copie « {nom} » existe et n'est pas vide : l'outil n'ecrase jamais une base.");
+            throw new RefusCopie($"La base copie « {nom} » existe et n'est pas vide : l'outil n'ecrase jamais une base.");
     }
 
     /// <summary>
-    /// Une table en cours de copie : ses colonnes copiees, leur regle, les compteurs du rapport. Gardee jusqu'a la fin de la
-    /// copie : les lignes que la fermeture ajoute passent par les memes regles et les memes compteurs.
+    /// Une table en cours de copie : ses colonnes copiees et son compte de lignes. Gardee jusqu'a la fin de la copie : les
+    /// lignes que la fermeture ajoute passent par le meme compte.
     /// </summary>
     private sealed class TableEnCopie
     {
         public required TableSql Table { get; init; }
         public required List<ColonneSql> Colonnes { get; init; }
-        /// <summary>Ce que le SELECT de la source lit pour chaque colonne : la colonne elle-meme -- un document aussi, dont le
-        /// document fictif garde la forme (Documents.cs) ; il n'est jamais ecrit.</summary>
+        /// <summary>Ce que le SELECT de la source lit : chaque colonne copiee (une colonne calculee se recalcule dans la copie).</summary>
         public required string[] Selection { get; init; }
-        public required Regle[] Regles { get; init; }
-        public required ColonneTraitee?[] Traitees { get; init; }
-        /// <summary>Les colonnes d'une signature (FACTU_SIGN_SEQ, GTPF_SIGNATURE…) : une ligne signee dont le contenu
-        /// change n'a plus une signature valable (CA05).</summary>
-        public required int[] Signatures { get; init; }
-        public required Dictionary<string, int> Index { get; init; }
         public long Lignes { get; set; }
-        public long SigneesTouchees { get; set; }
 
-        /// <param name="enClair">Copie en clair (<see cref="OptionsCopie.EnClair"/>) : aucune colonne traitee, tout est recopie.</param>
-        public static TableEnCopie Preparer(TableSql t, CatalogueRegles catalogue, Rapport rapport, bool enClair)
+        public static TableEnCopie Preparer(TableSql t)
         {
             var colonnes = t.Colonnes.Where(c => !c.Calculee).ToList();
-            var regles = colonnes.Select(c => catalogue.Pour(t.Nom, c.Nom, c.Type, c.Longueur)).ToArray();
-            var traitees = new ColonneTraitee?[colonnes.Count];
-            for (var i = 0; i < colonnes.Count && !enClair; i++)
-                if (regles[i].Anonymise)
-                {
-                    traitees[i] = new ColonneTraitee(t.Libelle, colonnes[i].Nom, colonnes[i].Type, colonnes[i].Longueur, regles[i]);
-                    rapport.Colonnes.Add(traitees[i]!);
-                }
-                else if (CatalogueRegles.EstBinaire(colonnes[i].Type))
-                    rapport.BinairesGardes.Add(($"{t.Libelle}.{colonnes[i].Nom}", colonnes[i].Type, regles[i].Origine));
-            return new TableEnCopie
-            {
-                Table = t, Colonnes = colonnes, Regles = regles, Traitees = traitees,
-                Selection = [.. colonnes.Select(c => Ddl.Q(c.Nom))],
-                Signatures = [.. colonnes.Select((c, i) => (c, i)).Where(x => CatalogueRegles.Segments(x.c.Nom).Any(s => s is "SIGN" or "SIGNATURE")).Select(x => x.i)],
-                Index = colonnes.Select((c, i) => (c.Nom, i)).ToDictionary(x => x.Nom, x => x.i, StringComparer.OrdinalIgnoreCase),
-            };
+            return new TableEnCopie { Table = t, Colonnes = colonnes, Selection = [.. colonnes.Select(c => Ddl.Q(c.Nom))] };
         }
     }
 
     private static async Task<long> CopierTableAsync(PorteSource src, SqlConnection cn, TableEnCopie e, SchemaSource schema,
-        Anonymiseur anonymiseur, FermetureSurLesCles? fermeture, OptionsCopie o, Rapport rapport, CancellationToken ct)
+        FermetureSurLesCles? fermeture, OptionsCopie o, Rapport rapport, CancellationToken ct)
     {
         var t = e.Table;
         if (e.Colonnes.Count == 0) return 0;
@@ -423,7 +360,7 @@ public static class CopieAnonymisee
                   $"FROM {t.Complet} WITH (NOLOCK)" +
                   (max is not null && cle is { Count: > 0 } ? $" ORDER BY {string.Join(", ", cle)}" : "");
         await using (var lecteur = await src.LireAsync(sql, ct))
-            await EcrireAsync(lecteur, cn, e, anonymiseur, fermeture, sauterDejaCopiees: false, o.TailleLot, ct);
+            await EcrireAsync(lecteur, cn, e, fermeture, sauterDejaCopiees: false, o.TailleLot, ct);
         if (e.Colonnes.Any(c => c.Type is "timestamp" or "rowversion"))
             rapport.Ignores.Add($"{t.Libelle} : colonne rowversion recopiee en binary(8) (une rowversion ne s'ecrit pas)");
         return e.Lignes;
@@ -437,11 +374,11 @@ public static class CopieAnonymisee
     private const long OctetsParLot = 64L * 1024 * 1024;
 
     /// <summary>
-    /// Ecrit dans la copie les lignes d'un lecteur de la source, ANONYMISEES en memoire, par lots (SqlBulkCopy). Fermeture :
-    /// chaque ligne est notee par ses valeurs SOURCE ; <paramref name="sauterDejaCopiees"/> (lignes parentes) : une ligne
-    /// deja dans la copie n'est pas reecrite. Rend le nombre de lignes ecrites.
+    /// Ecrit dans la copie les lignes d'un lecteur de la source, telles quelles, par lots (SqlBulkCopy). Fermeture : chaque
+    /// ligne est notee par ses valeurs ; <paramref name="sauterDejaCopiees"/> (lignes parentes) : une ligne deja dans la copie
+    /// n'est pas reecrite. Rend le nombre de lignes ecrites.
     /// </summary>
-    private static async Task<long> EcrireAsync(SqlDataReader lecteur, SqlConnection cn, TableEnCopie e, Anonymiseur anonymiseur,
+    private static async Task<long> EcrireAsync(SqlDataReader lecteur, SqlConnection cn, TableEnCopie e,
         FermetureSurLesCles? fermeture, bool sauterDejaCopiees, int tailleLot, CancellationToken ct)
     {
         using var lot = new DataTable();
@@ -456,33 +393,17 @@ public static class CopieAnonymisee
         foreach (var c in e.Colonnes) bulk.ColumnMappings.Add(c.Nom, c.Nom);
 
         long ecrites = 0, octets = 0;
-        var valeurs = new object[e.Colonnes.Count];
         // Lecture SYNCHRONE des lignes : en asynchrone, SqlClient lit une grosse valeur en un temps quadratique
         // (dotnet/SqlClient#593, ouvert ; 20 Mo : 52 s). fix-ok: mesure du 2026-11-22 sur la fermeture de RIG_DEV : 4 lignes de
-        // GED_RIG (GDRG_FICHIER, image) en 137 s, client a 100 % d'un coeur, serveur en ASYNC_NETWORK_IO. Depuis le 2026-11-29, un
-        // document est lu pour garder sa forme (Documents.cs) : comme les gros textes et XML, en lecture synchrone.
+        // GED_RIG (GDRG_FICHIER, image) en 137 s, client a 100 % d'un coeur, serveur en ASYNC_NETWORK_IO.
         while (lecteur.Read())
         {
             ct.ThrowIfCancellationRequested();
+            // Un tableau par ligne : la fermeture garde les valeurs qu'elle note.
+            var valeurs = new object[e.Colonnes.Count];
             lecteur.GetValues(valeurs);
-            var avant = (object[])valeurs.Clone();
-            if (sauterDejaCopiees && fermeture!.DejaCopiee(e.Table.Id, avant)) continue;
-            var change = false;
-            for (var i = 0; i < valeurs.Length; i++)
-            {
-                if (e.Traitees[i] is not { } traitee || avant[i] is DBNull) continue;
-                traitee.Valeurs++;
-                valeurs[i] = anonymiseur.Appliquer(e.Regles[i], avant[i], e.Colonnes[i].AccepteNull, n => e.Index.TryGetValue(n, out var k) ? avant[k] : null);
-                if (traitee.Document && avant[i] is byte[] document && SignatureDocument.De(document) is var signature)
-                {
-                    var format = signature.Format.ToString();
-                    traitee.Formats[format] = traitee.Formats.GetValueOrDefault(format) + 1;
-                    traitee.Octets += signature.Taille;
-                }
-                if (!Equals(valeurs[i], avant[i])) { traitee.Modifiees++; change = true; }
-            }
-            if (change && e.Signatures.Any(s => avant[s] is not DBNull)) e.SigneesTouchees++;
-            fermeture?.Noter(e.Table.Id, avant);
+            if (sauterDejaCopiees && fermeture!.DejaCopiee(e.Table.Id, valeurs)) continue;
+            fermeture?.Noter(e.Table.Id, valeurs);
             lot.Rows.Add(valeurs);
             ecrites++;
             octets += valeurs.Sum(v => v switch { byte[] b => b.Length, string s => 2L * s.Length, _ => 8L });
@@ -500,7 +421,7 @@ public static class CopieAnonymisee
 
     /// <summary>
     /// LA FERMETURE (Fermeture.cs) : tour par tour, les lignes parentes que visent les lignes copiees et qui manquent,
-    /// relues dans la source (SELECT seul) et copiees anonymisees, jusqu'a un tour sans ajout. Au rapport : tours, duree,
+    /// relues dans la source (SELECT seul) et copiees, jusqu'a un tour sans ajout. Au rapport : tours, duree,
     /// lignes ajoutees par table. Avec l'elargissement (<see cref="OptionsCopie.Elargir"/>) : les cas d'abord, puis a chaque tour les
     /// lignes enfants des liens enfants, en plus des parents ; au rapport, les lignes de chaque cas et de chaque lien enfant.
     /// fix-ok: cause mesuree le 29/11/2026 sur RIG_DEV (SQL-DEV\DEV, lecture seule) -- la copie de dev ne gardait que les 200 premieres
@@ -510,7 +431,7 @@ public static class CopieAnonymisee
     /// codes. Une copie complete (860 tables, 129,7 millions de lignes, 63 Go ; 26 000 lignes/s mesurees sur PARTIE + INSTANCE) depasse 1 h 30.
     /// </summary>
     private static async Task FermerAsync(PorteSource src, SqlConnection cn, FermetureSurLesCles fermeture, Dictionary<int, TableEnCopie> enCopie,
-        SchemaSource schema, Anonymiseur anonymiseur, OptionsCopie o, Rapport rapport, TextWriter journal, CancellationToken ct)
+        SchemaSource schema, OptionsCopie o, Rapport rapport, TextWriter journal, CancellationToken ct)
     {
         var chrono = System.Diagnostics.Stopwatch.StartNew();
         var ajouts = new Dictionary<int, long>();
@@ -521,7 +442,7 @@ public static class CopieAnonymisee
         async Task<long> AjouterAsync(TableEnCopie e, string sql, SqlParameter[] parametres)
         {
             await using var lecteur = await src.LireAsync(sql, ct, parametres);
-            return await EcrireAsync(lecteur, cn, e, anonymiseur, fermeture, sauterDejaCopiees: true, o.TailleLot, ct);
+            return await EcrireAsync(lecteur, cn, e, fermeture, sauterDejaCopiees: true, o.TailleLot, ct);
         }
 
         foreach (var cas in o.Elargir?.Cas ?? [])
@@ -533,10 +454,10 @@ public static class CopieAnonymisee
                 continue;
             }
             if (!fermeture.Identifiee(t.Id))
-                throw new RefusAnonymisation($"Cas « {cas.Nom} » : {t.Libelle} n'a pas de cle primaire, une ligne y serait copiee deux fois.");
+                throw new RefusCopie($"Cas « {cas.Nom} » : {t.Libelle} n'a pas de cle primaire, une ligne y serait copiee deux fois.");
             var ordre = cas.Ordre ?? string.Join(", ", schema.Index.FirstOrDefault(i => i.Table == t.Id && i.Primaire)?.Colonnes.Where(c => !c.Inclus)
                                                                   .Select(c => $"{Ddl.Q(c.Colonne)} DESC") ?? []);
-            if (ordre.Length == 0) throw new RefusAnonymisation($"Cas « {cas.Nom} » : {t.Libelle} n'a pas de cle primaire, le cas doit donner son ordre.");
+            if (ordre.Length == 0) throw new RefusCopie($"Cas « {cas.Nom} » : {t.Libelle} n'a pas de cle primaire, le cas doit donner son ordre.");
             long n;
             try { n = await AjouterAsync(e, $"SELECT TOP ({cas.Lignes}) {string.Join(", ", e.Selection)} FROM {t.Complet} WITH (NOLOCK) WHERE ({cas.Filtre}) ORDER BY {ordre}", []); }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException)
@@ -634,57 +555,6 @@ public static class CopieAnonymisee
         }
         await ExecuterAsync(cn, "SET QUOTED_IDENTIFIER ON; SET ANSI_NULLS ON;", ct);
         foreach (var m in restants) rapport.Ignores.Add($"{m.Libelle} ({m.Type}) : {erreurs[m.Libelle]}");
-    }
-
-    /// <summary>
-    /// LA MARQUE (CA05) : schema « anonymisation » de la copie. Copie : une ligne (source, dates, chaines
-    /// invalidees ou non) ; Colonne : la regle de chaque colonne traitee. Plus une propriete de la base,
-    /// lisible sans connaitre ce schema. Un controle de chaines qui la trouve ne compte pas comme preuve.
-    /// </summary>
-    private static async Task MarquerAsync(SqlConnection cn, Rapport r, CancellationToken ct)
-    {
-        await ExecuterAsync(cn, $"IF SCHEMA_ID(N'{SchemaMarque}') IS NULL EXEC(N'CREATE SCHEMA {SchemaMarque}');", ct);
-        await ExecuterAsync(cn, $"""
-            CREATE TABLE {SchemaMarque}.Copie (
-                Id int NOT NULL CONSTRAINT PK_anonymisation_Copie PRIMARY KEY CONSTRAINT CK_anonymisation_Copie_Une CHECK (Id = 1),
-                Source nvarchar(300) NOT NULL, Debut datetime2(0) NOT NULL, Fin datetime2(0) NOT NULL,
-                Reproductible bit NOT NULL, ChainesInvalidees bit NOT NULL, Motif nvarchar(200) NOT NULL,
-                LignesSigneesTouchees bigint NOT NULL, TablesSigneesTouchees nvarchar(max) NOT NULL);
-            CREATE TABLE {SchemaMarque}.Colonne (
-                TableV2 nvarchar(300) NOT NULL, Colonne sysname NOT NULL, Traitement varchar(20) NOT NULL,
-                Origine nvarchar(400) NOT NULL, Valeurs bigint NOT NULL, Modifiees bigint NOT NULL,
-                CONSTRAINT PK_anonymisation_Colonne PRIMARY KEY (TableV2, Colonne));
-            """, ct);
-        await using (var cmd = new SqlCommand(
-            $"INSERT {SchemaMarque}.Copie VALUES (1, @source, @debut, @fin, @repro, @inval, @motif, @lignes, @tables);", cn))
-        {
-            cmd.Parameters.AddWithValue("@source", r.Source);
-            cmd.Parameters.AddWithValue("@debut", r.Debut);
-            cmd.Parameters.AddWithValue("@fin", r.Fin);
-            cmd.Parameters.AddWithValue("@repro", r.Reproductible);
-            cmd.Parameters.AddWithValue("@inval", r.ChainesInvalidees);
-            cmd.Parameters.AddWithValue("@motif", r.ChainesInvalidees ? Rapport.MotifChaines : "chaînes intactes : aucune ligne signée n'a changé");
-            cmd.Parameters.AddWithValue("@lignes", r.LignesSigneesTouchees);
-            cmd.Parameters.AddWithValue("@tables", string.Join(", ", r.TablesSigneesTouchees.Select(t => $"{t.Table} ({t.Lignes})")));
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
-        foreach (var c in r.Colonnes)
-        {
-            await using var cmd = new SqlCommand($"INSERT {SchemaMarque}.Colonne VALUES (@t, @c, @tr, @o, @v, @m);", cn);
-            cmd.Parameters.AddWithValue("@t", c.Table);
-            cmd.Parameters.AddWithValue("@c", c.Colonne);
-            cmd.Parameters.AddWithValue("@tr", c.Regle.Traitement.ToString());
-            cmd.Parameters.AddWithValue("@o", c.Regle.Origine.Length > 400 ? c.Regle.Origine[..400] : c.Regle.Origine);
-            cmd.Parameters.AddWithValue("@v", c.Valeurs);
-            cmd.Parameters.AddWithValue("@m", c.Modifiees);
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
-        await using (var p = new SqlCommand("EXEC sys.sp_addextendedproperty @name = @n, @value = @v;", cn))
-        {
-            p.Parameters.AddWithValue("@n", ProprieteBase);
-            p.Parameters.AddWithValue("@v", r.ChainesInvalidees ? Rapport.MotifChaines : "copie anonymisée, chaînes intactes");
-            await p.ExecuteNonQueryAsync(ct);
-        }
     }
 
     private static async Task ExecuterAsync(SqlConnection cn, string sql, CancellationToken ct)

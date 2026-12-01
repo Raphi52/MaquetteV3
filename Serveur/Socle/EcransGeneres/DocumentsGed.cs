@@ -15,8 +15,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// decision, numero de facture, numero de liaison SIREN.
 ///
 /// LE FICHIER : GED_RIG porte le document lui-meme (GDRG_FICHIER, l'archive ZIP que GedRig.GetFile decompresse,
-/// RigMetier\Divers\GedRig.cs:600-660 ; et sa version PDF, GDRG_FICHIER_PDF), pas un chemin. Dans la copie de developpement ces
-/// octets sont un document FICTIF de meme format et de meme taille (Outils\Anonymisation\Documents.cs, SOC-021).
+/// RigMetier\Divers\GedRig.cs:600-660 ; et sa version PDF, GDRG_FICHIER_PDF), pas un chemin.
 /// </summary>
 internal static class DocumentsGed
 {

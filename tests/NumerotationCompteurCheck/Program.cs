@@ -987,14 +987,14 @@ var ecranDemoRendu = await EcranCompteurs.RendreAsync(null, null, new DemandeRes
 Exiger(ecranDemo is { Mode: "demo", Greffe: null } && ecranDemo.Compteurs.Length > 0 && ecranDemoRendu is { Mode: "demo", Echec: true },
     $"Ecran : sans RIGV3_SERVEUR, des compteurs de demonstration ({ecranDemo.Compteurs.Length}) en lecture seule (« {ecranDemoRendu.Message} »)");
 
-// CA07 : copie anonymisee d'une vraie base de greffe, resultats archives avec le rapport de la beta.
+// CA07 : copie d'une vraie base de greffe, resultats archives avec le rapport de la beta.
 var cheminRapport = Path.Combine(AppContext.BaseDirectory, "numerotation-charge.json");
 rapport["base"] = b.Nom;
 rapport["le"] = DateTime.Now.ToString("s");
 await File.WriteAllTextAsync(cheminRapport, JsonSerializer.Serialize(rapport, new JsonSerializerOptions { WriteIndented = true }));
 Exiger(File.Exists(cheminRapport), $"NUM-008 CA07 (releve) : les resultats de la charge sont ecrits dans {cheminRapport}");
-Reste("NUM-008 CA07 : rejouer cette charge sur une copie anonymisee d'une base de greffe et l'archiver avec le rapport de la beta (SOC-022) -- " +
-      "aucune copie anonymisee n'existe sur ce poste");
+Reste("NUM-008 CA07 : rejouer cette charge sur la copie d'une base de greffe et l'archiver avec le rapport de la beta (SOC-022) -- " +
+      "aucune copie d'une base de greffe n'existe sur ce poste");
 
 // Le serveur du banc s'arrete avant d'etre detruit (decision du lot 1 de la phase 2, controle « Arret » de
 // tests/SocleCourrielsCheck) : detruit sans StopAsync, l'hote annule ses services de fond sans s'etre arrete et le

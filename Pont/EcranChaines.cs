@@ -109,7 +109,7 @@ public static class EcranChaines
             return await OuvrirAsync(serveur, greffe, filtre,
                 $"Le contrôle n'a pas pu se faire : le serveur de RIG a répondu en erreur ({(e as ErreurServeur)?.CodeHttp.ToString() ?? e.GetType().Name}).", echec: true);
         }
-        return await OuvrirAsync(serveur, greffe, filtre, CompteRendu(bilan), echec: !bilan.Integre || !bilan.ValeurProbante, controle: bilan);
+        return await OuvrirAsync(serveur, greffe, filtre, CompteRendu(bilan), echec: !bilan.Integre, controle: bilan);
     }
 
     /// <summary>La purge du journal purgeable d'un exercice archive (CA07) ; un refus (pas d'archive) s'affiche tel quel.</summary>
@@ -139,7 +139,6 @@ public static class EcranChaines
     /// <summary>La phrase du bilan d'un controle.</summary>
     public static string CompteRendu(BilanIntegrite b)
     {
-        if (!b.ValeurProbante) return b.Reserve ?? "Contrôle sans valeur probante.";
         var maillons = b.Chaines.Sum(c => c.Maillons);
         if (b.Integre) return $"Intégrité vérifiée : {maillons} maillon(s) dans les 7 chaînes, aucun défaut ni rupture.";
         var defauts = b.Chaines.Sum(c => c.Defauts.Length) + b.Archives.Length;

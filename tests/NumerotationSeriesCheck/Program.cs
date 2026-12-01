@@ -867,7 +867,7 @@ Exiger(refusFutur.Code == CodesNumerotation.AnneeHorsLimite && refusFutur.Messag
     $"NUM-005 CA04 : une demande {future.Type} {future.Annee} est refusee (code {refusFutur.Code}, « {refusFutur.Message?[..Math.Min(70, refusFutur.Message.Length)]}… »), " +
     $"le compteur repris reste a {chronoFutur} ; l'annee suivante reste permise (RGB {anneeDuJour + 1} : {anneeSuivante.Numero})");
 
-Reste("NUM-005 CA07 / T04 / T08 : rejouer la reprise sur les 40 copies anonymisees (zero ecart, outre-mer compris) -- aucune copie anonymisee sur ce poste ; " +
+Reste("NUM-005 CA07 / T04 / T08 : rejouer la reprise sur les copies des 40 bases (zero ecart, outre-mer compris) -- aucune copie d'une base de greffe sur ce poste ; " +
       "ce banc la joue sur RIG_DEV");
 Reste("NUM-005 CA08 : la reprise inverse (NUM-022, retour a la V2 pendant la beta) -- story NUM-022, hors de ce lot");
 Reste("NUM-005 CA01 : remplacement des trois programmes de la V2 dans la meme transaction -- lot 7 (Base\\v2\\bascule.sql) ; num.Reprendre travaille deja dans la transaction de l'appelant");

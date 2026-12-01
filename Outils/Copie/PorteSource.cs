@@ -2,13 +2,13 @@ using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Serveur.Socle.Greffes;
 
-namespace RigV3.Outils.Anonymisation;
+namespace RigV3.Outils.Copie;
 
 /// <summary>Un refus de l'outil (garde-fou) : message pour l'exploitant, code de sortie 1, rien d'ecrit.</summary>
-public sealed class RefusAnonymisation(string message) : Exception(message);
+public sealed class RefusCopie(string message) : Exception(message);
 
 /// <summary>
-/// LA SOURCE, EN LECTURE SEULE (SOC-021 CA07, T05).
+/// LA SOURCE, EN LECTURE SEULE.
 ///  - Hors de ce poste, la base ne s'ouvre qu'avec l'accord donne POUR ELLE (--accord NOM_DE_LA_BASE).
 ///  - La connexion est ouverte en ApplicationIntent=ReadOnly.
 ///  - Chaque requete passe par <see cref="LectureV2.ExigerLecture"/> (la porte de la reprise : un SELECT
@@ -38,13 +38,13 @@ public sealed class PorteSource : IAsyncDisposable
     {
         SqlConnectionStringBuilder b;
         try { b = new SqlConnectionStringBuilder(chaine); }
-        catch (ArgumentException e) { throw new RefusAnonymisation($"Chaine de la source illisible : {e.Message}"); }
+        catch (ArgumentException e) { throw new RefusCopie($"Chaine de la source illisible : {e.Message}"); }
         if (string.IsNullOrWhiteSpace(b.InitialCatalog))
-            throw new RefusAnonymisation("La chaine de la source doit nommer sa base (Database=…).");
+            throw new RefusCopie("La chaine de la source doit nommer sa base (Database=…).");
         if (!EstSurCePoste(chaine) && !string.Equals(accord?.Trim(), b.InitialCatalog, StringComparison.OrdinalIgnoreCase))
-            throw new RefusAnonymisation(
+            throw new RefusCopie(
                 $"Source « {b.DataSource} / {b.InitialCatalog} » hors de ce poste : elle ne se lit qu'avec l'accord donne pour " +
-                $"CETTE base, --accord {b.InitialCatalog} (SOC-021 CA07)" +
+                $"CETTE base, --accord {b.InitialCatalog}" +
                 (string.IsNullOrWhiteSpace(accord) ? "." : $" ; l'accord donne vise « {accord} »."));
         b.ApplicationIntent = ApplicationIntent.ReadOnly;
         return b;
@@ -95,7 +95,7 @@ public sealed class PorteSource : IAsyncDisposable
 
     /// <summary>
     /// Les ecritures recensees par le serveur sur la base source (sys.dm_db_index_usage_stats,
-    /// user_updates) : lues avant et apres la copie (SOC-021 T05). Null si le compte n'a pas le droit
+    /// user_updates) : lues avant et apres la copie. Null si le compte n'a pas le droit
     /// VIEW SERVER STATE -- le rapport le dit au lieu d'inventer un zero.
     /// </summary>
     public async Task<long?> EcrituresServeurAsync(CancellationToken ct)

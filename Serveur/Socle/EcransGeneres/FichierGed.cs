@@ -17,8 +17,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     l'archivage (Outils\Exe\SERVICES\ServiceFichiers\METIER\GedRig.cs:60-74 : GDRG_DATE_FICHIER_PDF > GDRG_DATE_ARCHIVAGE), et sinon
 ///     l'archive.
 /// La V3 ne lit rien hors de la base : un document sans archive mais avec sa version PDF montre celle-ci (la V2 irait chercher dans
-/// VidiGED, ServiceFichiers\METIER\GedRig.cs:86-96, une base externe). Le format se reconnait aux premiers octets, comme la copie de dev
-/// le fait (Outils\Anonymisation\Documents.cs, DocumentsFictifs.ExpressionSignature).
+/// VidiGED, ServiceFichiers\METIER\GedRig.cs:86-96, une base externe). Le format se reconnait aux premiers octets du fichier (Type,
+/// plus bas).
 /// </summary>
 internal static class FichierGed
 {
