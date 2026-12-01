@@ -28,6 +28,14 @@ namespace ParcoursCompletCheck;
 /// (TracesCourriels.ListerAsync). Une JUMELLE du retenu (44000000-…-007) passe tous les autres critères : seul le n° de demande de sa ligne
 /// d'édition l'écarte. Leurs demandes et lignes d'édition (S20D…, identifiants 5000001-5000002) ne vivent que le temps du geste
 /// (LignesAjoutees / LignesRetirees) : d'autres écrans du banc lisent v2.DEMANDE et v2.LIGNE_EDITION.
+///
+/// LES COURRIELS DE RIG v2 (lot 8 du plan « copie de dev enrichie », 01/12/2026) : ceux qu'OPE_LISTE_MAILS_LOT1 liste (EMAIL_ENVOYE par
+/// LIGNE_EDITION_EMAIL_HISTO, et par LIGNE_EDITION.LGEDT_ID_EMAILENV avant l'historique), recopiés dans v2.*. Trois envois de la sonde 45
+/// (EnvoisV2Ajoutes) : l'entrée qui ferait échouer une correction fausse est l'envoi 5000001, connu par l'historique SEUL (le lien direct
+/// de sa ligne pointe un envoi plus récent) ; l'envoi 5000003, par le lien direct seul, parti pour DEUX lignes de deux demandes : une seule
+/// ligne à l'écran (un courriel, deux pièces), retenue par le n° de l'une ou l'autre ; l'envoi 5000002, d'aujourd'hui, hors période.
+/// fix-ok: cause mesurée le 01/12/2026 -- sur la copie de dev (serveur 5080, greffe 3801), « Courriels envoyés » montrait 0 courriel :
+/// TracesCourriels.ListerAsync ne lisait que soc.TraceEnvoi, que seuls les envois de la V3 remplissent ; RIG_DEV en liste 201 324.
 /// fix-ok: pas un correctif à l'aveugle -- le lot 20 AJOUTE ce critère en plusieurs endroits du fichier (jeu, jumelle, étape), mesuré par son
 /// absence de la V3 au 28/11/2026 (filtres période, destinataire, modèle, état seuls).
 /// </summary>
@@ -51,9 +59,44 @@ public sealed class SondeCourriels : ISondeEcran
         IF @identite = 1 SET IDENTITY_INSERT v2.LIGNE_EDITION OFF;
         """;
 
+    // LES COURRIELS DE RIG v2 (lot 8 du plan « copie de dev enrichie ») : ceux que liste OPE_LISTE_MAILS_LOT1 (:208-231), un courriel envoyé
+    // (EMAIL_ENVOYE) par ligne d'édition, connu par l'historique LIGNE_EDITION_EMAIL_HISTO ou, avant lui, par LIGNE_EDITION.LGEDT_ID_EMAILENV.
+    // La ligne 5000003 (demande S20D5000003) est partie deux fois : il y a deux jours (5000001, dans l'historique SEULEMENT, son lien direct
+    // pointe le second envoi) et aujourd'hui (5000002, hors période) ; les lignes 5000004 et 5000005 (demandes S20D5000004 et S20D5000005)
+    // sont parties ensemble il y a deux jours (5000003, lien direct SEULEMENT, comme un envoi d'avant l'historique ; 2 des 67 378 courriels de
+    // RIG_DEV couvrent ainsi deux demandes). Un autre destinataire que la sonde 44 : ses critères n'en voient aucun.
+    private const string DestinataireV2 = "maitre.sonde45@avocat-demo.fr", SujetV2 = "Convocation RIG v2 de la sonde 45";
+    private const string CorpsV2 = "Maitre,|Votre convocation, partie de RIG v2.|Le greffe", DemandeV2 = "S20D5000003", DemandeV2Jumelle = "S20D5000004";
+    private const string DemandeV2Seconde = "S20D5000005";
+
+    private const string EnvoisV2Ajoutes = $"""
+        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE) VALUES (5000003, '{DemandeV2}', 'V'), (5000004, '{DemandeV2Jumelle}', 'V'),
+            (5000005, '{DemandeV2Seconde}', 'V');
+        DECLARE @parti datetime = DATEADD(MINUTE, 615, DATEADD(DAY, -2, CAST(CAST(@aujourdhui AS date) AS datetime)));
+        DECLARE @identite int = COLUMNPROPERTY(OBJECT_ID('v2.EMAIL_ENVOYE'), 'EMAILENV_ID_EMAILENV', 'IsIdentity');
+        IF @identite = 1 SET IDENTITY_INSERT v2.EMAIL_ENVOYE ON;
+        INSERT INTO v2.EMAIL_ENVOYE (EMAILENV_ID_EMAILENV, EMAILENV_SUJET, EMAILENV_CORPS, EMAILENV_CORPS_HTML, EMAILENV_FROM, EMAILENV_COPY_TO,
+                                     EMAILENV_TO, EMAILENV_DATE)
+        VALUES (5000001, '{SujetV2}', '{CorpsV2}', 0, 'judiciaire@greffe-sonde44.fr', NULL, '{DestinataireV2}', @parti),
+               (5000002, '{SujetV2}', '{CorpsV2}', 0, 'judiciaire@greffe-sonde44.fr', NULL, '{DestinataireV2}', DATEADD(DAY, 2, @parti)),
+               (5000003, '{SujetV2}', '{CorpsV2}', 0, 'judiciaire@greffe-sonde44.fr', NULL, '{DestinataireV2}', DATEADD(MINUTE, 45, @parti));
+        IF @identite = 1 SET IDENTITY_INSERT v2.EMAIL_ENVOYE OFF;
+        SET @identite = COLUMNPROPERTY(OBJECT_ID('v2.LIGNE_EDITION'), 'LGEDT_ID_LGEDT', 'IsIdentity');
+        IF @identite = 1 SET IDENTITY_INSERT v2.LIGNE_EDITION ON;
+        INSERT INTO v2.LIGNE_EDITION (LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_NUM_ORDRE, LGEDT_NOMBRE,
+                                      LGEDT_ID_EMAILENV, LGEDT_EMAIL_TYPE)
+            VALUES (5000003, 5000003, 'S20_CONVOC', 'MAIL', 1, 1, 5000002, 'S45_CONVOC'), (5000004, 5000004, 'S20_CONVOC', 'MAIL', 1, 1, 5000003, 'S45_CONVOC'),
+                   (5000005, 5000005, 'S20_CONVOC', 'MAIL', 2, 1, 5000003, 'S45_CONVOC');
+        IF @identite = 1 SET IDENTITY_INSERT v2.LIGNE_EDITION OFF;
+        INSERT INTO v2.LIGNE_EDITION_EMAIL_HISTO (LEEH_ID_LGEDT, LEEH_ID_EMAILENV, LEEH_DATE)
+            VALUES (5000003, 5000001, @parti), (5000003, 5000002, DATEADD(DAY, 2, @parti));
+        """;
+
     private const string LignesRetirees = """
-        DELETE FROM v2.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN (5000001, 5000002);
-        DELETE FROM v2.DEMANDE WHERE DMND_ID_DMND IN (5000001, 5000002);
+        DELETE FROM v2.LIGNE_EDITION_EMAIL_HISTO WHERE LEEH_ID_LGEDT IN (5000003, 5000004, 5000005);
+        DELETE FROM v2.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN (5000001, 5000002, 5000003, 5000004, 5000005);
+        DELETE FROM v2.EMAIL_ENVOYE WHERE EMAILENV_ID_EMAILENV IN (5000001, 5000002, 5000003);
+        DELETE FROM v2.DEMANDE WHERE DMND_ID_DMND IN (5000001, 5000002, 5000003, 5000004, 5000005);
         """;
 
     public string Code => "PROC_MAIL_LOT1";
@@ -64,6 +107,16 @@ public sealed class SondeCourriels : ISondeEcran
             CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL);
         {JeuSonde.Demandes}
         {JeuSonde.LignesEdition}
+        -- Lot 8 (copie de dev enrichie) : les tables des courriels de RIG v2, aux types de RIG_DEV (lus le 01/12/2026).
+        IF OBJECT_ID('v2.EMAIL_ENVOYE') IS NULL
+            CREATE TABLE v2.EMAIL_ENVOYE (EMAILENV_ID_EMAILENV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, EMAILENV_SUJET varchar(200) NOT NULL,
+                EMAILENV_CORPS varchar(4000) NOT NULL, EMAILENV_CORPS_HTML bit NOT NULL, EMAILENV_FROM varchar(200) NULL, EMAILENV_REPLY varchar(200) NULL,
+                EMAILENV_COPY_TO varchar(200) NULL, EMAILENV_TO varchar(2000) NULL, EMAILENV_DATE datetime NULL);
+        IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_EMAILENV') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ID_EMAILENV int NULL;
+        IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_EMAIL_TYPE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_EMAIL_TYPE varchar(40) NULL;
+        IF OBJECT_ID('v2.LIGNE_EDITION_EMAIL_HISTO') IS NULL
+            CREATE TABLE v2.LIGNE_EDITION_EMAIL_HISTO (LEEH_ID_LEEH int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LEEH_ID_LGEDT int NOT NULL,
+                LEEH_ID_EMAILENV int NOT NULL, LEEH_DATE datetime NULL);
         IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = '{Fonction}')
             INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('{Fonction}', 'Mails envoyés en Lot 1', 'DLL');
         IF NOT EXISTS (SELECT 1 FROM soc.Role WHERE Nom = '{Role}') INSERT INTO soc.Role (Nom, Libelle) VALUES ('{Role}', 'Sonde du lot 14 : MAIL_LOT1');
@@ -129,8 +182,14 @@ public sealed class SondeCourriels : ISondeEcran
         await c.Sql(LignesAjoutees);
         try
         {
+            await c.Sql(EnvoisV2Ajoutes);
             await PauseCaptureAsync(c);
-            return await RechercherAsync(c, client, parti);
+            var preuve = await RechercherAsync(c, client, parti);
+            if (!preuve.Relu) return preuve;
+            return await RechercherEnvoisV2Async(c, client, parti) is { } ecart ? new(true, false, ecart)
+                : preuve with { Detail = preuve.Detail + " ; les courriels de RIG v2 (EMAIL_ENVOYE par l'historique des lignes d'édition ET par le " +
+                                                          "lien direct, comme OPE_LISTE_MAILS_LOT1) relus avec leur n° de demande, filtre « N° demande » " +
+                                                          "et période compris, et le texte de l'un relu par le détail" };
         }
         finally { await c.Sql(LignesRetirees); }
     }
@@ -187,5 +246,52 @@ public sealed class SondeCourriels : ISondeEcran
                               "jumeaux écartés, dont celui que seul le n° de demande écarte ; ouverture sur " +
                               "les envois du jour ; le texte du courriel et ses 5 étapes relus par le détail ; jumeau refusé sans MAIL_LOT1")
             : new(true, false, $"Détail de l'envoi {Retenu} : {detail.Mode} « {detail.Message} », texte « {detail.Detail?.Corps} », étapes {string.Join(",", etapes)}");
+    }
+
+    /// <summary>
+    /// Les courriels de RIG v2 dans « Courriels envoyés » : les critères de la sonde 44 posés sur le destinataire de la sonde 45 retiennent
+    /// l'envoi connu par l'historique seul ET celui connu par le lien direct seul (une ligne pour ses deux lignes d'édition, deux pièces), pas
+    /// celui d'aujourd'hui ; le n° de demande garde le premier, relu champ par champ (« Envoyé », comme la V2), et le n° de la SECONDE demande
+    /// du courriel parti pour deux garde celui-ci ; le texte du premier se relit par le détail (le double-clic de la V2, :110-137). Rend la
+    /// cause d'un écart, null si tout est relu.
+    /// </summary>
+    private static async Task<string?> RechercherEnvoisV2Async(ContexteSonde c, ClientServeur client, DateTime parti)
+    {
+        static string Lu(VueEcranCourriels v) => $"{v.Mode} « {v.Message} », " + string.Join(" ; ", v.Envois.Select(x =>
+            $"{x.Suivi} {x.Debut:dd/MM/yyyy HH:mm} {x.Etat} {x.TypeModele} {x.Destinataires} {x.Demande}"));
+
+        var sans = await EcranCourriels.OuvrirAsync(client, c.Greffe,
+            new FiltreCourriels(Jour(c.Jour.AddDays(-3)), Jour(c.Jour.AddDays(-1)), "sonde45@avocat", "CONVOC", EtatsCourriel.Envoye));
+        if (!(sans is { Mode: "serveur", Envois.Length: 2 } && sans.Envois.Any(x => x is { Demande: DemandeV2, NbPieces: 1 } && x.Debut == parti)
+              && sans.Envois.Any(x => x is { Demande: DemandeV2Jumelle, NbPieces: 2 } && x.Debut == parti.AddMinutes(45))))
+            return $"Courriels de RIG v2 sans n° de demande : {Lu(sans)} (attendus : {DemandeV2} du {parti:dd/MM HH:mm} par l'historique, 1 pièce ; " +
+                   $"{DemandeV2Jumelle} par le lien direct, une seule ligne pour ses deux lignes d'édition, 2 pièces ; pas celui d'aujourd'hui)";
+
+        var vue = await EcranCourriels.OuvrirAsync(client, c.Greffe,
+            new FiltreCourriels(Jour(c.Jour.AddDays(-3)), Jour(c.Jour.AddDays(-1)), "sonde45@avocat", "CONVOC", EtatsCourriel.Envoye, DemandeV2));
+        var e = vue.Envois.FirstOrDefault();
+        if (!(vue is { Mode: "serveur", Envois.Length: 1 } && e is
+              {
+                  Etat: EtatsCourriel.Envoye, TypeModele: "S45_CONVOC", Expediteur: "judiciaire@greffe-sonde44.fr", Destinataires: DestinataireV2,
+                  Sujet: SujetV2, NbPieces: 1, IdCourriel: null, Erreur: null, Demande: DemandeV2,
+              } && e.Debut == parti))
+            return $"Courriels de RIG v2, n° de demande {DemandeV2} : {Lu(vue)} (l'envoi du {parti:dd/MM HH:mm} seul attendu)";
+
+        var seconde = await EcranCourriels.OuvrirAsync(client, c.Greffe,
+            new FiltreCourriels(Jour(c.Jour.AddDays(-3)), Jour(c.Jour.AddDays(-1)), "sonde45@avocat", "CONVOC", EtatsCourriel.Envoye, DemandeV2Seconde));
+        if (!(seconde is { Mode: "serveur", Envois: [{ Demande: DemandeV2Seconde, NbPieces: 2 } courriel] } && courriel.Debut == parti.AddMinutes(45)))
+            return $"Courriels de RIG v2, n° de demande {DemandeV2Seconde} (seconde ligne du courriel parti pour deux) : {Lu(seconde)}";
+
+        // Une date saisie chiffre par chiffre passe par les années 0002, 0020, 0202 (la recherche part à chaque changement, comme la V2) :
+        // le serveur rendait 500 (SqlDateTime overflow) et l'écran « Serveur injoignable ». Bornes extrêmes : les trois courriels de la sonde 45.
+        var extremes = await EcranCourriels.OuvrirAsync(client, c.Greffe,
+            new FiltreCourriels("0202-01-01", "9999-12-31", "sonde45@avocat", "CONVOC", EtatsCourriel.Envoye));
+        if (extremes is not { Mode: "serveur", Envois.Length: 3 })
+            return $"Courriels de RIG v2 du 01/01/0202 au 31/12/9999 (date en cours de saisie) : {Lu(extremes)} (les trois courriels de la sonde 45 attendus)";
+
+        var detail = await EcranCourriels.DetailAsync(client, c.Greffe, e.Suivi.ToString());
+        return detail is { Mode: "serveur", Detail: { Corps: CorpsV2, CorpsHtml: false, Envoi.Demande: DemandeV2 } }
+            ? null
+            : $"Détail du courriel de RIG v2 {e.Suivi} : {detail.Mode} « {detail.Message} », texte « {detail.Detail?.Corps} »";
     }
 }

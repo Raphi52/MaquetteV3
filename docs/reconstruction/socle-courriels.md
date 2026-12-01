@@ -129,6 +129,15 @@ demande. En plus de la V2, qui ne montrait que des « Envoyé » : l'**issue** d
 non remis hors production et son fichier) et ses **étapes**. Lecture seule. Sans `RIGV3_SERVEUR` : trois envois de
 démonstration, un par issue. Captures claire et sombre : voir le compte rendu du lot.
 
+**Les courriels de RIG v2** (01/12/2026) sont dans la même liste, aux mêmes critères : ceux que l'écran V2 trouve
+(`EMAIL_ENVOYE` d'une ligne d'édition, par `LIGNE_EDITION_EMAIL_HISTO` puis par `LGEDT_ID_EMAILENV`), lus dans les tables
+V2 recopiées de la base du greffe (`TracesCourriels.ListerAsync`). Une ligne par courriel, comme un envoi de la V3 (la V2
+en montrait une par ligne d'édition ; 47 543 des 67 378 courriels de `RIG_DEV` partent pour plusieurs) : ses pièces sont
+ses lignes d'édition, son n° de demande celui que cherche « N° demande » s'il est sur l'une d'elles. Issue « Envoyé »,
+aucune étape, le texte lu dans `EMAIL_ENVOYE` ; numéro de suivi composé de l'identifiant du courriel
+(`0001ae8e-0000-0000-0000-000000000000`). Sans eux, un greffe passé à la V3 voyait cet écran vide (copie de dev : 0
+courriel, 39 depuis). Prouvé par la sonde `PROC_MAIL_LOT1` du parcours complet.
+
 ## L'écran « Messagerie » (gestion des modèles, T04, CA05)
 
 Menu **Configurer › Modèles et envois**, code `PROC_GESTEMAIL` (la procédure V2 « Modele de mail », code processus
@@ -288,7 +297,7 @@ Captures (bureau caché, démonstration, adresses fictives) : voir le compte ren
 | Les captures de la V2 | aucun exécutable de `PROC_GESTEMAIL` n'est construit sur ce poste : la comparaison des captures V3 se fait sur les formulaires de la V2 (`*.Designer.cs`), pas sur une image |
 | La fonction `GESTEMAIL` dans chaque base de greffe | elle vient du catalogue V2 (`PROCESSUS_ET_FONCTIONALITE`) par la reprise des droits (SOC-002) ; les rôles qui l'ont se vérifient greffe par greffe au transfert |
 | Les documents « par lien » | la V2 publie la pièce et met son lien (`_getLienHttp`) ; la V3 reçoit le lien tout fait de l'acte : la publication des pièces viendra avec les éditions |
-| La reprise de l'historique (`EMAIL_ENVOYE`, `EMAIL_ENVOI_TRACE`) | non faite ici : la trace V2 se purge à 90 jours ; l'historique des courriels relève de la recopie (REC) |
+| La reprise de l'historique (`EMAIL_ENVOYE`, `EMAIL_ENVOI_TRACE`) | non faite ici : la trace V2 se purge à 90 jours ; l'historique des courriels relève de la recopie (REC). « Courriels envoyés » lit `EMAIL_ENVOYE` recopiée (voir l'écran) ; la trace V2 n'y est pas lue : un lot de RIG v2 trace tous ses courriels sous un seul numéro |
 
 ## Les contre-épreuves faites (2026-11-21)
 
