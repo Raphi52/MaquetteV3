@@ -31,7 +31,8 @@ export interface ProfilVue {
 export interface FavoriVue { code: string, libelle: string, detail: string, actif: boolean }
 export interface EntreeVue { code: string, libelle: string, detail: string, actif: boolean, favori: boolean }
 export interface SousVue { titre: string, ouvert: boolean, compte: number, entrees: EntreeVue[] }
-export interface MomentVue { titre: string, teinte: string, signe: string, compte: number, ouvert: boolean, sous: SousVue[] }
+/** `operation` : une operation du terrain (« DCA »), rangee sous « Mes operations » en tete du menu. */
+export interface MomentVue { titre: string, teinte: string, signe: string, compte: number, ouvert: boolean, sous: SousVue[], operation: boolean }
 export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[] }
 
 export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, arrivees: number, traites: string | null }

@@ -31,6 +31,17 @@ namespace RigV3Desktop.Pont;
 // tel quel (web/src/ecrans/EcranOnglets.tsx). Code, nom, metier, ouverture par le code
 // d'une procedure reunie : les memes regles que l'ecran de synthese, l'onglet de la
 // procedure demandee en plus (Pont/PlanTravail.cs, EcranQuiReunit).
+//
+// LES OPERATIONS DU TERRAIN (02/12/2026, conv-2292). Les agents des greffes, observes a
+// leur poste, ne travaillent pas par verbe (« Ouvrir », « Modifier ») mais par OPERATION :
+// celle qui fait des DCA veut un groupe « DCA » ou tout ce qu'il lui faut est range.
+// Le menu commence donc par les groupes marques Operation : un groupe par operation,
+// une seule liste (verbe sans titre), les ecrans de la V3 qui la servent. Le catalogue
+// par gestes reste en dessous, sous « Tout le catalogue » : aucun ecran ne se perd.
+// Une operation peut lister une procedure que le catalogue REUNIT (les relances DCA,
+// reunies dans « Relances et injonctions ») : elle s'ouvre alors seule, sur SON ecran,
+// d'ou qu'on l'ouvre (SyntheseDe). Les codes PROCESSUS releves sur le terrain et leur
+// ecran V3 : docs/reconstruction/operations-terrain.md.
 // ============================================================
 
 /// <summary>Une entree du panneau de gauche, nommee par le BESOIN et non par
@@ -49,8 +60,10 @@ public sealed record EntreeMenu(string Libelle, string Detail, string Code, Entr
 
 /// <summary><paramref name="Teinte"/> nomme la couleur du groupe (le CSS
 /// porte les valeurs), <paramref name="Signe"/> le symbole de sa pastille.
-/// La couleur n'est pas decorative : elle dit dans quel monde on est.</summary>
-public sealed record MomentMenu(string Titre, string Teinte, string Signe, SousMenu[] Sous)
+/// La couleur n'est pas decorative : elle dit dans quel monde on est.
+/// <paramref name="Operation"/> : le groupe est une OPERATION du terrain (« DCA »),
+/// rangee en tete du menu, et non un geste du catalogue.</summary>
+public sealed record MomentMenu(string Titre, string Teinte, string Signe, SousMenu[] Sous, bool Operation = false)
 {
     /// <summary>Le compte affiche a droite du metier : le nombre d'ECRANS,
     /// pas de sous-menus — c'est ce que l'utilisateur va chercher.</summary>
@@ -69,9 +82,146 @@ public static class MenuAccueil
     /// rarement ensemble. Les ecrans transverses (documents, comptabilite)
     /// sortent des deux. Quelques ecrans apparaissent dans deux groupes :
     /// c'est VOULU, on les cherche des deux cotes. Chaque metier se coupe
-    /// ensuite en VERBES : ce qu'on vient y FAIRE.</summary>
+    /// ensuite en VERBES : ce qu'on vient y FAIRE. En tete, les OPERATIONS du
+    /// terrain (02/12/2026) : un groupe par operation, nomme comme les agents la
+    /// nomment, avec tous les ecrans qu'elle demande.</summary>
     public static readonly MomentMenu[] Moments =
     [
+        // ---- Les operations du terrain (docs/reconstruction/operations-terrain.md). Leur ordre :
+        // le registre, le tribunal, l'endettement, puis les suivis communs. Une operation n'invente
+        // aucun ecran : chacun de ses codes est aussi range dans le catalogue (tests/MenuGestesCheck).
+        // B1_T, B2, D1, MB1, REPRIPM : les formalites arrivent en demandes (PROCESSUS de RIG v2).
+        new("Formalités", "rcs", "F",
+        [
+            new("",
+            [
+                new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
+                new("Ouvrir un dossier",      "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
+                new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
+                new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
+                new("Édition interne d'un Kbis", "extrait Kbis a usage interne",     "PROC_XEX")
+            ])
+        ], Operation: true),
+        // DCA, DCADEMAT.
+        new("DCA", "rcs", "C",
+        [
+            new("",
+            [
+                new("Comptes annuels",        "deposer les comptes de l'exercice",  "PROC_DCA"),
+                new("Relances comptes annuels", "DCA en retard",                    "PROC_DCA_RELANCE"),
+                new("Injonctions comptes annuels", "passer a l'injonction",         "PROC_DCA_INJ"),
+                new("Bilans en rejet",        "comptes annuels refuses",            "PROC_REJETS_BILANS"),
+                new("Chiffres d'un dossier",  "donnees financieres RCS",            "PROC_VCHIFFRES")
+            ])
+        ], Operation: true),
+        // DBE.
+        new("DBE", "rcs", "B",
+        [
+            new("",
+            [
+                new("Depots beneficiaires",   "actes BEN",                          "PROC_DASBEN"),
+                new("Relances beneficiaires", "DBE en retard",                      "PROC_DBE_RELANCE"),
+                new("Injonctions beneficiaires", "injonction DBE",                  "PROC_DBE_INJ"),
+                new("Rappels RBE",            "registre des beneficiaires",         "PROC_SRBE_RAPPEL"),
+                new("Divergences BEN",        "alertes de coherence",               "PROC_DBEN_ALERT"),
+                new("Beneficiaires d'un dossier", "les BE d'une societe",           "PROC_BE"),
+                new("Rechercher un beneficiaire", "consultation BEN",               "PROC_BEN")
+            ])
+        ], Operation: true),
+        // DAS.
+        new("DAS", "rcs", "A",
+        [
+            new("",
+            [
+                new("Depots d'actes RCS",     "actes deposes au registre",          "PROC_DAS"),
+                new("Retention d'actes",      "actes retenus au depot",             "PROC_ACTRET"),
+                new("Actes rejetes",          "rejets Infogreffe",                  "PROC_ACTREJ"),
+                new("Actes web non transmis", "commandes web bloquees avant la GED", "PROC_ACTREJ_CMD_WEB"),
+                new("Actes numerises",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
+            ])
+        ], Operation: true),
+        // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
+        new("Affaires", "jud", "J",
+        [
+            new("",
+            [
+                new("Dossier judiciaire",     "instance, PC ou prevention",         "PROC_VJUD"),
+                new("Nouvelle instance",      "saisir une affaire judiciaire",      "PROC_XAFF"),
+                new("Enrolement judiciaire",  "mettre l'affaire au role",           "PROC_CJUD"),
+                new("Instance judiciaire",    "corriger une instance",              "PROC_MJUD"),
+                new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
+                new("Documents judiciaires",  "la GED du judiciaire",               "PROC_GEDJUD"),
+                new("Tribunal digital",       "ce qui vient du portail",            "PROC_VTRID")
+            ])
+        ], Operation: true),
+        // PREAUD et PRECAB (le plumitif), GCONV, RETAUD et RETCAB : RIG v2 traite le cabinet du
+        // juge dans PROC_PREAUD et PROC_RETAUD.
+        new("Audiences", "jud", "R",
+        [
+            new("",
+            [
+                new("Roles et cabinets",      "organiser les audiences a venir",    "PROC_GESTAUDS"),
+                new("Composition",            "qui siege ce jour-la",               "PROC_COMPO"),
+                new("Preparation d'audience", "plumitif avant l'audience",          "PROC_PREAUD"),
+                new("Convocations",           "convoquer les parties",              "PROC_GCONV"),
+                new("Mise au point chambres", "audiences de cabinet",               "PROC_MPCS"),
+                new("Retour d'audience",      "saisir ce qui a ete dit",            "PROC_RETAUD"),
+                new("Deliberes",              "ce qui reste a rendre",              "PROC_LISTE_DELIBERES"),
+                new("Audiences",              "les dates qui approchent",           "PROC_AUDIENCE")
+            ])
+        ], Operation: true),
+        // REDA, SIGNJUD, ORDOSIGN, EDT_DIFF.
+        new("Décisions", "jud", "D",
+        [
+            new("",
+            [
+                new("Redaction",              "ecrire une decision",                "PROC_REDA"),
+                new("Redaction en masse",     "rediger un lot de decisions",        "PROC_REDA_MASSE"),
+                new("Destinataires",          "a qui part la decision",             "PROC_DEST_REDA"),
+                new("Signature electronique", "signer les decisions",               "PROC_SIGNJUD"),
+                new("Ordonnances a signer",   "la pile a signer",                   "PROC_ORDOSIGN"),
+                new("Editions differees",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
+            ])
+        ], Operation: true),
+        // DEPPC, MPC et MODPC, CLOT, INTCREA.
+        new("Procédures collectives", "jud", "P",
+        [
+            new("",
+            [
+                new("Nouvelle proc. collective", "PC ou prevention",                "PROC_NPC"),
+                new("Depots d'evenement PC",  "evenement de PC ou prevention",      "PROC_DEP"),
+                new("Depots PC en masse",     "traiter un lot de depots",           "PROC_DEPPCM"),
+                new("Procedure collective",   "corriger une PC ou prevention",      "PROC_MPC"),
+                new("Integrer des creances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
+                new("Cloture",                "fermer une affaire terminee",        "PROC_CLOT")
+            ])
+        ], Operation: true),
+        // IPE (CINS et CINSM, les inscriptions d'endettement, n'ont pas encore d'ecran).
+        new("Injonctions de payer", "jud", "I",
+        [
+            new("",
+            [
+                new("Injonction de payer",    "creer une IP",                       "PROC_IPE"),
+                new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
+                new("Suivi des preventions",  "les IP de prevention",               "PROC_IPSUIVI")
+            ])
+        ], Operation: true),
+        // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, REQUETES.
+        new("Suivis", "surv", "S",
+        [
+            new("",
+            [
+                new("Suivi dematerialisation","ce qui est parti au JAL/BODACC",     "PROC_SDEMATJUD"),
+                new("Notifications",          "echanges entre greffes",             "PROC_VNOTIF"),
+                new("Demandes FNIG",          "alimenter le fichier des interdits", "PROC_FNIG"),
+                new("Retours LRAR",           "accuses de reception",               "PROC_RETOURLRAR"),
+                new("Coffre-fort",            "les pieces mises a l'abri",          "PROC_COFFRE_FORT"),
+                new("Requetes metier",        "executer une requete preparee",      "PROC_REQUETES")
+            ])
+        ], Operation: true),
+
+        // ---- Tout le catalogue, par gestes.
         new("Ouvrir", "rcs", "+",
         [
             new("Creer une affaire",
@@ -475,18 +625,25 @@ public static class MenuAccueil
     public static readonly EntreeMenu[] Toutes =
         [.. Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).SelectMany(e => e.Membres.Prepend(e))];
 
+    /// <summary>Les codes qu'une OPERATION du terrain range en entree a part entiere.</summary>
+    private static readonly HashSet<string> CodesDesOperations =
+        [.. Moments.Where(m => m.Operation).SelectMany(m => m.Sous).SelectMany(s => s.Entrees).Select(e => e.Code)];
+
     /// <summary>L'entree du menu qui REUNIT une procedure, ou null si la procedure a son
     /// propre ecran (ou n'est pas au menu). Ouvrir une procedure reunie, c'est ouvrir
-    /// l'ecran qui la reunit.</summary>
+    /// l'ecran qui la reunit -- sauf si une operation du terrain la range seule (« DCA »
+    /// liste les relances DCA) : elle garde alors son propre ecran, d'ou qu'on l'ouvre.</summary>
     public static EntreeMenu? SyntheseDe(string code)
-        => Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees)
+        => CodesDesOperations.Contains(code) ? null
+         : Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees)
                   .FirstOrDefault(e => e.Membres.Any(x => x.Code == code));
 
     /// <summary>Le VERBE du menu (Ouvrir, Trouver...) qui range un ecran, ou null
     /// pour un ecran hors du menu (PROC_TACHES_LOT, ouvert par une alerte de lot).
     /// L'onglet de la vue en porte la pastille (19/11/2026) : on reconnait d'un
     /// coup d'oeil ce qu'on est venu y faire, aux couleurs du menu. Une procedure
-    /// reunie prend le verbe de l'ecran qui la reunit.</summary>
+    /// reunie prend le verbe de l'ecran qui la reunit. Une procedure rangee dans une
+    /// OPERATION prend l'operation (« DCA ») : les operations sont en tete du menu.</summary>
     public static MomentMenu? VerbeDe(string code)
         => Moments.FirstOrDefault(m => m.Sous.Any(s => s.Entrees.Any(e => e.Code == code || e.Membres.Any(x => x.Code == code))));
 }

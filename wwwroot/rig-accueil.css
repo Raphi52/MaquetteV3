@@ -75,6 +75,9 @@
   display: inline-block;
 }
 .rig-menu__groupe--ouvert .rig-menu__chevron { transform: rotate(90deg); }
+/* Un titre long (« Procedures collectives », 02/12/2026) passe a la ligne CALE A GAUCHE, sous
+   son premier mot : le bouton centrait son texte, et le titre flottait au milieu du rail. */
+.rig-menu__titre { flex: 1 1 auto; min-width: 0; text-align: left; }
 .rig-menu__compte { margin-left: auto; color: var(--rig-texte-3); font-size: 10px; }
 .rig-menu__liste { list-style: none; margin: 0; padding: 0 0 var(--rig-esp-2) 0; }
 .rig-menu__lien {
@@ -184,6 +187,22 @@
   opacity: 1;
   box-shadow: 0 0 0 1px rgba(30, 22, 8, .35);
 }
+
+/* ---------- Les deux RUBRIQUES du menu (02/12/2026) ----------
+   « Mes operations » (DCA, Audiences...) en tete, « Tout le catalogue » ensuite.
+   Un surtitre en petites capitales, plus discret que les groupes qu'il coiffe ;
+   le second se detache du premier par un filet. Sur le rail, il disparait. */
+.rig-menu__rubrique {
+  color: var(--rig-texte-3);
+  font: 600 10px/1.4 var(--rig-font);
+  letter-spacing: var(--rig-ls-kicker); text-transform: uppercase;
+  padding: 6px var(--rig-esp-2) 4px;
+}
+.rig-menu__groupe + .rig-menu__rubrique {
+  margin-top: 8px; padding-top: 10px;
+  border-top: 1px solid var(--rig-bord-faible);
+}
+.rig-accueil--menu-reduit .rig-menu__rubrique { display: none; }
 
 /* ---------- Troisieme niveau : les VERBES du metier ----------
    Un titre court, en petites capitales, sans aplat : il doit se distinguer du

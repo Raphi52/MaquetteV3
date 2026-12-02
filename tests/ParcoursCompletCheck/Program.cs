@@ -237,7 +237,11 @@ try
     var vuesReunies = new Dictionary<string, VueLignesEcran>(StringComparer.Ordinal);
     var nullabilite = new NullabilityInfoContext();   // les parametres « string? » d'une lecture d'ecran fait main (LecturesDuPont)
     var parCode = new Dictionary<string, LigneParcours>(StringComparer.Ordinal);
-    foreach (var moment in MenuAccueil.Moments)
+    // Le CATALOGUE d'abord, puis les operations du terrain (02/12/2026) : celles-ci rangent les memes ecrans en tete du menu,
+    // et le parcours garde l'ordre ou les jeux de la base sont ecrits (PROC_BEN.recherches se relit AVANT les gestes de
+    // PROC_BE, qui renomment un beneficiaire ; l'operation « DBE » les met dans l'autre ordre). Une operation n'y ajoute
+    // donc que des chemins (« Aussi ») : ParcoursCompletCheck mesure chaque ecran une fois, a sa place du catalogue.
+    foreach (var moment in MenuAccueil.Moments.Where(m => !m.Operation).Concat(MenuAccueil.Moments.Where(m => m.Operation)))
     foreach (var sous in moment.Sous)
     foreach (var entree in sous.Entrees)
     {

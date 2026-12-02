@@ -77,6 +77,29 @@ describe('Accueil : la coquille et le menu', () => {
     ])
   })
 
+  it('les operations du terrain en tete sous « Mes opérations », puis « Tout le catalogue » ; aucun titre sans operation', () => {
+    const { container, geste, rerender } = rendre()
+    expect(container.querySelector('.rig-menu__rubrique')).toBeNull()
+    const vue = vuePlan()
+    vue.menu.moments = [
+      { titre: 'DCA', teinte: 'rcs', signe: 'C', compte: 5, ouvert: true, operation: true,
+        sous: [{ titre: '', ouvert: true, compte: 1, entrees: [
+          { code: 'PROC_DCA_RELANCE', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false, favori: false },
+        ] }] },
+      { titre: 'DBE', teinte: 'rcs', signe: 'B', compte: 7, ouvert: false, operation: true, sous: [] },
+      ...vue.menu.moments,
+    ]
+    rerender(<Accueil vue={vue} geste={geste} />)
+    const nav = container.querySelector('.rig-menu')!
+    const suite = [...nav.children].map((e) => e.classList.contains('rig-menu__rubrique') ? '# ' + e.textContent
+      : e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
+    expect(suite).toEqual(['rig-menu__entete', '# Mes opérations', 'DCA', 'DBE', '# Tout le catalogue', 'Ouvrir', 'Trouver'])
+    // L'operation n'a qu'une liste, sans titre de verbe : ses ecrans se lisent des l'ouverture.
+    const dca = nav.querySelectorAll('.rig-menu__groupe')[0]!
+    expect(dca.querySelector('.rig-menu__sous')).toBeNull()
+    expect(dca.querySelector('.rig-menu__quoi')!.textContent).toBe('Relances comptes annuels')
+  })
+
   it('le groupe Favoris n\'existe que s\'il y a une etoile, et se replie', () => {
     const { container, geste, rerender, gestes } = rendre()
     expect(container.querySelector('.rig-menu__groupe--fav')).toBeNull()

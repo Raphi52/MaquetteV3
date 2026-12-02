@@ -107,8 +107,13 @@ internal static class Programme
         var arrivee = RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_ARRIVEE");
         Exiger(arrivee is { Titre: "Ouvrir", Teinte: "rcs", Signe: "+" },
             "le courrier du jour porte la pastille « + » d'Ouvrir");
-        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_AUDIENCE") is { Titre: "Surveiller", Signe: "!" },
-            "les audiences portent la pastille « ! » de Surveiller");
+        // Depuis le 02/12/2026, un ecran range par une OPERATION du terrain porte l'operation : on lit
+        // « Audiences » sur l'onglet, comme dans le menu, et non plus le geste « Surveiller ».
+        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_AUDIENCE") is { Titre: "Audiences", Signe: "R", Operation: true },
+            "les audiences portent la pastille « R » de l'operation Audiences");
+        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_LISTE_DELIBERES") is { Titre: "Audiences" }
+               && RigV3Desktop.Pont.MenuAccueil.VerbeDe("SYNTHESE_APRES_AUDIENCE") is { Titre: "Surveiller", Signe: "!" },
+            "les deliberes portent l'operation Audiences, l'ecran reuni « Apres l'audience » garde le geste Surveiller");
         Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_TACHES_LOT") is null,
             "une vue hors du menu (taches en lot, ouverte par une alerte) n'a pas de pastille");
         var css = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,

@@ -73,7 +73,8 @@ public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Ent
 public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments);
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
 /// <param name="Sous">Les verbes visibles, seulement quand le metier est ouvert.</param>
-public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, SousVue[] Sous);
+/// <param name="Operation">Une operation du terrain (« DCA »), rangee sous « Mes operations ».</param>
+public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, SousVue[] Sous, bool Operation);
 /// <param name="Entrees">Les ecrans visibles, seulement quand le verbe est ouvert.</param>
 public sealed record SousVue(string Titre, bool Ouvert, int Compte, EntreeVue[] Entrees);
 public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori);
@@ -370,7 +371,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// <summary>Sous-menus deplies, reperes par « Metier/Verbe ». A l'ouverture
     /// d'un metier, son PREMIER verbe s'ouvre seul : on voit tout de suite des
     /// ecrans, pas une liste de titres vides.</summary>
-    private readonly HashSet<string> SousOuverts = new() { "Ouvrir/Creer une affaire" };
+    private readonly HashSet<string> SousOuverts = new();
     private static string CleSous(MomentMenu m, SousMenu s) => $"{m.Titre}/{s.Titre}";
     private bool SousEstOuvert(MomentMenu m, SousMenu s)
         => s.Titre.Length == 0 || SousOuverts.Contains(CleSous(m, s));
@@ -380,7 +381,10 @@ public sealed class SessionAccueil : IAsyncDisposable
         if (!SousOuverts.Add(cle)) SousOuverts.Remove(cle);
     }
 
-    private readonly HashSet<string> MomentsOuverts = new() { "Ouvrir" };
+    /// <summary>Metiers deplies. Aucun a l'ouverture (02/12/2026) : le menu montre d'abord
+    /// la liste des OPERATIONS (« DCA », « Audiences »), et l'agent ouvre la sienne ; avant,
+    /// « Ouvrir » se depliait seul, quand le menu ne connaissait que les gestes.</summary>
+    private readonly HashSet<string> MomentsOuverts = new();
     private void BasculerMoment(string titre)
     {
         if (!MomentsOuverts.Add(titre)) { MomentsOuverts.Remove(titre); return; }
@@ -1405,7 +1409,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                                                Etat.EstFavori(e.Code)))
                     .ToArray());
             }).ToArray();
-            return new MomentVue(moment.Titre, moment.Teinte, moment.Signe, NombreEcransVisibles(moment), ouvert, sous);
+            return new MomentVue(moment.Titre, moment.Teinte, moment.Signe, NombreEcransVisibles(moment), ouvert, sous, moment.Operation);
         }).ToArray();
         return new MenuVue(FavorisOuverts, favoris, moments);
     }

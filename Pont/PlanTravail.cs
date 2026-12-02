@@ -1670,7 +1670,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                 {
                     if (entree.Code != code) continue;
                     return $"Ce que cette entree doit servir : {entree.Detail}. "
-                         + $"Elle se range dans « {moment.Titre} › {sous.Titre} » "
+                         // Un groupe d'une seule liste (une operation, « Terminer ») n'a pas de verbe a nommer.
+                         + $"Elle se range dans « {(sous.Titre.Length > 0 ? $"{moment.Titre} › {sous.Titre}" : moment.Titre)} » "
                          + $"(code {entree.Code}). L'ecran n'est pas encore porte depuis "
                          + "RIG v2 ; aucun ecran voisin n'est affiche a sa place, cela "
                          + "donnerait une fausse idee de ce que fait la maquette.";

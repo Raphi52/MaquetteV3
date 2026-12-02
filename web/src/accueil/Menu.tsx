@@ -59,56 +59,63 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
         </div>
       )}
 
-      {menu.moments.map((moment) => (
-        <div key={moment.titre}
-             className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + ' ' + (moment.ouvert ? 'rig-menu__groupe--ouvert' : '')}>
-          <button className="rig-menu__tete" title={moment.titre}
-                  onClick={() => geste('moment', moment.titre)}>
-            <span className="rig-menu__chevron">{'▸'}</span>
-            {' '}
-            <span className="rig-menu__pastille">{moment.signe}</span>
-            {' '}
-            <span className="rig-menu__titre">{moment.titre}</span>
-            {' '}
-            <span className="rig-menu__compte">{moment.compte}</span>
-          </button>
-          {/* Troisieme niveau : le metier se lit par VERBES. Un verbe ouvert
-              montre ses ecrans ; les autres restent des titres d'une ligne. */}
-          {moment.sous.map((sous, rang) => (
-            <Fragment key={rang + '/' + sous.titre}>
-              {sous.titre.length > 0 && (
-                <button className={'rig-menu__sous ' + (sous.ouvert ? 'rig-menu__sous--ouvert' : '')}
-                        title={sous.titre}
-                        onClick={() => geste('sous', { moment: moment.titre, sous: sous.titre })}>
-                  <span className="rig-menu__chevron">{'▸'}</span>
-                  {' '}
-                  <span className="rig-menu__sous-titre">{sous.titre}</span>
-                  {' '}
-                  <span className="rig-menu__compte">{sous.compte}</span>
-                </button>
-              )}
-              {sous.ouvert && (
-                <ul className="rig-menu__liste">
-                  {sous.entrees.map((e) => (
-                    <li key={e.code} className="rig-menu__ligne">
-                      {/* Le code technique n'est JAMAIS affiche : il reste
-                          l'identifiant interne, l'utilisateur lit le besoin. */}
-                      <button className={'rig-menu__lien rig-menu__lien--metier ' + (e.actif ? 'rig-menu__lien--actif' : '')}
-                              title={e.detail}
-                              onClick={() => geste('ouvrir', e.code)}>
-                        <span className="rig-menu__quoi">{e.libelle}</span>
-                      </button>
-                      {' '}
-                      <button className={'rig-menu__etoile ' + (e.favori ? 'rig-menu__etoile--allumee' : '')}
-                              title={e.favori ? 'Retirer des favoris' : 'Mettre en favori'}
-                              onClick={() => geste('favori', e.code)}>{e.favori ? '★' : '☆'}</button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Fragment>
-          ))}
-        </div>
+      {menu.moments.map((moment, place) => (
+        <Fragment key={moment.titre}>
+          {/* Deux rubriques (02/12/2026) : les OPERATIONS du terrain (« DCA ») en tete, puis
+              le catalogue par gestes. Un titre se pose au premier groupe de chacune, et
+              seulement si le login voit au moins une operation. */}
+          {menu.moments.some((m) => m.operation) && (place === 0 || menu.moments[place - 1]!.operation !== moment.operation) && (
+            <div className="rig-menu__rubrique">{moment.operation ? 'Mes opérations' : 'Tout le catalogue'}</div>
+          )}
+          <div className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + ' ' + (moment.ouvert ? 'rig-menu__groupe--ouvert' : '')}>
+            <button className="rig-menu__tete" title={moment.titre}
+                    onClick={() => geste('moment', moment.titre)}>
+              <span className="rig-menu__chevron">{'▸'}</span>
+              {' '}
+              <span className="rig-menu__pastille">{moment.signe}</span>
+              {' '}
+              <span className="rig-menu__titre">{moment.titre}</span>
+              {' '}
+              <span className="rig-menu__compte">{moment.compte}</span>
+            </button>
+            {/* Troisieme niveau : le metier se lit par VERBES. Un verbe ouvert
+                montre ses ecrans ; les autres restent des titres d'une ligne. */}
+            {moment.sous.map((sous, rang) => (
+              <Fragment key={rang + '/' + sous.titre}>
+                {sous.titre.length > 0 && (
+                  <button className={'rig-menu__sous ' + (sous.ouvert ? 'rig-menu__sous--ouvert' : '')}
+                          title={sous.titre}
+                          onClick={() => geste('sous', { moment: moment.titre, sous: sous.titre })}>
+                    <span className="rig-menu__chevron">{'▸'}</span>
+                    {' '}
+                    <span className="rig-menu__sous-titre">{sous.titre}</span>
+                    {' '}
+                    <span className="rig-menu__compte">{sous.compte}</span>
+                  </button>
+                )}
+                {sous.ouvert && (
+                  <ul className="rig-menu__liste">
+                    {sous.entrees.map((e) => (
+                      <li key={e.code} className="rig-menu__ligne">
+                        {/* Le code technique n'est JAMAIS affiche : il reste
+                            l'identifiant interne, l'utilisateur lit le besoin. */}
+                        <button className={'rig-menu__lien rig-menu__lien--metier ' + (e.actif ? 'rig-menu__lien--actif' : '')}
+                                title={e.detail}
+                                onClick={() => geste('ouvrir', e.code)}>
+                          <span className="rig-menu__quoi">{e.libelle}</span>
+                        </button>
+                        {' '}
+                        <button className={'rig-menu__etoile ' + (e.favori ? 'rig-menu__etoile--allumee' : '')}
+                                title={e.favori ? 'Retirer des favoris' : 'Mettre en favori'}
+                                onClick={() => geste('favori', e.code)}>{e.favori ? '★' : '☆'}</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Fragment>
+            ))}
+          </div>
+        </Fragment>
       ))}
     </nav>
   )

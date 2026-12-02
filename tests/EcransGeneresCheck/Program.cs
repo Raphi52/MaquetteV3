@@ -53,6 +53,13 @@ var cssGenereLie = Regex.IsMatch(Lire("wwwroot/index.html"), @"href=""rig-ecrans
 
 var entrees = MenuAccueil.Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).ToList();
 var codesMenu = entrees.Select(e => e.Code).Distinct().ToList();
+// Les OPERATIONS du terrain (02/12/2026, conv-2292) sont en tete du menu ; le catalogue par gestes, en dessous,
+// garde ses regles de resserrement et de reunion. Une operation n'y ajoute aucun ecran : elle range autrement
+// des ecrans que le catalogue porte deja.
+var entreesCatalogue = MenuAccueil.Moments.Where(m => !m.Operation).SelectMany(m => m.Sous).SelectMany(s => s.Entrees).ToList();
+var codesCatalogue = entreesCatalogue.Select(e => e.Code).ToHashSet();
+var operations = MenuAccueil.Moments.Where(m => m.Operation).ToList();
+var codesOperations = operations.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).Select(e => e.Code).Distinct().ToList();
 // Une procedure reunie garde son nom et son code : le menu la porte, sous l'ecran qui la reunit.
 var libelleDuCode = MenuAccueil.Toutes.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.First().Libelle);
 var reunions = entrees.Where(e => e.Membres.Length > 0).DistinctBy(e => e.Code).ToList();
@@ -67,8 +74,16 @@ Exiger(libelleDuCode.Count >= 150,
 // onglets : 94. Ce qui reste a part est une procedure vue par d'autres metiers que ses voisines. Le
 // plafond tient le resserrement : un ecran de plus au menu se reunit d'abord a ses voisins, ou ce
 // plafond se discute.
-Exiger(reunions.Count >= 33 && entrees.Count <= 95,
-    $"le menu est resserre : {reunions.Count} ecrans reunissent plusieurs procedures ({enOnglets.Count} en onglets), {entrees.Count} entrees affichees (170 avant le 24/11/2026)");
+// Le plafond compte le CATALOGUE : les operations du terrain, en tete, le repetent autrement (02/12/2026).
+Exiger(reunions.Count >= 33 && entreesCatalogue.Count <= 95,
+    $"le catalogue est resserre : {reunions.Count} ecrans reunissent plusieurs procedures ({enOnglets.Count} en onglets), {entreesCatalogue.Count} entrees affichees (170 avant le 24/11/2026)");
+var horsCatalogue = codesOperations.Where(c => !codesCatalogue.Contains(c) && MenuAccueil.Moments.Where(m => !m.Operation)
+    .SelectMany(m => m.Sous).SelectMany(s => s.Entrees).All(e => e.Membres.All(x => x.Code != c))).ToList();
+Exiger(operations.Count >= 8 && operations.All(m => m.Sous is [{ Titre: "" }]) && horsCatalogue.Count == 0,
+    $"{operations.Count} operations du terrain en tete du menu, une liste chacune, {codesOperations.Count} ecrans tous ranges aussi au catalogue"
+    + (horsCatalogue.Count == 0 ? "" : $" (absents du catalogue : {string.Join(", ", horsCatalogue)})"));
+Exiger(MenuAccueil.Moments.TakeWhile(m => m.Operation).Count() == operations.Count,
+    "les operations precedent tout le catalogue : aucune n'est rangee entre deux gestes");
 
 // L'aiguillage monte le descripteur par sa branche par defaut, et seulement la.
 Exiger(aiguillage.Contains("import { EcranGenere } from '../ecrans/EcranGenere'")
@@ -132,13 +147,17 @@ Exiger(sansDescripteur.Count == 0,
     $"chaque procedure reunie en liste a son propre descripteur ({reuniesEnListe.Count} procedures dans {enListe.Count} ecrans)"
     + (sansDescripteur.Count == 0 ? "" : $" ; sans : {string.Join(", ", sansDescripteur.Select(r => $"{r.Code} dans {r.Reunion}"))}"));
 var deuxFois = reunies.GroupBy(r => r.Code).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-Exiger(deuxFois.Count == 0 && !reunies.Any(r => codesMenu.Contains(r.Code)),
-    "une procedure reunie l'est une seule fois, et n'a plus d'entree a elle au menu"
+Exiger(deuxFois.Count == 0 && !reunies.Any(r => codesCatalogue.Contains(r.Code)),
+    "une procedure reunie l'est une seule fois, et n'a plus d'entree a elle au catalogue (une operation peut la ranger seule)"
     + (deuxFois.Count == 0 ? "" : $" (deux fois : {string.Join(", ", deuxFois)})"));
 // La fabrique est la seule source : un ecran reuni ne se decrit pas aussi a la main.
-Exiger(MenuAccueil.SyntheseDe("PROC_MMA")?.Code == "SYNTHESE_CORRIGER_RCS" && MenuAccueil.SyntheseDe("PROC_FACTURE") is null
-       && MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Modifier",
-    "une procedure reunie mene a l'ecran qui la reunit, et prend son verbe (Mentions en marge -> Corriger un dossier RCS, Modifier)");
+Exiger(MenuAccueil.SyntheseDe("PROC_MDJUD")?.Code == "SYNTHESE_CORRIGER_JUD" && MenuAccueil.SyntheseDe("PROC_FACTURE") is null
+       && MenuAccueil.VerbeDe("PROC_MDJUD")?.Titre == "Modifier",
+    "une procedure reunie mene a l'ecran qui la reunit, et prend son verbe (Mots directeurs -> Corriger une affaire judiciaire, Modifier)");
+// Rangee seule par une operation (Mentions en marge dans « Formalités »), elle garde SON ecran et prend l'operation.
+Exiger(MenuAccueil.SyntheseDe("PROC_MMA") is null && MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Formalités"
+       && MenuAccueil.SyntheseDe("PROC_DCA_RELANCE") is null && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA",
+    $"une procedure rangee par une operation s'ouvre sur son propre ecran, sous l'operation (Mentions en marge : {MenuAccueil.VerbeDe("PROC_MMA")?.Titre}, relances DCA : {MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre})");
 
 foreach (var d in descripteurs.Where(d => d.Membres.Length == 0))
 {
@@ -350,8 +369,12 @@ try
            && s.Onglets[0].Descripteur is null && s.Onglets[1].Descripteur?.Code == "PROC_XPILOTAGE",
         "l'entree « Statistiques et pilotage » ouvre le premier onglet ; Pilotage porte son descripteur, Statistiques aucun");
     // Un ecran qui n'est pas reuni en onglets n'en porte pas.
-    Agir("ouvrirCode", "PROC_MMA");
-    Exiger(Proc() is { Code: "SYNTHESE_CORRIGER_RCS", Ecran.Reunis: null }, "un ecran reuni en liste ne porte pas d'onglets");
+    Agir("ouvrirCode", "PROC_MDJUD");
+    Exiger(Proc() is { Code: "SYNTHESE_CORRIGER_JUD", Ecran.Reunis: null }, "un ecran reuni en liste ne porte pas d'onglets");
+    // Une procedure qu'une operation range seule s'ouvre sur SON descripteur, pas dans l'ecran qui la reunit au catalogue.
+    Agir("ouvrirCode", "PROC_DCA_RELANCE");
+    Exiger(Proc() is { Code: "PROC_DCA_RELANCE", Ecran: { Reunis: null, Descripteur.Code: "PROC_DCA_RELANCE" } },
+        $"« Relances comptes annuels », rangee dans l'operation DCA, ouvre son propre ecran ({Proc()?.Code})");
 
     // Un ecran reuni en onglets PAR SES FORMES (CatalogueGenere.Reunir, EnOnglets du descripteur : Journaux et lettrage
     // y met des etats, une saisie et un lettrage) suit la meme regle. Avant le 25/11/2026, son onglet se tenait dans la
@@ -382,8 +405,10 @@ try
     Agir("ouvrirCode", toucheCaisse?.EcranV3);
     Exiger(Proc() is { Code: "SYNTHESE_JOURNAUX", Ecran.Reunis.Actif: "PROC_JCAISSE" },
         $"« Essayer » la touche du journal de caisse ouvre « Journaux et lettrage » sur son onglet ({Proc()?.Code}, onglet {Proc()?.Ecran.Reunis?.Actif})");
-    Exiger(EcranCorrespondances.EcranV3De("PROC_ACTRET") == "SYNTHESE_ACTES_BLOQUES",
-        $"une procedure reunie en liste s'essaie dans l'ecran qui la reunit (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
+    Exiger(EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML") == "SYNTHESE_ACTES_BLOQUES",
+        $"une procedure reunie en liste s'essaie dans l'ecran qui la reunit (PROC_REJETSKBISXML : {EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML")})");
+    Exiger(EcranCorrespondances.EcranV3De("PROC_ACTRET") == "PROC_ACTRET",
+        $"rangee seule par l'operation DAS, la retention d'actes s'essaie dans son propre ecran (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
 }
 finally
 {

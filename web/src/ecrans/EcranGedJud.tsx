@@ -499,7 +499,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
               </ul>
             )}
             {historique && s.historiques.length === 0 && (
-              <p className="rig-nonmaq__texte">L'historique du document (PROC_GED_HISTORIQUE de RIG v2) n'est pas relu dans la base.</p>
+              <p className="rig-nonmaq__texte">L'historique de ce document n'est pas encore relu dans la base de l'ancien RIG.</p>
             )}
           </div>
         )}
