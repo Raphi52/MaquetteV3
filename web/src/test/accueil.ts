@@ -36,7 +36,7 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
       favorisOuverts: true,
       favoris: [],
       moments: [{
-        titre: 'Ouvrir', teinte: 'rcs', signe: '+', compte: 3, ouvert: true, operation: false,
+        titre: 'Ouvrir', teinte: 'rcs', signe: '+', compte: 3, ouvert: true, operation: null, actif: false,
         sous: [{
           titre: 'Creer une affaire', ouvert: true, compte: 2,
           entrees: [
@@ -44,7 +44,7 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
             { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: true, favori: true },
           ],
         }, { titre: 'Recevoir', ouvert: false, compte: 1, entrees: [] }],
-      }, { titre: 'Trouver', teinte: 'jud', signe: '?', compte: 7, ouvert: false, sous: [], operation: false }],
+      }, { titre: 'Trouver', teinte: 'jud', signe: '?', compte: 7, ouvert: false, sous: [], operation: null, actif: false }],
     },
     entete: {
       date: 'jeudi 19 novembre', utilisateur: 'Raphael',

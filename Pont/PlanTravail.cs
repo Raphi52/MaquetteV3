@@ -1066,10 +1066,13 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private readonly Dictionary<string, string> OngletDesReunions = new(StringComparer.Ordinal);
 
     /// <summary>Un onglet choisi dans un ecran reuni (geste « ongletReuni ») : il reste montre
-    /// quand l'ecran est redessine. Un code qui n'est pas une procedure reunie en onglets est ignore.</summary>
+    /// quand l'ecran est redessine. Il se retient pour l'ecran MONTRE, pas pour le premier qui reunit
+    /// la procedure : « Coffre-fort » est un onglet de « Documents numerises » ET de l'operation
+    /// « Suivis » (02/12/2026). Un code qui n'est pas un onglet de l'ecran montre est ignore.</summary>
     private void ChoisirOngletReuni(string code)
     {
-        if (Pont.MenuAccueil.SyntheseDe(code) is { } reunion && EcransGeneres.CatalogueGenere.EnOnglets(reunion)) OngletDesReunions[reunion.Code] = code;
+        if (ProcOuverte is { } p && EntreeDeCode(p.Code) is { } reunion && EcransGeneres.CatalogueGenere.EnOnglets(reunion)
+            && reunion.Membres.Any(m => m.Code == code)) OngletDesReunions[reunion.Code] = code;
     }
 
     /// <summary>L'entree de menu qui porte un code, ou null.</summary>
@@ -1321,7 +1324,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// l'affaire.</summary>
     private Proc[] TraitementsPour(string terme)
         => [.. ProcsDuMenu.Concat(Groupes.SelectMany(g => g.Procs))
-               .Where(p => PerimetreProfil.Visible(p.Code, Domaines))
+               .Where(p => Pont.MenuAccueil.Visible(p.Code, Domaines))
                .Where(p => RecherchePalette.Correspond(terme, p.Libelle))
                .OrderBy(p => RangDuLibelle(terme, p.Libelle))
                .DistinctBy(p => p.Code)

@@ -73,8 +73,10 @@ public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Ent
 public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments);
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
 /// <param name="Sous">Les verbes visibles, seulement quand le metier est ouvert.</param>
-/// <param name="Operation">Une operation du terrain (« DCA »), rangee sous « Mes operations ».</param>
-public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, SousVue[] Sous, bool Operation);
+/// <param name="Operation">Le code de l'ecran d'une operation du terrain (« DCA »), rangee sous « Mes operations » :
+/// un clic l'ouvre, le groupe ne se deplie pas. Null pour un geste du catalogue.</param>
+/// <param name="Actif">L'ecran de l'operation est celui qu'on regarde.</param>
+public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, SousVue[] Sous, string? Operation, bool Actif);
 /// <param name="Entrees">Les ecrans visibles, seulement quand le verbe est ouvert.</param>
 public sealed record SousVue(string Titre, bool Ouvert, int Compte, EntreeVue[] Entrees);
 public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori);
@@ -1399,6 +1401,10 @@ public sealed class SessionAccueil : IAsyncDisposable
             .Select(e => new FavoriVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code)).ToArray();
         var moments = MomentsVisibles.Select(moment =>
         {
+            // Une operation ne se deplie pas : ses ecrans sont les onglets de SON ecran (MenuAccueil.VuesDesOperations).
+            if (moment.Operation)
+                return new MomentVue(moment.Titre, moment.Teinte, moment.Signe, NombreEcransVisibles(moment), false, [],
+                                     moment.Ecran, ctx.CodeOuvert == moment.Ecran);
             var ouvert = MomentsOuverts.Contains(moment.Titre);
             var sous = !ouvert ? [] : SousVisibles(moment).Select(s =>
             {
@@ -1409,7 +1415,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                                                Etat.EstFavori(e.Code)))
                     .ToArray());
             }).ToArray();
-            return new MomentVue(moment.Titre, moment.Teinte, moment.Signe, NombreEcransVisibles(moment), ouvert, sous, moment.Operation);
+            return new MomentVue(moment.Titre, moment.Teinte, moment.Signe, NombreEcransVisibles(moment), ouvert, sous, null, false);
         }).ToArray();
         return new MenuVue(FavorisOuverts, favoris, moments);
     }

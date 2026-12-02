@@ -203,6 +203,12 @@
   border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-accueil--menu-reduit .rig-menu__rubrique { display: none; }
+/* Une OPERATION ouvre son ecran au clic (elle ne se deplie pas) : l'operation montree se marque
+   comme un ecran actif du menu (.rig-menu__lien--actif), a la couleur de son monde. */
+.rig-menu .rig-menu__tete--actif,
+.rig-menu .rig-menu__tete--actif:hover { background: var(--teinte-faible); color: var(--rig-texte); }
+.rig-menu .rig-menu__tete--actif .rig-menu__titre { color: var(--teinte); }
+.rig-menu .rig-menu__tete--actif .rig-menu__pastille { opacity: 1; box-shadow: 0 0 0 3px var(--teinte-faible); }
 
 /* ---------- Troisieme niveau : les VERBES du metier ----------
    Un titre court, en petites capitales, sans aplat : il doit se distinguer du

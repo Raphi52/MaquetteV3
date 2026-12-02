@@ -663,8 +663,10 @@ internal static class Programme
         Agir("valider");
         // Une seule source de verite : l'ecran des demandes recoit les dossiers valides.
         var attendus = JeuDemo.Demandes.Select(x => x.Dossier).Distinct().Where(x => x == "004176").ToArray();
+        // « Demandes recues » est un onglet de l'operation « Formalités » (02/12/2026) : il s'ouvre dans sa vue, sur son
+        // onglet, qui recoit le contexte de la vue (Aiguillage.tsx).
         Agir("ouvrirCode", "PROC_DEMANDE");
-        Exiger(plan.Vue().Proc is { Code: "PROC_DEMANDE" } pd && attendus.All(pd.Ecran.Valides.Contains)
+        Exiger(plan.Vue().Proc is { Code: "OPERATION_FORMALITES", Ecran.Reunis.Actif: "PROC_DEMANDE" } pd && attendus.All(pd.Ecran.Valides.Contains)
                && pd.Ecran.Valides.All(v => v == "004176"),
             "l'ecran des demandes recoit la liste des dossiers valides");
         // L'ecran n'a plus de bouton « Fermer » (conv-2010) : c'est la croix de son onglet.
@@ -672,9 +674,9 @@ internal static class Programme
         // l'a quittee sans la fermer ; fermer l'ecran rend la place a l'onglet voisin, le sien.
         Exiger(plan.Vue().Dossier is null && plan.Vue().Onglets is { Length: 2 } oa
                && oa[0] is { Code: "AFFAIRE:004176", Libelle: "Modification - SCI DU PARC", Actif: false }
-               && oa[1] is { Code: "PROC_DEMANDE", Actif: true },
+               && oa[1] is { Code: "OPERATION_FORMALITES", Actif: true },
             "l'affaire ouverte a son onglet, au nom du dossier, et un ecran ouvert la quitte sans le fermer");
-        Agir("ongletFermer", "PROC_DEMANDE");
+        Agir("ongletFermer", "OPERATION_FORMALITES");
         Exiger(plan.Vue().Proc is null && plan.Vue().Dossier?.Numero == "004176"
                && plan.Vue().Onglets is { Length: 1 } ob && ob[0] is { Code: "AFFAIRE:004176", Actif: true },
             "la croix de l'onglet ferme l'ecran ; l'onglet voisin, celui de l'affaire, la remontre");
@@ -1281,14 +1283,15 @@ internal static class Programme
         Faire("ongletActiver", "AFFAIRE:004176");
         Faire("actionDossier", "demandes");
         Faire("ongletFermer", "AFFAIRE:004176");
-        Exiger(s.Vue().Proc is { Code: "PROC_DEMANDE", Ecran.Dossier.Numero: "004176" },
+        // « Demandes » est un onglet de l'operation « Formalités » (02/12/2026) : l'ecran ouvert pour l'affaire est sa vue.
+        Exiger(s.Vue().Proc is { Code: "OPERATION_FORMALITES", Ecran: { Dossier.Numero: "004176", Reunis.Actif: "PROC_DEMANDE" } },
             "l'affaire fermee, l'ecran ouvert pour elle garde sa puce");
         Faire("retourDossier");
         Exiger(s.Vue().Dossier?.Numero == "004176" && s.Vue().Onglets!.Any(o => o is { Code: "AFFAIRE:004176", Actif: true }),
             "la puce rouvre l'affaire fermee, dans son onglet");
-        Faire("ongletActiver", "PROC_DEMANDE");
+        Faire("ongletActiver", "OPERATION_FORMALITES");
         Faire("ongletFermer", "AFFAIRE:004176");
-        Faire("ongletFermer", "PROC_DEMANDE");
+        Faire("ongletFermer", "OPERATION_FORMALITES");
         Exiger(s.Vue() is { Dossier: null, Proc.Code: "PROC_ENCAISS" },
             "fermer l'ecran ne rouvre pas une affaire qu'on a fermee : l'onglet voisin prend la place");
 
@@ -1468,9 +1471,9 @@ internal static class Programme
         // --- Un clic sur la ligne : son ecran, ouvert POUR ce dossier (contexte du lot 1).
         Faire("enCoursOuvrir", new { nature = "dem", numero = "004151" });
         var v = s.Vue();
-        Exiger(v.Dossier is null && v.Proc is { Code: "PROC_DEMANDE", Libelle: "Demandes" } pd
+        Exiger(v.Dossier is null && v.Proc is { Code: "OPERATION_FORMALITES", Libelle: "Formalités", Ecran.Reunis.Actif: "PROC_DEMANDE" } pd
                && pd.Ecran.Dossier is { Numero: "004151", Objet: "Depot de bilan - TRANSNORD SA" }
-               && v.Onglets!.Any(o => o.Code == "AFFAIRE:004151") && v.Onglets.Single(o => o.Actif).Code == "PROC_DEMANDE",
+               && v.Onglets!.Any(o => o.Code == "AFFAIRE:004151") && v.Onglets.Single(o => o.Actif).Code == "OPERATION_FORMALITES",
             "un clic sur la demande ouvre l'ecran Demandes dans son onglet, avec le contexte de l'affaire 004151");
         Faire("retourDossier");
         Exiger(s.Vue() is { Proc: null, Dossier.Numero: "004151" }, "la puce « ← Dossier » ramene a l'affaire");

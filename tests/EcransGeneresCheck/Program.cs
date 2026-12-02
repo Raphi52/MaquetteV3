@@ -154,10 +154,33 @@ Exiger(deuxFois.Count == 0 && !reunies.Any(r => codesCatalogue.Contains(r.Code))
 Exiger(MenuAccueil.SyntheseDe("PROC_MDJUD")?.Code == "SYNTHESE_CORRIGER_JUD" && MenuAccueil.SyntheseDe("PROC_FACTURE") is null
        && MenuAccueil.VerbeDe("PROC_MDJUD")?.Titre == "Modifier",
     "une procedure reunie mene a l'ecran qui la reunit, et prend son verbe (Mots directeurs -> Corriger une affaire judiciaire, Modifier)");
-// Rangee seule par une operation (Mentions en marge dans « Formalités »), elle garde SON ecran et prend l'operation.
-Exiger(MenuAccueil.SyntheseDe("PROC_MMA") is null && MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Formalités"
-       && MenuAccueil.SyntheseDe("PROC_DCA_RELANCE") is null && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA",
-    $"une procedure rangee par une operation s'ouvre sur son propre ecran, sous l'operation (Mentions en marge : {MenuAccueil.VerbeDe("PROC_MMA")?.Titre}, relances DCA : {MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre})");
+// L'ECRAN D'UNE OPERATION (02/12/2026) : un onglet « DCA » qui reunit EN ONGLETS les ecrans de l'operation, dans
+// l'ordre du menu. Une procedure qu'elle range y mene, meme reunie aussi au catalogue (relances DCA, Mentions en marge).
+var vues = MenuAccueil.VuesDesOperations;
+var defautsVues = operations.Where(m => vues.FirstOrDefault(v => v.Code == m.Ecran) is not { EnOnglets: true } v
+        || v.Libelle != m.Titre || !v.Membres.Select(x => x.Code).SequenceEqual(m.Sous.SelectMany(s => s.Entrees).Select(e => e.Code)))
+    .Select(m => m.Titre).ToList();
+Exiger(vues.Length == operations.Count && defautsVues.Count == 0
+       && vues.All(v => v.Code.StartsWith("OPERATION_", StringComparison.Ordinal)) && vues.Select(v => v.Code).Distinct().Count() == vues.Length,
+    $"chaque operation a SON ecran en onglets, a son nom, ses ecrans dans l'ordre du menu ({string.Join(", ", vues.Select(v => $"{v.Libelle} : {v.Membres.Length}"))})"
+    + (defautsVues.Count == 0 ? "" : $" ; en defaut : {string.Join(", ", defautsVues)}"));
+// Un ecran dans deux operations ouvrirait toujours la premiere ; un onglet qui reunit lui-meme EN ONGLETS ne se monte pas
+// dans un onglet (Aiguillage.tsx passe reunis: null) ; un code d'operation ne se confond avec aucun ecran.
+var dansDeux = vues.SelectMany(v => v.Membres).GroupBy(m => m.Code).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+var ongletsEnOnglets = vues.SelectMany(v => v.Membres).Where(m => entrees.Any(e => e.Code == m.Code && e.EnOnglets)).Select(m => m.Code).ToList();
+Exiger(dansDeux.Count == 0 && ongletsEnOnglets.Count == 0 && !vues.Any(v => codesMenu.Contains(v.Code) || CatalogueGenere.Descripteur(v.Code) is not null),
+    "un ecran est dans une seule operation, aucun onglet n'est lui-meme un ecran en onglets, le code d'une operation n'est celui d'aucun ecran"
+    + (dansDeux.Count == 0 ? "" : $" (deux operations : {string.Join(", ", dansDeux)})")
+    + (ongletsEnOnglets.Count == 0 ? "" : $" (en onglets : {string.Join(", ", ongletsEnOnglets)})"));
+Exiger(MenuAccueil.SyntheseDe("PROC_MMA")?.Code == "OPERATION_FORMALITES" && MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Formalités"
+       && MenuAccueil.SyntheseDe("PROC_DCA_RELANCE")?.Code == "OPERATION_DCA" && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA"
+       && MenuAccueil.VerbeDe("OPERATION_DCA")?.Titre == "DCA" && CatalogueEcrans.Nom("OPERATION_DCA") == "DCA",
+    $"une procedure rangee par une operation mene a l'ecran de l'operation (Mentions en marge : {MenuAccueil.SyntheseDe("PROC_MMA")?.Code}, relances DCA : {MenuAccueil.SyntheseDe("PROC_DCA_RELANCE")?.Code}) ; cet ecran porte la pastille et le nom de l'operation");
+// Le metier : l'ecran d'une operation est visible s'il garde au moins un onglet pour l'agent.
+string[] endettement = [DomaineGed.Endettement];
+Exiger(MenuAccueil.Visible("OPERATION_DCA", endettement) && !MenuAccueil.Visible("OPERATION_AUDIENCES", endettement)
+       && MenuAccueil.Visible("OPERATION_AUDIENCES", [DomaineGed.Judiciaire]) && MenuAccueil.Visible("PROC_FACTURE", endettement),
+    "l'endettement voit l'operation DCA (ses relances et injonctions), pas Audiences ; un ecran transverse reste visible de tous");
 
 foreach (var d in descripteurs.Where(d => d.Membres.Length == 0))
 {
@@ -327,8 +350,9 @@ var familles = new Dictionary<string, string[]>
 foreach (var (code, membres) in familles)
     Exiger(enOnglets.FirstOrDefault(e => e.Code == code) is { } r && r.Membres.Select(m => m.Code).SequenceEqual(membres),
         $"{code} reunit en onglets {string.Join(", ", membres)}");
-Exiger(new[] { "PROC_GEDJUD", "PROC_STATCA", "PROC_CNI" }.All(c => codesMenu.Contains(c) && MenuAccueil.SyntheseDe(c) is null),
-    "les documents judiciaires, les statistiques de la cour d'appel et les non-inscrits gardent leur entree au menu");
+// Au CATALOGUE : les documents judiciaires sont aussi un onglet de l'operation « Affaires » (02/12/2026).
+Exiger(new[] { "PROC_GEDJUD", "PROC_STATCA", "PROC_CNI" }.All(c => codesCatalogue.Contains(c) && !reunions.Any(r => r.Membres.Any(m => m.Code == c))),
+    "les documents judiciaires, les statistiques de la cour d'appel et les non-inscrits gardent leur entree au catalogue");
 
 // Le chemin de l'utilisateur, joue sur la session comme la page le remonte (SessionPlanTravail.Agir) : « Fiche client »
 // cherchee ouvre l'ecran reuni des clients, sur SON onglet. Bac a sable : JAMAIS l'etat reel de l'utilisateur.
@@ -371,10 +395,32 @@ try
     // Un ecran qui n'est pas reuni en onglets n'en porte pas.
     Agir("ouvrirCode", "PROC_MDJUD");
     Exiger(Proc() is { Code: "SYNTHESE_CORRIGER_JUD", Ecran.Reunis: null }, "un ecran reuni en liste ne porte pas d'onglets");
-    // Une procedure qu'une operation range seule s'ouvre sur SON descripteur, pas dans l'ecran qui la reunit au catalogue.
+    // L'ECRAN D'UNE OPERATION : son entree du menu l'ouvre sur le premier onglet, chaque onglet generique avec SON descripteur.
+    Agir("ouvrirCode", "OPERATION_DCA");
+    var dca = MenuAccueil.VueOperation("OPERATION_DCA")!;
+    Exiger(Proc() is { Code: "OPERATION_DCA", Libelle: "DCA", Ecran: { Descripteur: null, Reunis: { } o } }
+           && o.Actif == dca.Membres[0].Code && o.Onglets.Select(x => x.Code).SequenceEqual(dca.Membres.Select(m => m.Code))
+           && o.Onglets.First(x => x.Code == "PROC_DCA_RELANCE").Descripteur?.Code == "PROC_DCA_RELANCE",
+        $"l'operation « DCA » ouvre UN ecran, ses {dca.Membres.Length} ecrans en onglets ({string.Join(", ", Proc()?.Ecran.Reunis?.Onglets.Select(x => x.Libelle) ?? [])})");
+    // Une procedure qu'elle range, ouverte par son code (favori, onglet retenu, palette), y mene sur SON onglet.
     Agir("ouvrirCode", "PROC_DCA_RELANCE");
-    Exiger(Proc() is { Code: "PROC_DCA_RELANCE", Ecran: { Reunis: null, Descripteur.Code: "PROC_DCA_RELANCE" } },
-        $"« Relances comptes annuels », rangee dans l'operation DCA, ouvre son propre ecran ({Proc()?.Code})");
+    Exiger(Proc() is { Code: "OPERATION_DCA", Ecran.Reunis.Actif: "PROC_DCA_RELANCE" }
+           && session.Vue().Onglets?.Count(x => x.Code is "OPERATION_DCA" or "PROC_DCA_RELANCE") == 1,
+        $"« Relances comptes annuels » ouvre l'ecran DCA sur son onglet, sans second onglet du haut ({Proc()?.Code}, {Proc()?.Ecran.Reunis?.Actif})");
+    // Un ecran du catalogue qui a un onglet en commun avec une operation retient l'onglet choisi CHEZ LUI : « Coffre-fort »
+    // est aussi dans l'operation « Suivis », le choix allait a celle-ci et « Documents numerises » ne changeait pas d'onglet.
+    Agir("ouvrirCode", "SYNTHESE_DOCUMENTS_NUMERISES");
+    Agir("ongletReuni", "PROC_COFFRE_FORT");
+    Exiger(Proc() is { Code: "SYNTHESE_DOCUMENTS_NUMERISES", Ecran.Reunis.Actif: "PROC_COFFRE_FORT" },
+        $"« Coffre-fort » choisi dans « Documents numerises » y reste montre ({Proc()?.Ecran.Reunis?.Actif})");
+    // Le metier : l'endettement ne voit, dans « DCA », que les relances et les injonctions.
+    session.SurGesteAccueil(new GesteIle("login", JsonSerializer.SerializeToElement("mdupuis")));
+    Agir("ouvrirCode", "OPERATION_DCA");
+    var ongletsEndettement = Proc()?.Ecran.Reunis?.Onglets.Select(x => x.Code).ToArray() ?? [];
+    Exiger(ongletsEndettement.SequenceEqual(dca.Membres.Select(m => m.Code).Where(c => PerimetreProfil.Visible(c, [DomaineGed.Endettement])))
+           && ongletsEndettement.Length is > 0 && ongletsEndettement.Length < dca.Membres.Length,
+        $"l'agent de l'endettement ne voit dans « DCA » que les onglets de son metier ({string.Join(", ", ongletsEndettement)})");
+    session.SurGesteAccueil(new GesteIle("login", JsonSerializer.SerializeToElement(JeuDemo.Comptes[0].Login)));
 
     // Un ecran reuni en onglets PAR SES FORMES (CatalogueGenere.Reunir, EnOnglets du descripteur : Journaux et lettrage
     // y met des etats, une saisie et un lettrage) suit la meme regle. Avant le 25/11/2026, son onglet se tenait dans la

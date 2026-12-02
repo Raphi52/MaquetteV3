@@ -1,11 +1,22 @@
-# Les opérations du terrain : état des lieux et V1 du menu par opération
+# Les opérations du terrain : état des lieux et V1 du menu et des vues par opération
 
 Relevé du 02/12/2026 (conv-2292). Raphaël Vilain a observé les agents de greffe à leur poste et noté
 les codes PROCESSUS qu'ils utilisent vraiment (`brouillons-taches-par-PROC.md`). Constat : ils
-travaillent par **opération** (« je fais des DCA »), pas par geste (« Ouvrir », « Modifier »).
-La V1 range donc le menu de gauche par opération : `Pont/MenuAccueil.cs`, groupes marqués
-`Operation: true`, en tête sous « Mes opérations » ; le catalogue par gestes reste en dessous,
-sous « Tout le catalogue ».
+travaillent par **opération** (« je fais des DCA »), pas par geste (« Ouvrir », « Modifier ») ; ils
+veulent **une opération = un menu**, et une vue « DCA » où tout ce qu'il faut est rangé.
+
+La V1 :
+- **Le menu** commence par les opérations, sous « Mes opérations » : `Pont/MenuAccueil.cs`, groupes qui
+  portent un `Ecran` (`OPERATION_DCA`…). Le catalogue par gestes reste en dessous, sous « Tout le catalogue ».
+- **Un clic sur une opération ouvre SA vue** : un seul onglet (« DCA »), ses écrans en sous-onglets, dans
+  l'ordre du tableau ci-dessous (`MenuAccueil.VuesDesOperations`, la mécanique des écrans réunis en
+  onglets, `web/src/ecrans/EcranOnglets.tsx`). L'opération ne se déplie plus dans le menu.
+- **Un écran rangé dans une opération s'ouvre dans sa vue**, sur son onglet, d'où qu'on l'ouvre (palette,
+  favori, onglet retenu, barre d'actions d'une affaire) : `MenuAccueil.SyntheseDe`.
+- **Le métier de l'agent filtre les sous-onglets** (`Pont/PlanTravailVue.cs`, `VueOngletsReunis`) :
+  l'endettement ne voit dans « DCA » que les relances et les injonctions, et ne voit pas « Audiences ».
+- Vérifié par `tests/EcransGeneresCheck` (section des opérations et parcours de session), `PlanTravailCheck`,
+  `PaletteCheck`, et à l'écran (bureau caché, agent ADMINISTRATEUR, 02/12/2026).
 
 Libellés RIG v2 : table `PROCESSUS_ET_FONCTIONALITE` de RIG_DEV (SQL-DEV\DEV), colonne
 `PROCF_CODE_PROC` (le code y est **sans** le préfixe `PROC_`).

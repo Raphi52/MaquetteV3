@@ -50,7 +50,8 @@ public static class EcranAide
         var gestes = new[]
         {
             new GesteAide("Trouver un écran : le menu, geste › verbe", null,
-                $"À gauche, vos opérations ({string.Join(", ", MenuAccueil.Moments.Where(m => m.Operation).Select(m => m.Titre))}), " +
+                $"À gauche, vos opérations ({string.Join(", ", MenuAccueil.Moments.Where(m => m.Operation).Select(m => m.Titre))}) : " +
+                "un clic ouvre l'onglet de l'opération, avec tous ses écrans en sous-onglets ; " +
                 $"puis tout le catalogue par gestes du greffe ({string.Join(", ", MenuAccueil.Moments.Where(m => !m.Operation).Select(m => m.Titre))}), chacun coupé en verbes ; " +
                 "un écran s'ouvre dans un onglet de la barre du haut, et la maison ramène à l'accueil."),
             new GesteAide("Rechercher partout", "Ctrl K",

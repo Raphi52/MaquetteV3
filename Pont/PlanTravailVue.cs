@@ -329,14 +329,22 @@ public sealed partial class SessionPlanTravail
                 reunis));
     }
 
-    /// <summary>Les onglets d'un ecran reuni EN ONGLETS, null pour tout autre ecran.</summary>
+    /// <summary>Les onglets d'un ecran reuni EN ONGLETS, null pour tout autre ecran. Seulement ceux
+    /// que le metier de l'agent voit (Metier/PerimetreProfil.cs) : l'ecran d'une operation du terrain
+    /// (« DCA ») range des ecrans de metiers differents, l'endettement n'y voit que les relances et les
+    /// injonctions. Les autres ecrans reunis ne rassemblent que des procedures d'un meme metier
+    /// (tests/EcransGeneresCheck) : le filtre ne leur retire rien.</summary>
     private OngletsReunisVue? VueOngletsReunis(string code)
     {
         if (Pont.MenuAccueil.Toutes.FirstOrDefault(e => e.Code == code) is not { Membres.Length: > 0 } reunion
             || !CatalogueGenere.EnOnglets(reunion)) return null;
+        // Aucun onglet visible (une operation d'un autre metier, rouverte par un onglet retenu) : un ecran vide,
+        // jamais les ecrans d'un metier que l'agent ne pratique pas.
+        var visibles = reunion.Membres.Where(m => PerimetreProfil.Visible(m.Code, Domaines)).ToArray();
+        var actif = OngletDesReunions.GetValueOrDefault(code);
         return new OngletsReunisVue(
-            [.. reunion.Membres.Select(m => new OngletReuniVue(m.Code, m.Libelle, CatalogueGenere.Descripteur(m.Code)))],
-            OngletDesReunions.GetValueOrDefault(code) ?? reunion.Membres[0].Code);
+            [.. visibles.Select(m => new OngletReuniVue(m.Code, m.Libelle, CatalogueGenere.Descripteur(m.Code)))],
+            visibles.Any(m => m.Code == actif) ? actif! : visibles.FirstOrDefault()?.Code ?? "");
     }
 
     // ---- Taches en lot : la session que Components/Ecrans/EcranTachesLot.razor ouvrait ----

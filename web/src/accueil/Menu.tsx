@@ -64,13 +64,16 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
           {/* Deux rubriques (02/12/2026) : les OPERATIONS du terrain (« DCA ») en tete, puis
               le catalogue par gestes. Un titre se pose au premier groupe de chacune, et
               seulement si le login voit au moins une operation. */}
-          {menu.moments.some((m) => m.operation) && (place === 0 || menu.moments[place - 1]!.operation !== moment.operation) && (
+          {menu.moments.some((m) => m.operation) && (place === 0 || !menu.moments[place - 1]!.operation !== !moment.operation) && (
             <div className="rig-menu__rubrique">{moment.operation ? 'Mes opérations' : 'Tout le catalogue'}</div>
           )}
+          {/* Une OPERATION (« DCA ») est un seul menu : un clic ouvre SON ecran, ou ses ecrans sont des
+              onglets (Pont/MenuAccueil.cs, VuesDesOperations). Elle ne se deplie pas, et n'a donc pas de chevron. */}
           <div className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + ' ' + (moment.ouvert ? 'rig-menu__groupe--ouvert' : '')}>
-            <button className="rig-menu__tete" title={moment.titre}
-                    onClick={() => geste('moment', moment.titre)}>
-              <span className="rig-menu__chevron">{'▸'}</span>
+            <button className={'rig-menu__tete' + (moment.actif ? ' rig-menu__tete--actif' : '')} title={moment.titre}
+                    aria-current={moment.actif ? 'page' : undefined}
+                    onClick={() => moment.operation ? geste('ouvrir', moment.operation) : geste('moment', moment.titre)}>
+              {!moment.operation && <span className="rig-menu__chevron">{'▸'}</span>}
               {' '}
               <span className="rig-menu__pastille">{moment.signe}</span>
               {' '}
