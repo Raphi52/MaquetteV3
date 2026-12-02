@@ -16,7 +16,7 @@ const grille: DescripteurEcranVue = {
   code: 'ECRAN_TEST', titre: 'Natures test', forme: 'Referentiel', sujet: 'natures', recherche: 'Rechercher…', criteres: [],
   valider: 'Valider', rang: 1,
   etats: [{ code: 'Validee', libelle: 'Utilisable en saisie', icone: 'validee' }],
-  groupes: ['Natures'], marches: [], parametres: [], gestes: [], lignes: [], membres: [], enOnglets: false, sections: [],
+  groupes: ['Natures'], marches: [], parametres: [], gestes: [], lignes: [], sections: [],
   colonnes: [{ libelle: 'Code', type: 'Texte', options: [] }, { libelle: 'Commentaire', type: 'Texte', options: [] },
              { libelle: 'Active', type: 'Case', options: [] }],
 }

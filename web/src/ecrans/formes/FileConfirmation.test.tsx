@@ -28,7 +28,7 @@ function descripteur(partiel: Partial<DescripteurEcranVue>): DescripteurEcranVue
     groupes: ['Impressions'], marches: [], sections: [], colonnes: [], parametres: [],
     gestes: ['Relancer', 'Annuler'], etatsGestes: { Relancer: ['Rejetee'], Annuler: ['Rejetee'] },
     confirmations: { Annuler: QUESTION_ANNULER },
-    lignes: [], membres: [], enOnglets: false,
+    lignes: [],
     ...partiel,
   }
 }

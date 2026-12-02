@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { EnteteListe, ListeModerne, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
-import { Annonce, Sections, etatDe, gestesDe, parcoursDe, refus, teinteEtat, useAnnonce, useFiche, useGeste, useLignes } from './commun'
+import { Annonce, Sections, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useGeste, useLignes } from './commun'
 
 export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -22,21 +22,20 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
     return <Resultats d={d} lignes={lues} forme="Consultation" invite="Choisissez une ligne pour lire sa fiche."
                       ouvrir={(l) => { poserOuverte(l.i); annoncer(null) }} />
   }
-  const p = parcoursDe(d, sel.groupe)
   const etat = etatDe(d, sel)
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
-      <ListeModerne etiquette={`${p.titre} — ${sel.nom}`}>
-        <EnteteListe titre={sel.nom} synthese={<>{d.membres.length > 0 ? `${p.titre} · ` : ''}{sel.precisions}</>} />
+      <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
+        <EnteteListe titre={sel.nom} synthese={<>{sel.precisions}</>} />
         <div className="rig-lm-outils">
           <button type="button" className="rig-lm-outil" onClick={() => { poserOuverte(null); annoncer(null) }}>← Résultats</button>
           <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>
           <span className="rig-eg-espace" />
           {/* Le bouton de la fiche quand c'est un geste (Exporter, Signaler, Archiver...) ; « Valider » ou « Rechercher »
               n'en sont pas sur une fiche en lecture. fix-ok: mesure (releve des 11 descripteurs Consultation) -- aucun
-              ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : p.gestes seul
+              ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : d.gestes seul
               n'affichait rien. */}
-          {gestesDe(p).filter((g) => g !== 'Valider' && g !== 'Rechercher').map((g) => (
+          {gestesDe(d).filter((g) => g !== 'Valider' && g !== 'Rechercher').map((g) => (
             <button key={g} type="button" className="rig-lm-outil"
                     onClick={() => void jouer({ type: 'Agir', nom: g, groupe: sel.groupe, ids: [sel.id], valeurs: {} },
                                               refus(g, `: « ${sel.nom} »`), relire)}>{g}</button>
@@ -44,7 +43,7 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
         </div>
         <Annonce texte={annonce} />
         {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
-        <Sections sections={p.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+        <Sections sections={d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
       </ListeModerne>
     </div>
   )

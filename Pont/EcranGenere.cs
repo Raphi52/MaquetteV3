@@ -7,17 +7,16 @@ using RigV3Desktop.Pont.EcransGeneres;
 namespace RigV3Desktop.Pont;
 
 /// <summary>Les lignes que l'ecran genere affiche.</summary>
-/// <param name="Mode">« base » : toutes les lignes viennent de la base du greffe ; « mixte » : un ecran reuni dont
-/// certaines procedures n'ont pas encore de lecteur (leurs groupes restent en exemple) ; « exemple » : aucune ligne de
-/// la base (sans serveur, sans greffe, ou aucun lecteur) ; « erreur » : le serveur n'a pas rendu les lignes, les
-/// exemples restent, avec le motif.</param>
+/// <param name="Mode">« base » : les lignes viennent de la base du greffe ; « exemple » : aucune ligne de la base (sans
+/// serveur, sans greffe, ou sans lecteur) ; « erreur » : le serveur n'a pas rendu les lignes, les exemples restent, avec
+/// le motif.</param>
 /// <param name="Message">Ce que l'ecran dit au-dessus de la liste (motif, plafond atteint) ; null sinon.</param>
 /// <param name="Greffe">Le greffe lu ; null sans serveur ou sans greffe.</param>
 /// <param name="Lignes">Les lignes, dans l'ordre d'affichage.</param>
 /// <param name="Exemples">Les groupes dont les lignes sont des EXEMPLES du descripteur (noms fictifs) : l'ecran les
 /// marque « exemple ».</param>
-/// <param name="Vides">Les groupes BRANCHES sur la base mais sans aucune ligne (ecran reuni : le titre de la procedure) :
-/// l'ecran les garde, avec « Aucune ligne dans la base du greffe », au lieu de les laisser disparaitre.</param>
+/// <param name="Vides">L'ecran BRANCHE sur la base mais sans aucune ligne (le titre de la procedure) : l'ecran le dit,
+/// avec « Aucune ligne dans la base du greffe », au lieu de montrer une liste muette.</param>
 public sealed record VueLignesEcran(string Mode, string? Message, string? Greffe, LigneEcran[] Lignes, string[] Exemples, string[] Vides)
 {
     /// <summary>Les groupes dont les lignes ont ete CHERCHEES dans la base (la recherche demandee y est appliquee) :
@@ -62,7 +61,7 @@ public static partial class EcranGenere
     public static Task<VueLignesEcran> Chercher(string code, string? texte, Dictionary<string, string>? criteres)
         => LignesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, new RechercheEcran(texte, criteres ?? []));
 
-    /// <summary>La fiche de la ligne <paramref name="id"/> du groupe <paramref name="groupe"/> (sa procedure dans un ecran reuni).</summary>
+    /// <summary>La fiche de la ligne <paramref name="id"/> (<paramref name="groupe"/> : son groupe, que la page envoie avec elle).</summary>
     [JSInvokable("EcranGenere.Fiche")]
     public static Task<VueFicheEcran> Fiche(string code, string groupe, string? id)
         => FicheAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, id);
@@ -81,61 +80,48 @@ public static partial class EcranGenere
         if (string.IsNullOrWhiteSpace(greffe))
             return Exemples(d, "exemple", null, "Aucun greffe n'est ouvert dans cette session : les lignes se lisent dans la base du greffe choisi à l'ouverture de RIG.");
 
-        // Un ecran reuni lit chacune de ses procedures ; un ecran simple, la sienne.
-        var reuni = d.Membres.Length > 0;
-        var procedures = reuni ? d.Membres : [d];
-        LignesEcran[] lues;
+        LignesEcran l;
         try
         {
-            lues = await Task.WhenAll(procedures.Select(p => serveur.LireAsync<LignesEcran>(RoutesEcransGeneres.Pour(greffe, p.Code, recherche))));
+            l = await serveur.LireAsync<LignesEcran>(RoutesEcransGeneres.Pour(greffe, d.Code, recherche));
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
         {
             return Exemples(d, "erreur", greffe, Motif(e, serveur, greffe));
         }
+        string[] cherchees = l.Cherchee ? [.. d.Groupes] : [];
+        // Sans lecteur, l'ecran garde ses lignes d'exemple, tous ses groupes marques « exemple ».
+        if (!l.Branchee) return Exemples(d, "exemple", greffe, null) with { Cherchees = cherchees, Recherche = l.Chercheur };
 
-        var lignes = new List<LigneEcran>();
-        var exemples = new List<string>();
-        var vides = new List<string>();
-        var cherchees = new List<string>();
+        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs })];
+        var vide = l.Total == 0 && lignes.Length == 0;
         var plafonds = new List<string>();
         var plafonnees = new List<string>();
-        foreach (var (p, l) in procedures.Zip(lues))
+        if (!vide && l.TotalParGroupe is { } parGroupe)
         {
-            LigneEcran[] siennes = l.Branchee
-                ? [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs })]
-                : p.Lignes;
-            if (!l.Branchee) exemples.AddRange(reuni ? [p.Titre] : p.Groupes);
-            else if (l.Total == 0 && siennes.Length == 0) vides.Add(p.Titre);
-            else if (!reuni && l.TotalParGroupe is { } parGroupe)
+            // Un plafond par groupe (des registres distincts) : seul le groupe dont la base a plus de lignes est coupe.
+            foreach (var g in d.Groupes)
             {
-                // Un plafond par groupe (des registres distincts) : seul le groupe dont la base a plus de lignes est coupe.
-                foreach (var g in p.Groupes)
-                {
-                    var lus = l.Lignes.Count(x => x.Groupe == g);
-                    if (parGroupe.GetValueOrDefault(g) <= lus) continue;
-                    plafonds.Add($"{g} : les {lus} premières lignes sur {parGroupe[g]}");
-                    plafonnees.Add(g);
-                }
+                var lus = l.Lignes.Count(x => x.Groupe == g);
+                if (parGroupe.GetValueOrDefault(g) <= lus) continue;
+                plafonds.Add($"{g} : les {lus} premières lignes sur {parGroupe[g]}");
+                plafonnees.Add(g);
             }
-            else if (l.Total > l.Lignes.Length)
-            {
-                plafonds.Add($"{(reuni ? p.Titre + " : l" : "L")}es {l.Lignes.Length} premières lignes sur {l.Total}");
-                plafonnees.AddRange(reuni ? [p.Titre] : p.Groupes);
-            }
-            if (l.Cherchee) cherchees.AddRange(reuni ? [p.Titre] : p.Groupes);
-            lignes.AddRange(reuni ? siennes.Select(x => CatalogueGenere.LigneReunie(p, x)) : siennes);
         }
-        var mode = exemples.Count == 0 ? "base" : lues.Any(l => l.Branchee) ? "mixte" : "exemple";
-        return new VueLignesEcran(mode, plafonds.Count == 0 ? null : string.Join(" ; ", plafonds) + ".", greffe,
-                                  [.. lignes], [.. exemples], [.. vides])
-               { Cherchees = [.. cherchees], Recherche = lues.Any(l => l.Chercheur), Plafonnees = [.. plafonnees] };
+        else if (!vide && l.Total > l.Lignes.Length)
+        {
+            plafonds.Add($"Les {l.Lignes.Length} premières lignes sur {l.Total}");
+            plafonnees.AddRange(d.Groupes);
+        }
+        return new VueLignesEcran("base", plafonds.Count == 0 ? null : string.Join(" ; ", plafonds) + ".", greffe,
+                                  lignes, [], vide ? [d.Titre] : [])
+               { Cherchees = cherchees, Recherche = l.Chercheur, Plafonnees = [.. plafonnees] };
     }
 
-    /// <summary>La fiche <paramref name="id"/> de la procedure du groupe <paramref name="groupe"/> de l'ecran <paramref name="code"/>.</summary>
+    /// <summary>La fiche <paramref name="id"/> de l'ecran <paramref name="code"/> (<paramref name="groupe"/> : le groupe de la ligne).</summary>
     public static async Task<VueFicheEcran> FicheAsync(ClientServeur? serveur, string? greffe, string code, string groupe, string? id)
     {
-        var p = Procedure(Descripteur(code), groupe);
+        var p = Descripteur(code);
         if (string.IsNullOrWhiteSpace(id)) return new("exemple", "Ligne d'exemple : aucune fiche dans la base du greffe.", null);
         if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new("exemple", "Sans serveur : la fiche ne se lit pas.", null);
         try
@@ -154,13 +140,13 @@ public static partial class EcranGenere
     }
 
     /// <summary>
-    /// Joue <paramref name="geste"/> pour la procedure du groupe <paramref name="groupe"/>. Sans serveur, sans greffe, sur
+    /// Joue <paramref name="geste"/> pour la procedure de l'ecran (<paramref name="groupe"/> : le groupe des lignes). Sans serveur, sans greffe, sur
     /// une ligne d'exemple (sans identifiant) ou sans ecrivain : rien n'est ecrit, SansEcrivain (l'ecran dit
     /// « Demonstration »). Un controle de RIG v2 qui refuse (422) : son message. Jamais un faux succes.
     /// </summary>
     public static async Task<ResultatGeste> GesteAsync(ClientServeur? serveur, string? greffe, string code, string groupe, GesteEcran geste)
     {
-        var p = Procedure(Descripteur(code), groupe);
+        var p = Descripteur(code);
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new ResultatGeste(false, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
         var creation = geste.Type is TypeGeste.Creer or TypeGeste.Ajouter;
@@ -192,10 +178,6 @@ public static partial class EcranGenere
     private static DescripteurEcran Descripteur(string code)
         => CatalogueGenere.Descripteur(code)
            ?? throw new ArgumentException($"{code} n'a pas de descripteur d'ecran genere (Pont/EcransGeneres/).", nameof(code));
-
-    /// <summary>La procedure d'une ligne : celle de son groupe dans un ecran reuni, sinon l'ecran lui-meme.</summary>
-    private static DescripteurEcran Procedure(DescripteurEcran d, string groupe)
-        => d.Membres.FirstOrDefault(m => m.Titre == groupe) ?? d;
 
     /// <summary>Les lignes d'exemple du descripteur, tous ses groupes marques « exemple ».</summary>
     private static VueLignesEcran Exemples(DescripteurEcran d, string mode, string? greffe, string? message)

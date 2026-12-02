@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Jonction d'instances » (PROC_JOIN, dans l'ecran reuni « Nouvelle affaire judiciaire ») : les instances MERES ou joindre
+/// « Jonction d'instances » (PROC_JOIN) : les instances MERES ou joindre
 /// une fille, ou d'ou en disjoindre une. Mode d'emploi : LecteurEcran.cs ; le geste : EcrivainJonctions.cs. Plan « RIG v3 100 %
 /// fonctionnel », lot 4, 26/11/2026.
 ///

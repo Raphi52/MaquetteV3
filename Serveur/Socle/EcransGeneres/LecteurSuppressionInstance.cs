@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Supprimer une instance » (PROC_XXAFF, dans l'ecran reuni « Defaire une affaire ») : les instances que RIG v2 laisse
+/// « Supprimer une instance » (PROC_XXAFF) : les instances que RIG v2 laisse
 /// supprimer, ce que la suppression emporte et ce qui l'empeche. Mode d'emploi : LecteurEcran.cs ; le geste :
 /// EcrivainSuppressionInstance.cs. Plan « RIG v3 100 % fonctionnel », lot 4, 26/11/2026.
 ///

@@ -2,10 +2,10 @@
 // la premiere ouverture ; l'agent apprend ses gestes en formation, et ses raccourcis restent dans sa tete.
 //
 // A la premiere ouverture de la V3 par un agent, cet ecran s'ouvre de lui-meme (web/src/composants/Application.tsx) et
-// montre les gestes principaux (SOC-026 CA06) : le menu geste › verbe, la recherche (Ctrl K ; Entree, F5, F7 dans un
+// montre les gestes principaux (SOC-026 CA06) : le menu des operations, la recherche (Ctrl K ; Entree, F5, F7 dans un
 // critere), les fenetres de document, Echap et « ? », signaler un defaut ; un bouton ouvre la fiche « Ancienne touche,
 // nouvelle touche » (SOC-027). Il est alors « vu » pour l'agent, sur tous les serveurs RDS (preference AideVue,
-// AccueilEtat) ; il se rouvre depuis le menu. Les gestes viennent du pont (Pont/EcranAide.cs), tires des regles du clavier
+// AccueilEtat) ; il se rouvre par la recherche. Les gestes viennent du pont (Pont/EcranAide.cs), tires des regles du clavier
 // et du menu de la V3 : l'aide ne promet pas une touche qui n'existe pas (tests/SocleBetaCheck le verifie).
 
 import { useEffect, useState } from 'react'
@@ -22,7 +22,8 @@ export interface VueEcranAide {
   gestes: GesteAide[]
   ecranTouches: string
   nomEcranTouches: string
-  cheminMenu: string
+  /** Comment se rouvre l'aide : « depuis le menu, … » ou « par la recherche (Ctrl K), « Premiers pas » ». */
+  rouvrir: string
 }
 
 export interface ProprietesEcranAide {
@@ -61,7 +62,7 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
         )}
         <p style={Aide}>
           Les gestes de l'ancien RIG ont leur place dans la V3 : voici les principaux. Cette aide s'ouvre une seule fois,
-          sur ce poste comme sur les autres ; elle se rouvre depuis le menu, {vue.cheminMenu}.
+          sur ce poste comme sur les autres ; elle se rouvre {vue.rouvrir}.
         </p>
         <div className="rig-criteres__actions">
           <button className="rig-bouton rig-bouton--fort" onClick={() => ouvrir(vue.ecranTouches)}>

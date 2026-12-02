@@ -44,61 +44,37 @@ describe('Accueil : la coquille et le menu', () => {
     expect(gestes()).toEqual([['menu', null]])
   })
 
-  it('un metier : chevron, pastille, titre, compte en morceaux ; ouvert, ses verbes et ses ecrans', () => {
+  it('une operation : pastille, titre, compte en morceaux, sans chevron ; un clic ouvre son ecran', () => {
     const { container, gestes } = rendre()
     const groupes = container.querySelectorAll('.rig-menu__groupe')
-    expect(groupes[0]!.className).toBe('rig-menu__groupe rig-menu__groupe--rcs rig-menu__groupe--ouvert')
-    expect(groupes[1]!.className).toBe('rig-menu__groupe rig-menu__groupe--jud ')
-    const tete = groupes[0]!.querySelector('.rig-menu__tete')!
-    expect(morceaux(tete)).toEqual(['<span>', ' ', '<span>', ' ', '<span>', ' ', '<span>'])
-    expect(tete.textContent).toBe('▸ + Ouvrir 3')
-    const sous = groupes[0]!.querySelectorAll('.rig-menu__sous')
-    expect([...sous].map((s) => s.className)).toEqual(['rig-menu__sous rig-menu__sous--ouvert', 'rig-menu__sous '])
-    const lignes = groupes[0]!.querySelectorAll('.rig-menu__ligne')
-    expect(lignes).toHaveLength(2)
-    expect(morceaux(lignes[0]!)).toEqual(['<button>', ' ', '<button>'])
-    const [lien, etoile] = lignes[1]!.querySelectorAll('button')
-    expect(lien!.className).toBe('rig-menu__lien rig-menu__lien--metier rig-menu__lien--actif')
-    expect(lien!.getAttribute('title')).toBe('une societe arrive')
-    expect(etoile!.className).toBe('rig-menu__etoile rig-menu__etoile--allumee')
-    expect(etoile!.getAttribute('title')).toBe('Retirer des favoris')
-    expect(etoile!.textContent).toBe('★')
-    expect(lignes[0]!.querySelector('.rig-menu__etoile')!.textContent).toBe('☆')
-
-    fireEvent.click(tete)
-    fireEvent.click(sous[1]!)
-    fireEvent.click(lien!)
-    fireEvent.click(etoile!)
-    expect(gestes()).toEqual([
-      ['moment', 'Ouvrir'],
-      ['sous', { moment: 'Ouvrir', sous: 'Recevoir' }],
-      ['ouvrir', 'CODE_B'],
-      ['favori', 'CODE_B'],
-    ])
-  })
-
-  it('les operations du terrain en tete sous « Mes opérations », puis « Tout le catalogue » ; aucun titre sans operation', () => {
-    const { container, geste, rerender, gestes } = rendre()
-    expect(container.querySelector('.rig-menu__rubrique')).toBeNull()
-    const vue = vuePlan()
-    vue.menu.moments = [
-      { titre: 'DCA', teinte: 'rcs', signe: 'C', compte: 5, ouvert: false, operation: 'OPERATION_DCA', actif: true, sous: [] },
-      { titre: 'DBE', teinte: 'rcs', signe: 'B', compte: 7, ouvert: false, operation: 'OPERATION_DBE', actif: false, sous: [] },
-      ...vue.menu.moments,
-    ]
-    rerender(<Accueil vue={vue} geste={geste} />)
-    const nav = container.querySelector('.rig-menu')!
-    const suite = [...nav.children].map((e) => e.classList.contains('rig-menu__rubrique') ? '# ' + e.textContent
-      : e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
-    expect(suite).toEqual(['rig-menu__entete', '# Mes opérations', 'DCA', 'DBE', '# Tout le catalogue', 'Ouvrir', 'Trouver'])
-    // Une operation est UN menu : pas de chevron (elle ne se deplie pas), un clic ouvre son ecran ; l'operation montree est marquee.
-    const [dca, dbe] = [...nav.querySelectorAll('.rig-menu__groupe')].map((g) => g.querySelector('.rig-menu__tete')!)
-    expect(dca!.querySelector('.rig-menu__chevron')).toBeNull()
+    expect([...groupes].map((g) => g.className)).toEqual(
+      ['rig-menu__groupe rig-menu__groupe--rcs', 'rig-menu__groupe rig-menu__groupe--jud'])
+    const [dca, audiences] = [...groupes].map((g) => g.querySelector('.rig-menu__tete')!)
+    expect(morceaux(dca!)).toEqual(['<span>', ' ', '<span>', ' ', '<span>'])
+    expect(dca!.textContent).toBe('C DCA 5')
+    // Une operation est UN menu : elle ne se deplie pas (ni chevron, ni liste d'ecrans) ; l'operation montree est marquee.
+    expect(container.querySelector('.rig-menu__chevron, .rig-menu__sous, .rig-menu__liste')).toBeNull()
     expect(dca!.className).toBe('rig-menu__tete rig-menu__tete--actif')
     expect(dca!.getAttribute('aria-current')).toBe('page')
-    expect(dbe!.className).toBe('rig-menu__tete')
-    fireEvent.click(dbe!)
-    expect(gestes()).toEqual([['ouvrir', 'OPERATION_DBE']])
+    expect(audiences!.className).toBe('rig-menu__tete')
+    expect(audiences!.getAttribute('aria-current')).toBeNull()
+    fireEvent.click(audiences!)
+    expect(gestes()).toEqual([['ouvrir', 'OPERATION_AUDIENCES']])
+  })
+
+  it('« Mes opérations » titre les operations, sous les favoris ; aucun titre sans operation', () => {
+    const { container, geste, rerender } = rendre()
+    const nav = container.querySelector('.rig-menu')!
+    const suite = () => [...nav.children].map((e) => e.classList.contains('rig-menu__rubrique') ? '# ' + e.textContent
+      : e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
+    expect(suite()).toEqual(['rig-menu__entete', '# Mes opérations', 'DCA', 'Audiences'])
+    const vue = vuePlan()
+    vue.menu.favoris = [{ code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false }]
+    rerender(<Accueil vue={vue} geste={geste} />)
+    expect(suite()).toEqual(['rig-menu__entete', 'Favoris', '# Mes opérations', 'DCA', 'Audiences'])
+    vue.menu.moments = []
+    rerender(<Accueil vue={{ ...vue }} geste={geste} />)
+    expect(container.querySelector('.rig-menu__rubrique')).toBeNull()
   })
 
   it('le groupe Favoris n\'existe que s\'il y a une etoile, et se replie', () => {

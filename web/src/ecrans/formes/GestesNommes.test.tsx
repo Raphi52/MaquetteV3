@@ -20,7 +20,7 @@ function descripteur(partiel: Partial<DescripteurEcranVue>): DescripteurEcranVue
       { code: 'EnCours', libelle: 'Bordereau généré', icone: 'saisie-manuelle' },
       { code: 'Validee', libelle: 'Envoyée', icone: 'validee' },
     ],
-    groupes: ['Fond'], marches: [], sections: [], colonnes: [], parametres: [], gestes: [], lignes: [], membres: [], enOnglets: false,
+    groupes: ['Fond'], marches: [], sections: [], colonnes: [], parametres: [], gestes: [], lignes: [],
     ...partiel,
   }
 }

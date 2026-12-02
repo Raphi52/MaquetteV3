@@ -8,11 +8,9 @@
 // (web/src/ecrans/formes/Forme<Nom>.tsx) : File, Consultation, Fiche, Saisie, Referentiel, Etat, Audience, Document,
 // Operation. Les listes y reprennent le socle des listes modernes (composants/ListeModerne.tsx).
 //
-// Un ecran REUNI (descripteur.membres, 24/11/2026) met plusieurs procedures dans une seule liste quand elles ont la
-// meme forme et une liste commune (File, Consultation, Fiche, Operation, Document). Sinon (descripteur.enOnglets) il
-// n'arrive pas ici : la vue du C# porte ses onglets (Pont/PlanTravailVue.cs, VueOngletsReunis) et l'aiguillage pose un
-// onglet par procedure, chacune dans SA forme (EcranOnglets, le meme que pour les ecrans faits a la main) ; le C# tient
-// l'onglet montre, celui de la procedure demandee (« Livre de repertoire » cherche montre son onglet, pas le premier).
+// Un descripteur est celui d'UNE procedure (les ecrans reunis en liste sont retires le 02/12/2026). Dans la vue d'une
+// operation (« DCA »), l'aiguillage pose un onglet par procedure, chacune dans SA forme (EcranOnglets) ; le C# tient
+// l'onglet montre, celui de la procedure demandee (Pont/PlanTravailVue.cs, VueOngletsReunis).
 //
 // LES LIGNES : demandees au pont a l'ouverture (EcranGenere.Lignes, Pont/EcranGenere.cs ; formes/commun.tsx). Branche
 // sur le serveur, l'ecran montre les lignes de la base du greffe ; sans serveur, sans lecteur ou en panne, les lignes
@@ -40,7 +38,7 @@ export function EcranGenere({ descripteur: d }: ProprietesEcranGenere) {
   return <Forme d={d} />
 }
 
-/** Le composant de la forme du descripteur. key : une autre procedure (onglet, ecran reuni) est un ecran neuf. */
+/** Le composant de la forme du descripteur. key : une autre procedure (un autre onglet) est un ecran neuf. */
 function Forme({ d }: { d: DescripteurEcranVue }) {
   switch (d.forme) {
     case 'File': return <FormeFile key={d.code} d={d} />

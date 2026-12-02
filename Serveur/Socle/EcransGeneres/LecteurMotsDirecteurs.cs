@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Mots directeurs » (PROC_MDJUD, dans l'ecran reuni « Corriger une affaire judiciaire ») : les affaires judiciaires et leurs
+/// « Mots directeurs » (PROC_MDJUD) : les affaires judiciaires et leurs
 /// mots directeurs, une recherche par numero, nom et famille, et la FICHE d'une affaire. Modes d'emploi : LecteurEcran.cs,
 /// EcrivainMotsDirecteurs.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///

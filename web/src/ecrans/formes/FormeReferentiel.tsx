@@ -34,7 +34,7 @@ import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } f
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, champLu, cleChamp, enExemple, Exemple, nombreDe,
-  parcoursDe, refus, synthese, useAnnonce, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
+  refus, synthese, useAnnonce, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
   type VueLignesEcran,
 } from './commun'
 
@@ -122,7 +122,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const saisitSections = (l: LigneTenue) => d.sectionsParGroupe?.[l.groupe] !== undefined
   const sectionsDe = (l: LigneTenue) => saisitSections(l)
     ? d.sectionsParGroupe![l.groupe]!.flatMap((t) => d.sections.filter((s) => s.titre === t))
-    : parcoursDe(d, l.groupe).sections
+    : d.sections
   // Un champ de section qui porte une colonne se saisit dans la ligne, jamais deux fois : sous elle, il se lit.
   const estColonne = (libelle: string) => d.colonnes.some((c) => c.libelle === libelle)
   const ficheSousLigne = fiche && {
@@ -296,7 +296,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
                       // « Dupliquer » une ligne quand la fiche RIG v2 le fait (descripteur.duplication : Tables de reference).
                       // Ni l'un ni l'autre sur un groupe ou RIG v2 ne fait que modifier (groupesModificationSeule).
                       ...(d.duplication && !modificationSeule(l.groupe) ? [{ libelle: 'Dupliquer', agir: () => dupliquer(l) }] : []),
-                      ...parcoursDe(d, l.groupe).gestes.map((g) => ({ libelle: g, agir: () => agir(g, l) })),
+                      ...d.gestes.map((g) => ({ libelle: g, agir: () => agir(g, l) })),
                     ]} />
                   </td>
                 </tr>

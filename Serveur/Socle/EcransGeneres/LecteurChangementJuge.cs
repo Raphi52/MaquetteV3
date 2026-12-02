@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Changer le juge-commissaire » (PROC_CHM, dans l'ecran reuni « Modifier un lot de PC ») : les procedures collectives ou un juge
+/// « Changer le juge-commissaire » (PROC_CHM) : les procedures collectives ou un juge
 /// a remplacer est en mission, et ce que RIG v2 en dit avant de les traiter. Mode d'emploi : LecteurEcran.cs. Plan « RIG v3 100 %
 /// fonctionnel », lot 4, 26/11/2026. AUCUN ECRIVAIN : voir plus bas.
 ///

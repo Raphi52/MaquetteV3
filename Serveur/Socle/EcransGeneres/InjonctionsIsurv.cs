@@ -6,7 +6,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// L'INJONCTION DES SURVEILLANCES COMME RIG v2 : le moteur PROC_ISURV (D:\RigApplication\Source\RIG\DLL\Processus\SURVEILLANCES\
 /// PROC_ISURV\PROC_ISURV.cs, « Injonctions des surveillances », menu ISURV visible dans RIG_DEV), partage par les ecrivains des
-/// injonctions de l'ecran reuni « Relances et injonctions » : EcrivainInjonctionsComptesAnnuels (nature SDCA) et
+/// injonctions (comptes annuels et beneficiaires) : EcrivainInjonctionsComptesAnnuels (nature SDCA) et
 /// EcrivainInjonctionsBeneficiaires (nature SDBE). Plan « RIG v3 100 % fonctionnel », lot 8, 26/11/2026.
 ///
 /// LES SAISIES : l'etape obligatoire « Cabinet et decision » (ETP_CABINET_DECISION.cs:24-28, MetierObligatoire,

@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Instance judiciaire » (PROC_MJUD, dans l'ecran reuni « Corriger une affaire judiciaire ») : les instances
+/// « Instance judiciaire » (PROC_MJUD) : les instances
 /// judiciaires du greffe, une recherche par numero de role et nom courant, et la FICHE d'une instance par sections. Modes
 /// d'emploi : LecteurEcran.cs (lecture), EcrivainInstanceJudiciaire.cs (enregistrer). Plan « RIG v3 100 % fonctionnel »,
 /// lot 2, 26/11/2026 : l'ecran pilote du socle fonctionnel.

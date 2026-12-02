@@ -22,7 +22,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 const visionneuse = (code: string, titre: string, valider: string): DescripteurEcranVue => ({
   code, titre, forme: 'Document', sujet: 'pièces', recherche: 'Rechercher…', criteres: [], valider, rang: 4,
   etats: [{ code: 'Validee', libelle: 'Disponible', icone: 'validee' }],
-  groupes: ['Pièces'], marches: [], parametres: [], gestes: [], lignes: [], membres: [], enOnglets: false, colonnes: [],
+  groupes: ['Pièces'], marches: [], parametres: [], gestes: [], lignes: [], colonnes: [],
   sections: [{ titre: 'Ouverture', consigne: '', obligatoire: true, champs: [{ libelle: 'Fichier', type: 'Texte', options: [] }] }],
 })
 

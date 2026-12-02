@@ -4,7 +4,7 @@ using RigV3.Contrats.EcransGeneres;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Libérer une affaire » (PROC_LIBAFFAIRE, dans l'ecran reuni « Defaire une affaire ») : les affaires qu'un utilisateur tient
+/// « Libérer une affaire » (PROC_LIBAFFAIRE) : les affaires qu'un utilisateur tient
 /// verrouillees. Mode d'emploi : LecteurEcran.cs ; le geste : EcrivainAffairesVerrouillees.cs. Plan « RIG v3 100 % fonctionnel »,
 /// lot 4, 26/11/2026.
 ///

@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Changer les organes » (PROC_CHORGANESENMASSE, dans l'ecran reuni « Modifier un lot de PC ») : la recherche des procedures
+/// « Changer les organes » (PROC_CHORGANESENMASSE) : la recherche des procedures
 /// collectives par juge-commissaire de RIG v2, en LECTURE (forme Consultation). Mode d'emploi : LecteurEcran.cs. Plan « RIG v3
 /// 100 % fonctionnel », lot 4, 26/11/2026.
 ///

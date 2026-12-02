@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LRAR_INFOS, PARAM_LRAR_INFOS et DEMANDE_EDITION sont les tables V2 telles quelles (v2.*).
 ///
 /// LA LISTE (LireAsync) : les plis dont la modalite est saisie, le registre des retours -- comme les demandes NPAI pour
-/// LecteurCourriersNpai, sur le meme ecran reuni. FILTRES : une modalite saisie (LRARI_TYPE_DATE ni NULL ni vide) ; un pli papier,
+/// LecteurCourriersNpai. FILTRES : une modalite saisie (LRARI_TYPE_DATE ni NULL ni vide) ; un pli papier,
 /// LRARI_TYPE LRAR ou LR, le filtre des recherches de cet ecran (l. 487, 498, 511). Les plis CIPREMIUM_LRAR (lettre recommandee
 /// electronique) ont leur retour ecrit par le flux de La Poste (Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs:134),
 /// pas a cet ecran. Ordre : les retours sans date d'abord (une date reste a saisir), puis la date de reception la plus recente en

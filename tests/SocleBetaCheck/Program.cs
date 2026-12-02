@@ -226,13 +226,14 @@ try
            && await Valeur<int>(commune.Connexion, "SELECT COUNT(*) FROM soc.CertificatLogiciel;") == 4,
         "SOC-019 CA04 : le certificat renouvele par Amitel est celui que le greffe lit ; les precedents restent (historique)");
 
-    // L'ecran au menu (Configurer), avec ses trois listes, sans origine V2.
+    // L'ecran hors operation (le menu « Configurer » est retire le 02/12/2026) : la recherche l'ouvre, avec ses trois
+    // listes, sans origine V2.
     var menu = Lire(Path.Combine("Pont", "MenuAccueil.cs"));
     var aiguillage = Lire(Path.Combine("web", "src", "plan", "Aiguillage.tsx"));
-    Exiger(MenuAccueil.VerbeDe(EcranCertificat.Code)?.Titre == "Configurer" && CatalogueEcrans.Nom(EcranCertificat.Code) == EcranCertificat.NomEcran
+    Exiger(MenuAccueil.HorsOperations.Any(e => e.Code == EcranCertificat.Code) && CatalogueEcrans.Nom(EcranCertificat.Code) == EcranCertificat.NomEcran
            && aiguillage.Contains("case 'PROC_CERTIFICAT':") && aiguillage.Contains("<EcranCertificat />")
            && Lire(Path.Combine("web", "src", "ecrans", "EcranCertificat.tsx")).Contains("Sans origine RIG v2"),
-        $"SOC-019 T04 : l'ecran « {EcranCertificat.NomEcran} » s'ouvre depuis le menu ({EcranAide.CheminMenu(EcranCertificat.Code)}), catalogue et aiguillage compris");
+        $"SOC-019 T04 : l'ecran « {EcranCertificat.NomEcran} » s'ouvre {EcranAide.Rouvrir(EcranCertificat.Code)}, catalogue et aiguillage compris");
 
     // =================================================================================================================
     // SOC-022 CA06 — signaler un defaut depuis la V3, en un geste, avec l'identifiant de suivi
@@ -401,20 +402,20 @@ try
     GesteAide? Geste(string debut) => vueAide.Gestes.FirstOrDefault(g => g.Titre.StartsWith(debut, StringComparison.Ordinal));
     var apercu = Lire(Path.Combine("web", "src", "plan", "Apercu.tsx"));
     var clavier = Lire(Path.Combine("web", "src", "plan", "clavier.ts"));
-    Exiger(Geste("Trouver un écran : le menu, geste › verbe") is { } g1 && MenuAccueil.Moments.All(m => g1.Comment.Contains(m.Titre))
+    Exiger(Geste("Trouver un écran : le menu des opérations") is { } g1 && MenuAccueil.Moments.All(m => g1.Comment.Contains(m.Titre))
            && Geste("Lancer une recherche")?.Touche == "Entrée, F5 ou F7" && EcranCorrespondances.TouchesDeRecherche.SetEquals(["Entree", "F5", "F7"])
            && Geste("Rechercher partout")?.Touche == "Ctrl K" && page.Contains("e.key.toLowerCase() !== 'k'")
            && Geste("Ouvrir une pièce dans sa propre fenêtre") is { } g4 && g4.Comment.Contains("« Détacher »") && apercu.Contains("aria-label=\"Detacher\"")
            && Geste("Fermer")?.Touche == "Échap" && clavier.Contains("e.key !== 'Escape'") && Geste("Voir les touches")?.Touche == "?"
            && Geste("Signaler un défaut")?.Touche == EcranCorrespondances.ToucheSignalement,
         $"SOC-026 CA06 : l'aide montre les gestes principaux, chacun tenu par le code de la V3 : {string.Join(" ; ", vueAide.Gestes.Select(g => $"{g.Titre} [{g.Touche ?? "souris"}]"))}");
-    Exiger(vueAide.EcranTouches == EcranCorrespondances.Code && MenuAccueil.VerbeDe(EcranCorrespondances.Code) is not null
+    Exiger(vueAide.EcranTouches == EcranCorrespondances.Code && MenuAccueil.Toutes.Any(e => e.Code == EcranCorrespondances.Code)
            && aiguillage.Contains("<EcranAide ouvrir={(code) => plan('ouvrirCode', code)} />"),
         $"SOC-026 CA06 : l'aide ouvre la fiche « {vueAide.NomEcranTouches} » (SOC-027), par le geste « ouvrirCode »");
-    Exiger(vueAide.CheminMenu == "Configurer › Prendre en main la V3 › Premiers pas" && CatalogueEcrans.Nom(EcranAide.Code) == EcranAide.NomEcran
+    Exiger(vueAide.Rouvrir == "par la recherche (Ctrl K), « Premiers pas »" && CatalogueEcrans.Nom(EcranAide.Code) == EcranAide.NomEcran
            && aiguillage.Contains("case 'PROC_PREMIERS_PAS':") && page.Contains("appeler<string | null>('EcranAide.AOuvrirAuDemarrage')")
            && page.Contains("gestePlan('ouvrirCode', code)") && Lire(Path.Combine("web", "src", "ecrans", "EcranAide.tsx")).Contains("Sans origine RIG v2"),
-        $"SOC-026 T04 : l'aide s'ouvre d'elle-meme a la premiere ouverture (Application.tsx) et se rouvre depuis le menu ({vueAide.CheminMenu})");
+        $"SOC-026 T04 : l'aide s'ouvre d'elle-meme a la premiere ouverture (Application.tsx) et se rouvre {vueAide.Rouvrir}");
 
     Reste("SOC-019 CA04 : le vrai certificat (organisme accredite, audit) n'existe pas encore : la V3 dit « certification en cours » ; Amitel l'enregistrera a sa delivrance.");
     Reste("SOC-022 T05 : le signalement essaye par un agent de chaque greffe beta (Le Puy, Chartres, Vienne) se fait chez eux, pendant la formation, pas depuis ce poste.");

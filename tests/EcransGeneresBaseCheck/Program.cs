@@ -24,7 +24,7 @@ using RigV3Desktop.Pont.EcransGeneres;
 //   2. la ROUTE par le vrai serveur en memoire : agent admis dans le greffe, 401 / 404 / 503 sans repli, procedure
 //      sans lecteur = Branchee faux ;
 //   3. le PONT (Pont/EcranGenere.cs) contre ce serveur : vraies lignes, exemples sans serveur ou sans greffe, ecran
-//      reuni « mixte », motif d'une panne ; et, apres les jeux (3b), l'ecran reuni entierement branche en « base » ;
+//      procedure branchee sans ligne, motif d'une panne ; et, apres les jeux (3b), les depots et les radiations d'office en « base » ;
 //   4. TOUT lecteur trouve (ceux des lots suivants compris) contre le DESCRIPTEUR de sa procedure : groupes et etats
 //      au mot pres ; pour une Saisie (seule forme a etapes), rangs de marches et regle des etapes (AFaire aucune
 //      marche, EnCours au moins une, Validee toutes les obligatoires) ; et au moins une ligne sur le banc.
@@ -48,7 +48,7 @@ using RigV3Desktop.Pont.EcransGeneres;
 // LE SOCLE FONCTIONNEL (plan « RIG v3 100 % fonctionnel », lot 2, 26/11/2026) : la recherche, la fiche et les GESTES. Le
 // banc trouve aussi les ECRIVAINS (EcrivainEcran.cs) et les joue par la route POST, au nom de l'agent du banc :
 //   5. le socle : la garde d'ecriture (v2.*, rec.* et commun.* seulement), la route des gestes (401, 404, sans ecrivain =
-//      Demonstration), le pont (geste, fiche, recherche, ecran reuni) ;
+//      Demonstration), le pont (geste, fiche, recherche) ;
 //   6. pour BRANCHER LES GESTES D'UN ECRAN, a cote de ses jeux de lecture, deux fichiers neufs (aucune ligne d'ici) :
 //      - <PROCEDURE>.gestes (obligatoire pour tout ecrivain) : des BLOCS separes par une ligne « --- », joues dans l'ordre,
 //        APRES tous les .sql et .attendu. Dans un bloc (# et lignes vides ignores) :
@@ -401,21 +401,13 @@ var base_ = await EcranGenere.LignesAsync(client, Greffe, "PROC_DCA");
 Exiger(base_.Mode == "base" && base_.Greffe == Greffe && base_.Exemples.Length == 0 && base_.Message is null
        && base_.Lignes.Select(l => l.Nom).SequenceEqual(dca.Lignes.Select(l => l.Nom)) && !base_.Lignes.Any(l => nomsExemple.Contains(l.Nom)),
     $"pont branche : les {base_.Lignes.Length} lignes de la base, aucun nom fictif d'un descripteur, aucun groupe en exemple");
-var reuniDca = CatalogueGenere.Tous.First(d => d.Membres.Any(m => m.Code == "PROC_DCA"));
-var autres = reuniDca.Membres.Where(m => m.Code != "PROC_DCA").ToArray();
-// L'ecran reuni « Dépôts au registre » (DCA, DAS, DASBEN) a TOUS ses membres branches depuis le lot 5 du plan plan-676a4b19 :
-// il est lu en base APRES les jeux (section 3b, plus bas), comme celui des radiations d'office. Le mode « mixte » (un membre
-// branche, les autres en exemple) reste controle ci-dessous par le serveur factice : DCA branche, les autres sans lecteur.
-// fix-ok: mesure le 26/11/2026 (lot 5) -- ici, avant les jeux, le banc rendait ROUGE ce controle : le lecteur de DAS
-// echoue (SQL 207, colonne inconnue) sur des colonnes de v2.DEMANDE que seul son jeu ajoute, et l'ecran n'est plus mixte.
-// Un groupe BRANCHE mais sans aucune ligne (la copie de dev n'en garde que 200 par table) ne disparait pas : la vue le
-// porte dans Vides, l'ecran le montre avec « Aucune ligne ». Serveur factice : DCA vide, les autres procedures sans lecteur.
+// Une procedure BRANCHEE mais sans aucune ligne (la copie de dev n'en garde que 200 par table) ne passe pas en exemple : la
+// vue la porte dans Vides, l'ecran le dit avec « Aucune ligne ». Serveur factice : DCA branche et vide.
 using var videHandler = new RepondeurVide(descripteurDca.Code);
 var clientVide = new ClientServeur(new Uri("http://localhost/"), videHandler);
-var reuniVide = await EcranGenere.LignesAsync(clientVide, Greffe, reuniDca.Code);
-Exiger(reuniVide.Vides.SequenceEqual([descripteurDca.Titre]) && !reuniVide.Exemples.Contains(descripteurDca.Titre)
-       && reuniVide.Lignes.All(l => l.Groupe != descripteurDca.Titre) && reuniVide.Exemples.SequenceEqual(autres.Select(m => m.Titre)),
-    $"pont, ecran reuni, procedure branchee SANS ligne : « {descripteurDca.Titre} » est dans Vides, pas dans Exemples ({string.Join(", ", reuniVide.Vides)})");
+var dcaVide = await EcranGenere.LignesAsync(clientVide, Greffe, descripteurDca.Code);
+Exiger(dcaVide is { Mode: "base", Lignes.Length: 0, Exemples.Length: 0 } && dcaVide.Vides.SequenceEqual([descripteurDca.Titre]),
+    $"pont, procedure branchee SANS ligne : « {descripteurDca.Titre} » est dans Vides, aucun exemple (mode {dcaVide.Mode}, vides : {string.Join(", ", dcaVide.Vides)})");
 Exiger(base_.Vides.Length == 0, "pont : une procedure qui a des lignes n'est jamais dans Vides");
 // Une liste COUPEE au plafond du serveur (la base a plus de lignes) : le pont en nomme les groupes dans Plafonnees, et
 // FormeEtat refuse alors d'imprimer -- RIG v2 imprime le registre entier (OPE_RESULTATS.cs:65-73 ; lot 6 du plan-676a4b19).
@@ -507,28 +499,25 @@ Exiger(groupesTabref.All(codesParTable.ContainsKey) && codesParTable.Values.All(
     $"PROC_GTABREF, plafond 1 : le premier code de chaque table et le total de chacune ({string.Join(", ", tablesPlafond1.Lignes.Select(l => l.Groupe))} ; " +
     $"totaux {string.Join(", ", tablesPlafond1.TotalParGroupe?.Select(t => $"{t.Key} {t.Value}") ?? [])})");
 
-// L'ecran reuni des radiations d'office (« Relances et injonctions ») a TOUS ses membres branches depuis le lot 1 du plan
-// plan-f7ba4de2 : lu APRES les jeux, parce que les lecteurs des relances et injonctions lisent des colonnes que seuls
-// leurs jeux ajoutent aux tables du banc. Le mode « mixte » reste controle plus haut par l'ecran reuni de PROC_DCA.
-// fix-ok: mesure le 25/11/2026 (lot 1, plan-f7ba4de2) -- a l'ancien emplacement (section 3, avant les jeux) le banc rendait
-// ROUGE, 1 echec, ce controle : l'ecran n'est plus « mixte » (ses 6 membres ont un lecteur) et ces lecteurs echouent
-// sur les colonnes que leurs jeux n'ont pas encore ajoutees. Deplacement accorde par le chef (msg-04572c8e).
-var reuniRof = CatalogueGenere.Tous.First(d => d.Membres.Any(m => m.Code == "PROC_ROFSURVEILLANCES"));
-var baseRof = await EcranGenere.LignesAsync(client, Greffe, reuniRof.Code);
-Exiger(baseRof.Mode == "base" && baseRof.Exemples.Length == 0
-       && baseRof.Lignes.Count(l => l.Groupe == CatalogueGenere.Descripteur("PROC_ROFSURVEILLANCES")!.Titre) == 10,
-    $"pont, ecran reuni « {reuniRof.Titre} » (tous ses membres branches) : mode base, aucun exemple, les 10 radiations " +
-    $"d'office de la base dans leur groupe (mode {baseRof.Mode}, exemples : {string.Join(", ", baseRof.Exemples)})");
-// « Dépôts au registre » : DCA, DAS et DASBEN branches (lot 5 du plan plan-676a4b19) -- mode base, aucun exemple, chaque
-// groupe porte exactement autant de lignes que le lecteur de son membre en rend.
-var lignesDepots = new Dictionary<string, int>(StringComparer.Ordinal);
-foreach (var m in reuniDca.Membres) lignesDepots[m.Titre] = (await Lire(m.Code)).Lignes.Count;
-var baseDepots = await EcranGenere.LignesAsync(client, Greffe, reuniDca.Code);
-Exiger(baseDepots.Mode == "base" && baseDepots.Exemples.Length == 0 && baseDepots.Message is null
-       && reuniDca.Membres.All(m => baseDepots.Lignes.Count(l => l.Groupe == m.Titre) == lignesDepots[m.Titre]),
-    $"pont, ecran reuni « {reuniDca.Titre} » (tous ses membres branches) : mode base, aucun exemple, chaque groupe a les lignes " +
-    $"de son lecteur ({string.Join(", ", lignesDepots.Select(p => $"{p.Key} {p.Value}"))} ; mode {baseDepots.Mode}, exemples : " +
-    $"{string.Join(", ", baseDepots.Exemples)})");
+// Les radiations d'office et les depots au registre (DCA, DAS, DASBEN), lus APRES les jeux : leurs lecteurs lisent des
+// colonnes que seuls leurs jeux ajoutent aux tables du banc.
+// fix-ok: mesure le 25/11/2026 (lot 1, plan-f7ba4de2) et le 26/11/2026 (lot 5, plan-676a4b19) -- avant les jeux, ces lecteurs
+// echouaient (SQL 207, colonne inconnue). Ils etaient lus par leurs ecrans reunis, retires le 02/12/2026.
+var baseRof = await EcranGenere.LignesAsync(client, Greffe, "PROC_ROFSURVEILLANCES");
+Exiger(baseRof.Mode == "base" && baseRof.Exemples.Length == 0 && baseRof.Lignes.Length == 10,
+    $"pont, radiations d'office : mode base, aucun exemple, les 10 radiations d'office de la base (mode {baseRof.Mode}, " +
+    $"{baseRof.Lignes.Length} lignes, exemples : {string.Join(", ", baseRof.Exemples)})");
+var depots = new Dictionary<string, string>(StringComparer.Ordinal);
+foreach (var code in new[] { "PROC_DCA", "PROC_DAS", "PROC_DASBEN" })
+{
+    var lues = (await Lire(code)).Lignes.Count;
+    var vue = await EcranGenere.LignesAsync(client, Greffe, code);
+    depots[code] = vue.Mode == "base" && vue.Exemples.Length == 0 && vue.Message is null && vue.Lignes.Length == lues
+        ? "" : $"{code} : mode {vue.Mode}, {vue.Lignes.Length} lignes pour {lues} lues, exemples {string.Join(", ", vue.Exemples)}";
+}
+Exiger(depots.Values.All(d => d.Length == 0),
+    "pont, depots au registre (DCA, DAS, DASBEN) : mode base, aucun exemple, chacun a les lignes de son lecteur"
+    + string.Concat(depots.Values.Where(d => d.Length > 0).Select(d => " -- " + d)));
 
 // ============================================================ 3c. LE SOCLE FONCTIONNEL : RECHERCHES, GESTES (en-tete, 5 et 6)
 
@@ -772,10 +761,10 @@ Exiger(reponseMixte.StatusCode == HttpStatusCode.OK && mixte is { Fait: true }
         $"PROC_GESTBOD, jumeau : CERTIF_BOD_DEST = « MDJ » -- une seule edition, au mandataire ({refusBodacc} -> {apresBodacc} ; « {mdj?.Message} »)");
 }
 
-// Le PONT (Pont/EcranGenere.cs) : un geste sans serveur est une demonstration ; sur une ligne de l'ecran reuni
-// « Corriger une affaire judiciaire », la fiche, la recherche et un refus de RIG v2 passent par lui.
-var corriger = CatalogueGenere.Tous.First(d => d.Membres.Any(m => m.Code == "PROC_MJUD"));
-var titreMjud = CatalogueGenere.Descripteur("PROC_MJUD")!.Titre;
+// Le PONT (Pont/EcranGenere.cs) : un geste sans serveur est une demonstration ; sur une ligne d'« Instance judiciaire »
+// (PROC_MJUD), la fiche, la recherche et un refus de RIG v2 passent par lui.
+var corriger = CatalogueGenere.Descripteur("PROC_MJUD")!;
+var titreMjud = corriger.Titre;
 var gesteDemo = await EcranGenere.GesteAsync(null, null, corriger.Code, titreMjud,
     new GesteEcran(TypeGeste.Enregistrer, ["1200001"], new Dictionary<string, string> { ["Instance › Saisine tribunal"] = "2026-01-14" }));
 var gesteExemple = await EcranGenere.GesteAsync(client, Greffe, corriger.Code, titreMjud,
@@ -788,12 +777,10 @@ Exiger(gesteDemo is { Fait: false, SansEcrivain: true } && gesteDemo.Message.Sta
     $"pont, gestes : sans serveur « {gesteDemo.Message} » ; ligne d'exemple « {gesteExemple.Message} » ; instance verrouillee : « {gesteVerrou.Message} »");
 var ficheParPont = await EcranGenere.FicheAsync(client, Greffe, corriger.Code, titreMjud, "1200001");
 var ficheVerrouParPont = await EcranGenere.FicheAsync(client, Greffe, corriger.Code, titreMjud, "1200002");
-// fix-ok: mesure le 26/11/2026 (lot 3) -- ce controle visait PROC_MPC de « Corriger une affaire judiciaire », dont les cinq
-// procedures ont depuis leur lecteur de fiche : il prend le premier membre d'un ecran reuni qui n'en a pas, quel que soit le
-// lot qui branche les autres.
-var (reuniSansFiche, sansFiche) = CatalogueGenere.Tous.SelectMany(d => d.Membres.Select(m => (Reuni: d, Membre: m)))
-    .First(x => lecteurs.ParProcedure.GetValueOrDefault(x.Membre.Code) is not IFicheEcran);
-var ficheExemple = await EcranGenere.FicheAsync(client, Greffe, reuniSansFiche.Code, sansFiche.Titre, "1");
+// fix-ok: mesure le 26/11/2026 (lot 3) -- ce controle visait PROC_MPC, qui a depuis son lecteur de fiche : il prend la
+// premiere procedure qui n'en a pas, quel que soit le lot qui branche les autres.
+var sansFiche = CatalogueGenere.Tous.First(d => lecteurs.ParProcedure.GetValueOrDefault(d.Code) is not IFicheEcran);
+var ficheExemple = await EcranGenere.FicheAsync(client, Greffe, sansFiche.Code, sansFiche.Titre, "1");
 Exiger(ficheParPont is { Mode: "base", Fiche: { LectureSeule: false } } && ficheParPont.Fiche.Nom == "ALPHA BANC c/ BETA BANC"
        && ficheVerrouParPont.Fiche is { LectureSeule: true, Motif: { } motif } && motif.StartsWith("Instance bloquée", StringComparison.Ordinal)
        && ficheExemple.Mode == "exemple",
@@ -831,22 +818,19 @@ Exiger(pivoterParPont.Fiche?.Document is { Type: "application/pdf", Pages: [var 
     $"pont, page de « Pivoter des pages » : PDF à pivoter {Decrire(pivoterParPont.Fiche?.Document)} ; PDF au fichier vide {Decrire(pivoterVide.Fiche?.Document)}");
 static string Decrire(DocumentFiche? d) => d is null ? "aucun document"
     : $"« {d.Type} », {d.Pages.Length} page(s) de {string.Join("/", d.Pages.Select(p => p.Length))} octets{(d.Motif is { } m ? $", motif « {m} »" : "")}";
-// fix-ok: mesure le 26/11/2026 (lot 3) -- ce controle attendait « Instance judiciaire » SEULE dans Cherchees ; les quatre autres
-// procedures de l'ecran reuni cherchent depuis dans la base. Il attend maintenant chaque membre qui a un lecteur qui cherche.
 var chercheeParPont = await EcranGenere.LignesAsync(client, Greffe, corriger.Code, new RechercheEcran("12003", new Dictionary<string, string>()));
-var chercheurs = corriger.Membres.Where(m => lecteurs.ParProcedure.GetValueOrDefault(m.Code) is IRechercheEcran).Select(m => m.Titre).ToArray();
-Exiger(chercheeParPont.Recherche && chercheeParPont.Cherchees.Order().SequenceEqual(chercheurs.Order()) && chercheurs.Contains(titreMjud)
-       && chercheeParPont.Lignes.Where(l => l.Groupe == titreMjud).Select(l => l.Nom).SequenceEqual(["EPSILON BANC"])
-       && chercheeParPont.Lignes.Where(l => l.Groupe == titreMjud).All(l => l.Id is not null),
-    $"pont, ecran reuni « {corriger.Titre} » : la recherche part dans la base pour chaque procedure qui cherche ({string.Join(", ", chercheurs)} ; " +
-    $"Cherchees : {string.Join(", ", chercheeParPont.Cherchees)}), les lignes de « {titreMjud} » portent leur Id");
+Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
+       && chercheeParPont.Recherche && chercheeParPont.Cherchees.SequenceEqual(corriger.Groupes)
+       && chercheeParPont.Lignes.Select(l => l.Nom).SequenceEqual(["EPSILON BANC"]) && chercheeParPont.Lignes.All(l => l.Id is not null),
+    $"pont, « {titreMjud} » : la recherche part dans la base, tous ses groupes cherches ({string.Join(", ", chercheeParPont.Cherchees)}), " +
+    $"les lignes trouvees portent leur Id ({string.Join(", ", chercheeParPont.Lignes.Select(l => l.Nom))})");
 
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
 
 foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
 {
     var d = CatalogueGenere.Descripteur(code);
-    Exiger(d is { Membres.Length: 0 }, $"{code} : son lecteur ({lecteur.GetType().Name}) lit une procedure qui a son descripteur (pas un ecran reuni)");
+    Exiger(d is not null, $"{code} : son lecteur ({lecteur.GetType().Name}) lit une procedure qui a son descripteur");
     if (d is null) continue;
     LignesLues lues;
     try { lues = await Lire(code); }
@@ -940,7 +924,7 @@ var GestesDeLaForme = new Dictionary<FormeEcran, TypeGeste[]>
 foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
 {
     var d = CatalogueGenere.Descripteur(code);
-    Exiger(d is { Membres.Length: 0 } && ecrivain.Gestes.Count > 0 && ecrivain.Gestes.All(GestesDeLaForme[d.Forme].Contains),
+    Exiger(d is not null && ecrivain.Gestes.Count > 0 && ecrivain.Gestes.All(GestesDeLaForme[d.Forme].Contains),
         $"{code} : son ecrivain ({ecrivain.GetType().Name}) ecrit une procedure qui a son descripteur, des gestes de sa forme " +
         $"{d?.Forme} ({string.Join(", ", ecrivain.Gestes)})");
     Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")),

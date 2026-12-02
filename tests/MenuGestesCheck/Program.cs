@@ -1,11 +1,13 @@
 ﻿using System.Text.RegularExpressions;
 
-// Garde-fou du MENU PAR GESTES.
+// Garde-fou du MENU DES OPERATIONS.
 //
 // Le menu de gauche ne range plus les ecrans par MODULE de RIG v2 (RCS,
-// Judiciaire, Documents...) mais par GESTE : ce qu'on vient faire. Chaque
-// geste se coupe en VERBES, et chaque verbe porte les ecrans qui le servent.
-// 154 procedures de RIG v2 y sont rangees.
+// Judiciaire, Documents...) ni par GESTE (« Ouvrir », « Modifier », retire le
+// 02/12/2026) mais par OPERATION du terrain (« DCA », « Audiences ») : une liste
+// chacune, les ecrans qui la servent. Les ecrans portes qu'aucune operation ne
+// range sont listes a part (MenuAccueil.HorsOperations) : hors du menu, la
+// recherche les trouve. Les deux listes couvrent les procedures de RIG v2.
 //
 // Deux choses se perdent toutes seules quand on ajoute une entree a la main,
 // et ce banc les retient :
@@ -16,14 +18,14 @@
 //     et des procedures explicitement obsoletes (PROC_VGED, remplacee par
 //     PROC_VDOSSIER ; PROC_MJUDS). Aucune n'a sa place devant un greffier.
 //
-//  2. LA TAILLE DES VERBES. Un verbe est fait pour se lire d'un coup d'oeil.
-//     En dessous de trois ecrans il ne merite pas son titre (autant remonter
-//     les lignes d'un cran) ; au-dela de huit, l'oeil balaye au lieu de lire
-//     et on retombe sur la liste a rallonge d'avant.
+//  2. LA TAILLE DES OPERATIONS. Une operation se lit d'un coup d'oeil, ses
+//     ecrans sont les onglets de sa vue : en dessous de trois elle ne merite pas
+//     son menu ; au-dela de huit, l'oeil balaye au lieu de lire et on retombe
+//     sur la liste a rallonge d'avant.
 //
-// Trois controles de coherence viennent avec : la teinte de chaque geste
-// existe bien dans le CSS, un code n'apparait pas deux fois dans le meme
-// verbe, et chaque code est atteste par les sources de RIG v2 quand celles-ci
+// Trois controles de coherence viennent avec : la teinte de chaque operation
+// existe bien dans le CSS, un code n'apparait pas deux fois dans la meme
+// operation, et chaque code est atteste par les sources de RIG v2 quand celles-ci
 // sont accessibles depuis ce poste (sinon ce controle-la est simplement
 // annonce comme non joue -- il ne doit pas rendre le banc rouge sur une
 // machine qui n'a pas le depot v2).
@@ -58,7 +60,7 @@ var texte = File.ReadAllText(catalogue);
 // plan de travail (Home.razor, motif d'un ecran a venir) lisent le meme tableau.
 Exiger(File.ReadAllText(home).Contains("Moments = Pont.MenuAccueil.Moments;"),
     "le plan de travail relit le catalogue du menu, sans en tenir une copie");
-Exiger(System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(session), @"MenuAccueil\.Moments").Count >= 3,
+Exiger(System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(session), @"MenuAccueil\.Moments").Count >= 1,
     "la session de l'accueil construit le menu depuis ce catalogue");
 Exiger(!File.ReadAllText(home).Contains("private readonly Moment[] Moments ="),
     "le plan de travail ne declare pas son propre tableau des gestes");
@@ -74,19 +76,14 @@ if (fin <= debut) { Bilan(); return 1; }
 
 var bloc = texte[debut..fin];
 
-// Le tableau est ecrit a indentation fixe : un geste a 8 espaces, un verbe
-// 12, une entree 16. On lit ligne a ligne plutot que par expression unique :
-// le message d'echec peut alors nommer le verbe fautif.
+// Le tableau est ecrit a indentation fixe : une operation a 8 espaces, sa liste
+// 12, un ecran 16. On lit ligne a ligne plutot que par expression unique :
+// le message d'echec peut alors nommer l'operation fautive.
 var gestes = new List<(string Titre, string Teinte, List<(string Verbe, List<(string Libelle, string Code)> Entrees)> Verbes)>();
 
 var reGeste = new Regex(@"^        new\(""([^""]+)"", ""([a-z]+)"", ""[^""]*"",\s*$");
 var reVerbe = new Regex(@"^            new\(""([^""]*)"",\s*$");
-// Une entree d'une seule procedure se ferme sur sa ligne ; un ECRAN REUNI (24/11/2026) finit sa
-// ligne par une virgule et liste ses procedures en dessous, a 20 espaces.
-var reEntree = new Regex(@"^                new\(""([^""]+)"",\s*""[^""]*"",\s*""((?:PROC|SYNTHESE)_[A-Z0-9_]+)""(?:\),?|,)\s*$");
-var reMembre = new Regex(@"^                    new\(""([^""]+)"",\s*""[^""]*"",\s*""(PROC_[A-Z0-9_]+)""\),?\s*$");
-var membresDe = new Dictionary<string, List<(string Libelle, string Code)>>();
-string? derniereEntree = null;
+var reEntree = new Regex(@"^                new\(""([^""]+)"",\s*""[^""]*"",\s*""(PROC_[A-Z0-9_]+)""\),?\s*$");
 
 foreach (var ligne in bloc.Split('\n'))
 {
@@ -108,32 +105,31 @@ foreach (var ligne in bloc.Split('\n'))
 
     var e = reEntree.Match(l);
     if (e.Success && gestes.Count > 0 && gestes[^1].Verbes.Count > 0)
-    {
         gestes[^1].Verbes[^1].Entrees.Add((e.Groups[1].Value, e.Groups[2].Value));
-        derniereEntree = e.Groups[2].Value;
-        continue;
-    }
-
-    var mb = reMembre.Match(l);
-    if (mb.Success && derniereEntree is not null)
-    {
-        if (!membresDe.TryGetValue(derniereEntree, out var liste)) membresDe[derniereEntree] = liste = new();
-        liste.Add((mb.Groups[1].Value, mb.Groups[2].Value));
-    }
 }
 
-Exiger(gestes.Count >= 7, $"le menu porte au moins 7 gestes (lu : {gestes.Count})");
+Exiger(gestes.Count >= 10, $"le menu porte les operations du terrain (lu : {gestes.Count})");
+
+// ---- Les ecrans hors operation : une entree par ligne, a 8 espaces ------
+var debutHors = texte.IndexOf("public static readonly EntreeMenu[] HorsOperations =", StringComparison.Ordinal);
+Exiger(debutHors >= 0, "la liste des ecrans hors operation est trouvee dans Pont/MenuAccueil.cs");
+var finHors = debutHors < 0 ? -1 : texte.IndexOf("\n    ];", debutHors, StringComparison.Ordinal);
+var reHors = new Regex(@"^        new\(""([^""]+)"",\s*""[^""]*"",\s*""(PROC_[A-Z0-9_]+)""\),?\s*$");
+var horsOperations = finHors < 0 ? new List<(string Libelle, string Code)>()
+    : texte[debutHors..finHors].Split('\n')
+        .Select(x => reHors.Match(x.TrimEnd('\r'))).Where(m => m.Success)
+        .Select(m => (Libelle: m.Groups[1].Value, Code: m.Groups[2].Value)).ToList();
 
 var toutesEntrees = gestes.SelectMany(g => g.Verbes).SelectMany(v => v.Entrees).ToList();
-// Le catalogue v2 est couvert par les entrees ET par les procedures que les ecrans reunis rangent.
-var toutesProcedures = toutesEntrees.Concat(membresDe.Values.SelectMany(x => x)).ToList();
+// Le catalogue v2 est couvert par les operations ET par les ecrans hors operation.
+var toutesProcedures = toutesEntrees.Concat(horsOperations).ToList();
 Exiger(toutesProcedures.Select(x => x.Code).Distinct().Count() >= 150,
-    $"le menu couvre largement le catalogue v2 (lu : {toutesEntrees.Count} entrees, {membresDe.Count} ecrans reunis, "
-    + $"{toutesProcedures.Select(x => x.Code).Distinct().Count()} procedures distinctes)");
-var reunionsSansMembre = toutesEntrees.Where(x => x.Code.StartsWith("SYNTHESE_", StringComparison.Ordinal) && !membresDe.ContainsKey(x.Code)).ToList();
-Exiger(reunionsSansMembre.Count == 0,
-    "un code SYNTHESE_ n'existe pas sans les procedures qu'il reunit"
-    + (reunionsSansMembre.Count == 0 ? "" : $" ({string.Join(", ", reunionsSansMembre.Select(x => x.Code))})"));
+    $"le menu et la liste hors operation couvrent largement le catalogue v2 (lu : {toutesEntrees.Count} ecrans d'operation, "
+    + $"{horsOperations.Count} hors operation, {toutesProcedures.Select(x => x.Code).Distinct().Count()} procedures distinctes)");
+var horsEtDedans = horsOperations.Where(h => toutesEntrees.Any(e => e.Code == h.Code)).Select(h => h.Code).ToList();
+Exiger(horsEtDedans.Count == 0,
+    "un ecran range dans une operation n'est pas aussi liste hors operation"
+    + (horsEtDedans.Count == 0 ? "" : $" ({string.Join(", ", horsEtDedans)})"));
 
 // ---- 1. Aucun code technique ni obsolete --------------------------------
 // Chaque motif dit POURQUOI le code n'a rien a faire dans le menu : le
@@ -164,10 +160,10 @@ foreach (var (libelle, code) in toutesProcedures.DistinctBy(x => x.Code))
 
 Exiger(true, "aucun code technique ni obsolete dans le menu");
 
-// ---- 2. Chaque verbe garde entre 3 et 8 ecrans --------------------------
+// ---- 2. Chaque operation garde entre 3 et 8 ecrans -----------------------
 foreach (var geste in gestes)
 {
-    Exiger(geste.Verbes.Count > 0, $"le geste « {geste.Titre} » porte au moins un verbe");
+    Exiger(geste.Verbes.Count > 0, $"l'operation « {geste.Titre} » porte une liste d'ecrans");
 
     foreach (var (verbe, entrees) in geste.Verbes)
     {
@@ -186,9 +182,9 @@ foreach (var geste in gestes)
 var feuille = File.ReadAllText(css);
 foreach (var teinte in gestes.Select(g => g.Teinte).Distinct())
     Exiger(feuille.Contains($".rig-menu__groupe--{teinte}", StringComparison.Ordinal),
-        $"la couleur du geste « {teinte} » est definie dans rig-accueil.css");
+        $"la couleur de l'operation « {teinte} » est definie dans rig-accueil.css");
 
-foreach (var (libelle, code) in toutesEntrees)
+foreach (var (libelle, code) in toutesProcedures)
     Exiger(!libelle.Contains("PROC_", StringComparison.Ordinal),
         $"le libelle de {code} ne montre pas le code interne");
 
@@ -249,14 +245,8 @@ if (Directory.Exists(fiches))
         .ToHashSet();
     bool Atteste(string code) => connus.Contains(code) || sansFiche.Contains(code);
 
-    // Un ecran REUNI (code SYNTHESE_) est atteste par ses procedures : il n'invente rien, il les range ensemble.
-    foreach (var (libelle, code) in toutesEntrees.DistinctBy(x => x.Code))
-        Exiger(code.StartsWith("SYNTHESE_", StringComparison.Ordinal)
-                   ? membresDe.TryGetValue(code, out var m) && m.All(x => Atteste(x.Code))
-                   : Atteste(code),
-            $"« {libelle} » ({code}) existe bien dans RIG v2");
-    foreach (var (libelle, code) in membresDe.Values.SelectMany(x => x).DistinctBy(x => x.Code))
-        Exiger(Atteste(code), $"« {libelle} » ({code}), reunie dans un ecran, existe bien dans RIG v2");
+    foreach (var (libelle, code) in toutesProcedures.DistinctBy(x => x.Code))
+        Exiger(Atteste(code), $"« {libelle} » ({code}) existe bien dans RIG v2");
 }
 else
 {
@@ -271,7 +261,7 @@ int Bilan()
     Console.WriteLine();
     if (echecs.Count == 0)
     {
-        Console.WriteLine("VERT : le menu par gestes tient ses regles.");
+        Console.WriteLine("VERT : le menu des operations tient ses regles.");
         return 0;
     }
     Console.WriteLine($"ROUGE : {echecs.Count} regle(s) du menu ne sont pas tenues.");

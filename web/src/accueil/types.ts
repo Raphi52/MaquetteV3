@@ -29,14 +29,9 @@ export interface ProfilVue {
 }
 
 export interface FavoriVue { code: string, libelle: string, detail: string, actif: boolean }
-export interface EntreeVue { code: string, libelle: string, detail: string, actif: boolean, favori: boolean }
-export interface SousVue { titre: string, ouvert: boolean, compte: number, entrees: EntreeVue[] }
-/** `operation` : le code de l'ecran d'une operation du terrain (« DCA »), rangee sous « Mes operations » en tete du
- *  menu ; un clic l'ouvre, le groupe ne se deplie pas. Null pour un geste du catalogue. `actif` : cet ecran est montre. */
-export interface MomentVue {
-  titre: string, teinte: string, signe: string, compte: number, ouvert: boolean, sous: SousVue[],
-  operation: string | null, actif: boolean
-}
+/** Une operation du terrain (« DCA ») au menu, sous « Mes operations ». `operation` : le code de son ecran ; un clic
+ *  l'ouvre, le groupe ne se deplie pas. `compte` : ses ecrans que le login voit. `actif` : cet ecran est montre. */
+export interface MomentVue { titre: string, teinte: string, signe: string, compte: number, operation: string, actif: boolean }
 export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[] }
 
 export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, arrivees: number, traites: string | null }

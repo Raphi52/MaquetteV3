@@ -100,22 +100,18 @@ internal static class Programme
         Exiger(sortie.Montre?.Code == "B",
             "fermer la fenetre ramene la vue dans son onglet");
 
-        // ---------- 3 bis. La pastille du verbe (19/11/2026, « Onglet fondu » n°3).
-        // L'onglet porte la pastille du verbe du menu qui range sa vue. Ce que la
-        // compilation ne verrait pas : une teinte de verbe sans regle CSS donnerait
-        // une pastille grise, sans erreur nulle part.
-        var arrivee = RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_ARRIVEE");
-        Exiger(arrivee is { Titre: "Ouvrir", Teinte: "rcs", Signe: "+" },
-            "le courrier du jour porte la pastille « + » d'Ouvrir");
-        // Depuis le 02/12/2026, un ecran range par une OPERATION du terrain porte l'operation : on lit
-        // « Audiences » sur l'onglet, comme dans le menu, et non plus le geste « Surveiller ».
-        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_AUDIENCE") is { Titre: "Audiences", Signe: "R", Operation: true },
+        // ---------- 3 bis. La pastille de l'operation (19/11/2026, « Onglet fondu » n°3).
+        // L'onglet porte la pastille de l'operation du menu qui range sa vue (le geste, avant
+        // le 02/12/2026 : le menu n'a plus que les operations). Ce que la compilation ne verrait
+        // pas : une teinte sans regle CSS donnerait une pastille grise, sans erreur nulle part.
+        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_AUDIENCE") is { Titre: "Audiences", Teinte: "jud", Signe: "R" },
             "les audiences portent la pastille « R » de l'operation Audiences");
-        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_LISTE_DELIBERES") is { Titre: "Audiences" }
-               && RigV3Desktop.Pont.MenuAccueil.VerbeDe("SYNTHESE_APRES_AUDIENCE") is { Titre: "Surveiller", Signe: "!" },
-            "les deliberes portent l'operation Audiences, l'ecran reuni « Apres l'audience » garde le geste Surveiller");
-        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_TACHES_LOT") is null,
-            "une vue hors du menu (taches en lot, ouverte par une alerte) n'a pas de pastille");
+        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("OPERATION_AUDIENCES") is { Titre: "Audiences" }
+               && RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_LISTE_DELIBERES") is { Titre: "Audiences" },
+            "l'ecran de l'operation et ses onglets (les deliberes) portent l'operation Audiences");
+        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_ARRIVEE") is null
+               && RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_TACHES_LOT") is null,
+            "une vue hors operation (le courrier du jour, les taches en lot ouvertes par une alerte) n'a pas de pastille");
         var css = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
             "../../../../../wwwroot/rig-accueil.css")));
         foreach (var verbe in RigV3Desktop.Pont.MenuAccueil.Moments)

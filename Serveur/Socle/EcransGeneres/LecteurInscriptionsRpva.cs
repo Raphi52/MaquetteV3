@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// pas d'etat « Rejetee »). Ecart assume : a date de traitement egale (toutes vides pour une demande en attente), le numero
 /// de la demande departage, pour un ordre stable.
 /// MEME TABLE que « EDI RPJC inscriptions » (LecteurInscriptionsRpjc, PROC_EDI_RPJC_INS) : la V2 avait deux ecrans sur
-/// DEMAT_RPJC_INS ; une demande en attente est donc dans les deux membres de l'ecran reuni « Echanges avec les avocats ».
+/// DEMAT_RPJC_INS ; une demande en attente est donc dans les deux ecrans.
 ///
 /// GROUPES : « Structures » = la demande porte le Cnbf d'une structure (RPJCI_NUMERO_CNBF_STRUCTURE), sinon « Personnes
 /// physiques ». La V2 montre ce Cnbf dans sa liste (RigDataGridViewDemandes.cs:30) et ne remplit la grille des structures

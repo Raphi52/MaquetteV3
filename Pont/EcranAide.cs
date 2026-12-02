@@ -10,8 +10,9 @@ public sealed record GesteAide(string Titre, string? Touche, string Comment);
 /// <param name="PremiereFois">C'est la premiere ouverture de la V3 par cet agent : l'aide s'est ouverte d'elle-meme.</param>
 /// <param name="Gestes">Les gestes principaux (SOC-026 CA06).</param>
 /// <param name="EcranTouches">Le code de la fiche « Ancienne touche, nouvelle touche » (SOC-027), que l'aide ouvre.</param>
-/// <param name="CheminMenu">Ou se rouvre l'aide dans le menu (« Configurer › Prendre en main › Premiers pas »).</param>
-public sealed record VueEcranAide(bool PremiereFois, GesteAide[] Gestes, string EcranTouches, string NomEcranTouches, string CheminMenu);
+/// <param name="Rouvrir">Comment se rouvre l'aide : par l'operation du menu qui la range (« depuis le menu, … »), sinon
+/// par la recherche (« par la recherche (Ctrl K), « Premiers pas » »).</param>
+public sealed record VueEcranAide(bool PremiereFois, GesteAide[] Gestes, string EcranTouches, string NomEcranTouches, string Rouvrir);
 
 /// <summary>
 /// Pont de l'ecran « Premiers pas » (web/src/ecrans/EcranAide.tsx), SOC-026 CA06 et T04 : ecran NEUF, « a maquetter » dans le
@@ -49,11 +50,10 @@ public static class EcranAide
         var recherche = touches.Count > 1 ? $"{string.Join(", ", touches[..^1])} ou {touches[^1]}" : string.Join("", touches);
         var gestes = new[]
         {
-            new GesteAide("Trouver un écran : le menu, geste › verbe", null,
-                $"À gauche, vos opérations ({string.Join(", ", MenuAccueil.Moments.Where(m => m.Operation).Select(m => m.Titre))}) : " +
+            new GesteAide("Trouver un écran : le menu des opérations", null,
+                $"À gauche, vos opérations ({string.Join(", ", MenuAccueil.Moments.Select(m => m.Titre))}) : " +
                 "un clic ouvre l'onglet de l'opération, avec tous ses écrans en sous-onglets ; " +
-                $"puis tout le catalogue par gestes du greffe ({string.Join(", ", MenuAccueil.Moments.Where(m => !m.Operation).Select(m => m.Titre))}), chacun coupé en verbes ; " +
-                "un écran s'ouvre dans un onglet de la barre du haut, et la maison ramène à l'accueil."),
+                "un autre écran se trouve par la recherche (Ctrl K), et la maison ramène à l'accueil."),
             new GesteAide("Rechercher partout", "Ctrl K",
                 "De n'importe quel écran : affaires, écrans et pièces ; les flèches choisissent la ligne, Entrée l'ouvre."),
             new GesteAide("Lancer une recherche", recherche,
@@ -66,21 +66,21 @@ public static class EcranAide
             new GesteAide("Signaler un défaut", EcranSignalement.Raccourci,
                 "Ou le bouton « Signaler un défaut » en haut de l'accueil : l'écran, le greffe, la version et l'heure partent avec votre phrase ; gardez l'identifiant de suivi."),
         };
-        return new VueEcranAide(premiereFois, gestes, EcranCorrespondances.Code, EcranCorrespondances.NomEcran, CheminMenu(Code));
+        return new VueEcranAide(premiereFois, gestes, EcranCorrespondances.Code, EcranCorrespondances.NomEcran, Rouvrir(Code));
     }
 
-    /// <summary>« Configurer › Prendre en main › Premiers pas » : ou le menu range un ecran ; son seul nom s'il n'y est pas.
-    /// Une procedure reunie se trouve sous l'ecran qui la reunit : « Modifier › L'affaire › Corriger un dossier RCS › Mentions en marge ».</summary>
+    /// <summary>Comment rouvrir un ecran : depuis le menu s'il est dans une operation (« depuis le menu, DCA › Comptes
+    /// annuels »), sinon par la recherche, sous son nom. Le menu n'a plus que les operations (02/12/2026).</summary>
+    public static string Rouvrir(string code)
+        => MenuAccueil.VerbeDe(code) is null ? $"par la recherche (Ctrl K), « {CatalogueEcrans.Nom(code)} »" : $"depuis le menu, {CheminMenu(code)}";
+
+    /// <summary>« DCA › Comptes annuels » : l'operation du menu qui range un ecran ; son seul nom s'il n'est dans aucune.</summary>
     public static string CheminMenu(string code)
     {
         foreach (var m in MenuAccueil.Moments)
             foreach (var s in m.Sous)
-            {
                 if (s.Entrees.FirstOrDefault(e => e.Code == code) is { } e)
                     return string.Join(" › ", new[] { m.Titre, s.Titre, e.Libelle }.Where(t => t.Length > 0));
-                if (s.Entrees.FirstOrDefault(e => e.Membres.Any(x => x.Code == code)) is { } reunion)
-                    return string.Join(" › ", new[] { m.Titre, s.Titre, reunion.Libelle, CatalogueEcrans.Nom(code) }.Where(t => t.Length > 0));
-            }
         return CatalogueEcrans.Nom(code);
     }
 }

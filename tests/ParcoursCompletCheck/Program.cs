@@ -18,7 +18,7 @@ using RigV3Desktop.Pont.EcransGeneres;
 
 // Banc du PARCOURS COMPLET du RIG v3 (28/11/2026, conv-2206) : LE thermometre de « RIG v3 complet, mesure, pas declare ».
 //
-// Il ouvre CHAQUE entree du menu de l'accueil (Pont/MenuAccueil.cs), les procedures d'un ecran reuni une par une, par le
+// Il ouvre CHAQUE ecran des operations du menu (Pont/MenuAccueil.cs) et chaque ecran hors operation, un par un, par le
 // PONT de l'application (le code que la fenetre appelle) contre le vrai serveur en memoire, et note pour chacune :
 //   - FORME    : la forme du descripteur (Pont/EcransGeneres/, FormeEcran) d'un ecran genere ; « fait main » et son
 //                composant (web/src/plan/Aiguillage.tsx) ; « a venir » (EcranNonMaquette) sinon ;
@@ -234,23 +234,20 @@ try
 
     // ============================================================ 4. LE PARCOURS
 
-    var vuesReunies = new Dictionary<string, VueLignesEcran>(StringComparer.Ordinal);
     var nullabilite = new NullabilityInfoContext();   // les parametres « string? » d'une lecture d'ecran fait main (LecturesDuPont)
     var parCode = new Dictionary<string, LigneParcours>(StringComparer.Ordinal);
-    // Le CATALOGUE d'abord, puis les operations du terrain (02/12/2026) : celles-ci rangent les memes ecrans en tete du menu,
-    // et le parcours garde l'ordre ou les jeux de la base sont ecrits (PROC_BEN.recherches se relit AVANT les gestes de
-    // PROC_BE, qui renomment un beneficiaire ; l'operation « DBE » les met dans l'autre ordre). Une operation n'y ajoute
-    // donc que des chemins (« Aussi ») : ParcoursCompletCheck mesure chaque ecran une fois, a sa place du catalogue.
-    foreach (var moment in MenuAccueil.Moments.Where(m => !m.Operation).Concat(MenuAccueil.Moments.Where(m => m.Operation)))
-    foreach (var sous in moment.Sous)
-    foreach (var entree in sous.Entrees)
-    {
-        var chemin = string.Join(" › ", new[] { moment.Titre, sous.Titre, entree.Libelle }.Where(x => x.Length > 0));
-        if (entree.Membres.Length == 0) { await Mesurer(entree.Code, chemin, null); continue; }
-        foreach (var membre in entree.Membres) await Mesurer(membre.Code, $"{chemin} › {membre.Libelle}", entree);
-    }
+    // Les ecrans des operations du terrain, puis ceux hors operation (le catalogue par gestes est retire le 02/12/2026 : la
+    // recherche les ouvre encore). Ceux qui ne font que LIRE passent avant ceux qui ecrivent : les jeux de la base sont ecrits
+    // pour cet ordre (PROC_BEN.recherches se relit AVANT les gestes de PROC_BE, qui renomment un beneficiaire ; l'operation
+    // « DBE » les range dans l'autre ordre). Un ecran range deux fois n'ajoute qu'un chemin (« Aussi »).
+    var aMesurer = MenuAccueil.Moments
+        .SelectMany(m => m.Sous.SelectMany(s => s.Entrees.Select(e => (Chemin: $"{m.Titre} › {e.Libelle}", e.Code))))
+        .Concat(MenuAccueil.HorsOperations.Select(e => (Chemin: $"Hors opération › {e.Libelle}", e.Code)))
+        .OrderBy(x => ecrivains.ParProcedure.ContainsKey(x.Code) ? 1 : 0)
+        .ToList();
+    foreach (var (chemin, code) in aMesurer) await Mesurer(code, chemin);
 
-    async Task Mesurer(string code, string chemin, EntreeMenu? reunion)
+    async Task Mesurer(string code, string chemin)
     {
         // Un ecran range dans deux groupes du menu (c'est voulu, MenuAccueil.cs) n'est mesure qu'une fois : son geste ecrit.
         if (parCode.TryGetValue(code, out var deja)) { deja.Aussi.Add(chemin); return; }
@@ -258,7 +255,7 @@ try
         try
         {
             var d = CatalogueGenere.Descripteur(code);
-            if (d is { Membres.Length: 0 }) ligne = await Genere(code, chemin, reunion, d);
+            if (d is not null) ligne = await Genere(code, chemin, d);
             else if (composants.TryGetValue(code, out var composant)) ligne = await FaitMain(code, chemin, composant);
             else ligne = new LigneParcours(chemin, code, "web/src/plan/Aiguillage.tsx", "à venir (EcranNonMaquette)",
                 false, "aucun écran : ni descripteur (Pont/EcransGeneres/), ni composant dans Aiguillage.tsx", false, "aucun écran");
@@ -271,24 +268,21 @@ try
         lignes.Add(ligne);
     }
 
-    // ---- Un ecran genere : ouvert par Pont/EcranGenere.cs, comme EcranGenere.tsx (l'ecran reuni s'il y en a un).
-    async Task<LigneParcours> Genere(string code, string chemin, EntreeMenu? reunion, DescripteurEcran d)
+    // ---- Un ecran genere : ouvert par Pont/EcranGenere.cs, comme EcranGenere.tsx.
+    async Task<LigneParcours> Genere(string code, string chemin, DescripteurEcran d)
     {
         var fichier = domaineDe.GetValueOrDefault(code, "Pont/EcransGeneres/?");
         var forme = d.Forme.ToString();
-        // L'ecran que la fenetre ouvre : l'ecran reuni s'il a un descripteur (liste commune), sinon la procedure seule.
-        var ecran = reunion is not null && CatalogueGenere.Descripteur(reunion.Code) is { Membres.Length: > 0 } ? reunion.Code : code;
-        if (!vuesReunies.TryGetValue(ecran, out var vue)) vuesReunies[ecran] = vue = await EcranGenere.LignesAsync(client, greffe, ecran);
-        // Seule, la procedure est en exemple quand la vue n'est pas « base » ; reunie, quand son titre est dans Exemples. Branchee
-        // sans ligne : son titre est dans Vides (Pont/EcranGenere.cs, LignesAsync).
-        var seule = ecran == code;
-        var enExemple = seule ? vue.Mode != "base" : vue.Exemples.Contains(d.Titre);
-        var lues = seule ? vue.Lignes.Length : vue.Lignes.Count(l => l.Groupe == d.Titre);
+        var vue = await EcranGenere.LignesAsync(client, greffe, code);
+        // La procedure est en exemple quand la vue n'est pas « base ». Branchee sans ligne : son titre est dans Vides
+        // (Pont/EcranGenere.cs, LignesAsync).
+        var enExemple = vue.Mode != "base";
+        var lues = vue.Lignes.Length;
         var (donneesOk, donnees) = vue.Mode == "erreur" ? (false, $"erreur du serveur : {vue.Message}")
             : enExemple ? (false, $"exemple : aucun lecteur au serveur pour {code} (Serveur/Socle/EcransGeneres/)")
             : vue.Vides.Contains(d.Titre) ? (true, "base (0 ligne dans les jeux du banc)")
             : (true, $"base ({lues} ligne{(lues > 1 ? "s" : "")})");
-        var (gesteOk, geste) = await GesteGenere(ecran, d);
+        var (gesteOk, geste) = await GesteGenere(code, d);
         return new LigneParcours(chemin, code, fichier, forme, donneesOk, donnees, gesteOk, geste);
     }
 
@@ -549,7 +543,7 @@ static async Task<(int Code, string Sortie)> Executer(string programme, string[]
     return (p.ExitCode, await sortie + await erreurs);
 }
 
-/// <summary>Une ligne du parcours : une entree du menu (ou une procedure d'un ecran reuni) et ce que le banc en a mesure.</summary>
+/// <summary>Une ligne du parcours : un ecran d'une operation ou hors operation, et ce que le banc en a mesure.</summary>
 sealed record LigneParcours(string Chemin, string Code, string Fichier, string Forme, bool DonneesOk, string Donnees, bool GesteOk, string Geste)
 {
     public bool Verte => DonneesOk && GesteOk;

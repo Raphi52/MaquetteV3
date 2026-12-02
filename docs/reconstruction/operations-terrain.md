@@ -6,11 +6,15 @@ travaillent par **opération** (« je fais des DCA »), pas par geste (« Ouvrir
 veulent **une opération = un menu**, et une vue « DCA » où tout ce qu'il faut est rangé.
 
 La V1 :
-- **Le menu** commence par les opérations, sous « Mes opérations » : `Pont/MenuAccueil.cs`, groupes qui
-  portent un `Ecran` (`OPERATION_DCA`…). Le catalogue par gestes reste en dessous, sous « Tout le catalogue ».
+- **Le menu** n'a plus que les opérations, sous « Mes opérations » : `Pont/MenuAccueil.cs`, chacune porte
+  un `Ecran` (`OPERATION_DCA`…). Le catalogue par gestes (« Ouvrir », « Trouver », « Modifier »…) et ses
+  écrans réunis par geste (« Corriger une affaire judiciaire », « Relances et injonctions »…) sont retirés
+  le même jour : « on n'utilisera pas cette approche ». Les 120 écrans qu'aucune opération ne range
+  (facturation, réglages, documents…) ne sont plus au menu ; la recherche (Ctrl K) les ouvre encore
+  (`MenuAccueil.HorsOperations`), en attendant que le greffe dise s'il s'en sert.
 - **Un clic sur une opération ouvre SA vue** : un seul onglet (« DCA »), ses écrans en sous-onglets, dans
-  l'ordre du tableau ci-dessous (`MenuAccueil.VuesDesOperations`, la mécanique des écrans réunis en
-  onglets, `web/src/ecrans/EcranOnglets.tsx`). L'opération ne se déplie plus dans le menu.
+  l'ordre du tableau ci-dessous (`MenuAccueil.VuesDesOperations`, `web/src/ecrans/EcranOnglets.tsx`).
+  L'opération ne se déplie pas dans le menu.
 - **Un écran rangé dans une opération s'ouvre dans sa vue**, sur son onglet, d'où qu'on l'ouvre (palette,
   favori, onglet retenu, barre d'actions d'une affaire) : `MenuAccueil.SyntheseDe`.
 - **Le métier de l'agent filtre les sous-onglets** (`Pont/PlanTravailVue.cs`, `VueOngletsReunis`) :

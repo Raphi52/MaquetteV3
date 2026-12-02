@@ -25,7 +25,7 @@ const pivoter: DescripteurEcranVue = {
   code: 'PROC_PDF_WRITER', titre: 'Pivoter des pages', forme: 'Document', sujet: 'documents', recherche: 'Rechercher un document…',
   criteres: [], valider: 'Enregistrer le PDF', rang: 2, gestes: ['Enregistrer le PDF'],
   etats: [{ code: 'AFaire', libelle: 'À pivoter', icone: 'a-traiter' }, { code: 'EnAttente', libelle: 'Éditeur TIF', icone: 'en-attente' }],
-  groupes: ['PDF', 'TIF'], marches: [], parametres: [], lignes: [], membres: [], enOnglets: false, colonnes: [],
+  groupes: ['PDF', 'TIF'], marches: [], parametres: [], lignes: [], colonnes: [],
   sections: [
     { titre: 'Fichier source', consigne: '', obligatoire: true, champs: [texte('Fichier source'), texte('Pages tournées')] },
     { titre: 'Sélection', consigne: '', obligatoire: true, champs: [texte('Pages cochées'), texte('Plage de pages')] },

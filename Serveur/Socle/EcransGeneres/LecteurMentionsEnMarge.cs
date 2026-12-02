@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Mentions en marge » (PROC_MMA, dans l'ecran reuni « Corriger un dossier RCS ») : les demandes de mention en marge des
+/// « Mentions en marge » (PROC_MMA) : les demandes de mention en marge des
 /// inscriptions (suretes), une recherche par numero d'inscription, et la FICHE (en lecture) d'une demande. Mode d'emploi :
 /// LecteurEcran.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///

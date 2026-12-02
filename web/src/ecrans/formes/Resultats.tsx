@@ -19,7 +19,7 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite }: {
   const { vue, lignes } = lues
   const [texte, poserTexte] = useState('')
   const [criteres, poserCriteres] = useState<Saisies>({})
-  const { visibles, enBase, filtre } = useRecherche(lues, texte, criteres)
+  const { visibles, enBase } = useRecherche(lues, texte, criteres)
   return (
     <div className="rig-proc__corps rig-eg" data-forme={forme}>
       <PanneauCriteres d={d} criteres={criteres} changer={(c, v) => poserCriteres((avant) => ({ ...avant, [c]: v }))}
@@ -30,7 +30,7 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite }: {
                                valider: () => { const premiere = visibles[0]; if (premiere) ouvrir(premiere) } }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouvrir={ouvrir} filtre={filtre} />
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouvrir={ouvrir} />
         <PiedListe aide={invite}>
           <span><b>{visibles.length}</b> résultat{visibles.length > 1 ? 's' : ''}</span>
         </PiedListe>

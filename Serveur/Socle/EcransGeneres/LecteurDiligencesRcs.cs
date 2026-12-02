@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Diligences RCS » (PROC_MDIL, dans l'ecran reuni « Corriger un dossier RCS ») : les diligences des dossiers du registre,
+/// « Diligences RCS » (PROC_MDIL) : les diligences des dossiers du registre,
 /// une recherche par dossier, nature et etat de relance, et la FICHE d'une diligence. Modes d'emploi : LecteurEcran.cs,
 /// EcrivainDiligencesRcs.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///

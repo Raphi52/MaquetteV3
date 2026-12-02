@@ -64,14 +64,14 @@ public sealed record ProcVue(string Code, string Libelle, EcranProcVue Ecran);
 /// web/src/ecrans/EcranGenere.tsx ; null pour une procedure sans descripteur (EcranNonMaquette).
 /// fix-ok: sans ce champ, l'aiguillage React ne recevait jamais de descripteur : EcranProcVue n'en
 /// portait aucun (mesure : un seul constructeur, VueProc), donc EcranGenere ne pouvait pas etre monte.</param>
-/// <param name="Reunis">Un ecran REUNI EN ONGLETS (Pont/MenuAccueil.cs, EntreeMenu.EnOnglets), monte par
-/// web/src/ecrans/EcranOnglets.tsx ; null pour tout autre ecran.</param>
+/// <param name="Reunis">L'ecran d'une OPERATION, ses ecrans en onglets (Pont/MenuAccueil.cs, VuesDesOperations),
+/// monte par web/src/ecrans/EcranOnglets.tsx ; null pour tout autre ecran.</param>
 public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string CleOuverture,
                                   SessionEcranVue? Lot, string? Motif, PaletteVue? Recherche,
                                   ContexteDossierVue? Dossier, DescripteurEcran? Descripteur,
                                   OngletsReunisVue? Reunis);
 
-/// <summary>Les onglets d'un ecran reuni : une procedure chacun, dans l'ordre du menu.</summary>
+/// <summary>Les onglets de l'ecran d'une operation : une procedure chacun, dans l'ordre du menu.</summary>
 /// <param name="Actif">Le code de la procedure montree : celle demandee par son code (recherche, favori,
 /// affaire) ou choisie dans l'ecran, sinon la premiere.</param>
 public sealed record OngletsReunisVue(OngletReuniVue[] Onglets, string Actif);
@@ -323,21 +323,17 @@ public sealed partial class SessionPlanTravail
                 MotifNonMaquette(p.Code),
                 p.Code == CodePageRecherche ? VuePageRecherche() : null,
                 ContexteDeLEcran(p.Code),
-                // Un ecran en onglets ne porte que ses onglets : un descripteur de liste a cote laisserait la page
-                // choisir l'onglet (CatalogueGenere.EnOnglets).
+                // Un ecran en onglets ne porte que ses onglets : chacun porte son descripteur.
                 reunis is null ? CatalogueGenere.Descripteur(p.Code) : null,
                 reunis));
     }
 
-    /// <summary>Les onglets d'un ecran reuni EN ONGLETS, null pour tout autre ecran. Seulement ceux
-    /// que le metier de l'agent voit (Metier/PerimetreProfil.cs) : l'ecran d'une operation du terrain
-    /// (« DCA ») range des ecrans de metiers differents, l'endettement n'y voit que les relances et les
-    /// injonctions. Les autres ecrans reunis ne rassemblent que des procedures d'un meme metier
-    /// (tests/EcransGeneresCheck) : le filtre ne leur retire rien.</summary>
+    /// <summary>Les onglets de l'ecran d'une operation du terrain, null pour tout autre ecran. Seulement
+    /// ceux que le metier de l'agent voit (Metier/PerimetreProfil.cs) : « DCA » range des ecrans de
+    /// metiers differents, l'endettement n'y voit que les relances et les injonctions.</summary>
     private OngletsReunisVue? VueOngletsReunis(string code)
     {
-        if (Pont.MenuAccueil.Toutes.FirstOrDefault(e => e.Code == code) is not { Membres.Length: > 0 } reunion
-            || !CatalogueGenere.EnOnglets(reunion)) return null;
+        if (Pont.MenuAccueil.VueOperation(code) is not { } reunion) return null;
         // Aucun onglet visible (une operation d'un autre metier, rouverte par un onglet retenu) : un ecran vide,
         // jamais les ecrans d'un metier que l'agent ne pratique pas.
         var visibles = reunion.Membres.Where(m => PerimetreProfil.Visible(m.Code, Domaines)).ToArray();

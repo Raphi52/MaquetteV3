@@ -23,7 +23,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const [annonce, annoncer] = useAnnonce()
 
   // Les parametres choisissent le role dans la base ; a l'ecran, seul le texte filtre (une date ne se lit pas dans une ligne).
-  const { visibles, enBase, filtre } = useRecherche(lues, texte, audience, false)
+  const { visibles, enBase } = useRecherche(lues, texte, audience, false)
   const choisies = lignes.filter((l) => cochees.has(l.i))
   const choix = d.parametres.map((p) => audience[p.libelle] ?? '').filter((v) => v.trim() !== '')
   const enLot = useGesteEnLot(d, vue, annoncer)
@@ -62,7 +62,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
           ))}
         </div>
         <Annonce texte={annonce} />
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} filtre={filtre}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
                      detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                      cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter((l) => !figee(l.etat)).map((l) => l.i)) : new Set()) }}
                      actions={(l) => gestesDe(d).map((g) => ({ libelle: g, desactive: figee(l.etat), agir: () => jouer(g, [l]) }))} />

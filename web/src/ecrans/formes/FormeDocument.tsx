@@ -22,7 +22,7 @@ import { useEffect, useState } from 'react'
 import { EnteteListe, ListeModerne, normaliser } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, Provenance, Sections, TableLignes, deLaBase, gestesDe, parcoursDe, refus, synthese, texteLigne,
+  Annonce, Provenance, Sections, TableLignes, deLaBase, gestesDe, refus, synthese, texteLigne,
   useAnnonce, useFiche, useGeste, useLignes,
 } from './commun'
 import type { DocumentFicheVue, LigneTenue, Saisies } from './commun'
@@ -64,7 +64,6 @@ export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
   const cherche = normaliser(texte.trim())
   const visibles = lignes.filter((l) => cherche === '' || normaliser(texteLigne(l)).includes(cherche))
   const sel = lignes.find((l) => cleLigne(l) === ouverte) ?? visibles[0]
-  const p = sel ? parcoursDe(d, sel.groupe) : d
   const { fiche, relire: relireFiche } = useFiche(d, sel, vue)
   const lue = fiche?.fiche ?? null
   const document = lue?.document ?? null
@@ -103,12 +102,12 @@ export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
         {vue && <Provenance vue={vue} />}
         <div className="rig-eg-visionneuse">
           <div className="rig-eg-visionneuse__liste">
-            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} filtre={cherche !== ''} ouverte={sel?.i ?? null}
+            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouverte={sel?.i ?? null}
                          ouvrir={(l) => { poserOuverte(cleLigne(l)); poserAngle(0); annoncer(null) }} />
           </div>
           <section className="rig-eg-visionneuse__vue" aria-label={sel ? `Document — ${sel.nom}` : 'Document'}>
             <div className="rig-lm-outils" role="toolbar" aria-label="Outils de la visionneuse">
-              {gestesDe(p).map((g, k) => (
+              {gestesDe(d).map((g, k) => (
                 <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
                         disabled={!sel} onClick={() => jouer(g)}>{g}</button>
               ))}
@@ -139,7 +138,7 @@ export function FormeDocument({ d }: { d: DescripteurEcranVue }) {
             </div>
             {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
             {/* Fiche lue : ses champs modifiables (les saisies du geste) se saisissent, les autres se lisent ; sans fiche, tout se lit. */}
-            <Sections sections={p.sections} saisies={saisies} lecture={!lue || lue.lectureSeule} fiche={lue}
+            <Sections sections={d.sections} saisies={saisies} lecture={!lue || lue.lectureSeule} fiche={lue}
                       changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
           </section>
         </div>

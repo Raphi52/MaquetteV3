@@ -35,32 +35,8 @@ function descripteur(partiel: Partial<DescripteurEcranVue> = {}): DescripteurEcr
       { nom: 'Bêta SAS', precisions: 'Rôle 2', groupe: 'Référé', etat: 'EnCours', faites: [0] },
       { nom: 'Gamma SARL', precisions: 'Rôle 3', groupe: 'Fond', etat: 'Validee', faites: [0] },
     ],
-    membres: [],
-    enOnglets: false,
     ...partiel,
   }
-}
-
-// Un ecran REUNI comme le fabrique Pont/EcransGeneres/CatalogueGenere.cs : un groupe par procedure, tuiles communes ;
-// chaque procedure garde ses sections, ses gestes, ses etats.
-function reuni(forme: FormeEcranVue = 'File', enOnglets = false): DescripteurEcranVue {
-  const relance = descripteur({
-    code: 'RELANCE_TEST', titre: 'Relances', forme, valider: 'Envoyer la relance', groupes: ['Sans réponse'],
-    gestes: ['Envoyer la relance', 'Imprimer'],
-    lignes: [{ nom: 'Delta SAS', precisions: 'Exercice 2025', groupe: 'Sans réponse', etat: 'AFaire', faites: [] }],
-  })
-  const membres = [descripteur({ forme }), relance]
-  return descripteur({
-    code: 'REUNI_TEST', titre: 'Ecran reuni', forme, valider: 'Valider', sections: [], enOnglets,
-    etats: [
-      { code: 'AFaire', libelle: 'À traiter', icone: 'a-traiter' },
-      { code: 'EnCours', libelle: 'En cours', icone: 'saisie-manuelle' },
-      { code: 'Validee', libelle: 'Terminé', icone: 'validee' },
-    ],
-    groupes: membres.map((m) => m.titre),
-    lignes: membres.flatMap((m) => m.lignes.map((l) => ({ ...l, groupe: m.titre, precisions: `${l.groupe} · ${l.precisions}` }))),
-    membres,
-  })
 }
 
 // Ce que Pont/EcranGenere.cs rend sans serveur : les exemples du descripteur, tous ses groupes marques.
@@ -152,23 +128,14 @@ describe('Forme File : une file de travail', () => {
     expect(container.querySelector('.rig-eg-lot__compte')!.textContent).toBe('2 sélectionnées')
   })
 
-  it('un ecran reuni : chaque geste ne vise que les lignes des procedures qui le portent', async () => {
-    const { bouton, ligne, annonce } = await monter(reuni())
-    fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
-    fireEvent.click(ligne('Delta SAS').querySelector('input[type=checkbox]')!)
-    fireEvent.click(bouton('Imprimer'))
-    expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Imprimer » sur 1 ligne : aucune n’est modifiée dans la base.')
-    fireEvent.click(bouton('Relancer'))
-    expect(annonce()).toContain('« Relancer » sur 1 ligne')
-  })
-
-  it('une action grisee dit pourquoi : rien de coche, ou les lignes cochees sont d’une procedure qui ne la porte pas', async () => {
-    const { bouton, ligne } = await monter(reuni())
-    expect(bouton('Imprimer').title).toBe('Cochez au moins une ligne')
-    fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
-    expect(bouton('Imprimer').disabled).toBe(true)
-    expect(bouton('Imprimer').title).toBe('« Imprimer » ne s’applique pas aux lignes cochées : il ne vaut que pour « Relances »')
-    expect(bouton('Relancer').title).toBe('')
+  it('une action grisee dit pourquoi : rien de coche, ou des lignes dans un etat qu’elle ne vise pas', async () => {
+    const d = descripteur({ gestes: ['Désactiver', 'Relancer'], etatsGestes: { Désactiver: ['Validee'] } })
+    const { bouton, ligne } = await monter(d)
+    expect(bouton('Relancer').title).toBe('Cochez au moins une ligne')
+    fireEvent.click(ligne('Gamma SARL').querySelector('input[type=checkbox]')!)
+    expect(bouton('Relancer').disabled).toBe(true)
+    expect(bouton('Relancer').title).toBe('« Relancer » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes « À relancer », « En cours »')
+    expect(bouton('Désactiver').title).toBe('')
   })
 
   // Lot 16 du plan « RIG v3 100 % fonctionnel » (27/11/2026, decision du chef) : un geste de RIG v2 qui vise une ligne hors « a
@@ -287,12 +254,6 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
     expect(bouton('Enregistrer').disabled).toBe(true)
     fireEvent.click(bouton('Annuler'))
     expect(noms()).toHaveLength(3)
-  })
-
-  it('un ecran reuni : chaque ligne s’ouvre sur les sections de SA procedure', async () => {
-    const { container, ligne } = await monter(reuni('Fiche'))
-    fireEvent.click(ligne('Delta SAS'))
-    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('Relances · Sans réponse · Exercice 2025')
   })
 
   it('les criteres de la fiche RIG v2 filtrent les resultats', async () => {
@@ -693,17 +654,19 @@ function cascade(el: Element, propriete: string): string {
   return gagnant.valeur
 }
 
-// Un ecran reuni EN ONGLETS par ses formes (CatalogueGenere.Reunir) passe par l'aiguillage comme un ecran reuni par le
-// menu : la vue du C# porte ses onglets et l'onglet montre (Pont/PlanTravailVue.cs, VueOngletsReunis), aucun descripteur
-// de liste. Avant le 25/11/2026 l'onglet se tenait ici et partait du premier : « Livre de repertoire » cherche montrait
-// le journal de caisse (controle final du lot 1).
-describe('Ecran reuni en onglets : un onglet par procedure, chacune dans sa forme', () => {
+// L'ecran d'une OPERATION (« DCA ») passe par l'aiguillage : la vue du C# porte ses onglets et l'onglet montre
+// (Pont/PlanTravailVue.cs, VueOngletsReunis), aucun descripteur de liste. Avant le 25/11/2026 l'onglet se tenait ici et
+// partait du premier.
+describe('Ecran d’une operation : un onglet par procedure, chacune dans sa forme', () => {
   it('l’onglet demande par le C# est montre dans sa forme ; un clic renvoie l’onglet au C#', async () => {
-    const d = reuni('File', true)
-    const [corriger, relances] = [descripteur({ forme: 'Fiche', titre: 'Corriger' }), { ...d.membres[1]!, forme: 'File' as const }]
-    const pont = installerFauxPont({ 'EcranGenere.Lignes': (code: unknown) => vueExemple([corriger, relances].find((m) => m.code === code) ?? d) })
+    const corriger = descripteur({ forme: 'Fiche', titre: 'Corriger' })
+    const relances = descripteur({
+      code: 'RELANCE_TEST', titre: 'Relances', valider: 'Envoyer la relance', groupes: ['Sans réponse'],
+      lignes: [{ nom: 'Delta SAS', precisions: 'Exercice 2025', groupe: 'Sans réponse', etat: 'AFaire', faites: [] }],
+    })
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': (code: unknown) => vueExemple([corriger, relances].find((m) => m.code === code) ?? corriger) })
     const plan = vi.fn<GestePlan>()
-    const vue = proc({ code: d.code, libelle: d.titre, ecran: { ...proc().ecran, descripteur: null, reunis: {
+    const vue = proc({ code: 'OPERATION_TEST', libelle: 'Opération test', ecran: { ...proc().ecran, descripteur: null, reunis: {
       onglets: [{ code: corriger.code, libelle: 'Corriger', descripteur: corriger }, { code: relances.code, libelle: 'Relances', descripteur: relances }],
       actif: relances.code } } })
     const { container } = render(<Aiguillage proc={vue} plan={plan} />)
@@ -779,55 +742,23 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     expect(noms()).toHaveLength(2)
   })
 
-  it('un ecran reuni dont une procedure n\'a pas de lecteur : ses lignes restent des exemples, sa procedure le dit', async () => {
-    const d = reuni()
-    const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'Fond · reçu le 02/03/2026', groupe: 'Ecran test', etat: 'AFaire', faites: [] }
-    const exemple = d.lignes.filter((l) => l.groupe === 'Relances')
-    const { container, noms, ligne } = await monter(d, { mode: 'mixte', message: null, greffe: '3801', lignes: [reelle, ...exemple], exemples: ['Relances'] })
-    expect(noms()).toEqual(['HKO DUPRAT SARL · SIREN 412 000 001', 'Delta SAS'])
+  it('un groupe sans lecteur (mode mixte) : ses lignes restent des exemples, l’ecran le dit', async () => {
+    const d = descripteur()
+    const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'reçu le 02/03/2026', groupe: 'Fond', etat: 'AFaire', faites: [] }
+    const exemple = d.lignes.filter((l) => l.groupe === 'Référé')
+    const { container, noms, ligne } = await monter(d, { mode: 'mixte', message: null, greffe: '3801', lignes: [reelle, ...exemple], exemples: ['Référé'] })
+    expect(noms()).toEqual(['HKO DUPRAT SARL · SIREN 412 000 001', 'Bêta SAS'])
     expect(provenance(container)).toBe('Lignes de la base du greffe 3801, sauf les groupes marqués exemple.')
     expect(ligne('HKO DUPRAT SARL · SIREN 412 000 001').querySelector('.rig-tcw__exemple')).toBeNull()
-    expect(ligne('Delta SAS').querySelector('.rig-tcw__exemple')).not.toBeNull()
-  })
-
-  it('un groupe branche mais sans ligne reste visible, avec son titre, sans « exemple », et dit « Aucune ligne »', async () => {
-    const d = reuni()
-    const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'Fond · reçu le 02/03/2026', groupe: 'Ecran test', etat: 'AFaire', faites: [] }
-    const { container, noms } = await monter(d, { mode: 'base', message: null, greffe: '3801', lignes: [reelle], exemples: [], vides: ['Relances'] })
-    expect(noms()).toEqual(['HKO DUPRAT SARL · SIREN 412 000 001'])
-    const groupes = [...container.querySelectorAll('.rig-tcw__groupe')]
-    expect(groupes.map((g) => g.querySelector('.rig-tcw__groupe-titre')!.textContent)).toEqual(['Ecran test', 'Relances'])
-    expect(groupes[1]!.querySelector('.rig-tcw__groupe-nombre')!.textContent).toBe('0')
-    expect(groupes[1]!.querySelector('.rig-tcw__vide-groupe')!.textContent).toBe('Aucune ligne dans la base du greffe 3801.')
-    expect(container.querySelectorAll('.rig-tcw__exemple')).toHaveLength(0)
-  })
-
-  // Cas vu le 25/11/2026 (plan-f7ba4de2, lot 2) : « Envois et retours », ses 4 procedures branchees et vides sur la
-  // copie de dev. Chaque groupe reste a l'ecran avec son titre, aucun message unique ne les remplace.
-  it('tous les groupes branches et vides : chacun reste visible avec « Aucune ligne », sans message unique', async () => {
-    const d = reuni()
-    const { container } = await monter(d, { mode: 'base', message: null, greffe: '3801', lignes: [], exemples: [], vides: ['Ecran test', 'Relances'] })
-    const groupes = [...container.querySelectorAll('.rig-tcw__groupe')]
-    expect(groupes.map((g) => g.querySelector('.rig-tcw__groupe-titre')!.textContent)).toEqual(['Ecran test', 'Relances'])
-    expect(groupes.map((g) => g.querySelector('.rig-tcw__vide-groupe')?.textContent)).toEqual(
-      ['Aucune ligne dans la base du greffe 3801.', 'Aucune ligne dans la base du greffe 3801.'])
-    expect(container.querySelector('.rig-table__vide')).toBeNull()
-  })
-
-  it('un groupe vide disparait quand une recherche ou un etat filtre la liste', async () => {
-    const d = reuni()
-    const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'Fond · reçu le 02/03/2026', groupe: 'Ecran test', etat: 'AFaire', faites: [] }
-    const { container } = await monter(d, { mode: 'base', message: null, greffe: '3801', lignes: [reelle], exemples: [], vides: ['Relances'] })
-    fireEvent.change(container.querySelector('input')!, { target: { value: 'HKO' } })
-    expect(container.querySelectorAll('.rig-tcw__groupe')).toHaveLength(1)
+    expect(ligne('Bêta SAS').querySelector('.rig-tcw__exemple')).not.toBeNull()
   })
 
   it('en mode mixte, les tuiles et la synthese ne comptent que les lignes de la base, pas les exemples', async () => {
-    const d = reuni()
-    const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'Fond · reçu le 02/03/2026', groupe: 'Ecran test', etat: 'AFaire', faites: [] }
-    const exemple = d.lignes.filter((l) => l.groupe === 'Relances') // 1 ligne fictive, a l'etat AFaire
-    const { container, tuiles } = await monter(d, { mode: 'mixte', message: null, greffe: '3801', lignes: [reelle, ...exemple], exemples: ['Relances'] })
-    expect(tuiles()[0]).toEqual(['À traiter', '1'])
+    const d = descripteur()
+    const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'reçu le 02/03/2026', groupe: 'Fond', etat: 'AFaire', faites: [] }
+    const exemple = d.lignes.filter((l) => l.groupe === 'Référé') // 1 ligne fictive, a l'etat EnCours
+    const { container, tuiles } = await monter(d, { mode: 'mixte', message: null, greffe: '3801', lignes: [reelle, ...exemple], exemples: ['Référé'] })
+    expect(tuiles()[0]).toEqual(['À relancer', '1'])
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('1 dossiers · 1 en exemple')
   })
 

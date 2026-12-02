@@ -87,9 +87,9 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
   // L'affaire d'ou l'ecran a ete ouvert, et sa cle de montage (voir l'en-tete).
   const dossier = ecran.dossier
   const cle = dossier?.numero
-  // Un ecran REUNI EN ONGLETS (Pont/MenuAccueil.cs, EntreeMenu.EnOnglets) : chaque onglet monte
-  // l'ecran d'origine de sa procedure par CET aiguillage, avec le contexte de l'ecran reuni (son
-  // affaire) et son propre descripteur s'il est generique.
+  // L'ecran d'une OPERATION (« DCA », Pont/MenuAccueil.cs, VuesDesOperations) : chaque onglet monte
+  // l'ecran d'origine de sa procedure par CET aiguillage, avec le contexte de l'ecran de l'operation
+  // (son affaire) et son propre descripteur s'il est generique.
   if (ecran.reunis) {
     const { onglets, actif } = ecran.reunis
     const ecranDe = (code: string) => {
@@ -288,14 +288,9 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
     case 'PROC_TELETRANS':
       return <EcranTeletransmission key={cle} ouvrirDossier={ouvrirParNumero} dossier={dossier} />
 
-    // PROC_CREANCE n'a PAS d'ecran porte : dans RIG v2, PROC_CREANCE.cs ne contient qu'un
-    // constructeur et FORM_CREANCE.Designer.cs aucun controle (un simple conteneur). Depuis le
-    // 24/11/2026 il garde ce role de conteneur : c'est l'ecran REUNI des quatre procedures des
-    // creances (Pont/MenuAccueil.cs), monte ici comme tout ecran generique.
     default:
       // Un ecran GENERIQUE (Pont/EcransGeneres/) : sa procedure porte son descripteur, que
-      // EcranGenere met en page -- un ecran REUNI aussi (descripteur.membres). Sans descripteur,
-      // l'ecran est « a venir ».
+      // EcranGenere met en page. Sans descripteur, l'ecran est « a venir ».
       if (ecran.descripteur) return <EcranGenere key={proc.code} descripteur={ecran.descripteur} />
       return <EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />
   }

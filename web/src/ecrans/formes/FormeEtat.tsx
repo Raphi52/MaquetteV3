@@ -6,8 +6,7 @@
 // ils ne produisent rien et le disent (plan « RIG v3 100 % fonctionnel », lot 6 : l'impression des registres judiciaires).
 // UN envoi par procedure, pas un par groupe (lot 16 du plan-f4fb097f, 28/11/2026) : RIG v2 edite le resultat en un clic -- un
 // journal de caisse trie par mode de paiement (OPE_METHODETRI.Editer, OPE_METHODETRI.cs:83-109), une demande par registre dans la
-// MEME validation (OPE_REGISTRE_ABSTRACT.cs:113-126, que l'ecrivain fait lui-meme). Seul un ecran reuni envoie un geste par
-// procedure membre (useGesteEnLot).
+// MEME validation (OPE_REGISTRE_ABSTRACT.cs:113-126, que l'ecrivain fait lui-meme).
 // Une liste COUPEE au plafond du serveur (vue.plafonnees) n'est pas le registre : RIG v2 imprime le registre entier avec le
 // total de sa requete (OPE_RESULTATS.cs:35-39, :65-73 ; OPE_REGISTRE_GENERAL.cs:221) -- le geste est refuse, rien ne part.
 // LA BASE (lot 6) : quand le lecteur sait chercher (vue.recherche), le texte et les PARAMETRES (au libelle du descripteur)
@@ -23,7 +22,7 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferentiel'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, gestesDe, nombreDe, refus, synthese,
-  useAnnonce, useGeste, useGesteEnLot, useLignes, useRecherche, type Saisies,
+  useAnnonce, useGeste, useLignes, useRecherche, type Saisies,
 } from './commun'
 
 const Tous = '\u0000tous'
@@ -36,7 +35,6 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const [groupe, poserGroupe] = useState(Tous)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
-  const enLot = useGesteEnLot(d, vue, annoncer)
 
   // La periode (premier parametre de type Periode) borne la premiere colonne date du tableau.
   const periode = d.parametres.find((p) => p.type === 'Periode')
@@ -68,7 +66,6 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // au meme titre, sur les dates des lignes et non sur la periode saisie.
   const agir = (g: string) => {
     const demonstration = (n: number) => refus(g, `: aucun état n’est produit (${n} ligne${n > 1 ? 's' : ''} à l’écran)`)
-    if (d.membres.length > 0) return void enLot('Agir', g, visibles, parametres, demonstration, lues.relire)
     // Les lignes d'exemple (un groupe sans lecteur) ne partent pas ; sans ligne de la base, la demonstration (useGeste).
     const lignesBase = visibles.filter((l) => deLaBase(vue, l))
     const visees = lignesBase.length > 0 ? lignesBase : visibles

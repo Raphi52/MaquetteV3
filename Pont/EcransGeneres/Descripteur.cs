@@ -40,10 +40,8 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //   - AFaire : aucune partie franchie ; EnCours : au moins une ; Validee : toutes les
 //     parties OBLIGATOIRES franchies (les parties : Marches, ou Sections sans etapes) ;
 //   - le titre est le libelle du menu, tel quel ;
-//   - un ECRAN REUNI (24/11/2026, conv-2142) n'est pas ecrit a la main : CatalogueGenere le
-//     fabrique a partir de l'entree du menu qui reunit plusieurs procedures (MenuAccueil,
-//     EntreeMenu.Reunit) et des descripteurs de ces procedures (Membres) ; il prend leur
-//     forme, ou passe en onglets (EnOnglets) quand elles n'en ont pas une liste commune.
+//   - un descripteur est celui d'UNE procedure : les ecrans reunis par geste, fabriques a partir
+//     de plusieurs (24/11/2026), sont retires avec le catalogue par gestes le 02/12/2026.
 // ============================================================
 
 /// <summary>La forme d'interface d'un ecran : ce que l'agent y FAIT. Une par descripteur, choisie
@@ -175,8 +173,7 @@ public sealed record DescripteurEcran
     /// <summary>Le nom de l'ecran : le libelle du menu, tel quel.</summary>
     public required string Titre { get; init; }
 
-    /// <summary>La forme d'interface de l'ecran (voir <see cref="FormeEcran"/>). Un ecran reuni EN ONGLETS
-    /// (<see cref="EnOnglets"/>) porte celle de son premier onglet, celui qui s'ouvre.</summary>
+    /// <summary>La forme d'interface de l'ecran (voir <see cref="FormeEcran"/>).</summary>
     public required FormeEcran Forme { get; init; }
 
     /// <summary>Ce qu'il traite, au pluriel (« instances judiciaires »). Le compte s'en sert.</summary>
@@ -237,18 +234,8 @@ public sealed record DescripteurEcran
     /// se pose pas et l'ecrivain refuse. Geste absent : il part aussitot. Lot 6 du plan « Copie de dev de RIG v3 enrichie ».</summary>
     public IReadOnlyDictionary<string, string> Confirmations { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>Les lignes de demonstration (6 a 15 ; un ecran reuni porte celles de ses membres).</summary>
+    /// <summary>Les lignes de demonstration (6 a 15).</summary>
     public required LigneEcran[] Lignes { get; init; }
-
-    /// <summary>Un ECRAN REUNI (entree du menu qui reunit plusieurs procedures) : les
-    /// descripteurs de ses procedures, un groupe chacun, titre = groupe. Chaque ligne suit les
-    /// parties et le bouton de SA procedure ; <see cref="Marches"/> et <see cref="Sections"/> restent vides.
-    /// Vide pour l'ecran d'une seule procedure. Fabrique par <see cref="CatalogueGenere"/>.</summary>
-    public DescripteurEcran[] Membres { get; init; } = [];
-
-    /// <summary>Un ecran reuni dont les procedures n'ont pas une liste commune (formes differentes, ou une forme qui a
-    /// ses propres colonnes, parametres ou champs) : un onglet par procedure, chacun dans SA forme.</summary>
-    public bool EnOnglets { get; init; }
 
     /// <summary>Une <see cref="FormeEcran.Operation"/> qui vise UN seul objet, celui que la fiche RIG v2 RECOIT en
     /// parametre d'un autre ecran (PROC_IA : le numero de la liasse affichee par la visionneuse de ses pieces,

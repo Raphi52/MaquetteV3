@@ -33,43 +33,36 @@ internal static class SupportsFormation
 
     private sealed record Ligne(string Chemin, EntreeMenu Entree);
 
+    /// <summary>Les ecrans des operations du menu (« DCA »), puis ceux qu'aucune operation ne range : depuis le 02/12/2026 le
+    /// menu n'a plus que les operations, la recherche (Ctrl K) ouvre les autres.</summary>
     private static IEnumerable<Ligne> Menu() =>
-        MenuAccueil.Moments.SelectMany(m => m.Sous.SelectMany(s => s.Entrees.Select(e => new Ligne($"{m.Titre} > {s.Titre}", e))));
+        MenuAccueil.Moments.SelectMany(m => m.Sous.SelectMany(s => s.Entrees.Select(e => new Ligne(m.Titre, e))))
+                   .Concat(MenuAccueil.HorsOperations.Select(e => new Ligne("Recherche (Ctrl K)", e)));
 
-    // Un ecran REUNI (Pont/MenuAccueil.cs, 24/11/2026) nomme les ecrans de RIG V2 qu'il rassemble : l'agent les y retrouve.
     private static string LigneTableau(Ligne l)
-        => $"| {l.Chemin} | {l.Entree.Libelle} | {l.Entree.Detail}"
-         + (l.Entree.Membres.Length == 0 ? "" : $" — réunit : {string.Join(", ", l.Entree.Membres.Select(m => $"{m.Libelle} (`{m.Code}`)"))}")
-         + $" | {(l.Entree.Membres.Length == 0 ? $"`{l.Entree.Code}`" : "—")} | {Etat(l.Entree)} |";
-
-    // Un ecran reuni EN ONGLETS (25/11/2026) montre les ecrans de ses procedures tels quels : construit quand ils le
-    // sont tous, en partie quand certains seulement le sont. Un ecran reuni en liste est generique : a venir.
-    private static string Etat(EntreeMenu e)
-        => Portes.Contains(e.Code) || (e.EnOnglets && e.Membres.All(m => Portes.Contains(m.Code))) ? "dans la V3"
-         : e.EnOnglets && e.Membres.Any(m => Portes.Contains(m.Code)) ? "en partie"
-         : "a venir";
+        => $"| {l.Chemin} | {l.Entree.Libelle} | {l.Entree.Detail} | `{l.Entree.Code}` | {(Portes.Contains(l.Entree.Code) ? "dans la V3" : "a venir")} |";
 
     public static string EcransParMetier()
     {
         var s = new StringBuilder();
         s.AppendLine(Genere).AppendLine();
         s.AppendLine("# Les écrans de la V3, métier par métier (SOC-026)").AppendLine();
-        s.AppendLine("Ce que l'agent trouve dans le menu de gauche de la V3, rangé comme le menu (geste › verbe), pour son métier.");
-        s.AppendLine("« dans la V3 » : l'écran est construit ; « a venir » : l'entrée est au menu, son écran arrive avec son domaine ;");
-        s.AppendLine("« en partie » : un écran à onglets dont une partie des onglets est déjà construite.");
+        s.AppendLine("Ce que l'agent trouve dans la V3 pour son métier : les écrans de ses opérations (le menu de gauche), puis ceux");
+        s.AppendLine("qu'aucune opération ne range, qu'il ouvre par la recherche (Ctrl K).");
+        s.AppendLine("« dans la V3 » : l'écran est construit ; « a venir » : son écran arrive avec son domaine.");
         s.AppendLine("Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est le même écran, l'agent le reconnaît.").AppendLine();
         foreach (var (domaine, nom) in Metiers)
         {
             var propres = Menu().Where(l => PerimetreProfil.Reserve(l.Entree.Code).Contains(domaine)).ToList();
             s.AppendLine($"## {nom} — {propres.Count} entrée(s) propres au métier").AppendLine();
-            s.AppendLine("| Geste › verbe | Entrée du menu | Ce qu'on y trouve | Procédure V2 | Écran |");
+            s.AppendLine("| Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |");
             s.AppendLine("|---|---|---|---|---|");
             foreach (var l in propres) s.AppendLine(LigneTableau(l));
             s.AppendLine();
         }
         var communes = Menu().Where(l => PerimetreProfil.Reserve(l.Entree.Code).Length == 0).ToList();
         s.AppendLine($"## Tous les métiers — {communes.Count} entrée(s) communes (courrier, documents, comptabilité, réglages)").AppendLine();
-        s.AppendLine("| Geste › verbe | Entrée du menu | Ce qu'on y trouve | Procédure V2 | Écran |");
+        s.AppendLine("| Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |");
         s.AppendLine("|---|---|---|---|---|");
         foreach (var l in communes) s.AppendLine(LigneTableau(l));
         return s.ToString();
@@ -101,7 +94,7 @@ internal static class SupportsFormation
 
     /// <summary>Les lignes de tableau d'un support (hors en-tetes) : ce qui se compare au recalcul.</summary>
     public static IReadOnlyList<string> LignesDeTableau(string texte)
-        => [.. texte.Replace("\r\n", "\n").Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| Geste", StringComparison.Ordinal)
+        => [.. texte.Replace("\r\n", "\n").Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| Opération | Écran", StringComparison.Ordinal)
                                                                   && !l.StartsWith("| Procédure V2 | Nom", StringComparison.Ordinal))];
 
     public static string Norme(string s)

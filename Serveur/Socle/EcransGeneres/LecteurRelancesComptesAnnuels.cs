@@ -277,7 +277,7 @@ internal sealed class LecteurRelancesComptesAnnuels : ILecteurEcran
 
 
 /// <summary>
-/// Les morceaux communs aux lecteurs de l'ecran reuni « Relances et injonctions » (relances et injonctions des comptes
+/// Les morceaux communs aux lecteurs des relances et injonctions (relances et injonctions des comptes
 /// annuels et des beneficiaires) : la derniere relance d'une diligence, sa facturation, le nom du dossier et
 /// l'ecriture d'une relance. Les tables : DILIGENCE_RCS et RELANCE_RCS de l'ancien RIG, telles quelles (v2.*).
 /// </summary>

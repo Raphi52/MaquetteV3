@@ -74,6 +74,12 @@ internal static class Programme
         Exiger(codes.Count == affiches && codes.Count > 50,
             $"le menu de gauche est bien parcouru ({codes.Count} entrees lues, {affiches} affichees)");
 
+        // Les ecrans hors operation (02/12/2026, le catalogue par gestes retire) ne sont plus au menu, mais
+        // la recherche les ouvre : un ecran encore a porter y dit lui aussi son motif.
+        var hors = RigV3Desktop.Pont.MenuAccueil.HorsOperations;
+        Exiger(hors.Length > 100, $"les ecrans hors operation sont lus ({hors.Length})");
+        codes.AddRange(hors.Select(e => (e.Code, e.Libelle)));
+
         var muettes = new List<string>();
         foreach (var (code, libelle) in codes.DistinctBy(c => c.Code))
         {
@@ -85,7 +91,7 @@ internal static class Programme
         }
 
         Exiger(muettes.Count == 0,
-            "aucune entree de menu ne tombe sur un ecran d'attente muet"
+            "aucune entree de menu ni ecran hors operation ne tombe sur un ecran d'attente muet"
             + (muettes.Count == 0 ? "" : $" -- {muettes.Count} muettes : "
                + string.Join(", ", muettes.Take(8)) + (muettes.Count > 8 ? ", ..." : "")));
 

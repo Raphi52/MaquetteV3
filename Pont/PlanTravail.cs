@@ -1044,35 +1044,33 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (e is not null) OuvrirProc(new Proc(code, e.Libelle));
     }
 
-    /// <summary>Toutes les entrees du menu de l'accueil, tous moments confondus, procedures
-    /// reunies comprises : la palette trouve « Mentions en marge » meme si le menu ne montre
-    /// que « Corriger un dossier RCS » (OuvrirProc mene alors a l'ecran qui la reunit).</summary>
+    /// <summary>Toutes les entrees du menu de l'accueil : les ecrans des operations, leurs onglets et les
+    /// ecrans hors operation. La palette trouve « Comptes annuels » meme si le menu ne montre que « DCA »
+    /// (OuvrirProc mene alors a la vue de l'operation, sur son onglet).</summary>
     private IEnumerable<Pont.EntreeMenu> EntreesDuMenu => Pont.MenuAccueil.Toutes;
 
-    /// <summary>Une procedure REUNIE (Pont/MenuAccueil.cs, EntreeMenu.Reunit) s'ouvre dans l'ecran
-    /// qui la reunit : un seul onglet pour les relances, pas six. Les autres passent telles quelles.
-    /// Un ecran reuni EN ONGLETS s'ouvre sur l'onglet de la procedure demandee (« Fiche client »
-    /// cherchee montre la fiche, pas la liste des clients) : c'est ici que toutes les ouvertures
-    /// par code passent -- menu, recherche, favori, onglet retenu, affaire.</summary>
+    /// <summary>Une procedure rangee dans une OPERATION (Pont/MenuAccueil.cs, VuesDesOperations) s'ouvre
+    /// dans la vue de l'operation, sur son onglet (« Relances comptes annuels » cherchee montre « DCA »,
+    /// onglet des relances). Les autres passent telles quelles. C'est ici que toutes les ouvertures par
+    /// code passent -- menu, recherche, favori, onglet retenu, affaire.</summary>
     private Proc EcranQuiReunit(Proc proc)
     {
         if (Pont.MenuAccueil.SyntheseDe(proc.Code) is not { } reunion) return proc;
-        if (EcransGeneres.CatalogueGenere.EnOnglets(reunion)) OngletDesReunions[reunion.Code] = proc.Code;
+        OngletDesReunions[reunion.Code] = proc.Code;
         return new Proc(reunion.Code, reunion.Libelle);
     }
 
-    /// <summary>L'onglet montre par chaque ecran reuni EN ONGLETS (code de l'ecran -> code de sa
+    /// <summary>L'onglet montre par chaque ecran d'operation (code de l'ecran -> code de sa
     /// procedure) : la derniere demandee, ou la derniere choisie dans l'ecran. Absent : la premiere.</summary>
     private readonly Dictionary<string, string> OngletDesReunions = new(StringComparer.Ordinal);
 
-    /// <summary>Un onglet choisi dans un ecran reuni (geste « ongletReuni ») : il reste montre
-    /// quand l'ecran est redessine. Il se retient pour l'ecran MONTRE, pas pour le premier qui reunit
-    /// la procedure : « Coffre-fort » est un onglet de « Documents numerises » ET de l'operation
-    /// « Suivis » (02/12/2026). Un code qui n'est pas un onglet de l'ecran montre est ignore.</summary>
+    /// <summary>Un onglet choisi dans l'ecran d'une operation (geste « ongletReuni ») : il reste montre
+    /// quand l'ecran est redessine. Il se retient pour l'ecran MONTRE. Un code qui n'est pas un onglet
+    /// de l'ecran montre est ignore.</summary>
     private void ChoisirOngletReuni(string code)
     {
-        if (ProcOuverte is { } p && EntreeDeCode(p.Code) is { } reunion && EcransGeneres.CatalogueGenere.EnOnglets(reunion)
-            && reunion.Membres.Any(m => m.Code == code)) OngletDesReunions[reunion.Code] = code;
+        if (ProcOuverte is { } p && Pont.MenuAccueil.VueOperation(p.Code) is { } vue
+            && vue.Membres.Any(m => m.Code == code)) OngletDesReunions[vue.Code] = code;
     }
 
     /// <summary>L'entree de menu qui porte un code, ou null.</summary>
@@ -1657,32 +1655,23 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// </summary>
     private string? MotifNonMaquette(string code)
     {
-        // Le seul motif ETABLI ecrit ici a la main (PROC_CREANCE, « l'ancienne
-        // application ne contenait aucun ecran pour les creances ») est tombe le
-        // 24/11/2026 : ce conteneur vide de RIG v2 est devenu l'ecran qui REUNIT les
-        // quatre procedures des creances (Pont/MenuAccueil.cs).
         // Le motif se LIT dans le menu, il ne s'invente pas : le besoin servi
-        // par l'entree (« Detail ») et sa place dans le metier y sont deja
-        // ecrits. Dire cela vaut mieux que le texte generique « Cet ecran n'est
-        // pas encore disponible », qui ne distingue pas 125 entrees.
+        // par l'entree (« Detail ») et sa place y sont deja ecrits. Dire cela vaut
+        // mieux que le texte generique « Cet ecran n'est pas encore disponible »,
+        // qui ne distingue pas les ecrans entre eux. Un ecran hors operation
+        // (MenuAccueil.HorsOperations) dit son besoin, sans place au menu.
+        string Motif(Pont.EntreeMenu entree, string place)
+            => $"Ce que cette entree doit servir : {entree.Detail}. {place} "
+             + $"(code {entree.Code}). L'ecran n'est pas encore porte depuis "
+             + "RIG v2 ; aucun ecran voisin n'est affiche a sa place, cela "
+             + "donnerait une fausse idee de ce que fait la maquette.";
         foreach (var moment in Moments)
-        {
             foreach (var sous in moment.Sous)
-            {
-                foreach (var entree in sous.Entrees)
-                {
-                    if (entree.Code != code) continue;
-                    return $"Ce que cette entree doit servir : {entree.Detail}. "
-                         // Un groupe d'une seule liste (une operation, « Terminer ») n'a pas de verbe a nommer.
-                         + $"Elle se range dans « {(sous.Titre.Length > 0 ? $"{moment.Titre} › {sous.Titre}" : moment.Titre)} » "
-                         + $"(code {entree.Code}). L'ecran n'est pas encore porte depuis "
-                         + "RIG v2 ; aucun ecran voisin n'est affiche a sa place, cela "
-                         + "donnerait une fausse idee de ce que fait la maquette.";
-                }
-            }
-        }
-
-        return null;
+                if (sous.Entrees.FirstOrDefault(e => e.Code == code) is { } entree)
+                    return Motif(entree, $"Elle se range dans « {moment.Titre} »");
+        return Pont.MenuAccueil.HorsOperations.FirstOrDefault(e => e.Code == code) is { } hors
+            ? Motif(hors, "Elle n'est rangee dans aucune operation du menu")
+            : null;
     }
 
     // Le cadre et l aiguillage vivent ici ; les criteres, les grilles et

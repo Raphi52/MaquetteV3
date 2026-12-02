@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Parties d'une instance » (PROC_PARTIES, dans l'ecran reuni « Corriger une affaire judiciaire ») : les parties des instances
+/// « Parties d'une instance » (PROC_PARTIES) : les parties des instances
 /// judiciaires, une recherche par instance, qualite et aide juridictionnelle, et la FICHE d'une partie. Modes d'emploi :
 /// LecteurEcran.cs, EcrivainPartiesInstance.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///

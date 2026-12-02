@@ -205,14 +205,10 @@ public static class EcranCorrespondances
     /// <summary>Le code de l'ecran de la V3 ou essayer une touche d'une procedure de la V2 ; null si la V3 n'en a pas.</summary>
     public static string? EcranV3De(string procedureV2)
     {
-        var ecran = EcransRemplaces.TryGetValue(procedureV2, out var remplace) ? remplace
-                  : CatalogueEcrans.Nom(procedureV2).Length > 0 ? procedureV2 : null;
-        // Une procedure reunie en LISTE s'essaie dans l'ecran qui la reunit : c'est la qu'on la trouve au menu. Reunie
-        // EN ONGLETS, elle garde son ecran (son onglet), et son code ouvre l'ecran reuni sur cet onglet. En onglets par le
-        // menu OU par ses formes (CatalogueGenere.EnOnglets) : le seul drapeau du menu envoyait la touche du journal de
-        // caisse dans « Journaux et lettrage » entier, hors de son onglet (EcransGeneresCheck).
-        return ecran is null ? null
-             : MenuAccueil.SyntheseDe(ecran) is { } reunion && !EcransGeneres.CatalogueGenere.EnOnglets(reunion) ? reunion.Code : ecran;
+        // Une procedure rangee dans une operation garde son ecran (son onglet) : son code ouvre la vue de l'operation sur
+        // cet onglet (Pont/PlanTravail.cs, EcranQuiReunit).
+        return EcransRemplaces.TryGetValue(procedureV2, out var remplace) ? remplace
+             : CatalogueEcrans.Nom(procedureV2).Length > 0 ? procedureV2 : null;
     }
 
     /// <summary>L'ecran existe-t-il deja dans la V3 (maquette) ? Les pages (accueil, dossier, recherche) toujours.</summary>

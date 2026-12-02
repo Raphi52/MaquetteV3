@@ -143,10 +143,11 @@ export interface EcranProcVue {
   dossier: ContexteDossierVue | null
   /** Le descripteur d'un ecran generique (Pont/EcransGeneres/), monte par EcranGenere ; null : ecran « a venir ». */
   descripteur: DescripteurEcranVue | null
-  /** Un ecran REUNI EN ONGLETS (Pont/MenuAccueil.cs, EntreeMenu.EnOnglets), monte par EcranOnglets ; null sinon. */
+  /** L'ecran d'une OPERATION (« DCA »), ses ecrans en onglets (Pont/MenuAccueil.cs, VuesDesOperations), monte par
+   *  EcranOnglets ; null sinon. */
   reunis: OngletsReunisVue | null
 }
-/** Les onglets d'un ecran reuni, un par procedure, dans l'ordre du menu. */
+/** Les onglets de l'ecran d'une operation, un par procedure, dans l'ordre du menu. */
 export interface OngletsReunisVue {
   onglets: OngletReuniVue[]
   /** Le code de la procedure montree : demandee par son code, ou choisie dans l'ecran. */
@@ -200,11 +201,6 @@ export interface DescripteurEcranVue {
    * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
   confirmations?: Record<string, string>
   lignes: LigneEcranVue[]
-  /** Un ecran REUNI : les procedures qu'il reunit, une par groupe (titre = groupe). Chaque ligne
-   * suit les parties et le bouton de SA procedure ; vide pour l'ecran d'une seule procedure. */
-  membres: DescripteurEcranVue[]
-  /** Ecran reuni sans liste commune : un onglet par procedure, chacune dans sa forme. */
-  enOnglets: boolean
   /** Une Operation qui vise UN seul objet, que la fiche RIG v2 RECOIT d'un autre ecran : aucune liste, il se designe par
    * son numero dans le seul critere. */
   objetUnique?: boolean

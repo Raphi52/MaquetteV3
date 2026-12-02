@@ -4,8 +4,8 @@ using Microsoft.Data.SqlClient;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// CE QUE LES RELANCES DE RIG v2 ECRIVENT EN PLUS DE LA RELANCE, partage par les ecrivains des relances de l'ecran reuni
-/// « Relances et injonctions » (EcrivainRelancesComptesAnnuels, EcrivainRelancesBeneficiaires) : le moteur PROC_RSURV
+/// CE QUE LES RELANCES DE RIG v2 ECRIVENT EN PLUS DE LA RELANCE, partage par les ecrivains des relances
+/// (EcrivainRelancesComptesAnnuels, EcrivainRelancesBeneficiaires) : le moteur PROC_RSURV
 /// (SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs) est le meme pour toutes les natures de diligence, regle par nature, processus
 /// RSURV et numero de relance dans NATURE_DILIGENCE_PARAM. Plan « RIG v3 100 % fonctionnel », lot 8, 26/11/2026 (code
 /// sorti tel quel d'EcrivainRelancesComptesAnnuels.cs, ou il etait ecrit pour la seule nature SDCA).

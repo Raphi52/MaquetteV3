@@ -7,12 +7,12 @@ import type { GestePlan, OngletBarreVue } from './types'
 afterEach(cleanup)
 
 // La pastille du verbe (« Onglet fondu » n°3, 19/11/2026) : chaque onglet porte
-// la pastille du verbe du menu qui range sa vue (MenuAccueil.VerbeDe, C#).
+// la pastille de l'operation du menu qui range sa vue (MenuAccueil.VerbeDe, C#).
 const onglets: OngletBarreVue[] = [
-  { code: 'PROC_ARRIVEE', libelle: 'Courrier du jour', actif: true, detache: false, glisse: false,
-    verbe: { titre: 'Ouvrir', teinte: 'rcs', signe: '+' } },
+  { code: 'PROC_DEMANDE', libelle: 'Demandes recues', actif: true, detache: false, glisse: false,
+    verbe: { titre: 'Formalités', teinte: 'rcs', signe: 'F' } },
   { code: 'PROC_AUDIENCE', libelle: 'Audiences', actif: false, detache: false, glisse: false,
-    verbe: { titre: 'Surveiller', teinte: 'surv', signe: '!' } },
+    verbe: { titre: 'Audiences', teinte: 'jud', signe: 'R' } },
   { code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', actif: false, detache: false, glisse: false, verbe: null },
 ]
 
@@ -25,20 +25,20 @@ function rendre() {
 describe('Onglets : la pastille du verbe', () => {
   it('pastille, titre, croix ; la pastille est celle du menu, a la teinte de son verbe', () => {
     const { container } = rendre()
-    const arrivee = container.querySelector('[data-rig-onglet="PROC_ARRIVEE"]')!
+    const arrivee = container.querySelector('[data-rig-onglet="PROC_DEMANDE"]')!
     expect(morceaux(arrivee)).toEqual(['<span>', '<span>', '<button>'])
     const pastille = arrivee.querySelector('.rig-vonglet__verbe')!
     expect(pastille).toBe(arrivee.firstElementChild)
     expect(pastille.className).toBe('rig-menu__pastille rig-vonglet__verbe rig-vonglet__verbe--rcs')
-    expect(pastille.textContent).toBe('+')
+    expect(pastille.textContent).toBe('F')
     const audiences = container.querySelector('[data-rig-onglet="PROC_AUDIENCE"] .rig-vonglet__verbe')!
-    expect([audiences.textContent, audiences.classList.contains('rig-vonglet__verbe--surv')]).toEqual(['!', true])
+    expect([audiences.textContent, audiences.classList.contains('rig-vonglet__verbe--jud')]).toEqual(['R', true])
   })
 
   it('son survol nomme le verbe ; l\'onglet garde son aide', () => {
     const { container } = rendre()
-    const arrivee = container.querySelector('[data-rig-onglet="PROC_ARRIVEE"]')!
-    expect(arrivee.querySelector('.rig-vonglet__verbe')!.getAttribute('title')).toBe('Ouvrir')
+    const arrivee = container.querySelector('[data-rig-onglet="PROC_DEMANDE"]')!
+    expect(arrivee.querySelector('.rig-vonglet__verbe')!.getAttribute('title')).toBe('Formalités')
     expect(arrivee.getAttribute('title')).toContain('Glissez l onglet')
   })
 

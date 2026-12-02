@@ -23,7 +23,7 @@ function grille(partiel: Partial<DescripteurEcranVue> = {}): DescripteurEcranVue
     code: 'ECRAN_TEST', titre: 'Tables test', forme: 'Referentiel', sujet: 'codes', recherche: 'Rechercher…', criteres: [],
     valider: 'Valider', rang: 1,
     etats: [{ code: 'Validee', libelle: 'Utilisable en saisie', icone: 'validee' }],
-    groupes: [Etats, Zones, Types], marches: [], parametres: [], gestes: [], lignes: [], membres: [], enOnglets: false,
+    groupes: [Etats, Zones, Types], marches: [], parametres: [], gestes: [], lignes: [],
     colonnes: [{ libelle: 'Code', type: 'Texte', options: [] }, { libelle: 'Libellé', type: 'Texte', options: [] }],
     sections: [
       { titre: SectionEtat, consigne: 'En lecture.', obligatoire: false, champs: [{ libelle: 'Régime', type: 'Texte', options: [] }] },

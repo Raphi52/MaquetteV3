@@ -22,7 +22,7 @@ import { EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composan
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, DEMONSTRATION, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections,
-  TableLignes, cleChamp, etatDe, figee, gestesDe, manquantes, parcoursDe, refus, useAnnonce, useFiche, useGeste, useLignes,
+  TableLignes, cleChamp, etatDe, figee, gestesDe, manquantes, refus, useAnnonce, useFiche, useGeste, useLignes,
   useRecherche, type Saisies,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
@@ -44,9 +44,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
 
-  const { visibles, enBase, filtre } = useRecherche(lues, texte, criteres)
+  const { visibles, enBase } = useRecherche(lues, texte, criteres)
   const choisies = lignes.filter((l) => cochees.has(l.i))
-  const p = choisies[0] ? parcoursDe(d, choisies[0].groupe) : d.membres[0] ?? d
   const basculer = (i: number) => poserCochees((avant) => {
     const ligne = lignes.find((l) => l.i === i)
     const autre = ligne && choisies[0] && ligne.groupe !== choisies[0].groupe
@@ -54,9 +53,9 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     if (!apres.delete(i)) apres.add(i)
     return apres
   })
-  const gestes = gestesDe(p)
+  const gestes = gestesDe(d)
   const confirmer = (geste: string) => {
-    const manque = manquantes(p.sections, saisies)
+    const manque = manquantes(d.sections, saisies)
     if (manque.length > 0) {
       poserTemps(1)
       annoncer(`Contrôle de la fiche RIG v2 : « ${manque.join(' », « ')} » ${manque.length > 1 ? 'sont obligatoires' : 'est obligatoire'}. ${DEMONSTRATION}.`)
@@ -66,11 +65,11 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     // qui porte sur toute la liste recherchee (les listes BODACC, OPE_LST_LISTE_REJ.cs:73-94) les lit ; les champs des
     // sections ont la cle « Section › Libelle », sans collision.
     const remplies = Object.fromEntries([...Object.entries(criteres), ...Object.entries(saisies)].filter(([, v]) => v.trim() !== ''))
-    void jouer({ type: 'Confirmer', nom: geste, groupe: choisies[0]?.groupe ?? p.titre, ids: choisies.map((l) => l.id), valeurs: remplies },
+    void jouer({ type: 'Confirmer', nom: geste, groupe: choisies[0]?.groupe ?? d.titre, ids: choisies.map((l) => l.id), valeurs: remplies },
       refus(geste, `sur ${choisies.length} objet${choisies.length > 1 ? 's' : ''} : rien n’est modifié dans la base`),
       () => { poserCochees(new Set()); poserSaisies({}); poserTemps(0); relire() })
   }
-  const remplis = p.sections.flatMap((s) => s.champs.map((c) => ({ c, v: saisies[cleChamp(s.titre, c.libelle)] ?? '' })))
+  const remplis = d.sections.flatMap((s) => s.champs.map((c) => ({ c, v: saisies[cleChamp(s.titre, c.libelle)] ?? '' })))
     .filter(({ v }) => v.trim() !== '')
 
   return (
@@ -80,7 +79,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
                          effacer={() => poserCriteres({})} />
       )}
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<>{p !== d ? `${p.titre} · ` : ''}<b>{choisies.length}</b> choisi{choisies.length > 1 ? 's' : ''}</>}
+        <EnteteListe titre={d.titre} synthese={<><b>{choisies.length}</b> choisi{choisies.length > 1 ? 's' : ''}</>}
                      filtre={temps === 0 ? { valeur: texte, changer: poserTexte, indication: d.recherche } : undefined} />
         <ol className="rig-frise rig-frise--h rig-eg-temps" aria-label="Temps de l’opération">
           {Temps.map((t, k) => (
@@ -97,7 +96,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           <>
             {vue && <Provenance vue={vue} />}
             <NoteRecherche enBase={enBase} />
-            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} filtre={filtre}
+            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
                          detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                          cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher
                            ? new Set(visibles.filter((l) => !figee(l.etat) && (!choisies[0] || l.groupe === choisies[0].groupe)).map((l) => l.i))
@@ -105,7 +104,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           </>
         )}
         {temps === 1 && (
-          <Sections sections={p.sections} saisies={saisies} changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
+          <Sections sections={d.sections} saisies={saisies} changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
         )}
         {temps === 2 && (
           <div className="rig-eg-recap">

@@ -16,7 +16,7 @@ const fiche: DescripteurEcranVue = {
   code: 'ECRAN_TEST', titre: 'Mandataires test', forme: 'Fiche', sujet: 'mandataires', recherche: 'Rechercher…', criteres: [],
   valider: 'Enregistrer', rang: 1,
   etats: [{ code: 'Validee', libelle: 'Actif', icone: 'validee' }],
-  groupes: ['Mandataires'], marches: [], parametres: [], gestes: [], lignes: [], membres: [], enOnglets: false, colonnes: [],
+  groupes: ['Mandataires'], marches: [], parametres: [], gestes: [], lignes: [], colonnes: [],
   sections: [{ titre: 'Mandataire', consigne: '', obligatoire: false,
     champs: [{ libelle: 'Désignation', type: 'Texte', options: [] }, { libelle: 'Inactif', type: 'Case', options: [] },
              { libelle: 'Administrateur', type: 'Case', options: [] }, { libelle: 'Commentaire', type: 'Texte', options: [] }] }],

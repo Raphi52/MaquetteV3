@@ -310,23 +310,24 @@ internal static class Programme
         Agir("paletteOuvrir");
         Agir("paletteTexte", "Mandataires");
         Agir("paletteAller", new { nature = "ecran", cle = "PROC_MANDATAIRE" });
-        // Depuis le 24/11/2026, les mandataires sont REUNIS avec les destinataires institutionnels et les
-        // rapprochements d'acteurs (Pont/MenuAccueil.cs) : la palette trouve « Mandataires » par son nom, et
-        // l'ouvre dans l'ecran qui le reunit -- un onglet, pas un de plus par procedure.
-        Exiger(plan.Vue().Proc is { Code: "SYNTHESE_FICHES_ACTEURS", Libelle: "Mandataires et destinataires" },
-            $"Entree sur « Mandataires » l'ouvre dans un onglet, celui de l'ecran qui le reunit ({plan.Vue().Proc?.Code})");
+        // Depuis le 02/12/2026, les mandataires ne sont plus au menu (aucune operation ne les range) ni reunis avec
+        // les destinataires (l'ecran « Mandataires et destinataires » est parti avec le catalogue par gestes) : la
+        // palette les trouve par leur nom et les ouvre dans leur propre ecran.
+        Exiger(plan.Vue().Proc is { Code: "PROC_MANDATAIRE", Libelle: "Mandataires" },
+            $"Entree sur « Mandataires » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
 
         // --- 12 ter. Ctrl K trouve le menu par son libelle, et Entree ouvre le premier ecran.
         // fix-ok: Pont/PlanTravail.cs TraitementsPour : les Groupes passaient avant le menu, sans
         // rang, puis Take(4). Mesure par ce banc avant correction : 5 libelles du menu n'etaient pas
         // en tete (Requisitions, Redaction, Archivage, Clients, Fiche client) et « EDI » ne faisait
         // pas figurer les deux ecrans du menu qui commencent par ce mot.
-        // Mesure sur TOUTES les entrees visibles du menu, pas sur un echantillon.
+        // Mesure sur TOUTES les entrees visibles du menu, pas sur un echantillon, et sur les ecrans hors operation
+        // (02/12/2026) : hors du menu, la palette est leur seul chemin.
         Agir("accueil");
         Agir("paletteOuvrir");
         var sansLibelle = new List<string>();
         var pasEnTete = new List<string>();
-        foreach (var entree in MenuAccueil.Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees))
+        foreach (var entree in MenuAccueil.Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).Concat(MenuAccueil.HorsOperations))
         {
             if (!PerimetreProfil.Visible(entree.Code, JeuDemo.Compte("rvilain").Domaines)) continue;
             Agir("paletteTexte", entree.Libelle);

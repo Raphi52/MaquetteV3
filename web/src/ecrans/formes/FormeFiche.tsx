@@ -4,7 +4,6 @@
 // jamais ici. La regle de la creation (Saisie, « au moins un champ rempli ») n'y vaut pas : appliquee a une fiche, elle
 // redemandait l'objet deja ouvert (« Corriger une affaire » : « Instance est obligatoire », controle final du lot 1,
 // 25/11/2026). Une ligne figee (verrouillee par un autre utilisateur...) s'ouvre en lecture seule.
-// Ecran reuni : chaque ligne s'ouvre sur les sections de SA procedure.
 //
 // BRANCHEE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 2, 26/11/2026) : une ligne de la base ouvre SA fiche lue
 // (useFiche) -- chaque champ porte sa valeur, seuls ceux que l'ecrivain sait enregistrer se saisissent ; un objet que RIG
@@ -17,7 +16,7 @@ import { EnteteListe, ListeModerne, PiedListe, PointEtat } from '../../composant
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
 import {
-  Annonce, Sections, champLu, cleChamp, etatDe, figee, parcoursDe, refus, teinteEtat, useAnnonce, useFiche,
+  Annonce, Sections, champLu, cleChamp, etatDe, figee, refus, teinteEtat, useAnnonce, useFiche,
   useGeste, useLignes, type Saisies,
 } from './commun'
 
@@ -28,8 +27,8 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
-  // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : sa procedure (groupe) et son
-  // id -- deux procedures d'un ecran reuni peuvent porter le meme id.
+  // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son
+  // id -- deux registres peuvent porter le meme id.
   const [objet, poserObjet] = useState<{ groupe: string; id: string } | null>(null)
   const sel = ouverte === null ? undefined
     : (objet !== null ? lignes.find((l) => l.groupe === objet.groupe && l.id === objet.id) : undefined) ?? lignes.find((l) => l.i === ouverte)
@@ -41,7 +40,6 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                       ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null) }} />
   }
 
-  const p = parcoursDe(d, sel.groupe)
   const etat = etatDe(d, sel)
   // fix-ok: mesure sur le bureau cache (26/11/2026, instance 2026OP01662 de la base de dev) -- apres un Enregistrer, la
   // ligne relue passe « Modifiée » (Validee), que figee() fige : la fiche se rouvrait en lecture seule, alors que RIG v2
@@ -50,7 +48,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const lecture = fiche ? fiche.lectureSeule : figee(sel.etat)
   const fermer = () => { poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null) }
   // Les champs CHANGES : une saisie qui differe de la valeur lue (sans fiche lue : tout champ rempli).
-  const changes = Object.fromEntries(p.sections.flatMap((s) => s.champs.map((c) => {
+  const changes = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
     const cle = cleChamp(s.titre, c.libelle)
     const v = saisies[cle]
     if (v === undefined) return null
@@ -71,8 +69,8 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Fiche">
-      <ListeModerne etiquette={`${p.titre} — ${sel.nom}`}>
-        <EnteteListe titre={sel.nom} synthese={<>{d.membres.length > 0 ? `${p.titre} · ` : ''}{sel.precisions}</>} />
+      <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
+        <EnteteListe titre={sel.nom} synthese={<>{sel.precisions}</>} />
         <div className="rig-lm-outils">
           <button type="button" className="rig-lm-outil" onClick={fermer}>← Résultats</button>
           <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>
@@ -82,7 +80,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
           : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
         {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
         {fiche && <p className="rig-eg-note" role="note">Fiche lue dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''}.</p>}
-        <Sections sections={p.sections} saisies={saisies} lecture={lecture} fiche={fiche}
+        <Sections sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
                   changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
         <Annonce texte={annonce} />
         <PiedListe aide={lecture ? undefined : fiche ? 'Seuls les champs modifiés sont enregistrés.' : 'Les champs vides gardent la valeur de la base.'}>

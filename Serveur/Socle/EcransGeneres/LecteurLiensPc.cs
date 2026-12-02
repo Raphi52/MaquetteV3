@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Liens entre PC » (PROC_XLIEN, dans l'ecran reuni « Defaire une affaire ») : les instances a rattacher a une procedure
+/// « Liens entre PC » (PROC_XLIEN) : les instances a rattacher a une procedure
 /// collective ou a une prevention, ou a en detacher. Mode d'emploi : LecteurEcran.cs ; le geste : EcrivainLiensPc.cs. Plan
 /// « RIG v3 100 % fonctionnel », lot 4, 26/11/2026.
 ///

@@ -222,7 +222,7 @@ export function FicheLue({ d, l, vue, sections }: {
     <>
       {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
       {fiche?.fiche?.lectureSeule && fiche.fiche.motif && <p className="rig-eg-note" role="note">Verrouillé : {fiche.fiche.motif}.</p>}
-      <Sections sections={sections ?? parcoursDe(d, l.groupe).sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+      <Sections sections={sections ?? d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
     </>
   )
 }
@@ -270,9 +270,9 @@ async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<Re
 }
 
 /**
- * Un geste EN LOT sur des lignes cochees (File, Audience, Operation) : un envoi par procedure (un ecran reuni en melange),
- * chacune a son ecrivain. Aucune ligne de la base : la demonstration, aussitot. Sinon chaque procedure dit ce qu'elle a
- * fait (ou sa demonstration) ; apres() si l'une a ecrit.
+ * Un geste EN LOT sur des lignes cochees (File, Audience, Operation) : un envoi par groupe de lignes (des registres
+ * distincts). Aucune ligne de la base : la demonstration, aussitot. Sinon chaque groupe dit ce qui a ete fait (ou sa
+ * demonstration) ; apres() si l'un a ecrit.
  */
 export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null, annoncer: (texte: CompteRendu) => void) {
   const jouer = useGeste(d, vue, annoncer)
@@ -299,20 +299,15 @@ export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null
   }
 }
 
-/** La procedure d'une ligne : celle de son groupe dans un ecran reuni, sinon l'ecran lui-meme. */
-export function parcoursDe(d: DescripteurEcranVue, groupe: string): DescripteurEcranVue {
-  return d.membres.find((m) => m.titre === groupe) ?? d
-}
-
 /** Les parties d'une procedure : ses etapes (Saisie), sinon ses sections. */
 export const partiesDe = (d: DescripteurEcranVue): MarcheEcranVue[] => (d.marches.length > 0 ? d.marches : d.sections)
 
 /** Les gestes d'une procedure : ceux que la fiche nomme, sinon son bouton final. */
 export const gestesDe = (d: DescripteurEcranVue): string[] => (d.gestes.length > 0 ? d.gestes : [d.valider])
 
-/** L'etat d'une ligne, au nom de SA procedure (« A relancer ») ; a defaut, celui de l'ecran. */
-export function etatDe(d: DescripteurEcranVue, l: { groupe: string; etat: string }): EtatEcranVue | undefined {
-  return parcoursDe(d, l.groupe).etats.find((e) => e.code === l.etat) ?? d.etats.find((e) => e.code === l.etat)
+/** L'etat d'une ligne, au nom de sa procedure (« A relancer »). */
+export function etatDe(d: DescripteurEcranVue, l: { etat: string }): EtatEcranVue | undefined {
+  return d.etats.find((e) => e.code === l.etat)
 }
 
 /** La teinte de liste de chaque icone d'etat de l'accueil (a-traiter, saisie-manuelle...). */
@@ -624,8 +619,6 @@ export interface ProprietesTableLignes {
   lignes: LigneTenue[]
   /** Toutes les lignes de l'ecran : pour dire « aucune ligne » ou « rien ne correspond ». */
   total: number
-  /** Une recherche, un etat ou un critere filtre la liste : les groupes vides se cachent alors. */
-  filtre?: boolean | undefined
   /** Les cases a cocher (File, Audience, Operation) ; absent, pas de case. Sans « toutes », une seule ligne se choisit
    * (Operation sur UN objet) : pas de case « Tout cocher ». « cochable » : une ligne qu'au moins un geste vise (File, gesteVaut) ;
    * absent, les lignes a faire et en cours. */
@@ -644,7 +637,7 @@ export interface ProprietesTableLignes {
 }
 
 /** La table des lignes d'un ecran genere : identite (nom, precisions), procedure ou groupe, etat. */
-export function TableLignes({ d, vue, lignes, total, filtre = false, cases, detail, ouvrir, ouverte, actions }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouverte, actions }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
   const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (avecGroupe ? 1 : 0) + (actions ? 1 : 0)
@@ -691,14 +684,6 @@ export function TableLignes({ d, vue, lignes, total, filtre = false, cases, deta
       detail && ouverteIci ? <tr key={`${l.i}-detail`} className="rig-eg-detail"><td colSpan={nbColonnes}>{detail(l)}</td></tr> : null,
     ]
   }
-  // Un ecran REUNI (plusieurs procedures) range ses lignes par procedure, un bloc chacune, titre et nombre en tete. Un
-  // groupe branche sur la base mais sans ligne (vue.vides) reste a l'ecran avec son titre et « Aucune ligne » : un
-  // message unique ne les remplace pas (cas « Envois et retours », 25/11/2026, plan-f7ba4de2 lot 2). Une recherche ou
-  // un etat qui filtre cache les groupes vides.
-  const vides = filtre ? [] : vue?.vides ?? []
-  const groupes = d.membres.length === 0 ? null : [...new Set([...d.groupes, ...lignes.map((l) => l.groupe)])]
-    .map((titre) => ({ titre, lignes: lignes.filter((l) => l.groupe === titre) }))
-    .filter((g) => g.lignes.length > 0 || vides.includes(g.titre))
   return (
     <div className="rig-table-cadre">
       <table className="rig-table rig-lm-table rig-eg-table">
@@ -722,35 +707,21 @@ export function TableLignes({ d, vue, lignes, total, filtre = false, cases, deta
             )}
             {detail && <th aria-label="Déplier" />}
             <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>
-            {avecGroupe && <th>{d.membres.length > 0 ? 'Procédure' : 'Groupe'}</th>}
+            {avecGroupe && <th>Groupe</th>}
             <th>État</th>
             {actions && <th aria-label="Actions" />}
           </tr>
         </thead>
-        {groupes === null ? (
-          <tbody>
-            {lignes.flatMap(rangee)}
-            {lignes.length === 0 && videTable}
-          </tbody>
-        ) : groupes.length === 0 ? <tbody>{videTable}</tbody> : groupes.map((g) => (
-          <tbody key={g.titre} className="rig-tcw__groupe rig-eg-groupe">
-            <tr className="rig-eg-groupe__tete">
-              <th colSpan={nbColonnes} scope="colgroup">
-                <span className="rig-tcw__groupe-titre">{g.titre}</span>
-                <span className="rig-tcw__groupe-nombre">{g.lignes.length}</span>
-              </th>
-            </tr>
-            {g.lignes.length > 0 ? g.lignes.flatMap(rangee) : (
-              <tr><td colSpan={nbColonnes} className="rig-tcw__vide-groupe">{aucuneLigne}</td></tr>
-            )}
-          </tbody>
-        ))}
+        <tbody>
+          {lignes.flatMap(rangee)}
+          {lignes.length === 0 && videTable}
+        </tbody>
       </table>
     </div>
   )
 }
 
-/** Les groupes branches mais vides (ecran reuni) : dits sous la table, pour que l'agent ne croie pas la fonction absente. */
+/** L'ecran branche mais vide : dit sous la table, pour que l'agent ne croie pas la fonction absente. */
 export function GroupesVides({ vue }: { vue: VueLignesEcran | null }) {
   const vides = vue?.vides ?? []
   if (vides.length === 0) return null

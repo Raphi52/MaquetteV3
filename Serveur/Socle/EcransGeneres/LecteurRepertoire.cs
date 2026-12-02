@@ -6,16 +6,14 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Répertoire » (PROC_MODIF_REPER, dans l'ecran reuni « Corriger une affaire judiciaire ») : les repertories du greffe (les
+/// « Répertoire » (PROC_MODIF_REPER) : les repertories du greffe (les
 /// tiers recurrents des parties), une recherche par abrege, designation et activite, et la FICHE d'un repertorie. Modes
 /// d'emploi : LecteurEcran.cs, EcrivainRepertoire.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///
 /// SOURCE (ancien RIG) : PROC_MODIF_REPER (D:\RigApplication\Source\RIG\DLL\Processus\PROC_MODIF_REPER, fiche
 /// proc_modif_reper.md, le « Detail OPE » fait foi) : une liste de recherche (OPE_RECHERCHE_MODIF_REPER), la fiche d'UN
 /// repertorie dessous (OPE_EDITION_MODIF_REPER) et la civilite des parties liees (OPE_EDITION_PARTIES). LA FORME RESTE FICHE
-/// (revue demandee par le chef) : la V2 modifie un repertorie a la fois dans sa fiche sous la liste, comme une Fiche de la V3 ;
-/// et l'ecran reuni « Corriger une affaire judiciaire » est une liste commune de Fiches (tests/EcransGeneresCheck,
-/// Program.cs:493).
+/// (revue demandee par le chef) : la V2 modifie un repertorie a la fois dans sa fiche sous la liste, comme une Fiche de la V3.
 ///
 /// FILTRE DE LA LISTE : tous les repertories (Repertorie.GetAllRepertorie, OPE_RECHERCHE_MODIF_REPER.cs:180), par abrege
 /// (:181).

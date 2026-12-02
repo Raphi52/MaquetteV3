@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Bénéficiaires d'un dossier » (PROC_BE, dans l'ecran reuni « Corriger un dossier RCS ») : les beneficiaires effectifs des
+/// « Bénéficiaires d'un dossier » (PROC_BE) : les beneficiaires effectifs des
 /// dossiers du registre, une recherche par dossier, nom et type de declaration, et la FICHE d'un beneficiaire. Modes
 /// d'emploi : LecteurEcran.cs, EcrivainBeneficiairesDossier.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///

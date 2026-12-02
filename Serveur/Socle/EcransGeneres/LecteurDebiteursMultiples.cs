@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Débiteurs multiples » (PROC_DEBITEURS_MULTIPLES, dans l'ecran reuni « Modifier un lot de PC ») : les debiteurs des
+/// « Débiteurs multiples » (PROC_DEBITEURS_MULTIPLES) : les debiteurs des
 /// procedures collectives, le principal (porte par la PC) et les extensions (DEBITEUR_AUTRE). Mode d'emploi : LecteurEcran.cs ;
 /// le geste : EcrivainDebiteursMultiples.cs. Plan « RIG v3 100 % fonctionnel », lot 4, 26/11/2026.
 ///

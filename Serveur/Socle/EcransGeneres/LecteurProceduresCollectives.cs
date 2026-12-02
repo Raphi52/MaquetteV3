@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Procédure collective » (PROC_MPC, dans l'ecran reuni « Corriger une affaire judiciaire ») : les procedures collectives et
+/// « Procédure collective » (PROC_MPC) : les procedures collectives et
 /// les preventions du greffe, une recherche par numero, instance liee et debiteur, et la FICHE (en lecture) d'une PC ou d'une
 /// prevention. Mode d'emploi : LecteurEcran.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
 ///

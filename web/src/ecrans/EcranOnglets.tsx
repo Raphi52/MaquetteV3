@@ -1,13 +1,12 @@
-// L'ECRAN REUNI EN ONGLETS (25/11/2026, conv-2147). RIG v2 avait un ecran par procedure ;
-// le menu en reunit plusieurs d'un meme metier sous une seule entree (Pont/MenuAccueil.cs,
-// EntreeMenu.Reunit). Les ecrans generiques se fondent dans une liste commune (EcranGenere) ;
-// un ecran fait a la main a sa propre logique, il garde donc SON ecran, dans un onglet
-// (EntreeMenu.EnOnglets). Cet ecran ne connait aucune procedure : il pose la barre des
+// L'ECRAN D'UNE OPERATION EN ONGLETS (25/11/2026, conv-2147 ; les operations du terrain depuis le
+// 02/12/2026). RIG v2 avait un ecran par procedure ; une operation (« DCA ») les reunit sous une
+// seule entree du menu (Pont/MenuAccueil.cs, VuesDesOperations), et chacun garde SON ecran, dans
+// un onglet. Cet ecran ne connait aucune procedure : il pose la barre des
 // onglets et monte, pour chacun, l'ecran que l'aiguillage lui donne -- celui d'origine, tel
 // quel, sans copie. Sans origine RIG v2 : l'ancien RIG ouvrait chaque procedure dans sa propre
 // fenetre ; chaque onglet, lui, garde la procedure dont son ecran est porte.
 //
-// L'onglet montre vient du C# (« Fiche client » cherchee ouvre l'ecran reuni sur la fiche,
+// L'onglet montre vient du C# (« Relances comptes annuels » cherchee ouvre « DCA » sur les relances,
 // Pont/PlanTravail.cs, EcranQuiReunit) ; un clic le lui renvoie (geste « ongletReuni »), qui
 // le retient et redessine. Un onglet deja montre reste monte, cache : son ecran garde ce
 // qu'on y a saisi, comme les onglets du haut (plan/visibilite.ts) ; ses ecoutes du clavier se
@@ -22,7 +21,7 @@ export interface OngletEcran {
 }
 
 export interface ProprietesEcranOnglets {
-  /** Le nom de l'ecran reuni (son entree au menu) : il nomme la barre des onglets. */
+  /** Le nom de l'operation (son entree au menu) : il nomme la barre des onglets. */
   titre: string
   onglets: OngletEcran[]
   /** Le code de l'onglet montre ; inconnu, le premier est montre. */

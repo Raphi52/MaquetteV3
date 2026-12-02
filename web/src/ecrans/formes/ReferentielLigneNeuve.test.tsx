@@ -26,7 +26,7 @@ function grille(partiel: Partial<DescripteurEcranVue> = {}): DescripteurEcranVue
       { code: 'EnCours', libelle: 'Non saisissable', icone: 'saisie-manuelle' },
       { code: 'Validee', libelle: 'Utilisable en saisie', icone: 'validee' },
     ],
-    groupes: ['États', Zones], marches: [], parametres: [], gestes: [], lignes: [], membres: [], enOnglets: false,
+    groupes: ['États', Zones], marches: [], parametres: [], gestes: [], lignes: [],
     colonnes: [{ libelle: 'Code', type: 'Texte', options: [] }, { libelle: 'Libellé', type: 'Texte', options: [] }],
     sections: [
       { titre: 'Enregistrement', consigne: '', obligatoire: true, champs: [{ libelle: 'Code', type: 'Texte', options: [] }] },

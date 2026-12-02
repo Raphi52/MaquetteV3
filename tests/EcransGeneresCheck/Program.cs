@@ -17,16 +17,14 @@ using RigV3Desktop.Pont.EcransGeneres;
 //   4. STRICT : aucune entree du menu n'est sans ecran NI descripteur, hors les exceptions
 //      nommees en section 3 (chacune porte sa raison ; une exception perimee est rouge) ;
 //   5. STRICT : un descripteur VIDE est rouge (ni colonne, ni ligne de demonstration, ni action) ;
-//   6. les ECRANS REUNIS (24/11/2026, conv-2142 : « on groupe ce qui peut l'etre ») : chaque
-//      entree du menu qui reunit des procedures a un descripteur fabrique de LEURS descripteurs
-//      (un groupe chacune, leurs lignes, leurs marches), et ne melange jamais des procedures que
-//      des metiers differents voient (Metier/PerimetreProfil.cs) ;
-//   7. les ECRANS REUNIS EN ONGLETS (25/11/2026, conv-2147 : les ecrans faits a la main en React,
-//      EntreeMenu.EnOnglets) : chaque procedure y garde SON ecran, un onglet chacune, sous la meme
-//      regle du metier ; ouverte par son code (la recherche), elle mene a l'ecran reuni, sur SON onglet ;
+//   6. le MENU DES OPERATIONS (02/12/2026, conv-2292) : le catalogue par gestes et ses ECRANS REUNIS (24 et
+//      25/11/2026) sont retires ; chaque ecran d'une operation est celui d'une seule procedure, les ecrans
+//      qu'aucune operation ne range s'ouvrent par la recherche (MenuAccueil.HorsOperations) ;
+//   7. l'ECRAN D'UNE OPERATION (« DCA ») : chaque procedure y garde SON ecran, un onglet chacune ; ouverte par
+//      son code (la recherche), elle mene a l'operation, sur SON onglet ;
 //   8. LES FORMES (25/11/2026, plan « RIG v3 100 % fonctionnel », lot 1) : tout descripteur a une forme ; seules Saisie
 //      et Operation ont des etapes ; une Fiche a des champs editables ; un Referentiel a des colonnes ; un Etat, des
-//      parametres et des colonnes ; un ecran reuni prend la forme de ses procedures ou passe en onglets.
+//      parametres et des colonnes.
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -53,37 +51,21 @@ var cssGenereLie = Regex.IsMatch(Lire("wwwroot/index.html"), @"href=""rig-ecrans
 
 var entrees = MenuAccueil.Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).ToList();
 var codesMenu = entrees.Select(e => e.Code).Distinct().ToList();
-// Les OPERATIONS du terrain (02/12/2026, conv-2292) sont en tete du menu ; le catalogue par gestes, en dessous,
-// garde ses regles de resserrement et de reunion. Une operation n'y ajoute aucun ecran : elle range autrement
-// des ecrans que le catalogue porte deja.
-var entreesCatalogue = MenuAccueil.Moments.Where(m => !m.Operation).SelectMany(m => m.Sous).SelectMany(s => s.Entrees).ToList();
-var codesCatalogue = entreesCatalogue.Select(e => e.Code).ToHashSet();
-var operations = MenuAccueil.Moments.Where(m => m.Operation).ToList();
-var codesOperations = operations.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).Select(e => e.Code).Distinct().ToList();
-// Une procedure reunie garde son nom et son code : le menu la porte, sous l'ecran qui la reunit.
+// Le menu n'a plus que les OPERATIONS du terrain (02/12/2026, conv-2292) : le catalogue par gestes et ses ecrans reunis sont
+// retires. Les ecrans qu'aucune operation ne range s'ouvrent par la recherche (MenuAccueil.HorsOperations).
+var operations = MenuAccueil.Moments.ToList();
+var horsOperations = MenuAccueil.HorsOperations.Select(e => e.Code).ToList();
+var codesAtteignables = codesMenu.Concat(horsOperations).Distinct().ToList();
 var libelleDuCode = MenuAccueil.Toutes.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.First().Libelle);
-var reunions = entrees.Where(e => e.Membres.Length > 0).DistinctBy(e => e.Code).ToList();
-// Les ecrans reunis en LISTE (un descripteur fabrique, sections 2 et 6) et ceux EN ONGLETS (section 7).
-var enListe = reunions.Where(e => !e.EnOnglets).ToList();
-var enOnglets = reunions.Where(e => e.EnOnglets).ToList();
 var casAiguillage = Regex.Matches(aiguillage, @"case '([A-Z_0-9]+)':").Select(m => m.Groups[1].Value).ToHashSet();
-Exiger(libelleDuCode.Count >= 150,
-    $"le menu expose ses procedures ({libelleDuCode.Count} codes atteignables, dont {libelleDuCode.Count - codesMenu.Count} reunis ; {entrees.Count} entrees affichees)");
-// Mesure du 24/11/2026 (conv-2142) : 170 entrees affichees avant, 107 apres la premiere passe, 99 apres
-// la seconde. Le 25/11/2026 (conv-2147), les ecrans portes en React d'un meme metier sont reunis en
-// onglets : 94. Ce qui reste a part est une procedure vue par d'autres metiers que ses voisines. Le
-// plafond tient le resserrement : un ecran de plus au menu se reunit d'abord a ses voisins, ou ce
-// plafond se discute.
-// Le plafond compte le CATALOGUE : les operations du terrain, en tete, le repetent autrement (02/12/2026).
-Exiger(reunions.Count >= 33 && entreesCatalogue.Count <= 95,
-    $"le catalogue est resserre : {reunions.Count} ecrans reunissent plusieurs procedures ({enOnglets.Count} en onglets), {entreesCatalogue.Count} entrees affichees (170 avant le 24/11/2026)");
-var horsCatalogue = codesOperations.Where(c => !codesCatalogue.Contains(c) && MenuAccueil.Moments.Where(m => !m.Operation)
-    .SelectMany(m => m.Sous).SelectMany(s => s.Entrees).All(e => e.Membres.All(x => x.Code != c))).ToList();
-Exiger(operations.Count >= 8 && operations.All(m => m.Sous is [{ Titre: "" }]) && horsCatalogue.Count == 0,
-    $"{operations.Count} operations du terrain en tete du menu, une liste chacune, {codesOperations.Count} ecrans tous ranges aussi au catalogue"
-    + (horsCatalogue.Count == 0 ? "" : $" (absents du catalogue : {string.Join(", ", horsCatalogue)})"));
-Exiger(MenuAccueil.Moments.TakeWhile(m => m.Operation).Count() == operations.Count,
-    "les operations precedent tout le catalogue : aucune n'est rangee entre deux gestes");
+Exiger(codesAtteignables.Count >= 150,
+    $"les operations et la recherche exposent les procedures ({codesAtteignables.Count} codes : {codesMenu.Count} dans {operations.Count} operations, {horsOperations.Count} hors operation)");
+Exiger(operations.Count >= 8 && operations.All(m => m.Sous is [{ Titre: "" }]) && entrees.All(e => e.Membres.Length == 0),
+    $"{operations.Count} operations du terrain au menu, une liste chacune, {codesMenu.Count} ecrans d'une seule procedure");
+var codesReunis = MenuAccueil.Toutes.Select(e => e.Code).Where(c => c.StartsWith("SYNTHESE_", StringComparison.Ordinal) || c == "PROC_CREANCE").ToList();
+Exiger(codesReunis.Count == 0,
+    "aucun ecran reuni par geste ne reste (SYNTHESE_*, l'ecran des creances PROC_CREANCE) : retires avec le catalogue"
+    + (codesReunis.Count == 0 ? "" : $" ({string.Join(", ", codesReunis)})"));
 
 // L'aiguillage monte le descripteur par sa branche par defaut, et seulement la.
 Exiger(aiguillage.Contains("import { EcranGenere } from '../ecrans/EcranGenere'")
@@ -102,76 +84,21 @@ var descripteurs = CatalogueGenere.Tous.OrderBy(d => d.Code, StringComparer.Ordi
 var parCode = descripteurs.ToDictionary(d => d.Code);
 Note($"{descripteurs.Count} descripteur(s) decouvert(s) par reflexion : {string.Join(", ", descripteurs.Select(d => d.Code))}");
 
-foreach (var d in descripteurs.Where(d => d.Membres.Length > 0))
-{
-    // Un ecran REUNI : fabrique a partir de ses procedures (CatalogueGenere.Reunir), rien a la main.
-    var defauts = new List<string>();
-    var entree = reunions.FirstOrDefault(e => e.Code == d.Code);
-    if (entree is null) { Exiger(false, $"{d.Code} : un descripteur a membres sans entree du menu qui reunisse"); continue; }
-    if (d.Titre != entree.Libelle) defauts.Add($"son titre « {d.Titre} » n'est pas le libelle du menu « {entree.Libelle} »");
-    if (!d.Membres.Select(m => m.Code).SequenceEqual(entree.Membres.Select(m => m.Code)))
-        defauts.Add("ses procedures ne sont pas celles que le menu reunit, dans le meme ordre");
-    if (!d.Groupes.SequenceEqual(d.Membres.Select(m => m.Titre))) defauts.Add("un groupe par procedure, a son titre, est attendu");
-    if (d.Parties.Length != 0) defauts.Add("un ecran reuni n'a ni etapes ni sections propres : chaque ligne suit celles de sa procedure");
-    if (d.Lignes.Length != d.Membres.Sum(m => m.Lignes.Length)) defauts.Add("ses lignes ne sont pas exactement celles de ses procedures");
-    if (casAiguillage.Contains(d.Code)) defauts.Add("un cas de l'aiguillage le doublonne : le descripteur serait mort");
-    foreach (var etat in new[] { "AFaire", "EnCours", "Validee" })
-        if (d.Etats.All(e => e.Code != etat)) defauts.Add($"l'etat « {etat} » manque (il porte les gestes)");
-    foreach (var l in d.Lignes)
-    {
-        var parcours = d.Membres.FirstOrDefault(m => m.Titre == l.Groupe);
-        if (parcours is null) { defauts.Add($"la ligne « {l.Nom} » n'appartient a aucune procedure reunie"); continue; }
-        if (l.Faites.Any(k => k < 0 || k >= parcours.Parties.Length))
-            defauts.Add($"la ligne « {l.Nom} » franchit une partie hors de celles de sa procedure");
-        // L'ancien groupe passe en tete de la precision UNE fois (CatalogueGenere.AvecAncienGroupe).
-        var morceaux = l.Precisions.Split(" · ");
-        if (morceaux.Length > 1 && morceaux[0] == morceaux[1])
-            defauts.Add($"la ligne « {l.Nom} » repete son groupe : « {l.Precisions} »");
-    }
-    // Le meme metier pour l'ecran et pour chacune de ses procedures : un agent ne voit jamais, dans un
-    // ecran reuni, la liste d'une procedure que son profil lui cache.
-    string Metiers(string code) => string.Join(",", PerimetreProfil.Reserve(code).OrderBy(x => x, StringComparer.Ordinal));
-    foreach (var m in d.Membres.Where(m => Metiers(m.Code) != Metiers(d.Code)))
-        defauts.Add($"{m.Code} est vu par [{Metiers(m.Code)}], l'ecran qui le reunit par [{Metiers(d.Code)}]");
-    if (defauts.Count == 0)
-        Exiger(true, $"{d.Code} ({d.Titre}) : reunit {d.Membres.Length} procedures ({string.Join(", ", d.Membres.Select(m => m.Titre))}), {d.Lignes.Length} lignes, metier [{Metiers(d.Code)}]");
-    foreach (var defaut in defauts) Exiger(false, $"{d.Code} : {defaut}");
-}
-
-// Chaque procedure reunie EN LISTE a son descripteur, et toute procedure n'est reunie qu'une fois (sinon deux
-// ecrans se la disputent). Celles reunies en onglets gardent leur ecran : section 7.
-var reunies = reunions.SelectMany(e => e.Membres.Select(m => (Reunion: e.Code, m.Code))).ToList();
-var reuniesEnListe = enListe.SelectMany(e => e.Membres.Select(m => (Reunion: e.Code, m.Code))).ToList();
-var sansDescripteur = reuniesEnListe.Where(r => !parCode.TryGetValue(r.Code, out var x) || x.Membres.Length > 0).ToList();
-Exiger(sansDescripteur.Count == 0,
-    $"chaque procedure reunie en liste a son propre descripteur ({reuniesEnListe.Count} procedures dans {enListe.Count} ecrans)"
-    + (sansDescripteur.Count == 0 ? "" : $" ; sans : {string.Join(", ", sansDescripteur.Select(r => $"{r.Code} dans {r.Reunion}"))}"));
-var deuxFois = reunies.GroupBy(r => r.Code).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-Exiger(deuxFois.Count == 0 && !reunies.Any(r => codesCatalogue.Contains(r.Code)),
-    "une procedure reunie l'est une seule fois, et n'a plus d'entree a elle au catalogue (une operation peut la ranger seule)"
-    + (deuxFois.Count == 0 ? "" : $" (deux fois : {string.Join(", ", deuxFois)})"));
-// La fabrique est la seule source : un ecran reuni ne se decrit pas aussi a la main.
-Exiger(MenuAccueil.SyntheseDe("PROC_MDJUD")?.Code == "SYNTHESE_CORRIGER_JUD" && MenuAccueil.SyntheseDe("PROC_FACTURE") is null
-       && MenuAccueil.VerbeDe("PROC_MDJUD")?.Titre == "Modifier",
-    "une procedure reunie mene a l'ecran qui la reunit, et prend son verbe (Mots directeurs -> Corriger une affaire judiciaire, Modifier)");
 // L'ECRAN D'UNE OPERATION (02/12/2026) : un onglet « DCA » qui reunit EN ONGLETS les ecrans de l'operation, dans
-// l'ordre du menu. Une procedure qu'elle range y mene, meme reunie aussi au catalogue (relances DCA, Mentions en marge).
+// l'ordre du menu. Une procedure qu'elle range y mene (relances DCA, Mentions en marge).
 var vues = MenuAccueil.VuesDesOperations;
-var defautsVues = operations.Where(m => vues.FirstOrDefault(v => v.Code == m.Ecran) is not { EnOnglets: true } v
+var defautsVues = operations.Where(m => vues.FirstOrDefault(v => v.Code == m.Ecran) is not { } v
         || v.Libelle != m.Titre || !v.Membres.Select(x => x.Code).SequenceEqual(m.Sous.SelectMany(s => s.Entrees).Select(e => e.Code)))
     .Select(m => m.Titre).ToList();
 Exiger(vues.Length == operations.Count && defautsVues.Count == 0
        && vues.All(v => v.Code.StartsWith("OPERATION_", StringComparison.Ordinal)) && vues.Select(v => v.Code).Distinct().Count() == vues.Length,
     $"chaque operation a SON ecran en onglets, a son nom, ses ecrans dans l'ordre du menu ({string.Join(", ", vues.Select(v => $"{v.Libelle} : {v.Membres.Length}"))})"
     + (defautsVues.Count == 0 ? "" : $" ; en defaut : {string.Join(", ", defautsVues)}"));
-// Un ecran dans deux operations ouvrirait toujours la premiere ; un onglet qui reunit lui-meme EN ONGLETS ne se monte pas
-// dans un onglet (Aiguillage.tsx passe reunis: null) ; un code d'operation ne se confond avec aucun ecran.
+// Un ecran dans deux operations ouvrirait toujours la premiere ; un code d'operation ne se confond avec aucun ecran.
 var dansDeux = vues.SelectMany(v => v.Membres).GroupBy(m => m.Code).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-var ongletsEnOnglets = vues.SelectMany(v => v.Membres).Where(m => entrees.Any(e => e.Code == m.Code && e.EnOnglets)).Select(m => m.Code).ToList();
-Exiger(dansDeux.Count == 0 && ongletsEnOnglets.Count == 0 && !vues.Any(v => codesMenu.Contains(v.Code) || CatalogueGenere.Descripteur(v.Code) is not null),
-    "un ecran est dans une seule operation, aucun onglet n'est lui-meme un ecran en onglets, le code d'une operation n'est celui d'aucun ecran"
-    + (dansDeux.Count == 0 ? "" : $" (deux operations : {string.Join(", ", dansDeux)})")
-    + (ongletsEnOnglets.Count == 0 ? "" : $" (en onglets : {string.Join(", ", ongletsEnOnglets)})"));
+Exiger(dansDeux.Count == 0 && !vues.Any(v => codesAtteignables.Contains(v.Code) || CatalogueGenere.Descripteur(v.Code) is not null),
+    "un ecran est dans une seule operation, le code d'une operation n'est celui d'aucun ecran"
+    + (dansDeux.Count == 0 ? "" : $" (deux operations : {string.Join(", ", dansDeux)})"));
 Exiger(MenuAccueil.SyntheseDe("PROC_MMA")?.Code == "OPERATION_FORMALITES" && MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Formalités"
        && MenuAccueil.SyntheseDe("PROC_DCA_RELANCE")?.Code == "OPERATION_DCA" && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA"
        && MenuAccueil.VerbeDe("OPERATION_DCA")?.Titre == "DCA" && CatalogueEcrans.Nom("OPERATION_DCA") == "DCA",
@@ -182,7 +109,7 @@ Exiger(MenuAccueil.Visible("OPERATION_DCA", endettement) && !MenuAccueil.Visible
        && MenuAccueil.Visible("OPERATION_AUDIENCES", [DomaineGed.Judiciaire]) && MenuAccueil.Visible("PROC_FACTURE", endettement),
     "l'endettement voit l'operation DCA (ses relances et injonctions), pas Audiences ; un ecran transverse reste visible de tous");
 
-foreach (var d in descripteurs.Where(d => d.Membres.Length == 0))
+foreach (var d in descripteurs)
 {
     var defauts = new List<string>();
     if (!libelleDuCode.TryGetValue(d.Code, out var libelle)) defauts.Add("son code n'est pas une entree du menu");
@@ -246,19 +173,19 @@ foreach (var d in descripteurs.Where(d => d.Membres.Length == 0))
     foreach (var defaut in defauts) Exiger(false, $"{d.Code} : {defaut}");
 }
 
-// Le verbe OUVRIR : ses onze ecrans. PROC_CJUDINFOG a quitte le menu (voir DomaineOuvrir).
+// Les onze ecrans de l'ancien verbe OUVRIR (creer une affaire, enregistrer un depot). PROC_CJUDINFOG a quitte le menu (voir DomaineOuvrir).
 var ouvrir = new[] { "PROC_XAFF", "PROC_NF", "PROC_NPC", "PROC_IPE", "PROC_MESIN", "PROC_JOIN",
                      "PROC_CORDJRCS", "PROC_DAS", "PROC_DEP", "PROC_DEPPCM", "PROC_DASBEN" };
 Exiger(ouvrir.All(parCode.ContainsKey),
-    $"le verbe Ouvrir a ses onze ecrans generiques ({ouvrir.Count(parCode.ContainsKey)}/{ouvrir.Length})");
+    $"les onze ecrans pour creer une affaire ou enregistrer un depot sont generiques ({ouvrir.Count(parCode.ContainsKey)}/{ouvrir.Length})");
 
 // Ce que web/src lit : les noms camelCase du descripteur, tels que la vue les envoie.
 if (descripteurs.Count > 0)
 {
     var json = JsonSerializer.Serialize(descripteurs[0], new JsonSerializerOptions(JsonSerializerDefaults.Web));
     foreach (var cle in new[] { "code", "titre", "sujet", "recherche", "criteres", "valider", "rang", "etats",
-                                "groupes", "marches", "lignes", "icone", "obligatoire", "faites", "membres",
-                                "forme", "sections", "colonnes", "parametres", "gestes", "enOnglets", "objetUnique", "resultat", "libelle", "type", "options", "valeurs" })
+                                "groupes", "marches", "lignes", "icone", "obligatoire", "faites",
+                                "forme", "sections", "colonnes", "parametres", "gestes", "objetUnique", "resultat", "libelle", "type", "options", "valeurs" })
         Exiger(json.Contains($"\"{cle}\":"), $"le descripteur sort en JSON avec la cle « {cle} »");
     // La forme et le type d'un champ sortent en TEXTE (les noms que web/src/plan/types.ts attend), pas en nombre.
     Exiger(Regex.IsMatch(json, "\"forme\":\"" + descripteurs[0].Forme + "\"") && Regex.IsMatch(json, "\"type\":\"[A-Z][a-z]+\""),
@@ -277,23 +204,17 @@ if (descripteurs.Count > 0)
 // RIG_CLIENT_PARAM_LISTEEXCEL, que la fiche RIG v2 n'avait pas lu ; il a son descripteur (Pont/EcransGeneres/Configurer.cs).
 var exceptions = new Dictionary<string, string>();
 foreach (var (code, raison) in exceptions)
-    Exiger(codesMenu.Contains(code) && !casAiguillage.Contains(code) && !parCode.ContainsKey(code),
+    Exiger(codesAtteignables.Contains(code) && !casAiguillage.Contains(code) && !parCode.ContainsKey(code),
         $"exception {code} perimee : elle n'est plus au menu sans ecran, la retirer de la liste ({raison})");
 
 // Retire du menu le 2026-11-23 par decision de l'utilisateur (fiche RIG v2 « OBSOLETE », supprimee le
 // 22/11/2018, factorisee dans PROC_CJUD) : ni au menu, ni en descripteur. S'il revenait, c'est rouge.
 const string retire = "PROC_CJUDINFOG";
-Exiger(!codesMenu.Contains(retire), $"{retire} (obsolete, factorise dans PROC_CJUD) n'est plus au menu");
+Exiger(!codesAtteignables.Contains(retire), $"{retire} (obsolete, factorise dans PROC_CJUD) n'est ni au menu ni a la recherche");
 Exiger(!parCode.ContainsKey(retire), $"{retire} n'a pas de descripteur : il ne revient pas");
 
-// PROC_CREANCE etait toleree sans ecran (« rien dans la fiche RIG v2 ») jusqu'au 24/11/2026 : FORM_CREANCE n'etait
-// qu'un conteneur, et c'est le role qu'il garde -- l'ecran qui reunit les quatre procedures des creances.
-Exiger(reunions.FirstOrDefault(e => e.Code == "PROC_CREANCE") is { } creances
-       && creances.Membres.Select(m => m.Code).SequenceEqual(["PROC_ADDCREANCE", "PROC_MODCREANCE", "PROC_INTEGCREANCE", "PROC_CREANREP"]),
-    "PROC_CREANCE, conteneur vide de RIG v2, reunit les quatre procedures des creances");
-
-// Un ecran reuni en onglets n'a ni cas ni descripteur : l'ecran a onglets le porte (section 7 le verifie).
-var sansEcran = codesMenu.Where(c => !casAiguillage.Contains(c) && !parCode.ContainsKey(c) && enOnglets.All(e => e.Code != c)).ToList();
+// Chaque ecran des operations et hors operation a un cas de l'aiguillage ou un descripteur.
+var sansEcran = codesAtteignables.Where(c => !casAiguillage.Contains(c) && !parCode.ContainsKey(c)).ToList();
 var tolerees = 0;
 foreach (var code in sansEcran)
 {
@@ -302,60 +223,36 @@ foreach (var code in sansEcran)
         tolerees++;
         Note($"{code} sans ecran, tolere : {exceptions[code]}");
     }
-    else Exiger(false, $"{code} ({libelleDuCode[code]}) : entree du menu sans ecran ni descripteur");
+    else Exiger(false, $"{code} ({libelleDuCode[code]}) : ecran d'une operation ou hors operation sans ecran ni descripteur");
 }
 
-// ============================================================ 7. LES ECRANS REUNIS EN ONGLETS
-// fix-ok: cause mesuree (25/11/2026, conv-2147) -- les sections 2 et 6 exigeaient un descripteur de chaque
-// procedure reunie : un ecran fait a la main n'en a pas, les ecrans reunis en onglets ont donc leurs propres regles ici.
+// ============================================================ 7. L'ECRAN D'UNE OPERATION, EN ONGLETS
+// fix-ok: cause mesuree (25/11/2026, conv-2147) -- un ecran fait a la main n'a pas de descripteur : les ecrans en onglets ont
+// leurs propres regles ici. Depuis le 02/12/2026, seules les operations du terrain reunissent des ecrans en onglets.
 
-// L'aiguillage les monte AVANT son switch (un ecran reuni n'a pas de cas a lui), la vue de procedure porte leurs onglets.
+// L'aiguillage les monte AVANT son switch (un ecran d'operation n'a pas de cas a lui), la vue de procedure porte leurs onglets.
 var avantSwitch = aiguillage.IndexOf("if (ecran.reunis)", StringComparison.Ordinal);
 Exiger(aiguillage.Contains("import { EcranOnglets } from '../ecrans/EcranOnglets'") && avantSwitch >= 0
        && avantSwitch < aiguillage.IndexOf("switch (proc.code)", StringComparison.Ordinal) && aiguillage.Contains("<EcranOnglets "),
-    "l'aiguillage monte EcranOnglets pour un ecran reuni en onglets, avant d'aiguiller par code");
-Exiger(planTravailVue.Contains("VueOngletsReunis(p.Code)"), "la vue de procedure (Pont/PlanTravailVue.cs) porte les onglets de l'ecran reuni");
+    "l'aiguillage monte EcranOnglets pour l'ecran d'une operation, avant d'aiguiller par code");
+Exiger(planTravailVue.Contains("VueOngletsReunis(p.Code)"), "la vue de procedure (Pont/PlanTravailVue.cs) porte les onglets de l'operation");
 
-// Le metier d'un ecran : ses domaines (Metier/PerimetreProfil.cs), vide s'il est transverse.
-string MetiersDe(string code) => string.Join(",", PerimetreProfil.Reserve(code).OrderBy(x => x, StringComparer.Ordinal));
-foreach (var e in enOnglets)
+foreach (var e in MenuAccueil.VuesDesOperations)
 {
     var defauts = new List<string>();
-    if (e.Membres.Length < 2) defauts.Add("un ecran reuni a au moins deux onglets");
+    if (e.Membres.Length < 2) defauts.Add("une operation a au moins deux onglets");
     if (parCode.ContainsKey(e.Code)) defauts.Add("il a un descripteur de liste : ses onglets seraient morts");
     if (casAiguillage.Contains(e.Code)) defauts.Add("un cas de l'aiguillage le doublonne : ses onglets seraient morts");
     // Chaque onglet monte l'ecran de SA procedure : fait a la main (un cas de l'aiguillage), ou generique (son descripteur).
-    foreach (var m in e.Membres.Where(m => !casAiguillage.Contains(m.Code) && !(parCode.TryGetValue(m.Code, out var d) && d.Membres.Length == 0)))
+    foreach (var m in e.Membres.Where(m => !casAiguillage.Contains(m.Code) && !parCode.ContainsKey(m.Code)))
         defauts.Add($"l'onglet {m.Code} ({m.Libelle}) n'a pas d'ecran a monter");
-    // Des ecrans tous generiques se reunissent en une liste commune (section 6) : les onglets sont pour les ecrans
-    // faits a la main, qui ont leur propre logique.
-    if (!e.Membres.Any(m => casAiguillage.Contains(m.Code)))
-        defauts.Add("aucun onglet n'est un ecran fait a la main : une liste commune les reunit (EnOnglets a retirer)");
-    // Meme regle du metier que les ecrans reunis en liste : aucun onglet qu'un agent ne verrait pas seul.
-    foreach (var m in e.Membres.Where(m => MetiersDe(m.Code) != MetiersDe(e.Code)))
-        defauts.Add($"{m.Code} est vu par [{MetiersDe(m.Code)}], l'ecran qui le reunit par [{MetiersDe(e.Code)}]");
     if (defauts.Count == 0)
-        Exiger(true, $"{e.Code} ({e.Libelle}) : {e.Membres.Length} onglets ({string.Join(", ", e.Membres.Select(m => m.Libelle))}), metier [{MetiersDe(e.Code)}]");
+        Exiger(true, $"{e.Code} ({e.Libelle}) : {e.Membres.Length} onglets ({string.Join(", ", e.Membres.Select(m => m.Libelle))})");
     foreach (var defaut in defauts) Exiger(false, $"{e.Code} : {defaut}");
 }
 
-// Les trois familles du 25/11/2026 (conv-2147). Leurs voisines reservees a un metier restent a part : les documents
-// judiciaires et les statistiques de la cour d'appel (judiciaire), les non-inscrits (RCS).
-var familles = new Dictionary<string, string[]>
-{
-    ["SYNTHESE_DOCUMENTS_NUMERISES"] = ["PROC_DOC_DEMAT", "PROC_ACTES_NUM", "PROC_CONTROLE_VIDIGED", "PROC_COFFRE_FORT"],
-    ["SYNTHESE_CLIENTS"] = ["PROC_GCLIENT", "PROC_FCLIENT"],
-    ["SYNTHESE_STATISTIQUES"] = ["PROC_STAT", "PROC_XPILOTAGE"],
-};
-foreach (var (code, membres) in familles)
-    Exiger(enOnglets.FirstOrDefault(e => e.Code == code) is { } r && r.Membres.Select(m => m.Code).SequenceEqual(membres),
-        $"{code} reunit en onglets {string.Join(", ", membres)}");
-// Au CATALOGUE : les documents judiciaires sont aussi un onglet de l'operation « Affaires » (02/12/2026).
-Exiger(new[] { "PROC_GEDJUD", "PROC_STATCA", "PROC_CNI" }.All(c => codesCatalogue.Contains(c) && !reunions.Any(r => r.Membres.Any(m => m.Code == c))),
-    "les documents judiciaires, les statistiques de la cour d'appel et les non-inscrits gardent leur entree au catalogue");
-
-// Le chemin de l'utilisateur, joue sur la session comme la page le remonte (SessionPlanTravail.Agir) : « Fiche client »
-// cherchee ouvre l'ecran reuni des clients, sur SON onglet. Bac a sable : JAMAIS l'etat reel de l'utilisateur.
+// Le chemin de l'utilisateur, joue sur la session comme la page le remonte (SessionPlanTravail.Agir) : un ecran range dans une
+// operation, cherche par son nom, ouvre l'operation sur SON onglet. Bac a sable : JAMAIS l'etat reel de l'utilisateur.
 var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
 var etatBanc = Path.Combine(Path.GetTempPath(), "rigv3-ecransgeneres-" + Guid.NewGuid().ToString("N") + ".json");
 Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
@@ -367,52 +264,42 @@ try
     ProcVue? Proc() => session.Vue().Proc;
 
     Agir("paletteOuvrir");
-    Agir("paletteTexte", "Fiche client");
-    Exiger(session.Vue().Palette?.Ecrans.FirstOrDefault() is { Code: "PROC_FCLIENT" },
-        "la recherche trouve « Fiche client » par son nom, en tete des ecrans");
-    Agir("paletteAller", new { nature = "ecran", cle = "PROC_FCLIENT" });
-    Exiger(Proc() is { Code: "SYNTHESE_CLIENTS", Libelle: "Comptes clients" } p && p.Ecran.Descripteur is null
-           && p.Ecran.Reunis is { Actif: "PROC_FCLIENT" } r && r.Onglets.Select(o => o.Code).SequenceEqual(["PROC_GCLIENT", "PROC_FCLIENT"]),
-        $"« Fiche client » cherchee ouvre l'ecran reuni des clients, onglet « Fiche client » actif ({Proc()?.Code}, {Proc()?.Ecran.Reunis?.Actif})");
-    Exiger(session.Vue().Onglets?.Count(o => o.Code is "SYNTHESE_CLIENTS" or "PROC_GCLIENT" or "PROC_FCLIENT") == 1,
-        "un seul onglet du haut pour l'ecran reuni, pas un par procedure");
+    Agir("paletteTexte", "Relances comptes annuels");
+    Exiger(session.Vue().Palette?.Ecrans.FirstOrDefault() is { Code: "PROC_DCA_RELANCE" },
+        "la recherche trouve « Relances comptes annuels » par son nom, en tete des ecrans");
+    Agir("paletteAller", new { nature = "ecran", cle = "PROC_DCA_RELANCE" });
+    Exiger(Proc() is { Code: "OPERATION_DCA", Libelle: "DCA" } p && p.Ecran.Descripteur is null && p.Ecran.Reunis is { Actif: "PROC_DCA_RELANCE" },
+        $"« Relances comptes annuels » cherchee ouvre l'operation DCA, onglet des relances actif ({Proc()?.Code}, {Proc()?.Ecran.Reunis?.Actif})");
+    Exiger(session.Vue().Onglets?.Count(o => o.Code is "OPERATION_DCA" or "PROC_DCA_RELANCE") == 1,
+        "un seul onglet du haut pour l'operation, pas un par procedure");
 
-    // Un onglet choisi dans l'ecran est retenu ; un code qui n'est pas un onglet (une procedure reunie en LISTE) est ignore.
-    Agir("ongletReuni", "PROC_GCLIENT");
-    Exiger(Proc()?.Ecran.Reunis?.Actif == "PROC_GCLIENT", "un onglet choisi dans l'ecran reste montre quand il est redessine");
+    // Un onglet choisi dans l'ecran est retenu ; un code qui n'est pas un onglet est ignore.
+    Agir("ongletReuni", "PROC_DCA_INJ");
+    Exiger(Proc()?.Ecran.Reunis?.Actif == "PROC_DCA_INJ", "un onglet choisi dans l'ecran reste montre quand il est redessine");
     Agir("ongletReuni", "PROC_MMA");
-    Exiger(Proc()?.Ecran.Reunis?.Actif == "PROC_GCLIENT", "un code hors des onglets ne change pas l'onglet montre");
+    Exiger(Proc()?.Ecran.Reunis?.Actif == "PROC_DCA_INJ", "un code hors des onglets ne change pas l'onglet montre");
 
-    // Par son code d'ailleurs (favori, onglet retenu, alerte : le geste ouvrirCode) : son onglet aussi.
-    Agir("ouvrirCode", "PROC_FCLIENT");
-    Exiger(Proc() is { Code: "SYNTHESE_CLIENTS", Ecran.Reunis.Actif: "PROC_FCLIENT" }, "« Fiche client » ouverte par son code active son onglet");
-
-    // Par l'entree du menu : le premier onglet ; un onglet generique porte SON descripteur, l'ecran fait a la main aucun.
-    Agir("ouvrirCode", "SYNTHESE_STATISTIQUES");
-    Exiger(Proc() is { Code: "SYNTHESE_STATISTIQUES", Ecran.Reunis: { Actif: "PROC_STAT" } s }
-           && s.Onglets[0].Descripteur is null && s.Onglets[1].Descripteur?.Code == "PROC_XPILOTAGE",
-        "l'entree « Statistiques et pilotage » ouvre le premier onglet ; Pilotage porte son descripteur, Statistiques aucun");
-    // Un ecran qui n'est pas reuni en onglets n'en porte pas.
+    // Un ecran hors operation s'ouvre seul : son descripteur, aucun onglet.
     Agir("ouvrirCode", "PROC_MDJUD");
-    Exiger(Proc() is { Code: "SYNTHESE_CORRIGER_JUD", Ecran.Reunis: null }, "un ecran reuni en liste ne porte pas d'onglets");
+    Exiger(Proc() is { Code: "PROC_MDJUD", Ecran: { Reunis: null, Descripteur.Code: "PROC_MDJUD" } },
+        $"un ecran hors operation (Mots directeurs) s'ouvre seul, avec son descripteur ({Proc()?.Code})");
     // L'ECRAN D'UNE OPERATION : son entree du menu l'ouvre sur le premier onglet, chaque onglet generique avec SON descripteur.
     Agir("ouvrirCode", "OPERATION_DCA");
     var dca = MenuAccueil.VueOperation("OPERATION_DCA")!;
     Exiger(Proc() is { Code: "OPERATION_DCA", Libelle: "DCA", Ecran: { Descripteur: null, Reunis: { } o } }
-           && o.Actif == dca.Membres[0].Code && o.Onglets.Select(x => x.Code).SequenceEqual(dca.Membres.Select(m => m.Code))
+           && o.Actif == "PROC_DCA_INJ" && o.Onglets.Select(x => x.Code).SequenceEqual(dca.Membres.Select(m => m.Code))
            && o.Onglets.First(x => x.Code == "PROC_DCA_RELANCE").Descripteur?.Code == "PROC_DCA_RELANCE",
-        $"l'operation « DCA » ouvre UN ecran, ses {dca.Membres.Length} ecrans en onglets ({string.Join(", ", Proc()?.Ecran.Reunis?.Onglets.Select(x => x.Libelle) ?? [])})");
+        $"l'operation « DCA » ouvre UN ecran, ses {dca.Membres.Length} ecrans en onglets, sur le dernier choisi ({string.Join(", ", Proc()?.Ecran.Reunis?.Onglets.Select(x => x.Libelle) ?? [])})");
     // Une procedure qu'elle range, ouverte par son code (favori, onglet retenu, palette), y mene sur SON onglet.
     Agir("ouvrirCode", "PROC_DCA_RELANCE");
     Exiger(Proc() is { Code: "OPERATION_DCA", Ecran.Reunis.Actif: "PROC_DCA_RELANCE" }
            && session.Vue().Onglets?.Count(x => x.Code is "OPERATION_DCA" or "PROC_DCA_RELANCE") == 1,
         $"« Relances comptes annuels » ouvre l'ecran DCA sur son onglet, sans second onglet du haut ({Proc()?.Code}, {Proc()?.Ecran.Reunis?.Actif})");
-    // Un ecran du catalogue qui a un onglet en commun avec une operation retient l'onglet choisi CHEZ LUI : « Coffre-fort »
-    // est aussi dans l'operation « Suivis », le choix allait a celle-ci et « Documents numerises » ne changeait pas d'onglet.
-    Agir("ouvrirCode", "SYNTHESE_DOCUMENTS_NUMERISES");
+    // « Coffre-fort », onglet de l'operation « Suivis » : l'onglet choisi y reste montre.
+    Agir("ouvrirCode", "OPERATION_SUIVIS");
     Agir("ongletReuni", "PROC_COFFRE_FORT");
-    Exiger(Proc() is { Code: "SYNTHESE_DOCUMENTS_NUMERISES", Ecran.Reunis.Actif: "PROC_COFFRE_FORT" },
-        $"« Coffre-fort » choisi dans « Documents numerises » y reste montre ({Proc()?.Ecran.Reunis?.Actif})");
+    Exiger(Proc() is { Code: "OPERATION_SUIVIS", Ecran.Reunis.Actif: "PROC_COFFRE_FORT" },
+        $"« Coffre-fort » choisi dans « Suivis » y reste montre ({Proc()?.Ecran.Reunis?.Actif})");
     // Le metier : l'endettement ne voit, dans « DCA », que les relances et les injonctions.
     session.SurGesteAccueil(new GesteIle("login", JsonSerializer.SerializeToElement("mdupuis")));
     Agir("ouvrirCode", "OPERATION_DCA");
@@ -422,39 +309,28 @@ try
         $"l'agent de l'endettement ne voit dans « DCA » que les onglets de son metier ({string.Join(", ", ongletsEndettement)})");
     session.SurGesteAccueil(new GesteIle("login", JsonSerializer.SerializeToElement(JeuDemo.Comptes[0].Login)));
 
-    // Un ecran reuni en onglets PAR SES FORMES (CatalogueGenere.Reunir, EnOnglets du descripteur : Journaux et lettrage
-    // y met des etats, une saisie et un lettrage) suit la meme regle. Avant le 25/11/2026, son onglet se tenait dans la
-    // page et partait toujours du premier : « Livre de repertoire » cherche montrait le journal de caisse (objection
-    // du controle final, lot 1 du plan « RIG v3 100 % fonctionnel »). Sa vue porte les onglets -- aucun descripteur de
-    // liste, qui laisserait la page choisir --, chacun le descripteur de sa procedure.
+    // Les ecrans des anciens « Journaux et lettrage » et « Paiements » (reunis en onglets par leurs formes jusqu'au 02/12/2026)
+    // s'ouvrent seuls, par leur code ou par la recherche.
     Agir("ouvrirCode", "PROC_JLR");
-    Exiger(Proc() is { Code: "SYNTHESE_JOURNAUX", Ecran: { Descripteur: null, Reunis: { Actif: "PROC_JLR" } j } }
-           && j.Onglets.Select(o => o.Code).SequenceEqual(["PROC_JCAISSE", "PROC_JVENTE", "PROC_JLR", "PROC_VLETTRAGE"])
-           && j.Onglets.All(o => o.Descripteur?.Code == o.Code),
-        $"« Livre de repertoire » ouvert par son code montre SON onglet dans « Journaux et lettrage » ({Proc()?.Code}, onglet {Proc()?.Ecran.Reunis?.Actif ?? "tenu par la page"})");
-    Agir("ongletReuni", "PROC_VLETTRAGE");
-    Exiger(Proc()?.Ecran.Reunis?.Actif == "PROC_VLETTRAGE", "un onglet choisi dans un ecran reuni par ses formes reste montre");
+    Exiger(Proc() is { Code: "PROC_JLR", Ecran: { Reunis: null, Descripteur.Code: "PROC_JLR" } },
+        $"« Livre de repertoire » ouvert par son code montre son propre ecran ({Proc()?.Code})");
     Agir("paletteOuvrir");
     Agir("paletteTexte", "Tiers payeurs");
     Agir("paletteAller", new { nature = "ecran", cle = "PROC_GESTTIERSPAYEURS" });
-    Exiger(Proc() is { Code: "SYNTHESE_PAIEMENTS", Ecran.Reunis.Actif: "PROC_GESTTIERSPAYEURS" },
-        $"« Tiers payeurs » cherche ouvre « Paiements » sur son onglet ({Proc()?.Ecran.Reunis?.Actif ?? "tenu par la page"})");
+    Exiger(Proc() is { Code: "PROC_GESTTIERSPAYEURS", Ecran.Reunis: null },
+        $"« Tiers payeurs » cherche ouvre son propre ecran ({Proc()?.Code})");
 
-    // La fiche des touches (Pont/EcranCorrespondances.cs, EcranV3De) suit la meme regle. Elle ne lisait que le drapeau du
-    // menu : la touche Entree du journal de caisse s'essayait dans « Journaux et lettrage » entier (l'onglet deja montre),
-    // et l'aide « ? » de l'onglet, qui demande les touches de l'onglet actif (Procedure.tsx), ne la montrait plus.
-    // Reunie en LISTE, une procedure s'essaie toujours dans l'ecran qui la reunit (le jumeau, Actes bloques).
+    // La fiche des touches (Pont/EcranCorrespondances.cs, EcranV3De) : une touche s'essaie dans l'ecran de sa procedure, et
+    // l'aide « ? » de cet ecran la montre.
     var toucheCaisse = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Journal de caisse");
     Exiger(toucheCaisse is { EcranV3: "PROC_JCAISSE" } && EcranCorrespondances.DeLEcran("PROC_JCAISSE").Contains(toucheCaisse),
-        $"la touche du « Journal de caisse » s'essaie dans SON onglet, et l'aide « ? » de l'onglet la montre (ecran {toucheCaisse?.EcranV3 ?? "aucun"})");
-    Agir("ongletReuni", "PROC_JVENTE");
+        $"la touche du « Journal de caisse » s'essaie dans SON ecran, et l'aide « ? » de l'ecran la montre (ecran {toucheCaisse?.EcranV3 ?? "aucun"})");
     Agir("ouvrirCode", toucheCaisse?.EcranV3);
-    Exiger(Proc() is { Code: "SYNTHESE_JOURNAUX", Ecran.Reunis.Actif: "PROC_JCAISSE" },
-        $"« Essayer » la touche du journal de caisse ouvre « Journaux et lettrage » sur son onglet ({Proc()?.Code}, onglet {Proc()?.Ecran.Reunis?.Actif})");
-    Exiger(EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML") == "SYNTHESE_ACTES_BLOQUES",
-        $"une procedure reunie en liste s'essaie dans l'ecran qui la reunit (PROC_REJETSKBISXML : {EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML")})");
+    Exiger(Proc() is { Code: "PROC_JCAISSE" }, $"« Essayer » la touche du journal de caisse ouvre son ecran ({Proc()?.Code})");
+    Exiger(EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML") == "PROC_REJETSKBISXML",
+        $"une procedure hors operation s'essaie dans son propre ecran (PROC_REJETSKBISXML : {EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML")})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_ACTRET") == "PROC_ACTRET",
-        $"rangee seule par l'operation DAS, la retention d'actes s'essaie dans son propre ecran (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
+        $"rangee par l'operation DAS, la retention d'actes s'essaie dans son propre ecran (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
 }
 finally
 {
@@ -493,12 +369,11 @@ static bool RefaitLaRecherche(DescripteurEcran d, MarcheEcran s)
     return s.Titre is "Critères" or "Recherche" || (s.Obligatoire && saisis.Count > 0 && saisis.All(d.Criteres.Contains));
 }
 
-var ParForme = descripteurs.Where(d => d.Membres.Length == 0).GroupBy(d => d.Forme).ToDictionary(g => g.Key, g => g.Count());
+var ParForme = descripteurs.GroupBy(d => d.Forme).ToDictionary(g => g.Key, g => g.Count());
 Note("formes des ecrans d'une procedure : " + string.Join(", ", ParForme.OrderBy(p => p.Key).Select(p => $"{p.Key} {p.Value}")));
 foreach (var d in descripteurs)
 {
     var defauts = new List<string>();
-    var reuni = d.Membres.Length > 0;
     if (!Enum.IsDefined(d.Forme)) defauts.Add($"forme inconnue ({(int)d.Forme})");
     // Seule une Saisie (et une Operation, en trois temps au plus) a des ETAPES : les autres posent des sections.
     if (d.Marches.Length > 0 && d.Forme is not (FormeEcran.Saisie or FormeEcran.Operation))
@@ -577,61 +452,48 @@ foreach (var d in descripteurs)
             foreach (var cible in c.Exclut!.Where(x => x == c.Libelle || !s.Champs.Any(y => y.Libelle == x && y.Type == TypeChamp.Case)))
                 defauts.Add($"champ « {c.Libelle} » ({s.Titre}) exclut « {cible} » : pas une autre case de sa section");
         }
-    if (!reuni)
+    switch (d.Forme)
     {
-        switch (d.Forme)
-        {
-            case FormeEcran.Saisie when d.Marches.Length == 0:
-                defauts.Add("une Saisie sans etape"); break;
-            case FormeEcran.Fiche when !d.Sections.SelectMany(s => s.Champs).Any(c => c.Type != TypeChamp.Tableau):
-                defauts.Add("une Fiche sans champ editable (texte, date, liste, case...)"); break;
-            case FormeEcran.Referentiel when d.Colonnes.Length == 0:
-                defauts.Add("un Referentiel sans colonne"); break;
-            case FormeEcran.Etat when d.Colonnes.Length == 0 || d.Parametres.Length == 0:
-                defauts.Add("un Etat sans parametre ou sans colonne"); break;
-            case FormeEcran.Audience when d.Parametres.Length == 0:
-                defauts.Add("une Audience sans choix de l'audience (parametres)"); break;
-            case FormeEcran.File or FormeEcran.Consultation or FormeEcran.Fiche or FormeEcran.Document or FormeEcran.Operation
-                when d.Sections.Length == 0:
-                defauts.Add($"une forme {d.Forme} sans section"); break;
-        }
-        // Une Fiche ou une Consultation s'ouvre sur un objet que la liste a DEJA retrouve (panneau des criteres, resultats) :
-        // aucune section n'y refait la recherche de RIG v2 -- titree « Criteres » ou « Recherche », ou dont tous les champs
-        // saisis sont des criteres de l'ecran. Sinon la fiche redemande l'objet ouvert (« Corriger une affaire » montrait
-        // une section « Instance » : numero de role et nom courant, vides ; controle final du lot 1, 25/11/2026).
-        if (d.Forme is FormeEcran.Fiche or FormeEcran.Consultation)
-            foreach (var s in d.Sections.Where(s => RefaitLaRecherche(d, s)))
-                defauts.Add($"la section « {s.Titre} » refait la recherche que la liste a deja faite (criteres : {string.Join(", ", d.Criteres)})");
-        // Une liste n'a ses valeurs que pour les colonnes : jamais plus.
-        foreach (var c in d.Colonnes.Concat(d.Parametres).Concat(d.Parties.Concat(d.Resultat).SelectMany(s => s.Champs)))
-            if ((c.Type == TypeChamp.Liste) != (c.Options.Length > 0))
-                defauts.Add($"le champ « {c.Libelle} » : une liste a ses valeurs, et seule une liste en a");
+        case FormeEcran.Saisie when d.Marches.Length == 0:
+            defauts.Add("une Saisie sans etape"); break;
+        case FormeEcran.Fiche when !d.Sections.SelectMany(s => s.Champs).Any(c => c.Type != TypeChamp.Tableau):
+            defauts.Add("une Fiche sans champ editable (texte, date, liste, case...)"); break;
+        case FormeEcran.Referentiel when d.Colonnes.Length == 0:
+            defauts.Add("un Referentiel sans colonne"); break;
+        case FormeEcran.Etat when d.Colonnes.Length == 0 || d.Parametres.Length == 0:
+            defauts.Add("un Etat sans parametre ou sans colonne"); break;
+        case FormeEcran.Audience when d.Parametres.Length == 0:
+            defauts.Add("une Audience sans choix de l'audience (parametres)"); break;
+        case FormeEcran.File or FormeEcran.Consultation or FormeEcran.Fiche or FormeEcran.Document or FormeEcran.Operation
+            when d.Sections.Length == 0:
+            defauts.Add($"une forme {d.Forme} sans section"); break;
     }
-    else
-    {
-        // Un ecran reuni prend la forme de ses procedures quand elles se reunissent en une liste ; sinon, des onglets.
-        var formes = d.Membres.Select(m => m.Forme).Distinct().ToArray();
-        var listeCommune = formes.Length == 1 && CatalogueGenere.FormesEnListe.Contains(formes[0]);
-        if (d.EnOnglets == listeCommune) defauts.Add($"reunit des formes [{string.Join(", ", formes)}] : EnOnglets devrait valoir {!listeCommune}");
-        if (listeCommune && d.Forme != formes[0]) defauts.Add($"forme {d.Forme} au lieu de celle de ses procedures ({formes[0]})");
-        // Un objet unique se designe par son numero, sans liste : il ne partage pas celle d'un ecran reuni.
-        if (!d.EnOnglets && d.Membres.FirstOrDefault(m => m.ObjetUnique) is { } unique)
-            defauts.Add($"{unique.Code} vise un objet unique, sans liste : son ecran reuni passe en onglets");
-    }
+    // Une Fiche ou une Consultation s'ouvre sur un objet que la liste a DEJA retrouve (panneau des criteres, resultats) :
+    // aucune section n'y refait la recherche de RIG v2 -- titree « Criteres » ou « Recherche », ou dont tous les champs
+    // saisis sont des criteres de l'ecran. Sinon la fiche redemande l'objet ouvert (« Corriger une affaire » montrait
+    // une section « Instance » : numero de role et nom courant, vides ; controle final du lot 1, 25/11/2026).
+    if (d.Forme is FormeEcran.Fiche or FormeEcran.Consultation)
+        foreach (var s in d.Sections.Where(s => RefaitLaRecherche(d, s)))
+            defauts.Add($"la section « {s.Titre} » refait la recherche que la liste a deja faite (criteres : {string.Join(", ", d.Criteres)})");
+    // Une liste n'a ses valeurs que pour les colonnes : jamais plus.
+    foreach (var c in d.Colonnes.Concat(d.Parametres).Concat(d.Parties.Concat(d.Resultat).SelectMany(s => s.Champs)))
+        if ((c.Type == TypeChamp.Liste) != (c.Options.Length > 0))
+            defauts.Add($"le champ « {c.Libelle} » : une liste a ses valeurs, et seule une liste en a");
     if (defauts.Count == 0)
-        Exiger(true, $"{d.Code} : forme {d.Forme}{(d.EnOnglets ? $" en onglets ({string.Join(", ", d.Membres.Select(m => m.Forme))})" : "")}");
+        Exiger(true, $"{d.Code} : forme {d.Forme}");
     foreach (var defaut in defauts) Exiger(false, $"{d.Code} : {defaut}");
 }
 
 // Les ecrans de la reception du lot (critere du chef) : chacun a la forme de sa fonction.
-Exiger(parCode.GetValueOrDefault("SYNTHESE_CORRIGER_JUD") is { Forme: FormeEcran.Fiche, EnOnglets: false } cj
-       && cj.Membres.All(m => m.Sections.SelectMany(s => s.Champs).Any(c => c.Type is TypeChamp.Texte or TypeChamp.Date or TypeChamp.Liste or TypeChamp.Case)),
-    "« Corriger une affaire judiciaire » est une Fiche (liste commune), chaque procedure a des champs editables");
-Exiger(parCode.GetValueOrDefault("SYNTHESE_RELANCES") is { Forme: FormeEcran.File, EnOnglets: false },
-    "« Relances et injonctions » est une File de travail");
-Exiger(parCode.GetValueOrDefault("SYNTHESE_PAIEMENTS") is { EnOnglets: true } pai
-       && pai.Membres.FirstOrDefault(m => m.Code == "PROC_GESTMODEPAIEMENT") is { Forme: FormeEcran.Referentiel, Colonnes.Length: > 0 },
-    "« Modes de paiement » est un Referentiel (grille), dans l'ecran Paiements en onglets");
+string[] corrigerUneAffaire = ["PROC_MJUD", "PROC_MPC", "PROC_MDJUD", "PROC_MODIF_REPER", "PROC_PARTIES"];
+Exiger(corrigerUneAffaire.All(c => parCode.GetValueOrDefault(c) is { Forme: FormeEcran.Fiche } fiche
+           && fiche.Sections.SelectMany(s => s.Champs).Any(ch => ch.Type is TypeChamp.Texte or TypeChamp.Date or TypeChamp.Liste or TypeChamp.Case)),
+    "corriger une affaire judiciaire (instance, PC, mots directeurs, repertoire, parties) : des Fiches, chacune a des champs editables");
+string[] relances = ["PROC_DCA_RELANCE", "PROC_DCA_INJ", "PROC_DBE_RELANCE", "PROC_DBE_INJ", "PROC_SRBE_RAPPEL", "PROC_ROFSURVEILLANCES"];
+Exiger(relances.All(c => parCode.GetValueOrDefault(c) is { Forme: FormeEcran.File }),
+    "les relances et les injonctions (comptes annuels, beneficiaires, RBE, radiations d'office) sont des Files de travail");
+Exiger(parCode.GetValueOrDefault("PROC_GESTMODEPAIEMENT") is { Forme: FormeEcran.Referentiel, Colonnes.Length: > 0 },
+    "« Modes de paiement » est un Referentiel (grille)");
 Exiger(parCode.GetValueOrDefault("PROC_JCAISSE") is { Forme: FormeEcran.Etat } jc
        && jc.Parametres.Any(p => p.Type == TypeChamp.Periode) && jc.Colonnes.Any(c => c.Type == TypeChamp.Montant)
        && jc.Lignes.All(l => l.Valeurs.Length == jc.Colonnes.Length),
@@ -645,9 +507,8 @@ Exiger(parCode.GetValueOrDefault("PROC_MESIN") is { Forme: FormeEcran.Fiche, Mar
 // Analyse IA : la liasse est RECUE (OPE_DOC_DEMAT.cs:818), d'abord le lancement -- rien a saisir avant, la V2 ne fait que
 // confirmer (OPE_IA.cs:66) --, ensuite la restitution (Resultat), ou passent les champs verifies, la synthese et l'avis.
 Exiger(parCode.GetValueOrDefault("PROC_IA") is { Forme: FormeEcran.Operation, ObjetUnique: true, Gestes.Length: 0, Criteres.Length: 1, Resultat.Length: > 0 } ia
-       && ia.Sections.SelectMany(s => s.Champs).All(c => c.Type == TypeChamp.Tableau)
-       && parCode.GetValueOrDefault("SYNTHESE_FORMALITES_DEMAT") is { EnOnglets: true },
-    "« Analyse IA » est une Operation sur UNE liasse recue par son numero : lancement (rien a saisir), puis resultat ; son ecran reuni passe en onglets");
+       && ia.Sections.SelectMany(s => s.Champs).All(c => c.Type == TypeChamp.Tableau),
+    "« Analyse IA » est une Operation sur UNE liasse recue par son numero : lancement (rien a saisir), puis resultat");
 // Lot 12 (27/11/2026) : a l'ecran, Creer exige un champ rempli dans chaque etape obligatoire (web/src/ecrans/formes/commun.tsx,
 // manquantes) -- le banc des gestes, qui poste au serveur, ne passe pas par ce controle. « Ajouter une creance » declarait
 // obligatoire l'etape « Integration » et son champ « Erreur d'integration » : Creer refusait toujours (mesure sur le bureau cache).
@@ -702,11 +563,10 @@ Exiger(gestesControles > 0 && gestesBloquesAEcran.Count == 0,
 // « Suivi des preventions » (PROC_IPSUIVI) saisit les dates des actes d'UNE injonction de payer, retrouvee par son « N° IP »
 // (OPE_IPSUIVI.Designer.cs:389) : le Detail OPE fait foi (proc_ipsuivi.md:161), role reel :173. Le haut de la fiche (dix
 // etats, prise en charge, cloture) n'existe pas dans le code : rangee en File d'apres lui, elle est une Fiche (controle
-// final du lot 1, 25/11/2026). Son ecran reuni, avec la file PROC_SURVIP, passe donc en onglets.
+// final du lot 1, 25/11/2026).
 Exiger(parCode.GetValueOrDefault("PROC_IPSUIVI") is { Forme: FormeEcran.Fiche, Marches.Length: 0, Criteres: ["N° IP"] } ipsuivi
-       && ipsuivi.Sections.SelectMany(s => s.Champs).Count(c => c.Type == TypeChamp.Date) >= 5
-       && parCode.GetValueOrDefault("SYNTHESE_IP") is { EnOnglets: true },
-    "« Suivi des preventions » est une Fiche sur UNE injonction de payer (son N° IP) : les dates des actes, aucune etape ; son ecran reuni passe en onglets");
+       && ipsuivi.Sections.SelectMany(s => s.Champs).Count(c => c.Type == TypeChamp.Date) >= 5,
+    "« Suivi des preventions » est une Fiche sur UNE injonction de payer (son N° IP) : les dates des actes, aucune etape");
 // Une section est une PARTIE de l'objet ouvert, jamais la liste qui l'a trouve : chaque forme montre deja ses lignes (liste,
 // tableau, file). Une section titree « Resultat(s) » repetait cette liste dans la fiche, ou dans le detail d'une ligne
 // (controle final du lot 1, 25/11/2026 : Trouver.cs PROC_REGJUD, PROC_RECHENC, PROC_TARIFS, PROC_BEN, Surveiller.cs PROC_ACTREJ).
@@ -714,22 +574,16 @@ Exiger(parCode.GetValueOrDefault("PROC_IPSUIVI") is { Forme: FormeEcran.Fiche, M
 // fix-ok: mesure (banc rouge avant correctif, .autowin/tmp/eg-rouge.log) -- 8 sections titrees « Resultat(s) » dans
 // 8 descripteurs (ACTREJ, BEN, CFENET_RET, RECHENC, REGJUD, REQUETES, TARIFS, VLETTRAGE) ; ce fichier n'est edite ici
 // que pour cette regle (les controles MESIN et IA viennent du commit repris a54c0e4).
-foreach (var d in descripteurs.Where(d => d.Membres.Length == 0))
+foreach (var d in descripteurs)
     foreach (var s in d.Parties.Where(s => s.Titre is "Résultat" or "Résultats"))
         Exiger(false, $"{d.Code} : la section « {s.Titre} » repete la liste que la forme {d.Forme} affiche deja");
 Exiger(descripteurs.All(d => d.Parties.All(s => s.Titre is not ("Résultat" or "Résultats"))),
     "aucune section ne repete la liste de resultats de sa forme (titree « Resultat » ou « Resultats »)");
 Exiger(descripteurs.Any(d => d.Parties.Any(s => s.Titre == "Résultat par affaire")),
     "une section qui nomme ce qu'elle porte (« Resultat par affaire ») reste admise");
-// Deux files de traitement sont rangees sous Trouver : les bilans rejetes a renvoyer, les demandes FNIG a envoyer.
-string[] filesSousTrouver = ["PROC_REJETS_BILANS", "PROC_FNIG"];
-Exiger(descripteurs.Where(d => d.Membres.Length == 0 && MenuAccueil.VerbeDe(d.Code)?.Titre == "Trouver")
-                   .All(d => d.Forme is not FormeEcran.File || filesSousTrouver.Contains(d.Code)),
-    "les ecrans « Trouver » sont des consultations, etats ou visionneuses (hors " + string.Join(", ", filesSousTrouver) + ")");
-
-// Le compte par verbe du menu : ce que l'utilisateur voit, verbe par verbe.
-foreach (var verbe in MenuAccueil.Moments)
-    Note($"verbe {verbe.Titre} : {descripteurs.Count(d => MenuAccueil.VerbeDe(d.Code)?.Titre == verbe.Titre)} ecran(s) generique(s)");
+// Le compte par operation du menu : ce que l'utilisateur voit, operation par operation.
+foreach (var operation in MenuAccueil.Moments)
+    Note($"operation {operation.Titre} : {descripteurs.Count(d => MenuAccueil.VerbeDe(d.Code)?.Titre == operation.Titre)} ecran(s) generique(s)");
 
 var bilan = $"{descripteurs.Count} ecrans generiques, {codesMenu.Count(c => casAiguillage.Contains(c))} entrees portees par un ecran, {tolerees} tolerees (exceptions nommees)";
 if (echecs.Count == 0)

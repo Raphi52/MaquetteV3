@@ -1,8 +1,7 @@
 // FORME « FILE » : une file de travail (relances, injonctions, rejets, retours, files d'edition et d'impression,
 // surveillances). Les tuiles chiffrees FILTRENT par etat, chaque ligne a sa case, les gestes de la fiche RIG v2 (Relancer,
 // Imprimer, Transmettre, Signer...) s'appliquent EN LOT a la selection. Pas d'etapes : une file ne se « franchit » pas.
-// Un ecran reuni (descripteur.membres) met plusieurs files dans une liste : chaque geste ne vise que les lignes des
-// procedures qui le portent. Socle : composants/ListeModerne.tsx.
+// Socle : composants/ListeModerne.tsx.
 // LA RECHERCHE (lot 8 du plan « RIG v3 100 % fonctionnel », 26/11/2026) : celle des autres formes (useRecherche, commun.tsx) --
 // quand un lecteur de la file sait chercher, le texte part dans la base, et ses lignes cherchees ne sont pas refiltrees ici.
 // Mesure sur le bureau cache : une relance faite sortait des 200 lignes lues (les dossiers encore a relancer passent devant),
@@ -19,7 +18,7 @@ import { useState } from 'react'
 import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, type CarteChiffree } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, NoteRecherche, Provenance, TableLignes, enExemple, gesteVaut, gestesDe, parcoursDe, refus, synthese, teinteEtat,
+  Annonce, ChampSaisie, NoteRecherche, Provenance, TableLignes, enExemple, gesteVaut, gestesDe, refus, synthese, teinteEtat,
   useAnnonce, useGesteEnLot, useLignes, useRecherche, type LigneTenue, type Saisies,
 } from './commun'
 
@@ -40,7 +39,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
 
   // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
   const comptees = lignes.filter((l) => !enExemple(vue, l))
-  const { visibles: trouvees, enBase, filtre } = useRecherche(lues, texte, SANS_CRITERE)
+  const { visibles: trouvees, enBase } = useRecherche(lues, texte, SANS_CRITERE)
   const visibles = trouvees.filter((l) => etatChoisi === null || l.etat === etatChoisi)
   const cartes: CarteChiffree[] = d.etats.map((e) => {
     const nombre = comptees.filter((l) => l.etat === e.code).length
@@ -52,29 +51,20 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     }
   })
 
-  // Les gestes en lot : ceux de chaque procedure de l'ecran, une fois chacun, dans l'ordre des procedures.
-  const procedures = d.membres.length > 0 ? d.membres : [d]
-  // Les saisies du geste : les parametres des procedures, une fois chacun (deux injonctions partagent le meme cabinet).
-  const champs = procedures.flatMap((p) => p.parametres).filter((c, k, tous) => tous.findIndex((x) => x.libelle === c.libelle) === k)
-  const gestes = [...new Set(procedures.flatMap(gestesDe))]
+  // Les gestes en lot et leurs saisies : ceux de la procedure de l'ecran.
+  const champs = d.parametres
+  const gestes = gestesDe(d)
   const choisies = lignes.filter((l) => cochees.has(l.i))
-  // Un geste vise une ligne de SA procedure, dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se
-  // coche si au moins un geste de sa procedure la vise : « Désactiver » une demande FNIG envoyee (lot 16).
-  const vaut = (geste: string, l: LigneTenue) => {
-    const p = parcoursDe(d, l.groupe)
-    return gestesDe(p).includes(geste) && gesteVaut(p, geste, l.etat)
-  }
-  const cochable = (l: LigneTenue) => gestesDe(parcoursDe(d, l.groupe)).some((g) => vaut(g, l))
+  // Un geste vise une ligne dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se coche si
+  // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16).
+  const vaut = (geste: string, l: LigneTenue) => gestes.includes(geste) && gesteVaut(d, geste, l.etat)
+  const cochable = (l: LigneTenue) => gestes.some((g) => vaut(g, l))
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
-  // Pourquoi une action est grisee : rien de coche, des lignes cochees d'une procedure qui ne porte pas ce geste (ecran
-  // reuni : « Imprimer » ne vaut que pour les procedures qui le nomment), ou dans un etat qu'il ne vise pas.
+  // Pourquoi une action est grisee : rien de coche, ou des lignes dans un etat qu'elle ne vise pas.
   const pourquoiGrise = (geste: string) => {
     if (choisies.length === 0) return 'Cochez au moins une ligne'
-    const porteuses = procedures.filter((p) => gestesDe(p).includes(geste))
-    const debut = `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour`
-    if (!choisies.some((l) => porteuses.includes(parcoursDe(d, l.groupe)))) return `${debut} ${porteuses.map((p) => `« ${p.titre} »`).join(', ')}`
-    const etats = [...new Set(porteuses.flatMap((p) => p.etats.filter((e) => gesteVaut(p, geste, e.code)).map((e) => `« ${e.libelle} »`)))]
-    return `${debut} les lignes ${etats.join(', ')}`
+    const etats = d.etats.filter((e) => gesteVaut(d, geste, e.code)).map((e) => `« ${e.libelle} »`)
+    return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
   }
   const enLot = useGesteEnLot(d, vue, annoncer)
   const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
@@ -82,7 +72,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     () => { poserCochees(new Set()); relire() })
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
-    const modele = procedures.map((p) => p.confirmations?.[geste]).find((q) => q !== undefined)
+    const modele = d.confirmations?.[geste]
     if (modele === undefined) return null
     let vide = false
     const texte = modele.replace(/\{([^}]+)\}/g, (_, cle: string) => {
@@ -155,13 +145,12 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         )}
         <Annonce texte={annonce} />
 
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} filtre={etatChoisi !== null || filtre}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
                      cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}
-                     detail={(l) => {
-                       const p = parcoursDe(d, l.groupe)
+                     detail={() => {
                        return (
                          <div className="rig-eg-regles">
-                           {p.sections.map((s) => (
+                           {d.sections.map((s) => (
                              <div key={s.titre} className="rig-lm-champ">
                                <span className="rig-lm-champ__libelle">{s.titre}</span>
                                <div className="rig-lm-champ__valeur">{s.consigne}</div>
@@ -170,7 +159,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                          </div>
                        )
                      }}
-                     actions={(l) => gestesDe(parcoursDe(d, l.groupe)).map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))} />
+                     actions={(l) => gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))} />
         <PiedListe aide="Cochez des lignes, puis choisissez l’action.">
           <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>
           <span>Cochées <b>{choisies.length}</b></span>
