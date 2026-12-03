@@ -1,0 +1,55 @@
+# « Console des surveillances » (EcrivainConsoleSurveillances) : « Relances », « Injonctions », « Radiations d'office » sur les
+# surveillances cochees, joues par l'ecrivain de l'ecran qui porte chaque surveillance. Surveillances : PROC_SURV.sql,
+# PROC_RNSURVDEMAT.sql. Chaque refus a son jumeau accepte : le dernier bloc.
+
+# Refus : aucune surveillance cochee.
+geste: Agir Relances
+ids:
+resultat: refuse
+message: Cochez au moins une surveillance.
+---
+# Refus : une surveillance sans relance (SansRelance : le bouton « Relances » de RIG v2 est en lecture seule).
+geste: Agir Relances
+ids: S123-124
+resultat: refuse
+message: Non concerné : la surveillance S123-124 n'a pas de relance.
+erreur: ligne S123-124 = Non concerné : la surveillance S123-124 n'a pas de relance.
+---
+# Refus : la relance de SDUREE n'a pas encore d'ecran dans RIG v3 (seules SDCA et SDBE l'ont).
+geste: Agir Relances
+ids: SDUREE
+resultat: refuse
+message: « Relances » de la surveillance SDUREE n'a pas encore d'écran dans RIG v3 (seules SDCA et SDBE l'ont) : décochez la ligne.
+erreur: ligne SDUREE = « Relances » de la surveillance SDUREE n'a pas encore d'écran dans RIG v3 (seules SDCA et SDBE l'ont) : décochez la ligne.
+---
+# Refus : une surveillance du greffe n'a pas d'injonction (le bouton n'existe que pour la gestion INJ, OPE_SURVEILLANCES.cs:44-52).
+geste: Agir Injonctions
+ids: S123-125
+resultat: refuse
+message: La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
+erreur: ligne S123-125 = La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
+---
+# Refus, deux lignes en rouge : SDBE (injonction) n'a pas de radiation d'office ; celle de S123-136 n'est pas encore reprise.
+geste: Agir Radiations d'office
+ids: SDBE,S123-136
+resultat: refuse
+message: La surveillance SDBE n'a pas de radiation d'office ; La radiation d'office des surveillances (S123-136) n'est pas encore reprise par RIG v3 : décochez la ligne.
+erreur: ligne SDBE = La surveillance SDBE n'a pas de radiation d'office.
+erreur: ligne S123-136 = La radiation d'office des surveillances (S123-136) n'est pas encore reprise par RIG v3 : décochez la ligne.
+---
+# Refus : une ligne qui n'est pas une surveillance de la console (SNONVIS est cachee par son parametre VisibleConsole).
+geste: Agir Relances
+ids: SNONVIS
+resultat: refuse
+message: « SNONVIS » n'est pas une surveillance de la console du greffe.
+erreur: ligne SNONVIS = « SNONVIS » n'est pas une surveillance de la console du greffe.
+---
+# Relances de SDBE : la recherche des « Relances bénéficiaires » (LecteurRelancesBeneficiaires.DossierARelancerSql) propose les dossiers
+# de PROC_DBE_RELANCE.sql que ses gestes n'ont pas relances ; EcrivainRelancesBeneficiaires leur ecrit la relance 1 (diligence,
+# relance, demandes, courriers), dans la transaction de la console.
+geste: Agir Relances
+ids: SDBE
+resultat: fait
+contient: SDBE (
+contient: dossiers de sa recherche) : Relance 1 faite pour
+controle: SELECT COUNT(*) FROM v2.RELANCE_RCS AS r JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = r.RLCRC_ID_DLGRC JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC WHERE a.IdDossier = 1800202 AND g.DLGRC_NATURE_DILIGENCE = 'SDBE' AND r.RLCRC_NUM_ORDRE = 1 => 1

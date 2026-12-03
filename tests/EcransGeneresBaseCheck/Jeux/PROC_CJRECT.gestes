@@ -1,0 +1,124 @@
+# « Correction du casier judiciaire » (EcrivainCorrectionCasier) : « Valider » ecrit le casier corrige et valide sa demande CJRECT,
+# comme le processus VB6 de RIG v2 (MODELE_PROCESSUS 1000). Casiers : PROC_CJRECT.sql. Chaque refus a son jumeau accepte.
+
+# Refus : le numero de casier est obligatoire (ULT E_CJN_NUM). Jumeau accepte : bloc 5.
+geste: Creer
+ids:
+valeur: Identité › Patronyme = DUPONT
+resultat: refuse
+message: « Numéro de casier » est obligatoire.
+erreur: Casier › Numéro de casier = « Numéro de casier » est obligatoire.
+---
+# Refus : un numero sans « CJ » n'est pas un numero de casier (FormatNumero d'ULT_E_CJN_NUM.cls). Jumeau accepte : bloc 5.
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = ABC
+resultat: refuse
+message: Le numéro de casier se saisit AAAACJnnnnn, ou son seul numéro d'ordre (cinq chiffres au plus).
+erreur: Casier › Numéro de casier = Le numéro de casier se saisit AAAACJnnnnn, ou son seul numéro d'ordre (cinq chiffres au plus).
+---
+# Refus : aucun casier ne porte ce numero (SELECT CSRJD_ID_CSRJD ... WHERE CSRJD_NUM_CHRONO, ULT_E_CJN_NUM.cls). Jumeau accepte : bloc 5.
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026 CJ 99999
+resultat: refuse
+message: Aucun casier ne porte le numéro 2026CJ99999.
+erreur: Casier › Numéro de casier = Aucun casier ne porte le numéro 2026CJ99999.
+---
+# « Vérifier » en quittant l'etape 1 (le casier seul) : les valeurs du casier posees dans les champs vides (propositions), et le nom
+# que le casier national a rejete (12 « nom patronymique alphabetique ») en rouge, rien d'ecrit. Jumeau accepte : bloc 5 (nom corrige).
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01401
+verifier: oui
+resultat: refuse
+message: nom patronymique alphabétique
+erreur: Identité › Patronyme = nom patronymique alphabétique
+proposition: Identité › Sexe = Masculin
+proposition: Identité › Patronyme = DUPONT1
+proposition: Identité › Prénoms de l'état civil = Jean
+proposition: Naissance › Date de naissance = 1980-05-01
+proposition: Naissance › Lieu de naissance = TULLE
+proposition: Naissance › Département de naissance = 19
+proposition: Naissance › Pays de naissance = FRA
+proposition: Filiation › Nom du père = DUPONT
+proposition: Filiation › Prénoms du père = Paul
+proposition: Filiation › Nom de la mère = MARTIN
+proposition: Filiation › Prénoms de la mère = Anne
+proposition: Casier judiciaire › Registre = Inscrit au RCS
+proposition: Casier judiciaire › État du casier = rejet casier (à corriger)
+---
+# Le casier 2026CJ01401 corrige : le patronyme saisi, « a envoyer CJN » ; le reste repris du casier (champs vides). Ecrit (ULT 4ECS) :
+# le casier, son code INSEE recalcule (0GCOMINSEE : TULLE, 19 -> 19272) ; la demande CJRECT validee, DMND_ID_AUTRE = le casier, son
+# numero en indicatif, son nom « PATRONYME Prenoms » (sans nom d'usage). Le casier sort du rejet : « Corrige », en fin de liste.
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01401
+valeur: Identité › Patronyme = DUPONT
+valeur: Casier judiciaire › État du casier = à envoyer CJN
+resultat: fait
+contient: Casier 2026CJ01401 corrigé (demande
+contient: : état « à envoyer CJN » ; 3 valeurs changées.
+controle: SELECT CSRJD_PATRONYME FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => DUPONT
+controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 19272
+controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 1
+controle: SELECT CSRJD_NOM_PERE + ' ' + CSRJD_PRENOMS_MERE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => DUPONT Anne
+controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 AND DMND_ETAT_DEMANDE = 'V' => DUPONT Jean
+controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 => 2026CJ01401
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CJRECT' AND DMND_ID_AUTRE = 1400101 AND DMND_ID_AFFRE IS NOT NULL => 1
+lignes:
+LEROY Marie Claire | Casier 2026CJ01402 · rejet du {J-3} : code insee naissance inconnu | Agent Commercial | AFaire | []
+KARIMI Ahmad | Casier 2026CJ01403 · rejet du {J-4} : ville étrangère alphabétique | Registre à saisir | AFaire | []
+LUCIEN Marc | Casier 2026CJ01406 · rejet du {J-5} | Inscrit au RCS | AFaire | []
+GIRARD Julie | Casier 2026CJ01407 · rejet du {J-6} : format date de naissance | Agent Commercial | AFaire | []
+DUPONT Jean | Casier 2026CJ01401 · corrigé le {J+0} · à envoyer CJN | Inscrit au RCS | Validee | [0,1,2,4]
+---
+# Refus : le lieu « TULE » n'est dans aucune commune du departement 19 : le code INSEE serait « 00000 » et le casier national le
+# rejetterait (34 « code insee naissance inconnu »). Jumeau accepte : bloc 5 (TULLE).
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01402
+resultat: refuse
+message: code insee naissance inconnu
+erreur: Naissance › Lieu de naissance = code insee naissance inconnu
+---
+# Refus : ne a l'etranger, « KABUL 3 » n'est pas alphabetique (22) ; et le registre est obligatoire (ULT 1CD03 « Registre »). Les deux
+# champs en rouge. Jumeau accepte : bloc 5 (un lieu alphabetique, un registre).
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01403
+resultat: refuse
+message: ville étrangère alphabétique ; « Registre » est obligatoire.
+erreur: Naissance › Lieu de naissance = ville étrangère alphabétique
+erreur: Casier judiciaire › Registre = « Registre » est obligatoire.
+---
+# Refus : l'arrondissement se saisit entre 1 et 20 (ULT 1LI02). Jumeau accepte : bloc 10 (sans arrondissement).
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01407
+valeur: Naissance › Arrondissement de naissance = 25
+resultat: refuse
+message: L'arrondissement de naissance se saisit entre 1 et 20.
+erreur: Naissance › Arrondissement de naissance = L'arrondissement de naissance se saisit entre 1 et 20.
+---
+# Refus : la demande d'acte de naissance a la mairie n'est pas reprise (ticket 215 : pas de table des mairies dans RIG v2). Jumeau
+# accepte : bloc 10 (la case decochee).
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01406
+valeur: Casier judiciaire › État du casier = à envoyer CJN
+valeur: Courriers › Demande d'acte de naissance à la mairie = oui
+resultat: refuse
+message: La demande d'acte de naissance à la mairie n'est pas encore reprise par RIG v3 (ticket 215 : RIG v2 n'a pas la table des mairies pour son destinataire) : décochez la case.
+erreur: Courriers › Demande d'acte de naissance à la mairie = La demande d'acte de naissance à la mairie n'est pas encore reprise par RIG v3 (ticket 215 : RIG v2 n'a pas la table des mairies pour son destinataire) : décochez la case.
+---
+# Ne a FORT DE FRANCE (972), une commune que le casier national traite par courrier (R_COMMUNE_CJN_COURRIER) : « a envoyer CJN »
+# devient « a envoyer par la poste » (ULT 0CJNPOSTE) ; son code INSEE 97209.
+geste: Creer
+ids:
+valeur: Casier › Numéro de casier = 2026CJ01406
+valeur: Casier judiciaire › État du casier = à envoyer CJN
+resultat: fait
+contient: : état « à envoyer par la poste », la commune de naissance étant traitée par courrier par le casier national ; 2 valeurs changées.
+controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 0
+controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 97209

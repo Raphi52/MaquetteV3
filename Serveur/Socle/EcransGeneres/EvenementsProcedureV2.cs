@@ -121,6 +121,24 @@ internal static class EvenementsProcedureV2
         return (idFutur, new EditionsEvenementV2.Evenement(codeFutur, numeroFutur, null, rangFutur, pieceFutur));
     }
 
+    /// <summary>
+    /// Un evenement FUTUR <paramref name="codeFutur"/> de l'instance, a la date maximale <paramref name="dateMaxi"/>, lie au survenu de numero
+    /// source <paramref name="numeroSourceLie"/> : IEntiteJudiciaireExtensions.AddEvenementProcedureFuturOuExpire appele avec sa seule date
+    /// maxi (IEntiteJudiciaire.cs:159-197) -- le retour de notification d'une injonction des surveillances pose ainsi la date limite de depot
+    /// a un mois (OPE_RETOURLRAR_SURVEILLANCES.cs:253). Type et piece numerisee lus sur le code futur, numero d'ordre suivant. Ajoute par le
+    /// lot 14 du plan-0b5d53ce (04/12/2026). Rend son id.
+    /// </summary>
+    internal static async Task<int> FuturAsync(GesteEnCours geste, int idInstance, string codeFutur, string numeroSourceLie, DateTime dateMaxi,
+                                               CancellationToken ct)
+    {
+        var (id, _, _) = await InsererAsync(geste, idInstance, codeFutur, await LireCodeAsync(geste, codeFutur, false, ct), new Dictionary<string, object?>
+        {
+            ["EVNPR_SURVENU"] = false, ["EVNPR_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["EVNPR_DATE_MAXI"] = dateMaxi.Date, ["EVNPR_NUMERO_SOURCE_EP_LIE"] = numeroSourceLie,
+        }, ct);
+        return id;
+    }
+
     /// <summary>Le nom de deposant GED du code (R_CODEEVEPRO_NOM_DEPOSANT_GED, GererPiecesNum :2147) ; null sans la colonne.</summary>
     private static async Task<string?> NomDeposantAsync(GesteEnCours geste, string codeEve, CancellationToken ct)
     {

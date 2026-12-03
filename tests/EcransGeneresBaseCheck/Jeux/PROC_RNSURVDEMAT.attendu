@@ -1,0 +1,14 @@
+# « Retour de notification démat » (LecteurRetourNotificationDemat) sur PROC_RNSURVDEMAT.sql : les lettres electroniques des
+# surveillances revenues et pas validees (UNION des trois requetes de _RechercheSurveillanceDemat), la reception la plus recente en tete.
+# 2C1400000005 par l'action de sa demande (S123-125 recu : « et cloture de la surveillance ») ; 2C1400000006 par les parametres de sa
+# demande (pli non envoye, relance et radiation : « Aucune ») ; 2C1400000001 a 04 par l'evenement de leur instance (SAGREM, injonction :
+# recu « Reception », non reclame « Citation » par ApresAvise CITA, NPAI « Retrait du role... ») ; 2C1400000004 : affaire deja retiree du
+# role (RETROLE14) -- en rouge, la ligne ne se coche pas, sans solution.
+# Ecartes, chacun avec son jumeau retenu 2C1400000001 : 2C1400000007 deja valide, 2C1400000008 mode de traitement IMPR, 2C1400000009 sans
+# suivi demat (LRAR_DEMAT) et sans demande.
+Pli 2C1400000005 · SURV EPSILON SARL | Reçu le {J-1} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
+Pli 2C1400000006 · SURV ZETA SAS | Non envoyé le {J-2} · S123-136 · Aucune | Pli perdu ou non envoyé par la Poste | AFaire | []
+Pli 2C1400000001 · SURV ALPHA SARL | Reçu le {J-3} · SAGREM · rôle 1999SV00441 · Réception | Reçu | AFaire | []
+Pli 2C1400000002 · SURV BETA SAS | Non réclamé reçu le {J-4} · SAGREM · rôle 1999SV00442 · Citation | Non réclamé, refusé, incomplet | AFaire | []
+Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
+Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444

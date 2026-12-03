@@ -1,0 +1,60 @@
+# « Retour de notification démat » (EcrivainRetourNotificationDemat) : « Valider » enregistre le retour des plis coches
+# (OPE_RETOURLRAR_SURVEILLANCES.SauveUnitaire). Plis : PROC_RNSURVDEMAT.sql. Chaque refus a son jumeau accepte : le dernier bloc.
+
+# Refus : aucun pli (Verifier, :174-176).
+geste: Agir
+ids:
+resultat: refuse
+message: Vous devez sélectionner au moins un dossier à traiter.
+---
+# Refus : l'affaire est deja retiree du role, RIG v2 ne coche pas le pli (TreeViewInstancesInjonction.cs:426-436).
+geste: Agir
+ids: 2C1400000004:1400424
+resultat: refuse
+message: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+erreur: ligne 2C1400000004:1400424 = Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+---
+# Refus : un NPAI (retrait du role, mention d'office de cessation) n'est pas encore repris par RIG v3.
+geste: Agir
+ids: 2C1400000003:1400423
+resultat: refuse
+message: NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000003:1400423 = NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
+---
+# Refus : un pli deja valide n'est plus a valider.
+geste: Agir
+ids: 2C1400000007:1400427
+resultat: refuse
+message: Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.
+erreur: ligne 2C1400000007:1400427 = Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.
+---
+# Valider quatre plis. 2C1400000001 (injonction recue) : l'evenement RETOURNOT survenu a la reception, son texte, signification a
+# personne, et la date limite de depot INJLIMITE a un mois, liee. 2C1400000002 (non reclame, citation) : RETOURNOT, la citation notee
+# sur le pli, pas de date limite. 2C1400000005 (S123-125 recu) : la diligence close regularisee, sa relance facturee. 2C1400000006 (non
+# envoye, « pas a gerer ») : sa demande d'edition remise en file d'emission. Chacun : la date de validation, une demande RNSURVDEMAT
+# validee. Restent le NPAI et l'affaire retiree du role.
+geste: Agir
+ids: 2C1400000001:1400421,2C1400000002:1400422,2C1400000005:1400425,2C1400000006:1400426
+resultat: fait
+contient: Pli 2C1400000001 (Reçu le 
+contient: ) validé, demande 
+contient: : évènement RETOURNOT de l'instance 1999SV00441, date limite de dépôt INJLIMITE au
+contient: : évènement RETOURNOT de l'instance 1999SV00442, citation notée sur le pli.
+contient: : surveillance S123-125 close régularisée.
+contient: : 1 demande d'édition remise en file d'émission.
+controle: SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR IN ('2C1400000001', '2C1400000002', '2C1400000005', '2C1400000006') AND LRARI_DATE_VALIDATION_RIG IS NOT NULL => 4
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1400441 AND EVNPR_CODE_EVE_PRO = 'RETOURNOT' AND EVNPR_SURVENU = 1 AND EVNPR_SIGNIF_A_PERSONNE = 1 AND EVNPR_TEXTE = (SELECT 'Reçu le ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000001') AND EVNPR_DATE = (SELECT LRARI_DATE_RECEPTION FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000001') => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS f JOIN v2.EVENEMENT_PROCEDURE AS s ON s.EVNPR_NUMERO_SOURCE = f.EVNPR_NUMERO_SOURCE_EP_LIE WHERE f.EVNPR_ID_INSTN = 1400441 AND f.EVNPR_CODE_EVE_PRO = 'INJLIMITE' AND f.EVNPR_SURVENU = 0 AND s.EVNPR_CODE_EVE_PRO = 'RETOURNOT' AND f.EVNPR_DATE_MAXI = DATEADD(MONTH, 1, s.EVNPR_DATE) => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1400442 AND EVNPR_CODE_EVE_PRO = 'RETOURNOT' AND EVNPR_SIGNIF_A_PERSONNE IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1400442 AND EVNPR_CODE_EVE_PRO = 'INJLIMITE' => 0
+controle: SELECT CAST(LRARI_SLN_CITATION AS int) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000002' => 1
+controle: SELECT DLGRC_ETAT_DILIGENCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1400425 AND DLGRC_DATE_REGULARISATION IS NOT NULL => 9
+controle: SELECT CAST(RLCRC_FACTURE AS int) FROM v2.RELANCE_RCS WHERE RLCRC_ID_RLCRC = 1400435 => 1
+controle: SELECT DMNED_PHASE_TRAITEMENT FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1400466 => E
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ETAT_DEMANDE = 'V' => 4
+controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ID_DSRCS = 1400401 => LRAR Réception 2C1400000001
+controle: SELECT MAX(DMND_NUM_INDICATIF + '|' + DMND_LES_NUMEROS) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ID_DSRCS = 1400401 => 1999SV00441|2C1400000001;1999B00401;1999SV00441
+controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ID_DSRCS = 1400405 => 1999B00405
+lignes:
+Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
+Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444

@@ -113,6 +113,17 @@ public static class MenuAccueil
                 new("Actes numerises",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
             ])
         ]),
+        // SURV, RNSURVDEMAT, CJRECT (lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs). Une operation a elles : « Formalites »
+        // a ses huit ecrans (lot 11), et RIG v2 range les controles du casier dans la bibliotheque des surveillances (ULT_EHEURTIER_SURV).
+        new("Surveillances", "rcs", "V",
+        [
+            new("",
+            [
+                new("Console des surveillances", "relancer et enjoindre par lot", "PROC_SURV"),
+                new("Retour de notification démat", "LRAR électroniques revenus", "PROC_RNSURVDEMAT"),
+                new("Correction du casier judiciaire", "rejets du casier national", "PROC_CJRECT")
+            ])
+        ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
         new("Affaires", "jud", "J",
         [

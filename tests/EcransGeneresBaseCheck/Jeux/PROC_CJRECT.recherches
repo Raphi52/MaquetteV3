@@ -1,0 +1,16 @@
+# Recherches de « Correction du casier judiciaire » (LecteurCorrectionCasier.ChercherAsync) : TOUT casier, comme l'entree du processus
+# CJRECT de RIG v2 (ULT E_CJN_NUM, par son numero). Casiers : PROC_CJRECT.sql.
+#
+# Un casier hors de la file (etat 8 « pas de casier ») : trouve par son numero, a faire (il se corrige comme les autres).
+critere: Numéro de casier = 2026CJ01405
+lignes:
+BLANC Lucie | Casier 2026CJ01405 · pas de casier | Inscrit au RCS | AFaire | []
+---
+# Le patronyme contenu (« DUPONT » trouve « DUPONT1 »).
+texte: DUPONT
+lignes:
+DUPONT1 Jean | Casier 2026CJ01401 · rejet du {J-2} : nom patronymique alphabétique | Inscrit au RCS | AFaire | []
+---
+# Un numero qu'aucun casier ne porte : rien -- jumeau accepte, le premier bloc.
+critere: Numéro de casier = 2026CJ09999
+lignes:
