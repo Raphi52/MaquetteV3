@@ -1,11 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import {
-  DocumentDetacheVue, filtrerSommaire, zoomMoins, zoomPlus, type GroupeSommaireVue, type PieceDetacheeVue,
+  DocumentDetacheVue, ajustementPdf, filtrerSommaire, zoomMoins, zoomPlus, type GroupeSommaireVue, type PieceDetacheeVue,
 } from './DocumentDetacheVue'
 import { morceaux } from '../test/morceaux'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+/** La zone du document mesuree a cette taille (jsdom ne met rien en page : 0 x 0 sinon). */
+const zoneDe = (width: number, height: number) =>
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width, height } as DOMRect)
 
 // La piece et la decoupe en pages viennent de Pont/DocumentDetacheVue.cs
 // (DocumentPartage.TextePage, une seule decoupe). Ici : l'apercu de la fenetre
@@ -130,11 +134,25 @@ describe('DocumentDetacheVue', () => {
     expect(container.querySelectorAll('.rig-detache__piece')).toHaveLength(4)
   })
 
-  it('un vrai PDF s\'affiche dans un cadre, sans feuilles ni objectif applique', () => {
+  it('un vrai PDF s\'ouvre en page entiere dans un cadre, sans feuilles ni objectif applique', () => {
+    zoneDe(1600, 910) // fenetre agrandie : plus large qu'une page A4, ajustee a la hauteur
     const { container } = render(<DocumentDetacheVue piece={{ ...piece, aPdf: true, fichier: 'documents/kbis.pdf' }} />)
     const cadre = container.querySelector('.rig-apercu__pages--pdf iframe.rig-apercu__pdf')!
-    expect(cadre.getAttribute('src')).toBe('documents/kbis.pdf#view=FitH')
+    expect(cadre.getAttribute('src')).toBe('documents/kbis.pdf#view=FitV')
     expect(cadre.getAttribute('title')).toBe('Kbis a jour')
     expect(container.querySelector('.rig-apercu__feuille')).toBeNull()
+  })
+
+  it('dans une fenetre etroite, le PDF s\'ajuste a la largeur pour ne pas couper le bord droit', () => {
+    zoneDe(470, 715)
+    const { container } = render(<DocumentDetacheVue piece={{ ...piece, aPdf: true, fichier: 'documents/kbis.pdf' }} />)
+    expect(container.querySelector('iframe.rig-apercu__pdf')!.getAttribute('src')).toBe('documents/kbis.pdf#view=FitH')
+  })
+
+  it('ajustementPdf : la hauteur quand la zone est plus large qu\'une page A4, la largeur sinon', () => {
+    expect(ajustementPdf(1600, 910)).toBe('FitV')
+    expect(ajustementPdf(600, 800)).toBe('FitV') // 0,75 > 0,707
+    expect(ajustementPdf(560, 800)).toBe('FitH') // 0,70 < 0,707
+    expect(ajustementPdf(0, 0)).toBe('FitH')
   })
 })

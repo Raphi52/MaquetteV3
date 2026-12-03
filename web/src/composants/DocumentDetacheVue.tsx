@@ -10,7 +10,7 @@
 // (piece null quand aucune n'est ouverte, liste vide pour un document recu du
 // serveur, qui n'a pas de dossier : la fenetre montre alors le document seul).
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconeGed } from './IconeGed'
 
 /** Une valeur du formulaire portee au document (ValeurDocumentVue). */
@@ -84,6 +84,38 @@ export function filtrerSommaire(sommaire: GroupeSommaireVue[], filtre: string): 
 }
 
 const nombreDePieces = (n: number) => n + (n > 1 ? ' pieces' : ' piece')
+
+/** Largeur / hauteur d'une page A4 en portrait. */
+const RAPPORT_A4 = 210 / 297
+
+/**
+ * L'ajustement d'ouverture qui montre la page ENTIERE dans une zone de cette taille
+ * (demande du 03/12/2026) : a la hauteur (FitV) quand la zone est plus large qu'une
+ * page A4, a la largeur (FitH) sinon. La visionneuse PDF de WebView2 ignore
+ * #view=Fit (page entiere) et ouvre alors a 100 %, bas de page coupe ; FitV seul
+ * coupe le bord droit dans une fenetre etroite (constate au bureau cache le 03/12/2026).
+ */
+export const ajustementPdf = (largeur: number, hauteur: number) =>
+  hauteur > 0 && largeur / hauteur > RAPPORT_A4 ? 'FitV' : 'FitH'
+
+/**
+ * Le vrai PDF (wwwroot/documents) dans la visionneuse de WebView2. La zone est
+ * mesuree AVANT de charger le document : l'ajustement se lit a l'ouverture, et le
+ * changer ensuite rechargerait le PDF. Une piece = un cadre (cle = fichier).
+ */
+function CadrePdf({ fichier, titre }: { fichier: string; titre: string }) {
+  const zone = useRef<HTMLDivElement>(null)
+  const [ajustement, setAjustement] = useState<string | null>(null)
+  useLayoutEffect(() => {
+    const { width, height } = zone.current!.getBoundingClientRect()
+    setAjustement(ajustementPdf(width, height))
+  }, [])
+  return (
+    <div ref={zone} className="rig-apercu__pages rig-apercu__pages--pdf">
+      {ajustement && <iframe className="rig-apercu__pdf" src={fichier + '#view=' + ajustement} title={titre}></iframe>}
+    </div>
+  )
+}
 
 /** La liste laterale : les pieces du dossier, par domaine puis par rubrique, filtrables. */
 function ListePieces({ sommaire, courante, choisir, replier }: {
@@ -180,9 +212,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
         </div>
       </div>
       {piece.aPdf ? (
-        <div className="rig-apercu__pages rig-apercu__pages--pdf">
-          <iframe className="rig-apercu__pdf" src={piece.fichier + '#view=FitH'} title={piece.libelle}></iframe>
-        </div>
+        <CadrePdf key={piece.fichier} fichier={piece.fichier} titre={piece.libelle} />
       ) : (
         <div className="rig-apercu__pages" style={{ zoom }}>
           {piece.feuilles.map((feuille) => (
