@@ -34,7 +34,7 @@ Lecture de la colonne « Écran V3 » :
 
 | Opération | Codes du terrain | Écrans rangés (code V3) |
 |---|---|---|
-| Formalités | B1_T, B2, D1, MB1, REPRIPM | Demandes reçues (PROC_DEMANDE, fait main), Ouvrir un dossier (OUVERTURE_DOSSIER, fait main), Dossier RCS (lit), Mentions en marge, Diligences RCS, Édition interne d'un Kbis (lit + écrit) |
+| Formalités | B1_T, B2, D1, MB1, REPRIPM | Demandes reçues (PROC_DEMANDE, fait main), Commandes web (PROC_COMMANDES_WEB, fait main, écran propre à NéoRIG), Ouvrir un dossier (OUVERTURE_DOSSIER, fait main), Dossier RCS (lit), Mentions en marge, Diligences RCS, Édition interne d'un Kbis (lit + écrit) |
 | DCA | DCA, DCADEMAT | Comptes annuels, Relances, Injonctions, Bilans en rejet (lit + écrit), Chiffres d'un dossier (lit) |
 | DBE | DBE | Dépôts bénéficiaires, Relances, Injonctions, Rappels RBE, Bénéficiaires d'un dossier (lit + écrit), Divergences BEN, Rechercher un bénéficiaire (lit) |
 | DAS | DAS | Dépôts d'actes RCS, Actes rejetés, Actes web non transmis (lit + écrit), Rétention d'actes (lit), Actes numérisés (fait main) |

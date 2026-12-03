@@ -67,7 +67,8 @@ public static class MenuAccueil
             new("",
             [
                 new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
-                new("Ouvrir un dossier",      "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
+                new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
+                new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
@@ -205,7 +206,6 @@ public static class MenuAccueil
         new("Courrier du jour",                  "le papier entre ce matin",                "PROC_ARRIVEE"),
         new("Ordonnance d'enrolement",           "ordonnance RCS",                          "PROC_CORDJRCS"),
         new("Requisitions",                      "commander des documents",                 "PROC_REQUI"),
-        new("Commandes web",                     "traiter les commandes recues",            "PROC_COMMANDES_WEB"),
         new("Depots au tribunal",                "les depots judiciaires",                  "PROC_DEPOTJUD"),
         new("Mes affaires",                      "tout ce qui m'est confie",                "PROC_RECHAFF"),
         new("Registres judiciaires",             "les registres du greffe",                 "PROC_REGJUD"),
