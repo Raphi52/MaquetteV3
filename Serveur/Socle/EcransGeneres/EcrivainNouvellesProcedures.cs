@@ -66,6 +66,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// NON REPRIS (nommes ; le message le dit) : les editions que les evenements saisis declenchent hors certificat de depot (avis au RCS « EVT_PROC » et
 /// publicite JAL « PUBLICITE », les CEP_EDITION des codes : le moteur d'editions des evenements, non repris par le socle EditionsV2).
+/// Confiees au lot 20 du plan-0b5d53ce (le calcul des editions d'un evenement) : decision du chef du 03/12/2026 (msg-707bfd8e).
 /// </summary>
 internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
 {

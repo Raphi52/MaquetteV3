@@ -21,14 +21,19 @@
 // (un « Vérifier », ResultatGeste.Propositions) et en remplit les champs restes vides ; un refus qui propose fait de meme. Creee, la saisie
 // laisse son recapitulatif (ce qui a ete saisi, le message, les editions mises dans la file) jusqu'a « Nouvelle saisie ».
 
-import { useEffect, useState } from 'react'
+// fix-ok: deplacement sans changement de rendu (lot 8 du plan-0b5d53ce, 04/12/2026) -- mesure par le controle final : la File « Intégrer
+// les créances » ne montrait pas les avis qu'elle met dans la file (r12\c3.png) ; le tableau des editions du recapitulatif sort dans
+// TableauEditionsGeste.tsx pour que la File s'en serve, une seule copie.
+
+import { useState } from 'react'
 import { appeler } from '../../pont'
+import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, envoyerGeste, erreursDeChamps, manquantes, obligatoire,
   partiesDe, refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
-  type ResultatGesteVue, type Saisies, type VueDocumentEditionVue,
+  type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, SaisieParLot } from './SaisieParLot'
 
@@ -184,17 +189,6 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
  *  etape, le message de l'ecrivain et le tableau des editions mises dans la file (document, destinataire, file, etat). */
 function Recapitulatif({ recap, nouvelle }: { recap: { saisies: Saisies; message: string; editions: EditionGesteVue[] }; nouvelle: () => void }) {
   const saisies = Object.entries(recap.saisies)
-  // Le document produit d'une edition (lot 5 du plan-0b5d53ce, decision du chef) : un PDF s'affiche ici, un Word part a Word (le pont).
-  const [ouvert, poserOuvert] = useState<VueDocumentEditionVue | null>(null)
-  const [pdf, poserPdf] = useState<{ url: string; titre: string } | null>(null)
-  useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url) }, [pdf])
-  const ouvrir = (e: EditionGesteVue) => void appeler<VueDocumentEditionVue>('EcranGenere.OuvrirEdition', e.idEdition).then((v) => {
-    poserOuvert(v)
-    const page = v?.mode === 'pdf' ? v.document?.pages[0] : undefined
-    poserPdf(page && v.document
-      ? { url: URL.createObjectURL(new Blob([Uint8Array.from(atob(page), (c) => c.charCodeAt(0))], { type: v.document.type })), titre: e.document }
-      : null)
-  })
   return (
     <section className="rig-eg-recap" aria-label="Récapitulatif de la saisie enregistrée">
       <div className="rig-kicker">Enregistré — récapitulatif (lecture seule)</div>
@@ -204,23 +198,8 @@ function Recapitulatif({ recap, nouvelle }: { recap: { saisies: Saisies; message
           <div key={cle} className="rig-eg-recap__saisie"><dt>{cle}</dt><dd>{valeur}</dd></div>
         ))}
       </dl>
-      {recap.editions.length > 0 && (
-        <table className="rig-eg-recap__editions" aria-label="Éditions mises dans la file">
-          <thead><tr><th>Document</th><th>Destinataire</th><th>File</th><th>État</th><th /></tr></thead>
-          <tbody>
-            {recap.editions.map((e, i) => (
-              <tr key={i}>
-                <td>{e.document}</td><td>{e.destinataire}</td><td>{e.file || 'immédiate'}</td><td>{e.etat}</td>
-                <td>{e.produite && e.idEdition !== undefined
-                  ? <button type="button" className="rig-lm-outil" onClick={() => ouvrir(e)}>Ouvrir</button>
-                  : <span className="rig-eg-note">pas encore produit</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {ouvert?.mode === 'erreur' || ouvert?.mode === 'word' ? <p className="rig-eg-note" role="status">{ouvert.message}</p> : null}
-      {pdf && <iframe className="rig-eg-recap__document" title={`Document — ${pdf.titre}`} src={pdf.url} />}
+      {/* Le tableau des editions et le document produit (TableauEditionsGeste.tsx, partage avec la File). */}
+      <TableauEditionsGeste editions={recap.editions} />
       <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={nouvelle}>Nouvelle saisie</button>
     </section>
   )

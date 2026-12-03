@@ -71,6 +71,37 @@ describe('File : importer un fichier sans ligne cochée', () => {
     expect(container.textContent).toContain('Format de fichier non reconnu.')
   })
 
+  // Les editions mises dans la file par le geste (les avis d'admission : lot 8 du plan-0b5d53ce, 04/12/2026) se montrent sous son message,
+  // comme le recapitulatif d'une Saisie ; jumeau : un geste qui n'en pose aucune ne montre pas de tableau.
+  it('« Intégrer » : les avis mis dans la file s’affichent dans le tableau des éditions ; sans édition, aucun tableau', async () => {
+    let editions = [
+      { document: 'Avis au créancier / mandataire', destinataire: 'CREANCIER A', file: 'AMITEL', etat: 'à générer', produite: false },
+      { document: 'Bordereau d’admission de créances', destinataire: 'Document interne', file: '', etat: 'à générer', produite: false },
+    ]
+    installerFauxPont({
+      'EcranGenere.Lignes': () => base([ligne]),
+      'EcranGenere.Geste': () => ({ fait: true, message: '1 créance intégrée.', sansEcrivain: false, ids: ['41'], editions }),
+    })
+    const { container } = render(<EcranGenere descripteur={descripteur()} />)
+    const ligneDe = () => [...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === 'CREANCIER A')
+    await waitFor(() => expect(ligneDe()).toBeDefined())
+    const table = () => container.querySelector('table[aria-label="Éditions mises dans la file"]')
+    expect(table()).toBeNull()
+    fireEvent.click(ligneDe()!.querySelector('input[type=checkbox]')!)
+    fireEvent.click(bouton(container, 'Intégrer les créances sélectionnées')!)
+    await waitFor(() => expect(table()).not.toBeNull())
+    expect(table()!.textContent).toContain('Avis au créancier / mandataire')
+    expect(table()!.textContent).toContain('CREANCIER A')
+    expect(table()!.textContent).toContain('Bordereau d’admission de créances')
+    expect(table()!.textContent).toContain('immédiate')
+    // Jumeau : le geste suivant ne pose aucune edition, le tableau disparait.
+    editions = []
+    await waitFor(() => expect(ligneDe()).toBeDefined())
+    fireEvent.click(ligneDe()!.querySelector('input[type=checkbox]')!)
+    fireEvent.click(bouton(container, 'Supprimer le fichier')!)
+    await waitFor(() => expect(table()).toBeNull())
+  })
+
   it('un fichier exigé et non choisi ne part pas : le champ est en rouge', async () => {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Geste': () => ({ fait: true, message: 'Fait.', sansEcrivain: false, ids: [] }) })
     const d = descripteur({ parametres: [{ libelle: CHAMP, type: 'Fichier', options: [], obligatoire: true }] })

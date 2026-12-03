@@ -40,7 +40,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (EcrivainNouvellesProcedures.cs) ; l'historique des etats n'est pas ecrit par une creation (Sauve :2988-3003, PROC_MPCS seulement).
 ///
 /// NON REPRIS (nomme) : le nom d'affaire PROPOSE avec la forme juridique (RecupNomAvecFormeJuridique, :3578-3590, Outils.cs:35-120) -- il se
-/// saisit, obligatoire comme dans RIG v2.
+/// saisit, obligatoire comme dans RIG v2. Confie au lot 25 du plan-0b5d53ce, qui le branche sur CreationV2.NomAvecFormeJuridiqueAsync
+/// (socle du lot 5) : decision du chef du 03/12/2026 (msg-707bfd8e).
 /// </summary>
 internal static class CreationPcV2
 {

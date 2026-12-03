@@ -51,7 +51,7 @@ valeur: Numéro de PC › Numéro de PC = 1990P14101
 valeur: Événement › Code événement = D15FAC
 valeur: Événement › Date = 2026-11-07
 resultat: fait
-message: Dépôt DC1500003 créé dans la base du greffe pour la PC 1990P14101 (D15FAC du 07/11/2026), événement à venir D15FUT créé ; facture n°V3-26-000027 de 3,76 € TTC (dont TVA 0,63 €) pour le client CHMCPT, articles 26-2, 801 x 2 ; certificat de dépôt PC - DC1500003 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
+message: Dépôt DC1500003 créé dans la base du greffe pour la PC 1990P14101 (D15FAC du 07/11/2026), événement à venir D15FUT créé ; facture n°V3-26-000035 de 3,76 € TTC (dont TVA 0,63 €) pour le client CHMCPT, articles 26-2, 801 x 2 ; certificat de dépôt PC - DC1500003 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
 controle: SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT f.FACTU_ID_PYEUR), '|', SUM(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)))) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = 1400601 AND d.DMND_CODE_PROSS IN ('DEPPC', 'DEPPCM') => 2|1|7.52
 controle: SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601 => 1
 controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', CASE WHEN d.DMND_ID_DMND_MERE IS NULL THEN 'lot' ELSE 'fille' END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = 1400601 AND d.DMND_CODE_PROSS = 'DEPPCM' => DEPPCM|fille

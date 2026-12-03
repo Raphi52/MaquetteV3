@@ -64,7 +64,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommes) : la demande MPC / MODPR non facturee, une trace remplacee par le journal des gestes (decision du chef) ;
 /// la regeneration des mots directeurs de la PC a la validation (OPE_PROCEDURE_COLLECTIVE.cs:1243, GenererMotDirecteur,
 /// ProcedureCollective.cs:5626-5680) -- la date de cessation, seul champ modifie ici, n'en fait pas partie : la V3 n'y touche pas ; le
-/// moteur des mots directeurs est confie au socle du lot 9 (decision du chef du 03/12/2026, plan-0b5d53ce), a brancher ici ensuite ;
+/// moteur des mots directeurs est sur main depuis le lot 5 (MotsDirecteursV2.cs, msg-8caca654), mais pour une INSTANCE seulement
+/// (GenererAsync(geste, idInstance)) : celui d'une PC reste a y ajouter (lot 9, decision du chef du 03/12/2026), puis a brancher ici ;
 /// pour une prevention, la chaine de mots (inchangee : la date d'ouverture est rangee a part, code « PO ») et la suppression des dates
 /// d'audience de ses mots directeurs (Prevention.cs:2676-2680).
 /// </summary>
