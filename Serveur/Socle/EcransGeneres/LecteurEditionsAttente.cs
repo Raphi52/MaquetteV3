@@ -41,18 +41,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///         BaseDeDonnées\RigDatabase\dbo\Tables\DEMANDE_EDITION.sql:350-375, la reprise de la file) : l'edition attend toujours, et
 ///         le changement vaut a sa reprise.
 ///   [DIF] PROC_EDT_DIFF, detail d'un lot differe : RIG\DLL\Processus\PROC_EDT_DIFF\EDT_DIFF_LOT\OPE_LISTE_LOT.cs:53-77
-///         (_TraiterEditionsCochees, le seul geste de RIG v2 qui MODIFIE une edition deja en file : cochee « annuler », DMNED_IMPRESSION
+///         (_TraiterEditionsCochees, parmi les sources lues [DIF] et [TAB], le seul geste qui MODIFIE une edition deja en file : cochee « annuler », DMNED_IMPRESSION
 ///         = false, DMNED_NUM_GROUPE vide, et une edition en P passe en E ; recochee, DMNED_IMPRESSION = true, le groupe du lot lui est
 ///         rendu et une edition en E repasse en P) puis :83-87 (SauvegardeFinale, demande.Sauve() de chaque edition, appelee par
 ///         OPE_EDT_DIFF_LOT.cs:66). Les lignes de ce detail sont celles que lit LecteurEditionsDifferees.cs.
-///   [TAB] PROC_TABLEAU_LOT3, tableau d'editions d'une demande : son bouton Valider (FORM_TABLOT3.cs:192-199 -> PROC_TABLEAU_LOT3.cs:133-171)
+///   [TAB] PROC_TABLEAU_LOT3, tableau d'editions d'une demande : son bouton Valider (FORM_TABLOT3.cs:192-199 -> PROC_TABLEAU_LOT3.cs:133-172)
 ///         passe chaque edition a DemandeEdition.SauveIEdition (DemandeEdition.cs:3902) : une edition NOUVELLE est enregistree telle
 ///         quelle (:3918), une edition DEJA en base n'est pas modifiee, « reprise ou édition déjà sauvée, nécessite une nouvelle
 ///         demandeEdition » (:3979, CreateNouvelleDemandeEdition :431). Ses controles sont OPE_TAB_LOT3._VerifierLot2 (OPE_TAB_LOT3.cs:609,
 ///         repris par Pont/PlanTravailEditions.cs). FORM_TABLOT3.cs:215-237 (ParametreLot2.Valider) est sous « #if CODE_LOT2 », constante
 ///         que PROC_TABLEAU_LOT3.csproj ne definit pas (:25 et :35, DEBUG;TRACE) : ce code n'est pas compile.
-///         Consequence pour l'ecriture (lot 2) : RIG v2 ne met a jour EN PLACE une edition en attente que par [DIF] ; le tableau [TAB]
-///         en cree une nouvelle.
+///         Consequence pour l'ecriture (lot 2) : parmi les sources lues, seul [DIF] met a jour EN PLACE une edition en attente ; le
+///         tableau [TAB] en cree une nouvelle. Non etabli pour les autres ecrans de RIG v2 qui remplissent DEMANDE_EDITION (ex.
+///         PROC_CLOT\...\OPE_SELECT_PC.cs, PROC_ARRIVEE.cs), non lus sur ce point.
 ///   fix-ok: [DIF] et [TAB] ajoutes le 03/12/2026 a la demande du controle final (PROC_EDT_DIFF et PROC_TABLEAU_LOT3 n'etaient pas cites
 ///         directement) ; lignes relues dans D:\RigApplication\Source, dossiers sans modification locale (git status vide).
 ///
