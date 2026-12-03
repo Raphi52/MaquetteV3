@@ -215,9 +215,11 @@ export interface DescripteurEcranVue {
   parLot?: boolean
   /** Par lot : les champs propres a chaque ligne, cle « Etape › Libelle » ; vide ou absent : ceux de la premiere etape. */
   champsParLigne?: string[]
+  /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce). */
+  parametresCherchent?: boolean
 }
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
-export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Document' | 'Operation'
+export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
 export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
@@ -282,6 +284,64 @@ export interface DossierVue {
   actions: VerbeActionsVue[]
   /** Ce qui est en cours sur l'affaire, en tete de l'onglet Suivi (Pont/PlanTravailSuivi.cs). */
   enCours: EnCoursDossierVue
+  /** Le tableau des editions de l'affaire, montre par le panneau des editions (Pont/PlanTravailEditions.cs). */
+  editions: LigneEdition[]
+  /** Le panneau des editions est replie en bas : sa barre le remplace, sa poignee disparait. */
+  editionsReplie: boolean
+  /** La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee. */
+  editionsHauteur: number
+  /** Les erreurs du tableau des editions qui bloquent « Valider » (regles de RIG v2). */
+  editionsErreurs: EditionErreur[]
+  /** Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » a de quoi faire. */
+  editionsChangees: boolean
+  /** Ce que la barre des editions dit apres « Valider » ; null sinon. */
+  editionsAvis: string | null
+}
+/** Une erreur du tableau des editions (Pont/PlanTravailEditions.cs) : la ligne (sa place dans le tableau,
+ *  groupes compris), le canal en faute et le message de RIG v2. */
+export interface EditionErreur {
+  ligne: number
+  canal: string
+  message: string
+}
+/** Une ligne du tableau des editions (Metier/ArbreGed.cs, LigneEdition) : un groupe (processus,
+ *  dossier d'edition) ou un destinataire et son document. Colonnes de RIG v2 :
+ *  PROC_TABLEAU_LOT3\Processus\TreeviewEditions.cs. */
+export interface LigneEdition {
+  destinataire: string
+  nomDocument: string
+  agrafage: boolean
+  coffreFort: boolean
+  tribunalDigital: boolean
+  envoiParMail: boolean
+  exemplaires: number
+  imprimer: boolean
+  imprimante: string
+  fileImprimante: string
+  affAvantImpression: boolean
+  rectoVerso: boolean
+  fileDifferee: string
+  impressionSupplementaire: boolean
+  niveau: number
+  estGroupe: boolean
+  detail: DetailEdition | null
+}
+/** Le destinataire d'une edition (Metier/ArbreGed.cs, DetailEdition) : champs d'OPE_DESTINATAIRE (RIG v2). */
+export interface DetailEdition {
+  designation: string
+  attentionDe: string
+  adressePostale: string
+  typePapier: string
+  telephone: string
+  siren: string
+  natureCoffreFort: string
+  coffreFort: string
+  natureTribunalDigital: string
+  tribunalDigital: string
+  erreurTribunalDigital: string
+  courriel: string
+  conserverPjOrigine: boolean
+  observation: string
 }
 /** Le travail en cours sur l'affaire et les derniers gestes poses dessus. */
 export interface EnCoursDossierVue {
@@ -408,7 +468,6 @@ export interface EtapesVue {
   courante: number
   /** Le nombre d'etapes de la liste : le controle n'en fait plus partie. */
   total: number
-  titre: string
   oeil: boolean
   pas: PasEtapeVue[]
   pages: PageEtapeVue[]

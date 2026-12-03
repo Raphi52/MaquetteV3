@@ -107,11 +107,11 @@ internal static class Programme
             "la racine rejoue les changements venus d'ailleurs, demarre et libere la session");
         var aiguillage = File.ReadAllText(Path.Combine(racine, "web/src/plan/Aiguillage.tsx"));
         var ecrans = Directory.GetFiles(Path.Combine(racine, "web/src/ecrans"), "Ecran*.tsx")
-                              .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension)
-                              .Where(n => n != "EcranTableauEditions").ToArray();
+                              .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension).ToArray();
         var montes = ecrans.Where(n => Regex.IsMatch(aiguillage, $@"import \{{ {n} \}} from '\.\./ecrans/{n}'")
                                        && Regex.IsMatch(aiguillage, $@"<{n}[\s/>]")).ToArray();
-        Exiger(montes.Length == ecrans.Length && ecrans.Length >= 37,
+        // 37 ecrans faits main avant le 03/12/2026, puis 18 retires de la V3 (seule la recherche les ouvrait, conv-2336).
+        Exiger(montes.Length == ecrans.Length && ecrans.Length >= 30,
             $"les ecrans React sont montes DIRECTEMENT par l'aiguillage, sans coquille .razor ({montes.Length}/{ecrans.Length})");
         // Sur le CODE de l'aiguillage : ses commentaires citent Home.razor et les coquilles.
         var codeAiguillage = Regex.Replace(aiguillage, @"/\*[\s\S]*?\*/|//[^\n]*", "");
@@ -137,17 +137,9 @@ internal static class Programme
                && ActionsDossier.Verbes.All(v => catalogue.Any(a => a.Verbe == v)),
             "barre du dossier : codes neutres et uniques, chaque action sous un des cinq verbes, pour le RCS ou le judiciaire, une lettre");
         // Lot 9 : « Ecrire › Courriers divers » ouvrait le CATALOGUE des modeles, un ecran de
-        // parametrage (constate par le chef le 20/11/2026 depuis 004182). Il reste a l'accueil.
-        Exiger(catalogue.All(a => a.Ecran != "PROC_COURRIER_DIVERS") && Monte("PROC_COURRIER_DIVERS"),
-            "aucune action du dossier n'ouvre le CATALOGUE des courriers divers (ecran de parametrage, toujours monte pour l'accueil)");
-        var ecranCatalogue = File.ReadAllText(Path.Combine(racine, "web/src/ecrans/EcranCourriersDivers.tsx"));
-        var catalogueCourriers = EcranCourriersDivers.Exemple();   // la demonstration du pont (sans serveur), lot 8 du plan « parcours complet »
-        Exiger(ecranCatalogue.Contains("appeler<CatalogueCourriersVue>('EcranCourriersDivers.Catalogue')")
-               && CourriersDivers.Modeles.All(m => !ecranCatalogue.Contains(m.ParamEdition))
-               && catalogueCourriers.Courriers.Select(c => c.Code).SequenceEqual(CourriersDivers.Modeles.Select(m => m.Code))
-               && catalogueCourriers.Courriers.Count(c => c.Actif) == 4
-               && catalogueCourriers.Types.SequenceEqual(CourriersDivers.TypesEntite),
-            "une seule liste des modeles : l'ecran du catalogue la lit par son pont, il n'en garde aucune copie");
+        // parametrage (constate par le chef le 20/11/2026 depuis 004182) ; ce catalogue est retire de la V3 le 03/12/2026.
+        Exiger(catalogue.All(a => a.Ecran != "PROC_COURRIER_DIVERS") && !Monte("PROC_COURRIER_DIVERS"),
+            "aucune action du dossier n'ouvre le CATALOGUE des courriers divers (ecran de parametrage retire de la V3)");
         // Le courrier produit sorti dans une fenetre detachee (elle s'ouvrirait a l'ecran ici) : ses
         // valeurs viennent de ValeursDocument, qui ecarte le courrier par la meme regle que l'apercu.
         var sourcePlan = File.ReadAllText(Path.Combine(racine, "Pont/PlanTravail.cs"));
@@ -345,8 +337,9 @@ internal static class Programme
         Exiger(Ligne(d!.Arbre, "Dossier RCS") is { Groupe: 0 } && Ligne(d.Arbre, "Kbis a jour") is { Groupe: 0 }
                && Ligne(d.Arbre, "Judiciaire") is { Groupe: 0 },
             "les domaines et les pieces posees a meme le domaine n'ont pas de lisere");
-        // --- Le CLASSEUR (proposition 5 « Chronologie ») : au plus une carte ouverte par
-        // domaine, qui rend TOUT ce qu'elle range ; la date, les pages, la derniere date.
+        // --- Le CLASSEUR (proposition 5 « Chronologie ») : chaque carte ouverte rend TOUT ce
+        // qu'elle range ; la date, les pages, la derniere date. Plusieurs cartes s'ouvrent a la
+        // fois (demande du 03/12/2026, conv-2328 : les « Onglets vifs » de la fenetre detachee).
         Exiger(Lignes(d.Arbre).Where(l => l.Groupe > 0 && l.Niveau == l.NiveauGroupe).All(l => !l.Ouvert)
                && Ligne(d.Arbre, "Dossier RCS") is { Ouvert: true } && Ligne(d.Arbre, "Judiciaire") is { Ouvert: true },
             "a l'ouverture, les deux domaines sont rendus et aucune carte n'est ouverte (l'element choisi est hors rubrique)");
@@ -365,15 +358,34 @@ internal static class Programme
             "tout ce qu'une rubrique range, a toute profondeur, porte sa teinte et le niveau de sa tete");
         Agir("arbreRubrique", Ligne(d.Arbre, "Pieces jointes")!.Id);
         d = plan.Vue().Dossier;
-        Exiger(Ligne(d!.Arbre, "Pieces jointes") is { Ouvert: true } && Ligne(d.Arbre, "Depots d'actes") is { Ouvert: false }
+        Exiger(Ligne(d!.Arbre, "Pieces jointes") is { Ouvert: true } && Ligne(d.Arbre, "Depots d'actes") is { Ouvert: true }
                && Ligne(d.Arbre, "Instances") is { Ouvert: true },
-            "ouvrir une carte referme les autres de SON domaine, pas celles de l'autre classeur");
+            "ouvrir une carte laisse ouvertes les autres, dans son domaine comme dans l'autre classeur");
         Agir("arbreRubrique", Ligne(d.Arbre, "Pieces jointes")!.Id);
-        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Pieces jointes") is { Ouvert: false },
-            "un second clic referme la carte");
+        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Pieces jointes") is { Ouvert: false }
+               && Ligne(plan.Vue().Dossier!.Arbre, "Depots d'actes") is { Ouvert: true },
+            "un second clic referme la carte, et elle seule");
         Agir("arbreRubrique", Ligne(plan.Vue().Dossier!.Arbre, "Formalites")!.Id);
         Exiger(Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalites",
             "la carte Formalites, qui commence par sa fiche, l'ouvre au milieu (comme son depliage dans l'arbre)");
+        // « Tout ouvrir » / « Tout fermer » (geste « arbreRubriques ») : les cartes du domaine
+        // montre, pas celles de l'autre ; rien n'est choisi a cote.
+        string[] cartesRcs = ["Pieces jointes", "Depots d'actes", "Depots des comptes annuels", "Formalites", "Inscriptions privileges"];
+        bool CartesRcs(bool ouvertes) => cartesRcs.All(c => Ligne(plan.Vue().Dossier!.Arbre, c)?.Ouvert == ouvertes);
+        Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Dossier RCS")!.Id, ouvrir = true });
+        Exiger(CartesRcs(true) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true }
+               && Ligne(plan.Vue().Dossier!.Arbre, "Bail commercial") is not null
+               && Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalites",
+            "« Tout ouvrir » ouvre les 5 cartes du Dossier RCS et rend leurs pieces, sans changer l'element choisi");
+        Agir("ouvrirNumero", "004176");
+        Exiger(CartesRcs(true) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
+            "rouverte, l'affaire retrouve TOUTES les cartes laissees ouvertes, des deux classeurs");
+        Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Dossier RCS")!.Id, ouvrir = false });
+        Exiger(CartesRcs(false) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
+            "« Tout fermer » referme les cartes du Dossier RCS, pas celle du classeur Judiciaire");
+        Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Instances")!.Id, ouvrir = false });
+        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
+            "« Tout fermer » sur autre chose qu'un domaine est ignore");
         // Le CLASSEMENT de la carte ouverte (« Par dossier » / « Par date ») est retenu d'une
         // affaire a l'autre et au redemarrage (demande du 19/11/2026, AccueilEtat.TriClasseur).
         Exiger(plan.Vue().Dossier!.TriClasseur == "date", "la carte ouverte se classe « Par date » tant qu'on n'a rien choisi");
@@ -452,19 +464,23 @@ internal static class Programme
                && d.Historique.Single(p => p.Libelle == "Kbis a jour").Groupe == 0,
             "dans l'historique, le point d'une piece prend la teinte de sa rubrique dans l'arbre");
 
-        Exiger(!d.ArbreReplie && d.Poignee
-               && d.StyleCorps.StartsWith("grid-template-columns: ") && d.StyleCorps.Contains(" minmax(240px, 20%); grid-template-rows: minmax(0, 1fr)"),
-            "la colonne de suivi est la derniere colonne du corps, sur une seule rangee");
-        var colonnesDeplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
+        // PROPOSITION 3 « Colonne de numeros » (/draft du 03/12/2026, conv-2344) : au depart,
+        // l'arbre est un rail a gauche (38 px, sa gouttiere derriere lui) ; une seule rangee.
+        Exiger(d.ArbreReplie && !d.Poignee
+               && d.StyleCorps.StartsWith("grid-template-columns: 38px 10px ")
+               && d.StyleCorps.Contains(" minmax(240px, 20%); grid-template-rows: minmax(0, 1fr)"),
+            $"au depart l'arbre est un rail a gauche ; la colonne de suivi est la derniere colonne du corps, sur une seule rangee ({d.StyleCorps})");
+        var colonnesReplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
         var choisie = Lignes(d.Arbre).Single(l => l.Actif).Texte;
+        Exiger(d.Chemin.Length >= 2 && d.Chemin[0] == "004176" && d.Chemin[^1] == choisie,
+            $"le chemin va du numero de l'affaire a l'element choisi dans l'arbre ({string.Join(" > ", d.Chemin)})");
+        Agir("arbreDeplier");
+        d = plan.Vue().Dossier!;
+        var colonnesDeplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
+        Exiger(!d.ArbreReplie && d.Poignee && colonnesDeplie == colonnesReplie
+               && !d.StyleCorps.Contains("38px") && d.StyleCorps.Contains("grid-template-rows: minmax(0, 1fr)"),
+            $"deplie, l'arbre reprend sa colonne a la place du rail, sur la meme rangee ({d.StyleCorps})");
         Agir("arbreReplier");
-        var replie = plan.Vue().Dossier!;
-        Exiger(replie.ArbreReplie && !replie.Poignee
-               && replie.StyleCorps.Split(';')[0].Split(' ').Length == colonnesDeplie - 2
-               && replie.StyleCorps.Contains("grid-template-rows: auto minmax(0, 1fr)"),
-            "arbre replie : sa colonne et sa poignee partent, une rangee s'ouvre pour le chemin");
-        Exiger(replie.Chemin.Length >= 2 && replie.Chemin[0] == "004176" && replie.Chemin[^1] == choisie,
-            $"le chemin va du numero de l'affaire a l'element choisi dans l'arbre ({string.Join(" > ", replie.Chemin)})");
         Agir("ouvrirNumero", "004176");
         Exiger(plan.Vue().Dossier!.ArbreReplie, "l'arbre reste replie d'une affaire a l'autre, comme sa largeur");
         Agir("arbreDeplier");
@@ -501,6 +517,99 @@ internal static class Programme
         d = plan.Vue().Dossier!;
         Exiger(!d.Voile && d.StyleCorps.Contains(" 10px 350px; ") && !d.StyleCorps.Contains("user-select"),
             "la largeur glissee du suivi tient, d'une affaire a l'autre");
+
+        // LE PANNEAU DES EDITIONS (demandes du 03/12/2026, conv-2338), en BAS de la vue : hors
+        // de la grille des colonnes, replie en barre au depart ; il se deplie, sa hauteur se
+        // glisse, bornee, et tient d'une affaire a l'autre.
+        var colonnesSansEditions = d.StyleCorps;
+        Exiger(d.EditionsReplie && d.EditionsHauteur == 360
+               && d.Editions.Count(e => !e.EstGroupe) > 0 && d.Editions[0] is { EstGroupe: true, Niveau: 0 },
+            $"le panneau des editions est replie en bas, a 360 px pour sa premiere ouverture (cinq lignes « Confort »), avec les editions de l'affaire");
+        Agir("editionsDeplier");
+        d = plan.Vue().Dossier!;
+        Exiger(!d.EditionsReplie && d.StyleCorps == colonnesSansEditions,
+            $"deplie, il ne prend aucune colonne : la grille du corps ne bouge pas ({d.StyleCorps})");
+        Agir("editionsHauteur", 420.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 420, "sa poignee regle sa hauteur");
+        Agir("editionsHauteur", 20.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 160, "il ne descend pas sous 160 px (la barre et trois editions)");
+        Agir("editionsHauteur", 5000.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 900, "il ne depasse pas 900 px");
+        Agir("editionsHauteur", 340.0);
+        Agir("ouvrirNumero", "004176");
+        d = plan.Vue().Dossier!;
+        Exiger(!d.EditionsReplie && d.EditionsHauteur == 340, "deplie et glisse, il le reste d'une affaire a l'autre");
+        Agir("editionsReplier");
+        d = plan.Vue().Dossier!;
+        Exiger(d.EditionsReplie && d.EditionsHauteur == 340 && d.StyleCorps == colonnesSansEditions,
+            "il se replie en barre et garde sa hauteur pour la prochaine fois");
+
+        // LA SAISIE DANS LE TABLEAU (/draft du 03/12/2026, « Confort ») : chaque case est un champ
+        // qui porte son interrupteur. L'interrupteur bascule seul ; une valeur saisie allume le
+        // canal, un champ vide l'eteint ; les exemplaires allument l'impression.
+        var iProc = Array.FindIndex(d.Editions, e => e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal));
+        LigneEdition Proc() => plan.Vue().Dossier!.Editions[iProc];
+        Exiger(iProc > 0 && Proc() is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr" },
+            "precondition : le Procureur recoit l'edition par courriel, a parquet@justice.fr");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", coche = false });
+        Exiger(Proc() is { EnvoiParMail: false, Detail.Courriel: "parquet@justice.fr" },
+            "l'interrupteur eteint le courriel sans effacer l'adresse");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
+        Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" },
+            "taper une adresse rallume le courriel et la garde");
+        Agir("editionModifier", new { ligne = iProc, canal = "cof", valeur = "  " });
+        Exiger(Proc() is { CoffreFort: false, Detail.CoffreFort: "  " }, "un champ vide (blancs compris) eteint le coffre-fort");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", exemplaires = 3 });
+        Exiger(Proc() is { Imprimer: true, Exemplaires: 3 }, "les exemplaires se reglent dans la case Impression");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", exemplaires = 0 });
+        Exiger(Proc() is { Imprimer: false, Exemplaires: 3 }, "zero exemplaire eteint l'impression et garde le dernier nombre");
+        Agir("editionModifier", new { ligne = iProc, canal = "trib", valeur = "TC GRENOBLE" });
+        Exiger(Proc() is { TribunalDigital: true, Detail.TribunalDigital: "TC GRENOBLE" }, "taper un tribunal allume le Tribunal digital");
+        var avantGroupe = plan.Vue().Dossier!.Editions[0];
+        Agir("editionModifier", new { ligne = 0, canal = "imp", coche = true });
+        Agir("editionModifier", new { ligne = 99, canal = "imp", coche = true });
+        Exiger(plan.Vue().Dossier!.Editions[0] == avantGroupe, "jumeau : une ligne de groupe ou hors du tableau ne bouge pas");
+        Agir("ouvrirNumero", "004151");
+        Exiger(plan.Vue().Dossier is { Numero: "004151" } autre
+               && autre.Editions.Single(e => e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal))
+                  is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr", Imprimer: true },
+            "jumeau : les changements d'une affaire ne passent pas a une autre");
+        // Son onglet se referme : la suite compte les onglets ouverts.
+        Agir("ongletFermer", "AFFAIRE:004151");
+        Agir("ouvrirNumero", "004176");
+        Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
+            "les changements tiennent quand on quitte l'affaire et qu'on y revient");
+        // VALIDER ET ANNULER (barre du panneau, 03/12/2026) : les erreurs de RIG v2 bloquent Valider ;
+        // Valider dit que l'envoi n'est pas branche ; Annuler rend les editions de l'ouverture.
+        Exiger(plan.Vue().Dossier! is { EditionsChangees: true, EditionsErreurs.Length: 0, EditionsAvis: null },
+            "precondition : des editions changees, sans erreur, rien a dire");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "pas-une-adresse" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel", Message: "Le courriel (pas-une-adresse) n'est pas correct." } err] && err.Ligne == iProc,
+            "un courriel incorrect est une erreur, sur sa ligne et son canal (message de RIG v2)");
+        Agir("editionsValider");
+        Exiger(plan.Vue().Dossier!.EditionsAvis == "1 erreur à corriger avant de valider.", "Valider refuse tant qu'une erreur reste");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
+        Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0, EditionsAvis: null }, "corriger l'adresse leve l'erreur et efface l'avis");
+        var iDdfip = Array.FindIndex(plan.Vue().Dossier!.Editions, e => e.Detail?.ErreurTribunalDigital.Length > 0);
+        Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = true });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "trib", Message: "Le telephone ou le courriel n'est pas defini" }],
+            "le Tribunal digital coche d'un destinataire en erreur Tribunal digital bloque Valider");
+        Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = false });
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", valeur = "" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0 && !Proc().Imprimer,
+            "vider l'imprimante eteint l'impression : pas d'erreur « ni imprimante ni file differee »");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0, "jumeau : une file differee suffit sans imprimante (Production (PS))");
+        Agir("editionsValider");
+        Exiger(plan.Vue().Dossier!.EditionsAvis is { } avis && avis.StartsWith("Non envoyé", StringComparison.Ordinal),
+            $"sans erreur, Valider dit que la file des editions n'est pas branchee ({plan.Vue().Dossier!.EditionsAvis})");
+        Agir("editionsAnnuler");
+        Exiger(plan.Vue().Dossier! is { EditionsChangees: false, EditionsErreurs.Length: 0, EditionsAvis: null }
+               && Proc() is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr", Imprimer: true, TribunalDigital: false },
+            "Annuler rend les editions de l'ouverture de l'affaire");
+        // L'affaire a ete rouverte : la suite lit l'arbre de CETTE vue, pas celui d'avant.
+        d = plan.Vue().Dossier!;
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.
         Exiger(d.Pieces > 0 && d.Pieces == d.Arbre.Compte,
             $"l'entete de l'arbre compte les pieces visibles ({d.Pieces})");
@@ -556,7 +665,20 @@ internal static class Programme
                                             Refus: "a passer a « Conforme » pour valider le dossier" },
             "le pied porte les champs du controle : la mention et l'etat du dossier, refuse tant qu'il n'est pas « Conforme »");
         Exiger(d.Apercu?.Apercu is { Libelle: "Statuts signes" } && d.Apercu.Apercu.Feuilles.Length > 0,
-            "la piece s'affiche a droite, page par page");
+            "la piece s'affiche, page par page");
+        // Proposition 3 « Colonne de numeros » (/draft du 03/12/2026) : le DOCUMENT au centre,
+        // souple ; les donnees a sa DROITE, a leur largeur (420 px au depart).
+        Exiger(d.Poignee2 && d.StyleCorps.Contains(" minmax(0, 1fr) 10px 420px 10px "),
+            $"le document au centre, les donnees a sa droite ({d.StyleCorps})");
+        // Les donnees sont a droite de leur poignee : la glisser a GAUCHE les elargit.
+        Agir("redimDebut", new { colonne = 2, x = 1000.0 });
+        Agir("redim", new { x = 900.0, y = 10.0 });
+        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" minmax(0, 1fr) 10px 520px 10px "),
+            $"glissee de 100 px vers la gauche, la colonne des donnees passe de 420 a 520 px ({plan.Vue().Dossier!.StyleCorps})");
+        Agir("redim", new { x = 1000.0, y = 10.0 });
+        Agir("redimFin");
+        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" minmax(0, 1fr) 10px 420px 10px "),
+            "revenue au point de depart, elle reprend ses 420 px");
 
         // --- 4. Passer les etapes (accordeon, l'en-tete en bas).
         Agir("allerEtape", 1);
@@ -1677,7 +1799,8 @@ internal static class Programme
             // son titre s'abrege. Faux si : une seule des deux colonnes restait libre de grandir.
             var css = File.ReadAllText(Path.Combine(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../")),
                                                     "wwwroot/rig-accueil.css"));
-            var page = Regex.Match(css, @"\n\.rig-vged \{[^}]*grid-template-rows: auto minmax\(0, 1fr\);[^}]*\}").Value;
+            // La regle de la page, reperee par ses rangees : l'entete, le corps, le panneau des editions.
+            var page = Regex.Match(css, @"\n\.rig-vged \{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto;[^}]*\}").Value;
             var etroit = Regex.Matches(css, @"@media \(max-width: 1100px\) \{(?:[^{}]|\{[^{}]*\})*\}")
                               .Select(m => Regex.Match(m.Value, @"\.rig-vged__corps \{[^}]*\}").Value).FirstOrDefault(c => c.Length > 0) ?? "";
             Exiger(page.Contains("grid-template-columns: minmax(0, 1fr);") && etroit.Contains("grid-template-columns: minmax(0, 1fr) !important;"),

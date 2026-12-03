@@ -61,20 +61,29 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
     expect(container.querySelector('.rig-vged__puces > .rig-vged__mention')!.textContent).toBe('Radiee')
   })
 
-  it('les points a corriger : une pastille dans l\'entete, qui deroule les liens vers l\'etape a corriger', () => {
+  it('les points a corriger : une pastille dans l\'entete, qui deroule le suivi -- reste a faire, puis bilan du controle', () => {
     const { container, gestes } = rendre()
     const defauts = container.querySelector('.rig-vged__entete > .rig-vged__defauts')!
     expect(defauts.className).toBe('rig-vged__defauts rig-vged__defauts--erreur')
     expect(defauts.getAttribute('role')).toBe('alert')
     expect(morceaux(defauts.querySelector('summary')!)).toEqual(['<svg>', '<b>', ' ', 'point a corriger'])
-    const lien = defauts.querySelector('.rig-vged__defauts-lien')!
-    expect(lien.className).toBe('rig-vged__defauts-lien rig-vged__defauts-lien--refuse')
-    expect(morceaux(lien)).toEqual(['Identite', ' ', '<span>'])
-    fireEvent.click(lien)
+    // Rien en cours sur 004176 : le reste a faire, puis le bilan de la saisie ouverte.
+    const liste = defauts.querySelector('.rig-vged__defauts-liste')!
+    expect([...liste.children].map((e) => e.className)).toEqual(['rig-reste', 'rig-vged__defauts-bilan'])
+    expect(liste.querySelector('.rig-vged__defauts-bilan > .rig-bilan')).not.toBeNull()
+    const ligne = liste.querySelector('.rig-reste__ligne')!
+    expect(ligne.textContent).toBe('Identite1 point')
+    fireEvent.click(ligne)
     expect(gestes()).toEqual([['allerAuDefautBandeau', { etape: 1, fiche: 0 }]])
   })
 
-  it('la liste des points a corriger se referme au clic ailleurs et apres le choix d\'un lien', () => {
+  it('sans saisie ouverte (une fiche a sa place) : la liste n\'a pas de bilan', () => {
+    const { container } = rendre(dossier({ etapes: null }))
+    expect(container.querySelector('.rig-vged__defauts-bilan')).toBeNull()
+    expect(container.querySelector('.rig-vged__defauts-liste > .rig-reste')).not.toBeNull()
+  })
+
+  it('la liste des points a corriger se referme au clic ailleurs et apres le choix d\'une ligne', () => {
     const { container } = rendre()
     const liste = container.querySelector('.rig-vged__defauts details') as HTMLDetailsElement
     liste.open = true
@@ -83,11 +92,11 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
     fireEvent.pointerDown(container.querySelector('.rig-vged__arbre')!)
     expect(liste.open).toBe(false)
     liste.open = true
-    fireEvent.click(liste.querySelector('.rig-vged__defauts-lien')!)
+    fireEvent.click(liste.querySelector('.rig-reste__ligne')!)
     expect(liste.open).toBe(false)
   })
 
-  it('sans defaut, pas de pastille', () => {
+  it('sans defaut ni travail en cours, pas de pastille', () => {
     const { container } = rendre(dossier({ bandeau: null }))
     expect(container.querySelector('.rig-vged__defauts')).toBeNull()
   })
@@ -183,12 +192,25 @@ describe('Visionneuse : les colonnes', () => {
       .toBe('400px 6px 420px 6px minmax(0px, 1fr)')
   })
 
-  it('arbre, poignee, donnees, poignee, document, poignee, suivi : dans cet ordre', () => {
+  it('arbre, poignee, DOCUMENT au centre, poignee, donnees, poignee, fil et historique : dans cet ordre', () => {
     const { container } = rendre()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
-      'rig-vged__arbre', 'rig-vged__poignee', 'rig-vged__milieu', 'rig-vged__poignee',
-      'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
+      'rig-vged__arbre', 'rig-vged__poignee', 'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee',
+      'rig-vged__milieu', 'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
+  })
+
+  it('le panneau des editions court SOUS les zones, replie en barre ; deplie, a la hauteur du C#', () => {
+    const { container } = rendre()
+    expect([...container.querySelector('.rig-vged')!.children].map((e) => e.className)).toEqual([
+      'rig-vged__entete', 'rig-vged__corps', 'rig-vged__editions rig-vged__editions--replie',
+    ])
+    cleanup()
+    const deplie = rendre(dossier({ editionsReplie: false, editionsHauteur: 340 })).container
+    const panneau = deplie.querySelector('.rig-vged > .rig-vged__editions') as HTMLElement
+    expect(panneau.className).toBe('rig-vged__editions')
+    expect(panneau.style.height).toBe('340px')
+    expect(deplie.querySelectorAll('.rig-vged__corps > .rig-vged__editions')).toHaveLength(0)
   })
 
   it('les poignees remontent leur colonne et l\'abscisse ; le voile suit le pointeur puis lache', () => {
@@ -234,7 +256,7 @@ describe('Visionneuse : les colonnes', () => {
   })
 })
 
-describe('Visionneuse : la saisie guidee en accordeon, l\'en-tete en bas', () => {
+describe('Visionneuse : la saisie guidee en accordeon, numeros en colonne, controle en bas', () => {
   // jsdom ne mesure rien : chaque ligne d'etape est posee a 40 px de la precedente.
   function poserLesEtapes() {
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!
@@ -276,33 +298,51 @@ describe('Visionneuse : la saisie guidee en accordeon, l\'en-tete en bas', () =>
     }
   })
 
-  it('plus d\'en-tete en haut : les etapes d\'abord, le pied ensuite (titre, bilan, champs du controle et Valider, croix), sans oeil quand le document est a droite', () => {
+  it('les numeros en colonne a gauche des etapes, le pied ensuite (champs du controle, Valider, croix), sans oeil quand le document est affiche', () => {
     const { container, gestes } = rendre()
     const donnees = container.querySelector('.rig-vged__donnees')!
     expect(donnees.className).toBe('rig-vged__guide rig-vged__donnees rig-accordeon')
     expect(donnees.querySelector('.rig-guide__entete')).toBeNull()
-    expect(donnees.firstElementChild!.className).toBe('rig-accordeon__etapes')
+    const cadre = donnees.firstElementChild!
+    expect(cadre.className).toBe('rig-accordeon__cadre')
+    expect([...cadre.children].map((e) => e.className)).toEqual(['rig-accordeon__numeros', 'rig-accordeon__etapes'])
     const pied = donnees.lastElementChild!
     expect(pied.className).toBe('rig-guide__controle rig-guide__controle--bloque')
-    // Ordre du balisage = ordre de tabulation : titres, bilan, validation, outils.
-    // Valider est un voisin direct : la grille du CSS le pose sur la ligne du
-    // bilan en colonne etroite, au bout des champs en colonne large.
+    // Ordre du balisage = ordre de tabulation : validation, Valider, outils. Plus de
+    // titre ni de bilan : la piece est nommee en tete du document, le bilan se
+    // deroule sous la pastille de l'entete.
     expect([...pied.children].map((e) => e.className)).toEqual(
-      ['rig-guide__titres', 'rig-bilan', 'rig-guide__validation', 'rig-bouton rig-bouton--fort rig-guide__valider', 'rig-guide__outils'])
-    expect(morceaux(pied)).toEqual(['<div>', ' ', '<div>', ' ', '<div>', ' ', '<button>', ' ', '<div>'])
-    // Le controle n'est plus une etape de la liste : 6 etapes.
-    expect(morceaux(pied.querySelector('.rig-kicker')!)).toEqual(['Controle du dossier · etape ', '2', ' / ', '6'])
-    expect(pied.querySelector('.rig-guide__titre')!.textContent).toBe('Statuts signes')
-    expect(pied.querySelector('[aria-label="Afficher le panneau de droite"]')).toBeNull()
+      ['rig-guide__validation', 'rig-bouton rig-bouton--fort rig-guide__valider', 'rig-guide__outils'])
+    expect(morceaux(pied)).toEqual(['<div>', ' ', '<button>', ' ', '<div>'])
+    expect(pied.querySelector('.rig-kicker')).toBeNull()
+    expect(pied.querySelector('.rig-bilan')).toBeNull()
+    expect(pied.querySelector('[aria-label="Afficher le document"]')).toBeNull()
     fireEvent.click(pied.querySelector('.rig-guide__fermer')!)
     expect(gestes()).toEqual([['fermerEtapes', null]])
+  })
+
+  it('la colonne de numeros : le numero de chaque etape, la visible allumee, celle a corriger en alerte ; un clic y va', () => {
+    const { container, gestes } = rendre()
+    const numeros = [...container.querySelectorAll('.rig-accordeon__numeros > .rig-accordeon__numero')]
+    // Le numero, meme quand la pastille de la ligne dit « OK » ou « ! ».
+    expect(numeros.map((n) => n.textContent)).toEqual(['1', '2', '3', '4'])
+    expect(numeros.map((n) => n.getAttribute('title'))).toEqual(['Demande', 'Identite', 'Capital', 'Siege et etablissements'])
+    expect(numeros.map((n) => n.className)).toEqual([
+      'rig-accordeon__numero rig-accordeon__numero--complet',
+      'rig-accordeon__numero rig-accordeon__numero--refuse rig-accordeon__numero--manque rig-accordeon__numero--courant',
+      'rig-accordeon__numero rig-accordeon__numero--partiel',
+      'rig-accordeon__numero rig-accordeon__numero--partiel rig-accordeon__numero--manque',
+    ])
+    expect(numeros.map((n) => n.getAttribute('aria-current'))).toEqual([null, 'step', null, null])
+    fireEvent.click(numeros[3]!)
+    expect(gestes()).toEqual([['allerEtape', 3]])
   })
 
   it('l\'oeil descend dans le pied, a cote de la croix', () => {
     const { container, gestes } = rendre(dossier({ etapes: etapes({ oeil: true }) }))
     const outils = container.querySelector('.rig-guide__controle .rig-guide__outils')!
     expect(morceaux(outils)).toEqual(['<button>', '<button>'])
-    fireEvent.click(outils.querySelector('[aria-label="Afficher le panneau de droite"]')!)
+    fireEvent.click(outils.querySelector('[aria-label="Afficher le document"]')!)
     expect(gestes()).toEqual([['afficherDocument', null]])
   })
 
@@ -382,7 +422,7 @@ describe('Visionneuse : la saisie guidee en accordeon, l\'en-tete en bas', () =>
     expect(gestes()).toEqual([['choisirFiche', { etape: 'SIEGE', index: 0 }], ['ajouterFiche', 'SIEGE'], ['supprimerFiche', 'SIEGE']])
   })
 
-  it('le controle dans le pied : ce qui bloque, puis les champs de l\'etape Controle a cote de Valider, eteint tant qu\'un point bloque', () => {
+  it('le controle : ce qui bloque sous la pastille de l\'entete, les champs de l\'etape Controle a cote de Valider dans le pied, eteint tant qu\'un point bloque', () => {
     const recapBloque: RecapVue = { valide: false, nombre: 2, titre: '2 points bloquent la validation', aManquer: 1, refusees: 1, groupes: [
       { indexEtape: 1, fiche: 0, etape: 'Identite', multi: false, unite: 'Fiche', nombre: 1, points: [
         { champ: 'SIREN', motif: 'cle incorrecte', colonne: 'DSSRC_SIREN', manquant: false }] },
@@ -391,7 +431,8 @@ describe('Visionneuse : la saisie guidee en accordeon, l\'en-tete en bas', () =>
     const { container, gestes, rerender, plan } = rendre(dossier({ etapes: etapes({ recap: recapBloque }) }))
     // Aucune ligne « Controle » dans la liste : ses champs sont dans le pied.
     expect([...container.querySelectorAll('.rig-accordeon__nom')].map((n) => n.textContent)).not.toContain('Controle')
-    const bilan = container.querySelector('.rig-guide__controle .rig-bilan')!
+    expect(container.querySelector('.rig-guide__controle .rig-bilan')).toBeNull()
+    const bilan = container.querySelector('.rig-vged__entete .rig-vged__defauts-bilan > .rig-bilan')!
     expect(morceaux(bilan)).toEqual(['<span>', ' ', '<button>'])
     expect(bilan.querySelector('.rig-recap__pastille')!.className).toBe('rig-recap__pastille rig-recap__pastille--bloque')
     expect(bilan.querySelector('.rig-bilan__titre')!.textContent).toBe('2 points bloquent la validation')

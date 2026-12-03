@@ -10,7 +10,7 @@ namespace ParcoursCompletCheck;
 //
 // AJOUTER UNE SONDE (un lot qui rend un ecran fait main vert) : un fichier neuf dans ce dossier, <Ecran>.cs, une classe
 // qui implemente ISondeEcran -- trouvee par reflexion, aucune ligne de Program.cs a toucher, aucun conflit entre lots.
-//   - Code   : le code de la procedure au menu (PROC_REGLAGES_GREFFE) ;
+//   - Code   : le code de la procedure au menu (PROC_COMMANDES_WEB) ;
 //   - Jeu    : facultatif, le SQL de ses donnees, joue sur la base du greffe du banc AVANT le parcours (parametre
 //              @aujourdhui). Identifiants a partir de 100000 x le rang du lot (regle des jeux), tables v2.* creees si
 //              absentes, comme un jeu de tests/EcransGeneresBaseCheck/Jeux ;

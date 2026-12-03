@@ -27,7 +27,6 @@
     <Compile Include="../../Metier/AffairesOuvertes.cs" Link="AffairesOuvertes.cs" />
     <Compile Include="../../Pont/SessionsEcran.cs" Link="Pont/SessionsEcran.cs" />
     <Compile Include="../../Pont/EcranRechAffaires.cs" Link="Pont/EcranRechAffaires.cs" />
-    <Compile Include="../../Pont/EcranTableauEditions.cs" Link="Pont/EcranTableauEditions.cs" />
     <Compile Include="../../Pont/EcranTachesLot.cs" Link="Pont/EcranTachesLot.cs" />
     <!-- Composants portes en React le 19/11/2026 (lot 6) : arbre, fiche, fenetre detachee. -->
     <Compile Include="../../Metier/FiltreArbre.cs" Link="FiltreArbre.cs" />

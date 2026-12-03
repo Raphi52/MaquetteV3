@@ -546,7 +546,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
             }
             if (articles.Count == 0) return (null, null, "sans facture (aucun article à facturer sur les événements saisis)", null);
         }
-        var (preparation, refusPrep) = await FacturationV2.PreparerAsync(geste, null, "NPC", articles, p.DateReference, inpi: false, ct, pc.IdClient);
+        var (preparation, refusPrep) = await FacturationV2.PreparerAsync(geste, null, "NPC", articles, p.DateReference, inpi: false, ct, clientParDefaut: pc.IdClient);
         if (preparation is null) return (null, null, "", refusPrep);
         var (f, cree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
             new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);

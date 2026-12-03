@@ -6,10 +6,12 @@ import type { DossierVue, EnCoursDossierVue, GestePlan, MessageFilVue } from './
 
 afterEach(cleanup)
 
-// LA VUE DU DOSSIER, proposition 3 « Onglets Suivi / Fil » du /draft du 19/11/2026
-// (conv-2009) : l'arbre se replie en un chemin, la colonne de suivi a deux onglets.
-// Les regles (chemin, fil, teintes) sont jouees par tests/PlanTravailCheck ; ici,
-// le balisage rendu et les gestes remontes au plan de travail.
+// LA VUE DU DOSSIER, proposition 3 « Colonne de numeros » du /draft du 03/12/2026
+// (conv-2344) : l'arbre se replie en un rail a gauche, la colonne de droite porte le
+// fil puis l'historique, sans onglets, et la pastille des points a corriger de
+// l'entete deroule le suivi (en cours, reste a faire, bilan). Les regles (chemin,
+// fil, teintes) sont jouees par tests/PlanTravailCheck ; ici, le balisage rendu et
+// les gestes remontes au plan de travail.
 function rendre(d: DossierVue = dossier()) {
   const plan = vi.fn<GestePlan>()
   const r = render(<Visionneuse dossier={d} pagination={0} defilement={null} defilementJoue={{ current: 0 }} plan={plan} />)
@@ -25,71 +27,46 @@ const modif: MessageFilVue = {
   modification: true, champ: 'Montant du capital', avant: '15000', apres: '40000',
 }
 
-describe('Vue du dossier : l\'arbre se replie', () => {
+describe('Vue du dossier : l\'arbre se replie en rail', () => {
   it('le bouton de l\'entete de l\'arbre remonte « arbreReplier »', () => {
     const { container, gestes } = rendre()
-    expect(container.querySelector('.rig-vged__chemin')).toBeNull()
+    expect(container.querySelector('.rig-vged__rail-arbre')).toBeNull()
     fireEvent.click(container.querySelector('.rig-arbre__replier')!)
     expect(gestes()).toEqual([['arbreReplier', null]])
   })
 
-  it('replie : plus de colonne d\'arbre ni de premiere poignee, le chemin de l\'element choisi en tete', () => {
+  it('replie : plus de colonne d\'arbre ni de premiere poignee ; un rail a gauche, avec le nombre de pieces, le rouvre', () => {
     const { container, gestes } = rendre(dossier({ arbreReplie: true, poignee: false }))
     expect(container.querySelector('.rig-vged__arbre')).toBeNull()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
-      'rig-vged__chemin', 'rig-vged__milieu', 'rig-vged__poignee', 'rig-vged__guide rig-vged__apercu',
+      'rig-vged__rail-arbre', 'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee', 'rig-vged__milieu',
       'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
-    const etapes = [...container.querySelectorAll('.rig-vged__chemin-etapes > li')]
-    expect(etapes.map((e) => e.textContent)).toEqual(['004176', 'Dossier RCS', 'Statuts signes'])
-    expect(etapes.map((e) => e.className)).toEqual(['', '', 'rig-vged__chemin-courant'])
-    fireEvent.click(container.querySelector('.rig-vged__chemin-arbre')!)
+    const rail = container.querySelector('.rig-vged__rail-arbre > .rig-suivi__rouvrir')!
+    expect(rail.getAttribute('aria-label')).toBe('Rouvrir l\'arbre du dossier')
+    expect(rail.textContent).toBe('Arbre42')
+    expect(rail.querySelector('.rig-suivi__nombre')!.getAttribute('title')).toBe('42 pieces')
+    fireEvent.click(rail)
     expect(gestes()).toEqual([['arbreDeplier', null]])
   })
 })
 
-describe('Vue du dossier : la colonne de suivi, onglets Suivi / Fil', () => {
-  it('deux onglets, Suivi choisi au depart ; leurs nombres : etapes a corriger (alerte), messages', () => {
+describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () => {
+  it('sans onglets : le bouton de repli, le fil, puis l\'historique ; ni en cours ni reste a faire', () => {
     const { container } = rendre(dossier({ fil: [note, modif] }))
-    const onglets = [...container.querySelectorAll('.rig-suivi__onglet')]
-    // Plus « Suivi 10 » (1 etape a corriger + 9 pieces additionnees) : le nombre dit ce qui attend.
-    expect(onglets.map((o) => o.textContent)).toEqual(['Suivi 1', 'Fil 2'])
-    expect(onglets.map((o) => o.querySelector('.rig-suivi__nombre')!.className))
-      .toEqual(['rig-suivi__nombre rig-suivi__nombre--alerte', 'rig-suivi__nombre'])
-    expect(onglets.map((o) => o.getAttribute('title'))).toEqual(['1 etape a corriger', '2 messages'])
-    expect(onglets.map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false'])
-    expect(container.querySelector('.rig-fil')).toBeNull()
+    const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
+    expect(suivi.getAttribute('aria-label')).toBe('Fil et historique du dossier')
+    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-suivi__tete', 'rig-fil', 'rig-chrono'])
+    expect(suivi.querySelector('[role="tab"]')).toBeNull()
+    expect(suivi.querySelector('.rig-reste')).toBeNull()
+    expect(suivi.querySelector('.rig-encours')).toBeNull()
+    const titre = suivi.querySelector('.rig-fil > .rig-suivi__titre')!
+    expect(titre.textContent).toBe('Fil · 2')
+    expect(titre.getAttribute('title')).toBe('2 messages')
   })
 
-  it('zero : l\'onglet n\'affiche ni nombre ni infobulle', () => {
-    const { container } = rendre(dossier({ bandeau: null, fil: [] }))
-    const onglets = [...container.querySelectorAll('.rig-suivi__onglet')]
-    expect(onglets.map((o) => o.textContent)).toEqual(['Suivi', 'Fil'])
-    expect(container.querySelector('.rig-suivi__nombre')).toBeNull()
-    expect(onglets.map((o) => o.getAttribute('title'))).toEqual([null, null])
-  })
-
-  it('Suivi : le reste a faire, une ligne par etape ; un clic ouvre l\'etape', () => {
-    const { container, gestes } = rendre()
-    expect(container.querySelector('.rig-reste .rig-suivi__titre')!.textContent).toBe('Reste a faire · 1')
-    const ligne = container.querySelector('.rig-reste__ligne')!
-    expect(ligne.className).toBe('rig-reste__ligne rig-reste__ligne--refuse')
-    expect(ligne.textContent).toBe('Identite1 point')
-    expect(ligne.getAttribute('title')).toBe('SIREN : cle de controle du SIREN incorrecte')
-    fireEvent.click(ligne)
-    expect(gestes()).toEqual([['allerAuDefautBandeau', { etape: 1, fiche: 0 }]])
-  })
-
-  it('Suivi sans defaut : « Rien a corriger. »', () => {
-    const { container } = rendre(dossier({ bandeau: null }))
-    expect(container.querySelector('.rig-reste')!.textContent).toBe('Reste a faire · 0Rien a corriger.')
-  })
-
-  it('Fil : n\'apparait qu\'une fois choisi ; une note en bulle, une modification avec avant et apres', () => {
+  it('le fil : une note en bulle, une modification avec avant et apres', () => {
     const { container } = rendre(dossier({ fil: [note, modif] }))
-    fireEvent.click(container.querySelectorAll('.rig-suivi__onglet')[1]!)
-    expect(container.querySelector('.rig-suivi__onglet--actif')!.textContent).toBe('Fil 2')
-    expect(container.querySelector('.rig-reste')).toBeNull()
     const messages = container.querySelectorAll('.rig-fil__message')
     expect(messages).toHaveLength(2)
     expect(messages[0]!.querySelector('.rig-fil__avatar')!.textContent).toBe('CB')
@@ -100,9 +77,10 @@ describe('Vue du dossier : la colonne de suivi, onglets Suivi / Fil', () => {
     expect(messages[1]!.querySelector('.rig-fil__diff')!.textContent).toBe('15000 → 40000')
   })
 
-  it('Fil vide : il le dit ; Entree envoie la note, Maj+Entree passe a la ligne, rien de vide ne part', () => {
+  it('fil vide : son titre a zero, sans infobulle, il le dit ; Entree envoie la note, Maj+Entree passe a la ligne, rien de vide ne part', () => {
     const { container, gestes } = rendre()
-    fireEvent.click(container.querySelectorAll('.rig-suivi__onglet')[1]!)
+    const titre = container.querySelector('.rig-fil > .rig-suivi__titre')!
+    expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil · 0', null])
     expect(container.querySelector('.rig-fil__vide')!.textContent).toContain('Aucun message sur ce dossier.')
     const champ = container.querySelector('.rig-fil__champ') as HTMLTextAreaElement
     const envoyer = container.querySelector('.rig-fil__envoyer') as HTMLButtonElement
@@ -121,40 +99,42 @@ describe('Vue du dossier : la colonne de suivi, onglets Suivi / Fil', () => {
   })
 })
 
-// Demande du 19/11/2026 : la colonne de suivi se retracte a droite, et sa largeur
-// se glisse comme celle des autres colonnes.
-describe('Vue du dossier : la colonne de suivi se replie a droite', () => {
-  it('le bouton devant les onglets remonte « suiviReplier »', () => {
+// Demande du 19/11/2026 : la colonne de droite se retracte, et sa largeur se glisse
+// comme celle des autres colonnes.
+describe('Vue du dossier : la colonne de droite se replie', () => {
+  it('le bouton de repli, seul dans la tete, remonte « suiviReplier »', () => {
     const { container, gestes } = rendre()
     const tete = container.querySelector('.rig-suivi__tete')!
-    expect([...tete.children].map((e) => e.className)).toEqual(['rig-suivi__replier', 'rig-suivi__onglets'])
+    expect([...tete.children].map((e) => e.className)).toEqual(['rig-suivi__replier'])
     fireEvent.click(tete.querySelector('.rig-suivi__replier')!)
     expect(gestes()).toEqual([['suiviReplier', null]])
   })
 
-  it('repliee : un rail sans onglets ni poignee, qui garde le nombre d\'etapes a corriger et rouvre la colonne', () => {
-    const { container, gestes } = rendre(dossier({ suiviReplie: true }))
+  it('repliee : un rail « Fil » sans poignee, qui garde le nombre de messages et rouvre la colonne', () => {
+    const { container, gestes } = rendre(dossier({ suiviReplie: true, fil: [note, modif] }))
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
     expect(suivi.className).toBe('rig-vged__suivi rig-vged__suivi--replie')
-    expect(suivi.querySelector('.rig-suivi__onglets')).toBeNull()
+    expect(suivi.querySelector('.rig-fil')).toBeNull()
     expect(suivi.querySelector('.rig-chrono')).toBeNull()
     expect(container.querySelector('.rig-vged__poignee--suivi')).toBeNull()
     const rouvrir = suivi.querySelector('.rig-suivi__rouvrir')!
-    expect(rouvrir.textContent).toBe('Suivi1')
-    expect(rouvrir.querySelector('.rig-suivi__nombre')!.getAttribute('title')).toBe('1 etape a corriger')
+    expect(rouvrir.textContent).toBe('Fil2')
+    expect(rouvrir.querySelector('.rig-suivi__nombre')!.getAttribute('title')).toBe('2 messages')
     fireEvent.click(rouvrir)
     expect(gestes()).toEqual([['suiviDeplier', null]])
   })
 
-  it('repliee sans defaut : le rail n\'affiche pas de nombre', () => {
-    const { container } = rendre(dossier({ suiviReplie: true, bandeau: null }))
-    expect(container.querySelector('.rig-suivi__rouvrir')!.textContent).toBe('Suivi')
+  it('repliee sans message : le rail n\'affiche pas de nombre ; les points a corriger restent dans l\'entete', () => {
+    const { container } = rendre(dossier({ suiviReplie: true }))
+    expect(container.querySelector('.rig-suivi__rouvrir')!.textContent).toBe('Fil')
+    expect(container.querySelector('.rig-vged__entete .rig-vged__defauts-pastille')!.textContent).toBe('1 point a corriger')
   })
 })
 
 // EN COURS SUR L'AFFAIRE (plan « Vue du dossier = coeur des actions », lot 3,
 // 20/11/2026) : ce que la session rend pour 004151 (Pont/PlanTravailSuivi.cs,
-// joue sur les vraies donnees par tests/PlanTravailCheck).
+// joue sur les vraies donnees par tests/PlanTravailCheck). Il se deroule sous la
+// pastille de l'entete depuis la proposition 3 du /draft du 03/12/2026.
 function enCours004151(): EnCoursDossierVue {
   const benier = { signature: 'C. BENIER', initiales: 'CB', nom: 'C. BENIER' }
   return {
@@ -175,15 +155,30 @@ function enCours004151(): EnCoursDossierVue {
   }
 }
 
-describe('Vue du dossier : « En cours » en tete de l\'onglet Suivi', () => {
-  it('les lignes de l\'affaire, le plus urgent d\'abord, avant le reste a faire ; le hors delai en alerte, avec son agent', () => {
+describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
+  it('le reste a faire, une ligne par etape ; un clic ouvre l\'etape et referme la liste', () => {
+    const { container, gestes } = rendre()
+    const details = container.querySelector('.rig-vged__entete .rig-vged__defauts details') as HTMLDetailsElement
+    details.open = true
+    const reste = details.querySelector('.rig-vged__defauts-liste > .rig-reste')!
+    expect(reste.querySelector('.rig-suivi__titre')!.textContent).toBe('Reste a faire · 1')
+    const ligne = reste.querySelector('.rig-reste__ligne')!
+    expect(ligne.className).toBe('rig-reste__ligne rig-reste__ligne--refuse')
+    expect(ligne.textContent).toBe('Identite1 point')
+    expect(ligne.getAttribute('title')).toBe('SIREN : cle de controle du SIREN incorrecte')
+    fireEvent.click(ligne)
+    expect(gestes()).toEqual([['allerAuDefautBandeau', { etape: 1, fiche: 0 }]])
+    expect(details.open).toBe(false)
+  })
+
+  it('du travail en cours : il passe en tete de la liste, le plus urgent d\'abord ; le hors delai en alerte, avec son agent', () => {
     const { container } = rendre(dossier({ numero: '004151', enCours: enCours004151() }))
-    const panneau = container.querySelector('.rig-suivi__panneau')!
-    expect([...panneau.children].map((e) => e.className)).toEqual(['rig-encours', 'rig-reste', 'rig-chrono'])
-    const titre = container.querySelector('.rig-encours > .rig-suivi__titre')!
+    const liste = container.querySelector('.rig-vged__defauts-liste')!
+    expect([...liste.children].map((e) => e.className)).toEqual(['rig-encours', 'rig-reste', 'rig-vged__defauts-bilan'])
+    const titre = liste.querySelector('.rig-encours > .rig-suivi__titre')!
     expect(titre.textContent).toBe('En cours · 3')
     expect(titre.getAttribute('title')).toBe('3 en cours, dont 1 hors delai')
-    const lignes = [...container.querySelectorAll('.rig-encours__ligne')]
+    const lignes = [...liste.querySelectorAll('.rig-encours__ligne')]
     expect(lignes.map((l) => l.querySelector('.rig-encours__tete')!.textContent))
       .toEqual(['Demande004151J+11', 'Commande webCW-2026-000413A traiter', 'CourrierA-2026-0909A numeriser'])
     // Hors delai : la ligne, sa pastille et son filet en alerte, le delai ecrit.
@@ -245,26 +240,25 @@ describe('Vue du dossier : « En cours » en tete de l\'onglet Suivi', () => {
     ])
   })
 
-  it('rien en cours : il le dit, sans section de gestes', () => {
+  it('rien en cours : la liste n\'a pas de section « En cours »', () => {
     const { container } = rendre()
-    expect(container.querySelector('.rig-encours')!.textContent).toBe('En cours · 0Rien en cours sur ce dossier.')
-    expect(container.querySelector('.rig-encours__sous-titre')).toBeNull()
+    expect(container.querySelector('.rig-encours')).toBeNull()
   })
 
-  it('repliee : le rail garde aussi le nombre en cours, en alerte s\'il y a du hors delai', () => {
-    const { container } = rendre(dossier({ suiviReplie: true, enCours: enCours004151() }))
-    const nombres = [...container.querySelectorAll('.rig-suivi__rouvrir .rig-suivi__nombre')]
-    expect(nombres.map((n) => [n.className, n.textContent, n.getAttribute('title')])).toEqual([
-      ['rig-suivi__nombre rig-suivi__nombre--alerte', '1', '1 etape a corriger'],
-      ['rig-suivi__nombre rig-suivi__nombre--encours rig-suivi__nombre--alerte', '3', '3 en cours, dont 1 hors delai'],
-    ])
-    expect(nombres[1]!.querySelector('svg')).not.toBeNull()
+  it('sans defaut mais du travail en cours : la pastille dit le travail, sans alerte ; la liste dit « Rien a corriger. »', () => {
+    const { container } = rendre(dossier({ bandeau: null, enCours: enCours004151() }))
+    const defauts = container.querySelector('.rig-vged__entete > .rig-vged__defauts')!
+    expect(defauts.className).toBe('rig-vged__defauts')
+    expect(defauts.getAttribute('role')).toBeNull()
+    const pastille = defauts.querySelector('summary')!
+    expect(pastille.className).toBe('rig-vged__defauts-pastille rig-vged__defauts-pastille--encours')
+    expect(pastille.textContent).toBe('3 en cours')
+    expect(pastille.getAttribute('title')).toBe('3 en cours, dont 1 hors delai')
+    expect(defauts.querySelector('.rig-reste')!.textContent).toBe('Reste a faire · 0Rien a corriger.')
   })
 
-  it('jumeau : sans hors delai, le nombre en cours du rail n\'est pas en alerte', () => {
-    const e = { ...enCours004151(), horsDelai: 0 }
-    const { container } = rendre(dossier({ suiviReplie: true, bandeau: null, enCours: e }))
-    const n = container.querySelector('.rig-suivi__nombre--encours')!
-    expect([n.className, n.getAttribute('title')]).toEqual(['rig-suivi__nombre rig-suivi__nombre--encours', '3 en cours'])
+  it('sans defaut ni travail en cours : pas de pastille', () => {
+    const { container } = rendre(dossier({ bandeau: null }))
+    expect(container.querySelector('.rig-vged__defauts')).toBeNull()
   })
 })

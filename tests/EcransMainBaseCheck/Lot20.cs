@@ -16,7 +16,6 @@ using RigV3Desktop.Pont;
 //   C. « Archivage / radiation » (LectureArchivage) : dates, type RCS de RIG v2, liste, « Historique des FORMALITES » ;
 //   D. « Coffre-fort » (LectureCoffreFort) : l'historique DEMAT_CFEC, son ordre et ses couleurs ;
 //   E. « Commandes web » (LectureCommandesWeb) : la lecture, et les gestes qui ecrivent REFUSES, rien d'ecrit ;
-//   F. « Mon accueil » (LectureParametresAccueil) : les reglages RIG v2 de l'agent appelant, et de lui seul ;
 //   G. « Actualites » sans serveur : le fichier partage de la V3 (demonstration) ; l'ecran le dit, et ses deux actualites de depart
 //      (DepotActualites.Exemples) sont marquees « exemple ». Branche, il lit NEWS_RIG du greffe (sonde du parcours complet, lot 5 du
 //      plan « Copie de dev de RIG v3 enrichie »).
@@ -53,7 +52,6 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         await ArchivageAsync();
         await CoffreFortAsync();
         await CommandesWebAsync();
-        await ParametresAccueilAsync();
         Actualites();
     }
 
@@ -329,15 +327,20 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
 
         JsonElement Valeur(object? v) => JsonSerializer.SerializeToElement(v);
         var vue = await EcranCommandesWeb.OuvrirAsync(Client, Greffe);
-        Exiger(vue is { Mode: "serveur", Provenance: null } && vue.Lignes.Select(l => l.Id).SequenceEqual([3000401])
-               && vue.Tuiles.Single(t => t.Etat == "Rejetee").Nombre == 1,
-            "pont Commandes web branche : la tuile « A traiter » montre la commande A de la base, la rejetee compte sous sa tuile ; aucune de JeuDemo");
+        // Le tableau « A traiter » (plan « Commandes web : automate de traitement », lot 2) : la rejetee AVEC la commande a traiter, la
+        // plus ancienne d'abord, chacune avec sa raison -- le motif du rejet, et « pas encore passee par l'automate » (aucun passage).
+        Exiger(vue is { Mode: "serveur", Provenance: null } && vue.Lignes.Select(l => l.Id).SequenceEqual([3000402, 3000401])
+               && vue.Tuiles.Single(t => t.Etat == "ATraiter") is { Nombre: 2, Detail: "dont 1 rejetée(s)" }
+               && vue.Lignes[0] is { Raison: "Rejetée : Siren inconnu", SorteRaison: "rejet" }
+               && vue.Lignes[1] is { Raison: TraitementCommandes.PasEncorePassee, SorteRaison: "attente" }
+               && vue.Statistiques is { Reussies: 0, Ratees: 0, NonPassees: 1, Raisons.Length: 0 },
+            "pont Commandes web branche : la tuile « A traiter » montre la commande A de la base ET la rejetee, avec leur raison ; aucune de JeuDemo");
         EcranCommandesWeb.Agir(vue.Session, "Choisir", Valeur(3000401));
         // Sur la session seule (sans le serveur, qui cherche le debiteur et ecrit : tests/EcransMainBaseCheck/ParcoursLot7.cs), Valider
         // reste ferme par sa premiere marche, aucun debiteur n'etant retenu, et rien n'est ecrit (lot 7 du plan « RIG v3 complet »).
         var apres = EcranCommandesWeb.Agir(vue.Session, "Decider", Valeur("Valider"));
         Exiger(apres.Message is { Severite: "avertissement", Texte: "Retenez le débiteur dans le rapprochement pour rattacher la commande." }
-               && apres.Lignes.Select(l => l.Id).SequenceEqual([3000401])
+               && apres.Lignes.Select(l => l.Id).SequenceEqual([3000402, 3000401])
                && await Compter("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ETAT = 'A' AND CMDWB_ID_CMDWB = 3000401") == 1,
             "pont Commandes web branche, sans debiteur retenu : « Valider » FERME par sa marche et dit pourquoi ; la commande reste « A traiter », rien n'est ecrit");
         var saisie = EcranCommandesWeb.Agir(vue.Session, "NouvelleCommande", Valeur(null));
@@ -371,49 +374,6 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         Exiger(panne is { Mode: "erreur", Lignes.Length: 0, Provenance: not null } && panne.Tuiles.Sum(t => t.Nombre) == 0,
             "pont Commandes web, greffe absent : le motif, AUCUNE commande");
         EcranCommandesWeb.Fermer(panne.Session);
-    }
-
-    // ============================================================ F. MON ACCUEIL (LectureParametresAccueil.cs)
-    // L'agent du banc (banc.main, IdV2 2700001) a trois reglages, dont un en double ; un autre agent (2700002) en a un ; une cle
-    // hors de l'ecran n'est pas lue.
-    private async Task ParametresAccueilAsync()
-    {
-        await Sql("""
-            CREATE TABLE v2.PARAMETRE_UTILISATEUR (PRMTR_ID_PRMTR int NOT NULL PRIMARY KEY, PRMTR_ID_UTLST int NULL, PRMTR_NOM_PARAMETRE varchar(100) NULL,
-                PRMTR_VALEUR_PARAMETRE varchar(1000) NULL);
-            INSERT INTO v2.PARAMETRE_UTILISATEUR VALUES
-                (3000501, 2700001, 'ConsoleAccueil_IntervalSlideshowAlertes', '5000'), (3000502, 2700001, 'ConsoleAccueil_Colorier1LigneSur2', 'False'),
-                (3000503, 2700001, 'ConsoleAccueil_Colorier1LigneSur2', 'True'), (3000504, 2700001, 'ConsoleAccueil_Theme', 'MetroBlue'),
-                (3000505, 2700002, 'ConsoleAccueil_Form_MaxWidth', '1920');
-            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
-            SELECT NULL, 'banc.sansv2', 'SANS', 'V2', 'SANSV2', 'M.', CodeGreffe, IdService, 0 FROM soc.Compte WHERE IdV2 = 2700001;
-            """, []);
-        async Task<int> IdCompte(string login)
-        {
-            await using var cn = new SqlConnection(Connexion);
-            await cn.OpenAsync();
-            await using var cmd = new SqlCommand("SELECT Id FROM soc.Compte WHERE CompteWindows = @l", cn);
-            cmd.Parameters.AddWithValue("@l", login);
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        }
-        var moi = await IdCompte("banc.main");
-        var lus = await SurLaBase(cn => LectureParametresAccueil.LireAsync(cn, moi, estAdministrateur: true, estAmitel: false, CancellationToken.None));
-        Exiger(lus is { AgentV2: true, EstAdministrateur: true, EstAmitel: false } && lus.Valeurs.Count == 2
-               && lus.Valeurs["ConsoleAccueil_IntervalSlideshowAlertes"] == "5000" && lus.Valeurs["ConsoleAccueil_Colorier1LigneSur2"] == "True",
-            "Mon accueil : les reglages RIG v2 de l'agent (la cle en double : la plus recente), ses profils ; ni le theme (hors ecran), ni ceux d'un autre agent");
-        var sansV2 = await SurLaBase(async cn => await LectureParametresAccueil.LireAsync(cn, await IdCompte("banc.sansv2"), false, false, CancellationToken.None));
-        Exiger(sansV2 is { AgentV2: false, Valeurs.Count: 0 }, "Mon accueil : un agent sans compte RIG v2 n'a rien a relire, et le dit");
-        var parRoute = await Http.GetFromJsonAsync<ParametresAccueilLus>(RoutesEcransMain.Pour(RoutesParametresAccueil.Parametres, Greffe), Json);
-        Exiger(parRoute is { AgentV2: true, Valeurs.Count: 2 }, "route Mon accueil par le serveur : les reglages de L'AGENT APPELANT (banc.main)");
-        Exiger((await Http.GetAsync(RoutesEcransMain.Pour(RoutesParametresAccueil.Parametres, GreffeAbsent))).StatusCode == HttpStatusCode.NotFound,
-            "route Mon accueil, greffe absent : 404");
-        var pont = await EcranParametresAccueil.ReglagesAsync(Client, Greffe);
-        Exiger(pont is { Mode: "serveur", Message: null, AgentV2: true } && pont.Valeurs["ConsoleAccueil_IntervalSlideshowAlertes"] == "5000",
-            "pont Mon accueil branche : les reglages lus, la cle RIG v2 telle quelle (l'ecran convertit les millisecondes)");
-        Exiger((await EcranParametresAccueil.ReglagesAsync(null, null)) is { Mode: "demo", Valeurs.Count: 0 },
-            "pont Mon accueil sans serveur : mode « demo » (l'ecran garde ses reglages d'exemple)");
-        Exiger((await EcranParametresAccueil.ReglagesAsync(Client, GreffeAbsent)) is { Mode: "erreur", Message: not null },
-            "pont Mon accueil, greffe absent : le motif");
     }
 
     // ============================================================ G. ACTUALITES (Pont/EcranActualites.cs)

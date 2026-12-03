@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurBeneficiairesDossier;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -32,18 +33,54 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      naissance 50, nationalite 50) et la date ;
 ///   6. la nationalite (facultative, ultNationalite sans MetierObligatoire, Designer :155-156) changee est dans la liste de la
 ///      V2 : NATIONALITE, ses valeurs utilisables en saisie (ULT_COMBO_NATIONALITE.cs:15-17 ; comme les listes du Répertoire,
-///      EcrivainRepertoire.UtilisableEnSaisieAsync).
+///      UtilisableEnSaisieAsync).
 ///
 /// L'ADRESSE SE LIT SEULEMENT : ultAdresse (Ult_Adresse, OPE_IDENTITE.cs:60) ouvre la recherche d'adresse de RIG, un ecran a
 /// part qui rend l'identifiant d'une ADRESSE_BASE partagee (Ult_Adresse.cs:283-301) ; la V3 n'a pas cet ecran (meme raison
-/// que pour le Répertoire, EcrivainRepertoire.cs).
+/// que pour l'ecran du Répertoire, retire de la V3 le 03/12/2026).
 ///
 /// CE QUI S'ECRIT (v2.BENEFICIAIRE_EFFECTIF) : les colonnes des champs modifies ; un pays vide a l'ouverture vaut « FRA »
 /// (OPE_IDENTITE.cs:62-64) et s'enregistre ainsi. Trace : famille « dossier », « a modifie », avant et apres.
 ///
-/// NON REPRIS (nommes) : la mise a jour du Kbis XML apres validation (ETP_LIST_BE._MajKbisXml, ETP_LIST.cs:63) ; la
-/// demande BE (« Modification bénéficiaire effectif … », non facturee : PROC_BE.Designer.cs:89), une trace remplacee par le
-/// journal des gestes ; l'ajout et la suppression d'un beneficiaire (modes AddBe et ListBe), qu'une Fiche ne fait pas.
+/// LA DEMANDE BE (PROC_BE.cs:147-155, nom _GetNomDemande :186-200 ; non facturee, PROC_BE.Designer.cs:89) : chaque geste ecrit sa
+/// demande BE validee, au nom de RIG v2 -- « Modification bénéficiaire effectif <designation> » (EditBe), « Ajout bénéficiaire
+/// effectif <designation> » (AddBe), « Bénéficiaires effectifs <designation> » (ListBe, ou se supprime un beneficiaire) --, sur le
+/// dossier (DMND_ID_DSRCS) et son numero de gestion (DMND_NUM_INDICATIF).
+///
+/// AJOUTER ET SUPPRIMER (lot 7 du plan-0b5d53ce, 03/12/2026 ; gestes nommes de la fiche, ModifierAffaire.cs) :
+///   - « Ajouter un bénéficiaire » (mode AddBe : OPE_BE.DoSauve, OPE_BE.cs:150-157) : un beneficiaire NEUF du dossier du beneficiaire
+///     ouvert, avec l'identite saisie dans la fiche et les memes controles (2 a 6) ; BENEF_TYPE_MODIF_BE « N », non supprime, date de
+///     creation et date d'effet du jour (:152-156) ;
+///   - « Supprimer le bénéficiaire » (mode ListBe, operation supprimee : OPE_BE.cs:158-160, Beneficiaire_Effectif.Sauve avec DoDelete) :
+///     la ligne est SUPPRIMEE de BENEFICIAIRE_EFFECTIF, avec ses modalites de controle (BEN_EFFEC_MODAL_CTRL, sa fille, Sauve :624-627) ;
+///     les cles etrangeres de RIG_DEV (NO ACTION, lues le 03/12/2026) refusent la suppression d'un beneficiaire cite par une divergence
+///     (DIVERGENCE_DETAIL) ou par son historique (BENEFICIAIRE_EFFECTIF_HISTO) : la V3 le refuse avant d'ecrire, au champ, sans rien
+///     ecrire -- RIG v2 y echouait sur la contrainte.
+/// NON REPRIS (nomme, et repete par le message de chaque geste) : LA MISE A JOUR DU KBIS XML.
+/// fix-ok: l'etiquette NON REPRIS avait ete retiree au lot 7 alors que la recomposition du Kbis XML n'est pas faite (grep « NON REPRIS » = 0
+/// sur ce fichier, constate par le controle final le 03/12/2026) ; elle est remise, le geste n'a pas change.
+/// LE KBIS XML (ETP_LIST_BE.DoAfterSauveAfterOperation -> _MajKbisXml, ETP_LIST_BE.cs:57-63 -> DossierRCS.MiseAjourKBisXml(), sans
+/// demande ni forcage, RigMetier _Dossier\DossierRCS.cs:2649-2658) : RIG v2 recompose TOUT le Kbis XML du dossier (GetKbisXmlDossier) et
+/// l'enregistre (KBIS_XML). La V3 ne compose pas ce Kbis (elle compose ses extraits a la demande : EcritureActes.cs:23-24).
+/// RIG v2 A UNE FILE pour le faire recomposer par un service : DossierRCS.GenererKBisXml (DossierRCS.cs:2748-2761) envoie le message
+/// batch « Regeneration KBIS de <id> » au programme KBisXML2PDF (parametres CodeGreffe, IdDossier, [NumDemande], travail=KBIS, [FORCE=1] ;
+/// priorite PrioriteIdleLong), range dans COMMUN_RIG.dbo.AMIMESSAGE (BatchMessage.cs:201-212, RigMessageBatch.CreateRigMessageBatch) ;
+/// KBisXML2PDF le reprend et appelle MiseAjourKBisXml (KBisXML2PDF.cs:211-212, :474-480). PROC_RSURV.cs:187 et PROC_ROFSURV.cs:319 s'en
+/// servent. La V3 ne PEUT PAS encore poser ce message -- manque du socle, note au plan (lot 7), le meme que EcrivainGroupesImpression.cs:28 :
+///   1. aucune base V3 n'a la table AMIMESSAGE (aucune migration de Base\migrations ne la cree ; SOC-011_supervision.sql:6 ne la cite
+///      qu'en commentaire) ; la base COMMUNE de la V3 est une autre base, hors de la transaction du geste ;
+///   2. un geste n'ecrit que v2.*, rec.* et commun.* de la base du greffe (garde du socle, EcrivainEcran.cs:285-299) ; le schema commun
+///      porte exactement les tables reprises des bases communes, ni plus ni moins (tests\RepriseCommuneCheck\Program.cs:90-93) : y
+///      ajouter AMIMESSAGE ferait reprendre ses 18 millions de lignes (SOC-011_supervision.sql:6) ;
+///   3. la recopie V3 -> V2 ne porte que les tables v2.* vers la base du greffe (rec.FileRecopie.TableV3, REC-002_recopie.sql:28-29),
+///      jamais vers COMMUN_RIG : un message pose dans la base V3 n'atteindrait pas KBisXML2PDF.
+/// Ce qu'il faut au socle : une place pour les messages batch de RIG v2 (table aux colonnes AMIMS_* de RigTools\SQL\COMMON\AMIMESSAGE.cs)
+/// et leur transport vers COMMUN_RIG. Le message de chaque geste le dit.
+/// RIG v2 a une AUTRE VOIE, non verifiee : EdiKbisXmlRegenEdiSortant (Edi\DLL\EdiMetier\EdiKbisXml\EdiKbisXmlRegenEdiSortant.cs:24,
+/// :92-103) recompose le Kbis XML des dossiers que rend une requete rangee dans son parametrage (EDISOR_SQL_DATARIG_EXTRAIRE), absente
+/// du code source et rangee dans la base EDI, que ce lot n'a pas pu lire (refusee comme base de production). Si cette requete retient
+/// les dossiers dont les beneficiaires ont change, la recopie des tables v2.* suffit a declencher la recomposition : a verifier dans la
+/// base EDI avant de construire la file ci-dessus.
 ///
 /// LES DEUX AUTRES SECTIONS DE LA FICHE, ET POURQUOI ELLES NE S'ENREGISTRENT PAS :
 ///   - « Modalités de contrôle » : RIG v2 la saisit (OPE_MODALITES_CONTROLE, table BEN_EFFEC_MODAL_CTRL), mais son masque
@@ -65,6 +102,13 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
+    /// <summary>Les gestes nommes de la fiche (le descripteur PROC_BE, ModifierAffaire.cs), au mot pres.</summary>
+    internal const string Ajouter = "Ajouter un bénéficiaire", Supprimer = "Supprimer le bénéficiaire";
+
+    /// <summary>Ce que le message de chaque geste dit du Kbis XML (en-tete).</summary>
+    internal const string KbisNonRegenere =
+        "le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose";
+
     /// <summary>Les champs ecrits : leur colonne de v2.BENEFICIAIRE_EFFECTIF, sa taille dans RIG_DEV, et s'il est obligatoire.</summary>
     private static readonly (string Champ, string Colonne, int Taille, bool Obligatoire)[] Colonnes =
     [
@@ -80,6 +124,10 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
             || await LireBeneficiaireAsync(geste.Base, geste.Transaction, n, ct) is not { } b)
             return IssueGeste.Refuser($"Bénéficiaire introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+        if (geste.Demande.Nom == Supprimer) return await SupprimerAsync(geste, b, ct);
+        if (geste.Demande.Nom is { Length: > 0 } nom && nom != Ajouter)
+            return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
+        var ajout = geste.Demande.Nom == Ajouter;
         var saisis = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (cle, valeur) in geste.Demande.Valeurs)
         {
@@ -90,18 +138,24 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
                     : $"« {cle} » ne se modifie pas dans l'identité d'un bénéficiaire de RIG v2.");
             saisis[colonne.Champ] = valeur.Trim();
         }
-        var valeurs = new Dictionary<string, string>(b.Valeurs, StringComparer.Ordinal);
+        // En ajout, l'identite part VIDE (Beneficiaire_Effectif.CreateBeneficiaire_Effectif) : seul ce qui est saisi compte, et chaque
+        // obligatoire est controle (le pays vide s'ouvre sur la France, OPE_IDENTITE.cs:62-64).
+        var valeurs = ajout ? ChampsIdentite.ToDictionary(c => c, c => c == ChampPays ? "FRA" : "", StringComparer.Ordinal)
+                            : new Dictionary<string, string>(b.Valeurs, StringComparer.Ordinal);
         foreach (var (champ, valeur) in saisis) valeurs[champ] = valeur;
+        if (ajout && !saisis.ContainsKey(ChampPays)) saisis[ChampPays] = "FRA";
 
         // 2. et 5. Obligatoires, tailles, date.
-        foreach (var (champ, _, taille, obligatoire) in Colonnes.Where(c => saisis.ContainsKey(c.Champ)))
+        var fautifs = new List<ChampEnErreur>();
+        foreach (var (champ, _, taille, obligatoire) in Colonnes.Where(c => ajout || saisis.ContainsKey(c.Champ)))
         {
-            var v = saisis[champ];
-            if (obligatoire && v.Length == 0) return IssueGeste.Refuser($"« {champ} » est obligatoire.");
-            if (taille > 0 && v.Length > taille) return IssueGeste.Refuser($"« {champ} » : {taille} caractères au plus ({v.Length} saisis).");
-            if (champ == ChampNaissance && !DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-                return IssueGeste.Refuser($"« {champ} » : date illisible ({v}).");
+            var v = valeurs[champ];
+            if (obligatoire && v.Length == 0) fautifs.Add(Rouge(champ, $"« {champ} » est obligatoire."));
+            else if (taille > 0 && v.Length > taille) fautifs.Add(Rouge(champ, $"« {champ} » : {taille} caractères au plus ({v.Length} saisis)."));
+            else if (champ == ChampNaissance && v.Length > 0 && !DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                fautifs.Add(Rouge(champ, $"« {champ} » : date illisible ({v})."));
         }
+        if (fautifs.Count > 0) return IssueGeste.Refuser([.. fautifs]);
 
         // 3. La commune de naissance, retrouvee comme la liste de RIG v2 ; saisie, elle prend son nom de la table et remplit le
         //    departement non saisi (OPE_IDENTITE.cs:118-121, :132-139).
@@ -115,19 +169,20 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
 
         // 4. DoVerifier (OPE_IDENTITE.cs:71-93), sur les valeurs saisies.
         if (valeurs[ChampPays] == "FRA" && valeurs[ChampDepartement].Length == 0)
-            return IssueGeste.Refuser("La saisie du département est obligatoire quand le pays de naissance est France.");
+            return IssueGeste.Refuser(Rouge(ChampDepartement, "La saisie du département est obligatoire quand le pays de naissance est France."));
         if (commune is { } retrouvee && valeurs[ChampDepartement].Length > 0 && retrouvee.Departement != valeurs[ChampDepartement])
-            return IssueGeste.Refuser($"Le département {valeurs[ChampDepartement]} n'est pas compatible avec la commune {retrouvee.Nom}.");
+            return IssueGeste.Refuser(Rouge(ChampDepartement, $"Le département {valeurs[ChampDepartement]} n'est pas compatible avec la commune {retrouvee.Nom}."));
         if (valeurs[ChampPays] is { Length: > 0 } pays && pays != "FRA" && valeurs[ChampDepartement].Length > 0)
-            return IssueGeste.Refuser("Le département ne doit pas être renseigné quand le pays de naissance n'est pas France.");
+            return IssueGeste.Refuser(Rouge(ChampDepartement, "Le département ne doit pas être renseigné quand le pays de naissance n'est pas France."));
 
-        var changes = saisis.Where(s => b.Valeurs[s.Key] != s.Value).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
+        var changes = saisis.Where(s => ajout ? s.Value.Length > 0 : b.Valeurs[s.Key] != s.Value).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
         if (changes.Count == 0) return IssueGeste.Refuser($"Aucun champ n'est modifié : le bénéficiaire {b.Nom} garde ses valeurs.");
 
         // 6. La nationalite changee, dans la liste de la V2.
         if (changes.GetValueOrDefault(ChampNationalite) is { Length: > 0 } nationalite
-            && !await EcrivainRepertoire.UtilisableEnSaisieAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
-            return IssueGeste.Refuser($"« {ChampNationalite} » : « {nationalite} » n'est pas dans la liste des nationalités utilisables du greffe.");
+            && !await UtilisableEnSaisieAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
+            return IssueGeste.Refuser(Rouge(ChampNationalite, $"« {ChampNationalite} » : « {nationalite} » n'est pas dans la liste des nationalités utilisables du greffe."));
+        if (ajout) return await AjouterAsync(geste, b, changes, valeurs, ct);
 
         var affectations = new List<string>();
         var parametres = new List<SqlParameter> { new("@id", n) };
@@ -147,11 +202,119 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
                                                ct, [.. parametres]);
         if (touchees != 1) throw new InvalidOperationException($"Beneficiaire {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
 
+        var nomBe = Titre(valeurs[ChampPatronyme], valeurs[ChampPrenoms], null);
+        var demande = await DemandeBeAsync(geste, b, "Modification bénéficiaire effectif", ct);
+        if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
+        return IssueGeste.Ecrit($"Bénéficiaire {nomBe} du dossier {b.Dossier} enregistré dans la base du greffe : " +
+                                $"{string.Join(", ", Colonnes.Where(c => changes.ContainsKey(c.Champ)).Select(c => $"« {c.Champ} »"))} ; " +
+                                $"demande BE validée ; {KbisNonRegenere}.",
+            [id], new TraceGeste("dossier", $"le bénéficiaire effectif {nomBe} du dossier {b.Dossier}", id, "a modifie",
+                changes.Keys.ToDictionary(c => c, c => b.Valeurs[c]), changes), demande.Trace);
+    }
+
+    /// <summary>Le champ <paramref name="champ"/> de l'identite, en rouge avec <paramref name="message"/>.</summary>
+    private static ChampEnErreur Rouge(string champ, string message) => IssueGeste.Champ(SectionIdentite, champ, message);
+
+    /// <summary>
+    /// AddBe (OPE_BE.DoSauve, OPE_BE.cs:150-157) : un beneficiaire neuf du dossier de <paramref name="ouvert"/>, l'identite saisie
+    /// (<paramref name="changes"/>, controlee), type de modification « N », non supprime, cree et effectif du jour ; la demande BE
+    /// « Ajout bénéficiaire effectif ».
+    /// </summary>
+    private static async Task<IssueGeste> AjouterAsync(GesteEnCours geste, BeneficiaireLu ouvert, Dictionary<string, string> changes,
+        Dictionary<string, string> valeurs, CancellationToken ct)
+    {
+        int idDossier;
+        object? adresse;
+        var avecAdresse = await DemandeClotureeV2.ColonneAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_ADRBS", ct);
+        await using (var r = await geste.LireAsync($"SELECT BENEF_ID_DSRCS, {(avecAdresse ? "BENEF_ID_ADRBS" : "NULL")} FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct,
+                         new SqlParameter("@id", ouvert.Id)))
+        {
+            await r.ReadAsync(ct);
+            idDossier = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            adresse = r.IsDBNull(1) ? null : r.GetValue(1);
+        }
+        var colonnes = new Dictionary<string, object?>
+        {
+            ["BENEF_ID_DSRCS"] = idDossier, ["BENEF_TYPE_MODIF_BE"] = "N", ["BENEF_SUPPRIME"] = false,
+            ["BENEF_CREATE_DATE"] = geste.Maintenant, ["BENEF_DATE_EFFET"] = geste.Maintenant,
+            // L'adresse (BENEF_ID_ADRBS, NOT NULL dans RIG_DEV) : RIG v2 la prend dans sa recherche d'adresse (Ult_Adresse, une ADRESSE_BASE
+            // partagee, Ult_Adresse.cs:283-301), absente de la V3 ; le beneficiaire ajoute partage celle du beneficiaire ouvert (message).
+            ["BENEF_ID_ADRBS"] = adresse,
+        };
+        foreach (var (champ, colonne, _, _) in Colonnes)
+            colonnes[colonne] = valeurs[champ].Length == 0 ? null
+                : champ == ChampNaissance ? DateTime.ParseExact(valeurs[champ], "yyyy-MM-dd", CultureInfo.InvariantCulture) : valeurs[champ];
+        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
+        var id = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF",
+            colonnes.Where(c => presentes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
         var nom = Titre(valeurs[ChampPatronyme], valeurs[ChampPrenoms], null);
-        return IssueGeste.Ecrit($"Bénéficiaire {nom} du dossier {b.Dossier} enregistré dans la base du greffe : " +
-                                $"{string.Join(", ", Colonnes.Where(c => changes.ContainsKey(c.Champ)).Select(c => $"« {c.Champ} »"))}.",
-            [id], new TraceGeste("dossier", $"le bénéficiaire effectif {nom} du dossier {b.Dossier}", id, "a modifie",
-                changes.Keys.ToDictionary(c => c, c => b.Valeurs[c]), changes));
+        var demande = await DemandeBeAsync(geste, ouvert, "Ajout bénéficiaire effectif", ct);
+        if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
+        var texte = id.ToString(CultureInfo.InvariantCulture);
+        return IssueGeste.Ecrit($"Bénéficiaire {nom} ajouté au dossier {ouvert.Dossier} dans la base du greffe{(adresse is null ? "" : $", à l'adresse de {ouvert.Nom}")} ; demande BE validée ; {KbisNonRegenere}.",
+            [texte], new TraceGeste("dossier", $"le bénéficiaire effectif {nom} du dossier {ouvert.Dossier}", texte, "a cree", null, changes), demande.Trace);
+    }
+
+    /// <summary>
+    /// ListBe, operation supprimee (OPE_BE.cs:158-160) : le beneficiaire et ses modalites de controle sont SUPPRIMES ; refuse (rien d'ecrit)
+    /// s'il est cite par une divergence ou par son historique (cles etrangeres NO ACTION de RIG_DEV) ; la demande BE « Bénéficiaires effectifs ».
+    /// </summary>
+    private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, BeneficiaireLu b, CancellationToken ct)
+    {
+        foreach (var (table, colonne, motif) in new[]
+                 {
+                     ("v2.DIVERGENCE_DETAIL", "DIVDET_ID_BENEF", "il est cité par un signalement de divergence"),
+                     ("v2.BENEFICIAIRE_EFFECTIF_HISTO", "BENEFHI_ID_BENEF", "il a un historique de modifications"),
+                 })
+        {
+            if (!await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct)) continue;
+            await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {table} WHERE {colonne} = @id", ct, new SqlParameter("@id", b.Id));
+            if (await r.ReadAsync(ct))
+                return IssueGeste.Refuser(Rouge(ChampPatronyme, $"Le bénéficiaire {b.Nom} ne peut pas être supprimé : {motif} (la base de RIG v2 le refuse). " +
+                                                                "Traitez d'abord la divergence, ou laissez-le partir par une formalité."));
+        }
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct))
+            await geste.EcrireAsync("DELETE FROM v2.BEN_EFFEC_MODAL_CTRL WHERE BENMC_ID_BENEF = @id", ct, new SqlParameter("@id", b.Id));
+        var supprimees = await geste.EcrireAsync("DELETE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct, new SqlParameter("@id", b.Id));
+        if (supprimees != 1) throw new InvalidOperationException($"Beneficiaire {b.Id} : {supprimees} ligne(s) supprimee(s) au lieu d'une.");
+        var demande = await DemandeBeAsync(geste, b, "Bénéficiaires effectifs", ct);
+        if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
+        var texte = b.Id.ToString(CultureInfo.InvariantCulture);
+        return IssueGeste.Ecrit($"Bénéficiaire {b.Nom} supprimé du dossier {b.Dossier} dans la base du greffe ; demande BE validée ; {KbisNonRegenere}.",
+            [texte], new TraceGeste("dossier", $"le bénéficiaire effectif {b.Nom} du dossier {b.Dossier}", texte, "a supprime",
+                b.Valeurs.Where(v => v.Value.Length > 0).ToDictionary(v => v.Key, v => v.Value), null), demande.Trace);
+    }
+
+    /// <summary>La demande BE validee du geste (PROC_BE.cs:147-155) : « <paramref name="prefixe"/> <designation sans civilite> », le dossier
+    /// et son numero de gestion. Rend son numero et sa trace, ou le refus de la numerotation.</summary>
+    private static async Task<(string? Numero, TraceGeste? Trace, string? Refus)> DemandeBeAsync(GesteEnCours geste, BeneficiaireLu b, string prefixe,
+        CancellationToken ct)
+    {
+        int idDossier;
+        string designation, numero;
+        await using (var r = await geste.LireAsync("""
+            SELECT s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM v2.BENEFICIAIRE_EFFECTIF AS b
+            JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            WHERE b.BENEF_ID_BENEF = @id
+            UNION ALL SELECT TOP (1) s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM rec.DossierRcs AS s
+            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.NumeroGestion = @numero
+            """, ct, new SqlParameter("@id", b.Id), new SqlParameter("@numero", b.Dossier.Replace(" ", "", StringComparison.Ordinal))))
+        {
+            if (!await r.ReadAsync(ct)) return (null, null, $"Dossier RCS {b.Dossier} introuvable dans la base du greffe.");
+            idDossier = r.GetInt32(0);
+            numero = FormeLigne.Texte(r, "NumeroGestion");
+            // DesignationSansCivilite : la denomination, sinon « patronyme prenom » d'une personne physique.
+            var patronyme = FormeLigne.Texte(r, "Patronyme");
+            designation = patronyme.Length > 0 ? $"{patronyme} {FormeLigne.Texte(r, "Prenom")}".Trim() : FormeLigne.Texte(r, "Denomination");
+        }
+        var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, "BE", "V", ct);
+        if (demande is null) return (null, null, refus);
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_DSRCS = @dossier WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@nom", $"{prefixe} {designation}"), new SqlParameter("@numero", numero), new SqlParameter("@dossier", idDossier),
+            new SqlParameter("@id", demande.Id));
+        return (demande.Numero, new TraceGeste("demande", $"la demande {demande.Numero} « {prefixe} {designation} »", EditionsV2.Texte(demande.Id),
+            "a cree", null, new { Demande = demande.Numero, Processus = "BE", Etat = "V" }), null);
     }
 
     /// <summary>Une commune de la table COMMUNE de RIG v2 : son nom (R_COMMUNE_COMMUNE) et son departement.</summary>
@@ -192,5 +355,16 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             else nom.Append(char.IsAsciiLetterOrDigit(c) || c == '\u00B0' ? char.ToLowerInvariant(c) : ' ');
         }
         return nom.ToString().Trim();
+    }
+
+    /// <summary>La valeur <paramref name="valeur"/> est-elle dans la liste de la V2 de <paramref name="table"/>, parmi ses valeurs
+    /// utilisables en saisie (Outils.makeSqlStandard, RigComboBoxObjectMoteurCache.cs:69) ? (La nationalite.)
+    /// <paramref name="table"/> et <paramref name="prefixe"/> sont des constantes
+    /// du code, jamais une saisie.</summary>
+    internal static async Task<bool> UtilisableEnSaisieAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT COUNT(*) AS N FROM {table} WHERE {prefixe}_VALEUR = @valeur AND {prefixe}_UTILISABLE_SAISIE = 1",
+                                                  ct, new SqlParameter("@valeur", valeur));
+        return await r.ReadAsync(ct) && Convert.ToInt32(r["N"], CultureInfo.InvariantCulture) > 0;
     }
 }

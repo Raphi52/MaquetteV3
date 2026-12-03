@@ -36,7 +36,7 @@ public static class LectureEntreprisesRequi
     /// <summary>La limite de dossiers de OPE_REQUI_RECHERCHE (50 a 500).</summary>
     public const int LimiteMin = 50, LimiteMax = 500;
 
-    private const string Nom = "COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))))";
+    internal const string Nom = "COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))))";
 
     private const string Requete = $"""
         SELECT TOP (@limite) s.Id, s.Siren, s.NumeroGestion, {Nom} AS Designation, e.FormeJuridique,

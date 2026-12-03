@@ -83,6 +83,18 @@
 /* La saisie en etapes : la frise a gauche, l'etape a droite (motif .rig-saisie de rig-accueil.css). */
 .rig-eg-saisie { border-top: 1px solid var(--rig-bord-faible); }
 .rig-eg-etape { display: flex; flex-direction: column; min-width: 0; }
+/* Le recapitulatif d'une saisie creee, en lecture seule (FormeSaisie.tsx, lot 5 du plan-0b5d53ce). */
+.rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px; font-size: 12.5px; color: var(--rig-texte); }
+.rig-eg-recap__message { margin: 0; }
+.rig-eg-recap__saisies { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.rig-eg-recap__saisie { display: contents; }
+/* Le document produit d'une edition, ouvert depuis le tableau des editions (lot 5 du plan-0b5d53ce). */
+.rig-eg-recap__document { width: 100%; min-height: 420px; border: 1px solid var(--rig-bord, #ccc); }
+.rig-eg-recap__saisie dt { font-size: 11.5px; color: var(--rig-texte-3); }
+.rig-eg-recap__saisie dd { margin: 0; font-weight: 600; }
+.rig-eg-recap__editions { border-collapse: collapse; width: 100%; }
+.rig-eg-recap__editions th, .rig-eg-recap__editions td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--rig-bord-faible); }
+.rig-eg-recap > .rig-lm-outil { align-self: flex-start; }
 /* Les trois temps d'une Operation, en tete. La frise horizontale partagee se colle au BAS de sa carte (margin-top: auto,
    rig-accueil.css, faite pour l'escalier) : au temps « Confirmer », dont le recapitulatif est court, elle tombait au
    pied de la carte sous un grand vide (capture de l'Analyse IA, 25/11/2026). Deux classes pour passer devant elle. */
@@ -98,33 +110,6 @@
 /* Les totaux d'un etat, au pied : par groupe, puis le total general en gras. */
 .rig-eg-totaux { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
 .rig-eg-total { font-weight: 600; }
-
-/* La visionneuse : les documents a gauche, la page a droite. */
-.rig-eg-visionneuse { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; padding: 0 0 12px; }
-.rig-eg-visionneuse__vue { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 14px; }
-.rig-eg-page {
-  align-self: center;
-  width: min(100%, 320px); aspect-ratio: 210 / 297;
-  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px;
-  padding: 16px; text-align: center;
-  background: var(--rig-surface);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--rig-texte) 18%, transparent), inset 0 0 0 1px var(--rig-bord-faible);
-  transition: transform .2s ease;
-}
-.rig-eg-page__titre { font-size: 13px; }
-.rig-eg-page__detail { font-size: 12px; color: var(--rig-texte-3); }
-.rig-eg-page__vide { font-size: 11.5px; color: var(--rig-texte-3); }
-/* Le document lui-meme (lot 17 du plan « RIG v3 complet ») : la page prend la largeur de la colonne ; un PDF dans le lecteur du
-   navigateur, une image ajustee a la page (ou a sa taille reelle, « Ajuster à la fenêtre »), avec ses boutons de pages. Ajustee =
-   agrandie OU reduite pour tenir dans la page, proportions gardees : le ZoomToFit que RIG v2 fait a l'ouverture (Ult_ImageBox.cs:464,
-   RigImageBox.ZoomToFit, RigControls\RigImageBox.cs:2332-2357 : le zoom est le rapport de la fenetre a l'image, sans plafond). */
-.rig-eg-page--document { width: 100%; aspect-ratio: auto; height: min(72vh, 780px); padding: 0; overflow: auto; justify-content: flex-start; }
-.rig-eg-page__pdf { width: 100%; height: 100%; border: 0; background: #fff; }
-.rig-eg-page__image { width: 100%; height: 100%; margin: auto; object-fit: contain; image-rendering: auto; }
-.rig-eg-page__image--reelle { width: auto; height: auto; max-width: none; max-height: none; margin: 0; object-fit: none; }
-.rig-eg-pages { align-items: center; }
-.rig-eg-pages__numero { font-size: 12px; color: var(--rig-texte-2); padding: 0 6px; }
-@media (max-width: 1100px) { .rig-eg-visionneuse { grid-template-columns: minmax(0, 1fr); } }
 
 /* Le recapitulatif d'une operation avant confirmation. */
 .rig-eg-recap { padding: 6px 14px 10px; font-size: 12.5px; }

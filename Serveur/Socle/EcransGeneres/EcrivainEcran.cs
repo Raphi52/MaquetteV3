@@ -109,6 +109,9 @@ public abstract record IssueGeste
 
         /// <summary>Vrai : ecrit, mais une suite n'a pas abouti -- l'ecran le dit en avertissement (ResultatGeste.Avertissement).</summary>
         public bool Avertissement { get; init; }
+
+        /// <summary>Les editions mises dans la file par le geste (ResultatGeste.Editions ; EditionsV2.DuGesteAsync les lit).</summary>
+        public EditionGeste[] Editions { get; init; } = [];
     }
 
     /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
@@ -116,6 +119,9 @@ public abstract record IssueGeste
     public sealed record Refus(string Motif) : IssueGeste
     {
         public ChampEnErreur[] Erreurs { get; init; } = [];
+
+        /// <summary>Ce que RIG v2 pre-remplit pour les champs restes vides (ResultatGeste.Propositions).</summary>
+        public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
     }
 
     /// <summary>Un controle de RIG v2 refuse : <paramref name="motif"/>, au mot pres de la V2.</summary>
@@ -168,6 +174,25 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     {
         if (Demande.Verifier) throw new ControlesPasses();
     }
+
+    // fix-ok: extension, cause mesuree au controle final du lot 3 (03/12/2026) -- un « Vérifier » qui passe rendait le seul message fixe de
+    // ControlesPasses (catch de JouerAsync) : les articles que FacturationV2 calcule avant d'ecrire n'atteignaient pas l'ecran, le champ
+    // « Facturation › Articles » restait vide jusqu'a « Créer » (capture lot3\capture4.png relue par le juge).
+    private readonly Dictionary<string, string> _propositions = new(StringComparer.Ordinal);
+    private readonly List<string> _calculs = [];
+
+    /// <summary>« Vérifier » : une valeur que l'ecrivain CALCULE avant d'ecrire pour le champ <paramref name="libelle"/> de
+    /// <paramref name="section"/> -- les articles du tableau de facturation de RIG v2, le client qu'il propose. Rendue avec un « Vérifier » dont
+    /// les controles passent (ResultatGeste.Propositions) : l'ecran la pose dans le champ s'il est vide, l'agent la modifie avant « Créer ».
+    /// Lot 3 du plan-0b5d53ce (03/12/2026).</summary>
+    public void Proposer(string section, string libelle, string valeur) => _propositions[GesteEcran.Cle(section, libelle)] = valeur;
+
+    /// <summary>« Vérifier » : une phrase sur ce que l'ecrivain a calcule (le total de la facture, son client), ajoutee au message d'un
+    /// « Vérifier » dont les controles passent.</summary>
+    public void Calculer(string phrase) => _calculs.Add(phrase);
+
+    /// <summary>Ce que l'ecrivain a propose et calcule avant sa premiere ecriture (<see cref="Proposer"/>, <see cref="Calculer"/>).</summary>
+    internal (IReadOnlyDictionary<string, string> Propositions, IReadOnlyList<string> Calculs) Calcule => (_propositions, _calculs);
 
     /// <summary>La valeur SAISIE du champ <paramref name="libelle"/> de la section <paramref name="section"/> ; null si
     /// l'ecran ne l'envoie pas (une Fiche n'envoie que ce qui change).</summary>
@@ -401,9 +426,10 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
     {
         await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
         IssueGeste issue;
+        var enCours = new GesteEnCours(baseGreffe, tx, demande, agent, maintenant, numeros);
         try
         {
-            issue = await jouer(new GesteEnCours(baseGreffe, tx, demande, agent, maintenant, numeros), ct);
+            issue = await jouer(enCours, ct);
             // « Vérifier » : un ecrivain qui rend son geste sans avoir rien ecrit (un export) a passe ses controles, comme celui qui
             // arrive a sa premiere ecriture (ControlesPasses) ; ni journal, ni fichier, ni validation.
             if (demande.Verifier && issue is IssueGeste.Fait) throw new ControlesPasses();
@@ -422,7 +448,8 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         catch (ControlesPasses passes) when (demande.Verifier)
         {
             await tx.RollbackAsync(CancellationToken.None);
-            return new ResultatGeste(false, passes.Message) { ControlesPasses = true };
+            var (propositions, calculs) = enCours.Calcule;
+            return new ResultatGeste(false, string.Join(" ", [passes.Message, .. calculs])) { ControlesPasses = true, Propositions = propositions };
         }
         catch
         {
@@ -433,10 +460,10 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement };
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
-                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs };
+                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };
             default:
                 await tx.RollbackAsync(CancellationToken.None);
                 throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");

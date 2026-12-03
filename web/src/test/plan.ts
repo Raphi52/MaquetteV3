@@ -43,7 +43,7 @@ export function page(code: string, titre: string, partiel: Partial<PageEtapeVue>
 
 export function etapes(partiel: Partial<EtapesVue> = {}): EtapesVue {
   return {
-    courante: 1, total: 6, titre: 'Statuts signes', oeil: false,
+    courante: 1, total: 6, oeil: false,
     pas: [
       { etat: 'complet', courant: false, pastille: 'OK', titre: 'Demande', fiches: 0, unite: 'fiche', refuses: 0, manquants: 0, remplis: 5, total: 5 },
       { etat: 'refuse', courant: true, pastille: '!', titre: 'Identite', fiches: 0, unite: 'fiche', refuses: 1, manquants: 0, remplis: 11, total: 14 },
@@ -131,6 +131,7 @@ export function dossier(partiel: Partial<DossierVue> = {}): DossierVue {
     arbreReplie: false, chemin: ['004176', 'Dossier RCS', 'Statuts signes'], pieces: 42,
     fil: [], suiviReplie: false, triClasseur: 'date', sortie: false, actions: [],
     enCours: { travail: [], horsDelai: 0, activite: [] },
+    editions: [], editionsReplie: true, editionsHauteur: 280, editionsErreurs: [], editionsChangees: false, editionsAvis: null,
     ...partiel,
   }
 }

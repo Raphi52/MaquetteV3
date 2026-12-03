@@ -439,7 +439,9 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         await RefusValider("dossier 3799999 absent de la base", 3700402, "3799999", EcritureCommandesWeb.CibleDisparue);
         await RefusValider("commande 3700403 deja validee", 3700403, "2700001", EcritureCommandesWeb.DejaTraitee);
         await RefusValider("commande introuvable", 3799999, "2700001", EcritureCommandesWeb.Introuvable);
-        await RefusValider("saisie au guichet 3700405 sans client", 3700405, "2700001", EcritureCommandesWeb.SansClients);
+        // Lot 3 du plan-d8defb72 : une saisie au guichet se valide dans son ensemble, avec ses clients (GuichetCommandesWeb.cs) ; seule,
+        // elle est refusee au mot pres de NeoRIG (CommandesWebErrors.SaisieAuGuichet, TraiterCommandeWebService.cs:422-425).
+        await RefusValider("saisie au guichet 3700405 seule", 3700405, "2700001", RejetCommandesWeb.SaisieAuGuichet);
         await RefusValider("certificat de non-opposition 3700406", 3700406, "2700001", EcritureCommandesWeb.SansControleDelivrance);
         var jValider = await Journal();
         var (sValide, rValide) = await Route(RoutesTraitementCommandesWeb.Valider, Validation(3700402, "2700001"));

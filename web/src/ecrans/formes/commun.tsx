@@ -44,6 +44,8 @@ export interface VueLignesEcran {
   cherchees?: string[]
   /** Vrai : au moins une procedure de l'ecran cherche dans la base (la recherche y part, EcranGenere.Chercher). */
   recherche?: boolean
+  /** Les criteres du descripteur que la base applique (Pont VueLignesEcran.CriteresCherches) : une File ne montre que ceux-la. */
+  criteresCherches?: string[]
   /** Les groupes dont les lignes s'arretent au plafond du serveur (message dit combien) : FormeEtat n'imprime pas une liste coupee. */
   plafonnees?: string[]
 }
@@ -61,14 +63,9 @@ export const memeRecherche = (a: RechercheVue | null, b: RechercheVue | null) =>
 /** Un champ d'une fiche lue (Contrats/EcransGeneres/FicheEcran.cs) : sa valeur, s'il se saisit, sa sous-liste. */
 export interface ChampFicheVue { libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][] }
 export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
-/** Le document d'une visionneuse (Contrats/EcransGeneres/FicheEcran.cs, DocumentFiche) : son type et ses pages en base64 ; sans page,
- *  le motif (lot 17 du plan « RIG v3 complet »). */
-export interface DocumentFicheVue { type: string; pages: string[]; motif: string | null }
-/** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2 ; le document d'une
- *  visionneuse (Voir un PDF, Voir une image). */
+/** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
   procedure: string; id: string; nom: string; sections: SectionFicheVue[]; lectureSeule: boolean; motif: string | null
-  document?: DocumentFicheVue | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }
@@ -85,7 +82,22 @@ export interface ResultatGesteVue {
   erreurs?: ChampEnErreurVue[]
   /** Un « Vérifier » dont tous les controles passent : rien n'est ecrit (Contrats ResultatGeste.ControlesPasses). */
   controlesPasses?: boolean
+  /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
+  propositions?: Record<string, string>
+  /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
+  editions?: EditionGesteVue[]
 }
+
+/** Une edition mise dans la file par un geste (Contrats/EcransGeneres/GesteEcran.cs, EditionGeste). */
+export interface EditionGesteVue {
+  document: string; destinataire: string; file: string; etat: string
+  /** La demande d'edition et si son document est produit (lot 5 du plan-0b5d53ce) : il s'ouvre (EcranGenere.OuvrirEdition). */
+  idEdition?: number; produite?: boolean
+}
+/** Le document d'une visionneuse (Pont/EcranGenereEditions.cs, DocumentFiche) : son type et ses pages en base64 ; sans page, le motif. */
+export interface DocumentFicheVue { type: string; pages: string[]; motif: string | null }
+/** Le document produit d'une edition (Pont/EcranGenereEditions.cs) : « pdf » a l'ecran, « word » ouvert par Windows, « erreur ». */
+export interface VueDocumentEditionVue { mode: 'pdf' | 'word' | 'erreur'; message: string | null; document: DocumentFicheVue | null }
 
 /** Un champ en erreur (Contrats/EcransGeneres/GesteEcran.cs, ChampEnErreur) : la cle du champ (« Section › Libelle », ou le libelle d'un
  *  parametre), le message de RIG v2 ; id : la ligne cochee visee (File), champ vide. */
@@ -280,7 +292,7 @@ export function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean
 }
 
 /** Le geste envoye au pont (EcranGenere.Geste, ou EcranGenere.Verifier) ; null si le pont n'a pas repondu (la demonstration vaut alors). */
-async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
+export async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
   try {
     return await appeler<ResultatGesteVue>(g.verifier ? 'EcranGenere.Verifier' : 'EcranGenere.Geste', d.code, g.groupe, g.type, g.nom ?? null, g.ids, g.valeurs)
   } catch {
@@ -603,7 +615,9 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
   let controle: ReactNode
   switch (champ.type) {
     case 'Zone':
-      controle = <textarea {...commun} rows={compact ? 1 : 3} value={valeur} onChange={(e) => changer(e.target.value)} />
+      // Assez de lignes pour lire ce qui y est pose (les articles proposes d'une facture : une ligne par article), douze au plus.
+      controle = <textarea {...commun} rows={compact ? 1 : Math.min(12, Math.max(3, valeur.split('\n').length))} value={valeur}
+                           onChange={(e) => changer(e.target.value)} />
       break
     case 'Date':
       controle = <input {...commun} type="date" value={valeur} onChange={(e) => changer(e.target.value)} />
@@ -972,8 +986,11 @@ export function GroupesVides({ vue }: { vue: VueLignesEcran | null }) {
   return <p className="rig-eg-note">Aucune ligne dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''} pour : {vides.join(' · ')}.</p>
 }
 
-/** La synthese d'une liste : les lignes reelles, et a part celles en exemple. */
-export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[]): ReactNode {
+/** La synthese d'une liste : les lignes reelles, et a part celles en exemple ; puis « À corriger : N », les lignes en rouge -- lues en
+ *  erreur ou refusees par un geste (erreurs, par ligne), plus enPlus (la ligne en edition d'un Referentiel dont une cellule est refusee) :
+ *  decision du chef du plan-0b5d53ce, « une liste avec des lignes rouges montre aussi leur nombre » (lot 10, 03/12/2026). */
+export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[], erreurs: Erreurs = {}, enPlus = 0): ReactNode {
   const exemples = lignes.filter((l) => enExemple(vue, l)).length
-  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}</>
+  const rouges = lignes.filter((l) => !enExemple(vue, l) && erreurDeLigne(l, erreurs)).length + enPlus
+  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}{rouges > 0 && <> · À corriger : {rouges}</>}</>
 }

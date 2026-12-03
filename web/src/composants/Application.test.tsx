@@ -11,6 +11,19 @@ import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(cleanup)
 
+// Compte, par code d'ecran, les fois ou l'aiguillage est recalcule (le vrai aiguillage rend toujours l'ecran).
+const rendusEcran = vi.hoisted(() => new Map<string, number>())
+vi.mock('../plan/Aiguillage', async (original) => {
+  const vrai = await original<typeof import('../plan/Aiguillage')>()
+  return {
+    ...vrai,
+    Aiguillage: (p: Parameters<typeof vrai.Aiguillage>[0]) => {
+      rendusEcran.set(p.proc.code, (rendusEcran.get(p.proc.code) ?? 0) + 1)
+      return vrai.Aiguillage(p)
+    },
+  }
+})
+
 // Un ecran sans pont (l'ecran qui se nomme) : l'aiguillage n'appelle aucun C# ici.
 const proc = (partiel: Parameters<typeof procPlan>[0] = {}) => procPlan({ code: 'PROC_CREANCE', ...partiel })
 
@@ -172,12 +185,12 @@ describe('Application : un onglet quitte garde son ecran', () => {
   const deux = [onglet('PROC_COMMANDES_WEB', 'Commandes web'), onglet('PROC_CREANCE', 'Creances')]
 
   function sessionCommandes() {
-    const ligne = { id: 7, rang: 5, nom: 'SCI DU PARC', precisions: 'IG-12399', type: 'Faillite', direct: false, avancement: null, prete: false }
+    const ligne = { id: 7, rang: 5, nom: 'SCI DU PARC', precisions: 'IG-12399', type: 'Faillite', direct: false, avancement: null, prete: false,
+                    date: '13/11/2026', reference: 'IG-12399', raison: null, sorteRaison: null, valideePar: null, etat: 'À traiter' }
     const fermee: VueCommandesWeb = {
       session: 'S', tuiles: [], rapide: '', rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: '',
       recherche: { famille: '', familles: [], du: '', au: '', siren: '', reference: '', enAttenteEnvoi: false, dateTravail: '19/11/2026' },
-      message: null, compteur: '1 commande(s)', directsEnTete: false,
-      groupes: [{ rang: 5, titre: 'Non-opposition', nombre: 1 }], lignes: [{ ...ligne, active: false }],
+      message: null, tableau: 'ATraiter', etiquettes: [], statistiques: null, lignes: [{ ...ligne, active: false }],
       panneau: null, coordonnees: null,
     }
     const ouverte: VueCommandesWeb = {
@@ -202,7 +215,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     const pont = sessionCommandes()
     const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets: deux, proc: commandes }))
     const montrer = (v: VueApplication) => rerender(<Application vue={v} geste={geste} plan={plan} />)
-    fireEvent.click((await screen.findByText('SCI DU PARC')).closest('button')!)
+    fireEvent.click((await screen.findByText('SCI DU PARC')).closest('tr')!)
     const panneau = await screen.findByRole('region', { name: 'Faillite — SCI DU PARC' })
 
     // Un autre onglet : l'ecran des commandes est cache, pas detruit.
@@ -223,6 +236,19 @@ describe('Application : un onglet quitte garde son ecran', () => {
     montrer(vueApplication({ barre: true, onglets: [deux[1]!], proc: creances }))
     expect(container.querySelectorAll('.rig-proc')).toHaveLength(1)
     await waitFor(() => expect(noms()).toContain('EcranCommandesWeb.Fermer'))
+  })
+
+  it('un onglet cache ne se recalcule pas quand l\'ecran montre change (on ne paie que l\'onglet ouvert)', () => {
+    const autre = proc({ code: 'PROC_AUTRE', libelle: 'Autre' })
+    const onglets = [onglet('PROC_CREANCE', 'Creances'), onglet('PROC_AUTRE', 'Autre')]
+    const { rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets, proc: creances }))
+    const montrer = (v: VueApplication) => rerender(<Application vue={v} geste={geste} plan={plan} />)
+    montrer(vueApplication({ barre: true, onglets, proc: autre }))
+    rendusEcran.clear()
+    // Chaque frappe dans l'ecran montre renvoie une vue neuve du C# : seul cet ecran se redessine.
+    for (const libelle of ['A', 'Au', 'Aut']) montrer(vueApplication({ barre: true, onglets, proc: proc({ code: 'PROC_AUTRE', libelle }) }))
+    expect(rendusEcran.get('PROC_AUTRE')).toBe(3)
+    expect(rendusEcran.get('PROC_CREANCE')).toBeUndefined()
   })
 
   it('un onglet sorti dans sa propre fenetre quitte la page principale (sa fenetre monte le sien)', async () => {

@@ -2,10 +2,12 @@
 // bas » du /draft du 19/11/2026, conv-2022). Chaque etape est une ligne
 // (pastille, nom, defaut, compte) qui se deplie, plusieurs a la fois, dans une
 // seule colonne qui defile a la verticale : toute la hauteur du haut va aux
-// etapes. Le PIED porte ce que portait l'en-tete -- titre de la piece, oeil,
-// croix -- et le controle du dossier : ce qui bloque, puis les champs de
-// l'etape Controle (etat du dossier, mention) a cote de « Valider le dossier »,
-// toujours visibles ; Controle n'est plus une ligne de la liste (19/11/2026).
+// etapes. A sa gauche, la COLONNE DE NUMEROS (proposition 3 du /draft du
+// 03/12/2026, conv-2344) : un numero par etape, celui de l'etape visible allume,
+// un clic l'ouvre et l'amene en vue. Le PIED ne porte plus que les champs de
+// l'etape Controle (etat du dossier, mention), « Valider le dossier », l'oeil et
+// la croix ; le bilan (ce qui bloque) est passe sous la pastille des points a
+// corriger de l'entete. Controle n'est pas une ligne de la liste (19/11/2026).
 // Seules les etapes ouvertes portent leurs champs (le C# ne
 // calcule pas les autres). Les etapes et leurs champs sont calques sur les
 // tables reelles du dossier RCS de RIG v2 ; leurs regles (visibilite, refus,
@@ -53,16 +55,44 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan }:
 
   return (
     <div className="rig-vged__guide rig-vged__donnees rig-accordeon">
-      <div className="rig-accordeon__etapes" ref={zone}>
-        {etapes.pages.map((page, index) => {
-          const pas = etapes.pas[index]
-          return pas
-            ? <Etape key={index} pas={pas} page={page} index={index} plan={plan} />
-            : null
-        })}
+      <div className="rig-accordeon__cadre">
+        <Numeros etapes={etapes} plan={plan} />
+        <div className="rig-accordeon__etapes" ref={zone}>
+          {etapes.pages.map((page, index) => {
+            const pas = etapes.pas[index]
+            return pas
+              ? <Etape key={index} pas={pas} page={page} index={index} plan={plan} />
+              : null
+          })}
+        </div>
       </div>{' '}
       <Pied etapes={etapes} plan={plan} />
     </div>
+  )
+}
+
+/**
+ * LA COLONNE DE NUMEROS, le long de l'accordeon : le numero de chaque etape (1, 2,
+ * 3... meme quand sa pastille dit « OK » ou « ! »). Celui de l'etape visible s'allume (l'observateur de defilement la tient a
+ * jour, geste « etapeVisible ») ; une etape ou il manque un requis, ou une valeur est
+ * refusee, garde un contour d'alerte. Un clic l'ouvre et l'amene en vue (« allerEtape »).
+ */
+function Numeros({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
+  return (
+    <nav className="rig-accordeon__numeros" aria-label="Aller a une etape">
+      {etapes.pages.map((_, index) => {
+        const pas = etapes.pas[index]
+        if (!pas) return null
+        const classes = 'rig-accordeon__numero rig-accordeon__numero--' + pas.etat
+          + (pas.refuses > 0 || pas.manquants > 0 ? ' rig-accordeon__numero--manque' : '')
+          + (pas.courant ? ' rig-accordeon__numero--courant' : '')
+        return (
+          <button key={index} type="button" className={classes} title={pas.titre}
+                  aria-current={pas.courant ? 'step' : undefined}
+                  onClick={() => plan('allerEtape', index)}>{index + 1}</button>
+        )
+      })}
+    </nav>
   )
 }
 
@@ -121,27 +151,21 @@ function Corps({ page, plan }: { page: PageEtapeVue, plan: GestePlan }) {
 }
 
 /**
- * LE PIED : l'en-tete descendu en bas. Titre de la piece, bilan du controle
- * (ce qui bloque), les champs de l'etape Controle -- mention, etat du dossier
- * --, « Valider le dossier » (« Rouvrir la saisie » quand le dossier est
- * valide), oeil et croix. Son filet haut dit l'etat d'un coup d'oeil, de la
- * couleur de la pastille du bilan : alerte (brique en clair, jaune en sombre)
- * tant qu'un point bloque, vert des que plus rien ne bloque. L'ordre du
- * balisage est celui de la tabulation (bilan, champs, Valider, outils) ; la
- * grille du CSS place le reste : outils en haut a droite, et Valider sur la
- * ligne du bilan en colonne etroite, au bout des champs en colonne large.
+ * LE PIED : les champs de l'etape Controle -- mention, etat du dossier --,
+ * « Valider le dossier » (« Rouvrir la saisie » quand le dossier est valide),
+ * oeil et croix. Son filet haut dit l'etat d'un coup d'oeil : alerte (brique en
+ * clair, jaune en sombre) tant qu'un point bloque, vert des que plus rien ne
+ * bloque. Le titre de la piece et le bilan n'y sont plus (proposition 3 du
+ * /draft du 03/12/2026) : la piece est nommee en tete du document, au centre,
+ * et le bilan se deroule sous la pastille de l'entete. L'ordre du balisage est
+ * celui de la tabulation (champs, Valider, outils).
  */
 function Pied({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
-  const { recap, courante, total } = etapes
+  const { recap } = etapes
   const etat = recap.valide ? 'valide' : recap.nombre > 0 ? 'bloque' : 'pret'
   const n = recap.nombre
   return (
     <div className={'rig-guide__controle rig-guide__controle--' + etat}>
-      <div className="rig-guide__titres">
-        <div className="rig-kicker">{'Controle du dossier · etape '}{courante + 1}{' / '}{total}</div>{' '}
-        <h3 className="rig-guide__titre">{etapes.titre}</h3>
-      </div>{' '}
-      <Bilan recap={recap} total={total} plan={plan} />{' '}
       <div className="rig-guide__validation">
         <Champs code="CONTROLE" fiche={0} champs={etapes.controle} plan={plan} />
       </div>{' '}
@@ -153,10 +177,10 @@ function Pied({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
                   disabled={n > 0}
                   onClick={() => plan('valider')}>Valider le dossier</button>}{' '}
       <div className="rig-guide__outils">
-        {/* Oeil : rouvre le panneau de droite (document) depuis le pied des etapes. */}
+        {/* Oeil : rouvre le document, au centre, depuis le pied des etapes. */}
         {etapes.oeil && (
           <button className="rig-bouton rig-bouton--icone rig-bouton--plat"
-                  title="Afficher le panneau de droite" aria-label="Afficher le panneau de droite"
+                  title="Afficher le document" aria-label="Afficher le document"
                   onClick={() => plan('afficherDocument')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
           </button>
@@ -168,10 +192,11 @@ function Pied({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
   )
 }
 
-/** Le bilan du controle final, dans le pied. Tant qu'un point bloque dans la
- *  LISTE, son texte mene au premier : l'etape se deplie, le champ dit son
- *  motif. Un point du controle lui-meme est deja sous les yeux, dans le pied. */
-function Bilan({ recap, total, plan }: { recap: RecapVue, total: number, plan: GestePlan }) {
+/** Le bilan du controle final, au pied de la liste des points a corriger de
+ *  l'entete (Visionneuse.tsx). Tant qu'un point bloque dans la LISTE des etapes,
+ *  son texte mene au premier : l'etape se deplie, le champ dit son motif. Un
+ *  point du controle lui-meme est deja sous les yeux, dans le pied. */
+export function Bilan({ recap, total, plan }: { recap: RecapVue, total: number, plan: GestePlan }) {
   if (recap.valide) {
     return (
       <div className="rig-bilan rig-bilan--valide">

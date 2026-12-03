@@ -950,10 +950,13 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// voir, rangees comme l'arbre -- par domaine, celles posees sous le domaine d'abord (« hors
     /// rubrique »), puis une rubrique apres l'autre, sous-dossiers compris. Ajouts et renommages
     /// comptent, les supprimees non ; une fiche (« Informations du dossier ») n'a pas de document.
+    /// Chaque rubrique garde la couleur de sa carte dans le classeur (GroupesArbre) : la liste
+    /// detachee la montre en intercalaires de la meme teinte.
     /// </summary>
     private List<GroupeSommaire> SommaireDocuments()
     {
         var groupes = new List<GroupeSommaire>();
+        var teintes = GroupesArbre();
         foreach (var domaine in AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre))
         {
             if (domaine.EstPiece || domaine.EstFiche) continue;
@@ -963,7 +966,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             foreach (var rubrique in enfants.Where(e => !e.EstPiece && !e.EstFiche))
             {
                 var pieces = PiecesDe(rubrique).Select(p => new PieceSommaire(p, Libelle(p))).ToList();
-                if (pieces.Count > 0) groupes.Add(new GroupeSommaire(Libelle(domaine), Libelle(rubrique), pieces));
+                if (pieces.Count > 0)
+                    groupes.Add(new GroupeSommaire(Libelle(domaine), Libelle(rubrique), pieces, teintes.GetValueOrDefault(rubrique)));
             }
         }
         return groupes;
@@ -1303,7 +1307,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     [
         .. AffairesOuvertes.Toutes.Select(a =>
                new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut)),
-        .. FondsDemo
+        .. FondsDemo,
+        // Avec le serveur, les dossiers RCS de la base deja ouverts depuis la palette (Pont/PlanTravailPalette.cs) ;
+        // apres la demonstration, qui reste l'affaire cherchee par defaut. Sans serveur, aucun.
+        .. DossiersRcsRetenus()
     ];
 
     /// <summary>Les entrees du menu, vues comme des traitements (meme code, meme libelle).</summary>
@@ -1360,11 +1367,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var suite = RechercheArbre.Suivre(Arbre, e.Chemin);
         if (suite is null) return;
         NoeudsOuverts.Add(Arbre);
+        // La carte de l'element s'ouvre (elle est sur le chemin) ; celles rouvertes avec
+        // l'affaire restent ouvertes a cote (comme l'ouverture depuis l'historique).
         foreach (var n in suite) NoeudsOuverts.Add(n);
         OuvrirApercu(suite[^1]);
-        // La carte de l'element s'ouvre seule dans SON classeur ; celle de l'autre, rouverte
-        // avec l'affaire, reste (comme l'ouverture depuis l'historique).
-        if (suite.FirstOrDefault(GroupesArbre().ContainsKey) is { } rubrique) FermerLesAutresRubriques(rubrique);
     }
 
     // ================= Visionneuse =================
@@ -1388,14 +1394,6 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     }
     private readonly HashSet<NoeudGed> NoeudsOuverts = AccesGed.NouveauxMasques();
 
-    // Le tableau des editions de l'affaire et la ligne selectionnee.
-    private LigneEdition[] Editions = [];
-
-    /// <summary>
-    /// Le tableau des editions n'est plus la colonne de droite de
-    /// l'affaire : c'est un ecran a part, ouvert par un bouton.
-    /// </summary>
-
     // ================= Colonnes de la vue affaire =================
     // Le panneau de droite se ferme (croix) et la colonne du milieu
     // s'ajuste en glissant le separateur. Largeur en pixels, bornee.
@@ -1406,8 +1404,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     // « Voir le document » revient.
     private bool DonneesVisible = true;
     private bool Redimensionne;
-    // Quelle poignee est saisie : 1 = entre l'arbre et les donnees,
-    // 2 = entre les donnees et le document, 3 = devant la colonne de suivi.
+    // Quelle poignee est saisie : 1 = derriere l'arbre,
+    // 2 = entre le document et les donnees (a sa droite), 3 = devant la colonne de suivi.
     private int ColonneRedim = 1;
     private double LargeurArbre = 400;
     private double LargeurDonnees = 420;
@@ -1428,14 +1426,21 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         get
         {
-            // QUATRE zones cote a cote : l'arbre, les donnees, le document et,
-            // toujours a droite, la colonne de SUIVI (onglets Suivi / Fil,
-            // proposition 3 du /draft du 19/11/2026). L'arbre se replie, les
-            // donnees et le document se ferment ; les colonnes se recalculent alors.
+            // QUATRE zones cote a cote : l'arbre, le DOCUMENT AU CENTRE, les donnees
+            // a sa droite et, toujours a droite, la colonne du fil et de l'historique
+            // (proposition 3 « Colonne de numeros » du /draft du 03/12/2026, conv-2344).
+            // L'arbre se replie en rail, les donnees et le document se ferment ; les
+            // colonnes se recalculent alors.
             static string Px(double v) =>
                 v.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "px";
 
             var morceaux = new List<string>();
+            // Arbre replie : un rail etroit, suivi de sa gouttiere (le rail couvre les deux).
+            if (ArbreReplie)
+            {
+                morceaux.Add(LargeurArbreReplie);
+                morceaux.Add(Gouttiere);
+            }
             if (!DonneesVisible && !GuideVisible)
             {
                 morceaux.Add("minmax(0, 1fr)");
@@ -1443,18 +1448,18 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             else
             {
                 if (!ArbreReplie) morceaux.Add(Px(LargeurArbre));
-                // Sans document a droite, les donnees prennent toute la largeur
-                // restante : une largeur fixe laissait un grand vide (demande du 2026-09-15).
-                // Arbre replie, la premiere poignee part avec lui.
-                if (DonneesVisible)
-                {
-                    if (!ArbreReplie) morceaux.Add(Gouttiere);
-                    morceaux.Add(GuideVisible ? Px(LargeurDonnees) : "minmax(0, 1fr)");
-                }
                 if (GuideVisible)
                 {
-                    if (!ArbreReplie || DonneesVisible) morceaux.Add(Gouttiere);
+                    if (!ArbreReplie) morceaux.Add(Gouttiere);
                     morceaux.Add("minmax(0, 1fr)");
+                }
+                // Les donnees a DROITE du document, a leur largeur glissee ; sans
+                // document, elles prennent toute la largeur restante : une largeur
+                // fixe laissait un grand vide (demande du 2026-09-15).
+                if (DonneesVisible)
+                {
+                    if (!ArbreReplie || GuideVisible) morceaux.Add(Gouttiere);
+                    morceaux.Add(GuideVisible ? Px(LargeurDonnees) : "minmax(0, 1fr)");
                 }
             }
             // La colonne de suivi, derriere sa gouttiere (la troisieme poignee y
@@ -1462,10 +1467,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             morceaux.Add(Gouttiere);
             morceaux.Add(SuiviReplie ? LargeurSuiviReplie
                          : LargeurSuiviReglee is { } suivi ? Px(suivi) : LargeurSuiviSouple);
-            // Arbre replie : une premiere rangee porte le chemin de l'element choisi,
-            // au-dessus des donnees et du document ; la colonne de suivi prend les deux.
             var colonnes = "grid-template-columns: " + string.Join(" ", morceaux)
-                         + "; grid-template-rows: " + (ArbreReplie ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)");
+                         + "; grid-template-rows: minmax(0, 1fr)";
             // Pendant le glissement, le navigateur selectionnerait le texte
             // survole : la vue se couvrait de surlignage bleu.
             return Redimensionne ? colonnes + "; user-select: none" : colonnes;
@@ -1487,7 +1490,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         Redimensionne = true;
     }
 
-    /// <summary>Seconde poignee : entre la colonne des donnees et le document.</summary>
+    /// <summary>Seconde poignee : entre le document et la colonne des donnees, a sa droite.</summary>
     private void DebutRedim2(double clientX)
     {
         XDepart = clientX;
@@ -1503,7 +1506,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (ColonneRedim == 3)
             LargeurSuiviReglee = Math.Clamp(LargeurDepart - (clientX - XDepart), LargeurSuiviMin, LargeurSuiviMax);
         else if (ColonneRedim == 2)
-            LargeurDonnees = Math.Clamp(largeur, LargeurDonneesMin, LargeurDonneesMax);
+            // Les donnees sont a DROITE de leur poignee : glisser a gauche les elargit.
+            LargeurDonnees = Math.Clamp(LargeurDepart - (clientX - XDepart), LargeurDonneesMin, LargeurDonneesMax);
         else
             LargeurArbre = Math.Clamp(largeur, LargeurArbreMin, LargeurArbreMax);
     }
@@ -1596,7 +1600,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // v2 n ajoute « Dossier RCS » que si l affaire a un dossier RCS.
         Arbre = ArbreDemo.Racine(d.Numero, d.Objet, d.Siren,
                                  avecDossierRcs: !d.SansDossierRcs);
-        Editions = ArbreDemo.Editions(d.Numero, d.Objet);
+        Editions = EditionsDe(d);
 
         // L'arbre est reconstruit a neuf : on y repose ce que l'utilisateur
         // avait ajoute, masque, renomme, replie ou laisse ouvert lors d'une session precedente.
@@ -1636,9 +1640,9 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             ApercuMessage = "";
             GuideVisible = false;
         }
-        // Le classeur s'ouvre sur UNE carte au plus par domaine : celle de l'element choisi,
-        // sinon celle qu'on y avait laissee ouverte.
-        UneRubriqueParDomaine();
+        // Le classeur s'ouvre sur la carte de l'element choisi et celles qu'on y avait
+        // laissees ouvertes ; les autres branches depliees plus haut s'y referment.
+        FermerLesCartesHorsSelection();
         RouvrirLesCartes(cartes);
     }
 

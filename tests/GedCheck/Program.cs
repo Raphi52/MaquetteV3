@@ -62,12 +62,11 @@ var pontArbre = LireSource("Pont/ArbreGedNoeud.cs");
 var tsxFiche = LireSource("web/src/composants/FicheInformationsDossier.tsx");
 var pontFiche = LireSource("Pont/FicheInformationsDossier.cs");
 var css = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-accueil.css"));
-// Le tableau des editions a son propre ecran depuis 09/2026 : les colonnes et
-// le detail du destinataire s'y trouvent, plus dans Home.razor.
-// PORTE EN REACT (lot 3, 19/11/2026) : le .razor n'est plus qu'une coquille ;
-// colonnes et detail se lisent dans web/src/ecrans/EcranTableauEditions.tsx.
-var tsxEditions = Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx");
-var editions = File.Exists(tsxEditions) ? File.ReadAllText(tsxEditions) : string.Empty;
+// Le tableau des editions est le PANNEAU DES EDITIONS de la vue du dossier depuis le
+// 03/12/2026 (conv-2338), en bas de la vue : canaux et detail du destinataire se lisent
+// dans web/src/plan/Editions.tsx. L'ecran a part (web/src/ecrans/EcranTableauEditions.tsx),
+// qu'aucun bouton n'ouvrait plus, est retire.
+var editions = LireSource("web/src/plan/Editions.tsx");
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -118,18 +117,12 @@ Exiger(!vue.Contains("Nb pages")
        && tsxArbre.Contains("rig-classeur__date") && tsxArbre.Contains("rig-classeur__pages"),
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
-// --- 4. Le tableau des editions, colonnes de TreeviewEditions.cs (v2).
-// Le bouton d acces a quitte la visionneuse (barre du haut retiree le 15/09/2026) ;
-// l ecran lui-meme est conserve.
-Exiger(editions.Contains("Tableau des editions"), "l ecran « Tableau des editions » est conserve");
-Exiger(editions.Contains("editions?: LigneEdition[] | null") && editions.Contains("affaire?: string | null")
-       && editions.Contains("fermer: () => void")
-       && editions.Contains("export function EcranTableauEditions({ editions, affaire, fermer }")
-       && !File.Exists(Path.Combine(racine, "Components/Ecrans/EcranTableauEditions.razor")),
-    "l'ecran React du tableau des editions garde Editions, Affaire et Fermer (plus de coquille .razor)");
-Exiger(editions.Contains("appeler<string[]>('EcranTableauEditions.TypesPapier')")
-       && RigV3Desktop.Pont.EcranTableauEditions.TypesPapier().SequenceEqual(RigV3Desktop.ArbreDemo.TypesPapier),
-    "les types de papier du detail viennent d'ArbreDemo par le pont, dans leur ordre");
+// --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse.
+Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], changees = false, avis = null, plan }")
+       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} erreurs=\{d\.editionsErreurs\} changees=\{d\.editionsChangees\}\s+avis=\{d\.editionsAvis\} plan=\{plan\} />")
+       && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
+       && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
+    "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");
 // --- Les etapes du dossier : un accordeon, l'en-tete en bas (proposition 6 du
 // /draft du 19/11/2026, conv-2022), champs charges a la demande.
 Exiger(vue.Contains("rig-accordeon__etapes") && vue.Contains("rig-guide__controle")
@@ -138,28 +131,36 @@ Exiger(vue.Contains("rig-accordeon__etapes") && vue.Contains("rig-guide__control
 Exiger(Regex.IsMatch(codePlan, @"var ouverte = EtapesOuvertes\.Contains\(i\);")
        && Regex.IsMatch(balisage, @"page\.ouverte && <Corps "),
     "seules les etapes depliees portent leurs champs (chargement a la demande)");
-foreach (var colonne in new[] { "Destinataire", "Nom du document", "Ex.", "Imprimante",
-                                "File ou imprimante", "File differee" })
+// Les colonnes de RIG v2 : le destinataire et le document sur chaque ligne, un champ par canal
+// (tableau « Confort » du /draft du 03/12/2026), les reglages d'impression en infobulle de sa case.
+foreach (var colonne in new[] { "rig-editions__dest", "rig-editions__doc", "'Impression'", "'Coffre-fort'", "'Tribunal digital'", "'Courriel'",
+                                "'Exemplaires'", "'Imprimante'", "'File ou imprimante'", "'File différée'" })
 {
-    Exiger(vue.Contains(colonne) || editions.Contains(colonne),
-        $"le tableau des editions porte la colonne v2 « {colonne} »");
+    Exiger(editions.Contains(colonne), $"le panneau des editions porte la colonne v2 « {colonne} »");
 }
+// Chaque case est un champ qui porte son interrupteur, et chaque changement part au C#.
+Exiger(editions.Contains("role=\"switch\"") && editions.Contains("plan('editionModifier'")
+       && Regex.IsMatch(File.ReadAllText(Path.Combine(racine, "Pont/PlanTravailVue.cs")), @"case ""editionModifier"": ModifierEdition\("),
+    "les cases du tableau sont des champs a interrupteur, branches sur le geste « editionModifier »");
 
-// --- 5. Le detail de l'edition selectionnee, champs d'OPE_DESTINATAIRE (v2).
-Exiger(editions.Contains("Detail de l'edition selectionnee") || vue.Contains("Detail de l'edition selectionnee"),
-    "le bloc de detail est present");
-foreach (var champ in new[] { "Designation", "A l'attention de", "Adresse postale",
-                              "Type de papier", "Telephone", "Siren",
+// --- 5. Le destinataire, champs d'OPE_DESTINATAIRE (v2), lisible en infobulle de son nom.
+Exiger(editions.Contains("title={infobulleDestinataire(e)}"), "le detail du destinataire est en infobulle de la ligne");
+foreach (var champ in new[] { "Désignation", "À l'attention de", "Adresse postale",
+                              "Type de papier", "Téléphone", "SIREN",
                               "Coffre-fort : nature du document", "Coffre-fort",
                               "Tribunal digital : nature du document", "Tribunal digital",
-                              "Tribunal digital : Erreur", "Courriel", "Observation" })
+                              "Tribunal digital : erreur", "Courriel", "Observation" })
 {
-    Exiger(vue.Contains(champ) || editions.Contains(champ),
+    Exiger(editions.Contains("'" + champ + "'") || editions.Contains("\"" + champ + "\""),
         $"le detail porte le champ v2 « {champ} »");
 }
 
-// --- 6. La mise en page : arbre + sidebar d'edition.
-Exiger(Regex.IsMatch(css, @"\.rig-vged__editions\b"), "rig-accueil.css style la sidebar d'edition");
+// --- 6. La mise en page : le panneau des editions, derniere rangee de la vue, sous le corps
+//        (demande du 03/12/2026 : « plutot en bottom panel », plus en colonne a cote du suivi).
+Exiger(Regex.IsMatch(css, @"\.rig-vged__editions\s*\{\s*grid-row: -2;")
+       && Regex.IsMatch(css, @"\.rig-vged__corps\s*\{[^}]*grid-row: -3;")
+       && Regex.IsMatch(css, @"\.rig-vged\s*\{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto;"),
+    "rig-accueil.css pose le panneau des editions en bas de la vue, sous le corps");
 
 // --- 7. Cliquer une piece ouvre l'apercu du document, avec ses trois
 //        actions, et « Imprimer » ouvre le choix de l'imprimante.
@@ -186,9 +187,10 @@ Exiger(Regex.IsMatch(vue, @"rig-vged__donnees"), "la colonne des DONNEES existe 
 Exiger(Regex.IsMatch(css, @"\.rig-vged__donnees\s*\{"), "rig-accueil.css style la colonne des donnees");
 Exiger(Regex.IsMatch(vue, @"DebutRedim2"),
     "une SECONDE poignee regle la largeur des donnees (3 colonnes reglables)");
-// Depuis le 19/11/2026 (conv-2009), le bloc pose aussi la poignee seulement si
-// l'arbre n'est pas replie ; le calcul colonne par colonne est joue par PlanTravailCheck.
-Exiger(Regex.IsMatch(vue, @"if \(DonneesVisible\)\s*\{\s*(if \(!ArbreReplie\) )?morceaux\.Add"),
+// Depuis le 19/11/2026 (conv-2009), le bloc pose aussi la gouttiere seulement si une
+// zone la precede (arbre deplie ou document, au centre depuis le 03/12/2026) ; le
+// calcul colonne par colonne est joue par PlanTravailCheck.
+Exiger(Regex.IsMatch(vue, @"if \(DonneesVisible\)\s*\{\s*(if \([^)]*\) )?morceaux\.Add"),
     "les colonnes se recalculent quand une zone se ferme");
 // Borne courte : sans elle, le motif traversait tout le fichier et trouvait
 // la METHODE DetacherDocument, bouton supprime ou non (mesure du 14/09).
@@ -582,8 +584,14 @@ foreach (var code in RigV3Desktop.AccesGed.Natures.Select(n => n.Code)
         $"la nature « {code} » a son emoji dans EmojiPiece.tsx");
 Exiger(Regex.IsMatch(css, @"\.rig-emoji::before \{ content: attr\(data-emoji\); \}"),
     "l'emoji est dessine par la feuille de style : le texte d'une ligne reste son libelle");
-Exiger(Regex.IsMatch(css, @"\.rig-detache__piece\.rig-arbre__ligne--actif \{[^}]*rgba\(239, 63, 145, \.09\)[^}]*inset 0 0 0 1px var\(--rig-or"),
-    "la piece ouverte des deux listes : fond rose 9 % et bord or, comme l'onglet actif d'Autowin");
+// La piece ouverte des DEUX listes (proposition 3 « Onglets vifs », retours du 03/12/2026 :
+// « j'aime pas la couleur autour de l'element selectionne », puis « la meme chose ici » pour
+// le classeur) : un fond neutre, ni cadre or ni rose ni filet. Les deux sont en .rig-classeur
+// (le classeur, et la liste de la fenetre detachee) ; aucune autre regle ne la recolore.
+Exiger(Regex.IsMatch(css, @"\.rig-classeur \.rig-arbre__ligne--actif \{[^}]*box-shadow: none;[^}]*background: color-mix\(in srgb, var\(--rig-texte\) 8%, transparent\);")
+       && tsxDetache.Contains("<nav className=\"rig-detache__liste rig-classeur\">")
+       && !Regex.IsMatch(css, @"[^\n{}]*\.rig-arbre__ligne--actif[^\n{}]*\{[^}]*239, 63, 145"),
+    "la piece ouverte des deux listes de pieces : un fond neutre discret, sans couleur autour");
 // La nature LUE dans le nom de la piece : sans elle, presque tout sortait en feuille.
 foreach (var (libelle, attendu) in new[] {
              ("Kbis a jour", "kbis"), ("Certificat de depot d'actes", "certificat"),
@@ -1309,7 +1317,7 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
         "liste de la fenetre detachee : vide tant qu'aucune n'est posee (document recu du serveur)");
     partageDoc.PoserSommaire(2,
         [new RigV3Desktop.GroupeSommaire("Dossier RCS", "", [new(piecesNav[0], "Renommee"), new(piecesNav[1], piecesNav[1].Libelle)]),
-         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pieces jointes", [new(piecesNav[2], piecesNav[2].Libelle)])],
+         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pieces jointes", [new(piecesNav[2], piecesNav[2].Libelle)], 3)],
         n => [("Piece", n.Libelle)]);
     var sommaireNav = RigV3Desktop.Pont.DocumentDetacheVue.Sommaire(partageDoc.Emplacement(2));
     Exiger(sommaireNav.Select(g => g.Titre).SequenceEqual(["", "Pieces jointes"])
@@ -1317,6 +1325,10 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
            && sommaireNav[0].Pieces[0].Libelle == "Renommee"
            && sommaireNav[1].Pieces[0].Icone == RigV3Desktop.AccesGed.CodeIcone(piecesNav[2]),
         "liste de la fenetre detachee : les groupes dans l'ordre, une cle par piece, le nom que montre l'arbre");
+    // Les intercalaires (demande du 03/12/2026) : chaque rubrique arrive avec la couleur de sa
+    // carte du classeur, le hors rubrique sans couleur.
+    Exiger(sommaireNav.Select(g => g.Teinte).SequenceEqual([0, 3]),
+        $"liste de la fenetre detachee : la couleur de chaque intercalaire passe a la page (lu : {string.Join(",", sommaireNav.Select(g => g.Teinte))})");
     var changesNav = 0;
     partageDoc.Emplacement(2).Change += () => changesNav++;
     Exiger(partageDoc.Emplacement(2).Choisir(2)

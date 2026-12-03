@@ -2,8 +2,8 @@
 // rapprocher ou remplacer un acteur, changer le juge-commissaire). Trois temps, et pas un de plus : CHOISIR les objets,
 // voir les CONSEQUENCES (les regles de la fiche RIG v2 et ses champs), CONFIRMER par le bouton de la fiche. Ecran
 // reuni : on agit dans UNE procedure a la fois (cocher une ligne d'une autre procedure repart d'elle).
-// Une operation sur UN objet que la fiche RIG v2 RECOIT d'un autre ecran (descripteur.objetUnique : PROC_IA et sa liasse)
-// n'a pas de liste : voir OperationSurUnObjet.
+// Une operation sur UN objet, designe par son numero (descripteur.objetUnique : PROC_XEX et son dossier RCS) n'a pas de
+// liste : voir OperationSurUnObjet.
 // Confirmer va a l'ecrivain de la procedure (type Confirmer, les objets choisis, les champs remplis) ; fait, la liste est
 // relue (plan « RIG v3 100 % fonctionnel », lot 2). Sans ecrivain, la confirmation ne change rien et le dit.
 // PLUSIEURS GESTES (lot 11) : une fiche RIG v2 qui offre plusieurs boutons sur les memes objets (« Générer » ou « Supprimer
@@ -134,8 +134,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
 
 const TempsUnObjet = ['Lancement', 'Résultat'] as const
 
-// Une operation sur UN objet que la fiche RIG v2 RECOIT d'un autre ecran, au lieu de le choisir : PROC_IA est chargee par
-// la visionneuse des pieces d'une liasse, qui lui passe le numero de la liasse affichee (OPE_DOC_DEMAT.cs:818). Aucune
+// Une operation sur UN objet designe par son numero, au lieu d'etre choisi dans une liste (PROC_XEX ; avant elle PROC_IA,
+// retiree de la V3 le 03/12/2026, qui recevait sa liasse de la visionneuse des pieces, OPE_DOC_DEMAT.cs:818). Aucune
 // liste : l'objet se designe par son numero, dans le seul critere du descripteur. Deux temps (proc_ia.md:151-156) :
 // LANCEMENT -- l'objet, ce que le geste emporte (les sections), le bouton apres confirmation (OPE_IA.cs:66) --, puis
 // RESULTAT (descripteur.resultat), qui n'existe qu'une fois le geste fait. Un objet deja traite s'ouvre sur son resultat

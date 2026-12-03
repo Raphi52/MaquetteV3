@@ -907,7 +907,7 @@ internal static class DepotsPcV2
             return (null, FacturationV2.Erreur(FacturationV2.ChampClient, prevention
                 ? $"La prévention {pc.Numero} n'a pas de client (compte prévention) : saisir l'abrégé du client à facturer."
                 : $"La procédure {pc.Numero} n'a pas de client (compte PC) : saisir l'abrégé du client à facturer."));
-        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, codeProcessus, articles, p.DateReference, inpi: false, ct, pc.IdClient);
+        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, codeProcessus, articles, p.DateReference, inpi: false, ct, clientParDefaut: pc.IdClient);
         return preparation is null ? (null, refusFacture) : (new FacturePrevue(preparation, null), null);
     }
 

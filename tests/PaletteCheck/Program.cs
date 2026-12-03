@@ -1,5 +1,9 @@
 ﻿using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
+using RigV3.Contrats.EcransGeneres;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
 
@@ -31,7 +35,7 @@ internal static class Programme
         var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
         var etatBanc = Path.Combine(Path.GetTempPath(), "rigv3-palette-" + Guid.NewGuid().ToString("N") + ".json");
         Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
-        try { Jouer(); }
+        try { Jouer(); JouerDossiersDeLaBase(); }
         finally
         {
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
@@ -284,42 +288,41 @@ internal static class Programme
             "Entree sur un ecran du menu l'ouvre");
 
         // --- 12 bis. Ctrl K trouve TOUT le menu par son libelle, pas seulement les ecrans du
-        // plan de travail (Groupes). « Mandataires » et « Tables de reference » ne sont qu'au
-        // menu. Le filtre de profil vaut aussi pour le menu : PROC_MANDATAIRE est reserve au
+        // plan de travail (Groupes). « Nouvelle instance » et « Mentions en marge » ne sont qu'au
+        // menu. Le filtre de profil vaut aussi pour le menu : PROC_XAFF est reserve au
         // judiciaire, donc un login RCS seul ne le trouve pas. Un ecran present dans les deux
-        // sources ne sort qu'une fois (« Commandes web »).
+        // sources ne sort qu'une fois (« Commandes web »). (Mandataires et Tables de reference, les
+        // exemples d'avant, sont retires de la V3 le 03/12/2026.)
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Mandataires");
-        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_MANDATAIRE", Libelle: "Mandataires" }),
-            "Ctrl K « Mandataires » trouve l'ecran du menu par son libelle");
-        Agir("paletteTexte", "Tables de reference");
-        Exiger(P().Ecrans.Any(e => e.Code == "PROC_GTABREF"),
-            "Ctrl K « Tables de reference » trouve l'ecran du menu par son libelle");
+        Agir("paletteTexte", "Nouvelle instance");
+        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_XAFF", Libelle: "Nouvelle instance" }),
+            "Ctrl K « Nouvelle instance » trouve l'ecran du menu par son libelle");
+        Agir("paletteTexte", "Mentions en marge");
+        Exiger(P().Ecrans.Any(e => e.Code == "PROC_MMA"),
+            "Ctrl K « Mentions en marge » trouve l'ecran du menu par son libelle");
         Agir("paletteTexte", "Commandes web");
         Exiger(P().Ecrans.Count(e => e.Code == "PROC_COMMANDES_WEB") == 1,
             "Ctrl K « Commandes web » reste trouve, et une seule fois");
         Agir("paletteFermer");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("cmartin")));
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Mandataires");
-        Exiger(!P().Ecrans.Any(e => e.Code == "PROC_MANDATAIRE"),
+        Agir("paletteTexte", "Nouvelle instance");
+        Exiger(!P().Ecrans.Any(e => e.Code == "PROC_XAFF"),
             "un login RCS seul ne trouve pas un ecran reserve au judiciaire : le filtre du profil vaut pour le menu");
         Agir("paletteFermer");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("rvilain")));
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Mandataires");
-        Agir("paletteAller", new { nature = "ecran", cle = "PROC_MANDATAIRE" });
-        // Depuis le 02/12/2026, les mandataires ne sont plus au menu (aucune operation ne les range) ni reunis avec
-        // les destinataires (l'ecran « Mandataires et destinataires » est parti avec le catalogue par gestes) : la
-        // palette les trouve par leur nom et les ouvre dans leur propre ecran.
-        Exiger(plan.Vue().Proc is { Code: "PROC_MANDATAIRE", Libelle: "Mandataires" },
-            $"Entree sur « Mandataires » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
+        Agir("paletteTexte", "Nouvelle instance");
+        Agir("paletteAller", new { nature = "ecran", cle = "PROC_XAFF" });
+        // La palette ouvre un ecran du menu dans son propre ecran, comme le menu.
+        Exiger(plan.Vue().Proc is { Code: "PROC_XAFF", Libelle: "Nouvelle instance" },
+            $"Entree sur « Nouvelle instance » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
 
         // --- 12 ter. Ctrl K trouve le menu par son libelle, et Entree ouvre le premier ecran.
         // fix-ok: Pont/PlanTravail.cs TraitementsPour : les Groupes passaient avant le menu, sans
         // rang, puis Take(4). Mesure par ce banc avant correction : 5 libelles du menu n'etaient pas
-        // en tete (Requisitions, Redaction, Archivage, Clients, Fiche client) et « EDI » ne faisait
-        // pas figurer les deux ecrans du menu qui commencent par ce mot.
+        // en tete (Requisitions, Redaction, Archivage, Clients, Fiche client) et « EDI » (EDI RPVA, EDI RPJC, retires
+        // depuis) ne faisait pas figurer les deux ecrans du menu qui commencent par ce mot.
         // Mesure sur TOUTES les entrees visibles du menu, pas sur un echantillon, et sur les ecrans hors operation
         // (02/12/2026) : hors du menu, la palette est leur seul chemin.
         Agir("accueil");
@@ -343,10 +346,10 @@ internal static class Programme
             $"tape en entier, un libelle du menu sort en tete : Entree l'ouvre ({pasEnTete.Count} hors tete : {string.Join(", ", pasEnTete)})");
 
         // Un mot tape qui COMMENCE deux libelles du menu les fait figurer tous les deux (la limite
-        // de 4 ne coupe qu'au-dela) : « EDI » commence « EDI RPVA » et « EDI RPJC ».
-        Agir("paletteTexte", "EDI");
-        Exiger(P().Ecrans.Any(e => e.Code == "PROC_EDI_RPVAINS") && P().Ecrans.Any(e => e.Code == "PROC_EDI_RPJC_TRCNC"),
-            "« EDI » fait figurer les deux libelles du menu qui commencent par ce mot, pas seulement les ecrans du plan qui le contiennent");
+        // de 4 ne coupe qu'au-dela) : « Relances » commence « Relances comptes annuels » et « Relances beneficiaires ».
+        Agir("paletteTexte", "Relances");
+        Exiger(P().Ecrans.Any(e => e.Code == "PROC_DCA_RELANCE") && P().Ecrans.Any(e => e.Code == "PROC_DBE_RELANCE"),
+            "« Relances » fait figurer les deux libelles du menu qui commencent par ce mot, pas seulement les ecrans du plan qui le contiennent");
         Agir("paletteFermer");
 
         // --- 12. Ctrl K SUR L'ACCUEIL : la liste deroulante de sa barre ; sur un
@@ -483,5 +486,174 @@ internal static class Programme
             $"l'ordonnance numerisee s'ouvre a la page du passage lu ({ordo?.Libelle}, page {ordo?.Page})");
 
         plan.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    // ============================================================ UN DOSSIER RCS DE LA BASE (plan-8b84ee34, lot 4)
+    // Avec le serveur, la palette cherche un numero de gestion ou un SIREN tape en entier dans la base du greffe, par la
+    // recherche de l'ecran « Dossier RCS » (PROC_VDOSSIER : lignes par le critere « Numéro », puis la fiche), et l'ouvre dans
+    // la vue avec son numero de gestion, son SIREN et sa denomination reels. Le faux serveur ci-dessous rend ce que rend le
+    // vrai pour le dossier 2000B00131 de RIG_DEV (lu le 03/12/2026 sur le serveur de dev : « ALEX K », SIREN 429 460 983,
+    // fiche D-4645), aux memes routes et au meme format (Contrats/EcransGeneres).
+
+    private const string Greffe = "3801";
+
+    private static void JouerDossiersDeLaBase()
+    {
+        AffairesOuvertes.Relire();
+        AffairesOuvertes.Oublier();
+        var serveur = new FauxServeurDossiers();
+        var client = new ClientServeur(new Uri("http://faux-serveur/"), serveur);
+
+        // --- A. Sans serveur, rien ne change : rien n'est cherche, aucun dossier reel n'apparait.
+        var sans = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (null, Greffe) };
+        sans.Initialiser();
+        PaletteVue PSans() => sans.Vue().Palette ?? throw new InvalidOperationException("palette fermee");
+        sans.Agir("paletteOuvrir", Valeur(null));
+        sans.Agir("paletteTexte", Valeur("2000B00131"));
+        Exiger(sans.RechercheDossierRcs.IsCompleted && serveur.Requetes.Count == 0 && PSans().Travail.Length == 0,
+            "sans serveur : un numero de gestion tape ne part nulle part et ne trouve rien, comme avant");
+        sans.Agir("paletteTexte", Valeur("429 460 983"));
+        Exiger(PSans().SirenInconnu == "429 460 983" && PSans().Travail.Length == 0,
+            "sans serveur : un SIREN inconnu propose toujours d'ouvrir un dossier");
+
+        // --- B. Avec le serveur : le numero de gestion trouve le dossier RCS de la base.
+        var plan = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
+        plan.Initialiser();
+        void Agir(string geste, object? valeur = null) => plan.Agir(geste, Valeur(valeur));
+        PaletteVue P() => plan.Vue().Palette ?? throw new InvalidOperationException("palette fermee");
+        Agir("paletteOuvrir");
+        Agir("paletteTexte", "2000B");
+        Exiger(serveur.Requetes.Count == 0, "un numero tape a moitie ne part pas vers la base");
+        Agir("paletteTexte", "2000 b 00131");
+        plan.RechercheDossierRcs.GetAwaiter().GetResult();
+        var reel = P().Travail.FirstOrDefault(t => t.Numero == "2000B00131");
+        Exiger(reel is { Nature: "aff", Cle: "2000B00131", Titre: "ALEX K", Siren: "429460983" },
+            $"le numero de gestion tape (espaces, minuscule) trouve le dossier RCS de la base ({reel?.Numero} {reel?.Titre} {reel?.Siren})");
+        Exiger(serveur.Requetes.SequenceEqual([
+                   "GET /ecrans-generes/3801/PROC_VDOSSIER/lignes?critere=Numéro=2000B00131",
+                   "GET /ecrans-generes/3801/PROC_VDOSSIER/fiches/D-4645"]),
+            $"la recherche de l'ecran « Dossier RCS » puis la fiche du seul dossier RCS trouve ({string.Join(" | ", serveur.Requetes)})");
+        Agir("paletteTexte", "2000B00131");
+        Exiger(serveur.Requetes.Count == 2, "un numero deja cherche ne repart pas vers la base");
+
+        // --- C. L'ouvrir : l'affaire de la vue porte le numero de gestion, le SIREN et la denomination reels.
+        Agir("paletteAller", new { nature = "aff", cle = "2000B00131" });
+        var d = plan.Vue().Dossier;
+        Exiger(d is { Numero: "2000B00131", Siren: "429460983", Objet: "ALEX K", Type: "RCS" },
+            $"ouvert dans la vue du dossier : {d?.Numero} · {d?.Siren} · {d?.Objet}");
+        var onglet = plan.Vue().Onglets?.FirstOrDefault(o => o.Actif);
+        Exiger(onglet?.Libelle == "ALEX K", $"l'onglet de l'affaire porte sa denomination reelle ({onglet?.Libelle})");
+        Exiger(AffairesOuvertes.DeLaBase(Greffe).SingleOrDefault() is { Numero: "2000B00131", Siren: "429460983", Objet: "ALEX K" }
+               && AffairesOuvertes.Toutes.Count == 0 && AffairesOuvertes.Details.Count == 0,
+            "le dossier est retenu comme dossier de la base du greffe 3801, jamais parmi ceux de la demonstration");
+        Exiger(serveur.Requetes.All(r => r.StartsWith("GET ", StringComparison.Ordinal)), "lecture seule : aucune ecriture vers le serveur");
+
+        // --- D. Rouvert demain (onglet, affaire recente) : avec le serveur, le meme dossier ; sans, rien de reel.
+        AffairesOuvertes.Relire();
+        var demain = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
+        demain.Initialiser();
+        demain.Agir("ouvrirNumero", Valeur("2000B00131"));
+        Exiger(demain.Vue().Dossier is { Siren: "429460983", Objet: "ALEX K" },
+            $"relu d'accueil.json, le dossier se rouvre par son numero avec son SIREN et sa denomination ({demain.Vue().Dossier?.Numero} · {demain.Vue().Dossier?.Siren} · {demain.Vue().Dossier?.Objet} ; retenus : {string.Join(", ", AffairesOuvertes.DeLaBase(Greffe).Select(x => x.Numero))})");
+        demain.Agir("paletteOuvrir", Valeur(null));
+        demain.Agir("paletteTexte", Valeur("429460983"));
+        demain.RechercheDossierRcs.GetAwaiter().GetResult();
+        Exiger(demain.Vue().Palette!.Travail.Count(t => t.Numero == "2000B00131") == 1 && demain.Vue().Palette!.SirenInconnu is null,
+            "deja ouvert, il est trouve par son SIREN une seule fois (le fonds, pas en double)");
+        sans.Agir("ouvrirNumero", Valeur("2000B00131"));
+        Exiger(sans.Vue().Dossier is { Siren: "", Objet: "2000B00131" },
+            $"sans serveur, le numero ne rouvre aucun dossier reel ({sans.Vue().Dossier?.Siren} {sans.Vue().Dossier?.Objet})");
+
+        // --- E. Un SIREN : pas « inconnu » tant que la base n'a pas repondu, puis le dossier trouve.
+        Agir("paletteOuvrir");
+        Agir("paletteTexte", "347 841 520");
+        Exiger(P().SirenInconnu is null && !P().Travail.Any(t => t.Numero == "1994B00167"),
+            "la base n'a pas encore repondu : ni dossier, ni « Que faire de ce SIREN »");
+        serveur.Liberer.SetResult();
+        plan.RechercheDossierRcs.GetAwaiter().GetResult();
+        Exiger(P().Travail.FirstOrDefault(t => t.Numero == "1994B00167") is { Titre: "CRYOPLANTES", Siren: "347841520" } && P().SirenInconnu is null,
+            "par son SIREN, le dossier RCS de la base est trouve (le non-inscrit au meme SIREN n'est pas un dossier RCS)");
+
+        // --- F. Un numero de la demonstration n'est jamais rapproche d'un dossier reel.
+        Agir("paletteTexte", "2026B01067");
+        plan.RechercheDossierRcs.GetAwaiter().GetResult();
+        Exiger(P().Travail.Any(t => t.Numero == "2026B01067") && !P().Travail.Any(t => t.Titre == "HOMONYME REEL" || t.Siren == "999999999"),
+            $"le numero d'une affaire de demonstration : seule la demonstration est proposee, pas le dossier homonyme de la base ({string.Join(" | ", P().Travail.Select(t => $"{t.Nature} {t.Numero} {t.Titre}"))})");
+        Agir("paletteAller", new { nature = "aff", cle = "2026B01067" });
+        Exiger(plan.Vue().Dossier is { Siren: "109 678 235" } && !AffairesOuvertes.DeLaBase(Greffe).Any(a => a.Numero == "2026B01067"),
+            "l'ouvrir ouvre la demonstration, jamais le dossier reel de meme numero");
+        AffairesOuvertes.Ouvrir("903 118 776", "SOCIETE DE DEMONSTRATION", new DateTime(2026, 9, 9), "2026B00777");
+        Exiger(AffairesOuvertes.OuvrirDeLaBase(Greffe, "2026B00777", "123456789", "REELLE") is null
+               && AffairesOuvertes.OuvrirDeLaBase(Greffe, "1994B00167", "347841520", "CRYOPLANTES") is { Numero: "1994B00167" },
+            "le registre refuse le numero d'un dossier ne de la demonstration, et retient celui d'un autre dossier de la base");
+
+        // --- G. La base ne repond pas : rien n'est propose, et retaper le numero relance la recherche.
+        var avant = serveur.Requetes.Count;
+        Agir("paletteOuvrir");
+        Agir("paletteTexte", "2001B00251");
+        plan.RechercheDossierRcs.GetAwaiter().GetResult();
+        Exiger(!P().Travail.Any(t => t.Numero == "2001B00251"), "un serveur en panne : aucun dossier propose");
+        Agir("paletteTexte", "2001B0025");
+        Agir("paletteTexte", "2001B00251");
+        plan.RechercheDossierRcs.GetAwaiter().GetResult();
+        Exiger(serveur.Requetes.Count == avant + 2, "sans reponse, le numero n'est pas retenu : le retaper relance la recherche");
+
+        foreach (var s in new[] { sans, plan, demain }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        AffairesOuvertes.Oublier();
+    }
+
+    /// <summary>Le serveur de RIG tel que l'ecran « Dossier RCS » le lit (RoutesEcransGeneres.Lignes et .Fiche), pour deux
+    /// dossiers RCS de RIG_DEV, un non-inscrit au meme SIREN, un homonyme reel d'une affaire de demonstration et une panne.</summary>
+    private sealed class FauxServeurDossiers : HttpMessageHandler
+    {
+        public List<string> Requetes { get; } = [];
+
+        /// <summary>Retient la reponse au SIREN 347 841 520 : la palette est lue avant que la base reponde.</summary>
+        public TaskCompletionSource Liberer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+        private static readonly Dictionary<string, (string Nom, string Gestion, string Siren)> Dossiers = new()
+        {
+            ["D-4645"] = ("ALEX K", "2000 B 00131", "429 460 983"),
+            ["D-22101"] = ("CRYOPLANTES", "1994 B 00167", "347 841 520"),
+            ["D-900"] = ("HOMONYME REEL", "2026 B 01067", "999 999 999"),
+        };
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            var chemin = requete.RequestUri!.AbsolutePath;
+            var question = Uri.UnescapeDataString(requete.RequestUri.Query);
+            Requetes.Add($"{requete.Method} {chemin}{question}");
+            if (requete.Method != HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
+            const string Fiches = "/ecrans-generes/3801/PROC_VDOSSIER/fiches/";
+            if (chemin.StartsWith(Fiches, StringComparison.Ordinal) && Dossiers.TryGetValue(chemin[Fiches.Length..], out var f))
+                return Reponse(new FicheEcran("PROC_VDOSSIER", chemin[Fiches.Length..], f.Nom,
+                [
+                    new SectionFiche("Identité", [new ChampFiche("Dénomination", f.Nom), new ChampFiche("Numéro de gestion", f.Gestion),
+                                                  new ChampFiche("SIREN", f.Siren), new ChampFiche("Date d'immatriculation", "2000-02-11")]),
+                    new SectionFiche("Documents", []),
+                ]));
+            if (chemin != "/ecrans-generes/3801/PROC_VDOSSIER/lignes") return new HttpResponseMessage(HttpStatusCode.NotFound);
+            static LigneLue Ligne(string id, string groupe)
+                => new(Dossiers.TryGetValue(id, out var x) ? x.Nom : id, "", groupe, "AFaire", []) { Id = id };
+            LigneLue[] lignes;
+            switch (question)
+            {
+                case "?critere=Numéro=2000B00131" or "?critere=Numéro=429460983": lignes = [Ligne("D-4645", "Dossier RCS")]; break;
+                case "?critere=Numéro=347841520":
+                    await Liberer.Task.WaitAsync(ct);
+                    lignes = [Ligne("N-77", "Non-inscrit"), Ligne("D-22101", "Dossier RCS")];
+                    break;
+                case "?critere=Numéro=2026B01067": lignes = [Ligne("D-900", "Dossier RCS")]; break;
+                case "?critere=Numéro=2001B00251":
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"base muette\"}") };
+                default: lignes = []; break;
+            }
+            return Reponse(new LignesEcran("PROC_VDOSSIER", true, lignes, lignes.Length, 200) { Cherchee = true, Chercheur = true });
+        }
+
+        private static HttpResponseMessage Reponse<T>(T corps)
+            => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(corps, Json), Encoding.UTF8, "application/json") };
     }
 }

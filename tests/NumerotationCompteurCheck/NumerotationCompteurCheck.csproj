@@ -13,16 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <!-- L'ecran « Compteurs de numéros » et son client, joues contre le vrai serveur en memoire. -->
+    <!-- Le client de l'application, joue contre le vrai serveur en memoire (les routes de la numerotation). -->
     <Compile Include="../../Pont/ClientServeur.cs" Link="Pont/ClientServeur.cs" />
-    <Compile Include="../../Pont/JSInvokable.cs" Link="Pont/JSInvokable.cs" />
-    <Compile Include="../../Pont/EcranCompteurs.cs" Link="Pont/EcranCompteurs.cs" />
-    <Compile Include="../../Pont/EcranManquants.cs" Link="Pont/EcranManquants.cs" />
-    <!-- La phrase « Démonstration » de son geste « Éditer la liste » (lot 11 du plan « RIG v3 complet »), seule dans son
-         fichier : sans le reste du pont des ecrans generes, qui tire le menu et le WPF. -->
-    <Compile Include="../../Pont/EcranGenereDemonstration.cs" Link="Pont/EcranGenereDemonstration.cs" />
-    <!-- Le greffe de la session (lot 10), que les gestes de l'ecran passent au serveur. -->
-    <Compile Include="../../Pont/SessionAgent.cs" Link="Pont/SessionAgent.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

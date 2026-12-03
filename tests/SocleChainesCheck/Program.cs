@@ -435,29 +435,6 @@ var controle3 = await Controler();
 Exiger(controle3.Integre && controle3.EvenementsEcrits.Length == 0,
     $"SOC-018 CA07 : apres la purge, le controle ne voit ni trou ni defaut : l'exercice purge reste prouve par son archive ({Bilan(controle3)})");
 
-// --- L'ecran « Certification NF525 » (Pont/EcranChaines.cs) par le vrai ClientServeur ----------------------------------
-ClientServeur ClientEcran(string compte)
-{
-    Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
-    try { return new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
-    finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
-}
-var ecran = ClientEcran(Comptable);
-var tout = new FiltreJournal(null, null, null, null);
-var vue = await EcranChaines.OuvrirAsync(ecran, Greffe, tout);
-Exiger(vue is { Mode: "serveur", Etat.Ouverte: true } && vue.Journal.Length > 5 && vue.Totaux.Length == 8 && vue.Codes.Length == 59,
-    $"Ecran SOC-018 CA07 : l'ecran lit l'etat, le journal ({vue.Journal.Length}), les 8 grands totaux et les 59 codes du greffe {Greffe}");
-var vueCode = await EcranChaines.OuvrirAsync(ecran, Greffe, new FiltreJournal("np", 260, null, null));
-var vuePurge = await EcranChaines.PurgerAsync(ecran, Greffe, new DemandePurge(DateTime.Now.Year));
-var vueControle = await EcranChaines.ControlerAsync(ecran, Greffe, tout);
-var vueAgent = await EcranChaines.OuvrirAsync(ClientEcran(Agent), Greffe, tout);
-var vueDemo = await EcranChaines.OuvrirAsync(null, null, tout);
-Exiger(vueCode.Journal is [{ Code: 260 }] && vuePurge is { Echec: true } && vuePurge.Message!.Contains("archive fiscale")
-       && vueControle is { Echec: false } && vueControle.Message!.StartsWith("Intégrité vérifiée", StringComparison.Ordinal)
-       && vueAgent is { Mode: "refuse", Journal.Length: 0 } && vueAgent.Message!.Contains("facturation") && vueDemo.Mode == "demo",
-    $"Ecran SOC-018 CA07 : filtre par code (260 seul), purge refusee sans archive en phrase lisible, controle (« {vueControle.Message} »), " +
-    $"agent sans facturation refuse, demonstration sans serveur");
-
 // =====================================================================================================================
 // CA04 : une ligne signee modifiee directement en base est detectee (90) ; un trou dans la sequence aussi (95)
 // =====================================================================================================================

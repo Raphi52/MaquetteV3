@@ -33,7 +33,7 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
   return {
     menuReduit: false,
     menu: {
-      favorisOuverts: true,
+      favorisOuverts: false,
       favoris: [],
       moments: [
         {
@@ -42,7 +42,14 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
             { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false, favori: true },
           ],
         },
-        { titre: 'Audiences', teinte: 'jud', signe: 'R', compte: 8, ouvert: false, actif: false, ecrans: [] },
+        { titre: 'Audiences', teinte: 'jud', signe: 'R', compte: 2, ouvert: false, actif: false, ecrans: [] },
+      ],
+      // Tous les ecrans, a plat, operations repliees comprises (la recherche du menu, la lettre des favoris).
+      ecrans: [
+        { operation: 'DCA', code: 'CODE_COMPTES', libelle: 'Comptes annuels', detail: 'deposer les comptes de l\'exercice', actif: true, favori: false },
+        { operation: 'DCA', code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false, favori: true },
+        { operation: 'Audiences', code: 'CODE_ROLE', libelle: 'Rôle d\'audience', detail: 'preparer l\'audience', actif: false, favori: false },
+        { operation: 'Audiences', code: 'CODE_RENVOIS', libelle: 'Renvois', detail: 'affaires renvoyees', actif: false, favori: false },
       ],
     },
     entete: {

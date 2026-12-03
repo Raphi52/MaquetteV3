@@ -1,108 +1,65 @@
-// LA COLONNE DE SUIVI de la vue du dossier (proposition 3 « Onglets Suivi / Fil »
-// du /draft du 19/11/2026, conv-2009), toujours a droite du document. Deux
-// onglets, un seul visible a la fois : le fil ne s'affiche que si on le choisit.
-//   - Suivi : EN COURS (les demandes, commandes web, courriers et actes attendus
-//     sur l'affaire, et ses derniers gestes ; chaque ligne ouvre son ecran pour ce
-//     dossier, « M'attribuer » la prend -- plan « Vue du dossier = coeur des
-//     actions », lot 3), RESTE A FAIRE (les points a corriger du dossier, une ligne
-//     par etape ; un clic ouvre l'etape) puis l'HISTORIQUE des pieces ;
+// LA COLONNE DE DROITE de la vue du dossier : le FIL en haut, l'HISTORIQUE des
+// pieces dessous, sans onglets (proposition 3 « Colonne de numeros » du /draft du
+// 03/12/2026, conv-2344 : « dans la right bar on garde que l'historique et le Fil,
+// fil au dessus de l'historique »).
 //   - Fil : les notes ecrites sur le dossier et les valeurs changees dans le
-//     formulaire, du plus ancien au plus recent, et le champ pour ecrire.
-// L'onglet choisi est un etat de l'ecran seulement : rien ne part au C#. Le REPLI
-// a droite, lui, est tenu par le C# (SuiviReplie) : la colonne du corps change.
+//     formulaire, du plus ancien au plus recent, et le champ pour ecrire ;
+//   - Historique : les pieces datees de l'affaire, la piece ouverte marquee.
+// EN COURS et RESTE A FAIRE, autrefois dans un onglet Suivi, se deroulent sous la
+// pastille des points a corriger de l'entete (Visionneuse.tsx) : ce fichier garde
+// leurs composants. Le REPLI a droite est tenu par le C# (SuiviReplie) : la colonne
+// du corps change.
 
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { HistoriqueDossier } from './Historique'
 import type {
-  BandeauDefautsVue, EnCoursDossierVue, GestePlan, LienDefautVue, MessageFilVue, PieceHistoriqueVue, TravailDossierVue,
+  EnCoursDossierVue, GestePlan, LienDefautVue, MessageFilVue, PieceHistoriqueVue, TravailDossierVue,
 } from './types'
 
-export type OngletSuivi = 'suivi' | 'fil'
-
 export interface ProprietesSuivi {
-  bandeau: BandeauDefautsVue | null
   historique: PieceHistoriqueVue[]
   fil: MessageFilVue[]
-  /** Ce qui est en cours sur l'affaire (absent : rien). */
-  enCours?: EnCoursDossierVue
   /** Repliee a droite (geste « suiviReplier ») : il n'en reste qu'un rail pour la rouvrir. */
   replie?: boolean
   plan: GestePlan
 }
 
-const RIEN_EN_COURS: EnCoursDossierVue = { travail: [], horsDelai: 0, activite: [] }
-
 /** « 4 en cours, dont 1 hors delai » : l'infobulle du nombre d'« En cours ». */
-function titreEnCours(e: EnCoursDossierVue): string {
+export function titreEnCours(e: EnCoursDossierVue): string {
   const n = e.travail.length
   return n + ' en cours' + (e.horsDelai > 0 ? ', dont ' + e.horsDelai + ' hors delai' : '')
 }
 
-export function SuiviDossier({ bandeau, historique, fil, enCours = RIEN_EN_COURS, replie = false, plan }: ProprietesSuivi) {
-  const [onglet, setOnglet] = useState<OngletSuivi>('suivi')
-  const reste = bandeau?.liens ?? []
+const titreMessages = (n: number) => n + (n === 1 ? ' message' : ' messages')
+
+export function SuiviDossier({ historique, fil, replie = false, plan }: ProprietesSuivi) {
   // REPLIEE A DROITE (demande du 19/11/2026) : un rail, tout entier bouton pour la
-  // rouvrir, qui garde le nombre d'etapes a corriger -- replier ne cache pas l'alerte --
-  // et celui du travail en cours (une horloge le distingue), en alerte s'il y a du hors delai.
+  // rouvrir, qui garde le nombre de messages du fil. Les points a corriger ne sont
+  // plus ici : la pastille de l'entete les montre, colonne repliee ou non.
   if (replie) {
     return (
-      <aside className="rig-vged__suivi rig-vged__suivi--replie" aria-label="Suivi du dossier">
-        <button type="button" className="rig-suivi__rouvrir" title="Rouvrir le suivi" aria-label="Rouvrir le suivi"
-                onClick={() => plan('suiviDeplier')}>
+      <aside className="rig-vged__suivi rig-vged__suivi--replie" aria-label="Fil et historique du dossier">
+        <button type="button" className="rig-suivi__rouvrir" title="Rouvrir le fil et l'historique"
+                aria-label="Rouvrir le fil et l'historique" onClick={() => plan('suiviDeplier')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
-          <span className="rig-suivi__rouvrir-libelle">Suivi</span>
-          {reste.length > 0 && (
-            <b className="rig-suivi__nombre rig-suivi__nombre--alerte"
-               title={reste.length + (reste.length === 1 ? ' etape a corriger' : ' etapes a corriger')}>{reste.length}</b>
-          )}
-          {enCours.travail.length > 0 && (
-            <b className={'rig-suivi__nombre rig-suivi__nombre--encours' + (enCours.horsDelai > 0 ? ' rig-suivi__nombre--alerte' : '')}
-               title={titreEnCours(enCours)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>
-              {enCours.travail.length}
-            </b>
-          )}
+          <span className="rig-suivi__rouvrir-libelle">Fil</span>
+          {fil.length > 0 && <b className="rig-suivi__nombre" title={titreMessages(fil.length)}>{fil.length}</b>}
         </button>
       </aside>
     )
   }
-  // Le NOMBRE d'un onglet dit ce qui attend : les points a corriger sur « Suivi »
-  // (en couleur d'alerte), les messages sur « Fil ». Zero : rien d'affiche.
-  // (« Suivi 45 » additionnait les points a corriger et les pieces de
-  // l'historique : un nombre qui ne disait rien.)
-  const bouton = (code: OngletSuivi, libelle: string, nombre: number, titre: string, alerte = false) => (
-    <button type="button" role="tab" aria-selected={onglet === code}
-            className={'rig-suivi__onglet' + (onglet === code ? ' rig-suivi__onglet--actif' : '')}
-            title={nombre > 0 ? titre : undefined}
-            onClick={() => setOnglet(code)}>
-      {libelle}
-      {nombre > 0 && <>{' '}<b className={'rig-suivi__nombre' + (alerte ? ' rig-suivi__nombre--alerte' : '')}>{nombre}</b></>}
-    </button>
-  )
   return (
-    <aside className="rig-vged__suivi" aria-label="Suivi du dossier">
+    <aside className="rig-vged__suivi" aria-label="Fil et historique du dossier">
       {/* Le bouton de repli au bord INTERIEUR, comme celui de l'arbre : en miroir. */}
       <div className="rig-suivi__tete">
-        <button type="button" className="rig-suivi__replier" title="Replier le suivi a droite"
-                aria-label="Replier le suivi" onClick={() => plan('suiviReplier')}>
+        <button type="button" className="rig-suivi__replier" title="Replier le fil et l'historique a droite"
+                aria-label="Replier le fil et l'historique" onClick={() => plan('suiviReplier')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
         </button>
-        <div className="rig-suivi__onglets" role="tablist">
-          {bouton('suivi', 'Suivi', reste.length,
-                  reste.length + (reste.length === 1 ? ' etape a corriger' : ' etapes a corriger'), true)}
-          {bouton('fil', 'Fil', fil.length, fil.length + (fil.length === 1 ? ' message' : ' messages'))}
-        </div>
       </div>
-      {onglet === 'suivi'
-        ? (
-          <div className="rig-suivi__panneau" role="tabpanel" aria-label="Suivi">
-            <EnCoursDossier enCours={enCours} plan={plan} />
-            <ResteAFaire liens={reste} plan={plan} />
-            <HistoriqueDossier pieces={historique} plan={plan} />
-          </div>
-        )
-        : <FilDossier messages={fil} plan={plan} />}
+      <FilDossier messages={fil} plan={plan} />
+      <HistoriqueDossier pieces={historique} plan={plan} />
     </aside>
   )
 }
@@ -193,7 +150,7 @@ function LigneEnCours({ t, plan }: { t: TravailDossierVue, plan: GestePlan }) {
   )
 }
 
-/** Les points a corriger, une ligne par etape (les memes liens que la pastille de l'entete). */
+/** RESTE A FAIRE : les points a corriger, une ligne par etape ; un clic ouvre l'etape. Deroule sous la pastille de l'entete. */
 export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: GestePlan }) {
   return (
     <section className="rig-reste" aria-label="Reste a faire">
@@ -219,11 +176,11 @@ export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: Ges
   )
 }
 
-/** Le fil : les messages, puis le champ pour ecrire (Entree envoie, Maj+Entree passe a la ligne). */
+/** Le fil : son titre, les messages, puis le champ pour ecrire (Entree envoie, Maj+Entree passe a la ligne). */
 export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan: GestePlan }) {
   const [texte, setTexte] = useState('')
   const liste = useRef<HTMLOListElement>(null)
-  // Le dernier message en vue, a l'ouverture de l'onglet et a chaque nouveau message.
+  // Le dernier message en vue, a l'ouverture de l'affaire et a chaque nouveau message.
   useEffect(() => {
     const l = liste.current
     if (l) l.scrollTop = l.scrollHeight
@@ -237,7 +194,10 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer() }
   }
   return (
-    <div className="rig-suivi__panneau rig-fil" role="tabpanel" aria-label="Fil">
+    <section className="rig-fil" aria-label="Fil">
+      <div className="rig-suivi__titre" title={messages.length > 0 ? titreMessages(messages.length) : undefined}>
+        Fil · {messages.length}
+      </div>
       {messages.length === 0
         ? <div className="rig-suivi__vide rig-fil__vide">Aucun message sur ce dossier. Une note ecrite ici reste attachee au dossier ; les valeurs changees dans le formulaire s'y ajoutent seules.</div>
         : (
@@ -270,6 +230,6 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
         <button type="button" className="rig-bouton rig-bouton--fort rig-fil__envoyer"
                 disabled={texte.trim().length === 0} onClick={envoyer}>Envoyer</button>
       </div>
-    </div>
+    </section>
   )
 }

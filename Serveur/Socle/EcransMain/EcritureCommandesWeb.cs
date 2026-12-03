@@ -17,8 +17,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// l'écran et la table COMMANDE_WEB sont ceux de NéoRIG (D:\RIG-V3, lu sans y toucher), dont la V3 reprend les règles :
 ///   - les gestes : TraiterCommandeWebService (src\RIG.Application\Rcs\CommandesWeb\TraiterCommandeWebService.cs) MettreEnAttenteAsync
 ///     (:310-315) et ValiderAsync (:147-180), puis TraiterAsync (:345-551) : le motif normalisé avant toute écriture (:371), la cible
-///     vérifiée (:374, VerifierCible), la commande relue dans la transaction (:382-384, absente : CommandesWebErrors.Introuvable), la
-///     transition vérifiée (:387), une saisie au guichet sans client refusée (:391-392), le Kbis rejoué sur le dossier retenu, disparu :
+///     vérifiée (:374, VerifierCible), la commande relue dans la transaction (:382-384, absente : CommandesWebErrors.Introuvable), une
+///     saisie au guichet refusée -- elle se valide dans son ensemble, GuichetCommandesWeb.cs (:422-425, CommandesWebErrors.SaisieAuGuichet,
+///     mise en attente comprise) --, la transition vérifiée (:387), le Kbis rejoué sur le dossier retenu, disparu :
 ///     CommandesWebErrors.CibleDisparue (:437-445, DeciderKbisAsync :835-845) ;
 ///   - les règles (src\RIG.Domain\Rcs\CommandesWeb\TraitementCommandeWeb.cs) : une commande À TRAITER (A) se met en attente ou se valide,
 ///     une commande EN ATTENTE (T) se valide mais ne se remet pas en attente (« Cette commande est déjà en attente : validez-la ou
@@ -66,8 +67,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (EditionValidationErrors.NonEditable / EchecTechnique, IEditionValidationCommandeWeb.cs:99-116).
 /// NON REPRIS (nommés) : le certificat de faillite délivré à la place (sa maquette vient
 /// d'un paramètre du greffe, RegleSubstitutionCertificat) et celui de non-inscription au RCS d'un établissement (CETBNQ_1_IMP) :
-/// leur validation reste écrite, leur édition est dite non faite. REFUSÉS (rien d'écrit) : la saisie au guichet (le choix des clients
-/// facturé et destinataire, :391-392) et le certificat de non-opposition (le contrôle de délivrance, :416-425, que la V3 ne joue pas en
+/// leur validation reste écrite, leur édition est dite non faite. REFUSÉS (rien d'écrit) : une commande saisie au guichet seule (elle se
+/// valide avec toute sa saisie et ses clients : GuichetCommandesWeb.cs, lot 3 du plan-d8defb72) et le certificat de non-opposition (le contrôle de délivrance, :416-425, que la V3 ne joue pas en
 /// base). REJETER s'écrit à part, avec sa notification à Infogreffe : RejetCommandesWeb.cs.
 /// TRACE : famille « demande », « a modifie ».
 /// </summary>
@@ -93,10 +94,6 @@ public static class EcritureCommandesWeb
     public static readonly string MotifTropLong = $"Le motif ne peut pas dépasser {LongueurMaxMotif} caractères.";
     public const string CibleNonRetenue = "Rattachez d'abord la commande à un dossier ou à un non-inscrit : l'état est édité sur ses inscriptions.";
     public const string CibleDisparue = "Le dossier retenu n'existe plus. Relancez la recherche et retenez une autre cible.";
-
-    /// <summary>ClientsCommandeManuelleErrors.FactureManquante, et ce que la V3 ne reprend pas.</summary>
-    public const string SansClients = "Choisissez un client à facturer, ou cochez « Non facturable ». RIG v3 ne reprend pas encore le choix des "
-                                    + "clients d'une saisie au guichet : rien n'est enregistré.";
 
     /// <summary>Le certificat de non-opposition : NéoRIG rejoue le contrôle de délivrance avant d'écrire ; la V3 ne le joue pas en base.</summary>
     public const string SansControleDelivrance = "Le certificat de non-opposition se délivre après le contrôle de délivrance (date de la "
@@ -127,12 +124,14 @@ public static class EcritureCommandesWeb
 
         string etat, reference;
         await using (var r = await geste.LireAsync(
-            "SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_MOTIF FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id",
+            "SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_MOTIF, CMDWB_ORIGINE FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id",
             ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(Introuvable);
             etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
             reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
+            // Une saisie au guichet ne se traite pas commande par commande (TraiterCommandeWebService.cs:422-425) : GuichetCommandesWeb.cs.
+            if (FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim() == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
         }
         if (etat == "T") return IssueGeste.Refuser(DejaEnAttente);
         if (etat != "A") return IssueGeste.Refuser(DejaTraitee);
@@ -189,9 +188,10 @@ public static class EcritureCommandesWeb
             demandeReception = r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
             flux = r["CMDWB_FLUX"] as byte[];
         }
+        // Une saisie au guichet se valide dans son ensemble, avec ses clients (TraiterCommandeWebService.cs:422-425) : GuichetCommandesWeb.cs.
+        if (origine == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
         // EstAutorisee (:62-67) : A et T se valident ; V, R, S non.
         if (etat is not ("A" or "T")) return IssueGeste.Refuser(DejaTraitee);
-        if (origine == "MAN") return IssueGeste.Refuser(SansClients);
         if (famille == 13) return IssueGeste.Refuser(SansControleDelivrance);
         // Les documents décrits font foi : rien à délivrer, rien d'écrit (TraiterCommandeWebService.cs:433-438).
         var documents = Composer(geste.Demande.Valeurs, famille);

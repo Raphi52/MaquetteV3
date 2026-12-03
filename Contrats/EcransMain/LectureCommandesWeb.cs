@@ -4,11 +4,48 @@ namespace RigV3.Contrats.EcransMain;
 // (plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026 ; marche du lot 17). Le lecteur :
 // Serveur/Socle/EcransMain/LectureCommandesWeb.cs.
 
-/// <summary>L'adresse de la lecture : GET, les commandes web reçues (<see cref="CommandesWebLues"/>).</summary>
+/// <summary>Les adresses de la lecture : GET <see cref="Commandes"/>, les commandes web reçues, au plus le plafond, les plus anciennes
+/// d'abord (<see cref="CommandesWebLues"/>) ; POST <see cref="Tableau"/>, CE QUE L'ÉCRAN MONTRE pour une <see cref="RechercheCommandesWeb"/> :
+/// les lignes du tableau de sa tuile et les comptes de toute la base.</summary>
 public static class RoutesCommandesWeb
 {
     public const string Commandes = "/ecrans-main/{greffe}/commandes-web";
+    public const string Tableau = "/ecrans-main/{greffe}/commandes-web/tableau";
 }
+
+/// <summary>
+/// Les tableaux de l'écran, que ses tuiles choisissent (TableauCommandes de Metier/TraitementCommandes.cs, du même nom) : une saisie au
+/// guichet (origine MAN) dans <see cref="Manuelles"/> quel que soit son état ; une commande reçue en attente (T) dans <see cref="EnAttente"/>,
+/// validée (V) dans <see cref="Validee"/>, toute autre -- à traiter, rejetée -- dans <see cref="ATraiter"/>.
+/// </summary>
+public static class TableauxCommandesWeb
+{
+    public const string ATraiter = "ATraiter", EnAttente = "EnAttente", Validee = "Validee", Manuelles = "Manuelles";
+}
+
+/// <summary>Un critère de la loupe (CritereLoupe de Metier/RechercheParElements.cs) : <c>Sorte</c> « Siren » (le SIREN égal à <c>Texte</c>),
+/// « Exact » (les mots de <c>Texte</c>, sans casse ni accents, séparés par une espace : entiers, dans l'ordre, un seul caractère entre eux,
+/// dans la dénomination, le n° de commande ou le n° de suivi) ou « Contient » (<c>Texte</c> contenu dans l'un des trois, et aussi dans le
+/// SIREN quand <c>AussiSiren</c>).</summary>
+public sealed record TermeCommandesWeb(string Sorte, string Texte, bool AussiSiren = false);
+
+/// <summary>
+/// Ce que l'écran demande (POST <see cref="RoutesCommandesWeb.Tableau"/>) : le tableau de sa tuile (<see cref="TableauxCommandesWeb"/>) ;
+/// <paramref name="Famille"/>, l'étiquette posée (code CMDWB_FAMILLE) ; les critères de la recherche -- période de commande, SIREN et n° de
+/// commande contenus, validées en attente d'envoi -- et les <paramref name="Termes"/> de la loupe, tous exigés ; <paramref name="Ouverte"/> :
+/// la commande dont le détail est ouvert, rendue même hors du tableau, avec la réponse « le filtre la garde-t-il ? ».
+/// </summary>
+public sealed record RechercheCommandesWeb(string Tableau, int? Famille = null, DateTime? Du = null, DateTime? Au = null, string Siren = "",
+                                           string Reference = "", TermeCommandesWeb[]? Termes = null, bool EnAttenteEnvoi = false,
+                                           int? Ouverte = null);
+
+/// <summary>
+/// Un compte de la base, pour les tuiles, les étiquettes et les statistiques : <paramref name="Nombre"/> commandes du tableau
+/// <paramref name="Tableau"/>, de la famille <paramref name="Famille"/> (code) et de l'état <paramref name="Etat"/> (lettre), dont le dernier
+/// passage de l'automate est réussi (<paramref name="Reussi"/> vrai), raté (faux, avec sa <paramref name="Raison"/> et ses
+/// <paramref name="Candidats"/> : 0, 1, ou 2 pour « plusieurs ») ou absent (nul).
+/// </summary>
+public sealed record CompteCommandesWebLu(string Tableau, int Famille, string Etat, bool? Reussi, string Raison, int Candidats, int Nombre);
 
 /// <summary>
 /// Une commande web (table COMMANDE_WEB) : identifiant, référence et numéro de suivi, date, famille (code de
@@ -19,14 +56,18 @@ public static class RoutesCommandesWeb
 /// (<paramref name="Types"/>), l'adresse de livraison (<paramref name="Livraison"/>, ses lignes non vides puis « code postal
 /// ville »), la référence client, le numéro de gestion et d'affaire ; <paramref name="FluxIllisible"/> : un flux présent mais
 /// mal formé (ce qui en vient manque, et l'écran le dit). <paramref name="Editions"/> : les éditions posées dans la file des
-/// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon.
+/// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon. <paramref name="ValideePar"/> : l'agent que la demande
+/// de la commande nomme (DMND_NOM_UTILISATEUR ; « Automate des commandes web » pour une validation de l'automate), vide sans demande.
+/// <paramref name="NomDossier"/> : le nom du dossier que la validation a retenu (DMND_ID_DSRCS de la demande), vide sans demande -- le
+/// débiteur d'une commande validée reçue sans dénomination (un certificat de non-faillite commandé par son seul SIREN).
 /// </summary>
 public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi, DateTime? DateCommande, int Famille, string TypeProduit,
                                     string Origine, string Siren, string Denomination, string Requerant, string Etat, string Motif,
                                     DateTime? DateTraitement, string NumeroDemande = "", string DossierDemande = "",
                                     TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
-                                    EditionCommandeLue[]? Editions = null, string Email = "");
+                                    EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "",
+                                    string NomDossier = "");
 
 /// <summary>
 /// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre
@@ -43,5 +84,25 @@ public sealed record EditionCommandeLue(string Document, string Maquette, string
                                         string Imprimante = "", string ModeleMail = "", string AdresseMail = "", int Mails = 0,
                                         string AutresInscriptions = "");
 
-/// <summary>Les commandes lues (au plus le plafond), de la plus ancienne à la plus récente, et leur total.</summary>
-public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total);
+/// <summary>
+/// Les commandes lues (au plus le plafond) et leur total ; <paramref name="Passages"/> : le DERNIER passage de l'automate (soc.Journal,
+/// Serveur/Socle/EcransMain/AutomateCommandesWeb.cs) sur chacune des commandes rendues qui en a un -- la raison de ses ratées, ses réussies
+/// (plan « Commandes web : automate de traitement + écrans réussies / ratées / manuelles », lot 2).
+/// Pour l'ÉCRAN (<see cref="RoutesCommandesWeb.Tableau"/>, lot 4 du même plan) : <paramref name="Lignes"/> est le tableau demandé, dans son
+/// ordre, et <paramref name="Total"/> SON nombre de commandes aux critères ; <paramref name="Comptes"/>, les comptes de TOUTE la base aux
+/// critères sauf le tableau et la famille (tuiles, étiquettes, statistiques) ; <paramref name="Enveloppes"/>, les autres commandes de même
+/// référence que les lignes, et la commande ouverte hors des lignes ; <paramref name="OuverteRetenue"/> : le filtre garde la commande ouverte.
+/// </summary>
+public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total, PassageAutomateLu[]? Passages = null,
+                                      CompteCommandesWebLu[]? Comptes = null, CommandeWebLue[]? Enveloppes = null, bool? OuverteRetenue = null);
+
+/// <summary>Un passage de l'automate sur une commande : quand (UTC), réussi (validée par lui) ou raté, la raison mot pour mot (ce qui
+/// manque à l'escalier, ou le refus de Valider), et combien de dossiers son rapprochement direct a trouvés (0 : aucun, 1 : retenu,
+/// 2 et plus : plusieurs possibles).</summary>
+public sealed record PassageAutomateLu(int Commande, DateTime InstantUtc, bool Reussi, string Raison, int Candidats);
+
+/// <summary>L'automate des commandes web sur un greffe (RoutesTraitementCommandesWeb.Automate et LancerAutomate) : une passe EN COURS et
+/// depuis quand (UTC) ; la dernière passe FINIE depuis le démarrage du serveur, quand, son bilan, et <paramref name="Avertissement"/>
+/// quand une commande n'a pas pu être traitée ou que la passe s'est arrêtée sur une panne ; <paramref name="Lancee"/> (réponse de
+/// « Lancer l'automate ») : cet appel a lancé la passe -- faux quand elle était déjà en cours.</summary>
+public sealed record EtatAutomateLu(bool EnCours, DateTime? DebutUtc, DateTime? FinUtc, string? Bilan, bool Avertissement, bool Lancee = false);

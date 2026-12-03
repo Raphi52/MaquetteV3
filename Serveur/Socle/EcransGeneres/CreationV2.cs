@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Numerotation;
+using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -178,6 +179,59 @@ internal static class CreationV2
         else if (dem.Length > def.Length) dem = dem[..(dispo - def.Length)];
         else def = def[..(dispo - dem.Length)];
         return dem + sep + def;
+    }
+
+    /// <summary>
+    /// LE NOM D'UNE PARTIE PERSONNE MORALE, comme Outils.RecupNomAvecFormeJuridique (Source\Outils\DLL\RigMetier\JUDICIAIRE\Fonctions
+    /// diverses\Outils.cs:35-136), que Partie.GenererNomPartie (Partie.cs:1196-1222) applique a la designation d'un dossier PM : la forme
+    /// juridique lue dans FORME_JURIDIQUE_UTI (genre, R_FORMEJURID_COMPTA_C = « GIE », abrege d'edition) ; un GIE prend toujours son article
+    /// et sa forme ; sinon le reglage PRT_LA_SOCIETE du greffe (PARAMETRAGE, repris dans soc.Reglage) : « 1 » -> « la société X »
+    /// (128 caracteres) ; « 3 » -> « X forme » si la forme n'est pas deja dans X ; autre -> « la forme X » (« le » au masculin, l'article
+    /// seul si X commence deja par la forme), « la Société X » sans forme. <paramref name="majuscule"/> : l'article en majuscule
+    /// (premiereLettrePMenMajuscule). Ajoute au socle par le lot 5 du plan-0b5d53ce (03/12/2026) pour le defendeur des injonctions
+    /// (PROC_ISURV.cs:300, GenererNomPartie(dossier, greffe, false)).
+    /// </summary>
+    internal static async Task<string> NomAvecFormeJuridiqueAsync(GesteEnCours geste, string designation, string? formeJuridique, bool majuscule,
+        CancellationToken ct)
+    {
+        var genreMasculin = false;
+        var estGie = false;
+        var forme = formeJuridique ?? "";
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct);
+        if (forme.Length > 0 && colonnes.Contains("R_FORMEJURID_ABREGE_EDIT") && colonnes.Contains("R_FORMEJURID_GENRE") && colonnes.Contains("R_FORMEJURID_COMPTA_C"))
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT R_FORMEJURID_GENRE, R_FORMEJURID_COMPTA_C, R_FORMEJURID_ABREGE_EDIT FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f
+                """, ct, new SqlParameter("@f", forme));
+            if (await r.ReadAsync(ct))
+            {
+                genreMasculin = r["R_FORMEJURID_GENRE"] is true;
+                estGie = r["R_FORMEJURID_COMPTA_C"] is true;
+                forme = FormeLigne.Texte(r, "R_FORMEJURID_ABREGE_EDIT");
+            }
+        }
+        string? laSociete;
+        await using (var r = await geste.LireAsync("SELECT Valeur FROM soc.Reglage WHERE Code = 'PRT_LA_SOCIETE'", ct))
+            laSociete = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "Valeur").Trim() : null;
+
+        string Article() => majuscule ? (genreMasculin ? "Le " : "La ") : (genreMasculin ? "le " : "la ");
+        var maj = designation.ToUpper(CultureInfo.GetCultureInfo("fr-FR"));
+        var formeMaj = forme.ToUpper(CultureInfo.GetCultureInfo("fr-FR"));
+        if (estGie)
+            return designation.Length >= forme.Length && maj.Contains(formeMaj + " ", StringComparison.Ordinal)
+                ? Article() + designation : Article() + forme + " " + designation;
+        if (laSociete == "1")
+        {
+            if (maj.StartsWith("SOCIÉTÉ ", StringComparison.Ordinal)) return (majuscule ? "La " : "la ") + designation;
+            var texte = (majuscule ? "La société " : "la société ") + designation;
+            return texte.Length > 128 ? texte[..128] : texte;
+        }
+        if (laSociete == "3")
+            return forme.Length > 0 && !(" " + maj + " ").Contains(" " + formeMaj + " ", StringComparison.Ordinal) ? designation + " " + forme : designation;
+        if (forme.Length > 0)
+            return designation.Length >= forme.Length && maj.StartsWith(formeMaj + " ", StringComparison.Ordinal)
+                ? Article() + designation : Article() + forme + " " + designation;
+        return (majuscule ? "La Société " : "la Société ") + designation;
     }
 
     /// <summary>
@@ -358,5 +412,87 @@ internal static class CreationV2
         {
             ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
         }, ct);
+    }
+
+    // fix-ok: ajouts au socle, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : le controle a releve que
+    // l'arrivee, la categorie et la ligne du rapport general d'une demande etaient nommees « manque du socle » (EcrivainBilansRejetes.cs:32-34,
+    // InjonctionsIsurv.cs:75) sans etre ajoutees ici, et le nom d'une partie PM sans sa forme juridique (InjonctionsIsurv.cs:73) ; ecrits
+    // depuis Demande.cs:476-517, LigneRappGene.cs:53-92, Arrivee.cs:28-42, Metier.cs:116-140 et Outils.cs:35-136.
+    /// <summary>
+    /// CE QUE Demande.CreateDemande ECRIT AVEC LA DEMANDE (Source\Outils\DLL\RigMetier\Demande\Demande.cs:476-517, « nécessaire pour l'écran
+    /// de recherche de demande », :479 et :509), pour une demande que la V3 cree et valide (ou cloture) dans le meme geste. Ajoute au socle
+    /// par le lot 5 du plan-0b5d53ce (03/12/2026, manque commun a toutes les demandes de la V3) ; l'ecrivain l'appelle apres avoir cree sa
+    /// demande (CreerDemandeAsync, RelancesRsurv.DemandeAsync...) :
+    ///   - l'ARRIVEE (Arrivee.CreateArrivee, Demande\Arrivee.cs:28-42) : mode « AUT », date et heure du geste, numero de la serie ARRD du
+    ///     jour (Numerotation.Generer(greffe, « ARRD », annee, quantieme), la serie d'EcritureArrivee.cs), et son lien DMND_ID_ARRV ;
+    ///   - la CATEGORIE (Metier.CategorieId, Divers\Metier.cs:116-140 : la CATEGORIE dont CTGR_REFERENCE est le code du processus) -- dans la
+    ///     base V3, le type de demande rec.TypeDemande par sa Reference (REC-019, Recopie\FichesV3.cs:220) ; aucun type : rien, comme RIG v2 ;
+    ///   - la LIGNE DU RAPPORT GENERAL (LigneRappGene.CreateLigneRappGene, Demande\LigneRappGene.cs:53-74 : la demande, l'agent, la date du
+    ///     jour, ligne 1, l'heure de debut, le poste), close aussitot (LigneRappGene.Cloturer, :82-92 : heure de fin, etat de sortie
+    ///     <paramref name="etatSortie"/>) -- les colonnes d'EcritureDemandes.cs:77 ; l'agent : son identifiant RIG v2 (soc.Compte.IdV2) ; le
+    ///     poste (DMND_NOM_UTILISATEUR de RIG v2, « machine/session ») : « RIG v3/<compte Windows> », la V3 n'a pas de poste cote serveur ;
+    ///   - le VERROU DE L'AFFAIRE (VerrouillageAffaire, :499 ; Facture\Affaire.cs:235-257 : AFFRE_ID_UTLST_EN_COURS = l'agent) que Cloturer
+    ///     leve dans le meme geste (DeverrouillageAffaire) : rien ne reste.
+    /// <paramref name="etatSortie"/> null : la demande RESTE OUVERTE, comme celle d'« Envoyer vers XDCA » que RIG v2 ne cloture pas
+    /// (OPE_REJETS_BILANS.cs:252-256) -- la ligne du rapport reste ouverte (ni heure de fin ni etat de sortie) et l'affaire verrouillee.
+    /// Une table ou une colonne que la base du greffe n'a pas (base de banc partielle) n'est pas ecrite. Rend le numero d'arrivee (null sans
+    /// table ARRIVEE), ou le refus de sa numerotation.
+    /// </summary>
+    internal static async Task<(string? Arrivee, string? Refus)> EnregistrerDemandeAsync(GesteEnCours geste, int idDemande, string codeProcessus,
+        string? etatSortie, CancellationToken ct)
+    {
+        var maintenant = geste.Maintenant;
+        var colDemande = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
+        string? numeroArrivee = null;
+        var colArrivee = await RelancesRsurv.ColonnesAsync(geste, "v2.ARRIVEE", ct);
+        if (colArrivee.Count > 0)
+        {
+            var n = await geste.AttribuerNumeroAsync(new DemandeNumero("ARRD", maintenant.Year, maintenant.DayOfYear), ct);
+            if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
+                return (null, $"Numérotation ARRD : {n.Message ?? "aucun numéro donné"} (code {n.Code}). Rien n'est enregistré.");
+            numeroArrivee = n.Numero;
+            var arrivee = new Dictionary<string, object?>
+            {
+                ["ARRV_NUM_ARRIVEE"] = n.Numero, ["ARRV_MODE_ARRIVEE"] = "AUT", ["ARRV_DATEHEURE"] = maintenant, ["ARRV_PAIEMENT_JOINT"] = false,
+            };
+            var idArrivee = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV",
+                arrivee.Where(v => colArrivee.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            if (colDemande.Contains("DMND_ID_ARRV"))
+                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ARRV = @a WHERE DMND_ID_DMND = @d", ct,
+                    new SqlParameter("@a", idArrivee), new SqlParameter("@d", idDemande));
+        }
+        if (colDemande.Contains("DMND_ID_CTGR") && await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
+        {
+            int? categorie;
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct,
+                             new SqlParameter("@p", codeProcessus)))
+                categorie = await r.ReadAsync(ct) ? Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture) : null;
+            if (categorie is { } c)
+                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CTGR = @c WHERE DMND_ID_DMND = @d", ct,
+                    new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
+        }
+        int? idV2;
+        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
+                         new SqlParameter("@c", geste.Agent.CompteWindows)))
+            idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
+        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
+        if (colLigne.Count > 0)
+        {
+            var ligne = new Dictionary<string, object?>
+            {
+                ["LRPGN_ID_DMND"] = idDemande, ["LRPGN_ID_UTLST"] = idV2, ["LRPGN_DATE_EFFECTIVE"] = maintenant.Date, ["LRPGN_NUM_LIGNE"] = 1,
+                ["LRPGN_HEURE_DEBUT_SAISIE"] = maintenant, ["LRPGN_HEURE_FIN"] = etatSortie is null ? null : maintenant,
+                ["LRPGN_ETAT_DEMANDE_SORTIE"] = etatSortie ?? "", ["LRPGN_SERVEUR_APPLI"] = $"RIG v3/{geste.Agent.CompteWindows}",
+            };
+            await geste.InsererAsync("v2.LIGNE_RAPP_GENE", "LRPGN_ID_LRPGN",
+                ligne.Where(v => colLigne.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        }
+        // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
+        if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))
+            await geste.EcrireAsync("""
+                UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = @agent
+                WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+                """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
+        return (numeroArrivee, null);
     }
 }

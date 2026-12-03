@@ -3,8 +3,8 @@
        passage). Un controle par critere CAxx, qui cite son id. Il lui faut le SQL Server de developpement
        (docker compose up -d, racine du depot). Mode d'emploi : docs/reconstruction/socle-chaines.md.
 
-       net10.0-windows + WPF : l'app est referencee entiere (comme SocleAiguillageCheck) pour jouer l'ecran
-       Pont/EcranChaines.cs par le vrai ClientServeur contre le serveur en memoire. -->
+       net10.0-windows + WPF : l'app est referencee entiere (comme SocleAiguillageCheck) ; l'ecran Pont/EcranChaines.cs
+       qu'elle jouait est retire de la V3 le 03/12/2026. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

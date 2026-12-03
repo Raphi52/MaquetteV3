@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { EcranFicheClient, type VueFicheClient } from './EcranFicheClient'
-import type { VueClients } from './EcranClients'
+import { EcranFicheClient, type VueClients, type VueFicheClient } from './EcranFicheClient'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })

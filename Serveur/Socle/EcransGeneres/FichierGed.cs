@@ -1,11 +1,12 @@
 using System.IO.Compression;
-using RigV3.Contrats.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// LE FICHIER D'UN DOCUMENT DE LA GED, tel que les visionneuses de RIG v2 l'ouvrent (Voir un PDF, Voir une image : LecteurPiecesGed.cs).
-/// Plan « RIG v3 complet », lot 17, 28/11/2026 : leurs fiches lisaient le document sans en montrer les pages.
+/// LE FICHIER D'UN DOCUMENT DE LA GED, tel que les visionneuses de RIG v2 l'ouvrent. Plan « RIG v3 complet », lot 17, 28/11/2026 (Voir un
+/// PDF, Voir une image) ; ces ecrans retires de main (4beff5fb, conv-2336), il est repris de l'historique tel quel, sans leur Document,
+/// pour le document produit d'une edition (EditionsV2.DocumentAsync ; lot 5 du plan-0b5d53ce, 03/12/2026 : « Ouvrir » du tableau des
+/// editions, decision du chef).
 ///
 /// SOURCE (ancien RIG) :
 ///   - GDRG_FICHIER est l'archive du document : GedRig.GetFile (RigMetier\Divers\GedRig.cs:620-629) l'ecrit sur le disque, la
@@ -71,19 +72,6 @@ internal static class FichierGed
         : Commence(octets, "GIF87a"u8) || Commence(octets, "GIF89a"u8) ? "image/gif"
         : Commence(octets, "BM"u8) ? "image/bmp"
         : null;
-
-    /// <summary>Le document d'une visionneuse : le fichier <paramref name="octets"/> s'il est d'un des <paramref name="types"/>
-    /// qu'elle ouvre, une page ; sinon, aucune page et le motif. <paramref name="nature"/> nomme ce qu'elle attend (« un PDF »).</summary>
-    internal static DocumentFiche Document(byte[]? octets, string? motif, IReadOnlyCollection<string> types, string nature)
-    {
-        if (octets is null)
-            return new DocumentFiche("", [], motif ?? "Le fichier n'est pas dans la GED_RIG");
-        if (octets.Length == 0) return new DocumentFiche("", [], "Le fichier de la GED est vide.");
-        var type = Type(octets);
-        return type is not null && types.Contains(type)
-            ? new DocumentFiche(type, [octets])
-            : new DocumentFiche(type ?? "", [], $"Le fichier de la GED n'est pas {nature} : la visionneuse ne l'ouvre pas.");
-    }
 
     private static bool Repond(string nom, string motif) => motif switch
     {

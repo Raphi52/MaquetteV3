@@ -16,9 +16,19 @@
 #     instance) ; 1100322 (depot apres la regularisation de l'injonction de 1100304) -- jumeau retenu 1100314 (cree avant).
 # Ordre : a enjoindre (dossier croissant), depots a traiter, injonctions a suivre, depots en cours, reclamations, puis depots clos ;
 # la plus recente en tete.
+# Lot 5 du plan-0b5d53ce : RELANCE GAMMA (1100403) et SIGMA (1800404), de PROC_DCA_RELANCE.sql, ont desormais leur forme juridique
+# et leurs exercices leur dossier (EXRCC_ID_DSRCS) : relance 1 echue, ils sont dans la recherche de l'injonction, comme dans RIG v2.
+RELANCE GAMMA SARL · SIREN 511 000 403 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
+RELANCE SIGMA SARL · SIREN 518 004 404 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJ ALPHA SAS · SIREN 518 006 601 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJ BETA SAS · SIREN 518 006 602 | 2 exercices à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJ DELTA SAS · SIREN 518 006 604 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ EPSILON SAS · SIREN 518 006 605 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ ZETA SA · SIREN 518 006 606 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ IOTA SA · SIREN 518 006 609 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ KAPPA SA · SIREN 518 006 610 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ LAMBDA SAS · SIREN 518 006 611 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ MU SA · SIREN 518 006 612 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJONCTION BETA SAS · SIREN 511 000 302 | Injonction du {J-30} · reçu le {J-1} | Dépôts papier | AFaire | [0,1,2]
 INJONCTION ALPHA SARL · SIREN 511 000 301 | Injonction du {J-30} · reçu le {J-2} | Dépôts dématérialisés | AFaire | [0,1,2]
 RELANCE LAMBDA SARL · SIREN 511 000 411 | Injonction du {J-15} · non régularisée | Injonction à suivre | EnCours | [0,1,2]

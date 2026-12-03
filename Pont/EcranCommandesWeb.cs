@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using RigV3.Contrats.EcransMain;
 
 namespace RigV3Desktop.Pont;
 
@@ -9,12 +10,26 @@ namespace RigV3Desktop.Pont;
 // avec le string.IsNullOrWhiteSpace du .razor.
 
 /// <summary>
-/// Une tuile de statut (direction « Proue », /draft du 19/11/2026) : l'onglet
-/// d'etat devenu une tuile chiffree de l'accueil, qui FILTRE la liste sur son
-/// etat. <c>Part</c> (0-100) remplit l'anneau de la tuile : sa part des commandes
-/// de toutes les tuiles. <c>Actif</c> : l'etat que montre la liste.
+/// Une tuile chiffree de l'accueil (direction « Proue », /draft du 19/11/2026), qui CHOISIT le tableau montre (maquette validee le
+/// 03/12/2026, plan « Commandes web : automate de traitement + écrans réussies / ratées / manuelles », lot 2) : <c>Etat</c> est le nom
+/// du tableau (TableauCommandes : ATraiter, EnAttente, Validee, Manuelles). <c>Part</c> (0-100) remplit l'anneau de la tuile : sa part
+/// des commandes de toutes les tuiles. <c>Actif</c> : le tableau montre.
 /// </summary>
 public sealed record TuileCw(string Etat, string Libelle, int Nombre, bool Actif, int Part, string Detail);
+
+/// <summary>Une etiquette de famille sous les tuiles : elle FILTRE le tableau montre (<c>Famille</c> : le nom de FamilleCommande, vide
+/// pour « Toutes ») ; <c>Nombre</c> : ses commandes dans ce tableau.</summary>
+public sealed record EtiquetteCw(string Famille, string Libelle, int Nombre, bool Active);
+
+/// <summary>Une raison des ratees de l'automate, combien de commandes elle a laissees, et sa barre (0-100, la plus frequente a 100).</summary>
+public sealed record RaisonCw(string Texte, int Nombre, int Part);
+
+/// <summary>
+/// Les statistiques de l'automate, au-dessus du tableau « À traiter » : son dernier passage sur chaque commande des criteres (famille,
+/// recherche) -- reussies (validees par lui), ratees (laissees, avec leur raison), le taux de reussite (0-100) ; les raisons classees
+/// par nombre ; <c>NonPassees</c> : les commandes a traiter qu'il n'a pas encore examinees.
+/// </summary>
+public sealed record StatistiquesCw(int Reussies, int Ratees, int Taux, RaisonCw[] Raisons, int NonPassees);
 public sealed record OptionCw(string Valeur, string Libelle);
 public sealed record MessageCw(string Texte, string Severite);
 
@@ -23,19 +38,16 @@ public sealed record RechercheCw(string Famille, OptionCw[] Familles, string Du,
                                  string Reference, bool EnAttenteEnvoi, string DateTravail);
 
 /// <summary>
-/// Une ligne de la liste ; <c>Id</c> revient avec le clic. <c>Avancement</c> :
-/// les marches faites de son escalier (« 2/3 »), nul pour une commande traitee ou
-/// en saisie ; <c>Prete</c> quand les trois le sont.
+/// Une ligne du tableau ; <c>Id</c> revient avec le clic. <c>Rang</c> porte la couleur de sa famille (<c>Type</c>). <c>Avancement</c> :
+/// les marches faites de son escalier (« 2/3 »), nul pour une commande traitee ou en saisie ; <c>Prete</c> quand les trois le sont.
+/// Les colonnes : <c>Date</c> (reçue, saisie, ou traitee pour une validee), <c>Reference</c>, <c>Nom</c> (le debiteur, le client d'une
+/// saisie au guichet), <c>Raison</c> dans « À traiter » -- celle de l'automate, « pas encore passée », ou le motif d'un rejet
+/// (<c>SorteRaison</c> : « automate », « attente », « rejet ») -- et le motif dans « Mise en attente » (« motif »), <c>ValideePar</c>
+/// dans « Validée », <c>Etat</c> son libelle.
 /// </summary>
 public sealed record LigneCw(int Id, int Rang, bool Active, string Nom, string Precisions, string Type, bool Direct,
-                             string? Avancement, bool Prete);
-
-/// <summary>
-/// Un groupe de la liste (GroupeCommandes) : son titre et son nombre de
-/// commandes. Les lignes arrivent dans l'ordre des groupes ; l'ecran les range
-/// sous leur titre par le <c>Rang</c>, qui porte aussi la couleur.
-/// </summary>
-public sealed record GroupeCw(int Rang, string Titre, int Nombre);
+                             string? Avancement, bool Prete, string Date = "", string Reference = "", string? Raison = null,
+                             string? SorteRaison = null, string? ValideePar = null, string Etat = "");
 
 public sealed record EtatCw(string Icone, string Libelle);
 public sealed record MembreCw(int Id, string Titre, string Icone, string Libelle);
@@ -115,11 +127,15 @@ public sealed record EtapeCw(string Nom, bool Faite, string Resume, string? Manq
 /// edition), vide pour une commande traitee ou en saisie ; <c>ChoixDeplie</c> : la
 /// marche du choix, faite, a ete rouverte par « Modifier ».
 /// </summary>
+/// <c>Raison</c> : pour une commande du tableau « À traiter » encore a traiter, ce que l'automate en a dit -- la cause de son echec, ou
+/// qu'il ne l'a pas encore vue --, en tete du detail ; nul sinon. <c>Consigne</c> : apres la cause, ce qui manque mot pour mot (la marche
+/// de l'escalier qui a ferme Valider, ou le refus du serveur) quand il dit plus que la cause ; nul sinon.
 public sealed record PanneauCw(int Id, string Titre, int Rang, string Type, EtatCw? Etat, string Nom, string Reference,
                                EnveloppeCw? Enveloppe, SaisieCw? Saisie, ChampCw[] DonneesRecues, TraiteeCw? Traitee,
                                string? MotifAttente, RapprochementCw? Rapprochement, TypesCw? Types,
                                NonOppositionCw? NonOpposition, CertificatsCw? Certificats, PiedCw? Pied,
-                               EtapeCw[] Etapes, bool ChoixDeplie);
+                               EtapeCw[] Etapes, bool ChoixDeplie, GuichetCw? Guichet = null, string? Raison = null,
+                               string? Consigne = null);
 
 public sealed record ChampAdresseCw(string Cle, string Libelle, bool Large, string Valeur);
 public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, string[] Lignes, string[] Alertes,
@@ -127,12 +143,15 @@ public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, s
 
 /// <summary>
 /// Tout ce que web/src/ecrans/EcranCommandesWeb.tsx affiche. <c>Rapide</c> : le
-/// texte de la recherche en pilule, applique a chaque frappe.
+/// texte de la recherche en pilule, applique a chaque frappe. <c>Tableau</c> : celui de la tuile active (ses colonnes) ;
+/// <c>Statistiques</c> : celles de l'automate, dans « À traiter » seulement. <c>AutomateEnCours</c> : l'ecran suit la passe de
+/// l'automate qu'il a lancee (« passe en cours ») et relit son etat par le geste « SuivreAutomate » jusqu'a sa fin.
 /// </summary>
 public sealed record VueCommandesWeb(string Session, TuileCw[] Tuiles, string Rapide, bool RechercheOuverte,
                                      bool RechercheAffinee, string ResumeCriteres, RechercheCw Recherche, MessageCw? Message,
-                                     string Compteur, bool DirectsEnTete, GroupeCw[] Groupes, LigneCw[] Lignes, PanneauCw? Panneau,
-                                     CoordonneesCw? Coordonnees, string Mode = "demo", string? Provenance = null);
+                                     string Tableau, EtiquetteCw[] Etiquettes, StatistiquesCw? Statistiques, LigneCw[] Lignes,
+                                     PanneauCw? Panneau, CoordonneesCw? Coordonnees, string Mode = "demo", string? Provenance = null,
+                                     bool AutomateEnCours = false, string? Plafond = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_COMMANDES_WEB (web/src/ecrans/EcranCommandesWeb.tsx) :
@@ -203,16 +222,12 @@ public sealed partial class SessionCommandesWeb
     private CriteresCommandes Appliques = TraitementCommandes.CriteresParDefaut();
     private bool RechercheOuverte;
 
-    // ------------------------------------------------------------ tuiles et liste
-    // Un onglet d'etat = une tuile, qui filtre la liste sur son etat. Chaque tuile
-    // compte aussi ses groupes (son detail) : les groupes
-    // sont donc calcules pour chaque etat. Decider prend la suivante dans l'Ordre
-    // de la tuile ACTIVE, celui de la liste affichee.
-    private EtatCommande OngletActif = EtatCommande.ATraiter;
-    private List<(EtatCommande Etat, int Nombre)> Onglets = [];
-    private Dictionary<EtatCommande, List<GroupeCommandes>> GroupesParEtat = [];
+    // ------------------------------------------------------------ tuiles et tableau
+    // Une tuile = un tableau (TableauCommandes), qu'elle montre ; les etiquettes de famille le filtrent (Appliques.Famille).
+    // Decider prend la suivante dans l'Ordre du tableau ACTIF, celui qui est affiche.
+    private TableauCommandes OngletActif = TableauCommandes.ATraiter;
+    private List<(TableauCommandes Tableau, int Nombre)> Onglets = [];
     private List<CommandeRecue> Ordre = [];
-    private bool DirectsEnTete;
     private CommandeRecue? Selection;
     private bool RapprochementDeplie;
 
@@ -314,7 +329,7 @@ public sealed partial class SessionCommandesWeb
     private void Rechercher()
     {
         FamilleCommande? famille = Enum.TryParse<FamilleCommande>(FamilleChoisie, out var f) ? f : null;
-        Appliques = new CriteresCommandes(famille, new HashSet<EtatCommande> { OngletActif }, Du, Au,
+        Appliques = new CriteresCommandes(famille, OngletActif, Du, Au,
                                           SirenCherche, ReferenceCherchee, EnAttenteEnvoi, Appliques.Texte);
         Selection = null;
         Message = null;
@@ -324,7 +339,8 @@ public sealed partial class SessionCommandesWeb
     /// <summary>
     /// La recherche en pilule : appliquee a chaque frappe, sans bouton. Tuiles et
     /// liste se recomptent ; la commande ouverte reste ouverte (l'agent cherche
-    /// souvent la suivante en gardant celle-ci sous les yeux).
+    /// souvent la suivante en gardant celle-ci sous les yeux). En base, la relecture
+    /// ferme son detail quand le filtre l'exclut (<see cref="Recharger"/>).
     /// </summary>
     private void FiltrerRapide(string texte)
     {
@@ -332,57 +348,86 @@ public sealed partial class SessionCommandesWeb
         Rafraichir();
     }
 
-    private void ChoisirOnglet(EtatCommande etat)
+    private void ChoisirOnglet(TableauCommandes tableau)
     {
-        if (etat == OngletActif) return;
-        PoserOnglet(etat);
+        if (tableau == OngletActif) return;
+        PoserOnglet(tableau);
         Selection = null;
         Message = null;
         Rafraichir();
     }
 
-    private void PoserOnglet(EtatCommande etat)
+    private void PoserOnglet(TableauCommandes tableau)
     {
-        OngletActif = etat;
-        Appliques = TraitementCommandes.SurOnglet(Appliques, etat);
+        OngletActif = tableau;
+        Appliques = TraitementCommandes.SurOnglet(Appliques, tableau);
     }
 
     /// <summary>
-    /// Relit tuiles et liste selon les criteres appliques : les groupes de chaque
-    /// etat (SurOnglet), les autres criteres restant ceux de la recherche. Une
-    /// tuile « Saisie manuelle » vide disparait : on revient alors sur « À traiter ».
+    /// L'etiquette de famille : elle filtre le tableau sur cette famille (le critere « Type » de la recherche, qu'elle pose aussi) ;
+    /// la meme une seconde fois, ou « Toutes » (vide), retire le filtre. La commande ouverte le reste, comme avec la pilule (en base, sauf
+    /// si le filtre l'exclut : <see cref="Recharger"/>).
+    /// </summary>
+    private void ChoisirFamille(string famille)
+    {
+        FamilleCommande? choisie = Enum.TryParse<FamilleCommande>(famille, out var f) && Appliques.Famille != f ? f : null;
+        FamilleChoisie = choisie?.ToString() ?? string.Empty;
+        Appliques = Appliques with { Famille = choisie };
+        Rafraichir();
+    }
+
+    // fix-ok: pas un correctif a l'aveugle -- lot 4 du plan-e1519f1d (03/12/2026), comptes et detail ecrits en plusieurs retouches ; cause
+    // mesuree : tuiles, etiquettes et statistiques etaient comptees sur les commandes de la session, que le serveur plafonnait aux 500 plus
+    // anciennes tous etats confondus (RIG_DEV complet : 3 490 commandes, relu sur SQL-DEV le 03/12/2026). Banc tests/CommandesWebCheck/BaseVolume.cs.
+    /// <summary>
+    /// Un compte des commandes aux criteres sauf le tableau et la famille : son tableau, sa famille, son etat et le dernier passage de
+    /// l'automate (reussi, rate avec sa raison et ses candidats, ou aucun). Tuiles, etiquettes, leur petit texte et statistiques en sont
+    /// tires (<see cref="Rafraichir"/>) : en base, ceux du serveur, comptes sur TOUTE la base (LectureCommandesWeb.LireTableauAsync) ; sans
+    /// base, ceux des commandes de la session.
+    /// </summary>
+    private sealed record Compte(TableauCommandes Tableau, FamilleCommande Famille, EtatCommande Etat, bool? Reussi, string Raison,
+                                 int Candidats, int Nombre);
+
+    private List<Compte> Comptes = [];
+
+    /// <summary>Une commande de la session, comptee seule.</summary>
+    private Compte CompteDe(CommandeRecue c) => Passages.GetValueOrDefault(c.Id) is { Reussi: false } rate
+        ? new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, false, rate.Raison, rate.Candidats, 1)
+        : new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, Passages.GetValueOrDefault(c.Id)?.Reussi, "", 0, 1);
+
+    /// <summary>Les comptes de la famille posee (toutes sans etiquette).</summary>
+    private IEnumerable<Compte> DeLaFamille => Comptes.Where(g => Appliques.Famille is null || g.Famille == Appliques.Famille);
+
+    /// <summary>
+    /// Relit tuiles et tableau selon les criteres appliques : le compte de chaque tableau (les autres criteres restant ceux de la
+    /// recherche) et les lignes du tableau actif, dans son ordre -- en base, celles que le serveur a lues pour ces criteres.
     /// </summary>
     private void Rafraichir()
     {
-        Onglets = TraitementCommandes.Onglets(Toutes, Appliques);
-        if (Onglets.All(o => o.Etat != OngletActif)) PoserOnglet(EtatCommande.ATraiter);
-        GroupesParEtat = Onglets.ToDictionary(o => o.Etat, o => TraitementCommandes.Regrouper(
-            TraitementCommandes.Filtrer(Toutes, TraitementCommandes.SurOnglet(Appliques, o.Etat)), DirectsEnTete));
-        Ordre = GroupesParEtat[OngletActif].SelectMany(g => g.Commandes).ToList();
+        var enBase = ComptesEnBase();
+        Comptes = enBase ?? [.. TraitementCommandes.Filtrer(Toutes, Appliques with { Famille = null, Tableau = null })
+            .Select(CompteDe).GroupBy(g => g).Select(g => g.Key with { Nombre = g.Count() })];
+        Onglets = enBase is null ? TraitementCommandes.Onglets(Toutes, Appliques)
+            : [.. Enum.GetValues<TableauCommandes>().Select(t => (t, DeLaFamille.Where(g => g.Tableau == t).Sum(g => g.Nombre)))];
+        Ordre = OrdreEnBase() ?? TraitementCommandes.Ordonner(TraitementCommandes.Filtrer(Toutes, Appliques), OngletActif);
     }
 
     /// <summary>
-    /// Une commande d'un AUTRE etat (un membre de son enveloppe) active sa tuile :
-    /// elle se voit dans la liste, et la suivante, apres une decision, se prend
-    /// dans l'ordre de son etat.
+    /// Une commande d'un AUTRE tableau (un membre de son enveloppe) active sa tuile :
+    /// elle se voit dans le tableau, et la suivante, apres une decision, se prend
+    /// dans l'ordre de ce tableau.
     /// </summary>
     private void ChoisirSurSaTuile(CommandeRecue c)
     {
-        if (c.Etat != OngletActif && Onglets.Any(o => o.Etat == c.Etat))
+        if (TraitementCommandes.Tableau(c) is var tableau && tableau != OngletActif)
         {
-            PoserOnglet(c.Etat);
+            PoserOnglet(tableau);
             Rafraichir();
         }
         Choisir(c);
     }
 
     private static int Rang(CommandeRecue c) => TraitementCommandes.RangGroupe(TraitementCommandes.Groupe(c.Famille));
-
-    private void BasculerDirects()
-    {
-        DirectsEnTete = !DirectsEnTete;
-        Rafraichir();
-    }
 
     // ================================================================ selection
 
@@ -530,7 +575,7 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>Pourquoi Valider reste ferme ; nul quand la commande se valide.</summary>
     private string? BlocageValider(CommandeRecue c, IReadOnlyList<DocumentEdite> docs) =>
-        TraitementCommandes.Refus(c, ActionCommande.Valider, null)
+        (EnBase && c.Etat == EtatCommande.SaisieManuelle ? null : TraitementCommandes.Refus(c, ActionCommande.Valider, null))
         ?? Marches(c, ChoixEnCours, docs).Select(m => m.Manque).FirstOrDefault(m => m is not null);
 
     /// <summary>Une marche de l'escalier ; faite quand rien ne manque.</summary>
@@ -541,59 +586,40 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>
     /// Les trois marches de l'escalier, dans l'ordre ou Valider les exige : le dossier,
-    /// le choix (types, type de certificat ou certificats), l'edition. C'est la regle
-    /// qui fermait Valider, decoupee par zone : chaque controle d'avant est porte par la
-    /// marche ou l'agent le corrige, avec son motif mot pour mot. La premiere marche non
-    /// faite donne donc le motif de <see cref="BlocageValider"/> (tests/CommandesWebCheck).
+    /// le choix (types, type de certificat ou certificats), l'edition. Leur nom, ce qui
+    /// leur manque et leur ordre sont LA REGLE qui ferme Valider, commune a l'ecran et a
+    /// l'automate du serveur (Metier/EscalierCommande.cs) : l'ecran lui donne ce que
+    /// l'agent a choisi et pose le resume d'une ligne de chaque marche. La premiere marche
+    /// non faite donne le motif de <see cref="BlocageValider"/> (tests/CommandesWebCheck).
     /// </summary>
     private Marche[] Marches(CommandeRecue c, ChoixCommande choix, IReadOnlyList<DocumentEdite> docs)
     {
         var groupe = TraitementCommandes.Groupe(c.Famille);
         var retenue = Entite(c.CibleRetenue);
-        var dossier = groupe == FamilleCommande.EtatEndettement
-            ? new Marche("Débiteur", retenue is null ? "Retenez le débiteur dans le rapprochement pour rattacher la commande." : null,
-                         retenue?.Designation ?? "")
-            : new Marche("Dossier concerné", retenue is null ? "Sélectionnez le dossier concerné pour rattacher le certificat." : null,
-                         retenue?.Designation ?? "");
-
-        // Seule la lettre d'accompagnement : il ne reste rien a delivrer.
-        var produits = docs.Count(d => d.Document != "Lettre d'accompagnement" && d.Document != "Facture");
-        var rienADelivrer = produits > 0 ? null : groupe switch
+        var regle = EscalierCommande.Marches(new EntreeEscalier(
+            groupe switch
+            {
+                FamilleCommande.Faillite => GroupeEscalier.Faillite,
+                FamilleCommande.NonOpposition => GroupeEscalier.NonOpposition,
+                _ => GroupeEscalier.EtatEndettement,
+            },
+            DossierRetenu: retenue is not null,
+            // Seule la lettre d'accompagnement (et la facture d'une saisie au guichet) : il ne reste rien a delivrer.
+            Produits: docs.Count(d => d.Document != EscalierCommande.DocumentLettre && d.Document != "Facture"),
+            TypesCoches: TypesCochesCommandes(c, choix),
+            CertificatChoisi: choix.CertificatDeFaillite || choix.Certificats.Values.Any(q => q > 0),
+            choix.CertificatDOpposition, choix.SousTypes.Count, EnBase, FluxIllisibles.Contains(c.Id), c.TypesRecus.Length,
+            // Hors base seulement : le controle de delivrance lit la demonstration (TraitementCommandes.Entites).
+            () => TraitementCommandes.ControlerNonOpposition(c) is { Issue: IssueDelivrance.Rejet } controle ? controle.Motif : null));
+        var choixResume = groupe switch
         {
-            FamilleCommande.Faillite => "Aucun certificat n'est délivrable : la commande doit être rejetée.",
-            FamilleCommande.EtatEndettement => "Cochez au moins un type d'inscription, avec une quantité.",
-            _ => "Aucun certificat n'est commandé : la quantité est à zéro.",
+            FamilleCommande.NonOpposition => ResumeNonOpposition(choix),
+            FamilleCommande.Faillite => ResumeCertificats(choix),
+            _ => ResumeTypes(c, choix),
         };
-
-        // Le choix est fait quand quelque chose est demande ; s'il ne produit aucun
-        // document (quantite a zero, certificat bloque), c'est l'edition qui manque.
-        var choisi = groupe switch
-        {
-            FamilleCommande.NonOpposition => new Marche("Type de certificat de non-opposition",
-                ManqueNonOpposition(c, choix), ResumeNonOpposition(choix)),
-            FamilleCommande.Faillite => new Marche("Certificats",
-                choix.CertificatDeFaillite || choix.Certificats.Values.Any(q => q > 0) ? null : rienADelivrer,
-                ResumeCertificats(choix)),
-            // En base, une commande sans type recu (son flux XML n'en porte aucun, ou il est illisible) ne peut rien cocher :
-            // l'etape dit pourquoi.
-            _ => new Marche("Types d'inscription commandés",
-                TypesCochesCommandes(c, choix) > 0 ? null
-                : EnBase && FluxIllisibles.Contains(c.Id) ? FluxIllisible
-                : EnBase && c.TypesRecus.Length == 0 ? SansTypesRecus : rienADelivrer,
-                ResumeTypes(c, choix)),
-        };
-        return [dossier, choisi, new Marche("Édition", rienADelivrer, TraitementCommandes.BarreEdition(docs))];
-    }
-
-    private string? ManqueNonOpposition(CommandeRecue c, ChoixCommande choix)
-    {
-        if (choix.CertificatDOpposition) return null;
-        if (choix.SousTypes.Count == 0) return SansTypeCoche;
-        // En base, le controle chercherait l'entreprise dans la demonstration (TraitementCommandes.Entites, a sa date de
-        // travail) : son rejet serait faux. Meme garde que VueNonOpposition, qui n'affiche pas le controle.
-        if (EnBase) return SansControleDelivrance;
-        var controle = TraitementCommandes.ControlerNonOpposition(c);
-        return controle.Issue == IssueDelivrance.Rejet ? controle.Motif : null;
+        return [new Marche(regle[0].Nom, regle[0].Manque, retenue?.Designation ?? ""),
+                new Marche(regle[1].Nom, regle[1].Manque, choixResume),
+                new Marche(regle[2].Nom, regle[2].Manque, TraitementCommandes.BarreEdition(docs))];
     }
 
     // Les resumes d'une ligne de la marche du choix, repliee quand elle est faite.
@@ -611,8 +637,9 @@ public sealed partial class SessionCommandesWeb
             .Select(cert => $"{TraitementCommandes.Libelle(cert)} × {choix.Certificats[cert]}")
             .Concat(choix.CertificatDeFaillite ? new[] { "Délivrer le certificat de faillite" } : []));
 
-    /// <summary>Les commandes dont on traite les zones : ni traitees, ni en saisie au guichet.</summary>
-    private static bool EnCours(CommandeRecue c) => !c.EstTraitee && c.Etat != EtatCommande.SaisieManuelle;
+    /// <summary>Les commandes dont on traite les zones : ni traitees, ni en saisie au guichet -- sauf en base, ou la saisie au guichet
+    /// se fait dans l'escalier, sans « Enregistrer la saisie » (EcranCommandesWebGuichet.cs).</summary>
+    private bool EnCours(CommandeRecue c) => !c.EstTraitee && (c.Etat != EtatCommande.SaisieManuelle || EnBase);
 
     private void OuvrirBande(ActionCommande action)
     {
@@ -696,8 +723,8 @@ public sealed partial class SessionCommandesWeb
     private void NouvelleCommande()
     {
         var c = TraitementCommandes.NouvelleSaisie(Toutes);
-        // La saisie en cours a son propre onglet : on s'y place pour la voir.
-        PoserOnglet(EtatCommande.SaisieManuelle);
+        // La saisie en cours est une commande manuelle : on se place sur son tableau pour la voir.
+        PoserOnglet(TableauCommandes.Manuelles);
         Rafraichir();
         Choisir(c);
         Message = ($"Commande {c.Reference} créée : complétez les informations saisies, puis enregistrez.", "info");
@@ -717,8 +744,7 @@ public sealed partial class SessionCommandesWeb
             Message = (refus, "avertissement");
             return;
         }
-        // Enregistree, elle passe « À traiter » : on la suit dans son onglet.
-        PoserOnglet(EtatCommande.ATraiter);
+        // Enregistree, elle passe « À traiter » ; commande manuelle, elle reste dans son tableau.
         Rafraichir();
         Choisir(c);
         Message = ($"Commande {c.Reference} enregistrée.", "succes");
@@ -811,10 +837,16 @@ public sealed partial class SessionCommandesWeb
                 ? (blocage, "avertissement") : (SansEcriture, "avertissement");
             return;
         }
+        if (AgirGuichet(geste, valeur)) return;
         switch (geste)
         {
             // ---- onglets, recherche, liste
-            case "ChoisirOnglet": ChoisirOnglet(Enum.Parse<EtatCommande>(Texte(valeur))); break;
+            case "ChoisirOnglet": ChoisirOnglet(Enum.Parse<TableauCommandes>(Texte(valeur))); break;
+            case "ChoisirFamille": ChoisirFamille(Texte(valeur)); break;
+            // En base, la passe est jouee par le serveur (EcranCommandesWebBase.cs) ; ici, sans base, il n'y a rien a traiter.
+            case "LancerAutomate": Message = (SansAutomate, "info"); break;
+            // Sans base, aucune passe n'est suivie : rien a relire.
+            case "SuivreAutomate": break;
             case "Rechercher": Rechercher(); break;
             case "FiltrerRapide": FiltrerRapide(Texte(valeur)); break;
             case "Famille": FamilleChoisie = Texte(valeur); break;
@@ -823,7 +855,6 @@ public sealed partial class SessionCommandesWeb
             case "Texte": PoserTexte(Texte(valeur, "champ"), Texte(valeur, "valeur")); break;
             case "Basculer": Basculer(Texte(valeur)); break;
             case "FermerMessage": Message = null; break;
-            case "BasculerDirects": BasculerDirects(); break;
             case "NouvelleCommande": NouvelleCommande(); break;
             case "Choisir": ChoisirSurSaTuile(Commande(valeur.GetInt32())); break;
             case "FermerPanneau": FermerPanneau(); break;
@@ -953,9 +984,18 @@ public sealed partial class SessionCommandesWeb
     internal VueCommandesWeb Vue(string session)
     {
         var total = Onglets.Sum(o => o.Nombre);
-        var tuiles = Onglets.Select(o => new TuileCw(o.Etat.ToString(), TraitementCommandes.Libelle(o.Etat), o.Nombre,
-            OngletActif == o.Etat, total == 0 ? 0 : (int)Math.Round(o.Nombre * 100.0 / total),
-            $"{GroupesParEtat[o.Etat].Count} groupe(s)")).ToArray();
+        var tuiles = Onglets.Select(o => new TuileCw(o.Tableau.ToString(), TraitementCommandes.Libelle(o.Tableau), o.Nombre,
+            OngletActif == o.Tableau, total == 0 ? 0 : (int)Math.Round(o.Nombre * 100.0 / total),
+            DetailTuile(o.Tableau))).ToArray();
+        // Les etiquettes du tableau actif : chaque famille et ses commandes, les autres criteres gardes sauf la famille (une etiquette
+        // posee ne vide pas les autres).
+        var duTableau = Comptes.Where(g => g.Tableau == OngletActif).ToList();
+        EtiquetteCw[] etiquettes =
+        [
+            new("", "Toutes", duTableau.Sum(g => g.Nombre), Appliques.Famille is null),
+            .. Enum.GetValues<FamilleCommande>().Select(f => new EtiquetteCw(f.ToString(), TraitementCommandes.Libelle(f),
+                duTableau.Where(g => g.Famille == f).Sum(g => g.Nombre), Appliques.Famille == f)),
+        ];
         var recherche = new RechercheCw(FamilleChoisie, Familles(),
             Du?.ToString(FormatDate, CultureInfo.InvariantCulture) ?? string.Empty,
             Au?.ToString(FormatDate, CultureInfo.InvariantCulture) ?? string.Empty,
@@ -965,26 +1005,113 @@ public sealed partial class SessionCommandesWeb
         return new VueCommandesWeb(session, tuiles, Appliques.Texte, RechercheOuverte,
             TraitementCommandes.RechercheAffinee(Appliques), TraitementCommandes.Resumer(Appliques), recherche,
             Message is { } m ? new MessageCw(m.Texte, m.Severite) : null,
-            TraitementCommandes.Compteur(GroupesParEtat[OngletActif]), DirectsEnTete,
-            GroupesParEtat[OngletActif].Select(g => new GroupeCw(g.Rang, g.Titre, g.Commandes.Count)).ToArray(),
+            OngletActif.ToString(), etiquettes, OngletActif == TableauCommandes.ATraiter ? VueStatistiques() : null,
             Ordre.Select(VueLigne).ToArray(),
             Selection is { } c ? VuePanneau(c) : null,
             CoordonneesOuvertes && Selection is not null ? VueCoordonnees(Selection) : null,
-            Mode, Provenance);
+            Mode, Provenance, SuitAutomate, VuePlafond());
     }
+
+    /// <summary>
+    /// Le tableau coupe au plafond de la lecture (LectureCommandesWeb.Plafond), dit a l'ecran : combien sont montrees, sur combien, dans
+    /// quel ordre, et que la recherche atteint les autres ; nul quand le tableau est entier.
+    /// </summary>
+    private string? VuePlafond()
+    {
+        var montrees = Ordre.Count;
+        var total = Onglets.FirstOrDefault(o => o.Tableau == OngletActif).Nombre;
+        if (!EnBase || montrees >= total) return null;
+        var ordre = OngletActif switch
+        {
+            TableauCommandes.Validee => "les plus récemment traitées d'abord",
+            TableauCommandes.Manuelles => "les plus récemment saisies d'abord",
+            _ => "les plus anciennes d'abord",
+        };
+        return $"{Nombre(montrees)} premières sur {Nombre(total)}, {ordre} : la recherche atteint les autres.";
+    }
+
+    private static string Nombre(int n) => n.ToString("N0", CultureInfo.GetCultureInfo("fr-FR"));
 
     private LigneCw VueLigne(CommandeRecue cmd)
     {
         // La commande ouverte compte sur ce que l'agent a choisi, les autres sur ce
         // qu'elles montreront a l'ouverture.
-        var marches = EnCours(cmd) ? MarchesDe(cmd, cmd.Id == Selection?.Id ? ChoixEnCours : ChoixCommande.ParDefaut(cmd)) : [];
+        var marches = EnCours(cmd) ? MarchesDe(cmd, cmd.Id == Selection?.Id ? ChoixEnCours : ChoixAOuvrir(cmd)) : [];
         var faites = marches.Count(m => m.Faite);
-        return new LigneCw(cmd.Id, Rang(cmd), cmd.Id == Selection?.Id, Tiret(cmd.Denomination),
+        var (raison, sorte) = RaisonDe(cmd);
+        var date = TraitementCommandes.Tableau(cmd) == TableauCommandes.Validee ? cmd.DateTraitement ?? cmd.Date : cmd.Date;
+        return new LigneCw(cmd.Id, Rang(cmd), cmd.Id == Selection?.Id, Tiret(DebiteurDe(cmd)),
                            TraitementCommandes.Precisions(cmd),
                            TraitementCommandes.Libelle(cmd.Famille),
                            !EnBase && TraitementCommandes.EstRapprochementDirect(cmd),
                            marches.Length > 0 ? $"{faites}/{marches.Length}" : null,
-                           marches.Length > 0 && faites == marches.Length);
+                           marches.Length > 0 && faites == marches.Length,
+                           date == DateTime.MinValue ? "—" : date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), Tiret(cmd.Reference),
+                           raison, sorte, ValideeParDe(cmd), TraitementCommandes.Libelle(cmd.Etat));
+    }
+
+    /// <summary>Le petit texte d'une tuile, sur les commandes de son tableau (criteres appliques) : les rejetees d'« À traiter », les
+    /// validees par l'automate de « Validée ».</summary>
+    private string DetailTuile(TableauCommandes tableau)
+    {
+        var comptes = DeLaFamille.Where(g => g.Tableau == tableau).ToList();
+        return tableau switch
+        {
+            TableauCommandes.ATraiter => $"dont {comptes.Where(g => g.Etat == EtatCommande.Rejetee).Sum(g => g.Nombre)} rejetée(s)",
+            TableauCommandes.Validee => $"dont {comptes.Where(g => g.Etat == EtatCommande.Validee && g.Reussi == true).Sum(g => g.Nombre)} par l'automate",
+            TableauCommandes.Manuelles => "saisies au guichet",
+            _ => "en attente d'un complément",
+        };
+    }
+
+    /// <summary>Validee par l'automate : son dernier passage sur la commande est reussi (Serveur/Socle/EcransMain/AutomateCommandesWeb.cs).</summary>
+    private bool ParLAutomate(CommandeRecue c) => c.Etat == EtatCommande.Validee && Passages.GetValueOrDefault(c.Id) is { Reussi: true };
+
+    /// <summary>« Validée par » d'une commande validee : l'automate, ou l'agent que nomme sa demande ; nul hors du tableau « Validée ».</summary>
+    private string? ValideeParDe(CommandeRecue c) => TraitementCommandes.Tableau(c) != TableauCommandes.Validee ? null
+        : ParLAutomate(c) ? Automate
+        : Tiret(c.ValideePar);
+
+    /// <summary>Le nom de l'automate dans la colonne « Validée par ».</summary>
+    public const string Automate = "Automate";
+
+    /// <summary>
+    /// La raison d'une commande du tableau « À traiter » et sa sorte : rejetee, son motif (« rejet ») ; a traiter, ce que l'automate
+    /// en a dit a son dernier passage (« automate »), ou qu'il ne l'a pas encore examinee (« attente »). Dans « Mise en attente », le
+    /// motif de la mise en attente (« motif »). Nulle ailleurs, et pour une commande a traiter dont le dernier passage est reussi
+    /// (validee puis rouverte hors de l'ecran : rien a en dire).
+    /// </summary>
+    private (string? Texte, string? Sorte) RaisonDe(CommandeRecue c)
+    {
+        var tableau = TraitementCommandes.Tableau(c);
+        if (tableau == TableauCommandes.EnAttente) return (Tiret(c.Motif), "motif");
+        if (tableau != TableauCommandes.ATraiter) return (null, null);
+        if (c.Etat == EtatCommande.Rejetee) return (TraitementCommandes.RaisonRejet(c), "rejet");
+        return Passages.GetValueOrDefault(c.Id) switch
+        {
+            { Reussi: false } p => (TraitementCommandes.CauseAutomate(p.Raison, p.Candidats), "automate"),
+            null => (TraitementCommandes.PasEncorePassee, "attente"),
+            _ => (null, null),
+        };
+    }
+
+    /// <summary>
+    /// Les statistiques de l'automate sur les commandes recues des criteres (famille, recherche ; les saisies au guichet, qu'il ne
+    /// traite pas, a part) : son dernier passage sur chacune -- reussi ou rate --, le taux de reussite, les raisons des ratees classees
+    /// par nombre (puis par texte) ; et les commandes a traiter qu'il n'a pas encore examinees.
+    /// </summary>
+    private StatistiquesCw VueStatistiques()
+    {
+        // Les commandes recues : une saisie au guichet (« Commandes manuelles ») n'est pas confiee a l'automate.
+        var recues = DeLaFamille.Where(g => g.Tableau != TableauCommandes.Manuelles).ToList();
+        var reussies = recues.Where(g => g.Reussi == true).Sum(g => g.Nombre);
+        var ratees = recues.Where(g => g.Reussi == false).Sum(g => g.Nombre);
+        var parRaison = recues.Where(g => g.Reussi == false).GroupBy(g => TraitementCommandes.CauseAutomate(g.Raison, g.Candidats))
+            .Select(g => (Texte: g.Key, Nombre: g.Sum(x => x.Nombre))).OrderByDescending(r => r.Nombre).ThenBy(r => r.Texte, StringComparer.Ordinal).ToList();
+        var plus = parRaison.Count == 0 ? 1 : parRaison[0].Nombre;
+        var raisons = parRaison.Select(r => new RaisonCw(r.Texte, r.Nombre, (int)Math.Round(r.Nombre * 100.0 / plus))).ToArray();
+        return new StatistiquesCw(reussies, ratees, reussies + ratees == 0 ? 0 : (int)Math.Round(reussies * 100.0 / (reussies + ratees)), raisons,
+                                  recues.Where(g => g.Etat == EtatCommande.ATraiter && g.Reussi is null).Sum(g => g.Nombre));
     }
 
     private PanneauCw VuePanneau(CommandeRecue c)
@@ -999,7 +1126,7 @@ public sealed partial class SessionCommandesWeb
                 enveloppe.Any(x => x.EnvoiGroupeEnAttente))
             : null;
 
-        var saisie = c.Etat == EtatCommande.SaisieManuelle
+        var saisie = c.Etat == EtatCommande.SaisieManuelle && !EnBase
             ? new SaisieCw(c.Famille.ToString(), Familles(), c.Denomination, c.Siren, c.Requerant)
             : null;
         var donnees = c.Etat == EtatCommande.SaisieManuelle
@@ -1060,8 +1187,15 @@ public sealed partial class SessionCommandesWeb
             c.Etat != EtatCommande.ATraiter ? new EtatCw(TraitementCommandes.IconeEtat(c.Etat), TraitementCommandes.Libelle(c.Etat)) : null,
             Tiret(c.Denomination), TraitementCommandes.LigneReference(c), vueEnveloppe, saisie, donnees, traitee,
             enCours && c.Etat == EtatCommande.EnAttente && c.Motif.Length > 0 ? c.Motif : null,
-            rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie);
+            rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie, VueGuichet(c),
+            c.Etat == EtatCommande.ATraiter ? RaisonDe(c).Texte : null, c.Etat == EtatCommande.ATraiter ? ConsigneDe(c) : null);
     }
+
+    /// <summary>La consigne d'une commande a traiter que l'automate a ratee : ce qui manquait a son dernier passage, mot pour mot, quand il
+    /// dit plus que sa cause (un refus du serveur est deja sa propre cause) ; nulle sinon.</summary>
+    private string? ConsigneDe(CommandeRecue c)
+        => Passages.GetValueOrDefault(c.Id) is { Reussi: false } p && TraitementCommandes.CauseAutomate(p.Raison, p.Candidats) != p.Raison
+            ? p.Raison : null;
 
     private Marche[] MarchesDe(CommandeRecue c, ChoixCommande choix) => Marches(c, choix, DocumentsEnCours(c, choix));
 

@@ -57,13 +57,20 @@ using RigV3Desktop.Pont.EcransGeneres;
 //          geste: <TypeGeste> [<nom du geste>]      Enregistrer, Creer, Ajouter, Modifier, Supprimer, Agir Relancer...
 //          ids: <id>,<id>                           les LigneLue.Id vises (vide pour Creer / Ajouter)
 //          valeur: <cle> = <valeur>                 une par valeur saisie ; cle « Section › Libelle » ou colonne
+//                                                   (lot 3 du plan-0b5d53ce) : repetee pour une meme cle, ses lignes forment une valeur de
+//                                                   plusieurs lignes (une zone de texte), jointes par une fin de ligne
 //          resultat: fait | refuse | sans-ecrivain | verifie   (verifie : un « Vérifier » dont les controles passent, rien d'ecrit)
 //          message: <texte exact>                   ce que l'ecran affichera (le message de RIG v2 pour un refus)
+//          contient: <morceau>                      facultatif, repetable : un morceau que le message porte (un message qui cite un
+//                                                   numero de demande date du jour ne se fige pas ; lot 10 du plan-0b5d53ce)
 //          erreur: <cle> = <message>                facultatif, repetable (lot 1 du plan-0b5d53ce) : un champ que le refus met en
 //          erreur: ligne <id> = <message>             rouge (ResultatGeste.Erreurs, cle « Section › Libelle »), ou une ligne cochee ;
 //                                                   presentes, elles sont TOUTES comparees, dans l'ordre
 //          verifier: oui                            facultatif : le geste est un « Vérifier » (GesteEcran.Verifier) -- les controles
 //                                                   de l'ecrivain, rien d'ecrit (verifie comme un refus : lignes et journal inchanges)
+//          proposition: <cle> = <ligne>             facultatif, repetable (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans le
+//                                                   champ <cle> (ResultatGeste.Propositions), une ligne de sa valeur par entree ; presentes,
+//                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre)
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
 //          fiche: <id>                              facultatif : puis des « Section › Libelle = valeur » que la fiche relue porte ;
 //                                                   la ligne n d'une sous-liste (Tableau) : « Section › Libelle › n = cellule | cellule »
@@ -73,9 +80,11 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   (lot 16 du plan-f4fb097f : « exportListeExcel_<type>.sql » des Listes Excel) ;
 //                                                   un classeur .xlsx (Fichier.EnBase64, lot 21 : l'Export Excel) : ses lignes
 //                                                   relues dans le zip, format en tete de ClasseurLu.cs
+//          reglage: <CODE> = <valeur>               facultatif, repetable (lot 5 du plan-0b5d53ce) : le reglage du greffe
+//                                                   (soc.Reglage, cree par le .sql du jeu) pose avant le geste et garde ensuite
 //          agent: <compte Windows>                  facultatif : le bloc est joue au nom de ce compte (cree par le .sql du jeu,
 //                                                   admis dans le greffe) au lieu de l'agent du banc -- un geste que la V2 reserve a
-//                                                   un utilisateur Amitel (PROC_REDAA, les sections : OPE_EDT_SECTION.cs:64-72, lot 15)
+//                                                   un utilisateur Amitel
 //        Un refus est verifie SANS ECRITURE : lignes relues identiques, journal des gestes inchange. Un geste fait ajoute au
 //        moins une ligne au journal des gestes. Chaque refus a son jumeau accepte, dit en commentaire ;
 //      - <PROCEDURE>.recherches (pour un lecteur qui cherche, IRechercheEcran) : des blocs « texte: », « critere: <Libelle> =
@@ -240,7 +249,7 @@ void Comparer(IReadOnlyList<LigneLue> lues, string[] attendues, string quoi)
 
 // ============================================================ 1a. COMPTES ANNUELS (PROC_DCA)
 
-Exiger(lecteurs.ParProcedure.ContainsKey("PROC_DCA") && lecteurs.ParProcedure.ContainsKey("PROC_ROFSURVEILLANCES"),
+Exiger(lecteurs.ParProcedure.ContainsKey("PROC_DCA") && lecteurs.ParProcedure.ContainsKey("PROC_VJUD"),
     $"les lecteurs sont trouves par reflexion, sans liste : {string.Join(", ", lecteurs.ParProcedure.Keys.Order())}");
 
 await Dossier(1, "ALPHA BANC SARL", "412000001");
@@ -283,9 +292,10 @@ var dcaPlafond = await Lire("PROC_DCA", plafond: 3);
 Exiger(dcaPlafond.Lignes.Count == 3 && dcaPlafond.Total == 8 && dcaPlafond.Lignes[0].Nom.StartsWith("Demande n°"),
     $"PROC_DCA : plafond 3 -> les 3 premieres lignes, total 8 garde ({dcaPlafond.Lignes.Count} lignes, total {dcaPlafond.Total})");
 
-// ============================================================ 1b. RADIATIONS D'OFFICE (PROC_ROFSURVEILLANCES)
+// ============================================================ 1b. LES DOSSIERS DES SURVEILLANCES DU REGISTRE
+// Les dossiers que « Radiations d'office » (PROC_ROFSURVEILLANCES) surveillait. L'ecran est retire de la V3 le 03/12/2026, mais ses
+// dossiers restent dans la base du banc : d'autres ecrans les lisent (« Diligences RCS », PROC_MDIL.attendu, leurs relances).
 
-const string Terme = "Dissolution par survenance du terme", TroisAns = "Dissolution depuis plus de trois ans", Sans = "Sans activité";
 // S123-124 : terme passe de 15 mois, sans MOTER diffusable, non radie, sans procedure collective.
 await Dossier(11, "BANC ROF 11"); await Pm(11, expiration: jour.AddMonths(-16));                       // retenu
 await Dossier(12, "BANC ROF 12"); await Pm(12, expiration: jour.AddMonths(-14));                       // 14 mois : pas encore
@@ -319,46 +329,6 @@ await Dossier(43, "BANC ROF 43"); await Pm(43); await Relance(43, "SSAC2A", jour
 await Dossier(44, "BANC ROF 44", provisoirementSans: true); await Pm(44); await Relance(44, "SSAC2A", jour.AddDays(-90), jour.AddDays(-10), ordre: 2);
 await Dossier(45, "BANC ROF 45", provisoirementSans: true, cessation: jour.AddYears(-1)); await Pm(45); await Relance(45, "SSAC2A", jour.AddDays(-90), jour.AddDays(-10));
 
-string TermeLigne(int id, string etat = "AFaire", string faites = "[]", string? suite = null)
-    => $"BANC ROF {id} · 2001 B {id:00000} | Terme survenu le {D(jour.AddMonths(id is 11 ? -16 : -20))}{suite} | {Terme} | {etat} | {faites}";
-string SansRelanceLigne(int id, DateTime dissolution)
-    => $"BANC ROF {id} · 2001 B {id:00000} | Dissolution déclarée le {D(dissolution)} · sans relance en cours | {TroisAns} | AFaire | []";
-var termes = new[]
-{
-    TermeLigne(11), TermeLigne(14),
-    TermeLigne(16, "EnCours", "[0,1]", $" · radiation commencée le {D(jour.AddDays(-3))}"),
-    TermeLigne(17, "Validee", "[0,1,2,3]", $" · radiation du {D(jour.AddDays(-2))}"),
-    TermeLigne(18), TermeLigne(20),
-};
-var ssac2a = $"BANC ROF 41 · 2001 B 00041 | Relance du {D(jour.AddDays(-90))} expirée le {D(jour.AddDays(-10))} · mis à jour après la dernière relance | {Sans} | AFaire | []";
-
-var rof = await Lire("PROC_ROFSURVEILLANCES");
-Comparer(rof.Lignes,
-[
-    .. termes,
-    SansRelanceLigne(31, jour.AddYears(-4)), SansRelanceLigne(35, jour.AddYears(-4)), SansRelanceLigne(37, jour.AddYears(-1)),
-    ssac2a,
-], "PROC_ROFSURVEILLANCES (reglage ROFSURV_S123_136 absent : S123-131 sans relance en cours) : S123-124 a 15 mois du terme " +
-   "(14 mois, MOTER diffusable, radie, procedure collective ecartes ; MOTER non diffusable, cloture qui laisse surveiller retenus) ; " +
-   "S123-131 dissous ou proroge depuis 3 ans (2 ans, type A2, relance en cours ecartes) ; SSAC2A relance expiree (relance a venir, " +
-   "2e relance, activite, cessation ecartes) ; etat par la demande ROF (Q en cours, V validee, X ignoree) ; tri surveillance puis gestion");
-Exiger(rof.Total == 10, $"PROC_ROFSURVEILLANCES : total = 10 ({rof.Total})");
-
-await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ROFSURV_S123_136', 'Relance seule', '1');");
-var rofRelance = await Lire("PROC_ROFSURVEILLANCES");
-Comparer(rofRelance.Lignes,
-[
-    .. termes,
-    $"BANC ROF 35 · 2001 B 00035 | Relance du {D(jour.AddDays(-60))} expirée le {D(jour.AddDays(-5))} | {TroisAns} | AFaire | []",
-    ssac2a,
-], "PROC_ROFSURVEILLANCES (reglage ROFSURV_S123_136 = 1) : S123-131 seulement relance expiree (31 et 37 sans relance ecartes, 32 relance a venir ecarte)");
-// fix-ok: banc plante mesure (SqlException « SOC-003 CA07 : modifier un reglage pose son auteur et sa date ») : le
-// declencheur soc.TR_Reglage_Auteur exige AuteurModif et DateModif sur toute modification d'un reglage.
-await Sql("UPDATE soc.Reglage SET Valeur = 'OUI', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'ROFSURV_S123_136';");
-var rofOui = await Lire("PROC_ROFSURVEILLANCES");
-Exiger(rofOui.Total == 10, $"PROC_ROFSURVEILLANCES : le reglage se lit « == \"1\" » comme la V2 (« OUI » = case decochee : {rofOui.Total} lignes, 10 attendues)");
-await Sql("DELETE FROM soc.Reglage WHERE Code = 'ROFSURV_S123_136';");
-
 // ============================================================ 2. LA ROUTE, PAR LE VRAI SERVEUR EN MEMOIRE
 
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
@@ -376,8 +346,6 @@ var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var parRoute = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, "PROC_DCA"), json);
 Exiger(parRoute is { Branchee: true, Total: 8, Plafond: 200 } && parRoute.Lignes.Select(Texte).SequenceEqual(dca.Lignes.Select(Texte)),
     $"route {RoutesEcransGeneres.Pour(Greffe, "PROC_DCA")} : les lignes du lecteur, Branchee, total et plafond ({parRoute?.Lignes.Length} lignes)");
-var rofRoute = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, "PROC_ROFSURVEILLANCES"), json);
-Exiger(rofRoute is { Branchee: true, Total: 10 }, $"route PROC_ROFSURVEILLANCES : 10 lignes, la date du jour du serveur ({rofRoute?.Total})");
 var sansLecteur = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, "PROC_SANS_LECTEUR"), json);
 Exiger(sansLecteur is { Branchee: false, Total: 0 } && sansLecteur.Lignes.Length == 0,
     "route : une procedure sans lecteur rend 200 Branchee = faux, sans ligne (l'ecran garde ses exemples)");
@@ -421,18 +389,18 @@ Exiger(base_.Vides.Length == 0, "pont : une procedure qui a des lignes n'est jam
 // Une liste COUPEE au plafond du serveur (la base a plus de lignes) : le pont en nomme les groupes dans Plafonnees, et
 // FormeEtat refuse alors d'imprimer -- RIG v2 imprime le registre entier (OPE_RESULTATS.cs:65-73 ; lot 6 du plan-676a4b19).
 using var plafondHandler = new RepondeurPlafond();
-var coupee = await EcranGenere.LignesAsync(new ClientServeur(new Uri("http://localhost/"), plafondHandler), Greffe, "PROC_REGJUD");
-Exiger(coupee.Mode == "base" && coupee.Plafonnees.SequenceEqual(CatalogueGenere.Descripteur("PROC_REGJUD")!.Groupes)
+var coupee = await EcranGenere.LignesAsync(new ClientServeur(new Uri("http://localhost/"), plafondHandler), Greffe, "PROC_VJUD");
+Exiger(coupee.Mode == "base" && coupee.Plafonnees.SequenceEqual(CatalogueGenere.Descripteur("PROC_VJUD")!.Groupes)
        && coupee.Message == "Les 1 premières lignes sur 1194.",
     $"pont, liste coupee au plafond : tous les groupes de la procedure dans Plafonnees, le message dit combien ({string.Join(", ", coupee.Plafonnees)} ; {coupee.Message})");
 Exiger(base_.Plafonnees.Length == 0, "pont : une liste complete n'a aucun groupe coupe");
-// Un lecteur qui plafonne CHAQUE groupe (LignesEcran.TotalParGroupe : les trois registres de PROC_REGJUD) : seul le groupe dont la
-// base a plus de lignes est coupe -- un registre complet reste imprimable a cote (controle final du lot 6, 26/11/2026).
+// Un lecteur qui plafonne CHAQUE groupe (LignesEcran.TotalParGroupe : les trois groupes de PROC_VJUD) : seul le groupe dont la
+// base a plus de lignes est coupe -- un groupe complet reste imprimable a cote (controle final du lot 6, 26/11/2026).
 using var parGroupeHandler = new RepondeurPlafond(new Dictionary<string, int>
-    { ["Répertoire général"] = 1194, ["Injonctions de payer"] = 1, ["Ordonnances du président"] = 0 });
-var coupeeParGroupe = await EcranGenere.LignesAsync(new ClientServeur(new Uri("http://localhost/"), parGroupeHandler), Greffe, "PROC_REGJUD");
-Exiger(coupeeParGroupe.Mode == "base" && coupeeParGroupe.Plafonnees.SequenceEqual(["Répertoire général"])
-       && coupeeParGroupe.Message == "Répertoire général : les 1 premières lignes sur 1194.",
+    { ["Instance"] = 1194, ["Procédure collective"] = 1, ["Prévention"] = 0 });
+var coupeeParGroupe = await EcranGenere.LignesAsync(new ClientServeur(new Uri("http://localhost/"), parGroupeHandler), Greffe, "PROC_VJUD");
+Exiger(coupeeParGroupe.Mode == "base" && coupeeParGroupe.Plafonnees.SequenceEqual(["Instance"])
+       && coupeeParGroupe.Message == "Instance : les 1 premières lignes sur 1194.",
     $"pont, plafond par groupe : seul le registre coupe est dans Plafonnees, le message le nomme ({string.Join(", ", coupeeParGroupe.Plafonnees)} ; {coupeeParGroupe.Message})");
 var panne = await EcranGenere.LignesAsync(client, GreffeAbsent, "PROC_DCA");
 Exiger(panne.Mode == "erreur" && panne.Lignes.SequenceEqual(descripteurDca.Lignes) && panne.Message?.Contains(GreffeAbsent) == true,
@@ -440,7 +408,7 @@ Exiger(panne.Mode == "erreur" && panne.Lignes.SequenceEqual(descripteurDca.Ligne
 
 // ============================================================ 3b. LES JEUX DES LOTS SUIVANTS
 // Un fichier par procedure (voir l'en-tete), joues APRES les sections 2 et 3 : leurs lignes ne doivent pas changer
-// ce que la route et le pont lisent des lignes de PROC_DCA et PROC_ROFSURVEILLANCES posees plus haut.
+// ce que la route et le pont lisent des lignes de PROC_DCA posees plus haut.
 // D'abord les tables des BASES COMMUNES de la V2 (schema commun, Base/migrations/REC-001_base-commune.sql ; lot 3 du plan
 // « Copie de dev de RIG v3 enrichie ») : Jeux/Communs/<PROCEDURE>.sql, que plusieurs ecrans lisent par
 // Serveur/Recopie/LectureCommune.cs. Ni .attendu ni lecteur exiges ici : ces lectures sont prouvees par tests/RepriseCommuneCheck
@@ -453,7 +421,13 @@ foreach (var jeu in Directory.GetFiles(Path.Combine(racine, "tests", "EcransGene
 var jeux = Directory.Exists(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux"))
     ? Directory.GetFiles(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux"), "*.sql").Order(StringComparer.Ordinal).ToArray()
     : [];
-foreach (var jeu in jeux)
+// Jeux/Retires : les jeux des ecrans RETIRES de la V3 le 03/12/2026 (Pont/MenuAccueil.cs, Retires). Leur ecran n'est plus, mais
+// leurs tables et leurs lignes restent celles de la base du banc : les jeux des ecrans gardes les lisent ou les modifient (tables
+// creees par l'un, completees par l'autre). Ils sont joues A LEUR PLACE dans l'ordre des noms, comme avant, sans .attendu.
+var retires = Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux", "Retires");
+var aJouer = jeux.Concat(Directory.Exists(retires) ? Directory.GetFiles(retires, "*.sql") : [])
+    .OrderBy(Path.GetFileName, StringComparer.Ordinal).ToArray();
+foreach (var jeu in aJouer)
 {
     try { await Sql(File.ReadAllText(jeu), ("@aujourdhui", jour)); Exiger(true, $"jeu {Path.GetFileName(jeu)} joue"); }
     catch (SqlException e) { Exiger(false, $"jeu {Path.GetFileName(jeu)} : {e.Message}"); }
@@ -474,48 +448,25 @@ foreach (var jeu in jeux)
     Comparer(lues.Lignes, attendues, $"{code} : les lignes de {Path.GetFileName(fichier)}, dans l'ordre");
     Exiger(lues.Total == attendues.Length, $"{code} : total = {attendues.Length} lignes attendues ({lues.Total})");
 }
-// « Registres judiciaires » : UN PLAFOND PAR REGISTRE (LecteurRegistresJudiciaires.cs, en tete). fix-ok: mesure au controle final
-// du lot 6 (26/11/2026) -- un plafond commun, trie registre par registre, ne rendait que le repertoire general des qu'il atteignait le
-// plafond (capture 14 : « Injonctions de payer 0 », « Ordonnances du président 0 »). Plafond 1 : la premiere ligne de CHAQUE
-// registre, et le total de chacun ; par la route et le pont, une liste complete n'a aucun registre coupe.
-var groupesRegjud = CatalogueGenere.Descripteur("PROC_REGJUD")!.Groupes;
-var registresComplets = await Lire("PROC_REGJUD");
-var registresPlafond1 = await Lire("PROC_REGJUD", plafond: 1);
-var lignesParRegistre = registresComplets.Lignes.GroupBy(l => l.Groupe).ToDictionary(g => g.Key, g => g.Count());
-Exiger(groupesRegjud.All(lignesParRegistre.ContainsKey) && lignesParRegistre.Values.Any(n => n > 1)
-       && registresPlafond1.Lignes.Select(Texte).SequenceEqual(registresComplets.Lignes.GroupBy(l => l.Groupe).Select(g => Texte(g.First())))
-       && registresPlafond1.Total == registresComplets.Total && registresPlafond1.TotalParGroupe is { } totauxRegjud
-       && groupesRegjud.All(g => totauxRegjud.GetValueOrDefault(g) == lignesParRegistre[g]),
-    $"PROC_REGJUD, plafond 1 : la premiere ligne de chaque registre et le total de chacun ({string.Join(", ", registresPlafond1.Lignes.Select(l => l.Groupe))} ; " +
-    $"totaux {string.Join(", ", registresPlafond1.TotalParGroupe?.Select(t => $"{t.Key} {t.Value}") ?? [])})");
-var vueRegistres = await EcranGenere.LignesAsync(client, Greffe, "PROC_REGJUD");
-Exiger(vueRegistres.Mode == "base" && vueRegistres.Plafonnees.Length == 0 && vueRegistres.Message is null
-       && vueRegistres.Lignes.Length == registresComplets.Lignes.Count,
-    $"pont, PROC_REGJUD par la route : registres complets, aucun registre coupe ({string.Join(", ", vueRegistres.Plafonnees)} ; {vueRegistres.Message})");
+// UN PLAFOND PAR GROUPE (LignesEcran.TotalParGroupe) : les lecteurs qui plafonnent chaque groupe a part (« Editions differees »,
+// « Suivi dematerialisation ») rendent, au plafond 1, la premiere ligne de chaque groupe et le total de chacun. (Les exemples
+// d'avant, « Registres judiciaires » et « Tables de reference », sont retires de la V3 le 03/12/2026.)
+foreach (var code in new[] { "PROC_EDT_DIFF", "PROC_SDEMATJUD" })
+{
+    var complets = await Lire(code);
+    var plafond1 = await Lire(code, plafond: 1);
+    var parGroupe = complets.Lignes.GroupBy(l => l.Groupe).ToDictionary(g => g.Key, g => g.Count());
+    Exiger(parGroupe.Count > 1
+           && plafond1.Lignes.Select(Texte).SequenceEqual(complets.Lignes.GroupBy(l => l.Groupe).Select(g => Texte(g.First())))
+           && plafond1.TotalParGroupe is { } totaux && parGroupe.All(p => totaux.GetValueOrDefault(p.Key) == p.Value),
+        $"{code}, plafond 1 : la premiere ligne de chaque groupe et le total de chacun ({string.Join(", ", plafond1.Lignes.Select(l => l.Groupe))} ; " +
+        $"totaux {string.Join(", ", plafond1.TotalParGroupe?.Select(x => $"{x.Key} {x.Value}") ?? [])})");
+}
 
-// « Tables de référence » : UN PLAFOND PAR TABLE (LecteurTablesReference.Requete). fix-ok: controle final du lot 14 (3e reprise,
-// 27/11/2026) -- un plafond commun aux trois tables (TOP sur leur union) cachait 21 des 128 types de depot AJMJ de la copie de dev
-// sans le dire (89 + 4 + 107 = 200 « sur 221 », capture 05) ; RIG v2 ouvre chaque table a part, en entier (OPE_SELECTION_TABLE,
-// FactoryHelper.TEXTE_REQUETE_VALEUR sans TOP). Plafond 1 : le premier code de chaque table et le total de chacune.
-var groupesTabref = CatalogueGenere.Descripteur("PROC_GTABREF")!.Groupes;
-var tablesCompletes = await Lire("PROC_GTABREF");
-var tablesPlafond1 = await Lire("PROC_GTABREF", plafond: 1);
-var codesParTable = tablesCompletes.Lignes.GroupBy(l => l.Groupe).ToDictionary(g => g.Key, g => g.Count());
-Exiger(groupesTabref.All(codesParTable.ContainsKey) && codesParTable.Values.All(n => n > 1)
-       && tablesPlafond1.Lignes.Select(Texte).SequenceEqual(tablesCompletes.Lignes.GroupBy(l => l.Groupe).Select(g => Texte(g.First())))
-       && tablesPlafond1.Total == tablesCompletes.Total && tablesPlafond1.TotalParGroupe is { } totauxTabref
-       && groupesTabref.All(g => totauxTabref.GetValueOrDefault(g) == codesParTable[g]),
-    $"PROC_GTABREF, plafond 1 : le premier code de chaque table et le total de chacune ({string.Join(", ", tablesPlafond1.Lignes.Select(l => l.Groupe))} ; " +
-    $"totaux {string.Join(", ", tablesPlafond1.TotalParGroupe?.Select(t => $"{t.Key} {t.Value}") ?? [])})");
-
-// Les radiations d'office et les depots au registre (DCA, DAS, DASBEN), lus APRES les jeux : leurs lecteurs lisent des
+// Les depots au registre (DCA, DAS, DASBEN), lus APRES les jeux : leurs lecteurs lisent des
 // colonnes que seuls leurs jeux ajoutent aux tables du banc.
 // fix-ok: mesure le 25/11/2026 (lot 1, plan-f7ba4de2) et le 26/11/2026 (lot 5, plan-676a4b19) -- avant les jeux, ces lecteurs
 // echouaient (SQL 207, colonne inconnue). Ils etaient lus par leurs ecrans reunis, retires le 02/12/2026.
-var baseRof = await EcranGenere.LignesAsync(client, Greffe, "PROC_ROFSURVEILLANCES");
-Exiger(baseRof.Mode == "base" && baseRof.Exemples.Length == 0 && baseRof.Lignes.Length == 10,
-    $"pont, radiations d'office : mode base, aucun exemple, les 10 radiations d'office de la base (mode {baseRof.Mode}, " +
-    $"{baseRof.Lignes.Length} lignes, exemples : {string.Join(", ", baseRof.Exemples)})");
 var depots = new Dictionary<string, string>(StringComparer.Ordinal);
 foreach (var code in new[] { "PROC_DCA", "PROC_DAS", "PROC_DASBEN" })
 {
@@ -594,6 +545,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
                .Select(a => Dates(a.Contains(ChampValeurs) ? a[..a.IndexOf(ChampValeurs, StringComparison.Ordinal)] : a)))
            && parRouteSans is { Cherchee: false, Chercheur: true },
         $"{code} : la recherche passe par la route (texte et criteres en parametres d'adresse), Cherchee ; sans recherche, la liste de travail");
+    // Les criteres que la base applique, rendus par la route : une file (FormeFile.tsx) ne montre que ceux-la (lot 10 du plan-0b5d53ce).
+    Exiger(parRouteSans!.CriteresCherches.SequenceEqual(chercheur.Criteres) && parRouteCherchee!.CriteresCherches.SequenceEqual(chercheur.Criteres),
+        $"{code} : la route rend les criteres cherches du lecteur ({string.Join(", ", chercheur.Criteres)}), pas « {string.Join(", ", parRouteSans!.CriteresCherches)} »");
 }
 
 // PREUVE A L'ECRAN SUR LES JEUX (plan-676a4b19, lot 11, accord du chef du 27/11/2026 : « une copie jetable, servie par ton propre
@@ -609,29 +563,10 @@ if (Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } g
     return 3;
 }
 
-// « Releve de compte » (PROC_RELCLI) SANS le droit comptable : le premier controle de RIG v2 (PROC_RELCLI.cs:72-73, la fonction
-// EXPCOMPTA par les roles de l'agent ; EcrivainRelevesClients.cs). Le droit que PROC_RELCLI.sql donne au role de l'agent du banc est
-// retire, le geste du bloc 3 de PROC_RELCLI.gestes est joue tel quel : refus au message de RIG v2, aucun solde ecrit, journal inchange.
-// Le droit est remis AVANT la boucle des gestes : le bloc 3 lui-meme, joue ensuite dans le meme etat de base, est le jumeau accepte.
-await Sql("DELETE FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = 'EXPCOMPTA'");
-var soldesAvantDroit = await Valeur("SELECT COUNT(*) FROM v2.CLIENT_SOLDE");
-var journalAvantDroit = await Valeur("SELECT COUNT(*) FROM soc.Journal");
-var reponseSansDroit = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_RELCLI"),
-    new GesteEcran(TypeGeste.Agir, ["2207212"], new Dictionary<string, string> { ["Date de début"] = "01/01/2000", ["Date de fin"] = "31/12/2099" })
-    { Nom = "Valider les soldes" }, json);
-var sansDroit = await reponseSansDroit.Content.ReadFromJsonAsync<ResultatGeste>(json);
-Exiger(reponseSansDroit.StatusCode == HttpStatusCode.UnprocessableEntity && sansDroit is { Fait: false }
-       && sansDroit.Message == "Droits insuffisants : seul un utilisateur ayant les droits comptables peut effectuer cette opération. " +
-                               "Si la validation de cette période est nécessaire, demandez à votre comptable d'effectuer l'opération."
-       && await Valeur("SELECT COUNT(*) FROM v2.CLIENT_SOLDE") == soldesAvantDroit
-       && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantDroit,
-    $"PROC_RELCLI, Valider les soldes SANS le droit EXPCOMPTA : refus de RIG v2, aucun solde ni trace ({(int)reponseSansDroit.StatusCode} « {sansDroit?.Message} »)");
-await Sql("INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'EXPCOMPTA')");
-
 // Les GESTES (<PROCEDURE>.gestes), joues par la route POST, dans l'ordre, au nom de l'agent du banc : admis, ni Amitel ni administrateur
 // (section 0). Lot 14 (27/11/2026, refus du chef) : un geste n'exige que l'agent admis (EcrivainEcran.cs, « Le droit »), meme celui
 // qui ecrit un reglage. Un bloc « agent: » (en-tete, 6) est joue au nom d'un autre compte : rendre Amitel l'agent du banc changerait
-// tous les autres jeux, or la V2 reserve certains gestes a l'equipe Amitel -- leur jumeau accepte (PROC_REDAA, sections, lot 15).
+// tous les autres jeux, or la V2 reserve certains gestes a l'equipe Amitel -- leur jumeau accepte.
 // Le code est celui que le lot 14 avait pose puis retire faute d'usage (git show ae2c532^:tests/EcransGeneresBaseCheck/Program.cs).
 var clientsParAgent = new Dictionary<string, HttpClient>(StringComparer.OrdinalIgnoreCase);
 HttpClient ClientDe(string? agent)
@@ -655,14 +590,18 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         rang++;
         var quoi = $"{code}.gestes bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
         if (bloc.Geste is null || bloc.Resultat is null) { Exiger(false, $"{quoi} : « geste: » et « resultat: » sont obligatoires"); continue; }
+        // « reglage: » (lot 5 du plan-0b5d53ce) : le reglage du greffe pose avant le geste, garde ensuite (en-tete, 6).
+        foreach (var (reglage, valeurReglage) in bloc.Reglages)
+            await Sql("UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = @c", ("@v", valeurReglage), ("@c", reglage));
         var avant = (await Lire(code)).Lignes.Select(Texte).ToArray();
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), bloc.Geste, json);
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
-        Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == bloc.Message),
-            $"{quoi} : {bloc.Resultat} « {bloc.Message} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
+        Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == bloc.Message)
+               && bloc.Contient.All(m => r?.Message?.Contains(m, StringComparison.Ordinal) == true),
+            $"{quoi} : {bloc.Resultat} « {bloc.Message ?? string.Join(" … ", bloc.Contient)} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
         if (bloc.Erreurs.Count > 0)
         {
             // Les champs et lignes en rouge (lot 1 du plan-0b5d53ce) : tous, dans l'ordre de l'ecrivain.
@@ -670,6 +609,14 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             var attendues = bloc.Erreurs.Select(e => e.Id is null ? $"{e.Champ} = {e.Message}" : $"ligne {e.Id} = {e.Message}").ToArray();
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les erreurs en rouge « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
+        }
+        if (bloc.Propositions.Count > 0)
+        {
+            // Ce que « Vérifier » pose dans les champs (lot 3 du plan-0b5d53ce) : chaque cle, chacune de ses lignes, dans l'ordre.
+            var rendues = (r?.Propositions ?? new Dictionary<string, string>()).SelectMany(p => p.Value.Split('\n').Select(l => $"{p.Key} = {l}")).ToArray();
+            var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {p.Ligne}").ToArray();
+            Exiger(rendues.SequenceEqual(attendues),
+                $"{quoi} : les propositions « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }
         if (bloc.Fichier is { } nomFichier)
         {
@@ -713,71 +660,6 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     }
 }
 
-// « Registres judiciaires » SANS le reglage d'edition REP_GENERAL (EcrivainRegistresJudiciaires.cs, en tete) : la V2 ne cree alors
-// AUCUNE demande pour le repertoire general (DemandeEdition.cs:2582-2584, OPE_REGISTRE_ABSTRACT.cs:120). Le reglage du jeu
-// (PROC_REGJUD.sql, joue avec lui dans PROC_REGJUD.gestes bloc 3) est efface. Refus : le repertoire general seul, rien d'ecrit ;
-// jumeau accepte : envoye avec une decision des IP, les IP partent seuls et le message dit pourquoi le repertoire n'est pas imprime.
-await Sql("DELETE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'REP_GENERAL'");
-const string SansReglageRepGeneral = "Le répertoire général n'est pas imprimé : le réglage d'édition REP_GENERAL n'existe pas dans ce greffe, et RIG v2 ne crée alors aucune demande.";
-var demandesAvantRegjud = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION");
-var journalAvantRegjud = await Valeur("SELECT COUNT(*) FROM soc.Journal");
-var reponseSansReglage = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_REGJUD"),
-    new GesteEcran(TypeGeste.Agir, ["G-1601201"], new Dictionary<string, string>()) { Nom = "Impression" }, json);
-var sansReglage = await reponseSansReglage.Content.ReadFromJsonAsync<ResultatGeste>(json);
-Exiger(reponseSansReglage.StatusCode == HttpStatusCode.UnprocessableEntity && sansReglage is { Fait: false } && sansReglage.Message == SansReglageRepGeneral
-       && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") == demandesAvantRegjud
-       && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantRegjud,
-    $"PROC_REGJUD, Impression du repertoire general SANS reglage REP_GENERAL : refus, aucune demande ni trace ({(int)reponseSansReglage.StatusCode} « {sansReglage?.Message} »)");
-var reponseMixte = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_REGJUD"),
-    new GesteEcran(TypeGeste.Agir, ["G-1601201", "I-1601221"], new Dictionary<string, string>()) { Nom = "Impression" }, json);
-var mixte = await reponseMixte.Content.ReadFromJsonAsync<ResultatGeste>(json);
-Exiger(reponseMixte.StatusCode == HttpStatusCode.OK && mixte is { Fait: true }
-       && mixte.Message == "Registre des 1 décisions des IP : placé dans la file des éditions. " + SansReglageRepGeneral
-       && int.Parse(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION")) == int.Parse(demandesAvantRegjud) + 1
-       && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Répertoire général des 1 instances enrôlées'") == "0",
-    $"PROC_REGJUD, jumeau : repertoire general et IP sans reglage -- seule la demande des IP est creee, le message le dit ({(int)reponseMixte.StatusCode} « {mixte?.Message} »)");
-
-// « Publications BODACC », « Éditer » le certificat 2110210 (EcrivainPublicationsBodacc.cs, en tete ; lot 11) : trois refus qui changent
-// un reglage que PROC_GESTBOD.gestes lit (la base des jeux est commune), poses ICI apres tous les gestes puis remis. Refus : le reglage
-// CERTIF_BOD_DEST vise « PC » (la PC elle-meme, un destinataire que RIG v2 ajoute et que la V3 ne calcule pas) ; CERTIF_BOD_DEST absent ;
-// le reglage d'edition CERTIF_BOD absent (CreateDemandeEditionByParametreGeneration rend null). Rien d'ecrit a chaque fois. Jumeau
-// accepte : CERTIF_BOD_DEST = « MDJ » seul -- le mandataire au coffre, sans document interne (PROC_GESTBOD.gestes bloc 9 : les deux).
-{
-    async Task<(HttpStatusCode Statut, ResultatGeste? R)> EditerCertificat()
-    {
-        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_GESTBOD"),
-            new GesteEcran(TypeGeste.Confirmer, ["C-2110210"], new Dictionary<string, string>()) { Nom = "Éditer" }, json);
-        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json));
-    }
-    const string EditionsBodacc = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION";
-    var avantBodacc = await Valeur(EditionsBodacc);
-    await Sql("UPDATE soc.Reglage SET Valeur = 'MDJ;PC', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'CERTIF_BOD_DEST'");
-    var (statutPc, pc) = await EditerCertificat();
-    await Sql("DELETE FROM soc.Reglage WHERE Code = 'CERTIF_BOD_DEST'");
-    var (statutAbsent, sansDestinataires) = await EditerCertificat();
-    await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CERTIF_BOD_DEST', 'Banc EcransGeneresBase lot 11', 'MDJ')");
-    await Sql("UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE = 'CERTIF_BOD_BANC11' WHERE PRMED_CODE = 'CERTIF_BOD'");
-    var (statutSansEdition, sansEdition) = await EditerCertificat();
-    await Sql("UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE = 'CERTIF_BOD' WHERE PRMED_CODE = 'CERTIF_BOD_BANC11'");
-    var refusBodacc = await Valeur(EditionsBodacc);
-    var (statutMdj, mdj) = await EditerCertificat();
-    var apresBodacc = await Valeur(EditionsBodacc);
-    await Sql("UPDATE soc.Reglage SET Valeur = 'MDJ;DI', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'CERTIF_BOD_DEST'");
-    Exiger(statutPc == HttpStatusCode.UnprocessableEntity && pc?.Message == "Le réglage CERTIF_BOD_DEST vise « PC », un destinataire que RIG v3 ne calcule pas "
-               + "(seuls les mandataires de la procédure et le document interne le sont) : rien n'est édité, faire le certificat dans RIG v2."
-           && statutAbsent == HttpStatusCode.UnprocessableEntity
-           && sansDestinataires?.Message == "Rien n'est édité : le réglage CERTIF_BOD_DEST (destinataires du certificat) n'existe pas dans ce greffe."
-           && statutSansEdition == HttpStatusCode.UnprocessableEntity
-           && sansEdition?.Message == "Rien n'est édité : le réglage d'édition CERTIF_BOD n'existe pas dans ce greffe, et RIG v2 ne peut alors pas créer l'édition."
-           && refusBodacc == avantBodacc,
-        $"PROC_GESTBOD, Éditer sans destinataire calculable, sans CERTIF_BOD_DEST, sans reglage CERTIF_BOD : trois refus, aucune edition "
-        + $"({avantBodacc} -> {refusBodacc} ; « {pc?.Message} » / « {sansDestinataires?.Message} » / « {sansEdition?.Message} »)");
-    Exiger(statutMdj == HttpStatusCode.OK && mdj is { Fait: true } && int.Parse(apresBodacc) == int.Parse(refusBodacc) + 1
-           && mdj.Message == "1 édition placée dans la file des éditions : Certificat de parution au Bodacc, 1990P14101 EP BANC11C du 15/05/2001 00:00:00 "
-               + "→ Me MANDAUN Selarl (coffre-fort). Impression et envoi au coffre-fort simulés : le service d'édition de RIG v2 les fait, RIG v3 ne l'appelle pas.",
-        $"PROC_GESTBOD, jumeau : CERTIF_BOD_DEST = « MDJ » -- une seule edition, au mandataire ({refusBodacc} -> {apresBodacc} ; « {mdj?.Message} »)");
-}
-
 // Le PONT (Pont/EcranGenere.cs) : un geste sans serveur est une demonstration ; sur une ligne d'« Instance judiciaire »
 // (PROC_MJUD), la fiche, la recherche et un refus de RIG v2 passent par lui.
 var corriger = CatalogueGenere.Descripteur("PROC_MJUD")!;
@@ -803,44 +685,82 @@ Exiger(ficheParPont is { Mode: "base", Fiche: { LectureSeule: false } } && fiche
        && ficheExemple.Mode == "exemple",
     $"pont, fiches : une instance lue dans la base ({ficheParPont.Mode}), une verrouillee en lecture seule avec le message de RIG v2 " +
     $"({ficheVerrouParPont.Fiche?.Motif}), une procedure sans lecteur de fiche en exemple ({ficheExemple.Message})");
-// Les PAGES d'un document (lot 17 du plan « RIG v3 complet » : les visionneuses lisaient la fiche sans le fichier). Par le pont, sur
-// PROC_PDF.sql et PROC_IMAGE.sql : un PDF archive tel quel (L6-PDF-01, « %PDF ») se montre ; un document sans octet (L6-PDF-03) dit
-// pourquoi, au message de RIG v2 (ServiceFichiers\METIER\GedRig.cs:98) ; le TIFF de 3 pages range dans l'archive ZIP de L6-IMG-01 a
-// cote d'« a-lire.txt » est ouvert par son nom (GedRig.FindFile) et decoupe en 3 pages PNG ; une image tronquee (L6-IMG-02, 4 octets :
-// la signature PNG en a 8) n'est pas montree -- le jumeau refuse de L6-IMG-01. Sans archive (GDRG_FICHIER vide), la version PDF
-// (L6-PDF-02, un vrai PDF d'une page de 706 octets) est montree entiere, a l'octet pres.
-var pdfParPont = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF", "PROC_PDF", "L6-PDF-01");
-var pdfVersionSeule = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF", "PROC_PDF", "L6-PDF-02");
-Exiger(pdfVersionSeule.Fiche?.Document is { Type: "application/pdf", Pages: [{ Length: 706 } versionPdf], Motif: null }
-       && versionPdf.AsSpan().StartsWith("%PDF-1.4\n"u8) && versionPdf.AsSpan().EndsWith("%%EOF\n"u8),
-    $"pont, pages des visionneuses : sans archive, la version PDF entiere (706 octets) ; rendu {Decrire(pdfVersionSeule.Fiche?.Document)}");
-var pdfSansFichier = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF", "PROC_PDF", "L6-PDF-03");
-var tiffParPont = await EcranGenere.FicheAsync(client, Greffe, "PROC_IMAGE", "PROC_IMAGE", "L6-IMG-01");
-var pngTronque = await EcranGenere.FicheAsync(client, Greffe, "PROC_IMAGE", "PROC_IMAGE", "L6-IMG-02");
-Exiger(pdfParPont.Fiche?.Document is { Type: "application/pdf", Pages: [[0x25, 0x50, 0x44, 0x46]], Motif: null }
-       && pdfSansFichier.Fiche?.Document is { Pages: [], Motif: "Le fichier n'est pas dans la GED_RIG" }
-       && tiffParPont.Fiche?.Document is { Type: "image/png", Pages.Length: 3, Motif: null } tiff
-       && tiff.Pages.All(p => p.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
-       && pngTronque.Fiche?.Document is { Pages: [], Motif: { } refusImage } && refusImage.StartsWith("Le fichier de la GED n'est pas une image", StringComparison.Ordinal),
-    $"pont, pages des visionneuses : PDF {Decrire(pdfParPont.Fiche?.Document)} ; PDF sans fichier {Decrire(pdfSansFichier.Fiche?.Document)} ; " +
-    $"TIFF de l'archive {Decrire(tiffParPont.Fiche?.Document)} ; PNG tronque {Decrire(pngTronque.Fiche?.Document)}");
-// « Pivoter des pages » MONTRE le PDF qu'il va tourner (lot 8 du plan « copie de dev enrichie », 29/11/2026) : sur la copie de dev, la
-// fenetre disait « La fiche de la pièce ne porte pas de fichier. » a cote des « Pages tournées » lues DANS ce fichier -- la fiche de
-// LecteurPivoterPages ne portait pas le document (FicheEcran.Document) que FormeDocument.tsx affiche. 3500101, un vrai PDF a pivoter,
-// porte son fichier (une page PDF, le fichier entier) ; jumeau : 3500106, au fichier vide, ne montre rien et dit le refus de RIG v2.
-var pivoterParPont = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF_WRITER", "PROC_PDF_WRITER", "3500101");
-var pivoterVide = await EcranGenere.FicheAsync(client, Greffe, "PROC_PDF_WRITER", "PROC_PDF_WRITER", "3500106");
-Exiger(pivoterParPont.Fiche?.Document is { Type: "application/pdf", Pages: [var pdfAPivoter], Motif: null } && pdfAPivoter.AsSpan().StartsWith("%PDF"u8)
-       && pivoterVide.Fiche?.Document is { Pages: [], Motif: "Le fichier est corrompu." },
-    $"pont, page de « Pivoter des pages » : PDF à pivoter {Decrire(pivoterParPont.Fiche?.Document)} ; PDF au fichier vide {Decrire(pivoterVide.Fiche?.Document)}");
-static string Decrire(DocumentFiche? d) => d is null ? "aucun document"
-    : $"« {d.Type} », {d.Pages.Length} page(s) de {string.Join("/", d.Pages.Select(p => p.Length))} octets{(d.Motif is { } m ? $", motif « {m} »" : "")}";
 var chercheeParPont = await EcranGenere.LignesAsync(client, Greffe, corriger.Code, new RechercheEcran("12003", new Dictionary<string, string>()));
 Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
        && chercheeParPont.Recherche && chercheeParPont.Cherchees.SequenceEqual(corriger.Groupes)
        && chercheeParPont.Lignes.Select(l => l.Nom).SequenceEqual(["EPSILON BANC"]) && chercheeParPont.Lignes.All(l => l.Id is not null),
     $"pont, « {titreMjud} » : la recherche part dans la base, tous ses groupes cherches ({string.Join(", ", chercheeParPont.Cherchees)}), " +
     $"les lignes trouvees portent leur Id ({string.Join(", ", chercheeParPont.Lignes.Select(l => l.Nom))})");
+
+// LES EDITIONS D'UNE DEMANDE ET LEUR DOCUMENT PRODUIT (lot 5 du plan-0b5d53ce, decision du chef ; RoutesEcransGeneres.EditionsDemande et
+// .DocumentEdition, EditionsV2.DeLaDemandeAsync et .DocumentAsync) : le DCA d'ALPHA (PROC_DCA.gestes bloc 11) relu ; sa facture recoit le
+// document « L6-PDF-01 » de la GED du banc (PROC_PDF.sql), comme le service d'edition de RIG v2 l'y poserait : elle est produite et
+// s'ouvre en PDF ; sa lettre d'envoi, non produite, le dit (jumeau).
+var demandeAlpha = int.Parse(await Valeur("SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601001 AND DMND_CODE_PROSS = 'DCA' AND DMND_ETAT_DEMANDE = 'V' ORDER BY DMND_ID_DMND"));
+var factureAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT = 'Facture'"));
+var envoiAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT <> 'Facture' ORDER BY DMNED_ID_DMNED"));
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L6-PDF-01' WHERE DMNED_ID_DMNED = {factureAlpha}");
+var editionsAlpha = await http.GetFromJsonAsync<EditionGeste[]>(RoutesEcransGeneres.EditionsDemandePour(Greffe, demandeAlpha), json) ?? [];
+var docFacture = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, factureAlpha), json);
+var docEnvoi = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, envoiAlpha), json);
+var editionInconnue = await http.GetAsync(RoutesEcransGeneres.DocumentEditionPour(Greffe, 999999999));
+Exiger(editionsAlpha.Length >= 3 && editionsAlpha.Count(e => e.Produite) == 1 && editionsAlpha.Single(e => e.Produite).IdEdition == factureAlpha
+       && docFacture is { Type: "application/pdf", Contenu.Length: > 0, Motif: null, Nom: "jugement-annexe.pdf" }
+       && docEnvoi is { Contenu: null, Motif: "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »)." }
+       && editionInconnue.StatusCode == HttpStatusCode.NotFound,
+    $"Editions de la demande DCA d'ALPHA ({editionsAlpha.Length}, produites : {string.Join(", ", editionsAlpha.Where(e => e.Produite).Select(e => e.Document))}) ; " +
+    $"la facture s'ouvre ({docFacture?.Type} {docFacture?.Nom} {docFacture?.Contenu?.Length} octets) ; la lettre d'envoi « {docEnvoi?.Motif} » ; " +
+    $"edition inconnue {(int)editionInconnue.StatusCode}");
+// Le PONT ouvre le document comme RIG v2 (EcranGenere.OuvrirEditionAsync ; RigAffichageDoc, Document.cs:559) : la lettre d'envoi d'ALPHA
+// recoit un Word .doc de la GED du banc (« L5-DOC-01 », en-tete OLE D0 CF 11 E0, celui d'un .doc) -- il n'est pas montre dans l'appli, il est
+// ECRIT sur le poste et confie a Windows (Word) ; la fausse ouverture du banc recoit le chemin, le fichier ecrit porte les octets de la GED.
+// Jumeau : la facture, un PDF, s'affiche dans l'appli et n'ouvre rien sur le poste.
+await Sql("""
+    INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_FICHIER_PDF, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE, GDRG_NOM_FICHIER)
+    VALUES ('L5-DOC-01', 'doc', 0xD0CF11E0A1B11AE1000000000000000042414E43, NULL, 'banc', '20261203', 'lettre-envoi.doc')
+    """);
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L5-DOC-01' WHERE DMNED_ID_DMNED = {envoiAlpha}");
+var ouvertsParWindows = new List<string>();
+var wordParPont = await EcranGenere.OuvrirEditionAsync(client, Greffe, envoiAlpha, ouvertsParWindows.Add);
+var pdfParPontEdition = await EcranGenere.OuvrirEditionAsync(client, Greffe, factureAlpha, ouvertsParWindows.Add);
+byte[] octetsDoc = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0, 0x42, 0x41, 0x4E, 0x43];
+var docEcrit = ouvertsParWindows is [var cheminDoc] && File.Exists(cheminDoc) ? await File.ReadAllBytesAsync(cheminDoc) : null;
+Exiger(wordParPont is { Mode: "word", Document: null } && wordParPont.Message!.Contains("lettre-envoi.doc", StringComparison.Ordinal)
+       && ouvertsParWindows is [var ouvert] && ouvert.EndsWith($"{envoiAlpha}-lettre-envoi.doc", StringComparison.Ordinal)
+       && docEcrit is not null && docEcrit.SequenceEqual(octetsDoc)
+       && pdfParPontEdition is { Mode: "pdf", Document: { Type: "application/pdf", Pages: [_] } },
+    $"pont, ouvrir une édition : le .doc « {wordParPont.Mode} » ({wordParPont.Message}), ouvert par Windows : {string.Join(", ", ouvertsParWindows)} " +
+    $"({docEcrit?.Length} octets écrits) ; la facture « {pdfParPontEdition.Mode} » ({pdfParPontEdition.Document?.Type})");
+foreach (var fichierOuvert in ouvertsParWindows) File.Delete(fichierOuvert);
+
+// LES MOTS DIRECTEURS D'UNE INSTANCE (MotsDirecteursV2.Calculer, lot 5 du plan-0b5d53ce : Instance.GenererMotDirecteur de RIG v2) compares
+// MOT POUR MOT a la chaine que RIG v2 a enregistree dans RIG_DEV pour l'injonction 2026OP00174 (RIG_MOTS_DIRECTEUR_PCINST de l'instance
+// 494519, 4 219 caracteres, lue le 03/12/2026 : MotsDirecteurs-2026OP00174.rigdev.txt), sur les memes donnees : le role, le nom courant,
+// les trois parties (le president demandeur sans adresse ; « la SAS GROUPE H.T.C.B. » au 740 RTE de Saint Etienne 38590 LA FORTERESSE,
+// SIREN 812610822 ; l'intervenant TEMPLETON Stéphan), sans juge d'instance, la derniere audience du 12/03/2026 (gardee a part), la
+// decision du 26/01/2026 du juge NARDI. La fonction est interne au serveur : appelee par reflexion.
+{
+    var serveurAsm = typeof(RigV3.Serveur.Socle.EcransMain.EcritureFactures).Assembly;
+    var mdType = serveurAsm.GetType("RigV3.Serveur.Socle.EcransGeneres.MotsDirecteursV2", throwOnError: true)!;
+    var partieType = mdType.GetNestedType("Partie", System.Reflection.BindingFlags.NonPublic)!;
+    var entreeType = mdType.GetNestedType("Entree", System.Reflection.BindingFlags.NonPublic)!;
+    var parties = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(partieType))!;
+    parties.Add(Activator.CreateInstance(partieType, "D", 1047241, "Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE", null, null, null));
+    parties.Add(Activator.CreateInstance(partieType, "F", 1047242, "la SAS GROUPE H.T.C.B.", "740 RTE de Saint Etienne 38590 LA FORTERESSE ", null, "812610822"));
+    parties.Add(Activator.CreateInstance(partieType, "I", 1047243, "TEMPLETON Stéphan", "740 RTE de Saint Etienne 38590 LA FORTERESSE ", null, null));
+    var entree = Activator.CreateInstance(entreeType, "2026OP00174", "Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE # la SAS GROUPE H.T.C.B.", parties, null,
+                                          (DateTime?)new DateTime(2026, 3, 12), (DateTime?)new DateTime(2026, 1, 26), "NARDI");
+    var calcule = mdType.GetMethod("Calculer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [entree])!;
+    var (motsCalcules, dateAudience) = ((string, DateTime?))calcule;
+    var motsRigDev = (await File.ReadAllTextAsync(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "MotsDirecteurs-2026OP00174.rigdev.txt"))).Trim();
+    var ecart = motsCalcules.Zip(motsRigDev).Select((p, i) => (p, i)).FirstOrDefault(x => x.p.First != x.p.Second);
+    Exiger(motsCalcules == motsRigDev && dateAudience == new DateTime(2026, 3, 12),
+        $"mots directeurs de 2026OP00174 : {motsCalcules.Length} caractères calculés, {motsRigDev.Length} dans RIG_DEV" +
+        (motsCalcules == motsRigDev ? ", identiques" : $", premier écart au caractère {ecart.i} : « {motsCalcules[Math.Max(0, ecart.i - 30)..Math.Min(motsCalcules.Length, ecart.i + 30)]} »") +
+        $" ; date d'audience {dateAudience:dd/MM/yyyy}");
+}
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED IN ({factureAlpha}, {envoiAlpha})");
+await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
 
 // ============================================================ 3d. LE MODE PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026)
 // Une Saisie se joue aussi PAR LOT : la route POST RoutesEcransGeneres.Lots joue l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune
@@ -1266,9 +1186,7 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
 
     // Le socle fonctionnel (en-tete, 7) : les criteres cherches sont ceux que l'ecran envoie (les criteres, ou les
     // parametres d'une audience : FormeAudience, useRecherche) ; une fiche lue a ses sections et ses champs (le resultat
-    // d'une operation compris), et n'a de champ modifiable que si un ecrivain l'enregistre (Enregistrer ou Modifier) -- ou, dans
-    // une visionneuse (forme Document), si son ecrivain le prend avec son geste Agir : FormeDocument.tsx envoie les champs saisis de
-    // la fiche avec le geste (les pages et la rotation de « Pivoter des pages », lot 18 du plan « RIG v3 complet »).
+    // d'une operation compris), et n'a de champ modifiable que si un ecrivain l'enregistre (Enregistrer ou Modifier).
     if (lecteur is IRechercheEcran chercheur)
     {
         var envoyes = d.Criteres.Concat(d.Forme == FormeEcran.Audience ? d.Parametres.Select(p => p.Libelle) : []).ToArray();
@@ -1280,8 +1198,7 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
         var avecId = lues.Lignes.Where(l => l.Id is not null).Take(3).ToList();
         Exiger(avecId.Count > 0, $"{code} : lit des fiches, et ses lignes du banc portent leur Id ({avecId.Count})");
         var gestes = ecrivains.ParProcedure.GetValueOrDefault(code)?.Gestes ?? [];
-        var enregistre = gestes.Contains(TypeGeste.Enregistrer) || gestes.Contains(TypeGeste.Modifier)
-                         || (d.Forme == FormeEcran.Document && gestes.Contains(TypeGeste.Agir));
+        var enregistre = gestes.Contains(TypeGeste.Enregistrer) || gestes.Contains(TypeGeste.Modifier);
         var sectionsLues = d.Sections.Concat(d.Resultat).ToArray();
         foreach (var l in avecId)
         {
@@ -1308,7 +1225,7 @@ var GestesDeLaForme = new Dictionary<FormeEcran, TypeGeste[]>
 {
     [FormeEcran.Fiche] = [TypeGeste.Enregistrer], [FormeEcran.Saisie] = [TypeGeste.Creer],
     [FormeEcran.Referentiel] = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer, TypeGeste.Agir], [FormeEcran.File] = [TypeGeste.Agir],
-    [FormeEcran.Consultation] = [TypeGeste.Agir], [FormeEcran.Etat] = [TypeGeste.Agir], [FormeEcran.Document] = [TypeGeste.Agir],
+    [FormeEcran.Consultation] = [TypeGeste.Agir], [FormeEcran.Etat] = [TypeGeste.Agir],
     [FormeEcran.Operation] = [TypeGeste.Confirmer], [FormeEcran.Audience] = [TypeGeste.Decider],
 };
 foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
@@ -1322,45 +1239,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"{d?.Forme} ({string.Join(", ", ecrivain.Gestes)})");
     Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")),
         $"{code} : son ecrivain a son jeu tests/EcransGeneresBaseCheck/Jeux/{code}.gestes (en-tete, 6)");
-}
-
-// ============================================================ 5. EXPORT EXCEL : GROUPEMENT NON COMPTE ET PLAFOND DE 65 536 (lot 11)
-// Deux cas de LecteurListesExcel qu'un jeu .recherches ne peut pas poser sans fausser ses autres blocs (la base des jeux est
-// commune) : un reglage du greffe qui filtre le groupement par du texte SQL (LSTXLS_GIE_*_REQUETE, OPE_INSTANCE.cs:51-56 : le
-// groupement n'est plus compte) et plus de 65 536 lignes (TextNbOccurence_ChangementValeur, OPE_RECHERCHE.cs:466-472 : la liste
-// est bloquee). Poses ICI, apres tous les jeux et tous les lecteurs, puis retires. Chaque refus a son jumeau de l'autre cote.
-// Instances de 1966 (aucun jeu ne touche cette annee), identifiants du lot 11 : 2 120 001 a 2 185 537.
-{
-    var excel = (IRechercheEcran)lecteurs.ParProcedure["PROC_LISTEEXCEL"];
-    async Task<LigneLue[]> CompterExcel(string periode)
-    {
-        await using var cn = new SqlConnection(greffe.Connexion);
-        await cn.OpenAsync();
-        var criteres = new Dictionary<string, string> { ["Période"] = periode };
-        return [.. (await excel.ChercherAsync(cn, new RechercheEcran("", criteres), jour, 200, CancellationToken.None)).Lignes];
-    }
-    await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('LSTXLS_GIE_NATURE_AFFAIRE_REQUETE', 'Banc EcransGeneresBase lot 11', @v)",
-        ("@v", "AND INSTN_NATURE_AFFAIRE = 'X'"));
-    var gie = (await CompterExcel("1968-03-01|1968-03-31")).Single(l => l.Groupe == "Groupements");
-    await Sql("DELETE FROM soc.Reglage WHERE Code = 'LSTXLS_GIE_NATURE_AFFAIRE_REQUETE'");
-    var gieCompte = (await CompterExcel("1968-03-01|1968-03-31")).Single(l => l.Groupe == "Groupements");
-    Exiger(gie is { Etat: "AFaire", Valeurs: [_, "non compté : filtre SQL du paramétrage"] } && gie.Precisions.Contains("LSTXLS_GIE_NATURE_AFFAIRE_REQUETE", StringComparison.Ordinal)
-           && gieCompte is { Etat: "EnCours", Valeurs: [_, "2"] },
-        $"PROC_LISTEEXCEL : un reglage SQL du groupement -> « non compté », le reglage nomme ; jumeau sans reglage : compte, 2 ({Texte(gie)} / {Texte(gieCompte)})");
-
-    // 65 536 instances enrolees en mars 1966 : au seuil, comptees (« plus de 65 536 » seulement bloque) ; une de plus : bloquee.
-    await Sql("""
-        INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT)
-        SELECT TOP (65536) 2120000 + n, '1966RA' + RIGHT('00000' + CAST(n AS varchar(6)), 5), 'EXCEL PLAFOND BANC 11', '19660315'
-        FROM (SELECT ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_columns AS a CROSS JOIN sys.all_columns AS b) AS x;
-        """);
-    var auSeuil = (await CompterExcel("1966-03-01|1966-03-31")).Single(l => l.Nom == "Liste des instances");
-    await Sql("INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT) VALUES (2185537, '1966RB99999', 'EXCEL PLAFOND BANC 11', '19660316')");
-    var auDela = (await CompterExcel("1966-03-01|1966-03-31")).Single(l => l.Nom == "Liste des instances");
-    await Sql("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN BETWEEN 2120001 AND 2185537");
-    Exiger(auSeuil is { Etat: "EnCours", Valeurs: [_, "65536"] } && !auSeuil.Precisions.Contains("au-delà", StringComparison.Ordinal)
-           && auDela is { Etat: "EnAttente", Valeurs: [_, "65537"] } && auDela.Precisions.Contains("au-delà de 65 536 lignes", StringComparison.Ordinal),
-        $"PROC_LISTEEXCEL : 65 536 lignes comptees ; 65 537 -> « Bloquée : trop de lignes » (OPE_RECHERCHE.cs:467) ({Texte(auSeuil)} / {Texte(auDela)})");
 }
 
 // ============================================================ 6. L'APERCU KBIS D'UN VRAI DOSSIER (PROC_XEX, lot 13)
@@ -1384,6 +1262,123 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         "apercu Kbis PROC_XEX sans serveur : aucun extrait, le motif");
 }
 
+// ============================================================ 7. LES EDITIONS EN ATTENTE D'UNE AFFAIRE (plan-8b84ee34, lot 1, 03/12/2026)
+// Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs (tableau phases x canaux de RIG v2 en tete) par sa route GET, au nom de l'agent
+// du banc. Joue APRES tous les ecrans : ses demandes d'edition en attente n'entrent dans aucune liste comparee plus haut (File des
+// editions, Editions differees). Colonnes ajoutees si un jeu ne les a pas posees, types de RIG v2 (DEMANDE_EDITION.sql:9-70,
+// DEMANDE_EDITION_TRIBUNAL_DIGITAL.sql:2-5).
+// fix-ok: pas un correctif -- section neuve du lot 1 (plan-8b84ee34) ; la seconde retouche vient de Comparer, qui ne prend que des
+// LigneLue des ecrans generes (lu plus haut, sa signature) : les editions en attente se comparent en texte, sur place.
+{
+    await Sql("""
+        IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_BLOC_ADRESSE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(max) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_PAPIER') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_PAPIER varchar(10) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IMPRIMANTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IMPRIMANTE varchar(255) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_AU_COFFRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_AU_COFFRE bit NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOM_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOM_COFFRE_FORT varchar(max) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_CFECP') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_CFECP varchar(50) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_PAR_MAIL') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_PAR_MAIL bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ADRESSE_MAIL_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TRIBUNAL_DIGITAL_NATURE_DOC') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL;
+        IF OBJECT_ID(N'v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL') IS NULL CREATE TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD int NOT NULL PRIMARY KEY);
+        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_ID_DMNED') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_ID_DMNED int NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_SIREN') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_SIREN varchar(9) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_IDENUM_ID') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_IDENUM_ID varchar(36) NULL;
+        -- Les quatre cases NOT NULL que PROC_REGJUD.sql pose sans defaut, comme la base V3 (PROC_RETOURLRAR.sql:58-59) : ecrites a 0.
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLRAR bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IS_NON_SUPPRESSIBLE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IS_NON_SUPPRESSIBLE bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLR bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_MASQUER_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_MASQUER_COFFRE_FORT bit NOT NULL DEFAULT (0);
+        """);
+    // L'affaire (2001B88001), une AUTRE affaire du greffe (2001B88002), et un piege : une demande sans dossier dont l'indicatif est le
+    // numero d'une affaire de demonstration (004151, FondsDemo de Pont/PlanTravail.cs).
+    await Dossier(88001, "BANC EDITIONS ATTENTE SARL", "488000001");
+    await Dossier(88002, "BANC EDITIONS AUTRE SAS", "488000002");
+    await Sql("""
+        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_NUM_INDICATIF) VALUES
+            (4100011, 88001, '26004100011', 'V', 'MPC', '2001B88001'), (4100012, 88001, '26004100012', 'V', 'DCA', '2001B88001'),
+            (4100021, 88002, '26004100021', 'V', 'MPC', '2001B88002'), (4100031, NULL, '26004100031', 'V', 'MPC', '004151');
+        INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT)
+            VALUES ('BANC-EA-G1', 'AMI_BANC_EA', @j, 'IMP-LOT-EA', 'I');
+        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+            DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_LOT, DMNED_NUM_GROUPE, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_IMPRIMANTE,
+            DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT, DMNED_CODE_CFECP, DMNED_ENVOI_PAR_MAIL, DMNED_ADRESSE_MAIL_DESTINATAIRE,
+            DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR, DMNED_MASQUER_COFFRE_FORT) VALUES
+            (4100101, 4100011, 'C',  'Publicité Procureur', 'MONSIEUR LE PROCUREUR', 'TRIBUNAL JUDICIAIRE 38000 GRENOBLE', 'NORMAL', NULL, NULL,
+             1, 2, 'IMP-GREFFE-01', 0, NULL, NULL, 1, 'parquet@banc.example', 'JUGEMENT', 0, 0, 0, 0),
+            (4100102, 4100011, 'P',  'Publicité Trésor', 'DIRECTION DES FINANCES PUBLIQUES', 'POLE FISCAL 38000 GRENOBLE', 'NORMAL', 'AMI_BANC_EA',
+             'BANC-EA-G1', 1, 1, 'IMP-AUTRE', 1, '3801_GRENOBLE_DDFIP', 'COURRIER', 0, NULL, NULL, 0, 0, 0, 0),
+            (4100103, 4100012, 'GT', 'Lettre de relance', 'GREFFE BANC', '', 'ENTETE', NULL, NULL, 1, NULL, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100104, 4100012, 'IZ', 'Injonction', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 0, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100105, 4100012, 'E',  'Lettre émise', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100106, 4100012, 'EZ', 'Courriel en erreur', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 0, 1, NULL, 0, NULL, NULL, 1, 'x@banc.example', NULL, 0, 0, 0, 0),
+            (4100201, 4100021, 'C',  'Autre affaire', 'AUTRE DESTINATAIRE', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100301, 4100031, 'C',  'Piège démonstration', 'DESTINATAIRE DEMO', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0);
+        INSERT INTO v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID) VALUES (4100901, 4100101, '130000001', NULL);
+        """, ("@j", jour));
+
+    async Task<(HttpStatusCode Code, EditionsAttenteLues? Lues)> EditionsAttente(string numero, string siren, HttpClient? par = null)
+    {
+        var reponse = await (par ?? http).GetAsync(RoutesEditionsAttente.Pour(Greffe, numero, siren));
+        return (reponse.StatusCode, reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<EditionsAttenteLues>(json) : null);
+    }
+    static string Canal(CanalAttente c) => $"{(c.Coche ? "oui" : "non")} « {c.Cible} » {c.Nature} {(c.Modifiable ? "modifiable" : "fige")}";
+    static string Edition(EditionAttenteLue e)
+        => $"{e.Id} | {e.Phase} {e.LibellePhase}{(e.EnCours ? " (en cours)" : "")} | dem {e.NumeroDemande} {e.Processus} | {e.Destinataire.Designation} / "
+           + $"{e.Destinataire.BlocAdresse} / {e.Destinataire.TypePapier} | {e.Document} | lot « {e.Lot} » groupe « {e.Groupe} » | impression "
+           + $"{(e.Impression.Coche ? "oui" : "non")} x{e.Impression.Exemplaires?.ToString() ?? "?"} sur « {e.Impression.Imprimante} » "
+           + $"{(e.Impression.Modifiable ? "modifiable" : "fige")}, imprimante {(e.Impression.ImprimanteModifiable ? "modifiable" : "figee")} | "
+           + $"coffre {Canal(e.CoffreFort)} | courriel {Canal(e.Courriel)} | tribunal {Canal(e.TribunalDigital)}";
+
+    // L'affaire, SIREN espace comme a l'ecran : ses quatre demandes d'edition en attente, par demande puis destinataire. La C (rien de
+    // groupe : imprimante modifiable), la P (groupee : l'imprimante DU GROUPE, figee ; coffre coche), la GT (en cours : rien de
+    // modifiable), l'IZ (en erreur : modifiable, reprise). REFUS (jumeaux de la meme demande 4100012) : la E et l'EZ, emises.
+    var (codeAffaire, affaire) = await EditionsAttente("2001B88001", "488 000 001");
+    Exiger(codeAffaire == HttpStatusCode.OK && affaire is { Rattachee: true, Total: 4, Motif: null }, $"editions en attente : l'affaire 2001B88001 est rattachee ({(int)codeAffaire}, {affaire?.Total} lignes)");
+    string[] lignesAttente =
+    [
+        "4100102 | P 4 - Impression | dem 26004100011 MPC | DIRECTION DES FINANCES PUBLIQUES / POLE FISCAL 38000 GRENOBLE / NORMAL | Publicité Trésor | "
+        + "lot « AMI_BANC_EA » groupe « BANC-EA-G1 » | impression oui x1 sur « IMP-LOT-EA » modifiable, imprimante figee | "
+        + "coffre oui « 3801_GRENOBLE_DDFIP » COURRIER modifiable | courriel non «  »  modifiable | tribunal non «  »  modifiable",
+        "4100101 | C 2 - Création | dem 26004100011 MPC | MONSIEUR LE PROCUREUR / TRIBUNAL JUDICIAIRE 38000 GRENOBLE / NORMAL | Publicité Procureur | "
+        + "lot «  » groupe «  » | impression oui x2 sur « IMP-GREFFE-01 » modifiable, imprimante modifiable | "
+        + "coffre non «  »  modifiable | courriel oui « parquet@banc.example »  modifiable | tribunal oui « 130000001 » JUGEMENT modifiable",
+        "4100103 | GT 3 - Génération en cours... (en cours) | dem 26004100012 DCA | GREFFE BANC /  / ENTETE | Lettre de relance | "
+        + "lot «  » groupe «  » | impression oui x? sur «  » fige, imprimante figee | coffre non «  »  fige | courriel non «  »  fige | tribunal non «  »  fige",
+        "4100104 | IZ 1 - ERREUR en Initialisation !!! | dem 26004100012 DCA | GREFFE BANC /  / NORMAL | Injonction | "
+        + "lot «  » groupe «  » | impression non x1 sur «  » modifiable, imprimante modifiable | "
+        + "coffre non «  »  modifiable | courriel non «  »  modifiable | tribunal non «  »  modifiable",
+    ];
+    var lignesLues = affaire?.Lignes.Select(Edition).ToArray() ?? [];
+    Exiger(lignesLues.SequenceEqual(lignesAttente),
+        "editions en attente de 2001B88001 : phases C, P, GT, IZ dans l'ordre des demandes puis des destinataires, canaux, cibles et ce qui est modifiable");
+    if (!lignesLues.SequenceEqual(lignesAttente))
+    {
+        Console.WriteLine("      attendu :"); foreach (var a in lignesAttente) Console.WriteLine("        " + a);
+        Console.WriteLine("      obtenu  :"); foreach (var o in lignesLues) Console.WriteLine("        " + o);
+    }
+    var ids = affaire?.Lignes.Select(e => e.Id).ToHashSet() ?? [];
+    Exiger(!ids.Contains(4100105) && !ids.Contains(4100106), "editions en attente : refus des emises E et EZ de la meme demande (jumelles de la GT et de l'IZ)");
+    Exiger(!ids.Contains(4100201) && !ids.Contains(4100301), "editions en attente : refus de l'edition d'une autre affaire et du piege de demonstration");
+
+    // L'AUTRE affaire : la sienne seule (le jumeau accepte de 4100201, refusee plus haut).
+    var (_, autre) = await EditionsAttente("2001B88002", "488000002");
+    Exiger(autre is { Rattachee: true, Total: 1 } && autre.Lignes.Single().Id == 4100201,
+        $"editions en attente : l'autre affaire 2001B88002 a la sienne, 4100201, seule ({string.Join(", ", autre?.Lignes.Select(e => e.Id) ?? [])})");
+
+    // UN NUMERO DE DEMONSTRATION (004151, SIREN de TRANSNORD SA dans FondsDemo) : rattache a rien, malgre la demande 4100031 qui porte
+    // ce numero en indicatif avec une edition en attente. Et le jumeau du SIREN : le bon numero, un autre SIREN (celui d'AMIENS BILLARDS).
+    var (codeDemo, affaireDemo) = await EditionsAttente("004151", "318 552 007");
+    Exiger(codeDemo == HttpStatusCode.OK && affaireDemo is { Rattachee: false, Total: 0, Lignes.Length: 0, Motif: not null },
+        $"editions en attente : le numero de demonstration 004151 n'est rattache a rien ({(int)codeDemo}, « {affaireDemo?.Motif} »)");
+    var (_, mauvaisSiren) = await EditionsAttente("2001B88001", "109 678 235");
+    Exiger(mauvaisSiren is { Rattachee: false, Lignes.Length: 0 }, "editions en attente : le bon numero avec un autre SIREN n'est rattache a rien");
+    var (sansSessionEditions, _) = await EditionsAttente("2001B88001", "488000001", anonyme);
+    Exiger(sansSessionEditions == HttpStatusCode.Unauthorized, $"editions en attente : sans session -> 401 ({(int)sansSessionEditions})");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
@@ -1399,8 +1394,8 @@ sealed class RepondeurPlafond(Dictionary<string, int>? parGroupe = null) : HttpM
         var code = requete.RequestUri!.AbsolutePath.Split('/')[^2];
         var corps = parGroupe is null
             ? new LignesEcran(code, true, [new LigneLue("2026J00001", "", "Registre Général", "Validee", []) { Id = "G-1" }], 1194, 1)
-            : new LignesEcran(code, true, [new LigneLue("2026J00001", "", "Répertoire général", "Validee", []) { Id = "G-1" },
-                                           new LigneLue("2026IP0007", "", "Injonctions de payer", "Validee", []) { Id = "I-7" }],
+            : new LignesEcran(code, true, [new LigneLue("2026J00001", "", "Instance", "Validee", []) { Id = "G-1" },
+                                           new LigneLue("2026P00007", "", "Procédure collective", "Validee", []) { Id = "I-7" }],
                               parGroupe.Values.Sum(), 1) { TotalParGroupe = parGroupe };
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(corps, options: new JsonSerializerOptions(JsonSerializerDefaults.Web)) });
     }

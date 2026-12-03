@@ -18,7 +18,7 @@
     <Compile Include="../../Pont/ClientServeur.cs" Link="Pont/ClientServeur.cs" />
     <Compile Include="../../Pont/JSInvokable.cs" Link="Pont/JSInvokable.cs" />
     <Compile Include="../../Pont/SessionAgent.cs" Link="Pont/SessionAgent.cs" />
-    <Compile Include="../../Pont/EcranSupervision.cs" Link="Pont/EcranSupervision.cs" />
+    <Compile Include="../../Pont/SignalementErreurs.cs" Link="Pont/SignalementErreurs.cs" />
     <!-- La copie d'essai de COMMUN_RIG.dbo.GREFFE (les 40 greffes exploites), celle du banc du catalogue. -->
     <None Include="../SocleGreffesCheck/commun_rig_greffe.sql" Link="commun_rig_greffe.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

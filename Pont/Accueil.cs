@@ -70,8 +70,13 @@ public sealed record CompteVue(string Login, string Initiales, string Profil, st
 public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Entete,
                                     ChiffresVue Chiffres, ProueVue? Proue, TuileVue[] Tuiles, SignalVue? Signal);
 
-public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments);
+/// <param name="FavorisOuverts">L'onglet « Favoris » du menu est montre, au lieu de « Tout ».</param>
+/// <param name="Ecrans">Tous les ecrans du menu que le login voit, a plat avec leur operation, depliee ou non.</param>
+public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments, EcranMenuVue[] Ecrans);
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
+/// <summary>Un ecran du menu avec le titre de son operation (« DCA ») : la recherche du menu les filtre
+/// tous, l'onglet Favoris y lit l'operation de chaque favori (sa lettre, sa teinte).</summary>
+public sealed record EcranMenuVue(string Operation, string Code, string Libelle, string Detail, bool Actif, bool Favori);
 /// <summary>Une operation du terrain (« DCA ») au menu, en accordeon : un clic la deplie sur ses ecrans,
 /// un clic sur un ecran l'ouvre dans son propre onglet.</summary>
 /// <param name="Compte">Le nombre d'ecrans de l'operation que le login voit.</param>
@@ -335,9 +340,9 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     // ================= Menu de gauche =================
 
-    /// <summary>Le groupe Favoris est ouvert d'entree : on l'a mis la pour y
-    /// aller directement.</summary>
-    public bool FavorisOuverts { get; private set; } = true;
+    /// <summary>L'onglet « Favoris » du menu est montre. Le menu s'ouvre sur « Tout » (« Pilule + compteur »,
+    /// /draft conv-2352, 03/12/2026) : les favoris sont a un clic, leur nombre sur l'onglet.</summary>
+    public bool FavorisOuverts { get; private set; }
 
     /// <summary>Les ecrans d'une operation que le login courant a le droit de voir.</summary>
     private EntreeMenu[] EcransVisibles(MomentMenu m)
@@ -1371,7 +1376,9 @@ public sealed class SessionAccueil : IAsyncDisposable
                 !ouvert ? [] : [.. ecrans.Select(e => new EntreeVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code,
                                                                      Etat.EstFavori(e.Code)))]);
         }).ToArray();
-        return new MenuVue(FavorisOuverts, favoris, moments);
+        var ecrans = MomentsVisibles.SelectMany(m => EcransVisibles(m).Select(e =>
+            new EcranMenuVue(m.Titre, e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code, Etat.EstFavori(e.Code)))).ToArray();
+        return new MenuVue(FavorisOuverts, favoris, moments, ecrans);
     }
 
     private static AlerteLigneVue Ligne(AlerteGreffe a)

@@ -86,7 +86,7 @@ public static class EcranCorrespondances
     /// </summary>
     public static readonly IReadOnlySet<string> EntreeLanceLaRecherche = new HashSet<string>
     {
-        "PROC_RECHAFF", "PROC_REQUI", "PROC_COMMANDES_WEB", "PROC_CERTIF", "PROC_HISTORIQUE_ANCIEN_RIG",
+        "PROC_REQUI", "PROC_COMMANDES_WEB",
     };
 
     /// <summary>
@@ -96,7 +96,7 @@ public static class EcranCorrespondances
     /// </summary>
     public static readonly IReadOnlySet<string> RechercheAuFilDeLaSaisie = new HashSet<string>
     {
-        "PROC_ACTES_NUM", "PROC_DEMANDE", "PROC_GEDJUD", "PROC_COFFRE_FORT", "PROC_GCLIENT", "PROC_UTILISATEUR",
+        "PROC_ACTES_NUM", "PROC_DEMANDE", "PROC_GEDJUD", "PROC_COFFRE_FORT",
     };
 
     /// <summary>
@@ -157,10 +157,12 @@ public static class EcranCorrespondances
     {
         ["PROC_GESTIONMENU"] = "Le menu de la V3 est le même pour tout le greffe : chacun n'y voit que les écrans de son métier. Il ne se compose plus à la main.",
         ["PROC_PARAM_VIDIGED"] = "Outil d'exploitation d'Amitel (paramétrage des bases VidiGED des greffes) : il n'est pas sur le poste du greffe.",
-        // tests/MenuGestesCheck le tient hors du menu : « traitement de fond, sans écran ». Ses touches ne vont pas sur la
-        // Supervision, dont la recherche n'est pas la sienne (identifiant de suivi, greffe, compte, dates).
-        ["PROC_BATCH"] = "Les traitements de fond ne se suivent plus depuis le poste du greffe : Amitel les surveille (écran Supervision) et prévient le greffe.",
+        // tests/MenuGestesCheck le tient hors du menu : « traitement de fond, sans écran ».
+        ["PROC_BATCH"] = "Les traitements de fond ne se suivent plus depuis le poste du greffe : Amitel les surveille et prévient le greffe.",
     };
+
+    /// <summary>Pourquoi les touches d'un ecran retire de la V3 le 03/12/2026 (<see cref="MenuAccueil.Retires"/>) ne sont pas reprises.</summary>
+    public const string RaisonRetire = "Écran retiré de la V3 : il n'était plus au menu et seule la recherche l'ouvrait encore.";
 
     /// <summary>
     /// Ou en est la fiche avant la formation des 37 autres greffes (CA05) : « avant-beta » (elle n'est pas encore passee
@@ -349,12 +351,16 @@ public static class EcranCorrespondances
         foreach (var t in InventaireTouchesV2.Lignes.OrderBy(t => t.EcranV2, StringComparer.CurrentCulture).ThenBy(t => t.Touche).ThenBy(t => t.Action))
         {
             var ecranV3 = EcranV3De(t.Procedure);
+            // Un ecran retire de la V3 (le sien, ou celui qui le remplacait) : ses touches ne sont pas reprises.
+            var retire = MenuAccueil.Retires.Contains(ecranV3 ?? t.Procedure);
+            if (retire) ecranV3 = null;
             string? nouvelle;
             string statut, explication;
             if (ecranV3 is null)
             {
                 (nouvelle, statut, explication) = t.Action is "sans-effet" or "essai-developpeur"
                     ? Regle(t.Touche, t.Action, "", false)
+                    : retire ? (null, StatutsCorrespondance.Supprimee, RaisonRetire)
                     : EcransRetires.TryGetValue(t.Procedure, out var raison)
                         ? (null, StatutsCorrespondance.Supprimee, raison)
                         : (null, StatutsCorrespondance.AVenir, "Cet écran de l'ancien RIG n'a pas encore sa place dans le menu de la V3 (à décider avec le référent).");

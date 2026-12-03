@@ -42,23 +42,28 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (DILIGENCE_RCS_EXCLUE, parametre.cs:917-931). JusquaCeJourOuPeriode « 0 » (RIG_DEV) met la recherche en mode « du ... au
 ///     ... » (CriteresRechercheSurveillance.cs:556-560) sans date saisie : aucune borne de date de cloture (parametre.cs:874-877).
 ///   Ordre de la V2 : dossier croissant (parametre.cs:938).
-/// NON REPRIS de la recherche (nomme) : ses criteres saisis a l'ecran de RIG v2 (numeros de gestion, dates de cloture ou
-/// d'immatriculation, cases d'entreprise) -- la liste rend la recherche par defaut ; le choix exercice par exercice de l'arbre
-/// des resultats -- la relance 1 d'un dossier relance tous ses exercices trouves ; le plafond NbDossiersMax (1000) -- celui
-/// de l'ecran s'applique.
+/// LA RECHERCHE (IRechercheEcran, lot 5 du plan-0b5d53ce, 03/12/2026) : le champ de recherche de l'ecran porte les criteres de
+/// numero de RIG v2 (NatureDiligence.parametre.cs:643-652 : un numero de gestion, une liste de numeros de gestion LstNumGestion, une
+/// liste de SIREN LstNumSiren) -- un ou plusieurs numeros, separes par une virgule, un point-virgule ou un blanc, cherches a egalite
+/// dans le numero de gestion ou le SIREN du dossier -- et, comme les autres listes de la V3, la denomination (texte contenu). Les
+/// lignes cherchees sont celles de la liste (memes regles), dans toute la base et non dans les lignes deja lues. Les autres criteres
+/// de l'ecran de RIG v2 (bornes de dates de cloture ou d'immatriculation, cases d'entreprise ajoutees) n'ont pas de champ : une file de
+/// la V3 n'a que son champ de recherche (FormeFile.tsx, SANS_CRITERE) ; la liste rend la recherche aux criteres par defaut de la
+/// nature, ceux que RIG v2 pre-remplit (GetCriteresRechercheSurveillanceByNatDil). La relance 1 d'un dossier relance tous ses
+/// exercices trouves (l'arbre des resultats de RIG v2 les coche tous d'office) ; le plafond de l'ecran remplace NbDossiersMax (1000).
 ///
 /// A RELANCER (la relance suivante est due) : la requete de la relance 2 et de la relance 3 de RIG_DEV
 /// (NATURE_DILIGENCE_PARAM SDCA / RSURV / 2 et 3, SqlSelect, lu le 26/11/2026) et la jointure du moteur
 /// (NatureDiligence.parametre.cs:768-797, :879-884) : diligence en cours (DLGRC_ETAT_DILIGENCE 1), relance N faite
 /// (DLGRC_ETAT_RELANCE 2 pour N = 1, 4 pour N = 2), relance N dont la date limite est passee (RLCRC_DATE_LIMITE <
-/// aujourd'hui) ; un exercice de la diligence non depose (EXRCC_DEPOSE 0), sans refus d'approbation
-/// (EXRCC_NON_APPROBATION_COMPTES 0), sans reclamation (EXRCC_ID_DMND_RECLA), dont la limite de depot est passee et dont
-/// l'etat DCA commence par l'etat relance (EXRCC_ETAT_DCA « 2% », « 4% ») ; aucune demande DCA ou DCADEMAT qualifiee, en
-/// attente, interrompue ou en reclamation (Q, W, I, N) sur le dossier ; dossier non radie (rec.DossierRcs.DateRadiation, la
-/// DSSRC_DATE_RADIATION de RIG v2). La relance due est N + 1 (2 ou 3 : RIG_DEV n'a pas de requete de relance 4 en SDCA).
-/// NON REPRIS de ces requetes (nomme, a faire) : les filtres de forme juridique et de dirigeants (v2.FORME_JURIDIQUE_UTI,
-/// v2.DIRIGEANT_PP/PM sont dans la base V3 : la liste peut montrer une diligence que RIG v2 ecarterait), le type de dossier
-/// (parametre TypeDossier) et la fenetre de NbDernierExercARelancer exercices.
+/// aujourd'hui) ; un exercice de la diligence dans la recherche de la relance 1 SANS ce qui ne vaut que pour elle
+/// (ExerciceRechercheSql : non depose, sans refus d'approbation ni reclamation, limite de depot passee, forme juridique imposant le
+/// depot et filtre des dirigeants ASNC / ASSO -- les SqlSelect 2 et 3 de RIG_DEV portent les memes jointures INSCRIT_PM /
+/// FORME_JURIDIQUE_UTI / DIRIGEANT que le 1, relus le 03/12/2026 --, aucune demande DCA ou DCADEMAT en Q, W, I, N, dossier non radie,
+/// et l'enveloppe du moteur, commune a toutes les relances : types B et D, entreprise, procedures collectives, exclusions) dont
+/// l'etat DCA commence par l'etat relance (EXRCC_ETAT_DCA « 2% », « 4% »). La relance due est N + 1 (2 ou 3 : RIG_DEV n'a pas de
+/// requete de relance 4 en SDCA). La fenetre des NbDernierExercARelancer exercices ne vaut qu'en mode « jusqu'a ce jour »
+/// (parametre.cs:862-863) : RIG_DEV est en « du ... au ... » (JusquaCeJourOuPeriode 0), comme la relance 1.
 ///
 /// GROUPE (la reponse au courrier, la premiere qui s'applique) :
 ///   diligence close regularisee (DLGRC_ETAT_DILIGENCE « 9 ») -> « Depot tardif » : les comptes ont ete deposes apres
@@ -81,7 +86,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Ordre : a relancer (relances dues, puis dossiers de la relance 1 par dossier croissant), en cours, relances en cours, puis
 /// closes ; la relance la plus recente en tete.
 /// </summary>
-internal sealed class LecteurRelancesComptesAnnuels : ILecteurEcran
+internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
 {
     public string Procedure => "PROC_DCA_RELANCE";
 
@@ -100,11 +105,25 @@ internal sealed class LecteurRelancesComptesAnnuels : ILecteurEcran
     internal const string ExerciceRechercheSql = """
         xd.EXRCC_ID_DSRCS = s.Id AND xd.EXRCC_DEPOSE = 0 AND ISNULL(xd.EXRCC_NON_APPROBATION_COMPTES, 0) = 0
         AND xd.EXRCC_ID_DMND_RECLA IS NULL AND xd.EXRCC_LIMITE_DEPOT < @aujourdhui
-        AND s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'D1') AND s.Eirl = 0 AND s.DateCessation IS NULL AND s.ProvisoirementSans = 0
+        AND s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'D1') AND (s.Eirl = 0 OR @critEirl = 1)
+        AND (s.DateCessation IS NULL OR @critCessation = 2
+             OR (@critCessation = 1 AND s.DateCessation > xd.EXRCC_DATE_CLOTURE
+                 AND NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS AS dc JOIN rec.ActionRegistre AS ac ON ac.Id = dc.DLGRC_ID_ACTRC
+                                 WHERE ac.IdDossier = s.Id AND dc.DLGRC_NATURE_DILIGENCE = 'SCES421' AND dc.DLGRC_ETAT_DILIGENCE = '1'
+                                   AND TRY_CAST(dc.DLGRC_ETAT_RELANCE AS int) > 0)
+                 AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS mc WHERE mc.MNTOB_ID_DSRCS = s.Id AND mc.MNTOB_CODE_MENTION = 'CES40')))
+        AND (s.ProvisoirementSans = 0 OR @critProvisoirement = 1)
+        AND (@clotureDu IS NULL OR xd.EXRCC_DATE_CLOTURE >= @clotureDu) AND (@clotureAu IS NULL OR xd.EXRCC_DATE_CLOTURE <= @clotureAu)
+        AND (@annees IS NULL OR (xd.EXRCC_LIMITE_DEPOT > DATEADD(YEAR, -@annees, @aujourdhui)
+                                 AND (@avantDepose = 1 OR NOT EXISTS (SELECT 1 FROM v2.EXERCICE AS e2 WHERE e2.EXRCC_ID_DSRCS = xd.EXRCC_ID_DSRCS
+                                                                       AND e2.EXRCC_DATE_CLOTURE > xd.EXRCC_DATE_CLOTURE AND e2.EXRCC_DEPOSE = 1))))
+        AND (@immatDu IS NULL OR s.DateImmatriculation >= @immatDu) AND (@immatAu IS NULL OR s.DateImmatriculation <= @immatAu)
         AND EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
                     JOIN v2.FORME_JURIDIQUE_UTI AS f1 ON f1.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
-                    WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_DATE_DISSOLUTION IS NULL
-                      AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL)
+                    WHERE pm.INSPM_ID_DSRCS = s.Id
+                      AND (pm.INSPM_DATE_DISSOLUTION IS NULL OR @critDissolution = 2
+                           OR (@critDissolution = 1 AND pm.INSPM_DATE_DISSOLUTION > xd.EXRCC_DATE_CLOTURE))
+                      AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL OR @critExpirees = 1)
                       AND (f1.R_FORMEJURID_DCA_OBLIGATOIRE IN ('1', '2')
                            OR (f1.R_FORMEJURID_DCA_OBLIGATOIRE = '3'
                                AND NOT EXISTS (SELECT 1 FROM v2.DIRIGEANT AS dg
@@ -147,11 +166,14 @@ internal sealed class LecteurRelancesComptesAnnuels : ILecteurEcran
                         AND da.DLGRC_NATURE_DILIGENCE = 'SDCA' AND da.DLGRC_ETAT_DILIGENCE = '1' AND TRY_CAST(da.DLGRC_ETAT_RELANCE AS int) > 0)
         """;
 
-    /// <summary>Un exercice xd de la diligence g a relancer (requetes SDCA / RSURV / 2 et 3 de RIG_DEV : non depose, sans refus
-    /// d'approbation ni reclamation, limite de depot passee, etat DCA de la relance faite). Parametre : @aujourdhui.</summary>
-    internal const string ExerciceARelancerSql = """
-        xd.EXRCC_DEPOSE = 0 AND ISNULL(xd.EXRCC_NON_APPROBATION_COMPTES, 0) = 0 AND xd.EXRCC_ID_DMND_RECLA IS NULL
-        AND xd.EXRCC_LIMITE_DEPOT < @aujourdhui AND xd.EXRCC_ETAT_DCA LIKE g.DLGRC_ETAT_RELANCE + '%'
+    /// <summary>Un exercice xd, du dossier s, de la diligence g a relancer : les requetes SDCA / RSURV / 2 et 3 de RIG_DEV (non depose,
+    /// sans refus d'approbation ni reclamation, limite de depot passee ; forme juridique imposant le depot et filtre des dirigeants ASNC /
+    /// ASSO, au mot pres celui de la relance 1 ; aucune demande DCA en Q, W, I, N) dans l'enveloppe du moteur, la meme pour toute relance
+    /// (types de dossier B et D, entreprise, procedures collectives, exclusions : NatureDiligence.parametre.cs:615-934) -- c'est
+    /// <see cref="ExerciceRechercheSql"/> -- et l'etat DCA de la relance faite (parametre.cs:880-884). Parametre : @aujourdhui.</summary>
+    internal const string ExerciceARelancerSql = $"""
+        {ExerciceRechercheSql}
+        AND xd.EXRCC_ETAT_DCA LIKE g.DLGRC_ETAT_RELANCE + '%'
         """;
 
     /// <summary>
@@ -159,12 +181,10 @@ internal sealed class LecteurRelancesComptesAnnuels : ILecteurEcran
     /// (requetes SDCA / RSURV / 2 et 3 de RIG_DEV). Parametre : @aujourdhui. L'ecrivain la relit dans la transaction du geste.
     /// </summary>
     internal const string RelanceDueSql = $"""
-        CASE WHEN g.DLGRC_ETAT_DILIGENCE = '1' AND g.DLGRC_ETAT_RELANCE IN ('2', '4') AND s.DateRadiation IS NULL
+        CASE WHEN g.DLGRC_ETAT_DILIGENCE = '1' AND g.DLGRC_ETAT_RELANCE IN ('2', '4')
                   AND EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS p WHERE p.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
                               AND p.RLCRC_NUM_ORDRE = CAST(g.DLGRC_ETAT_RELANCE AS int) / 2 AND p.RLCRC_DATE_LIMITE < @aujourdhui)
                   AND EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE xd.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC AND {ExerciceARelancerSql})
-                  AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id
-                                  AND dq.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND dq.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N'))
              THEN CAST(g.DLGRC_ETAT_RELANCE AS int) / 2 + 1 END
         """;
 
@@ -210,12 +230,41 @@ internal sealed class LecteurRelancesComptesAnnuels : ILecteurEcran
           AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS i WHERE i.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
                           AND i.RLCRC_TYPE_RELANCE = 'IDCA' AND i.RLCRC_ID_INSTN IS NOT NULL)
         ) AS l
+        WHERE 1 = 1 /*filtres*/
         ORDER BY l.Rang, l.RLCRC_DATE_RELANCE DESC, l.DLGRC_ID_DLGRC DESC, l.IdDossierARelancer
         """;
 
+    /// <summary>Les criteres de l'etape de recherche de RIG v2 (CriteresRelance.Libelles : dates, cases entreprise), aussi Parametres de
+    /// l'ecran (ParametresCherchent) ; le champ de recherche porte les numeros et la denomination (en tete du fichier).</summary>
+    public IReadOnlyCollection<string> Criteres { get; } = CriteresRelance.Libelles;
+
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond),
-                                  new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = aujourdhui.Date });
+        => Lire(baseGreffe, new FiltresRecherche(), CriteresRelance.ParDefaut, aujourdhui, plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        var criteres = CriteresRelance.Lire(recherche.Criteres);
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+        {
+            // Les numeros (LstNumGestion, LstNumSiren) : a egalite, blancs du SIREN retires ; sinon la denomination contenue.
+            var numeros = recherche.Texte.Split([',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                         .Select(CriteresConsultation.Numero).Distinct(StringComparer.Ordinal).Take(200).ToArray();
+            var siren = CriteresConsultation.Numero(recherche.Texte);
+            var parametres = numeros.Select((n, i) => ($"@numero{i}", (object?)n)).Append(("@siren", siren))
+                                    .Append(("@texte", $"%{recherche.Texte.Trim()}%")).ToArray();
+            var liste = string.Join(", ", numeros.Select((_, i) => $"@numero{i}"));
+            f.Ajouter($"(l.NumeroGestion IN ({liste}) OR l.Siren IN ({liste}) OR l.Siren = @siren OR l.Denomination LIKE @texte)", parametres);
+        }
+        return Lire(baseGreffe, f, criteres, aujourdhui, plafond, ct);
+    }
+
+    private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, CriteresRelance criteres, DateTime aujourdhui, int plafond,
+                                         CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
+                                  f.Parametres([new SqlParameter("@plafond", plafond),
+                                                new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = aujourdhui.Date },
+                                                .. criteres.Parametres()]));
 
     private static LigneLue Ligne(SqlDataReader r)
     {
@@ -344,3 +393,84 @@ internal static class FormeRelance
                                   limite is null ? null : $"limite {FormeLigne.Date(limite)}");
     }
 }
+
+/// <summary>
+/// LES CRITERES DE RECHERCHE DES RELANCES DE RIG v2 (etape ETP_RECHERCHE_CRITERES de PROC_RSURV, Rig_Etape_Surveillance\Recherche ;
+/// CriteresRechercheSurveillance, RigMetier Surveillances\CriteresRechercheSurveillance.cs ; leur SQL : NatureDiligence._GetResultatRechercheRig,
+/// NatureDiligence.parametre.cs:643-700, :860-877). Lot 5 du plan-0b5d53ce, 03/12/2026. Ce sont les Parametres de l'ecran « Relances comptes
+/// annuels » (Pont/EcransGeneres/Surveiller.cs, ParametresCherchent) : la recherche les applique et la relance les relit.
+///   - les EXERCICES (OPE_EXERCICES.cs) : « du ... au ... » -- « Clôture du », « Clôture au » (EXRCC_DATE_CLOTURE, :873-877) ; « jusqu'a ce
+///     jour » -- « Exercices des dernières années » N (EXRCC_LIMITE_DEPOT apres aujourd'hui - N ans, :865) et « Sauf avant un exercice
+///     déposé » (RelancerExerPrecedantExerDepose decoche : pas un exercice clos avant un exercice depose, :867-872) ;
+///   - l'IMMATRICULATION : « Immatriculé du », « Immatriculé au » (DSSRC_DATE_IMMAT, :695-697) ;
+///   - l'ENTREPRISE (OPE_ENTREPRISE, AfficherOpeEntreprise 1 dans RIG_DEV ; :655-679) : case vide, le dossier est exclu (EIRL, cessation,
+///     dissolution, provisoirement sans activite, societe expiree : les criteres par defaut de RIG_DEV, CessActivitePrec et EnDissolutionPrec
+///     « NONE ») ; « EIRL », « Provisoirement sans activité », « Sociétés expirées » coches : inclus ; « En cessation d'activité » et « En
+///     dissolution » : « Tous les exercices » inclus, « Exercices précédents » seulement les exercices clos avant la cessation (et sans
+///     diligence SCES421 relancee ni mention CES40) ou avant la dissolution (eModeRechercheExercices.PREC).
+/// Les criteres vides sont ceux que RIG v2 pre-remplit pour SDCA (GetCriteresRechercheSurveillanceByNatDil, :513-628 ; JusquaCeJourOuPeriode
+/// « 0 » dans RIG_DEV : « du ... au ... » sans date) : <see cref="ParDefaut"/>.
+/// </summary>
+internal sealed record CriteresRelance(DateTime? ClotureDu, DateTime? ClotureAu, int? Annees, bool AvantDepose, DateTime? ImmatDu, DateTime? ImmatAu,
+                                       bool Eirl, int Cessation, int Dissolution, bool Provisoirement, bool Expirees)
+{
+    internal const string ClotureDuLib = "Clôture du", ClotureAuLib = "Clôture au", AnneesLib = "Exercices des dernières années",
+                          SaufAvantDeposeLib = "Sauf avant un exercice déposé", ImmatDuLib = "Immatriculé du", ImmatAuLib = "Immatriculé au",
+                          EirlLib = "EIRL", CessationLib = "En cessation d'activité", DissolutionLib = "En dissolution",
+                          ProvisoirementLib = "Provisoirement sans activité", ExpireesLib = "Sociétés expirées";
+
+    /// <summary>Les choix de « En cessation d'activité » et « En dissolution » (eModeRechercheExercices : PREC, ALL).</summary>
+    internal const string Precedents = "Exercices précédents", Tous = "Tous les exercices";
+
+    internal static readonly string[] Libelles = [ClotureDuLib, ClotureAuLib, AnneesLib, SaufAvantDeposeLib, ImmatDuLib, ImmatAuLib, EirlLib, CessationLib,
+                                                  DissolutionLib, ProvisoirementLib, ExpireesLib];
+
+    /// <summary>Les criteres par defaut de RIG_DEV pour SDCA (en tete).</summary>
+    internal static readonly CriteresRelance ParDefaut = new(null, null, null, true, null, null, false, 0, 0, false, false);
+
+    private static bool Coche(string? v) => v?.Trim() is "true" or "1" or "oui" or "Oui";
+
+    private static int Mode(string? v) => v?.Trim() switch { Precedents => 1, Tous => 2, _ => 0 };
+
+    /// <summary>Les criteres saisis (au libelle), les autres par defaut. Une valeur illisible est ignoree a la recherche ; la relance la
+    /// refuse (Erreurs).</summary>
+    internal static CriteresRelance Lire(IReadOnlyDictionary<string, string> valeurs)
+    {
+        string? V(string libelle) => valeurs.TryGetValue(libelle, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
+        return new(CriteresConsultation.Date(V(ClotureDuLib)), CriteresConsultation.Date(V(ClotureAuLib)),
+                   int.TryParse(V(AnneesLib), out var n) && n > 0 ? n : null, !Coche(V(SaufAvantDeposeLib)),
+                   CriteresConsultation.Date(V(ImmatDuLib)), CriteresConsultation.Date(V(ImmatAuLib)), Coche(V(EirlLib)), Mode(V(CessationLib)),
+                   Mode(V(DissolutionLib)), Coche(V(ProvisoirementLib)), Coche(V(ExpireesLib)));
+    }
+
+    /// <summary>Les controles de l'etape (CriteresRechercheSurveillance.TestOpeExercice, :404-418 ; OPE_EXERCICES.DoVerifier) : une date
+    /// illisible, une borne « au » avant « du », un nombre d'annees nul ou illisible -- chacun sur son champ.</summary>
+    internal static IEnumerable<(string Champ, string Message)> Erreurs(IReadOnlyDictionary<string, string> valeurs)
+    {
+        string? V(string libelle) => valeurs.TryGetValue(libelle, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
+        foreach (var libelle in new[] { ClotureDuLib, ClotureAuLib, ImmatDuLib, ImmatAuLib })
+            if (V(libelle) is { } texte && CriteresConsultation.Date(texte) is null) yield return (libelle, $"« {texte} » n'est pas une date.");
+        var c = Lire(valeurs);
+        if (c.ClotureDu is { } du && c.ClotureAu is { } au && au < du) yield return (ClotureAuLib, "La date de clôture « au » est avant la date « du ».");
+        if (c.ImmatDu is { } idu && c.ImmatAu is { } iau && iau < idu) yield return (ImmatAuLib, "La date d'immatriculation « au » est avant la date « du ».");
+        if (V(AnneesLib) is { } annees && c.Annees is null)
+            yield return (AnneesLib, "Le nombre d'exercice(s) à relancer est obligatoire");
+        foreach (var libelle in new[] { CessationLib, DissolutionLib })
+            if (V(libelle) is { } choix && choix is not (Precedents or Tous))
+                yield return (libelle, $"« {choix} » : « {Precedents} » ou « {Tous} ».");
+    }
+
+    /// <summary>Les parametres SQL de <see cref="LecteurRelancesComptesAnnuels.ExerciceRechercheSql"/>.</summary>
+    internal SqlParameter[] Parametres()
+    {
+        static SqlParameter D(string nom, DateTime? d) => new(nom, System.Data.SqlDbType.DateTime) { Value = (object?)d ?? DBNull.Value };
+        return
+        [
+            D("@clotureDu", ClotureDu), D("@clotureAu", ClotureAu), new("@annees", System.Data.SqlDbType.Int) { Value = (object?)Annees ?? DBNull.Value },
+            new("@avantDepose", AvantDepose ? 1 : 0), D("@immatDu", ImmatDu), D("@immatAu", ImmatAu), new("@critEirl", Eirl ? 1 : 0),
+            new("@critCessation", Cessation), new("@critDissolution", Dissolution), new("@critProvisoirement", Provisoirement ? 1 : 0),
+            new("@critExpirees", Expirees ? 1 : 0),
+        ];
+    }
+}
+

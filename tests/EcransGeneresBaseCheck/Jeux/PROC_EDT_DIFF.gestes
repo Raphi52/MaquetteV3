@@ -14,6 +14,9 @@ geste: Agir Clôturer le lot
 ids: BANC10-G01
 resultat: refuse
 message: Vous devez choisir une imprimante pour pouvoir clôturer
+# En rouge, comme l'ErreurValidation de RIG v2 sur sa liste (ultCOMBO_IMPRIMANTE) : le champ « Imprimante » et la ligne du lot.
+erreur: Imprimante = Vous devez choisir une imprimante pour pouvoir clôturer
+erreur: ligne BANC10-G01 = Vous devez choisir une imprimante pour pouvoir clôturer
 ---
 # Refus : BANC10-G02 n'a aucune edition (« having count(DMNED_ID_DMNED) > 0 », MetierEdtDiff.cs:19-24) : il n'est pas dans la liste.
 # Jumeau accepte : bloc 10.
@@ -44,7 +47,7 @@ message: Document « Courrier Amitel du banc 9 » marqué « Ne pas imprimer » 
 lignes:
 Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
 Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-1} · imprimante « Imprimante Amitel » · groupe BANC9-G07 | Lots ouverts | AFaire | []
-Courrier différé du banc 10 | Lot AMI_BANC9 · ne pas imprimer | Documents des lots | EnCours | []
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · ne pas imprimer | Documents des lots | EnCours | []
 Courrier Amitel du banc 9 | Lot AMI_BANC9 · ne pas imprimer | Documents des lots | EnCours | []
 controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1900404 => 0 / E / BANC9-G07
 ---
@@ -66,7 +69,7 @@ message: Document « Courrier différé du banc 10 » remis à l'impression.
 lignes:
 Lot AMI_BANC9 | 1 document · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
 Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-1} · imprimante « Imprimante Amitel » · groupe BANC9-G07 | Lots ouverts | AFaire | []
-Courrier différé du banc 10 | Lot AMI_BANC9 | Documents des lots | AFaire | []
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
 Courrier Amitel du banc 9 | Lot AMI_BANC9 · ne pas imprimer | Documents des lots | EnCours | []
 controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
 ---
@@ -85,6 +88,60 @@ resultat: fait
 message: Lot AMI_BANC9 clôturé : prêt à imprimer, le service d'impression de RIG v2 le prend. 1 document marqué « Ne pas imprimer » quitte le lot. Attention, l'imprimante choisie est l'imprimante d'Amitel (Imprimante Amitel).
 lignes:
 Lot AMI_BANC9 | 1 document · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
-Courrier différé du banc 10 | Lot AMI_BANC9 | Documents des lots | AFaire | []
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
 controle: SELECT GPIMP_PHASE_TRAITEMENT + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC9-G07' => P / clos
 controle: SELECT ISNULL(DMNED_NUM_GROUPE, 'hors lot') + ' / ' + CONVERT(varchar(1), DMNED_IMPRESSION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1900404 => hors lot / 0
+---
+# Refus : « Choisir l'imprimante » sans imprimante saisie (la liste de la synthese, OPE_EDT_DIFF_LOT.cs:43) : le champ en rouge.
+# Jumeau accepte : bloc suivant + 3, « Imprimante banc 10 ».
+geste: Agir Choisir l'imprimante
+ids: BANC10-G01
+resultat: refuse
+message: Choisissez l'imprimante du lot : la liste des imprimantes d'édition du greffe.
+erreur: Imprimante = Choisissez l'imprimante du lot : la liste des imprimantes d'édition du greffe.
+---
+# Refus : une imprimante qui n'est pas dans IMPRIMANTE_EDITION (la liste ULT_COMBO_IMPRIMANTE n'offre qu'elles). Jumeau accepte : bloc
+# suivant + 2, « Imprimante banc 10 » (PROC_COURRIERM.sql).
+geste: Agir Choisir l'imprimante
+ids: BANC10-G01
+valeur: Imprimante = Imprimante du grenier
+resultat: refuse
+message: « Imprimante du grenier » n'est pas une imprimante d'édition du greffe : choisissez-la dans la liste des imprimantes.
+erreur: Imprimante = « Imprimante du grenier » n'est pas une imprimante d'édition du greffe : choisissez-la dans la liste des imprimantes.
+---
+# Refus : l'imprimante est celle du LOT (la synthese), pas d'un document. Jumeau accepte : bloc suivant, la ligne du lot.
+geste: Agir Choisir l'imprimante
+ids: E-2000304
+valeur: Imprimante = Imprimante banc 10
+resultat: refuse
+message: « Choisir l'imprimante » se joue sur la ligne du lot (« Lots ouverts »), pas sur un de ses documents (E-2000304).
+---
+# « Choisir l'imprimante » BANC10-G01 : GPIMP_NOM_IMPRIMANTE = « Imprimante banc 10 » (RIG v2 l'ecrit a la cloture, la V3 tout de suite :
+# pas de memoire d'ecran) ; le lot n'attend plus d'imprimante (AFaire).
+geste: Agir Choisir l'imprimante
+ids: BANC10-G01
+valeur: Imprimante = Imprimante banc 10
+resultat: fait
+message: Imprimante « Imprimante banc 10 » choisie pour le lot AMI_BANC9.
+lignes:
+Lot AMI_BANC9 | 1 document · ouvert le {J-2} · imprimante « Imprimante banc 10 » · groupe BANC10-G01 | Lots ouverts | AFaire | []
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
+controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert
+---
+# Refus : la meme imprimante une seconde fois. Jumeau accepte : bloc precedent.
+geste: Agir Choisir l'imprimante
+ids: BANC10-G01
+valeur: Imprimante = Imprimante banc 10
+resultat: refuse
+message: Le lot AMI_BANC9 a déjà l'imprimante « Imprimante banc 10 ».
+---
+# « Vérifier » « Clôturer le lot » BANC10-G01 avec l'imprimante de la liste changee pour « Imprimante Amitel banc 10 » : les controles
+# passent (l'imprimante est de la liste), rien n'est ecrit -- le lot reste ouvert : le banc garde une ligne a cet ecran (section 4).
+# La cloture elle-meme est prouvee au bloc 10 ; l'ecriture de l'imprimante, au bloc « Choisir l'imprimante ».
+geste: Agir Clôturer le lot
+verifier: oui
+ids: BANC10-G01
+valeur: Imprimante = Imprimante Amitel banc 10
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert

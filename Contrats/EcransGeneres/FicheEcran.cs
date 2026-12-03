@@ -23,19 +23,7 @@ public sealed record FicheEcran(string Procedure, string Id, string Nom, Section
 
     /// <summary>Pourquoi la fiche est en lecture seule ; null sinon.</summary>
     public string? Motif { get; init; }
-
-    /// <summary>Le document qu'une visionneuse montre (Voir un PDF, Voir une image), lu dans la base du greffe ; null pour toute autre
-    /// fiche. Plan « RIG v3 complet », lot 17, 28/11/2026.</summary>
-    public DocumentFiche? Document { get; init; }
 }
-
-/// <summary>
-/// Le document d'une visionneuse : son type (« application/pdf », « image/png »...) et ses PAGES -- un PDF en a une, le fichier entier,
-/// que la visionneuse PDF pagine elle-meme ; une image en a une par image (un TIFF de plusieurs pages en a plusieurs, que la navigation
-/// de RIG v2 parcourt, OPE_IMAGE.cs:28-35). Pages vide : <paramref name="Motif"/> dit pourquoi rien ne se montre (aucun fichier dans la
-/// GED, un fichier qui n'est pas du format de la visionneuse...). En JSON, chaque page est en base64.
-/// </summary>
-public sealed record DocumentFiche(string Type, byte[][] Pages, string? Motif = null);
 
 /// <summary>Une section de la fiche : son titre (celui du descripteur) et ses champs lus.</summary>
 public sealed record SectionFiche(string Titre, ChampFiche[] Champs);

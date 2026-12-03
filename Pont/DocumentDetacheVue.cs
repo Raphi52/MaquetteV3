@@ -19,7 +19,8 @@ public sealed record PieceDetacheeVue(string Extension, int Pages, string Date, 
 public sealed record PieceSommaireVue(int Cle, string Libelle, string Icone, string Date, int Pages);
 
 /// <summary>Un groupe de la liste laterale : une rubrique, ou les pieces hors rubrique (titre vide).</summary>
-public sealed record GroupeSommaireVue(string Domaine, string Titre, PieceSommaireVue[] Pieces);
+/// <param name="Teinte">La couleur de son intercalaire, celle de sa carte dans le classeur (1 a 8) ; 0 hors rubrique.</param>
+public sealed record GroupeSommaireVue(string Domaine, string Titre, PieceSommaireVue[] Pieces, int Teinte);
 
 /// <summary>
 /// Pont de la FENETRE DETACHEE du document (web/src/composants/DocumentDetacheVue.tsx) :
@@ -42,7 +43,8 @@ public static class DocumentDetacheVue
         var cle = 0;
         return emplacement.Sommaire
             .Select(g => new GroupeSommaireVue(g.Domaine, g.Titre,
-                g.Pieces.Select(p => new PieceSommaireVue(cle++, p.Libelle, AccesGed.CodeIcone(p.Piece), p.Piece.Date, p.Piece.Pages)).ToArray()))
+                g.Pieces.Select(p => new PieceSommaireVue(cle++, p.Libelle, AccesGed.CodeIcone(p.Piece), p.Piece.Date, p.Piece.Pages)).ToArray(),
+                g.Teinte))
             .ToArray();
     }
 

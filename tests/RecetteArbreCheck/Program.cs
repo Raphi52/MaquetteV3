@@ -127,12 +127,13 @@ Exiger(!Lignes(vueTache).Any(l => l.Texte.Contains("Piece d'identite du presiden
                                                     new Dictionary<string, NoeudGed>()))
               .Any(l => l.Texte.Contains("Piece d'identite du president", StringComparison.OrdinalIgnoreCase)),
     "A : l'arbre RENDU par le pont replie la piece non nommee, et la rend sans recette (execute)");
-// Le classeur marque le chemin en GRAS (intertitre, en-tete de carte) ; la piece
-// choisie garde son filet or (.rig-arbre__ligne--actif).
+// Le classeur marque le chemin en GRAS (intertitre, onglet de l'intercalaire) ; la piece
+// choisie est en gras sur un fond neutre (.rig-classeur .rig-arbre__ligne--actif, sans or
+// depuis le 03/12/2026, conv-2328 : la couleur est celle de l'intercalaire).
 Exiger(Regex.IsMatch(css, @"\.rig-classeur__it--chemin \{[^}]*font-weight: 700")
        && Regex.IsMatch(css, @"\.rig-classeur__tete--chemin \.rig-arbre__texte \{[^}]*font-weight: 700")
-       && Regex.IsMatch(css, @"\.rig-arbre__ligne--actif \{[^}]*var\(--rig-or"),
-    "B : la marque du chemin existe dans la charte (parents en gras, piece choisie en or)");
+       && Regex.IsMatch(css, @"\.rig-classeur \.rig-arbre__ligne--actif \.rig-arbre__texte \{[^}]*font-weight: 700"),
+    "B : la marque du chemin existe dans la charte (parents en gras, piece choisie en gras)");
 
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0

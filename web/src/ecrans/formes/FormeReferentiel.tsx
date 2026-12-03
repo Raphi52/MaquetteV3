@@ -34,7 +34,7 @@ import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } f
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, champLu, cleChamp, enExemple, Exemple, nombreDe,
-  refus, synthese, useAnnonce, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
+  erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
   type VueLignesEcran,
 } from './commun'
 
@@ -102,6 +102,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const [groupe, poserGroupe] = useState(Tous)
   const [edition, poserEdition] = useState<Edition | null>(null)
   const [annonce, annoncer] = useAnnonce()
+  // En rouge (lot 10 du plan-0b5d53ce, mecanisme du lot 1) : les cellules de la ligne en edition que l'ecrivain refuse, par libelle de colonne.
+  const rouges = useErreurs()
 
   const { visibles: trouvees, enBase, filtre } = useRecherche(lues, texte, SansCritere)
   const visibles = trouvees.filter((l) => groupe === Tous || l.groupe === groupe)
@@ -147,7 +149,10 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   // Avec la fiche lue, une colonne se saisit si l'ecrivain l'enregistre et que RIG v2 ne verrouille pas la ligne.
   const modifiable = (k: number) => !fiche || (!fiche.lectureSeule && champDeColonne(fiche, d.colonnes[k]!.libelle)?.modifiable === true)
   const modifier = (l: LigneTenue) => { poserEdition({ cle: l.i, valeurs: cellules(d, l), ouvertes: cellules(d, l), saisies: {} }); annoncer(null) }
-  const changer = (k: number, v: string) => poserEdition((e) => e && { ...e, valeurs: e.valeurs.map((x, j) => (j === k ? v : x)) })
+  const changer = (k: number, v: string) => {
+    poserEdition((e) => e && { ...e, valeurs: e.valeurs.map((x, j) => (j === k ? v : x)) })
+    if (d.colonnes[k]) rouges.retirer(d.colonnes[k].libelle)
+  }
   const jouer = useGeste(d, vue, annoncer)
   const parColonne = (valeurs: string[], garder: (k: number) => boolean = () => true) =>
     Object.fromEntries(d.colonnes.flatMap((c, k) => (garder(k) ? [[c.libelle, valeurs[k] ?? '']] : [])))
@@ -161,6 +166,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
       void jouer({ type: 'Ajouter', groupe: edition.groupe ?? (groupe !== Tous ? groupe : d.groupes[0] ?? d.titre),
                    ids: edition.source?.id ? [edition.source.id] : [], valeurs: { ...parColonne(edition.valeurs), ...Object.fromEntries(saisies) } },
         refus('Enregistrer', ': la ligne n’est pas ajoutée à la table'), () => { poserEdition(null); relire() })
+        .then((r) => rouges.poser(erreursDeChamps(r)))
       return
     }
     const changees = parColonne(edition.valeurs, (k) => modifiable(k) && edition.valeurs[k] !== edition.ouvertes[k])
@@ -178,12 +184,13 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     }
     void jouer({ type: 'Modifier', groupe: ligne.groupe, ids: [ligne.id], valeurs: { ...changees, ...champsChanges } },
       refus('Enregistrer', ': la ligne n’est pas modifiée dans la table'), () => { poserEdition(null); relire() })
+      .then((r) => rouges.poser(erreursDeChamps(r)))
   }
   const supprimer = (l: LigneTenue) => void jouer({ type: 'Supprimer', groupe: l.groupe, ids: [l.id], valeurs: {} },
     refus('Supprimer', `: « ${l.nom} » reste dans la table`), relire)
   const agir = (geste: string, l: LigneTenue) => void jouer({ type: 'Agir', nom: geste, groupe: l.groupe, ids: [l.id], valeurs: {} },
     refus(geste, `: « ${l.nom} » n’est pas modifié dans la table`), relire)
-  const annuler = () => { poserEdition(null); annoncer(null) }
+  const annuler = () => { poserEdition(null); annoncer(null); rouges.poser({}) }
   const ajouter = () => {
     const vides = d.colonnes.map(() => '')
     poserEdition({ cle: 'nouvelle', valeurs: vides, ouvertes: vides, groupe: groupe !== Tous ? groupe : d.groupes.find((g) => !modificationSeule(g)) ?? d.titre, saisies: {} })
@@ -205,7 +212,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         {d.colonnes.map((c, k) => (
           <td key={c.libelle}>
             {cle === 'nouvelle' || modifiable(k)
-              ? <ChampSaisie champ={c} valeur={edition.valeurs[k] ?? ''} changer={(v) => changer(k, v)} compact />
+              ? <ChampSaisie champ={c} valeur={edition.valeurs[k] ?? ''} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact />
               : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lisible(c, edition.valeurs[k] ?? '')}</span>}
           </td>
         ))}
@@ -250,9 +257,9 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   )
 
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Referentiel">
+    <div className="rig-proc__corps rig-eg" data-forme="Referentiel" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes)}
+        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, {}, edition && Object.keys(rouges.erreurs).length > 0 ? 1 : 0)}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />

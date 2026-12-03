@@ -305,7 +305,8 @@ internal static class BancRejet
         var vue = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
         try
         {
-            var rejeteesAvant = vue.Tuiles.Single(t => t.Etat == "Rejetee").Nombre;
+            // Les rejetees restent dans le tableau « À traiter », avec leur motif (lot 2 du plan « Commandes web : automate de traitement »).
+            var rejeteesAvant = vue.Lignes.Count(l => l.SorteRaison == "rejet");
             await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3170411));
             var bande = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "OuvrirBande", V("Rejeter"));
             Exiger(bande.Panneau?.Pied?.Bande is { Rejet: true, ConfirmerRefuse: false, MotifSaisi: "" },
@@ -319,13 +320,13 @@ internal static class BancRejet
             var apres = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Decider", V("Rejeter"));
             Exiger(apres.Message is { Severite: "succes" } m && m.Texte.StartsWith("Commande IG-60930-REJ11 rejetée. Le courriel à Infogreffe", StringComparison.Ordinal)
                    && await Ligne(3170411) == $"R|Piece illisible|{IdV2Agent}|{jour}|{jour}"
-                   && apres.Tuiles.Single(t => t.Etat == "Rejetee").Nombre == rejeteesAvant + 1 && apres.Panneau?.Id != 3170411,
-                $"pont : avec un motif, le rejet est ecrit par le serveur, la liste relue (tuile « Rejetée » {rejeteesAvant} -> "
-                + $"{apres.Tuiles.Single(t => t.Etat == "Rejetee").Nombre}) et la suivante s'ouvre (lu : « {apres.Message?.Texte} »)");
-            var rejetees = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "ChoisirOnglet", V("Rejetee"));
+                   && apres.Lignes.Count(l => l.SorteRaison == "rejet") == rejeteesAvant + 1 && apres.Panneau?.Id != 3170411,
+                $"pont : avec un motif, le rejet est ecrit par le serveur, la liste relue (rejetees d'« À traiter » {rejeteesAvant} -> "
+                + $"{apres.Lignes.Count(l => l.SorteRaison == "rejet")}) et la suivante s'ouvre (lu : « {apres.Message?.Texte} »)");
             var vueRejetee = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3170411));
-            Exiger(rejetees.Lignes.Any(l => l.Id == 3170411) && vueRejetee.Panneau?.Traitee is { Rejetee: true, Motif: "Piece illisible" },
-                "pont : la commande rejetee est sous l'onglet « Rejetée », avec son motif relu de la base");
+            Exiger(apres.Lignes.SingleOrDefault(l => l.Id == 3170411) is { Raison: "Rejetée : Piece illisible" }
+                   && vueRejetee.Panneau?.Traitee is { Rejetee: true, Motif: "Piece illisible" },
+                "pont : la commande rejetee reste dans « À traiter », avec son motif relu de la base, en raison et dans son detail");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 

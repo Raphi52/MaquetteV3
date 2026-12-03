@@ -41,12 +41,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommes) : DMNED_PARAMETRE_GENERATION, le XML des parametres que le service d'edition fabrique s'il manque (comme EditionsV2) ;
 /// le groupe d'impression et l'imprimante que la validation du tableau attribue (ValiderNumGroupeParImprimante : la demande reste sans
 /// groupe, comme celles d'EditionsEvenementV2) ; la case « imprimer » du tableau (l'impression est celle du parametre) ; l'envoi par
-/// courriel des demandes INPI (PROC_DCA.cs:1206-1235 : la V3 ne recoit pas de demande INPI) ; la VISUALISATION d'un document depuis l'ecran du
-/// depot : il n'existe qu'apres le passage du service d'edition (DMNED_NUM_DOCUMENT_EDITION, un document de GED_RIG), et RIG v2 le montre par
-/// Word (Document.AffichageByIdDemandeEdition -> RigAffichageDoc, RigTools\DOCUMENT\Document.cs:555-565). Mesure sur RIG_DEV le 03/12/2026
+/// courriel des demandes INPI (PROC_DCA.cs:1206-1235 : la V3 ne recoit pas de demande INPI). LA VISUALISATION d'un document produit (lot 5 :
+/// EditionsV2.DocumentAsync, route RoutesEcransGeneres.DocumentEdition, Pont/EcranGenereEditions.cs) : il n'existe qu'apres le passage du
+/// service d'edition (DMNED_NUM_DOCUMENT_EDITION, un document de GED_RIG) ; RIG v2 le montre par Word (Document.AffichageByIdDemandeEdition
+/// -> RigAffichageDoc, RigTools\DOCUMENT\Document.cs:555-565), la V3 montre un PDF dans l'appli et ouvre un .doc avec Word. Mesure sur RIG_DEV le 03/12/2026
 /// (editions DCA depuis 2024) : la facture (FACT_3_IMP, 127 769) et le Kbis (KBISXML_1_PDF, 71 389) sont des PDF, que « Voir un PDF » ouvre
 /// (LecteurPiecesGed) ; le certificat (LOT2_CDCA_CERTIF_DEP, 58 649), la lettre d'envoi (LOT2_ENVOI_FORMA_RCS, 62 085) et les bordereaux
-/// (CDCA_2_IMP, 43 242) sont des Word « .doc » sans version PDF, qu'aucune visionneuse de la V3 n'ouvre (FichierGed.Type). Note au plan.
+/// (CDCA_2_IMP, 43 242) sont des Word « .doc » sans version PDF, qu'aucune visionneuse de la V3 n'ouvre (FichierGed.Type) : Word les ouvre.
 /// </summary>
 internal static class EditionsRcsV2
 {
@@ -75,6 +76,30 @@ internal static class EditionsRcsV2
 
         /// <summary>L'envoi dont l'edition reprend l'INFO_DESTINATAIRE (_infoDestinataireLettreEnvoi) ; null : le sien propre.</summary>
         public string? Partage { get; init; }
+
+        /// <summary>DMNED_LIBELLE_DOCUMENT pose par la procedure a la place de celui du parametre (le certificat du DASBEN,
+        /// « Certificat bénéficiaire effectif », PROC_DASBEN.cs:1508 ; le certificat simplifie ou consolide du DCA, PROC_DCA.cs:1091-1106) ; null : celui du parametre.</summary>
+        public string? LibelleDocument { get; init; }
+
+        /// <summary>DMNED_IMPRESSION pose par la procedure (« Imprimer par défaut », PROC_DASBEN.cs:1510, :1600 ; faux pour la
+        /// lettre de refus d'une demande de l'INPI sans DCA_COURRIER_REFUS_INPI, PROC_DCA.cs:943-948) ; null : celle du parametre.</summary>
+        public bool? Imprimer { get; init; }
+
+        /// <summary>DMNED_AFF_AVANT_IMPRESSION pose par la procedure (faux pour un depot dematerialise, PROC_DASBEN.cs:1384) ; null : le parametre.</summary>
+        public bool? AvantImpression { get; init; }
+
+        // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- le refus DCA par lettre recommandee (DCA_LRAR_REFUS,
+        // _DoAddDemandeEditionLRAR, PROC_DCA.cs:1240-1290) pose une edition LRAR_RCS de source DEMANDE et sa LETTRE_RECOMMANDEE : deux
+        // proprietes facultatives, par defaut la regle d'avant (source DOSSIER_RCS, aucune lettre).
+        /// <summary>Vrai : la source de l'edition est la DEMANDE (DMNED_CODE_ENTITE_SOURCE « DEMANDE », DMNED_VALEUR_ID_SOURCE l'id de la
+        /// demande : _DoAddDemandeEditionLRAR, PROC_DCA.cs:1279-1280) ; faux : le dossier RCS (_GenererDemandeEdition, :1313-1314).</summary>
+        public bool SourceDemande { get; init; }
+
+        /// <summary>La LETTRE RECOMMANDEE que l'edition emporte (DemandeEdition.AddLettreRecommandeeNoLoad, RigMetier Edition\
+        /// DemandeEdition.cs:1788-1792), ses colonnes LTREC_* : ecrite APRES l'edition, liee a elle (LTREC_ID_DMNED) avec le numero de
+        /// recommande de l'edition -- vide tant que le service d'edition ne l'a pas numerotee (DemandeEdition.Sauve, :1316-1321 :
+        /// LTREC_NUM_RECOMMANDE = DMNED_NUM_LRAR). Null : aucune.</summary>
+        public IReadOnlyDictionary<string, object?>? LettreRecommandee { get; init; }
     }
 
     /// <summary>Ce qu'un parametre d'edition donne a sa demande : le libelle du document, le type de generation, les colonnes reprises.</summary>
@@ -228,6 +253,8 @@ internal static class EditionsRcsV2
                 ["DMNED_TYPE_DOCUMENT"] = p.TypeDocument,
             };
             if (!autres.ContainsKey("DMNED_TYPE_PAPIER")) autres["DMNED_TYPE_PAPIER"] = "NORMAL";
+            if (p.Imprimer is { } impression) autres["DMNED_IMPRESSION"] = impression;
+            if (p.AvantImpression is { } avant) autres["DMNED_AFF_AVANT_IMPRESSION"] = avant;
             if (p.Type == TypeEdition.Aucune) { autres["DMNED_IMPRESSION"] = false; autres["DMNED_AFF_AVANT_IMPRESSION"] = false; }
             if (p.Destinataire is { } d)
             {
@@ -250,10 +277,19 @@ internal static class EditionsRcsV2
                 }
             }
             else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
-            var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(e.Libelle, e.TypeGeneration), e.Libelle,
-                "DOSSIER_RCS", dossier.Id.ToString(CultureInfo.InvariantCulture), p.Type == TypeEdition.Differe && file.Length > 0 ? file : null,
-                null, ct, autres);
-            ecrites.Add(new EditionEcrite(id, e.Libelle, p.Destinataire?.Designation ?? DocumentInterne));
+            var libelle = p.LibelleDocument ?? e.Libelle;
+            // La source : la demande (l'edition LRAR_RCS d'un refus DCA en recommande, _DoAddDemandeEditionLRAR, PROC_DCA.cs:1279-1280), le
+            // dossier, ou le non-inscrit d'un depot de beneficiaires (PROC_DASBEN._GenererDemandeEdition, PROC_DASBEN.cs:1363-1370).
+            var (entite, idSource) = p.SourceDemande ? ("DEMANDE", p.IdDemande) : (dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT", dossier.Id);
+            var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(libelle, e.TypeGeneration), libelle,
+                entite, idSource.ToString(CultureInfo.InvariantCulture), p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
+            if (p.LettreRecommandee is { } lettre)
+            {
+                var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
+                await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC",
+                    new Dictionary<string, object?>(lettre) { ["LTREC_ID_DMNED"] = id }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            }
+            ecrites.Add(new EditionEcrite(id, libelle, p.Destinataire?.Designation ?? DocumentInterne));
         }
         return ecrites;
     }
