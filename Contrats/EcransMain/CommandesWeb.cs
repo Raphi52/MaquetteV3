@@ -50,6 +50,18 @@ public static class RoutesTraitementCommandesWeb
     /// dernière finie depuis le démarrage du serveur. L'écran le relit pendant la passe qu'il a lancée.</summary>
     public const string Automate = "/ecrans-main/{greffe}/commandes-web/automate";
 
+    /// <summary>Le code du réglage du greffe qui allume l'automate (soc.Reglage) : il se lit et s'écrit par les routes des réglages du
+    /// greffe (<c>RoutesGreffes.Reglage</c>), qui le montrent même sans ligne, à sa valeur par défaut. Son libellé et ce défaut sont
+    /// déclarés avec les autres réglages propres à la V3 (Serveur/Socle/Greffes/ReglagesV3.cs) ; le code est ici pour que l'écran,
+    /// qui ne voit que les contrats, nomme le même réglage.</summary>
+    public const string ReglageAutomate = "AUTOMATE_COMMANDES_WEB";
+
+    /// <summary>La valeur de <see cref="ReglageAutomate"/> qui allume l'automate ; toute autre valeur, ou son absence, l'éteint.</summary>
+    public const string AutomateAllume = "1";
+
+    /// <summary>La valeur que pose l'interrupteur de l'écran pour l'éteindre.</summary>
+    public const string AutomateEteint = "0";
+
     /// <summary>La clé du motif dans les Valeurs du geste.</summary>
     public const string ChampMotif = "Motif";
 

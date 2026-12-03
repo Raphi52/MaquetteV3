@@ -649,15 +649,90 @@ internal static class BancAutomate
         try
         {
             var refusEcran = await EcranCommandesWeb.AgirAsync(client, Greffe, vueEteinte.Session, "LancerAutomate", V(null));
-            Exiger(refusEcran is { AutomateEnCours: false } && refusEcran.Message?.Texte == AutomateCommandesWeb.Eteint
+            Exiger(refusEcran is { AutomateEnCours: false, AutomateAllume: false }
+                   && refusEcran.Message is { Texte: SessionCommandesWeb.AutomateEteint, Severite: "avertissement" }
                    && await Etats() == etatsK && await Ecrit() == ecritK,
-                $"eteint apres une passe : l'ecran dit l'automate eteint, rien d'ecrit (« {refusEcran.Message?.Texte} »)");
+                $"eteint apres une passe : l'ecran dit l'automate eteint et ou l'allumer, rien d'ecrit (« {refusEcran.Message?.Texte} »)");
         }
         finally { EcranCommandesWeb.Fermer(vueEteinte.Session); }
         await Reglage("1");
         var (sK2, rK2) = await Lancer();
         Exiger(sK2 == HttpStatusCode.OK && rK2 is { Fait: true } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190413") == "V",
             $"rallume : la passe valide 3190413, que l'automate eteint avait laissee ({(int)sK2} « {rK2?.Message} »)");
+
+        // --- L. L'INTERRUPTEUR DE L'ECRAN (ordre du chef du plan-e1519f1d : « Réglages du greffe » est retire, l'automate s'allume a cote
+        //     de « Lancer l'automate ») : il LIT le reglage par la route GET des reglages du greffe et l'ECRIT par leur route PUT, au nom de
+        //     l'administrateur qui a le droit de modifier le greffe. Eteint, l'ecran le montre eteint et « Lancer l'automate » le dit ;
+        //     allume par l'interrupteur, une passe lancee de l'ecran valide la commande neuve 3190416 ; reeteint, « Lancer l'automate »
+        //     refuse et rien n'est ecrit ; rouvert, l'ecran relit l'etat de la base. L'ENTREE QUI LE REND ROUGE : un interrupteur qui ne
+        //     ferait que changer l'ecran (sans PUT) laisserait l'automate eteint, 3190416 a traiter ; un PUT d'une autre valeur que « 1 »
+        //     ne l'allumerait pas.
+        await Commande(3190416, "IG", "IG-61203-AUTO16", 2, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);
+        await Reglage("0");
+        Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Administrateur);
+        ClientServeur clientAdmin;
+        try { clientAdmin = new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
+        finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
+        Task<string> ValeurReglage() => Valeur($"SELECT ISNULL(Valeur, '<null>') FROM soc.Reglage WHERE Code = '{RoutesTraitementCommandesWeb.ReglageAutomate}'");
+        var vueL = await EcranCommandesWeb.OuvrirAsync(clientAdmin, Greffe);
+        try
+        {
+            Exiger(vueL.AutomateAllume == false, $"interrupteur : a l'ouverture, l'ecran lit le reglage « 0 » par la route : eteint ({vueL.AutomateAllume})");
+            var (etatsL, ecritL) = (await Etats(), await Ecrit());
+            var refusL = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "LancerAutomate", V(null));
+            Exiger(refusL is { AutomateEnCours: false, AutomateAllume: false }
+                   && refusL.Message is { Texte: SessionCommandesWeb.AutomateEteint, Severite: "avertissement" }
+                   && await Etats() == etatsL && await Ecrit() == ecritL,
+                $"interrupteur eteint : « Lancer l'automate » dit qu'il est eteint et ou l'allumer, rien d'ecrit (« {refusL.Message?.Texte} »)");
+
+            var journalReglage0 = await Valeur("SELECT COUNT(*) FROM soc.Journal WHERE Famille = 'reglage'");
+            var allumee = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "BasculerAutomate", V(true));
+            Exiger(allumee is { AutomateAllume: true, Message: { Texte: SessionCommandesWeb.AutomateAllumeMessage, Severite: "succes" } }
+                   && await ValeurReglage() == RoutesTraitementCommandesWeb.AutomateAllume
+                   && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal WHERE Famille = 'reglage'"), System.Globalization.CultureInfo.InvariantCulture)
+                      == int.Parse(journalReglage0, System.Globalization.CultureInfo.InvariantCulture) + 1,
+                $"interrupteur : « allumé » ecrit « 1 » par la route PUT des reglages, geste au journal (« {allumee.Message?.Texte} », base « {await ValeurReglage()} »)");
+
+            var lancee = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "LancerAutomate", V(null));
+            var suivieL = lancee;
+            for (var essai = 0; essai < 600 && suivieL.AutomateEnCours; ++essai)
+            {
+                await Task.Delay(100);
+                suivieL = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "SuivreAutomate", V(null));
+            }
+            Exiger(lancee is { AutomateEnCours: true, Message.Texte: SessionCommandesWeb.PasseLancee }
+                   && suivieL is { AutomateEnCours: false, AutomateAllume: true, Message.Severite: "succes" }
+                   && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190416") == "V",
+                $"interrupteur allume : la passe lancee de l'ecran valide 3190416 (« {suivieL.Message?.Texte} »)");
+
+            var eteinte = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "BasculerAutomate", V(false));
+            Exiger(eteinte is { AutomateAllume: false, Message.Texte: SessionCommandesWeb.AutomateEteintMessage }
+                   && await ValeurReglage() == RoutesTraitementCommandesWeb.AutomateEteint,
+                $"interrupteur : « éteint » ecrit « 0 » par la route PUT (« {eteinte.Message?.Texte} », base « {await ValeurReglage()} »)");
+            // Une commande neuve que l'automate allume validerait : eteint, elle reste a traiter.
+            await Commande(3190417, "IG", "IG-61203-AUTO17", 2, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);
+            var (etatsL2, ecritL2) = (await Etats(), await Ecrit());
+            var refusL2 = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "LancerAutomate", V(null));
+            Exiger(refusL2 is { AutomateEnCours: false, AutomateAllume: false, Message.Texte: SessionCommandesWeb.AutomateEteint }
+                   && await Etats() == etatsL2 && await Ecrit() == ecritL2
+                   && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190417") == "A",
+                $"interrupteur reeteint : « Lancer l'automate » refuse (422), 3190417 reste a traiter, rien d'ecrit ({await Ecrit()} au lieu de {ecritL2})");
+        }
+        finally { EcranCommandesWeb.Fermer(vueL.Session); }
+        var rouverte = await EcranCommandesWeb.OuvrirAsync(clientAdmin, Greffe);
+        try { Exiger(rouverte.AutomateAllume == false, $"interrupteur : l'ecran rouvert relit l'etat de la base, eteint ({rouverte.AutomateAllume})"); }
+        finally { EcranCommandesWeb.Fermer(rouverte.Session); }
+        // L'agent sans le droit de modifier le greffe : l'interrupteur refuse avec le motif du serveur (403), le reglage ne bouge pas.
+        var vueAgentL = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            var refuse = await EcranCommandesWeb.AgirAsync(client, Greffe, vueAgentL.Session, "BasculerAutomate", V(true));
+            Exiger(refuse is { AutomateAllume: false, Message: { Severite: "avertissement" } m403 }
+                   && m403.Texte.StartsWith("L'automate n'a pas été allumé : Modification refusee", StringComparison.Ordinal)
+                   && await ValeurReglage() == RoutesTraitementCommandesWeb.AutomateEteint,
+                $"interrupteur : un agent sans le droit de modifier le greffe est refuse, le reglage reste « 0 » (« {refuse.Message?.Texte} »)");
+        }
+        finally { EcranCommandesWeb.Fermer(vueAgentL.Session); }
 
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));

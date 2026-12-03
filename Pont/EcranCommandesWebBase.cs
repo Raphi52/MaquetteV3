@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text.Json;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
+using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
 
@@ -30,7 +31,11 @@ public static partial class EcranCommandesWeb
         if (lu.Mode == LectureEcransMain.Demo) return new SessionCommandesWeb();
         var session = new SessionCommandesWeb([], lu.Mode, lu.Message);
         if (lu.Valeur is { } v) session.Charger(v);
-        if (serveur is not null && greffe is not null) await PoserEnvoisAsync(serveur, greffe, session);
+        if (serveur is not null && greffe is not null)
+        {
+            await PoserEnvoisAsync(serveur, greffe, session);
+            session.AutomateAllume = await LireAutomateAsync(serveur, greffe);
+        }
         return session;
     }
 
@@ -75,8 +80,14 @@ public static partial class EcranCommandesWeb
         if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
         if (branche && geste == "LancerAutomate")
         {
-            var (etat, refus) = await LancerAutomateAsync(serveur!, greffe!);
-            s.AutomateLance(etat, refus);
+            var (etat, refus, eteint) = await LancerAutomateAsync(serveur!, greffe!);
+            s.AutomateLance(etat, refus, eteint);
+            return s.Vue(session);
+        }
+        if (branche && geste == "BasculerAutomate")
+        {
+            var (allume, refus) = await PoserAutomateAsync(serveur!, greffe!, valeur.ValueKind == JsonValueKind.True);
+            s.AutomateBascule(allume, refus);
             return s.Vue(session);
         }
         if (branche && geste == "SuivreAutomate")
@@ -119,25 +130,77 @@ public static partial class EcranCommandesWeb
     /// « Lancer l'automate » : une passe de l'automate des commandes web sur le greffe, LANCEE par le serveur
     /// (RoutesTraitementCommandesWeb.LancerAutomate, sans corps ; Serveur/Socle/EcransMain/AutomateCommandesWeb.cs), qui repond aussitot
     /// sans l'attendre : son etat (en cours ; <c>Lancee</c> faux quand une passe tournait deja), ou son refus (422 : eteint pour ce
-    /// greffe), ou le motif d'une panne. La passe ne depend plus du delai d'attente de l'application (ClientServeur, 30 s) : elle en
+    /// greffe, <c>Eteint</c>), ou le motif d'une panne. La passe ne depend plus du delai d'attente de l'application (ClientServeur, 30 s) : elle en
     /// prenait 0,2 par commande, et l'abandon de la requete l'annulait (mesure sur la copie de dev, 03/12/2026).
     /// </summary>
-    private static async Task<(EtatAutomateLu? Etat, string? Refus)> LancerAutomateAsync(ClientServeur serveur, string greffe)
+    private static async Task<(EtatAutomateLu? Etat, string? Refus, bool Eteint)> LancerAutomateAsync(ClientServeur serveur, string greffe)
     {
         try
         {
             return (await serveur.EnvoyerAsync<object?, EtatAutomateLu>(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.LancerAutomate, greffe), null),
-                    null);
+                    null, false);
         }
-        catch (ErreurServeur e) when (e.CodeHttp == 422 && e.Corps is { Length: > 0 } corps)
+        // 422 : la route ne refuse ainsi que l'automate eteint (RoutesTraitementCommandesWeb.LancerAutomate).
+        catch (ErreurServeur e) when (e.CodeHttp == 422)
         {
-            return (null, JsonSerializer.Deserialize<ResultatGeste>(corps, JsonWeb)?.Message ?? e.Message);
+            return (null, null, true);
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException or TaskCanceledException)
         {
-            return (null, $"L'automate n'a pas été lancé : {e.Message}");
+            return (null, $"L'automate n'a pas été lancé : {e.Message}", false);
         }
     }
+
+    /// <summary>La route du reglage qui allume l'automate (RoutesTraitementCommandesWeb.ReglageAutomate) : celle des reglages du greffe,
+    /// la meme que lit et ecrit tout reglage -- aucune route propre a l'ecran.</summary>
+    private static string RouteReglageAutomate(string greffe)
+        => RoutesGreffes.Pour(RoutesGreffes.Reglage, greffe, RoutesTraitementCommandesWeb.ReglageAutomate);
+
+    /// <summary>Allume : le reglage lu vaut « 1 », la regle de l'automate (AutomateCommandesWeb.AllumeAsync).</summary>
+    private static bool Allume(ReglageGreffe r) => r.Valeur?.Trim() == RoutesTraitementCommandesWeb.AutomateAllume;
+
+    /// <summary>L'interrupteur « Automate » a l'ouverture : le reglage du greffe lu par la route des reglages (GET), qui le rend a sa
+    /// valeur par defaut tant qu'il n'a pas de ligne (Serveur/Socle/Greffes/ReglagesV3.cs) ; null s'il n'a pas pu etre lu -- l'ecran
+    /// ne montre alors pas d'interrupteur, et « Lancer l'automate » dit encore s'il est eteint.</summary>
+    private static async Task<bool?> LireAutomateAsync(ClientServeur serveur, string greffe)
+    {
+        try { return Allume(await serveur.LireAsync<ReglageGreffe>(RouteReglageAutomate(greffe))); }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException or TaskCanceledException) { return null; }
+    }
+
+    /// <summary>
+    /// L'interrupteur « Automate » bascule : le reglage du greffe est ECRIT par la route des reglages (PUT, celle de tout reglage :
+    /// auteur, date et geste au journal ; la premiere ecriture cree sa ligne), puis relu dans sa reponse. Refuse (le droit de
+    /// modifier le greffe, ServiceDroits.PeutModifierLeGreffe) ou en panne : rien n'a change, et le motif du serveur.
+    /// </summary>
+    private static async Task<(bool? Allume, string? Refus)> PoserAutomateAsync(ClientServeur serveur, string greffe, bool allumer)
+    {
+        var valeur = allumer ? RoutesTraitementCommandesWeb.AutomateAllume : RoutesTraitementCommandesWeb.AutomateEteint;
+        try
+        {
+            return (Allume(await serveur.ModifierAsync<SaisieReglage, ReglageGreffe>(RouteReglageAutomate(greffe),
+                                                                                       new SaisieReglage(valeur, EcranDuJournal))), null);
+        }
+        catch (ErreurServeur e) when (e.Corps is { Length: > 0 } corps && MotifRefus(corps) is { } motif)
+        {
+            return (null, $"L'automate n'a pas été {(allumer ? "allumé" : "éteint")} : {motif}");
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException or TaskCanceledException)
+        {
+            return (null, $"L'automate n'a pas été {(allumer ? "allumé" : "éteint")} : {e.Message}");
+        }
+    }
+
+    /// <summary>Le motif d'un refus de la route des reglages (RefusGreffe) ; null pour un corps qui n'en porte pas.</summary>
+    private static string? MotifRefus(string corps)
+    {
+        try { return JsonSerializer.Deserialize<RefusGreffe>(corps, JsonWeb)?.Motif; }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>L'ecran que le journal des gestes note pour la bascule de l'interrupteur (SaisieReglage.Ecran), le nom que le serveur
+    /// donne a cet ecran pour ses autres gestes (EcritureCommandesWeb.Ecran).</summary>
+    private const string EcranDuJournal = "Commandes web";
 
     /// <summary>L'etat de l'automate sur le greffe (RoutesTraitementCommandesWeb.Automate), relu pendant la passe que l'ecran suit ; ou le
     /// motif d'une panne de lecture.</summary>
@@ -311,6 +374,22 @@ public sealed partial class SessionCommandesWeb
     /// <summary>L'ecran suit la passe de l'automate qu'il a lancee : il dit « passe en cours » et relit son etat (« SuivreAutomate »)
     /// jusqu'a sa fin.</summary>
     internal bool SuitAutomate { get; private set; }
+
+    /// <summary>L'interrupteur « Automate » a cote de « Lancer l'automate » : le reglage du greffe lu a l'ouverture, puis tel que
+    /// l'ecran l'a ecrit ou que le refus d'une passe l'a appris ; null sans base, ou illisible -- pas d'interrupteur.</summary>
+    internal bool? AutomateAllume { get; set; }
+
+    /// <summary>« Lancer l'automate » refuse (422) : l'automate est eteint pour ce greffe, et l'ecran dit ou l'allumer.</summary>
+    public const string AutomateEteint =
+        "L'automate est éteint pour ce greffe : aucune commande n'a été traitée. Pour l'allumer, basculez l'interrupteur « Automate » juste à côté de « Lancer l'automate ».";
+
+    /// <summary>L'interrupteur vient d'allumer l'automate.</summary>
+    public const string AutomateAllumeMessage =
+        "Automate allumé pour ce greffe : « Lancer l'automate » et sa passe régulière valident seuls les commandes qui passent.";
+
+    /// <summary>L'interrupteur vient d'eteindre l'automate.</summary>
+    public const string AutomateEteintMessage =
+        "Automate éteint pour ce greffe : il ne traite plus aucune commande, ni par « Lancer l'automate », ni par sa passe régulière.";
 
     /// <summary>« Lancer l'automate » : la passe est lancee, l'ecran la suit.</summary>
     public const string PasseLancee =
@@ -559,9 +638,16 @@ public sealed partial class SessionCommandesWeb
     }
 
     /// <summary>Apres « Lancer l'automate » : lancee (ou deja en cours), l'ecran suit la passe et dit qu'elle est en cours ; refusee
-    /// (eteint) ou en panne, <paramref name="refus"/>.</summary>
-    internal void AutomateLance(EtatAutomateLu? etat, string? refus)
+    /// parce qu'il est eteint (<paramref name="eteint"/>), l'ecran le dit, avec l'interrupteur qui l'allume, et l'interrupteur se
+    /// remet sur « éteint » (un autre poste a pu l'eteindre) ; en panne, <paramref name="refus"/>.</summary>
+    internal void AutomateLance(EtatAutomateLu? etat, string? refus, bool eteint = false)
     {
+        if (eteint)
+        {
+            AutomateAllume = false;
+            Message = (AutomateEteint, "avertissement");
+            return;
+        }
         if (etat is not { EnCours: true })
         {
             Message = (refus ?? etat?.Bilan ?? string.Empty, "avertissement");
@@ -569,6 +655,19 @@ public sealed partial class SessionCommandesWeb
         }
         SuitAutomate = true;
         Message = (etat.Lancee ? PasseLancee : PasseDejaEnCours, "info");
+    }
+
+    /// <summary>Apres la bascule de l'interrupteur : le reglage relu dans la reponse du serveur, et ce qu'il change ; refusee ou en
+    /// panne (<paramref name="refus"/>), l'interrupteur garde sa position et l'ecran dit pourquoi.</summary>
+    internal void AutomateBascule(bool? allume, string? refus)
+    {
+        if (allume is not { } a)
+        {
+            Message = (refus ?? "L'état de l'automate n'a pas pu être relu.", "avertissement");
+            return;
+        }
+        AutomateAllume = a;
+        Message = (a ? AutomateAllumeMessage : AutomateEteintMessage, a ? "succes" : "info");
     }
 
     /// <summary>
