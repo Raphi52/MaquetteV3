@@ -271,11 +271,12 @@
   opacity: 0;
   transition: opacity .3s ease;
 }
-/* Le filet n'apparait qu'apres 200 ms d'attente : un appel rapide (un clic qui
-   repond tout de suite) ne le fait pas clignoter. */
+/* Le filet apparait des que l'appel part et court au moins une passe (Menu.tsx,
+   PASSE_DU_FILET_MS) : la plupart des appels repondent en moins de 200 ms, un
+   delai avant d'apparaitre le cachait (constate le 03/12/2026). */
 .rig-menu__marque--charge .rig-menu__filet-marque {
   opacity: 1;
-  transition-delay: .2s;
+  transition-duration: .15s;
   animation: rig-marque-court 1.2s linear infinite;
 }
 /* Pas de garde « prefers-reduced-motion » : le reflet qui court FAIT partie du

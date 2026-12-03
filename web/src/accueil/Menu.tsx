@@ -9,17 +9,47 @@
 // <nav class="rig-menu"> de Home.razor ; la vue (operations visibles pour le
 // login, favoris) est calculee par SessionAccueil.
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { chargementEnCours, suivreChargement } from '../pont'
 import type { GesteAccueil, MenuVue } from './types'
 
-export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, geste: GesteAccueil }) {
+/** Une passe du reflet sur le filet (animation rig-marque-court de rig-accueil.css). */
+const PASSE_DU_FILET_MS = 1200
+
+/**
+ * Vrai pendant un chargement, et au moins une passe du reflet apres son debut : la plupart des
+ * appels au C# repondent en moins de 200 ms, et un filet calque sur leur seule duree ne se
+ * voyait jamais (constate par l'utilisateur le 03/12/2026, « pas de liseré animé »).
+ */
+function useFiletDeChargement(): boolean {
   const charge = useSyncExternalStore(suivreChargement, chargementEnCours)
+  const [prolonge, setProlonge] = useState(false)
+  const debut = useRef(0)
+  useEffect(() => {
+    if (charge) {
+      debut.current = Date.now()
+      setProlonge(true)
+      return
+    }
+    const reste = PASSE_DU_FILET_MS - (Date.now() - debut.current)
+    if (reste <= 0) {
+      setProlonge(false)
+      return
+    }
+    const minuteur = setTimeout(() => setProlonge(false), reste)
+    return () => clearTimeout(minuteur)
+  }, [charge])
+  return charge || prolonge
+}
+
+export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, geste: GesteAccueil }) {
+  const charge = useFiletDeChargement()
   return (
     <nav className="rig-menu">
       <div className="rig-menu__entete">
         {/* LE LOGO (« Filet fantome », /draft conv-2323, 03/12/2026) : le nom seul au repos, « N » sur
-            le rail. Son filet n'apparait que pendant un chargement -- un appel au C# en attente. */}
+            le rail. Son filet n'apparait que pendant un chargement -- un appel au C# en attente --
+            et y court au moins une passe. */}
         <div className={'rig-menu__marque' + (charge ? ' rig-menu__marque--charge' : '')}>
           <span className="rig-menu__nom">{reduit ? 'N' : 'NéoRIG'}</span>
           <span className="rig-menu__filet-marque" aria-hidden="true" />
