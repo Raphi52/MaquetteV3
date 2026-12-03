@@ -26,8 +26,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - les abreges coches : R_ABREGEPIEC_SYNONYME IN (...) (:526-539).
 /// AJOUT DE LA V3, nomme : la categorie de depot choisie filtre DPTRC_CATEGORIE_DEPOT (colonne « catego » de la requete V2,
 /// :401) ; la V2 n'a pas ce critere (son « Type de depot » choisit le mode Acte ou Bilan).
-/// NON LU, nomme : le mode Bilan (vue serveur ViewDcaEnAnomalie, :342-391), ses anomalies et sa confidentialite -- la vue n'est
-/// pas dans la base V3. ORDRE : la V2 n'en pose pas en mode Acte ; RIG v3 range par date de depot, depot, ordre de l'acte.
+/// LE MODE BILAN (vue serveur ViewDcaEnAnomalie, :342-391) ne liste RIEN dans RIG v2 : ChargerDonnees y ajoute toujours
+/// « ACTDP_SANS_DOCUMENT = 0 » (:503-507), colonne que la vue n'a pas -- la requete rejouee telle quelle le 03/12/2026 (lot 6 du
+/// plan-0b5d53ce) rend « Msg 207 Invalid column name 'ACTDP_SANS_DOCUMENT' » sur RIG_DEV et sur RIG_RECETTE (aucune de leurs vues ne
+/// porte la colonne), et _ChargerDonnees avale l'erreur (catch, LogWrite) : la grille reste vide. RIG v3 n'en lit donc aucune ligne,
+/// comme RIG v2, et la note de l'ecran le dit (Pont/EcranActesBase.cs, NoteAnomalies). ORDRE : la V2 n'en pose pas en mode Acte ; RIG v3 range par date de depot, depot, ordre de l'acte.
 /// </summary>
 public static class LectureActes
 {

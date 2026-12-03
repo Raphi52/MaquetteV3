@@ -19,9 +19,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     quand elle liste les non numérisables (case « Lister actes non numérisables », = 1) : chaque geste n'existe que dans l'état contraire ;
 ///   - UNE ligne choisie (tsmiAvecDocument_Click / tsmiSansDocument_Click :253-262 : SelectedRows.Count != 1, rien) ;
 ///   - l'ÉCRITURE en mode Acte (_ModifierSansDocument :276-279) : l'acte (ActeDepose.GetActeDepose) reçoit ACTDP_SANS_DOCUMENT et est sauvé.
-/// NON REPRIS (nommés) : le mode Bilan (:264-274, tous les actes du dépôt) -- l'écran V3 ne lit pas ce mode (vue ViewDcaEnAnomalie absente
-/// de la base V3, LectureActes.cs) ; la régénération du Kbis XML du dossier (DossierRCS.MiseAjourKBisXml, :273, :281) -- la V3 ne stocke pas
-/// le Kbis XML de RIG v2, elle compose ses extraits à la demande.
+/// LE MODE BILAN (:264-274, tous les actes du dépôt) n'a rien à reprendre : dans RIG v2 sa liste est TOUJOURS vide, donc aucune ligne ne
+/// porte ce menu. Sa requête (_SqlBase :342-391 + ChargerDonnees :503-507) exige ACTDP_SANS_DOCUMENT d'une vue ViewDcaEnAnomalie qui n'a
+/// pas cette colonne : rejouée telle quelle le 03/12/2026 (lot 6 du plan-0b5d53ce), elle rend « Msg 207 Invalid column name
+/// 'ACTDP_SANS_DOCUMENT' » sur RIG_DEV et sur RIG_RECETTE, erreur que _ChargerDonnees avale (catch, LogWrite) -- LectureActes.cs.
+/// La régénération du Kbis XML du dossier (DossierRCS.MiseAjourKBisXml, :273, :281 ; DossierRCS.cs:2658) est le manque du socle noté au
+/// plan par le lot 7 : la V3 n'a ni le Kbis XML de RIG v2 ni son transport vers le service qui le reprend (elle compose ses extraits à la
+/// demande) ; le geste ne la pose pas.
 /// TRACE : famille « dossier », « a modifie ».
 /// </summary>
 public static class EcritureActes
