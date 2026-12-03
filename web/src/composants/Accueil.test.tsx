@@ -82,19 +82,16 @@ describe('Accueil : la coquille et le menu', () => {
     expect(container.querySelector('.rig-menu__liste')).toBeNull()
   })
 
-  it('« Mes opérations » titre les operations, sous les favoris ; aucun titre sans operation', () => {
+  it('les operations suivent l\'en-tete et les favoris, sans titre « Mes opérations » (retire le 03/12/2026, jugé inutile)', () => {
     const { container, geste, rerender } = rendre()
     const nav = container.querySelector('.rig-menu')!
-    const suite = () => [...nav.children].map((e) => e.classList.contains('rig-menu__rubrique') ? '# ' + e.textContent
-      : e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
-    expect(suite()).toEqual(['rig-menu__entete', '# Mes opérations', 'DCA', 'Audiences'])
+    const suite = () => [...nav.children].map((e) => e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
+    expect(suite()).toEqual(['rig-menu__entete', 'DCA', 'Audiences'])
     const vue = vuePlan()
     vue.menu.favoris = [{ code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false }]
     rerender(<Accueil vue={vue} geste={geste} />)
-    expect(suite()).toEqual(['rig-menu__entete', 'Favoris', '# Mes opérations', 'DCA', 'Audiences'])
-    vue.menu.moments = []
-    rerender(<Accueil vue={{ ...vue }} geste={geste} />)
-    expect(container.querySelector('.rig-menu__rubrique')).toBeNull()
+    expect(suite()).toEqual(['rig-menu__entete', 'Favoris', 'DCA', 'Audiences'])
+    expect(nav.textContent).not.toContain('Mes opérations')
   })
 
   it('le groupe Favoris n\'existe que s\'il y a une etoile, et se replie', () => {

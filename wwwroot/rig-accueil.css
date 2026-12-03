@@ -188,21 +188,6 @@
   box-shadow: 0 0 0 1px rgba(30, 22, 8, .35);
 }
 
-/* ---------- La RUBRIQUE des operations (02/12/2026) ----------
-   « Mes operations » (DCA, Audiences...) : un surtitre en petites capitales, plus
-   discret que les groupes qu'il coiffe. Sous les favoris, il s'en detache par un
-   filet. Sur le rail, il disparait. */
-.rig-menu__rubrique {
-  color: var(--rig-texte-3);
-  font: 600 10px/1.4 var(--rig-font);
-  letter-spacing: var(--rig-ls-kicker); text-transform: uppercase;
-  padding: 6px var(--rig-esp-2) 4px;
-}
-.rig-menu__groupe + .rig-menu__rubrique {
-  margin-top: 8px; padding-top: 10px;
-  border-top: 1px solid var(--rig-bord-faible);
-}
-.rig-accueil--menu-reduit .rig-menu__rubrique { display: none; }
 /* Une OPERATION REPLIEE dont un ecran est montre se marque comme un ecran actif du menu
    (.rig-menu__lien--actif), a la couleur de son monde : on sait ou l'on est sans la deplier. */
 .rig-menu .rig-menu__tete--actif,

@@ -61,11 +61,11 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
         </div>
       )}
 
-      {/* Les OPERATIONS du terrain (02/12/2026) : le menu n'a plus qu'elles, sous un titre qui les separe des
-          favoris. En ACCORDEON (03/12/2026) : un clic sur l'operation (« DCA ») la deplie sur ses ecrans, un
-          clic sur un ecran l'ouvre dans SON onglet de la barre du haut (Pont/MenuAccueil.cs). Repliee, la tete
-          d'une operation dont un ecran est montre garde sa couleur : on sait ou l'on est sans deplier. */}
-      {menu.moments.length > 0 && <div className="rig-menu__rubrique">Mes opérations</div>}
+      {/* Les OPERATIONS du terrain (02/12/2026) : le menu n'a plus qu'elles, sans titre (« Mes opérations »
+          retire le 03/12/2026, juge inutile par l'utilisateur). En ACCORDEON (03/12/2026) : un clic sur
+          l'operation (« DCA ») la deplie sur ses ecrans, un clic sur un ecran l'ouvre dans SON onglet de la
+          barre du haut (Pont/MenuAccueil.cs). Repliee, la tete d'une operation dont un ecran est montre garde
+          sa couleur : on sait ou l'on est sans deplier. */}
       {menu.moments.map((moment) => (
         <div key={moment.titre}
              className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + (moment.ouvert ? ' rig-menu__groupe--ouvert' : '')}>
