@@ -173,9 +173,11 @@ describe('EcranCommandesWeb', () => {
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
     const stats = container.querySelector('.rig-tcw__liste > .rig-tcw__statistiques')!
+    // « Ratées » compte le verdict de l'automate (son dernier passage), pas l'état du jour : une ratée qu'un agent a validée
+    // depuis y reste. Le libellé dit donc ce verdict, jamais « laissées à traiter », faux pour celle-là.
     expect([...stats.querySelectorAll('.rig-lm-carte')].map((c) => [c.querySelector('.rig-lm-carte__titre')!.textContent,
                                                                      c.querySelector('.rig-lm-carte__valeur')!.textContent]))
-      .toEqual([['Réussies', '3 validées par l\'automate'], ['Ratées', '2 laissées à traiter'], ['Taux de réussite', '60 % sur 5 passage(s)'],
+      .toEqual([['Réussies', '3 validées par l\'automate'], ['Ratées', '2 non validées par l\'automate'], ['Taux de réussite', '60 % sur 5 passage(s)'],
                 ['Pas encore passées', '1 par l\'automate']])
     const raisons = [...stats.querySelectorAll('.rig-tcw__raison')]
     expect(raisons.map((r) => [r.querySelector('.rig-lm-montant__texte')!.textContent, r.querySelector('.rig-tcw__raison-texte')!.textContent,

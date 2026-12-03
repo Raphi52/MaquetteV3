@@ -116,7 +116,8 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
       <CartesChiffrees cartes={[
         { cle: 'reussies', titre: 'Réussies', valeur: s.reussies, complement: 'validées par l\'automate',
           anneau: { part: s.reussies, total: passees, teinte: 'vert' } },
-        { cle: 'ratees', titre: 'Ratées', valeur: s.ratees, complement: 'laissées à traiter',
+        // Le verdict de son dernier passage, pas l'etat du jour : une ratee qu'un agent a validee depuis reste comptee ici.
+        { cle: 'ratees', titre: 'Ratées', valeur: s.ratees, complement: 'non validées par l\'automate',
           anneau: { part: s.ratees, total: passees, teinte: 'rouge' } },
         { cle: 'taux', titre: 'Taux de réussite', valeur: `${s.taux} %`, complement: `sur ${passees} passage(s)` },
         { cle: 'attente', titre: 'Pas encore passées', valeur: s.nonPassees, complement: 'par l\'automate' },
