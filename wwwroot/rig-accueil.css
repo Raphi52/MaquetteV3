@@ -245,8 +245,9 @@
 /* ---------- Le LOGO NeoRIG (« Filet fantome », /draft conv-2323, 03/12/2026) ----------
    Le nom seul, en demi-gras, a la couleur du texte du rail. Dessous, un filet de
    2 px au degrade de la marque du theme (--rig-grad-marque, celui de
-   .rig-filet-marque), INVISIBLE au repos : il n'apparait et ne court qu'en
-   chargement, tant qu'un appel au C# attend sa reponse (Menu.tsx, pont.ts).
+   .rig-filet-marque), TOUJOURS la, son reflet courant en boucle. D'abord
+   reserve aux chargements, il ne se voyait qu'une fois : l'utilisateur l'a
+   voulu permanent (03/12/2026).
    --rig-logo-h regle la taille du logo : 36 px, choisis au /draft. */
 .rig-menu__marque {
   --rig-logo-h: 36px;
@@ -262,26 +263,17 @@
 .rig-menu__filet-marque {
   display: block;
   height: 2px; margin-top: 5px; border-radius: 1px;
-  /* Un reflet blanc qui court sur le degrade, comme le chargement du /draft. */
+  /* Un reflet blanc qui court sur le degrade, comme dans le /draft. */
   background:
     linear-gradient(90deg, transparent 0, transparent 35%, rgba(255, 255, 255, .75) 50%, transparent 65%, transparent 100%),
     var(--rig-grad-marque);
   background-size: 300% 100%, 100% 100%;
   background-repeat: no-repeat;
-  opacity: 0;
-  transition: opacity .3s ease;
-}
-/* Le filet apparait des que l'appel part et court au moins une passe (Menu.tsx,
-   PASSE_DU_FILET_MS) : la plupart des appels repondent en moins de 200 ms, un
-   delai avant d'apparaitre le cachait (constate le 03/12/2026). */
-.rig-menu__marque--charge .rig-menu__filet-marque {
-  opacity: 1;
-  transition-duration: .15s;
   animation: rig-marque-court 1.2s linear infinite;
 }
 /* Pas de garde « prefers-reduced-motion » : le reflet qui court FAIT partie du
-   choix (« le filet apparait et court ») et le poste de l'utilisateur a ce
-   reglage actif, il ne le verrait jamais (meme choix que les anneaux). */
+   choix (« le liseré animé ») et le poste de l'utilisateur a ce reglage actif,
+   il ne le verrait jamais (meme choix que les anneaux). */
 @keyframes rig-marque-court {
   from { background-position: 100% 0, 0 0; }
   to   { background-position: 0% 0, 0 0; }
