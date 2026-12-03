@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { DureeBascule, EcranCommandesWeb, type PanneauCw, type VueCommandesWeb } from './EcranCommandesWeb'
+import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type VueCommandesWeb } from './EcranCommandesWeb'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 
@@ -33,14 +33,14 @@ function vueDeBase(): VueCommandesWeb {
     statistiques: {
       reussies: 3, ratees: 2, taux: 60, nonPassees: 1,
       raisons: [
-        { texte: 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)', nombre: 2, part: 100 },
-        { texte: 'Cochez au moins un type d\'inscription, avec une quantité.', nombre: 1, part: 50 },
+        { texte: 'Aucun débiteur trouvé', nombre: 2, part: 100 },
+        { texte: 'Aucun type d\'inscription coché', nombre: 1, part: 50 },
       ],
     },
     lignes: [
       { id: 3, rang: 1, active: false, nom: 'TRANSNORD SA', precisions: 'IG-12345 · 12/11', type: 'État d\'endettement', direct: true,
         avancement: '2/3', prete: false, date: '12/11/2026', reference: 'IG-12345', etat: 'À traiter', valideePar: null,
-        raison: 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)', sorteRaison: 'automate' },
+        raison: 'Aucun débiteur trouvé', sorteRaison: 'automate' },
       { id: 7, rang: 5, active: false, nom: 'SCI DU PARC', precisions: 'IG-12399 · 13/11', type: 'Non-opposition', direct: false,
         avancement: '3/3', prete: true, date: '13/11/2026', reference: 'IG-12399', etat: 'Rejetée', valideePar: null,
         raison: 'Rejetée : doublon', sorteRaison: 'rejet' },
@@ -119,7 +119,7 @@ describe('EcranCommandesWeb', () => {
     const lignes = [...tableau.querySelectorAll('tbody tr')]
     expect(lignes.map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent))).toEqual([
       ['12/11/2026', 'IG-12345', 'TRANSNORD SARapprochement direct', 'État d\'endettement',
-       'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)'],
+       'Aucun débiteur trouvé'],
       ['13/11/2026', 'IG-12399', 'SCI DU PARC', 'Non-opposition', 'Rejetée : doublon'],
     ])
     expect(lignes[0]!.querySelector('td:nth-child(4) .rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
@@ -180,13 +180,16 @@ describe('EcranCommandesWeb', () => {
     const raisons = [...stats.querySelectorAll('.rig-tcw__raison')]
     expect(raisons.map((r) => [r.querySelector('.rig-lm-montant__texte')!.textContent, r.querySelector('.rig-tcw__raison-texte')!.textContent,
                                (r.querySelector('.rig-lm-montant__barre b') as HTMLElement).style.width]))
-      .toEqual([['2', 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)', '100%'],
-                ['1', 'Cochez au moins un type d\'inscription, avec une quantité.', '50%']])
+      .toEqual([['2', 'Aucun débiteur trouvé', '100%'],
+                ['1', 'Aucun type d\'inscription coché', '50%']])
   })
 
   it('cliquer une tuile remonte son tableau, une ligne son IDENTIFIANT ; la commande s\'ouvre a cote, le tableau se resserre', async () => {
     const { gestes } = session(vueDeBase(), (v, geste) => {
-      if (geste === 'Choisir') { v.panneau = { ...panneau(), raison: 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)' }; v.lignes[1]!.active = true }
+      if (geste === 'Choisir') {
+        v.panneau = { ...panneau(), raison: 'Aucun débiteur trouvé', consigne: 'Retenez le débiteur dans le rapprochement pour rattacher la commande.' }
+        v.lignes[1]!.active = true
+      }
       return v
     })
     const { container } = render(<EcranCommandesWeb />)
@@ -203,10 +206,40 @@ describe('EcranCommandesWeb', () => {
     expect([...container.querySelectorAll('.rig-tcw__liste thead th')].map((t) => t.textContent)).toEqual(['Commande'])
     expect(container.querySelector('tr.rig-ligne--valide .rig-lm-etat')!.textContent).toBe('Rejetée : doublon')
     expect(container.querySelector('.rig-tcw__statistiques')).toBeNull()
-    // La raison de l'automate en tete du detail.
+    // En tete du detail : la cause de l'automate, puis la consigne de l'escalier.
     const detail = container.querySelector('.rig-tcw__panneau .rig-tcw__detail')!
-    expect(detail.firstElementChild!.textContent).toBe('Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)')
+    expect(detail.firstElementChild!.textContent).toBe('Aucun débiteur trouvé — Retenez le débiteur dans le rapprochement pour rattacher la commande.')
+    expect(detail.firstElementChild!.querySelector('b')!.textContent).toBe('Aucun débiteur trouvé')
     expect(detail.firstElementChild!.getAttribute('role')).toBe('note')
+  })
+
+  it('« Lancer l\'automate » : la passe en cours, le bouton le dit, et l\'ecran la relit (« SuivreAutomate ») jusqu\'a sa fin', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let relectures = 0
+      const { gestes } = session({ ...vueDeBase(), automateEnCours: true, message: { texte: 'Passe en cours sur le serveur', severite: 'info' } },
+        (v, geste) => {
+          if (geste === 'SuivreAutomate' && ++relectures === 2) {
+            v.automateEnCours = false
+            v.message = { texte: 'Automate des commandes web : 2 validée(s)', severite: 'succes' }
+          }
+          return v
+        })
+      render(<EcranCommandesWeb />)
+      const enCours = await screen.findByRole('button', { name: 'Passe en cours…' })
+      expect(enCours.hasAttribute('disabled')).toBe(true)
+      expect(enCours.getAttribute('aria-busy')).toBe('true')
+      await vi.advanceTimersByTimeAsync(SuiviAutomate)
+      await waitFor(() => expect(gestes).toEqual([['SuivreAutomate', null]]))
+      await vi.advanceTimersByTimeAsync(SuiviAutomate)
+      await screen.findByText('Automate des commandes web : 2 validée(s)')
+      expect(screen.getByRole('button', { name: 'Lancer l\'automate' }).hasAttribute('disabled')).toBe(false)
+      // Finie, la passe n'est plus relue.
+      await vi.advanceTimersByTimeAsync(3 * SuiviAutomate)
+      expect(gestes).toEqual([['SuivreAutomate', null], ['SuivreAutomate', null]])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('fermer une commande la fait RESSORTIR : le meme panneau reste, inerte, le temps de la bascule, puis s\'en va', async () => {

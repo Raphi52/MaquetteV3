@@ -37,18 +37,22 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         GesteFaitMain.Publier(routes, RoutesEnvoisCommandesWeb.GarderImprimante, EcritureCommandesWeb.Ecran, nameof(EnvoisCommandesWeb),
                               [TypeGeste.Agir], EnvoisCommandesWeb.GarderAsync);
-        // « Lancer l'automate » (lot 1 du plan « Commandes web : automate de traitement ») : une passe tout de suite, au nom de l'automate ;
-        // l'appelant doit être un agent connu du greffe, comme pour un geste. Éteint (réglage du greffe) : 422, rien n'est fait.
+        // « Lancer l'automate » (lot 1 du plan « Commandes web : automate de traitement ») : une passe au nom de l'automate, LANCÉE sur le
+        // serveur et non attendue (AutomateCommandesWeb.Lancer : la requête ne l'annule pas, jamais deux à la fois) ; l'appelant doit être
+        // un agent connu du greffe, comme pour un geste. Éteint (réglage du greffe) : 422, rien n'est lancé. Son état se relit par
+        // RoutesTraitementCommandesWeb.Automate.
         routes.MapPost(RoutesTraitementCommandesWeb.LancerAutomate, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
                                                                       BaseRig commune, AutomateCommandesWeb automate, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is null)
                     return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
-                var bilan = await automate.PasserAsync(greffe, cn, ct);
-                var resultat = new ResultatGeste(bilan.Allume, bilan.Message) { Avertissement = bilan.Erreurs > 0 };
-                return bilan.Allume ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
+                if (!await AutomateCommandesWeb.AllumeAsync(cn, ct))
+                    return Results.Json(new ResultatGeste(false, AutomateCommandesWeb.Eteint), statusCode: StatusCodes.Status422UnprocessableEntity);
+                return Results.Ok(automate.Lancer(greffe));
             }))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapGet(RoutesTraitementCommandesWeb.Automate, (string greffe, AutomateCommandesWeb automate) => Results.Ok(automate.Etat(greffe)))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // La saisie au guichet (lot 3 du même plan) : créer, annuler, valider avec ses clients et sa facture, choisir le client
         // (GuichetCommandesWeb.cs) ; les clients cherchés et les personnes de la commande proposées, lus.

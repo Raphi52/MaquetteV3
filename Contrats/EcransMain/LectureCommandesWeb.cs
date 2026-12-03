@@ -21,13 +21,16 @@ public static class RoutesCommandesWeb
 /// mal formé (ce qui en vient manque, et l'écran le dit). <paramref name="Editions"/> : les éditions posées dans la file des
 /// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon. <paramref name="ValideePar"/> : l'agent que la demande
 /// de la commande nomme (DMND_NOM_UTILISATEUR ; « Automate des commandes web » pour une validation de l'automate), vide sans demande.
+/// <paramref name="NomDossier"/> : le nom du dossier que la validation a retenu (DMND_ID_DSRCS de la demande), vide sans demande -- le
+/// débiteur d'une commande validée reçue sans dénomination (un certificat de non-faillite commandé par son seul SIREN).
 /// </summary>
 public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi, DateTime? DateCommande, int Famille, string TypeProduit,
                                     string Origine, string Siren, string Denomination, string Requerant, string Etat, string Motif,
                                     DateTime? DateTraitement, string NumeroDemande = "", string DossierDemande = "",
                                     TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
-                                    EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "");
+                                    EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "",
+                                    string NomDossier = "");
 
 /// <summary>
 /// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre
@@ -54,3 +57,9 @@ public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total, Passag
 /// manque à l'escalier, ou le refus de Valider), et combien de dossiers son rapprochement direct a trouvés (0 : aucun, 1 : retenu,
 /// 2 et plus : plusieurs possibles).</summary>
 public sealed record PassageAutomateLu(int Commande, DateTime InstantUtc, bool Reussi, string Raison, int Candidats);
+
+/// <summary>L'automate des commandes web sur un greffe (RoutesTraitementCommandesWeb.Automate et LancerAutomate) : une passe EN COURS et
+/// depuis quand (UTC) ; la dernière passe FINIE depuis le démarrage du serveur, quand, son bilan, et <paramref name="Avertissement"/>
+/// quand une commande n'a pas pu être traitée ou que la passe s'est arrêtée sur une panne ; <paramref name="Lancee"/> (réponse de
+/// « Lancer l'automate ») : cet appel a lancé la passe -- faux quand elle était déjà en cours.</summary>
+public sealed record EtatAutomateLu(bool EnCours, DateTime? DebutUtc, DateTime? FinUtc, string? Bilan, bool Avertissement, bool Lancee = false);

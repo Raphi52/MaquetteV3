@@ -8,7 +8,8 @@
 //   Commandes manuelles  Saisie le · Référence · Client · État
 // Une commande ouverte resserre le tableau en colonne (le détail en escalier s'ouvre à côté) : une seule colonne, le nom, ses
 // précisions et sa raison. Les chiffres, les raisons et l'ordre viennent du pont (Pont/EcranCommandesWeb.cs) : ce composant affiche et
-// remonte les gestes « ChoisirFamille », « LancerAutomate » et « Choisir ». Briques et couleurs de la charte des listes
+// remonte les gestes « ChoisirFamille », « LancerAutomate » et « Choisir » (« SuivreAutomate », la relecture de la passe en cours, part
+// de l'ecran : EcranCommandesWeb.tsx). Briques et couleurs de la charte des listes
 // (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
 
 import type { CSSProperties, ReactNode } from 'react'
@@ -90,16 +91,18 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
 }
 
-/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et « Lancer l'automate » a droite. */
-export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; geste: Geste }) {
+/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et « Lancer l'automate » a droite ;
+ *  <c>enCours</c> : la passe lancee tourne sur le serveur, le bouton le dit et n'en relance pas une. */
+export function Etiquettes({ etiquettes, enCours, geste }: { etiquettes: EtiquetteCw[]; enCours: boolean; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
     <div className="rig-tcw__etiquettes">
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
                  vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))}>
-        <button type="button" className="rig-lm-outil rig-lm-outil--fort"
-                title="Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."
-                onClick={() => geste('LancerAutomate')}>Lancer l'automate</button>
+        <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={enCours} aria-busy={enCours}
+                title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
+                  : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
+                onClick={() => geste('LancerAutomate')}>{enCours ? 'Passe en cours…' : "Lancer l'automate"}</button>
       </VuesListe>
     </div>
   )

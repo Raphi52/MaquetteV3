@@ -89,15 +89,23 @@ Exiger(surRejetees.Tableau == TableauCommandes.ATraiter && surRejetees.Siren == 
 var etiquettes = TraitementCommandes.Familles(jeu, TraitementCommandes.CriteresParDefaut() with { Famille = FamilleCommande.Faillite });
 Exiger(etiquettes.Select(f => f.Nombre).SequenceEqual(new[] { 3, 1, 1, 2, 2 }),
     $"les etiquettes de famille comptent le tableau, sans la famille posee (lu : {string.Join(", ", etiquettes.Select(f => f.Nombre))})");
-// Les raisons de l'automate (mot pour mot, les manques de Metier/EscalierCommande.cs, interne a l'application) : la marche du dossier
-// separe « aucun » de « plusieurs ».
+// La CAUSE d'un passage rate (maquette validee le 03/12/2026), deduite de sa raison -- mot pour mot, les manques de
+// Metier/EscalierCommande.cs, interne a l'application -- et, pour la marche du dossier, du nombre de dossiers trouves ; un refus du
+// serveur reste tel quel.
 const string debiteurNonRetenu = "Retenez le débiteur dans le rapprochement pour rattacher la commande.";
 const string dossierNonRetenu = "Sélectionnez le dossier concerné pour rattacher le certificat.";
-const string aucunType = "Cochez au moins un type d'inscription, avec une quantité.";
-Exiger(TraitementCommandes.RaisonAutomate(debiteurNonRetenu, 0) == $"{debiteurNonRetenu} (aucun dossier trouvé)"
-       && TraitementCommandes.RaisonAutomate(dossierNonRetenu, 3) == $"{dossierNonRetenu} (plusieurs dossiers possibles)"
-       && TraitementCommandes.RaisonAutomate(aucunType, 1) == aucunType,
-    "raison d'un passage rate : le manque tel quel ; pour le dossier, aucun ou plusieurs dossiers trouves");
+const string sansTypeCoche = "Cochez un type de certificat pour lancer le contrôle de délivrance.";
+const string aucunCertificat = "Aucun certificat n'est délivrable : la commande doit être rejetée.";
+const string refusServeur = "La commande a déjà été traitée sur un autre poste.";
+Exiger(TraitementCommandes.CauseAutomate(debiteurNonRetenu, 0) == "Aucun débiteur trouvé"
+       && TraitementCommandes.CauseAutomate(debiteurNonRetenu, 2) == "Plusieurs débiteurs possibles"
+       && TraitementCommandes.CauseAutomate(dossierNonRetenu, 0) == "Dossier du certificat introuvable"
+       && TraitementCommandes.CauseAutomate(dossierNonRetenu, 3) == "Plusieurs dossiers possibles pour le certificat"
+       && TraitementCommandes.CauseAutomate(sansTypeCoche, 1) == "Type de non-opposition à choisir"
+       && TraitementCommandes.CauseAutomate(aucunCertificat, 1) == "Aucun certificat délivrable"
+       && TraitementCommandes.CauseAutomate(refusServeur, 1) == refusServeur,
+    "cause d'un passage rate : aucun / plusieurs debiteurs, dossier du certificat introuvable, type de non-opposition, aucun certificat ; "
+    + "un refus du serveur tel quel");
 Exiger(!TraitementCommandes.RechercheAffinee(TraitementCommandes.CriteresParDefaut())
         && TraitementCommandes.RechercheAffinee(TraitementCommandes.CriteresParDefaut() with { Reference = "IG" }),
     "la pastille « Rechercher » ne s'allume que pour un critere au-dela de l'onglet");

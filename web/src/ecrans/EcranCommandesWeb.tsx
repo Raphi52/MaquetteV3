@@ -199,8 +199,10 @@ export interface PanneauCw {
   choixDeplie: boolean
   /** Une commande au guichet lue en base : la carte « Client et envoi » (lot 3 du plan-d8defb72, commandesWeb/ChoixClient.tsx). */
   guichet?: GuichetCw | null
-  /** Une commande a traiter : ce que l'automate en a dit (sa raison, ou qu'il ne l'a pas encore vue), en tete du detail. */
+  /** Une commande a traiter : ce que l'automate en a dit (la cause de son echec, ou qu'il ne l'a pas encore vue), en tete du detail. */
   raison?: string | null
+  /** Apres la cause : ce qui manquait a son passage, mot pour mot (la consigne de l'escalier), quand il dit plus qu'elle. */
+  consigne?: string | null
 }
 export interface ChampAdresseCw { cle: string; libelle: string; large: boolean; valeur: string }
 export interface CoordonneesCw { lectureSeule: boolean; champs: ChampAdresseCw[]; lignes: string[]; alertes: string[]; adresseCorrigee: boolean }
@@ -225,6 +227,8 @@ export interface VueCommandesWeb {
   mode?: ModeLecture
   /** Le motif d'une panne (mode autre que « serveur » et « demo »). */
   provenance?: string | null
+  /** L'ecran suit la passe de l'automate qu'il a lancee : « passe en cours », relue par « SuivreAutomate » jusqu'a sa fin. */
+  automateEnCours?: boolean
 }
 
 const pont: PontDeSession<VueCommandesWeb> = {
@@ -622,7 +626,11 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
 
       <div className="rig-tcw__detail">
         {/* La raison en tete : ce que l'automate a dit de cette commande a traiter (lot 2 du plan de l'automate). */}
-        {p.raison && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">{p.raison}</div>}
+        {p.raison && (
+          <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">
+            <b>{p.raison}</b>{p.consigne && <span className="rig-tcw__consigne"> — {p.consigne}</span>}
+          </div>
+        )}
         {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
           <section className="rig-tcw__zone">
             <div className="rig-tcw__zone-tete">
@@ -857,6 +865,10 @@ function Tuile({ t, geste }: { t: TuileCw; geste: Geste }) {
  *  toute l'animation (rig-accueil.css), et garde ce temps-la le panneau ferme. */
 export const DureeBascule = 450
 
+/** Tous les combien l'ecran relit la passe de l'automate qu'il suit, en ms (« SuivreAutomate ») : la passe tourne sur le serveur, la
+ *  route qui la lance a repondu aussitot. */
+export const SuiviAutomate = 2000
+
 /** La bascule en cours quand une commande s'ouvre ou se ferme, et le panneau qui
  *  sort. Les deux changent PENDANT le rendu (« garder l'etat du rendu precedent »,
  *  doc React) : la classe de bascule et le panneau sortant arrivent dans la meme
@@ -911,6 +923,15 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     geste('Texte', { champ: 'SirenCherche', valeur: dossier.siren })
     geste('Rechercher')
   }, [ouverte, dossier, geste])
+
+  // La passe de l'automate lancee tourne sur le serveur : tant qu'elle est en cours, l'ecran relit son etat ; a sa fin, le pont relit
+  // tuiles, statistiques et tableau, et la vue ne la dit plus en cours.
+  const automateEnCours = vue?.automateEnCours ?? false
+  useEffect(() => {
+    if (!automateEnCours) return
+    const minuterie = window.setInterval(() => geste('SuivreAutomate'), SuiviAutomate)
+    return () => window.clearInterval(minuterie)
+  }, [automateEnCours, geste])
 
   // Ctrl K pose le curseur dans la pilule, comme sa touche l'annonce. Pas
   // quand l'onglet est cache (src/plan/visibilite.ts) : la touche irait au
@@ -1025,7 +1046,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       </div>
 
       {/* Les etiquettes de famille filtrent le tableau ; « Lancer l'automate » a droite. */}
-      <Etiquettes etiquettes={vue.etiquettes} geste={geste} />
+      <Etiquettes etiquettes={vue.etiquettes} enCours={automateEnCours} geste={geste} />
 
       {vue.message && (
         <div className={`rig-tcw__message rig-tcw__message--${vue.message.severite}`} role="status">

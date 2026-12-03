@@ -15,6 +15,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
+using Microsoft.Extensions.DependencyInjection;
 using RigV3Desktop.Pont;
 
 // ============================================================ 8. L'AUTOMATE DES COMMANDES WEB EN BASE (lot 1 du plan « Commandes web :
@@ -238,12 +239,30 @@ internal static class BancAutomate
         var http = app.GetTestClient();
         http.DefaultRequestHeaders.Add(RoutesIdentite.EnTeteCompte, Agent);
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        // « Lancer l'automate » REPOND AUSSITOT, la passe en cours sur le serveur (lot 2 du plan : une passe de 150 commandes depassait
+        // le delai de l'application) : le banc relit son etat (RoutesTraitementCommandesWeb.Automate) jusqu'a sa fin, et rend son bilan.
+        async Task<EtatAutomateLu?> FinDePasse()
+        {
+            for (var essai = 0; essai < 600; ++essai)
+            {
+                if (await http.GetFromJsonAsync<EtatAutomateLu>(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Automate, Greffe), json)
+                    is { EnCours: false } fin)
+                    return fin;
+                await Task.Delay(100);
+            }
+            return null;
+        }
         async Task<(HttpStatusCode Statut, ResultatGeste? R)> Lancer()
         {
             var reponse = await http.PostAsync(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.LancerAutomate, Greffe), null);
             var corps = await reponse.Content.ReadAsStringAsync();
-            return (reponse.StatusCode, corps.Contains("\"fait\"", StringComparison.Ordinal)
-                ? JsonSerializer.Deserialize<ResultatGeste>(corps, json) : new ResultatGeste(false, $"HTTP {(int)reponse.StatusCode} « {corps} »"));
+            if (reponse.StatusCode != HttpStatusCode.OK)
+                return (reponse.StatusCode, corps.Contains("\"fait\"", StringComparison.Ordinal)
+                    ? JsonSerializer.Deserialize<ResultatGeste>(corps, json) : new ResultatGeste(false, $"HTTP {(int)reponse.StatusCode} « {corps} »"));
+            if (JsonSerializer.Deserialize<EtatAutomateLu>(corps, json) is not { EnCours: true, Lancee: true })
+                return (reponse.StatusCode, new ResultatGeste(false, $"la route n'a pas rendu une passe lancee et en cours « {corps} »"));
+            return (reponse.StatusCode, await FinDePasse() is { Bilan: { } bilan } fin
+                ? new ResultatGeste(true, bilan) { Avertissement = fin.Avertissement } : new ResultatGeste(false, "passe non finie en 60 s"));
         }
         Task<string> Etats() => Valeur("""
             SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
@@ -405,6 +424,10 @@ internal static class BancAutomate
         //     tableau, « À traiter » porte la raison de chaque ratee (le dossier : aucun ou plusieurs, par le nombre trouve) et les
         //     statistiques ; « Validée » dit qui a valide (l'automate, ou l'agent de la demande) ; « Lancer l'automate » rejoue une passe.
         //     L'ENTREE QUI LE REND ROUGE : 3190402 et 3190403 ont la MEME raison ; sans les candidats du passage, elles se confondraient.
+        //     « Validée » : une commande recue SANS nom (3190401, ni denomination ni flux) montre le dossier que la validation a retenu ; une
+        //     commande recue avec un nom (3190409) garde le sien.
+        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_DENOMINATION = NULL, CMDWB_FLUX = NULL WHERE CMDWB_ID_CMDWB = 3190401");
+        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_DENOMINATION = 'NOM RECU BANC' WHERE CMDWB_ID_CMDWB = 3190409");
         var accueil = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
         try
         {
@@ -414,9 +437,11 @@ internal static class BancAutomate
                 $"accueil : les tuiles comptent leur tableau, « À traiter » montre les cinq ratees ({Tuiles(accueil)} | {Ids(accueil)})");
             const string debiteur = "Retenez le débiteur dans le rapprochement pour rattacher la commande.";
             string? Raison(int id) => accueil.Lignes.Single(l => l.Id == id) is { SorteRaison: "automate" } l ? l.Raison : null;
-            Exiger(Raison(3190402) == $"{debiteur} (aucun dossier trouvé)" && Raison(3190403) == $"{debiteur} (plusieurs dossiers possibles)"
-                   && Raison(3190404) == passages.Single(p => p.Commande == 3190404).Raison && Raison(3190408) == SessionCommandesWeb.SansTypesRecus,
-                $"accueil : chaque ratee porte la raison de l'automate, aucun et plusieurs debiteurs separes ({Raison(3190402)} | {Raison(3190403)})");
+            Exiger(Raison(3190402) == "Aucun débiteur trouvé" && Raison(3190403) == "Plusieurs débiteurs possibles"
+                   && Raison(3190404) == "Type de non-opposition à choisir" && Raison(3190407) == "Aucun certificat délivrable"
+                   && Raison(3190408) == "Aucun type d'inscription reçu",
+                $"accueil : chaque ratee porte la CAUSE de l'automate, aucun et plusieurs debiteurs separes ({Raison(3190402)} | {Raison(3190403)} | "
+                + $"{Raison(3190404)} | {Raison(3190407)} | {Raison(3190408)})");
             Exiger(accueil.Statistiques is { Reussies: 1, Ratees: 5, Taux: 17, NonPassees: 0 } st && st.Raisons.Length == 5
                    && st.Raisons.All(r => r.Nombre == 1 && r.Part == 100) && st.Raisons.Select(r => r.Texte).SequenceEqual(st.Raisons.Select(r => r.Texte).Order(StringComparer.Ordinal)),
                 $"accueil : statistiques de l'automate -- 1 reussie, 5 ratees, 17 %, cinq raisons classees ({accueil.Statistiques?.Reussies}/{accueil.Statistiques?.Ratees}/{accueil.Statistiques?.Taux})");
@@ -425,18 +450,33 @@ internal static class BancAutomate
                 $"accueil : l'etiquette « Non-opposition » filtre le tableau et les statistiques ({Ids(opposition)})");
             await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirFamille", V(""));
             var ouverte = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Choisir", V(3190403));
-            Exiger(ouverte.Panneau is { Raison: $"{debiteur} (plusieurs dossiers possibles)", Pied: not null },
-                $"accueil : le detail d'une ratee porte sa raison en tete, avec Valider en pied ({ouverte.Panneau?.Raison})");
+            Exiger(ouverte.Panneau is { Raison: "Plusieurs débiteurs possibles", Consigne: debiteur, Pied: not null },
+                $"accueil : le detail d'une ratee porte en tete sa cause puis la consigne de l'escalier, avec Valider en pied "
+                + $"({ouverte.Panneau?.Raison} — {ouverte.Panneau?.Consigne})");
             var validees = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirOnglet", V("Validee"));
             Exiger(validees.Lignes.SingleOrDefault(l => l.Id == 3190401)?.ValideePar == SessionCommandesWeb.Automate
                    && validees.Lignes.SingleOrDefault(l => l.Id == 3190409)?.ValideePar == "Agent BANC"
                    && validees.Tuiles.Single(t => t.Etat == "Validee").Detail == "dont 1 par l'automate" && validees.Statistiques is null,
                 $"accueil : « Validée » dit qui a valide -- l'automate, ou l'agent de la demande ({string.Join(" | ", validees.Lignes.Select(l => $"{l.Id} {l.ValideePar}"))})");
+            Exiger(validees.Lignes.SingleOrDefault(l => l.Id == 3190401)?.Nom == "ALPHA AUTOMATE SARL"
+                   && validees.Lignes.SingleOrDefault(l => l.Id == 3190409)?.Nom == "NOM RECU BANC",
+                $"accueil : « Validée », le debiteur d'une commande recue sans nom est le dossier retenu, une commande nommee garde son nom "
+                + $"({string.Join(" | ", validees.Lignes.Select(l => $"{l.Id} {l.Nom}"))})");
             var manuelles = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirOnglet", V("Manuelles"));
             Exiger(Ids(manuelles) == "3190405", $"accueil : « Commandes manuelles » montre la saisie au guichet ({Ids(manuelles)})");
+            // « Lancer l'automate » : la passe tourne sur le serveur, l'ecran dit « en cours » puis, relue par « SuivreAutomate », son bilan.
             var relancee = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "LancerAutomate", V(null));
-            Exiger(relancee.Message is { Severite: "succes" } m && m.Texte == r2!.Message && relancee.Panneau is null && Tuiles(relancee) == Tuiles(accueil),
-                $"accueil : « Lancer l'automate » joue une passe par le serveur, en dit le bilan et relit les commandes (« {relancee.Message?.Texte} »)");
+            Exiger(relancee is { AutomateEnCours: true, Message: { Severite: "info", Texte: SessionCommandesWeb.PasseLancee } },
+                $"accueil : « Lancer l'automate » rend la main aussitot, la passe en cours (« {relancee.Message?.Texte} »)");
+            var suivie = relancee;
+            for (var essai = 0; essai < 600 && suivie.AutomateEnCours; ++essai)
+            {
+                await Task.Delay(100);
+                suivie = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "SuivreAutomate", V(null));
+            }
+            Exiger(suivie is { AutomateEnCours: false, Message: { Severite: "succes" } m, Panneau: null } && m.Texte == r2!.Message
+                   && Tuiles(suivie) == Tuiles(accueil),
+                $"accueil : a la fin de la passe, l'ecran en dit le bilan et relit les commandes (« {suivie.Message?.Texte} »)");
         }
         finally { EcranCommandesWeb.Fermer(accueil.Session); }
 
@@ -460,6 +500,16 @@ internal static class BancAutomate
                                 + "(dont 5 pour la même raison qu'au passage précédent)."
                && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190410") == "V",
             $"apres 500 commandes en historique, la nouvelle commande a traiter est vue et validee ({(int)s3} « {r3?.Message} »)");
+
+        // --- H. JAMAIS DEUX PASSES A LA FOIS : « Lancer l'automate » pendant une passe n'en lance pas une seconde, il rend celle en cours.
+        //     L'ENTREE QUI LE REND ROUGE : sans le verrou du greffe pris AVANT de rendre la main, le second lancement en ferait une autre.
+        var automateServeur = app.Services.GetRequiredService<AutomateCommandesWeb>();
+        var premiere = automateServeur.Lancer(Greffe);
+        var seconde = automateServeur.Lancer(Greffe);
+        var finH = await FinDePasse();
+        Exiger(premiere is { EnCours: true, Lancee: true } && seconde is { EnCours: true, Lancee: false } && seconde.DebutUtc == premiere.DebutUtc
+               && finH is { EnCours: false, Avertissement: false } && finH.FinUtc >= premiere.DebutUtc,
+            $"deux lancements pendant une passe : une seule passe ({premiere} | {seconde} | {finH})");
 
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));

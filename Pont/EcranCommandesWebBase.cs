@@ -60,9 +60,16 @@ public static partial class EcranCommandesWeb
         if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
         if (branche && geste == "LancerAutomate")
         {
-            var (passe, coupee) = await LancerAutomateAsync(serveur!, greffe!);
-            var relue = passe.Fait || coupee ? await LireAsync(serveur, greffe) : null;
-            s.ApresAutomate(passe, coupee, relue?.Valeur, relue?.Message);
+            var (etat, refus) = await LancerAutomateAsync(serveur!, greffe!);
+            s.AutomateLance(etat, refus);
+            return s.Vue(session);
+        }
+        if (branche && geste == "SuivreAutomate")
+        {
+            if (!s.SuitAutomate) return s.Vue(session);
+            var (etat, panne) = await EtatAutomateAsync(serveur!, greffe!);
+            var relue = etat is { EnCours: true } ? null : await LireAsync(serveur, greffe);
+            s.SuivreAutomate(etat, panne, relue?.Valeur, relue?.Message);
             return s.Vue(session);
         }
         // La saisie au guichet (lot 3 du plan-d8defb72) : ses gestes passent par le serveur (EcranCommandesWebGuichet.cs).
@@ -86,32 +93,40 @@ public static partial class EcranCommandesWeb
     }
 
     /// <summary>
-    /// « Lancer l'automate » : une passe de l'automate des commandes web sur le greffe, tout de suite, jouee par le serveur
-    /// (RoutesTraitementCommandesWeb.LancerAutomate, sans corps ; Serveur/Socle/EcransMain/AutomateCommandesWeb.cs) ; son bilan, ou son
-    /// refus (422 : eteint pour ce greffe), ou le motif d'une panne. <c>Coupee</c> : l'ecran n'a pas attendu la fin de la passe (le delai
-    /// de ClientServeur) -- ce n'est PAS « rien n'est enregistre » : le serveur a pu valider des commandes avant d'etre interrompu.
-    /// PANSEMENT TEMPORAIRE, dit tel quel a l'agent (<see cref="SessionCommandesWeb.PasseCoupee"/>) -- cause reelle, mesuree sur la copie
-    /// de dev le 03/12/2026 : la passe prend 0,2 s par commande (178 en 40 s) et la route attend sa fin ; vitesse ou route asynchrone a
-    /// trancher (decision notee au plan « Commandes web : automate de traitement »).
+    /// « Lancer l'automate » : une passe de l'automate des commandes web sur le greffe, LANCEE par le serveur
+    /// (RoutesTraitementCommandesWeb.LancerAutomate, sans corps ; Serveur/Socle/EcransMain/AutomateCommandesWeb.cs), qui repond aussitot
+    /// sans l'attendre : son etat (en cours ; <c>Lancee</c> faux quand une passe tournait deja), ou son refus (422 : eteint pour ce
+    /// greffe), ou le motif d'une panne. La passe ne depend plus du delai d'attente de l'application (ClientServeur, 30 s) : elle en
+    /// prenait 0,2 par commande, et l'abandon de la requete l'annulait (mesure sur la copie de dev, 03/12/2026).
     /// </summary>
-    private static async Task<(ResultatGeste Resultat, bool Coupee)> LancerAutomateAsync(ClientServeur serveur, string greffe)
+    private static async Task<(EtatAutomateLu? Etat, string? Refus)> LancerAutomateAsync(ClientServeur serveur, string greffe)
     {
         try
         {
-            return (await serveur.EnvoyerAsync<object?, ResultatGeste>(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.LancerAutomate, greffe), null),
-                    false);
-        }
-        catch (TaskCanceledException)
-        {
-            return (new ResultatGeste(false, SessionCommandesWeb.PasseCoupee), true);
+            return (await serveur.EnvoyerAsync<object?, EtatAutomateLu>(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.LancerAutomate, greffe), null),
+                    null);
         }
         catch (ErreurServeur e) when (e.CodeHttp == 422 && e.Corps is { Length: > 0 } corps)
         {
-            return (JsonSerializer.Deserialize<ResultatGeste>(corps, JsonWeb) ?? new ResultatGeste(false, e.Message), false);
+            return (null, JsonSerializer.Deserialize<ResultatGeste>(corps, JsonWeb)?.Message ?? e.Message);
         }
-        catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException)
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException or TaskCanceledException)
         {
-            return (new ResultatGeste(false, $"L'automate n'a pas été lancé : {e.Message}"), false);
+            return (null, $"L'automate n'a pas été lancé : {e.Message}");
+        }
+    }
+
+    /// <summary>L'etat de l'automate sur le greffe (RoutesTraitementCommandesWeb.Automate), relu pendant la passe que l'ecran suit ; ou le
+    /// motif d'une panne de lecture.</summary>
+    private static async Task<(EtatAutomateLu? Etat, string? Panne)> EtatAutomateAsync(ClientServeur serveur, string greffe)
+    {
+        try
+        {
+            return (await serveur.LireAsync<EtatAutomateLu>(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Automate, greffe)), null);
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException or TaskCanceledException)
+        {
+            return (null, e.Message);
         }
     }
 
@@ -262,17 +277,25 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Le dossier retenu (sa cle) a valider, en base ; vide sinon.</summary>
     private readonly Dictionary<string, EntiteRapprochee> Retenues = new(StringComparer.Ordinal);
 
-    /// <summary>Le dossier et la demande d'une commande lue en base (le numero de sa demande, le n° de gestion qu'elle porte).</summary>
-    private readonly Dictionary<int, (string Demande, string Dossier)> Rattachements = [];
+    /// <summary>Le dossier et la demande d'une commande lue en base (le numero de sa demande, le n° de gestion qu'elle porte, le nom du
+    /// dossier retenu).</summary>
+    private readonly Dictionary<int, (string Demande, string Dossier, string Nom)> Rattachements = [];
 
     /// <summary>Le dernier passage de l'automate sur chaque commande lue en base qui en a un (soc.Journal, lu par le serveur) : les
     /// statistiques, les reussies et la raison des ratees ; vide en demonstration.</summary>
     private readonly Dictionary<int, PassageAutomateLu> Passages = [];
 
-    /// <summary>« Lancer l'automate » interrompu : l'ecran n'a pas attendu la fin de la passe (EcranCommandesWeb.LancerAutomateAsync).</summary>
-    public const string PasseCoupee =
-        "L'automate n'a pas fini sa passe dans le temps d'attente de l'écran : elle s'est arrêtée en cours de route. Ce qu'il a déjà validé "
-        + "l'est vraiment, la liste ci-dessous est relue de la base ; sa passe régulière, sur le serveur, reprend les autres commandes.";
+    /// <summary>L'ecran suit la passe de l'automate qu'il a lancee : il dit « passe en cours » et relit son etat (« SuivreAutomate »)
+    /// jusqu'a sa fin.</summary>
+    internal bool SuitAutomate { get; private set; }
+
+    /// <summary>« Lancer l'automate » : la passe est lancee, l'ecran la suit.</summary>
+    public const string PasseLancee =
+        "Passe de l'automate en cours sur le serveur : les tuiles et les statistiques seront relues à sa fin.";
+
+    /// <summary>« Lancer l'automate » pendant une passe (la passe reguliere, ou lancee d'un autre poste) : aucune seconde n'est lancee.</summary>
+    public const string PasseDejaEnCours =
+        "Une passe de l'automate est déjà en cours sur ce greffe : aucune autre n'est lancée. Les tuiles et les statistiques seront relues à sa fin.";
 
     /// <summary>« Lancer l'automate » sans base : rien a traiter.</summary>
     public const string SansAutomate =
@@ -316,7 +339,7 @@ public sealed partial class SessionCommandesWeb
         foreach (var c in Toutes.Where(c => CiblesGuichet.ContainsKey(c.Id))) c.CibleRetenue = CiblesGuichet[c.Id];
         foreach (var c in lues.Lignes)
         {
-            Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande);
+            Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande, c.NomDossier);
             TypesLus[c.Id] = c.Types ?? [];
             // Inscriptions_NonReconnus (DetailCommandeWebNode.cs:1238-1243, :1292-1295) : un type recu dont aucun code n'a de case.
             if ((c.Types ?? []).Where(t => !t.CodesRig.Any(code => CasePour(code) is not null)).Select(t => t.Libelle).ToArray()
@@ -439,28 +462,46 @@ public sealed partial class SessionCommandesWeb
         Message = (texte, r.Avertissement ? "avertissement" : "succes");
     }
 
-    /// <summary>
-    /// Apres « Lancer l'automate » : refusee (eteint) ou en panne, son message ; faite -- ou <paramref name="coupee"/>, interrompue en
-    /// cours de route --, les commandes et les passages RELUS dans la base remplacent ceux de la session (tuiles, statistiques et tableau
-    /// suivent) et le bilan de la passe s'affiche (avertissement si une commande n'a pas pu etre traitee, ou si la passe a ete coupee).
-    /// La commande ouverte se ferme : elle a pu etre validee par la passe.
-    /// </summary>
-    internal void ApresAutomate(ResultatGeste r, bool coupee, CommandesWebLues? relues, string? motifLecture)
+    /// <summary>Apres « Lancer l'automate » : lancee (ou deja en cours), l'ecran suit la passe et dit qu'elle est en cours ; refusee
+    /// (eteint) ou en panne, <paramref name="refus"/>.</summary>
+    internal void AutomateLance(EtatAutomateLu? etat, string? refus)
     {
-        if (!r.Fait && !coupee)
+        if (etat is not { EnCours: true })
         {
-            Message = (r.Message, "avertissement");
+            Message = (refus ?? etat?.Bilan ?? string.Empty, "avertissement");
             return;
         }
+        SuitAutomate = true;
+        Message = (etat.Lancee ? PasseLancee : PasseDejaEnCours, "info");
+    }
+
+    /// <summary>
+    /// L'etat relu de la passe suivie : encore en cours, rien ne change ; finie (ou son etat illisible, <paramref name="panne"/>), l'ecran
+    /// cesse de la suivre, les commandes et les passages RELUS dans la base remplacent ceux de la session (tuiles, statistiques et tableau
+    /// suivent) et le bilan de la passe s'affiche (avertissement si une commande n'a pas pu etre traitee, ou si la passe s'est arretee).
+    /// La commande ouverte se ferme : elle a pu etre validee par la passe.
+    /// </summary>
+    internal void SuivreAutomate(EtatAutomateLu? etat, string? panne, CommandesWebLues? relues, string? motifLecture)
+    {
+        if (etat is { EnCours: true }) return;
+        SuitAutomate = false;
         FermerPanneau();
+        var (bilan, avertissement) = etat is { Bilan: { } b }
+            ? (b, etat.Avertissement)
+            : ($"L'état de la passe de l'automate n'a pas pu être lu ({panne ?? "aucun bilan"}) : la liste est relue de la base.", true);
         if (relues is null)
         {
-            Message = ($"{r.Message} La liste n'a pas pu être relue : {motifLecture}", "avertissement");
+            Message = ($"{bilan} La liste n'a pas pu être relue : {motifLecture}", "avertissement");
             return;
         }
         Charger(relues);
-        Message = (r.Message, coupee || r.Avertissement ? "avertissement" : "succes");
+        Message = (bilan, avertissement ? "avertissement" : "succes");
     }
+
+    /// <summary>Le debiteur d'une commande : son nom recu ; recue sans (un certificat commande par son seul SIREN) et validee en base, le
+    /// nom du dossier que la validation a retenu.</summary>
+    private string DebiteurDe(CommandeRecue c)
+        => string.IsNullOrWhiteSpace(c.Denomination) && Rattachements.TryGetValue(c.Id, out var r) ? r.Nom : c.Denomination;
 
     /// <summary>La ligne « Rattachée au dossier … » d'une commande validee lue en base ; null sinon.</summary>
     private string? RattachementDe(CommandeRecue c)

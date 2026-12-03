@@ -36,11 +36,19 @@ public static class RoutesTraitementCommandesWeb
     public const string Rejeter = "/ecrans-main/{greffe}/commandes-web/rejeter";
 
     /// <summary>
-    /// POST, sans corps : « Lancer l'automate », une passe de l'automate des commandes web sur ce greffe, tout de suite
-    /// (Serveur/Socle/EcransMain/AutomateCommandesWeb.cs) ; rend un <c>ResultatGeste</c> dont le message en fait le bilan (422 :
-    /// l'automate est éteint pour ce greffe, rien n'est fait). Lot 1 du plan « Commandes web : automate de traitement » (03/12/2026).
+    /// POST, sans corps : « Lancer l'automate », une passe de l'automate des commandes web sur ce greffe
+    /// (Serveur/Socle/EcransMain/AutomateCommandesWeb.cs). La route RÉPOND AUSSITÔT, sans attendre la passe (elle dure 0,2 s par
+    /// commande : 150 commandes dépassent le délai d'attente de l'application) : elle la lance sur le serveur, où la requête ne
+    /// l'annule pas, et rend <see cref="EtatAutomateLu"/> (<c>Lancee</c> : faux quand une passe était déjà en cours sur ce greffe --
+    /// jamais deux à la fois). Son bilan se lit ensuite par <see cref="Automate"/>. 422 et un <c>ResultatGeste</c> : l'automate est
+    /// éteint pour ce greffe, rien n'est fait. Lot 1 du plan « Commandes web : automate de traitement » (03/12/2026), rendue asynchrone
+    /// au lot 2.
     /// </summary>
     public const string LancerAutomate = "/ecrans-main/{greffe}/commandes-web/lancer-automate";
+
+    /// <summary>GET : l'état de l'automate sur ce greffe (<see cref="EtatAutomateLu"/>) -- une passe en cours, et le bilan de la
+    /// dernière finie depuis le démarrage du serveur. L'écran le relit pendant la passe qu'il a lancée.</summary>
+    public const string Automate = "/ecrans-main/{greffe}/commandes-web/automate";
 
     /// <summary>La clé du motif dans les Valeurs du geste.</summary>
     public const string ChampMotif = "Motif";

@@ -49,8 +49,11 @@ public sealed record PassageLu(long Id, DateTime InstantUtc, int Commande, strin
 /// une passe toutes les dix minutes y empilerait la même ligne. L'écran les relit par <see cref="LirePassagesAsync"/>.
 /// ÉTEINT PAR DÉFAUT : il ne passe que sur un greffe dont le réglage <see cref="Reglage"/> vaut « 1 » (soc.Reglage) ; absent ou autre,
 /// il ne lit pas les commandes et n'écrit rien. Allumé, il passe toutes les <see cref="CleMinutes"/> minutes (10 par défaut), et la route
-/// « Lancer l'automate » (RoutesTraitementCommandesWeb.LancerAutomate, ModuleCommandesWeb.cs) en joue une passe tout de suite. Deux
-/// passes sur un même greffe se suivent, jamais en même temps.
+/// « Lancer l'automate » (RoutesTraitementCommandesWeb.LancerAutomate, ModuleCommandesWeb.cs) en LANCE une tout de suite
+/// (<see cref="Lancer"/>) : la route répond aussitôt, la passe tourne sur le serveur jusqu'à sa fin (une passe dure 0,2 s par commande,
+/// mesuré sur la copie de dev le 03/12/2026 : l'attendre dans la requête faisait dépasser le délai de l'application dès 150 commandes, et
+/// l'abandon de la requête annulait la passe) ; seul l'arrêt du serveur l'interrompt. Deux passes sur un même greffe se suivent, jamais en
+/// même temps ; « Lancer l'automate » pendant une passe n'en lance pas une seconde. L'écran suit la passe par <see cref="Etat"/>.
 /// </summary>
 public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, DistributeurNumeros numeros, OptionsCourriels courriels,
                                          IConfiguration configuration, ILogger<AutomateCommandesWeb> journal) : BackgroundService
@@ -81,6 +84,17 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
 
     private readonly ConcurrentDictionary<string, SemaphoreSlim> verrous = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>L'état de chaque greffe : sa passe en cours, le bilan de la dernière finie. Écrit sous le verrou du greffe.</summary>
+    private readonly ConcurrentDictionary<string, EtatAutomateLu> etats = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Les passes lancées par la route, en cours : l'arrêt du serveur les annule et les attend.</summary>
+    private readonly ConcurrentDictionary<Task, bool> lancees = new();
+
+    private readonly CancellationTokenSource arret = new();
+
+    /// <summary>La passe en cours sur le greffe <paramref name="greffe"/> et le bilan de la dernière finie.</summary>
+    public EtatAutomateLu Etat(string greffe) => etats.GetValueOrDefault(greffe) ?? new EtatAutomateLu(false, null, null, null, false);
+
     /// <summary>Une passe sur le greffe <paramref name="greffe"/>, sa base déjà ouverte : attend la passe en cours sur ce greffe.</summary>
     public async Task<BilanAutomate> PasserAsync(string greffe, SqlConnection baseGreffe, CancellationToken ct)
     {
@@ -88,11 +102,89 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
         await verrou.WaitAsync(ct);
         try
         {
-            return await PasserAsync(baseGreffe, greffe, courriels.Production, numeros, () => DateTime.Now,
+            Commencer(greffe);
+            return await PasserCommenceeAsync(greffe, baseGreffe, ct);
+        }
+        finally { verrou.Release(); }
+    }
+
+    /// <summary>
+    /// « Lancer l'automate » : une passe sur le greffe <paramref name="greffe"/>, LANCÉE sur le serveur et non attendue -- elle ouvre sa
+    /// propre base et ne dépend que de l'arrêt du serveur, jamais de la requête qui l'a demandée. Une passe déjà en cours sur ce greffe (la
+    /// passe régulière, ou un autre poste) : rien n'est lancé, son état est rendu (<c>Lancee</c> faux). L'état rendu dit la passe en cours
+    /// dès le retour : l'écran qui relit <see cref="Etat"/> ne la voit jamais « finie » avant qu'elle ait commencé.
+    /// </summary>
+    public EtatAutomateLu Lancer(string greffe)
+    {
+        var verrou = verrous.GetOrAdd(greffe, _ => new SemaphoreSlim(1, 1));
+        // Le verrou tenu : une passe tient le greffe (ou va noter son début) -- en cours, quel que soit l'état noté.
+        if (!verrou.Wait(0)) return Etat(greffe) with { EnCours = true };
+        Commencer(greffe);
+        var passe = Task.Run(async () =>
+        {
+            try
+            {
+                await using var cn = await catalogue.OuvrirBaseV3Async(greffe, arret.Token);
+                await PasserCommenceeAsync(greffe, cn, arret.Token);
+            }
+            catch (OperationCanceledException) when (arret.IsCancellationRequested)
+            {
+                Finir(greffe, "La passe de l'automate a été interrompue par l'arrêt du serveur ; la passe régulière reprendra les commandes.", true);
+            }
+            catch (Exception e)
+            {
+                // La base injoignable (ou toute panne avant la passe) : notée au journal du serveur, et dans le bilan que l'écran lit.
+                journal.LogError(EvenementPasseImpossible, e, "Automate des commandes web, greffe {Greffe} : {Cause}", greffe, e.Message);
+                if (Etat(greffe).EnCours) Finir(greffe, $"La passe de l'automate n'a pas pu se faire : {e.Message}", true);
+            }
+            finally { verrou.Release(); }
+        });
+        lancees[passe] = true;
+        _ = passe.ContinueWith(t => lancees.TryRemove(t, out _), TaskScheduler.Default);
+        return Etat(greffe) with { Lancee = true };
+    }
+
+    private void Commencer(string greffe)
+        => etats.AddOrUpdate(greffe, _ => new EtatAutomateLu(true, DateTime.UtcNow, null, null, false),
+                             (_, avant) => avant with { EnCours = true, DebutUtc = DateTime.UtcNow, Lancee = false });
+
+    private void Finir(string greffe, string bilan, bool avertissement)
+        => etats[greffe] = Etat(greffe) with { EnCours = false, FinUtc = DateTime.UtcNow, Bilan = bilan, Avertissement = avertissement };
+
+    /// <summary>La passe, son début déjà noté et le verrou du greffe tenu : son bilan est noté à sa fin, comme sa panne.</summary>
+    private async Task<BilanAutomate> PasserCommenceeAsync(string greffe, SqlConnection baseGreffe, CancellationToken ct)
+    {
+        BilanAutomate? bilan = null;
+        try
+        {
+            return bilan = await PasserAsync(baseGreffe, greffe, courriels.Production, numeros, () => DateTime.Now,
                 (id, e) => journal.LogError(EvenementPasseImpossible, e, "Automate des commandes web, greffe {Greffe}, commande {Commande} : {Cause}",
                                             greffe, id, e.Message), ct);
         }
-        finally { verrou.Release(); }
+        finally
+        {
+            if (bilan is not null) Finir(greffe, bilan.Message, bilan.Erreurs > 0);
+            else Finir(greffe, "La passe de l'automate s'est arrêtée en cours de route (voir le journal du serveur) : ce qu'elle a validé "
+                               + "l'est vraiment, les autres commandes restent à traiter.", true);
+        }
+    }
+
+    /// <summary>L'arrêt du serveur annule les passes lancées par la route et les attend (leur transaction en cours est annulée).</summary>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await arret.CancelAsync();
+        await base.StopAsync(cancellationToken);
+        try { await Task.WhenAll(lancees.Keys).WaitAsync(cancellationToken); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Le délai d'arrêt de l'hôte est passé : il n'attend plus les passes (annulées, leur transaction en cours ne s'écrit pas).
+        }
+    }
+
+    public override void Dispose()
+    {
+        arret.Dispose();
+        base.Dispose();
     }
 
     /// <summary>
@@ -288,7 +380,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     private sealed record Apres(bool Reussi, string? Famille, int CodeFamille, string? Reference, string? Raison, int Candidats);
 
     /// <summary>Allumé : le réglage du greffe vaut « 1 ».</summary>
-    private static async Task<bool> AllumeAsync(SqlConnection cn, CancellationToken ct)
+    internal static async Task<bool> AllumeAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT Valeur FROM soc.Reglage WHERE Code = @code", cn);
         cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 100) { Value = Reglage });

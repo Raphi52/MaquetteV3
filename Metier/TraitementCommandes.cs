@@ -389,14 +389,28 @@ public static class TraitementCommandes
     public const string PasEncorePassee = "Pas encore passée par l'automate.";
 
     /// <summary>
-    /// La raison d'un passage RATÉ de l'automate, telle que l'ecran la montre et la compte : son manque mot pour mot (la regle qui ferme
-    /// Valider, Metier/EscalierCommande.cs, ou le refus du serveur) ; quand c'est la marche du dossier qui manque, ce que le rapprochement
-    /// direct a trouve (<paramref name="candidats"/>, note au passage), qui separe « aucun » de « plusieurs » sans reecrire la marche.
+    /// LA CAUSE d'un passage RATÉ de l'automate, telle que l'ecran la montre et la compte (colonne « Raison », statistiques) -- courte,
+    /// comme la maquette validee le 03/12/2026 : deduite de sa raison, le manque mot pour mot de la regle qui ferme Valider
+    /// (Metier/EscalierCommande.cs), et, pour la marche du dossier, de ce que le rapprochement direct a trouve (<paramref name="candidats"/>,
+    /// note au passage : 0 aucun, 2 et plus plusieurs), qui separe « aucun » de « plusieurs » sans reecrire la marche. Un refus du serveur
+    /// (EcritureCommandesWeb) n'a pas de cause plus courte : il reste tel quel. Le manque lui-meme -- la consigne -- reste en tete du detail.
     /// </summary>
-    public static string RaisonAutomate(string raison, int candidats) =>
-        raison is EscalierCommande.DebiteurNonRetenu or EscalierCommande.DossierNonRetenu
-            ? $"{raison} ({(candidats == 0 ? "aucun dossier trouvé" : "plusieurs dossiers possibles")})"
-            : raison;
+    public static string CauseAutomate(string raison, int candidats) => raison switch
+    {
+        EscalierCommande.DebiteurNonRetenu => candidats switch { 0 => "Aucun débiteur trouvé", 1 => "Débiteur à retenir", _ => "Plusieurs débiteurs possibles" },
+        EscalierCommande.DossierNonRetenu => candidats switch
+        {
+            0 => "Dossier du certificat introuvable", 1 => "Dossier du certificat à retenir", _ => "Plusieurs dossiers possibles pour le certificat",
+        },
+        EscalierCommande.SansTypeCoche => "Type de non-opposition à choisir",
+        EscalierCommande.SansControleDelivrance => "Non-opposition : contrôle de délivrance non joué",
+        EscalierCommande.AucunCertificatDelivrable => "Aucun certificat délivrable",
+        EscalierCommande.AucunTypeCoche => "Aucun type d'inscription coché",
+        EscalierCommande.QuantiteAZero => "Quantité à zéro",
+        EscalierCommande.SansTypesRecus => "Aucun type d'inscription reçu",
+        EscalierCommande.FluxIllisible => "Flux XML illisible",
+        _ => raison,
+    };
 
     /// <summary>La raison d'une commande rejetee, dans le tableau « À traiter » : son motif.</summary>
     public static string RaisonRejet(CommandeRecue c) => string.IsNullOrWhiteSpace(c.Motif) ? "Rejetée." : $"Rejetée : {c.Motif.Trim()}";

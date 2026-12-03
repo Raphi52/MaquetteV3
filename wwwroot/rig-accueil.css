@@ -3677,6 +3677,8 @@
 .rig-tcw__compact .rig-lm-etat { font-size: 11.5px; }
 /* La raison de l'automate en tete du detail d'une commande a traiter. */
 .rig-tcw__raison-tete { font-weight: 600; }
+/* Apres la cause en tete du detail, la consigne de l'escalier, en graisse normale. */
+.rig-tcw__consigne { font-weight: 400; }
 .rig-tcw__icone {
   flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%;
   background: var(--tcw-etat);

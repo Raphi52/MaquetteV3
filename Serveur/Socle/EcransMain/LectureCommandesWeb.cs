@@ -48,20 +48,32 @@ public static class LectureCommandesWeb
     private const string Familles = "(2, 5, 11, 12, 13)";
 
     /// <summary>Ce que la base porte : la colonne du flux, le référentiel des types, l'agent de la demande, le journal des gestes (les
-    /// passages de l'automate). Une base de banc peut n'avoir ni l'un ni l'autre.</summary>
+    /// passages de l'automate), le dossier retenu par la demande et sa fiche (son nom). Une base de banc peut n'avoir ni l'un ni
+    /// l'autre.</summary>
     private const string Sonde = """
         SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, OBJECT_ID('v2.TYPE_INSCRIPTION') AS Types,
-               COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal
+               COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
+               CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rec.DossierRcs') IS NOT NULL
+                         AND OBJECT_ID('rec.Entreprise') IS NOT NULL THEN 1 END AS Dossier
         """;
 
-    private static string Requete(bool flux, bool agent) => $"""
+    /// <summary>Le nom du dossier retenu par la demande (DMND_ID_DSRCS, posé par « Valider ») : celui de la recherche du débiteur
+    /// (LectureEntreprisesRequi.Nom, la dénomination ou le patronyme et le prénom).</summary>
+    private const string JointureDossier = """
+        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        """;
+
+    private static string Requete(bool flux, bool agent, bool dossier) => $"""
         SELECT TOP (@plafond) c.CMDWB_ID_CMDWB, c.CMDWB_REFERENCE_COMMANDE, c.CMDWB_NUMERO_SUIVI, c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE,
                c.CMDWB_TYPE_PRODUIT, c.CMDWB_ORIGINE, c.CMDWB_SIREN, c.CMDWB_DENOMINATION, c.CMDWB_NOM_REQUERANT, c.CMDWB_ETAT,
                c.CMDWB_MOTIF, c.CMDWB_DATE_TRAITEMENT, d.DMND_NUM_DEMANDE AS NumeroDemande, d.DMND_NUM_INDICATIF AS DossierDemande,
                c.CMDWB_ID_DMND, {(flux ? "c.CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")},
-               {(agent ? "d.DMND_NOM_UTILISATEUR" : "CAST(NULL AS varchar(255))")} AS ValideePar, COUNT(*) OVER () AS Total
+               {(agent ? "d.DMND_NOM_UTILISATEUR" : "CAST(NULL AS varchar(255))")} AS ValideePar,
+               {(dossier ? LectureEntreprisesRequi.Nom : "CAST(NULL AS varchar(255))")} AS NomDossier, COUNT(*) OVER () AS Total
         FROM v2.COMMANDE_WEB AS c
         LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND
+        {(dossier ? JointureDossier : "")}
         WHERE c.CMDWB_FAMILLE IN {Familles} AND (@etat IS NULL OR c.CMDWB_ETAT = @etat)
         ORDER BY c.CMDWB_DATE_COMMANDE, c.CMDWB_ID_CMDWB
         """;
@@ -94,17 +106,18 @@ public static class LectureCommandesWeb
     /// chacune (AutomateCommandesWeb.LirePassagesAsync), aucun sans journal des gestes.</summary>
     public static async Task<CommandesWebLues> LireAsync(SqlConnection baseGreffe, CancellationToken ct, int plafond = Plafond, string? etat = null)
     {
-        bool avecFlux, avecTypes, avecAgent, avecJournal;
+        bool avecFlux, avecTypes, avecAgent, avecJournal, avecDossier;
         await using (var s = await LectureV2.LireAsync(baseGreffe, Sonde, ct))
         {
             await s.ReadAsync(ct);
-            (avecFlux, avecTypes, avecAgent, avecJournal) = (s["Flux"] is not DBNull, s["Types"] is not DBNull, s["Agent"] is not DBNull,
-                                                             s["Journal"] is not DBNull);
+            (avecFlux, avecTypes, avecAgent, avecJournal, avecDossier) = (s["Flux"] is not DBNull, s["Types"] is not DBNull,
+                                                                          s["Agent"] is not DBNull, s["Journal"] is not DBNull,
+                                                                          s["Dossier"] is not DBNull);
         }
 
         var lues = new List<(CommandeWebLue Ligne, FluxCommandeWeb Flux, int? Demande)>();
         var total = 0;
-        await using (var r = await LectureV2.LireAsync(baseGreffe, Requete(avecFlux, avecAgent), ct,
+        await using (var r = await LectureV2.LireAsync(baseGreffe, Requete(avecFlux, avecAgent, avecDossier), ct,
                          new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
                          new SqlParameter("@etat", SqlDbType.Char, 1) { Value = (object?)etat ?? DBNull.Value }))
         {
@@ -120,7 +133,7 @@ public static class LectureCommandesWeb
                     T("CMDWB_ETAT"), T("CMDWB_MOTIF"), FormeLigne.DateDe(r, "CMDWB_DATE_TRAITEMENT"), T("NumeroDemande"), T("DossierDemande"),
                     Livraison: [.. flux.Livraison], ReferenceClient: flux.ReferenceClient ?? "", NumeroGestion: flux.NumeroGestion ?? "",
                     NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible, Email: flux.EmailLivraison ?? "",
-                    ValideePar: T("ValideePar")),
+                    ValideePar: T("ValideePar"), NomDossier: T("NomDossier")),
                     flux, r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture)));
             }
         }
