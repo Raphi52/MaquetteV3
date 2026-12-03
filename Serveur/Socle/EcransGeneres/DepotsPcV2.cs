@@ -1071,7 +1071,15 @@ internal static class DepotsPcV2
             return (null, $"Plusieurs organes {fonction} sont en mission sur cette procédure ({string.Join(", ", candidats.Select(c => c.Abrege).Distinct())}) : " +
                           $"saisissez « {fonction} ABREGE ».");
         var (id, abrege, numeroInterne) = candidats[0];
+        return (await OrganeAsync(geste, fonction, id, abrege, numeroInterne, ct), null);
+    }
 
+    /// <summary>Ce qu'une edition adressee a l'organe MANDATAIRE_PC <paramref name="id"/> porte de lui (l'ENTITE de
+    /// RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1630-1651) : sa fonction, son nom complet, son adresse, son courriel,
+    /// son coffre-fort, son numero interne. Sert au certificat de depot (DeposantAsync) et aux avis d'admission (CreancesPcV2.AvisAsync).</summary>
+    internal static async Task<Deposant> OrganeAsync(GesteEnCours geste, string fonction, int id, string abrege, string? numeroInterne,
+        CancellationToken ct)
+    {
         // MandatairePC : NomComplet (Outils.FormerNomComplet, Outils.cs:663-669 : l'abrege d'edition de la civilite sauf PM et ND), Adresse,
         // MNDPC_ADRESSE_MAIL, NomCoffre (vide avant MNDPC_DATE_DEMARRAGE_COFFRE, MandatairePC.cs:86-93).
         var mnd = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct);
@@ -1100,7 +1108,7 @@ internal static class DepotsPcV2
             }
         var designation = (civ is "PM" or "ND" ? $"{nom} {complement}" : $"{abregeCiv} {nom} {complement}").Trim();
         var bloc = idAdresse is { } adr && await EditionsEvenement.BlocAdresseAsync(geste, adr, ct) is { Length: > 0 } b ? b : null;
-        return (new Deposant(fonction, id, abrege, designation, bloc, mail, nomCoffre, numeroInterne), null);
+        return new Deposant(fonction, id, abrege, designation, bloc, mail, nomCoffre, numeroInterne);
     }
 
     /// <summary>Le deposant sur l'evenement survenu (OPE_EVENEMENT : EVNPR_AVEC_PIECE_NUMERISE, EVNPR_TYPE_DEPOSANT_GED « MANDATAIRE_PC »,

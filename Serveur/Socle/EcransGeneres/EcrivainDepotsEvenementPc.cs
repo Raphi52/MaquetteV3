@@ -238,6 +238,10 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
                       Destinataire = deposant is null ? "Document interne" : $"{deposant.Fonction} {deposant.IdMandataire} {deposant.Designation}" }));
         if (idAnnonce is { } bod) traces.Add(DepotsPcV2.TraceAnnonce(bod, annonce!, depot));
         if (mof is not null) traces.AddRange(MentionsOfficeV2.Traces(mof, pc.Numero, code.Code));
-        return IssueGeste.Ecrit(message, [depot.IdDemande.ToString(CultureInfo.InvariantCulture)], [.. traces]);
+        // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
+        return new IssueGeste.Fait(message, [.. traces], [depot.IdDemande.ToString(CultureInfo.InvariantCulture)])
+        {
+            Editions = await EditionsV2.DuGesteAsync(geste, [depot.IdDemande], ct),
+        };
     }
 }

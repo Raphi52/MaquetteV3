@@ -310,7 +310,11 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         if (mentionsPosees.Count > 0) message += " ; " + string.Join(" ; ", mentionsPosees);
         message += ".";
         if (survenus.Count > 0) message += " Les avis au RCS et la publicité JAL que ces événements déclenchent ne sont pas repris par la V3.";
-        return IssueGeste.Ecrit(message, [pc.Demande.Id.ToString(CultureInfo.InvariantCulture)], [.. traces]);
+        // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
+        return new IssueGeste.Fait(message, [.. traces], [pc.Demande.Id.ToString(CultureInfo.InvariantCulture)])
+        {
+            Editions = await EditionsV2.DuGesteAsync(geste, [pc.Demande.Id], ct),
+        };
     }
 
 

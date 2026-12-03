@@ -969,14 +969,25 @@ await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
         SELECT MAX(RTRIM(a.ARTUT_CODE_ARTICLE)) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
         JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CLOT'
         """);
+    // Les deux courriers ecrits : chaque demande a son lien 2P (la PC) ET son lien 2V a SON evenement D15CLO (le second DOSSIER_DEMANDE
+    // des demandes 4201573 et 4201574 de RIG_DEV, lu le 03/12/2026).
+    var liens = await Valeur("""
+        SELECT CONCAT(COUNT(DISTINCT d.DMND_ID_DMND), '|', COUNT(v.DSSDM_ID_DSSDM))
+        FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS p ON p.DSSDM_ID_DMND = d.DMND_ID_DMND AND p.DSSDM_CODE_SEQUENCEUR = '2P'
+        LEFT JOIN v2.DOSSIER_DEMANDE AS v ON v.DSSDM_ID_DMND = d.DMND_ID_DMND AND v.DSSDM_CODE_SEQUENCEUR = '2V'
+            AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = v.DSSDM_VALEUR_SEQUENCEUR
+                        AND e.EVNPR_CODE_EVE_PRO = 'D15CLO' AND CONVERT(varchar(20), e.EVNPR_ID_PRCLL) = p.DSSDM_VALEUR_SEQUENCEUR)
+        WHERE d.DMND_CODE_PROSS = 'CLOT' AND p.DSSDM_VALEUR_SEQUENCEUR IN ('1519901', '1519902')
+        """);
     Exiger(sansClient is { Fait: false } && sansClient.Message.StartsWith("La PC n°1990P15198, facture : ", StringComparison.Ordinal)
            && sansClient.Message.Contains("n'a pas de client (compte PC) ; renseignez son compte PC", StringComparison.Ordinal) && clotApresRefus == clotAvant
            && sansFacture is { Fait: true } && !sansFacture.Message.Contains("facture", StringComparison.OrdinalIgnoreCase)
            && factureAvant.StartsWith("0|", StringComparison.Ordinal)
            && facturee is { Fait: true } && facturee.Message.Contains("PC 1990P15199 : facture n°", StringComparison.Ordinal)
-           && factureApres == "1|1400601|1990P15199|1" && article == "26-2",
+           && factureApres == "1|1400601|1990P15199|1" && article == "26-2" && liens == "2|2",
         $"Clôture, courrier aux débiteurs facturé : sans client {sansClient.Message} (demandes CLOT {clotAvant} -> {clotApresRefus}) ; jumeau sans " +
-        $"FACTURATION : {sansFacture.Message} ; facturé : {facturee.Message} ; facture|client|PC|payeurs = {factureAvant} -> {factureApres}, article {article}");
+        $"FACTURATION : {sansFacture.Message} ; facturé : {facturee.Message} ; facture|client|PC|payeurs = {factureAvant} -> {factureApres}, article {article} ; " +
+        $"demandes|liens 2V a leur evenement = {liens}");
 }
 
 // ============================================================ 3f. LA MENTION D'OFFICE ET L'ENVOI BANQUE DE FRANCE D'UN DEPOT PC (lot 8 du plan-0b5d53ce)

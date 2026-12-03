@@ -65,3 +65,17 @@ INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_D
     (2202110, DATEADD(DAY, -5, CAST(GETDATE() AS date)), NULL, NULL, ''L12PC0001'', ''SOCIETE'', ''CREANCIER EN LIGNES F'', 42.00, ''0'', 0, 0, ''AMITEL'',
      ''ME'', ''WAGNER LIGNES'', ''5 rue des Lignes'', ''38100'', ''GRENOBLE France'', ''REF-M110'',
      ''7 rue du Creancier'', ''38000'', ''GRENOBLE'');';
+-- ============================================================ LOT 8 (suite, 03/12/2026) : LES AVIS D'ADMISSION (CreancesPcV2.AvisAsync)
+-- La PC 2202001 recoit ses organes : un LIQ a coffre-fort (MANDAUN 1400551 : coffre COFFRE-MANDAUN, courriel, adresse -- PROC_GESTBOD.sql),
+-- un ADJ sans coffre (ADMINISTRATEUR NPC 1516372, PROC_NPC.sql) et un MDJ en FIN de mission (ignore). Les reglages d'edition des creances
+-- (PARAMETRAGE de RIG v2, ParametrageCreance.cs:320-337) mettent les avis du creancier ET des mandataires sans coffre dans la file
+-- Amitel AMICREANCES ; l'avis au LIQ part au coffre (code CFEC AVIS_ADM_CREANCE, sans impression), comme EditionCreances.cs:991-1006.
+EXEC sp_executesql N'
+INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION, GRRPC_NUMERO_INTERNE) VALUES
+    (2202951, 1400551, 2202001, 1, ''LIQ'', 0, ''LIQ-2202''), (2202952, 1516372, 2202001, 2, ''ADJ'', 0, NULL), (2202953, 1516372, 2202001, 3, ''MDJ'', 1, NULL);';
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_FILE_AMITEL')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_FILE_AMITEL', 'Banc EcransGeneresBase lot 8', 'AMICREANCES');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_ADMISSIONS_AMITEL')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_ADMISSIONS_AMITEL', 'Banc EcransGeneresBase lot 8', '1');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL', 'Banc EcransGeneresBase lot 8', '1');

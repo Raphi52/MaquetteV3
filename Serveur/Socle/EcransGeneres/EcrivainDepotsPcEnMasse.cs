@@ -185,7 +185,11 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
                 new { Edition = ParametreListe, Lot = lot.Numero, Pc = pc.Numero, IdentifiantLot = geste.Demande.Lot, IdDemandeLot = lot.Id, IdListe = idListe })
             : new TraceGeste("demande", "la liste des dépôts PC crées", idListe.ToString(CultureInfo.InvariantCulture), "a modifie", null,
                 new { Edition = ParametreListe, Lot = lot.Numero, PcAjoutee = pc.Numero }));
-        return IssueGeste.Ecrit(message, [depot.IdDemande.ToString(CultureInfo.InvariantCulture), lot.Id.ToString(CultureInfo.InvariantCulture)], [.. traces]);
+        // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
+        return new IssueGeste.Fait(message, [.. traces], [depot.IdDemande.ToString(CultureInfo.InvariantCulture), lot.Id.ToString(CultureInfo.InvariantCulture)])
+        {
+            Editions = await EditionsV2.DuGesteAsync(geste, [depot.IdDemande, lot.Id], ct),
+        };
     }
 
     /// <summary>Le titre de l'etat de la liste (PROC_DEPPCM.cs:46).</summary>

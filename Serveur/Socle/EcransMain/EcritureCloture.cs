@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     demandés. » (:1731-1735). Une PC cochée est une PC de la grille (LoadDGVProcedures, :441-454 : celles de LectureCloture) ;
 ///   - pour chaque PC (Traitements, :1761-1775) : sa demande « Courriers aux Débiteurs : » + son nom, indicatif le n° de PC, ses numéros,
 ///     processus « CLOT » (sMemoryTraitementsMASSEClotPC, PROC_CLOT.cs:726-730) ; RIG_DEV en garde deux, validées, sur une affaire, liées
-///     à la PC (DOSSIER_DEMANDE 2P) -- lues le 28/11/2026 ; l'évènement SURVENU du code à la date du jour
+///     à la PC (DOSSIER_DEMANDE 2P) et à leur évènement (2V) -- lues le 28/11/2026 et le 03/12/2026 ; l'évènement SURVENU du code à la date du jour
 ///     (EvenementProcedure.CreateEvenementProcedure(PC, code, true, false, aujourd'hui) : le type du code, un numéro source GUID ;
 ///     AddEvenementProcedure renumérote les évènements de la PC, comme DepotsPcV2) ; la facture (GenererFacture, :2352-2365) ;
 ///   - les éditions (Editions, :1979-1990) : evePro.CreateDemandeEdition(demande) -- celles du code pour une PC (CEP_EDITION,
@@ -41,10 +41,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// leurs conditions sur la PC), au client de la PC (son compte PC), référence le n° de PC, à la date de référence de la PC, et son tiers
 /// payeur -- DepotsPcV2.PreparerFactureAsync, le calcul du dépôt d'évènement PC, préparé pour TOUTES les PC avant toute écriture ; sans
 /// article, pas de facture (« ListeArticles.Count > 0 »). Relâché, RIG v2 ne facture pas (« if (!EtapeSelectionPC.MetierFacture) return; »).
-/// NON REPRIS (nommés) : une édition à condition (CEPED_CONDITION) est refusée ; les destinataires de l'édition (LISTE_ENTITE_DESTINATION,
-/// les dirigeants « DIR » de CEP_EDITION), que le tableau des éditions de RIG v2 pose ; le second DOSSIER_DEMANDE des demandes de RIG_DEV ;
-/// les modes de clôture « Liste préparatoire » (4, une édition sans écriture), « Enrôlement sur requête » et « Convocations à imprimer »
-/// (2 et 3 : étapes 2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs et OPE_RESULTATS.cs, une requête saisie PC par PC).
+/// NON REPRIS (nommés, chacun placé par le chef du plan-0b5d53ce) : une édition à condition (CEPED_CONDITION) est refusée, et les
+/// destinataires de l'édition (LISTE_ENTITE_DESTINATION, les dirigeants « DIR » de CEP_EDITION) que le tableau des éditions de RIG v2 pose
+/// -- les éditions des évènements PC vont au lot 20 (msg-707bfd8e, 03/12/2026) ; les modes de clôture « Liste préparatoire » (4, une
+/// édition sans écriture), « Enrôlement sur requête » et « Convocations à imprimer » (2 et 3 : étapes 2-3 Enrolement
+/// Requete\OPE_ENROLEMENT_REQUETE.cs et OPE_RESULTATS.cs, une requête saisie PC par PC) -- lot 25 (msg-707bfd8e).
 /// TRACE : famille « affaire », « a cree », une par PC.
 /// </summary>
 public static class EcritureCloture
@@ -172,6 +173,13 @@ public static class EcritureCloture
                 ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_NUMERO_SOURCE"] = numeroSource,
                 ["EVNPR_TYPE_EVE_PRO"] = typeEvenement.Length > 0 ? typeEvenement[..1] : null,
             }, ct);
+            // Le second lien de la demande, a son evenement (DOSSIER_DEMANDE « 2V ») : RIG_DEV le garde a cote du 2P sur chaque courrier
+            // (demandes 4201573 et 4201574 : 2V 1206398 et 1206399 = leurs evenements CLOTINCITR, lu le 03/12/2026), comme l'enrolement (:558).
+            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+            {
+                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = SequenceurEvenement,
+                ["DSSDM_VALEUR_SEQUENCEUR"] = evenement.ToString(CultureInfo.InvariantCulture),
+            }, ct);
             await geste.EcrireAsync("""
                 UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUM_ORDRE = n.Ordre
                 FROM (SELECT EVNPR_ID_EVNPR, CONVERT(smallint, ROW_NUMBER() OVER (ORDER BY ISNULL(EVNPR_SURVENU, 0), EVNPR_DATE,
@@ -294,8 +302,9 @@ public static class EcritureCloture
     /// huissiers hors répertoire (RIG v2 adresse la convocation à chacun ; la V3 au premier, celui que la grille montre, :644) ; le
     /// courriel de l'huissier dans les destinataires (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
     /// récapitulatif (son en-tête « Résumé des N enrôlements… » et son pied, :2328-2331 : EditionsV2.DemandeEditionWordAsync ne l'écrit
-    /// pas) ; la facture de l'enrôlement (les articles d'INSTANCE, CEP_ARTICLE type I, au client des parties : la facture JUDICIAIRE, que
-    /// le socle FacturationV2 n'a pas -- le lot 9 du plan-0b5d53ce l'y ajoute, décision du chef : refusée bouton enfoncé d'ici là).
+    /// pas) ; la facture de l'enrôlement (les articles d'INSTANCE, CEP_ARTICLE type I, au client des parties : la facture JUDICIAIRE, déjà
+    /// dans le socle FacturationV2 par le lot 5 -- msg-8caca654 -- et que le lot 25 branche ici avec les manques de l'enrôlement,
+    /// msg-707bfd8e : refusée bouton enfoncé d'ici là). Ces manques de l'enrôlement sont tous au lot 25.
     /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync) ; famille « demande », le récapitulatif.
     /// </summary>
     public static async Task<IssueGeste> EnrolerAsync(GesteEnCours geste, CancellationToken ct)

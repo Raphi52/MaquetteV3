@@ -80,6 +80,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         var integrees = new List<string>();
         var erreurs = new List<string>();
         var sautees = new List<string>();
+        var admises = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
         // Dans l'ordre des identifiants, comme la V2 (OrderBy CRTRA_ID_CRTRA, IntegrationCreances.cs:107).
         foreach (var id in ids)
         {
@@ -94,6 +95,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
                     new SqlParameter("@id", creance.Demande.Id));
                 integrees.Add($"{nom} (créance n° {creance.NumeroOrdre} de la PC {creance.NumPc})");
+                admises.Add((t, creance));
                 traces.Add(CreancesPcV2.Trace(t, creance));
             }
             else if (natureErreur is not null)
@@ -108,6 +110,18 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         }
         if (traces.Count == 0)
             return IssueGeste.Refuser("Aucune créance intégrée : " + string.Join(" ; ", sautees));
+        // Les avis d'admission (EditionCreances, OPE_CREANCES_ADMISSION.cs:447-487) : une demande du processus par PC, ses avis et son bordereau
+        // dans la file des editions (CreancesPcV2.AvisAsync).
+        var avis = new List<CreancesPcV2.AvisPoses>();
+        foreach (var parPc in admises.GroupBy(a => a.C.IdPc))
+        {
+            var (poses, refusAvis) = await CreancesPcV2.AvisAsync(geste, [.. parPc], ct);
+            if (refusAvis is not null) return IssueGeste.Refuser(refusAvis);
+            if (poses is null) continue;
+            avis.Add(poses);
+            traces.Add(new TraceGeste("demande", $"la demande {poses.Demande.Numero} ({poses.Nom})", poses.Demande.Id.ToString(CultureInfo.InvariantCulture),
+                "a cree", null, new { Pc = poses.NumPc, Editions = poses.Editions }));
+        }
         var message = $"{integrees.Count} créance{(integrees.Count > 1 ? "s" : "")} intégrée{(integrees.Count > 1 ? "s" : "")} dans la base du greffe" +
                       (integrees.Count > 0 ? " : " + string.Join(", ", integrees) : "") +
                       $" ; {erreurs.Count} créance{(erreurs.Count > 1 ? "s" : "")} en erreur" + (erreurs.Count > 0 ? " : " + string.Join(", ", erreurs) : "") + ".";
@@ -117,9 +131,13 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         // statistiques et ce courriel, absents de cet ecrivain (grep SendMailJudHL dans INTCREA : OPE_INTEGRER_INTEGCREANCE.cs:310, OPE_CREANCES_BASE.cs:356).
         if (erreurs.Count > 0)
             message += " Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur.";
-        // Les avis d'admission (EditionCreances, OPE_CREANCES_ADMISSION.cs:447-487) : NON REPRIS, nommes (CreancesPcV2, en-tete).
-        if (integrees.Count > 0) message += " Avis d'admission (ETCREA_Avis) : non produits par la V3, à éditer dans RIG v2.";
+        foreach (var a in avis)
+            message += $" Avis d'admission de la PC {a.NumPc} : {a.Editions - 1} avis et le bordereau dans la file des éditions (demande {a.Demande.Numero}, « {a.Nom} »).";
         if (sautees.Count > 0) message += " Non intégrées par la V3 : " + string.Join(" ; ", sautees);
-        return IssueGeste.Ecrit(message, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+        // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
+        return new IssueGeste.Fait(message, [.. traces], [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))])
+        {
+            Editions = await EditionsV2.DuGesteAsync(geste, [.. avis.Select(a => a.Demande.Id)], ct),
+        };
     }
 }
