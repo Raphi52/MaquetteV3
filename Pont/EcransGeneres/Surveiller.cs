@@ -329,7 +329,16 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Code = "PROC_DCA_RELANCE", Titre = "Relances comptes annuels", Sujet = "dossiers RCS en retard",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un dossier RCS, un numéro de gestion, un SIREN…",
-            Criteres = ["Numéro de gestion ou SIREN", "Exercices non déposés", "Réponse : réclamation, refus, dépôt tardif"],
+            // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- les criteres de l'etape de recherche de RIG v2 (dates de
+            // cloture, annees, immatriculation, cases entreprise : CriteresRelance, LecteurRelancesComptesAnnuels.cs) n'avaient pas de champ.
+            Criteres = ["Clôture du", "Clôture au", "Exercices des dernières années", "Sauf avant un exercice déposé", "Immatriculé du",
+                        "Immatriculé au", "EIRL", "En cessation d'activité", "En dissolution", "Provisoirement sans activité", "Sociétés expirées"],
+            Parametres = [Champ.Date("Clôture du"), Champ.Date("Clôture au"), Champ.Nombre("Exercices des dernières années"),
+                          Champ.Case("Sauf avant un exercice déposé"), Champ.Date("Immatriculé du"), Champ.Date("Immatriculé au"), Champ.Case("EIRL"),
+                          Champ.Liste("En cessation d'activité", "Exercices précédents", "Tous les exercices"),
+                          Champ.Liste("En dissolution", "Exercices précédents", "Tous les exercices"), Champ.Case("Provisoirement sans activité"),
+                          Champ.Case("Sociétés expirées")],
+            ParametresCherchent = true,
             Valider = "Valider", // proc_dca_relance.md, Cycle de vie : « Validation -> PreparerDemandes() -> éditions courrier relance ».
             Rang = 5,
             Etats = EtatsEcran.Trois("À relancer", "En cours", "Relancé"),
@@ -379,7 +388,10 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À traiter", "En cours", "Déposée"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Relance restée sans effet", "Injonction à suivre", "Dépôts dématérialisés", "Dépôts papier", "Réclamations et refus"],
-            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue")],
+            // « Type du cabinet à créer » (lot 5 du plan-0b5d53ce) : sans cabinet a la date, la recherche des cabinets de RIG v2 le cree
+            // (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 ; InjonctionsIsurv.CabinetAsync).
+            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
+                          "Type du cabinet à créer"],
             Sections =
             [
                 Marche("Dossier RCS", "Les exercices non déposés dont la relance 1 est échue, sans injonction : une injonction par exercice.", true,

@@ -2,19 +2,29 @@
 # cochees (moteur PROC_RSURV de RIG v2). Lignes du jeu : PROC_DCA_RELANCE.sql et .attendu.
 
 # Refus : 402 n'a aucune relance due (sa relance 1 n'est echue que le {J+20}) ; RIG v2 ne la propose pas, la V3 refuse
-# sans rien ecrire. Jumeau accepte : 403 (relance 1 echue le {J-10}), bloc 3.
+# sans rien ecrire. Jumeau accepte : 403 (relance 1 echue le {J-10}), bloc 4.
 geste: Agir Valider
 ids: 1100402
 resultat: refuse
 message: RELANCE BETA SAS · SIREN 511 000 402 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+erreur: ligne 1100402 = RELANCE BETA SAS · SIREN 511 000 402 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+---
+# Refus (lot 5 du plan-0b5d53ce) : 1800405 (TAU) est 403 a l'identique, sauf sa forme juridique « 0 » (jamais) : la requete SDCA / RSURV / 2
+# de RIG_DEV l'ecarte (jointure INSCRIT_PM / FORME_JURIDIQUE_UTI, comme la relance 1). Jumeau accepte : 403 (forme « 1 »), bloc 4.
+geste: Agir Valider
+ids: 1800405
+resultat: refuse
+message: RELANCE TAU SAS · SIREN 518 004 405 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+erreur: ligne 1800405 = RELANCE TAU SAS · SIREN 518 004 405 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
 ---
 # Refus : 1800404 est due pour la relance 2, qu'elle porte deja ; RIG v2 l'avertit a ce message et ne la cree pas
-# (PROC_RSURV.cs:121-122). Jumeau accepte : 403, sans relance 2, bloc 3. Rien n'est ecrit pour 1100403 non plus : un refus
+# (PROC_RSURV.cs:121-122). Jumeau accepte : 403, sans relance 2, bloc 4. Rien n'est ecrit pour 1100403 non plus : un refus
 # annule tout le lot.
 geste: Agir Valider
 ids: 1100403,1800404
 resultat: refuse
 message: L'exercice 31/12/2024 du dossier 2026B18404 est déjà lié à une relance 2.
+erreur: ligne 1800404 = L'exercice 31/12/2024 du dossier 2026B18404 est déjà lié à une relance 2.
 ---
 # La relance en lot sur DEUX lignes : 403 (relance 2 due) et 404 (relance 3 due). Elles passent de « A relancer » a
 # « Relance » : nouvelle relance du jour, limite a 15 jours (reglage DelaiRelance « Jour=15 »), type S sans reglage
@@ -22,7 +32,7 @@ message: L'exercice 31/12/2024 du dossier 2026B18404 est déjà lié à une rela
 geste: Agir Valider
 ids: 1100403,1100404
 resultat: fait
-message: Relances 2 et 3 faites pour 2 dossiers : 2 courriers « Relance Greffe MD DCA SDCA », « Relance Greffe AP DCA SDCA » en file d'édition.
+message: Relances 2 et 3 faites pour 2 dossiers : 2 courriers « Relance Greffe MD DCA SDCA », « Relance Greffe AP DCA SDCA » en file d'édition. Liste des dossiers relancés : « Liste dossiers 1ere relance DCA » (1 exercice), « Liste dossiers 1ere relance DCA » (1 exercice).
 lignes:
 RELANCE SIGMA SARL · SIREN 518 004 404 | Exercice clos le 31/12/2024 · Relance 2 due · Relance 2 du {J-1} · limite {J+14} | Sans réponse | AFaire | []
 INJ DELTA SAS · SIREN 518 006 604 | Exercice clos le 31/12/2023 · Relance 2 due · Relance 1 du {J-31} · limite {J-1} | Sans réponse | AFaire | []
@@ -38,7 +48,10 @@ RELANCE BETA SAS · SIREN 511 000 402 | Exercice clos le 31/12/2024 · Relance 1
 RELANCE MU SAS · SIREN 511 000 412 | Exercice clos le 31/12/2024 · Relance 2 du {J-15} | Sans réponse | Validee | [0,1,3]
 RELANCE ETA SARL · SIREN 511 000 407 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} | Sans réponse | Validee | [0,1,3]
 RELANCE ZETA SAS · SIREN 511 000 406 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} · refus du {J-5} | Refus | Validee | [0,1,3,4]
+INJ THETA SAS · SIREN 518 006 608 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
+INJETA Paul · SIREN 518 006 607 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
 INJ GAMMA SAS · SIREN 518 006 603 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J+0} | Sans réponse | Validee | [0,1,3]
+RELANCE TAU SAS · SIREN 518 004 405 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE RHO SAS · SIREN 518 004 403 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE PI SARL · SIREN 518 004 402 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE OMICRON SAS · SIREN 518 004 401 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
@@ -65,6 +78,7 @@ geste: Agir Valider
 ids: 1100403
 resultat: refuse
 message: RELANCE GAMMA SARL · SIREN 511 000 403 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+erreur: ligne 1100403 = RELANCE GAMMA SARL · SIREN 511 000 403 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
 ---
 # RELANCE 1 (lot 8) -- refus : 504 n'a aucun exercice dans la recherche de la relance 1 (forme juridique « 0 ») ; RIG v2 ne le
 # propose pas, la V3 refuse sans rien ecrire. Jumeau accepte : 501 (forme « 1 »), bloc suivant.
@@ -72,6 +86,7 @@ geste: Agir Valider
 ids: dossier:1800504
 resultat: refuse
 message: R1 DELTA SCI · SIREN 518 005 504 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).
+erreur: ligne dossier:1800504 = R1 DELTA SCI · SIREN 518 005 504 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).
 ---
 # La relance 1 en lot sur DEUX dossiers : 501 (un exercice) et 502 (deux exercices, dont celui de 2023 deja lie a une diligence
 # close : RIG v2 l'avertit, PROC_RSURV.cs:82-85). Chaque exercice recoit SA diligence et sa relance 1 du jour, limite a un mois
@@ -79,7 +94,7 @@ message: R1 DELTA SCI · SIREN 518 005 504 : aucune relance n'est due (aucun exe
 geste: Agir Valider
 ids: dossier:1800501,dossier:1800502
 resultat: fait
-message: Relance 1 faite pour 2 dossiers : 2 courriers « Relance Greffe RG DCA SDCA » en file d'édition. L'exercice 31/12/2023 du dossier 2026B18502 est déjà lié à une diligence.
+message: Relance 1 faite pour 2 dossiers : 2 courriers « Relance Greffe RG DCA SDCA » en file d'édition. Liste des dossiers relancés : « Liste dossiers 1ere relance DCA » (3 exercices). L'exercice 31/12/2023 du dossier 2026B18502 est déjà lié à une diligence.
 lignes:
 RELANCE SIGMA SARL · SIREN 518 004 404 | Exercice clos le 31/12/2024 · Relance 2 due · Relance 2 du {J-1} · limite {J+14} | Sans réponse | AFaire | []
 INJ DELTA SAS · SIREN 518 006 604 | Exercice clos le 31/12/2023 · Relance 2 due · Relance 1 du {J-31} · limite {J-1} | Sans réponse | AFaire | []
@@ -96,7 +111,10 @@ RELANCE BETA SAS · SIREN 511 000 402 | Exercice clos le 31/12/2024 · Relance 1
 RELANCE MU SAS · SIREN 511 000 412 | Exercice clos le 31/12/2024 · Relance 2 du {J-15} | Sans réponse | Validee | [0,1,3]
 RELANCE ETA SARL · SIREN 511 000 407 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} | Sans réponse | Validee | [0,1,3]
 RELANCE ZETA SAS · SIREN 511 000 406 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} · refus du {J-5} | Refus | Validee | [0,1,3,4]
+INJ THETA SAS · SIREN 518 006 608 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
+INJETA Paul · SIREN 518 006 607 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
 INJ GAMMA SAS · SIREN 518 006 603 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J+0} | Sans réponse | Validee | [0,1,3]
+RELANCE TAU SAS · SIREN 518 004 405 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE RHO SAS · SIREN 518 004 403 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE PI SARL · SIREN 518 004 402 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE OMICRON SAS · SIREN 518 004 401 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
@@ -113,6 +131,11 @@ controle: SELECT r.RLCRC_AUTEUR + r.RLCRC_INTERVENANT + '/' + r.RLCRC_TYPE_RELAN
 controle: SELECT DMND_ETAT_DEMANDE + '/' + DMND_NOM FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RSURV' AND DMND_ID_DSRCS = 1800502 => V/Relance 1 SDCA (31/12/2023,31/12/2024) : R1 BETA SNC
 controle: SELECT CASE WHEN d.DMND_TEXTE_PARAMETRE = 'LstIdExer=1800542,1800552,;NumRelance=1;NatureDiligence=SDCA;IdDiligenceRcs=' + CAST(x.EXRCC_ID_DLGRC AS varchar(10)) AND d.DMND_ID_ACTRC = a.Id THEN 'ok' ELSE d.DMND_TEXTE_PARAMETRE END FROM v2.DEMANDE AS d JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = 1800552 JOIN rec.ActionRegistre AS a ON a.IdDossier = 1800502 WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800502 => ok
 controle: SELECT de.DMNED_LIBELLE_DOCUMENT + '/' + de.DMNED_PHASE_TRAITEMENT + '/' + ISNULL(de.DMNED_LOT, '') FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1800501 AND d.DMND_CODE_PROSS = 'RSURV' => Relance Greffe RG DCA SDCA/C/AMIRCSRBE
+# La liste des dossiers relances (lot 5 du plan-0b5d53ce ; CreateDemandeEditionListeDossierRcs, PROC_RSURV.cs:466-500, mesure sur RIG_DEV,
+# demandes d'edition 4448594 et 4427164) : sur la demande du lot, une edition FUSION_ASPOSE en phase « I », non imprimee, libelle source
+# « SDCA. 3 occurence(s) » (un par exercice), la maquette du parametre LRNDCA_1_LIST_IMP ; son flux XML zippe dans la GED.
+controle: SELECT de.DMNED_TYPE_GENERATION + '/' + de.DMNED_PHASE_TRAITEMENT + '/' + de.DMNED_LIBELLE_SOURCE + '/' + de.DMNED_CODE_MAQUETTE + '/' + CAST(CAST(de.DMNED_IMPRESSION AS int) AS varchar(1)) FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_LIBELLE_DOCUMENT = 'Liste dossiers 1ere relance DCA' AND de.DMNED_ID_DMND = (SELECT f.DMND_ID_DMND_MERE FROM v2.DEMANDE AS f WHERE f.DMND_CODE_PROSS = 'RSURV' AND f.DMND_ID_DSRCS = 1800501) => FUSION_ASPOSE/I/SDCA. 3 occurence(s)/LOT2_SDCA_1_LST_DOSS/0
+controle: SELECT g.GDRG_EXTENSION + '/' + g.GDRG_REFERENCE + '/' + CASE WHEN g.GDRG_NOM_FICHIER LIKE '%.xml' AND SUBSTRING(g.GDRG_FICHIER, 1, 2) = 0x504B THEN 'zip' ELSE 'autre' END FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT WHERE de.DMNED_LIBELLE_DOCUMENT = 'Liste dossiers 1ere relance DCA' AND de.DMNED_ID_DMND = (SELECT f.DMND_ID_DMND_MERE FROM v2.DEMANDE AS f WHERE f.DMND_CODE_PROSS = 'RSURV' AND f.DMND_ID_DSRCS = 1800501) => xml/DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX/zip
 ---
 # Rejoue la relance 1 de 501 : il n'est plus dans la recherche (son exercice est relance, etat DCA « 22 », diligence en cours
 # relancee) -- refusee, rien d'ecrit.
@@ -120,3 +143,4 @@ geste: Agir Valider
 ids: dossier:1800501
 resultat: refuse
 message: R1 ALPHA SAS · SIREN 518 005 501 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).
+erreur: ligne dossier:1800501 = R1 ALPHA SAS · SIREN 518 005 501 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).

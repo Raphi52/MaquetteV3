@@ -11,10 +11,12 @@ message: Un seul bilan à la fois : RIG v2 envoie vers XDCA le bilan sélectionn
 ---
 # Refus : l'acte 1600743 (annexe du depot L6D0721) a le motif 1, qui n'est pas un rejet (GetCodesMotifsRejet l'ecarte,
 # proc_rejets_bilans.md:501) : il n'est pas dans la grille de la V2. Jumeau accepte : 1600741, bilan du meme depot au motif 3, bloc 3.
+# La ligne cochee passe en rouge avec son motif (IssueGeste.Ligne, exigence 3 du plan-0b5d53ce, lot 5).
 geste: Agir Envoyer vers XDCA
 ids: 1600743
 resultat: refuse
 message: Le bilan 1600743 n'est plus en rejet dans la base du greffe : relisez la liste.
+erreur: ligne 1600743 = Le bilan 1600743 n'est plus en rejet dans la base du greffe : relisez la liste.
 ---
 # Le bilan 2024 de REJ ALPHA (depot L6D0721, action 1600711) part vers XDCA : sa demande XDCA est qualifiee (Q), non validee, et la
 # ligne passe « En correction ». Les deux autres lignes ne bougent pas.

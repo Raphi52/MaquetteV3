@@ -44,6 +44,8 @@ export interface VueLignesEcran {
   cherchees?: string[]
   /** Vrai : au moins une procedure de l'ecran cherche dans la base (la recherche y part, EcranGenere.Chercher). */
   recherche?: boolean
+  /** Les criteres du descripteur que la base applique (Pont VueLignesEcran.CriteresCherches) : une File ne montre que ceux-la. */
+  criteresCherches?: string[]
   /** Les groupes dont les lignes s'arretent au plafond du serveur (message dit combien) : FormeEtat n'imprime pas une liste coupee. */
   plafonnees?: string[]
 }
@@ -82,7 +84,20 @@ export interface ResultatGesteVue {
   controlesPasses?: boolean
   /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
   propositions?: Record<string, string>
+  /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
+  editions?: EditionGesteVue[]
 }
+
+/** Une edition mise dans la file par un geste (Contrats/EcransGeneres/GesteEcran.cs, EditionGeste). */
+export interface EditionGesteVue {
+  document: string; destinataire: string; file: string; etat: string
+  /** La demande d'edition et si son document est produit (lot 5 du plan-0b5d53ce) : il s'ouvre (EcranGenere.OuvrirEdition). */
+  idEdition?: number; produite?: boolean
+}
+/** Le document d'une visionneuse (Pont/EcranGenereEditions.cs, DocumentFiche) : son type et ses pages en base64 ; sans page, le motif. */
+export interface DocumentFicheVue { type: string; pages: string[]; motif: string | null }
+/** Le document produit d'une edition (Pont/EcranGenereEditions.cs) : « pdf » a l'ecran, « word » ouvert par Windows, « erreur ». */
+export interface VueDocumentEditionVue { mode: 'pdf' | 'word' | 'erreur'; message: string | null; document: DocumentFicheVue | null }
 
 /** Un champ en erreur (Contrats/EcransGeneres/GesteEcran.cs, ChampEnErreur) : la cle du champ (« Section › Libelle », ou le libelle d'un
  *  parametre), le message de RIG v2 ; id : la ligne cochee visee (File), champ vide. */
@@ -277,7 +292,7 @@ export function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean
 }
 
 /** Le geste envoye au pont (EcranGenere.Geste, ou EcranGenere.Verifier) ; null si le pont n'a pas repondu (la demonstration vaut alors). */
-async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
+export async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
   try {
     return await appeler<ResultatGesteVue>(g.verifier ? 'EcranGenere.Verifier' : 'EcranGenere.Geste', d.code, g.groupe, g.type, g.nom ?? null, g.ids, g.valeurs)
   } catch {
@@ -945,8 +960,11 @@ export function GroupesVides({ vue }: { vue: VueLignesEcran | null }) {
   return <p className="rig-eg-note">Aucune ligne dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''} pour : {vides.join(' · ')}.</p>
 }
 
-/** La synthese d'une liste : les lignes reelles, et a part celles en exemple. */
-export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[]): ReactNode {
+/** La synthese d'une liste : les lignes reelles, et a part celles en exemple ; puis « À corriger : N », les lignes en rouge -- lues en
+ *  erreur ou refusees par un geste (erreurs, par ligne), plus enPlus (la ligne en edition d'un Referentiel dont une cellule est refusee) :
+ *  decision du chef du plan-0b5d53ce, « une liste avec des lignes rouges montre aussi leur nombre » (lot 10, 03/12/2026). */
+export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[], erreurs: Erreurs = {}, enPlus = 0): ReactNode {
   const exemples = lignes.filter((l) => enExemple(vue, l)).length
-  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}</>
+  const rouges = lignes.filter((l) => !enExemple(vue, l) && erreurDeLigne(l, erreurs)).length + enPlus
+  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}{rouges > 0 && <> · À corriger : {rouges}</>}</>
 }

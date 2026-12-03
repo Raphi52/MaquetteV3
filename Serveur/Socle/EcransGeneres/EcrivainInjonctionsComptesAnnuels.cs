@@ -20,6 +20,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   3. chaque ligne est un dossier encore A ENJOINDRE (la recherche du lecteur, relue dans la transaction) : RIG v2 ne propose pas
 ///      les autres ; un depot ou une injonction deja emise n'est pas enjoint ;
 ///   4. chaque dossier a son intervenant (InjonctionsIsurv.DossierAsync).
+/// LE RECAPITULATIF (lot 5 du plan-0b5d53ce, 03/12/2026 ; _EditionRecapitulativeInjonction, PROC_ISURV.cs:742-824, apres la
+/// sauvegarde, :762) : le document Word que RIG v2 cree sur le poste et enregistre dans le repertoire commun du greffe, « Injonctions
+/// traitees le <date et heure> par <agent>.doc » (:871) -- en paysage, le titre « RECAPITULATIF DES INJONCTIONS DU <jour> » en en-tete,
+/// un tableau d'une ligne par injonction : numero d'instance (le role), numero de gestion, SIREN, designation (DesignationAvecCivilite,
+/// :283), date de cloture de l'exercice (le texte libre du chef de demande, :390 -- la colonne n'existe que pour SDCA) et numero de facture.
+/// La V3 le rend au poste (ResultatGeste.Fichier), au meme nom : un document RTF, que Word ouvre comme le .doc de RIG v2. Sa colonne
+/// « Numéro facture » porte ce que RIG v2 y ecrit (:551-561) : « Tarifé » pour l'injonction tarifee (InjonctionsIsurv.cs, la facture), « Pas
+/// de facture générée » sans client, vide sans article.
 /// Traces : famille « affaire », « a cree », une par instance.
 /// </summary>
 internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
@@ -43,17 +51,24 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser(InjonctionsIsurv.AucunElement);
         var (contexte, refus) = await InjonctionsIsurv.PreparerAsync(geste, Nature, ct);
-        if (contexte is null) return IssueGeste.Refuser(refus!);
+        if (contexte is null) return refus!;
+        // Chaque ligne cochee qui ne s'enjoint pas passe en rouge avec son motif (IssueGeste.Ligne, exigence 3 du plan-0b5d53ce) ; une seule
+        // suffit a ce que RIEN ne soit enjoint (bloc 3 de PROC_DCA_INJ.gestes), comme RIG v2 qui s'arrete avant _Traitement.
+        var fautives = new List<ChampEnErreur>();
         var dossiers = new List<(InjonctionsIsurv.Dossier Dossier, List<(int Exercice, DateTime Cloture, int Diligence)> Exercices)>();
         foreach (var id in ids)
         {
             if (!id.StartsWith(PrefixeDossier, StringComparison.Ordinal)
                 || !int.TryParse(id[PrefixeDossier.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var idDossier))
-                return IssueGeste.Refuser($"Seul un dossier à enjoindre s'enjoint : un dépôt ou une injonction déjà émise ne l'est pas ({id}).");
+            {
+                fautives.Add(IssueGeste.Ligne(id, $"Seul un dossier à enjoindre s'enjoint : un dépôt ou une injonction déjà émise ne l'est pas ({id})."));
+                continue;
+            }
             // 3. Encore a enjoindre : ses exercices dans la recherche de l'injonction.
             var exercices = new List<(int, DateTime, int)>();
-            await using (var r = await geste.LireAsync(Exercices, ct, new SqlParameter("@id", idDossier),
-                             new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = geste.Maintenant.Date }))
+            await using (var r = await geste.LireAsync(Exercices, ct, [new SqlParameter("@id", idDossier),
+                             new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = geste.Maintenant.Date },
+                             .. CriteresRelance.ParDefaut.Parametres()]))
                 while (await r.ReadAsync(ct))
                     exercices.Add((Convert.ToInt32(r["EXRCC_ID_EXRCC"], CultureInfo.InvariantCulture), (DateTime)r["EXRCC_DATE_CLOTURE"],
                                    Convert.ToInt32(r["EXRCC_ID_DLGRC"], CultureInfo.InvariantCulture)));
@@ -65,27 +80,75 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
                     WHERE s.Id = @id
                     """, ct, new SqlParameter("@id", idDossier)))
                     if (await r.ReadAsync(ct)) nom = FormeRelance.NomDossier(r);
-                return IssueGeste.Refuser(nom is null
+                fautives.Add(IssueGeste.Ligne(id, nom is null
                     ? $"Dossier introuvable dans la base du greffe ({idDossier})."
-                    : $"{nom} : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).");
+                    : $"{nom} : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction)."));
+                continue;
             }
             // 4. Son intervenant.
             var (dossier, refusDossier) = await InjonctionsIsurv.DossierAsync(geste, idDossier, ct);
-            if (dossier is null) return IssueGeste.Refuser(refusDossier!);
-            dossiers.Add((dossier, exercices));
+            if (dossier is null) fautives.Add(IssueGeste.Ligne(id, refusDossier!));
+            else dossiers.Add((dossier, exercices));
         }
+        if (fautives.Count > 0) return IssueGeste.Refuser([.. fautives]);
 
         var (lot, refusLot) = await InjonctionsIsurv.LotAsync(geste, Nature, dossiers.Sum(d => d.Exercices.Count), ct);
         if (lot is null) return IssueGeste.Refuser(refusLot!);
         var faites = new List<InjonctionsIsurv.Enjointe>();
+        var recapitulatif = new List<string[]>();
+        var avecChef = contexte.Reglages["CodeChef"] is not null;
         foreach (var (dossier, exercices) in dossiers)
             foreach (var (exercice, cloture, diligence) in exercices)
             {
                 var (faite, refusInjonction) = await InjonctionsIsurv.EnjoindreAsync(geste, contexte, dossier, diligence, exercice, cloture, lot.Value, ct);
                 if (faite is null) return IssueGeste.Refuser(refusInjonction!);
                 faites.Add(faite);
+                recapitulatif.Add([faite.Role, dossier.NumeroGestion, dossier.Siren ?? "", dossier.Designation, avecChef ? FormeLigne.Date(cloture) : "",
+                                   faite.NumeroFacture]);
             }
-        return IssueGeste.Ecrit(InjonctionsIsurv.Message(faites, dossiers.Count, contexte.Saisie),
-                                [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))], [.. faites.Select(f => f.Trace)]);
+        var maintenant = geste.Maintenant;
+        var horodatage = maintenant.ToString(CultureInfo.GetCultureInfo("fr-FR")).Replace("/", "-").Replace(":", "-");
+        var fichier = $"Injonctions traitées le {horodatage} par {geste.Agent.CompteWindows}.doc";
+        return new IssueGeste.Fait(InjonctionsIsurv.Message(faites, dossiers.Count, contexte.Saisie, recapitulatif: true) + " Récapitulatif des injonctions enregistré sur le poste.",
+                                   [.. faites.SelectMany(f => f.Traces)], [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))])
+        { Fichier = new FichierGeste(fichier, Recapitulatif(maintenant, recapitulatif)) };
+    }
+
+    /// <summary>Les colonnes du tableau du recapitulatif SDCA (PROC_ISURV.cs:830-846), au mot pres.</summary>
+    internal static readonly string[] ColonnesRecapitulatif =
+        ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Date clôture exercice(s)", "Numéro facture"];
+
+    /// <summary>Le recapitulatif des injonctions du <paramref name="jour"/> en RTF : page en paysage, titre gras souligne centre en
+    /// en-tete, puis le tableau (en-tete gras centre, une ligne par injonction).</summary>
+    internal static string Recapitulatif(DateTime jour, IReadOnlyList<string[]> lignes)
+    {
+        static string Rtf(string texte)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var c in texte)
+                sb.Append(c switch
+                {
+                    '\\' => @"\\", '{' => @"\{", '}' => @"\}",
+                    _ when c > 126 => $@"\u{(short)c}?",
+                    _ => c.ToString(),
+                });
+            return sb.ToString();
+        }
+        const int largeur = 2600; // six colonnes sur la largeur d'une page A4 en paysage (16 838 twips moins les marges)
+        string Ligne(IEnumerable<string> cellules, bool entete)
+        {
+            var sb = new System.Text.StringBuilder(@"\trowd\trgaph70");
+            for (var i = 1; i <= ColonnesRecapitulatif.Length; i++)
+                sb.Append($@"\clbrdrt\brdrs\clbrdrl\brdrs\clbrdrb\brdrs\clbrdrr\brdrs\cellx{i * largeur}");
+            foreach (var cellule in cellules)
+                sb.Append(entete ? $@"\pard\intbl\qc\b {Rtf(cellule)}\b0\cell" : $@"\pard\intbl {Rtf(cellule)}\cell");
+            return sb.Append(@"\row").ToString();
+        }
+        var rtf = new System.Text.StringBuilder(@"{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\paperw16838\paperh11906\landscape\margl720\margr720\fs20");
+        rtf.Append($@"{{\header\pard\qc\b\ul {Rtf($"RECAPITULATIF DES INJONCTIONS DU {FormeLigne.Date(jour)}")}\ul0\b0\par}}");
+        rtf.Append(@"\pard\par\par\par");
+        rtf.Append(Ligne(ColonnesRecapitulatif, entete: true));
+        foreach (var l in lignes) rtf.Append(Ligne(l, entete: false));
+        return rtf.Append(@"\pard\par}").ToString();
     }
 }

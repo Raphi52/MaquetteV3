@@ -21,24 +21,31 @@ ids: 2000118
 resultat: refuse
 message: Liste des ordonnances à signer - attention, un numéro de minute (2501000001) est déjà attribué, la date de décision doit être le 10/01/2025
 ---
-# Refus : un « Juge RCS » (sa signature cree des depots RCS, _DoGenererLignesEditionJugeRCS, que la V3 ne reprend pas). Avec lui, 2000108
-# n'est pas signee non plus. Jumeau accepte : bloc 11, 2000108 seule.
+# « Juge RCS » (4e passage du lot 10, 03/12/2026) : 2000112 (RC sans PC ni prevention, type OPSANS20 sans serie ni evenement) signee
+# comme _DoGenererLignesEditionJugeRCS (OPE_LISTE_ORDONNANCES.cs:1989-2537) : la date du jour, aucune minute ; la demande ORDOSIGN de
+# l'instance (CreateAndLockDemande, :2033-2038), nommee du nom courant, validee, ses numeros = le role, sous la mere « Décision rendue » ;
+# aucun dossier lie (pas de PC ni de prevention : _ChargerRC, :770-805), aucun evenement. Jumeau refuse : le dernier bloc, 2000113 (RC
+# avec relance RCS, hors de la liste a signer).
 geste: Agir Signer la sélection
-ids: 2000108,2000112
-resultat: refuse
-message: L'ordonnance du rôle 2026OS20112 est un « Juge RCS » : sa signature crée des dépôts RCS que la V3 ne reprend pas, la signer dans RIG v2.
+ids: 2000112
+resultat: fait
+controle: SELECT CASE WHEN DCJDC_NUM_REPERTOIRE IS NULL AND CONVERT(date, DCJDC_DATE) = CONVERT(date, GETDATE()) THEN 'rendue sans minute' ELSE 'non' END FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000112 => rendue sans minute
+controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + RTRIM(d.DMND_LES_NUMEROS) + ' / ' + m.DMND_NOM + ' / ' + m.DMND_ETAT_DEMANDE + ' / dossiers liés ' + CONVERT(varchar(5), (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR <> '2J')) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000112' JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => ORDO L / V / 2026OS20112 / Décision rendue / V / dossiers liés 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2000112 => 0
 ---
 # Refus : 2000105 est deja rendue (la liste a signer ne retient que DCJDC_DATE IS NULL). Jumeau accepte : bloc 11.
 geste: Agir Signer la sélection
 ids: 2000105
 resultat: refuse
 ---
-# Refus : 2000107 est un changement de juge-commissaire (« OP (changement de juge) ») : RIG v2 remplace le juge de la PC a la signature
-# (EtreJugeCommEnAttente, :2786-2798, :3338-3345), ce que la V3 n'ecrit pas. Jumeau accepte : bloc 11, 2000108, du meme type OPSANS20.
+# Refus : 2000107 est un changement de juge-commissaire (« OP (changement de juge) ») sans changement en attente (la validation de
+# RIG v2, OPE_LISTE_ORDONNANCES.cs:1767-1776, son message) ; sa ligne en rouge. Jumeau accepte : le dernier bloc, 2000128, avec son
+# changement en attente (PROC_ORDOSIGN.sql ; 3e passage du lot 10, 03/12/2026).
 geste: Agir Signer la sélection
 ids: 2000107
 resultat: refuse
-message: Le changement de juge-commissaire de l'ordonnance du rôle 2026OS20107 (ETRE_JUGE_COMM_EN_ATTENTE) n'est pas repris par RIG v3 : rien n'est enregistré, faire la signature dans RIG v2.
+message: Il n'y a pas de changement de juge commissaire en attente pour la décision judiciaire 2026OS20107
+erreur: ligne 2000107 = Il n'y a pas de changement de juge commissaire en attente pour la décision judiciaire 2026OS20107
 ---
 # Refus : l'evenement OSPC20 du type de 2000106 porte l'evenement OSPCX20 de la PC liee (R_CODEEVEPRO_CODE_EVE_PRO_PC, :2554-2574), que la
 # V3 n'ecrit pas. Jumeau accepte : bloc 12, 2000101 dont l'evenement OSEVE20 n'en porte pas.
@@ -77,28 +84,42 @@ ids: 2000108
 resultat: fait
 lignes:
 # lot 8 (27/11/2026) : les ordonnances a signer que PROC_DCA_INJ, PROC_DBE_INJ et PROC_IPSUIVI.gestes (joues avant) creent -- injonctions, OP de caducite
-Juge # CREANCIER RHO | Rôle 2026OP00001 · Ordonnance de caducite · date prévue non renseignée | OP | AFaire | []
-ORDO A | Rôle 2026OS20101 · Ordonnance du banc lot 10 · prévue le {J+1} | OP | AFaire | []
-ORDO C | Rôle 2026OS20103 · Ordonnance sans minute du banc · prévue le {J+3} · Instance bloquée (26000200103), demande "En cours" : MJUD par BANC LOT10 | OP | EnAttente | []
-ORDO E | Rôle 2026OS20105 · Ordonnance sans minute du banc · signée le {J+0} | OP | Validee | []
-ORDO Q | Rôle 2026OS20117 · Ordonnance sans minute du banc · prévue le {J+17} | OP | AFaire | []
-ORDO R | Rôle 2026OS20118 · Ordonnance du banc lot 10 · prévue le {J+18} · minute 2501000001 | OP | AFaire | []
-ORDO F | Rôle 2026OS20106 · Ordonnance du banc lot 10 · prévue le {J+6} | OP (liée à une PC) | AFaire | []
+Juge # CREANCIER RHO | Rôle 2026OP00001 · Ordonnance de caducite · date prévue non renseignée · non numérisée | OP | AFaire | []
+ORDO A | Rôle 2026OS20101 · Ordonnance du banc lot 10 · prévue le {J+1} · non numérisée | OP | AFaire | []
+ORDO C | Rôle 2026OS20103 · Ordonnance sans minute du banc · prévue le {J+3} · Instance bloquée (26000200103), demande "En cours" : MJUD par BANC LOT10 · non numérisée | OP | EnAttente | []
+ORDO E | Rôle 2026OS20105 · Ordonnance sans minute du banc · signée le {J+0} · non numérisée | OP | Validee | []
+ORDO Q | Rôle 2026OS20117 · Ordonnance sans minute du banc · prévue le {J+17} · non numérisée | OP | AFaire | []
+ORDO R | Rôle 2026OS20118 · Ordonnance du banc lot 10 · prévue le {J+18} · minute 2501000001 · non numérisée | OP | AFaire | []
+ORDO U | Rôle 2026OS20121 · Ordonnance acceptée du banc · prévue le {J+21} · non numérisée | OP | AFaire | []
+ORDO V | Rôle 2026OS20122 · Ordonnance acceptée du banc · prévue le {J+22} · non numérisée | OP | AFaire | []
+ORDO W | Rôle 2026OS20123 · Ordonnance acceptée du banc · prévue le {J+23} · non numérisée | OP | AFaire | []
+ORDO X | Rôle 2026OS20124 · Ordonnance sans minute du banc · prévue le {J+24} · non numérisée | OP | AFaire | []
+ORDO Y | Rôle 2026OS20125 · Ordonnance de prorogation du banc · prévue le {J+25} · non numérisée | OP | AFaire | []
+ORDO Z | Rôle 2026OS20127 · Ordonnance de caducité du banc · prévue le {J+27} · non numérisée | OP | AFaire | []
+ORDO DAS | Rôle 2026OS20129 · Ordonnance de prorogation du banc · prévue le {J+29} · non numérisée | OP | AFaire | []
+ORDO F | Rôle 2026OS20106 · Ordonnance du banc lot 10 · prévue le {J+6} · non numérisée | OP (liée à une PC) | AFaire | []
 # (L'ordonnance que PROC_CHM.gestes creait pour la PC CHM ETA n'est plus : « Changer le juge-commissaire » est retire de la V3 le 03/12/2026.)
-ORDO G | Rôle 2026OS20107 · Ordonnance sans minute du banc · prévue le {J+7} | OP (changement de juge) | AFaire | []
-ORDO H | Rôle 2026OS20108 · Ordonnance sans minute du banc · signée le {J+0} | Prévention | Validee | []
+ORDO G | Rôle 2026OS20107 · Ordonnance sans minute du banc · prévue le {J+7} · non numérisée | OP (changement de juge) | AFaire | []
+ORDO CHJ | Rôle 2026OS20128 · Ordonnance sans minute du banc · prévue le {J+28} · non numérisée | OP (changement de juge) | AFaire | []
+ORDO H | Rôle 2026OS20108 · Ordonnance sans minute du banc · signée le {J+0} · non numérisée | Prévention | Validee | []
 ORDO K | Rôle 2026OS20111 · Ordonnance sans minute du banc · prévue le {J+11} | JC | AFaire | []
-ORDO L | Rôle 2026OS20112 · Ordonnance sans minute du banc · prévue le {J+12} | Juge RCS | AFaire | []
-ORDO N | Rôle 2026OS20114 · Ordonnance sans minute du banc · prévue le {J+14} | Injonction DCA | AFaire | []
+ORDO L | Rôle 2026OS20112 · Ordonnance sans minute du banc · signée le {J+0} · non numérisée | Juge RCS | Validee | []
+ORDO N | Rôle 2026OS20114 · Ordonnance sans minute du banc · prévue le {J+14} · non numérisée | Injonction DCA | AFaire | []
 # lot 8 (27/11/2026) : les ordonnances a signer que PROC_DCA_INJ, PROC_DBE_INJ et PROC_IPSUIVI.gestes (joues avant) creent -- injonctions, OP de caducite
-Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # INJ ALPHA SAS | Rôle 2026OP00003 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 | Injonction DCA | AFaire | []
-Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # INJ BETA SAS | Rôle 2026OP00004 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 | Injonction DCA | AFaire | []
-Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # INJ BETA SAS | Rôle 2026OP00005 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 | Injonction DCA | AFaire | []
-ORDO O | Rôle 2026OS20115 · Ordonnance sans minute du banc · prévue le {J+15} | Injonction RBE | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SAS INJ ALPHA SAS | Rôle 2026OP00003 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SAS INJ BETA SAS | Rôle 2026OP00004 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SAS INJ BETA SAS | Rôle 2026OP00005 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SA INJ ZETA | Rôle 2026OP00007 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SA INJ IOTA | Rôle 2026OP00008 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SA INJ KAPPA | Rôle 2026OP00009 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SAS INJ LAMBDA | Rôle 2026OP00010 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SA INJ MU | Rôle 2026OP00011 · Ordonnance injonction DCA lot 8 · prévue le 15/01/2099 · non numérisée | Injonction DCA | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # la SAS INJ EPSILON | Rôle 2026OP00006 · Ordonnance injonction DCA lot 8 · prévue le 16/02/2099 · non numérisée | Injonction DCA | AFaire | []
+ORDO O | Rôle 2026OS20115 · Ordonnance sans minute du banc · prévue le {J+15} · non numérisée | Injonction RBE | AFaire | []
 # lot 8 (27/11/2026) : les ordonnances a signer que PROC_DCA_INJ, PROC_DBE_INJ et PROC_IPSUIVI.gestes (joues avant) creent -- injonctions, OP de caducite
-Le PRESIDENT DU TRIBUNAL DE COMMERCE # ENJOINDRE ALPHA SARL | Rôle 2026OP00001 · Ordonnance injonction DBE lot 8 · prévue le 15/01/2099 | Injonction RBE | AFaire | []
-Le PRESIDENT DU TRIBUNAL DE COMMERCE # ENJOINDRE SANS RELANCE SAS | Rôle 2026OP00002 · Ordonnance injonction DBE lot 8 · prévue le 15/01/2099 | Injonction RBE | AFaire | []
-ORDO P | Rôle 2026OS20116 · Ordonnance sans minute du banc · prévue le {J+16} | Injonctions juge commis | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE # la Société ENJOINDRE ALPHA SARL | Rôle 2026OP00001 · Ordonnance injonction DBE lot 8 · prévue le 15/01/2099 · non numérisée | Injonction RBE | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE # la Société ENJOINDRE SANS RELANCE SAS | Rôle 2026OP00002 · Ordonnance injonction DBE lot 8 · prévue le 15/01/2099 · non numérisée | Injonction RBE | AFaire | []
+ORDO P | Rôle 2026OS20116 · Ordonnance sans minute du banc · prévue le {J+16} · non numérisée | Injonctions juge commis | AFaire | []
 controle: SELECT CASE WHEN DCJDC_NUM_REPERTOIRE IS NULL AND CONVERT(date, DCJDC_DATE) = CONVERT(date, GETDATE()) THEN 'rendue sans minute' ELSE 'non' END FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000108 => rendue sans minute
 controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + d.DMND_LES_NUMEROS + ' / ' + (SELECT x.DSSDM_VALEUR_SEQUENCEUR FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2R') + ' / ' + m.DMND_NOM + ' / ' + m.DMND_ETAT_DEMANDE FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000108' JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => ORDO H / V / 2026OS20108 / 2000801 / Décision rendue / V
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2000108 => 0
@@ -116,5 +137,135 @@ controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 200
 controle: SELECT e.DMNED_LIBELLE_DOCUMENT + ' / ' + e.DMNED_PHASE_TRAITEMENT + ' / ' + d.DMND_CODE_PROSS + ' / ' + d.DMND_ETAT_DEMANDE FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000101' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => Notification de l'ordonnance du banc 10 / C / ORDOSIGN / V
 controle: SELECT m.MSINS_TYPE_MESURE + ' / ' + CASE WHEN m.MSINS_NUM_MESURE LIKE CONVERT(varchar(4), YEAR(GETDATE())) + 'X%' THEN 'JMEXP' ELSE ISNULL(m.MSINS_NUM_MESURE, 'sans numéro') END + ' / ' + CASE WHEN CONVERT(date, m.MSINS_DATE_OUVERTURE) = CONVERT(date, GETDATE()) THEN 'ouverte ce jour' ELSE 'autre date' END + ' / ' + CONVERT(varchar(10), m.MSINS_ID_INSTN) FROM v2.MESURE AS m WHERE m.MSINS_ID_DCJDC = 2000101 => EXP20 / JMEXP / ouverte ce jour / 2000101
 controle: SELECT CASE WHEN d.DMND_LES_NUMEROS = '2026OS20101 ' + j.DCJDC_NUM_REPERTOIRE + ' ' + m.MSINS_NUM_MESURE THEN 'rôle, minute, mesure' ELSE d.DMND_LES_NUMEROS END + ' / ' + d.DMND_NOM + ' / ' + mere.DMND_NOM FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000101' JOIN v2.DEMANDE AS mere ON mere.DMND_ID_DMND = d.DMND_ID_DMND_MERE JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_DCJDC = 2000101 JOIN v2.MESURE AS m ON m.MSINS_ID_DCJDC = 2000101 WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => rôle, minute, mesure / ORDO A / Décision rendue
-controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN (2000103, 2000106, 2000107, 2000111, 2000112, 2000114, 2000115, 2000117, 2000118) AND DCJDC_DATE IS NOT NULL => 0
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN (2000103, 2000106, 2000107, 2000111, 2000114, 2000115, 2000117, 2000118) AND DCJDC_DATE IS NOT NULL => 0
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (2000106, 2000114) => 0
+---
+# Refus de la case « Décision rendue » (_DoVerifierReportAssembleeGenerale, :1234-1261) : OP dont le code affaire depose un DPR, decision
+# acceptee, sans chef de demande PROAG. La ligne en rouge. Jumeau accepte : 2000123 passe ce controle (bloc suivant + 1, refuse plus loin).
+geste: Agir Signer la sélection
+ids: 2000121
+resultat: refuse
+message: Le Chef Demande PROAG pour l'instance 2026OS20121 est manquant. Veuillez le créer ou le modifier en cliquant sur le bouton de la colonne Intervenant.
+erreur: ligne 2000121 = Le Chef Demande PROAG pour l'instance 2026OS20121 est manquant. Veuillez le créer ou le modifier en cliquant sur le bouton de la colonne Intervenant.
+---
+# Refus : le chef PROAG de 2000122 n'a pas sa 2e date (CHFDM_DATE_2). Jumeau accepte : 2000123, ses deux dates.
+geste: Agir Signer la sélection
+ids: 2000122
+resultat: refuse
+message: Une date est manquante sur le Chef Demande PROAG de l'instance 2026OS20122 Veuillez modifier la date incorrecte en cliquant sur le bouton de la colonne Intervenant.
+erreur: ligne 2000122 = Une date est manquante sur le Chef Demande PROAG de l'instance 2026OS20122 Veuillez modifier la date incorrecte en cliquant sur le bouton de la colonne Intervenant.
+---
+# Refus de _verifierEvePro (:2482-2530) : l'evenement OSDEP20 du type est « avec dépôt » sur l'instance, ce que l'ORDOSIGN ne gere pas.
+# Jumeau accepte : 2000101 (OSEVE20, sans depot).
+geste: Agir Signer la sélection
+ids: 2000123
+resultat: refuse
+message: Impossible de valider l'ordonnances 2026OS20123 car certains paramètres d'événement de procédure se sont pas géré par ORDOSIGN : Paramètres non gérés pour l'événement de procédure Ordonnance avec dépôt du banc (sur l'instance) : avec dépôt Instance/Mesure = oui
+erreur: ligne 2000123 = Impossible de valider l'ordonnances 2026OS20123 car certains paramètres d'événement de procédure se sont pas géré par ORDOSIGN : Paramètres non gérés pour l'événement de procédure Ordonnance avec dépôt du banc (sur l'instance) : avec dépôt Instance/Mesure = oui
+---
+# Refus du bouton rouge des intervenants (_GestionBoutonIntervenant, :1114-1137) : 2 copies facturees aux intervenants, 1 seul intervenant
+# avec copie. Jumeau accepte : 2000108 (aucune copie facturee).
+geste: Agir Signer la sélection
+ids: 2000124
+resultat: refuse
+message: Impossible de traiter l'instance ¤2026OS20124¤ le nombre d'intervenant facturé est incorrect
+erreur: ligne 2000124 = Impossible de traiter l'instance ¤2026OS20124¤ le nombre d'intervenant facturé est incorrect
+---
+# Le depot RCS induit (lot 10 du plan-0b5d53ce ; Instance.CreerDepotInduitOPE, Instance.cs:5008-5130) : « Signer la sélection » sur 2000125
+# (OP du code affaire OPDPR20 : parametrage OP RCS « DPR », evenement RCS OSDP2 ; type accepte sans evenement de procedure ; chef PROAG
+# clos le 31/12/2025, AGO au 30/06/2026 ; demandeur du dossier 2005B20125). Comme le DPR de RIG_DEV D2607800751 (« Lorraine Fribourg
+# PARTENAIRES - DPR suite à OPE n° 2026OP01095 ») : la demande DPR validee nommee « <designation> - DPR suite à OPE n° <role> », l'action
+# RA1 rattachee a l'instance (etat info 1), le depot P de la serie RA4 (saisie simplifiee, etat VAX 0101, ni INPI ni gratuit) rattache a
+# l'exercice proroge (limite d'AGO au 30/06/2026, limite de depot deux mois apres), l'evenement OSDP2 sans date d'effet ni objet de depot, la
+# piece ORDP datee du jour, le certificat de depot au demandeur (PART_AVD, son numero source : il n'a pas de postulant ; source l'instance,
+# sans numero source dans ce jeu) et le Kbis au document interne, sans impression -- les deux editions de D2607800751 dans RIG_DEV. Les
+# numeros de la demande : « - » puis le numero du depot (OPE_LISTE_ORDONNANCES.cs:3741 ; D2607800751 : « -P2026/000012 »).
+geste: Agir Signer la sélection
+ids: 2000125
+resultat: fait
+controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + d.DMND_LES_NUMEROS + ' / ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'DPR' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20125' => SARL DU BANC ORDOSIGN - DPR suite à OPE n° 2026OS20125 / V / -P2026/000001 / 2005B20125
+controle: SELECT a.CodeProcessus + ' / ' + a.EtatAction + ' / ' + a.EtatInfo + ' / ' + CONVERT(varchar(10), a.IdDossier) + ' / ' + CASE WHEN CONVERT(date, a.DateArrivee) = CONVERT(date, GETDATE()) THEN 'arrivée le jour de la décision' ELSE 'autre date' END FROM rec.ActionRegistre AS a WHERE a.IdInstance = 2000125 => DPR / 2 / 1 / 2000125 / arrivée le jour de la décision
+controle: SELECT p.DPTRC_NUM_DEPOT + ' / ' + p.DPTRC_CATEGORIE_DEPOT + ' / ' + CONVERT(varchar(1), p.DPTRC_SAISIE_SIMPLIFIEE) + ' / ' + p.DPTRC_ETAT_VAX + ' / ' + CONVERT(varchar(1), p.DPTRC_ENVOI_INPI) + CONVERT(varchar(1), p.DPTRC_GRATUIT) + ' / ' + CONVERT(varchar(10), x.EXRCC_DATE_CLOTURE, 23) + ' ' + CONVERT(varchar(10), x.EXRCC_DATE_LIMITE_AGO, 23) + ' ' + CONVERT(varchar(10), x.EXRCC_LIMITE_DEPOT, 23) + ' ' + CONVERT(varchar(1), x.EXRCC_PROROGATION_AGO) + ' ' + x.EXRCC_TYPE_EXERCICE FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC WHERE a.IdInstance = 2000125 => P2026/000001 / P / 1 / 0101 / 00 / 2025-12-31 2026-06-30 2026-08-30 1 2
+controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + ' / ' + CONVERT(varchar(1), e.EVNRC_OBJET_DEPOT) + ' / ' + ISNULL(CONVERT(varchar(10), e.EVNRC_DATE_EFFET, 23), 'aucune') + ' / ' + c.ACTDP_ABREGE_PIECE + ' ' + CONVERT(varchar(3), c.ACTDP_NUM_ORDRE) + ' ' + CASE WHEN CONVERT(date, c.ACTDP_DATE) = CONVERT(date, GETDATE()) THEN 'datée du jour' ELSE 'autre date' END FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000125 => OSDP2 / 0 / aucune / ORDP 1 datée du jour
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' (' + ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '') + ' ' + ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') + ', impression ' + CONVERT(varchar(1), e.DMNED_IMPRESSION) + ')', ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'DPR' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20125' => Certificat de dépôt (INSTANCE  -> PART_AVD ORDO-BANC-2000126, impression 1) ; KBIS (INSTANCE  -> interne , impression 0)
+---
+# La colonne LRAR (OPE_LISTE_ORDONNANCES.cs:1608-1611) ne se coche que pour une OP des affaires IPCADSO, IPCAD, IPNAVSO : cochee sur 2000123
+# (OPDPR20), refus en rouge sur la saisie et la ligne, rien n'est ecrit. Jumeau accepte : bloc suivant, 2000127 (IPCAD).
+geste: Agir Signer la sélection
+ids: 2000123
+valeur: LRAR = 1
+resultat: refuse
+message: La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPDPR20) ne l'admet pas.
+erreur: LRAR = La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPDPR20) ne l'admet pas.
+erreur: ligne 2000123 = La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle 2026OS20123 (OPDPR20) ne l'admet pas.
+---
+# LRAR cochee sur 2000127 (IPCAD) : la signature prend l'evenement LR du type (OSLRA21LR, :2692-2696) au lieu d'OSLRA21, et son edition
+# OS20NOTIF au document interne, sur la demande ORDOSIGN de l'instance.
+geste: Agir Signer la sélection
+ids: 2000127
+valeur: LRAR = 1
+resultat: fait
+controle: SELECT STRING_AGG(EVNPR_CODE_EVE_PRO, ' ') WITHIN GROUP (ORDER BY EVNPR_CODE_EVE_PRO) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2000127 AND EVNPR_SURVENU = 1 => OSLRA21LR
+controle: SELECT e.DMNED_LIBELLE_DOCUMENT + ' / ' + d.DMND_CODE_PROSS FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000127' => Notification de l'ordonnance du banc 10 / ORDOSIGN
+---
+# 2e passage du lot 10 : « Rééditer la sélection » (_ChargerInstanceDejaSigne, :807-860, puis la validation, :2581-3180). Refus : 2000117
+# n'est pas rendue (« L'instance <role> n'est pas signée. », :856-857), sa ligne en rouge. Jumeau accepte : bloc suivant, 2000104.
+geste: Agir Rééditer la sélection
+ids: 2000117
+resultat: refuse
+message: L'instance 2026OS20117 n'est pas signée.
+---
+# Refus : toutes du type de la premiere (:824-835, ConvertType :864-876) -- 2000104 est une OP (RP), 2000108 une prevention (CX, signee au
+# bloc 11). Jumeau accepte : bloc suivant, 2000104 seule.
+geste: Agir Rééditer la sélection
+ids: 2000104,2000108
+resultat: refuse
+message: Le premier élément est de type OP, vous ne pouvez donc pas ajouter un type Prévention à la liste
+---
+# « Rééditer la sélection » sur 2000104, rendue l'an dernier : la date de la decision ne bouge pas (« if (dj.DCJDC_DATE.isNull) », :2705),
+# une demande ORDOSIGN de l'instance, validee, sous une demande mere ; pas de courriel de confirmation (« if (_dejaSigne == false) »,
+# :3396).
+geste: Agir Rééditer la sélection
+ids: 2000104
+resultat: fait
+controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + RTRIM(d.DMND_LES_NUMEROS) + ' / ' + m.DMND_NOM FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000104' JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => ORDO D / V / 2026OS20104 / Décision rendue
+controle: SELECT CONVERT(varchar(10), DATEDIFF(day, DCJDC_DATE, GETDATE()) / 365) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000104 => 1
+---
+# Signer 2000128 (PROC_ORDOSIGN.sql : OP du changement de juge de la PC CHM EPSILON, 1400105, avec son changement en attente JUGEUN
+# (1400501) -> JUGETROIS (1400503), titulaire ; 3e passage du lot 10, 03/12/2026 ; jumeau refuse : 2000107, sans changement en attente).
+# RIG v2 (OPE_LISTE_ORDONNANCES.cs:2786-2798, :3338-3345) : JUGEUN finit sa mission a la date de la decision, JUGETROIS la commence a la
+# meme fonction ; la PC renumerote ses juges (ListeJuges_PC, ProcedureCollective.cs:2170-2203) : JUGETROIS, en mission, rang 1, JUGEUN,
+# en fin de mission, rang 2 -- comme RIG_DEV (ETRE_JUGE_COMM_EN_ATTENTE 1800 a 1802) ; le changement en attente recoit la date et
+# l'auteur de la signature.
+geste: Agir Signer la sélection
+ids: 2000128
+resultat: fait
+controle: SELECT CONVERT(varchar(1), e.ETJCM_FIN_MISSION) + ' / rang ' + CONVERT(varchar(5), e.ETJCM_NUM_ORDRE) + ' / ' + CASE WHEN e.ETJCM_DATE_FIN = d.DCJDC_DATE THEN 'fin à la date de la décision' ELSE 'autre' END FROM v2.ETRE_JUGE_COMM AS e, v2.DECISION_JUDICIAIRE AS d WHERE e.ETJCM_ID_ETJCM = 1400706 AND d.DCJDC_ID_DCJDC = 2000128 => 1 / rang 2 / fin à la date de la décision
+controle: SELECT e.ETJCM_FONCTION_PC + ' / rang ' + CONVERT(varchar(5), e.ETJCM_NUM_ORDRE) + ' / fin ' + CONVERT(varchar(1), e.ETJCM_FIN_MISSION) + ' / ' + CASE WHEN e.ETJCM_DATE_DEBUT = d.DCJDC_DATE THEN 'depuis la date de la décision' ELSE 'autre' END FROM v2.ETRE_JUGE_COMM AS e, v2.DECISION_JUDICIAIRE AS d WHERE e.ETJCM_ID_PRCLL = 1400105 AND e.ETJCM_ID_JUG = 1400503 AND d.DCJDC_ID_DCJDC = 2000128 => JCT / rang 1 / fin 0 / depuis la date de la décision
+controle: SELECT CASE WHEN ETJCMA_DATE_ORDOSIGN IS NOT NULL AND ISNULL(ETJCMA_AUTEUR_ORDOSIGN, '') <> '' THEN 'signé, avec son auteur' ELSE 'non signé' END FROM v2.ETRE_JUGE_COMM_EN_ATTENTE WHERE ETJCMA_ID_DCJDC = 2000128 => signé, avec son auteur
+---
+# Jumeau refuse du « Juge RCS » (bloc 4) : 2000113 est un RC avec une relance RCS, que la recherche de RIG v2 ecarte (« on exclu toutes
+# les instances liées à une relance », _ChargerRC, :787) : hors de la liste a signer, rien n'est ecrit.
+geste: Agir Signer la sélection
+ids: 2000113
+resultat: refuse
+message: Ordonnance introuvable dans la liste à signer (2000113).
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000113' => 0
+---
+# Le depot induit DAS (7e passage du lot 10, 03/12/2026 ; Instance.CreerDepotInduitOPE, Instance.cs:5056-5085) : « Signer la sélection »
+# sur 2000129 (OP du code affaire OPDAS20 : parametrage OP RCS « DAS », evenement RCS OSDA2 « Nomination de commissaire à la scission »,
+# piece par defaut ORDP « Ordonnance du Président » ; demandeur du dossier 2005B20125, B1). RIG v2 : la demande DAS validee « <designation>
+# - DAS suite à OPE n° <role> », l'action RA1 rattachee a l'instance, le depot de categorie A (serie RD1 d'une PM, TYPE_RCS.GetCategorieDepot),
+# l'evenement date du jour d'arrivee, objet de depot, texte « Nomination de commissaire à la scission du <date> » (GetTexteEvenement,
+# EvenementRcs.cs:123-126), la piece ORDP decrite « Ordonnance du Président du <date> » (GetDescription, ActeDepose.cs:169-172), le
+# certificat de depot au demandeur, pas de Kbis (DPR seul). Jumeau : le DPR 2000125 plus haut, ni texte ni description.
+geste: Agir Signer la sélection
+ids: 2000129
+resultat: fait
+controle: SELECT d.DMND_NOM + ' / ' + d.DMND_ETAT_DEMANDE + ' / ' + CASE WHEN d.DMND_LES_NUMEROS = '-' + p.DPTRC_NUM_DEPOT THEN 'tiret et numéro du dépôt' ELSE d.DMND_LES_NUMEROS END + ' / ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.IdInstance = 2000129 JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE d.DMND_CODE_PROSS = 'DAS' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20129' => SARL DU BANC ORDOSIGN - DAS suite à OPE n° 2026OS20129 / V / tiret et numéro du dépôt / 2005B20125
+controle: SELECT a.CodeProcessus + ' / ' + a.EtatAction + ' / ' + a.EtatInfo + ' / ' + CONVERT(varchar(10), a.IdDossier) FROM rec.ActionRegistre AS a WHERE a.IdInstance = 2000129 => DAS / 2 / 1 / 2000125
+controle: SELECT p.DPTRC_CATEGORIE_DEPOT + ' / ' + CONVERT(varchar(1), p.DPTRC_SAISIE_SIMPLIFIEE) + ' / ' + p.DPTRC_ETAT_VAX + ' / ' + CONVERT(varchar(1), p.DPTRC_ENVOI_INPI) + CONVERT(varchar(1), p.DPTRC_GRATUIT) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE a.IdInstance = 2000129 => A / 1 / 0101 / 00
+controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + ' / ' + CONVERT(varchar(1), e.EVNRC_OBJET_DEPOT) + ' / ' + CASE WHEN CONVERT(date, e.EVNRC_DATE_EFFET) = CONVERT(date, GETDATE()) THEN 'effet le jour de la décision' ELSE 'autre date' END + ' / ' + CASE WHEN e.EVNRC_TEXTE_EVENEMENT = N'Nomination de commissaire à la scission du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'texte de RIG v2' ELSE ISNULL(e.EVNRC_TEXTE_EVENEMENT, 'sans texte') END FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id WHERE a.IdInstance = 2000129 => OSDA2 / 1 / effet le jour de la décision / texte de RIG v2
+controle: SELECT c.ACTDP_ABREGE_PIECE + ' ' + CONVERT(varchar(3), c.ACTDP_NUM_ORDRE) + ' / ' + CASE WHEN c.ACTDP_DESCRIPTION = N'Ordonnance du Président du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'description de RIG v2' ELSE ISNULL(c.ACTDP_DESCRIPTION, 'sans description') END FROM rec.ActionRegistre AS a JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000129 => ORDP 1 / description de RIG v2
+controle: SELECT ISNULL(e.EVNRC_TEXTE_EVENEMENT, 'sans texte') + ' / ' + ISNULL(c.ACTDP_DESCRIPTION, 'sans description') FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000125 => sans texte / sans description
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, ''), ' ; ') FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'DAS' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20129' => Certificat de dépôt -> PART_AVD ORDO-BANC-2000130

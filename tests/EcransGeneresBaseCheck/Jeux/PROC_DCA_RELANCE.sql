@@ -155,11 +155,36 @@ IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_RECTO_VERSO') IS NULL
 IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_AFFICHER_AVANT_IMPRESSION') IS NULL
     ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL CONSTRAINT DF_BancRelance_Afficher DEFAULT 0 WITH VALUES;
 
+-- La liste des dossiers relances (lot 5 du plan-0b5d53ce, 03/12/2026 ; RelancesRsurv.ListeDossiersAsync) : sa demande d'edition
+-- FUSION_ASPOSE et son flux XML dans la GED (GED_RIG, colonnes et types de RIG_DEV ; creee ici avant PROC_IMAGE.sql, qui la cree a
+-- l'identique sans sa cle GDRG_ID_GED_RIG). Les reglages RSURV sans numero de SDCA et le parametre LRNDCA_1_LIST_IMP de RIG_DEV
+-- (NATURE_DILIGENCE_PARAM, PARAMETRE_EDITION, lus le 03/12/2026), l'en-tete et le pied des editions du greffe (PARAM_EDITIONS).
+IF OBJECT_ID(N'v2.GED_RIG') IS NULL
+    CREATE TABLE v2.GED_RIG (GDRG_NUM_DOCUMENT varchar(40) NOT NULL PRIMARY KEY, GDRG_EXTENSION varchar(10) NOT NULL,
+        GDRG_FICHIER varbinary(max) NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_LOGIN_NT_ARCHIVAGE varchar(35) NOT NULL,
+        GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_LOGIN_NT_EXTRACTION varchar(35) NULL, GDRG_DATE_EXTRACTION datetime NULL,
+        GDRG_PATH_EXTRACTION varchar(2000) NULL, GDRG_REFERENCE varchar(200) NULL, GDRG_NOM_FICHIER varchar(160) NULL,
+        GDRG_NB_PAGE int NULL);
+IF COL_LENGTH('v2.GED_RIG', 'GDRG_ID_GED_RIG') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_ID_GED_RIG int NULL;
+IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(255) NULL;
+IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL CREATE TABLE v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ varchar(128) NULL);
+IF COL_LENGTH('v2.PARAM_EDITIONS', 'PRMED_ADRESSE_MIN') IS NULL ALTER TABLE v2.PARAM_EDITIONS ADD PRMED_ADRESSE_MIN varchar(255) NULL;
+IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_FLUX') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_FLUX varchar(40) NULL;
+IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_SOURCE varchar(255) NULL;
+IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
+INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_CODE_PROCESSUS, NADIP_NUM_ORDRE, NADIP_CODE_PARAM, NADIP_VALEUR_PARAM)
+VALUES (1800591, 'SDCA', 'RSURV', NULL, 'EditionListAspose', '1'), (1800592, 'SDCA', 'RSURV', NULL, 'CodeParamEditionListAspose', 'LRNDCA_1_LIST_IMP'),
+       (1800593, 'SDCA', 'RSURV', NULL, 'TypeDossier', 'B,D'), (1800594, 'SDCA', 'RSURV', NULL, 'DelaiSupplementaire', '15'),
+       (1800595, 'SDCA', 'RSURV', NULL, 'JusquaCeJourOuPeriode', '0');
+INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
+VALUES ('LRNDCA_1_LIST_IMP', N'Liste des dossiers pour relance pour non dépôt DCA', N'Liste dossiers 1ere relance DCA', 'LOT2_SDCA_1_LST_DOSS', 'FUSION_ASPOSE');
+
 -- Les dossiers des jumeaux de la regle « A relancer » (lot 8) : 1800402 est radie.
 SET IDENTITY_INSERT rec.Entreprise ON;
 INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
     (1800401, '518004401', '', N'RELANCE OMICRON SAS', 'C', 0), (1800402, '518004402', '', N'RELANCE PI SARL', 'C', 0),
-    (1800403, '518004403', '', N'RELANCE RHO SAS', 'C', 0), (1800404, '518004404', '', N'RELANCE SIGMA SARL', 'C', 0);
+    (1800403, '518004403', '', N'RELANCE RHO SAS', 'C', 0), (1800404, '518004404', '', N'RELANCE SIGMA SARL', 'C', 0),
+    (1800405, '518004405', '', N'RELANCE TAU SAS', 'C', 0);
 SET IDENTITY_INSERT rec.Entreprise OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
@@ -167,11 +192,12 @@ INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, Dat
     SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation)
 SELECT v.Id, v.Id, 'B1', '2026B18' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, v.Radiation
 FROM (VALUES (1800401, '518004401', CAST(NULL AS datetime)), (1800402, '518004402', CAST('20250601' AS datetime)),
-             (1800403, '518004403', CAST(NULL AS datetime)), (1800404, '518004404', CAST(NULL AS datetime))) AS v (Id, Siren, Radiation);
+             (1800403, '518004403', CAST(NULL AS datetime)), (1800404, '518004404', CAST(NULL AS datetime)),
+             (1800405, '518004405', CAST(NULL AS datetime))) AS v (Id, Siren, Radiation);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-SELECT v.Id, v.Id, NULL, 'SDCA', 'C', 'V', 0 FROM (VALUES (1800401), (1800402), (1800403), (1800404)) AS v (Id);
+SELECT v.Id, v.Id, NULL, 'SDCA', 'C', 'V', 0 FROM (VALUES (1800401), (1800402), (1800403), (1800404), (1800405)) AS v (Id);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 
 EXEC sp_executesql N'
@@ -188,23 +214,26 @@ UPDATE v2.EXERCICE SET EXRCC_DEPOSE = 1, EXRCC_NON_APPROBATION_COMPTES = 0, EXRC
 
 -- Les jumeaux de 403 (relance 1 echue le {J-10}, exercice a relancer) : 1800401 a une demande DCA en attente (W), 1800402
 -- est radie, 1800403 a son exercice depose -- aucun n''est du. 1800404 est du (etat relance 2, relance 1 echue) mais porte
--- deja une relance 2 : le geste le refuse au message de RIG v2.
+-- deja une relance 2 : le geste le refuse au message de RIG v2. 1800405 (lot 5 du plan-0b5d53ce) est 403 a l''identique, mais sa
+-- forme juridique n''impose jamais le depot (« 0 ») : la requete SDCA / RSURV / 2 de RIG_DEV l''ecarte (INSCRIT_PM, plus bas).
 INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES
     (1800401, 1800401, ''SDCA'', ''1'', ''2''), (1800402, 1800402, ''SDCA'', ''1'', ''2''),
-    (1800403, 1800403, ''SDCA'', ''1'', ''2''), (1800404, 1800404, ''SDCA'', ''1'', ''2'');
+    (1800403, 1800403, ''SDCA'', ''1'', ''2''), (1800404, 1800404, ''SDCA'', ''1'', ''2''), (1800405, 1800405, ''SDCA'', ''1'', ''2'');
 INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE,
     RLCRC_TYPE_RELANCE, RLCRC_ID_INSTN, RLCRC_FACTURE, RLCRC_AUTEUR, RLCRC_INTERVENANT) VALUES
     (1800421, 1800401, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800422, 1800402, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800423, 1800403, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800424, 1800404, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
-    (1800425, 1800404, 2, DATEADD(DAY, -1, @aujourdhui), DATEADD(DAY, 14, @aujourdhui), ''S'', NULL, 0, ''4'', ''1'');
+    (1800425, 1800404, 2, DATEADD(DAY, -1, @aujourdhui), DATEADD(DAY, 14, @aujourdhui), ''S'', NULL, 0, ''4'', ''1''),
+    (1800426, 1800405, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1'');
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA) VALUES
     (1800441, ''20241231'', 1800401, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22''),
     (1800442, ''20241231'', 1800402, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22''),
     (1800443, ''20241231'', 1800403, NULL, 1, 0, DATEADD(DAY, -200, @aujourdhui), ''22''),
-    (1800444, ''20241231'', 1800404, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22'');
+    (1800444, ''20241231'', 1800404, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22''),
+    (1800445, ''20241231'', 1800405, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
     (1800456, 1800401, ''2601800456'', ''W'', ''DCA'', DATEADD(DAY, -2, @aujourdhui));
 
@@ -271,7 +300,13 @@ INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN, 
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
 SELECT v.Id, v.Fj, CASE WHEN v.Id = 1800512 THEN DATEADD(MONTH, -3, @aujourdhui) END
 FROM (VALUES (1800501, ''D18A''), (1800502, ''D18S''), (1800503, ''D18S''), (1800504, ''D18Z''), (1800505, ''D18A''), (1800506, ''D18A''),
-             (1800507, ''D18A''), (1800508, ''D18A''), (1800509, ''D18A''), (1800510, ''D18A''), (1800511, ''D18A''), (1800512, ''D18A'')) AS v (Id, Fj);
+             (1800507, ''D18A''), (1800508, ''D18A''), (1800509, ''D18A''), (1800510, ''D18A''), (1800511, ''D18A''), (1800512, ''D18A''),
+             (1100403, ''D18A''), (1100404, ''D18A''), (1800404, ''D18A''), (1800405, ''D18Z'')) AS v (Id, Fj);
+-- Les relances 2 et 3 lisent la meme recherche que la 1 (forme juridique, enveloppe : LecteurRelancesComptesAnnuels.ExerciceARelancerSql,
+-- lot 5 du plan-0b5d53ce) : leurs dossiers dus ont leur INSCRIT_PM ci-dessus, et leurs exercices leur dossier (EXRCC_ID_DSRCS).
+UPDATE x SET EXRCC_ID_DSRCS = a.IdDossier
+FROM v2.EXERCICE AS x JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = x.EXRCC_ID_DLGRC JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+WHERE g.DLGRC_ID_DLGRC IN (1100403, 1100404, 1800404, 1800405) AND x.EXRCC_ID_DSRCS IS NULL;
 -- Les associes : 502 a un ASNC personne morale de forme « 1 » (relancable), 503 un ASNC personne physique (pas de relance).
 INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT) VALUES
     (1800582, 1800502, 1, 0, ''ASNC''), (1800583, 1800503, 1, 0, ''ASNC'');
@@ -364,4 +399,163 @@ INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT
 INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES
     (1800681, 1800681, ''MR'', ''ALPHAGERANT'', ''Leo''), (1800682, 1800682, ''MME'', ''BETAGERANTE'', ''Ana''),
     (1800683, 1800683, ''MR'', ''GAMMAGERANT'', ''Max''), (1800684, 1800684, ''MR'', ''DELTAAUDIT'', ''Tom'');',
+    N'@aujourdhui datetime', @aujourdhui;
+
+-- Lot 5 du plan-0b5d53ce (03/12/2026) : le defendeur d'une injonction (InjonctionsIsurv.DossierAsync, Partie.GenererNomPartie).
+--   - la forme D18A des dossiers a enjoindre : abrege d'edition « SAS », feminine, pas un GIE -> « la SAS <designation> » (RIG_DEV,
+--     injonction 2026OP00174 : « ... # la SAS GROUPE H.T.C.B. ») ;
+--   - 605 a enjoindre (comme 601) : la designation d'usage de son inscrit PM, « INJ EPSILON », remplace celle de la fiche (« INJ EPSILON
+--     SAS ») ; son siege SPM 1800695 (adresse 1800696) est l'adresse du defendeur ; le cabinet de son injonction est CREE (aucun cabinet
+--     le 16/02/2099 : PROC_DCA_INJ.gestes, blocs 6, 7 et 8).
+IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_ABREGE_EDIT') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_ABREGE_EDIT varchar(25) NULL;
+IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_GENRE') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_GENRE bit NULL;
+IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_COMPTA_C') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_COMPTA_C bit NULL;
+IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(512) NULL;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1800605, '518006605', '', N'INJ EPSILON SAS', 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+VALUES (1800605, 1800605, 'B1', '2026B18605', '518006605', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rec.ActionRegistre ON;
+INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1800605, 1800605, NULL, 'SDCA', '1', '2', 0);
+SET IDENTITY_INSERT rec.ActionRegistre OFF;
+EXEC sp_executesql N'
+UPDATE v2.FORME_JURIDIQUE_UTI SET R_FORMEJURID_ABREGE_EDIT = ''SAS'', R_FORMEJURID_GENRE = 0, R_FORMEJURID_COMPTA_C = 0 WHERE R_FORMEJURID_VALEUR = ''D18A'';
+INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES (1800605, ''D18A'', NULL, ''INJ EPSILON'');
+INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800695, 1800696, 1800605, ''SPM'', 0);
+INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES (1800665, 1800605, ''SDCA'', ''1'', ''2'');
+INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE,
+    RLCRC_ID_INSTN, RLCRC_FACTURE, RLCRC_AUTEUR, RLCRC_INTERVENANT)
+VALUES (1800685, 1800665, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1'');
+INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
+    EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
+VALUES (1800645, ''20231231'', 1800605, 1800665, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'');
+INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT) VALUES (1800685, 1800605, 1, 0, ''GER18'');
+INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES (1800685, 1800685, ''MR'', ''EPSILONGERANT'', ''Eli'');',
+    N'@aujourdhui datetime', @aujourdhui;
+-- Lot 5 du plan-0b5d53ce (03/12/2026, objection du controle : le defendeur a siege etranger, personne physique ou de type 2 n'etait pas
+-- teste) :
+--   - 606 a enjoindre (comme 601) : forme D18E « siege etranger » TOUJOURS (R_FORMEJURID_SIEGE_ETRANGER '1' : InscritPM.IsSiegeEtranger,
+--     _Dossier\InscritPM.cs:124-137), meme si son siege SPM 1800697 a une adresse en France ('FRA') : l'etablissement referent est le
+--     premier du ressort (DossierRCS.cs:884), l'EC 1800698 (adresse 1800698), pas le siege ; PROC_DCA_INJ.gestes, bloc 10 ;
+--   - 607 (personne physique, A1) et 608 (personne morale de type 2, B2), relance 1 echue et exercice en retard chacun : la recherche
+--     SDCA de RIG_DEV les ecarte (TypeDossier « B,D » de type 1, inscrit PM : LecteurRelancesComptesAnnuels.ExerciceRechercheSql),
+--     ni relances ni enjoints (PROC_DCA_INJ.gestes, bloc 9).
+IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_SIEGE_ETRANGER') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_SIEGE_ETRANGER varchar(1) NULL;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
+    (1800606, '518006606', '', N'INJ ZETA SA', NULL, NULL, 'C', 0),
+    (1800607, '518006607', 'M.', N'INJETA Paul', N'INJETA', N'Paul', 'C', 0),
+    (1800608, '518006608', '', N'INJ THETA SAS', NULL, NULL, 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+VALUES (1800606, 1800606, 'B1', '2026B18606', '518006606', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+       (1800607, 1800607, 'A1', '2026A18607', '518006607', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+       (1800608, 1800608, 'B2', '2026B18608', '518006608', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rec.ActionRegistre ON;
+INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
+    (1800606, 1800606, NULL, 'SDCA', '1', '2', 0), (1800607, 1800607, NULL, 'SDCA', '1', '2', 0), (1800608, 1800608, NULL, 'SDCA', '1', '2', 0);
+SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
+    (1800697, '1', NULL, 'RUE', 'DU SIEGE ZETA', '75001', 'PARIS', 'FRA', NULL, NULL, 'C'),
+    (1800698, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT ZETA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
+SET IDENTITY_INSERT rec.Adresse OFF;
+EXEC sp_executesql N'
+INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN, R_FORMEJURID_DCA_OBLIGATOIRE, R_FORMEJURID_ABREGE_EDIT, R_FORMEJURID_GENRE,
+    R_FORMEJURID_COMPTA_C, R_FORMEJURID_SIEGE_ETRANGER) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
+INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
+    (1800606, ''D18E'', NULL, ''INJ ZETA''), (1800608, ''D18A'', NULL, ''INJ THETA'');
+INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE) VALUES
+    (1800697, 1800697, 1800606, ''SPM'', 0, 1), (1800698, 1800698, 1800606, ''EC'', 0, 2);
+INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES
+    (1800666, 1800606, ''SDCA'', ''1'', ''2''), (1800667, 1800607, ''SDCA'', ''1'', ''2''), (1800668, 1800608, ''SDCA'', ''1'', ''2'');
+INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE,
+    RLCRC_ID_INSTN, RLCRC_FACTURE, RLCRC_AUTEUR, RLCRC_INTERVENANT)
+SELECT v.Id, v.Id - 20, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''
+FROM (VALUES (1800686), (1800687), (1800688)) AS v (Id);
+INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
+    EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
+SELECT v.Id, ''20231231'', v.Id - 40, v.Id + 20, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22''
+FROM (VALUES (1800646), (1800647), (1800648)) AS v (Id);
+INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT)
+SELECT v.Id, v.Id - 80, 1, 0, ''GER18'' FROM (VALUES (1800686), (1800687), (1800688)) AS v (Id);
+INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES
+    (1800686, 1800686, ''MR'', ''ZETAGERANT'', ''Zoe''), (1800687, 1800687, ''MR'', ''INJETA'', ''Paul''),
+    (1800688, 1800688, ''MME'', ''THETAGERANTE'', ''Lea'');',
+    N'@aujourdhui datetime', @aujourdhui;
+-- Lot 5 du plan-0b5d53ce (03/12/2026, objection du controle : la forme « siege etranger PARFOIS » et le dossier sans siege n'etaient
+-- pas testes) : quatre personnes morales B1 a enjoindre (comme 606), PROC_DCA_INJ.gestes bloc 11. L'etablissement referent
+-- (DossierRCS._LoadEtablissementReferent, _Dossier\DossierRCS.cs:874-893 ; InscritPM.IsSiegeEtranger, InscritPM.cs:124-137) :
+--   - 609, forme D18F « siege etranger » PARFOIS ('2'), siege SPM a BRUXELLES (pays 'BEL') : etranger -> l'EC 1800782 ;
+--   - 610, forme D18F, siege SPM a PARIS ('FRA') : pas etranger -> son siege 1800783 (jumeau de 609 et 612) ;
+--   - 611, forme D18A (sans siege etranger), AUCUN siege, un EC 1800785 : le referent est le siege, nul (EtablissementSiege,
+--     DossierRCS.cs:885) -> AUCUNE adresse ; jumeau : 605 (bloc 8, son siege 1800696) ;
+--   - 612, forme D18F, siege SPM a PARIS ('FRA') au greffe « 9999 » (ETBLS_CODE_GREFFE) : etranger -> l'EC 1800787.
+IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_CODE_GREFFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_CODE_GREFFE varchar(4) NULL;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
+    (1800609, '518006609', '', N'INJ IOTA SA', NULL, NULL, 'C', 0),
+    (1800610, '518006610', '', N'INJ KAPPA SA', NULL, NULL, 'C', 0),
+    (1800611, '518006611', '', N'INJ LAMBDA SAS', NULL, NULL, 'C', 0),
+    (1800612, '518006612', '', N'INJ MU SA', NULL, NULL, 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+VALUES (1800609, 1800609, 'B1', '2026B18609', '518006609', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+       (1800610, 1800610, 'B1', '2026B18610', '518006610', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+       (1800611, 1800611, 'B1', '2026B18611', '518006611', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+       (1800612, 1800612, 'B1', '2026B18612', '518006612', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rec.ActionRegistre ON;
+INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
+    (1800609, 1800609, NULL, 'SDCA', '1', '2', 0), (1800610, 1800610, NULL, 'SDCA', '1', '2', 0),
+    (1800611, 1800611, NULL, 'SDCA', '1', '2', 0), (1800612, 1800612, NULL, 'SDCA', '1', '2', 0);
+SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
+    (1800781, '9', NULL, 'RUE', 'DE LA LOI IOTA', '1000', 'BRUXELLES', 'BEL', NULL, NULL, 'C'),
+    (1800782, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT IOTA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
+    (1800783, '1', NULL, 'RUE', 'DU SIEGE KAPPA', '75001', 'PARIS', 'FRA', NULL, NULL, 'C'),
+    (1800784, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT KAPPA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
+    (1800785, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT LAMBDA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
+    (1800786, '1', NULL, 'RUE', 'DU SIEGE MU', '75001', 'PARIS', 'FRA', NULL, NULL, 'C'),
+    (1800787, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT MU', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
+SET IDENTITY_INSERT rec.Adresse OFF;
+EXEC sp_executesql N'
+INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN, R_FORMEJURID_DCA_OBLIGATOIRE, R_FORMEJURID_ABREGE_EDIT, R_FORMEJURID_GENRE,
+    R_FORMEJURID_COMPTA_C, R_FORMEJURID_SIEGE_ETRANGER) VALUES (''D18F'', NULL, ''1'', ''SA'', 0, 0, ''2'');
+INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
+    (1800609, ''D18F'', NULL, ''INJ IOTA''), (1800610, ''D18F'', NULL, ''INJ KAPPA''), (1800611, ''D18A'', NULL, ''INJ LAMBDA''),
+    (1800612, ''D18F'', NULL, ''INJ MU'');
+INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE, ETBLS_CODE_GREFFE) VALUES
+    (1800781, 1800781, 1800609, ''SPM'', 0, 1, NULL), (1800782, 1800782, 1800609, ''EC'', 0, 2, NULL),
+    (1800783, 1800783, 1800610, ''SPM'', 0, 1, NULL), (1800784, 1800784, 1800610, ''EC'', 0, 2, NULL),
+    (1800785, 1800785, 1800611, ''EC'', 0, 1, NULL),
+    (1800786, 1800786, 1800612, ''SPM'', 0, 1, ''9999''), (1800787, 1800787, 1800612, ''EC'', 0, 2, NULL);
+INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE)
+SELECT v.Id + 100, v.Id, ''SDCA'', ''1'', ''2'' FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
+INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE,
+    RLCRC_ID_INSTN, RLCRC_FACTURE, RLCRC_AUTEUR, RLCRC_INTERVENANT)
+SELECT v.Id + 120, v.Id + 100, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''
+FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
+INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
+    EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
+SELECT v.Id + 140, ''20231231'', v.Id, v.Id + 100, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22''
+FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
+INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT)
+SELECT v.Id + 160, v.Id, 1, 0, ''GER18'' FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
+INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_PRENOM_USAGE) VALUES
+    (1800769, 1800769, ''MR'', ''IOTAGERANT'', ''Ivo''), (1800770, 1800770, ''MR'', ''KAPPAGERANT'', ''Kim''),
+    (1800771, 1800771, ''MME'', ''LAMBDAGERANTE'', ''Lou''), (1800772, 1800772, ''MR'', ''MUGERANT'', ''Max'');',
     N'@aujourdhui datetime', @aujourdhui;

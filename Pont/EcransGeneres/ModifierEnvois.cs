@@ -27,13 +27,18 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             // Forme Audience (lot 10, plan-676a4b19) : RIG v2 lance la rédaction en masse depuis le retour d'UNE audience, avec ses
             // décisions (OPE_INFORMATIONS_AUDIENCE.GetDJForRedaMasse, PROC_RETAUD, :586-608 ; proc_reda_masse.md, Détail OPE). Lecteur et
             // geste : Serveur/Socle/EcransGeneres/LecteurRedactionEnMasse.cs, EcrivainRedactionEnMasse.cs (la validation greffe : la
-            // minute) ; la génération Word, l'impression de la minute et les dépens (moteur REDA) ne sont pas repris.
+            // minute, sa libération, l'événement de procédure ; le délibéré et le prononcé) ; la génération Word, l'impression de la
+            // minute et les dépens (moteur REDA, un message batch de RIG v2) ne sont pas repris.
+            // Les dates de délibéré et de prononcé : les colonnes boutons de la grille (FormAppelAffaire, :585-639), saisies ici pour les
+            // décisions cochées (lot 10 du plan-0b5d53ce) ; la recherche ne lit que la date de l'audience et la chambre.
             Forme = FormeEcran.Audience,
-            Parametres = [Champ.Date("Date de l'audience"), "Chambre"],
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Date("Date de délibéré"), Champ.Date("Date de prononcé")],
             Recherche = "Rechercher une décision, un numéro de rôle, une partie…",
             Criteres = ["Date de l'audience", "Chambre"],
             Valider = "Valider au greffe",
-            Gestes = ["Valider au greffe"], // La case « Validation greffe » de la grille (OPE_LISTE_DJ_REDA_MASSE.cs:120-123).
+            // La case « Validation greffe » de la grille (OPE_LISTE_DJ_REDA_MASSE.cs:120-123) ; une ligne dont seuls les appels changent
+            // (« ToSave », GetDecisionsATraiter :1188-1196).
+            Gestes = ["Valider au greffe", "Enregistrer délibéré et prononcé"],
             Rang = 2,
             Etats = EtatsEcran.Trois("À générer", "Brouillon ou révision", "Minute validée"), // États de rédaction 0, 1-2, 3 (:853-875).
             Groupes = ["Jugements", "Ordonnances"],
@@ -114,7 +119,11 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             // appelés : leur partie est simulée et le dit, l'état de RIG v2 est écrit.
             Forme = FormeEcran.File,
             Recherche = "Rechercher une décision, un numéro de rôle, un juge…",
-            Criteres = ["Juge", "Greffier", "État de signature"],
+            // Les criteres de RIG v2 (SignJudRechercheParam, OPE_RECHERCHE_SIGNJUD.cs:67-78), saisis dans la file (lot 10, 5e passage).
+            // fix-ok: mesure par le controle final du lot 10 -- la forme File ne saisissait aucun critere (FormeFile.tsx, SANS_CRITERE) ;
+            // elle montre maintenant ceux que le lecteur cherche (LignesEcran.CriteresCherches), qui doivent etre declares ici.
+            Criteres = ["Juge", "Greffier", "État de signature", "Date du", "Date au", "Type de date", "Audience du", "Chambre de l'audience",
+                        "Types de numéro de rôle", "Juges avec signature électronique", "N° rôle"],
             Valider = "Envoyer au juge",
             Gestes = ["Envoyer au juge", "Signer les décisions", "Corriger"], // OPE_RESULTAT_SIGNJUD.cs:64-73 ; le menu « Corriger » (:292-349).
             Rang = 2,
@@ -161,8 +170,15 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             Forme = FormeEcran.File,
             Recherche = "Rechercher une instance, un numéro de rôle, une affaire…",
             Criteres = ["Type ordonnance", "N° rôle d'une ordonnance à rééditer"],
+            // La colonne LRAR de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1608-1611, :2692-2696 ; lot 10 du plan-0b5d53ce) : cochée, la signature
+            // prend l'événement « <code>LR » du type ; elle ne vaut que pour les affaires IPCADSO, IPCAD, IPNAVSO des cases OP.
+            Parametres = [Champ.Case("LRAR")],
             Valider = "Signer la sélection",
-            Gestes = ["Signer la sélection"],
+            // « Rééditer la sélection » (2e passage du lot 10) : les ordonnances signées que le critère « N° rôle d'une ordonnance à
+            // rééditer » liste (_ChargerInstanceDejaSigne, OPE_LISTE_ORDONNANCES.cs:807-860), rejouées sans changer date ni minute.
+            Gestes = ["Signer la sélection", "Rééditer la sélection"],
+            // La réédition vise les lignes « Signée » (Validee) : sans cela leur case resterait figée (commun.tsx, gesteVaut).
+            EtatsGestes = new Dictionary<string, string[]> { ["Rééditer la sélection"] = ["Validee"] },
             Rang = 2,
             Etats = [.. EtatsEcran.Trois("À signer", "En cours", "Signée"), new EtatEcran("EnAttente", "Demande en cours", "en-attente")],
             Groupes = ["OP", "OP (liée à une PC)", "OP (changement de juge)", "Prévention", "IP", "JC", "Juge RCS", "Injonction DCA", "Injonction RBE", "Injonctions juge commis"],
@@ -203,10 +219,13 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             Forme = FormeEcran.File,
             Recherche = "Rechercher un lot, un document, un destinataire…",
             Criteres = ["Date d'ouverture du lot", "Imprimante", "Nombre de documents"],
+            // La liste « Imprimante » de la synthèse du lot (ultCOMBO_IMPRIMANTE, OPE_EDT_DIFF_LOT.cs:43 ; lot 10 du plan-0b5d53ce) : une
+            // saisie de l'action, écrite par « Choisir l'imprimante » ou à la clôture ; en rouge si le lot n'en a pas.
+            Parametres = ["Imprimante"],
             Valider = "Clôturer le lot",
             // Le bouton VALIDER relibellé « Clôturer » (OPE_EDT_DIFF_LOT.cs:26-27) ; la case « Ne pas imprimer » de la grille, cochée ou
-            // décochée puis TRAITER (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78).
-            Gestes = ["Clôturer le lot", "Ne pas imprimer", "Remettre à l'impression"],
+            // décochée puis TRAITER (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) ; la liste des imprimantes de la synthèse.
+            Gestes = ["Clôturer le lot", "Ne pas imprimer", "Remettre à l'impression", "Choisir l'imprimante"],
             Rang = 2,
             // Un document barré reste dans son lot ouvert et se rétablit (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) : « Ne pas
             // imprimer » est donc EnCours, cochable, et non un état figé (commun.tsx:78) qui ôterait sa case à l'écran.

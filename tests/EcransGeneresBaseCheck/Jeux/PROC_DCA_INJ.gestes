@@ -13,6 +13,7 @@ valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
 resultat: refuse
 message: Seul un dossier à enjoindre s'enjoint : un dépôt ou une injonction déjà émise ne l'est pas (1100311).
+erreur: ligne 1100311 = Seul un dossier à enjoindre s'enjoint : un dépôt ou une injonction déjà émise ne l'est pas (1100311).
 ---
 # 2. Refus : 1800603 -- sa relance 1 echoit AUJOURD'HUI, elle n'est pas echue (RLCRC_DATE_LIMITE < aujourd'hui) : aucun exercice a
 #    enjoindre. Jumeau accepte : bloc 4 (1800601, echue hier).
@@ -23,6 +24,7 @@ valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
 resultat: refuse
 message: INJ GAMMA SAS · SIREN 518 006 603 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
+erreur: ligne dossier:1800603 = INJ GAMMA SAS · SIREN 518 006 603 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
 ---
 # 3. Refus : 1800604 n'a pas de representant legal (commissaire aux comptes seul) : RIEN n'est enjoint, meme 1800601. Jumeau accepte :
 #    bloc 4.
@@ -33,13 +35,18 @@ valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
 resultat: refuse
 message: INJ DELTA SAS · SIREN 518 006 604 : aucun dirigeant représentant légal en fonction ; RIG v2 ne peut pas créer l'intervenant de l'injonction (rien n'est enjoint).
+erreur: ligne dossier:1800604 = INJ DELTA SAS · SIREN 518 006 604 : aucun dirigeant représentant légal en fonction ; RIG v2 ne peut pas créer l'intervenant de l'injonction (rien n'est enjoint).
 ---
 # 4. FAIT, en lot sur 2 lignes : 1800601 (un exercice) et 1800602 (deux exercices, 2022 puis 2023) -- TROIS injonctions, une par
 #    exercice. Le juge est saisi (JGB18, a la place de celui du cabinet) ; greffier et type de classement viennent du cabinet. Chef de
 #    demande INJ18, texte = la date de cloture de l'exercice. Relances IDCA : 1800661 n° 2 (etat relance 4, exercice « 44 ») ; 1800662
-#    n° 2 puis n° 3 (la V3 relit les relances avant chaque injonction : etat relance 6, exercices « 44 » et « 66 »). Pas d'ordonnance :
-#    le parametre d'edition INJDCA18 de OPDCA18 n'est pas dans la base. Les deux dossiers passent de « À traiter » (relance restee sans
-#    effet) a trois injonctions « En cours » (a suivre), et sortent des relances.
+#    n° 2 puis n° 3 (la V3 relit les relances avant chaque injonction : etat relance 6, exercices « 44 » et « 66 »). Lot 5 du
+#    plan-0b5d53ce : l'ordonnance INJDCA18 et l'avis DCAC18ED de l'evenement de creation DCAC18 du code affaire, ecrits comme RIG_DEV
+#    les montre (03/12/2026 : 0 partie, 0 courriel, 0 LOT sur 5 176 ordonnances d'injonction) : sans liste de destinataires, sans courriel,
+#    sans LOT malgre ForcerDiffere = 1, l'ordonnance au libelle source « Décision judiciaire » (le jumeau sans ordonnance : OPRBE18,
+#    PROC_DBE_INJ.gestes) ; le defendeur « la SAS INJ ALPHA SAS » (forme D18A, abrege SAS : Partie.GenererNomPartie) ; la demande de
+#    l'instance a son arrivee AUT, sa categorie OPE et sa ligne du rapport general close « V ». Les deux dossiers passent de « À traiter »
+#    (relance restee sans effet) a trois injonctions « En cours » (a suivre), et sortent des relances.
 geste: Agir Générer les injonctions
 ids: dossier:1800601,dossier:1800602
 valeur: Date du cabinet = 2099-01-15
@@ -47,9 +54,17 @@ valeur: Cabinet = CB18
 valeur: Juge = JGB18
 valeur: Date prévue = 2099-01-15
 resultat: fait
-message: Traitements effectués : 3 injonctions pour 2 dossiers, rôles 2026OP00003, 2026OP00004, 2026OP00005 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · aucune ordonnance, pas de paramètre d'édition pour ce type de décision dans la base du greffe. Non repris par la V3 : la facture, les mots directeurs et le récapitulatif Word des injonctions.
+message: Traitements effectués : 3 injonctions pour 2 dossiers, rôles 2026OP00003, 2026OP00004, 2026OP00005 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
 lignes:
+RELANCE GAMMA SARL · SIREN 511 000 403 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
+RELANCE SIGMA SARL · SIREN 518 004 404 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJ DELTA SAS · SIREN 518 006 604 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ EPSILON SAS · SIREN 518 006 605 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ ZETA SA · SIREN 518 006 606 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ IOTA SA · SIREN 518 006 609 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ KAPPA SA · SIREN 518 006 610 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ LAMBDA SAS · SIREN 518 006 611 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
+INJ MU SA · SIREN 518 006 612 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJONCTION BETA SAS · SIREN 511 000 302 | Injonction du {J-30} · reçu le {J-1} | Dépôts papier | AFaire | [0,1,2]
 INJONCTION ALPHA SARL · SIREN 511 000 301 | Injonction du {J-30} · reçu le {J-2} | Dépôts dématérialisés | AFaire | [0,1,2]
 INJ BETA SAS · SIREN 518 006 602 | Injonction du {J+0} · rôle 2026OP00005 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
@@ -73,9 +88,13 @@ controle: SELECT STRING_AGG(CAST(r.RLCRC_NUM_ORDRE AS varchar(3)) + ':' + r.RLCR
 controle: SELECT (SELECT DLGRC_ETAT_RELANCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1800661) + '|' + (SELECT DLGRC_ETAT_RELANCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1800662) => 4|6
 controle: SELECT STRING_AGG(CAST(EXRCC_ID_EXRCC AS varchar(10)) + ':' + EXRCC_ETAT_DCA, ',') WITHIN GROUP (ORDER BY EXRCC_ID_EXRCC) FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC IN (1800641, 1800642, 1800652) => 1800641:44,1800642:44,1800652:66
 controle: SELECT CAST(d.DCJDC_ID_JUG AS varchar(10)) + '|' + CAST(d.DCJDC_ID_GRASS AS varchar(10)) + '|' + d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = d.DCJDC_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800661 AND r.RLCRC_TYPE_RELANCE = 'IDCA' => 1800062|1800071|OPDCA18
-controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = e.EVNPR_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800661 AND r.RLCRC_TYPE_RELANCE = 'IDCA' => DCAI18
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS IN (1800601, 1800602) => 0
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = e.EVNPR_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800661 AND r.RLCRC_TYPE_RELANCE = 'IDCA' => DCAI18,DCAC18
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ':' + ISNULL(e.DMNED_LOT, '-') + ':' + CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '%LISTE[_]ENTITE[_]DESTINATION%' THEN 'liste' ELSE 'sans liste' END + ':' + ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, 'sans courriel') + ':' + CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' THEN ISNULL(e.DMNED_LIBELLE_SOURCE, '-') ELSE ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-') END, ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1800601 => ORDONNANCE INJONCTION DCA 18:-:sans liste:sans courriel:Décision judiciaire / AVIS INJONCTION DCA 18:-:sans liste:sans courriel:INSTANCE
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS IN (1800601, 1800602) => 6
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'OPE' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_DSRCS IN (1800601, 1800602) => 3
+controle: SELECT p.PRT_DESIGNATION + '|' + CASE WHEN p.PRT_NUMERO_SOURCE IS NULL THEN 'sans source' ELSE 'source' END FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800661 AND r.RLCRC_TYPE_RELANCE = 'IDCA' AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ ALPHA SAS|source
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND JOIN rec.TypeDemande AS t ON t.Id = d.DMND_ID_CTGR WHERE d.DMND_CODE_PROSS = 'OPE' AND d.DMND_ID_DSRCS IN (1800601, 1800602) AND a.ARRV_MODE_ARRIVEE = 'AUT' AND t.Reference = 'OPE' AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' AND l.LRPGN_HEURE_FIN IS NOT NULL => 3
+controle: SELECT CAST(COUNT(*) AS varchar(3)) + '|' + CAST(SUM(CASE WHEN d.DMND_ID_CTGR IS NULL THEN 1 ELSE 0 END) AS varchar(3)) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'ISURV' AND d.DMND_NOM LIKE 'Injonctions du groupe % - 3 occurence(s)' AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' => 1|1
 ---
 # 5. Refus : rejouer 1800601 -- son exercice porte l'injonction (relance IDCA avec instance) : aucun exercice a enjoindre. Jumeau
 #    accepte : bloc 4.
@@ -86,3 +105,110 @@ valeur: Cabinet = CB18
 valeur: Date prévue = 2099-01-15
 resultat: refuse
 message: INJ ALPHA SAS · SIREN 518 006 601 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
+erreur: ligne dossier:1800601 = INJ ALPHA SAS · SIREN 518 006 601 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
+---
+# fix-ok: blocs ajoutes, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : le controle a releve que le
+# moteur des injonctions nommait « NON REPRIS » la creation du cabinet, les editions du code affaire, les destinataires et le LOT de
+# l'ordonnance, le nom et l'adresse du defendeur et la ligne du rapport general (InjonctionsIsurv.cs:71-81) ; ces blocs les prouvent.
+# 6. Refus : 1800605, aucun cabinet le 16/02/2099 pour la chambre L14C2, et pas de « Type du cabinet à créer » : rien n'est enjoint.
+#    Jumeau accepte : bloc 8 (le meme, avec le type).
+geste: Agir Générer les injonctions
+ids: dossier:1800605
+valeur: Date du cabinet = 2099-02-16
+valeur: Cabinet = L14C2
+valeur: Heure d'appel = 10:00
+valeur: Type de classement = CJ
+valeur: Juge = JGB18
+valeur: Greffier = GRI18
+valeur: Date prévue = 2099-02-16
+resultat: refuse
+message: Aucun cabinet le 16/02/2099 pour la chambre « L14C2 » dans la base du greffe : choisissez une autre date, ou donnez « Type du cabinet à créer » pour le créer (RIG v2 le crée depuis la recherche des cabinets).
+erreur: Date du cabinet = Aucun cabinet le 16/02/2099 pour la chambre « L14C2 » dans la base du greffe : choisissez une autre date, ou donnez « Type du cabinet à créer » pour le créer (RIG v2 le crée depuis la recherche des cabinets).
+erreur: Type du cabinet à créer = Aucun cabinet le 16/02/2099 pour la chambre « L14C2 » dans la base du greffe : choisissez une autre date, ou donnez « Type du cabinet à créer » pour le créer (RIG v2 le crée depuis la recherche des cabinets).
+---
+# 7. Refus : le type « ZZ18 » n'est pas dans TYPE_AUD_CAB. Jumeau accepte : bloc 8 (L14T2, de la liste).
+geste: Agir Générer les injonctions
+ids: dossier:1800605
+valeur: Date du cabinet = 2099-02-16
+valeur: Cabinet = L14C2
+valeur: Heure d'appel = 10:00
+valeur: Type de classement = CJ
+valeur: Juge = JGB18
+valeur: Greffier = GRI18
+valeur: Date prévue = 2099-02-16
+valeur: Type du cabinet à créer = ZZ18
+resultat: refuse
+message: « Type du cabinet à créer » : « ZZ18 » n'est pas un type de cabinet de la liste.
+erreur: Type du cabinet à créer = « Type du cabinet à créer » : « ZZ18 » n'est pas un type de cabinet de la liste.
+---
+# 8. FAIT : le cabinet du 16/02/2099 a 10:00 est CREE (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 : AUDNC_AUDIENCE 0, type L14T2,
+#    code L14C2, juge JGB18, greffier GRI18) et l'injonction y est appelee. Le defendeur porte la designation d'usage de son inscrit PM
+#    avec sa forme (« la SAS INJ EPSILON ») et l'adresse de son siege SPM (1800696, l'etablissement referent).
+geste: Agir Générer les injonctions
+ids: dossier:1800605
+valeur: Date du cabinet = 2099-02-16
+valeur: Cabinet = L14C2
+valeur: Heure d'appel = 10:00
+valeur: Type de classement = CJ
+valeur: Juge = JGB18
+valeur: Greffier = GRI18
+valeur: Date prévue = 2099-02-16
+valeur: Type du cabinet à créer = L14T2
+resultat: fait
+message: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP00006 · cabinet L14T2 du 16/02/2099 à 10:00 (créé) · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+controle: SELECT COUNT(*) FROM v2.AUDIENCE_CABINET WHERE AUDNC_AUDIENCE = 0 AND AUDNC_DATE = '20990216' AND AUDNC_HEURE = '10:00' AND AUDNC_CODE_CABINET = 'L14C2' AND AUDNC_TYPE_AUD_CAB = 'L14T2' AND AUDNC_ID_JUG = 1800062 AND AUDNC_ID_GRASS = 1800071 => 1
+controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.AUDIENCE_CABINET AS c ON c.AUDNC_ID_ADNC = a.APPAF_ID_ADNC JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = a.APPAF_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800665 AND c.AUDNC_DATE = '20990216' AND a.APPAF_TYPE_CLASSEMENT = 'CJ' => 1
+controle: SELECT p.PRT_DESIGNATION + '|' + CAST(p.PRT_ID_ADRBS AS varchar(10)) FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800665 AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ EPSILON|1800696
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ':' + ISNULL(e.DMNED_LOT, '-') + ':' + CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '%LISTE[_]ENTITE[_]DESTINATION%' THEN 'liste' ELSE 'sans liste' END, ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1800605 => ORDONNANCE INJONCTION DCA 18:-:sans liste / AVIS INJONCTION DCA 18:-:sans liste
+---
+# 9. Refus : 1800607 (personne physique, A1) et 1800608 (personne morale de type 2, B2) ont une relance 1 echue et un exercice en retard,
+#    mais la recherche SDCA de RIG_DEV ne retient que les personnes morales (inscrit PM) de type B1 ou D1
+#    (LecteurRelancesComptesAnnuels.ExerciceRechercheSql, que l'injonction relit) : PROC_ISURV ne cree jamais de defendeur personne
+#    physique ni de type 2 sur les comptes annuels. Les deux lignes en rouge, rien n'est enjoint. Jumeau accepte : bloc 10.
+geste: Agir Générer les injonctions
+ids: dossier:1800607,dossier:1800608
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Date prévue = 2099-01-15
+resultat: refuse
+message: INJETA Paul · SIREN 518 006 607 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction) ; INJ THETA SAS · SIREN 518 006 608 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
+erreur: ligne dossier:1800607 = INJETA Paul · SIREN 518 006 607 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
+erreur: ligne dossier:1800608 = INJ THETA SAS · SIREN 518 006 608 : aucun exercice à enjoindre (le dossier n'est plus dans la recherche des injonctions : relance 1 échue, sans dépôt ni injonction).
+---
+# 10. FAIT : 1800606, forme D18E « siege etranger » toujours (R_FORMEJURID_SIEGE_ETRANGER '1') : le defendeur « la SA INJ ZETA » est a
+#    l'adresse de son premier etablissement du ressort (EC, adresse 1800698), pas a celle de son siege SPM (1800697, en France)
+#    (InscritPM.IsSiegeEtranger, _Dossier\InscritPM.cs:124-137 ; DossierRCS.cs:884). Jumeau : bloc 8 (1800605, forme D18A sans siege
+#    etranger : l'adresse de son siege SPM, 1800696).
+geste: Agir Générer les injonctions
+ids: dossier:1800606
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Juge = JGB18
+valeur: Date prévue = 2099-01-15
+resultat: fait
+message: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP00007 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+controle: SELECT p.PRT_DESIGNATION + '|' + CAST(p.PRT_ID_ADRBS AS varchar(10)) + '|' + p.PRT_CIVILITE + '|' + p.PRT_FORME_JURIDIQUE_UTI FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800666 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ ZETA|1800698|PM|D18E
+---
+# 11. FAIT, en lot sur 4 lignes : l'etablissement referent du defendeur (DestinataireDossierV2.AdresseReferentAsync) comme
+#     DossierRCS._LoadEtablissementReferent (_Dossier\DossierRCS.cs:874-893) et InscritPM.IsSiegeEtranger (InscritPM.cs:124-137) ;
+#     donnees : PROC_DCA_RELANCE.sql (lot 5, 03/12/2026) :
+#     - 1800609, forme D18F « siege etranger » PARFOIS ('2'), siege a BRUXELLES (pays 'BEL') : etranger -> son EC 1800782 ;
+#     - 1800610, forme D18F, siege a PARIS ('FRA') : pas etranger -> son siege 1800783 (jumeau de 1800609 et 1800612) ;
+#     - 1800611, forme D18A, AUCUN siege, un EC : le referent est le siege, nul (EtablissementSiege, DossierRCS.cs:885) -> AUCUNE
+#       adresse ; jumeau : 1800605, bloc 8, a l'adresse de son siege 1800696 ;
+#     - 1800612, forme D18F, siege a PARIS au greffe « 9999 » : etranger -> son EC 1800787.
+# fix-ok: bloc ajoute, cause mesuree au banc le 03/12/2026 -- sans siege, DestinataireDossierV2.AdresseReferentAsync passait au premier
+#     etablissement du ressort (1800785) au lieu de laisser l'adresse vide comme RIG v2 ; les listes des autres jeux (PROC_DCA_INJ,
+#     PROC_DCA_RELANCE, PROC_MDIL, PROC_ORDOSIGN, PROC_PARTIES, PROC_IPE +4 au repertoire general) relisent les 4 dossiers ajoutes.
+geste: Agir Générer les injonctions
+ids: dossier:1800609,dossier:1800610,dossier:1800611,dossier:1800612
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Juge = JGB18
+valeur: Date prévue = 2099-01-15
+resultat: fait
+message: Traitements effectués : 4 injonctions pour 4 dossiers, rôles 2026OP00008, 2026OP00009, 2026OP00010, 2026OP00011 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800709 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ IOTA|1800782
+controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800710 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ KAPPA|1800783
+controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800711 AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ LAMBDA|sans adresse
+controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800712 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ MU|1800787

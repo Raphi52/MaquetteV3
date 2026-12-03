@@ -17,18 +17,21 @@
 // decision a signer) est rouge, son message dessous, et ne se coche pas -- aucun geste ne la vise ; un geste refuse met en rouge chaque
 // ligne cochee que l'ecrivain refuse (ResultatGesteVue.erreurs, par id) et l'agent est amene a la premiere. Les saisies de l'action se
 // controlent avant l'envoi (controlerChamps : exige vide, format faux), en rouge sous le champ.
+// LES CRITERES (5e passage du lot 10 du plan-0b5d53ce, 03/12/2026) : la file montre les criteres du descripteur que SA BASE applique
+// (vue.criteresCherches, IRechercheEcran.Criteres rendu par le serveur) et les envoie a la recherche (EcranGenere.Chercher) ; la base
+// les applique, l'ecran ne les refiltre pas. fix-ok: mesure par le controle final du lot 10 -- la file n'envoyait aucun critere
+// (SANS_CRITERE) : « N° rôle d'une ordonnance à rééditer » (PROC_ORDOSIGN) et « Juge », « Greffier », « État de signature »
+// (PROC_SIGNJUD) ne se saisissaient pas. Un critere declare que la base n'applique pas n'est pas montre : ce serait un champ sans effet.
+// Criteres et saisies de l'action partagent UN panneau : la liste moderne ne replie que le premier aside.rig-criteres (ListeModerne.tsx).
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, type CarteChiffree } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, NoteRecherche, Provenance, TableLignes, aCorriger, controlerChamps, enExemple, erreursDeChamps, erreursDeLignes,
-  gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche, type LigneTenue,
-  type Saisies,
+  Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, controlerChamps, enExemple, erreursDeChamps,
+  erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
+  type LigneTenue, type Saisies,
 } from './commun'
-
-/** Une file n'a pas de panneau de criteres : seul le champ de recherche cherche (objet stable, la recherche en depend). */
-const SANS_CRITERE: Saisies = {}
 
 // Les gestes en lot vont a l'ecrivain de la procedure (type Agir, son nom), un envoi par procedure : ecrits, la file est
 // relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
@@ -40,13 +43,20 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [annonce, annoncer] = useAnnonce()
   const [saisies, poserSaisies] = useState<Saisies>({})
+  const [criteres, poserCriteres] = useState<Saisies>({})
   const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
   // En rouge : les saisies de l'action (par libelle) et les lignes refusees par un geste (par cleLigne).
   const rouges = useErreurs()
 
   // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
   const comptees = lignes.filter((l) => !enExemple(vue, l))
-  const { visibles: trouvees, enBase } = useRecherche(lues, texte, SANS_CRITERE)
+  // Les criteres que la base applique ; la base les cherche, l'ecran ne les relit pas dans les lignes (criteresALEcran faux).
+  const cherches = d.criteres.filter((c) => vue?.criteresCherches?.includes(c) ?? false)
+  // Une file dont les saisies sont aussi des criteres de recherche (parametresCherchent : les relances, lot 5 du plan-0b5d53ce) les envoie
+  // a la recherche dans la base avec ces criteres ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
+  // Un objet stable : la recherche part a chaque nouvel objet.
+  const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
+  const { visibles: trouvees, enBase } = useRecherche(lues, texte, envoyes, false)
   const visibles = trouvees.filter((l) => etatChoisi === null || l.etat === etatChoisi)
   const cartes: CarteChiffree[] = d.etats.map((e) => {
     const nombre = comptees.filter((l) => l.etat === e.code).length
@@ -111,22 +121,34 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return apres
   })
 
+  const effacer = () => { poserCriteres({}); poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }
+  const saisiesAction = champs.length > 0 && (
+    <>
+      <div className="rig-kicker">Saisies de l’action</div>
+      {champs.map((c) => (
+        <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={rouges.erreurs[c.libelle]}
+                     changer={(v) => { poserSaisies((avant) => ({ ...avant, [c.libelle]: v })); rouges.retirer(c.libelle) }} />
+      ))}
+    </>
+  )
+
   return (
     <div className="rig-proc__corps rig-eg" data-forme="File" ref={rouges.racine}>
-      {champs.length > 0 && (
+      {cherches.length > 0 ? (
+        <PanneauCriteres d={{ ...d, criteres: cherches }} criteres={criteres} effacer={effacer}
+                         changer={(c, v) => poserCriteres((avant) => ({ ...avant, [c]: v }))}>
+          {saisiesAction}
+        </PanneauCriteres>
+      ) : champs.length > 0 && (
         <aside className="rig-criteres" aria-label={`Saisies de l’action — ${d.titre}`}>
-          <div className="rig-kicker">Saisies de l’action</div>
-          {champs.map((c) => (
-            <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={rouges.erreurs[c.libelle]}
-                         changer={(v) => { poserSaisies((avant) => ({ ...avant, [c.libelle]: v })); rouges.retirer(c.libelle) }} />
-          ))}
+          {saisiesAction}
           <div className="rig-criteres__actions">
-            <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => { poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }}>Effacer</button>
+            <button type="button" className="rig-bouton rig-bouton--plat" onClick={effacer}>Effacer</button>
           </div>
         </aside>
       )}
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes)}
+        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, rouges.erreurs)}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />

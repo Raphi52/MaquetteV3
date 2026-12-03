@@ -108,3 +108,141 @@ EXEC sp_executesql @sql;
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = ''Imprimante Amitel'')
     INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES (''Imprimante Amitel'', ''RL'', 1);';
+
+-- Lot 10 du plan-0b5d53ce, 3e passage (03/12/2026) : les controles de RIG v2 sur les requetes en GED et les deux juges, et l'envoi au juge
+-- par paquets (EcrivainSignatureElectronique). Colonnes de RIG_DEV : positions et texte des signatures, juge remplacant, acte de saisine.
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_X_JUGE') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_X_JUGE int NULL;
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_JUGE_Y') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_JUGE_Y int NULL;
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_X_GREFFIER') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_X_GREFFIER int NULL;
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_GREFFIER_Y') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_GREFFIER_Y int NULL;
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_TEXT_SIGNATURE_JUGE') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_TEXT_SIGNATURE_JUGE varchar(255) NULL;
+IF COL_LENGTH('v2.DOCUMENT_DOSSIER', 'DCMDS_POUR_LE_PRESIDENT') IS NULL ALTER TABLE v2.DOCUMENT_DOSSIER ADD DCMDS_POUR_LE_PRESIDENT bit NULL;
+IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_ACTE_PROCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_ACTE_PROCE varchar(3) NULL;
+-- Les tables de la GED et des actes de saisine, deja creees par PROC_CORDJRCS, PROC_GED_NATURE_DOC et PROC_ORDOSIGN (joues avant), aux
+-- memes definitions si ce jeu est joue seul.
+IF OBJECT_ID(N'v2.CODE_ACTE_PROCE') IS NULL
+    CREATE TABLE v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_CODEACTEPR_LIBELLE_ECRAN varchar(35) NOT NULL,
+        R_CODEACTEPR_ISO varchar(20) NOT NULL);
+IF OBJECT_ID(N'v2.VIDIGED_PARAMETRAGE') IS NULL
+    CREATE TABLE v2.VIDIGED_PARAMETRAGE (VGPRM_ID_VGPRM int NOT NULL PRIMARY KEY, VGPRM_TYPE varchar(50) NULL, VGPRM_CODE varchar(50) NULL,
+        VGPRM_LIBELLE varchar(1000) NULL);
+IF COL_LENGTH('v2.VIDIGED_PARAMETRAGE', 'VGPRM_EXPERIAN_GEIDE') IS NULL ALTER TABLE v2.VIDIGED_PARAMETRAGE ADD VGPRM_EXPERIAN_GEIDE varchar(50) NULL;
+IF OBJECT_ID(N'v2.VIDIGED_INDEX') IS NULL
+    CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_ID_ENTITE int NULL, VGIDX_TYPE_ENTITE varchar(50) NULL,
+        VGIDX_ID_DCJDC int NULL, VGIDX_ID_PBLCT int NULL, VGIDX_NATURE_DOC varchar(50) NULL, VGIDX_DATE_RECEPTION datetime NULL);
+
+-- Un envoi au juge par paquets de 2 au plus (SIGNJUD_NB_DJ_LOT_ENVOI_JUGE ; RIG_DEV : 70). Le bloc 6 des .gestes (2 decisions) reste un
+-- seul paquet ; le bloc 13 (3 decisions du meme juge) en fait deux.
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'SIGNJUD_NB_DJ_LOT_ENVOI_JUGE')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('SIGNJUD_NB_DJ_LOT_ENVOI_JUGE', N'Nombre de décisions par envoi au juge (banc)', '2');
+-- Une nature de document « requête » de la GED (VGPRM_EXPERIAN_GEIDE REQUETE, comme REQUETE de RIG_DEV) ; l'acte de saisine S15 (ISO 03,
+-- une requete) de PROC_CORDJRCS.sql, cree ici s'il manque.
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = ''S15'')
+    INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR, R_CODEACTEPR_LIBELLE_ECRAN, R_CODEACTEPR_ISO) VALUES (''S15'', ''Saisine du banc lot 5'', ''03'');
+INSERT INTO v2.VIDIGED_PARAMETRAGE (VGPRM_ID_VGPRM, VGPRM_TYPE, VGPRM_CODE, VGPRM_LIBELLE, VGPRM_EXPERIAN_GEIDE) VALUES
+    (2000301, ''NATURE_DOC'', ''SJREQ20'', N''Requête du banc 10'', ''REQUETE'');';
+-- Les instances CX 2000315 a 2000319 (SIGN O a SIGN S), juge et greffier 2000301 sauf mention, prevues les 24 a 28/03/1990 :
+--   2000315 (SIGN O) : saisie par requete (S15), DEUX requetes en GED -> « Plusieurs requêtes en GED » ; jumeau 2000317 ;
+--   2000316 (SIGN P) : document REDA a l'etat 3 du juge 2000301, decision du juge 2000302 -> « Il y a deux juges différents ... » ;
+--     jumeau 2000311 (SIGN K : meme juge des deux cotes) ;
+--   2000317 (SIGN Q) : saisie par requete, UNE requete en GED ; 2000318 et 2000319 (SIGN R, S) : sans acte de saisine (une requete pour
+--     RIG v2, mais une instance CX : la requete n'est exigee que d'une IP). Les trois s'envoient (bloc 13).
+-- « Pas de requête en GED » (une IP) ne se joue pas ici : une instance IP de plus entrerait dans le suivi des IP et les registres
+-- judiciaires des autres jeux ; il se lit sur la copie de dev.
+EXEC sp_executesql N'
+INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_CODE_ACTE_PROCE)
+SELECT n, ''2026SJ2'' + RIGHT(CONVERT(varchar(7), n), 4), ''SIGN '' + CHAR(64 + n - 2000300), ''CX'', CASE WHEN n IN (2000315, 2000317) THEN ''S15'' END
+FROM (VALUES (2000315), (2000316), (2000317), (2000318), (2000319)) AS x (n);
+INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
+                                    DCJDC_ID_JUG, DCJDC_ID_GRASS, DCJDC_AVEC_PIECE_NUMERISE, DCJDC_NUMERO_SOURCE)
+SELECT n, n, 1, DATEADD(day, n - 2000315, ''1990-03-24''), NULL, CASE WHEN n = 2000316 THEN ''SJREDA20'' ELSE ''SJSANS20'' END,
+       CASE WHEN n = 2000316 THEN ''3'' ELSE ''0'' END, CASE WHEN n = 2000316 THEN 2000302 ELSE 2000301 END, 2000301, 0,
+       ''00000000-0000-0000-0000-00000'' + CONVERT(varchar(7), n)
+FROM (VALUES (2000315), (2000316), (2000317), (2000318), (2000319)) AS x (n);
+INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR_ID_METIER, DCMDS_CODE_MODELE_DOCUMENT, DCMDS_ID_JUG, DCMDS_ID_GRASS) VALUES
+    (2000316, ''REDA_DECI_JUD'', 2000316, ''MODSJ20'', 2000301, 2000301);
+INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_ENTITE, VGIDX_TYPE_ENTITE, VGIDX_NATURE_DOC) VALUES
+    (2000315, 2000315, ''INSTANCE'', ''SJREQ20''), (2000316, 2000315, ''INSTANCE'', ''SJREQ20''), (2000317, 2000317, ''INSTANCE'', ''SJREQ20'');';
+SET @sql = N'INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_MAQUETTE' + @colonnes + N')
+SELECT n, ''E'', ''Ordonnance du banc 10'', ''DECI_JUDICIAIRE'', ''00000000-0000-0000-0000-00000'' + CONVERT(varchar(7), n), ''OS20''' + @zeros + N'
+FROM (VALUES (2000315), (2000317), (2000318), (2000319)) AS x (n);';
+EXEC sp_executesql @sql;
+
+-- Lot 10 du plan-0b5d53ce, 5e passage (03/12/2026) : les criteres de RIG v2 (SignJudRechercheParam) de PROC_SIGNJUD.recherches. Deux
+-- audiences le 02/04/1990 (hors de toute fenetre par defaut), chambres SJ1 et SJ2 : SIGN A et SIGN B y sont deliberees a la premiere
+-- (B appelee avant A : le tri par appel les inverse), SIGN C a la seconde. Le delibere passe APRES la date prevue dans la date de la
+-- decision (COALESCE, MetierSignJud.cs:450) : la liste sans recherche ne change pas. SIGN E a une affaire (SJ20) de type de role SJR20.
+IF COL_LENGTH('v2.APPEL_AFFAIRE', 'APPAF_NUM_APPEL') IS NULL ALTER TABLE v2.APPEL_AFFAIRE ADD APPAF_NUM_APPEL varchar(8) NULL;
+IF COL_LENGTH('v2.AUDIENCE_CABINET', 'AUDNC_CHAMBRE') IS NULL ALTER TABLE v2.AUDIENCE_CABINET ADD AUDNC_CHAMBRE varchar(5) NULL;
+IF COL_LENGTH('v2.AUDIENCE_CABINET', 'AUDNC_SECTION') IS NULL ALTER TABLE v2.AUDIENCE_CABINET ADD AUDNC_SECTION varchar(10) NULL;
+IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_AFFAIRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_AFFAIRE varchar(10) NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_DATE, AUDNC_HEURE, AUDNC_CHAMBRE) VALUES
+    (2000391, ''1990-04-02'', ''09:00'', ''SJ1''), (2000392, ''1990-04-02'', ''14:00'', ''SJ2'');
+INSERT INTO v2.APPEL_AFFAIRE (APPAF_ID_APPAF, APPAF_ID_INSTN, APPAF_NUM_ORDRE, APPAF_ID_ADNC, APPAF_NUM_APPEL) VALUES
+    (2000391, 2000301, 2, 2000391, ''002''), (2000392, 2000302, 1, 2000391, ''001''), (2000393, 2000303, 1, 2000392, ''001'');
+UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = DCJDC_ID_INSTN + 90 WHERE DCJDC_ID_DCJDC IN (2000301, 2000302, 2000303);
+INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES
+    (''SJ20'', ''Affaire signée du banc lot 10'', ''SJR20'', ''CX'');
+UPDATE v2.INSTANCE SET INSTN_CODE_AFFAIRE = ''SJ20'' WHERE INSTN_ID_INSTN = 2000305;';
+
+-- Lot 10 du plan-0b5d53ce, 6e passage (03/12/2026) : l'avertissement de la grille et les alertes d'envoi de RIG v2.
+--   2000320 (SIGN Q, 2e decision) : l'instance 2000317, saisie par requete, UNE requete en GED, decision de rang 2 (DCJDC_NUM_ORDRE) ->
+--     « La requête ne sera pas ajoutée à la décision, ce n'est pas la première » (SignJudDecision._UpdateAvertissementMetier,
+--     SignJudDecision.cs:558-568) dans les precisions ; jumeau : 2000317, la meme instance, rang 1, sans avertissement ;
+--   un document en GED pour la decision 2000318 (VGIDX_ID_DCJDC) : l'envoi du bloc 14 dit qu'il sera remplace (GetAlertesDecision,
+--     MetierSignJud.cs:328-331) ; jumeaux : 2000317 et 2000319, sans document.
+EXEC sp_executesql N'
+INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
+                                    DCJDC_ID_JUG, DCJDC_ID_GRASS, DCJDC_AVEC_PIECE_NUMERISE, DCJDC_NUMERO_SOURCE)
+VALUES (2000320, 2000317, 2, ''1990-03-29'', NULL, ''SJSANS20'', ''0'', 2000301, 2000301, 0, ''00000000-0000-0000-0000-000002000320'');
+INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC) VALUES (2000320, 2000318);';
+-- 6e passage du lot 10 : l'adresse du destinataire du document 2000304 des editions differees (LecteurEditionsDifferees : l'info-bulle de
+-- RIG v2, DataGridViewListeLot.cs:122 -- INFO_DESTINATAIRE de la demande d'edition et son adresse de base). INFO_DESTINATAIRE et
+-- DMNED_ID_INFDS a la definition de PROC_DCA.sql (joue avant). Jumeau : « Courrier Amitel du banc 9 », sans info destinataire.
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES (2000304, '12', 'RUE', 'du Lot', '38000', 'GRENOBLE', 'C');
+SET IDENTITY_INSERT rec.Adresse OFF;
+EXEC sp_executesql N'
+INSERT INTO v2.INFO_DESTINATAIRE (INFDS_ID_INFDS, INFDS_ID_ADRBS) VALUES (2000304, 2000304);
+UPDATE v2.DEMANDE_EDITION SET DMNED_ID_INFDS = 2000304 WHERE DMNED_ID_DMNED = 2000304;';
+
+-- Lot 10 du plan-0b5d53ce, 7e passage (03/12/2026) : le greffier de l'agent pour une decision sans greffier (MetierSignJud.cs:845-853).
+--   2000321 (SIGN U) : signee par le juge, SANS greffier, piece numerisee, UNE edition hors REDA (IsEditionHorsREDA) -> « Signer les
+--     décisions » prend le greffier de l'agent du banc (GREFFSIGN Marc, 2000301 : utilisateur RIG v2 2000901), son abrege sur la ligne
+--     Oodrive, son nom dans la demande, l'alerte « Greffier signataire » (GetAlertesDecision, :321-326) ; la liste, qui ne sait pas qui la
+--     lit, ne la met pas en rouge ;
+--   2000322 (SIGN V) : la meme sans edition (pas hors REDA) -> « Pas de greffier », jumeau refuse.
+EXEC sp_executesql N'
+INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE)
+SELECT n, ''2026SJ2'' + RIGHT(CONVERT(varchar(7), n), 4), ''SIGN '' + CHAR(64 + n - 2000300), ''CX'' FROM (VALUES (2000321), (2000322)) AS x (n);
+INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
+                                    DCJDC_ID_JUG, DCJDC_ID_GRASS, DCJDC_AVEC_PIECE_NUMERISE, DCJDC_NUMERO_SOURCE)
+SELECT n, n, 1, DATEADD(day, n - 2000321, ''1990-03-30''), NULL, ''SJSANS20'', ''0'', 2000301, NULL, 1, ''00000000-0000-0000-0000-00000'' + CONVERT(varchar(7), n)
+FROM (VALUES (2000321), (2000322)) AS x (n);
+INSERT INTO v2.OODRIVE_DOCUMENT_SIGNE (OODDS_ID_OODDS, OODDS_DATE_CREATION, OODDS_ETAT, OODDS_GUID_DOSSIER_OO_JUGE, OODDS_DATE_MAJ_GREFFIER, OODDS_ID_DCJDC, OODDS_ID_INSTN, OODDS_MOTIF_REJET) VALUES
+    (2000321, ''2026-01-21'', ''SIGNE_JUGE'', NULL, NULL, 2000321, 2000321, NULL),
+    (2000322, ''2026-01-22'', ''SIGNE_JUGE'', NULL, NULL, 2000322, 2000322, NULL);';
+SET @sql = N'INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_MAQUETTE' + @colonnes + N')
+VALUES (2000321, ''E'', ''Ordonnance du banc 10'', ''DECI_JUDICIAIRE'', ''00000000-0000-0000-0000-000002000321'', ''OS20''' + @zeros + N');';
+EXEC sp_executesql @sql;
+
+-- Lot 10 du plan-0b5d53ce, 8e passage (03/12/2026) : ce que « Signer les décisions » ecrit avant CertSign (MetierSignJud.cs:1039-1053) --
+-- le dossier CertSign du greffier et le texte de sa signature. Colonnes et tailles de RIG v2 (RigDatabase\dbo\Tables : OODRIVE_DOCUMENT_SIGNE,
+-- GREFFIER_ASSERMENTE, DOCUMENT_DOSSIER, STATUT ; v2.STATUT a la definition de PROC_SURVIP.sql, joue apres, si elle manque).
+--   le greffier GREFFSIGN Marc (2000301) a le statut GSJ : 2000321 (bloc 16) est signee « ..., <statut developpe> » ;
+--   2000306 (bloc 7) a un document REDA « pour le greffier » (DCMDS_POUR_LE_GREFFIER) : « ..., un greffier ayant assuré la mise à
+--   disposition », le meme greffier -- le jumeau du statut.
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_GUID_DOSSIER_OO_GREFFIER') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_GUID_DOSSIER_OO_GREFFIER uniqueidentifier NULL;
+IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_TEXT_SIGNATURE_GREFFIER') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_TEXT_SIGNATURE_GREFFIER varchar(200) NULL;
+IF COL_LENGTH('v2.GREFFIER_ASSERMENTE', 'GRASS_STATUT') IS NULL ALTER TABLE v2.GREFFIER_ASSERMENTE ADD GRASS_STATUT varchar(3) NULL;
+IF COL_LENGTH('v2.DOCUMENT_DOSSIER', 'DCMDS_POUR_LE_GREFFIER') IS NULL ALTER TABLE v2.DOCUMENT_DOSSIER ADD DCMDS_POUR_LE_GREFFIER bit NOT NULL DEFAULT (0);
+IF OBJECT_ID(N'v2.STATUT') IS NULL
+    CREATE TABLE v2.STATUT (R_STATUT_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_STATUT_LIBELLE_ECRAN varchar(35) NOT NULL);
+IF COL_LENGTH('v2.STATUT', 'R_STATUT_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.STATUT ADD R_STATUT_DEVELOPPE_EDIT varchar(1000) NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.STATUT (R_STATUT_VALEUR, R_STATUT_LIBELLE_ECRAN, R_STATUT_DEVELOPPE_EDIT) VALUES (''GSJ'', ''Greffier du banc'', ''Greffier associé du banc de signature'');
+UPDATE v2.GREFFIER_ASSERMENTE SET GRASS_STATUT = ''GSJ'' WHERE GRASS_ID_GRASS = 2000301;
+INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR_ID_METIER, DCMDS_CODE_MODELE_DOCUMENT, DCMDS_ID_JUG, DCMDS_ID_GRASS, DCMDS_POUR_LE_GREFFIER)
+VALUES (2000306, ''REDA_DECI_JUD'', 2000306, ''MODSJ20'', 2000301, 2000301, 1);';

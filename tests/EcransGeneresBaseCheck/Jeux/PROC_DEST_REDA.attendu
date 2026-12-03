@@ -5,9 +5,15 @@
 # DEFENDEUR DEST SAS (F), de la meme instance.
 # Etat : la date de delivrance des grosses du document (celui de 2000601 la porte, celui de 2000602 non). Les cellules de la grille, dans
 # l'ordre des colonnes (destinataire, role, qualite, adresse, edition, date, supplements) : celles d'une partie et du destinataire divers.
-PARTIE B SARL | Rôle 2026DR20602 · partie · aucune édition · date de délivrance à saisir | Parties | AFaire | [] | valeurs: PARTIE B SARL ; 2026DR20602 ; partie ;  ; X ;  ;  ;  ; 0
-DEMANDEUR DEST SARL | Rôle 2026DR20601 · partie · grosse + copie · grosses délivrées le 15/03/1990 | Parties | EnCours | []
-DEFENDEUR DEST SAS | Rôle 2026DR20601 · partie · édition par défaut · grosses délivrées le 15/03/1990 | Parties | EnCours | []
+# Lot 10 du plan-0b5d53ce (03/12/2026) : la partie de l'instance FILLE 2026DR20604 (avec la decision de 2000601), l'adresse de la partie
+# 2000601 (rec.Adresse), l'edition par defaut calculee de 2000602 (mode R20 : copie), les references de l'instance que les
+# supplements du document de 2000602 nomment (6e passage : CTRL et EXPPC, intervenants de la PC liee ; ni JCT ni DDFP, que RIG v2 ne lit pas).
+PARTIE B SARL | Rôle 2026DR20602 · partie · aucune édition · date de délivrance à saisir | Parties | AFaire | [] | valeurs: PARTIE B SARL ; 2026DR20602 ; partie ;  ; X ;  ; DDFP;CTRL ; 1;CTRL;EXPPC;JCT ; 0
+CONTROLEUR Banc | Rôle 2026DR20602 · destinataire de l'instance (CTRL) · grosse + copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | [] | valeurs: CONTROLEUR Banc ; 2026DR20602 ; destinataire de l'instance (CTRL) ;  ; GCL ;  ; DDFP;CTRL ; 1;CTRL;EXPPC;JCT ; 0
+EXPERT PC | Rôle 2026DR20602 · destinataire de l'instance (EXPPC) · copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+DEMANDEUR DEST SARL | Rôle 2026DR20601 · partie · grosse + copie · grosses délivrées le 15/03/1990 | Parties | EnCours | [] | valeurs: DEMANDEUR DEST SARL ; 2026DR20601 ; partie ; 5 RUE des Destinataires 38000 GRENOBLE ; GC ; 1990-03-15 ;  ;  ; 1
+DEFENDEUR DEST SAS | Rôle 2026DR20601 · partie · édition par défaut (copie) · grosses délivrées le 15/03/1990 | Parties | EnCours | []
+DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR20604 · aucune édition · grosses délivrées le 15/03/1990 | Parties | EnCours | []
 CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 15/03/1990 | Mandataires | EnCours | []
 ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · lettre de notification · grosses délivrées le 15/03/1990 | Mandataires | EnCours | []
 HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · expédition · grosses délivrées le 15/03/1990 | Destinataires divers | EnCours | [] | valeurs: HUISSIER DIVERS BANC ; 2026DR20601 ; destinataire divers ; 12 rue du Banc 75000 PARIS ; E ; 1990-03-15 ;  ;  ; 1

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -62,25 +63,51 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la demande du lot « ISURV », « Injonctions du groupe <groupe> - n occurence(s) » (:651-652), validee.
 /// Deux exercices d'une meme diligence : la V3 relit ses relances avant chaque injonction (numero et etat suivants).
 ///
-/// NON REPRIS (nommes, le message du geste le dit) : la FACTURE de chaque injonction (_GenererFacture, :517-576 ; ModeFactu F ou T)
-/// -- la V3 n'a pas encore la facturation, la demande reste sans facture ; les editions des evenements du code affaire
-/// (evePro.CreateDemandeEdition, :431-440), les destinataires et le parametre LOT de l'ordonnance (:415-428) ; la designation du
-/// defendeur avec sa forme juridique (Outils.RecupNomAvecFormeJuridique, reglage PRT_LA_SOCIETE) -- la denomination seule ;
-/// l'adresse d'un siege etranger, d'un dossier de type 2 ou d'une personne physique (premier etablissement du ressort,
-/// DossierRCS.cs:874-892) ; les mots directeurs de l'instance (:666) ; la ligne de rapport general (:614-622) ; le recapitulatif Word
-/// des injonctions (_EditionRecapitulativeInjonction, :742-824) ; la relance RDBE d'un vieux dossier SRBE sans diligence (:682-707) :
-/// les lignes de l'ecran ont toutes leur diligence ; la CREATION d'un cabinet depuis la fenetre de recherche des cabinets
-/// (ParamCreationAudCab = true, OPE_CABINET_INJONCTION.cs:33) -- le cabinet doit deja exister dans AUDIENCE_CABINET. Mesure le
-/// 26/11/2026 : RIG_DEV n'a AUCUN cabinet a venir (AUDNC_AUDIENCE 0, date >= aujourd'hui : 0), la copie de dev non plus (ses cabinets
-/// s'arretent en 2004) ; sur ces donnees, l'injonction se refuse au controle du cabinet, et se prouve par le banc
+///   - LA FACTURE de chaque injonction (_GenererFacture, :513-576 ; plan-0b5d53ce, lot 5) : une affaire que RIG v2 cree sans la rattacher
+///     (:528), puis les articles de l'evenement du type de decision (EvenementProcedure.CreateArticles : CEP_ARTICLE de type « I », dans
+///     RIG_DEV DCAINJF -> 16-TDCAINJF et sa composition), TARIFES (sans facture : ORDOSIGN ou le depot qui regularise la facturent) pour le
+///     client des parties (Client.CreateClientInstance : le dossier defendeur a l'adresse de son siege) -- FacturationV2.FacturerInstanceAsync ;
+///   - LES MOTS DIRECTEURS de l'instance (_AfterSauve, :725-731 : Instance.GenererMotDirecteur) -- MotsDirecteursV2.GenererAsync.
+/// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5), pas encore pour SDBE (lot 7).
+///
+/// AJOUTES PAR LE LOT 5 DU PLAN-0b5d53ce (03/12/2026, objections du controle) :
+///   - LE DEFENDEUR comme Partie.CreatePartie(numOrdre, DossierRCS) (Partie.cs:453-487) et GenererNomPartie(dossier, greffe, false)
+///     (:1196-1222) : une personne morale porte la denomination d'usage de l'inscrit PM (InscritPM.Designation = INSPM_DENOMINATION_USAGE)
+///     avec sa forme juridique (CreationV2.NomAvecFormeJuridiqueAsync, Outils.RecupNomAvecFormeJuridique et le reglage PRT_LA_SOCIETE) ;
+///     jamais une personne physique ni un dossier de type 2 : la recherche SDCA / SDBE ne retient que les personnes morales (inscrit PM) de
+///     type B1, C1 ou D1 (PROC_DCA_INJ.gestes bloc 9) ; l'adresse de l'ETABLISSEMENT REFERENT (DossierRCS._LoadEtablissementReferent,
+///     DossierRCS.cs:874-950 : le siege, sauf siege etranger -- InscritPM.IsSiegeEtranger -- : le premier etablissement du ressort ;
+///     DestinataireDossierV2.AdresseReferentAsync, PROC_DCA_INJ.gestes blocs 8, 10 et 11) ; chaque partie a son numero source (le constructeur Partie(codeGreffe), Partie.cs:410) ;
+///   - L'ORDONNANCE (_GenererEditions, :432-462) : la fabrique de l'edition d'une decision (EcrivainMiseAuPointChambres.EditionDecisionAsync :
+///     reglage, libelle, source DECI_JUDICIAIRE), ecrite dans la file par EditionsEvenementV2.DeposerAsync COMME RIG_DEV LA MONTRE : sans
+///     LISTE_ENTITE_DESTINATION, sans courriel ni LOT (le code de :440-459 les pose, mais aucune des 5 176 ordonnances d'injonction de
+///     RIG_DEV depuis 2023 n'a de partie, de courriel ni de LOT : mesure du 03/12/2026, detail au site d'ecriture), libelle source de
+///     l'entite DECI_JUDICIAIRE (« Décision judiciaire », DemandeEdition.LibelleSource) ;
+///   - LES EDITIONS DES EVENEMENTS DU CODE AFFAIRE (:465-473 : evePro.CreateDemandeEdition) : EditionsEvenementV2.CalculerAsync sur chaque
+///     evenement de creation ecrit, sans liste ni courriel (RIG_DEV, idem), deposees sur la demande de l'instance ; une maquette que ce calcul ne
+///     reprend pas refuse le geste en la nommant (EditionsEvenementV2.cs, en tete), rien en silence ;
+///   - L'ARRIVEE, LA CATEGORIE ET LA LIGNE DU RAPPORT GENERAL de la demande de l'instance (Demande.CreateDemande, Demande.cs:476-517 ;
+///     :614-622 : ligne close, etat de sortie « V ») et de la demande du lot (RelancesRsurv.DemandeAsync) : CreationV2.EnregistrerDemandeAsync ;
+///   - LA CREATION DU CABINET depuis la recherche des cabinets (ParamCreationAudCab = true, OPE_CABINET_INJONCTION.cs:33 ; la creation
+///     de PROC_CABINET, EcrivainCabinets.cs) : sans cabinet a la date choisie, « Type du cabinet à créer » le cree (AUDNC_AUDIENCE = 0,
+///     type de TYPE_AUD_CAB, code « Cabinet » exige si le type le demande, date, heure = « Heure d'appel », obligatoire, juge et greffier
+///     saisis), a la premiere injonction ecrite ; les suivantes du meme geste le retrouvent (meme code, date, heure et juge).
+/// La relance RDBE d'un ancien dossier SRBE sans diligence (:682-707) est ecrite par EcrivainInjonctionsBeneficiaires (CreerRelanceAsync,
+/// lot 7). Mesure le 26/11/2026 : RIG_DEV n'a AUCUN cabinet a venir (AUDNC_AUDIENCE 0, date >= aujourd'hui : 0), la copie de dev non plus
+/// (ses cabinets s'arretent en 2004) : le cabinet s'y cree par « Type du cabinet à créer » ; le banc prouve les deux chemins
 /// (PROC_DBE_INJ.gestes, PROC_DCA_INJ.gestes).
 /// </summary>
 internal static class InjonctionsIsurv
 {
+    // fix-ok: ajouts, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : le controle a releve sept manques
+    // nommes « NON REPRIS » dans l'en-tete de ce fichier (lignes 71-81 avant ce passage : editions du code affaire, destinataires et LOT de
+    // l'ordonnance, nom du defendeur avec sa forme juridique, adresse du referent, ligne du rapport general, creation du cabinet), lus
+    // dans PROC_ISURV.cs:287-473 et :577-655 ; chacun est ecrit ici depuis cette source, prouve au banc PROC_DCA_INJ.gestes. Les destinataires
+    // et le LOT de l'ordonnance, ecrits d'apres le code au passage precedent, sont retires : RIG_DEV n'en porte aucun (mesure au site d'ecriture).
     // Les Parametres des descripteurs PROC_DCA_INJ et PROC_DBE_INJ (Pont/EcransGeneres/Surveiller.cs), au mot pres.
     internal const string ParametreDateCabinet = "Date du cabinet", ParametreCabinet = "Cabinet", ParametreHeure = "Heure d'appel",
                           ParametreClassement = "Type de classement", ParametreJuge = "Juge", ParametreGreffier = "Greffier",
-                          ParametreDatePrevue = "Date prévue";
+                          ParametreDatePrevue = "Date prévue", ParametreTypeCabinet = "Type du cabinet à créer";
 
     /// <summary>« Aucun élément selectionné » : le refus de Verifier sans ligne cochee (PROC_ISURV.cs:221-223), au mot pres.</summary>
     internal const string AucunElement = "Aucun élément selectionné";
@@ -95,9 +122,14 @@ internal static class InjonctionsIsurv
     internal sealed record TypeDecision(string Valeur, bool? Accepte, string? NatureDoc, string? TypeDeposant, string? NomDeposant, string? CodeEvePro,
                                         string? ParametreEdition);
 
-    /// <summary>Ce que l'etape « Cabinet et decision » donne.</summary>
+    /// <summary>Ce que l'etape « Cabinet et decision » donne ; <see cref="Creation"/> : le cabinet a creer (IdCabinet 0), cree a la
+    /// premiere injonction ecrite (<see cref="CabinetAsync"/>).</summary>
     internal sealed record Saisie(int IdCabinet, string LibelleCabinet, string? Heure, string TypeClassement, int IdJuge, int IdGreffier,
-                                  DateTime DatePrevue, string? Avertissement);
+                                  DateTime DatePrevue, string? Avertissement, CabinetACreer? Creation = null);
+
+    /// <summary>Le cabinet que la recherche des cabinets de RIG v2 cree (ParamCreationAudCab : la saisie de PROC_CABINET -- type, code,
+    /// date, heure, juge, greffier ; EcrivainCabinets.cs).</summary>
+    internal sealed record CabinetACreer(string Type, string? Code, DateTime Date, string Heure, int Juge, int Greffier);
 
     /// <summary>Tout ce qu'une injonction lit avant d'ecrire : la nature, ses reglages, la saisie, le code affaire et le type de decision.</summary>
     internal sealed record Contexte(string Nature, Reglages Reglages, Saisie Saisie, CreationV2.CodeAffaire Code, string? EvenementsCreation,
@@ -109,18 +141,31 @@ internal static class InjonctionsIsurv
 
     /// <summary>Le dossier enjoint : le defendeur et son intervenant.</summary>
     internal sealed record Dossier(int Id, string NumeroGestion, string Nom, string Designation, string? Siren, bool PersonneMorale, string Civilite,
-                                   string? FormeJuridique, DateTime? DateNaissance, int? IdEntreprise, int? IdAdresse, Intervenant? Intervenant);
+                                   string? FormeJuridique, DateTime? DateNaissance, int? IdEntreprise, int? IdAdresse, Intervenant? Intervenant,
+                                   string? NomPartie = null)
+    {
+        /// <summary>Le nom du DEFENDEUR (Partie.GenererNomPartie : la PM avec sa forme juridique) ; la
+        /// <see cref="Designation"/> reste celle du dossier (DesignationShortAvecCivilite, le nom d'une demande RDBE, PROC_ISURV.cs:680).</summary>
+        public string Defendeur => NomPartie ?? Designation;
+    }
 
-    /// <summary>Une injonction ecrite : son instance, ses numeros, son ordonnance, sa trace.</summary>
-    internal sealed record Enjointe(int IdInstance, string Role, string? Repertoire, string? Ordonnance, TraceGeste Trace);
+    /// <summary>Une injonction ecrite : son instance, ses numeros, son ordonnance, ses traces, le « numéro de facture » du recapitulatif
+    /// (EditionInjonction.NumFacture : « Tarifé », « Pas de facture générée », vide sans article ; PROC_ISURV.cs:551-561) et le compte
+    /// rendu de sa facture.</summary>
+    internal sealed record Enjointe(int IdInstance, string Role, string? Repertoire, string? Ordonnance, IReadOnlyList<TraceGeste> Traces,
+                                    string NumeroFacture, string? Facture)
+    {
+        /// <summary>La trace de l'instance (la premiere).</summary>
+        public TraceGeste Trace => Traces[0];
+    }
 
     // ------------------------------------------------------------------ CE QUE L'INJONCTION LIT AVANT D'ECRIRE
 
     /// <summary>Les reglages, la saisie, le code affaire et le type de decision ; un refus nomme ce qui manque, rien n'est ecrit.</summary>
-    internal static async Task<(Contexte? Contexte, string? Refus)> PreparerAsync(GesteEnCours geste, string nature, CancellationToken ct)
+    internal static async Task<(Contexte? Contexte, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null)
-            return (null, "Les réglages des injonctions (table NATURE_DILIGENCE_PARAM) sont absents de la base du greffe : rien n'est enjoint.");
+            return (null, IssueGeste.Refuser("Les réglages des injonctions (table NATURE_DILIGENCE_PARAM) sont absents de la base du greffe : rien n'est enjoint."));
         var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using (var r = await geste.LireAsync("""
             SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
@@ -132,14 +177,14 @@ internal static class InjonctionsIsurv
         var manquants = new[] { "CodeAffaire", "NatureAffaire", "ActeSaisine", "TypeDecision", "DesignationDemandeur", "CiviliteDemandeur" }
             .Where(c => reglages[c] is null).ToArray();
         if (manquants.Length > 0)
-            return (null, $"Réglage{(manquants.Length > 1 ? "s" : "")} des injonctions {nature} absent{(manquants.Length > 1 ? "s" : "")} de la base du greffe " +
-                          $"({string.Join(", ", manquants)}, processus ISURV) : rien n'est enjoint.");
+            return (null, IssueGeste.Refuser($"Réglage{(manquants.Length > 1 ? "s" : "")} des injonctions {nature} absent{(manquants.Length > 1 ? "s" : "")} de la base du greffe " +
+                          $"({string.Join(", ", manquants)}, processus ISURV) : rien n'est enjoint."));
 
         var (saisie, refusSaisie) = await SaisieAsync(geste, ct);
-        if (saisie is null) return (null, refusSaisie);
+        if (saisie is null) return (null, IssueGeste.Refuser(refusSaisie![0].Message, refusSaisie));   // un message, ses champs en rouge
 
         var code = await CreationV2.CodeAffaireAsync(geste, reglages["CodeAffaire"]!, reglages["ActeSaisine"]!, ct);
-        if (code is null) return (null, $"Code affaire « {reglages["CodeAffaire"]} » des injonctions {nature} inconnu dans la base du greffe : rien n'est enjoint.");
+        if (code is null) return (null, IssueGeste.Refuser($"Code affaire « {reglages["CodeAffaire"]} » des injonctions {nature} inconnu dans la base du greffe : rien n'est enjoint."));
         var creation = await RelancesRsurv.Scalaire(geste, "SELECT R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct,
                                                     new SqlParameter("@c", code.Valeur)) as string;
         TypeDecision? type = null;
@@ -155,29 +200,35 @@ internal static class InjonctionsIsurv
                     Opt("R_TYPEDECISI_NATURE_DOC_GED"), Opt("R_TYPEDECISI_TYPE_DEPOSANT_GED"), Opt("R_TYPEDECISI_NOM_DEPOSANT_GED"),
                     Opt("R_TYPEDECISI_CODE_EVE_PRO"), Opt("R_TYPEDECISI_PARAMETRE_EDITION"));
             }
-        if (type is null) return (null, $"Type de décision « {reglages["TypeDecision"]} » des injonctions {nature} inconnu dans la base du greffe : rien n'est enjoint.");
+        if (type is null) return (null, IssueGeste.Refuser($"Type de décision « {reglages["TypeDecision"]} » des injonctions {nature} inconnu dans la base du greffe : rien n'est enjoint."));
         return (new Contexte(nature, reglages, saisie, code, creation, type), null);
     }
 
-    /// <summary>L'etape « Cabinet et decision » (en tete du fichier) : ses controles, aux messages de RIG v2 quand il en a un.</summary>
-    private static async Task<(Saisie? Saisie, string? Refus)> SaisieAsync(GesteEnCours geste, CancellationToken ct)
+    /// <summary>L'etape « Cabinet et decision » (en tete du fichier) : ses controles, aux messages de RIG v2 quand il en a un ; un refus
+    /// met en rouge la saisie a corriger (exigence 3 du plan-0b5d53ce : FormeFile.tsx colore le Parametre nomme, IssueGeste.Champ).</summary>
+    private static async Task<(Saisie? Saisie, ChampEnErreur[]? Refus)> SaisieAsync(GesteEnCours geste, CancellationToken ct)
     {
         string S(string libelle) => geste.Demande.Valeurs.TryGetValue(libelle, out var v) ? v.Trim() : "";
+        static (Saisie?, ChampEnErreur[]?) Rouge(string message, params string[] champs) => (null, [.. champs.Select(c => new ChampEnErreur(c, message))]);
         var jour = geste.Maintenant.Date;
 
         // Le cabinet de liquidation d'astreinte, a venir (« Type=FUTUR »).
-        if (S(ParametreDateCabinet).Length == 0) return (null, CreationV2.Obligatoire(ParametreDateCabinet));
+        if (S(ParametreDateCabinet).Length == 0) return Rouge(CreationV2.Obligatoire(ParametreDateCabinet), ParametreDateCabinet);
         if (AudiencesV2.Date(S(ParametreDateCabinet)) is not { } dateCabinet)
-            return (null, $"« {ParametreDateCabinet} » : date illisible ({S(ParametreDateCabinet)}).");
+            return Rouge($"« {ParametreDateCabinet} » : date illisible ({S(ParametreDateCabinet)}).", ParametreDateCabinet);
         if (dateCabinet < jour)
-            return (null, $"Le cabinet de liquidation d'astreinte doit être à venir : RIG v2 ne propose que les cabinets futurs ({FormeLigne.Date(dateCabinet)}).");
+            return Rouge($"Le cabinet de liquidation d'astreinte doit être à venir : RIG v2 ne propose que les cabinets futurs ({FormeLigne.Date(dateCabinet)}).",
+                         ParametreDateCabinet);
         var chambre = S(ParametreCabinet) is { Length: > 0 } c ? c : null;
         var cabinets = await EcrivainRetourAudience.AudiencesDuJourAsync(geste, dateCabinet, false, chambre, ct);
-        if (cabinets.Count == 0)
-            return (null, $"Aucun cabinet le {FormeLigne.Date(dateCabinet)}{(chambre is null ? "" : $" pour la chambre « {chambre} »")} dans la base du greffe.");
+        var typeACreer = S(ParametreTypeCabinet) is { Length: > 0 } tc ? tc : null;
+        if (cabinets.Count == 0 && typeACreer is null)
+            return Rouge($"Aucun cabinet le {FormeLigne.Date(dateCabinet)}{(chambre is null ? "" : $" pour la chambre « {chambre} »")} dans la base du greffe : " +
+                         $"choisissez une autre date, ou donnez « {ParametreTypeCabinet} » pour le créer (RIG v2 le crée depuis la recherche des cabinets).",
+                         ParametreDateCabinet, ParametreTypeCabinet);
         if (cabinets.Count > 1)
-            return (null, $"{cabinets.Count} cabinets le {FormeLigne.Date(dateCabinet)} : précisez « {ParametreCabinet} » (le code de sa chambre).");
-        var (idCabinet, libelle) = cabinets[0];
+            return Rouge($"{cabinets.Count} cabinets le {FormeLigne.Date(dateCabinet)} : précisez « {ParametreCabinet} » (le code de sa chambre).", ParametreCabinet);
+        var (idCabinet, libelle) = cabinets.Count == 1 ? cabinets[0] : (0, "");
         int? jugeCabinet = null, greffierCabinet = null;
         var admis = "";
         await using (var r = await geste.LireAsync("SELECT AUDNC_ID_JUG, AUDNC_ID_GRASS, AUDNC_TYPE_CLASSEMENT_ADMIS FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = @id",
@@ -189,7 +240,7 @@ internal static class InjonctionsIsurv
                 admis = FormeLigne.Texte(r, "AUDNC_TYPE_CLASSEMENT_ADMIS");
             }
         var heure = S(ParametreHeure) is { Length: > 0 } h ? h : null;
-        if (heure is { Length: > 5 }) return (null, $"« {ParametreHeure} » : cinq caractères au plus (« 09:30 »).");
+        if (heure is { Length: > 5 }) return Rouge($"« {ParametreHeure} » : cinq caractères au plus (« 09:30 »).", ParametreHeure);
 
         // Le type de classement : saisi, sinon le seul que le cabinet admet.
         var classement = S(ParametreClassement);
@@ -198,33 +249,92 @@ internal static class InjonctionsIsurv
             var types = admis.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (types.Length == 1) classement = types[0];
         }
-        if (classement.Length == 0) return (null, "Le type classement du cabinet est obligatoire");
-        if (classement.Length > 5) return (null, $"« {ParametreClassement} » : cinq caractères au plus.");
+        if (classement.Length == 0) return Rouge("Le type classement du cabinet est obligatoire", ParametreClassement);
+        if (classement.Length > 5) return Rouge($"« {ParametreClassement} » : cinq caractères au plus.", ParametreClassement);
 
         // Le juge et le greffier : saisis par leur abrege, sinon ceux du cabinet.
         var juge = jugeCabinet;
         if (S(ParametreJuge) is { Length: > 0 } abregeJuge)
         {
             juge = await PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", abregeJuge, ct);
-            if (juge is null) return (null, $"Le juge « {abregeJuge} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
+            if (juge is null)
+                return Rouge($"Le juge « {abregeJuge} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).", ParametreJuge);
         }
-        if (juge is null) return (null, CreationV2.Obligatoire(ParametreJuge) + " Le cabinet choisi n'a pas de juge.");
+        if (juge is null) return Rouge(CreationV2.Obligatoire(ParametreJuge) + " Le cabinet choisi n'a pas de juge.", ParametreJuge);
         var greffier = greffierCabinet;
         if (S(ParametreGreffier) is { Length: > 0 } abregeGreffier)
         {
             greffier = await PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", abregeGreffier, ct);
             if (greffier is null)
-                return (null, $"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
+                return Rouge($"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).",
+                             ParametreGreffier);
         }
-        if (greffier is null) return (null, CreationV2.Obligatoire(ParametreGreffier) + " Le cabinet choisi n'a pas de greffier.");
+        if (greffier is null) return Rouge(CreationV2.Obligatoire(ParametreGreffier) + " Le cabinet choisi n'a pas de greffier.", ParametreGreffier);
 
         // La date prevue de la decision.
-        if (S(ParametreDatePrevue).Length == 0) return (null, CreationV2.Obligatoire(ParametreDatePrevue));
-        if (AudiencesV2.Date(S(ParametreDatePrevue)) is not { } datePrevue) return (null, $"« {ParametreDatePrevue} » : date illisible ({S(ParametreDatePrevue)}).");
-        if (datePrevue < jour) return (null, "La date de décision doit être supérieur ou égale à la date du jour");
+        if (S(ParametreDatePrevue).Length == 0) return Rouge(CreationV2.Obligatoire(ParametreDatePrevue), ParametreDatePrevue);
+        if (AudiencesV2.Date(S(ParametreDatePrevue)) is not { } datePrevue)
+            return Rouge($"« {ParametreDatePrevue} » : date illisible ({S(ParametreDatePrevue)}).", ParametreDatePrevue);
+        if (datePrevue < jour) return Rouge("La date de décision doit être supérieur ou égale à la date du jour", ParametreDatePrevue);
 
         var avertissement = dateCabinet < jour.AddMonths(1) ? "Attention, vous avez choisit un cabinet à moins de 1 mois de la date du jour" : null;
-        return (new Saisie(idCabinet, libelle, heure, classement, juge.Value, greffier.Value, datePrevue, avertissement), null);
+        if (idCabinet != 0) return (new Saisie(idCabinet, libelle, heure, classement, juge.Value, greffier.Value, datePrevue, avertissement), null);
+
+        // Le cabinet a creer : les controles de la creation de PROC_CABINET (EcrivainCabinets.cs, en tete), rien n'est ecrit ici.
+        bool? codeExige;
+        await using (var r = await geste.LireAsync("SELECT R_TYPEAUDCAB_PARAMETRAGE_CABINET FROM v2.TYPE_AUD_CAB WHERE R_TYPEAUDCAB_VALEUR = @t", ct,
+                         new SqlParameter("@t", typeACreer!)))
+            codeExige = await r.ReadAsync(ct) ? !r.IsDBNull(0) && r.GetBoolean(0) : null;
+        if (codeExige is null) return Rouge($"« {ParametreTypeCabinet} » : « {typeACreer} » n'est pas un type de cabinet de la liste.", ParametreTypeCabinet);
+        if (codeExige == true && chambre is null)
+            return Rouge($"« {ParametreCabinet} » est obligatoire pour créer un cabinet de type {typeACreer} (RIG v2 l'exige pour ce type).", ParametreCabinet);
+        if (chambre is not null)
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.CODE_CABINET WHERE R_CODECABINE_VALEUR = @c", ct, new SqlParameter("@c", chambre)))
+                if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
+                    return Rouge($"« {ParametreCabinet} » : « {chambre} » n'est pas un code cabinet de la liste.", ParametreCabinet);
+        if (heure is null) return Rouge(CreationV2.Obligatoire(ParametreHeure) + " C'est l'heure du cabinet à créer.", ParametreHeure);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(heure, @"^([01]\d|2[0-3]):[0-5]\d$"))
+            return Rouge($"« {ParametreHeure} » : une heure HH:MM ({heure}).", ParametreHeure);
+        return (new Saisie(0, $"cabinet {typeACreer} du {FormeLigne.Date(dateCabinet)} à {heure} (créé)", heure, classement, juge.Value, greffier.Value,
+                           datePrevue, avertissement, new CabinetACreer(typeACreer!, chambre, dateCabinet, heure, juge.Value, greffier.Value)), null);
+    }
+
+    /// <summary>
+    /// Le cabinet de l'injonction : celui choisi, ou celui a creer (<see cref="Saisie.Creation"/>), cree par la PREMIERE injonction du geste
+    /// comme PROC_CABINET le cree (AudienceCabinet.CreateCabinet, AUDNC_AUDIENCE = 0, les valeurs d'EcrivainCabinets.cs) et retrouve par les
+    /// suivantes (meme code, date, heure et juge : la regle du doublon d'EcrivainCabinets) ; rend son id, son libelle et sa trace s'il
+    /// vient d'etre cree.
+    /// </summary>
+    internal static async Task<(int Id, string Libelle, TraceGeste? Trace)> CabinetAsync(GesteEnCours geste, Saisie saisie, CancellationToken ct)
+    {
+        if (saisie.Creation is not { } cr) return (saisie.IdCabinet, saisie.LibelleCabinet, null);
+        int? id = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) AUDNC_ID_ADNC FROM v2.AUDIENCE_CABINET
+            WHERE AUDNC_AUDIENCE = 0 AND ISNULL(AUDNC_CODE_CABINET, '') = @code AND AUDNC_DATE = @date AND AUDNC_HEURE = @heure AND AUDNC_ID_JUG = @juge
+            ORDER BY AUDNC_ID_ADNC
+            """, ct, new SqlParameter("@code", cr.Code ?? ""), new SqlParameter("@date", cr.Date), new SqlParameter("@heure", cr.Heure),
+            new SqlParameter("@juge", cr.Juge)))
+            if (await r.ReadAsync(ct)) id = r.GetInt32(0);
+        TraceGeste? trace = null;
+        if (id is null)
+        {
+            id = await geste.InsererAsync("v2.AUDIENCE_CABINET", "AUDNC_ID_ADNC", new Dictionary<string, object?>
+            {
+                ["AUDNC_AUDIENCE"] = false, ["AUDNC_TYPE_AUD_CAB"] = cr.Type, ["AUDNC_CODE_CABINET"] = cr.Code, ["AUDNC_DATE"] = cr.Date,
+                ["AUDNC_HEURE"] = cr.Heure, ["AUDNC_ID_JUG"] = cr.Juge, ["AUDNC_ID_GRASS"] = cr.Greffier, ["AUDNC_NOMBRE_APPELS"] = (short)0,
+                ["AUDNC_NUM_APPEL_ATTRIB"] = false, ["AUDNC_PUBLIQUE"] = true, ["AUDNC_ETAT_AUDIENCE"] = "1", ["AUDNC_ETAT_CABINET"] = "1",
+                ["AUDNC_TOP_DIFFUSION"] = false, ["AUDNC_NON_DISPONIBLE_WEB"] = false,
+            }, ct);
+            var texte = id.Value.ToString(CultureInfo.InvariantCulture);
+            trace = new TraceGeste("reglage", $"le cabinet du {FormeLigne.Date(cr.Date)} à {cr.Heure}", texte, "a cree", null, cr);
+        }
+        string libelle;
+        await using (var r = await geste.LireAsync($$"""
+            SELECT {{AudiencesV2.Libelle}} AS Libelle FROM v2.AUDIENCE_CABINET AS a {{AudiencesV2.Jointures}} WHERE a.AUDNC_ID_ADNC = @id
+            """, ct, new SqlParameter("@id", id.Value)))
+            libelle = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "Libelle") : saisie.LibelleCabinet;
+        return (id.Value, libelle, trace);
     }
 
     // La meme lecture qu'EcrivainComposition.PersonneAsync (privee, dans le fichier du lot 7 encore en cours dans un autre fil le
@@ -249,28 +359,45 @@ internal static class InjonctionsIsurv
         Dossier? d = null;
         await using (var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, s.Siren, s.TypeRcs, s.IdEntreprise, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage,
-                   e.FormeJuridique, e.DateNaissance,
-                   (SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et
-                    WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND et.ETBLS_SUPPRIME = 0 ORDER BY et.ETBLS_ID_ETBLS) AS Siege
+                   e.FormeJuridique, e.DateNaissance
             FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
             WHERE s.Id = @id
             """, ct, new SqlParameter("@id", idDossier)))
             if (await r.ReadAsync(ct))
             {
                 string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
-                // Personne morale : une entreprise sans patronyme (la designation de RIG v2 : InscritPM.Designation, sinon le nom d'usage
-                // ou le patronyme et le prenom de l'inscrit, Partie.GenererNomPartie, Partie.cs:1196-1222).
+                // Personne morale : une entreprise sans patronyme. La designation de la fiche, que l'inscrit remplace ci-dessous.
                 var pm = Opt("Patronyme") is null;
                 var designation = pm ? FormeLigne.Texte(r, "Denomination")
                     : string.Join(' ', new[] { Opt("NomUsage") ?? Opt("Patronyme"), Opt("Prenom") }.Where(x => x is not null));
-                // L'adresse du siege : l'etablissement referent d'une personne morale de type 1 (DossierRCS.cs:874-892, siege SPM ou HRM).
-                var type1 = FormeLigne.Texte(r, "TypeRcs").EndsWith('1');
                 d = new Dossier(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r), designation, Opt("Siren"), pm,
                     pm ? "PM" : Opt("Civilite") ?? "", pm ? Opt("FormeJuridique") : null, pm ? null : FormeLigne.DateDe(r, "DateNaissance"),
-                    r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture),
-                    pm && type1 && r["Siege"] is not DBNull ? Convert.ToInt32(r["Siege"], CultureInfo.InvariantCulture) : null, null);
+                    r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture), null, null);
             }
         if (d is null) return (null, $"Dossier introuvable dans la base du greffe ({idDossier}).");
+
+        // Partie.CreatePartie(numOrdre, DossierRCS) (Partie.cs:453-487) et GenererNomPartie (:1196-1222) : l'inscrit PM (denomination d'usage,
+        // forme juridique), s'il est dans la base. Pas d'inscrit PP : la recherche SDCA / SDBE ne retient que des personnes morales de type 1
+        // (inscrit PM, B1 / C1 / D1 : LecteurRelancesComptesAnnuels.ExerciceRechercheSql, LecteurRelancesBeneficiaires), PROC_DCA_INJ.gestes bloc 9.
+        if (d.PersonneMorale)
+        {
+            var col = await RelancesRsurv.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
+            string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(10)) AS {c}";
+            if (col.Contains("INSPM_ID_DSRCS"))
+                await using (var r = await geste.LireAsync($"""
+                    SELECT TOP (1) {C("INSPM_DENOMINATION_USAGE")}, {C("INSPM_FORME_JURIDIQUE_UTI")} FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @id
+                    ORDER BY {(col.Contains("INSPM_ID_INSPM") ? "INSPM_ID_INSPM" : "INSPM_ID_DSRCS")}
+                    """, ct, new SqlParameter("@id", idDossier)))
+                    if (await r.ReadAsync(ct))
+                        d = d with
+                        {
+                            NomPartie = FormeLigne.Texte(r, "INSPM_DENOMINATION_USAGE") is { Length: > 0 } den ? den : null,
+                            FormeJuridique = FormeLigne.Texte(r, "INSPM_FORME_JURIDIQUE_UTI") is { Length: > 0 } f ? f : d.FormeJuridique,
+                        };
+            d = d with { NomPartie = await CreationV2.NomAvecFormeJuridiqueAsync(geste, d.NomPartie ?? d.Designation, d.FormeJuridique, majuscule: false, ct) };
+        }
+        // L'adresse : celle de l'etablissement referent, pour tout dossier (DossierRCS.cs:874-950).
+        d = d with { IdAdresse = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct) };
 
         Intervenant? intervenant = null;
         await using (var r = await geste.LireAsync("""
@@ -334,10 +461,13 @@ internal static class InjonctionsIsurv
         if (demande is null) return (null, refusDemande);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_ID_DMND_MERE = @lot, DMND_DATE_VALIDATION = @maintenant WHERE DMND_ID_DMND = @id", ct,
             new SqlParameter("@dossier", d.Id), new SqlParameter("@lot", idLot), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
+        // L'arrivee, la categorie et la ligne du rapport general de Demande.CreateDemande (InfosInstanceGeneree.cs:34 ; close « V », :614-622).
+        var (arrivee, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, "OPE", "V", ct);
+        if (refusArrivee is not null) return (null, refusArrivee);
 
         // L'instance.
         var demandeur = reglages["DesignationDemandeur"]!;
-        var nomCourant = CreationV2.NomCourant(demandeur, d.Designation);
+        var nomCourant = CreationV2.NomCourant(demandeur, d.Defendeur);
         var idInstance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
         {
             ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = c.Code.Valeur, ["INSTN_NATURE_AFFAIRE"] = reglages["NatureAffaire"],
@@ -354,7 +484,7 @@ internal static class InjonctionsIsurv
             ("D", new() { ["PRT_DESIGNATION"] = demandeur, ["PRT_NOM"] = demandeur, ["PRT_CIVILITE"] = Couper(reglages["CiviliteDemandeur"], 7) }),
             ("F", new()
             {
-                ["PRT_MODE_PRESENTATION"] = "A", ["PRT_DESIGNATION"] = d.Designation, ["PRT_NOM"] = d.Designation, ["PRT_SIREN"] = d.Siren,
+                ["PRT_MODE_PRESENTATION"] = "A", ["PRT_DESIGNATION"] = d.Defendeur, ["PRT_NOM"] = d.Defendeur, ["PRT_SIREN"] = d.Siren,
                 ["PRT_CIVILITE"] = Couper(d.Civilite, 7), ["PRT_FORME_JURIDIQUE_UTI"] = d.FormeJuridique, ["PRT_DATE_NAISSANCE"] = d.DateNaissance,
                 ["PRT_ID_DSRCS"] = d.Id, ["PRT_ID_RPRTR"] = d.IdEntreprise, ["PRT_ID_ADRBS"] = d.IdAdresse,
             }),
@@ -367,8 +497,12 @@ internal static class InjonctionsIsurv
                 ["PRT_ID_ADRBS"] = d.Intervenant.IdAdresse,
             }),
         };
+        // Le numero source de chaque partie (le constructeur Partie(codeGreffe), Partie.cs:410) : les colonnes que la table du greffe porte
+        // (une base de banc n'en a qu'une partie).
+        var colPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         foreach (var (qualif, valeurs) in parties)
         {
+            if (colPartie.Contains("PRT_NUMERO_SOURCE")) valeurs["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
             valeurs["PRT_ID_INSTN"] = idInstance;
             valeurs["PRT_NUM_ORDRE"] = (short)1;
             valeurs["PRT_QUALIF_PARTIE"] = qualif;
@@ -391,9 +525,10 @@ internal static class InjonctionsIsurv
             }, ct);
         }
 
-        // L'appel au cabinet, puis son heure.
-        var appel = await EcrivainRetourAudience.InsererAppelAsync(geste, idInstance, role, 1, c.Saisie.IdCabinet, null, c.Saisie.TypeClassement,
-                                                                   c.Saisie.LibelleCabinet, ct);
+        // Le cabinet (cree a la premiere injonction s'il est a creer), l'appel au cabinet, puis son heure.
+        var (idCabinet, libelleCabinet, traceCabinet) = await CabinetAsync(geste, c.Saisie, ct);
+        var appel = await EcrivainRetourAudience.InsererAppelAsync(geste, idInstance, role, 1, idCabinet, null, c.Saisie.TypeClassement,
+                                                                   libelleCabinet, ct);
         if (c.Saisie.Heure is { } heure)
             await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_HEURE_APPEL = @h WHERE APPAF_ID_APPAF = @id", ct,
                 new SqlParameter("@h", heure), new SqlParameter("@id", int.Parse(appel.IdObjet!, CultureInfo.InvariantCulture)));
@@ -418,10 +553,11 @@ internal static class InjonctionsIsurv
             await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, eveDecision, c.Saisie.DatePrevue, avecFutur: false, ct);
             evenements.Add(eveDecision);
         }
+        var evenementsCodeAffaire = new List<EditionsEvenementV2.Evenement>();
         foreach (var eve in (c.EvenementsCreation ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             if (await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", eve)) is int n && n > 0)
             {
-                await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, eve, jour, avecFutur: false, ct);
+                evenementsCodeAffaire.Add((await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, eve, jour, avecFutur: false, ct)).Evenements[0]);
                 evenements.Add(eve);
             }
 
@@ -453,30 +589,111 @@ internal static class InjonctionsIsurv
         await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{role} {repertoire}".Trim(), VerrouDemandeV2.SequenceurInstance,
                                         idInstance.ToString(CultureInfo.InvariantCulture), ct);
 
-        // L'ordonnance.
+        // LES EDITIONS (_GenererEditions, PROC_ISURV.cs:432-473), sur la demande de l'instance, ECRITES COMME RIG_DEV LES MONTRE (mesure du
+        // 03/12/2026, demandes OPE filles d'ISURV depuis 2023) : le code de :440-459 pose la liste de l'instance, son courriel et LOT, mais
+        // sur 5 176 ordonnances (4 706 « Ord. injonction DCA V2 », dont 2026OP00174 / D2602001281, DMNED 4352396 ; 470 DBE) et 569
+        // editions d'evenement du code affaire, AUCUNE ne porte de partie (PART_), 99 % n'ont pas de LISTE_ENTITE_DESTINATION (le reste :
+        // une liste vide), aucune n'a de courriel ni de LOT (DMNED_LOT et parametre LOT vides, ForcerDiffere SDBE = 1 compris) ; leur
+        // libelle source est celui de l'entite source (DemandeEdition.LibelleSource -> GetLibelleSource, DemandeEdition.cs:3350-3395 :
+        // ENTT_LIBELLE, « Décision judiciaire » pour DECI_JUDICIAIRE).
+        // L'ordonnance (:436-462) : le reglage d'edition du type de decision, source DECI_JUDICIAIRE, sans liste, sans courriel, sans LOT.
         string? ordonnance = null;
-        if (c.Type.ParametreEdition is { } parametre)
+        var editionsDeposees = 0;
+        if (c.Type.ParametreEdition is not null)
         {
             var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", ct,
                                                             new SqlParameter("@id", idDecision)) as string ?? "";
-            ordonnance = await RelancesRsurv.EditionAsync(geste, demande.Id, parametre, "", "DECI_JUDICIAIRE", numeroSource, null, null, ct);
+            if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, c.Type.Valeur, numeroSource, ct) is { } edition)
+            {
+                edition.SansListeDestinataires = true;
+                edition.Courriel = null;
+                edition.LibelleSource = await RelancesRsurv.Scalaire(geste, "SELECT ENTT_LIBELLE FROM v2.ENTITE WHERE ENTT_CODE_ENTITE = 'DECI_JUDICIAIRE'", ct)
+                                        as string ?? "Aucune source";                            // GetLibelleSource, DemandeEdition.cs:3394
+                await EditionsEvenementV2.DeposerAsync(geste, demande.Id, edition, ct);
+                ordonnance = edition.Libelle;
+                editionsDeposees++;
+            }
         }
+        // Les editions des evenements de creation du code affaire (:465-473 : evePro.CreateDemandeEdition), sans liste (RIG_DEV, ci-dessus).
+        if (evenementsCodeAffaire.Count > 0)
+        {
+            EditionsEvenementV2.Instance inst;
+            await using (var r = await geste.LireAsync("""
+                SELECT INSTN_NUMERO_SOURCE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+                """, ct, new SqlParameter("@i", idInstance)))
+            {
+                await r.ReadAsync(ct);
+                string? Opt(string col) => FormeLigne.Texte(r, col) is { Length: > 0 } s ? s : null;
+                inst = new EditionsEvenementV2.Instance(idInstance, role, Opt("INSTN_NUMERO_SOURCE"), Opt("INSTN_NATURE_AFFAIRE"), Opt("INSTN_NAT_AFF_PART"),
+                                                        Opt("INSTN_CODE_ACTE_PROCE"));
+            }
+            foreach (var eve in evenementsCodeAffaire)
+            {
+                var calcul = await EditionsEvenementV2.CalculerAsync(geste, inst, eve, "l'injonction", ct);
+                if (calcul.NonRepris is { } nonRepris) return (null, nonRepris);
+                foreach (var e in calcul.Editions)
+                {
+                    (e.SansListeDestinataires, e.Courriel) = (true, null);
+                    await EditionsEvenementV2.DeposerAsync(geste, demande.Id, e, ct);
+                    editionsDeposees++;
+                }
+            }
+        }
+
+        // LA FACTURE (_GenererFacture, PROC_ISURV.cs:513-576 ; FacturationV2.FacturerInstanceAsync), que RIG v2 cree avant de sauver
+        // l'instance : d'abord une affaire qu'il ne rattache a rien (Affaire.CreateAffaire, :528 -- son client, pose ensuite, n'est pas
+        // sauve) ; les articles de l'evenement de la decision (EveProDecisionJudiciaire.CreateArticles(), sans date : la correspondance est
+        // celle de la saisine, au tarif) ; le client des parties (Client.CreateClientInstance, :531-533) ; TARIFEE (premier argument « true »,
+        // :546). Le commentaire du premier article : le role puis le nom courant, SANS espace (Instance.CommentaireFacturation, Instance.cs:
+        // 380-388, l'instance pas encore sauvee : INSTN_NUM_ROLE + GetNomCourantInstance ; mesure dans RIG_DEV, demande D2534301518 :
+        // « 2025OP08051Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE # ... »).
+        await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var numeroFacture = "";
+        string? compteRendu = null;
+        var tracesFacture = new List<TraceGeste>();
+        if (c.Type.CodeEvePro is { } eveFacture)
+        {
+            var (articles, refusArticles) = await FacturationV2.ArticlesEvenementAsync(geste, idInstance, eveFacture, null, role + nomCourant, ct);
+            if (articles is null) return (null, refusArticles);
+            if (articles.Count > 0)
+            {
+                var (client, _) = await FacturationV2.ClientInstanceAsync(geste, idInstance, ct);
+                if (client is null) (numeroFacture, compteRendu) = ("Pas de facture générée", "pas de facture : aucune partie n'a d'adresse");
+                else
+                {
+                    var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, true, demande.IdAffaire,
+                        new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), articles, client, jour, role, role + nomCourant, ct);
+                    if (facture is null) (numeroFacture, compteRendu) = (" : Erreur Facturation", $"facture non créée : {motif}");
+                    else
+                    {
+                        (numeroFacture, compteRendu) = ("Tarifé", facture.Message());
+                        tracesFacture.AddRange(facture.Traces(idClientCree, demande.Numero));
+                    }
+                }
+            }
+        }
+
+        // LES MOTS DIRECTEURS de l'instance (_AfterSauve, PROC_ISURV.cs:725-731 : Instance.GenererMotDirecteur ; MotsDirecteursV2.cs).
+        var mots = await MotsDirecteursV2.GenererAsync(geste, idInstance, ct);
 
         var trace = new TraceGeste("affaire", $"l'injonction {role} du dossier {d.NumeroGestion}", idInstance.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new Dictionary<string, string?>
             {
                 ["Role"] = role, ["Repertoire"] = repertoire, ["Demande"] = demande.Numero, ["Nature"] = c.Nature, ["Dossier"] = d.NumeroGestion,
-                ["Exercice"] = cloture is { } cl ? FormeLigne.Date(cl) : null, ["Cabinet"] = c.Saisie.LibelleCabinet, ["TypeClassement"] = c.Saisie.TypeClassement,
+                ["Exercice"] = cloture is { } cl ? FormeLigne.Date(cl) : null, ["Cabinet"] = libelleCabinet, ["TypeClassement"] = c.Saisie.TypeClassement,
                 ["Decision"] = c.Type.Valeur, ["DatePrevue"] = FormeLigne.Date(c.Saisie.DatePrevue), ["Evenements"] = string.Join(", ", evenements),
                 ["Relance"] = $"{typeRelance} n° {relances} (diligence {idDiligence}, état relance {etatRelance})",
-                ["Ordonnance"] = ordonnance ?? "aucune : pas de paramètre d'édition",
+                ["Ordonnance"] = ordonnance ?? "aucune : pas de paramètre d'édition", ["Editions"] = editionsDeposees.ToString(CultureInfo.InvariantCulture), ["Arrivee"] = arrivee,
+                ["Facture"] = compteRendu ?? "aucun article pour l'événement de la décision", ["MotsDirecteurs"] = mots,
             });
-        return (new Enjointe(idInstance, role, repertoire, ordonnance, trace), null);
+        return (new Enjointe(idInstance, role, repertoire, ordonnance, [trace, .. tracesFacture, .. (traceCabinet is null ? Array.Empty<TraceGeste>() : [traceCabinet])], numeroFacture, compteRendu), null);
     }
 
-    /// <summary>Le message de l'ecran : « Traitements effectues » (PROC_ISURV.cs:675), les roles, l'ordonnance, l'avertissement du
-    /// cabinet, et ce que la V3 ne reprend pas.</summary>
-    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie)
+    /// <summary>Le message de l'ecran : « Traitements effectues » (PROC_ISURV.cs:675), les roles, l'ordonnance, la facture de chaque
+    /// injonction, l'avertissement du cabinet.</summary>
+    /// <param name="recapitulatif">Vrai : l'ecrivain rend le recapitulatif des injonctions au poste (EcrivainInjonctionsComptesAnnuels,
+    /// lot 5 du plan-0b5d53ce) ; faux, le message dit qu'il n'est pas rendu (les beneficiaires, lot 7).</param>
+    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie, bool recapitulatif = false)
     {
         var ordonnances = faites.Where(f => f.Ordonnance is not null).Select(f => f.Ordonnance!).Distinct().ToArray();
         var n = faites.Count;
@@ -486,7 +703,8 @@ internal static class InjonctionsIsurv
                    saisie.LibelleCabinet,
                    ordonnances.Length == 0 ? "aucune ordonnance, pas de paramètre d'édition pour ce type de décision dans la base du greffe"
                                            : $"ordonnance « {string.Join(" », « ", ordonnances)} » en file d'édition",
+                   faites.Any(f => f.Facture is not null) ? "facture : " + string.Join(" ; ", faites.Where(f => f.Facture is not null).Select(f => $"{f.Role} {f.Facture}")) : null,
                    saisie.Avertissement)
-               + ". Non repris par la V3 : la facture, les mots directeurs et le récapitulatif Word des injonctions.";
+               + (recapitulatif ? "." : ". Non repris par la V3 : le récapitulatif Word des injonctions.");
     }
 }

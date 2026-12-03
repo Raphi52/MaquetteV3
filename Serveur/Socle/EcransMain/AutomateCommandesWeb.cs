@@ -15,11 +15,18 @@ using RigV3Desktop;
 namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>Le passage de l'automate sur une commande : réussi (validée par lui) ou raté (laissée à traiter), avec sa raison ;
-/// <c>DejaNote</c> : raté pour la MÊME raison que son passage précédent, rien n'est réécrit au journal.</summary>
-public sealed record PassageAutomate(int Commande, string Reference, string Famille, bool Reussi, string Raison, bool DejaNote = false);
+/// <c>DejaNote</c> : raté pour la MÊME raison que son passage précédent, rien n'est réécrit au journal ; <c>Avertissement</c> : validée,
+/// mais Valider a dit, comme à l'agent, que ses documents n'ont pas été édités ou son mail pas demandé (sa raison est ce message).</summary>
+public sealed record PassageAutomate(int Commande, string Reference, string Famille, bool Reussi, string Raison, bool DejaNote = false,
+                                     bool Avertissement = false);
 
 /// <summary>Une passe de l'automate sur un greffe : allumé ou non, ses passages, et le message qui les résume.</summary>
-public sealed record BilanAutomate(string Greffe, bool Allume, PassageAutomate[] Passages, int Erreurs, string Message);
+public sealed record BilanAutomate(string Greffe, bool Allume, PassageAutomate[] Passages, int Erreurs, string Message)
+{
+    /// <summary>Une commande n'a pas pu être traitée, ou une validation n'a pas édité ses documents (ou demandé son mail) : personne ne
+    /// regarde l'écran pendant une passe, son bilan le dit en avertissement.</summary>
+    public bool Avertissement => Erreurs > 0 || Passages.Any(p => p.Avertissement);
+}
 
 /// <summary>Le DERNIER passage noté pour une commande (soc.Journal) : quand, sa famille (CMDWB_FAMILLE et son libellé), réussi ou
 /// raté, la raison, et combien de dossiers le rapprochement a trouvés (1 = rapprochement direct).</summary>
@@ -41,7 +48,8 @@ public sealed record PassageLu(long Id, DateTime InstantUtc, int Commande, strin
 ///      (EcritureCommandesWeb.ValiderAsync, éditions et mails compris), dans la transaction et le journal des gestes du socle, au nom de
 ///      SON compte (<see cref="CompteWindows"/>, « Automate des commandes web » : la demande de la validation le porte en
 ///      DMND_NOM_UTILISATEUR ; sans identifiant RIG v2, CMDWB_ID_UTLST reste vide comme pour un agent qui n'en a pas). Un refus de
-///      Valider est noté RATÉ avec son message.
+///      Valider est noté RATÉ avec son message. Une validation écrite avec l'avertissement de Valider (documents non édités, mail non
+///      demandé : « Éditez-les depuis RIG V2 ») est RÉUSSIE comme chez l'agent, et le bilan de la passe la compte à part, en avertissement.
 /// LE JOURNAL DES PASSAGES est le journal des gestes du socle (soc.Journal), sans table neuve : une ligne par passage, écran
 /// <see cref="Ecran"/>, famille « demande », l'objet la commande (IdObjet = son identifiant), « a validé » (réussi) ou « a ouvert »
 /// (raté), et en Apres { reussi, famille, codeFamille, reference, raison, candidats }. Une ligne réussie est écrite DANS la transaction de la
@@ -163,7 +171,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
         }
         finally
         {
-            if (bilan is not null) Finir(greffe, bilan.Message, bilan.Erreurs > 0);
+            if (bilan is not null) Finir(greffe, bilan.Message, bilan.Avertissement);
             else Finir(greffe, "La passe de l'automate s'est arrêtée en cours de route (voir le journal du serveur) : ce qu'elle a validé "
                                + "l'est vraiment, les autres commandes restent à traiter.", true);
         }
@@ -226,7 +234,9 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     {
         var ratees = passages.Count(p => !p.Reussi);
         var dejaNotees = passages.Count(p => p.DejaNote);
-        return $"Automate des commandes web : {examinees} commande(s) à traiter examinée(s), {passages.Count(p => p.Reussi)} validée(s), "
+        var sansDocuments = passages.Count(p => p.Avertissement);
+        return $"Automate des commandes web : {examinees} commande(s) à traiter examinée(s), {passages.Count(p => p.Reussi)} validée(s)"
+               + (sansDocuments > 0 ? $" (dont {sansDocuments} sans ses documents ou son mail : à reprendre depuis RIG V2)" : "") + ", "
                + $"{ratees} laissée(s) à traiter{(dejaNotees > 0 ? $" (dont {dejaNotees} pour la même raison qu'au passage précédent)" : "")}"
                + (erreurs > 0 ? $", {erreurs} en erreur (voir le journal du serveur)." : ".");
     }
@@ -292,7 +302,10 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                 await NoterAsync(g.Base, g.Transaction, g.Agent, c, famille, true, fait.Message, trouves.Length, jeton);
             return issue;
         }, cn, geste, automate, maintenant, numeros, ct);
-        if (resultat.Fait) return new PassageAutomate(c.Id, c.Reference, famille, true, resultat.Message);
+        // Validée mais documents non édités (ou mail non demandé) : écrite comme chez l'agent, et l'avertissement de Valider gardé pour le bilan.
+        // fix-ok: mesure du 03/12/2026 (banc CommandesWebCheck, partie I2, rouge avant) -- une non-faillite sans flux : l'agent lit
+        // « ses documents n'ont pas été édités », l'automate ne lisait que resultat.Fait et rendait « 1 validée(s) » sans avertissement.
+        if (resultat.Fait) return new PassageAutomate(c.Id, c.Reference, famille, true, resultat.Message, Avertissement: resultat.Avertissement);
         // Traitée entre-temps (ou disparue) : elle n'est plus à traiter, il n'y a rien à noter.
         if (resultat.Message is EcritureCommandesWeb.DejaTraitee or EcritureCommandesWeb.Introuvable) return null;
         return await NoterRateAsync(cn, automate, c, famille, resultat.Message, trouves.Length, ct);
@@ -426,7 +439,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                     await using var cn = await catalogue.OuvrirBaseV3Async(fiche.Code, stoppingToken);
                     var bilan = await PasserAsync(fiche.Code, cn, stoppingToken);
                     if (bilan.Allume && bilan.Passages.Length + bilan.Erreurs > 0)
-                        journal.LogInformation("Greffe {Greffe} : {Bilan}", fiche.Code, bilan.Message);
+                        journal.Log(bilan.Avertissement ? LogLevel.Warning : LogLevel.Information, "Greffe {Greffe} : {Bilan}", fiche.Code, bilan.Message);
                 }
                 catch (OperationCanceledException) { return; }
                 catch (Exception e)

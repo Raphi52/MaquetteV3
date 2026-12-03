@@ -59,7 +59,7 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser(InjonctionsIsurv.AucunElement);
         var (contexte, refus) = await InjonctionsIsurv.PreparerAsync(geste, Nature, ct);
-        if (contexte is null) return IssueGeste.Refuser(refus!);
+        if (contexte is null) return refus!;
 
         var lignes = new List<(InjonctionsIsurv.Dossier Dossier, int Diligence)>();
         var sansRelance = new List<InjonctionsIsurv.Dossier>();

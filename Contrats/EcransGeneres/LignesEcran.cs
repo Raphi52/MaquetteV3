@@ -35,6 +35,22 @@ public static class RoutesEcransGeneres
     /// <see cref="LotGestes.Plafond"/> lignes ou deux lignes de meme repere, rien n'est joue.</summary>
     public const string Lots = "/ecrans-generes/{greffe}/{procedure}/lots";
 
+    /// <summary>GET : les editions de la demande {id} (<see cref="EditionGeste"/>[], le tableau des editions de RIG v2 d'une demande deja
+    /// validee). Lot 5 du plan-0b5d53ce.</summary>
+    public const string EditionsDemande = "/ecrans-generes/{greffe}/demandes/{id}/editions";
+
+    /// <summary>GET : le document produit de l'edition {id} (<see cref="DocumentEdition"/>) ; 404 si l'edition n'existe pas. Lot 5 du
+    /// plan-0b5d53ce.</summary>
+    public const string DocumentEdition = "/ecrans-generes/{greffe}/editions/{id}/document";
+
+    /// <summary>L'adresse des editions de la demande <paramref name="id"/>.</summary>
+    public static string EditionsDemandePour(string greffe, int id)
+        => EditionsDemande.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{id}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>L'adresse du document produit de l'edition <paramref name="id"/>.</summary>
+    public static string DocumentEditionPour(string greffe, int id)
+        => DocumentEdition.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{id}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     /// <summary>Le nom du parametre d'adresse du champ de recherche.</summary>
     public const string ParamTexte = "texte";
 
@@ -129,6 +145,11 @@ public sealed record LignesEcran(string Procedure, bool Branchee, LigneLue[] Lig
     /// <summary>Vrai : le lecteur de la procedure sait chercher dans la base (IRechercheEcran) ; l'ecran y envoie sa
     /// recherche (<see cref="RoutesEcransGeneres.ParamTexte"/>, <see cref="RoutesEcransGeneres.ParamCritere"/>).</summary>
     public bool Chercheur { get; init; }
+
+    /// <summary>Les criteres du descripteur que ce lecteur applique dans la base (IRechercheEcran.Criteres) ; vide s'il ne cherche pas.
+    /// Une file (FormeFile.tsx) ne montre QUE ceux-la : un critere que la base n'applique pas n'y serait qu'un champ sans effet (lot 10
+    /// du plan-0b5d53ce, 03/12/2026).</summary>
+    public string[] CriteresCherches { get; init; } = [];
 
     /// <summary>Le total de CHAQUE groupe dans la base, quand le plafond vaut par groupe (des registres distincts) :
     /// <see cref="Total"/> en est la somme. Null : un plafond pour toute la procedure.</summary>

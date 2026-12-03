@@ -11,6 +11,9 @@ INJONCTION ALPHA SARL · SIREN 511 000 301 | Dépôt dématérialisé · reçu l
 ALPHA BANC SARL · SIREN 412 000 001 | reçu le {J-2} | Guichet | AFaire | []
 INJONCTION DELTA SAS · SIREN 511 000 304 | reçu le {J-3} | Guichet | AFaire | []
 INJONCTION ALPHA SARL · SIREN 511 000 301 | reçu le {J-31} | Guichet | AFaire | []
+# Lot 5 du plan-0b5d53ce : les deux DCA dematerialises qui attendent (flux INPI de PROC_DCA.sql, demandes DCADEMAT qualifiees du {J-100}).
+DCA26 LAMBDA SAS · SIREN 526 010 011 | Flux INPI · Exercice 2025 clos le 31/12/2025 · reçu le {J-100} | Dématérialisé (INPI, CREFO) | AFaire | []
+DCA26 KAPPA SAS · SIREN 526 010 010 | Flux INPI · Exercice 2025 clos le 31/12/2025 · reçu le {J-100} | Dématérialisé (INPI, CREFO) | AFaire | []
 R1 IOTA SAS · SIREN 518 005 509 | reçu le {J-2} | Guichet | EnCours | [0]
 RELANCE OMICRON SAS · SIREN 518 004 401 | reçu le {J-2} | Guichet | EnCours | [0]
 INJONCTION GAMMA SARL · SIREN 511 000 303 | reçu le {J-5} | Guichet | EnCours | [0]
