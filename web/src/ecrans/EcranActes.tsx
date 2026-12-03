@@ -19,7 +19,8 @@
 // LA BASE DU GREFFE (plan « RIG v3 100 % fonctionnel », lot 6, 26/11/2026, marche du lot 17) : « EcranActes.Trouver » est
 // servi par Pont/EcranActesBase.cs → Serveur/Socle/EcransMain/LectureActes.cs, la requete du mode Acte de RIG v2 : les actes
 // deposes depuis 2014 pas encore ranges dans la GED, criteres envoyes a la base. Une note le dit au-dessus de la liste (le
-// titre reste celui du menu) ; « Avec anomalie seulement » vise les bilans, que la base V3 ne porte pas : la note le dit.
+// titre reste celui du menu) ; « Avec anomalie seulement » vise les bilans, que RIG v2 ne liste jamais (sa requete de ce mode
+// echoue, LectureActes.cs) : aucune ligne ici non plus, la note le dit.
 // Sans serveur, la demonstration du pont, marquee « exemple » ; en panne, le motif et aucune ligne.
 // GESTE (plan « RIG v3 complet, mesure par le banc du parcours complet », lot 10, 28/11/2026) : le menu d'un acte de la base porte
 // « Definir le document comme non numerisable » (ou « numerisable » dans la liste des non numerisables), le menu de la grille de

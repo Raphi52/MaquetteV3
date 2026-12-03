@@ -120,12 +120,31 @@ internal static class DepotsRcsV2
         /// <summary>La demande DEJA creee que le depot valide, au lieu d'en creer une : celle qu'un flux dematerialise a posee
         /// (DEMAT_DAS de l'ACIS, qualifiee), que l'agent reprend (PROC_DASBEN._Chargement, :642-646 ; ETP_DEPOT.cs:106-121) --
         /// validee avec son action et son depot, le service MAJFO de RIG v2 la reprend (MajfoDasEdiSortant._DemandeDasAExtraire,
-        /// Edi\DLL\EdiMetier\EdiFluxGenerique\Das\MajfoDasEdiSortant.cs:41-55). Null : une demande neuve.</summary>
+        /// Edi\DLL\EdiMetier\EdiFluxGenerique\Das\MajfoDasEdiSortant.cs:41-55) ; la demande d'un DAS dematerialise ou en reclamation
+        /// (PROC_DAS.cs:476-496, :560-565) ; celle d'un DCA (lot 5). Null : une demande neuve.</summary>
         public int? IdDemandeExistante { get; init; }
 
         /// <summary>DMND_FOCUS de la demande d'un non-inscrit (ETP_DEPOT.cs:117).</summary>
         public bool Focus { get; init; }
+
+        /// <summary>Les evenements du depot, dans l'ordre, a la place du seul <see cref="CodeEvenement"/> : un depot d'actes en porte
+        /// jusqu'a 99 (OPE_EVENEMENT, MetierCardinaliteMaximum, PROC_DAS\ETP_DEPOT\OPE_EVENEMENT.cs:12 ; ETP_DEPOT.cs:415-420). Null : le
+        /// code saisi, ordre 1.</summary>
+        public IReadOnlyList<EvenementDepose>? Evenements { get; init; }
+
+        /// <summary>Les actes deposes dates, dans l'ordre (ETP_DEPOT.cs:431-436, AddActeDepose(acte, ++ordre)), a la place de la seule
+        /// <see cref="Piece"/>. Null : la piece saisie, ordre 1.</summary>
+        public IReadOnlyList<ActeSaisi>? Actes { get; init; }
     }
+
+    // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure : le depot d'actes de RIG v2 porte jusqu'a 99
+    // evenements et 99 actes (OPE_EVENEMENT.cs:12, OPE_ACTE_DEPOSE.cs:9) et son refus ecrit une action sans depot (ETP_DEPOT.cs:343, :366-401) ;
+    // DepotSaisi n'en ecrivait qu'un de chaque et aucun refus. DCA et DASBEN gardent leur ecriture (Evenements, Actes nuls).
+    /// <summary>Un evenement RCS du depot (EVENEMENT_RCS : code, date d'effet, texte).</summary>
+    internal sealed record EvenementDepose(string Code, DateTime? DateEffet, string? Texte);
+
+    /// <summary>Un acte depose saisi (ACTE_DEPOSE : abrege de piece, date de l'acte, description).</summary>
+    internal sealed record ActeSaisi(string Abrege, DateTime? Date, string? Description);
 
     // fix-ok: extension, pas un correctif -- le depot de comptes annuels de RIG v2 (DossierRCS.AddDCA, DossierRCS.cs:205-258 ;
     // ActionRcs.AddDepotRcs, ActionRcs.cs:189-245) lie le depot a l'exercice, porte sa confidentialite et 1 a 3 pieces sans date ;
@@ -148,32 +167,11 @@ internal static class DepotsRcsV2
         var (numero, refusDepot) = await NumeroAsync(geste, s.Serie, s.DateDepot.Year, ct);
         if (numero is null) return (null, refusDepot);
 
-        int idDemande;
-        if (s.IdDemandeExistante is { } existante)
-        {
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", existante));
-            // fix-ok: la demande qu'un flux pose (Demande.CreateDemandeAutomate sans creerAffaire, Demande.cs:637-653) n'a pas d'affaire ;
-            // RIG v2 la cree a sa premiere lecture, avant la facture (Demande._loadAffaire, Demande.cs:1807-1813). Sans elle, la facture
-            // du depot repris lisait un DMND_ID_AFFRE nul (banc PROC_DASBEN bloc 4 : SqlNullValueException, erreur 500).
-            bool sansAffaire;
-            await using (var r = await geste.LireAsync("SELECT CASE WHEN DMND_ID_AFFRE IS NULL THEN 1 ELSE 0 END FROM v2.DEMANDE WHERE DMND_ID_DMND = @id",
-                             ct, new SqlParameter("@id", existante)))
-                sansAffaire = await r.ReadAsync(ct) && r.GetInt32(0) == 1;
-            if (sansAffaire)
-            {
-                var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
-                    new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
-                    new SqlParameter("@a", affaire), new SqlParameter("@id", existante));
-            }
-            idDemande = existante;
-        }
-        else
-        {
-            var (demande, refusDemande) = await CreerDemandeAsync(geste, s.CodeProcessus, "V", ct);
-            if (demande is null) return (null, refusDemande);
-            idDemande = demande.Id;
-        }
+        var (demande, refusDemande) = s.IdDemandeExistante is { } existante
+            ? await ReprendreDemandeAsync(geste, existante, "V", ct)
+            : await CreerDemandeAsync(geste, s.CodeProcessus, "V", ct);
+        if (demande is null) return (null, refusDemande);
+        var idDemande = demande.Id;
 
         // L'etat de transmission n'est pas pose ici : le DEFAULT de RIG_DEV (« M », CreationV2.DefautsRigDev) le donne, et la
         // recopie vers la V2 pose le sien a la creation (FichesV3.cs, ReglesObjetsDuRegistre : DPTRC_ETAT_TRANSMISSION 'N').
@@ -192,13 +190,22 @@ internal static class DepotsRcsV2
             ["IdDepot"] = depot, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = s.DateArrivee, ["CodeProcessus"] = s.CodeProcessus,
             ["EtatInfo"] = "2", ["EtatAction"] = "2", ["SurNotification"] = false,
         }, ct);
-        await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
-        {
-            ["EVNRC_ID_ACTRC"] = action, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = s.CodeEvenement,
-            ["EVNRC_DATE_EFFET"] = s.DateEffet, ["EVNRC_OBJET_DEPOT"] = true,
-            ["EVNRC_TEXTE_EVENEMENT"] = string.IsNullOrWhiteSpace(s.TexteEvenement) ? null : s.TexteEvenement,
-        }, ct);
-        if (s.Pieces is null)
+        var evenements = s.Evenements ?? [new EvenementDepose(s.CodeEvenement, s.DateEffet, s.TexteEvenement)];
+        for (var i = 0; i < evenements.Count; i++)
+            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            {
+                ["EVNRC_ID_ACTRC"] = action, ["EVNRC_NUM_ORDRE"] = (short)(i + 1), ["EVNRC_CODE_EVENEMENT_RCS"] = evenements[i].Code,
+                ["EVNRC_DATE_EFFET"] = evenements[i].DateEffet, ["EVNRC_OBJET_DEPOT"] = true,
+                ["EVNRC_TEXTE_EVENEMENT"] = string.IsNullOrWhiteSpace(evenements[i].Texte) ? null : evenements[i].Texte,
+            }, ct);
+        if (s.Actes is { } actes)
+            for (var i = 0; i < actes.Count; i++)
+                await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+                {
+                    ["ACTDP_ID_DPTRC"] = depot, ["ACTDP_NUM_ORDRE"] = i + 1, ["ACTDP_ABREGE_PIECE"] = actes[i].Abrege, ["ACTDP_DATE"] = actes[i].Date,
+                    ["ACTDP_DESCRIPTION"] = string.IsNullOrWhiteSpace(actes[i].Description) ? null : actes[i].Description,
+                }, ct);
+        else if (s.Pieces is null)
             await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
             {
                 ["ACTDP_ID_DPTRC"] = depot, ["ACTDP_NUM_ORDRE"] = 1, ["ACTDP_ABREGE_PIECE"] = s.Piece, ["ACTDP_DATE"] = s.DateActe,
@@ -222,6 +229,63 @@ internal static class DepotsRcsV2
             new SqlParameter("@autre", s.Entite.EstDossier ? DBNull.Value : s.Entite.Id), new SqlParameter("@id", idDemande));
         if (s.Focus && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FOCUS", ct)) await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FOCUS = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
         return (new DepotEcrit(depot, numero, arrivee, idDemande), null);
+    }
+
+    /// <summary>L'action d'une demande refusee ou en reclamation, sans depot (« Seule la validation génère un dépôt »).</summary>
+    internal sealed record ActionSansDepot(int IdAction, string NumeroArrivee, int IdDemande, string NumeroDemande, int IdAffaire);
+
+    /// <summary>
+    /// ECRIT le refus (etat « O ») ou la reclamation (« N ») d'un depot (ETP_DEPOT.DoAfterSauveBeforeOperation, ETP_DEPOT.cs:343-354 et
+    /// :437-455) : numero d'arrivee RA1 de l'annee d'arrivee, l'action du registre en etat 1 (ni validee ni reservee, :343), saisie reprise,
+    /// SANS depot ; la demande cloturee dans l'etat <paramref name="etat"/>, rattachee a l'action et au dossier ou au non-inscrit (nom,
+    /// indicatif), sans numeros (aucun depot). Un numero refuse : rien d'ecrit. <paramref name="idDemandeExistante"/> : la demande deja en
+    /// base (flux dematerialise, depot en reclamation) que RIG v2 cloture au lieu d'en creer une (ETP_DEPOT.cs:357-362 : la demande a traiter
+    /// est celle du processus, une NOUVELLE action RA1 la porte) ; null : une demande neuve.
+    /// </summary>
+    internal static async Task<(ActionSansDepot? Action, string? Refus)> EcrireSansDepotAsync(GesteEnCours geste, string codeProcessus, EntiteRcs e,
+        DateTime dateArrivee, string etat, CancellationToken ct, int? idDemandeExistante = null)
+    {
+        var (arrivee, refusArrivee) = await NumeroAsync(geste, "RA1", dateArrivee.Year, ct);
+        if (arrivee is null) return (null, refusArrivee);
+        var (demande, refusDemande) = idDemandeExistante is { } existante
+            ? await ReprendreDemandeAsync(geste, existante, etat, ct)
+            : await CreerDemandeAsync(geste, codeProcessus, etat, ct);
+        if (demande is null) return (null, refusDemande);
+        var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        {
+            ["IdDossier"] = e.EstDossier ? e.Id : null, ["IdNonInscrit"] = e.EstDossier ? null : e.Id, ["IdDepot"] = null,
+            ["NumeroArrivee"] = arrivee, ["DateArrivee"] = dateArrivee, ["CodeProcessus"] = codeProcessus,
+            ["EtatInfo"] = "2", ["EtatAction"] = "1", ["SurNotification"] = false,
+        }, ct);
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_ID_ACTRC = @action,
+                   DMND_ID_DSRCS = @dossier, DMND_ID_AUTRE = @autre
+            WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@nom", e.Designation), new SqlParameter("@indicatif", e.Numero), new SqlParameter("@action", action),
+            new SqlParameter("@dossier", e.EstDossier ? e.Id : DBNull.Value), new SqlParameter("@autre", e.EstDossier ? DBNull.Value : e.Id),
+            new SqlParameter("@id", demande.Id));
+        return (new ActionSansDepot(action, arrivee, demande.Id, demande.Numero, demande.IdAffaire), null);
+    }
+
+    /// <summary>
+    /// La demande DEJA en base que le geste cloture dans l'etat <paramref name="etat"/> (V, N ou O), plus en cours, son numero et son affaire
+    /// gardes. Une demande posee par un flux (Demande.CreateDemandeAutomate) n'a pas d'affaire : RIG v2 la cree a sa premiere lecture
+    /// (Demande._loadAffaire, Demande.cs:1807-1813 : Affaire.CreateAffaire, puis DMND_ID_AFFRE), avant la facture qui la porte. Meme
+    /// ecriture que le lot 5 (EcrireAsync, DCADEMAT et reponse a reclamation) et le lot 7 (DASBEN dematerialise) du plan-0b5d53ce.
+    /// </summary>
+    private static async Task<(DemandeCreee? Demande, string? Refus)> ReprendreDemandeAsync(GesteEnCours geste, int existante, string etat, CancellationToken ct)
+    {
+        DemandeCreee? demande;
+        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+                         new SqlParameter("@id", existante)))
+            demande = await r.ReadAsync(ct) ? new DemandeCreee(existante, r.GetString(0).Trim(), r.IsDBNull(1) ? 0 : r.GetInt32(1)) : null;
+        if (demande is null) return (null, $"La demande {existante} n'existe plus dans la base du greffe.");
+        if (demande.IdAffaire == 0)
+            demande = demande with { IdAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
+                new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) };
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@etat", etat), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", existante));
+        return (demande, null);
     }
 
     /// <summary>Le code evenement RCS <paramref name="code"/> existe-t-il (v2.CODE_EVENEMENT_RCS, la liste de l'etape) ?</summary>
@@ -294,7 +358,9 @@ internal static class DepotsRcsV2
         var precisions = FormeLigne.Joindre(
             indicatif.Length == 0 ? $"demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}" : (nonInscrit ? $"Non-inscrit {indicatif}" : $"Dossier RCS {indicatif}"),
             numeroDepot.Length > 0 ? $"dépôt {numeroDepot}" + (dateDepot is null ? "" : $" du {FormeLigne.Date(dateDepot)}") : null,
-            etatV2 switch { "O" => "refusé", "N" => "en réclamation", "I" => "interrompu", _ => null });
+            // Le numero d'une demande en reclamation : celui que l'agent reprend (« Dépôt › N° de la demande reprise », lot 6 du plan-0b5d53ce),
+            // comme RIG v2 ouvre le processus sur la demande choisie dans la liste des demandes (PROC_DAS.cs:458-468).
+            etatV2 switch { "O" => "refusé", "N" => $"en réclamation, demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}", "I" => "interrompu", _ => null });
         var nom = FormeLigne.Texte(r, "DMND_NOM");
         return new LigneLue(nom.Length > 0 ? nom : $"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}", precisions,
             nonInscrit ? GroupeNonInscrit : GroupeDossier, etat, faites)

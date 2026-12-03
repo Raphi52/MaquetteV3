@@ -98,7 +98,11 @@ internal static class FacturationV2
         /// <summary>ArticleData.TraiterCodeTitre (RigMetier Facture\ArticleData.cs:17, vrai par defaut, :46-70) : un TITRE (TI) calcule par la
         /// procedure est facture AVEC sa composition (Facture.ConvertArticleDataToArticleUtilise, Facture.cs:718-728 : chaque article de la
         /// composition, quantite x quantite de composition, sans commentaire) -- le DASBEN : 18-BENMOD = 18-84-2 + 801 (lot 7 du plan-0b5d53ce).
+<<<<<<< HEAD
         /// Les articles saisis le gardent vrai : leurs lignes « ↳ » ne sont pas relues, la composition est refaite d'apres le titre (en-tete).</summary>
+=======
+        /// Faux pour les articles saisis a la main (leur composition n'est pas reprise : en-tete, NON REPRIS).</summary>
+>>>>>>> refs/autowin/rescue/run-6b386a910a23-1
         public bool TraiterCodeTitre { get; init; } = true;
     }
 
@@ -199,9 +203,13 @@ internal static class FacturationV2
                 if (!m.Success || (m.Groups["quantite"].Success
                                    && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
                     return (null, Erreur(ChampArticles, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."));
+<<<<<<< HEAD
                 var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
                 var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
                 saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
+=======
+                saisis.Add(new ArticleDemande(morceaux[0], quantite) { TraiterCodeTitre = false });
+>>>>>>> refs/autowin/rescue/run-6b386a910a23-1
             }
         }
 
@@ -241,6 +249,7 @@ internal static class FacturationV2
         // Les articles : ceux du tableau, sinon les calculés plus les refus non facturés cochés, TARIFÉS (Facture.ConvertArticleDataToArticleUtilise).
         var fraisReclamation = Coche(geste.Valeur(Etape, ChampFraisReclamation));
         var fraisRefus = Coche(geste.Valeur(Etape, ChampFraisRefus));
+<<<<<<< HEAD
         // Les refus non facturés du dossier sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-697) ;
         // leurs frais, et les articles que le processus y joint (PROC_DCA.cs:1920-1936 : les refus, puis un article de dépôt par exercice),
         // ne sont facturés que case cochée.
@@ -258,6 +267,31 @@ internal static class FacturationV2
                                                         "ces articles dans « Articles »."));
         // PROC_DCA.cs:1920-1925 : case cochée SANS refus non facturé, RIG v2 facture les frais d'UN refus (_ArticlesRefus, :334-388).
         if (fraisRefus && fraisFactures.Count == 0)
+=======
+        var (frais, fraisFactures) = await ReclamationsRefusAsync(geste, fraisReclamation, fraisRefus, entite, codeProcessus, ct);
+        // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (refus DAS D2607700078, facture
+        // 26-018282) : les frais d'un depot d'actes sont 26-RCDASREJ et 26-RCDASRET, pas les articles du DCA que ce socle posait pour tout processus.
+        // Le depot d'actes (PROC_DAS._GetArticlesReclamEtRefusNonFactures, PROC_DAS.cs:949-980) : case cochee sans ligne non facturee, RIG v2
+        // facture les frais generiques d'UN refus ou d'UNE reclamation : 21-RCDASRET ou 21-RCDASREJ et la lettre (ToolsRcs.GetArticlesPostaux :
+        // 806 en recommande -- DAS_REFUS_LRAR, DAS_RECLAM_LRAR --, sinon 801).
+        if (codeProcessus == "DAS")
+        {
+            if (fraisRefus && !frais.Any(a => a.Code.EndsWith("RCDASRET", StringComparison.Ordinal)))
+                frais.AddRange([new ArticleDemande("21-RCDASRET", 1, entite.Designation),
+                                new ArticleDemande(await ReglageAsync(geste, "DAS_REFUS_LRAR", ct) == "1" ? "806" : "801", 1)]);
+            if (fraisReclamation && !frais.Any(a => a.Code.EndsWith("RCDASREJ", StringComparison.Ordinal)))
+                frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite.Designation),
+                                new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
+        }
+        // PROC_DCA.cs:1918-1950 : case cochée SANS réclamation (de cette demande) ni refus non facturés enregistrés, RIG v2 facture les frais
+        // d'UNE réclamation ou d'UN refus du processus (_ArticlesReclamation, _ArticlesRefus, PROC_DCA.cs:334-412) ; la V3 ne les calcule pas
+        // et le dit au champ, jamais en silence : l'agent les saisit dans « Articles », comme au tableau de facturation.
+        if (codeProcessus != "DAS" && fraisReclamation && !frais.Any(a => a.Code.EndsWith("RCDCAREC", StringComparison.Ordinal)))
+            return (null, Erreur(ChampFraisReclamation, "aucune réclamation non facturée n'est enregistrée pour cette demande : les frais d'une réclamation " +
+                                                        "(21-RCDCAREC et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
+                                                        "saisissez ces articles dans « Articles »."));
+        if (codeProcessus != "DAS" && fraisRefus && !frais.Any(a => a.Code.EndsWith("RCDCARET", StringComparison.Ordinal)))
+>>>>>>> refs/autowin/rescue/run-6b386a910a23-1
             return (null, Erreur(ChampFraisRefus, "aucun refus non facturé n'est enregistré pour ce dossier : les frais d'un refus (21-RCDCARET, le " +
                                                   "dépôt refusé et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
                                                   "saisissez ces articles dans « Articles »."));
@@ -272,6 +306,7 @@ internal static class FacturationV2
             if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is not { } article) { ignores.Add(code ?? a.Code); continue; }
             if (article.Type is not ("PR" or "TI")) return (null, Erreur(ChampArticles, $"Tentative d'ajout d'un article non PR ou TI : {code}"));
             // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
+<<<<<<< HEAD
             if (!(boiteAuGreffe && FraisPostal(code))) lignes.Add(await TarifierAsync(geste, a, code, article, ct));
             // ArticleData.TraiterCodeTitre (vrai par défaut) : le titre est suivi de sa composition, chaque composant à sa version en
             // vigueur, en quantité × celle du titre (Facture.cs:721-731 ; Article.LitComposition, Article.cs:136-149).
@@ -280,6 +315,18 @@ internal static class FacturationV2
                     if (await ArticlesTarifaires.ArticleAsync(geste, codeComposant, ct) is { } composant && !(boiteAuGreffe && FraisPostal(codeComposant)))
                         lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, a.Quantite * quantite, null, a.NumDemande), codeComposant,
                                                        composant, ct) with { Composant = true });
+=======
+            if (boiteAuGreffe && code.StartsWith("80", StringComparison.Ordinal) && code is not ("806" or "807" or "808" or "809")) continue;
+            lignes.Add(await TarifierAsync(geste, a, code, article, ct));
+            // Le titre calcule et sa composition (Facture.cs:718-728) ; les frais postaux d'une boite au greffe sautes de meme.
+            if (article.Type == "TI" && a.TraiterCodeTitre)
+                foreach (var (fils, quantite) in await CompositionAsync(geste, article.Id, ct))
+                {
+                    if (await EcrivainBornes.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
+                    if (boiteAuGreffe && fils.StartsWith("80", StringComparison.Ordinal) && fils is not ("806" or "807" or "808" or "809")) continue;
+                    lignes.Add(await TarifierAsync(geste, new ArticleDemande(fils, a.Quantite * quantite, null, a.NumDemande), fils, compose, ct));
+                }
+>>>>>>> refs/autowin/rescue/run-6b386a910a23-1
         }
         if (lignes.Count == 0)
             return (null, Erreur(ChampArticles, "Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe " +
@@ -321,6 +368,7 @@ internal static class FacturationV2
         return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc), null);
     }
 
+<<<<<<< HEAD
     /// <summary>Le préfixe d'une ligne proposée de la composition d'un titre : elle suit son titre, elle n'est pas relue.</summary>
     internal const string Compose = "↳";
 
@@ -359,6 +407,19 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@t", idTitre));
         while (await r.ReadAsync(ct))
             if (!r.IsDBNull(0)) composition.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
+=======
+    /// <summary>La composition de l'article <paramref name="idArticle"/> (Article.LitComposition) : le code de chaque article et sa quantite.</summary>
+    private static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idArticle, CancellationToken ct)
+    {
+        var composition = new List<(string, int)>();
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return composition;
+        await using var r = await geste.LireAsync("""
+            SELECT RTRIM(f.ARTCL_CODE_ARTICLE_RIG), ISNULL(c.X_ARTCP_QUANTITE, 1)
+            FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
+            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id ORDER BY f.ARTCL_ID_ARTCL
+            """, ct, new SqlParameter("@id", idArticle));
+        while (await r.ReadAsync(ct)) composition.Add((r.GetString(0), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
+>>>>>>> refs/autowin/rescue/run-6b386a910a23-1
         return composition;
     }
 
@@ -599,6 +660,7 @@ internal static class FacturationV2
             ORDER BY x.RRAFA_ID_RRAFA
             """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
             while (await r.ReadAsync(ct))
+<<<<<<< HEAD
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
         foreach (var l in lues.Where(l => l.Etat == "N"))
         {
@@ -610,13 +672,28 @@ internal static class FacturationV2
                 else if (await ReglageAsync(geste, "DEMAT_EDITER_COURRIER_RECLAMATION", ct) == "1")
                     articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "801", l.Date, ct) ?? "801", 1));
             }
+=======
+                lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3)));
+        // Le depot d'actes a ses articles (ReclamationRefusAFacturerExtended.ArticlesDAS, RigMetier\ActionRcs\ReclamationRefusAFacturer.cs:231-281) :
+        // 21-RCDASREJ et 21-RCDASRET de la date de chaque ligne ; la lettre 806 en recommande, 801 en lettre simple ; en dematerialise 801 pour
+        // une reclamation (FDNC 17198), 902 pour un refus.
+        var das = codeProcessus == "DAS";
+        foreach (var l in lues.Where(l => l.Etat == "N" && fraisReclamation))
+        {
+            var titre = das ? "21-RCDASREJ" : "21-RCDCAREC";
+            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
+            if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode is "LS" or "D") articles.Add(new ArticleDemande("801", 1)); }
+            else if (l.Mode == "D") articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "902", l.Date, ct) ?? "902", 1));
+>>>>>>> refs/autowin/rescue/run-6b386a910a23-1
             else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1));
             lignes.Add(l.Id);
         }
         foreach (var l in lues.Where(l => l.Etat == "O"))
         {
-            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "21-RCDCARET", l.Date, ct) ?? "21-RCDCARET", 1, $"le {l.Date:dd/MM/yyyy}"));
-            if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
+            var titre = das ? "21-RCDASRET" : "21-RCDCARET";
+            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
+            if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1)); else if (l.Mode == "D") articles.Add(new ArticleDemande("902", 1)); }
+            else if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
             else if (l.Mode == "LRAR") articles.Add(new ArticleDemande("809", 1));
             lignes.Add(l.Id);
         }

@@ -24,6 +24,9 @@ sealed class Bloc
     public string? Fichier { get; set; }
     public List<string> LignesFichier { get; } = [];
     public string? Agent { get; set; }
+    /// <summary>« reglage: CODE = valeur » (lot 5 du plan-0b5d53ce) : un reglage du greffe (soc.Reglage) pose AVANT le geste, et garde
+    /// pour les blocs suivants -- un geste qui depend d'un reglage (le refus DCA en recommande, DCA_LRAR_REFUS) et son jumeau.</summary>
+    public List<(string Code, string Valeur)> Reglages { get; } = [];
     /// <summary>« erreur: » (lot 1 du plan-0b5d53ce) : les champs ou lignes que le refus met en rouge (ResultatGeste.Erreurs), dans l'ordre ;
     /// Id null pour un champ. Aucune ligne « erreur: » : les erreurs ne sont pas comparees.</summary>
     public List<(string Champ, string? Id, string Message)> Erreurs { get; } = [];
@@ -38,7 +41,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "contient:"];
+                                             "erreur:", "verifier:", "proposition:", "contient:", "reglage:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -100,6 +103,7 @@ static class Blocs
                     b.Controles.Add((v[..i].Trim(), v[(i + 4)..].Trim()));
                     break;
                 case "agent:": b.Agent = v; break;
+                case "reglage:": var (rc, rv) = Paire(v); b.Reglages.Add((rc, rv)); break;
                 case "texte:": b.Texte = v; break;
                 case "critere:": var (c, y) = Paire(v); b.Criteres[c] = y; break;
                 case "verifier:": verifier = v == "oui"; break;
