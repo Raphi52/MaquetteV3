@@ -153,7 +153,8 @@ public sealed class RacinePlanTravail(FenetreInterop? fenetre, DocumentPartage? 
 
 /// <summary>
 /// La fenetre detachee du document (ex-DocumentDetacheVue.razor) : l'apercu de
-/// la piece de SON emplacement, redessine a chaque changement de celui-ci.
+/// la piece de SON emplacement, redessine a chaque changement de celui-ci, et la
+/// liste des pieces du dossier sur le cote (« choisir » y ouvre une autre piece).
 /// </summary>
 public sealed class RacineDocumentDetache(DocumentPartage partage, int rang) : RacineWeb
 {
@@ -165,11 +166,24 @@ public sealed class RacineDocumentDetache(DocumentPartage partage, int rang) : R
 
     public override string Composant => "DocumentDetacheVue";
 
+    public override string[] Rappels => ["choisir"];
+
     public override IReadOnlyDictionary<string, object?> Proprietes()
         => new Dictionary<string, object?>
         {
-            ["piece"] = Emplacement is null ? null : DocumentDetacheVue.Vue(Emplacement)
+            ["piece"] = Emplacement is null ? null : DocumentDetacheVue.Vue(Emplacement),
+            ["sommaire"] = Emplacement is null ? Array.Empty<GroupeSommaireVue>() : DocumentDetacheVue.Sommaire(Emplacement),
+            ["courante"] = Emplacement is null ? null : DocumentDetacheVue.Courante(Emplacement),
         };
+
+    /// <summary>Un clic dans la liste laterale : la fenetre ouvre la piece de cette cle.</summary>
+    public override Task Rappeler(string nom, JsonElement valeur)
+    {
+        if (nom != "choisir") return base.Rappeler(nom, valeur);
+        if (valeur.ValueKind == JsonValueKind.Number && valeur.TryGetInt32(out var cle))
+            Emplacement?.Choisir(cle);
+        return Task.CompletedTask;
+    }
 
     public override void Ouvrir()
     {

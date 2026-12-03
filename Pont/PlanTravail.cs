@@ -912,13 +912,17 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var rang = Partage!.RangLibre(FenetreDocument.RangsOuverts());
         Partage!.Publier(rang, ApercuNoeud,
             ValeursDocument(ApercuNoeud).Select(v => (v.Libelle, v.Valeur)).ToList());
-        var piece = ApercuNoeud;
+        // Demande du 03/12/2026 : la fenetre sortie porte sur le cote la liste des pieces du
+        // dossier, pour passer d'un document a l'autre sans revenir a la fenetre principale.
+        Partage!.PoserSommaire(rang, SommaireDocuments(), n => ValeursDocument(n));
         var fenetre = new FenetreDocument(rang);
         fenetre.Closed += (_, _) =>
         {
             FenetresDetachees.Remove(fenetre);
+            // La piece que la fenetre montrait EN DERNIER : celle choisie dans sa liste, s'il y en a eu une.
+            var piece = Partage!.Emplacement(fenetre.Rang).Piece;
             Partage!.Liberer(fenetre.Rang);
-            if (VueFermee) return;
+            if (VueFermee || piece is null) return;
             // Demande du 15/09/2026 : fermer la fenetre RENVOIE le document
             // dans la colonne de droite, comme avant « Detacher ».
             Planifier(() =>
@@ -940,6 +944,30 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <summary>Vrai des que la vue est liberee (fermeture de l'application) :
     /// les fenetres qui se ferment alors ne rattachent plus rien.</summary>
     private bool VueFermee;
+
+    /// <summary>
+    /// La liste laterale d'une fenetre detachee : les pieces du dossier que l'agent a le droit de
+    /// voir, rangees comme l'arbre -- par domaine, celles posees sous le domaine d'abord (« hors
+    /// rubrique »), puis une rubrique apres l'autre, sous-dossiers compris. Ajouts et renommages
+    /// comptent, les supprimees non ; une fiche (« Informations du dossier ») n'a pas de document.
+    /// </summary>
+    private List<GroupeSommaire> SommaireDocuments()
+    {
+        var groupes = new List<GroupeSommaire>();
+        foreach (var domaine in AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre))
+        {
+            if (domaine.EstPiece || domaine.EstFiche) continue;
+            var enfants = AccesGed.EnfantsVisibles(domaine, Domaines, AjoutsArbre, MasquesArbre);
+            var horsRubrique = enfants.Where(e => e.EstPiece).Select(p => new PieceSommaire(p, Libelle(p))).ToList();
+            if (horsRubrique.Count > 0) groupes.Add(new GroupeSommaire(Libelle(domaine), "", horsRubrique));
+            foreach (var rubrique in enfants.Where(e => !e.EstPiece && !e.EstFiche))
+            {
+                var pieces = PiecesDe(rubrique).Select(p => new PieceSommaire(p, Libelle(p))).ToList();
+                if (pieces.Count > 0) groupes.Add(new GroupeSommaire(Libelle(domaine), Libelle(rubrique), pieces));
+            }
+        }
+        return groupes;
+    }
 
     /// <summary>Ramene tous les documents dans la 3e colonne (ferme leurs fenetres).</summary>
     private void RattacherDocument()

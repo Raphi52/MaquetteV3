@@ -1278,6 +1278,37 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
     Exiger(RigV3Desktop.Pont.DocumentDetacheVue.Vue(partageDoc.Emplacement(1)) is null,
         "pont de la fenetre detachee : chaque rang garde son document (le rang 1 reste vide)");
 
+    // La liste des pieces sur le cote de la fenetre detachee (demande du 03/12/2026) : un clic
+    // y ouvre une autre piece DANS CETTE fenetre, avec ce que le formulaire porte sur elle.
+    var piecesNav = racineGed.Descendants().Where(n => n.EstPiece).Take(3).ToList();
+    Exiger(RigV3Desktop.Pont.DocumentDetacheVue.Sommaire(partageDoc.Emplacement(2)).Length == 0
+           && RigV3Desktop.Pont.DocumentDetacheVue.Courante(partageDoc.Emplacement(2)) is null,
+        "liste de la fenetre detachee : vide tant qu'aucune n'est posee (document recu du serveur)");
+    partageDoc.PoserSommaire(2,
+        [new RigV3Desktop.GroupeSommaire("Dossier RCS", "", [new(piecesNav[0], "Renommee"), new(piecesNav[1], piecesNav[1].Libelle)]),
+         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pieces jointes", [new(piecesNav[2], piecesNav[2].Libelle)])],
+        n => [("Piece", n.Libelle)]);
+    var sommaireNav = RigV3Desktop.Pont.DocumentDetacheVue.Sommaire(partageDoc.Emplacement(2));
+    Exiger(sommaireNav.Select(g => g.Titre).SequenceEqual(["", "Pieces jointes"])
+           && sommaireNav.SelectMany(g => g.Pieces).Select(p => p.Cle).SequenceEqual([0, 1, 2])
+           && sommaireNav[0].Pieces[0].Libelle == "Renommee"
+           && sommaireNav[1].Pieces[0].Icone == RigV3Desktop.AccesGed.CodeIcone(piecesNav[2]),
+        "liste de la fenetre detachee : les groupes dans l'ordre, une cle par piece, le nom que montre l'arbre");
+    var changesNav = 0;
+    partageDoc.Emplacement(2).Change += () => changesNav++;
+    Exiger(partageDoc.Emplacement(2).Choisir(2)
+           && ReferenceEquals(partageDoc.Emplacement(2).Piece, piecesNav[2])
+           && RigV3Desktop.Pont.DocumentDetacheVue.Vue(partageDoc.Emplacement(2))!.Valeurs.Single() is { Libelle: "Piece" } v
+           && v.Valeur == piecesNav[2].Libelle
+           && RigV3Desktop.Pont.DocumentDetacheVue.Courante(partageDoc.Emplacement(2)) == 2
+           && changesNav == 1,
+        "liste de la fenetre detachee : choisir ouvre la piece, ses valeurs du formulaire, et redessine la fenetre");
+    Exiger(!partageDoc.Emplacement(2).Choisir(3) && !partageDoc.Emplacement(2).Choisir(-1)
+           && ReferenceEquals(partageDoc.Emplacement(2).Piece, piecesNav[2]) && changesNav == 1,
+        "liste de la fenetre detachee : une cle hors de la liste ne change rien");
+    Exiger(RigV3Desktop.Pont.DocumentDetacheVue.Sommaire(partageDoc.Emplacement(1)).Length == 0,
+        "liste de la fenetre detachee : chaque rang garde sa liste");
+
     // Fiche : la session de Pont/FicheInformationsDossier.cs, comme la coquille l'ouvre.
     var etatFiche = new RigV3Desktop.AccueilEtat();
     var ficheOpts = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);

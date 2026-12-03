@@ -9,10 +9,55 @@ public sealed class DocumentDetache
     public IReadOnlyList<(string Libelle, string Valeur)> Valeurs { get; internal set; }
         = new List<(string, string)>();
 
+    /// <summary>
+    /// Les pieces du dossier entre lesquelles CETTE fenetre navigue, rangees comme
+    /// l'arbre de la fenetre principale (demande du 03/12/2026 : la fenetre sortie
+    /// porte sur le cote la liste des pieces). Vide pour un document recu du serveur
+    /// (SOC-013), qui n'a pas de dossier : la fenetre n'affiche alors pas de liste.
+    /// </summary>
+    public IReadOnlyList<GroupeSommaire> Sommaire { get; private set; } = [];
+
+    /// <summary>Ce que le formulaire porte sur une piece : la session de l'affaire
+    /// le calcule au moment ou la fenetre change de piece.</summary>
+    private Func<NoeudGed, IReadOnlyList<(string Libelle, string Valeur)>>? _valeursDe;
+
+    /// <summary>Les pieces du sommaire, dans l'ordre : leur rang ici est la cle que la page renvoie.</summary>
+    public IReadOnlyList<NoeudGed> PiecesDuSommaire()
+        => Sommaire.SelectMany(g => g.Pieces).Select(p => p.Piece).ToList();
+
+    internal void PoserSommaire(IReadOnlyList<GroupeSommaire> sommaire,
+                                Func<NoeudGed, IReadOnlyList<(string Libelle, string Valeur)>> valeursDe)
+    {
+        Sommaire = sommaire;
+        _valeursDe = valeursDe;
+    }
+
+    /// <summary>
+    /// La fenetre ouvre la piece de cle <paramref name="cle"/> (son rang dans
+    /// <see cref="PiecesDuSommaire"/>). Faux, et rien ne change, pour une cle hors du sommaire.
+    /// </summary>
+    public bool Choisir(int cle)
+    {
+        var pieces = PiecesDuSommaire();
+        if (cle < 0 || cle >= pieces.Count) return false;
+        Piece = pieces[cle];
+        Valeurs = _valeursDe?.Invoke(Piece) ?? [];
+        Prevenir();
+        return true;
+    }
+
     public event Action? Change;
 
     internal void Prevenir() => Change?.Invoke();
 }
+
+/// <summary>Une piece du sommaire de la fenetre detachee, sous le libelle que l'arbre lui montre
+/// (un element renomme garde son nouveau nom).</summary>
+public sealed record PieceSommaire(NoeudGed Piece, string Libelle);
+
+/// <summary>Un groupe du sommaire : les pieces d'une rubrique (« Pieces jointes »), ou celles
+/// posees directement sous le domaine (<paramref name="Titre"/> vide, « hors rubrique »).</summary>
+public sealed record GroupeSommaire(string Domaine, string Titre, IReadOnlyList<PieceSommaire> Pieces);
 
 /// <summary>
 /// Passe-plat entre la vue de l'affaire et les FENETRES DETACHEES du document.
@@ -55,6 +100,15 @@ public sealed class DocumentPartage
         var e = Emplacement(rang);
         e.Piece = piece;
         e.Valeurs = valeurs;
+        e.Prevenir();
+    }
+
+    /// <summary>Donne a la fenetre de ce rang la liste des pieces entre lesquelles elle navigue.</summary>
+    public void PoserSommaire(int rang, IReadOnlyList<GroupeSommaire> sommaire,
+                              Func<NoeudGed, IReadOnlyList<(string Libelle, string Valeur)>> valeursDe)
+    {
+        var e = Emplacement(rang);
+        e.PoserSommaire(sommaire, valeursDe);
         e.Prevenir();
     }
 
