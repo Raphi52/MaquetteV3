@@ -41,7 +41,9 @@ using RigV3Desktop.Pont.EcransGeneres;
 //     s'ecrit {J-5}, {M-16} ou {A+1} (jours, mois, annees), le premier ou le dernier jour d'un mois {D-1}, {F-1} ; les
 //     lignes vides et celles qui commencent par # sont ignorees : y dire pourquoi chaque refus est refuse. Chaque refus a
 //     son jumeau accepte (meme borne, autre cote). Les CELLULES d'une ligne (LigneLue.Valeurs, Referentiel et Etat) se
-//     controlent en ajoutant « | valeurs: a ; b ; c » a la ligne attendue ; sans ce champ, elles ne sont pas comparees.
+//     controlent en ajoutant « | valeurs: a ; b ; c » a la ligne attendue ; sans ce champ, elles ne sont pas comparees. Ce que l'agent
+//     doit corriger sur la ligne (LigneLue.Erreur, la ligne rouge ; lot 1 du plan-0b5d53ce) : « | erreur: <message> » en fin de ligne,
+//     « | erreur: aucune » pour une ligne sans erreur (son jumeau) ; sans ce champ, il n'est pas compare.
 //     Un ecran que RIG v2 ouvre sur sa recherche, sans liste, a un .attendu sans ligne (le refus) et un .recherches (le jumeau).
 // Puis la section 4 controle tout lecteur contre son descripteur (sur les lignes de ses recherches s'il s'ouvre vide).
 //
@@ -55,8 +57,13 @@ using RigV3Desktop.Pont.EcransGeneres;
 //          geste: <TypeGeste> [<nom du geste>]      Enregistrer, Creer, Ajouter, Modifier, Supprimer, Agir Relancer...
 //          ids: <id>,<id>                           les LigneLue.Id vises (vide pour Creer / Ajouter)
 //          valeur: <cle> = <valeur>                 une par valeur saisie ; cle « Section › Libelle » ou colonne
-//          resultat: fait | refuse | sans-ecrivain
+//          resultat: fait | refuse | sans-ecrivain | verifie   (verifie : un « Vérifier » dont les controles passent, rien d'ecrit)
 //          message: <texte exact>                   ce que l'ecran affichera (le message de RIG v2 pour un refus)
+//          erreur: <cle> = <message>                facultatif, repetable (lot 1 du plan-0b5d53ce) : un champ que le refus met en
+//          erreur: ligne <id> = <message>             rouge (ResultatGeste.Erreurs, cle « Section › Libelle »), ou une ligne cochee ;
+//                                                   presentes, elles sont TOUTES comparees, dans l'ordre
+//          verifier: oui                            facultatif : le geste est un « Vérifier » (GesteEcran.Verifier) -- les controles
+//                                                   de l'ecrivain, rien d'ecrit (verifie comme un refus : lignes et journal inchanges)
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
 //          fiche: <id>                              facultatif : puis des « Section › Libelle = valeur » que la fiche relue porte ;
 //                                                   la ligne n d'une sous-liste (Tableau) : « Section › Libelle › n = cellule | cellule »
@@ -216,10 +223,12 @@ string Dates(string ligne) => Blocs.Dates(ligne, jour);   // tests/EcransGeneres
 // « valeurs: », puis vert une fois le calcul remis. Trois
 // retouches de ce fichier pour une seule cause : l'en-tete (format), Dates ({D-1}/{F-1}), et la route des recherches (sans « valeurs: »).
 const string ChampValeurs = " | valeurs: ";
+// « | erreur: <message> » (lot 1 du plan-0b5d53ce) : ce que l'agent doit corriger sur la ligne (LigneLue.Erreur), apres les cellules.
+const string ChampErreur = " | erreur: ";
 void Comparer(IReadOnlyList<LigneLue> lues, string[] attendues, string quoi)
 {
-    var obtenues = lues.Select((l, k) => k < attendues.Length && attendues[k].Contains(ChampValeurs)
-        ? Texte(l) + ChampValeurs + string.Join(" ; ", l.Valeurs) : Texte(l)).ToArray();
+    var obtenues = lues.Select((l, k) => (k < attendues.Length && attendues[k].Contains(ChampValeurs) ? Texte(l) + ChampValeurs + string.Join(" ; ", l.Valeurs) : Texte(l))
+        + (k < attendues.Length && attendues[k].Contains(ChampErreur) ? ChampErreur + (l.Erreur ?? "aucune") : "")).ToArray();
     var ok = obtenues.SequenceEqual(attendues);
     Exiger(ok, quoi);
     if (!ok)
@@ -650,10 +659,18 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), bloc.Geste, json);
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
-        var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : "refuse";
+        var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
         Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == bloc.Message),
             $"{quoi} : {bloc.Resultat} « {bloc.Message} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
+        if (bloc.Erreurs.Count > 0)
+        {
+            // Les champs et lignes en rouge (lot 1 du plan-0b5d53ce) : tous, dans l'ordre de l'ecrivain.
+            var rendues = (r?.Erreurs ?? []).Select(e => e.Id is null ? $"{e.Champ} = {e.Message}" : $"ligne {e.Id} = {e.Message}").ToArray();
+            var attendues = bloc.Erreurs.Select(e => e.Id is null ? $"{e.Champ} = {e.Message}" : $"ligne {e.Id} = {e.Message}").ToArray();
+            Exiger(rendues.SequenceEqual(attendues),
+                $"{quoi} : les erreurs en rouge « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
+        }
         if (bloc.Fichier is { } nomFichier)
         {
             // Le fichier rendu : son nom, une fin de ligne au bout (le WriteLine de RIG v2), ses lignes non vides sans les blancs de fin.
@@ -673,7 +690,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
         else
             Exiger(journalApres == journalAvant && apres.Select(Texte).SequenceEqual(avant),
-                $"{quoi} : refuse, RIEN d'ecrit (lignes relues identiques, journal des gestes inchange : {journalAvant} -> {journalApres})");
+                $"{quoi} : {bloc.Resultat}, RIEN d'ecrit (lignes relues identiques, journal des gestes inchange : {journalAvant} -> {journalApres})");
         if (bloc.Fiche is { } ficheId)
         {
             await using var cn = new SqlConnection(greffe.Connexion);

@@ -111,6 +111,15 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
     // circonstances, faute de toute regle d'affichage dans le descripteur ; ReferentielParGroupe.test.tsx est rouge (3 tests) sans elles.
     public string? BloqueSi { get; init; }
 
+    /// <summary>Vrai : la fiche RIG v2 exige ce champ (MetierObligatoire) -- l'ecran le met en rouge, « « Libelle » est obligatoire. », s'il
+    /// est vide AVANT d'envoyer le geste (web/src/ecrans/formes/commun.tsx, controleChamp), comme l'ecrivain le refuserait. PROC_MMA : le type
+    /// et le texte de la mention (OPE_MENTION_MARGINALE.Designer.cs:85, :97). A distinguer de <see cref="MarcheEcran.Obligatoire"/> (au
+    /// moins un champ de la section). Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
+    public bool Obligatoire { get; init; }
+
+    /// <summary>Le meme champ, exige par la fiche RIG v2 (<see cref="Obligatoire"/>).</summary>
+    public ChampEcran Requis() => this with { Obligatoire = true };
+
     /// <summary>Une CASE qui, cochee, decoche au clic ces cases de SA section ; null sinon. PROC_GTABREF, un etat de PC : ouverture,
     /// cloture, conversion LJ et extension s'excluent (OPE_AFFICHE_SQLBASE_PC_ETAT.cs:89-108).</summary>
     // fix-ok: controle final du lot 14 (27/11/2026, 5e reprise) -- cocher Cloture laissait Ouverture cochee a l'ecran, faute de
@@ -162,6 +171,8 @@ public static class Champ
     public static ChampEcran Case(string libelle) => new(libelle, TypeChamp.Case);
     public static ChampEcran Liste(string libelle, params string[] options) => new(libelle, TypeChamp.Liste) { Options = options };
     public static ChampEcran Tableau(string libelle) => new(libelle, TypeChamp.Tableau);
+    /// <summary>Un champ exige par la fiche RIG v2, du type que son libelle annonce (<see cref="ChampEcran.Deviner"/>).</summary>
+    public static ChampEcran Requis(string libelle) => ((ChampEcran)libelle).Requis();
 }
 
 /// <summary>Un ecran generique : ce que la mise en page affiche pour une procedure.</summary>
@@ -320,6 +331,10 @@ public sealed record LigneEcran(string Nom, string Precisions, string Groupe, st
     /// <summary>L'identifiant de l'objet dans la base du greffe (LigneLue.Id, plan « RIG v3 100 % fonctionnel », lot 2) :
     /// sa fiche et ses gestes le visent (Pont/EcranGenere.cs). Null pour une ligne d'exemple : rien ne s'y ecrit.</summary>
     public string? Id { get; init; }
+
+    /// <summary>Ce que l'agent doit corriger sur la ligne (LigneLue.Erreur, lu dans la base) : l'ecran la met en rouge avec ce message, et
+    /// elle ne se coche pas. Null pour une ligne d'exemple. Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
+    public string? Erreur { get; init; }
 }
 
 /// <summary>Un domaine = un verbe du menu, dans son fichier de Pont/EcransGeneres/.

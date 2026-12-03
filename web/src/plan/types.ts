@@ -234,13 +234,21 @@ export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'M
  * fix-ok: controle final du lot 14 (27/11/2026, 4e reprise) -- sans elles, « Résolution du plan », « Code clôture » et « À sauver »
  * d'un etat de PC s'affichaient et se saisissaient toujours ; ReferentielParGroupe.test.tsx rouge (3 tests) sans la regle. */
 /** exclut : une case qui, cochee, decoche ces cases de sa section (ChampEcran.Exclut ; OPE_AFFICHE_SQLBASE_PC_ETAT.cs:89-108). */
-export interface ChampEcranVue { libelle: string; type: TypeChampVue; options: string[]; visibleSi?: string | null; bloqueSi?: string | null; exclut?: string[] | null }
+/** obligatoire : la fiche RIG v2 exige le champ (ChampEcran.Obligatoire) -- vide, il passe en rouge avant l'envoi (formes/commun.tsx). */
+export interface ChampEcranVue {
+  libelle: string; type: TypeChampVue; options: string[]; visibleSi?: string | null; bloqueSi?: string | null; exclut?: string[] | null
+  obligatoire?: boolean
+}
 /** Une tuile : son code (AFaire, EnCours, Validee, EnAttente, Rejetee) et son icone de l'accueil. */
 export interface EtatEcranVue { code: string; libelle: string; icone: string }
 /** Une etape (Saisie) ou une section (les autres formes). */
 export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: ChampEcranVue[] }
 /** Une ligne ; valeurs : ses cellules dans l'ordre des colonnes (Referentiel, Etat), vide si le descripteur n'en donne pas. */
-export interface LigneEcranVue { nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null }
+/** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
+export interface LigneEcranVue {
+  nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
+  erreur?: string | null
+}
 
 // ---- La visionneuse d'affaire ----
 export interface DossierVue {

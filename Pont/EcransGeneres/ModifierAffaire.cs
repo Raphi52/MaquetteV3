@@ -139,10 +139,12 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             // Lot 6 du plan « RIG v3 complet » (28/11/2026) : la mention se saisit (LecteurMentionsEnMarge.cs, EcrivainMentionsEnMarge.cs) --
             // « Type de mention » et le texte sont obligatoires (OPE_MENTION_MARGINALE.Designer.cs:85, :97), la date vide prend la date de
             // travail des inscriptions (Inscription.cs:1838-1839) ; la derniere mention de l'inscription se lit a cote.
+            // Requis (lot 1 du plan-0b5d53ce, 03/12/2026) : le type, le texte et la decision passent en rouge vides avant l'envoi, comme
+            // l'ecrivain les refuse -- la mention est obligatoire des la phase de saisie (PROC_MMA.cs:34-40).
             Sections =
             [
                 Marche("Mention en marge", "Obligatoire pour valider : le type et le texte. Date vide : la date de travail des inscriptions. Facture et éditions de la validation : dans RIG v2.", true,
-                    "Type de mention", Champ.Zone("Mention marginale"), Champ.Date("Date de la mention"), Champ.Zone("Dernière mention de l'inscription")),
+                    Champ.Requis("Type de mention"), Champ.Zone("Mention marginale").Requis(), Champ.Date("Date de la mention"), Champ.Zone("Dernière mention de l'inscription")),
                 Marche("Bateau", "Données du bateau, pour une inscription maritime seulement.", false,
                     Champ.Tableau("Données du bateau")),
                 Marche("Débiteurs et biens", "Débiteurs et biens concernés par l'inscription.", false,
@@ -150,7 +152,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Créance et facturation", "Créance ou endettement. Le certificat est facturé automatiquement pour certains types d'inscription ; les frais postaux s'affichent en saisie.", false,
                     "Créance ou endettement", Champ.Tableau("Facturation"), Champ.Montant("Frais postaux")),
                 Marche("Décision", "Valider accepte la mention. Réclamer, Refuser et Attendre (motifs et lettres) se font dans RIG v2.", true,
-                    Champ.Liste("Décision", "Valider", "Réclamer", "Refuser", "Attendre")),
+                    Champ.Liste("Décision", "Valider", "Réclamer", "Refuser", "Attendre").Requis()),
             ],
             Lignes =
             [

@@ -99,6 +99,11 @@ public sealed record LigneLue(string Nom, string Precisions, string Groupe, stri
 
     /// <summary>Les cellules, dans l'ordre des colonnes du descripteur (Referentiel, Etat) ; vide sinon.</summary>
     public string[] Valeurs { get; init; } = [];
+
+    /// <summary>Ce que l'agent doit corriger sur la ligne avant son geste : les erreurs metier que RIG v2 calcule a la lecture de sa liste,
+    /// au mot pres (« Pas de juge ; Date prévue vide », SignJudDecision.UpdateErreursMetier) ; null sinon. L'ecran met la ligne en rouge
+    /// avec ce message, et elle ne se coche pas (CanSignature, SignJudDecision.cs:345-357). Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
+    public string? Erreur { get; init; }
 }
 
 /// <summary>La reponse de <see cref="RoutesEcransGeneres.Lignes"/>.</summary>

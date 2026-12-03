@@ -36,6 +36,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     RIG v2 du greffier, soc.Compte.IdV2), « Utilisateur RIG non paramétré pour le greffier », « Pièce numérisée non cochée dans la
 ///     décision » ;
 ///   - correction : la decision est passee par Oodrive, ni signee par le greffier ni deja a corriger (_CanChangeEtatCorrection, :448-451).
+/// LIGNE PAR LIGNE (lot 1 du plan-0b5d53ce, 03/12/2026) : comme RIG v2 (ErreursMetier, une liste par decision), le refus rend chaque decision
+/// cochee en erreur avec TOUTES ses erreurs (IssueGeste.Ligne : sa ligne en rouge), et la liste les montre des sa lecture sur les lignes ou
+/// RIG v2 les rend visibles (_HasVisibleError, :573-581 ; LecteurSignatureElectronique) -- « une décision sans juge » se voit avant tout geste.
+/// fix-ok: pas un correctif -- lu avant l'ajout : Erreur() rendait la premiere erreur et le geste s'arretait a la premiere decision en erreur.
 /// Traces : famille « affaire », « a modifie », l'etat Oodrive avant et apres (« a cree » pour une ligne Oodrive neuve).
 ///
 /// NON REPRIS (nomme) : la demande RIG creee par lot reussi (Demande.GestionDemandeForProcessus, OPE_RESULTAT_SIGNJUD.cs:218) : une
@@ -64,16 +68,31 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
             await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct, new SqlParameter("@c", geste.Agent.CompteWindows)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) utilisateur = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
 
+        // Chaque decision cochee est controlee ; celles en erreur sont TOUTES rendues, chacune avec toutes ses erreurs (sa ligne en rouge),
+        // le motif nomme la premiere erreur de chacune.
         var decisions = new List<Decision>();
+        var lignesEnErreur = new List<ChampEnErreur>();
+        var motifs = new List<string>();
         foreach (var id in ids)
         {
             Decision? d = null;
             if (int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
                 d = (await DecisionsAsync((sql, p) => geste.LireAsync(sql, ct, p), geste.Maintenant, 1, n, ct)).Lignes.FirstOrDefault();
-            if (d is null) return IssueGeste.Refuser($"Décision introuvable dans la liste des décisions à signer ({id}).");
-            if (Erreur(nom, d, utilisateur) is { } erreur) return IssueGeste.Refuser($"Rôle {d.Role} : {erreur}");
+            if (d is null)
+            {
+                motifs.Add($"Décision introuvable dans la liste des décisions à signer ({id}).");
+                lignesEnErreur.Add(IssueGeste.Ligne(id, motifs[^1]));
+                continue;
+            }
+            if (Erreurs(nom, d, utilisateur) is [var premiere, ..] erreurs)
+            {
+                motifs.Add($"Rôle {d.Role} : {premiere}");
+                lignesEnErreur.Add(IssueGeste.Ligne(id, string.Join(" ; ", erreurs)));
+                continue;
+            }
             decisions.Add(d);
         }
+        if (lignesEnErreur.Count > 0) return IssueGeste.Refuser(string.Join(" ; ", motifs), lignesEnErreur);
 
         var traces = new List<TraceGeste>();
         foreach (var d in decisions)
@@ -124,41 +143,66 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
         return IssueGeste.Ecrit(message, [.. decisions.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
     }
 
-    /// <summary>La premiere erreur metier de RIG v2 qui interdit le geste <paramref name="geste"/> sur <paramref name="d"/> ; null sinon
-    /// (SignJudDecision.UpdateErreursMetier, :500-553, et CanSignature, :345-357).</summary>
-    internal static string? Erreur(string geste, Decision d, int? utilisateur)
+    /// <summary>Les erreurs de RIG v2 qui interdisent le geste <paramref name="geste"/> sur <paramref name="d"/>, dans leur ordre ; vide
+    /// sinon (CanSignature, :345-357 : une seule erreur metier et la decision ne se signe pas). <paramref name="utilisateur"/> : l'utilisateur
+    /// RIG v2 de l'agent (soc.Compte.IdV2).</summary>
+    internal static List<string> Erreurs(string geste, Decision d, int? utilisateur)
     {
         if (geste == Corriger)
             return d.EtatOodrive is null || d.EtatOodrive is "SIGNE_GREFFIER" or "A_CORRIGER"
-                ? $"la décision {(d.EtatOodrive is null ? "n'est pas passée par Oodrive" : d.EtatOodrive == "A_CORRIGER" ? "est déjà à corriger" : "est signée par le greffier")} : elle ne passe pas « à corriger »."
-                : null;
+                ? [$"la décision {(d.EtatOodrive is null ? "n'est pas passée par Oodrive" : d.EtatOodrive == "A_CORRIGER" ? "est déjà à corriger" : "est signée par le greffier")} : elle ne passe pas « à corriger »."]
+                : [];
         var (groupe, etat) = EtatDe(d.EtatOodrive);
         if (geste == EnvoyerAuJuge && !(groupe == PourLeJuge && etat is "AFaire" or "EnCours"))
-            return "la décision n'est ni à envoyer ni à corriger : elle ne part pas au juge.";
+            return ["la décision n'est ni à envoyer ni à corriger : elle ne part pas au juge."];
         if (geste == Signer && !(groupe == PourLeGreffier && etat == "AFaire"))
-            return "la décision n'est pas signée par le juge : le greffier ne la contresigne pas.";
-        if (d.IdJuge is null) return "Pas de juge";
-        if (d.IdGreffier is null) return "Pas de greffier";
-        var editionReda = d.EditionsReda > 0;
-        if (d.Prevue is null && !editionReda) return "Date prévue vide";
-        if (geste == EnvoyerAuJuge)
+            return ["la décision n'est pas signée par le juge : le greffier ne la contresigne pas."];
+        return ErreursMetier(d, utilisateur, agentConnu: true);
+    }
+
+    /// <summary>
+    /// TOUTES les erreurs metier de la decision pour son signataire -- le juge dans l'onglet « Pour le juge », le greffier dans l'autre --,
+    /// au mot pres et dans l'ordre de SignJudDecision.UpdateErreursMetier (:500-553). Le geste les refuse (<see cref="Erreurs"/>), la liste
+    /// les montre en rouge sur la ligne (LecteurSignatureElectronique, LigneLue.Erreur ; lot 1 du plan-0b5d53ce, 03/12/2026).
+    /// <paramref name="agentConnu"/> faux (la liste, qui ne sait pas qui la lit) : « Vous n'êtes pas le greffier signataire » n'y est pas
+    /// controle, le geste le controle. NON REPRIS : « Il y a deux juges (greffiers) différents définit dans la décision judiciaire et en
+    /// REDA » (la liste lit celui de la REDA, sinon celui de la decision : COALESCE, LecteurSignatureElectronique.Requete), et les controles
+    /// de requete en GED (en tete du fichier).
+    /// </summary>
+    internal static List<string> ErreursMetier(Decision d, int? utilisateur, bool agentConnu)
+    {
+        var (groupe, etat) = EtatDe(d.EtatOodrive);
+        var erreurs = new List<string>();
+        if (d.IdJuge is null) erreurs.Add("Pas de juge");
+        if (d.IdGreffier is null) erreurs.Add("Pas de greffier");
+        if (etat == "Rejetee") erreurs.Add($"Erreur sur le traitement de la signature, état :{d.EtatOodrive}");
+        if (d.Prevue is null && d.EditionsReda == 0) erreurs.Add("Date prévue vide");
+        if (groupe == PourLeJuge)
         {
-            if (d.EditionsHorsReda > 1) return "Plusieurs décisions éditées, allez en POOL_EDIT pour n'en garder qu'une";
-            if (d.EditionsHorsReda == 0 && d.EditionsReda == 0) return "Pas d'édition de la décision";
-            if (d.EditionsHorsReda != 0 && d.EditionsReda != 0) return "Édition de la décision en REDA et hors REDA";
-            if (d.MailJuge.Length == 0) return "Pas de mail pour le juge";
-            if (d.TypesDematJuge.Length == 0) return "Le juge n'a pas de clé électronique paramétré";
-            if (!d.TypesDematJuge.Contains(d.TypeInstance, StringComparison.Ordinal)) return "Le juge n'est pas paramétré pour signer électroniquement ce type d'instance";
+            if (d.EditionsHorsReda > 1) erreurs.Add("Plusieurs décisions éditées, allez en POOL_EDIT pour n'en garder qu'une");
+            if (d.EditionsHorsReda == 0 && d.EditionsReda == 0) erreurs.Add("Pas d'édition de la décision");
+            if (d.EditionsHorsReda != 0 && d.EditionsReda != 0) erreurs.Add("Édition de la décision en REDA et hors REDA");
+            if (d.IdJuge is not null)
+            {
+                if (d.MailJuge.Length == 0) erreurs.Add("Pas de mail pour le juge");
+                if (d.TypesDematJuge.Length == 0) erreurs.Add("Le juge n'a pas de clé électronique paramétré");
+                else if (!d.TypesDematJuge.Contains(d.TypeInstance, StringComparison.Ordinal))
+                    erreurs.Add("Le juge n'est pas paramétré pour signer électroniquement ce type d'instance");
+            }
             if (d.EtatOodrive == "A_CORRIGER")
             {
-                if (d.EtatRedaction is "" or "0" && d.Rendue is not null) return "L'ORDOSIGN a été fait";
-                if (d.EtatRedaction is not ("" or "0" or "3")) return "L'état de rédaction en REDA n'est pas correct";
+                if (d.EtatRedaction is "" or "0" && d.Rendue is not null) erreurs.Add("L'ORDOSIGN a été fait");
+                if (d.EtatRedaction is not ("" or "0" or "3")) erreurs.Add("L'état de rédaction en REDA n'est pas correct");
             }
-            return null;
+            return erreurs;
         }
-        if (d.UtilisateurGreffier is null) return "Utilisateur RIG non paramétré pour le greffier";
-        if (d.UtilisateurGreffier != utilisateur) return "Vous n'êtes pas le greffier signataire";
-        if (!d.PieceNumerisee) return "Pièce numérisée non cochée dans la décision";
-        return null;
+        // Le greffier : le signataire n'est controle que sur une decision a contresigner (EtatSignature AEnvoyer) qui a son greffier.
+        if (etat == "AFaire" && d.IdGreffier is not null)
+        {
+            if (d.UtilisateurGreffier is null) erreurs.Add("Utilisateur RIG non paramétré pour le greffier");
+            else if (agentConnu && d.UtilisateurGreffier != utilisateur) erreurs.Add("Vous n'êtes pas le greffier signataire");
+        }
+        if (!d.PieceNumerisee) erreurs.Add("Pièce numérisée non cochée dans la décision");
+        return erreurs;
     }
 }

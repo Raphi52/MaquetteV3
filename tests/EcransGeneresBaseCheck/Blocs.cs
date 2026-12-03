@@ -21,6 +21,9 @@ sealed class Bloc
     public string? Fichier { get; set; }
     public List<string> LignesFichier { get; } = [];
     public string? Agent { get; set; }
+    /// <summary>« erreur: » (lot 1 du plan-0b5d53ce) : les champs ou lignes que le refus met en rouge (ResultatGeste.Erreurs), dans l'ordre ;
+    /// Id null pour un champ. Aucune ligne « erreur: » : les erreurs ne sont pas comparees.</summary>
+    public List<(string Champ, string? Id, string Message)> Erreurs { get; } = [];
     public string? Texte { get; set; }
     public Dictionary<string, string> Criteres { get; } = new(StringComparer.Ordinal);
 }
@@ -28,7 +31,8 @@ sealed class Bloc
 /// <summary>La lecture des jeux .gestes et .recherches : des blocs separes par « --- », des lignes « cle: valeur ».</summary>
 static class Blocs
 {
-    private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:"];
+    private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
+                                             "erreur:", "verifier:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -44,13 +48,14 @@ static class Blocs
         string? suite = null;   // « lignes », « fiche » ou « fichier » : les lignes qui suivent leur appartiennent
         TypeGeste type = default;
         string? nom = null;
+        var verifier = false;
         var ids = new List<string>();
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
         void Clore()
         {
-            if (b.Resultat is not null) b.Geste = new GesteEcran(type, [.. ids], new Dictionary<string, string>(valeurs)) { Nom = nom };
+            if (b.Resultat is not null) b.Geste = new GesteEcran(type, [.. ids], new Dictionary<string, string>(valeurs)) { Nom = nom, Verifier = verifier };
             if (b.Resultat is not null || b.Lignes is not null || b.Texte is not null || b.Criteres.Count > 0) blocs.Add(b);
-            b = new Bloc(); suite = null; nom = null; ids.Clear(); valeurs.Clear();
+            b = new Bloc(); suite = null; nom = null; verifier = false; ids.Clear(); valeurs.Clear();
         }
         foreach (var brute in lignes)
         {
@@ -89,6 +94,11 @@ static class Blocs
                 case "agent:": b.Agent = v; break;
                 case "texte:": b.Texte = v; break;
                 case "critere:": var (c, y) = Paire(v); b.Criteres[c] = y; break;
+                case "verifier:": verifier = v == "oui"; break;
+                case "erreur:":
+                    var (champ, message) = Paire(v);
+                    b.Erreurs.Add(champ.StartsWith("ligne ", StringComparison.Ordinal) ? ("", champ["ligne ".Length..].Trim(), message) : (champ, null, message));
+                    break;
             }
         }
         Clore();

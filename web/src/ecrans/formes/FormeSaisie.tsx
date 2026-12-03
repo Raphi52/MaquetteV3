@@ -4,13 +4,17 @@
 // obligatoires de la fiche. Sous le formulaire, les saisies du greffe (les lignes) en liste moderne.
 // Creer va a l'ecrivain de la procedure (type Creer, les champs remplis) ; cree, la saisie se vide et la liste est relue
 // (plan « RIG v3 100 % fonctionnel », lot 2). Sans ecrivain ou sans serveur : « Demonstration », la saisie reste.
+// LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : Creer controle d'abord chaque etape -- un champ exige vide, un format faux
+// (controlerSections), une etape obligatoire sans aucun champ rempli (manquantes) -- et met chaque fautif en rouge avec son message,
+// l'etape marquee dans la frise ; la saisie va a la PREMIERE etape en erreur, l'agent sur son premier champ. Rien ne part. Refuse par
+// l'ecrivain : ses champs en rouge de meme. « Vérifier » joue ces controles puis ceux de l'ecrivain, sans rien creer.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, DEMONSTRATION, Provenance, Sections, TableLignes, manquantes, partiesDe, refus, saisissable, sectionFaite,
-  useAnnonce, useGeste, useLignes, type Saisies,
+  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, erreursDeChamps, manquantes, obligatoire, partiesDe,
+  refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, type Erreurs, type Saisies,
 } from './commun'
 
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
@@ -20,32 +24,61 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
+  const rouges = useErreurs()
   const etape = etapes[courante]
 
+  // Une etape est en erreur quand l'un de ses champs l'est, ou elle-meme (obligatoire, rien de rempli).
+  const enErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
+  // Les erreurs posees, et la saisie menee a la premiere etape fautive (l'agent sur son premier champ : useErreurs).
+  const montrer = (e: Erreurs) => {
+    rouges.poser(e)
+    const premiere = etapes.findIndex((x) => enErreur(x.titre, e))
+    if (premiere >= 0) poserCourante(premiere)
+  }
+  // Les controles avant l'envoi : chaque champ de chaque etape, puis la regle de la fiche RIG v2 -- une etape obligatoire sans aucun
+  // champ rempli, en rouge sur l'etape quand aucun de ses champs n'est exige (sinon ce champ le dit deja).
+  const controler = (): Erreurs => {
+    const e: Record<string, string> = { ...controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true })) }
+    for (const titre of manquantes(etapes, saisies)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
+    return e
+  }
+  const remplies = () => Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))
+  const bloque = (prefixe = ''): boolean => {
+    const e = controler()
+    montrer(e)
+    const n = Object.keys(e).length
+    if (n > 0) annoncer({ refus: `${prefixe}${aCorriger(n)}` })
+    return n > 0
+  }
+
   const creer = () => {
-    const manque = manquantes(etapes, saisies)
-    if (manque.length > 0) {
-      const premiere = etapes.findIndex((e) => e.titre === manque[0])
-      if (premiere >= 0) poserCourante(premiere)
-      annoncer(`Contrôle de la fiche RIG v2 : « ${manque.join(' », « ')} » ${manque.length > 1 ? 'sont obligatoires' : 'est obligatoire'}. ${DEMONSTRATION}.`)
-      return
-    }
-    const remplies = Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))
-    void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies },
+    if (bloque()) return
+    void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies() },
       refus('Créer', ': rien n’est créé dans la base, la saisie reste à l’écran'),
-      () => { poserSaisies({}); poserCourante(0); relire() })
+      () => { poserSaisies({}); poserCourante(0); relire() }).then((r) => montrer(erreursDeChamps(r)))
+  }
+  // « Vérifier » : les memes controles, puis ceux de l'ecrivain ; rien n'est cree, la saisie reste.
+  const verifier = () => {
+    if (bloque('Vérification : ')) return
+    void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true },
+      refus('Vérifier', ': rien n’est vérifié dans la base')).then((r) => montrer(erreursDeChamps(r)))
+  }
+  const changer = (cle: string, v: string) => {
+    poserSaisies((avant) => ({ ...avant, [cle]: v }))
+    rouges.retirer(cle, cle.split(' › ')[0]!)
   }
 
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Saisie">
+    <div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>} />
         <div className="rig-saisie rig-eg-saisie">
           <ol className="rig-frise" aria-label="Étapes de la saisie">
             {etapes.map((e, k) => {
               const faite = saisissable(e) && sectionFaite(e, saisies)
+              const fautive = enErreur(e.titre, rouges.erreurs)
               return (
-                <li key={e.titre} className={`rig-frise__pas${faite ? ' rig-frise__pas--complet' : ''}${k === courante ? ' rig-frise__pas--courant' : ''}`}>
+                <li key={e.titre} className={`rig-frise__pas${faite ? ' rig-frise__pas--complet' : ''}${k === courante ? ' rig-frise__pas--courant' : ''}${fautive ? ' rig-frise__pas--erreur' : ''}`}>
                   <button type="button" className="rig-frise__bouton" aria-current={k === courante ? 'step' : undefined}
                           onClick={() => poserCourante(k)}>
                     <span className="rig-frise__pastille">{faite ? '✓' : k + 1}</span>
@@ -57,12 +90,14 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
             })}
           </ol>
           <div className="rig-eg-etape">
-            {etape && <Sections sections={[etape]} saisies={saisies} changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />}
+            {etape && <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />}
             <Annonce texte={annonce} />
             <PiedListe>
               <button type="button" className="rig-lm-outil" disabled={courante === 0} onClick={() => poserCourante(courante - 1)}>Précédent</button>
               <button type="button" className="rig-lm-outil" disabled={courante >= etapes.length - 1} onClick={() => poserCourante(courante + 1)}>Suivant</button>
               <span className="rig-eg-espace" />
+              <button type="button" className="rig-lm-outil" onClick={verifier}
+                      title="Joue les contrôles de RIG v2 sur la saisie, sans rien créer">Vérifier</button>
               <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={creer} title={`Dans RIG v2 : « ${d.valider} »`}>Créer</button>
             </PiedListe>
           </div>
