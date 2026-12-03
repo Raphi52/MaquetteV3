@@ -63,7 +63,7 @@ var tsxFiche = LireSource("web/src/composants/FicheInformationsDossier.tsx");
 var pontFiche = LireSource("Pont/FicheInformationsDossier.cs");
 var css = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-accueil.css"));
 // Le tableau des editions est le PANNEAU DES EDITIONS de la vue du dossier depuis le
-// 03/12/2026 (conv-2338), a gauche du suivi : canaux et detail du destinataire se lisent
+// 03/12/2026 (conv-2338), en bas de la vue : canaux et detail du destinataire se lisent
 // dans web/src/plan/Editions.tsx. L'ecran a part (web/src/ecrans/EcranTableauEditions.tsx),
 // qu'aucun bouton n'ouvrait plus, est retire.
 var editions = LireSource("web/src/plan/Editions.tsx");
@@ -118,8 +118,8 @@ Exiger(!vue.Contains("Nb pages")
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
 // --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse.
-Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, plan }")
-       && balisage.Contains("<EditionsDossier key={d.numero} editions={d.editions} replie={d.editionsReplie} plan={plan} />")
+Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, hauteur = 280, plan }")
+       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} plan=\{plan\} />")
        && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
        && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
     "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");
@@ -151,9 +151,12 @@ foreach (var champ in new[] { "Désignation", "À l'attention de", "Adresse post
         $"le detail porte le champ v2 « {champ} »");
 }
 
-// --- 6. La mise en page : le panneau des editions, colonne de la vue avant le suivi.
-Exiger(Regex.IsMatch(css, @"\.rig-vged__editions\s*\{\s*grid-column: -4 / -3; grid-row: 1 / -1;"),
-    "rig-accueil.css pose le panneau des editions juste avant la colonne de suivi");
+// --- 6. La mise en page : le panneau des editions, derniere rangee de la vue, sous le corps
+//        (demande du 03/12/2026 : « plutot en bottom panel », plus en colonne a cote du suivi).
+Exiger(Regex.IsMatch(css, @"\.rig-vged__editions\s*\{\s*grid-row: -2;")
+       && Regex.IsMatch(css, @"\.rig-vged__corps\s*\{[^}]*grid-row: -3;")
+       && Regex.IsMatch(css, @"\.rig-vged\s*\{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto;"),
+    "rig-accueil.css pose le panneau des editions en bas de la vue, sous le corps");
 
 // --- 7. Cliquer une piece ouvre l'apercu du document, avec ses trois
 //        actions, et « Imprimer » ouvre le choix de l'imprimante.

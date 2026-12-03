@@ -5,9 +5,10 @@ import type { DetailEdition, GestePlan, LigneEdition } from './types'
 
 afterEach(cleanup)
 
-// LE PANNEAU DES EDITIONS (demande du 03/12/2026, conv-2338) : le tableau des editions de
-// RIG v2 en colonne, a gauche du suivi. Le repli et la largeur sont joues par
-// tests/PlanTravailCheck ; ici, le balisage rendu et les gestes remontes au plan de travail.
+// LE PANNEAU DES EDITIONS (demandes du 03/12/2026, conv-2338) : le tableau des editions de
+// RIG v2 en panneau du BAS de la vue, qui se deplie. Le repli et la hauteur tenus par le C#
+// sont joues par tests/PlanTravailCheck ; ici, le balisage rendu et les gestes remontes au
+// plan de travail.
 
 const vide: DetailEdition = {
   designation: '', attentionDe: '', adressePostale: '', typePapier: '', telephone: '', siren: '',
@@ -42,39 +43,64 @@ const editions: LigneEdition[] = [
   edition('SCI DU PARC', 'Facture : SCI DU PARC'),
 ]
 
-function rendre(e: LigneEdition[] = editions, replie = false) {
+function rendre(e: LigneEdition[] = editions, replie = false, hauteur = 280) {
   const plan = vi.fn<GestePlan>()
-  const r = render(<EditionsDossier editions={e} replie={replie} plan={plan} />)
+  const r = render(<EditionsDossier editions={e} replie={replie} hauteur={hauteur} plan={plan} />)
   return { ...r, plan, gestes: () => plan.mock.calls.map(([nom, valeur]) => [nom, valeur ?? null]) }
 }
 
-describe('Panneau des editions : replie en rail', () => {
-  it('un rail, tout entier bouton : « editionsDeplier », le nombre d\'editions sans les groupes', () => {
+describe('Panneau des editions : replie en barre', () => {
+  it('la barre seule, tout entiere bouton : « editionsDeplier », le nombre d\'editions sans les groupes', () => {
     const { container, gestes } = rendre(editions, true)
-    const panneau = container.querySelector('aside')!
+    const panneau = container.querySelector('section')!
     expect(panneau.className).toBe('rig-vged__editions rig-vged__editions--replie')
-    expect(panneau.querySelector('.rig-editions__liste')).toBeNull()
-    const rouvrir = panneau.querySelector('.rig-editions__rouvrir')!
-    expect(rouvrir.textContent).toBe('Éditions3')
-    expect(rouvrir.querySelector('.rig-editions__nombre')!.getAttribute('title')).toBe('3 éditions')
-    fireEvent.click(rouvrir)
+    // Replie, il prend la hauteur de sa barre : ni hauteur posee, ni poignee, ni liste.
+    expect(panneau.style.height).toBe('')
+    expect([...panneau.children].map((e) => e.className)).toEqual(['rig-editions__barre'])
+    const barre = panneau.querySelector('.rig-editions__barre')!
+    expect(barre.textContent).toBe('Éditions3')
+    expect(barre.getAttribute('aria-expanded')).toBe('false')
+    expect(barre.getAttribute('title')).toBe('Déplier les éditions')
+    expect(barre.querySelector('.rig-editions__nombre')!.getAttribute('title')).toBe('3 éditions')
+    fireEvent.click(barre)
     expect(gestes()).toEqual([['editionsDeplier', null]])
   })
 
-  it('sans edition, le rail n\'a pas de nombre', () => {
+  it('sans edition, la barre n\'a pas de nombre', () => {
     const { container } = rendre([], true)
     expect(container.querySelector('.rig-editions__nombre')).toBeNull()
   })
 })
 
 describe('Panneau des editions : deplie', () => {
-  it('l\'intitule et son nombre ; le bouton de repli remonte « editionsReplier »', () => {
-    const { container, gestes } = rendre()
-    expect([...container.querySelector('.rig-editions__tete')!.children].map((e) => e.className))
-      .toEqual(['rig-editions__replier', 'rig-editions__intitule'])
-    expect(container.querySelector('.rig-editions__intitule')!.textContent).toBe('Éditions 3')
-    fireEvent.click(container.querySelector('.rig-editions__replier')!)
+  it('la poignee, la barre au meme endroit, qui remonte « editionsReplier », puis la liste et le detail', () => {
+    const { container, gestes } = rendre(editions, false, 320)
+    const panneau = container.querySelector('section')!
+    expect(panneau.className).toBe('rig-vged__editions')
+    expect(panneau.style.height).toBe('320px')
+    expect([...panneau.children].map((e) => e.className))
+      .toEqual(['rig-editions__poignee', 'rig-editions__barre', 'rig-editions__panneau'])
+    const barre = panneau.querySelector('.rig-editions__barre')!
+    expect(barre.textContent).toBe('Éditions3')
+    expect(barre.getAttribute('aria-expanded')).toBe('true')
+    expect(barre.getAttribute('title')).toBe('Replier les éditions')
+    fireEvent.click(barre)
     expect(gestes()).toEqual([['editionsReplier', null]])
+  })
+
+  it('la poignee : glisser vers le HAUT agrandit, depuis la hauteur RENDUE ; lachee, elle ne suit plus', () => {
+    const { container, gestes } = rendre(editions, false, 900)
+    // Une fenetre basse plafonne le panneau sous la hauteur du C# : on part de ce qui est rendu.
+    container.querySelector('section')!.getBoundingClientRect = () => ({ height: 400 }) as DOMRect
+    const poignee = container.querySelector('.rig-editions__poignee')!
+    fireEvent.pointerMove(poignee, { clientY: 500 })
+    expect(gestes()).toEqual([])
+    fireEvent.pointerDown(poignee, { clientY: 600 })
+    fireEvent.pointerMove(poignee, { clientY: 560 })
+    fireEvent.pointerMove(poignee, { clientY: 650.4 })
+    fireEvent.pointerUp(poignee, { clientY: 650 })
+    fireEvent.pointerMove(poignee, { clientY: 300 })
+    expect(gestes()).toEqual([['editionsHauteur', 440], ['editionsHauteur', 350]])
   })
 
   it('les groupes de RIG v2 en intertitres, puis une ligne par edition : destinataire, document, canaux', () => {

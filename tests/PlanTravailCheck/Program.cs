@@ -501,31 +501,31 @@ internal static class Programme
         Exiger(!d.Voile && d.StyleCorps.Contains(" 10px 350px; ") && !d.StyleCorps.Contains("user-select"),
             "la largeur glissee du suivi tient, d'une affaire a l'autre");
 
-        // LE PANNEAU DES EDITIONS (demande du 03/12/2026, conv-2338), juste avant le suivi :
-        // replie en rail au depart, il se deplie, se glisse et se replie comme lui.
-        Exiger(d.EditionsReplie && d.StyleCorps.Contains(" 10px 38px 10px 350px; ")
+        // LE PANNEAU DES EDITIONS (demandes du 03/12/2026, conv-2338), en BAS de la vue : hors
+        // de la grille des colonnes, replie en barre au depart ; il se deplie, sa hauteur se
+        // glisse, bornee, et tient d'une affaire a l'autre.
+        var colonnesSansEditions = d.StyleCorps;
+        Exiger(d.EditionsReplie && d.EditionsHauteur == 280
                && d.Editions.Count(e => !e.EstGroupe) > 0 && d.Editions[0] is { EstGroupe: true, Niveau: 0 },
-            $"le panneau des editions est un rail de 38 px avant le suivi, avec les editions de l'affaire ({d.StyleCorps})");
-        var colonnesEditionsReplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
+            $"le panneau des editions est replie en bas, a 280 px pour sa premiere ouverture, avec les editions de l'affaire");
         Agir("editionsDeplier");
         d = plan.Vue().Dossier!;
-        Exiger(!d.EditionsReplie && d.StyleCorps.Contains(" 10px minmax(240px, 20%) 10px 350px; ")
-               && d.StyleCorps.Split(';')[0].Split(' ').Length == colonnesEditionsReplie + 1,
-            $"deplie, il prend la largeur souple du suivi ({d.StyleCorps})");
-        Agir("redimDebut", new { colonne = 4, x = 1200.0, largeur = 300.0 });
-        Agir("redim", new { x = 1150.0, y = 10.0 });
-        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" 10px 350px 10px 350px; "),
-            $"glisse de 50 px vers la gauche, il passe de 300 a 350 px, le suivi ne bouge pas ({plan.Vue().Dossier!.StyleCorps})");
-        Agir("redim", new { x = 3000.0, y = 10.0 });
-        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" 10px 240px 10px 350px; "), "il ne descend pas sous 240 px");
-        Agir("redimFin");
+        Exiger(!d.EditionsReplie && d.StyleCorps == colonnesSansEditions,
+            $"deplie, il ne prend aucune colonne : la grille du corps ne bouge pas ({d.StyleCorps})");
+        Agir("editionsHauteur", 360.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 360, "sa poignee regle sa hauteur");
+        Agir("editionsHauteur", 20.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 160, "il ne descend pas sous 160 px (la barre et trois editions)");
+        Agir("editionsHauteur", 5000.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 900, "il ne depasse pas 900 px");
+        Agir("editionsHauteur", 340.0);
         Agir("ouvrirNumero", "004176");
         d = plan.Vue().Dossier!;
-        Exiger(!d.EditionsReplie && d.StyleCorps.Contains(" 10px 240px 10px 350px; "),
-            "deplie et glisse, il le reste d'une affaire a l'autre");
+        Exiger(!d.EditionsReplie && d.EditionsHauteur == 340, "deplie et glisse, il le reste d'une affaire a l'autre");
         Agir("editionsReplier");
         d = plan.Vue().Dossier!;
-        Exiger(d.EditionsReplie && d.StyleCorps.Contains(" 10px 38px 10px 350px; "), "il se replie en rail");
+        Exiger(d.EditionsReplie && d.EditionsHauteur == 340 && d.StyleCorps == colonnesSansEditions,
+            "il se replie en barre et garde sa hauteur pour la prochaine fois");
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.
         Exiger(d.Pieces > 0 && d.Pieces == d.Arbre.Compte,
             $"l'entete de l'arbre compte les pieces visibles ({d.Pieces})");
@@ -1702,7 +1702,8 @@ internal static class Programme
             // son titre s'abrege. Faux si : une seule des deux colonnes restait libre de grandir.
             var css = File.ReadAllText(Path.Combine(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../")),
                                                     "wwwroot/rig-accueil.css"));
-            var page = Regex.Match(css, @"\n\.rig-vged \{[^}]*grid-template-rows: auto minmax\(0, 1fr\);[^}]*\}").Value;
+            // La regle de la page, reperee par ses rangees : l'entete, le corps, le panneau des editions.
+            var page = Regex.Match(css, @"\n\.rig-vged \{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto;[^}]*\}").Value;
             var etroit = Regex.Matches(css, @"@media \(max-width: 1100px\) \{(?:[^{}]|\{[^{}]*\})*\}")
                               .Select(m => Regex.Match(m.Value, @"\.rig-vged__corps \{[^}]*\}").Value).FirstOrDefault(c => c.Length > 0) ?? "";
             Exiger(page.Contains("grid-template-columns: minmax(0, 1fr);") && etroit.Contains("grid-template-columns: minmax(0, 1fr) !important;"),

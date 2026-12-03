@@ -7,8 +7,8 @@
 // deux onglets (reste a faire et historique des pieces / fil du dossier), qui se
 // replie a droite. Les donnees et le document se ferment, et les separateurs se
 // glissent pour regler les largeurs -- celle du suivi comprise. Depuis le
-// 03/12/2026 (conv-2338), le panneau des EDITIONS se pose juste avant le suivi et
-// se replie et se glisse comme lui (Editions.tsx).
+// 03/12/2026 (conv-2338), le panneau des EDITIONS court SOUS ces quatre zones : une
+// barre qui se deplie vers le haut, a la hauteur glissee a sa poignee (Editions.tsx).
 
 import { useEffect, useRef } from 'react'
 import type { CSSProperties, MutableRefObject } from 'react'
@@ -255,21 +255,6 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         {/* ---- ZONE 3 : LE DOCUMENT ---- */}
         {d.apercu && <Apercu colonne={d.apercu} plan={plan} />}
 
-        {/* Quatrieme poignee : devant le panneau des editions, qu'elle elargit vers la
-            gauche, mesure comme le suivi. Replie, le panneau n'a plus de poignee. */}
-        {!d.editionsReplie && (
-          <div className="rig-vged__poignee rig-vged__poignee--editions" title="Glisser pour ajuster les éditions"
-               onPointerDown={(e) => {
-                 e.preventDefault()
-                 const editions = e.currentTarget.parentElement?.querySelector('.rig-vged__editions')
-                 plan('redimDebut', { colonne: 4, x: e.clientX, largeur: editions?.getBoundingClientRect().width ?? 0 })
-               }}></div>
-        )}
-
-        {/* ---- LE PANNEAU DES EDITIONS ---- juste avant le suivi, replie en rail au
-            depart. Remonte a chaque affaire (key) : l'edition choisie ne la suit pas. */}
-        <EditionsDossier key={d.numero} editions={d.editions} replie={d.editionsReplie} plan={plan} />
-
         {/* Troisieme poignee : devant la colonne de suivi, qu'elle elargit vers la
             gauche. Le C# ne connait pas la largeur rendue de la colonne souple : elle
             part avec la saisie. Repliee, la colonne n'a plus de poignee. */}
@@ -293,6 +278,10 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                onPointerLeave={() => plan('redimFin')}></div>
         )}
       </div>
+      {/* ---- LE PANNEAU DES EDITIONS ---- en bas, sous les quatre zones ; replie en
+          barre au depart. Remonte a chaque affaire (key) : l'edition choisie ne la suit pas. */}
+      <EditionsDossier key={d.numero} editions={d.editions} replie={d.editionsReplie}
+                       hauteur={d.editionsHauteur} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier} />
     </div>

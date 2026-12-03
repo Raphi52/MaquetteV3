@@ -90,8 +90,9 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// Pont/PlanTravailActions.cs) ; dans la fenetre d'un onglet sorti, sans les ecrans.</param>
 /// <param name="Editions">Le tableau des editions de l'affaire, montre par le panneau des editions
 /// (Pont/PlanTravailEditions.cs) : une ligne par groupe ou par destinataire, dans l'ordre de RIG v2.</param>
-/// <param name="EditionsReplie">Le panneau des editions est replie : un rail le remplace, et sa poignee
-/// (la quatrieme) disparait avec lui.</param>
+/// <param name="EditionsReplie">Le panneau des editions est replie en bas : une barre le remplace, et sa
+/// poignee disparait avec lui.</param>
+/// <param name="EditionsHauteur">La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee.</param>
 public sealed record DossierVue(string Numero, string Objet, string Siren, string Type, string Statut,
                                 bool BoutonDocument, SommaireVue Sommaire, BandeauDefautsVue? Bandeau,
                                 string StyleCorps, TacheVue? Tache, string Filtre, LigneArbreVue Arbre,
@@ -100,7 +101,7 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 bool ArbreReplie, string[] Chemin, int Pieces, MessageFilVue[] Fil,
                                 bool SuiviReplie, string TriClasseur, bool Sortie,
                                 VerbeActionsVue[] Actions, EnCoursDossierVue EnCours,
-                                LigneEdition[] Editions, bool EditionsReplie);
+                                LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur);
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
 public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, string? Principale);
@@ -460,7 +461,7 @@ public sealed partial class SessionPlanTravail
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
-            VueActions(d), VueEnCours(d), Editions, EditionsReplie);
+            VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions);
     }
 
     /// <summary>
@@ -691,7 +692,7 @@ public sealed partial class SessionPlanTravail
     private sealed record GestePoint(double X, double Y);
     private sealed record GesteDebutGlisse(string Code, double X, double Y, MesureBarre? Mesure);
     private sealed record GesteNoeud(string Id, string? Texte, double ClientX, double ClientY);
-    /// <param name="Largeur">La largeur rendue de la colonne saisie, mesuree par l'ecran (poignees 3 et 4).</param>
+    /// <param name="Largeur">La largeur rendue de la colonne saisie, mesuree par l'ecran (poignee 3).</param>
     private sealed record GesteRedim(int Colonne, double X, double Largeur = 0);
     private sealed record GesteFiche(string Etape, int Index);
     private sealed record GesteDefaut(int Etape, int Fiche);
@@ -795,8 +796,7 @@ public sealed partial class SessionPlanTravail
             case "redimDebut":
             {
                 var g = Lire<GesteRedim>(valeur);
-                if (g.Colonne == 4) DebutRedimEditions(g.X, g.Largeur);
-                else if (g.Colonne == 3) DebutRedimSuivi(g.X, g.Largeur);
+                if (g.Colonne == 3) DebutRedimSuivi(g.X, g.Largeur);
                 else if (g.Colonne == 2) DebutRedim2(g.X);
                 else DebutRedim(g.X);
                 break;
@@ -809,9 +809,10 @@ public sealed partial class SessionPlanTravail
             case "arbreDeplier": ArbreReplie = false; break;
             case "suiviReplier": SuiviReplie = true; break;
             case "suiviDeplier": SuiviReplie = false; break;
-            // Le panneau des editions (PlanTravailEditions.cs), a gauche du suivi.
+            // Le panneau des editions (PlanTravailEditions.cs), en bas de la vue.
             case "editionsReplier": EditionsReplie = true; break;
             case "editionsDeplier": EditionsReplie = false; break;
+            case "editionsHauteur": RegleHauteurEditions(valeur.GetDouble()); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;
             case "ouvrirNouveau": OuvrirNouveau(); break;
