@@ -51,6 +51,18 @@ internal static class BodaccV2
     internal static async Task<(Annonce? Annonce, string? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, string evenement,
         CancellationToken ct)
     {
+        var (annonce, refus) = await EvenementAsync(geste, evenement, ct);
+        if (annonce is null) return (null, refus);
+        return await DossierAsync(geste, annonce, dossier, ct);
+    }
+
+    /// <summary>
+    /// CONTROLE, avant toute ecriture : le type BODACC de personne morale de l'evenement <paramref name="evenement"/>, sa categorie et le tarif
+    /// en cours de ce type (ActionRcs.cs:262-275) -- la partie de <see cref="PreparerAsync"/> qui ne lit pas le dossier, seule possible avant
+    /// qu'une immatriculation l'ait cree (EcrivainImmatriculation.cs). Rend le refus de RIG v2 sans type BODACC.
+    /// </summary>
+    internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct)
+    {
         var evts = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
         var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
@@ -72,8 +84,13 @@ internal static class BodaccV2
             if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "Type") is { Length: > 0 } type)
                 annonce = new Annonce(type, r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
                     Opt(r, "Monnaie"), Opt(r, "Tarif"), "", Opt(r, "Categorie"), "", null, null, null, null, null);
-        if (annonce is null) return (null, SansType(evenement));
+        return annonce is null ? (null, SansType(evenement)) : (annonce, null);
+    }
 
+    /// <summary>L'annonce <paramref name="annonce"/> completee du dossier <paramref name="dossier"/> (SIREN, inscrit PM, siege).</summary>
+    private static async Task<(Annonce? Annonce, string? Refus)> DossierAsync(GesteEnCours geste, Annonce annonce, DepotsRcsV2.EntiteRcs dossier,
+        CancellationToken ct)
+    {
         // Le dossier : SIREN, inscrit PM (sinon l'entreprise), siege, lettre du type RCS (B1..D2 -> B, TYPE_RCS.Lettre).
         var pm = await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct);
         var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
@@ -142,6 +159,72 @@ internal static class BodaccV2
         await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;
+    }
+
+    /// <summary>Ce que l'annonce d'une IMMATRICULATION publie en plus (lot 11 du plan-0b5d53ce) : le capital, l'activite, le debut
+    /// d'activite et une phrase par dirigeant (<see cref="PhraseDirigeant"/>).</summary>
+    internal sealed record Immatriculation(decimal? Capital, string? Monnaie, bool CapitalVariable, string? Activite, DateTime? DebutActivite,
+                                           IReadOnlyList<string> Administration);
+
+    /// <summary>
+    /// La phrase BODACC d'un dirigeant personne physique a l'immatriculation (PublierDirigeantPP, VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:
+    /// 3229-3260) : « fonction developpee : PATRONYME Prenoms nom d'usage : X. », premiere lettre en majuscule. Lu dans RIG_DEV (BODACC
+    /// 743799 de A PLUS DANS LE BUS) : « Président : BREBION Arnaud Jean-Claude nom d'usage : BREBION. ».
+    /// </summary>
+    internal static string PhraseDirigeant(string fonctionDeveloppee, string patronyme, string prenoms, string? nomUsage)
+    {
+        var texte = string.Join(" ", new[] { $"{fonctionDeveloppee} :", patronyme, prenoms, string.IsNullOrWhiteSpace(nomUsage) ? "" : $"nom d'usage : {nomUsage}" }
+            .Where(m => m.Trim().Length > 0).Select(m => m.Trim())).Trim();
+        return texte.Length == 0 ? "" : char.ToUpper(texte[0], CultureInfo.GetCultureInfo("fr-FR")) + texte[1..] + ".";
+    }
+
+    /// <summary>
+    /// ECRIT l'annonce d'une immatriculation (le type BODACC de l'evenement de creation, A0020 pour CCREB dans RIG_DEV) : la ligne v2.BODACC,
+    /// son detail v2.BODACC_RCS_XML et un v2.BODACC_RCS_XML_DET « DIRI » par dirigeant, puis le lien de l'action. Le detail suit ce que RIG v2
+    /// ecrit pour une B1_C (GERBODIMR « Gère le bodacc Immat-Modif-Rad » ; lu dans RIG_DEV le 03/12/2026, BODACC 743799 : statut B, denomination,
+    /// forme, montant du capital et variable, activite declaree, adresse du siege, debut d'activite, categorie CPMI, code greffe, sans
+    /// oppositions ni date de cloture). <paramref name="a"/> est complete par l'ecrivain (etat, statut, denomination, forme, sigle, siege).
+    /// </summary>
+    internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct)
+    {
+        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
+        var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        {
+            ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
+            ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
+            ["BDCCR_AP_SUR_NI"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+        }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        if (detail.Count > 0)
+        {
+            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            {
+                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
+                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
+                ["BDCRCX_MONTANT"] = i.Capital, ["BDCRCX_MONNAIE"] = i.Capital is null ? null : i.Monnaie, ["BDCRCX_VARIABLE"] = i.CapitalVariable,
+                ["BDCRCX_ACTIVITE_DECLAREE"] = i.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = i.DebutActivite, ["BDCRCX_RADIATION"] = false,
+                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
+            if (det.Contains("BDCRCXD_ID_BDCRCX"))
+                foreach (var phrase in i.Administration.Where(p => p.Length > 0))
+                    await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+                    {
+                        ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "DIRI", ["BDCRCXD_ADMINISTRATION"] = phrase,
+                        ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
+                    }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        }
+        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
+            new SqlParameter("@b", id), new SqlParameter("@a", idAction));
+        return id;
+    }
+
+    /// <summary>Le code du greffe de la base (celui de sa reprise, commun.Reprise.CodeGreffe), comme <see cref="PreparerAsync"/>.</summary>
+    internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (await EditionsV2.ColonnesAsync(geste, "commun.Reprise", ct) is not { Count: > 0 }) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC", ct);
+        return await r.ReadAsync(ct) ? Opt(r, "CodeGreffe") : null;
     }
 
     /// <summary>Le compte rendu du message du geste.</summary>

@@ -67,6 +67,7 @@ public static class MenuAccueil
             new("",
             [
                 new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
+                new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
                 new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),

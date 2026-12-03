@@ -1,0 +1,88 @@
+namespace RigV3Desktop.Pont.EcransGeneres;
+
+// LES FORMALITES RCS (plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 11, 03/12/2026) : les
+// formalites que RIG v2 saisit dans son MOTEUR VB6 (PROCESSUS_ET_FONCTIONALITE.PROCF_TYPE = PROCVB6), pas dans un processus .NET.
+// Elles n'ont donc ni fiche Documentation\reference\proc ni dossier PROC_* : leur saisie est le MODELE du processus (MODELE_PROCESSUS,
+// ses etapes, operations et ULT), instancie pour chaque demande dans v2.ETAPE / OPERATION / ULT. Le descripteur reprend ce modele, lu
+// dans RIG_DEV le 03/12/2026 sur la demande B1_C 7035482 (ARCH MARKET, 41 etapes, la table et la colonne de chaque champ) et sur la
+// demande validee 7029838 (A PLUS DANS LE BUS, dossier 214692) : ce qu'elle a ecrit, table par table, fait foi pour l'ecrivain
+// (Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs, qui cite chaque source).
+//
+// Les lignes sont une demonstration ANONYME (noms fictifs).
+public sealed class DomaineFormalites : IDomaineEcrans
+{
+    public IEnumerable<DescripteurEcran> Ecrans() =>
+    [
+        // B1_C « Immatriculation principale société commerciale - Création » (MODELE_PROCESSUS 962, categorie 842, famille B1,
+        // CTGR_CREATION_DOSSIER vrai : ULT_E_RCS_INIT.cls:206-213 saute l'etape d'entree, le dossier nait de la formalite).
+        new DescripteurEcran
+        {
+            Code = "PROC_IMMAT", Titre = "Immatriculation d'une société", Sujet = "immatriculations de sociétés",
+            Forme = FormeEcran.Saisie,
+            Recherche = "Rechercher une demande, une dénomination, un SIREN…",
+            Criteres = ["N° de la demande", "Dénomination ou SIREN", "Origine : guichet, guichet unique (INPI)"],
+            Valider = "Valider la formalité", // etape 9RMJ01 « MAJ dossier-greffe sur valid » (R9VSQ « enregistrer RCS (validation) »).
+            Rang = 1,
+            Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Immatriculée"),
+                     new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
+            Groupes = ["Guichet", "Guichet unique (INPI)"],
+            Marches =
+            [
+                // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C) qui n'est ni validée, ni refusée, ni supprimée. Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
+                    "N° de la demande", Champ.Requis("Date d'arrivée")),
+                // RDOS_1C « créer le dossier RCS » : SIREN (G1SIR02), date d'immatriculation (5DTW, le jour), motif C, type B1.
+                Marche("Dossier RCS", "Le dossier naît de la formalité : type B1, motif « création », numéro de gestion attribué à la validation. Le SIREN compte neuf chiffres et sa clé est contrôlée ; un SIREN déjà porté par un dossier du greffe est refusé. Vide, la date d'immatriculation est celle du jour.", true,
+                    Champ.Requis("SIREN"), Champ.Date("Date d'immatriculation")),
+                // 2RIPM_1 « saisir identité PM » (RIPM_RL) et RCAP_1C « saisir le capital inscrit PM » (ULT VERIFCAPS).
+                Marche("Entreprise", "La dénomination et la forme juridique (code de RIG v2 : SAS, SARL, SA…) sont obligatoires. Le capital est contrôlé comme RIG v2 : numérique, positif, et renseigné quand la forme l'exige, sauf capital variable. Sans durée, 99 ans ; la date d'expiration en découle.", true,
+                    Champ.Requis("Dénomination"), "Sigle", "Nom commercial", Champ.Requis("Forme juridique"), Champ.Case("Associé unique"), Champ.Nombre("Durée en années"),
+                    Champ.Montant("Capital"), "Monnaie", Champ.Case("Capital variable")),
+                // ETB_SIEGE et ETB_PCPEC : le siège (SPM) et l'établissement principal (EPM), a la meme adresse (ADRESSE_BASE).
+                Marche("Siège et établissement", "L'adresse du siège, où s'exploite aussi l'établissement principal (création, exploitation directe). La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires, comme la date de début d'activité.", true,
+                    "N° de voie", "Type de voie", Champ.Requis("Voie"), "Complément d'adresse", Champ.Requis("Code postal"), Champ.Requis("Commune"), Champ.Requis("Date de début d'activité"), "Enseigne"),
+                // 2RPAC_2 « principales activités » (RPAC_1C) et RAEE_1C « activité » de l'établissement.
+                Marche("Activité", "L'activité déclarée, telle qu'elle figurera sur le Kbis, et son code NAF.", true,
+                    Champ.Zone("Activité déclarée").Requis(), "Code NAF"),
+                // 2RDIR_S1 : RDIR_1S « typer dirigeant », RDPP_1C « saisir dirigeant PP » (VRFAGEPP), RCJU_1C « casier judiciaire ».
+                Marche("Dirigeants", "Le premier dirigeant, personne physique : sa fonction (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), son identité, sa naissance et son domicile. Il a au moins 18 ans ; au-delà de 90 ans, c'est signalé. D'autres dirigeants, un par ligne : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ». Chaque dirigeant part au casier judiciaire.", true,
+                    Champ.Requis("Fonction"), Champ.Requis("Civilité"), Champ.Requis("Nom"), Champ.Requis("Prénoms"), "Nom d'usage", Champ.Requis("Date de naissance"), Champ.Requis("Lieu de naissance"), "Département de naissance",
+                    "Pays de naissance", "Nationalité", Champ.Requis("Domicile — voie"), Champ.Requis("Domicile — code postal"), Champ.Requis("Domicile — commune"), Champ.Zone("Autres dirigeants")),
+                // 2RDAS « dépôt d'actes d'une société » et 2RACT_S : les statuts (STC), l'attestation de depot des fonds (BANQ), la liste des
+                // souscripteurs (LSOU), chacun « <piece> du <date> ».
+                Marche("Actes déposés", "Les statuts constitutifs sont obligatoires ; l'attestation de dépôt des fonds et la liste des souscripteurs se déposent avec leur date.", true,
+                    Champ.Requis("Date des statuts"), "Date de l'attestation de dépôt des fonds", "Date de la liste des souscripteurs"),
+                // 1REXEPM « exercices sociaux » (REXE_PM) : le premier exercice, ses limites d'AGO et de depot.
+                Marche("Premier exercice", "La date de clôture du premier exercice. La clôture statutaire, la limite d'approbation et la limite de dépôt des comptes en découlent.", true,
+                    Champ.Requis("Date de clôture")),
+                // RCSIMPMC1 « Facturation immat princ PM création » : etape de RIG v2 ecrite par FacturationV2.cs (lot 3).
+                Marche("Facturation", "Une immatriculation est toujours facturée. Le client à facturer est obligatoire (l'étape « Sélection du client » de RIG v2) : son abrégé. Articles : « Vérifier » les calcule comme RIG v2 (immatriculation d'une personne morale, création de société, dépôt des actes) et les pose ici, modifiables avant « Créer » (« code » ou « code x quantité », une ligne par article). Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client. Une demande venue de l'INPI ne se facture pas à un client en compte.", true,
+                    Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
+                // Les editions « lot un » qu'une B1_C validee porte dans RIG_DEV (300 demandes de 2025-2026 sur 300) : lettre d'envoi,
+                // facture, Kbis (deux lignes) et certificat de depot d'actes.
+                Marche("Éditions", "À la validation, la formalité met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (un pour le dossier, quatre pour le client) et le certificat de dépôt des actes. Le service d'édition de RIG v2 les produit. Cochez « Sans … » pour en retirer une. L'annonce BODACC de la création est posée pour le flux BODACC de RIG v2.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt")),
+                // 5RCR_1 « élément attendu, motif et avis » et GNOVALID « à rejeter, réserver ou attendre ».
+                Marche("Réclamation ou refus", "Le motif et la date de réception. La réclamation, le refus et la mise en attente d'une immatriculation ne sont pas encore repris par la V3 : un motif saisi ici fait refuser la validation ; traitez-les dans RIG v2.", false,
+                    "Motif", "Date de réception"),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Conseil SAS", "Demande D2633700001 · arrivée au guichet", "Guichet", "AFaire"),
+                Ligne("Bêta Négoce SARL", "Demande D2633700002 · SIREN et forme saisis", "Guichet", "EnCours", 0, 1, 2),
+                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8),
+                Ligne("Delta Voyages SAS J00261778740", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
+                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 10),
+                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8),
+                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 10),
+            ],
+        },
+    ];
+
+    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
+        new(titre, consigne, obligatoire, champs);
+
+    private static LigneEcran Ligne(string nom, string precisions, string groupe, string etat, params int[] faites) =>
+        new(nom, precisions, groupe, etat, faites);
+}

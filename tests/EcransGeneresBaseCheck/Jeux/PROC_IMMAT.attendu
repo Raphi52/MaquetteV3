@@ -1,0 +1,12 @@
+# Les demandes B1_C de PROC_IMMAT.sql, dans l'ordre de LecteurImmatriculation.cs : a saisir (A, Q) d'abord, la plus recente en tete ; puis
+# l'interrompue ; la reclamation ; enfin les closes (refusee, validee). Refus de lecture et jumeaux :
+#   1101006 supprimee (X)        pas de ligne     jumeau 1101001 (A, meme guichet)
+#   1101007 formalite A1_C       pas de ligne     jumeau 1101001 (B1_C)
+# Une demande sans nom est nommee par son numero ; une validee, par la denomination de son dossier, avec son numero de gestion et son SIREN.
+Demande D2611001001 | Demande D2611001001 · reçue le {J-1} | Guichet | AFaire | []
+IMMAT11 DELTA VOYAGES J00261100002 | Demande D2611001002 · reçue le {J-2} | Guichet unique (INPI) | AFaire | []
+Demande D2611001009 | Demande D2611001009 · reçue le {J-3} | Guichet | AFaire | []
+IMMAT11 BETA NEGOCE | Demande D2611001008 · reçue le {J-9} | Guichet | EnCours | [0]
+IMMAT11 EPSILON CAFE J00261100005 | Demande D2611001005 · en réclamation | Guichet unique (INPI) | EnAttente | [0,10]
+IMMAT11 ETA IMMOBILIER J00261100004 | Demande D2611001004 · refusée le {J-5} | Guichet unique (INPI) | Rejetee | [0,10]
+IMMAT11 GAMMA BATIMENT | Dossier 2026 B 01100 · SIREN 111 001 020 · immatriculée le {J-30} | Guichet | Validee | [0,1,2,3,4,5,6,7,8]
