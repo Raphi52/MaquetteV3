@@ -102,3 +102,61 @@ describe('Saisie par lot : une décision commune n’exige pas les champs de la 
     expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Lot')).toBe(false)
   })
 })
+
+// PAR LOT, LES DEMANDES DE L'INPI (lot 11 du plan-0b5d53ce, 3e reprise) : elles arrivent en nombre, deja saisies par le flux du guichet
+// unique (v2.ETAPE / OPERATION / ULT) ; l'ecran declare « Demande reçue › N° de la demande » champ de reprise (DescripteurEcran.
+// RepriseParLigne) : une ligne qui porte son numero part sans les champs exiges, l'ecrivain prend ceux de la demande (RepriseAsync) et met
+// en rouge ce qu'elle ne porte pas. Jumeaux : une ligne sans numero, ou un ecran sans champ de reprise, exige toujours les champs.
+describe('Saisie par lot : une ligne qui porte sa demande reçue (INPI) part sans ressaisie', () => {
+  interface LigneEnvoyee { cle: string; valeurs: Record<string, string> }
+  const premiere = immat.marches[0]!
+  const inpi: DescripteurEcranVue = {
+    ...immat, repriseParLigne: 'Demande reçue › N° de la demande',
+    marches: [{ ...premiere, champs: [champ('N° de la demande'), champ('Date d’arrivée', 'Date', true)] }, ...immat.marches.slice(1)],
+  }
+  const lot = (_c: unknown, _g: unknown, _t: unknown, _n: unknown, _communes: unknown, lignes: unknown) => ({
+    lignes: (lignes as LigneEnvoyee[]).map((l) => ({ cle: l.cle, resultat: { fait: true, sansEcrivain: false, ids: ['1'], message: 'Immatriculation enregistrée.' } })),
+  })
+  async function parLot(d: DescripteurEcranVue, collage: string) {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Lot': lot })
+    const r = render(<EcranGenere descripteur={d} />)
+    await waitFor(() => expect(r.container.querySelector('.rig-eg-note')).not.toBeNull())
+    fireEvent.click(bouton(r.container, 'Par lot'))
+    fireEvent.change(r.container.querySelector('textarea[aria-label="Liste à coller"]')!, { target: { value: collage } })
+    fireEvent.click(bouton(r.container, 'Ajouter au lot'))
+    return { c: r.container, pont }
+  }
+  const commun = (c: HTMLElement, libelle: string) =>
+    c.querySelector<HTMLInputElement | HTMLSelectElement>(`section[aria-label="Champs communs du lot"] [aria-label="${libelle}"]`)!
+  const envoye = (pont: { appels: { mock: { calls: unknown[][] } } }) => pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Lot')
+
+  it('deux demandes de l’INPI validées d’un coup sur leur seul numéro : le lot part, SIREN et date d’arrivée exigés restent vides', async () => {
+    const { c, pont } = await parLot(inpi, 'D2611001013\nD2611001014')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(envoye(pont)).toBe(true))
+    const lignes = pont.appels.mock.calls.find((x) => x[0] === 'EcranGenere.Lot')![6] as LigneEnvoyee[]
+    expect(lignes.map((l) => l.valeurs['Demande reçue › N° de la demande'])).toEqual(['D2611001013', 'D2611001014'])
+    expect(c.querySelector('[aria-invalid="true"]')).toBeNull()
+  })
+
+  it('jumeau : une ligne sans numéro de demande exige les champs — le SIREN commun vide bloque le lot', async () => {
+    const { c, pont } = await parLot(inpi, 'D2611001013;01/12/2026\n;01/12/2026')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(commun(c, 'SIREN').getAttribute('aria-invalid')).toBe('true'))
+    expect(envoye(pont)).toBe(false)
+  })
+
+  it('jumeau : sans champ de reprise déclaré, les mêmes numéros exigent les champs', async () => {
+    const { c, pont } = await parLot({ ...inpi, repriseParLigne: null }, 'D2611001013\nD2611001014')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(commun(c, 'SIREN').getAttribute('aria-invalid')).toBe('true'))
+    expect(envoye(pont)).toBe(false)
+  })
+
+  it('une date d’arrivée mal saisie reste en rouge sur sa ligne : les formats se contrôlent toujours', async () => {
+    const { c, pont } = await parLot(inpi, 'D2611001013;32/13/2026')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(c.querySelector('tr [aria-invalid="true"]')).not.toBeNull())
+    expect(envoye(pont)).toBe(false)
+  })
+})

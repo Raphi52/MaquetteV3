@@ -105,15 +105,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA REPRISE DE CE QUE LA DEMANDE PORTE (RepriseAsync) : une demande du guichet unique arrive avec SA saisie du moteur VB6 deja remplie par le
 /// flux INPI (v2.ETAPE / OPERATION / ULT de la demande, ULT_TABLE et ULT_ATTRIBUT nommant la colonne, ULT_VALEUR la valeur : 7035482, ARCH
 /// MARKET). Un champ que l'agent laisse vide prend cette valeur ; « Vérifier » (l'ecran le joue en quittant la premiere etape) la rend en
-/// proposition, meme refuse. La route par lot (/lots) fait de meme pour chaque ligne ; l'ecran « Par lot » exige encore les champs
-/// communs avant l'envoi (SaisieParLot.tsx, controlerCommunes) : pre-remplir chaque ligne depuis sa demande est le lot 19 (socle). Une
-/// demande sans ces lignes (arrivee au guichet) ne porte que sa date.
+/// proposition, meme refuse. PAR LOT (les demandes de l'INPI arrivent en nombre : 3 577 des 3 582 B1_C recues depuis 2025) : la route
+/// /lots joue chaque ligne par ce meme ecrivain ; l'ecran declare « Demande reçue › N° de la demande » champ de REPRISE
+/// (DescripteurEcran.RepriseParLigne) : une ligne qui porte son numero part sans les champs obligatoires, l'ecrivain prend ceux de SA
+/// demande et met en rouge, sur la ligne, ce qu'elle ne porte pas (le client se saisit une fois, en champ commun). Une demande sans ces
+/// lignes (arrivee au guichet) ne porte que sa date.
+///
+/// LA DEMANDE TRAITEE (Demande.CreateDemande, Demande.cs:476-517) : une demande creee par la V3 (formalite neuve du guichet, decision sans
+/// demande) recoit son arrivee, sa categorie B1_C et sa ligne du rapport general (CreationV2.EnregistrerDemandeAsync) ; une demande deja
+/// arrivee, la ligne de la session de l'agent (CreationV2.LigneRapportAsync : ligne 1 du flux EDI « Q » dans RIG_DEV, puis une par
+/// session), close a son etat de sortie (V, N, W ou O).
 ///
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
-/// une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE, etapes RM0) et la
-/// reponse a l'INPI (DEMAT_MAJFO) ; la ligne du rapport general (LIGNE_RAPP_GENE : socle du lot 5) ; les dirigeants personnes morales (RDPM_1C) ;
-/// les numeros de piece d'identite ; les beneficiaires personnes morales et les detentions indirectes, en indivision ou en nue-propriete
-/// (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete).
+/// une validation ou une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE,
+/// etapes RM0) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; les beneficiaires personnes morales et les
+/// detentions indirectes, en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete) ; au
+/// refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -183,7 +190,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
-    internal const string NonRepris = "Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE et la réponse à l'INPI.";
+    internal const string NonRepris = "Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), " +
+                                      "les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales " +
+                                      "et les détentions indirectes, en indivision ou en nue-propriété.";
 
     public string Procedure => "PROC_IMMAT";
     public string Ecran => NomEcran;
@@ -461,6 +470,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
         // ------------------------------------------------ LES ECRITURES (9RMJ01, R9VSQ)
         // La demande d'une formalite neuve du guichet : numerotee DMD avec son affaire (CreationV2.CreerDemandeAsync, Demande.cs:493).
+        var demandeNeuve = demande is null;
         if (demande is null)
         {
             var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, "A", ct);
@@ -708,16 +718,23 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 }.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
 
-        // La demande validee (ses numeros « chrono-depot », comme RIG_DEV : « F26/009854-A2026/004017 »), avec son affaire.
+        // La demande validee (ses numeros « chrono-depot », comme RIG_DEV : « F26/009854-A2026/004017 »), avec son affaire, et son lien a
+        // l'action des beneficiaires (DMND_ID_ACTION_2 : ULT_7FORMALBE.cs:413 ; 3 357 des 3 361 B1_C validees de RIG_DEV depuis 2025, que
+        // l'archivage GED de la liasse des beneficiaires et l'etat INPI relisent : ArchivageLiasse.cs:252, ULT_JINPI_ETAT.cs:42).
         var idAffaire = await AffaireAsync(geste, demande, ct);
-        await geste.EcrireAsync("""
+        var action2Ecrite = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_ACTION_2", ct);
+        await geste.EcrireAsync($"""
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
                    DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant,
                    DMND_NOM = CASE WHEN NULLIF(LTRIM(RTRIM(DMND_NOM)), '') IS NULL THEN LEFT(@nom, 255) ELSE DMND_NOM END
+                   {(action2Ecrite ? ", DMND_ID_ACTION_2 = @action2" : "")}
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@action", idAction), new SqlParameter("@gestion", gestion),
             new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", denomination),
-            new SqlParameter("@id", demande.Id));
+            new SqlParameter("@action2", idActionBe), new SqlParameter("@id", demande.Id));
+        // L'arrivee, la categorie et la ligne du rapport general de la demande (« V »).
+        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, "V", ct);
+        if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
         // La reponse a la reclamation : sa date de reception, ses motifs survenus.
         if (evenementEnAttente is { } evenementRepondu)
             await ReclamationRefusV2.ReceptionAsync(geste, evenementRepondu, reception!.Value, survenus: true, ct);
@@ -869,6 +886,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // La demande : la demande recue, ou celle d'une formalite neuve du guichet, creee ici comme son arrivee dans RIG v2 (Demande.cs:493) ;
         // son action du registre, celle de l'arrivee, sinon creee avec son numero RA1 (R9DARACT « enregistrer action rcs sur attente » : l'action
         // 1550492 de la demande reclamee 7035482, sans dossier, etat 1).
+        var demandeNeuve = demande is null;
         if (demande is null)
         {
             var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, etat, ct);
@@ -898,6 +916,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@action", idAction), new SqlParameter("@nom", denomination),
             new SqlParameter("@expedition", (object?)idExpedition ?? DBNull.Value), new SqlParameter("@id", demande.Id));
+        // L'arrivee, la categorie et la ligne du rapport general de la demande, close a son etat (N, W ou O).
+        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, etat, ct);
+        if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
 
         // L'evenement attendu RINFO (cree a la premiere decision), son detail N, W ou O, le motif ; la date de reception sur le detail precedent.
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, demande.Id, TypeEvenementAttendu, etat, motif!, reception, ct);
@@ -975,7 +996,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                       $", motif {motif!.Code} : {motif.Texte}" +
                       (facture is not null ? $" ; {facture.Message()}" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
                       $" ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))}." +
-                      (demande.Inpi ? " Non repris par la V3 : la réponse au guichet unique (INPI)." : "");
+                      (demande.Inpi || refus
+                          ? " Non repris par la V3 : " + string.Join(", ", new[]
+                          {
+                              demande.Inpi ? "la réponse au guichet unique (INPI)" : null,
+                              refus ? "la copie CFE de la notification de refus" : null,
+                          }.OfType<string>()) + "."
+                          : "");
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
             new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de l'immatriculation de {denomination}",
@@ -985,6 +1012,17 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 }),
             .. (facture?.Traces(idClientCree) ?? []),
         ]);
+    }
+
+    /// <summary>Ce que RIG v2 pose avec la demande traitee (Demande.CreateDemande, Demande.cs:476-517) : pour une demande que la V3 cree
+    /// (formalite neuve du guichet), son arrivee, sa categorie B1_C et sa ligne du rapport general (CreationV2.EnregistrerDemandeAsync) ;
+    /// pour une demande deja arrivee (guichet, flux INPI : arrivee et categorie posees -- 3 361 B1_C validees de RIG_DEV sur 3 361), la
+    /// ligne de la session de l'agent (CreationV2.LigneRapportAsync). Close a <paramref name="etat"/>. Rend le refus de la numerotation.</summary>
+    private static async Task<string?> RapportAsync(GesteEnCours geste, int idDemande, bool demandeNeuve, string etat, CancellationToken ct)
+    {
+        if (demandeNeuve) return (await EnregistrerDemandeAsync(geste, idDemande, CodeProcessus, etat, ct)).Refus;
+        await LigneRapportAsync(geste, idDemande, etat, ct);
+        return null;
     }
 
     /// <summary>La denomination d'une demande recue : son nom, sans le numero de liaison que l'arrivee de l'INPI y ajoute (« ARCH MARKET

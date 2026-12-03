@@ -14,6 +14,9 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // ETP_OBLIGATOIRE 1, cardinalite 1 a n ; 3 357 B1_C validees sur 3 361 depuis 2025 ont beneficiaires, deuxieme action et mention BEF) et
 // manquait a l'ecran ; la lettre d'un refus est l'une des trois notifications ARECRET22/23/24 (MODELE_LI_EDITION), choisie selon sa raison
 // (22 apres reclamation ou non, 23 toujours apres, 24 jamais : 158 refus), pas deduite de la seule reclamation.
+// fix-ok: lu le 03/12/2026 (3e reprise du lot 11) -- par lot, une ligne INPI ne partait pas : SaisieParLot.tsx (controlerCommunes,
+// controlerRang) exigeait les champs obligatoires communs que le flux INPI a deja poses dans la demande (3 577 des 3 582 B1_C recues
+// depuis 2025 dans RIG_DEV) ; RepriseParLigne nomme le champ qui porte la demande, l'ecrivain prend le reste de sa saisie.
 public sealed class DomaineFormalites : IDomaineEcrans
 {
     public IEnumerable<DescripteurEcran> Ecrans() =>
@@ -31,6 +34,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Immatriculée"),
                      new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Guichet", "Guichet unique (INPI)"],
+            // Par lot, les demandes de l'INPI (3 577 des 3 582 B1_C recues depuis 2025) : chaque ligne porte son numero et part sans
+            // ressaisie, l'ecrivain prend ce que le flux INPI a pose dans sa saisie (EcrivainImmatriculation.RepriseAsync).
+            RepriseParLigne = "Demande reçue › N° de la demande",
             Marches =
             [
                 // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).

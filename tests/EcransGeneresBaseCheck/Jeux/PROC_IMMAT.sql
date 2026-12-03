@@ -190,6 +190,7 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
 --   1101010 D2611001010  Q  guichet unique J00261100010, action d'arrivee 1101010 (2026000910) -- reclamee puis validee (frais RCREJ)
 --   1101011 D2611001011  Q  guichet unique J00261100011, action d'arrivee 1101011 (2026000911) -- reclamee puis refusee (RCREJ + RCRET)
 --   1101012 D2611001012  A  guichet, sans action                                                -- mise en attente
+--   1101013 D2611001013  Q  guichet unique J00261100013, action d'arrivee 1101013 (2026000913) -- validee par lot (son seul numero)
 --   (1101009 D2611001009, guichet sans action, est refusee sans reclamation : lettre ARECLARET_24_IMP.)
 -- Les tables d'evenements attendus, de motifs et de lettres recommandees sont celles de PROC_DCA.sql (joue avant) ; les colonnes RCS des
 -- motifs (R_CODEMOTIF_RCS_RECL, _RCS_REF) et le client d'expedition de la demande sont aux types de RIG_DEV.
@@ -341,3 +342,36 @@ INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE
     (1107050, 1106012, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''25/11/2026''),
     (1107051, 1106013, ''1CD02'', 1, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''BANQ''),
     (1107052, 1106013, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''20/11/2026'');';
+
+-- ---------------------------------------------------------------- PAR LOT, LES DEMANDES DE L'INPI ET LA LIGNE DU RAPPORT (lot 11, 3e reprise)
+-- Le lien de la demande validee a l'action des beneficiaires (DMND_ID_ACTION_2, aux types de RIG_DEV : int NULL ; ULT_7FORMALBE.cs:413).
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_ACTION_2') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_ACTION_2 int NULL;
+-- 1101013 D2611001013  Q  guichet unique J00261100013, action d'arrivee 1101013 (2026000913) -- validee sur son SEUL numero et le client,
+-- ce qu'une ligne du lot envoie (SaisieParLot.tsx, RepriseParLigne). Sa saisie est celle que le flux INPI a posee pour D2611001002, pour une
+-- autre societe (IMMAT11 LAMBDA NAVIGATION, SIREN 111001061, presidee par M. LAMBDA Marc ; siege lu dans ses lignes, pas dans rec.Adresse).
+-- La ligne 1 du rapport general est celle du flux EDI (« Q », RIGEDI/EDIService, comme 7029838 et 7021161 de RIG_DEV) ;
+-- la validation ajoute la sienne (ligne 2, « V »). Les tables du rapport sont celles de PROC_DCA_INJ.sql (joue avant).
+EXEC sp_executesql N'
+SET IDENTITY_INSERT rec.ActionRegistre ON;
+INSERT INTO rec.ActionRegistre (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
+    (1101013, ''2026000913'', DATEADD(day, -6, CAST(@aujourdhui AS date)), ''B1_C'', ''1'', ''1'', 0);
+SET IDENTITY_INSERT rec.ActionRegistre OFF;
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON,
+    DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+    (1101013, ''D2611001013'', ''IMMAT11 LAMBDA NAVIGATION J00261100013'', ''Q'', ''B1_C'', DATEADD(day, -6, @aujourdhui), ''J00261100013'', 1101013, 0);
+INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
+    LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
+VALUES (1101013, 217, DATEADD(day, -6, CAST(@aujourdhui AS date)), 1, DATEADD(day, -6, @aujourdhui), DATEADD(day, -6, @aujourdhui), ''Q'', ''RIGEDI/EDIService'');
+INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD)
+    SELECT ETP_ID_ETP + 100, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, 1101013 FROM v2.ETAPE WHERE ETP_IDDMD = 1101002;
+INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE)
+    SELECT o.OPRTN_ID_OPRTN + 100, o.OPRTN_ID_ETP + 100, o.OPRTN_CODE, o.OPRTN_NUM_ORDRE FROM v2.OPERATION AS o JOIN v2.ETAPE AS e ON e.ETP_ID_ETP = o.OPRTN_ID_ETP
+    WHERE e.ETP_IDDMD = 1101002;
+INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR)
+    SELECT u.ULT_ID_ULT + 100, u.ULT_ID_OPRTN + 100, u.ULT_CODE, u.ULT_NUM_ORDRE, u.ULT_TABLE, u.ULT_ATTRIBUT,
+        CASE WHEN u.ULT_ATTRIBUT = ''SIREN'' THEN ''111001061''
+             WHEN u.ULT_ATTRIBUT = ''CIVILITE'' AND u.ULT_VALEUR = ''MME'' THEN ''MR''
+             WHEN u.ULT_ID_ULT = 1107013 THEN ''0@5 quai du Port'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''
+             ELSE REPLACE(REPLACE(REPLACE(u.ULT_VALEUR, ''DELTA VOYAGES'', ''LAMBDA NAVIGATION''), ''DELTA'', ''LAMBDA''), ''Claire'', ''Marc'') END
+    FROM v2.ULT AS u JOIN v2.OPERATION AS o ON o.OPRTN_ID_OPRTN = u.ULT_ID_OPRTN JOIN v2.ETAPE AS e ON e.ETP_ID_ETP = o.OPRTN_ID_ETP
+    WHERE e.ETP_IDDMD = 1101002;', N'@aujourdhui datetime', @aujourdhui;

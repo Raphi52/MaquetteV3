@@ -171,11 +171,18 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   // en attente plusieurs demandes d'un coup) n'exige pas les champs de la validation, ni communs ni par ligne ; les formats se controlent,
   // et chaque ligne garde son premier champ a saisir (la demande visee). L'ecrivain met en rouge ce qui lui manque, ligne par ligne.
   const decision = (communes[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== ''
-  const controlerCommunes = (): Erreurs => {
+  // fix-ok: lu le 03/12/2026 (lot 11, 3e reprise) -- une ligne INPI ne partait jamais par lot : controlerCommunes et controlerRang exigeaient
+  // la vingtaine de champs obligatoires que le flux INPI a deja poses dans la demande (route /lots : RepriseAsync les prend, bloc du banc).
+  // UNE LIGNE QUI PORTE SON OBJET REPRIS (d.repriseParLigne, lot 11 : la demande recue de l'INPI, deja saisie par le flux du guichet
+  // unique) part sans les champs obligatoires, ni siens ni communs (les formats se controlent) : l'ecrivain prend ceux de l'objet et met en
+  // rouge, sur la ligne, ce qu'il ne porte pas. Les champs communs ne s'allegent que si TOUTES les lignes a envoyer portent leur objet.
+  const reprise = d.repriseParLigne ?? null
+  const reprend = (r: Rang) => reprise !== null && (r.valeurs[reprise] ?? '').trim() !== ''
+  const controlerCommunes = (allegees: boolean): Erreurs => {
     const e: Record<string, string> = {
-      ...controlerSections(communesEtapes, (s, c) => ({ valeur: communes[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
+      ...controlerSections(communesEtapes, (s, c) => ({ valeur: communes[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !allegees),
     }
-    if (!decision)
+    if (!allegees)
       for (const titre of manquantes(etapes.filter((x) => !avecLigne(x)), communes))
         if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[titre] = obligatoire(titre)
     return e
@@ -183,13 +190,14 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const vide = (r: Rang) => !r.repere && parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '')
   const controlerRang = (r: Rang): Erreurs => {
     const e: Record<string, string> = {}
+    const allegee = decision || reprend(r)
     for (const x of parLigne) {
-      const m = controleChamp(decision ? { ...x.champ, obligatoire: false } : x.champ, r.valeurs[x.cle] ?? '')
+      const m = controleChamp(allegee ? { ...x.champ, obligatoire: false } : x.champ, r.valeurs[x.cle] ?? '')
       if (m) e[x.cle] = m
     }
     // Une ligne venue d'une ligne cochee sans valeur lisible : son premier champ est a saisir.
     if (parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '') && parLigne[0]) e[parLigne[0].cle] ??= obligatoire(parLigne[0].champ.libelle)
-    if (!decision)
+    if (!allegee)
       for (const titre of manquantes(etapes.filter(avecLigne), { ...communes, ...r.valeurs }))
         if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[''] = obligatoire(titre)
     return e
@@ -219,7 +227,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       annoncer({ refus: `${geste} : aucune ligne à envoyer — collez des numéros, ajoutez une ligne ou cochez des lignes de la liste.` })
       return
     }
-    const fautesCommunes = controlerCommunes()
+    const fautesCommunes = controlerCommunes(decision || aJouer.every(reprend))
     rouges.poser(fautesCommunes)
     if (Object.keys(fautesCommunes).length > 0) {
       annoncer({ refus: `${geste} : ${pluriel(Object.keys(fautesCommunes).length, 'champ commun', 'champs communs')} à corriger, en rouge : rien n’est envoyé.` })
