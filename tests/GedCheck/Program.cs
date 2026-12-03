@@ -118,7 +118,7 @@ Exiger(!vue.Contains("Nb pages")
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
 // --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse.
-Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, hauteur = 280, plan }")
+Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, hauteur = 360, plan }")
        && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} plan=\{plan\} />")
        && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
        && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
@@ -131,16 +131,20 @@ Exiger(vue.Contains("rig-accordeon__etapes") && vue.Contains("rig-guide__control
 Exiger(Regex.IsMatch(codePlan, @"var ouverte = EtapesOuvertes\.Contains\(i\);")
        && Regex.IsMatch(balisage, @"page\.ouverte && <Corps "),
     "seules les etapes depliees portent leurs champs (chargement a la demande)");
-// Les colonnes de RIG v2 : le destinataire, le document et les canaux sur chaque ligne,
-// les reglages d'impression dans le detail.
-foreach (var colonne in new[] { "rig-editions__dest", "rig-editions__doc", "'Coffre-fort'", "'Tribunal digital'", "'Courriel'",
+// Les colonnes de RIG v2 : le destinataire et le document sur chaque ligne, un champ par canal
+// (tableau « Confort » du /draft du 03/12/2026), les reglages d'impression en infobulle de sa case.
+foreach (var colonne in new[] { "rig-editions__dest", "rig-editions__doc", "'Impression'", "'Coffre-fort'", "'Tribunal digital'", "'Courriel'",
                                 "'Exemplaires'", "'Imprimante'", "'File ou imprimante'", "'File différée'" })
 {
     Exiger(editions.Contains(colonne), $"le panneau des editions porte la colonne v2 « {colonne} »");
 }
+// Chaque case est un champ qui porte son interrupteur, et chaque changement part au C#.
+Exiger(editions.Contains("role=\"switch\"") && editions.Contains("plan('editionModifier'")
+       && Regex.IsMatch(File.ReadAllText(Path.Combine(racine, "Pont/PlanTravailVue.cs")), @"case ""editionModifier"": ModifierEdition\("),
+    "les cases du tableau sont des champs a interrupteur, branches sur le geste « editionModifier »");
 
-// --- 5. Le detail de l'edition choisie, champs d'OPE_DESTINATAIRE (v2).
-Exiger(editions.Contains("Détail de l'édition"), "le bloc de detail est present");
+// --- 5. Le destinataire, champs d'OPE_DESTINATAIRE (v2), lisible en infobulle de son nom.
+Exiger(editions.Contains("title={infobulleDestinataire(e)}"), "le detail du destinataire est en infobulle de la ligne");
 foreach (var champ in new[] { "Désignation", "À l'attention de", "Adresse postale",
                               "Type de papier", "Téléphone", "SIREN",
                               "Coffre-fort : nature du document", "Coffre-fort",

@@ -502,15 +502,15 @@ internal static class Programme
         // de la grille des colonnes, replie en barre au depart ; il se deplie, sa hauteur se
         // glisse, bornee, et tient d'une affaire a l'autre.
         var colonnesSansEditions = d.StyleCorps;
-        Exiger(d.EditionsReplie && d.EditionsHauteur == 280
+        Exiger(d.EditionsReplie && d.EditionsHauteur == 360
                && d.Editions.Count(e => !e.EstGroupe) > 0 && d.Editions[0] is { EstGroupe: true, Niveau: 0 },
-            $"le panneau des editions est replie en bas, a 280 px pour sa premiere ouverture, avec les editions de l'affaire");
+            $"le panneau des editions est replie en bas, a 360 px pour sa premiere ouverture (cinq lignes « Confort »), avec les editions de l'affaire");
         Agir("editionsDeplier");
         d = plan.Vue().Dossier!;
         Exiger(!d.EditionsReplie && d.StyleCorps == colonnesSansEditions,
             $"deplie, il ne prend aucune colonne : la grille du corps ne bouge pas ({d.StyleCorps})");
-        Agir("editionsHauteur", 360.0);
-        Exiger(plan.Vue().Dossier!.EditionsHauteur == 360, "sa poignee regle sa hauteur");
+        Agir("editionsHauteur", 420.0);
+        Exiger(plan.Vue().Dossier!.EditionsHauteur == 420, "sa poignee regle sa hauteur");
         Agir("editionsHauteur", 20.0);
         Exiger(plan.Vue().Dossier!.EditionsHauteur == 160, "il ne descend pas sous 160 px (la barre et trois editions)");
         Agir("editionsHauteur", 5000.0);
@@ -523,6 +523,44 @@ internal static class Programme
         d = plan.Vue().Dossier!;
         Exiger(d.EditionsReplie && d.EditionsHauteur == 340 && d.StyleCorps == colonnesSansEditions,
             "il se replie en barre et garde sa hauteur pour la prochaine fois");
+
+        // LA SAISIE DANS LE TABLEAU (/draft du 03/12/2026, « Confort ») : chaque case est un champ
+        // qui porte son interrupteur. L'interrupteur bascule seul ; une valeur saisie allume le
+        // canal, un champ vide l'eteint ; les exemplaires allument l'impression.
+        var iProc = Array.FindIndex(d.Editions, e => e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal));
+        LigneEdition Proc() => plan.Vue().Dossier!.Editions[iProc];
+        Exiger(iProc > 0 && Proc() is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr" },
+            "precondition : le Procureur recoit l'edition par courriel, a parquet@justice.fr");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", coche = false });
+        Exiger(Proc() is { EnvoiParMail: false, Detail.Courriel: "parquet@justice.fr" },
+            "l'interrupteur eteint le courriel sans effacer l'adresse");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
+        Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" },
+            "taper une adresse rallume le courriel et la garde");
+        Agir("editionModifier", new { ligne = iProc, canal = "cof", valeur = "  " });
+        Exiger(Proc() is { CoffreFort: false, Detail.CoffreFort: "  " }, "un champ vide (blancs compris) eteint le coffre-fort");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", exemplaires = 3 });
+        Exiger(Proc() is { Imprimer: true, Exemplaires: 3 }, "les exemplaires se reglent dans la case Impression");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", exemplaires = 0 });
+        Exiger(Proc() is { Imprimer: false, Exemplaires: 3 }, "zero exemplaire eteint l'impression et garde le dernier nombre");
+        Agir("editionModifier", new { ligne = iProc, canal = "trib", valeur = "TC GRENOBLE" });
+        Exiger(Proc() is { TribunalDigital: true, Detail.TribunalDigital: "TC GRENOBLE" }, "taper un tribunal allume le Tribunal digital");
+        var avantGroupe = plan.Vue().Dossier!.Editions[0];
+        Agir("editionModifier", new { ligne = 0, canal = "imp", coche = true });
+        Agir("editionModifier", new { ligne = 99, canal = "imp", coche = true });
+        Exiger(plan.Vue().Dossier!.Editions[0] == avantGroupe, "jumeau : une ligne de groupe ou hors du tableau ne bouge pas");
+        Agir("ouvrirNumero", "004151");
+        Exiger(plan.Vue().Dossier is { Numero: "004151" } autre
+               && autre.Editions.Single(e => e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal))
+                  is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr", Imprimer: true },
+            "jumeau : les changements d'une affaire ne passent pas a une autre");
+        // Son onglet se referme : la suite compte les onglets ouverts.
+        Agir("ongletFermer", "AFFAIRE:004151");
+        Agir("ouvrirNumero", "004176");
+        Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
+            "les changements tiennent quand on quitte l'affaire et qu'on y revient");
+        // L'affaire a ete rouverte : la suite lit l'arbre de CETTE vue, pas celui d'avant.
+        d = plan.Vue().Dossier!;
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.
         Exiger(d.Pieces > 0 && d.Pieces == d.Arbre.Compte,
             $"l'entete de l'arbre compte les pieces visibles ({d.Pieces})");

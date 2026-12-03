@@ -36,14 +36,17 @@ const editions: LigneEdition[] = [
   edition('Monsieur le Procureur', 'Publicite Procureur : 1 LIR', {
     coffreFort: true, envoiParMail: true, rectoVerso: true,
     detail: { ...vide, designation: 'Monsieur le Procureur de la Republique', adressePostale: 'Parquet\nPlace Firmin Gautier',
-              courriel: 'parquet@justice.fr', conserverPjOrigine: true },
+              coffreFort: '3801_PARQUET', courriel: 'parquet@justice.fr', tribunalDigital: 'Pas de tribunal', conserverPjOrigine: true },
   }),
-  edition('Mme SIVERA Brigitte', 'Information par mail du JC', { imprimer: false, envoiParMail: true }),
+  edition('Mme SIVERA Brigitte', 'Information par mail du JC', {
+    imprimer: false, envoiParMail: true, detail: { ...vide, designation: 'Madame SIVERA Brigitte', courriel: 'b.sivera@greffe.fr' },
+  }),
   groupe('Facture du dossier', 1),
-  edition('SCI DU PARC', 'Facture : SCI DU PARC'),
+  // Un courriel connu du destinataire, mais le canal n'est pas coche.
+  edition('SCI DU PARC', 'Facture : SCI DU PARC', { detail: { ...vide, designation: 'SCI DU PARC', courriel: 'compta@amitel.fr' } }),
 ]
 
-function rendre(e: LigneEdition[] = editions, replie = false, hauteur = 280) {
+function rendre(e: LigneEdition[] = editions, replie = false, hauteur = 360) {
   const plan = vi.fn<GestePlan>()
   const r = render(<EditionsDossier editions={e} replie={replie} hauteur={hauteur} plan={plan} />)
   return { ...r, plan, gestes: () => plan.mock.calls.map(([nom, valeur]) => [nom, valeur ?? null]) }
@@ -103,65 +106,102 @@ describe('Panneau des editions : deplie', () => {
     expect(gestes()).toEqual([['editionsHauteur', 440], ['editionsHauteur', 350]])
   })
 
-  it('les groupes de RIG v2 en intertitres, puis une ligne par edition : destinataire, document, canaux', () => {
+  // LE TABLEAU « CONFORT » (/draft du 03/12/2026) : une ligne par destinataire, une colonne par
+  // canal ; chaque case est un champ qui porte son interrupteur.
+  const rangs = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__rang:not(.rig-editions__rang--tete)')]
+  const champs = (rang: Element) => [...rang.querySelectorAll('.rig-editions__champ')]
+  const etat = (champ: Element) => champ.className.replace('rig-editions__champ rig-editions__champ--', '')
+
+  it("l'en-tête : « Destinataire », puis un canal par colonne avec son total", () => {
     const { container } = rendre()
-    expect(container.querySelector('.rig-editions__carte--liste > .rig-suivi__titre')!.textContent).toBe('À envoyer · 3')
-    expect([...container.querySelectorAll('.rig-editions__liste > li')].map((li) => li.className)).toEqual([
-      'rig-editions__groupe rig-editions__groupe--n0', 'rig-editions__groupe rig-editions__groupe--n1', '', '',
-      'rig-editions__groupe rig-editions__groupe--n1', '',
-    ])
-    const lignes = [...container.querySelectorAll('.rig-editions__ligne')]
-    expect(lignes.map((l) => [
-      l.querySelector('.rig-editions__dest')!.textContent,
-      l.querySelector('.rig-editions__doc')!.textContent,
-      [...l.querySelectorAll('.rig-editions__canal')].map((c) => c.textContent),
+    const tete = container.querySelector('.rig-editions__rang--tete')!
+    expect(tete.querySelector('.rig-editions__titre')!.textContent).toBe('Destinataire')
+    expect([...tete.querySelectorAll('.rig-editions__colonne')].map((c) => [
+      c.querySelector('.rig-editions__colonne-nom')!.textContent, c.querySelector('.rig-editions__total')!.textContent,
+    ])).toEqual([['Impression', '2'], ['Coffre-fort', '1'], ['Courriel', '2'], ['Tribunal digital', '0']])
+    expect(tete.querySelectorAll('.rig-editions__rond svg')).toHaveLength(4)
+  })
+
+  it('une ligne par édition, sans les groupes : destinataire, document, et le détail en infobulle', () => {
+    const { container } = rendre()
+    expect(rangs(container).map((r) => [
+      r.querySelector('.rig-editions__dest')!.textContent, r.querySelector('.rig-editions__doc')!.textContent, champs(r).length,
     ])).toEqual([
-      ['Monsieur le Procureur', 'Publicite Procureur : 1 LIR', ['Impression ×1', 'Coffre-fort', 'Courriel']],
-      ['Mme SIVERA Brigitte', 'Information par mail du JC', ['Courriel']],
-      ['SCI DU PARC', 'Facture : SCI DU PARC', ['Impression ×1']],
+      ['Monsieur le Procureur', 'Publicite Procureur : 1 LIR', 4],
+      ['Mme SIVERA Brigitte', 'Information par mail du JC', 4],
+      ['SCI DU PARC', 'Facture : SCI DU PARC', 4],
     ])
+    // Le destinataire d'OPE_DESTINATAIRE reste lisible : seuls ses champs renseignes, l'adresse sur une ligne.
+    expect(rangs(container)[0]!.querySelector('.rig-editions__qui')!.getAttribute('title')).toBe([
+      'Monsieur le Procureur', 'Publicite Procureur : 1 LIR', 'Désignation : Monsieur le Procureur de la Republique',
+      'Adresse postale : Parquet, Place Firmin Gautier', 'Coffre-fort : 3801_PARQUET', 'Tribunal digital : Pas de tribunal',
+      'Courriel : parquet@justice.fr', "PJ au format d'origine : conservées, sans conversion en PDF",
+    ].join('\n'))
   })
 
-  it('le detail attend un choix ; un clic montre l\'envoi et le destinataire, un second clic le referme', () => {
-    const { container, gestes } = rendre()
-    const detail = () => container.querySelector('.rig-editions__carte--detail')!
-    expect(detail().querySelector('.rig-suivi__vide')!.textContent).toBe('Choisissez une édition pour voir son envoi et son destinataire.')
-    const procureur = container.querySelectorAll('.rig-editions__ligne')[0]!
-    fireEvent.click(procureur)
-    expect(procureur.className).toBe('rig-editions__ligne rig-editions__ligne--actif')
-    expect(procureur.getAttribute('aria-pressed')).toBe('true')
-    const champs = (i: number) => [...detail().querySelectorAll('.rig-editions__champs')[i]!.children]
-      .map((c) => [c.querySelector('dt')!.textContent, c.querySelector('dd')!.textContent])
-    expect([...detail().querySelectorAll('.rig-editions__sous-titre')].map((t) => t.textContent)).toEqual(['Envoi', 'Destinataire'])
-    expect(champs(0)).toEqual([
-      ['Document', 'Publicite Procureur : 1 LIR'], ['Canaux', 'Impression ×1, Coffre-fort, Courriel'],
-      ['Exemplaires', '1'], ['Imprimante', '\\\\srv-print\\GREFFE-01'], ['File ou imprimante', 'Production (PS)'],
-      ['File différée', 'Production (PS)'], ['Options', 'recto/verso'],
-    ])
-    // Seuls les champs renseignes du destinataire, l'adresse sur ses lignes.
-    expect(champs(1)).toEqual([
-      ['Désignation', 'Monsieur le Procureur de la Republique'], ['Adresse postale', 'Parquet\nPlace Firmin Gautier'],
-      ['Courriel', 'parquet@justice.fr'], ["PJ au format d'origine", 'conservées, sans conversion en PDF'],
-    ])
-    fireEvent.click(procureur)
-    expect(procureur.className).toBe('rig-editions__ligne')
-    expect(detail().querySelector('.rig-editions__champs')).toBeNull()
-    // Choisir une edition est un etat de l'ecran : rien ne part au C#.
-    expect(gestes()).toEqual([])
-  })
-
-  it('une edition qui ne s\'imprime pas le dit, sans imprimante ni file', () => {
+  it('chaque champ porte son interrupteur : allumé, éteint (valeur connue) ou vide (pointillés, mot gris)', () => {
     const { container } = rendre()
-    fireEvent.click(container.querySelectorAll('.rig-editions__ligne')[1]!)
-    expect([...container.querySelectorAll('.rig-editions__carte--detail .rig-editions__champs')[0]!.children]
-      .map((c) => c.querySelector('dt')!.textContent + ' : ' + c.querySelector('dd')!.textContent))
-      .toEqual(['Document : Information par mail du JC', 'Canaux : Courriel', 'Impression : aucune'])
+    const [procureur, sivera, sci] = rangs(container)
+    const lu = (r: Element) => champs(r).map((c) => [
+      etat(c), c.querySelector('[role="switch"]')!.getAttribute('aria-checked'),
+      (c.querySelector('.rig-editions__saisie') as HTMLInputElement).value,
+      c.querySelector('.rig-editions__saisie')!.getAttribute('placeholder'),
+    ])
+    expect(lu(procureur!)).toEqual([
+      ['allume', 'true', '\\\\srv-print\\GREFFE-01', 'impression'], ['allume', 'true', '3801_PARQUET', 'coffre'],
+      ['allume', 'true', 'parquet@justice.fr', 'courriel'],
+      // « Pas de tribunal » est le choix « aucun » de RIG v2 : le champ est vide.
+      ['vide', 'false', '', 'tribunal'],
+    ])
+    expect(lu(sivera!).slice(0, 3)).toEqual([
+      ['eteint', 'false', '\\\\srv-print\\GREFFE-01', 'impression'], ['vide', 'false', '', 'coffre'],
+      ['allume', 'true', 'b.sivera@greffe.fr', 'courriel'],
+    ])
+    expect(lu(sci!)[2]).toEqual(['eteint', 'false', 'compta@amitel.fr', 'courriel'])
   })
 
-  it('sans edition : la liste le dit, pas de carte de detail', () => {
+  it("l'interrupteur et la saisie remontent « editionModifier », à la place de la ligne dans le tableau du C#", () => {
+    const { container, gestes } = rendre()
+    const [procureur, , sci] = rangs(container)
+    fireEvent.click(champs(procureur!)[2]!.querySelector('[role="switch"]')!)
+    fireEvent.click(champs(sci!)[1]!.querySelector('[role="switch"]')!)
+    fireEvent.input(champs(sci!)[2]!.querySelector('.rig-editions__saisie')!, { target: { value: 'compta@sci.fr' } })
+    fireEvent.input(champs(procureur!)[3]!.querySelector('.rig-editions__saisie')!, { target: { value: '' } })
+    // Les groupes comptent : le Procureur est la ligne 2, la SCI la ligne 5.
+    expect(gestes()).toEqual([
+      ['editionModifier', { ligne: 2, canal: 'mel', coche: false }],
+      ['editionModifier', { ligne: 5, canal: 'cof', coche: true }],
+      ['editionModifier', { ligne: 5, canal: 'mel', valeur: 'compta@sci.fr' }],
+      ['editionModifier', { ligne: 2, canal: 'trib', valeur: '' }],
+    ])
+  })
+
+  it("les exemplaires devant l'imprimante : un nombre part, un texte illisible reste à l'écran sans partir", () => {
+    const { container, gestes } = rendre()
+    const ex = rangs(container)[0]!.querySelector('.rig-editions__ex-saisie') as HTMLInputElement
+    expect(ex.value).toBe('1')
+    expect(ex.closest('.rig-editions__ex')!.textContent).toBe('×·')
+    fireEvent.input(ex, { target: { value: '3' } })
+    fireEvent.input(ex, { target: { value: 'a' } })
+    expect(gestes()).toEqual([['editionModifier', { ligne: 2, canal: 'imp', exemplaires: 3 }]])
+    expect(ex.value).toBe('a')
+  })
+
+  it("la case Impression : les réglages de RIG v2 en infobulle ; vide, elle n'a pas d'exemplaires", () => {
+    const { container } = rendre([edition('X', 'Doc', { rectoVerso: true }), edition('Y', 'Doc', { imprimer: false, imprimante: '' })])
+    const [x, y] = rangs(container)
+    expect(champs(x!)[0]!.getAttribute('title')).toBe([
+      'Exemplaires : 1', 'Imprimante : \\\\srv-print\\GREFFE-01', 'File ou imprimante : Production (PS)',
+      'File différée : Production (PS)', 'Options : recto/verso',
+    ].join('\n'))
+    expect(etat(champs(y!)[0]!)).toBe('vide')
+    expect(champs(y!)[0]!.querySelector('.rig-editions__ex')).toBeNull()
+  })
+
+  it('sans édition : le tableau le dit, sans en-tête', () => {
     const { container } = rendre([groupe('Processus : MPC', 0)])
-    expect(container.querySelector('.rig-editions__carte--liste .rig-suivi__vide')!.textContent).toBe('Aucune édition sur ce dossier.')
-    expect(container.querySelector('.rig-editions__carte--detail')).toBeNull()
+    expect(container.querySelector('.rig-editions__tableau .rig-suivi__vide')!.textContent).toBe('Aucune édition sur ce dossier.')
+    expect(container.querySelector('.rig-editions__rang--tete')).toBeNull()
     expect(container.querySelector('.rig-editions__intitule')!.textContent).toBe('Éditions')
   })
 })

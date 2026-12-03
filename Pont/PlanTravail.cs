@@ -1598,7 +1598,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // v2 n ajoute « Dossier RCS » que si l affaire a un dossier RCS.
         Arbre = ArbreDemo.Racine(d.Numero, d.Objet, d.Siren,
                                  avecDossierRcs: !d.SansDossierRcs);
-        Editions = ArbreDemo.Editions(d.Numero, d.Objet);
+        Editions = EditionsDe(d);
 
         // L'arbre est reconstruit a neuf : on y repose ce que l'utilisateur
         // avait ajoute, masque, renomme, replie ou laisse ouvert lors d'une session precedente.

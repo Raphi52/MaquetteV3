@@ -4205,51 +4205,85 @@ button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
   border-radius: 999px; background: var(--rig-fond-2); color: var(--rig-texte-2);
   font: 600 10.5px/1 var(--rig-font-mono);
 }
-/* Deplie : la liste prend la largeur et defile seule, le detail a cote. */
-.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; margin-top: 8px; }
+/* Deplie : le tableau dans sa carte, qui defile seul ; son en-tete reste en haut. */
+.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; margin-top: 8px; }
 .rig-editions__carte { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.rig-editions__carte--liste { flex: 1 1 auto; }
-.rig-editions__carte--detail { flex: 0 0 clamp(280px, 34%, 460px); overflow-y: auto; }
-.rig-editions__liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
-/* Les groupes de RIG v2 : le processus en petites capitales, le dossier d'edition en intertitre. */
-.rig-editions__groupe--n0 {
-  padding: 2px 6px; font: 600 10px/1.3 var(--rig-font-mono); letter-spacing: .08em;
-  text-transform: uppercase; color: var(--rig-texte-3);
+/* LE TABLEAU « CONFORT » (/draft du 03/12/2026, conv-2338) : une ligne par destinataire, une
+   colonne par canal ; lignes de 48 px, champs de 30 px, valeurs en police normale. La carte de
+   l'habillage (plus bas) lui donnerait ses 10 px : d'ou les deux classes. */
+.rig-vged__editions .rig-editions__tableau { flex: 1 1 auto; overflow: auto; padding: 0 12px 8px; }
+/* flex: none : la carte range ses rangs en colonne et les aurait serres a sa hauteur -- l'en-tete,
+   sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
+.rig-editions__rang {
+  flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
+  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr);
+  border-top: 1px solid var(--rig-bord-faible);
 }
-.rig-editions__groupe--n1 {
-  padding: 6px 6px 2px; font: 600 11.5px/1.3 var(--rig-font); color: var(--rig-texte);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.rig-editions__rang--tete {
+  position: sticky; top: 0; z-index: 1; min-height: 0; padding: 8px 0 6px; align-items: end;
+  border-top: 0; background: var(--rig-surface);
 }
-/* Une edition sur UNE ligne : le destinataire, son document, ses canaux a droite. */
-.rig-editions__ligne {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: 12px;
-  width: 100%; padding: 4px 6px;
-  background: none; border: 0; border-radius: 5px; cursor: pointer; text-align: left;
-  font: 12px/1.3 var(--rig-font); color: var(--rig-texte-2);
+/* La ligne ou l'on saisit : un fondu or, comme la ligne choisie de la maquette. */
+.rig-editions__rang:not(.rig-editions__rang--tete):focus-within {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rig-or) 16%, transparent), color-mix(in srgb, var(--rig-or) 4%, transparent));
 }
-.rig-editions__ligne:hover { background: var(--rig-survol-ligne); color: var(--rig-texte); }
-/* L'edition choisie : filet or droit, comme la piece ouverte de l'historique. */
-.rig-editions__ligne--actif {
-  border-radius: 0 5px 5px 0; color: var(--rig-texte);
-  background: var(--rig-survol-ligne) linear-gradient(var(--rig-or), var(--rig-or)) no-repeat 0 0 / 3px 100%;
+.rig-editions__titre {
+  padding: 0 6px 4px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em;
+  text-transform: uppercase; color: var(--rig-accent);
 }
+/* L'en-tete d'un canal : son icone dans un rond gris, son nom, son total en pastille. */
+.rig-editions__colonne {
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 2px;
+  font-size: 11.5px; color: var(--rig-texte-2); white-space: nowrap;
+}
+.rig-editions__colonne-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rig-editions__rond {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--rig-fond-2); color: var(--rig-texte-2);
+}
+.rig-editions__icone { width: 14px; height: 14px; }
+.rig-editions__total {
+  margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--rig-fond-2);
+  font: 600 11px/18px var(--rig-font-mono); color: var(--rig-texte);
+}
+.rig-editions__qui { min-width: 0; display: flex; flex-direction: column; padding: 2px 6px; }
 .rig-editions__dest, .rig-editions__doc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rig-editions__dest { font-weight: 600; color: var(--rig-texte); }
-.rig-editions__doc { font-size: 11.5px; color: var(--rig-texte-3); }
-.rig-editions__canaux { display: flex; justify-content: flex-end; gap: 3px; }
-.rig-editions__canal {
-  padding: 1px 6px; border-radius: 999px; background: var(--rig-fond-2); white-space: nowrap;
-  font: 10.5px/1.4 var(--rig-font); color: var(--rig-texte-2);
+.rig-editions__dest { font-size: 12.5px; font-weight: 600; color: var(--rig-texte); }
+.rig-editions__doc { font-size: 10.5px; color: var(--rig-texte-3); }
+.rig-editions__case { min-width: 0; display: flex; align-items: center; }
+/* LE CHAMP QUI PORTE SON INTERRUPTEUR : allume (le canal part), eteint (valeur connue, canal
+   coupe) ou vide (pointilles et mot gris). Il prend la largeur de sa valeur, jusqu'a sa case. */
+.rig-editions__champ {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 30px;
+  padding: 0 10px 0 6px; border: 1px solid var(--rig-bord); border-radius: 8px;
+  background: var(--rig-surface); box-shadow: inset 0 1px 2px rgba(20, 20, 22, .05);
+  font: 12px var(--rig-font); color: var(--rig-texte);
 }
-/* Le detail : reglages d'envoi, puis destinataire ; les champs en grille pour tenir dans
-   la hauteur du panneau, libelle au-dessus de sa valeur. */
-.rig-editions__sous-titre { padding: 6px 6px 2px; font: 600 11px var(--rig-font); color: var(--rig-texte); }
-.rig-editions__champs {
-  margin: 0; padding: 0 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 12px;
+.rig-editions__champ:focus-within { border-color: var(--rig-or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 22%, transparent); }
+.rig-editions__champ--eteint { background: color-mix(in srgb, var(--rig-fond) 45%, var(--rig-surface)); color: var(--rig-texte-3); }
+.rig-editions__champ--vide { border-style: dashed; background: transparent; box-shadow: none; color: var(--rig-texte-3); }
+.rig-editions__saisie, .rig-editions__ex-saisie {
+  field-sizing: content; min-width: 3ch; max-width: 100%; padding: 0; border: 0; outline: 0;
+  background: transparent; font: inherit; color: inherit; text-overflow: ellipsis;
 }
-.rig-editions__champ { min-width: 0; }
-.rig-editions__champ > dt { font-size: 10.5px; color: var(--rig-texte-3); }
-.rig-editions__champ > dd { margin: 0; font-size: 12px; color: var(--rig-texte); white-space: pre-line; overflow-wrap: anywhere; }
+.rig-editions__saisie { flex: 0 1 auto; }
+.rig-editions__saisie::placeholder { color: var(--rig-texte-3); opacity: .85; }
+.rig-editions__ex { flex: none; display: inline-flex; align-items: center; }
+.rig-editions__ex-saisie { min-width: 1ch; text-align: center; }
+.rig-editions__ex > span { margin-left: 5px; }
+/* L'interrupteur : une piste, un bouton blanc qui glisse ; or quand le canal part. */
+.rig-editions__inter {
+  flex: none; display: flex; align-items: center; width: 30px; height: 18px; padding: 2px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--rig-texte-3) 35%, var(--rig-fond-2)); transition: background-color .15s ease;
+}
+.rig-editions__inter[aria-checked="true"] { background: var(--rig-or); }
+.rig-editions__inter-bouton {
+  width: 14px; height: 14px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s ease;
+}
+.rig-editions__inter[aria-checked="true"] .rig-editions__inter-bouton { transform: translateX(12px); }
+.rig-editions__inter:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 2px; }
 
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }
