@@ -87,7 +87,31 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
     internal const string ChampDateAudience = "Date", ChampHeureAudience = "Heure", ChampChambre = "Chambre", ChampClassement = "Type de classement",
                           ChampHeureAppel = "H. appel";
 
-    internal static readonly string[] ChampsAudience = [ChampDateAudience, ChampHeureAudience, ChampChambre, ChampClassement, ChampHeureAppel];
+    /// <summary>Le type d'audience (ULTCBTypeAudience, OPE_APP_AFFAIRE_AUDIENCE.Designer.cs:160) : sans audience ce jour-la, RIG v2 ouvre la
+    /// creation d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420), dont le type est obligatoire ; et le commentaire de l'appel
+    /// (ULTCommAudience, :150, lie a APPAF_NOTE_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:147). Lot 9 du plan-0b5d53ce (03/12/2026).</summary>
+    internal const string ChampTypeAudience = "Type d'audience", ChampCommentaire = "Commentaire pour l’audience (présent sur plumitif)";
+
+    internal static readonly string[] ChampsAudience =
+        [ChampDateAudience, ChampHeureAudience, ChampChambre, ChampClassement, ChampHeureAppel, ChampTypeAudience, ChampCommentaire];
+
+    /// <summary>La facture de l'opposition ou du certificat (le bouton FACTURATION et les operations opE_FACTU_GESTCOM / opE_FACTU_GLOBAL,
+    /// OPE_IPSUIVI.cs:493-518, ActualiserFacture :1368-1425) : l'etape de FacturationV2.cs, et la case « Facturer » (le bouton, coche
+    /// d'office quand la facture est possible, :1415-1419 ; « non » le decoche).</summary>
+    internal const string ChampFacturer = "Facturer";
+
+    /// <summary>La piece de l'acte saisi (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) : la case « Pièce numérisée »,
+    /// cochee d'office quand le code de la signification ou de l'opposition la demande (:3393-3411), et la piece scannee choisie (le n°
+    /// du document oceriser, DOCOC_ID_DOCOC). Lot 9 du plan-0b5d53ce (03/12/2026) ; les regles : EcrivainSuiviIp.cs.</summary>
+    // fix-ok: pas un correctif -- lot 9 du plan-0b5d53ce : une fonction neuve posee en trois endroits de ce lecteur (ces champs, leur zone
+    // saisissable dans ZonesModifiables, leur section de la fiche), la piece de l'acte de RIG v2 (OPE_IPSUIVI.cs:3378-3463).
+    internal const string SectionPiece = "Pièce de l'acte", ChampAvecPiece = "Pièce numérisée", ChampDocument = "Pièce scannée";
+
+    internal static readonly string[] ChampsPiece = [ChampAvecPiece, ChampDocument];
+
+    internal static readonly string[] ChampsFacturation =
+        [ChampFacturer, FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode,
+         FacturationV2.ChampMontant, FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
 
     /// <summary>controle_date (OPE_IPSUIVI.cs:2658-2668), applique aux dates maxi que Remplir_IP garde (:1057, :1065, :1098) : un
     /// samedi passe au lundi, un dimanche au lundi.</summary>
@@ -236,9 +260,15 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
             if (e.MaxiProvision is not null) zones.UnionWith([ChampDansLesDelais, ChampEnrolerOp, ChampJuge, ChampGreffier, ChampDatePrevue, ChampLrar, ChampLr]);
             // L'audience se saisit avec l'enrolement au fond (opE_APP_AFFAIRE visible avec ult_EnrolementJ, :3211-3228).
             if (!e.Exterieure) zones.UnionWith([ChampEnrolement, .. ChampsAudience]);
+            // La provision recue a temps se facture (ActualiserFacture(false), :3091, :3156, :3486).
+            zones.UnionWith(ChampsFacturation);
         }
+        // Le certificat de non-opposition se facture s'il porte des articles (_hasArticlesIPCERTNOPP, :2989-2995).
+        if (zones.Contains(ChampCertificat)) zones.UnionWith(ChampsFacturation);
         if (zones.Contains(ChampSignification) && !e.NouvelleLoi && e.MaxiSignification is not null) zones.UnionWith([ChampLrar, ChampLr]);
         if ((e.NouvelleLoi || e.PremierExecutoire) && !e.SecondExecutoire) zones.UnionWith([ChampExecutoire2, ChampLrar]);
+        // La piece de l'acte se saisit avec la signification ou l'opposition (OPE_IPSUIVI.cs:3378-3390).
+        if (zones.Contains(ChampSignification) || zones.Contains(ChampOpposition)) zones.UnionWith(ChampsPiece);
         return zones;
     }
 
@@ -368,6 +398,13 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                 // Le desistement (ult_Desistement, OPE_IPSUIVI.cs:978-981) : la date du dernier IPDESIN survenu.
                 new ChampFiche(ChampDesistement, D("Desistement")) { Modifiable = zones.Contains(ChampDesistement) },
             ]),
+            // La piece de la signification ou de l'opposition : « Pièce numérisée » cochee d'office (OPE_IPSUIVI.cs:3393-3411), sans
+            // document choisi.
+            new SectionFiche(SectionPiece,
+            [
+                new ChampFiche(ChampAvecPiece, zones.Contains(ChampAvecPiece) ? "oui" : "") { Modifiable = zones.Contains(ChampAvecPiece) },
+                new ChampFiche(ChampDocument, "") { Modifiable = zones.Contains(ChampDocument) },
+            ]),
             // Les options, a leur valeur de RIG v2 a l'ouverture : « Enrôlement » et « Enrôler une OP » cochees d'office (:3093, :3066),
             // « 2ème exécut. » cochee si un IPEXECU2 est survenu (:876) ; les autres vides.
             new SectionFiche(SectionOptions,
@@ -384,6 +421,11 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
             new SectionFiche(SectionAudience,
             [
                 .. ChampsAudience.Select(c => new ChampFiche(c, c == ChampClassement ? classementTip1 : "") { Modifiable = zones.Contains(c) }),
+            ]),
+            // La facture de la provision ou du certificat, vide a l'ouverture : le client propose est le premier demandeur de l'IP.
+            new SectionFiche(FacturationV2.Etape,
+            [
+                .. ChampsFacturation.Select(c => new ChampFiche(c, "") { Modifiable = zones.Contains(c) }),
             ]),
         ]);
     }

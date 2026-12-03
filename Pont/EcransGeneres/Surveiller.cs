@@ -709,7 +709,8 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // enregistre la date saisie (desistement, signification, certificat, opposition, LRAR, provision) ou le 2e executoire :
             // l'evenement attendu survient (ou expire hors delai : non-avenue, caducite), son suivant est cree, l'opposition est
             // enrolee au fond (TIP1, avec son appel a l'audience) ou une OP de caducite ouverte, les editions partent --
-            // EcrivainSuiviIp.cs (27/11/2026). La facture de la provision (facultative dans RIG v2) n'est pas reprise.
+            // EcrivainSuiviIp.cs (27/11/2026). Lot 9 du plan-0b5d53ce (03/12/2026) : la facture et l'encaissement de l'opposition ou
+            // du certificat, le commentaire de l'appel, l'audience absente creee, les mots directeurs, le tableau recapitulatif.
             Forme = FormeEcran.Fiche,
             Recherche = "Rechercher une injonction de payer par son numéro…",
             Criteres = ["N° IP"], // le champ de saisie de la V2 (ETP_IPSUIVI.cs:14-15, GetUltByMetierTitre("N° IP"))
@@ -730,6 +731,10 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                     Champ.Date("Signification"), Champ.Case("À personne"), Champ.Date("Opposition"), Champ.Date("Réception LRAR"),
                     Champ.Date("Provision"), Champ.Date("Certificat de non-opposition"),
                     Champ.Date("Désistement")), // ult_Desistement (OPE_IPSUIVI.Designer.cs:412)
+                // La piece de la signification ou de l'opposition (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) ; regles :
+                // EcrivainSuiviIp.cs (lot 9 du plan-0b5d53ce).
+                Marche("Pièce de l'acte", "Avec la signification ou l'opposition, quand son événement prend une pièce : « Pièce numérisée » cochée met le code-barre de la pièce à numériser en file d'édition ; « Pièce scannée » (le n° du document océrisé) la rattache à la place, pour l'archivage différé de RIG v2. Décochée : ni pièce ni code-barre.", false,
+                    Champ.Case("Pièce numérisée"), "Pièce scannée"),
                 // Les cases et zones montrees a cote des dates (MetierTitre d'OPE_IPSUIVI.Designer.cs : :516, :455/:309, :289, :400,
                 // :564, :372, :359, :350) ; leurs regles : en tete de LecteurSuiviIp.cs.
                 Marche("Options du traitement", "Dans les délais : garder une provision reçue après sa date prévue. Enrôlement : enrôler l'opposition au fond (sans juridiction extérieure). Enrôler une OP : ouvrir l'opposition de caducité, avec son juge. Envoi en LRAR ou en LR : la lettre de l'événement créé. 2ème exécut. : le second exécutoire.", false,
@@ -738,8 +743,14 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 // L'appel a l'audience de l'instance au fond, obligatoire avec l'enrolement (opE_APP_AFFAIRE, OPE_IPSUIVI.cs:3211-3225 ;
                 // OPE_APP_AFFAIRE() = this(true), OPE_APP_AFFAIRE.cs:324-337) ; MetierTitre d'OPE_APP_AFFAIRE_AUDIENCE.Designer.cs
                 // (:232, :142, :131, :118, :170, :190) ; regles : AppelAuFondAsync d'EcrivainSuiviIp.cs.
-                Marche("Audience", "Avec l'enrôlement au fond : l'audience où l'instance est appelée, parmi celles du greffe (sa date, et son heure ou sa chambre s'il y en a plusieurs ce jour-là). Le type de classement est celui du code affaire TIP1, sauf saisie.", false,
-                    Champ.Date("Date"), "Heure", "Chambre", "Type de classement", "H. appel"),
+                Marche("Audience", "Avec l'enrôlement au fond : l'audience où l'instance est appelée, parmi celles du greffe (sa date, et son heure ou sa chambre s'il y en a plusieurs ce jour-là). Le type de classement est celui du code affaire TIP1, sauf saisie. Aucune audience ce jour-là : le type d'audience (et l'heure) la crée, comme la création d'audience de RIG v2. Le commentaire va sur l'appel (plumitif).", false,
+                    Champ.Date("Date"), "Heure", "Chambre", "Type de classement", "H. appel", "Type d'audience",
+                    Champ.Zone("Commentaire pour l’audience (présent sur plumitif)")),
+                // La facture de l'opposition (provision recue a temps) ou du certificat (ActualiserFacture, OPE_IPSUIVI.cs:1368-1425 ;
+                // DoGenererLesArticles, :2306-2349) : l'etape de FacturationV2.cs ; « Facturer » est le bouton FACTURATION.
+                Marche("Facturation", "Provision reçue à temps : l'opposition est facturée (16-IPOPPDR, IPOPPSUP par demandeur en plus, IPOPPREP par demandeur représenté ; IPOPPHR avec une juridiction extérieure) ; certificat de non-opposition : ses articles. Client proposé : le premier demandeur. « Facturer » à non : pas de facture. Encaissement : mode, montant (vide : le total), titre, banque, payeur.", false,
+                    Champ.Case("Facturer"), "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement",
+                    Champ.Montant("Montant encaissé"), "N° de titre", "Banque", "Payeur"),
             ],
             Lignes =
             [

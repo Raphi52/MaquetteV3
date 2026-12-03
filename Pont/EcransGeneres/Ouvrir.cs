@@ -107,10 +107,12 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             ],
         },
 
-        // PROC_IPE (lot 5 du plan « RIG v3 100 % fonctionnel », 26/11/2026) : les etapes de PROC_IPE.Designer.cs:26-37, leurs
-        // champs obligatoires lus dans leurs Designer (OPE_INSTANCE, OPE_PARTIE : MetierObligatoire). Creer ecrit l'instance
-        // NUMEROTEE, ses deux parties et sa demande, laissee interrompue : decision, facture et editions restent a RIG v2
-        // (EcrivainInjonctionsDePayer.cs, qui les nomme). LecteurInjonctionsDePayer.cs lit les saisies.
+        // PROC_IPE (lot 5 du plan « RIG v3 100 % fonctionnel », 26/11/2026 ; complété au lot 9 du plan-0b5d53ce, 03/12/2026) : les etapes de
+        // PROC_IPE.Designer.cs:26-37, leurs champs obligatoires lus dans leurs Designer (OPE_INSTANCE, OPE_PARTIE, OPE_PREP_DECISION :
+        // MetierObligatoire). Creer ecrit l'instance NUMEROTEE, ses parties, la decision preparee, les chefs de demande, la facture
+        // IPREQ / IPREQSUP et l'edition du KBis ou du certificat du defendeur, et VALIDE la demande (EcrivainInjonctionsDePayer.cs).
+        // Les IP arrivent par paquets : par lot, une ligne par defendeur et ses chefs, le reste une fois (ChampsParLigne) ; « IP a
+        // dupliquer » reprend la precedente (validation en masse, PROC_IPE.cs:63-80). LecteurInjonctionsDePayer.cs lit les saisies.
         new DescripteurEcran
         {
             Code = "PROC_IPE", Titre = "Injonction de payer", Sujet = "injonctions de payer",
@@ -122,30 +124,40 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Enregistrée"), new EtatEcran("EnAttente", "En attente du tribunal", "en-attente"),
                      new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Saisie directe", "Tribunal digital"],
+            ChampsParLigne = ["Défendeur › Civilité", "Défendeur › Désignation", "Défendeur › N° de Siren", "Chef de demande › Chefs de demande"],
             Marches =
             [
                 // ETP_INSTANCE obligatoire (PROC_IPE.Designer.cs:111-120) ; codes affaire de type IP (OPE_INSTANCE.cs:1663-1664) ;
-                // enrolement = maintenant (PROC_IPE.cs:155).
-                Marche("Instance", "Codes affaire d'injonction de payer (type IP). La date d'enrôlement est celle du jour ; le numéro de rôle et le répertoire général sont attribués à la création. La date de l'acte n'est pas saisie pour une assignation.", true,
+                // enrolement = maintenant (PROC_IPE.cs:155). « IP à dupliquer » : la validation en masse (PROC_IPE.cs:127-149) ;
+                // « Demande Tribunal digital » : la requete recue du tribunal digital, reprise (« ModeTriDig », :82-89).
+                Marche("Instance", "Codes affaire d'injonction de payer (type IP). La date d'enrôlement est celle du jour ; le numéro de rôle et le répertoire général sont attribués à l'enregistrement. La date de l'acte n'est pas saisie pour une assignation. « IP à dupliquer » (son numéro de rôle) reprend l'IP précédente : ce qui n'est pas saisi ici et ses demandeurs, seul le défendeur est neuf. « Demande Tribunal digital » (son numéro de demande) reprend une requête reçue du tribunal digital ; sa réponse se donne à l'étape Tribunal digital.", true,
                     "Code affaire", "Nature affaire", "Nature particulière de l'affaire", "Acte de saisine", Champ.Date("Date de l'acte"),
-                    Champ.Date("Saisine tribunal"), "Note sur l'affaire"),
+                    Champ.Date("Saisine tribunal"), "Note sur l'affaire", "IP à dupliquer", "Demande Tribunal digital"),
                 // ETP_DEMANDEUR / ETP_DEFENDEUR obligatoires (:87-107), un de chaque a la creation (PROC_IPE.cs:158-168).
-                Marche("Demandeur", "Un demandeur à la création ; civilité et désignation obligatoires.", true,
+                // Facultative A L'ECRAN : une IP dupliquee reprend ses demandeurs (PROC_IPE.cs:137-141) ; l'ecrivain l'exige sinon.
+                Marche("Demandeur", "Un demandeur ; civilité et désignation obligatoires, sauf pour une IP dupliquée (ses demandeurs sont repris). Il est le client proposé de la facture.", false,
                     "Civilité", "Désignation", "N° de Siren"),
-                Marche("Défendeur", "Un défendeur à la création ; civilité et désignation obligatoires.", true,
-                    "Civilité", "Désignation", "N° de Siren"),
-                // ETP_PREP_DECISION obligatoire (:77-83) : non ecrite par la V3, la demande reste interrompue.
-                Marche("Décision", "Décision préparée dès la saisie dans RIG v2 (type, avant dire droit, ressort, contradictoire, exécution provisoire). Non reprise par la V3 : la demande reste interrompue, à reprendre dans RIG v2.", true,
-                    Champ.Tableau("Décision préparée")),
-                // Etape unique (PROC_IPE.Designer.cs:63-72).
-                Marche("Chef de demande", "Étape unique : un seul chef de demande.", false,
-                    Champ.Tableau("Chef de demande")),
-                Marche("Événements survenus", "Événements de l'instance.", false,
-                    Champ.Tableau("Événements survenus")),
-                Marche("Facturation", "IPREQ, puis IPREQSUP par partie facturée au-delà de la première. Non reprise par la V3.", false,
-                    Champ.Tableau("Articles IPREQ et IPREQSUP")),
-                Marche("Réclamation ou refus", "IPREQREFUS pour une ordonnance de refus, JRECLAM par réclamation attendue.", false,
-                    Champ.Tableau("IPREQREFUS et JRECLAM")),
+                Marche("Défendeur", "Un défendeur ; civilité et désignation obligatoires. Son SIREN le lie à son dossier RCS (édition du KBis) ou à son non-inscrit (certificat de non-inscription). Copie de la décision : une copie facturée en plus (IPREQSUP).", true,
+                    Champ.Requis("Civilité"), Champ.Requis("Désignation"), "N° de Siren", Champ.Liste("Copie de la décision", "Oui", "Non")),
+                // ETP_PREP_DECISION obligatoire (:77-83) ; ses obligatoires : OPE_PREP_DECISION.Designer.cs:203-261.
+                Marche("Décision", "Décision préparée dès la saisie : le type (parmi ceux du code affaire) est obligatoire ; juge et greffier par leur abrégé ; date prévue (vide : aujourd'hui). Avant dire droit et ressort : vides, ceux du type ; copie exécutoire au demandeur : oui par défaut.", true,
+                    Champ.Requis("Type de décision"), "Juge", "Greffier", Champ.Date("Date prévue"), Champ.Liste("Avant dire droit", "Oui", "Non"),
+                    Champ.Liste("Ressort", "Oui", "Non"), Champ.Liste("Contradictoire", "Oui", "Non"), Champ.Liste("Exécution provisoire", "Oui", "Non"),
+                    Champ.Liste("Copie exécutoire au demandeur", "Oui", "Non")),
+                // Etape unique (PROC_IPE.Designer.cs:63-72) : la liste des chefs, « code = somme » par ligne (ChefDemande.cs:368-383).
+                Marche("Chef de demande", "Les sommes réclamées, une par ligne : le code chef puis « = » et la somme (« IPPRIN = 1500 », « IPPEN = 200 »). Le texte de la demande est construit du code (« - la somme de 1 500 € en principal »).", false,
+                    Champ.Zone("Chefs de demande")),
+                // ETP_EVENEMENT_INSTANCE_SURVENU : les evenements de creation du code affaire sont ecrits d'office ; l'agent en ajoute
+                // (EcrivainInjonctionsDePayer.EvenementsSaisisAsync) ; la piece numerisee et son code-barre (OPE_GESTION_DOC_GED).
+                Marche("Événements", "Les événements de création du code affaire (NIP et IPPIECES pour PDIP) sont enregistrés du jour, d'office. Événements survenus : ceux à ajouter, un par ligne, le code puis « = » et la date (vide : aujourd'hui). Pièce numérisée : Oui (par défaut, selon le code de l'événement) met le code-barre de la pièce à numériser en file d'édition ; Non, ni pièce ni code-barre.", false,
+                    Champ.Zone("Événements survenus"), Champ.Liste("Pièce numérisée", "Oui", "Non")),
+                // ETP_TRIBUNAL_DIGITAL (OPE_TRIBUNAL_DIGITAL.cs:78-96) : la reponse posee pour le flux EDI TRID de RIG v2.
+                Marche("Tribunal digital", "Pour une requête reçue du tribunal digital : Accepter (par défaut) ou Refuser, avec le type et le motif du rejet. La réponse est posée pour le flux Tribunal digital de RIG v2, qui l'envoie.", false,
+                    Champ.Liste("Réponse", "Accepter", "Refuser"), "Type de rejet", Champ.Zone("Motif du rejet")),
+                // DoGenererLesArticles (PROC_IPE.cs:261-299) et l'etape de facturation (FacturationV2.cs).
+                Marche("Facturation", "IPREQ, puis IPREQSUP par partie facturée au-delà de la première ; IPREQREFUS pour une requête du tribunal digital refusée. Client à facturer : son abrégé ; vide, le demandeur (son client, sinon un client divers créé de son adresse — sans adresse, le champ est signalé). Articles saisis : ils remplacent ceux de RIG v2. Encaissement : mode, montant (vide : le total), titre, banque, payeur.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
             ],
             Lignes =
             [

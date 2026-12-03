@@ -47,6 +47,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     de voie nom de voie » (le libelle ecran du type de voie, v2.TYPE_VOIE), « BP boite suite », « code postal localite CEDEX
 ///     cedex », le pays s'il n'est pas FRA (v2.PAYS) ; separees par « | » comme sur RIG_DEV (DEMANDE_EDITION 4450095 :
 ///     « 7 Rue Eugène Ravanat|38320 EYBENS », 0x...7C...). Sans adresse, ou pour le document interne, la colonne reste vide.
+/// LE CODE-BARRE de la piece numerisee (_GetEditionsCodeBarre, :3172-3215), quand le geste le demande (codeBarre : GenerateCodeBarre ;
+/// lot 9 du plan-0b5d53ce, 03/12/2026) : une demande « Code barre : <code> du <date> » au document interne, AVANT les maquettes (:2643).
 /// Sans maquette pour le code, aucune edition (RIG v2 rend une liste vide).
 /// LES REMPLACANTS (lot 22 du plan du parcours complet, 28/11/2026) : DestinatairesEditionsLot2.DicoEntitesRemplaçantes
 /// (DestinatairesEditionsLot2.cs:976-985, :1217-1227) -- un destinataire pose par le geste remplace les entites de son code et s'ajoute
@@ -56,7 +58,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (rendu dans NonRepris, le message du geste le dit) : une condition autre que NA, NP, AS, IE (opposition devant une
 /// juridiction exterieure, VOIE_RECOURS I1408) et, sur une instance sans procedure collective ni prevention, PM, PP, RC, NI, RM, EX,
 /// LS, L9 -- l'edition n'est pas creee ; un destinataire autre que les parties et leurs mandataires (dirigeants, destinataires
-/// institutionnels, huissier...) et les envois par courriel ou au coffre-fort ; le code-barre d'une piece numerisee (_GetEditionsCodeBarre) ; le decoupage des lots
+/// institutionnels, huissier...) et les envois par courriel ou au coffre-fort ; le decoupage des lots
 /// Amitel ; DMNED_MODE_ENVOI : RIG v2 ne le pose que si MODE_ENVOI_LRAR_ACTIF (RigParametre, absent de la base du greffe : ni
 /// PARAMETRAGE ni table PARAM_VALEUR_BOOL dans RIG_DEV) -- il reste vide, comme sur les lignes de RIG_DEV.
 /// </summary>
@@ -80,7 +82,7 @@ internal static class EditionsEvenement
     /// <paramref name="idDemande"/> (son numero <paramref name="numeroDemande"/> va dans les parametres de generation) ;
     /// <paramref name="remplacants"/> : les destinataires que le geste substitue a ceux de leur code.</summary>
     internal static async Task<Bilan> CreerAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int idEvenement, CancellationToken ct,
-                                                 IReadOnlyList<Remplacant>? remplacants = null)
+                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null
@@ -141,7 +143,7 @@ internal static class EditionsEvenement
             while (await r.ReadAsync(ct))
                 maquettes.Add((FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim(), FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"),
                                FormeLigne.Texte(r, "Condition"), FormeLigne.Texte(r, "Autre")));
-        if (maquettes.Count == 0) return Bilan.Vide;
+        if (maquettes.Count == 0 && !codeBarre) return Bilan.Vide;
 
         var exterieure = await OppositionExterieureAsync(geste, idInstance, ct);
         var entites = await EntitesInstanceAsync(geste, idInstance, ct);
@@ -159,6 +161,59 @@ internal static class EditionsEvenement
         var numeros = repertoire is null ? role : $"{role} {repertoire}";
         var editions = new List<string>();
         var nonRepris = new List<string>();
+
+        async Task Ecrire(Dictionary<string, string> liste, string libelle, string lot, string? mode, IEnumerable<Destinataire> destinataires,
+                          string? valeur)
+        {
+            foreach (var dest in destinataires)
+            {
+                var ligne = RelancesRsurv.ValeursEdition(geste, idDemande);
+                string L(string nom) => liste.TryGetValue(nom, out var v) ? v : "";
+                ligne["DMNED_LIBELLE_DOCUMENT"] = libelle;
+                ligne["DMNED_CODE_ENTITE_SOURCE"] = L("CODE_ENTITE_SOURCE") is { Length: > 0 } ces ? ces : null;
+                ligne["DMNED_VALEUR_ID_SOURCE"] = valeur;
+                ligne["DMNED_CODE_ENTITE_DESTINATAIRE"] = dest.Code.Length > 0 ? dest.Code : null;
+                ligne["DMNED_VALEUR_ID_DESTINATAIRE"] = dest.Valeur.Length > 0 ? dest.Valeur : null;
+                ligne["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
+                ligne["DMNED_DESIGNATION_DESTINATAIRE"] = dest.Designation;
+                // fix-ok: mesure le 27/11/2026 (controle final du lot 8) -- les editions de la V3 n'avaient pas d'adresse, celles de
+                // RIG_DEV l'ont (DEMANDE_EDITION 4450095 : « 7 Rue Eugène Ravanat|38320 EYBENS ») : le bloc adresse vient de rec.Adresse.
+                ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = dest.Adresse is { Length: > 0 } adresse ? adresse : null;
+                ligne["DMNED_LOT"] = lot.Length == 0 ? null : lotsActifs is null || lotsActifs.Contains(lot) ? lot : "";
+                ligne["DMNED_TYPE_PAPIER"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
+                ligne["DMNED_TYPE_GENERATION"] = RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");
+                ligne["DMNED_CODE_MAQUETTE"] = L("CODE_MAQUETTE") is { Length: > 0 } cm ? cm : null;
+                ligne["DMNED_CODE_PROCESSUS"] = L("CODE_PROCESSUS") is { Length: > 0 } cp ? cp : null;
+                ligne["DMNED_TYPE_DOCUMENT"] = L("CODE_DOCUMENT") is { Length: > 0 } cd ? cd : null;
+                ligne["DMNED_NOMBRE_EXEMPLAIRE"] = int.TryParse(L("NOMBRE_EXEMPLAIRES"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1;
+                ligne["DMNED_RECTO_VERSO"] = L("RECTO_VERSO") == "1";
+                ligne["DMNED_IMPRESSION"] = liste.ContainsKey("IMPRESSION") ? L("IMPRESSION") == "1" : true;
+                ligne["DMNED_AFF_AVANT_IMPRESSION"] = L("AFFICHER_AVANT_IMPRESSION") == "1";
+                ligne["DMNED_GROUPAGE_AUTOMATIQUE"] = L("GROUPAGE_AUTOMATIQUE") == "1";
+                ligne["DMNED_READ_ONLY"] = L("READ_ONLY") == "1";
+                ligne["DMNED_IS_NON_SUPPRESSIBLE"] = L("NON_SUPPRESSIBLE") == "1";
+                ligne["DMNED_LIBELLE_SOURCE"] = libelleSource;
+                ligne["DMNED_LES_NUMEROS"] = numeros;
+                ligne["DMNED_PARAMETRE_GENERATION"] = Generation(L("HAS_OBSERVATION") is { Length: > 0 } ho ? ho : "0", mode, numeroDemande);
+                await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+                    ligne.Where(c => colEdition.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
+                editions.Add($"« {libelle} » → {dest.Designation}");
+            }
+        }
+
+        // Le CODE-BARRE de la piece numerisee (_GetEditionsCodeBarre, EvenementProcedure.cs:3172-3215), AVANT les maquettes
+        // (CreateDemandeEdition, :2643) : demande par le geste (GenerateCodeBarre : la case « Pièce numérisée » cochee sans piece
+        // scannee, OPE_IPSUIVI.cs:1727-1731), pour un evenement sans depot (ListDepots, :1018-1024 : ses DEPOT_PC dates), sur une
+        // instance (parametre CODE_BARRE ; CODE_BARRE_PC, _PRV et _MES sont ceux des autres entites, :3179-3195). Une demande, au document
+        // interne, libelle « Code barre : <code> du <date> », parametres de generation sans MODE_ENVOI (RIG_DEV, DEMANDE_EDITION 4450091 :
+        // « Code barre : NGFWEB du 06/01/2022 », EVT_PROC, 3801_CODE_BARRE, « Document interne », « HAS_OBSERVATION="0" NUM_DEMANDE=... »).
+        if (codeBarre && !await DeposeAsync(geste, idEvenement, ct) && await ParametreAsync(geste, "CODE_BARRE", ct) is { } parametreCodeBarre)
+        {
+            var liste = new Dictionary<string, string>(parametreCodeBarre.Liste, StringComparer.OrdinalIgnoreCase);
+            var libelleCodeBarre = $"Code barre : {code} du {(date is { } jour ? jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "")}";
+            await Ecrire(liste, libelleCodeBarre, liste.TryGetValue("LOT", out var lotCodeBarre) ? lotCodeBarre : "", null,
+                         [new Destinataire("", "", DocumentInterne)], source);
+        }
 
         foreach (var m in maquettes)
         {
@@ -189,45 +244,6 @@ internal static class EditionsEvenement
                 "INSTANCE" => sourceInstance,
                 _ => null,
             };
-            async Task Ecrire(Dictionary<string, string> liste, string libelle, string lot, string mode, IEnumerable<Destinataire> destinataires,
-                              string? valeur)
-            {
-                foreach (var dest in destinataires)
-                {
-                    var ligne = RelancesRsurv.ValeursEdition(geste, idDemande);
-                    string L(string nom) => liste.TryGetValue(nom, out var v) ? v : "";
-                    ligne["DMNED_LIBELLE_DOCUMENT"] = libelle;
-                    ligne["DMNED_CODE_ENTITE_SOURCE"] = L("CODE_ENTITE_SOURCE") is { Length: > 0 } ces ? ces : null;
-                    ligne["DMNED_VALEUR_ID_SOURCE"] = valeur;
-                    ligne["DMNED_CODE_ENTITE_DESTINATAIRE"] = dest.Code.Length > 0 ? dest.Code : null;
-                    ligne["DMNED_VALEUR_ID_DESTINATAIRE"] = dest.Valeur.Length > 0 ? dest.Valeur : null;
-                    ligne["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
-                    ligne["DMNED_DESIGNATION_DESTINATAIRE"] = dest.Designation;
-                    // fix-ok: mesure le 27/11/2026 (controle final du lot 8) -- les editions de la V3 n'avaient pas d'adresse, celles de
-                    // RIG_DEV l'ont (DEMANDE_EDITION 4450095 : « 7 Rue Eugène Ravanat|38320 EYBENS ») : le bloc adresse vient de rec.Adresse.
-                    ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = dest.Adresse is { Length: > 0 } adresse ? adresse : null;
-                    ligne["DMNED_LOT"] = lot.Length == 0 ? null : lotsActifs is null || lotsActifs.Contains(lot) ? lot : "";
-                    ligne["DMNED_TYPE_PAPIER"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
-                    ligne["DMNED_TYPE_GENERATION"] = RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");
-                    ligne["DMNED_CODE_MAQUETTE"] = L("CODE_MAQUETTE") is { Length: > 0 } cm ? cm : null;
-                    ligne["DMNED_CODE_PROCESSUS"] = L("CODE_PROCESSUS") is { Length: > 0 } cp ? cp : null;
-                    ligne["DMNED_TYPE_DOCUMENT"] = L("CODE_DOCUMENT") is { Length: > 0 } cd ? cd : null;
-                    ligne["DMNED_NOMBRE_EXEMPLAIRE"] = int.TryParse(L("NOMBRE_EXEMPLAIRES"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1;
-                    ligne["DMNED_RECTO_VERSO"] = L("RECTO_VERSO") == "1";
-                    ligne["DMNED_IMPRESSION"] = liste.ContainsKey("IMPRESSION") ? L("IMPRESSION") == "1" : true;
-                    ligne["DMNED_AFF_AVANT_IMPRESSION"] = L("AFFICHER_AVANT_IMPRESSION") == "1";
-                    ligne["DMNED_GROUPAGE_AUTOMATIQUE"] = L("GROUPAGE_AUTOMATIQUE") == "1";
-                    ligne["DMNED_READ_ONLY"] = L("READ_ONLY") == "1";
-                    ligne["DMNED_IS_NON_SUPPRESSIBLE"] = L("NON_SUPPRESSIBLE") == "1";
-                    ligne["DMNED_LIBELLE_SOURCE"] = libelleSource;
-                    ligne["DMNED_LES_NUMEROS"] = numeros;
-                    ligne["DMNED_PARAMETRE_GENERATION"] = Generation(L("HAS_OBSERVATION") is { Length: > 0 } ho ? ho : "0", mode, numeroDemande);
-                    await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
-                        ligne.Where(c => colEdition.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
-                    editions.Add($"« {libelle} » → {dest.Designation}");
-                }
-            }
-
             var libelleDoc = P("LIBELLE_DOCUMENT") is { Length: > 0 } ld ? ld : parametre.Libelle;
             // LR, puis son imprime (« si l'imprime LR existe », :2950-2975).
             if (lr.Count > 0)
@@ -496,6 +512,12 @@ internal static class EditionsEvenement
         return (simple, lr, lrar, ignores);
     }
 
+    /// <summary>ListDepots d'un evenement (EvenementProcedure.cs:1018-1024) non vide : un DEPOT_PC date le porte. Faux sans la table.</summary>
+    private static async Task<bool> DeposeAsync(GesteEnCours geste, int idEvenement, CancellationToken ct)
+        => (await RelancesRsurv.ColonnesAsync(geste, "v2.DEPOT_PC", ct)).Contains("DPTPC_ID_EVNPR")
+           && Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e AND DPTPC_DATE IS NOT NULL", ct,
+                                                           new SqlParameter("@e", idEvenement)), CultureInfo.InvariantCulture) > 0;
+
     // ------------------------------------------------------------------ LE PARAMETRE, LES LOTS, LA MAQUETTE
 
     private sealed record Parametre(string Libelle, string? LotSubstitution, Dictionary<string, string> Liste);
@@ -542,6 +564,6 @@ internal static class EditionsEvenement
     }
 
     /// <summary>DMNED_PARAMETRE_GENERATION tel que les lignes de RIG_DEV le portent (en tete).</summary>
-    private static string Generation(string observation, string mode, string? numeroDemande)
-        => $"<PARAMETRES HAS_OBSERVATION=\"{observation}\" MODE_ENVOI=\"{mode}\"{(numeroDemande is { Length: > 0 } n ? $" NUM_DEMANDE=\"{n}\"" : "")} />";
+    private static string Generation(string observation, string? mode, string? numeroDemande)
+        => $"<PARAMETRES HAS_OBSERVATION=\"{observation}\"{(mode is null ? "" : $" MODE_ENVOI=\"{mode}\"")}{(numeroDemande is { Length: > 0 } n ? $" NUM_DEMANDE=\"{n}\"" : "")} />";
 }

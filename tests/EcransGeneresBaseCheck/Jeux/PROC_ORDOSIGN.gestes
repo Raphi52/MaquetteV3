@@ -87,6 +87,10 @@ ORDO F | Rôle 2026OS20106 · Ordonnance du banc lot 10 · prévue le {J+6} | OP
 # (L'ordonnance que PROC_CHM.gestes creait pour la PC CHM ETA n'est plus : « Changer le juge-commissaire » est retire de la V3 le 03/12/2026.)
 ORDO G | Rôle 2026OS20107 · Ordonnance sans minute du banc · prévue le {J+7} | OP (changement de juge) | AFaire | []
 ORDO H | Rôle 2026OS20108 · Ordonnance sans minute du banc · signée le {J+0} | Prévention | Validee | []
+# Lot 9 (plan-0b5d53ce) : les IP de PROC_IPE.gestes, leur decision preparee (IPAT) a signer, comme dans RIG v2 (IP -> ORDOSIGN).
+IPE NOUVEAU DEMANDEUR # IPE DOSSIER SA | Rôle 2026IP00001 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
+IPE NOUVEAU DEMANDEUR # IPE SECOND DEFENDEUR | Rôle 2026IP00002 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
+IPE NOUVEAU DEMANDEUR # IPE NOUVEAU DEFENDEUR | Rôle 2026IP00003 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
 ORDO K | Rôle 2026OS20111 · Ordonnance sans minute du banc · prévue le {J+11} | JC | AFaire | []
 ORDO L | Rôle 2026OS20112 · Ordonnance sans minute du banc · prévue le {J+12} | Juge RCS | AFaire | []
 ORDO N | Rôle 2026OS20114 · Ordonnance sans minute du banc · prévue le {J+14} | Injonction DCA | AFaire | []

@@ -1,8 +1,10 @@
 # Les gestes de EcrivainInjonctionsDePayer (« Injonction de payer », PROC_IPE), joues dans l'ordre par la route POST, sur les
 # lignes de PROC_IPE.sql. Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit rien (lignes et
-# journal inchanges, verifie par le banc) ; chaque refus a son jumeau accepte : le bloc 6, qui cree.
+# journal inchanges, verifie par le banc) ; chaque refus a son jumeau accepte. Lot 9 du plan-0b5d53ce (03/12/2026) : la requete est
+# COMPLETE (decision preparee, chefs de demande, facture, KBis, duplication, tribunal digital) et chaque champ fautif passe en rouge.
 
-# 1. Le defendeur sans designation : obligatoire (txtDesignation.MetierObligatoire, OPE_PARTIE.Designer.cs). Jumeau : bloc 6.
+# 1. Le defendeur sans designation ET la decision sans type : les deux champs en rouge, ensemble (les ErreurValidation de DoVerifier ;
+#    OPE_PARTIE.Designer.cs, OPE_PREP_DECISION.Designer.cs:225). Jumeau : bloc 9.
 geste: Creer
 valeur: Instance › Code affaire = IP15
 valeur: Instance › Nature affaire = N12
@@ -14,10 +16,12 @@ valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
 valeur: Défendeur › Civilité = M.
 resultat: refuse
-message: « Défendeur › Désignation » est obligatoire.
+message: « Défendeur › Désignation » est obligatoire ; « Décision › Type de décision » est obligatoire.
+erreur: Défendeur › Désignation = « Défendeur › Désignation » est obligatoire.
+erreur: Décision › Type de décision = « Décision › Type de décision » est obligatoire.
 ---
 # 2. Un code affaire de contentieux (type 07) : RIG v2 ne propose a IPE que les codes de type IP (OPE_INSTANCE.cs:1663-1664).
-#    Jumeau : bloc 6, IP15.
+#    Jumeau : bloc 9, IP15.
 geste: Creer
 valeur: Instance › Code affaire = CT15
 valeur: Instance › Nature affaire = N12
@@ -29,11 +33,14 @@ valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
 valeur: Défendeur › Civilité = M.
 valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
 resultat: refuse
 message: Le code affaire « CT15 » n'est pas proposé pour une injonction de payer (type d'instance IP).
+erreur: Instance › Code affaire = Le code affaire « CT15 » n'est pas proposé pour une injonction de payer (type d'instance IP).
 ---
 # 3. Une requete (ISO 02) sans date de l'acte : obligatoire (ultDateActe.MetierObligatoire, OPE_INSTANCE.Designer.cs). Jumeau :
-#    bloc 6, la date saisie.
+#    bloc 9, la date saisie.
 geste: Creer
 valeur: Instance › Code affaire = IP15
 valeur: Instance › Nature affaire = N12
@@ -44,10 +51,13 @@ valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
 valeur: Défendeur › Civilité = M.
 valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
 resultat: refuse
-message: « Instance › Date de l'acte » est obligatoire.
+message: « Instance › Date de l'acte » est obligatoire pour cet acte de saisine (seule une assignation s'en passe).
+erreur: Instance › Date de l'acte = « Instance › Date de l'acte » est obligatoire pour cet acte de saisine (seule une assignation s'en passe).
 ---
-# 4. L'acte le lendemain de la saisine : refuse (VerifierDates, OPE_INSTANCE.cs:1346-1348). Jumeau : bloc 6, le meme jour.
+# 4. L'acte le lendemain de la saisine : refuse (VerifierDates, OPE_INSTANCE.cs:1346-1348). Jumeau : bloc 9, le meme jour.
 geste: Creer
 valeur: Instance › Code affaire = IP15
 valeur: Instance › Nature affaire = N12
@@ -59,11 +69,70 @@ valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
 valeur: Défendeur › Civilité = M.
 valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
 resultat: refuse
 message: La date de l'acte doit être inférieure ou égale à la date de saisine du Tribunal.
+erreur: Instance › Saisine tribunal = La date de l'acte doit être inférieure ou égale à la date de saisine du Tribunal.
 ---
-# 5. Un code IP dont la serie de numeros n'a pas de compteur : num.Attribuer refuse, APRES le numero de la demande -- tout est
-#    annule dans la transaction du geste : aucune demande ecrite, et le numero DMD pris avec elle (NUM-001 CA03). Jumeau : bloc 6.
+# 5. Un type de decision que le code affaire ne permet pas : IP15 permet IPA* et IPR* (CODE_AFFAIRE.GetLstCodesTypesDecisionsPossible,
+#    TableRef\CODE_AFFAIRE.cs:159-185) ; CTXIPE existe mais n'y est pas. Jumeau : bloc 9, IPAT.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = CTXIPE
+resultat: refuse
+message: Le type de décision « CTXIPE » n'est pas proposé pour le code affaire « IP15 ».
+erreur: Décision › Type de décision = Le type de décision « CTXIPE » n'est pas proposé pour le code affaire « IP15 ».
+---
+# 6. Un code chef inutilisable en saisie (R_CODECHEF_UTILISABLE_SAISIE = 0). Jumeau : bloc 9, IPPRIN et IPPEN.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Chef de demande › Chefs de demande = IPOLD = 100
+resultat: refuse
+message: Le code chef « IPOLD » n'est pas utilisable en saisie.
+erreur: Chef de demande › Chefs de demande = Le code chef « IPOLD » n'est pas utilisable en saisie.
+---
+# 7. Sans client saisi, le client propose est le demandeur (searchType « DOIP », OPE_FACTU_GESTCOM.cs:650-653) ; saisi sans adresse,
+#    il n'en a pas : l'erreur de RIG v2 (OPE_FACTU_GESTCOM.cs:980-984), au champ « Client à facturer ». Jumeau : bloc 9, IPEAVOCAT.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+resultat: refuse
+message: « Facturation › Client à facturer » : Le client à facturer (IPE NOUVEAU DEMANDEUR) n'a pas d'adresse.
+erreur: Facturation › Client à facturer = Le client à facturer (IPE NOUVEAU DEMANDEUR) n'a pas d'adresse.
+---
+# 8. Un code IP dont la serie de numeros n'a pas de compteur : num.Attribuer refuse, APRES le numero de la demande -- tout est
+#    annule dans la transaction du geste : aucune demande ecrite, et le numero DMD pris avec elle (NUM-001 CA03). Jumeau : bloc 9.
 geste: Creer
 valeur: Instance › Code affaire = IPX15
 valeur: Instance › Nature affaire = N12
@@ -75,13 +144,15 @@ valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
 valeur: Défendeur › Civilité = M.
 valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Facturation › Client à facturer = IPEAVOCAT
 resultat: refuse
 message: Numérotation JRX15 2026 : Type de numéro inconnu : « JRX15 ». (code -2).
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IPE' AND DMND_ID_DMND > 1500108 => 0
 ---
-# 6. Creee : l'instance NUMEROTEE dans la serie du code affaire (JRI15, annee de la saisine : 2026IP00001) et au repertoire
-#    general (JGAFF : 2026000006 -- les cinq premiers numeros vont aux injonctions de PROC_DBE_INJ.gestes et PROC_DCA_INJ.gestes, jouees avant), ses deux parties DOIP / FOIP, le nom courant « demandeur # défendeur », la demande IPE
-#    interrompue (I) rattachee a l'instance (DOSSIER_DEMANDE 2J) avec ses numeros. La liste la relit « En cours », trois marches.
+# 8b. Un evenement ajoute inutilisable en saisie (IPI15 : R_CODEEVEPRO_UTILISABLE_SAISIE = 0, la liste de RIG v2 ne le propose pas) :
+#    refuse au champ, rien d'ecrit. Jumeau : bloc 9, IPA15.
 geste: Creer
 valeur: Instance › Code affaire = IP15
 valeur: Instance › Nature affaire = N12
@@ -91,24 +162,157 @@ valeur: Instance › Date de l'acte = 2026-11-02
 valeur: Instance › Saisine tribunal = 2026-11-02
 valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
-valeur: Demandeur › N° de Siren = 412 150 001
 valeur: Défendeur › Civilité = M.
 valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Événements › Événements survenus = IPI15
+resultat: refuse
+message: le code d'événement « IPI15 » est inconnu ou inutilisable en saisie dans la base du greffe.
+erreur: Événements › Événements survenus = le code d'événement « IPI15 » est inconnu ou inutilisable en saisie dans la base du greffe.
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IPE' AND DMND_ID_DMND > 1500108 => 0
+---
+# 9. ENREGISTREE, comme RIG v2 la valide : l'instance NUMEROTEE (JRI15 : 2026IP00001 ; repertoire general JGAFF 2026000006 -- les
+#    cinq premiers vont aux injonctions de PROC_DBE_INJ.gestes et PROC_DCA_INJ.gestes, jouees avant), ses parties DOIP (copie de la
+#    decision) et FOIP lie a son dossier RCS par son SIREN (515009001 : dossier 1500941), la decision preparee IPAT (sens ACCTT, piece
+#    numerisee IP / AUTRE / Président, juge JIP18), les chefs IPPRIN et IPPEN et leurs textes, la facture 26-IPREQ et sa composition
+#    (26-14, 26-15, 26-16 : 25,19 € HT, 30,23 € TTC comme les IPE de RIG_DEV) au client IPEAVOCAT, le KBis du defendeur en file, la
+#    demande IPE VALIDEE. La liste la relit « Enregistrée », quatre marches.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = IPE DOSSIER SA
+valeur: Défendeur › N° de Siren = 515 009 001
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Juge = JIP18
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Chef de demande › Chefs de demande = IPPRIN = 1500 ; IPPEN = 200,50
+valeur: Facturation › Client à facturer = IPEAVOCAT
+valeur: Événements › Événements survenus = IPA15 = 2026-11-02
 resultat: fait
-message: Injonction de payer 2026IP00001 créée dans la base du greffe (répertoire général 2026000006) ; sa demande reste interrompue : la décision préparée, la facture et les éditions ne sont pas reprises par la V3, reprendre la demande dans RIG v2.
+message: Injonction de payer 2026IP00001 enregistrée dans la base du greffe (répertoire général 2026000006) : décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0}, IPA15 du 02/11/2026 ; chefs de demande IPPRIN 1 500,00 €, IPPEN 200,50 € ; facture n°V3-26-000009 de 30,23 € TTC (dont TVA 5,04 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16 ; KBis du défendeur en file d'édition ; ordonnance « Ordonnance IP acceptation totale (non imprimée : le juge signe en démat) » en file d'édition. 3 éditions en file : « Code barre : NIP15 du {J+0} » → Document interne ; « Placet des injonctions de payer » → Document interne ; « Code barre : IPP15 du {J+0} » → Document interne.
+controle: SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '2026IP00001' => 2026000006
+controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_LES_NUMEROS FROM v2.DEMANDE AS d WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => IPEV 2026IP00001 2026000006
+controle: SELECT CONVERT(varchar(10), d.DMND_ID_DSRCS) FROM v2.DEMANDE AS d WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => 1500941
+controle: SELECT dj.DCJDC_TYPE_DECISION + dj.DCJDC_SENS_GENERAL + dj.DCJDC_CAT_DECISION + dj.DCJDC_RESSORT + dj.DCJDC_AVANT_DIRE_DROIT + dj.DCJDC_NATURE_DOC_GED + ' ' + dj.DCJDC_NOM_DEPOSANT_GED FROM v2.DECISION_JUDICIAIRE AS dj JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => IPATACCTTI00IP Président
+controle: SELECT CONVERT(varchar(10), dj.DCJDC_ID_JUG) + CONVERT(varchar(1), dj.DCJDC_COPIE_EXECUTOIRE_DEMANDEUR) + CONVERT(varchar(1), dj.DCJDC_AVEC_PIECE_NUMERISE) FROM v2.DECISION_JUDICIAIRE AS dj JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => 180170111
+controle: SELECT STRING_AGG(c.CHFDM_CODE_CHEF + '|' + c.CHFDM_TEXTE_DEMANDE, ' / ') WITHIN GROUP (ORDER BY c.CHFDM_NUM_ORDRE) FROM v2.CHEF_DEMANDE AS c JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = c.CHFDM_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => IPPRIN|- la somme de 1 500 € en principal / IPPEN|- la somme de 200,50 € au titre des pénalités de retard
+controle: SELECT STRING_AGG(p.PRT_QUALIF_PARTIE + CONVERT(varchar(1), p.PRT_COPIE_DECISION) + ISNULL(CONVERT(varchar(10), p.PRT_ID_DSRCS), '-'), ' ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => DOIP1- FOIP01500941
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + 'x' + CONVERT(varchar(5), a.ARTUT_QUANTITE), ' ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => 26-IPREQx1 26-14x1 26-15x1 26-16x1
+controle: SELECT a.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026IP00001' AND a.ARTUT_CODE_ARTICLE = '26-IPREQ' => IPE NOUVEAU DEMANDEUR # IPE DOSSIER SA
+controle: SELECT STRING_AGG(REPLACE(de.DMNED_LIBELLE_DOCUMENT, CONVERT(varchar(10), GETDATE(), 103), 'JOUR') + '|' + de.DMNED_CODE_ENTITE_SOURCE + '|' + CONVERT(varchar(1), de.DMNED_IMPRESSION), ' / ') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => Code barre : NIP15 du JOUR|EVT_PROC|1 / Placet des injonctions de payer|INSTANCE|1 / Code barre : IPP15 du JOUR|EVT_PROC|1 / KBis|INSTANCE|1 / Ordonnance IP acceptation totale|DECI_JUDICIAIRE|0
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(1), e.EVNPR_SURVENU) + CONVERT(varchar(1), ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)) + '|' + ISNULL(e.EVNPR_NATURE_DOC_GED, '-'), ' / ') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => NIP15|11|IPREQ / IPP15|11|IPPIECES / IPA15|10|-
+controle: SELECT de.DMNED_LIBELLE_SOURCE + '|' + de.DMNED_LES_NUMEROS + '|' + de.DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' AND de.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => IPAT|2026IP00001|Document interne
+controle: SELECT REPLACE(de.DMNED_LIBELLE_SOURCE, CONVERT(varchar(10), GETDATE(), 103), 'JOUR') + '|' + de.DMNED_CODE_MAQUETTE + '|' + de.DMNED_DESIGNATION_DESTINATAIRE + '|' + CASE WHEN CAST(de.DMNED_PARAMETRE_GENERATION AS varchar(200)) LIKE '<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="D%" />' THEN 'sans MODE_ENVOI' ELSE CAST(de.DMNED_PARAMETRE_GENERATION AS varchar(200)) END FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' AND de.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre : NIP15%' => NIP15 - JOUR (EP n° 1)|3801_CODE_BARRE|Document interne|sans MODE_ENVOI
 lignes:
-IPE NOUVEAU DEMANDEUR # IPE NOUVEAU DEFENDEUR | Rôle 2026IP00001 · saisine du 02/11/2026 · interrompue | Saisie directe | EnCours | [0,1,2]
+IPE NOUVEAU DEMANDEUR # IPE DOSSIER SA | Rôle 2026IP00001 · saisine du 02/11/2026 | Saisie directe | Validee | [0,1,2,3]
 Demande D2615000107 | demande D2615000107 | Saisie directe | AFaire | []
 IPE ETA | Rôle 2026IP15305 · saisine du 06/03/2026 · interrompue | Saisie directe | EnCours | [0,1]
 Demande D2615000104 | demande D2615000104 | Tribunal digital | EnAttente | []
 IPE EPSILON # IPE ZETA | Rôle 2026IP15303 · saisine du 04/03/2026 | Tribunal digital | Rejetee | [0,1,2]
 IPE GAMMA # IPE DELTA | Rôle 2026IP15302 · saisine du 03/03/2026 | Tribunal digital | Validee | [0,1,2,3]
 IPE ALPHA # IPE BETA | Rôle 2026IP15301 · saisine du 02/03/2026 | Saisie directe | Validee | [0,1,2,3]
-controle: SELECT Chrono FROM num.Compteur WHERE Type = 'JRI15' AND Annee = 2026 => 1
-controle: SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '2026IP00001' => 2026000006
-controle: SELECT INSTN_TYPE_INSTANCE + INSTN_ETAT_INSTANCE + INSTN_ETAT_INFO + INSTN_NAT_AFF_PART FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '2026IP00001' => IP010A
-controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' AND p.PRT_QUALIF_PARTIE IN ('DOIP', 'FOIP') AND p.PRT_EDITION_JUGEMENT = 'D' => 2
-controle: SELECT PRT_SIREN FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' AND p.PRT_QUALIF_PARTIE = 'DOIP' => 412150001
-controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_LES_NUMEROS FROM v2.DEMANDE AS d WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => IPEI 2026IP00001 2026000006
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.INSTANCE AS i ON dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN) WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND i.INSTN_NUM_ROLE = '2026IP00001' => 1
-controle: SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = i.INSTN_ID_AFFRE WHERE i.INSTN_NUM_ROLE = '2026IP00001' => 1
+---
+# 10. La duplication en masse d'une IP inconnue : refusee au champ. Jumeau : bloc 11.
+geste: Creer
+valeur: Instance › IP à dupliquer = 2026IP99999
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Facturation › Client à facturer = IPEAVOCAT
+resultat: refuse
+message: Aucune injonction de payer ne porte le numéro de rôle « 2026IP99999 » dans la base du greffe.
+erreur: Instance › IP à dupliquer = Aucune injonction de payer ne porte le numéro de rôle « 2026IP99999 » dans la base du greffe.
+---
+# 11. La DUPLICATION EN MASSE (validation en masse, PROC_IPE.cs:63-80, :127-149) : seul le defendeur est saisi ; l'instance reprend de
+#    2026IP00001 code affaire, natures, acte et dates, et son demandeur (Partie.DupliquerPartie) ; nouveau role 2026IP00002. Sans
+#    SIREN, le defendeur n'est lie a rien : pas d'edition. Sa copie de la decision ajoute IPREQSUP x 1 (1 demandeur + 1 defendeur - 1,
+#    PROC_IPE.cs:283-287 ; 26-12 et 26-9 : 33,90 € TTC). C'est la ligne type du mode PAR LOT (un defendeur par ligne).
+geste: Creer
+valeur: Instance › IP à dupliquer = 2026IP00001
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE SECOND DEFENDEUR
+valeur: Défendeur › Copie de la décision = Oui
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Facturation › Client à facturer = IPEAVOCAT
+valeur: Chef de demande › Chefs de demande = IPPRIN = 800
+resultat: fait
+message: Injonction de payer 2026IP00002 enregistrée dans la base du greffe (répertoire général 2026000007) : dupliquée de 2026IP00001 (1 demandeur repris) ; décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0} ; chefs de demande IPPRIN 800,00 € ; facture n°V3-26-000010 de 33,90 € TTC (dont TVA 5,65 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16, 26-IPREQSUP, 26-12, 26-9 ; ordonnance « Ordonnance IP acceptation totale (non imprimée : le juge signe en démat) » en file d'édition. 3 éditions en file : « Code barre : NIP15 du {J+0} » → Document interne ; « Placet des injonctions de payer » → Document interne ; « Code barre : IPP15 du {J+0} » → Document interne.
+controle: SELECT i.INSTN_CODE_AFFAIRE + i.INSTN_NATURE_AFFAIRE + i.INSTN_CODE_ACTE_PROCE + ' ' + CONVERT(varchar(10), i.INSTN_DATE_ACTE, 23) FROM v2.INSTANCE AS i WHERE i.INSTN_NUM_ROLE = '2026IP00002' => IP15N12R15 2026-11-02
+controle: SELECT STRING_AGG(p.PRT_QUALIF_PARTIE + ' ' + p.PRT_DESIGNATION, ' / ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00002' => DOIP IPE NOUVEAU DEMANDEUR / FOIP IPE SECOND DEFENDEUR
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00002' AND de.DMNED_LIBELLE_DOCUMENT IN ('KBis', 'Certificat de Non-Inscription') => 0
+---
+# 12. Une requete du tribunal digital deja traitee (formalite 1500952 acceptee) : refusee. Jumeau : bloc 14.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Facturation › Client à facturer = IPEAVOCAT
+valeur: Instance › Demande Tribunal digital = D2615000103
+resultat: refuse
+message: Aucune requête du tribunal digital en attente ne porte le numéro de demande « D2615000103 » (demande IPE_TRIDIG et sa formalité non traitée).
+erreur: Instance › Demande Tribunal digital = Aucune requête du tribunal digital en attente ne porte le numéro de demande « D2615000103 » (demande IPE_TRIDIG et sa formalité non traitée).
+---
+# 13. Le refus au tribunal digital sans type de rejet : obligatoire (ultCBTypeRejet, OPE_TRIBUNAL_DIGITAL). Jumeau : bloc 14.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Facturation › Client à facturer = IPEAVOCAT
+valeur: Instance › Demande Tribunal digital = D2615000104
+valeur: Tribunal digital › Réponse = Refuser
+resultat: refuse
+message: « Tribunal digital › Type de rejet » est obligatoire pour refuser la requête.
+erreur: Tribunal digital › Type de rejet = « Tribunal digital › Type de rejet » est obligatoire pour refuser la requête.
+---
+# 14. La requete du TRIBUNAL DIGITAL reprise (« ModeTriDig », PROC_IPE.cs:82-89) : la demande 1500104 (IPE_TRIDIG en attente) recoit
+#    l'instance 2026IP00003 et est validee ; sa formalite est traitee (etat demat 2, accepte A, l'instance) pour le flux EDI TRID de RIG
+#    v2 ; l'instance a l'origine demat TRIDIG.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Facturation › Client à facturer = IPEAVOCAT
+valeur: Instance › Demande Tribunal digital = D2615000104
+valeur: Événements › Pièce numérisée = Non
+resultat: fait
+message: Injonction de payer 2026IP00003 enregistrée dans la base du greffe (répertoire général 2026000008) : requête du tribunal digital D2615000104 acceptée ; décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0} ; sans chef de demande ; facture n°V3-26-000011 de 30,23 € TTC (dont TVA 5,04 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16 ; ordonnance « Ordonnance IP acceptation totale » en file d'édition. 1 édition en file : « Placet des injonctions de payer » → Document interne.
+controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1500104 => IPE_TRIDIGV 2026IP00003
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(1), ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)), ' / ') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) + ' ; codes-barres ' + (SELECT CONVERT(varchar(5), COUNT(*)) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = 1500104 AND x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00003' => NIP15|0 / IPP15|0 ; codes-barres 0
+controle: SELECT f.DTDCREFO_ETAT_DEMAT + f.DTDCREFO_ETAT_TRAITEMENT_RIG + ' ' + i.INSTN_NUM_ROLE + ' ' + i.INSTN_DEMAT_ORIGINE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.DTDCREFO_ID_INSTN WHERE f.DTDCREFO_ID_DTDCREFO = 1500951 => 2A 2026IP00003 TRIDIG

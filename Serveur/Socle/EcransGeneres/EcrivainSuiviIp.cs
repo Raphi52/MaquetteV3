@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurSuiviIp;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -80,11 +82,38 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   validee, liee a l'IP (2J). Un evenement suivant porte le numero source de celui qui l'a cree (EVNPR_NUMERO_SOURCE_EP_LIE) et
 ///   les dates du code (mois, jours ou semaines de CODE_EVE_PRO apres la date survenue).
 ///
-/// NON REPRIS (le message du geste le dit) : la facture (bouton FACTURATION, facultatif, :489-494) et l'encaissement de la provision
-/// (EncaissementProvision) ; le « Commentaire pour l'audience » de l'appel (APPAF_NOTE_AUDIENCE, facultatif) ; la creation d'une
-/// audience absente (PROC_AUDIENCE) ; les mots directeurs de l'instance au fond (:1570-1576) ; les mots directeurs de l'OP ; la reedition de l'ordonnance en titre executoire (TrtTitreExecu, :2192-2230 : le
-/// fichier de la GED, service externe) ; les pieces scannees et le code-barre ; le tableau recapitulatif (:2520-2600). Ce que les
-/// editions ne reprennent pas est dit par EditionsEvenement.
+/// AJOUTS DU LOT 9 du plan-0b5d53ce (03/12/2026) :
+///   - LA FACTURE ET L'ENCAISSEMENT (le bouton FACTURATION, coche d'office quand la facture est possible, ActualiserFacture :1368-1425 ;
+///     DoGenererLesArticles :2306-2349 ; EncaissementProvision :1183-1190) : la provision recue A TEMPS facture l'opposition
+///     (Instance.ListeOppositionIPGreffe, RigMetier\JUDICIAIRE\Instance.cs:5568-5605 : 16-IPOPPDR, 16-IPOPPSUP par demandeur au-dela
+///     du premier, 16-IPOPPREP par demandeur represente ; 16-IPOPPHR avec une juridiction exterieure), le certificat de non-opposition
+///     ses articles CEP_ARTICLE (_hasArticlesIPCERTNOPP :476, EvenementProcedure.CreateArticles :2451-2492) ; la facture va a la demande
+///     OIPE de l'instance au fond quand l'opposition est enrolee (demandeInstanceJ, :1506-1513), sinon a la demande IPSUIVI ; le reglage
+///     IP_OPPOSITION_TYPE_FACTURATION_CLIENT_DIVERS / _EN_COMPTE (ou IP_CERTIF_NON_OPPOSITION_...) a « R » l'empeche (:1405-1414) ;
+///     « Facturation › Facturer = non » decoche le bouton. Le client propose est le premier demandeur (PositionnerCombo « DOIP »,
+///     EcrivainInjonctionsDePayer.ClientProposeAsync) ; FacturationV2.cs controle, tarife, ecrit la facture et l'encaissement saisi ;
+///   - LE COMMENTAIRE DE L'APPEL (ULTCommAudience -> APPAF_NOTE_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:147) ;
+///   - L'AUDIENCE ABSENTE : sans audience au jour saisi, RIG v2 ouvre la creation d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:
+///     384-420, date, heure et chambre transmises) : avec « Audience › Type d'audience », la V3 joue le geste « Créer une audience »
+///     (EcritureAudiences, ses controles et son doublon) dans la transaction, puis y appelle l'instance ;
+///   - LES MOTS DIRECTEURS de l'instance au fond (insJ.GenererMotDirecteur, :1570-1576) et de l'OP de caducite (insOp, :1580-1586,
+///     EcrivainSurveillanceIp.CreerOpAsync) : MotsDirecteursV2.cs ;
+///   - LE TABLEAU RECAPITULATIF (MajListeDemande, :2520-2600 : la ligne de l'IP validee, ses 14 colonnes, ajoutee a la liste
+///     ETP_LISTESUIVI de la session) : la ligne est rendue dans le message du geste et sa trace ;
+///   - les dates en faute passent en ROUGE (le champ et son message ; lot 1 du plan).
+///
+/// LA PIECE DE L'ACTE (lot 9 du plan-0b5d53ce, 03/12/2026 ; opE_GESTION_DOC_GED et opE_SCAN, :3378-3463) : avec la signification ou
+/// l'opposition dont le code prend une piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES : IOIP, IPOPOS dans RIG_DEV), « Pièce numérisée »
+/// cochee d'office ; l'evenement porte la piece (EVNPR_AVEC_PIECE_NUMERISE) et, sans piece scannee, le CODE-BARRE de la piece a numeriser
+/// part en file d'edition avant ses maquettes (GenerateCodeBarre, :1727-1799 ; EditionsEvenement.cs -- 1 127 « Code barre : IPOPOS » en
+/// IPSUIVI dans RIG_DEV). Une « Pièce scannée » (un document oceriser marque OCR) est posee pour l'archivage DIFFERE de RIG v2
+/// (_TraitementDocOcDiffere, :2455-2488 : PoserPieceScanneeAsync). Decochee : ni piece ni code-barre.
+///
+/// NON REPRIS (le message du geste le dit ; decision demandee au chef du plan-0b5d53ce, lot 9) : la reedition de l'ordonnance en titre
+/// executoire du 2e executoire (TrtTitreExecu, :2192-2230 ; VidigedIndex.cs:324-436 : la meme cause que la surveillance,
+/// EcrivainSurveillanceIp.cs) ; l'archivage IMMEDIAT d'une piece scannee non marquee OCR (_TraitementDocOcSansOCR, :2393-2453 :
+/// RigVidiged.ArchiverDocument, un service hors de la base du greffe) -- refuse en rouge sur « Pièce scannée ». Ce que les editions ne
+/// reprennent pas est dit par EditionsEvenement.
 /// </summary>
 internal sealed class EcrivainSuiviIp : IEcrivainEcran
 {
@@ -128,6 +157,8 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             var (section, champ) = ChampsSaisis.FirstOrDefault(c => GesteEcran.Cle(SectionActes, c) == cle) is { } a ? (SectionActes, a)
                                  : ChampsOptions.FirstOrDefault(c => GesteEcran.Cle(SectionOptions, c) == cle) is { } o ? (SectionOptions, o)
                                  : ChampsAudience.FirstOrDefault(c => GesteEcran.Cle(SectionAudience, c) == cle) is { } au ? (SectionAudience, au)
+                                 : ChampsFacturation.FirstOrDefault(c => GesteEcran.Cle(FacturationV2.Etape, c) == cle) is { } fa ? (FacturationV2.Etape, fa)
+                                 : ChampsPiece.FirstOrDefault(c => GesteEcran.Cle(SectionPiece, c) == cle) is { } pi ? (SectionPiece, pi)
                                  : ("", (string?)null);
             if (champ is null) return IssueGeste.Refuser($"« {cle} » n'est pas une date de la fiche que RIG v2 laisse saisir.");
             saisies[champ] = valeur.Trim();
@@ -141,7 +172,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                 ? $"« {ChampAPersonne} » se saisit avec la date de signification (OPE_IPSUIVI.cs:2861-2864)."
                 : "Aucune date saisie.");
         foreach (var c in dates)
-            if (saisies[c].Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire($"{SectionActes} › {c}"));
+            if (saisies[c].Length == 0) return Rouge(SectionActes, c, CreationV2.Obligatoire($"{SectionActes} › {c}"));
 
         // 2. Les alertes de Remplir_IP.
         if (etat.Desiste) return IssueGeste.Refuser("Désistement IP, traitement impossible en IPSUIVI vous devez aller en MJUD.");
@@ -163,7 +194,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var modifiables = ZonesModifiables(etat);
         foreach (var c in saisies.Keys)
             if (!modifiables.Contains(c))
-                return IssueGeste.Refuser($"« {sections[c]} › {c} » n'est pas modifiable sur cette IP : RIG v2 la grise (OPE_IPSUIVI.cs:976-1120).");
+                return Rouge(sections[c], c, $"« {sections[c]} › {c} » n'est pas modifiable sur cette IP : RIG v2 la grise (OPE_IPSUIVI.cs:976-1120).");
         var traitements = dates.Count + (executoire2 ? 1 : 0);
         if (traitements > 1 && !(dates.Count == 2 && !executoire2 && dates.Contains(ChampSignification) && dates.Contains(ChampCertificat) && etat.NouvelleLoi))
             return IssueGeste.Refuser(UneSeuleDate);
@@ -171,33 +202,33 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         // 4. Les controles de saisie.
         DateTime? Lue(string champ) => saisies.TryGetValue(champ, out var v) ? AudiencesV2.Date(v) : null;
         foreach (var c in dates)
-            if (Lue(c) is null) return IssueGeste.Refuser(c == ChampDesistement ? DateIncorrecte : $"« {SectionActes} › {c} » : date illisible ({saisies[c]}).");
+            if (Lue(c) is null) return Rouge(SectionActes, c, c == ChampDesistement ? DateIncorrecte : $"« {SectionActes} › {c} » : date illisible ({saisies[c]}).");
         var dateIp = etat.DateIp?.Date;
         var signification = Lue(ChampSignification) ?? etat.Signification;
         var opposition = Lue(ChampOpposition) ?? etat.Opposition;
         var lrar = Coche(Saisie(ChampLrar));
         var lr = !lrar && Coche(Saisie(ChampLr));
-        if (Lue(ChampDesistement) is { } desistement && dateIp is { } dip0 && desistement < dip0) return IssueGeste.Refuser(DateIncorrecte);
+        if (Lue(ChampDesistement) is { } desistement && dateIp is { } dip0 && desistement < dip0) return Rouge(SectionActes, ChampDesistement, DateIncorrecte);
         DateTime? nonAvenueApres = null;
         if (Lue(ChampSignification) is { } s)
         {
-            if (dateIp is { } dip && s < dip) return IssueGeste.Refuser("La date de signification ne peut pas être inférieure à la date de l'IP");
-            if (opposition is { } o && s > o) return IssueGeste.Refuser("La date de signification ne peut pas être supérieure à la date d'opposition");
+            if (dateIp is { } dip && s < dip) return Rouge(SectionActes, ChampSignification, "La date de signification ne peut pas être inférieure à la date de l'IP");
+            if (opposition is { } o && s > o) return Rouge(SectionActes, ChampSignification, "La date de signification ne peut pas être supérieure à la date d'opposition");
             // _DateSaisieSuperieurDatemaxi(ult_Signification) d'une IP de l'ancienne loi sans opposition (:1823-1836).
             if (!etat.NouvelleLoi && !etat.OppositionSurvenue && etat.Opposition is null && etat.MaxiSignification is { } maxi && s > maxi) nonAvenueApres = maxi;
         }
         if (Lue(ChampCertificat) is { } cert && dateIp is { } dip2 && cert < dip2)
-            return IssueGeste.Refuser("La date du certificat de non opposition ne peut pas être inférieure à la date de l'IP");
+            return Rouge(SectionActes, ChampCertificat, "La date du certificat de non opposition ne peut pas être inférieure à la date de l'IP");
         if (Lue(ChampOpposition) is { } op)
         {
-            if (dateIp is { } dip && op < dip) return IssueGeste.Refuser("La date de l'opposition ne peut pas être inférieure à la date de l'IP");
-            if (signification is { } sg && op < sg) return IssueGeste.Refuser("La date de l'opposition ne peut pas être inférieure à la date de la signification");
+            if (dateIp is { } dip && op < dip) return Rouge(SectionActes, ChampOpposition, "La date de l'opposition ne peut pas être inférieure à la date de l'IP");
+            if (signification is { } sg && op < sg) return Rouge(SectionActes, ChampOpposition, "La date de l'opposition ne peut pas être inférieure à la date de la signification");
         }
         if (Lue(ChampAr) is { } ar)
         {
-            if (dateIp is { } dip && ar < dip) return IssueGeste.Refuser("La date de réception du LRAR ne peut pas être inférieur à la date de l'IP");
-            if (opposition is { } o && ar < o) return IssueGeste.Refuser("La date de réception du LRAR ne peut pas être inférieur à la date de l'opposition");
-            if (etat.Provision is { } pv && ar > pv) return IssueGeste.Refuser("La date de provision ne peut pas être supérieur à la date de réception du LRAR");
+            if (dateIp is { } dip && ar < dip) return Rouge(SectionActes, ChampAr, "La date de réception du LRAR ne peut pas être inférieur à la date de l'IP");
+            if (opposition is { } o && ar < o) return Rouge(SectionActes, ChampAr, "La date de réception du LRAR ne peut pas être inférieur à la date de l'opposition");
+            if (etat.Provision is { } pv && ar > pv) return Rouge(SectionActes, ChampAr, "La date de provision ne peut pas être supérieur à la date de réception du LRAR");
         }
 
         // La provision : dans les delais ou caduque, et ce qu'il faut pour l'enrolement au fond ou l'OP de caducite (lu AVANT d'ecrire).
@@ -212,8 +243,8 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var reglages = await EcrivainSurveillanceIp.ReglagesAsync(geste, ct);
         if (provision is { } dpv)
         {
-            if (dateIp is { } dip && dpv < dip) return IssueGeste.Refuser("La date de la provision ne peut pas être inférieure à la date de l'IP");
-            if (etat.ReceptionAr is { } ar0 && dpv < ar0) return IssueGeste.Refuser("La date de la provision ne peut pas être inférieure à la date de réception du LRAR");
+            if (dateIp is { } dip && dpv < dip) return Rouge(SectionActes, ChampProvision, "La date de la provision ne peut pas être inférieure à la date de l'IP");
+            if (etat.ReceptionAr is { } ar0 && dpv < ar0) return Rouge(SectionActes, ChampProvision, "La date de la provision ne peut pas être inférieure à la date de réception du LRAR");
             horsDelai = etat.MaxiProvision is { } mp && dpv > mp && !Coche(Saisie(ChampDansLesDelais));
             // fix-ok: mesure le 27/11/2026 (controle final du lot 8) -- la provision etait refusee « pas encore » alors que RIG v2
             // l'enregistre (:2028-2100) ; enrolement au fond, caducite, non-avenue et 2e executoire s'ecrivent desormais ici.
@@ -225,24 +256,24 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                     return IssueGeste.Refuser("Le code affaire « TIP1 » est absent ou incomplet dans la base du greffe (type de numéro de rôle, type d'instance) : RIG v2 y enrôle l'opposition au fond (OPE_IPSUIVI.cs:95, :3098). Rien n'est enregistré.");
                 // L'appel a l'audience de l'instance au fond, obligatoire (en tete du fichier).
                 var (appel, refusAppel) = await AppelAuFondAsync(geste, Saisie, codeJ, ct);
-                if (appel is null) return IssueGeste.Refuser(refusAppel!);
+                if (appel is null) return refusAppel!;
                 appelJ = appel;
             }
             if (horsDelai && reglages.Caducite is null && (!saisies.ContainsKey(ChampEnrolerOp) || Coche(Saisie(ChampEnrolerOp))))
             {
-                if (Saisie(ChampJuge).Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire($"{SectionOptions} › {ChampJuge}"));
+                if (Saisie(ChampJuge).Length == 0) return Rouge(SectionOptions, ChampJuge, CreationV2.Obligatoire($"{SectionOptions} › {ChampJuge}"));
                 var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", Saisie(ChampJuge), ct);
                 if (idJuge is null)
-                    return IssueGeste.Refuser($"Le juge « {Saisie(ChampJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
+                    return Rouge(SectionOptions, ChampJuge, $"Le juge « {Saisie(ChampJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 if (Saisie(ChampGreffier) is { Length: > 0 } abregeGreffier)
                 {
                     idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", abregeGreffier, ct);
                     if (idGreffier is null)
-                        return IssueGeste.Refuser($"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
+                        return Rouge(SectionOptions, ChampGreffier, $"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 }
                 if (Saisie(ChampDatePrevue) is { Length: > 0 } dp)
                 {
-                    if (AudiencesV2.Date(dp) is not { } d) return IssueGeste.Refuser($"« {SectionOptions} › {ChampDatePrevue} » : date illisible ({dp}).");
+                    if (AudiencesV2.Date(dp) is not { } d) return Rouge(SectionOptions, ChampDatePrevue, $"« {SectionOptions} › {ChampDatePrevue} » : date illisible ({dp}).");
                     datePrevue = d;
                 }
                 codeOp = await EcrivainSurveillanceIp.CodeOpAsync(geste, "IPCADSO", ct);
@@ -253,24 +284,90 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         }
         // Hors enrolement au fond (pas de provision, provision hors delai, « Enrôlement » decochee), RIG v2 cache l'audience.
         if (appelJ is null && saisies.Keys.FirstOrDefault(c => sections[c] == SectionAudience) is { } horsEnrolement)
-            return IssueGeste.Refuser($"« {SectionAudience} › {horsEnrolement} » se saisit avec l'enrôlement au fond d'une provision reçue dans les délais : RIG v2 ne montre l'audience qu'avec « {ChampEnrolement} » cochée (OPE_IPSUIVI.cs:3211-3228).");
+            return Rouge(SectionAudience, horsEnrolement, $"« {SectionAudience} › {horsEnrolement} » se saisit avec l'enrôlement au fond d'une provision reçue dans les délais : RIG v2 ne montre l'audience qu'avec « {ChampEnrolement} » cochée (OPE_IPSUIVI.cs:3211-3228).");
         var codeExecutoire2 = lrar ? "IPEXECU2LR" : "IPEXECU2";
         if (executoire2 && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
                                                          new SqlParameter("@c", codeExecutoire2)) is null or DBNull)
             return IssueGeste.Refuser($"L'événement « {codeExecutoire2} » est absent des codes d'événement de la base du greffe : RIG v2 le crée pour le 2e exécutoire (OPE_IPSUIVI.cs:2101-2108). Rien n'est enregistré.");
 
-        // Les ecritures : la demande d'abord (les editions s'y rattachent), puis chaque date dans l'ordre de _TypeTraitement.
+        // 4b. La piece de l'acte (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) : celle de l'opposition ou de la signification
+        // saisie, quand le code de son evenement la demande (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) ; « Pièce numérisée » cochee d'office.
+        var avecPiece = !saisies.ContainsKey(ChampAvecPiece) || Coche(Saisie(ChampAvecPiece));
+        var codeActe = Lue(ChampOpposition) is not null ? etat.NouvelleLoi ? "IPOPOS" : "IOIP"
+                     : Lue(ChampSignification) is not null && nonAvenueApres is null ? etat.NouvelleLoi ? "IPSIGNIF" : "ISIGNI" : null;
+        var pieceActe = codeActe is null ? null : await PieceCodeAsync(geste, codeActe, ct);
+        DocumentScanne? document = null;
+        if (Saisie(ChampDocument) is { Length: > 0 } numeroDocument)
+        {
+            if (codeActe is null)
+                return Rouge(SectionPiece, ChampDocument, "La pièce scannée se rattache à la signification ou à l'opposition saisie : RIG v2 n'ouvre le scan qu'avec l'une d'elles (OPE_IPSUIVI.cs:3378-3390).");
+            if (pieceActe is not { Avec: true })
+                return Rouge(SectionPiece, ChampDocument, $"L'événement {codeActe} ne prend pas de pièce numérisée (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) : RIG v2 n'ouvre pas le scan (OPE_IPSUIVI.cs:3397-3399).");
+            if (!avecPiece)
+                return Rouge(SectionPiece, ChampDocument, $"Cocher « {ChampAvecPiece} » pour rattacher une pièce scannée : décochée, RIG v2 cache le scan (OPE_IPSUIVI.cs:3459-3463).");
+            var (lu, refusDocument) = await DocumentScanneAsync(geste, numeroDocument, ct);
+            if (lu is null) return Rouge(SectionPiece, ChampDocument, refusDocument!);
+            document = lu;
+        }
+
+        // 5. La facture (ActualiserFacture, DoGenererLesArticles), preparee et controlee AVANT toute ecriture (FacturationV2.cs).
+        // L'opposition se facture avec son enrolement au fond, ou vers la juridiction exterieure ; « Enrôlement » decochee, RIG v2 previent
+        // qu'il n'y aura ni facture ni encaissement et cache la facturation (ult_EnrolementJ, OPE_IPSUIVI.cs:3484-3492).
+        var oppositionFacturee = provision is not null && !horsDelai && (codeJ is not null || etat.Exterieure);
+        var (facturation, sansFacture, refusFacturation) = await PreparerFactureAsync(geste, n, etat, Saisie,
+            opposition: oppositionFacturee, certificat: Lue(ChampCertificat) is not null, ct);
+        if (refusFacturation is not null) return refusFacturation;
+        if (provision is not null && !horsDelai && !oppositionFacturee) sansFacture = "Attention, il n'y aura pas de facture, ni d'encaissement de créée.";
+
+        // Les ecritures. L'audience absente d'abord (le processus PROC_AUDIENCE, ouvert en fenetre modale avant la validation, :409-418).
+        var traces = new List<TraceGeste>();
+        if (appelJ is { IdAudience: 0 } aCreer)
+        {
+            var creee = await EcritureAudiences.JouerAsync(geste.Pour(new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
+            {
+                [RoutesCreationAudience.ChampDate] = aCreer.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                [RoutesCreationAudience.ChampHeure] = aCreer.Heure ?? "", [RoutesCreationAudience.ChampType] = aCreer.TypeAudience ?? "",
+                [RoutesCreationAudience.ChampChambre] = aCreer.Chambre ?? "",
+            })), ct);
+            if (creee is not IssueGeste.Fait { Ids: [var idAudience, ..] } fait)
+            {
+                var motif = (creee as IssueGeste.Refus)?.Motif ?? "La création de l'audience a échoué.";
+                return Rouge(SectionAudience, ChampTypeAudience, $"Création de l'audience du {FormeLigne.Date(aCreer.Date)} (PROC_AUDIENCE) : {motif}");
+            }
+            traces.AddRange(fait.Traces);
+            appelJ = aCreer with { IdAudience = int.Parse(idAudience, CultureInfo.InvariantCulture), Libelle = $"audience créée du {FormeLigne.Date(aCreer.Date)} à {aCreer.Heure}" };
+        }
+
+        // La demande (les editions s'y rattachent), puis chaque date dans l'ordre de _TypeTraitement.
         var (idDemande, numeroDemande, refusDemande) = await EcrivainSurveillanceIp.DemandeInstanceAsync(geste, "IPSUIVI", n, etat.Affaire,
                                                                                                           etat.NomCourant ?? etat.Role, etat.Role, ct);
         if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
         var faits = new List<string>();
         var bilans = new List<EditionsEvenement.Bilan>();
-        var traces = new List<TraceGeste>();
-        var nonRepris = new List<string> { "le tableau récapitulatif" };
+        var nonRepris = new List<string>();
+        CreationV2.DemandeCreee? demandeFacturee = null;
+        string? roleJ = null, roleOp = null;
         var apres = new Dictionary<string, string?> { ["Demande"] = numeroDemande };
         var note = etat.Note ?? "";
         void Noter(string texte) { if (!note.Contains(texte, StringComparison.Ordinal)) note = (note + " " + texte).Trim(); }
-        async Task Editions(int idEvenement) => bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande.Value, numeroDemande, idEvenement, ct));
+        async Task Editions(int idEvenement, bool codeBarre = false)
+            => bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande.Value, numeroDemande, idEvenement, ct, codeBarre: codeBarre));
+        // fix-ok: pas un correctif -- lot 9 du plan-0b5d53ce : la piece de l'acte de RIG v2 (OPE_IPSUIVI.cs:1727-1799, :3378-3463) posee en
+        // plusieurs points de JouerAsync (lecture du champ, controles 4b, ecriture ci-dessous) ; aucun defaut corrige.
+        // La piece de l'acte, puis ses editions (PreparerObjectsEtEditions, :1727-1799, :1943-1955 ; DoAfterSauve, :1644-1660) : la piece
+        // portee par l'evenement (EVNPR_AVEC_PIECE_NUMERISE : vrai si son code la demande et la case est cochee, faux sinon) ; une piece
+        // scannee est posee pour l'archivage differe ; sans elle, le code-barre de la piece a numeriser.
+        var piecesPosees = new List<string>();
+        async Task EditionsActe(int idEve, string codeEve, DateTime dateEve)
+        {
+            var avec = pieceActe is { Avec: true } && avecPiece;
+            if (colEve.Contains("EVNPR_AVEC_PIECE_NUMERISE"))
+                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = @p WHERE EVNPR_ID_EVNPR = @e", ct,
+                    new SqlParameter("@p", avec), new SqlParameter("@e", idEve));
+            if (avec && document is not null)
+                piecesPosees.Add(await PoserPieceScanneeAsync(geste, idDemande.Value, idEve, etat.Role, codeEve, dateEve, pieceActe!, document, colEve, ct));
+            await Editions(idEve, codeBarre: avec && document is null);
+        }
         var nom = etat.NomCourant ?? etat.Role;
 
         if (Lue(ChampDesistement) is { } dd)
@@ -306,7 +403,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             // (:2809-2822), puis le traitement du certificat le fait survenir (:1891-1896).
             var lie = !etat.OppositionSurvenue && etat.Certificat is null && !etat.FuturCertificat;
             var (idEve, suivant) = await SurvenirAsync(geste, n, code, ds2, aPersonne, lie, colEve, ct);
-            await Editions(idEve);
+            await EditionsActe(idEve, code, ds2);
             faits.Add($"signification du {FormeLigne.Date(ds2)}{(aPersonne ? " à personne" : "")} (événement {code}{(suivant is null ? "" : $", {suivant} attendu")})");
             apres["Signification"] = FormeLigne.Date(ds2);
         }
@@ -322,7 +419,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         {
             var code = etat.NouvelleLoi ? "IPOPOS" : "IOIP";
             var (idEve, suivant) = await SurvenirAsync(geste, n, code, dop, null, true, colEve, ct);
-            await Editions(idEve);
+            await EditionsActe(idEve, code, dop);
             await ExpirerFutursAsync(geste, n, "IPCERTNOPP", colEve, ct);
             faits.Add($"opposition du {FormeLigne.Date(dop)} (événement {code}{(suivant is null ? "" : $", {suivant} attendu")})");
             apres["Opposition"] = FormeLigne.Date(dop);
@@ -341,19 +438,21 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             string? enrolee = null;
             if (codeJ is not null)
             {
-                var (roleJ, refusJ) = await EnrolerAuFondAsync(geste, n, etat, codeJ, appelJ!, bilans, traces, ct);
-                if (roleJ is null) return IssueGeste.Refuser(refusJ!);
-                enrolee = roleJ;
-                apres["InstanceAuFond"] = roleJ;
+                var (role, demandeJ, motsJ, refusJ) = await EnrolerAuFondAsync(geste, n, etat, codeJ, appelJ!, bilans, traces, ct);
+                if (role is null) return IssueGeste.Refuser(refusJ!);
+                enrolee = roleJ = role;
+                demandeFacturee = demandeJ;
+                apres["InstanceAuFond"] = role;
                 apres["Audience"] = appelJ!.Libelle;
-                nonRepris.Add("la facture et l'encaissement de la provision, le commentaire de l'appel et les mots directeurs de l'instance au fond");
+                if (appelJ.Commentaire is { } com) apres["CommentaireAudience"] = com;
+                if (motsJ is not null) apres["MotsDirecteurs"] = motsJ;
             }
             else if (etat.Exterieure) Noter("Dossier à renvoyer à la nouvelle juridiction");
             var code = etat.CodeFuturConso ?? "IPCONSOPOS";
             var (idEve, _) = await SurvenirAsync(geste, n, code, dprov, null, false, colEve, ct);
             await Editions(idEve);
             if (etat.MaxiProvision is { } mp && dprov > mp) Noter("Date de provision forcée, malgré Caducité");
-            faits.Add($"provision du {FormeLigne.Date(dprov)} (événement {code}{(enrolee is null ? "" : $" ; opposition enrôlée au fond sous le n° {enrolee}, code affaire TIP1, appelée à l'{appelJ!.Libelle}{(appelJ.HeureAppel is { } ha ? $", appel à {ha}" : "")}, classement {appelJ.TypeClassement}")})");
+            faits.Add($"provision du {FormeLigne.Date(dprov)} (événement {code}{(enrolee is null ? "" : $" ; opposition enrôlée au fond sous le n° {enrolee}, code affaire TIP1, appelée à l'{appelJ!.Libelle}{(appelJ.HeureAppel is { } ha ? $", appel à {ha}" : "")}, classement {appelJ.TypeClassement}{(appelJ.Commentaire is null ? "" : ", avec son commentaire")}{(apres.ContainsKey("MotsDirecteurs") ? ", ses mots directeurs enregistrés" : "")}")})");
             apres["Provision"] = FormeLigne.Date(dprov);
         }
         else if (provision is { } dcad)
@@ -379,14 +478,15 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                                                            WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = @op)
                         """, ct, new SqlParameter("@n", $"{creee.Value.Role} {etat.Role}"),
                         new SqlParameter("@op", creee.Value.Id.ToString(CultureInfo.InvariantCulture)));
-                    nonRepris.Add("les mots directeurs de l'opposition");
+                    roleOp = opRole;
                     apres["Opposition"] = opRole;
+                    if (creee.Value.Mots is not null) apres["MotsDirecteursOpposition"] = creee.Value.Mots;
                 }
                 code = await CodeExpireAsync(geste, futur.Code, ct);
             }
             var (survenu, idSurvenu) = await EcrivainSurveillanceIp.ExpirerAsync(geste, Echeance(futur, n, etat, nom), code is { Length: > 0 } ? code : null, colEve, ct);
             if (idSurvenu is { } idS) await Editions(idS);
-            faits.Add($"provision du {FormeLigne.Date(dcad)} après sa date prévue ({FormeLigne.Date(etat.MaxiProvision!.Value)}) : caducité ({futur.Code} expiré{(survenu is null ? "" : $", événement {survenu}")}{(opRole is null ? "" : $", opposition {opRole} enrôlée")})");
+            faits.Add($"provision du {FormeLigne.Date(dcad)} après sa date prévue ({FormeLigne.Date(etat.MaxiProvision!.Value)}) : caducité ({futur.Code} expiré{(survenu is null ? "" : $", événement {survenu}")}{(opRole is null ? "" : $", opposition {opRole} enrôlée{(apres.ContainsKey("MotsDirecteursOpposition") ? ", ses mots directeurs enregistrés" : "")}")})");
             if (ordonnance is not null) faits.Add($"ordonnance « {ordonnance} » en file d'édition");
             apres["Caducite"] = survenu ?? $"{futur.Code} expiré";
         }
@@ -396,7 +496,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             var idEve = (await EvenementsProcedureV2.SurvenuAsync(geste, n, codeExecutoire2, geste.Maintenant.Date, avecFutur: false, ct)).IdSurvenu;
             await Editions(idEve);
             faits.Add($"2e exécutoire (événement {codeExecutoire2})");
-            nonRepris.Add("la réédition de l'ordonnance en titre exécutoire (fichier de la GED)");
+            nonRepris.Add("la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe)");
             apres["Executoire2"] = codeExecutoire2;
         }
 
@@ -408,7 +508,30 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             apres["Information"] = note;
         }
 
-        var message = $"Enregistré sur l'IP {etat.Role} : {string.Join(" ; ", faits)}.{EditionsEvenement.Message(bilans)} Non repris par la V3 : {string.Join(", ", nonRepris)}.";
+        // La facture et l'encaissement (FacturationV2.EcrireAsync) : sur la demande OIPE de l'instance au fond si l'opposition est
+        // enrolee (demandeInstanceJ, :1506-1513), sinon sur la demande IPSUIVI et l'affaire de l'IP.
+        string? factureTexte = null;
+        if (facturation is not null)
+        {
+            var cible = demandeFacturee ?? new CreationV2.DemandeCreee(idDemande.Value, numeroDemande!,
+                Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct,
+                                                             new SqlParameter("@d", idDemande.Value)), CultureInfo.InvariantCulture));
+            var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(cible.Id, cible.Numero, cible.IdAffaire), ct);
+            if (facture is null) return IssueGeste.Refuser(refusFacture!);
+            factureTexte = facture.Message();
+            traces.AddRange(facture.Traces(idClientCree));
+            apres["Facture"] = facture.Facture.Numero;
+        }
+
+        // Le tableau recapitulatif (MajListeDemande, :2520-2600) : la ligne de l'IP validee, ses 14 colonnes.
+        var recap = await RecapitulatifAsync(geste, n, etat, Lue, roleOp ?? roleJ, note, ct);
+        apres["Recapitulatif"] = recap;
+
+        var message = $"Enregistré sur l'IP {etat.Role} : {string.Join(" ; ", faits.Concat(piecesPosees))}"
+                    + (factureTexte is null ? "" : $" ; {factureTexte}") + (sansFacture is null ? "" : $" ; {sansFacture.TrimEnd('.')}")
+                    + $".{EditionsEvenement.Message(bilans)} Tableau récapitulatif : {recap}."
+                    + (nonRepris.Count == 0 ? "" : $" Non repris par la V3 : {string.Join(", ", nonRepris)}.");
         return IssueGeste.Ecrit(message, [id],
             [new TraceGeste("affaire", $"l'injonction de payer {etat.Role}", id, "a modifie",
                 new Dictionary<string, string?> { ["Information"] = etat.Note }, apres), .. traces]);
@@ -457,7 +580,17 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     // ------------------------------------------------------------------ L'APPEL A L'AUDIENCE DE L'INSTANCE AU FOND
 
     /// <summary>L'audience choisie pour l'instance au fond, son type de classement et l'heure d'appel.</summary>
-    internal sealed record AppelAuFond(int IdAudience, string Libelle, string TypeClassement, string? HeureAppel);
+    internal sealed record AppelAuFond(int IdAudience, string Libelle, string TypeClassement, string? HeureAppel)
+    {
+        /// <summary>Le commentaire de l'appel (APPAF_NOTE_AUDIENCE), null sans saisie.</summary>
+        public string? Commentaire { get; init; }
+
+        /// <summary>L'audience a CREER (IdAudience = 0) : sa date, son heure, sa chambre et son type (PROC_AUDIENCE).</summary>
+        public DateTime Date { get; init; }
+        public string? Heure { get; init; }
+        public string? Chambre { get; init; }
+        public string? TypeAudience { get; init; }
+    }
 
     /// <summary>
     /// L'appel a l'audience que RIG v2 fait saisir avec l'enrolement au fond (opE_APP_AFFAIRE, OPE_IPSUIVI.cs:3211-3225 : un AppelAffaire
@@ -473,24 +606,28 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// TYPE_CLASSEMENT (la liste de la combo, :110) ; l'heure d'appel tient en cinq caracteres (APPAF_HEURE_APPEL varchar(5)).
     /// Rend l'appel, ou le refus (rien n'est ecrit).
     /// </summary>
-    private static async Task<(AppelAuFond? Appel, string? Refus)> AppelAuFondAsync(GesteEnCours geste, Func<string, string> saisie, CodeTip1 code,
-                                                                                     CancellationToken ct)
+    private static async Task<(AppelAuFond? Appel, IssueGeste? Refus)> AppelAuFondAsync(GesteEnCours geste, Func<string, string> saisie, CodeTip1 code,
+                                                                                         CancellationToken ct)
     {
         string Nom(string champ) => $"{SectionAudience} › {champ}";
+        (AppelAuFond?, IssueGeste?) Refus(string champ, string message) => (null, Rouge(SectionAudience, champ, message));
         var jour = geste.Maintenant.Date;
         if (saisie(ChampDateAudience).Length == 0)
-            return (null, CreationV2.Obligatoire(Nom(ChampDateAudience)) + " RIG v2 rend l'appel à l'audience de l'instance au fond obligatoire (OPE_APP_AFFAIRE.cs:324-337).");
+            return Refus(ChampDateAudience, CreationV2.Obligatoire(Nom(ChampDateAudience)) + " RIG v2 rend l'appel à l'audience de l'instance au fond obligatoire (OPE_APP_AFFAIRE.cs:324-337).");
         if (AudiencesV2.Date(saisie(ChampDateAudience)) is not { } date)
-            return (null, $"« {Nom(ChampDateAudience)} » : date illisible ({saisie(ChampDateAudience)}).");
+            return Refus(ChampDateAudience, $"« {Nom(ChampDateAudience)} » : date illisible ({saisie(ChampDateAudience)}).");
         var heure = saisie(ChampHeureAudience) is { Length: > 0 } h ? h : null;
         var chambre = saisie(ChampChambre) is { Length: > 0 } c ? c : null;
         var heureAppel = saisie(ChampHeureAppel) is { Length: > 0 } ha ? ha : null;
-        if (heureAppel is { Length: > 5 }) return (null, $"« {Nom(ChampHeureAppel)} » : cinq caractères au plus (« 09:30 »).");
+        if (heureAppel is { Length: > 5 }) return Refus(ChampHeureAppel, $"« {Nom(ChampHeureAppel)} » : cinq caractères au plus (« 09:30 »).");
+        var commentaire = saisie(ChampCommentaire) is { Length: > 0 } com ? com : null;
+        if (commentaire is { Length: > 4000 }) return Refus(ChampCommentaire, $"« {Nom(ChampCommentaire)} » : 4 000 caractères au plus (APPAF_NOTE_AUDIENCE varchar(4000)).");
+        var typeAudience = saisie(ChampTypeAudience) is { Length: > 0 } ta ? ta : null;
         var classement = saisie(ChampClassement) is { Length: > 0 } tc ? tc : code.TypeClassement ?? "";
-        if (classement.Length == 0) return (null, CreationV2.Obligatoire(Nom(ChampClassement)));
+        if (classement.Length == 0) return Refus(ChampClassement, CreationV2.Obligatoire(Nom(ChampClassement)));
         if (await RelancesRsurv.Scalaire(geste, "SELECT R_TYPECLASSE_VALEUR FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct,
                                          new SqlParameter("@t", classement)) is null or DBNull)
-            return (null, $"Le type de classement « {classement} » n'est pas dans la base du greffe.");
+            return Refus(ChampClassement, $"Le type de classement « {classement} » n'est pas dans la base du greffe.");
 
         var trouvees = new List<(int Id, string Libelle)>();
         await using (var r = await geste.LireAsync($$"""
@@ -504,13 +641,21 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             while (await r.ReadAsync(ct)) trouvees.Add((Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle")));
         var criteres = $"le {FormeLigne.Date(date)}{(heure is null ? "" : $" à {heure}")}{(chambre is null ? "" : $" pour la chambre {chambre}")}";
         if (trouvees.Count == 0)
-            return (null, date < jour
-                ? "La date d'audience renseignée est antérieure à la date du jour. Impossible en création d'instance."
-                : $"Aucune audience {criteres} dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420), que la V3 ne reprend pas. Rien n'est enregistré.");
+        {
+            if (date < jour) return Refus(ChampDateAudience, "La date d'audience renseignée est antérieure à la date du jour. Impossible en création d'instance.");
+            // L'outil de creation d'audience (PROC_AUDIENCE, :393-418) : date, heure et chambre transmises, le type a choisir.
+            if (typeAudience is null)
+                return Refus(ChampTypeAudience, $"Aucune audience {criteres} dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420). Saisissez le type d'audience (et l'heure) pour la créer.");
+            if (heure is null) return Refus(ChampHeureAudience, $"Aucune audience {criteres} : l'heure de l'audience à créer est obligatoire (PROC_AUDIENCE, OPE_CREATION_AUDIENCE.Designer.cs:98).");
+            return (new AppelAuFond(0, $"audience à créer du {FormeLigne.Date(date)} à {heure}", classement, heureAppel)
+                    { Commentaire = commentaire, Date = date, Heure = heure, Chambre = chambre, TypeAudience = typeAudience }, null);
+        }
+        if (typeAudience is not null)
+            return Refus(ChampTypeAudience, $"Une audience existe {criteres} : le type d'audience ne se saisit que pour créer une audience absente.");
         if (trouvees.Count > 1)
-            return (null, $"{trouvees.Count} audiences correspondent au(x) critère(s), veuillez lancer la recherche. Précisez « {Nom(ChampHeureAudience)} » ou « {Nom(ChampChambre)} » ({criteres}).");
-        if (date < jour) return (null, "La date de 1ère audience ne peut être antérieure à la date de saisine du tribunal !");
-        return (new AppelAuFond(trouvees[0].Id, trouvees[0].Libelle, classement, heureAppel), null);
+            return Refus(ChampHeureAudience, $"{trouvees.Count} audiences correspondent au(x) critère(s), veuillez lancer la recherche. Précisez « {Nom(ChampHeureAudience)} » ou « {Nom(ChampChambre)} » ({criteres}).");
+        if (date < jour) return Refus(ChampDateAudience, "La date de 1ère audience ne peut être antérieure à la date de saisine du tribunal !");
+        return (new AppelAuFond(trouvees[0].Id, trouvees[0].Libelle, classement, heureAppel) { Commentaire = commentaire, Date = date }, null);
     }
 
     /// <summary>Ecrit l'appel n° 1 de l'instance au fond : un AppelAffaire neuf (new AppelAffaire, OPE_IPSUIVI.cs:3214-3221), ses etats
@@ -523,13 +668,13 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var valeurs = new Dictionary<string, object?>
         {
             ["APPAF_ID_INSTN"] = idInstance, ["APPAF_NUM_ORDRE"] = (short)1, ["APPAF_ID_ADNC"] = appel.IdAudience,
-            ["APPAF_TYPE_CLASSEMENT"] = appel.TypeClassement, ["APPAF_HEURE_APPEL"] = appel.HeureAppel,
+            ["APPAF_TYPE_CLASSEMENT"] = appel.TypeClassement, ["APPAF_HEURE_APPEL"] = appel.HeureAppel, ["APPAF_NOTE_AUDIENCE"] = appel.Commentaire,
             ["APPAF_ETAT_PREPARATION"] = "0", ["APPAF_ETAT_RETOUR"] = "0",
         };
         var id = await geste.InsererAsync("v2.APPEL_AFFAIRE", "APPAF_ID_APPAF",
             valeurs.Where(v => v.Value is not null && colApp.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return new TraceGeste("affaire", $"l'appel du rôle {role} à l'{appel.Libelle}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                              new { Instance = role, Audience = appel.Libelle, appel.TypeClassement, appel.HeureAppel, NumOrdre = 1 });
+                              new { Instance = role, Audience = appel.Libelle, appel.TypeClassement, appel.HeureAppel, appel.Commentaire, NumOrdre = 1 });
     }
 
     /// <summary>
@@ -537,19 +682,19 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// numerotee a la validation :1556-1561, sa demande validee :2497-2504 et :2606-2608), en tete du fichier. Rend son role, ou le
     /// refus de la numerotation.
     /// </summary>
-    private static async Task<(string? Role, string? Refus)> EnrolerAuFondAsync(GesteEnCours geste, int idIp, EtatIp ip, CodeTip1 code,
-        AppelAuFond appel, List<EditionsEvenement.Bilan> bilans, List<TraceGeste> traces, CancellationToken ct)
+    private static async Task<(string? Role, CreationV2.DemandeCreee? Demande, string? Mots, string? Refus)> EnrolerAuFondAsync(GesteEnCours geste,
+        int idIp, EtatIp ip, CodeTip1 code, AppelAuFond appel, List<EditionsEvenement.Bilan> bilans, List<TraceGeste> traces, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
         var (role, refusRole) = await CreationV2.NumeroAsync(geste, code.TypeNumRole, geste.Maintenant.Year, ct);
-        if (role is null) return (null, refusRole);
+        if (role is null) return (null, null, null, refusRole);
         string? repertoire = null;
         if (code.Repertoire)
         {
             // RIG v2 demande JGAFF sans annee (Numerotation.Generer(.., "JGAFF", 0, ..), :1559) ; la numerotation de la V3 tient ses
             // series par annee : l'annee en cours, comme l'OP (EcrivainSurveillanceIp.CreerOpAsync).
             var (rep, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", geste.Maintenant.Year, ct);
-            if (rep is null) return (null, refusRep);
+            if (rep is null) return (null, null, null, refusRep);
             repertoire = rep;
         }
         var colIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
@@ -577,7 +722,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         // La demande OIPE et son affaire (Affaire.CreateAffaire puis Demande.CreateDemande(false, affaire de la J, ..., "OIPE", "2J"),
         // :3110-3111, :2037-2039), validee a la fin.
         var (demande, refusDemande) = await CreationV2.CreerDemandeAsync(geste, "OIPE", "V", ct);
-        if (demande is null) return (null, refusDemande);
+        if (demande is null) return (null, null, null, refusDemande);
         var instance = new Dictionary<string, object?>
         {
             ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = "TIP1", ["INSTN_NATURE_AFFAIRE"] = nature,
@@ -633,7 +778,202 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                         idJ.ToString(CultureInfo.InvariantCulture), ct);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
-        return (role, null);
+
+        // Ses mots directeurs (insJ.GenererMotDirecteur, :1570-1576) : parties, appel et audience ecrits, dans la transaction du geste.
+        var mots = await MotsDirecteursV2.GenererAsync(geste, idJ, ct);
+        return (role, demande, mots?.Mots, null);
+    }
+
+    // ------------------------------------------------------------------ LA FACTURE DE L'OPPOSITION OU DU CERTIFICAT
+
+    /// <summary>Un refus d'un champ de la fiche : le champ passe en rouge avec son message (lot 1 du plan-0b5d53ce).</summary>
+    private static IssueGeste Rouge(string section, string champ, string message)
+        => IssueGeste.Refuser(message, [IssueGeste.Champ(section, champ, message)]);
+
+    private static bool Decoche(string v) => v.ToLowerInvariant() is "non" or "false" or "0";
+
+    /// <summary>
+    /// La facture de la provision recue a temps (l'opposition, « OIPE ») ou du certificat de non-opposition (en tete du fichier),
+    /// preparee par FacturationV2 AVANT toute ecriture. Rend la preparation (null : rien a facturer), la raison d'une facture absente
+    /// a dire dans le message, ou le refus (le champ de l'etape Facturation en rouge).
+    /// </summary>
+    private static async Task<(FacturationV2.Preparation? Preparation, string? SansFacture, IssueGeste? Refus)> PreparerFactureAsync(
+        GesteEnCours geste, int idIp, EtatIp etat, Func<string, string> saisie, bool opposition, bool certificat, CancellationToken ct)
+    {
+        var saisis = ChampsFacturation.Where(c => saisie(c).Length > 0).ToList();
+        var type = opposition ? "OIPE" : certificat ? "IPCERTNOPP" : null;
+        if (type is null)
+            return saisis.FirstOrDefault() is { } c0
+                ? (null, null, Rouge(FacturationV2.Etape, c0, "Rien à facturer : RIG v2 ne facture que la provision reçue à temps (l'opposition) et le certificat de non-opposition (OPE_IPSUIVI.cs:2306-2349)."))
+                : (null, null, null);
+        if (Decoche(saisie(ChampFacturer)))
+            return saisis.FirstOrDefault(c => c != ChampFacturer) is { } c1
+                ? (null, null, Rouge(FacturationV2.Etape, c1, "« Facturer » est décochée : rien n'est facturé, ce champ ne se saisit pas."))
+                : (null, "sans facture (« Facturer » décochée)", null);
+
+        // Les articles (DoGenererLesArticles, :2306-2349).
+        var articles = type == "OIPE" ? await ArticlesOppositionAsync(geste, idIp, etat, ct) : await ArticlesCertificatAsync(geste, idIp, ct);
+        if (articles.Refus is { } refusArticles) return (null, null, Rouge(FacturationV2.Etape, FacturationV2.ChampArticles, refusArticles));
+        if (articles.Liste.Count == 0)
+            // Le certificat sans article : RIG v2 n'affiche pas le bouton de facturation (_hasArticlesIPCERTNOPP, :2989-2995).
+            return saisis.FirstOrDefault(c => c != ChampFacturer) is { } c2 && saisie(FacturationV2.ChampArticles).Length == 0
+                ? (null, null, Rouge(FacturationV2.Etape, c2, "Le certificat de non-opposition n'a pas d'article à facturer (CEP_ARTICLE de IPCERTNOPP) : RIG v2 n'affiche pas la facturation."))
+                : saisie(FacturationV2.ChampArticles).Length == 0 ? (null, null, null) : await Preparer([]);
+        return await Preparer(articles.Liste);
+
+        async Task<(FacturationV2.Preparation?, string?, IssueGeste?)> Preparer(List<FacturationV2.ArticleDemande> liste)
+        {
+            var (client, saisine) = await DemandeurAsync(geste, idIp, ct);
+            // La correspondance des articles de l'opposition se fait a la date de saisine de l'IP (Instance.cs:5585-5596), ceux du
+            // certificat au jour (CreateArticles sans date, EvenementProcedure.cs:2443-2445).
+            var (prep, refus) = await FacturationV2.PreparerAsync(geste, null, "IPSUIVI", liste,
+                type == "OIPE" ? saisine ?? geste.Maintenant.Date : geste.Maintenant.Date, inpi: false, ct, clientPropose: client);
+            if (prep is null) return (null, null, refus);
+            // Le reglage du type de facturation (ActualiserFacture, :1371-1414) : « R », pas de facture pour ce type de client.
+            var reglage = (type == "OIPE" ? "IP_OPPOSITION_TYPE_FACTURATION_CLIENT_" : "IP_CERTIF_NON_OPPOSITION_TYPE_FACTURATION_CLIENT_")
+                          + (prep.Client.Type == "C" ? "EN_COMPTE" : "DIVERS");
+            if (await FacturationV2.ReglageAsync(geste, reglage, ct) == "R")
+                return saisis.FirstOrDefault(c => c != ChampFacturer) is { } c3
+                    ? (null, null, Rouge(FacturationV2.Etape, c3, $"Le réglage {reglage} vaut « R » : RIG v2 décoche la facturation pour ce client (OPE_IPSUIVI.cs:1405-1424)."))
+                    : (null, $"sans facture (réglage {reglage} = R)", null);
+            return (prep, null, null);
+        }
+    }
+
+    /// <summary>Instance.ListeOppositionIPGreffe (Instance.cs:5568-5605) : 16-IPOPPDR, 16-IPOPPSUP x (demandeurs - 1), 16-IPOPPREP x
+    /// demandeurs representes (un mandataire postulant) ; avec une juridiction exterieure (IsIPOppositionGreffeExterieur, la voie de
+    /// recours de la decision), 16-IPOPPHR seul. Les quantites nulles sautent (DoGenererLesArticlesOppositionValidee, :2344-2348).</summary>
+    private static async Task<(List<FacturationV2.ArticleDemande> Liste, string? Refus)> ArticlesOppositionAsync(GesteEnCours geste, int idIp, EtatIp etat,
+                                                                                                                 CancellationToken ct)
+    {
+        if (etat.Exterieure) return ([new FacturationV2.ArticleDemande("16-IPOPPHR", 1)], null);
+        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
+        int demandeurs = 0, representes = 0;
+        await using (var r = await geste.LireAsync($"""
+            SELECT COUNT(*), {(colPrt.Contains("PRT_ID_MNDTR_POS") ? "SUM(CASE WHEN PRT_ID_MNDTR_POS IS NULL THEN 0 ELSE 1 END)" : "0")}
+            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE 'D%'
+            """, ct, new SqlParameter("@i", idIp)))
+            if (await r.ReadAsync(ct))
+            {
+                demandeurs = r.GetInt32(0);
+                representes = r.IsDBNull(1) ? 0 : Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture);
+            }
+        var liste = new List<FacturationV2.ArticleDemande> { new("16-IPOPPDR", 1) };
+        if (demandeurs > 1) liste.Add(new("16-IPOPPSUP", demandeurs - 1));
+        if (representes > 0) liste.Add(new("16-IPOPPREP", representes));
+        return (liste, null);
+    }
+
+    /// <summary>EvenementProcedure.CreateArticles (:2451-2492) pour IPCERTNOPP : ses articles CEP_ARTICLE de type « I » dont la condition
+    /// est remplie (EditionsEvenementV2.Condition), au nombre de CEPAR_NOMBRE (GetNombreArticles, :2497-2560) quand il est un entier
+    /// signe ; un nombre par destinataire n'est pas repris : le refus le dit, les articles se saisissent dans « Articles ».</summary>
+    private static async Task<(List<FacturationV2.ArticleDemande> Liste, string? Refus)> ArticlesCertificatAsync(GesteEnCours geste, int idIp,
+                                                                                                                 CancellationToken ct)
+    {
+        var liste = new List<FacturationV2.ArticleDemande>();
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_ARTICLE')", ct) is null or DBNull) return (liste, null);
+        var colCep = await RelancesRsurv.ColonnesAsync(geste, "v2.CEP_ARTICLE", ct);
+        var lignes = new List<(string Article, string Condition, string Nombre)>();
+        await using (var r = await geste.LireAsync($"""
+            SELECT CEPAR_CODE_ARTICLE, CEPAR_CONDITION, {(colCep.Contains("CEPAR_NOMBRE") ? "CEPAR_NOMBRE" : "CAST('1' AS varchar(50)) AS CEPAR_NOMBRE")}
+            FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = 'IPCERTNOPP' AND CEPAR_TYPE_EP = 'I' ORDER BY {(colCep.Contains("CEPAR_NUM_ORDRE") ? "CEPAR_NUM_ORDRE, " : "")}CEPAR_ID_CEPAR
+            """, ct))
+            while (await r.ReadAsync(ct))
+                lignes.Add((FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE").Trim(), FormeLigne.Texte(r, "CEPAR_CONDITION"), FormeLigne.Texte(r, "CEPAR_NOMBRE").Trim()));
+        if (lignes.Count == 0) return (liste, null);
+        EditionsEvenementV2.Instance? inst = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", idIp)))
+            if (await r.ReadAsync(ct))
+            {
+                string? T(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } v ? v : null;
+                inst = new EditionsEvenementV2.Instance(idIp, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), T("INSTN_NUMERO_SOURCE"), T("INSTN_NATURE_AFFAIRE"),
+                                                        T("INSTN_NAT_AFF_PART"), T("INSTN_CODE_ACTE_PROCE"));
+            }
+        if (inst is null) return (liste, null);
+        foreach (var (article, condition, nombre) in lignes)
+        {
+            if (EditionsEvenementV2.Condition(condition, inst) is not { } remplie)
+                return (liste, $"La condition « {condition.Trim()} » de l'article {article} du certificat (CEP_ARTICLE de IPCERTNOPP) n'est pas reprise par la V3 : saisissez les articles.");
+            if (!remplie) continue;
+            var total = 0;
+            foreach (var morceau in (nombre.Length == 0 ? "1" : nombre).Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
+                                      .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!int.TryParse(morceau, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k))
+                    return (liste, $"Le nombre « {nombre} » de l'article {article} du certificat se compte par destinataire (GetNombreArticles, EvenementProcedure.cs:2526-2560) : non repris par la V3, saisissez les articles.");
+                total += k;
+            }
+            if (total > 0) liste.Add(new FacturationV2.ArticleDemande(article, total));
+        }
+        return (liste, null);
+    }
+
+    /// <summary>Le client propose de la facture (PositionnerCombo « DOIP », OPE_FACTU_GESTCOM.cs:650-653, :723-728) : le premier demandeur
+    /// de l'IP (EcrivainInjonctionsDePayer.ClientProposeAsync) ; et la date de saisine de l'IP.</summary>
+    private static async Task<(FacturationV2.ClientChoisi? Client, DateTime? Saisine)> DemandeurAsync(GesteEnCours geste, int idIp, CancellationToken ct)
+    {
+        var saisine = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                                                   new SqlParameter("@i", idIp)) as DateTime?;
+        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
+        string C(string c) => colPrt.Contains(c) ? c : $"CAST(NULL AS int) AS {c}";
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) ISNULL(PRT_CIVILITE, '') AS PRT_CIVILITE, ISNULL(PRT_DESIGNATION, '') AS PRT_DESIGNATION, {C("PRT_ID_CLIEN")}, {C("PRT_ID_ADRBS")}
+            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+            """, ct, new SqlParameter("@i", idIp));
+        if (!await r.ReadAsync(ct)) return (null, saisine);
+        var civilite = FormeLigne.Texte(r, "PRT_CIVILITE");
+        var designation = FormeLigne.Texte(r, "PRT_DESIGNATION");
+        var partie = new Dictionary<string, object?>
+        {
+            ["PRT_ID_CLIEN"] = r["PRT_ID_CLIEN"] is DBNull ? null : r["PRT_ID_CLIEN"],
+            ["PRT_ID_ADRBS"] = r["PRT_ID_ADRBS"] is DBNull ? null : r["PRT_ID_ADRBS"],
+        };
+        await r.CloseAsync();
+        return (await EcrivainInjonctionsDePayer.ClientProposeAsync(geste, civilite, designation, partie, ct), saisine);
+    }
+
+    // ------------------------------------------------------------------ LE TABLEAU RECAPITULATIF
+
+    /// <summary>La ligne du tableau recapitulatif (MajListeDemande, OPE_IPSUIVI.cs:2520-2600), ses 14 colonnes dans leur ordre : n° IP,
+    /// date IP, acceptee, demandeur et defendeur (30 caracteres), signification, a personne (vide pour une opposition sans
+    /// signification), certificat, opposition, juridiction exterieure (« X »), reception LRAR, provision, role de l'OP sinon de l'instance
+    /// au fond, information. Les dates sont celles de la fiche apres validation (la saisie, sinon celle de l'IP).</summary>
+    private static async Task<string> RecapitulatifAsync(GesteEnCours geste, int idIp, EtatIp etat, Func<string, DateTime?> lue,
+                                                         string? role, string note, CancellationToken ct)
+    {
+        // « À personne » : la case de la fiche (ult_A_Personne), liee a la signification survenue (la saisie de ce geste comprise).
+        var colEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var aPersonne = colEve.Contains("EVNPR_SIGNIF_A_PERSONNE") && await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) EVNPR_SIGNIF_A_PERSONNE FROM v2.EVENEMENT_PROCEDURE
+            WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO IN ('ISIGNI', 'IPSIGNIF') AND EVNPR_SURVENU = 1 ORDER BY EVNPR_ID_EVNPR DESC
+            """, ct, new SqlParameter("@i", idIp)) is true;
+        var noms = new Dictionary<char, string>();
+        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
+        await using (var r = await geste.LireAsync($"""
+            SELECT LEFT(PRT_QUALIF_PARTIE, 1) AS Q, {(colPrt.Contains("PRT_NOM") ? "ISNULL(PRT_NOM, PRT_DESIGNATION)" : "PRT_DESIGNATION")} AS Nom
+            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND LEFT(PRT_QUALIF_PARTIE, 1) IN ('D', 'F') ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+            """, ct, new SqlParameter("@i", idIp)))
+            while (await r.ReadAsync(ct))
+            {
+                var q = FormeLigne.Texte(r, "Q")[0];
+                if (!noms.ContainsKey(q)) noms[q] = FormeLigne.Texte(r, "Nom") is { Length: > 30 } n30 ? n30[..30] : FormeLigne.Texte(r, "Nom");
+            }
+        string D(DateTime? d) => d is { } x ? FormeLigne.Date(x) : "";
+        var signification = lue(ChampSignification) ?? etat.Signification;
+        var opposition = lue(ChampOpposition) ?? etat.Opposition;
+        var colonnes = new (string Titre, string Valeur)[]
+        {
+            ("N° IP", etat.Role), ("Date IP", D(etat.DateIp)), ("Acceptée", etat.Accepte ? "Oui" : "Non"),
+            ("Demandeur", noms.GetValueOrDefault('D', "")), ("Défendeur", noms.GetValueOrDefault('F', "")),
+            ("Signification", D(signification)),
+            ("À personne", aPersonne ? "Oui" : signification is null && opposition is not null ? "" : "Non"),
+            ("Certificat", D(lue(ChampCertificat) ?? etat.Certificat)), ("Opposition", D(opposition)),
+            ("Juridiction extérieure", etat.Exterieure ? "X" : ""), ("Réception LRAR", D(lue(ChampAr) ?? etat.ReceptionAr)),
+            ("Provision", D(lue(ChampProvision) ?? etat.Provision)), ("N° rôle", role ?? ""), ("Information", note),
+        };
+        return string.Join(" · ", colonnes.Select(c => $"{c.Titre} {(c.Valeur.Length == 0 ? "—" : c.Valeur)}"));
     }
 
     // ------------------------------------------------------------------ LES EVENEMENTS
@@ -666,6 +1006,152 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     private static async Task<string?> CodeExpireAsync(GesteEnCours geste, string code, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
                                         new SqlParameter("@c", code)) is string { Length: > 0 } x && x.Trim().Length > 0 ? x.Trim() : null;
+
+    /// <summary>Ce que le code d'un evenement dit de sa piece (CODE_EVE_PRO) : avec piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES), nature,
+    /// type et nom du deposant GED (les valeurs d'office du panneau, OPE_IPSUIVI.cs:3393-3423), libelle ecran (MetierTitreBase).</summary>
+    internal sealed record PieceCode(bool Avec, string? Nature, string? TypeDeposant, string? NomDeposant, string? Libelle);
+
+    private static async Task<PieceCode?> PieceCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
+        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
+        string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(100)) AS {c}";
+        await using var r = await geste.LireAsync(
+            $"SELECT {C("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES")}, {C("R_CODEEVEPRO_NATURE_DOC_GED")}, {C("R_CODEEVEPRO_TYPE_DEPOSANT_GED")}, "
+            + $"{C("R_CODEEVEPRO_NOM_DEPOSANT_GED")}, {C("R_CODEEVEPRO_LIBELLE_ECRAN")} FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+            new SqlParameter("@c", code));
+        if (!await r.ReadAsync(ct)) return null;
+        string? T(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } v ? v : null;
+        return new PieceCode(r["R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES"] is true or 1 or "1", T("R_CODEEVEPRO_NATURE_DOC_GED"),
+                             T("R_CODEEVEPRO_TYPE_DEPOSANT_GED"), T("R_CODEEVEPRO_NOM_DEPOSANT_GED"), T("R_CODEEVEPRO_LIBELLE_ECRAN"));
+    }
+
+    /// <summary>Un document oceriser choisi au scan (DocumentOcerise : DOCUMENT_OCERISE), son fichier PDF et son marquage « pages blanches ».</summary>
+    internal sealed record DocumentScanne(int Id, string NomFichier, DateTime? Creation, byte[] Fichier, bool PagesBlanches);
+
+    /// <summary>
+    /// Le document scanne <paramref name="saisi"/> (son DOCOC_ID_DOCOC), s'il peut etre rattache comme RIG v2 le rattache depuis IPSUIVI.
+    /// RIG v2 prend la voie DIFFEREE pour un document marque pour l'OCR (IsTraitementDiffere = un tag OCR_DIFFERE a « 1 »,
+    /// Divers\DocumentOcerise.cs:59-68 ; DOCUMENT_OCERISE_TAGS) : la file VIDIGED_INDEX_TMP_OCR, que le batch TraitementDiffereProcNUM archive
+    /// dans VidiGED (TraitementDiffereOCR.cs). Un document NON marque est archive AUSSITOT dans VidiGED (_TraitementDocOcSansOCR, :2393-2453 ;
+    /// DocumentOcerise.CreateVidigedIndex -> RigVidiged.ArchiverDocument, un service hors de la base du greffe) : la V3 ne l'appelle pas, elle
+    /// le refuse en le disant. Refus aussi : un document reserve par un autre traitement (DOCOC_ID_UTLST_EN_COURS), sans fichier
+    /// (« Fichier introuvable ou corrompu », CreateVidigedIndex), pas un PDF (RIG v2 le convertit, GetFichierPDF ; les 467 documents marques
+    /// OCR de RIG_DEV sont des PDF, lu le 03/12/2026), ou deja en attente d'archivage.
+    /// </summary>
+    private static async Task<(DocumentScanne? Document, string? Refus)> DocumentScanneAsync(GesteEnCours geste, string saisi, CancellationToken ct)
+    {
+        if (!int.TryParse(saisi, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            return (null, $"« {saisi} » n'est pas un n° de document océrisé (un nombre).");
+        foreach (var table in new[] { "v2.DOCUMENT_OCERISE", "v2.DOCUMENT_OCERISE_TAGS", "v2.VIDIGED_INDEX_TMP_OCR", "v2.GED_RIG" })
+            if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(@t)", ct, new SqlParameter("@t", table)) is DBNull or null)
+                return (null, $"La table {table[3..]} est absente de la base du greffe : la pièce scannée ne peut pas être rattachée.");
+        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.DOCUMENT_OCERISE", ct);
+        DocumentScanne? doc = null;
+        var reserve = false;
+        await using (var r = await geste.LireAsync(
+            "SELECT DOCOC_NOM_FICHIER, DOCOC_DATE_CREATION, DOCOC_FICHIER, "
+            + (col.Contains("DOCOC_ID_UTLST_EN_COURS") ? "DOCOC_ID_UTLST_EN_COURS" : "CAST(NULL AS int) AS DOCOC_ID_UTLST_EN_COURS")
+            + " FROM v2.DOCUMENT_OCERISE WHERE DOCOC_ID_DOCOC = @id", ct, new SqlParameter("@id", id)))
+        {
+            if (!await r.ReadAsync(ct)) return (null, $"Aucun document océrisé ne porte le n° {id} dans la base du greffe.");
+            reserve = r["DOCOC_ID_UTLST_EN_COURS"] is not DBNull;
+            doc = new DocumentScanne(id, FormeLigne.Texte(r, "DOCOC_NOM_FICHIER"), FormeLigne.DateDe(r, "DOCOC_DATE_CREATION"),
+                                     r["DOCOC_FICHIER"] as byte[] ?? [], false);
+        }
+        if (reserve) return (null, $"Le document océrisé n° {id} est pris par un autre traitement de RIG v2 (réservé) : le libérer avant de le rattacher.");
+        if (doc.Fichier.Length == 0) return (null, $"Document océrisé n° {id} : Fichier introuvable ou corrompu");
+        if (doc.Fichier.Length < 4 || doc.Fichier[0] != '%' || doc.Fichier[1] != 'P' || doc.Fichier[2] != 'D' || doc.Fichier[3] != 'F')
+            return (null, $"Le document océrisé n° {id} n'est pas un PDF : RIG v2 le convertit avant de l'archiver (DocumentOcerise.GetFichierPDF), la V3 ne convertit pas d'image. Le rattacher dans RIG v2.");
+        var ocr =Convert.ToInt32(await RelancesRsurv.Scalaire(geste,
+            "SELECT COUNT(*) FROM v2.DOCUMENT_OCERISE_TAGS WHERE DOCOT_ID_DOCOC = @id AND DOCOT_TYPE = 'OCR_DIFFERE' AND DOCOT_DONNEES_OCERISEES = '1'", ct,
+            new SqlParameter("@id", id)), CultureInfo.InvariantCulture) > 0;
+        if (!ocr)
+            return (null, $"Le document océrisé n° {id} n'est pas marqué pour le traitement différé (OCR) : RIG v2 l'archive aussitôt dans VidiGED par son service de fichiers (OPE_IPSUIVI.cs:2393-2453), que la V3 n'appelle pas. Le rattacher dans RIG v2.");
+        if (Convert.ToInt32(await RelancesRsurv.Scalaire(geste,
+                "SELECT COUNT(*) FROM v2.VIDIGED_INDEX_TMP_OCR WHERE VITOC_ID_DOC_OCR = @id AND VITOC_DATE_TRAITEMENT IS NULL", ct,
+                new SqlParameter("@id", id)), CultureInfo.InvariantCulture) > 0)
+            return (null, $"Le document océrisé n° {id} attend déjà son archivage différé (VIDIGED_INDEX_TMP_OCR) : il est rattaché ailleurs.");
+        var pagesBlanches = Convert.ToInt32(await RelancesRsurv.Scalaire(geste,
+            "SELECT COUNT(*) FROM v2.DOCUMENT_OCERISE_TAGS WHERE DOCOT_ID_DOCOC = @id AND DOCOT_TYPE = 'PB_DIFFERE' AND DOCOT_DONNEES_OCERISEES = '1'", ct,
+            new SqlParameter("@id", id)), CultureInfo.InvariantCulture) > 0;
+        return (doc with { PagesBlanches = pagesBlanches }, null);
+    }
+
+    /// <summary>
+    /// La piece scannee <paramref name="doc"/> posee pour l'archivage differe, sur l'evenement <paramref name="idEve"/> de l'IP
+    /// (_TraitementDocOcDiffere, OPE_IPSUIVI.cs:2455-2488 ; RecupererParametreDocument, :1611-1630 ; VidigedTmpOCR.CreateVidigedTmpOCRFromEvenement,
+    /// JUDICIAIRE\VidigedTmpOCR.cs) :
+    ///   - l'evenement porte la piece : nature GED du code (sinon « ISCAN »), type de deposant du code, son nom s'il est « AUTRE » ;
+    ///   - le PDF en GED (GedRig.CreateGedRig : le fichier dans une archive ZIP, Divers\GedRig.cs:173-225), reference
+    ///     « DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION » pour ne pas etre nettoye ;
+    ///   - la ligne d'attente VIDIGED_INDEX_TMP_OCR : document, GED, numero source de l'evenement, OCR, pages blanches, cle « ||||| »,
+    ///     commentaire « Ientite : role - Evt : source - Libelle : role - Evènement sur l'instance : CODE - date - libelle » (la forme des
+    ///     lignes de RIG_DEV, VITOC 4999-5000) ;
+    ///   - l'edition de la piece, non imprimee (PreparerObjectsEtEditions, :1733-1755), source VIDI_IDX_TMP_OCR (:2476-2481,
+    ///     DemandeEditionPourServices.cs:40), libelle « nom du fichier date de creation », au document interne.
+    /// Le batch de RIG v2 l'archive ensuite dans VidiGED, cree son VIDIGED_INDEX et repointe l'edition (TraitementDiffereOCR.cs:390-500).
+    /// </summary>
+    private static async Task<string> PoserPieceScanneeAsync(GesteEnCours geste, int idDemande, int idEve, string role, string codeEve, DateTime date,
+        PieceCode piece, DocumentScanne doc, HashSet<string> colEve, CancellationToken ct)
+    {
+        var sets = new List<string> { "EVNPR_AVEC_PIECE_NUMERISE = 1" };
+        if (colEve.Contains("EVNPR_NATURE_DOC_GED")) sets.Add("EVNPR_NATURE_DOC_GED = @nature");
+        if (colEve.Contains("EVNPR_TYPE_DEPOSANT_GED")) sets.Add("EVNPR_TYPE_DEPOSANT_GED = @type");
+        if (colEve.Contains("EVNPR_NOM_DEPOSANT_GED")) sets.Add("EVNPR_NOM_DEPOSANT_GED = @nom");
+        if (colEve.Contains("EVNPR_ID_DEPOSANT_GED")) sets.Add("EVNPR_ID_DEPOSANT_GED = NULL");
+        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @e", ct,
+            new SqlParameter("@nature", piece.Nature ?? "ISCAN"), new SqlParameter("@type", (object?)piece.TypeDeposant ?? DBNull.Value),
+            new SqlParameter("@nom", piece.TypeDeposant == "AUTRE" && piece.NomDeposant is { } nd ? nd : DBNull.Value), new SqlParameter("@e", idEve));
+
+        // Le PDF en GED, dans une archive ZIP comme GedRig.ZipFile.
+        var nomFichier = string.Concat((doc.NomFichier.Length > 0 ? doc.NomFichier : $"document{doc.Id}").Split(Path.GetInvalidFileNameChars()));
+        if (!nomFichier.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) nomFichier += ".pdf";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            await using (var entree = zip.CreateEntry(nomFichier).Open())
+                await entree.WriteAsync(doc.Fichier, ct);
+            archive = memoire.ToArray();
+        }
+        var numeroGed = Guid.NewGuid().ToString();
+        var login = geste.Agent.CompteWindows;
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "pdf",
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
+            ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+
+        // La ligne d'attente du batch.
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
+                                                  new SqlParameter("@e", idEve)) as string ?? "";
+        var commentaire = $"Ientite : {role} - Evt : {source} - Libelle : {role} - Evènement sur l'instance : {codeEve} - "
+                        + $"{date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}{(piece.Libelle is { } l ? $" - {l}" : "")}";
+        // VerifieLongueurMax(true) : tronque a la longueur de la colonne (en caracteres ; -1 = max).
+        if (await RelancesRsurv.Scalaire(geste, """
+                SELECT CASE WHEN TYPE_NAME(system_type_id) LIKE 'n%' AND max_length > 0 THEN max_length / 2 ELSE max_length END
+                FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.VIDIGED_INDEX_TMP_OCR') AND name = 'VITOC_COMMENTAIRE'
+                """, ct) is { } longueur and not DBNull
+            && Convert.ToInt32(longueur, CultureInfo.InvariantCulture) is > 0 and var max && commentaire.Length > max)
+            commentaire = commentaire[..max];
+        var idAttente = await geste.InsererAsync("v2.VIDIGED_INDEX_TMP_OCR", "VITOC_ID_VITOC", new Dictionary<string, object?>
+        {
+            ["VITOC_DATE_CREATION"] = geste.Maintenant, ["VITOC_ID_DOC_OCR"] = doc.Id, ["VITOC_NUM_DOCUMENT_GED_RIG"] = numeroGed,
+            ["VITOC_NUM_SOURCE_EVENEMENT"] = source, ["VITOC_OCR"] = true, ["VITOC_PAGES_BLANCHES"] = doc.PagesBlanches,
+            ["VITOC_IENTITE_KEY"] = "|||||", ["VITOC_COMMENTAIRE"] = commentaire,
+        }, ct);
+
+        // L'edition de la piece, non imprimee.
+        var libelle = $"{doc.NomFichier} {(doc.Creation is { } c ? c.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")}".Trim();
+        await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
+            idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
+            {
+                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
+                ["DMNED_LES_NUMEROS"] = role,
+            });
+        return $"pièce scannée n° {doc.Id} rattachée à l'événement {codeEve}, en attente d'archivage différé (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
+    }
 
     /// <summary>L'evenement attendu <paramref name="code"/> de l'instance SURVIENT a <paramref name="date"/> (PasserEnSurvenuEveProFutur,
     /// EvenementProcedure.cs:1968-1997 : dates mini, maxi et fixe effacees, texte a reconstruire) ; sans evenement attendu, il est

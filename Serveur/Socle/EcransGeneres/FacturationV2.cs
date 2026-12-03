@@ -179,9 +179,11 @@ internal static class FacturationV2
     /// <paramref name="avecFraisRefus"/> : les articles que le processus joint aux frais des refus quand « Ajout frais refus » est coché
     /// (le DCA : un article de dépôt par exercice, PROC_DCA.cs:1927-1936) ; null, aucun.
     /// </summary>
-    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
+    // fix-ok: ajout, pas un correctif (lot 9, plan-0b5d53ce, 03/12/2026) -- la facture JUDICIAIRE (décision du chef : le lot 9 l'ajoute au
+    // socle) : une instance n'a pas d'entité RCS ; son client proposé vient des parties (clientPropose : PositionnerCombo de RIG v2).
+    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
-        IReadOnlyList<ArticleDemande>? avecFraisRefus = null)
+        IReadOnlyList<ArticleDemande>? avecFraisRefus = null, ClientChoisi? clientPropose = null)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -213,7 +215,16 @@ internal static class FacturationV2
             if (lu is null) return (null, refus);
             client = lu;
         }
-        else
+        else if (entite is null && clientPropose is not null)
+        {
+            // Une entité judiciaire (OPE_FACTU_GESTCOM.PositionnerCombo, Rig_Etape_Facture\OPE_FACTU_GESTCOM.cs:626-770) : le client de la partie
+            // proposée par le processus, ou un client divers créé de sa désignation et de son adresse (Client.CreateClientInstance, :1209-1213) ;
+            // sans adresse, l'erreur de RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
+            if (clientPropose.Id is null && clientPropose.IdAdresseSiege is null)
+                return (null, Erreur(ChampClient, $"Le client à facturer ({clientPropose.Nom}) n'a pas d'adresse."));
+            client = clientPropose;
+        }
+        else if (entite is not null)
         {
             var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
             client = dernier ?? await SiegeAsync(geste, entite, ct);
@@ -223,6 +234,7 @@ internal static class FacturationV2
                                                   "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : le siège n'a pas " +
                                                   "d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
         }
+        if (client is null) return (null, Erreur(ChampClient, "Aucun client n'est proposé : saisir l'abrégé du client à facturer."));
         if (Saisi(geste, ChampExpedition) is { Length: > 0 } abregeExpedition)
         {
             var (lu, refus) = await ClientSaisiAsync(geste, ChampExpedition, abregeExpedition, ct);
@@ -244,7 +256,8 @@ internal static class FacturationV2
         // Les refus non facturés du dossier sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-697) ;
         // leurs frais, et les articles que le processus y joint (PROC_DCA.cs:1920-1936 : les refus, puis un article de dépôt par exercice),
         // ne sont facturés que case cochée.
-        var (fraisDesRefus, fraisFactures) = await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
+        // Une entité judiciaire (entite null) n'a ni refus ni réclamation RCS.
+        var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
         List<ArticleDemande> frais = fraisRefus ? [.. fraisDesRefus, .. avecFraisRefus ?? []] : [];
         // PROC_DCA.cs:1940-1950 : « Ajout frais réclamation » facture les réclamations non facturées DE LA DEMANDE (ReclamationsNonFacturees,
         // DossierRCS.cs:1749-1751), sinon les frais d'UNE réclamation (_ArticlesReclamation, PROC_DCA.cs:390-412). La demande que la V3 valide
