@@ -39,8 +39,8 @@ internal static class RelancesRsurv
     /// vivant (GetDirigeantsRepresentantLegauxVivants, :1254-1262 : fonction R_FONCTIONDI_REP_LEGAL, non supprime, par numero d'ordre) est une
     /// personne physique a la meme adresse : sa designation s'ajoute a la ligne suivante ; reglage DestinataireRelance « D » : le courrier va a
     /// ce premier dirigeant, a son adresse (DesignationShortSansCivilite). Un dossier sans etablissement referent garde un bloc vide (signale a
-    /// l'ecran dans RIG v2, FT 15679, et editable). Le siege a l'etranger (IsSiegeEtranger, premier etablissement du ressort) n'est pas
-    /// distingue : la base V3 ne porte pas ce drapeau.
+    /// l'ecran dans RIG v2, FT 15679, et editable). Le siege a l'etranger (IsSiegeEtranger) : le premier etablissement du ressort
+    /// (AdresseReferentAsync).
     /// </summary>
     internal static async Task<DestinataireCourrier> DestinataireAsync(GesteEnCours geste, int idDossier, string designation, string? reglage,
         CancellationToken ct)
@@ -82,31 +82,18 @@ internal static class RelancesRsurv
         return new DestinataireCourrier(designation, bloc);
     }
 
-    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- extrait tel quel de DestinataireAsync : la lettre
-    // recommandee d'un refus DCA (PROC_DCA.cs:1245-1247) porte la meme adresse de l'etablissement referent.
-    /// <summary>L'adresse (ADRBS) de l'ETABLISSEMENT REFERENT du dossier (DossierRCS.EtablissementReferent, _Dossier\DossierRCS.cs:868-940 :
-    /// regle en tete de DestinataireAsync) et si le dossier est une personne morale ; adresse null : aucun etablissement referent.</summary>
+    // fix-ok: cette copie de la regle n'appliquait pas le siege etranger (InscritPM.IsSiegeEtranger) ; une seule regle desormais,
+    // DestinataireDossierV2.AdresseReferentAsync (PROC_DCA_INJ.gestes blocs 8, 10 et 11 ; PROC_DCA.gestes bloc 41, lot 5, 03/12/2026).
+    /// <summary>L'adresse (ADRBS) de l'ETABLISSEMENT REFERENT du dossier (DossierRCS.EtablissementReferent, _Dossier\DossierRCS.cs:874-893 :
+    /// DestinataireDossierV2.AdresseReferentAsync) et si le dossier est une personne morale ; adresse null : aucun etablissement referent
+    /// adresse. La lettre recommandee d'un refus DCA (PROC_DCA.cs:1245-1247) porte la meme adresse.</summary>
     internal static async Task<(int? Adresse, bool PersonneMorale)> AdresseReferentAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        int? adresseReferent = null;
-        var pm = false;
-        if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.ETABLISSEMENT')", ct) is not DBNull and not null)
-        {
-            var colonnes = await ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-            var supprime = colonnes.Contains("ETBLS_SUPPRIME") ? "AND ISNULL(t.ETBLS_SUPPRIME, 0) = 0" : "";
-            var ordre = colonnes.Contains("ETBLS_NUM_ORDRE") ? "t.ETBLS_NUM_ORDRE" : "t.ETBLS_ID_ETBLS";
-            await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) t.ETBLS_ID_ADRBS, CONVERT(bit, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END) AS Pm
-                FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-                JOIN v2.ETABLISSEMENT AS t ON t.ETBLS_ID_DSRCS = d.Id {supprime}
-                     AND ((ISNULL(e.Patronyme, '') = '' AND RIGHT(d.TypeRcs, 1) = '1' AND d.TypeRcs <> 'AC' AND t.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'))
-                          OR (NOT (ISNULL(e.Patronyme, '') = '' AND RIGHT(d.TypeRcs, 1) = '1' AND d.TypeRcs <> 'AC')
-                              AND t.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')))
-                WHERE d.Id = @d
-                ORDER BY CASE WHEN t.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN t.ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, {ordre}
-                """, ct, new SqlParameter("@d", idDossier));
-            if (await r.ReadAsync(ct)) { adresseReferent = r.IsDBNull(0) ? null : r.GetInt32(0); pm = r.GetBoolean(1); }
-        }
+        var adresseReferent = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct);
+        var pm = await Scalaire(geste, """
+            SELECT CONVERT(bit, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END)
+            FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            """, ct, new SqlParameter("@d", idDossier)) is true;
         return (adresseReferent, pm);
     }
 
@@ -159,6 +146,10 @@ internal static class RelancesRsurv
         };
         if (idAction is not null) valeurs["DMND_ID_ACTRC"] = idAction;
         var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
+        // L'arrivee, la categorie et la ligne du rapport general que Demande.CreateDemande cree avec elle (Demande.cs:476-517), la ligne
+        // close a la validation (Cloturer(Validee)) -- CreationV2.EnregistrerDemandeAsync, lot 5 du plan-0b5d53ce (03/12/2026).
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, processus, "V", ct);
+        if (refusArrivee is not null) return (null, null, refusArrivee);
         return (id, numero, null);
     }
 

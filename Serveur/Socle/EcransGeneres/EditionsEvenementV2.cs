@@ -91,8 +91,12 @@ internal static class EditionsEvenementV2
         /// <summary>Le libelle pose APRES les parametres (le KBIS de la citation) ; null : LIBELLE_DOCUMENT.</summary>
         public string? LibelleImpose { get; init; }
         /// <summary>Vrai : la demande n'a pas de liste LISTE_ENTITE_DESTINATION, comme une edition que RIG v2 cree sans destinataire
-        /// (les listes BODACC de PROC_GESTBOD, OPE_LST_LISTE_REJ.cs:114-119 : EcrivainPublicationsBodacc).</summary>
-        public bool SansListeDestinataires { get; init; }
+        /// (les listes BODACC de PROC_GESTBOD, OPE_LST_LISTE_REJ.cs:114-119 : EcrivainPublicationsBodacc) ; pose apres le calcul par les
+    /// injonctions (InjonctionsIsurv.cs : l'ordonnance et les editions du code affaire n'en ont pas dans RIG_DEV).</summary>
+        // fix-ok: cause mesuree dans RIG_DEV le 03/12/2026 (lot 5, plan-0b5d53ce) -- sur les 5 176 ordonnances et 569 editions d'evenement
+        // des demandes OPE filles d'ISURV depuis 2023, 0 porte une partie (PART_) et 99 % n'ont pas de LISTE_ENTITE_DESTINATION : le
+        // parametre « parties » de CalculerAsync, ajoute au passage precedent, est retire ; l'injonction pose ce drapeau apres le calcul.
+        public bool SansListeDestinataires { get; set; }
         public Dictionary<string, object?> Colonnes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public string Libelle => LibelleImpose ?? (Parametres.TryGetValue("LIBELLE_DOCUMENT", out var l) ? l : "");

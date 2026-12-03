@@ -40,10 +40,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        cloture ; « Guichet » ne valide pas une demande du flux ;
 ///     4. un exercice DEJA depose a la meme date de cloture refuse, sauf si le dernier depot de cette date etait confidentiel et que le nouveau
 ///        ne l'est pas, ou avait le resultat confidentiel et que le nouveau n'a ni bilan ni resultat confidentiel (ETP_EXERCICES.cs:161-180) ;
-///     5. un exercice sous injonction de deposer (relance IDCA de sa diligence, Exercice.Injonction, RigMetier Depot\Exercice.cs:268-274) : le
-///        depot y retire l'affaire du role ou la juge hors delai, avec sa facture judiciaire (ETP_EXERCICES.cs:340-362, 548-586 : evenement
-///        de procedure, decision, demande judiciaire MJUD) ; RESTE A FAIRE (dit au chef du plan, lot 5) : la V3 n'ecrit pas encore ce depot,
-///        le champ en rouge le dit et rien n'est enregistre ;
+///     5. un exercice sous injonction de deposer (relance IDCA de sa diligence, Exercice.Injonction, RigMetier Depot\Exercice.cs:265-276) : a
+///        la validation, son depot REGULARISE l'injonction -- retrait du role par mention ou par ordonnance dans le delai, depot hors delai
+///        apres le PV de non-depot, la demande SURV_REGUL, la facture judiciaire ou les frais de la surveillance au depot, les editions
+///        (ETP_EXERCICES.cs:132-137, 295-362, 548-600 ; RegularisationInjonctionV2.cs) ; une injonction sans instance, ou un reglage du
+///        retrait absent, met le champ en rouge (RIG v2 s'arrete) ;
 ///     6. LES PIECES d'un DCA dematerialise venu de l'INPI (DematDCA.IsInpi : emetteur INPI ; ETP_EXERCICES.cs:200-268, OPE_EXERCICES.cs:295-
 ///        335) : le bilan toujours ; la declaration de confidentialite pour un bilan confidentiel (flux confidentiel ou simplifie), un resultat
 ///        confidentiel ou une presentation simplifiee ; le compte de resultat confidentiel ; le bilan simplifie. Absente : BLOQUANTE a la
@@ -116,6 +117,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // simplifiee et la recherche par SIREN etaient refuses ou absents (NON REPRIS de cet en-tete, blocs 8 et 10 du banc) : ils s'ecrivent ici.
 // fix-ok: extension, pas un correctif (lot 5, 2e reprise, 03/12/2026) -- le refus en recommande (DCA_LRAR_REFUS) etait refuse « pas encore
 // ecrite par la V3 » ; mesure au banc : PROC_DCA.gestes bloc 41 (reglage 1) rouge avant (message ?), vert apres avec LETTRE_RECOMMANDEE et LRAR_RCS.
+// fix-ok: extension, pas un correctif (lot 5, 4e passage, 03/12/2026) -- le depot d'un exercice sous injonction etait refuse (controle 5,
+// « que la V3 n'écrit pas encore ») : RegularisationInjonctionV2.cs l'ecrit ; banc PROC_DCA.gestes blocs 43 a 45 (ordonnance, mention, hors
+// delai avec la surveillance payee au depot), jumeau refuse bloc 5 (injonction sans instance).
 internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 {
     internal const string NomEcran = "Comptes annuels";
@@ -177,11 +181,6 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>Le refus de la meme date de cloture (ETP_EXERCICES.cs:176-177), au mot pres (sans le retour a la ligne final).</summary>
     internal static string MemeCloture(DateTime cloture) =>
         $"Il existe un exercice déposé à la même date de clôture que l'exercice non déposé clos le {cloture:dd/MM/yyyy}.";
-
-    /// <summary>L'exercice sous injonction (controle 5).</summary>
-    internal static string SousInjonction(DateTime cloture) =>
-        $"L'exercice clos le {cloture:dd/MM/yyyy} est sous injonction de déposer : son dépôt retire l'affaire du rôle ou la juge hors délai, " +
-        "avec sa facture judiciaire, que la V3 n'écrit pas encore : rien n'est enregistré.";
 
     private sealed record ExerciceLu(int Id, DateTime Cloture, bool Depose, int? IdDiligence, int? IdReclamation);
 
@@ -295,10 +294,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             && !((dernier.Confidentiel && !bilanConfidentiel) || (dernier.ResultatConfidentiel && !bilanConfidentiel && !resultatConfidentiel)))
             erreurs.Add(E(EtapeExercices, ChampCloture, MemeCloture(dateCloture)));
 
-        // 5. L'injonction de deposer.
-        if (cible?.IdDiligence is { } diligence && await ExisteAsync(geste,
-                "SELECT 1 FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @d AND RLCRC_TYPE_RELANCE = 'IDCA'", diligence, ct))
-            erreurs.Add(E(EtapeExercices, ChampCloture, SousInjonction(dateCloture)));
+        // 5. L'injonction de deposer : a la validation, ce que le depot en regularisera (RegularisationInjonctionV2.PreparerAsync).
+        RegularisationInjonctionV2.Preparation? injonction = null;
+        if (decision.Length == 0 && cible?.IdDiligence is { } diligence)
+        {
+            var (preparee, _, refusInjonction) = await RegularisationInjonctionV2.PreparerAsync(geste, diligence, "SDCA", dateArrivee, ct);
+            if (refusInjonction is not null) erreurs.Add(E(EtapeExercices, ChampCloture, refusInjonction));
+            injonction = preparee;
+        }
 
         // 6. Les pieces du flux et ses cases (ETP_EXERCICES.cs:200-268, OPE_EXERCICES.cs:295-335).
         var avertissements = new List<ChampEnErreur>();
@@ -344,7 +347,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                                       [.. avertissements, E(EtapeExercices, ChampMalgre, Confirmer)]);
 
         var saisie = new Saisie(dossier, dateCloture, dateArrivee, bilanConfidentiel, resultatConfidentiel, simplifiee, evenement, serie, categorie,
-                                inpiSerie, flux, cible, exercices, reclamee, avertissements);
+                                inpiSerie, flux, cible, exercices, reclamee, avertissements) { Injonction = injonction };
         return decision.Length > 0 ? await ReclamerOuRefuserAsync(geste, saisie, ct) : await ValiderAsync(geste, saisie, ct);
     }
 
@@ -354,6 +357,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                                  IReadOnlyList<ExerciceLu> Exercices, ReclameeLue? Reclamee, IReadOnlyList<ChampEnErreur> Avertissements)
     {
         public string Code => Flux is null ? CodeProcessus : CodeDemat;
+
+        /// <summary>L'injonction de deposer que ce depot regularise (controle 5) ; null sans injonction.</summary>
+        public RegularisationInjonctionV2.Preparation? Injonction { get; init; }
 
         /// <summary>Les avertissements confirmes, repris au message de reussite.</summary>
         public string Attention => Avertissements.Count == 0 ? "" : " Attention (confirmé) : " + string.Join(" ; ", Avertissements.Select(a => a.Message.TrimEnd('.'))) + ".";
@@ -390,6 +396,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                                            s.Flux is not null);
         var relances = cible?.IdDiligence is { } diligenceRelancee ? await RelancesAFacturerAsync(geste, diligenceRelancee, ct) : [];
         articles.AddRange(relances.Select(r => new FacturationV2.ArticleDemande($"21-RCSDCA{r.Ordre}", 1, $"le {r.Date:dd/MM/yyyy}")));
+        // La surveillance payee au depot (SURV_NO_FACT_BY_TYPE_DEC, FT 18040) : les articles du retrait du role a la date d'arrivee.
+        if (s.Injonction is { AuDepot: true } auDepot) articles.AddRange(auDepot.ArticlesAuDepot);
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, s.Code, articles, s.Arrivee, inpiDemande, ct);
         if (facturation is null) return refusFacturation!;
 
@@ -468,10 +476,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             && await ReclamationRefusV2.EvenementAsync(geste, s.Reclamee.Id, TypeEvenementAttendu, ct) is { } evenementReclame)
             await ReclamationRefusV2.ReceptionAsync(geste, evenementReclame, dateReception, survenus: true, ct);
 
-        // La facture du depot, preparee au controle 9.
+        // La facture du depot, preparee au controle 9. La surveillance payee au depot (FT 18040, OPE_EXERCICES.cs:383-412, 466-475) : la
+        // demande passe dans l'affaire de l'injonction, dont les articles tarifes prennent le client de la facture.
+        if (s.Injonction is { AuDepot: true } injonctionAuDepot && injonctionAuDepot.IdAffaire > 0)
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+                new SqlParameter("@a", injonctionAuDepot.IdAffaire), new SqlParameter("@id", depot.IdDemande));
         var (numeroDemande, idAffaire, idAction) = await DemandeAsync(geste, depot.IdDemande, ct);
         var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
-            new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct);
+            new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct, s.Injonction is { AuDepot: true } i ? i.Tarifes : null);
         if (facture is null) return IssueGeste.Refuser(refusFacture!);
         // ETP_EXERCICES.cs:481-515 (ft 17596) : la demande facturee, les relances facturees sont marquees.
         foreach (var r in relances)
@@ -489,13 +501,22 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         int? idAnnonce = annonce is null ? null
             : await BodaccV2.EcrireAsync(geste, annonce, idAction, cloture, Descriptif(s.BilanConfidentiel, s.ResultatConfidentiel, s.Simplifiee), ct);
         int? idAvertissement = avertissement ? await DiligenceAvertissementAsync(geste, idAction, ct) : null;
+        // La regularisation de l'injonction (controle 5), apres le depot, sa facture et ses editions (ETP_EXERCICES.cs:553-600, 343-362).
+        RegularisationInjonctionV2.Ecrite? regularisation = null;
+        if (s.Injonction is { } injonction)
+        {
+            var (ecrite, refusRegularisation) = await RegularisationInjonctionV2.EcrireAsync(geste, injonction, dossier, depot.IdDemande, s.Arrivee, ct);
+            if (ecrite is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeExercices, ChampCloture, refusRegularisation!));
+            regularisation = ecrite;
+        }
 
         var objetExercice = $"l'exercice clos le {cloture:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}";
         var nature = s.Evenement == "DCACO" ? "Dépôt des comptes consolidés" : "Dépôt des comptes annuels";
         var message = $"{nature} {depot.NumeroDepot} enregistré dans la base du greffe pour {dossier.Designation} " +
                       $"({FormeLigne.NumeroGestion(dossier.Numero)}), exercice clos le {cloture:dd/MM/yyyy}, arrivée {depot.NumeroArrivee}" +
                       (s.Flux is null ? "" : $", flux {s.Flux.Origine} validé") + (s.Reclamee is null ? "" : $", réponse à la réclamation reçue le {reception:dd/MM/yyyy}") +
-                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}" + (annonce is null ? "." : $" ; {BodaccV2.Message(annonce)}.") + s.Attention;
+                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}" + (annonce is null ? "" : $" ; {BodaccV2.Message(annonce)}") +
+                      (regularisation is null ? "." : $" ; {regularisation.Message}.") + s.Attention;
         return await AvecEditionsAsync(geste, depot.IdDemande, ct, IssueGeste.Ecrit(message, [depot.IdDemande.ToString(CultureInfo.InvariantCulture)],
         [
             DepotsRcsV2.Trace(s.Evenement == "DCACO" ? "dépôt des comptes consolidés" : "dépôt des comptes annuels", depot, dossier, s.Evenement),
@@ -509,6 +530,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             .. facture.Traces(idClientCree),
             .. EditionsRcsV2.Traces(editions),
             .. Traces(dossier, annonce, idAnnonce, idAvertissement),
+            .. regularisation?.Traces ?? [],
         ]));
     }
 

@@ -866,7 +866,56 @@ Exiger(editionsAlpha.Length >= 3 && editionsAlpha.Count(e => e.Produite) == 1 &&
     $"Editions de la demande DCA d'ALPHA ({editionsAlpha.Length}, produites : {string.Join(", ", editionsAlpha.Where(e => e.Produite).Select(e => e.Document))}) ; " +
     $"la facture s'ouvre ({docFacture?.Type} {docFacture?.Nom} {docFacture?.Contenu?.Length} octets) ; la lettre d'envoi « {docEnvoi?.Motif} » ; " +
     $"edition inconnue {(int)editionInconnue.StatusCode}");
-await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {factureAlpha}");
+// Le PONT ouvre le document comme RIG v2 (EcranGenere.OuvrirEditionAsync ; RigAffichageDoc, Document.cs:559) : la lettre d'envoi d'ALPHA
+// recoit un Word .doc de la GED du banc (« L5-DOC-01 », en-tete OLE D0 CF 11 E0, celui d'un .doc) -- il n'est pas montre dans l'appli, il est
+// ECRIT sur le poste et confie a Windows (Word) ; la fausse ouverture du banc recoit le chemin, le fichier ecrit porte les octets de la GED.
+// Jumeau : la facture, un PDF, s'affiche dans l'appli et n'ouvre rien sur le poste.
+await Sql("""
+    INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_FICHIER_PDF, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE, GDRG_NOM_FICHIER)
+    VALUES ('L5-DOC-01', 'doc', 0xD0CF11E0A1B11AE1000000000000000042414E43, NULL, 'banc', '20261203', 'lettre-envoi.doc')
+    """);
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L5-DOC-01' WHERE DMNED_ID_DMNED = {envoiAlpha}");
+var ouvertsParWindows = new List<string>();
+var wordParPont = await EcranGenere.OuvrirEditionAsync(client, Greffe, envoiAlpha, ouvertsParWindows.Add);
+var pdfParPontEdition = await EcranGenere.OuvrirEditionAsync(client, Greffe, factureAlpha, ouvertsParWindows.Add);
+byte[] octetsDoc = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0, 0x42, 0x41, 0x4E, 0x43];
+var docEcrit = ouvertsParWindows is [var cheminDoc] && File.Exists(cheminDoc) ? await File.ReadAllBytesAsync(cheminDoc) : null;
+Exiger(wordParPont is { Mode: "word", Document: null } && wordParPont.Message!.Contains("lettre-envoi.doc", StringComparison.Ordinal)
+       && ouvertsParWindows is [var ouvert] && ouvert.EndsWith($"{envoiAlpha}-lettre-envoi.doc", StringComparison.Ordinal)
+       && docEcrit is not null && docEcrit.SequenceEqual(octetsDoc)
+       && pdfParPontEdition is { Mode: "pdf", Document: { Type: "application/pdf", Pages: [_] } },
+    $"pont, ouvrir une édition : le .doc « {wordParPont.Mode} » ({wordParPont.Message}), ouvert par Windows : {string.Join(", ", ouvertsParWindows)} " +
+    $"({docEcrit?.Length} octets écrits) ; la facture « {pdfParPontEdition.Mode} » ({pdfParPontEdition.Document?.Type})");
+foreach (var fichierOuvert in ouvertsParWindows) File.Delete(fichierOuvert);
+
+// LES MOTS DIRECTEURS D'UNE INSTANCE (MotsDirecteursV2.Calculer, lot 5 du plan-0b5d53ce : Instance.GenererMotDirecteur de RIG v2) compares
+// MOT POUR MOT a la chaine que RIG v2 a enregistree dans RIG_DEV pour l'injonction 2026OP00174 (RIG_MOTS_DIRECTEUR_PCINST de l'instance
+// 494519, 4 219 caracteres, lue le 03/12/2026 : MotsDirecteurs-2026OP00174.rigdev.txt), sur les memes donnees : le role, le nom courant,
+// les trois parties (le president demandeur sans adresse ; « la SAS GROUPE H.T.C.B. » au 740 RTE de Saint Etienne 38590 LA FORTERESSE,
+// SIREN 812610822 ; l'intervenant TEMPLETON Stéphan), sans juge d'instance, la derniere audience du 12/03/2026 (gardee a part), la
+// decision du 26/01/2026 du juge NARDI. La fonction est interne au serveur : appelee par reflexion.
+{
+    var serveurAsm = typeof(RigV3.Serveur.Socle.EcransMain.EcritureFactures).Assembly;
+    var mdType = serveurAsm.GetType("RigV3.Serveur.Socle.EcransGeneres.MotsDirecteursV2", throwOnError: true)!;
+    var partieType = mdType.GetNestedType("Partie", System.Reflection.BindingFlags.NonPublic)!;
+    var entreeType = mdType.GetNestedType("Entree", System.Reflection.BindingFlags.NonPublic)!;
+    var parties = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(partieType))!;
+    parties.Add(Activator.CreateInstance(partieType, "D", 1047241, "Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE", null, null, null));
+    parties.Add(Activator.CreateInstance(partieType, "F", 1047242, "la SAS GROUPE H.T.C.B.", "740 RTE de Saint Etienne 38590 LA FORTERESSE ", null, "812610822"));
+    parties.Add(Activator.CreateInstance(partieType, "I", 1047243, "TEMPLETON Stéphan", "740 RTE de Saint Etienne 38590 LA FORTERESSE ", null, null));
+    var entree = Activator.CreateInstance(entreeType, "2026OP00174", "Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE # la SAS GROUPE H.T.C.B.", parties, null,
+                                          (DateTime?)new DateTime(2026, 3, 12), (DateTime?)new DateTime(2026, 1, 26), "NARDI");
+    var calcule = mdType.GetMethod("Calculer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [entree])!;
+    var (motsCalcules, dateAudience) = ((string, DateTime?))calcule;
+    var motsRigDev = (await File.ReadAllTextAsync(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "MotsDirecteurs-2026OP00174.rigdev.txt"))).Trim();
+    var ecart = motsCalcules.Zip(motsRigDev).Select((p, i) => (p, i)).FirstOrDefault(x => x.p.First != x.p.Second);
+    Exiger(motsCalcules == motsRigDev && dateAudience == new DateTime(2026, 3, 12),
+        $"mots directeurs de 2026OP00174 : {motsCalcules.Length} caractères calculés, {motsRigDev.Length} dans RIG_DEV" +
+        (motsCalcules == motsRigDev ? ", identiques" : $", premier écart au caractère {ecart.i} : « {motsCalcules[Math.Max(0, ecart.i - 30)..Math.Min(motsCalcules.Length, ecart.i + 30)]} »") +
+        $" ; date d'audience {dateAudience:dd/MM/yyyy}");
+}
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED IN ({factureAlpha}, {envoiAlpha})");
+await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
 
 // ============================================================ 3d. LE MODE PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026)
 // Une Saisie se joue aussi PAR LOT : la route POST RoutesEcransGeneres.Lots joue l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune

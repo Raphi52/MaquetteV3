@@ -442,7 +442,10 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À traiter", "En cours", "Déposée"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Relance restée sans effet", "Injonction à suivre", "Dépôts dématérialisés", "Dépôts papier", "Réclamations et refus"],
-            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue")],
+            // « Type du cabinet à créer » (lot 5 du plan-0b5d53ce) : sans cabinet a la date, la recherche des cabinets de RIG v2 le cree
+            // (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 ; InjonctionsIsurv.CabinetAsync).
+            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
+                          "Type du cabinet à créer"],
             Sections =
             [
                 Marche("Dossier RCS", "Les exercices non déposés dont la relance 1 est échue, sans injonction : une injonction par exercice.", true,

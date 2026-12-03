@@ -197,25 +197,8 @@ internal static class FacturationV2
                                                   "dépôt refusé et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
                                                   "saisissez ces articles dans « Articles »."));
         var boiteAuGreffe = await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
-        var lignes = new List<LigneTarifee>();
-        var ignores = new List<string>();
-        foreach (var a in (saisis ?? calcules).Concat(frais).Where(a => a.Quantite != 0))
-        {
-            var code = await CorrespondanceAsync(geste, a.Code, dateReference, ct);
-            if (code is null || await EcrivainBornes.ArticleAsync(geste, code, ct) is not { } article) { ignores.Add(code ?? a.Code); continue; }
-            if (article.Type is not ("PR" or "TI")) return (null, Erreur(ChampArticles, $"Tentative d'ajout d'un article non PR ou TI : {code}"));
-            // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
-            if (boiteAuGreffe && code.StartsWith("80", StringComparison.Ordinal) && code is not ("806" or "807" or "808" or "809")) continue;
-            lignes.Add(await TarifierAsync(geste, a, code, article, ct));
-            // Le titre calcule et sa composition (Facture.cs:718-728) ; les frais postaux d'une boite au greffe sautes de meme.
-            if (article.Type == "TI" && a.TraiterCodeTitre)
-                foreach (var (fils, quantite) in await CompositionAsync(geste, article.Id, ct))
-                {
-                    if (await EcrivainBornes.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
-                    if (boiteAuGreffe && fils.StartsWith("80", StringComparison.Ordinal) && fils is not ("806" or "807" or "808" or "809")) continue;
-                    lignes.Add(await TarifierAsync(geste, new ArticleDemande(fils, a.Quantite * quantite, null, a.NumDemande), fils, compose, ct));
-                }
-        }
+        var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, (saisis ?? calcules).Concat(frais), dateReference, boiteAuGreffe, ct);
+        if (nonPrTi is not null) return (null, Erreur(ChampArticles, nonPrTi));
         if (lignes.Count == 0)
             return (null, Erreur(ChampArticles, "Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe " +
                                                 $"({string.Join(", ", ignores)})."));
@@ -242,6 +225,40 @@ internal static class FacturationV2
             encaissement = new EncaissementSaisi(mode, montant, Saisi(geste, ChampTitre), Saisi(geste, ChampBanque), Saisi(geste, ChampPayeur));
         }
         return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc), null);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une instance (section 4) tarife ses articles
+    // comme celle d'un depot (Facture.ConvertArticleDataToArticleUtilise, la meme fonction dans RIG v2) : la boucle de PreparerAsync en est
+    // extraite telle quelle (TarifierLignesAsync) ; sa regle ne change pas (banc PROC_DCA vert).
+    /// <summary>
+    /// Facture.ConvertArticleDataToArticleUtilise (Facture.cs:680-738) : chaque article non nul passe par sa correspondance a
+    /// <paramref name="dateReference"/>, est saute s'il est absent ou en sommeil (nomme dans les ignores), refuse s'il n'est ni PR ni TI
+    /// (« Tentative d'ajout d'un article non PR ou TI », rendu en refus) ; pas de frais postaux pour une boite au greffe
+    /// (Facture.GererFraisPostaux) ; un titre calcule emporte sa composition (Facture.cs:718-728).
+    /// </summary>
+    private static async Task<(List<LigneTarifee> Lignes, List<string> Ignores, string? NonPrTi)> TarifierLignesAsync(GesteEnCours geste,
+        IEnumerable<ArticleDemande> articles, DateTime dateReference, bool boiteAuGreffe, CancellationToken ct)
+    {
+        var lignes = new List<LigneTarifee>();
+        var ignores = new List<string>();
+        foreach (var a in articles.Where(a => a.Quantite != 0))
+        {
+            var code = await CorrespondanceAsync(geste, a.Code, dateReference, ct);
+            if (code is null || await EcrivainBornes.ArticleAsync(geste, code, ct) is not { } article) { ignores.Add(code ?? a.Code); continue; }
+            if (article.Type is not ("PR" or "TI")) return (lignes, ignores, $"Tentative d'ajout d'un article non PR ou TI : {code}");
+            // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
+            if (boiteAuGreffe && code.StartsWith("80", StringComparison.Ordinal) && code is not ("806" or "807" or "808" or "809")) continue;
+            lignes.Add(await TarifierAsync(geste, a, code, article, ct));
+            // Le titre calcule et sa composition (Facture.cs:718-728) ; les frais postaux d'une boite au greffe sautes de meme.
+            if (article.Type == "TI" && a.TraiterCodeTitre)
+                foreach (var (fils, quantite) in await CompositionAsync(geste, article.Id, ct))
+                {
+                    if (await EcrivainBornes.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
+                    if (boiteAuGreffe && fils.StartsWith("80", StringComparison.Ordinal) && fils is not ("806" or "807" or "808" or "809")) continue;
+                    lignes.Add(await TarifierAsync(geste, new ArticleDemande(fils, a.Quantite * quantite, null, a.NumDemande), fils, compose, ct));
+                }
+        }
+        return (lignes, ignores, null);
     }
 
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- le refus non facturé d'un DCA adresse sa lettre au client
@@ -406,7 +423,15 @@ internal static class FacturationV2
             prenom = entite.PersonnePhysique && !r.IsDBNull(3) ? r.GetString(3) : null;
             idAdresse = r.GetInt32(4);
         }
-        // Client.Sauve (:483-484) : une civilité vide devient « PM », un nom vide « . ».
+        return await ClientDiversAsync(geste, civilite, nom, prenom, idAdresse, ct);
+    }
+
+    /// <summary>Un client divers (type D) de ces civilite, nom, prenom et adresse : celui qui existe deja est repris (Client.Sauve,
+    /// GetClientTypeClientAutreQueC, Client.cs:488-512), sinon il sera cree a l'ecriture (abrege TEMPO). Client.Sauve (:483-484) : une
+    /// civilite vide devient « PM », un nom vide « . ». Le siege d'un depot (SiegeAsync) et le client d'une instance (ClientInstanceAsync).</summary>
+    private static async Task<ClientChoisi> ClientDiversAsync(GesteEnCours geste, string civilite, string nom, string? prenom, int idAdresse,
+        CancellationToken ct)
+    {
         if (civilite.Length == 0) civilite = "PM";
         if (nom.Length == 0) nom = ".";
         await using (var r = await geste.LireAsync("""
@@ -539,37 +564,21 @@ internal static class FacturationV2
     /// FacturerDemandeAsync), le client d'expédition sur la demande, les refus facturés, l'encaissement. Un refus de la facture (sa
     /// numérotation) : son motif, et le socle annule tout le geste.
     /// </summary>
+    /// <param name="tarifesRattaches">Les articles TARIFES (sans facture) d'une injonction que ce depot regularise et que sa facture
+    /// emporte (le reglage SURV_NO_FACT_BY_TYPE_DEC, FT 18040 : DoAvantTableauEdition, OPE_EXERCICES.cs:466-475, leur donne le client de la
+    /// facture ; Facture.ConvertArticleDataToArticleUtilise, Facture.cs:688, les prend dans l'affaire). Lot 5 du plan-0b5d53ce.</param>
     internal static async Task<(Facturation? Facturation, int? IdClientCree, string? Refus)> EcrireAsync(GesteEnCours geste, Preparation p,
-        DemandeAFacturer d, CancellationToken ct)
+        DemandeAFacturer d, CancellationToken ct, IReadOnlyCollection<int>? tarifesRattaches = null)
     {
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
-
         // Le client divers du siège (Client.Sauve : abrégé TEMPO, puis « DI » + identifiant sur 8 chiffres).
         var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
         int? idClientCree = clientCree is null ? null : idClient;
 
         // Les articles (ArticleUtilise.CreateArticleUtilise, Facture.SaveArticleUtilise).
-        var colonnes = await ColonnesAsync(geste, ct);
-        var ecrits = new List<ArticleEcrit>();
-        int? titre = null;
-        foreach (var l in p.Lignes)
-        {
-            var valeurs = new Dictionary<string, object?>
-            {
-                ["ARTUT_ID_AFFRE"] = d.IdAffaire, ["ARTUT_NUM_DEMANDE"] = l.NumDemande ?? d.Numero, ["ARTUT_CODE_ARTICLE"] = l.Code,
-                ["ARTUT_DATE_CREATION"] = geste.Maintenant, ["ARTUT_ID_CLIEN"] = idClient, ["ARTUT_QUANTITE"] = (short)l.Quantite,
-                ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_TAUX_TVA"] = (float)l.Taux, ["ARTUT_MONTANT_BODACC"] = l.Bodacc,
-                ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
-            };
-            if (colonnes.Contains("ARTUT_LIBELLE")) valeurs["ARTUT_LIBELLE"] = l.Libelle;
-            if (colonnes.Contains("ARTUT_COMMENTAIRE") && l.Commentaire is { Length: > 0 } commentaire) valeurs["ARTUT_COMMENTAIRE"] = commentaire;
-            if (colonnes.Contains("ARTUT_ID_UTLST")) valeurs["ARTUT_ID_UTLST"] = utilisateur;
-            // Facture.SaveArticleUtilise (:878-890) : le titre (TI) n'est lié à rien ; tout article qui le suit lui est lié.
-            if (colonnes.Contains("ARTUT_ID_TITRE_LIE") && l.Type != "TI" && titre is { } lie) valeurs["ARTUT_ID_TITRE_LIE"] = lie;
-            var id = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
-            if (l.Type == "TI") titre = id;
-            ecrits.Add(new ArticleEcrit(id, l.Code, l.Quantite, l.Ttc));
-        }
+        var ecrits = await EcrireLignesAsync(geste, p.Lignes, d.IdAffaire, d.Numero, idClient, ct);
+        foreach (var tarife in tarifesRattaches ?? [])
+            await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_ID_CLIEN = @c WHERE ARTUT_ID_ARTUT = @id", ct,
+                new SqlParameter("@c", idClient), new SqlParameter("@id", tarife));
 
         // La facture (PROC_FACTURE par le moteur : les règles de Facture.Sauve).
         var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct);
@@ -596,6 +605,38 @@ internal static class FacturationV2
         }
         return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
                                 string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores), idClientCree, null);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une instance (section 4) ecrit ses articles
+    // comme celle d'un depot (Facture.SaveArticleUtilise) : la boucle d'EcrireAsync en est extraite telle quelle (banc PROC_DCA vert).
+    /// <summary>Les articles tarifes de la demande <paramref name="numeroDemande"/> (ArticleUtilise.CreateArticleUtilise, Facture.
+    /// SaveArticleUtilise, Facture.cs:858-900) : sans numero de facture ; le titre (TI) n'est lie a rien, tout article qui le suit lui est lie.</summary>
+    private static async Task<List<ArticleEcrit>> EcrireLignesAsync(GesteEnCours geste, IReadOnlyList<LigneTarifee> lignes, int idAffaire,
+        string numeroDemande, int idClient, CancellationToken ct)
+    {
+        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var colonnes = await ColonnesAsync(geste, ct);
+        var ecrits = new List<ArticleEcrit>();
+        int? titre = null;
+        foreach (var l in lignes)
+        {
+            var valeurs = new Dictionary<string, object?>
+            {
+                ["ARTUT_ID_AFFRE"] = idAffaire, ["ARTUT_NUM_DEMANDE"] = l.NumDemande ?? numeroDemande, ["ARTUT_CODE_ARTICLE"] = l.Code,
+                ["ARTUT_DATE_CREATION"] = geste.Maintenant, ["ARTUT_ID_CLIEN"] = idClient, ["ARTUT_QUANTITE"] = (short)l.Quantite,
+                ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_TAUX_TVA"] = (float)l.Taux, ["ARTUT_MONTANT_BODACC"] = l.Bodacc,
+                ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
+            };
+            if (colonnes.Contains("ARTUT_LIBELLE")) valeurs["ARTUT_LIBELLE"] = l.Libelle;
+            if (colonnes.Contains("ARTUT_COMMENTAIRE") && l.Commentaire is { Length: > 0 } commentaire) valeurs["ARTUT_COMMENTAIRE"] = commentaire;
+            if (colonnes.Contains("ARTUT_ID_UTLST")) valeurs["ARTUT_ID_UTLST"] = utilisateur;
+            // Facture.SaveArticleUtilise (:878-890) : le titre (TI) n'est lié à rien ; tout article qui le suit lui est lié.
+            if (colonnes.Contains("ARTUT_ID_TITRE_LIE") && l.Type != "TI" && titre is { } lie) valeurs["ARTUT_ID_TITRE_LIE"] = lie;
+            var id = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
+            if (l.Type == "TI") titre = id;
+            ecrits.Add(new ArticleEcrit(id, l.Code, l.Quantite, l.Ttc));
+        }
+        return ecrits;
     }
 
     /// <summary>ArticleUtilise.CreateArticleUtilise (ArticleUtilise.cs:119-144) : la version en vigueur de l'article, son libellé, son prix HT,
@@ -644,5 +685,241 @@ internal static class FacturationV2
         await using var r = await geste.LireAsync("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.ARTICLE_UTILISE')", ct);
         while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
         return colonnes;
+    }
+
+    // ------------------------------------------------------------ 4. LA FACTURE D'UNE INSTANCE (plan-0b5d53ce, lot 5, 03/12/2026)
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une injonction et celle du depot qui la
+    // regularise etaient refusees ou non ecrites (« Non repris : la facture », InjonctionsIsurv.Message ; EcrivainComptesAnnuels, controle 5) :
+    // le manque du socle note au plan s'ajoute ici, dans le fichier de la facture.
+
+    /// <summary>
+    /// LA FACTURE JUDICIAIRE D'UNE INSTANCE, COMME RIG v2 : Facture.CreateFactureSimpleFactureOuTarife (RigMetier Facture\Facture.cs:162-206),
+    /// appelee par l'injonction des surveillances (PROC_ISURV._GenererFacture, SURVEILLANCES\PROC_ISURV\PROC_ISURV.cs:513-576 : TARIFEE) et
+    /// par le depot qui regularise une injonction (ETP_EXERCICES.GenererFacture, PROC_DCA\ETP_EXERCICES\ETP_EXERCICES.cs:645-675 ;
+    /// Surveillances.GenererFactureRetraitDuRole, Surveillances.cs:465-490). Sans client ou sans article, rien (:169). L'affaire de
+    /// l'instance porte la demande (:175-176) ; les articles (ConvertArticleDataToArticleUtilise, :188 : TarifierLignesAsync) sont ecrits
+    /// sans facture si elle est TARIFEE (isTarife, Facture.cs:772-799 et 861-883 : ORDOSIGN ou le depot suivant la facture), sinon la
+    /// facture les emporte (Facture.Sauve : EcritureFactures.FacturerDemandeAsync) avec ses references client (le role) et son
+    /// commentaire (Instance.CommentaireFacturation). Une erreur de la facture ne bloque pas le geste dans RIG v2 (le try/catch des
+    /// appelants envoie un courriel a la hotline et poursuit, PROC_ISURV.cs:557-563, ETP_EXERCICES.cs:676-681) : la V3 la rend en motif,
+    /// que l'appelant dit dans son message, et ecrit le reste.
+    /// </summary>
+    internal sealed record FactureInstance(IReadOnlyList<ArticleEcrit> Articles, EcritureFactures.FactureEcrite? Facture, string? ClientCree,
+                                           string ClientNom, IReadOnlyList<string> Ignores)
+    {
+        /// <summary>Le compte rendu du message du geste.</summary>
+        public string Message() =>
+            (Facture is { } f ? $"facture n°{f.Numero} de {CriteresConsultation.Euros(f.Ttc)} TTC" : "frais tarifés (facturés plus tard)") +
+            (ClientCree is null ? $" pour {ClientNom}" : $" pour le nouveau client divers {ClientNom}") + ", articles " +
+            string.Join(", ", Articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}")) +
+            (Ignores.Count > 0 ? $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", Ignores)}" : "");
+
+        /// <summary>Les lignes du journal des gestes : les articles tarifes ou la facture, le client cree.</summary>
+        public IEnumerable<TraceGeste> Traces(int? idClientCree, string numeroDemande)
+        {
+            if (Facture is { } f) yield return EcritureFactures.Trace(f);
+            else
+                yield return new TraceGeste("facture", $"les frais tarifés de la demande {numeroDemande}", numeroDemande, "a cree", null,
+                    new { Demande = numeroDemande, Articles = string.Join(", ", Articles.Select(a => $"{a.Code} x {a.Quantite}")), Client = ClientNom });
+            if (ClientCree is not null && idClientCree is { } id)
+                yield return new TraceGeste("client", $"le client {ClientCree}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    new { Abrege = ClientCree, Type = "D", Demande = numeroDemande });
+        }
+    }
+
+    /// <summary>
+    /// EvenementProcedure.CreateArticles (RigMetier JUDICIAIRE\EvenementProcedure.cs:2443-2493) pour une instance : les articles CEP_ARTICLE
+    /// de type « I » du code <paramref name="codeEve"/> (listTypeEP, :2392-2400) dont la condition est remplie (AnalyseCondition : la lecture
+    /// d'EditionsEvenementV2.Condition), a leur correspondance de <paramref name="dateApplication"/> si elle est donnee (:2470-2472), qui
+    /// existent dans les tarifs (Article.GetArticle) ; leur nombre (GetNombreArticles, :2496-2580 : un nombre signe, ou les parties de la
+    /// qualite nommee, distinctes par nom et adresse) ; le premier article porte <paramref name="commentaire"/> (:2483-2485). Refus : une
+    /// condition ou un nombre que la V3 ne lit pas (aucun pour les evenements des injonctions de RIG_DEV, lu le 03/12/2026).
+    /// </summary>
+    internal static async Task<(List<ArticleDemande>? Articles, string? Refus)> ArticlesEvenementAsync(GesteEnCours geste, int idInstance, string codeEve,
+        DateTime? dateApplication, string? commentaire, CancellationToken ct)
+    {
+        EditionsEvenementV2.Instance? inst = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", idInstance)))
+            if (await r.ReadAsync(ct))
+            {
+                string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
+                inst = new EditionsEvenementV2.Instance(idInstance, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), Texte("INSTN_NUMERO_SOURCE"),
+                    Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE"));
+            }
+        if (inst is null) return (null, $"L'instance {idInstance} n'existe pas dans la base du greffe.");
+        var ceps = new List<(string Article, string Nombre, string Condition)>();
+        await using (var r = await geste.LireAsync("""
+            SELECT CEPAR_CODE_ARTICLE, ISNULL(CEPAR_NOMBRE, '1') AS Nombre, ISNULL(CEPAR_CONDITION, '') AS Condition
+            FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = @c AND CEPAR_TYPE_EP = 'I' ORDER BY CEPAR_NUM_ORDRE, CEPAR_ID_CEPAR
+            """, ct, new SqlParameter("@c", codeEve)))
+            while (await r.ReadAsync(ct)) ceps.Add((FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE"), FormeLigne.Texte(r, "Nombre"), FormeLigne.Texte(r, "Condition")));
+        var articles = new List<ArticleDemande>();
+        foreach (var (codeArticle, nombre, condition) in ceps)
+        {
+            if (EditionsEvenementV2.Condition(condition, inst) is not { } remplie)
+                return (null, $"La condition « {condition.Trim()} » de l'article {codeArticle} de l'événement {codeEve} n'est pas lue par la V3 : rien n'est enregistré.");
+            if (!remplie) continue;
+            var code = dateApplication is { } date ? await CorrespondanceAsync(geste, codeArticle, date, ct) : codeArticle;
+            if (code is null || await EcrivainBornes.ArticleAsync(geste, code, ct) is null) continue;
+            var (quantite, refusNombre) = await NombreArticlesAsync(geste, idInstance, nombre, ct);
+            if (quantite is null)
+                return (null, $"Le nombre « {nombre} » de l'article {codeArticle} de l'événement {codeEve} {refusNombre} : rien n'est enregistré.");
+            articles.Add(new ArticleDemande(code, quantite.Value));
+        }
+        if (articles.Count > 0 && commentaire is not null) articles[0] = articles[0] with { Commentaire = commentaire };
+        return (articles, null);
+    }
+
+    /// <summary>GetNombreArticles (EvenementProcedure.cs:2496-2580) : « + » et « - » deviennent « ;+ » et « ;- », chaque morceau est un nombre
+    /// signe, ou une qualite de partie (D, F, I : les destinataires PART_x, une partie par nom et adresse) ; jamais moins de zero.</summary>
+    private static async Task<(int? Nombre, string? Refus)> NombreArticlesAsync(GesteEnCours geste, int idInstance, string nombre, CancellationToken ct)
+    {
+        var total = 0;
+        foreach (var morceau in nombre.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
+                                      .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var signe = morceau[0] == '-' ? -1 : 1;
+            var valeur = morceau[0] is '+' or '-' ? morceau[1..] : morceau;
+            if (int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
+            if (valeur is not ("D" or "F" or "I")) return (null, $"nomme « {valeur} », un destinataire que la V3 ne compte pas pour une instance");
+            await using var r = await geste.LireAsync("""
+                SELECT COUNT(*) FROM (SELECT DISTINCT ISNULL(PRT_DESIGNATION, ''), ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
+                                      WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q) AS x
+                """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@q", valeur));
+            await r.ReadAsync(ct);
+            total += signe * r.GetInt32(0);
+        }
+        return (Math.Max(0, total), null);
+    }
+
+    /// <summary>
+    /// Client.CreateClientInstance (RigMetier Facture\Client.cs:806-900) : les parties DEMANDERESSES, puis DEFENDERESSES, puis INTERVENANTES,
+    /// par numero d'ordre, qui ont un nom : leur avocat postulant puis plaidant s'il a une adresse (son client, sinon un client divers a son
+    /// nom), sinon la partie si elle a une adresse -- son client (ses courriel, telephone, SIREN et naissance recopies, :856-863), sinon un
+    /// client divers au nom de son dossier, de son non-inscrit ou de son entreprise (la designation sans civilite ; « la société » ote,
+    /// :888-890), a son adresse. Rend le client et « cree » (clientCreated : un client divers a creer ou repris par Client.Sauve), null sans
+    /// partie qui convienne.
+    /// </summary>
+    internal static async Task<(ClientChoisi? Client, bool Cree)> ClientInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        var parties = new List<(int Id, string Qualif, int? Postulant, int? Plaidant, int? Adresse, int? Client, int? Dossier, int? NonInscrit, int? Entreprise,
+                                string Civilite, string Designation, string? Courriel, string? Telephone, string? Siren, DateTime? Naissance)>();
+        await using (var r = await geste.LireAsync("""
+            SELECT PRT_ID_PRT, ISNULL(PRT_QUALIF_PARTIE, '') AS Q, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_ID_ADRBS, PRT_ID_CLIEN, PRT_ID_DSRCS,
+                   PRT_ID_NINSC, PRT_ID_RPRTR, ISNULL(PRT_CIVILITE, '') AS Civ, ISNULL(PRT_DESIGNATION, '') AS Designation, PRT_ADRESSE_MAIL,
+                   PRT_TELEPHONE, PRT_SIREN, PRT_DATE_NAISSANCE
+            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+            """, ct, new SqlParameter("@i", idInstance)))
+            while (await r.ReadAsync(ct))
+            {
+                int? Id(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
+                string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
+                parties.Add((r.GetInt32(0), FormeLigne.Texte(r, "Q"), Id("PRT_ID_MNDTR_POS"), Id("PRT_ID_MNDTR_PLAI"), Id("PRT_ID_ADRBS"), Id("PRT_ID_CLIEN"),
+                             Id("PRT_ID_DSRCS"), Id("PRT_ID_NINSC"), Id("PRT_ID_RPRTR"), FormeLigne.Texte(r, "Civ"), FormeLigne.Texte(r, "Designation"),
+                             Texte("PRT_ADRESSE_MAIL"), Texte("PRT_TELEPHONE"), Texte("PRT_SIREN"), FormeLigne.DateDe(r, "PRT_DATE_NAISSANCE")));
+            }
+        foreach (var qualite in new[] { "D", "F", "I" })
+            foreach (var partie in parties.Where(x => x.Qualif.StartsWith(qualite, StringComparison.Ordinal) && x.Designation.Length > 0))
+            {
+                foreach (var mandataire in new[] { partie.Postulant, partie.Plaidant })
+                    if (mandataire is { } m && await MandataireAsync(geste, m, ct) is { } avocat) return avocat;
+                if (partie.Adresse is not { } adresse) continue;
+                if (partie.Client is { } existant)
+                {
+                    await geste.EcrireAsync("""
+                        UPDATE rec.Client SET Email = @mail, Telephone = @tel, Siren = @siren, DateNaissance = @naissance, DateDerniereModification = @m WHERE Id = @id
+                        """, ct, new SqlParameter("@mail", (object?)partie.Courriel ?? DBNull.Value), new SqlParameter("@tel", (object?)partie.Telephone ?? DBNull.Value),
+                        new SqlParameter("@siren", (object?)partie.Siren ?? DBNull.Value), new SqlParameter("@naissance", (object?)partie.Naissance ?? DBNull.Value),
+                        new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", existant));
+                    return (await ClientActifAsync(geste, existant, ct) ?? new ClientChoisi(existant, "", "", "", partie.Designation, null, null), false);
+                }
+                var (civilite, nom) = await NomEntrepriseAsync(geste, partie.Dossier, partie.NonInscrit, partie.Entreprise, ct) ?? (partie.Civilite, partie.Designation);
+                if (nom.Length >= 11 && nom[..11].Equals("la société ", StringComparison.OrdinalIgnoreCase)) nom = nom[11..].Trim();
+                return (await ClientDiversAsync(geste, civilite, nom, null, adresse, ct), true);
+            }
+        return (null, false);
+    }
+
+    /// <summary>Le mandataire <paramref name="id"/> s'il a une adresse : son client, sinon un client divers a ses civilite, nom et adresse
+    /// (Client.cs:816-847) ; null sans adresse.</summary>
+    private static async Task<(ClientChoisi Client, bool Cree)?> MandataireAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        int? adresse, client;
+        string civilite, nom;
+        await using (var r = await geste.LireAsync("""
+            SELECT MNDTR_ID_ADRBS, MNDTR_ID_CLIEN, ISNULL(MNDTR_CIVILITE, '') AS Civ, ISNULL(MNDTR_NOM, '') AS Nom FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id
+            """, ct, new SqlParameter("@id", id)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            adresse = r[0] is DBNull ? null : Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
+            client = r[1] is DBNull ? null : Convert.ToInt32(r[1], CultureInfo.InvariantCulture);
+            civilite = FormeLigne.Texte(r, "Civ");
+            nom = FormeLigne.Texte(r, "Nom");
+        }
+        if (adresse is not { } a) return null;
+        if (client is { } c) return (await ClientActifAsync(geste, c, ct) ?? new ClientChoisi(c, "", "", civilite, nom, null, null), false);
+        return (await ClientDiversAsync(geste, civilite, nom, null, a, ct), true);
+    }
+
+    /// <summary>La civilite et la designation sans civilite du dossier, du non-inscrit ou de l'entreprise d'une partie (DossierRCS.
+    /// DesignationSansCivilite, NonInscrit, Entreprise.NomEntreprise) : la denomination d'une personne morale, le nom d'usage (sinon le
+    /// patronyme) et le prenom d'une personne physique ; null sans aucun des trois.</summary>
+    private static async Task<(string Civilite, string Nom)?> NomEntrepriseAsync(GesteEnCours geste, int? dossier, int? nonInscrit, int? entreprise,
+        CancellationToken ct)
+    {
+        var condition = dossier is not null ? "e.Id = (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @x)"
+            : nonInscrit is not null ? "e.Id = (SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @x)"
+            : entreprise is not null ? "e.Id = @x" : null;
+        if (condition is null) return null;
+        await using var r = await geste.LireAsync($"""
+            SELECT ISNULL(RTRIM(e.Civilite), '') AS Civ, RTRIM(e.Denomination) AS Denomination, RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage,
+                   RTRIM(e.Prenom) AS Prenom
+            FROM rec.Entreprise AS e WHERE {condition}
+            """, ct, new SqlParameter("@x", dossier ?? nonInscrit ?? entreprise));
+        if (!await r.ReadAsync(ct)) return null;
+        string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
+        var nom = Texte("Patronyme") is null ? Texte("Denomination") ?? ""
+            : string.Join(' ', new[] { Texte("NomUsage") ?? Texte("Patronyme"), Texte("Prenom") }.Where(x => x is not null));
+        return (FormeLigne.Texte(r, "Civ"), nom);
+    }
+
+    /// <summary>
+    /// Facture.CreateFactureSimpleFactureOuTarife (voir <see cref="FactureInstance"/>) : la demande <paramref name="d"/> passe dans l'affaire
+    /// <paramref name="idAffaire"/> de l'instance, ses articles sont tarifes a <paramref name="dateReference"/> (Instance.DateReferenceFacturation :
+    /// la saisine) pour le client, puis factures sauf si <paramref name="tarifer"/>. Rend ce qui est ecrit, ou le motif d'une facture que
+    /// RIG v2 n'aurait pas pu creer (rien d'ecrit pour elle).
+    /// </summary>
+    internal static async Task<(FactureInstance? Facture, int? IdClientCree, string? Motif)> FacturerInstanceAsync(GesteEnCours geste, bool tarifer, int idAffaire,
+        DemandeAFacturer d, IReadOnlyList<ArticleDemande> articles, ClientChoisi client, DateTime dateReference, string referencesClient, string commentaire,
+        CancellationToken ct)
+    {
+        if (articles.Count == 0) return (null, null, null);
+        var boiteAuGreffe = await BoiteAuGreffeAsync(geste, client.Id, client.IdAdresseSiege, ct);
+        var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, articles, dateReference, boiteAuGreffe, ct);
+        if (nonPrTi is not null) return (null, null, nonPrTi);
+        if (lignes.Count == 0) return (null, null, $"aucun article à facturer, absents ou en sommeil dans les tarifs du greffe ({string.Join(", ", ignores)})");
+        var (idClient, clientCree) = await ClientAsync(geste, client, ct);
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@a", idAffaire), new SqlParameter("@id", d.IdDemande));
+        var ecrits = await EcrireLignesAsync(geste, lignes, idAffaire, d.Numero, idClient, ct);
+        EcritureFactures.FactureEcrite? facture = null;
+        if (!tarifer)
+        {
+            var (ecrite, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct);
+            if (ecrite is null) return (null, null, refus);
+            facture = ecrite;
+            // FACTU_REFERENCES_CLIENT (100), FACTU_COMMENTAIRE (255), FACTU_ALATTENTION (100) de RIG_DEV ; une base de banc peut ne pas les porter.
+            static string Couper(string s, int n) => s.Length <= n ? s : s[..n];
+            foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", Couper(referencesClient, 100)), ("FACTU_COMMENTAIRE", Couper(commentaire, 255)),
+                                                      ("FACTU_ALATTENTION", "") })
+                if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", colonne, ct))
+                    await geste.EcrireAsync($"UPDATE v2.FACTURE SET {colonne} = @v WHERE FACTU_NUMERO_FACTURE = @n", ct,
+                        new SqlParameter("@v", valeur), new SqlParameter("@n", ecrite.Numero));
+        }
+        var nomClient = string.Join(" ", new[] { client.Civilite is "PM" or "" ? "" : client.Civilite, client.Nom, client.Prenom ?? "" }.Where(x => x.Length > 0));
+        return (new FactureInstance(ecrits, facture, clientCree, clientCree is null && client.Abrege.Length > 0 ? $"le client {client.Abrege}" : nomClient, ignores),
+                clientCree is null ? null : idClient, null);
     }
 }

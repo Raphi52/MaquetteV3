@@ -17,7 +17,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      neuve : etat « Q » qualifiee (EtatQualifiee, Demande.cs:45), numero de la serie DMD, nom = la designation avec civilite du
 ///      dossier (l. 248 ; DossierRCS.DesignationAvecCivilite, lue par DepotsRcsV2.TrouverAsync), numero indicatif = le numero de
 ///      gestion (l. 249), code processus « XDCA » (l. 250), date de creation ;
-///   3. DMND_TEXTE_PARAMETRE = « SAUTER_ETAPE_ENTREE=1; » et DMND_EN_COURS = faux (l. 254-255), puis Sauve (l. 256).
+///   3. DMND_TEXTE_PARAMETRE = « SAUTER_ETAPE_ENTREE=1; » et DMND_EN_COURS = faux (l. 254-255), puis Sauve (l. 256) ;
+///   4. ce que Demande.CreateDemande ecrit avec la demande (Demande.cs:476-517) : l'arrivee, la categorie XDCA, la ligne du rapport
+///      general -- ouverte, la demande n'etant pas cloturee -- et le verrou de l'affaire par l'agent (CreationV2.EnregistrerDemandeAsync,
+///      ajoute au socle par le lot 5 du plan-0b5d53ce, 03/12/2026).
 /// La ligne passe alors « En correction » (LecteurBilansRejetes : une demande XDCA non validee sur l'action du bilan).
 ///
 /// CONTROLES, avant toute ecriture :
@@ -29,9 +32,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SANS ECRAN DANS LA V3 (dit au chef, lot 5 du plan-0b5d53ce) : l'ouverture de l'ecran XDCA sur la demande creee
 /// (AmiCommunication.RigAccueil.ExecuteDemande, l. 257) -- la correction XDCA n'a pas d'ecran dans RIG v3, la demande posee se reprend
-/// dans RIG v2. MANQUE DU SOCLE (note au plan, commun a toutes les demandes de la V3 : CreationV2.CreerDemandeAsync) : l'arrivee et la
-/// ligne du rapport general que Demande.CreateDemande cree pour l'ecran de recherche des demandes (ARRIVEE, LIGNE_RAPP_GENE), la
-/// categorie de la demande (DMND_ID_CTGR, Metier.CategorieId) et le verrou de l'affaire (VerrouillageAffaire).
+/// dans RIG v2.
 /// IMPOSSIBLE SANS SERVICE (dit au chef) : le renvoi a Infogreffe (_RenvoyerBilanToInfogreffe, l. 364-436 ; FDDA 17758) EXTRAIT le PDF
 /// du bilan de Vidiged, en change les metadonnees pour que son empreinte MD5 change, le RE-ARCHIVE dans Vidiged (nouveau GUID) et
 /// seulement alors marque l'acte (GUID et MD5 neufs, ACTDP_EDI_INFOGREFFE_Etat_GEIDE « 1 », ACTDP_INPI_ETAT « 1 », image a transferer,
@@ -41,6 +42,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// numerisation est une edition creee puis effacee aussitot affichee (l. 271-293) ; l'export est un fichier du poste.
 /// Trace : famille « dossier », « a cree », la demande XDCA et son affaire.
 /// </summary>
+// fix-ok: ajout, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : l'en-tete nommait « manque du socle »
+// l'arrivee, la categorie, la ligne du rapport general et le verrou que Demande.CreateDemande ecrit (Demande.cs:476-517) ; ecrits par
+// CreationV2.EnregistrerDemandeAsync, demande laissee ouverte comme OPE_REJETS_BILANS.cs:252-256.
 internal sealed class EcrivainBilansRejetes : IEcrivainEcran
 {
     public string Procedure => "PROC_REJETS_BILANS";
@@ -76,8 +80,8 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
         // 1. Un bilan, un seul.
         if (ids.Length == 0) return IssueGeste.Refuser(AucunBilan);
         if (ids.Length > 1) return IssueGeste.Refuser(UnSeulBilan);
-        // 2. Encore dans la liste.
-        var refusLigne = $"Le bilan {ids[0]} n'est plus en rejet dans la base du greffe : relisez la liste.";
+        // 2. Encore dans la liste : sinon la ligne cochee passe en rouge avec son motif (IssueGeste.Ligne, exigence 3 du plan-0b5d53ce).
+        var refusLigne = IssueGeste.Ligne(ids[0], $"Le bilan {ids[0]} n'est plus en rejet dans la base du greffe : relisez la liste.");
         if (!int.TryParse(ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var idActe)) return IssueGeste.Refuser(refusLigne);
         int idAction, idDossier;
         string numeroGestion, depot;
@@ -111,6 +115,10 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@action", idAction), new SqlParameter("@dossier", idDossier), new SqlParameter("@nom", nom),
             new SqlParameter("@indicatif", numeroGestion), new SqlParameter("@parametre", SauterEntree), new SqlParameter("@id", demande.Id));
+        // 4. L'arrivee, la categorie, la ligne du rapport general et le verrou de l'affaire de Demande.CreateDemande ; la demande reste
+        // ouverte (ni Cloturer ni deverrouillage, l. 252-256) : CreationV2.EnregistrerDemandeAsync, etat de sortie null.
+        var (arrivee, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, ProcessusXdca, null, ct);
+        if (refusArrivee is not null) return IssueGeste.Refuser(refusArrivee);
 
         // Le numero de la demande (serie DMD, il porte le quantieme du jour) va au journal, pas dans le message que le banc compare.
         return IssueGeste.Ecrit(
@@ -118,6 +126,6 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
             [idActe.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("dossier", $"le bilan du dépôt {depot} (dossier {FormeLigne.NumeroGestion(numeroGestion)})",
                 idDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                new { Processus = ProcessusXdca, Demande = demande.Numero, Affaire = libelle, Action = idAction, Parametres = SauterEntree }));
+                new { Processus = ProcessusXdca, Demande = demande.Numero, Affaire = libelle, Action = idAction, Parametres = SauterEntree, Arrivee = arrivee }));
     }
 }

@@ -7,6 +7,7 @@ geste: Agir Valider
 ids: 1100402
 resultat: refuse
 message: RELANCE BETA SAS · SIREN 511 000 402 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+erreur: ligne 1100402 = RELANCE BETA SAS · SIREN 511 000 402 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
 ---
 # Refus (lot 5 du plan-0b5d53ce) : 1800405 (TAU) est 403 a l'identique, sauf sa forme juridique « 0 » (jamais) : la requete SDCA / RSURV / 2
 # de RIG_DEV l'ecarte (jointure INSCRIT_PM / FORME_JURIDIQUE_UTI, comme la relance 1). Jumeau accepte : 403 (forme « 1 »), bloc 4.
@@ -14,6 +15,7 @@ geste: Agir Valider
 ids: 1800405
 resultat: refuse
 message: RELANCE TAU SAS · SIREN 518 004 405 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+erreur: ligne 1800405 = RELANCE TAU SAS · SIREN 518 004 405 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
 ---
 # Refus : 1800404 est due pour la relance 2, qu'elle porte deja ; RIG v2 l'avertit a ce message et ne la cree pas
 # (PROC_RSURV.cs:121-122). Jumeau accepte : 403, sans relance 2, bloc 4. Rien n'est ecrit pour 1100403 non plus : un refus
@@ -22,6 +24,7 @@ geste: Agir Valider
 ids: 1100403,1800404
 resultat: refuse
 message: L'exercice 31/12/2024 du dossier 2026B18404 est déjà lié à une relance 2.
+erreur: ligne 1800404 = L'exercice 31/12/2024 du dossier 2026B18404 est déjà lié à une relance 2.
 ---
 # La relance en lot sur DEUX lignes : 403 (relance 2 due) et 404 (relance 3 due). Elles passent de « A relancer » a
 # « Relance » : nouvelle relance du jour, limite a 15 jours (reglage DelaiRelance « Jour=15 »), type S sans reglage
@@ -45,6 +48,8 @@ RELANCE BETA SAS · SIREN 511 000 402 | Exercice clos le 31/12/2024 · Relance 1
 RELANCE MU SAS · SIREN 511 000 412 | Exercice clos le 31/12/2024 · Relance 2 du {J-15} | Sans réponse | Validee | [0,1,3]
 RELANCE ETA SARL · SIREN 511 000 407 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} | Sans réponse | Validee | [0,1,3]
 RELANCE ZETA SAS · SIREN 511 000 406 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} · refus du {J-5} | Refus | Validee | [0,1,3,4]
+INJ THETA SAS · SIREN 518 006 608 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
+INJETA Paul · SIREN 518 006 607 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
 INJ GAMMA SAS · SIREN 518 006 603 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J+0} | Sans réponse | Validee | [0,1,3]
 RELANCE TAU SAS · SIREN 518 004 405 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE RHO SAS · SIREN 518 004 403 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
@@ -73,6 +78,7 @@ geste: Agir Valider
 ids: 1100403
 resultat: refuse
 message: RELANCE GAMMA SARL · SIREN 511 000 403 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
+erreur: ligne 1100403 = RELANCE GAMMA SARL · SIREN 511 000 403 : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).
 ---
 # RELANCE 1 (lot 8) -- refus : 504 n'a aucun exercice dans la recherche de la relance 1 (forme juridique « 0 ») ; RIG v2 ne le
 # propose pas, la V3 refuse sans rien ecrire. Jumeau accepte : 501 (forme « 1 »), bloc suivant.
@@ -80,6 +86,7 @@ geste: Agir Valider
 ids: dossier:1800504
 resultat: refuse
 message: R1 DELTA SCI · SIREN 518 005 504 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).
+erreur: ligne dossier:1800504 = R1 DELTA SCI · SIREN 518 005 504 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).
 ---
 # La relance 1 en lot sur DEUX dossiers : 501 (un exercice) et 502 (deux exercices, dont celui de 2023 deja lie a une diligence
 # close : RIG v2 l'avertit, PROC_RSURV.cs:82-85). Chaque exercice recoit SA diligence et sa relance 1 du jour, limite a un mois
@@ -104,6 +111,8 @@ RELANCE BETA SAS · SIREN 511 000 402 | Exercice clos le 31/12/2024 · Relance 1
 RELANCE MU SAS · SIREN 511 000 412 | Exercice clos le 31/12/2024 · Relance 2 du {J-15} | Sans réponse | Validee | [0,1,3]
 RELANCE ETA SARL · SIREN 511 000 407 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} | Sans réponse | Validee | [0,1,3]
 RELANCE ZETA SAS · SIREN 511 000 406 | Exercice clos le 31/12/2024 · Relance 1 du {J-30} · limite {J+0} · refus du {J-5} | Refus | Validee | [0,1,3,4]
+INJ THETA SAS · SIREN 518 006 608 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
+INJETA Paul · SIREN 518 006 607 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J-1} | Sans réponse | Validee | [0,1,3]
 INJ GAMMA SAS · SIREN 518 006 603 | Exercice clos le 31/12/2023 · Relance 1 du {J-31} · limite {J+0} | Sans réponse | Validee | [0,1,3]
 RELANCE TAU SAS · SIREN 518 004 405 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
 RELANCE RHO SAS · SIREN 518 004 403 | Exercice clos le 31/12/2024 · Relance 1 du {J-40} · limite {J-10} | Sans réponse | Validee | [0,1,3]
@@ -134,3 +143,4 @@ geste: Agir Valider
 ids: dossier:1800501
 resultat: refuse
 message: R1 ALPHA SAS · SIREN 518 005 501 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).
+erreur: ligne dossier:1800501 = R1 ALPHA SAS · SIREN 518 005 501 : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).

@@ -71,8 +71,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA LISTE DES DOSSIERS RELANCES (lot 5 du plan-0b5d53ce ; CreateDemandeEditionListeDossierRcs, PROC_RSURV.cs:466-500 ;
 /// RelancesRsurv.ListeDossiersAsync) : une par numero de relance, sur la demande du lot -- une demande d'edition FUSION_ASPOSE et son flux
 /// XML dans la GED, que le service des editions de RIG v2 fusionne (reglages EditionListAspose et CodeParamEditionListAspose de la nature).
-/// MANQUE DU SOCLE (note au plan-0b5d53ce, commun a toutes les demandes de la V3, depot compris) : l'arrivee et la ligne de rapport general
-/// que Demande.CreateDemande cree avec chaque demande (Demande.cs:479-517), pour l'ecran de recherche des demandes de RIG v2.
+/// L'ARRIVEE, LA CATEGORIE ET LA LIGNE DU RAPPORT GENERAL que Demande.CreateDemande cree avec chaque demande (Demande.cs:476-517), pour
+/// l'ecran de recherche des demandes de RIG v2 : la demande de chaque relance et celle du lot les recoivent (RelancesRsurv.DemandeAsync ->
+/// CreationV2.EnregistrerDemandeAsync, ajoute au socle par le lot 5 du plan-0b5d53ce, 03/12/2026 ; ligne close « V »).
 /// </summary>
 internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
 {
@@ -158,12 +159,19 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
         // depot de chaque exercice relance.
         var denominations = new Dictionary<int, string>();
         var limites = new Dictionary<int, DateTime?>();
+        // Chaque ligne cochee qui ne se relance pas passe en rouge avec son motif (IssueGeste.Ligne, exigence 3 du plan-0b5d53ce) ; une
+        // seule suffit a ce que RIEN ne soit relance (DoVerifier s'arrete avant le traitement).
+        var fautives = new List<ChampEnErreur>();
+        void Rouge(string id, string message) => fautives.Add(IssueGeste.Ligne(id, message));
         foreach (var id in ids)
         {
             if (id.StartsWith(PrefixeDossier, StringComparison.Ordinal))
             {
                 if (!int.TryParse(id[PrefixeDossier.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var idDossier))
-                    return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
+                {
+                    Rouge(id, $"Relance introuvable dans la base du greffe ({id}).");
+                    continue;
+                }
                 DossierR1? d = null;
                 await using (var r = await geste.LireAsync(DossierRelance1, ct, new SqlParameter("@id", idDossier)))
                     if (await r.ReadAsync(ct))
@@ -172,7 +180,11 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                                           string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)), []);
                         denominations[idDossier] = FormeLigne.Texte(r, "Denomination");
                     }
-                if (d is null) return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
+                if (d is null)
+                {
+                    Rouge(id, $"Relance introuvable dans la base du greffe ({id}).");
+                    continue;
+                }
                 await using (var r = await geste.LireAsync(ExercicesRelance1, ct, [new SqlParameter("@id", idDossier), .. Recherche()]))
                     while (await r.ReadAsync(ct))
                     {
@@ -180,12 +192,15 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                         limites[(int)r["EXRCC_ID_EXRCC"]] = FormeLigne.DateDe(r, "EXRCC_LIMITE_DEPOT");
                     }
                 if (d.Exercices.Count == 0)
-                    return IssueGeste.Refuser($"{d.Nom} : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).");
-                dossiers.Add(d);
+                    Rouge(id, $"{d.Nom} : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).");
+                else dossiers.Add(d);
                 continue;
             }
             if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var idDiligence))
-                return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
+            {
+                Rouge(id, $"Relance introuvable dans la base du greffe ({id}).");
+                continue;
+            }
             Ligne? l = null;
             await using (var r = await geste.LireAsync(Diligence, ct, [new SqlParameter("@id", idDiligence), .. Recherche()]))
                 if (await r.ReadAsync(ct))
@@ -196,9 +211,16 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                                   string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)),
                                   r["RelanceDue"] is int n ? n : 0);
                 }
-            if (l is null) return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
+            if (l is null)
+            {
+                Rouge(id, $"Relance introuvable dans la base du greffe ({id}).");
+                continue;
+            }
             if (l.Relance == 0)
-                return IssueGeste.Refuser($"{l.Nom} : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).");
+            {
+                Rouge(id, $"{l.Nom} : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).");
+                continue;
+            }
             var exercices = new List<(int, DateTime)>();
             await using (var r = await geste.LireAsync(Exercices, ct, [new SqlParameter("@id", idDiligence), .. Recherche()]))
                 while (await r.ReadAsync(ct))
@@ -208,10 +230,13 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 }
             if (Convert.ToInt32(await RelancesRsurv.Scalaire(geste, RelanceExistante, ct, new SqlParameter("@id", idDiligence), new SqlParameter("@num", l.Relance)),
                                 CultureInfo.InvariantCulture) > 0)
-                return IssueGeste.Refuser(
-                    $"L'exercice {FormeLigne.Date(exercices.FirstOrDefault().Item2)} du dossier {l.NumeroGestion} est déjà lié à une relance {l.Relance}.");
+            {
+                Rouge(id, $"L'exercice {FormeLigne.Date(exercices.FirstOrDefault().Item2)} du dossier {l.NumeroGestion} est déjà lié à une relance {l.Relance}.");
+                continue;
+            }
             lignes.Add((l, exercices));
         }
+        if (fautives.Count > 0) return IssueGeste.Refuser([.. fautives]);
 
         // La demande du lot (PROC_RDCA.cs:115-119), validee avec ses filles (PROC_RSURV.cs:245-247).
         var lot = await RelancesRsurv.DemandeAsync(geste, null, $"Relance des DCA - {lignes.Count + dossiers.Count} occurence(s)", null, null, null, null, ct);
