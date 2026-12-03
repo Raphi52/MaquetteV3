@@ -46,6 +46,10 @@ using RigV3Desktop.Pont;
 internal static class BancAutomate
 {
     private const string Greffe = "9319", Agent = "banc.automate";
+
+    /// <summary>Celui qui allume et eteint l'automate par « Reglages du greffe » : un administrateur d'Amitel (EstAmitel ET
+    /// EstAdministrateur), seul a pouvoir modifier le greffe (ServiceDroits.PeutModifierLeGreffe) ; l'agent qui traite les commandes ne l'est pas.</summary>
+    private const string Administrateur = "banc.automate.admin";
     private const int IdV2Agent = 3190001;
     private const string Courriel = "requerant@exemple.fr";
 
@@ -111,7 +115,10 @@ internal static class BancAutomate
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
             SELECT @idv2, @a, 'BANC', 'Agent', 'BAGENT', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC_AUTOMATE' FROM soc.Compte WHERE CompteWindows = @a;
-            """, ("@g", Greffe), ("@a", Agent), ("@idv2", IdV2Agent));
+            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive, EstAmitel, EstAdministrateur)
+            SELECT NULL, @admin, 'BANC', 'Administrateur', 'BADMIN', 'M.', @g, Id, 0, 1, 1 FROM soc.Service;
+            INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC_AUTOMATE' FROM soc.Compte WHERE CompteWindows = @admin;
+            """, ("@g", Greffe), ("@a", Agent), ("@idv2", IdV2Agent), ("@admin", Administrateur));
         var serveurBancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         var authentification = new SqlConnectionStringBuilder(serveurBancs.ConnectionString);
         authentification.Remove("Data Source");
@@ -271,8 +278,11 @@ internal static class BancAutomate
             SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
                    WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB
             """);
+        // Le journal SANS les gestes de « Reglages du greffe » (famille « reglage ») : allumer ou eteindre, c'est l'administrateur qui
+        // ecrit, pas l'automate.
         Task<string> Ecrit() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', (SELECT COUNT(*) FROM soc.Journal),
+            SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|',
+                          (SELECT COUNT(*) FROM soc.Journal WHERE Famille <> 'reglage'),
                           '|', (SELECT COUNT(*) FROM soc.Compte WHERE CompteWindows = 'rigv3.automate-commandes-web'))
             """);
         async Task<PassageLu[]> Passages()
@@ -281,12 +291,26 @@ internal static class BancAutomate
             await cn.OpenAsync();
             return await AutomateCommandesWeb.LirePassagesAsync(cn, CancellationToken.None);
         }
-        Task Reglage(string? valeur) => valeur is null ? Sql("DELETE FROM soc.Reglage WHERE Code = 'AUTOMATE_COMMANDES_WEB'")
-            : Sql("""
-                IF EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'AUTOMATE_COMMANDES_WEB')
-                    UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = GETDATE() WHERE Code = 'AUTOMATE_COMMANDES_WEB';
-                ELSE INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('AUTOMATE_COMMANDES_WEB', 'Automate des commandes web', @v);
-                """, ("@v", valeur));
+        // Lot 5 du meme plan : l'automate s'allume et s'eteint par la route de « Reglages du greffe », comme l'agent le fait dans
+        // l'application -- reglage propre a la V3 (ReglagesV3), CREE par sa premiere modification. ABSENT, que la route ne produit pas
+        // (aucune ne supprime un reglage), reste du SQL.
+        async Task Reglage(string? valeur)
+        {
+            if (valeur is null)
+            {
+                await Sql("DELETE FROM soc.Reglage WHERE Code = @c", ("@c", AutomateCommandesWeb.Reglage.Code));
+                return;
+            }
+            using var req = new HttpRequestMessage(HttpMethod.Put, RoutesGreffes.Pour(RoutesGreffes.Reglage, Greffe, AutomateCommandesWeb.Reglage.Code))
+            {
+                Content = JsonContent.Create(new SaisieReglage(valeur, "Reglages du greffe")),
+            };
+            req.Headers.Add(RoutesIdentite.EnTeteCompte, Administrateur);
+            var reponse = await http.SendAsync(req);
+            var relu = reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<ReglageGreffe>(json) : null;
+            Exiger(reponse.StatusCode == HttpStatusCode.OK && relu?.Valeur == valeur,
+                $"reglage « {valeur} » pose par la route de « Reglages du greffe », au nom de l'administrateur ({(int)reponse.StatusCode}, relu « {relu?.Valeur} »)");
+        }
 
         // --- A. ETEINT : reglage absent, puis « 0 » -- 422, le message le dit, rien d'ecrit (ni commande, ni demande, ni journal, ni compte).
         var etats0 = await Etats();
