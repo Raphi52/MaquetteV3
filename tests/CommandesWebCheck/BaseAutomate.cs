@@ -30,6 +30,9 @@ using RigV3Desktop.Pont;
 //     touchees ; une seconde passe ne reecrit pas les memes ratees ;
 //   - l'ECRAN (le pont, Pont/EcranCommandesWebBase.cs) ouvert sur les memes commandes donne, marche pour marche, la MEME raison qui
 //     ferme Valider : une seule regle (Metier/EscalierCommande.cs).
+// Le PARCOURS COMPLET (lot 3 du meme plan, joue d'abord sur la copie des donnees de dev le 03/12/2026) : I. le certificat de
+// non-faillite valide par l'automate = celui d'un agent ; J. une ratee traitee a la main depuis son detail quitte « À traiter » pour
+// « Validée » ; K. eteint apres une passe allumee, ni la route, ni l'ecran, ni la passe reguliere n'ecrivent plus rien.
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 190 000 et plus.
 //
 // L'ENTREE QUI REND CHAQUE PARTIE ROUGE si l'automate etait faux :
@@ -510,6 +513,127 @@ internal static class BancAutomate
         Exiger(premiere is { EnCours: true, Lancee: true } && seconde is { EnCours: true, Lancee: false } && seconde.DebutUtc == premiere.DebutUtc
                && finH is { EnCours: false, Avertissement: false } && finH.FinUtc >= premiere.DebutUtc,
             $"deux lancements pendant une passe : une seule passe ({premiere} | {seconde} | {finH})");
+
+        // --- I. « COMME UN AGENT », L'AUTRE FAMILLE QUE L'AUTOMATE VALIDE : le certificat de non-faillite (lot 3 du plan : sur la copie des
+        //     donnees de dev, 16 des 28 commandes validees par l'automate en sont ; le temoin C2 ne couvrait que l'etat d'endettement).
+        //     3190412, validee par l'agent a l'ecran (choix par defaut), est la jumelle de 3190411, que la passe valide : meme demande, memes
+        //     editions (le certificat et la lettre d'envoi), meme commande d'etat.
+        //     L'ENTREE QUI LE REND ROUGE : un automate qui composerait un autre choix de certificats que l'ecran (un certificat de plus, celui
+        //     de faillite a la place) editerait autre chose que l'agent.
+        // Ce que l'edition d'un certificat lit en plus de celle d'un etat (EcritureCommandesWeb.EcrireEditionsAsync) : sa maquette et le sceau.
+        await Sql("""
+            INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_1_IMP', 'Certificat de non faillite');
+            INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau et signature', 'SceauSignature');
+            """);
+        await Commande(3190411, "IG", "IG-61203-AUTO11", 5, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);
+        await Commande(3190412, "IG", "IG-61203-AUTO12", 5, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);
+        var vueFaillite = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            await EcranCommandesWeb.AgirAsync(client, Greffe, vueFaillite.Session, "Choisir", V(3190412));
+            await EcranCommandesWeb.AgirAsync(client, Greffe, vueFaillite.Session, "Retenir", V("D3190001"));
+            var parAgent = await EcranCommandesWeb.AgirAsync(client, Greffe, vueFaillite.Session, "Decider", V("Valider"));
+            Exiger(parAgent.Message is { Severite: "succes" } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190412") == "V",
+                $"temoin non-faillite : l'agent valide 3190412 a l'ecran, choix par defaut (« {parAgent.Message?.Texte} »)");
+        }
+        finally { EcranCommandesWeb.Fermer(vueFaillite.Session); }
+        var (sI, rI) = await Lancer();
+        Exiger(sI == HttpStatusCode.OK && rI is { Fait: true, Avertissement: false }
+               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190411") == "V",
+            $"non-faillite : la passe valide 3190411 ({(int)sI} « {rI?.Message} »)");
+        var (editionsFailliteAuto, editionsFailliteAgent) = (await Editions(3190411), await Editions(3190412));
+        var (demandeFailliteAuto, demandeFailliteAgent) = (await Demande(3190411), await Demande(3190412));
+        var (etatFailliteAuto, etatFailliteAgent) = (await CommandeEtat(3190411), await CommandeEtat(3190412));
+        Exiger(editionsFailliteAuto.Count == 2 && editionsFailliteAuto.SequenceEqual(editionsFailliteAgent)
+               && editionsFailliteAuto.Any(e => e.StartsWith("ACNF_1_IMP|", StringComparison.Ordinal))
+               && editionsFailliteAuto.Any(e => e.StartsWith("EFORMA1_3_IMP|", StringComparison.Ordinal))
+               && demandeFailliteAuto.Length > 0 && demandeFailliteAuto == demandeFailliteAgent && etatFailliteAuto == etatFailliteAgent,
+            $"non-faillite : demande, editions et commande d'etat de l'automate = celles de l'agent (automate « {demandeFailliteAuto} » "
+            + $"[{string.Join(" ; ", editionsFailliteAuto)}] « {etatFailliteAuto} », agent « {demandeFailliteAgent} » "
+            + $"[{string.Join(" ; ", editionsFailliteAgent)}] « {etatFailliteAgent} »)");
+
+        // --- I2. UNE VALIDATION SANS SES DOCUMENTS NE PASSE PAS EN SILENCE : 3190414 (non-faillite, reçue SANS flux) se valide comme chez
+        //     l'agent -- la commande validee, ses documents non edites, « Éditez-les depuis RIG V2 » (EcritureCommandesWeb.NonEditable) --,
+        //     et la passe le DIT : son bilan passe en avertissement et compte la commande a part. Personne ne regarde l'ecran pendant une
+        //     passe : un greffe sans imprimante ou sans maquette parametree verrait sinon toutes ses commandes « validées » sans document.
+        //     L'ENTREE QUI LE REND ROUGE : 3190414 sans flux ; un automate qui ne lit que « Fait » de Valider la compte reussie, bilan propre.
+        // fix-ok: mesure du 03/12/2026 -- jumelles non-faillite sans flux : l'agent recoit « La commande est validée, mais ses documents n'ont
+        // pas été édités : aucun flux reçu » (avertissement), l'automate validait la meme commande sans aucune edition et rendait un bilan
+        // sans avertissement (AutomateCommandesWeb.TraiterAsync ne lisait que resultat.Fait).
+        await Commande(3190414, "IG", "IG-61203-AUTO14", 5, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: false);
+        var (sI2, rI2) = await Lancer();
+        var passageI2 = (await Passages()).FirstOrDefault(p => p.Commande == 3190414);
+        Exiger(sI2 == HttpStatusCode.OK && rI2 is { Fait: true, Avertissement: true }
+               && rI2.Message == "Automate des commandes web : 6 commande(s) à traiter examinée(s), 1 validée(s) (dont 1 sans ses documents ou "
+                                 + "son mail : à reprendre depuis RIG V2), 5 laissée(s) à traiter (dont 5 pour la même raison qu'au passage précédent)."
+               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190414") == "V" && (await Editions(3190414)).Count == 0
+               && passageI2 is { Reussi: true } && passageI2.Raison.Contains(EcritureCommandesWeb.NonEditable("aucun flux reçu"), StringComparison.Ordinal),
+            $"sans flux, 3190414 : validee comme chez l'agent, documents non edites, et la passe le dit ({(int)sI2} « {rI2?.Message} », "
+            + $"avertissement {rI2?.Avertissement}, passage « {passageI2?.Raison} »)");
+
+        // --- J. UNE RATEE TRAITEE A LA MAIN depuis son detail (point c du parcours) : 3190403, ratee par l'automate (« Plusieurs débiteurs
+        //     possibles »). L'agent l'ouvre -- la cause en tete, Valider ferme par la marche « Débiteur » --, retient GAMMA SARL et valide :
+        //     elle quitte « À traiter » pour « Validée », a son nom.
+        //     L'ENTREE QUI LE REND ROUGE : un ecran qui ne relirait pas les commandes apres Valider, ou qui rangerait une commande par le
+        //     dernier passage de l'automate au lieu de son etat, la garderait dans « À traiter ».
+        var aLaMain = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            static int Tuile(VueCommandesWeb v, string etat) => v.Tuiles.Single(t => t.Etat == etat).Nombre;
+            var (aTraiterAvant, valideesAvant) = (Tuile(aLaMain, "ATraiter"), Tuile(aLaMain, "Validee"));
+            var detail = await EcranCommandesWeb.AgirAsync(client, Greffe, aLaMain.Session, "Choisir", V(3190403));
+            Exiger(aLaMain.Lignes.Any(l => l.Id == 3190403) && detail.Panneau is { Raison: "Plusieurs débiteurs possibles" }
+                   && detail.Panneau.Pied?.Blocage == passages.First(p => p.Commande == 3190403).Raison,
+                $"a la main, 3190403 : dans « À traiter », son detail porte la cause de l'automate et Valider est ferme "
+                + $"({detail.Panneau?.Raison} — {detail.Panneau?.Pied?.Blocage})");
+            var retenue = await EcranCommandesWeb.AgirAsync(client, Greffe, aLaMain.Session, "Retenir", V("D3190003"));
+            Exiger(retenue.Panneau?.Pied is { Blocage: null }, $"a la main, 3190403 : le debiteur retenu ouvre Valider ({retenue.Panneau?.Pied?.Blocage})");
+            var faite = await EcranCommandesWeb.AgirAsync(client, Greffe, aLaMain.Session, "Decider", V("Valider"));
+            var etatsJ = await Etats();
+            Exiger(faite.Message is { Severite: "succes" } && etatsJ.Contains($"3190403=V/{IdV2Agent}", StringComparison.Ordinal),
+                $"a la main, 3190403 : Valider l'ecrit en base au nom de l'agent (« {faite.Message?.Texte} »)");
+            Exiger(Tuile(faite, "ATraiter") == aTraiterAvant - 1 && Tuile(faite, "Validee") == valideesAvant + 1 && faite.Lignes.All(l => l.Id != 3190403),
+                $"a la main, 3190403 quitte « À traiter » pour « Validée » (À traiter {aTraiterAvant} -> {Tuile(faite, "ATraiter")}, "
+                + $"Validée {valideesAvant} -> {Tuile(faite, "Validee")})");
+            var valideesJ = await EcranCommandesWeb.AgirAsync(client, Greffe, aLaMain.Session, "ChoisirOnglet", V("Validee"));
+            var parQui = valideesJ.Lignes.SingleOrDefault(l => l.Id == 3190403)?.ValideePar;
+            Exiger(parQui == "Agent BANC", $"a la main, « Validée » montre 3190403 validee par l'agent ({parQui ?? "absente"})");
+        }
+        finally { EcranCommandesWeb.Fermer(aLaMain.Session); }
+
+        // --- K. ETEINT APRES AVOIR ETE ALLUME (point d du parcours) : le reglage repasse a « 0 » ; « Lancer l'automate » (la route, puis
+        //     l'ecran) et la passe reguliere (AutomateCommandesWeb.PasserAsync, ce que ExecuteAsync joue pour chaque greffe) n'ecrivent
+        //     plus rien, alors qu'une commande neuve, 3190413, attend ; rallume, la meme passe la valide (le jumeau accepte).
+        //     L'ENTREE QUI LE REND ROUGE : un automate qui garderait en memoire qu'il a ete allume validerait 3190413 apres l'extinction
+        //     (la partie A ne le voit pas : elle eteint avant toute passe allumee).
+        await Commande(3190413, "IG", "IG-61203-AUTO13", 2, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);
+        await Reglage("0");
+        var (etatsK, ecritK) = (await Etats(), await Ecrit());
+        var (sK, rK) = await Lancer();
+        Exiger(sK == HttpStatusCode.UnprocessableEntity && rK is { Fait: false } && rK.Message == AutomateCommandesWeb.Eteint
+               && await Etats() == etatsK && await Ecrit() == ecritK,
+            $"eteint apres une passe : « Lancer l'automate » refuse, rien d'ecrit ({(int)sK} « {rK?.Message} », {await Ecrit()} au lieu de {ecritK})");
+        await using (var cnK = new SqlConnection(greffe.Connexion))
+        {
+            await cnK.OpenAsync();
+            var reguliere = await automateServeur.PasserAsync(Greffe, cnK, CancellationToken.None);
+            Exiger(reguliere is { Allume: false, Erreurs: 0 } && reguliere.Passages.Length == 0 && reguliere.Message == AutomateCommandesWeb.Eteint
+                   && await Etats() == etatsK && await Ecrit() == ecritK,
+                $"eteint apres une passe : la passe reguliere n'ecrit rien (« {reguliere.Message} », {await Ecrit()} au lieu de {ecritK})");
+        }
+        var vueEteinte = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            var refusEcran = await EcranCommandesWeb.AgirAsync(client, Greffe, vueEteinte.Session, "LancerAutomate", V(null));
+            Exiger(refusEcran is { AutomateEnCours: false } && refusEcran.Message?.Texte == AutomateCommandesWeb.Eteint
+                   && await Etats() == etatsK && await Ecrit() == ecritK,
+                $"eteint apres une passe : l'ecran dit l'automate eteint, rien d'ecrit (« {refusEcran.Message?.Texte} »)");
+        }
+        finally { EcranCommandesWeb.Fermer(vueEteinte.Session); }
+        await Reglage("1");
+        var (sK2, rK2) = await Lancer();
+        Exiger(sK2 == HttpStatusCode.OK && rK2 is { Fait: true } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190413") == "V",
+            $"rallume : la passe valide 3190413, que l'automate eteint avait laissee ({(int)sK2} « {rK2?.Message} »)");
 
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));
