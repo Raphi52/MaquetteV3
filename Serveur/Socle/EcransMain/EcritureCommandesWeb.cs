@@ -65,7 +65,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// d'un paramètre du greffe, RegleSubstitutionCertificat) et celui de non-inscription au RCS d'un établissement (CETBNQ_1_IMP) :
 /// leur validation reste écrite, leur édition est dite non faite. REFUSÉS (rien d'écrit) : la saisie au guichet (le choix des clients
 /// facturé et destinataire, :391-392) et le certificat de non-opposition (le contrôle de délivrance, :416-425, que la V3 ne joue pas en
-/// base). REJETER (notification à Infogreffe) reste refusé par le pont.
+/// base). REJETER s'écrit à part, avec sa notification à Infogreffe : RejetCommandesWeb.cs.
 /// TRACE : famille « demande », « a modifie ».
 /// </summary>
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) ecrit l'edition de la validation en plusieurs passes. Cause mesuree :
@@ -553,7 +553,7 @@ public static class EcritureCommandesWeb
     }
 
     /// <summary>L'opérateur dans les tables de RIG v2 : l'utilisateur V2 du compte (soc.Compte.IdV2), vide s'il n'en a pas.</summary>
-    private static async Task<int?> OperateurAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<int?> OperateurAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
                                                   new SqlParameter("@c", geste.Agent.CompteWindows));

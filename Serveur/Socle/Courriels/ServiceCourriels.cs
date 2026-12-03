@@ -31,6 +31,25 @@ public sealed record DemandeCourriel(
     string? IdsLignesEdition = null,
     string Application = ServiceCourriels.ApplicationParDefaut);
 
+// fix-ok: pas un correctif -- lot 1 du plan-d8defb72 (03/12/2026) ajoute l'envoi d'un courriel compose, en trois retouches ; cause de
+// depart mesuree : EnvoyerAsync exige un modele de soc.ModeleMessage, et le mail de rejet de NéoRIG n'en a pas (MailRejetCommandeWeb.cs).
+/// <summary>
+/// Un courriel composé par le code, sans modèle du greffe (<see cref="ServiceCourriels.EnvoyerComposeAsync"/>) : le MailSortant de
+/// NéoRIG (RIG.Email, Messages\MailSuppression.cs:16 : destinataire, objet, texte, HTML), plus son expéditeur et ce que la trace garde.
+/// </summary>
+/// <param name="Type">Le nom gardé comme modèle dans la trace et soc.CourrielEnvoye (40 caractères au plus).</param>
+public sealed record CourrielCompose(
+    string Type,
+    string? Expediteur,
+    string? Destinataires,
+    string Sujet,
+    string Texte,
+    string Html,
+    string? Mode = null,
+    string? Origine = null,
+    string? Agent = null,
+    string Application = ServiceCourriels.ApplicationParDefaut);
+
 /// <summary>Ce qu'est devenu un envoi : son numero de suivi (sa trace), son etat (<see cref="EtatsCourriel"/>), le courriel
 /// enregistre s'il est parti, l'erreur sinon, et hors production le fichier de la boite de depot.</summary>
 public sealed record ResultatEnvoi(Guid Suivi, string Etat, int? IdCourriel, string? Erreur, string? FichierDepot);
@@ -86,8 +105,46 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
             }, journal, ct);
             return new ResultatEnvoi(suivi, EtatsCourriel.Echec, null, e.Message, null);
         }
-        var adresses = Trace(EtapesCourriel.PreparationEmail) with
+        return await RemettreAsync(code, cn, Trace(EtapesCourriel.PreparationEmail), prepare, ct);
+    }
+
+    /// <summary>
+    /// Envoie un courriel COMPOSÉ PAR LE CODE, sans modèle du greffe (soc.ModeleMessage) : son texte est fixé par l'acte qui l'envoie,
+    /// comme les mails du service RIG.Email de NéoRIG (MailSortant : destinataire, objet, texte, HTML -- le rejet d'une commande web,
+    /// MailRejetCommandeWeb.cs). Les étapes 3 et 4 sont celles d'<see cref="EnvoyerAsync"/> : remise, ou boîte de dépôt hors production,
+    /// trace et soc.CourrielEnvoye. Sans expéditeur ou sans destinataire, rien n'est remis (PREPARATION_ERREUR), comme un modèle sans
+    /// adresse. Ne lève pas pour un échec d'envoi ; lève si la base du greffe ne s'ouvre pas.
+    /// </summary>
+    public async Task<ResultatEnvoi> EnvoyerComposeAsync(string code, CourrielCompose courriel, CancellationToken ct = default)
+    {
+        await using var cn = await catalogue.OuvrirBaseV3Async(code, ct);
+        var trace = new LigneTrace(Guid.NewGuid(), code, courriel.Application, courriel.Mode, EtapesCourriel.PreparationEmail, courriel.Type,
+                                   Origine: courriel.Origine, Agent: courriel.Agent, NbPieces: 0);
+        var expediteur = HabillageCourriel.Nettoyer(courriel.Expediteur);
+        var destinataires = HabillageCourriel.Nettoyer(courriel.Destinataires);
+        if (expediteur.Length == 0 || destinataires.Length == 0)
         {
+            var erreur = $"Courriel « {courriel.Type} » : {(expediteur.Length == 0 ? "aucun expediteur" : "aucun destinataire")}.";
+            await TracesCourriels.EcrireAsync(cn, trace with
+            {
+                Etape = EtapesCourriel.PreparationErreur, Succes = false, ErreurType = nameof(PreparationImpossible), ErreurMessage = erreur,
+            }, journal, ct);
+            return new ResultatEnvoi(trace.Suivi, EtatsCourriel.Echec, null, erreur, null);
+        }
+        // Le HTML est le corps remis (MailMessage.Body, toujours en HTML) ; soc.CourrielEnvoye garde le texte.
+        var prepare = new CourrielPrepare(courriel.Type, expediteur, null, destinataires, null, courriel.Sujet, courriel.Texte, true,
+                                          new RenduCourriel(courriel.Html, null, null, null, null, false));
+        return await RemettreAsync(code, cn, trace, prepare, ct);
+    }
+
+    /// <summary>Les étapes 3 et 4 d'un envoi préparé : remise ou dépôt, trace, soc.CourrielEnvoye. <paramref name="trace"/> : la ligne
+    /// de trace de l'envoi (son suivi, son modèle, son origine).</summary>
+    private async Task<ResultatEnvoi> RemettreAsync(string code, SqlConnection cn, LigneTrace trace, CourrielPrepare prepare, CancellationToken ct)
+    {
+        var suivi = trace.Suivi;
+        var adresses = trace with
+        {
+            Etape = EtapesCourriel.PreparationEmail,
             Expediteur = prepare.Expediteur, Destinataires = prepare.Destinataires, Copie = prepare.Copie,
             Reponse = prepare.Reponse, Sujet = prepare.Sujet, EstHtml = prepare.CorpsHtml,
         };

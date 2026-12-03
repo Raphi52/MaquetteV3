@@ -167,7 +167,7 @@ public static class LectureCommandesWeb
 /// <summary>
 /// Ce que la V3 lit dans le flux XML d'une commande web (<c>documentParIdentifiantCommande</c>, CMDWB_FLUX) : le FluxCommandeWeb
 /// de l'écran de NéoRIG (src\RIG.Infrastructure\Persistence\Repositories\CommandeWebRepository.cs:236-330, ses tests
-/// tests\RIG.Infrastructure.Tests\Persistence\FluxCommandeWebTests.cs), sans l'e-mail. Lecture par NOM LOCAL des éléments (le flux
+/// tests\RIG.Infrastructure.Tests\Persistence\FluxCommandeWebTests.cs) ; l'e-mail de la livraison, pour le mail de rejet. Lecture par NOM LOCAL des éléments (le flux
 /// porte un espace de noms ou non selon son émetteur) ; un flux absent (saisie au guichet) ou mal formé rend un contenu vide --
 /// <see cref="Illisible"/> dit le second, pour que l'écran ne montre pas des champs vides sans dire pourquoi. Pas de DTD.
 /// </summary>
@@ -191,6 +191,16 @@ internal sealed record FluxCommandeWeb
     /// <summary>Les codes typePrivilege reçus, sans blancs, sans doublon, dans l'ordre du flux.</summary>
     public IReadOnlyList<string> TypesPrivilege { get; init; } = [];
 
+    // fix-ok: pas un correctif -- lot 1 du plan-d8defb72 ajoute ces quatre champs en trois retouches (proprietes, lecture, element) ;
+    // cause de depart mesuree : le flux V3 ne lisait ni le produit, ni le SIREN commande, ni le requerant, ni son adresse electronique.
+    // Ce que le mail de rejet à Infogreffe affiche, lu dans le flux comme NotificationRejetCommandeWebRebus.cs:40-51 de NéoRIG (lot 1 du
+    // plan « Commandes web : parité complète avec NéoRIG à jour », RejetCommandesWeb.cs) : le produit commandé, le SIREN de l'objet
+    // commandé, le requérant (ligne 1 de la livraison) et son adresse électronique (FluxCommandeWeb.cs:41-61 de NéoRIG).
+    public string? TypeProduit { get; init; }
+    public string? SirenDocument { get; init; }
+    public string? NomRequerant { get; init; }
+    public string? EmailLivraison { get; init; }
+
     public bool Illisible { get; init; }
 
     public static FluxCommandeWeb Lire(byte[]? flux)
@@ -208,6 +218,7 @@ internal sealed record FluxCommandeWeb
         }
 
         var livraison = Premier(document, "coordonneesLivraison");
+        var identifiant = Premier(document, "identifiantDocument");
         var (codePostal, localite) = (Texte(livraison, "codePostal"), Texte(livraison, "bureauDistributeur"));
         var derniere = string.Join(" ", new[] { codePostal, localite }.Where(m => !string.IsNullOrWhiteSpace(m)));
         string[] lignes =
@@ -225,6 +236,10 @@ internal sealed record FluxCommandeWeb
             NumeroGestion = Texte(document.Root, "numeroGestion"),
             NumeroAffaire = Texte(document.Root, "numeroAffaire"),
             Denomination = Texte(document.Root, "nomDenoRequisition"),
+            TypeProduit = Texte(identifiant, "typeDeProduit"),
+            SirenDocument = Texte(identifiant, "siren"),
+            NomRequerant = Texte(livraison, "adresseLigne1"),
+            EmailLivraison = Texte(livraison, "adresseEmail"),
             TypesPrivilege =
             [
                 .. document.Descendants().Where(e => e.Name.LocalName == "typePrivilege").Select(e => e.Value.Trim())

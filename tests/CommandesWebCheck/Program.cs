@@ -710,6 +710,9 @@ try { EcranCommandesWeb.Agir(sessionCw, "Rechercher", JsonSerializer.SerializeTo
 catch (InvalidOperationException) { fermee = true; }
 Exiger(fermee, "une session fermee ne repond plus");
 
+// ============================================================ 6. REJETER EN BASE (BaseRejet.cs, lot 1 du plan-d8defb72)
+await BancRejet.JouerAsync(Exiger, racine);
+
 Console.WriteLine();
 if (echecs.Count == 0)
 {

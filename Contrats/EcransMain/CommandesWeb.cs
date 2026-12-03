@@ -1,11 +1,14 @@
 namespace RigV3.Contrats.EcransMain;
 
 // « Commandes web » (PROC_COMMANDES_WEB, web/src/ecrans/EcranCommandesWeb.tsx) : les GESTES écrits dans la base du greffe, « Mettre en
-// attente » et « Valider » une commande (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026). La lecture
+// attente » et « Valider » une commande (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026), « Rejeter »
+// (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour », 03/12/2026 : RejetCommandesWeb.cs). La lecture
 // est RoutesCommandesWeb.Commandes, la recherche du débiteur RoutesRequisitions.Entreprises (celle de « Réquisitions », REQUI de RIG v2) ;
 // l'écriture : Serveur/Socle/EcransMain/EcritureCommandesWeb.cs, ses routes : ModuleCommandesWeb.cs.
+// fix-ok: pas un correctif -- lot 1 du plan-d8defb72 ajoute la route Rejeter en trois retouches (route, en-tete, resume) ; cause de
+// depart mesuree : Pont/EcranCommandesWebBase.cs refusait « Decider Rejeter » en base (SansEcriture), aucune route ne l'ecrivait.
 
-/// <summary>Les adresses des gestes « Mettre en attente » et « Valider ».</summary>
+/// <summary>Les adresses des gestes « Mettre en attente », « Valider » et « Rejeter ».</summary>
 public static class RoutesTraitementCommandesWeb
 {
     /// <summary>
@@ -23,6 +26,14 @@ public static class RoutesTraitementCommandesWeb
     /// de la validation].
     /// </summary>
     public const string Valider = "/ecrans-main/{greffe}/commandes-web/valider";
+
+    /// <summary>
+    /// POST un geste (Type = Decider, Nom = « Rejeter », Ids = [l'identifiant de la commande]) : la commande est REJETÉE avec son motif,
+    /// obligatoire (<see cref="ChampMotif"/>), comme TraiterCommandeWebService.RejeterAsync de NéoRIG, puis Infogreffe en est prévenu par
+    /// courriel (Serveur/Socle/EcransMain/RejetCommandesWeb.cs) ; rend un <c>ResultatGeste</c> (422 : le refus). Lot 1 du plan
+    /// « Commandes web : parité complète avec NéoRIG à jour » (03/12/2026).
+    /// </summary>
+    public const string Rejeter = "/ecrans-main/{greffe}/commandes-web/rejeter";
 
     /// <summary>La clé du motif dans les Valeurs du geste.</summary>
     public const string ChampMotif = "Motif";
