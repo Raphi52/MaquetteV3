@@ -1,0 +1,91 @@
+namespace RigV3Desktop.Pont.EcransGeneres;
+
+// LES INSCRIPTIONS D'ENDETTEMENT (plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 13, 03/12/2026) :
+// la saisie d'une inscription (CINS) et sa saisie en masse (CINSM), relevees au terrain avec l'injonction de payer
+// (docs/reconstruction/operations-terrain.md), sans ecran dans la V3 jusque-la.
+//
+// SOURCE (ancien RIG, D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions) : PROC_CINS (PROC_CINS.cs, sa mere
+// PROC_INSCRIPTION_GENERIQUE, EtapeRCS\Rig_Etape_Endettement) et PROC_CINSM (PROC_CINSM.cs : une grille d'inscriptions saisies
+// chacune par PROC_CINS, le meme creancier, la meme date de travail -- PROC_CINS.cs:57-64, :264-273). La saisie en masse est ici le mode
+// « Par lot » de la Saisie (lot 2 du plan) : une ligne par debiteur, son montant et son bien, le type, le creancier et la facturation
+// saisis une fois. Ecrivain : Serveur/Socle/EcransGeneres/EcrivainInscriptionsEndettement.cs ; liste :
+// LecteurInscriptionsEndettement.cs. Les lignes sont une demonstration ANONYME (noms fictifs).
+public sealed class DomaineInscriptions : IDomaineEcrans
+{
+    public IEnumerable<DescripteurEcran> Ecrans() =>
+    [
+        new DescripteurEcran
+        {
+            Code = "PROC_CINS", Titre = "Inscriptions d'endettement", Sujet = "inscriptions d'endettement",
+            Forme = FormeEcran.Saisie,
+            Recherche = "Rechercher un débiteur, un SIREN, un numéro d'inscription…",
+            Criteres = ["Numéro de gestion ou SIREN du débiteur", "Type d'inscription", "Créancier"],
+            Valider = "Valider l'inscription", // FORM_CINS : bouton VALIDER, demande validée (PROC_CINS.DoSauveAfterEtape, PROC_CINS.cs:195-263).
+            Rang = 1,
+            Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Inscrite"),
+                     new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
+            Groupes = ["Saisie unitaire", "Saisie en masse"],
+            // Par lot (CINSM) : chaque ligne est un debiteur, avec SA creance et SON bien ; le reste se saisit une fois.
+            ChampsParLigne = ["Débiteur › Numéro de gestion", "Débiteur › SIREN", "Créance › Montant total", "Bien concerné › Désignation du bien"],
+            Marches =
+            [
+                Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié.", true,
+                    "Numéro de gestion", "SIREN"),
+                Marche("Inscription", "Le type fixe la série du numéro d'inscription, la durée de validité (date de péremption), le renouvellement possible et l'article facturé, d'après les paramètres d'inscription du greffe. La date d'inscription est la date de travail des inscriptions ; une autre date se saisit ici. Un renouvellement, pour une inscription du Trésor (T) seulement, désigne l'inscription du Trésor renouvelée, prise contre le même débiteur, renouvelable et non périmée : elle est radiée, et une mention en marge est posée sur chacune. Les inscriptions sur bateau (hypothèques fluviale et maritime, actes sur bateau ou navire) ne sont pas reprises par la V3.", true,
+                    Champ.Liste("Type d'inscription", TypesInscription).Requis(), "Date d'inscription", "N° de l'inscription renouvelée"),
+                // fix-ok: cause lue le 03/12/2026 dans RIG v2 -- une réclamation ou un refus ne contrôle pas l'étape de l'inscription
+                // (RigAutomate\Etape.Moteur.cs:665-671) : le créancier n'est exigé que pour VALIDER, par l'écrivain (en rouge au retour) ; exigé
+                // ici, l'écran bloquait une réclamation sans créancier que RIG v2 accepte.
+                Marche("Créancier", "Pour valider l'inscription, le nom du créancier est obligatoire, et son adresse quand le greffe l'exige pour ce type ; une réclamation ou un refus s'en passe. Le domicile élu, s'il est saisi, prend l'adresse du créancier. En saisie en masse, le créancier est le même pour toutes les inscriptions du lot.", false,
+                    "Nom du créancier", "Forme juridique", "SIREN du créancier", "Ville du RCS", "Adresse du créancier", "Code postal", "Ville", "Domicile élu"),
+                Marche("Créance", "Le montant total est obligatoire quand le type l'exige ; il fixe le palier de l'article facturé. La monnaie est l'euro sauf saisie contraire.", false,
+                    "Montant total", "Monnaie", "Date d'expiration"),
+                Marche("Bien concerné", "Le bien grevé par l'inscription (matériel loué, fonds nanti...).", false,
+                    Champ.Zone("Désignation du bien")),
+                // L'etape de RIG v2 (etpFacturation, ETP_FACTU_RCS) ecrite par Serveur/Socle/EcransGeneres/FacturationV2.cs (lot 3), au mot pres.
+                Marche("Facturation", "Une inscription validée est facturée. Client à facturer : son abrégé, obligatoire (RIG v2 propose le créancier en client divers, la V3 ne le propose pas). Articles : « Vérifier » les calcule comme RIG v2 -- l'article du type et de son palier de montant (renouvellement : l'article de renouvellement), sa composition en lignes « ↳ », et les frais postaux d'envoi des documents (801 pour un crédit-bail ou une location, 802 sinon) quand le greffe les facture pour ce type ou que « Facturer les frais postaux » est coché -- et les pose ici, modifiables avant « Créer ». Un gage, un nantissement de parts ou un type dont l'article dépend d'un tarif que la V3 n'a pas : saisissez l'article. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total), le titre, la banque, le payeur.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux"), "Mode de paiement",
+                    Champ.Montant("Montant encaissé"), "N° de titre", "Banque", "Payeur"),
+                // Le tableau des éditions de RIG v2 (PROC_CINS.DoGenererLesDemandesEditions), écrit par Serveur/Socle/EcransGeneres/EditionsRcsV2.cs
+                // (lot 4) ; une case « Sans … » par édition, au mot près de EcrivainInscriptionsEndettement.Sans*.
+                Marche("Éditions", "À la validation, l'inscription met dans la file des éditions de RIG v2, au client facturé : la lettre d'envoi, le récépissé d'inscription et la facture, et le bordereau de numérisation si le greffe l'imprime. Une réclamation met la lettre de réclamation ; un refus, la lettre de refus, l'imprimé recommandé s'il part en recommandé, et sa facture. Le service d'édition de RIG v2 les produit ; après « Créer », le tableau des éditions reste affiché. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans récépissé"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans facture"),
+                    Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
+                // Les boutons « Réclamer » et « Refuser » de RIG v2 (etpReclamRefus, ETP_RECLAM_REFUS.cs) : ReclamationRefusV2.cs, au mot près ; la case
+                // du recommandé (chkLRAR d'OPE_MOTIF_EVT) : EcrivainInscriptionsEndettement.ChampRecommande.
+                Marche("Réclamation ou refus", "Décision vide : l'inscription est validée. « Réclamer » ou « Refuser » : le motif (code des motifs du greffe ouverts aux inscriptions, son texte d'office) est obligatoire, le débiteur et le type suffisent ; la demande passe réclamée ou refusée, sa lettre part au client à facturer. Une réclamation n'est pas facturée. Un refus l'est : en recommandé (case cochée), l'article du refus recommandé et la lettre recommandée avec accusé de réception ; sinon, saisissez ses frais dans « Articles ». La réponse à une réclamation se saisit avec sa date de réception : la demande en réclamation du débiteur est reprise, validée (ou de nouveau réclamée ou refusée).", false,
+                    Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
+                    Champ.Case("Envoi en recommandé")),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL · SIREN 900 400 001", "Location · créancier Banque Exemple · à saisir", "Saisie unitaire", "AFaire"),
+                Ligne("Bêta Industrie SAS · SIREN 900 400 002", "Crédit-bail · créancier en cours de saisie", "Saisie unitaire", "EnCours", 0, 1),
+                Ligne("Gamma Conseil SARL · SIREN 900 400 003", "Inscription 2026L000101 · inscrite le 12/03/2026", "Saisie unitaire", "Validee", 0, 1, 2, 3, 4),
+                Ligne("Delta Transports SAS · SIREN 900 400 004", "Inscription 2026C000201 · inscrite le 12/03/2026", "Saisie en masse", "Validee", 0, 1, 2, 3, 4),
+                Ligne("Epsilon Habitat SARL · SIREN 900 400 005", "Inscription 2026C000202 · inscrite le 12/03/2026", "Saisie en masse", "Validee", 0, 1, 2, 3, 4),
+                Ligne("Zêta Commerce SAS · SIREN 900 400 006", "Nantissement · réclamation du 10/03/2026", "Saisie unitaire", "EnAttente", 0, 1, 2),
+                Ligne("Êta Boulangerie SARL · SIREN 900 400 007", "Privilège du vendeur · refusée le 09/03/2026", "Saisie unitaire", "Rejetee", 0, 1),
+            ],
+        },
+    ];
+
+    /// <summary>Les types d'inscription saisissables (TYPE_INSCRIPTION de RIG_DEV, lue le 03/12/2026) : « code · libellé » ; l'ecrivain lit le
+    /// code. Sans les inscriptions sur bateau (H, Q, SF, SM, JF), que la V3 ne reprend pas (EcrivainInscriptionsEndettement.cs).</summary>
+    internal static readonly string[] TypesInscription =
+    [
+        "A · Nantissement fonds artisanal", "B · Nantissement fonds agricole", "C · Crédit bail", "D · Déclaration de créance",
+        "E · Certificat de non paiement", "F · Prêt et délai", "G · Gage sans dépossession", "I · Mesure d'inaliénabilité",
+        "J · Nantissement judiciaire", "K · Gage des stocks", "L · Location", "M · Privilège de l'ANAEM", "N · Nantissement fonds de commerce",
+        "NP · Nantissements de parts de sociétés", "O · Nantissement outillage", "P · Protêt", "R · Réserve de propriété",
+        "S · Sécurité sociale", "SP · Saisie pénale de fonds de commerce", "T · Privilège du trésor", "U · Insalubrité",
+        "V · Privilège de vendeur", "W · Warrant", "WA · Warrants agricoles", "X · Proxénétisme", "Y · Nantissement parts sociales SCI",
+        "Z · Nantissement judiciaire parts SCI",
+    ];
+
+    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
+        new(titre, consigne, obligatoire, champs);
+
+    private static LigneEcran Ligne(string nom, string precisions, string groupe, string etat, params int[] faites) =>
+        new(nom, precisions, groupe, etat, faites);
+}

@@ -177,7 +177,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     }
 
     /// <summary>La date de travail des inscriptions (WINS, active) ; le jour du geste si la base n'en a pas.</summary>
-    private static async Task<DateTime> DateTravailAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<DateTime> DateTravailAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using (var t = await geste.LireAsync("SELECT OBJECT_ID(N'v2.DATE_TRAVAIL')", ct))
             if (!await t.ReadAsync(ct) || t.IsDBNull(0)) return geste.Maintenant.Date;
