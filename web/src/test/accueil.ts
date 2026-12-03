@@ -36,8 +36,13 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
       favorisOuverts: true,
       favoris: [],
       moments: [
-        { titre: 'DCA', teinte: 'rcs', signe: 'C', compte: 5, operation: 'OPERATION_DCA', actif: true },
-        { titre: 'Audiences', teinte: 'jud', signe: 'R', compte: 8, operation: 'OPERATION_AUDIENCES', actif: false },
+        {
+          titre: 'DCA', teinte: 'rcs', signe: 'C', compte: 2, ouvert: true, actif: true, ecrans: [
+            { code: 'CODE_COMPTES', libelle: 'Comptes annuels', detail: 'deposer les comptes de l\'exercice', actif: true, favori: false },
+            { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false, favori: true },
+          ],
+        },
+        { titre: 'Audiences', teinte: 'jud', signe: 'R', compte: 8, ouvert: false, actif: false, ecrans: [] },
       ],
     },
     entete: {

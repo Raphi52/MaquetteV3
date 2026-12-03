@@ -106,9 +106,8 @@ internal static class Programme
         // pas : une teinte sans regle CSS donnerait une pastille grise, sans erreur nulle part.
         Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_AUDIENCE") is { Titre: "Audiences", Teinte: "jud", Signe: "R" },
             "les audiences portent la pastille « R » de l'operation Audiences");
-        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("OPERATION_AUDIENCES") is { Titre: "Audiences" }
-               && RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_LISTE_DELIBERES") is { Titre: "Audiences" },
-            "l'ecran de l'operation et ses onglets (les deliberes) portent l'operation Audiences");
+        Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_LISTE_DELIBERES") is { Titre: "Audiences" },
+            "chaque ecran de l'operation (les deliberes) porte l'operation Audiences sur son propre onglet");
         Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_ARRIVEE") is null
                && RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_TACHES_LOT") is null,
             "une vue hors operation (le courrier du jour, les taches en lot ouvertes par une alerte) n'a pas de pastille");

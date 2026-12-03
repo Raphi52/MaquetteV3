@@ -58,20 +58,42 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
       )}
 
       {/* Les OPERATIONS du terrain (02/12/2026) : le menu n'a plus qu'elles, sous un titre qui les separe des
-          favoris. Une operation (« DCA ») est un seul menu : un clic ouvre SON ecran, ou ses ecrans sont des
-          onglets (Pont/MenuAccueil.cs, VuesDesOperations). Elle ne se deplie pas, et n'a donc pas de chevron. */}
+          favoris. En ACCORDEON (03/12/2026) : un clic sur l'operation (« DCA ») la deplie sur ses ecrans, un
+          clic sur un ecran l'ouvre dans SON onglet de la barre du haut (Pont/MenuAccueil.cs). Repliee, la tete
+          d'une operation dont un ecran est montre garde sa couleur : on sait ou l'on est sans deplier. */}
       {menu.moments.length > 0 && <div className="rig-menu__rubrique">Mes opérations</div>}
       {menu.moments.map((moment) => (
-        <div key={moment.titre} className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte}>
-          <button className={'rig-menu__tete' + (moment.actif ? ' rig-menu__tete--actif' : '')} title={moment.titre}
-                  aria-current={moment.actif ? 'page' : undefined}
-                  onClick={() => geste('ouvrir', moment.operation)}>
+        <div key={moment.titre}
+             className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + (moment.ouvert ? ' rig-menu__groupe--ouvert' : '')}>
+          <button className={'rig-menu__tete' + (moment.actif && !moment.ouvert ? ' rig-menu__tete--actif' : '')}
+                  title={moment.titre} aria-expanded={moment.ouvert}
+                  onClick={() => geste('moment', moment.titre)}>
+            <span className="rig-menu__chevron">{'▸'}</span>
+            {' '}
             <span className="rig-menu__pastille">{moment.signe}</span>
             {' '}
             <span className="rig-menu__titre">{moment.titre}</span>
             {' '}
             <span className="rig-menu__compte">{moment.compte}</span>
           </button>
+          {moment.ouvert && (
+            <ul className="rig-menu__liste">
+              {moment.ecrans.map((e) => (
+                <li key={e.code} className="rig-menu__ligne">
+                  {/* Le code technique n'est JAMAIS affiche : il reste l'identifiant interne, l'agent lit le besoin. */}
+                  <button className={'rig-menu__lien rig-menu__lien--metier ' + (e.actif ? 'rig-menu__lien--actif' : '')}
+                          title={e.detail} aria-current={e.actif ? 'page' : undefined}
+                          onClick={() => geste('ouvrir', e.code)}>
+                    <span className="rig-menu__quoi">{e.libelle}</span>
+                  </button>
+                  {' '}
+                  <button className={'rig-menu__etoile ' + (e.favori ? 'rig-menu__etoile--allumee' : '')}
+                          title={e.favori ? 'Retirer des favoris' : 'Mettre en favori'}
+                          onClick={() => geste('favori', e.code)}>{e.favori ? '★' : '☆'}</button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ))}
     </nav>

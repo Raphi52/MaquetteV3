@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere, type VueLignesEcran } from './EcranGenere'
-import type { ChampEcranVue, DescripteurEcranVue, FormeEcranVue, GestePlan, LigneEcranVue, TypeChampVue } from '../plan/types'
-import { Aiguillage } from '../plan/Aiguillage'
-import { proc } from '../test/plan'
+import type { ChampEcranVue, DescripteurEcranVue, FormeEcranVue, LigneEcranVue, TypeChampVue } from '../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -653,32 +651,6 @@ function cascade(el: Element, propriete: string): string {
   }
   return gagnant.valeur
 }
-
-// L'ecran d'une OPERATION (« DCA ») passe par l'aiguillage : la vue du C# porte ses onglets et l'onglet montre
-// (Pont/PlanTravailVue.cs, VueOngletsReunis), aucun descripteur de liste. Avant le 25/11/2026 l'onglet se tenait ici et
-// partait du premier.
-describe('Ecran d’une operation : un onglet par procedure, chacune dans sa forme', () => {
-  it('l’onglet demande par le C# est montre dans sa forme ; un clic renvoie l’onglet au C#', async () => {
-    const corriger = descripteur({ forme: 'Fiche', titre: 'Corriger' })
-    const relances = descripteur({
-      code: 'RELANCE_TEST', titre: 'Relances', valider: 'Envoyer la relance', groupes: ['Sans réponse'],
-      lignes: [{ nom: 'Delta SAS', precisions: 'Exercice 2025', groupe: 'Sans réponse', etat: 'AFaire', faites: [] }],
-    })
-    const pont = installerFauxPont({ 'EcranGenere.Lignes': (code: unknown) => vueExemple([corriger, relances].find((m) => m.code === code) ?? corriger) })
-    const plan = vi.fn<GestePlan>()
-    const vue = proc({ code: 'OPERATION_TEST', libelle: 'Opération test', ecran: { ...proc().ecran, descripteur: null, reunis: {
-      onglets: [{ code: corriger.code, libelle: 'Corriger', descripteur: corriger }, { code: relances.code, libelle: 'Relances', descripteur: relances }],
-      actif: relances.code } } })
-    const { container } = render(<Aiguillage proc={vue} plan={plan} />)
-    await waitFor(() => expect(container.querySelector('.rig-eg-note')).not.toBeNull())
-    expect([...container.querySelectorAll('[role=tab]')].map((t) => [t.textContent, t.getAttribute('aria-selected')]))
-      .toEqual([['Corriger', 'false'], ['Relances', 'true']])
-    expect(container.querySelector('[role=tabpanel]:not([hidden]) [data-forme]')!.getAttribute('data-forme')).toBe('File')
-    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Lignes', 'RELANCE_TEST')
-    fireEvent.click([...container.querySelectorAll('[role=tab]')][0]!)
-    expect(plan).toHaveBeenCalledWith('ongletReuni', 'ECRAN_TEST')
-  })
-})
 
 describe('EcranGenere : lignes de la base ou exemples', () => {
   const nomsExemple = ['Alpha SARL', 'Bêta SAS', 'Gamma SARL']

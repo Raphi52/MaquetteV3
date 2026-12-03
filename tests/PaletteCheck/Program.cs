@@ -167,10 +167,9 @@ internal static class Programme
             "un SIREN sans resultat propose d'ouvrir un dossier et de chercher hors du greffe");
         Agir("paletteAller", new { nature = "siren", cle = "552 100 554" });
         var vue = plan.Vue();
-        // L'ecran est un onglet de l'operation « Formalités » (02/12/2026) : il s'ouvre dans sa vue, sur son onglet.
-        Exiger(vue.Palette is null && vue.Proc is { Code: "OPERATION_FORMALITES", Ecran.Reunis.Actif: "OUVERTURE_DOSSIER" }
-               && vue.Proc.Ecran.SirenDemande == "552 100 554",
-            $"« Ouvrir un dossier pour ce SIREN » ferme la palette et ouvre l'ecran, SIREN rempli ({vue.Proc?.Code}, {vue.Proc?.Ecran.Reunis?.Actif})");
+        // L'ecran s'ouvre dans son propre onglet (03/12/2026), meme range dans l'operation « Formalités ».
+        Exiger(vue.Palette is null && vue.Proc is { Code: "OUVERTURE_DOSSIER" } && vue.Proc.Ecran.SirenDemande == "552 100 554",
+            $"« Ouvrir un dossier pour ce SIREN » ferme la palette et ouvre l'ecran, SIREN rempli ({vue.Proc?.Code})");
 
         // --- 8. Ouvrir une piece : l'affaire s'ouvre, depliee sur la piece.
         Agir("paletteOuvrir");

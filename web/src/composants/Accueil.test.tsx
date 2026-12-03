@@ -44,22 +44,45 @@ describe('Accueil : la coquille et le menu', () => {
     expect(gestes()).toEqual([['menu', null]])
   })
 
-  it('une operation : pastille, titre, compte en morceaux, sans chevron ; un clic ouvre son ecran', () => {
+  it('une operation se deplie en accordeon : chevron, pastille, titre, compte ; un clic la deplie ou la replie', () => {
     const { container, gestes } = rendre()
     const groupes = container.querySelectorAll('.rig-menu__groupe')
     expect([...groupes].map((g) => g.className)).toEqual(
-      ['rig-menu__groupe rig-menu__groupe--rcs', 'rig-menu__groupe rig-menu__groupe--jud'])
+      ['rig-menu__groupe rig-menu__groupe--rcs rig-menu__groupe--ouvert', 'rig-menu__groupe rig-menu__groupe--jud'])
     const [dca, audiences] = [...groupes].map((g) => g.querySelector('.rig-menu__tete')!)
-    expect(morceaux(dca!)).toEqual(['<span>', ' ', '<span>', ' ', '<span>'])
-    expect(dca!.textContent).toBe('C DCA 5')
-    // Une operation est UN menu : elle ne se deplie pas (ni chevron, ni liste d'ecrans) ; l'operation montree est marquee.
-    expect(container.querySelector('.rig-menu__chevron, .rig-menu__sous, .rig-menu__liste')).toBeNull()
-    expect(dca!.className).toBe('rig-menu__tete rig-menu__tete--actif')
-    expect(dca!.getAttribute('aria-current')).toBe('page')
-    expect(audiences!.className).toBe('rig-menu__tete')
-    expect(audiences!.getAttribute('aria-current')).toBeNull()
+    expect(morceaux(dca!)).toEqual(['<span>', ' ', '<span>', ' ', '<span>', ' ', '<span>'])
+    expect(dca!.textContent).toBe('▸ C DCA 2')
+    expect(dca!.getAttribute('aria-expanded')).toBe('true')
+    expect(audiences!.getAttribute('aria-expanded')).toBe('false')
+    // Repliee, une operation ne montre aucun ecran.
+    expect(groupes[1]!.querySelector('.rig-menu__liste')).toBeNull()
     fireEvent.click(audiences!)
-    expect(gestes()).toEqual([['ouvrir', 'OPERATION_AUDIENCES']])
+    fireEvent.click(dca!)
+    expect(gestes()).toEqual([['moment', 'Audiences'], ['moment', 'DCA']])
+  })
+
+  it('une operation depliee montre ses ecrans : un clic ouvre l\'ecran dans son onglet, l\'etoile le met en favori', () => {
+    const { container, gestes } = rendre()
+    const lignes = [...container.querySelectorAll('.rig-menu__groupe--rcs .rig-menu__ligne')]
+    expect(lignes.map((l) => l.querySelector('.rig-menu__quoi')!.textContent)).toEqual(['Comptes annuels', 'Relances comptes annuels'])
+    const [comptes, relances] = lignes.map((l) => l.querySelector('.rig-menu__lien')!)
+    // L'ecran montre est marque ; sa tete, depliee, ne double pas la marque.
+    expect(comptes!.className).toBe('rig-menu__lien rig-menu__lien--metier rig-menu__lien--actif')
+    expect(comptes!.getAttribute('aria-current')).toBe('page')
+    expect(relances!.getAttribute('aria-current')).toBeNull()
+    expect(container.querySelector('.rig-menu__groupe--rcs .rig-menu__tete')!.className).toBe('rig-menu__tete')
+    expect(lignes.map((l) => l.querySelector('.rig-menu__etoile')!.textContent)).toEqual(['☆', '★'])
+    fireEvent.click(relances!)
+    fireEvent.click(lignes[0]!.querySelector('.rig-menu__etoile')!)
+    expect(gestes()).toEqual([['ouvrir', 'CODE_RELANCES'], ['favori', 'CODE_COMPTES']])
+  })
+
+  it('repliee, l\'operation dont un ecran est montre garde la marque sur sa tete', () => {
+    const vue = vuePlan()
+    vue.menu.moments[0] = { ...vue.menu.moments[0]!, ouvert: false, ecrans: [] }
+    const { container } = rendre(vue)
+    expect(container.querySelector('.rig-menu__groupe--rcs .rig-menu__tete')!.className).toBe('rig-menu__tete rig-menu__tete--actif')
+    expect(container.querySelector('.rig-menu__liste')).toBeNull()
   })
 
   it('« Mes opérations » titre les operations, sous les favoris ; aucun titre sans operation', () => {

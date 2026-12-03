@@ -6,21 +6,19 @@ travaillent par **opération** (« je fais des DCA »), pas par geste (« Ouvrir
 veulent **une opération = un menu**, et une vue « DCA » où tout ce qu'il faut est rangé.
 
 La V1 :
-- **Le menu** n'a plus que les opérations, sous « Mes opérations » : `Pont/MenuAccueil.cs`, chacune porte
-  un `Ecran` (`OPERATION_DCA`…). Le catalogue par gestes (« Ouvrir », « Trouver », « Modifier »…) et ses
+- **Le menu** n'a plus que les opérations, sous « Mes opérations » : `Pont/MenuAccueil.cs`. Le catalogue par gestes (« Ouvrir », « Trouver », « Modifier »…) et ses
   écrans réunis par geste (« Corriger une affaire judiciaire », « Relances et injonctions »…) sont retirés
   le même jour : « on n'utilisera pas cette approche ». Les 120 écrans qu'aucune opération ne range
   (facturation, réglages, documents…) ne sont plus au menu ; la recherche (Ctrl K) les ouvre encore
   (`MenuAccueil.HorsOperations`), en attendant que le greffe dise s'il s'en sert.
-- **Un clic sur une opération ouvre SA vue** : un seul onglet (« DCA »), ses écrans en sous-onglets, dans
-  l'ordre du tableau ci-dessous (`MenuAccueil.VuesDesOperations`, `web/src/ecrans/EcranOnglets.tsx`).
-  L'opération ne se déplie pas dans le menu.
-- **Un écran rangé dans une opération s'ouvre dans sa vue**, sur son onglet, d'où qu'on l'ouvre (palette,
-  favori, onglet retenu, barre d'actions d'une affaire) : `MenuAccueil.SyntheseDe`.
-- **Le métier de l'agent filtre les sous-onglets** (`Pont/PlanTravailVue.cs`, `VueOngletsReunis`) :
-  l'endettement ne voit dans « DCA » que les relances et les injonctions, et ne voit pas « Audiences ».
+- **Le menu se déplie en accordéon** (03/12/2026, conv-2312) : un clic sur une opération montre ses écrans,
+  dans l'ordre du tableau ci-dessous, limités au métier de l'agent (l'endettement ne voit dans « DCA » que
+  les relances et les injonctions, et ne voit pas « Audiences ») ; un clic sur un écran l'ouvre.
+- **Chaque écran est un onglet à part entière** de la barre du haut, d'où qu'on l'ouvre (menu, palette,
+  favori, onglet retenu, barre d'actions d'une affaire). La vue « DCA » qui réunissait ses écrans en
+  sous-onglets (02/12/2026) est retirée à la demande de l'utilisateur.
 - Vérifié par `tests/EcransGeneresCheck` (section des opérations et parcours de session), `PlanTravailCheck`,
-  `PaletteCheck`, et à l'écran (bureau caché, agent ADMINISTRATEUR, 02/12/2026).
+  `PaletteCheck`, `OngletsCheck`, les tests React du menu (`web/src/composants/Accueil.test.tsx`) et à l'écran.
 
 Libellés RIG v2 : table `PROCESSUS_ET_FONCTIONALITE` de RIG_DEV (SQL-DEV\DEV), colonne
 `PROCF_CODE_PROC` (le code y est **sans** le préfixe `PROC_`).

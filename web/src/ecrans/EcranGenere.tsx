@@ -8,9 +8,8 @@
 // (web/src/ecrans/formes/Forme<Nom>.tsx) : File, Consultation, Fiche, Saisie, Referentiel, Etat, Audience, Document,
 // Operation. Les listes y reprennent le socle des listes modernes (composants/ListeModerne.tsx).
 //
-// Un descripteur est celui d'UNE procedure (les ecrans reunis en liste sont retires le 02/12/2026). Dans la vue d'une
-// operation (« DCA »), l'aiguillage pose un onglet par procedure, chacune dans SA forme (EcranOnglets) ; le C# tient
-// l'onglet montre, celui de la procedure demandee (Pont/PlanTravailVue.cs, VueOngletsReunis).
+// Un descripteur est celui d'UNE procedure (les ecrans reunis en liste sont retires le 02/12/2026), ouverte dans son
+// propre onglet de la barre du haut (03/12/2026).
 //
 // LES LIGNES : demandees au pont a l'ouverture (EcranGenere.Lignes, Pont/EcranGenere.cs ; formes/commun.tsx). Branche
 // sur le serveur, l'ecran montre les lignes de la base du greffe ; sans serveur, sans lecteur ou en panne, les lignes
