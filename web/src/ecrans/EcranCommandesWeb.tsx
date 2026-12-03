@@ -229,6 +229,8 @@ export interface VueCommandesWeb {
   provenance?: string | null
   /** L'ecran suit la passe de l'automate qu'il a lancee : « passe en cours », relue par « SuivreAutomate » jusqu'a sa fin. */
   automateEnCours?: boolean
+  /** Le tableau coupe au plafond de la lecture, dit en clair (« 500 premières sur 3 322… ») ; absent quand il est entier. */
+  plafond?: string | null
 }
 
 const pont: PontDeSession<VueCommandesWeb> = {
@@ -974,7 +976,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
           </span>
           {/* L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
-              Metier/RechercheParElements.cs (TraitementCommandes.Correspond). */}
+              Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs). */}
           <Saisie className="rig-recherche__saisie" aria-label="Rechercher une commande"
                   title={'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
                     + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre."}
@@ -1066,7 +1068,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
         <section className="rig-tcw__liste" aria-label="Commandes" ref={liste}>
           {vue.statistiques && vue.panneau === null && <Statistiques s={vue.statistiques} />}
           <div className="rig-tcw__liste-entete">
-            <span className="rig-tcw__espace"></span>
+            {/* Au-dela du plafond de la lecture, l'ecran le dit : combien sont montrees, sur combien, et que la recherche atteint les autres. */}
+            <span className="rig-tcw__espace rig-tcw__discret" role={vue.plafond ? 'note' : undefined}>{vue.plafond}</span>
             <button className="rig-bouton rig-tcw__bouton rig-tcw__nouvelle" onClick={() => geste('NouvelleCommande')}>+&nbsp;&nbsp;Nouvelle commande saisie au guichet</button>
           </div>
 

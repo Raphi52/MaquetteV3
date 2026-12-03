@@ -151,7 +151,7 @@ public sealed record VueCommandesWeb(string Session, TuileCw[] Tuiles, string Ra
                                      bool RechercheAffinee, string ResumeCriteres, RechercheCw Recherche, MessageCw? Message,
                                      string Tableau, EtiquetteCw[] Etiquettes, StatistiquesCw? Statistiques, LigneCw[] Lignes,
                                      PanneauCw? Panneau, CoordonneesCw? Coordonnees, string Mode = "demo", string? Provenance = null,
-                                     bool AutomateEnCours = false);
+                                     bool AutomateEnCours = false, string? Plafond = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_COMMANDES_WEB (web/src/ecrans/EcranCommandesWeb.tsx) :
@@ -339,7 +339,8 @@ public sealed partial class SessionCommandesWeb
     /// <summary>
     /// La recherche en pilule : appliquee a chaque frappe, sans bouton. Tuiles et
     /// liste se recomptent ; la commande ouverte reste ouverte (l'agent cherche
-    /// souvent la suivante en gardant celle-ci sous les yeux).
+    /// souvent la suivante en gardant celle-ci sous les yeux). En base, la relecture
+    /// ferme son detail quand le filtre l'exclut (<see cref="Recharger"/>).
     /// </summary>
     private void FiltrerRapide(string texte)
     {
@@ -364,7 +365,8 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>
     /// L'etiquette de famille : elle filtre le tableau sur cette famille (le critere « Type » de la recherche, qu'elle pose aussi) ;
-    /// la meme une seconde fois, ou « Toutes » (vide), retire le filtre. La commande ouverte le reste, comme avec la pilule.
+    /// la meme une seconde fois, ou « Toutes » (vide), retire le filtre. La commande ouverte le reste, comme avec la pilule (en base, sauf
+    /// si le filtre l'exclut : <see cref="Recharger"/>).
     /// </summary>
     private void ChoisirFamille(string famille)
     {
@@ -374,14 +376,40 @@ public sealed partial class SessionCommandesWeb
         Rafraichir();
     }
 
+    // fix-ok: pas un correctif a l'aveugle -- lot 4 du plan-e1519f1d (03/12/2026), comptes et detail ecrits en plusieurs retouches ; cause
+    // mesuree : tuiles, etiquettes et statistiques etaient comptees sur les commandes de la session, que le serveur plafonnait aux 500 plus
+    // anciennes tous etats confondus (RIG_DEV complet : 3 490 commandes, relu sur SQL-DEV le 03/12/2026). Banc tests/CommandesWebCheck/BaseVolume.cs.
     /// <summary>
-    /// Relit tuiles et tableau selon les criteres appliques : le compte de chaque tableau (SurOnglet), les autres criteres restant
-    /// ceux de la recherche, et l'ordre du tableau actif.
+    /// Un compte des commandes aux criteres sauf le tableau et la famille : son tableau, sa famille, son etat et le dernier passage de
+    /// l'automate (reussi, rate avec sa raison et ses candidats, ou aucun). Tuiles, etiquettes, leur petit texte et statistiques en sont
+    /// tires (<see cref="Rafraichir"/>) : en base, ceux du serveur, comptes sur TOUTE la base (LectureCommandesWeb.LireTableauAsync) ; sans
+    /// base, ceux des commandes de la session.
+    /// </summary>
+    private sealed record Compte(TableauCommandes Tableau, FamilleCommande Famille, EtatCommande Etat, bool? Reussi, string Raison,
+                                 int Candidats, int Nombre);
+
+    private List<Compte> Comptes = [];
+
+    /// <summary>Une commande de la session, comptee seule.</summary>
+    private Compte CompteDe(CommandeRecue c) => Passages.GetValueOrDefault(c.Id) is { Reussi: false } rate
+        ? new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, false, rate.Raison, rate.Candidats, 1)
+        : new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, Passages.GetValueOrDefault(c.Id)?.Reussi, "", 0, 1);
+
+    /// <summary>Les comptes de la famille posee (toutes sans etiquette).</summary>
+    private IEnumerable<Compte> DeLaFamille => Comptes.Where(g => Appliques.Famille is null || g.Famille == Appliques.Famille);
+
+    /// <summary>
+    /// Relit tuiles et tableau selon les criteres appliques : le compte de chaque tableau (les autres criteres restant ceux de la
+    /// recherche) et les lignes du tableau actif, dans son ordre -- en base, celles que le serveur a lues pour ces criteres.
     /// </summary>
     private void Rafraichir()
     {
-        Onglets = TraitementCommandes.Onglets(Toutes, Appliques);
-        Ordre = TraitementCommandes.Ordonner(TraitementCommandes.Filtrer(Toutes, Appliques), OngletActif);
+        var enBase = ComptesEnBase();
+        Comptes = enBase ?? [.. TraitementCommandes.Filtrer(Toutes, Appliques with { Famille = null, Tableau = null })
+            .Select(CompteDe).GroupBy(g => g).Select(g => g.Key with { Nombre = g.Count() })];
+        Onglets = enBase is null ? TraitementCommandes.Onglets(Toutes, Appliques)
+            : [.. Enum.GetValues<TableauCommandes>().Select(t => (t, DeLaFamille.Where(g => g.Tableau == t).Sum(g => g.Nombre)))];
+        Ordre = OrdreEnBase() ?? TraitementCommandes.Ordonner(TraitementCommandes.Filtrer(Toutes, Appliques), OngletActif);
     }
 
     /// <summary>
@@ -959,11 +987,14 @@ public sealed partial class SessionCommandesWeb
         var tuiles = Onglets.Select(o => new TuileCw(o.Tableau.ToString(), TraitementCommandes.Libelle(o.Tableau), o.Nombre,
             OngletActif == o.Tableau, total == 0 ? 0 : (int)Math.Round(o.Nombre * 100.0 / total),
             DetailTuile(o.Tableau))).ToArray();
+        // Les etiquettes du tableau actif : chaque famille et ses commandes, les autres criteres gardes sauf la famille (une etiquette
+        // posee ne vide pas les autres).
+        var duTableau = Comptes.Where(g => g.Tableau == OngletActif).ToList();
         EtiquetteCw[] etiquettes =
         [
-            new("", "Toutes", TraitementCommandes.Filtrer(Toutes, Appliques with { Famille = null }).Count, Appliques.Famille is null),
-            .. TraitementCommandes.Familles(Toutes, Appliques).Select(f => new EtiquetteCw(f.Famille.ToString(),
-                TraitementCommandes.Libelle(f.Famille), f.Nombre, Appliques.Famille == f.Famille)),
+            new("", "Toutes", duTableau.Sum(g => g.Nombre), Appliques.Famille is null),
+            .. Enum.GetValues<FamilleCommande>().Select(f => new EtiquetteCw(f.ToString(), TraitementCommandes.Libelle(f),
+                duTableau.Where(g => g.Famille == f).Sum(g => g.Nombre), Appliques.Famille == f)),
         ];
         var recherche = new RechercheCw(FamilleChoisie, Familles(),
             Du?.ToString(FormatDate, CultureInfo.InvariantCulture) ?? string.Empty,
@@ -978,8 +1009,28 @@ public sealed partial class SessionCommandesWeb
             Ordre.Select(VueLigne).ToArray(),
             Selection is { } c ? VuePanneau(c) : null,
             CoordonneesOuvertes && Selection is not null ? VueCoordonnees(Selection) : null,
-            Mode, Provenance, SuitAutomate);
+            Mode, Provenance, SuitAutomate, VuePlafond());
     }
+
+    /// <summary>
+    /// Le tableau coupe au plafond de la lecture (LectureCommandesWeb.Plafond), dit a l'ecran : combien sont montrees, sur combien, dans
+    /// quel ordre, et que la recherche atteint les autres ; nul quand le tableau est entier.
+    /// </summary>
+    private string? VuePlafond()
+    {
+        var montrees = Ordre.Count;
+        var total = Onglets.FirstOrDefault(o => o.Tableau == OngletActif).Nombre;
+        if (!EnBase || montrees >= total) return null;
+        var ordre = OngletActif switch
+        {
+            TableauCommandes.Validee => "les plus récemment traitées d'abord",
+            TableauCommandes.Manuelles => "les plus récemment saisies d'abord",
+            _ => "les plus anciennes d'abord",
+        };
+        return $"{Nombre(montrees)} premières sur {Nombre(total)}, {ordre} : la recherche atteint les autres.";
+    }
+
+    private static string Nombre(int n) => n.ToString("N0", CultureInfo.GetCultureInfo("fr-FR"));
 
     private LigneCw VueLigne(CommandeRecue cmd)
     {
@@ -1003,11 +1054,11 @@ public sealed partial class SessionCommandesWeb
     /// validees par l'automate de « Validée ».</summary>
     private string DetailTuile(TableauCommandes tableau)
     {
-        var lignes = TraitementCommandes.Filtrer(Toutes, TraitementCommandes.SurOnglet(Appliques, tableau));
+        var comptes = DeLaFamille.Where(g => g.Tableau == tableau).ToList();
         return tableau switch
         {
-            TableauCommandes.ATraiter => $"dont {lignes.Count(c => c.Etat == EtatCommande.Rejetee)} rejetée(s)",
-            TableauCommandes.Validee => $"dont {lignes.Count(c => ParLAutomate(c))} par l'automate",
+            TableauCommandes.ATraiter => $"dont {comptes.Where(g => g.Etat == EtatCommande.Rejetee).Sum(g => g.Nombre)} rejetée(s)",
+            TableauCommandes.Validee => $"dont {comptes.Where(g => g.Etat == EtatCommande.Validee && g.Reussi == true).Sum(g => g.Nombre)} par l'automate",
             TableauCommandes.Manuelles => "saisies au guichet",
             _ => "en attente d'un complément",
         };
@@ -1051,16 +1102,16 @@ public sealed partial class SessionCommandesWeb
     /// </summary>
     private StatistiquesCw VueStatistiques()
     {
-        var recues = TraitementCommandes.Filtrer(Toutes, Appliques with { Tableau = null }).Where(c => c.Origine != OrigineCommande.Guichet).ToList();
-        var passages = recues.Select(c => Passages.GetValueOrDefault(c.Id)).OfType<PassageAutomateLu>().ToList();
-        var reussies = passages.Count(p => p.Reussi);
-        var parRaison = passages.Where(p => !p.Reussi).GroupBy(p => TraitementCommandes.CauseAutomate(p.Raison, p.Candidats))
-            .Select(g => (Texte: g.Key, Nombre: g.Count())).OrderByDescending(r => r.Nombre).ThenBy(r => r.Texte, StringComparer.Ordinal).ToList();
+        // Les commandes recues : une saisie au guichet (« Commandes manuelles ») n'est pas confiee a l'automate.
+        var recues = DeLaFamille.Where(g => g.Tableau != TableauCommandes.Manuelles).ToList();
+        var reussies = recues.Where(g => g.Reussi == true).Sum(g => g.Nombre);
+        var ratees = recues.Where(g => g.Reussi == false).Sum(g => g.Nombre);
+        var parRaison = recues.Where(g => g.Reussi == false).GroupBy(g => TraitementCommandes.CauseAutomate(g.Raison, g.Candidats))
+            .Select(g => (Texte: g.Key, Nombre: g.Sum(x => x.Nombre))).OrderByDescending(r => r.Nombre).ThenBy(r => r.Texte, StringComparer.Ordinal).ToList();
         var plus = parRaison.Count == 0 ? 1 : parRaison[0].Nombre;
         var raisons = parRaison.Select(r => new RaisonCw(r.Texte, r.Nombre, (int)Math.Round(r.Nombre * 100.0 / plus))).ToArray();
-        return new StatistiquesCw(reussies, passages.Count - reussies,
-                                  passages.Count == 0 ? 0 : (int)Math.Round(reussies * 100.0 / passages.Count), raisons,
-                                  recues.Count(c => c.Etat == EtatCommande.ATraiter && !Passages.ContainsKey(c.Id)));
+        return new StatistiquesCw(reussies, ratees, reussies + ratees == 0 ? 0 : (int)Math.Round(reussies * 100.0 / (reussies + ratees)), raisons,
+                                  recues.Where(g => g.Etat == EtatCommande.ATraiter && g.Reussi is null).Sum(g => g.Nombre));
     }
 
     private PanneauCw VuePanneau(CommandeRecue c)

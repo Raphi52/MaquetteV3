@@ -351,13 +351,29 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                      c.Id.ToString(CultureInfo.InvariantCulture), reussi ? VerbeReussi : VerbeRate, null,
                                      new { Reussi = reussi, Famille = famille, CodeFamille = c.Famille, c.Reference, Raison = raison, Candidats = candidats }, ct);
 
-    private const string RequetePassages = $"""
+    /// <summary>LE DERNIER PASSAGE sur chaque commande, en SQL (paramètre @ecran = <see cref="Ecran"/>) : une table dérivée que
+    /// <see cref="LirePassagesAsync"/> lit, et que la lecture de l'écran compte (LectureCommandesWeb.LireTableauAsync).</summary>
+    internal const string DerniersPassages = $"""
         SELECT j.Id, j.Instant, j.IdObjet, j.Apres
         FROM soc.Journal AS j
         WHERE j.Ecran = @ecran AND j.Famille = 'demande' AND j.Verbe IN ('{VerbeReussi}', '{VerbeRate}')
-          AND (@commande IS NULL OR j.IdObjet = @commande)
           AND j.Id = (SELECT MAX(k.Id) FROM soc.Journal AS k
                       WHERE k.Ecran = j.Ecran AND k.Famille = 'demande' AND k.Verbe IN ('{VerbeReussi}', '{VerbeRate}') AND k.IdObjet = j.IdObjet)
+        """;
+
+    // fix-ok: cause mesuree (lot 4 du plan-e1519f1d, copie privee de 3 490 commandes, 03/12/2026) -- une seule requete « toutes, ou
+    // @commande » (@commande IS NULL OR ...) : l'automate la compile pour UNE commande (DernierAsync, a chaque commande), et l'ecran, qui
+    // demande toutes les commandes, reutilisait ce plan : 18 s au lieu de 31 ms (meme texte avec OPTION (RECOMPILE)). Deux requetes, deux plans.
+    /// <summary>Les derniers passages de toutes les commandes (l'écran).</summary>
+    private const string RequetePassages = $"""
+        {DerniersPassages}
+        ORDER BY j.Id
+        """;
+
+    /// <summary>Le dernier passage d'une commande @commande (l'automate, avant de noter un raté).</summary>
+    private const string RequetePassageDe = $"""
+        {DerniersPassages}
+          AND j.IdObjet = @commande
         ORDER BY j.Id
         """;
 
@@ -371,12 +387,10 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
 
     private static async Task<PassageLu[]> LirePassagesAsync(SqlConnection cn, SqlTransaction? tx, int? commande, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand(RequetePassages, cn, tx);
+        await using var cmd = new SqlCommand(commande is null ? RequetePassages : RequetePassageDe, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.VarChar, 80) { Value = Ecran });
-        cmd.Parameters.Add(new SqlParameter("@commande", SqlDbType.VarChar, 40)
-        {
-            Value = commande is { } vise ? vise.ToString(CultureInfo.InvariantCulture) : DBNull.Value,
-        });
+        if (commande is { } vise)
+            cmd.Parameters.Add(new SqlParameter("@commande", SqlDbType.VarChar, 40) { Value = vise.ToString(CultureInfo.InvariantCulture) });
         var lus = new List<PassageLu>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))

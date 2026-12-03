@@ -26,7 +26,7 @@ public static partial class EcranCommandesWeb
     /// <summary>La session de l'ecran : les commandes du greffe <paramref name="greffe"/>, ou la demonstration sans serveur.</summary>
     private static async Task<SessionCommandesWeb> SessionAsync(ClientServeur? serveur, string? greffe)
     {
-        var lu = await LireAsync(serveur, greffe);
+        var lu = await LireAsync(serveur, greffe, SessionCommandesWeb.Recherche(TraitementCommandes.CriteresParDefaut(), null));
         if (lu.Mode == LectureEcransMain.Demo) return new SessionCommandesWeb();
         var session = new SessionCommandesWeb([], lu.Mode, lu.Message);
         if (lu.Valeur is { } v) session.Charger(v);
@@ -34,9 +34,11 @@ public static partial class EcranCommandesWeb
         return session;
     }
 
-    private static Task<LectureEcranMain<CommandesWebLues>> LireAsync(ClientServeur? serveur, string? greffe)
+    /// <summary>Ce que l'ecran montre pour <paramref name="recherche"/> (RoutesCommandesWeb.Tableau, LectureCommandesWeb.LireTableauAsync) :
+    /// les lignes du tableau de la tuile et les comptes de toute la base.</summary>
+    internal static Task<LectureEcranMain<CommandesWebLues>> LireAsync(ClientServeur? serveur, string? greffe, RechercheCommandesWeb recherche)
         => LectureEcransMain.LireAsync(serveur, greffe, "les commandes web", (s, g) =>
-            s.LireAsync<CommandesWebLues>(RoutesEcransMain.Pour(RoutesCommandesWeb.Commandes, g)));
+            s.EnvoyerAsync<RechercheCommandesWeb, CommandesWebLues>(RoutesEcransMain.Pour(RoutesCommandesWeb.Tableau, g), recherche));
 
     /// <summary>
     /// Un geste de l'ecran sur <paramref name="serveur"/> (null : la demonstration). Commandes lues en base : « Decider » Mettre en
@@ -56,6 +58,19 @@ public static partial class EcranCommandesWeb
     public static async Task<VueCommandesWeb> AgirAsync(ClientServeur? serveur, string? greffe, string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
+        // Les gestes d'une session passent l'un apres l'autre, dans leur ordre d'arrivee : le fil de la fenetre lance le suivant sans
+        // attendre la fin du precedent (Pont/PageWeb.cs, BeginInvoke), et deux relectures croisees laisseraient a l'ecran les lignes
+        // d'une frappe deja depassee.
+        Interlocked.Increment(ref s.GestesEnAttente);
+        await s.Verrou.WaitAsync();
+        Interlocked.Decrement(ref s.GestesEnAttente);
+        try { return await AgirSeulAsync(serveur, greffe, session, s, geste, valeur); }
+        finally { s.Verrou.Release(); }
+    }
+
+    private static async Task<VueCommandesWeb> AgirSeulAsync(ClientServeur? serveur, string? greffe, string session, SessionCommandesWeb s,
+                                                             string geste, JsonElement valeur)
+    {
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
         if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
         if (branche && geste == "LancerAutomate")
@@ -68,7 +83,7 @@ public static partial class EcranCommandesWeb
         {
             if (!s.SuitAutomate) return s.Vue(session);
             var (etat, panne) = await EtatAutomateAsync(serveur!, greffe!);
-            var relue = etat is { EnCours: true } ? null : await LireAsync(serveur, greffe);
+            var relue = etat is { EnCours: true } ? null : await LireAsync(serveur, greffe, s.Recherche());
             s.SuivreAutomate(etat, panne, relue?.Valeur, relue?.Message);
             return s.Vue(session);
         }
@@ -82,10 +97,18 @@ public static partial class EcranCommandesWeb
         if (route is not null && demande is not null)
         {
             var r = await EcranGenere.EnvoyerGesteAsync(serveur!, greffe!, RoutesEcransMain.Pour(route, greffe!), demande);
-            var relu = r.Fait ? await LireAsync(serveur, greffe) : null;
+            var relu = r.Fait ? await LireAsync(serveur, greffe, s.Recherche()) : null;
             s.ApresGeste(r, relu?.Valeur, relu?.Message);
         }
         else if (!guichet) s.Agir(geste, valeur);
+        // Le tableau, sa famille ou la recherche ont change : la base est relue pour eux (lot 4 du plan-e1519f1d). La pilule et l'etiquette
+        // ferment le detail de la commande qu'elles excluent. Un geste deja suivi d'un autre (une frappe rapide dans la pilule) ne relit
+        // pas : l'ecran n'applique que la reponse du dernier (web/src/session.tsx), qui relira pour les criteres de ce moment.
+        if (branche && s.ARelire && Volatile.Read(ref s.GestesEnAttente) == 0)
+        {
+            var relue = await LireAsync(serveur, greffe, s.Recherche());
+            s.Recharger(relue.Valeur, relue.Message, fermerSiExclue: geste is "FiltrerRapide" or "ChoisirFamille");
+        }
         if (branche && s.PrendreRechercheDemandee() is { } cherche)
             s.PoserRapprochement(await RechercherAsync(serveur!, greffe!, cherche.Siren, cherche.Raison));
         s.SuivreGuichet();
@@ -324,11 +347,84 @@ public sealed partial class SessionCommandesWeb
         return Resultat.Entites.FirstOrDefault(e => e.Cle == cle) ?? Retenues.GetValueOrDefault(cle);
     }
 
-    /// <summary>Les commandes lues en base remplacent celles de la session, avec la demande et le dossier de chacune.</summary>
+    /// <summary>Les comptes de toute la base aux criteres lus (LectureCommandesWeb.LireTableauAsync) ; null sans eux.</summary>
+    private CompteCommandesWebLu[]? ComptesLus;
+
+    /// <summary>Les lignes du tableau lu, dans son ordre (les enveloppes sont aussi dans <see cref="Toutes"/>) ; null sans elles.</summary>
+    private int[]? IdsDuTableau;
+
+    /// <summary>Les criteres de la derniere lecture en base : quand l'ecran en change (tuile, etiquette, recherche), il relit.</summary>
+    private CriteresCommandes? CriteresLus;
+
+    /// <summary>Un geste a la fois sur la session (EcranCommandesWeb.AgirAsync) ; combien attendent leur tour.</summary>
+    internal readonly SemaphoreSlim Verrou = new(1, 1);
+    internal int GestesEnAttente;
+
+    /// <summary>En base, les criteres ont change depuis la derniere lecture : le pont relit (EcranCommandesWeb.AgirAsync).</summary>
+    internal bool ARelire => EnBase && CriteresLus is not null && CriteresLus != Appliques;
+
+    /// <summary>Les comptes du serveur en comptes de l'ecran ; null sans base.</summary>
+    private List<Compte>? ComptesEnBase() => EnBase && ComptesLus is { } lus
+        ? [.. lus.Select(l => new Compte(Enum.Parse<TableauCommandes>(l.Tableau), FamilleDe(l.Famille), EtatDe(l.Etat), l.Reussi, l.Raison,
+                                         l.Candidats, l.Nombre))]
+        : null;
+
+    /// <summary>Les lignes du tableau lu par le serveur, dans son ordre ; null sans base.</summary>
+    private List<CommandeRecue>? OrdreEnBase()
+    {
+        if (!EnBase || IdsDuTableau is not { } ids) return null;
+        var parId = Toutes.ToDictionary(c => c.Id);
+        return [.. ids.Select(id => parId.GetValueOrDefault(id)).OfType<CommandeRecue>()];
+    }
+
+    /// <summary>
+    /// Ce que l'ecran demande au serveur (RoutesCommandesWeb.Tableau) pour les criteres appliques : le tableau de sa tuile, son etiquette,
+    /// la recherche et les criteres de la loupe (lus par Metier/RechercheParElements.cs, une seule lecture de la syntaxe) ; la commande ouverte,
+    /// pour qu'elle reste lue et que le serveur dise si le filtre la garde.
+    /// </summary>
+    internal RechercheCommandesWeb Recherche(int? ouverte = null) => Recherche(Appliques, ouverte ?? Selection?.Id);
+
+    internal static RechercheCommandesWeb Recherche(CriteresCommandes c, int? ouverte)
+        => new((c.Tableau ?? TableauCommandes.ATraiter).ToString(), c.Famille is { } f ? int.Parse(CodeFamille(f), CultureInfo.InvariantCulture) : null,
+               c.Du, c.Au, c.Siren, c.Reference, [.. RechercheParElements.Criteres(c.Texte).Select(Terme)], c.EnAttenteEnvoi, ouverte);
+
+    /// <summary>Un critere de la loupe pour le serveur : le texte exact en ses mots, sans casse ni accents.</summary>
+    private static TermeCommandesWeb Terme(CritereLoupe c) => c.Sorte == SorteCritere.Exact
+        ? new(nameof(SorteCritere.Exact), string.Join(' ', RechercheParElements.MotsExacts(c.Texte)))
+        : new(c.Sorte.ToString(), c.Texte, c.AussiSiren);
+
+    /// <summary>
+    /// La relecture pour de nouveaux criteres : les commandes relues remplacent celles de la session, le dossier retenu sur une commande
+    /// encore a traiter reste retenu (rien n'est ecrit tant qu'elle n'est pas validee) ; la commande ouverte le reste, sauf quand
+    /// <paramref name="fermerSiExclue"/> (la pilule, l'etiquette) et que le filtre l'exclut de son tableau -- son detail se ferme.
+    /// Relue sans succes : le message le dit, la session garde ses lignes et relira au geste suivant.
+    /// </summary>
+    internal void Recharger(CommandesWebLues? lues, string? motif, bool fermerSiExclue)
+    {
+        if (lues is null)
+        {
+            Message = ($"La liste n'a pas pu être relue : {motif}", "avertissement");
+            return;
+        }
+        var cibles = Toutes.Where(c => c.CibleRetenue.Length > 0 && !c.EstTraitee).ToDictionary(c => c.Id, c => c.CibleRetenue);
+        var ouverte = Selection?.Id;
+        Charger(lues);
+        foreach (var c in Toutes.Where(c => !c.EstTraitee && cibles.ContainsKey(c.Id))) c.CibleRetenue = cibles[c.Id];
+        if (ouverte is not { } id) return;
+        if (Toutes.FirstOrDefault(c => c.Id == id) is { } relue && !(fermerSiExclue && lues.OuverteRetenue == false)) Selection = relue;
+        else FermerPanneau();
+    }
+
+    /// <summary>Les commandes lues en base remplacent celles de la session, avec la demande et le dossier de chacune : les lignes du
+    /// tableau, puis leurs enveloppes ; les comptes de la base et les criteres de cette lecture.</summary>
     internal void Charger(CommandesWebLues lues)
     {
+        CommandeWebLue[] lignes = [.. lues.Lignes, .. lues.Enveloppes ?? []];
         Toutes.Clear();
-        Toutes.AddRange(lues.Lignes.Select(Commande));
+        Toutes.AddRange(lignes.Select(Commande));
+        ComptesLus = lues.Comptes;
+        IdsDuTableau = lues.Comptes is null ? null : [.. lues.Lignes.Select(l => l.Id)];
+        CriteresLus = Appliques;
         Rattachements.Clear();
         TypesLus.Clear();
         TypesSansCase.Clear();
@@ -337,7 +433,7 @@ public sealed partial class SessionCommandesWeb
         foreach (var p in lues.Passages ?? []) Passages[p.Commande] = p;
         // Une commande au guichet garde le dossier retenu a l'ecran jusqu'a sa validation (EcranCommandesWebGuichet.cs).
         foreach (var c in Toutes.Where(c => CiblesGuichet.ContainsKey(c.Id))) c.CibleRetenue = CiblesGuichet[c.Id];
-        foreach (var c in lues.Lignes)
+        foreach (var c in lignes)
         {
             Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande, c.NomDossier);
             TypesLus[c.Id] = c.Types ?? [];
@@ -535,29 +631,36 @@ public sealed partial class SessionCommandesWeb
                // L'état d'endettement qui imprimera « AUTRES INSCRIPTIONS » (EditionEtatEndettementRequi.cs:185-193), relu en base.
                + (e.AutresInscriptions.Length > 0 ? $" · avec la mention « {e.AutresInscriptions} »" : ""));
 
+    /// <summary>La famille d'un code CMDWB_FAMILLE (FamilleCommandeWeb.cs:12-19 de NeoRIG).</summary>
+    private static FamilleCommande FamilleDe(int code) => code switch
+    {
+        5 => FamilleCommande.Faillite,
+        11 => FamilleCommande.EtatEndettementNonInscrit,
+        12 => FamilleCommande.EtatEndettementRequisition,
+        13 => FamilleCommande.NonOpposition,
+        _ => FamilleCommande.EtatEndettement,
+    };
+
+    /// <summary>L'etat d'une lettre CMDWB_ETAT (EtatCommandeWeb.cs:35-40 de NeoRIG) : S, la saisie au guichet pas encore enregistree
+    /// (SaisirCommandeManuelleService : « la commande naît à l'état SaisieManuelle »).</summary>
+    private static EtatCommande EtatDe(string lettre) => lettre switch
+    {
+        "T" => EtatCommande.EnAttente,
+        "V" => EtatCommande.Validee,
+        "R" => EtatCommande.Rejetee,
+        "S" => EtatCommande.SaisieManuelle,
+        _ => EtatCommande.ATraiter,
+    };
+
     private static CommandeRecue Recue(CommandeWebLue c) => new()
     {
         Id = c.Id,
         Reference = c.Reference,
         NumeroSuivi = c.NumeroSuivi,
         Date = c.DateCommande ?? DateTime.MinValue,
-        Famille = c.Famille switch
-        {
-            5 => FamilleCommande.Faillite,
-            11 => FamilleCommande.EtatEndettementNonInscrit,
-            12 => FamilleCommande.EtatEndettementRequisition,
-            13 => FamilleCommande.NonOpposition,
-            _ => FamilleCommande.EtatEndettement,
-        },
+        Famille = FamilleDe(c.Famille),
         Origine = c.Origine switch { "IG" => OrigineCommande.Infogreffe, "MAN" => OrigineCommande.Guichet, _ => OrigineCommande.SiteLocal },
-        Etat = c.Etat switch
-        {
-            "T" => EtatCommande.EnAttente,
-            "V" => EtatCommande.Validee,
-            "R" => EtatCommande.Rejetee,
-            "S" => EtatCommande.SaisieManuelle,
-            _ => EtatCommande.ATraiter,
-        },
+        Etat = EtatDe(c.Etat),
         Denomination = c.Denomination,
         Siren = c.Siren,
         Requerant = c.Requerant,
