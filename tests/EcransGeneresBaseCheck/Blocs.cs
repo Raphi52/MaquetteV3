@@ -13,6 +13,9 @@ sealed class Bloc
     public GesteEcran? Geste { get; set; }
     public string? Resultat { get; set; }
     public string? Message { get; set; }
+    /// <summary>« contient: » (lot 10 du plan-0b5d53ce) : des morceaux que le message doit porter, quand le message entier ne se fige pas
+    /// (un numero de demande date du jour).</summary>
+    public List<string> Contient { get; } = [];
     public List<string>? Lignes { get; set; }
     public string? Fiche { get; set; }
     public List<(string Cle, string Valeur)> ValeursFiche { get; } = [];
@@ -35,7 +38,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:"];
+                                             "erreur:", "verifier:", "proposition:", "contient:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -88,6 +91,7 @@ static class Blocs
                 case "valeur:": var (k, x) = Paire(v); valeurs[k] = valeurs.TryGetValue(k, out var avant) ? avant + "\n" + x : x; break;
                 case "resultat:": b.Resultat = v; break;
                 case "message:": b.Message = v; break;
+                case "contient:": b.Contient.Add(v); break;
                 case "lignes:": b.Lignes = []; suite = "lignes"; break;
                 case "fiche:": b.Fiche = v; suite = "fiche"; break;
                 case "fichier:": b.Fichier = v; suite = "fichier"; break;

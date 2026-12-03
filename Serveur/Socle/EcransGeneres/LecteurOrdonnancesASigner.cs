@@ -39,14 +39,32 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - Validee « Signée » : la decision a ete rendue AUJOURD'HUI (DCJDC_DATE = le jour) -- l'ecran de synthese de RIG v2 apres la
 ///     signature (ETP_RESUME\OPE_RESUME.cs:11-32 : role, affaire, type, date, numero de minute). RIG v2 ne relit une ordonnance
 ///     signee un autre jour que par son numero de role (« N° rôle d'une ordonnance à rééditer », _ChargerInstanceDejaSigne,
-///     :807-885), que la forme File ne saisit pas.
+///     :807-885) : la recherche ci-dessous.
 /// Id = DCJDC_ID_DCJDC.
 ///
-/// NON REPRIS (nomme) : la recherche « N° rôle d'une ordonnance à rééditer » (une saisie que la forme File n'a pas) ; la couleur
-/// « numerisee / non numerisee » (VIDIGED_INDEX, OPE_RECHERCHE.Designer.cs:165-186) ; le parametrage des copies (FORM_ORDOCOPIE).
+/// LA RECHERCHE (IRechercheEcran ; 2e passage du lot 10 du plan-0b5d53ce, 03/12/2026) : le critere « N° rôle d'une ordonnance à
+/// rééditer » liste les decisions SIGNEES (DCJDC_DATE renseignee, quel que soit le jour) de l'instance de ce role, comme
+/// _ChargerInstanceDejaSigne (:813-818 : « INSTN_NUM_ROLE = <role> AND NOT DCJDC_DATE IS NULL », sans les bornes de date des cases) ;
+/// « Rééditer la sélection » (EcrivainOrdonnancesASigner) les rejoue. Sans ce critere, le texte filtre la liste de travail (nom,
+/// role, precisions). « Type ordonnance » (5e passage) garde les groupes dont le nom le contient : les cases de types de RIG v2.
+/// fix-ok: mesure par le controle final du lot 10 (5e passage) -- la forme File n'envoyait aucun critere (FormeFile.tsx, SANS_CRITERE) :
+/// « N° rôle d'une ordonnance à rééditer » ne se saisissait pas ; la file montre maintenant les criteres declares ici (CriteresCherches).
+/// « NUMERISEE » (6e passage du lot 10, 03/12/2026) : une decision sans piece en GED (aucune ligne VIDIGED_INDEX a son VGIDX_ID_DCJDC,
+/// decision.VidigedIndex nul) est rouge dans la grille de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1017-1022 ; la marque « Non_num » n'est relue
+/// nulle part : elle ne bloque rien) -- en V3, « non numérisée » a la fin des precisions.
+/// Le parametrage des copies (bouton de la recherche, OPE_RECHERCHE.cs:26 -> FORM_ORDOCOPIE) n'est pas un geste de cet ecran : c'est un
+/// processus a part, PROC_ORDOCOPIE (PROC_ORDOCOPIE.cs:19-48), absent des codes releves au terrain (docs/reconstruction/operations-
+/// terrain.md:43), qui change deux valeurs de PARAMETRAGE (le type de copie conforme et le type de papier) ; dans la V3, ces reglages du
+/// greffe se modifient par l'ecran « Reglages du greffe » (Serveur/Socle/Greffes/EcritureReglage.cs).
 /// </summary>
-internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
+internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
 {
+    /// <summary>Les criteres du descripteur (ModifierEnvois.cs), au mot pres : le type d'ordonnance (les cases de types de RIG v2,
+    /// OPE_RECHERCHE.Designer.cs, une par groupe) et le role d'une ordonnance signee a rééditer.</summary>
+    internal const string CritereType = "Type ordonnance", CritereReedition = "N° rôle d'une ordonnance à rééditer";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereType, CritereReedition];
+
     public string Procedure => "PROC_ORDOSIGN";
 
     /// <summary>Les groupes du descripteur (ModifierEnvois.cs), au mot pres : les cases de la recherche de RIG v2.</summary>
@@ -63,7 +81,12 @@ internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
 
     /// <summary>Une decision de la liste.</summary>
     internal sealed record Ordonnance(int Id, int IdInstance, string Role, string Nom, string Groupe, DateTime? Date, DateTime? Prevue,
-                                      string Minute, string TypeDecision, string LibelleType, string SerieMinute, DateTime? Saisine, string? Verrou);
+                                      string Minute, string TypeDecision, string LibelleType, string SerieMinute, DateTime? Saisine, string? Verrou)
+    {
+        /// <summary>La decision a une piece en GED (VIDIGED_INDEX de la decision, decision.VidigedIndex) ; sans elle, RIG v2 met la ligne en
+        /// rouge (OPE_LISTE_ORDONNANCES.cs:1017-1022), sans bloquer : la V3 le dit dans les precisions (« non numérisée »).</summary>
+        public bool Numerisee { get; init; } = true;
+    }
 
     // Le rang de la case qui charge la decision (null : aucune), dans l'ordre de precision de l'en-tete ; le groupe s'en deduit.
     // « <> @code » laisse de cote un code affaire NULL, comme le SQL de RIG v2 (« INSTN_CODE_AFFAIRE <> 'X' »).
@@ -73,6 +96,7 @@ internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_TYPE_DECISION,
                    td.R_TYPEDECISI_LIBELLE_ECRAN, td.R_TYPEDECISI_NUM_REPERTOIRE,
                    i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_SAISINE_GREFFE,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX AS gx WHERE gx.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) THEN 1 ELSE 0 END) AS Numerisee,
                    CASE
                      WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIdca
                           AND i.INSTN_CODE_AFFAIRE = @cDca AND (@cRbe IS NULL OR i.INSTN_CODE_AFFAIRE <> @cRbe) THEN 7
@@ -124,12 +148,39 @@ internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
         return new LignesLues(lignes, total);
     }
 
+    /// <summary>1900-01-01 : la borne « toujours » des ordonnances signees (les parametres de date de la requete sont des datetime).</summary>
+    private static readonly DateTime? Jadis = new DateTime(1900, 1, 1);
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        // « Type ordonnance » : les groupes dont le nom le contient (« Injonction » : DCA, RBE et juge commis ; « OP » : les trois OP), comme
+        // les cases cochees de RIG v2 ne chargent que leurs types.
+        var type = recherche.Critere(CritereType)?.Trim();
+        bool DuType(LigneLue l) => type is null || l.Groupe.Contains(type, StringComparison.OrdinalIgnoreCase);
+        if (recherche.Critere(CritereReedition) is not { } role)
+        {
+            var toutes = await LireAsync(baseGreffe, aujourdhui, plafond, ct);
+            var texte = recherche.Texte?.Trim() ?? "";
+            if (texte.Length == 0 && type is null) return toutes;
+            var retenues = toutes.Lignes.Where(l => DuType(l) && (l.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)
+                                                                  || l.Precisions.Contains(texte, StringComparison.OrdinalIgnoreCase))).ToList();
+            return new LignesLues(retenues, retenues.Count);
+        }
+        var reglages = await ReglagesAsync((sql, p) => LectureV2.LireAsync(baseGreffe, sql, ct, p), ct);
+        var (ordonnances, total) = await OrdonnancesAsync((sql, p) => LectureV2.LireAsync(baseGreffe, sql, ct, p), reglages, aujourdhui, plafond, null, ct,
+                                                          signees: true, role: role);
+        var lignes = ordonnances.Select(o => Ligne(o, null)).ToList();
+        if (type is null) return new LignesLues(lignes, total);
+        var duType = lignes.Where(DuType).ToList();
+        return new LignesLues(duType, duType.Count);
+    }
+
     private static LigneLue Ligne(Ordonnance o, string? motif)
     {
         var etat = o.Verrou is not null ? "EnAttente" : o.Date is null ? "AFaire" : "Validee";
         var precisions = FormeLigne.Joindre($"Rôle {o.Role}", o.LibelleType.Length > 0 ? o.LibelleType : o.TypeDecision,
             o.Date is { } d ? $"signée le {FormeLigne.Date(d)}" : o.Prevue is { } p ? $"prévue le {FormeLigne.Date(p)}" : "date prévue non renseignée",
-            o.Minute.Length > 0 ? $"minute {o.Minute}" : null, motif);
+            o.Minute.Length > 0 ? $"minute {o.Minute}" : null, motif, o.Numerisee ? null : "non numérisée");
         return new LigneLue(o.Nom.Length > 0 ? o.Nom : o.Role, precisions, o.Groupe, etat, [])
         {
             Id = o.Id.ToString(CultureInfo.InvariantCulture),
@@ -181,8 +232,15 @@ internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
 
     /// <summary>Les decisions de la liste (toutes, ou la seule <paramref name="id"/>), et leur nombre.</summary>
     internal static async Task<(List<Ordonnance> Lignes, int Total)> OrdonnancesAsync(Func<string, SqlParameter[], Task<SqlDataReader>> lire,
-        Reglages reglages, DateTime aujourdhui, int plafond, int? id, CancellationToken ct)
+        Reglages reglages, DateTime aujourdhui, int plafond, int? id, CancellationToken ct, bool signees = false, string? role = null)
     {
+        // Les ordonnances SIGNEES (la reedition, _ChargerInstanceDejaSigne, :813-818) : la date renseignee, quel que soit le jour, et
+        // aucune borne de date d'enrolement (RIG v2 ne les applique pas a la reedition) -- les codes affaire rangent encore le groupe.
+        if (signees)
+            reglages = reglages with
+            {
+                DebutOp = Jadis, DebutIp = Jadis, DebutJc = Jadis, DebutPrv = Jadis, DebutIdca = Jadis, DebutIdbe = Jadis,
+            };
         static object Valeur(object? v) => v ?? DBNull.Value;
         var parametres = new List<SqlParameter>
         {
@@ -196,6 +254,12 @@ internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
         foreach (var p in parametres.Where(p => p.Value is DBNull))
             p.SqlDbType = p.ParameterName.StartsWith("@d", StringComparison.Ordinal) ? System.Data.SqlDbType.DateTime : System.Data.SqlDbType.VarChar;
         var sql = Liste;
+        if (signees)
+        {
+            sql = sql.Replace("WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain)) /*id*/",
+                              "WHERE d.DCJDC_DATE IS NOT NULL" + (role is null ? "" : " AND i.INSTN_NUM_ROLE = @role") + " /*id*/", StringComparison.Ordinal);
+            if (role is not null) parametres.Add(new SqlParameter("@role", role));
+        }
         if (id is { } un)
         {
             sql = sql.Replace("/*id*/", "AND d.DCJDC_ID_DCJDC = @id", StringComparison.Ordinal);
@@ -213,7 +277,7 @@ internal sealed class LecteurOrdonnancesASigner : ILecteurEcran
                 FormeLigne.DateDe(r, "DCJDC_DATE"), FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"), FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE"),
                 FormeLigne.Texte(r, "DCJDC_TYPE_DECISION"), FormeLigne.Texte(r, "R_TYPEDECISI_LIBELLE_ECRAN"),
                 FormeLigne.Texte(r, "R_TYPEDECISI_NUM_REPERTOIRE"), FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"),
-                r["Verrou"] is DBNull ? null : FormeLigne.Texte(r, "Verrou")));
+                r["Verrou"] is DBNull ? null : FormeLigne.Texte(r, "Verrou")) { Numerisee = r["Numerisee"] is true });
         }
         return (lignes, total);
     }

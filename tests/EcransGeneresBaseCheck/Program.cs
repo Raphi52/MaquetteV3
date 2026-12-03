@@ -61,6 +61,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   plusieurs lignes (une zone de texte), jointes par une fin de ligne
 //          resultat: fait | refuse | sans-ecrivain | verifie   (verifie : un « Vérifier » dont les controles passent, rien d'ecrit)
 //          message: <texte exact>                   ce que l'ecran affichera (le message de RIG v2 pour un refus)
+//          contient: <morceau>                      facultatif, repetable : un morceau que le message porte (un message qui cite un
+//                                                   numero de demande date du jour ne se fige pas ; lot 10 du plan-0b5d53ce)
 //          erreur: <cle> = <message>                facultatif, repetable (lot 1 du plan-0b5d53ce) : un champ que le refus met en
 //          erreur: ligne <id> = <message>             rouge (ResultatGeste.Erreurs, cle « Section › Libelle »), ou une ligne cochee ;
 //                                                   presentes, elles sont TOUTES comparees, dans l'ordre
@@ -541,6 +543,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
                .Select(a => Dates(a.Contains(ChampValeurs) ? a[..a.IndexOf(ChampValeurs, StringComparison.Ordinal)] : a)))
            && parRouteSans is { Cherchee: false, Chercheur: true },
         $"{code} : la recherche passe par la route (texte et criteres en parametres d'adresse), Cherchee ; sans recherche, la liste de travail");
+    // Les criteres que la base applique, rendus par la route : une file (FormeFile.tsx) ne montre que ceux-la (lot 10 du plan-0b5d53ce).
+    Exiger(parRouteSans!.CriteresCherches.SequenceEqual(chercheur.Criteres) && parRouteCherchee!.CriteresCherches.SequenceEqual(chercheur.Criteres),
+        $"{code} : la route rend les criteres cherches du lecteur ({string.Join(", ", chercheur.Criteres)}), pas « {string.Join(", ", parRouteSans!.CriteresCherches)} »");
 }
 
 // PREUVE A L'ECRAN SUR LES JEUX (plan-676a4b19, lot 11, accord du chef du 27/11/2026 : « une copie jetable, servie par ton propre
@@ -589,8 +594,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
-        Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == bloc.Message),
-            $"{quoi} : {bloc.Resultat} « {bloc.Message} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
+        Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == bloc.Message)
+               && bloc.Contient.All(m => r?.Message?.Contains(m, StringComparison.Ordinal) == true),
+            $"{quoi} : {bloc.Resultat} « {bloc.Message ?? string.Join(" … ", bloc.Contient)} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
         if (bloc.Erreurs.Count > 0)
         {
             // Les champs et lignes en rouge (lot 1 du plan-0b5d53ce) : tous, dans l'ordre de l'ecrivain.

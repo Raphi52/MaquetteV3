@@ -42,7 +42,8 @@ erreur: ligne 2000308 = la décision est signée par le greffier : elle ne passe
 geste: Agir Envoyer au juge
 ids: 2000301,2000303
 resultat: fait
-message: 2 décisions envoyées au juge pour signature (simulation : Oodrive n'est pas appelé, aucun document n'est envoyé).
+# Le message porte le numero de la demande (D<annee><quantieme du jour>...) : la demande se controle en base (lot 10 du plan-0b5d53ce).
+controle: SELECT DMND_NOM + ' / ' + DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM LIKE 'Signature : % par le juge %' => Signature : 2 décisions à signer par le juge Paul JUGESIGN (JSIGN), ont étés envoyées. / V
 controle: SELECT COUNT(*) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC IN (2000301, 2000303) AND OODDS_ETAT = 'EN_ATTENTE' AND OODDS_ABREGE_JUGE = 'JSIGN' => 2
 controle: SELECT OODDS_ETAT + ' / ' + CASE WHEN OODDS_ID_DCJDC IS NULL THEN 'détachée' ELSE 'liée' END FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000303 => A_CORRIGER / détachée
 ---
@@ -50,8 +51,11 @@ controle: SELECT OODDS_ETAT + ' / ' + CASE WHEN OODDS_ID_DCJDC IS NULL THEN 'dé
 geste: Agir Signer les décisions
 ids: 2000306
 resultat: fait
-message: Décision contresignée par le greffier (simulation : CertSign n'est pas appelé, rien n'est signé ni mis en GED).
+controle: SELECT DMND_NOM + ' / ' + DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM LIKE 'Signature : % par le greffier %' => Signature : 1 décision signée par le greffier Marc GREFFSIGN / V
 controle: SELECT CASE WHEN INSTN_TOP_EXPERIAN = 0 AND INSTN_DATE_MAJ_INFOG IS NOT NULL THEN 'centralisée' ELSE 'non' END FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 2000306 => centralisée
+# 8e passage du lot 10 : avant CertSign, RIG v2 ecrit le dossier CertSign du greffier et le texte de sa signature (MetierSignJud.cs:1039-1053) ;
+# 2000306 a un document REDA « pour le greffier » (PROC_SIGNJUD.sql) : le texte du remplacant, pas le statut. Jumeau : bloc 16 (statut).
+controle: SELECT OODDS_TEXT_SIGNATURE_GREFFIER + ' / ' + CASE WHEN OODDS_GUID_DOSSIER_OO_GREFFIER IS NULL THEN 'sans dossier' ELSE 'dossier CertSign' END FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000306 => Signé électroniquement par Marc GREFFSIGN, un greffier ayant assuré la mise à disposition / dossier CertSign
 ---
 # « Corriger » 2000304 (chez le juge) : tout le dossier Oodrive du juge passe a corriger -- 2000305, du meme dossier, aussi (:468-482).
 geste: Agir Corriger
@@ -66,14 +70,26 @@ SIGN D | Rôle 2026SJ20304 · Ordonnance à signer du banc · décision du 13/03
 SIGN E | Rôle 2026SJ20305 · Ordonnance à signer du banc · décision du 14/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Le document doit être corrigée | Pour le juge | EnCours | []
 SIGN J | Rôle 2026SJ20310 · Ordonnance à signer du banc · décision du 19/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Erreur de signature juge | Pour le juge | Rejetee | []
 SIGN K | Rôle 2026SJ20311 · Jugement rédigé du banc · décision du 20/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | []
+SIGN O | Rôle 2026SJ20315 · Ordonnance à signer du banc · décision du 24/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | []
+SIGN P | Rôle 2026SJ20316 · Jugement rédigé du banc · décision du 25/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | []
+SIGN Q | Rôle 2026SJ20317 · Ordonnance à signer du banc · décision du 26/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | []
+SIGN R | Rôle 2026SJ20318 · Ordonnance à signer du banc · décision du 27/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | []
+SIGN S | Rôle 2026SJ20319 · Ordonnance à signer du banc · décision du 28/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | []
+SIGN Q | Rôle 2026SJ20317 · Ordonnance à signer du banc · décision du 29/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge · La requête ne sera pas ajoutée à la décision, ce n'est pas la première | Pour le juge | AFaire | []
 REDA A | Rôle 2026RM20801 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
 REDA B | Rôle 2026RM20802 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
 REDA D | Rôle 2026RM20804 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
 REDA E | Rôle 2026RM20805 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
 REDA E | Rôle 2026RM20805 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
+# Lot 10 du plan-0b5d53ce : 2000808 et 2000812, validees au greffe par PROC_REDA_MASSE.gestes (joue avant) -- revisees a rendre avec leur
+# document REDA, elles sont a envoyer au juge (_GetSqlDecisionsASigner, :501-509).
+REDA H | Rôle 2026RM20808 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
+REDA L | Rôle 2026RM20812 · Jugement à événement du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | []
 SIGN F | Rôle 2026SJ20306 · Ordonnance à signer du banc · décision du 15/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Signé par le greffier | Pour le greffier | Validee | []
 SIGN G | Rôle 2026SJ20307 · Ordonnance à signer du banc · décision du 16/03/1990 · juge JUGESIGN Paul · greffier GREFFAUTRE Ines · Signé par le juge | Pour le greffier | AFaire | []
 SIGN H | Rôle 2026SJ20308 · Ordonnance à signer du banc · décision du 17/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Signé par le greffier | Pour le greffier | Validee | []
+SIGN U | Rôle 2026SJ20321 · Ordonnance à signer du banc · décision du 30/03/1990 · juge JUGESIGN Paul · pas de greffier : ce sera le greffier qui signe · Signé par le juge | Pour le greffier | AFaire | []
+SIGN V | Rôle 2026SJ20322 · Ordonnance à signer du banc · décision du 31/03/1990 · juge JUGESIGN Paul · pas de greffier · Signé par le juge | Pour le greffier | AFaire | []
 controle: SELECT COUNT(*) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC IN (2000304, 2000305) AND OODDS_ETAT = 'A_CORRIGER' => 2
 ---
 # 9. LIGNE PAR LIGNE (lot 1 du plan-0b5d53ce, 03/12/2026) : « Envoyer au juge » 2000302 et 2000802 (REDA B) -- les DEUX sont refusees,
@@ -102,3 +118,56 @@ ids: 2000301
 resultat: verifie
 message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
 controle: SELECT OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = 2000301 => EN_ATTENTE
+---
+# 12. Lot 10 du plan-0b5d53ce, 3e passage (03/12/2026) -- refus : 2000315 est saisie par requete et a DEUX requetes en GED
+#     (SignJudDecision.cs:517 ; COUNT_GED_REQUETE, MetierSignJud.cs:492). Sa ligne en rouge. Jumeau accepte : bloc 14, 2000317 (une seule).
+geste: Agir Envoyer au juge
+ids: 2000315
+resultat: refuse
+message: Rôle 2026SJ20315 : Plusieurs requêtes en GED
+erreur: ligne 2000315 = Plusieurs requêtes en GED
+---
+# 13. Refus : le juge du document REDA de 2000316 (2000301) n'est pas celui de la decision (2000302) (MetierSignJud.cs:804-809 ;
+#     SignJudDecision.cs:506), et sans edition. Jumeau : SIGN K (2000311), le meme juge des deux cotes, sans cette erreur (PROC_SIGNJUD.attendu).
+geste: Agir Envoyer au juge
+ids: 2000316
+resultat: refuse
+message: Rôle 2026SJ20316 : Il y a deux juges différents définit dans la décision judiciaire et en REDA
+erreur: ligne 2000316 = Il y a deux juges différents définit dans la décision judiciaire et en REDA ; Pas d'édition de la décision
+---
+# 14. « Envoyer au juge » 2000317, 2000318, 2000319, du meme juge, par paquets de 2 (SIGNJUD_NB_DJ_LOT_ENVOI_JUGE, PROC_SIGNJUD.sql ;
+#     MetierSignJud.cs:892-907) : deux dossiers Oodrive du juge (un GUID par paquet, 2000317 et 2000318 dans le premier), une demande par
+#     paquet, les positions des signatures d'un document sans data-matrix (:944-958) et le texte de la signature du juge (:976-980).
+geste: Agir Envoyer au juge
+ids: 2000317,2000318,2000319
+resultat: fait
+# Les alertes de RIG v2 avant l'envoi (OPE_RESULTAT_SIGNJUD.DoVerifier, :77-83 ; GetAlertesDecision, MetierSignJud.cs:307-335), sans
+# blocage, au mot pres et par role : la case piece numerisee decochee (les trois), le document deja en GED de 2000318 (PROC_SIGNJUD.sql).
+contient: Attention : Dans l'affaire 2026SJ20317, la case pièce numérisée n'est pas cochée dans la décision.
+contient: Dans l'affaire 2026SJ20318 la décision contient déjà un document en GED, il va être remplacé.
+controle: SELECT COUNT(DISTINCT OODDS_GUID_DOSSIER_OO_JUGE) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC IN (2000317, 2000318, 2000319) AND OODDS_ETAT = 'EN_ATTENTE' => 2
+controle: SELECT CASE WHEN a.OODDS_GUID_DOSSIER_OO_JUGE = b.OODDS_GUID_DOSSIER_OO_JUGE AND a.OODDS_GUID_DOSSIER_OO_JUGE <> c.OODDS_GUID_DOSSIER_OO_JUGE THEN '17 et 18 ensemble, 19 seule' ELSE 'autre découpage' END FROM v2.OODRIVE_DOCUMENT_SIGNE AS a, v2.OODRIVE_DOCUMENT_SIGNE AS b, v2.OODRIVE_DOCUMENT_SIGNE AS c WHERE a.OODDS_ID_DCJDC = 2000317 AND b.OODDS_ID_DCJDC = 2000318 AND c.OODDS_ID_DCJDC = 2000319 => 17 et 18 ensemble, 19 seule
+controle: SELECT CONCAT(OODDS_X_JUGE, ' ', OODDS_JUGE_Y, ' ', OODDS_X_GREFFIER, ' ', OODDS_GREFFIER_Y, ' / ', OODDS_TEXT_SIGNATURE_JUGE) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = 2000319 => 20 40 20 10 / Signé électroniquement par Paul JUGESIGN
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM IN ('Signature : 2 décisions à signer par le juge Paul JUGESIGN (JSIGN), ont étés envoyées.', 'Signature : 1 décision à signer par le juge Paul JUGESIGN (JSIGN), a été envoyée.') AND DMND_ETAT_DEMANDE = 'V' => 3
+---
+# Refus : 2000322, signee par le juge, sans greffier et sans edition hors REDA : RIG v2 ne lui donne pas le greffier de l'agent
+# (MetierSignJud.cs:845 : IsEditionHorsREDA) -> « Pas de greffier » (7e passage du lot 10). Jumeau accepte : bloc suivant, 2000321.
+geste: Agir Signer les décisions
+ids: 2000322
+resultat: refuse
+message: Rôle 2026SJ20322 : Pas de greffier
+erreur: ligne 2000322 = Pas de greffier
+---
+# « Signer les décisions » 2000321 : signee par le juge, sans greffier, UNE edition hors REDA -> le greffier de l'agent (GREFFSIGN Marc,
+# GSIGN ; MetierSignJud.cs:845-853), comme RIG v2 : l'abrege sur la ligne Oodrive (:1043), son nom dans la demande (:1024-1026), l'alerte
+# « Greffier signataire » (:321-326).
+geste: Agir Signer les décisions
+ids: 2000321
+resultat: fait
+contient: Dans l'affaire 2026SJ20321 il n'y a pas de greffier renseigné dans la décision. Le nom du greffier signataire ajouté en surimpression sera le vôtre.
+controle: SELECT OODDS_ETAT + ' / ' + ISNULL(OODDS_ABREGE_GREFFIER, 'sans abrégé') FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000321 => SIGNE_GREFFIER / GSIGN
+# Le texte de la signature du greffier de l'agent, avec son statut developpe (GRASS_STATUT GSJ, :1048-1051 ; PROC_SIGNJUD.sql), et un
+# dossier CertSign neuf : un par traitement, distinct de celui du bloc 7 (:1024).
+controle: SELECT ISNULL(OODDS_TEXT_SIGNATURE_GREFFIER, 'sans texte') FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000321 => Signé électroniquement par Marc GREFFSIGN, Greffier associé du banc de signature
+controle: SELECT COUNT(DISTINCT OODDS_GUID_DOSSIER_OO_GREFFIER) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS IN (2000306, 2000321) => 2
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'SIGNJUD' AND DMND_NOM = 'Signature : 1 décision signée par le greffier Marc GREFFSIGN' => 2

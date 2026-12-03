@@ -20,22 +20,36 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     groupe (DMNED_NUM_GROUPE vide, :60) se fait a la cloture, comme la sauvegarde de RIG v2.
 ///   - « Clôturer le lot » (OPE_EDT_DIFF_LOT._Toolbar_ButtonClick, :64-73) : Processus.Verifier(), SauvegardeFinale (les documents
 ///     barres quittent le groupe, ci-dessus), puis MetierEdtDiff.Cloturer (Metier\MetierEdtDiff.cs:31-35) : phase PRET_A_IMPRIMER
-///     (« P », DemandeEditionPourServices.cs:16-33) et GPIMP_DATE_FIN = maintenant, le groupe sauve.
+///     (« P », DemandeEditionPourServices.cs:16-33) et GPIMP_DATE_FIN = maintenant, le groupe sauve -- avec l'imprimante de la liste de la
+///     synthese (ultCOMBO_IMPRIMANTE lie a GPIMP_NOM_IMPRIMANTE, OPE_EDT_DIFF_LOT.cs:43) : la saisie « Imprimante » de l'ecran, si elle
+///     est remplie, s'ecrit avant la cloture ;
+///   - « Choisir l'imprimante » : la meme liste de la synthese, sans cloturer. RIG v2 tient le choix dans l'ecran et l'ecrit a la
+///     cloture ; la V3 n'a pas de memoire d'ecran : elle l'ecrit tout de suite (GPIMP_NOM_IMPRIMANTE), comme la case « Ne pas
+///     imprimer ». La liste est celle d'ULT_COMBO_IMPRIMANTE (Rig_Ult_Metier\COMBO\EDITION\ULT_COMBO_IMPRIMANTE.cs:16-23) : les
+///     imprimantes d'edition du greffe (IMPRIMANTE_EDITION, par leur nom logique).
 /// CONTROLES, avant toute ecriture :
 ///   1. un geste connu, au moins une ligne cochee ;
 ///   2. le geste vise sa sorte de ligne : un document (« Ne pas imprimer », « Remettre à l'impression ») ou un lot (« Clôturer le
-///      lot ») -- RIG v2 porte la case sur la ligne du document et le bouton sur la synthese du lot ;
+///      lot », « Choisir l'imprimante ») -- RIG v2 porte la case sur la ligne du document et la synthese sur le lot ;
 ///   3. la ligne est dans un lot ouvert (les requetes de LecteurEditionsDifferees) ;
 ///   4. la case change (un document deja barre ne se barre pas deux fois) ;
-///   5. la cloture : une imprimante -- « Vous devez choisir une imprimante pour pouvoir clôturer » (DoVerifier, :52-54), au mot pres.
+///   5. l'imprimante saisie est une imprimante d'edition du greffe (la liste n'offre qu'elles) -- en rouge sur le champ « Imprimante » ;
+///   6. la cloture : une imprimante -- « Vous devez choisir une imprimante pour pouvoir clôturer » (DoVerifier, :52-54), au mot pres,
+///      en rouge sur le champ « Imprimante » comme l'ErreurValidation de RIG v2 sur sa liste, et sur la ligne du lot ;
+///   7. l'imprimante reservee a Amitel (IMPED_ONLY_AMITEL, :56-58) : l'avertissement de RIG v2, sans blocage, dans le message.
 /// Traces : famille « demande », « a modifie », l'impression du document, ou la phase et la date de fin du lot. Ecrivant
 /// le lot, la V3 ecrit aussi ce que RIG v2 trace par une Demande « seule » validee « Clôture LOT {nom} ({n} document(s)) »
 /// (OPE_LISTE_LOT._CreerDemande, :140-143) : cette demande n'est qu'une trace, remplacee par le journal des gestes (decision du chef du
 /// plan) ; son libelle est l'objet de la trace.
 ///
-/// NON REPRIS (nomme) : l'avertissement « l'imprimante choisie est l'imprimante d'Amitel » (IMPED_ONLY_AMITEL, :56-58), un
-/// avertissement non bloquant que la V3 donne dans son message ; le choix de l'imprimante (la liste de la synthese).
+/// NON REPRIS (nomme) : « Visualiser » un document du lot (DataGridViewListeLot._ColVoirDocuments_ButtonClick, :142-147 :
+/// Document.AffichageByIdDemandeEdition) -- ouvrir le document d'une edition depuis une ligne est un geste du SOCLE (le lot 5 du
+/// plan-0b5d53ce l'ecrit pour le DCA, route DocumentEdition ; ouvrir depuis une ligne = lot 19, decision du chef du 03/12/2026), pas de
+/// cet ecrivain.
 /// </summary>
+// fix-ok: pas un correctif -- lot 10 du plan-0b5d53ce (03/12/2026) ajoute le choix de l'imprimante en plusieurs passes ; cause de depart
+// mesuree : la synthese de RIG v2 choisit l'imprimante du lot (OPE_EDT_DIFF_LOT.cs:43), la V3 refusait toute cloture d'un lot sans
+// imprimante sans offrir de la choisir.
 internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
 {
     public string Procedure => "PROC_EDT_DIFF";
@@ -44,7 +58,11 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
 
     /// <summary>Les gestes du descripteur, au mot pres : le bouton VALIDER relibelle « Clôturer » (OPE_EDT_DIFF_LOT.cs:26-27) et la
     /// case « Ne pas imprimer » de la grille (DataGridViewListeLot.cs:54-58), cochee ou decochee.</summary>
-    internal const string Cloturer = "Clôturer le lot", NePasImprimer = "Ne pas imprimer", Remettre = "Remettre à l'impression";
+    internal const string Cloturer = "Clôturer le lot", NePasImprimer = "Ne pas imprimer", Remettre = "Remettre à l'impression",
+                          ChoisirImprimante = "Choisir l'imprimante";
+
+    /// <summary>La saisie de l'ecran : la liste « Imprimante » de la synthese du lot (OPE_EDT_DIFF_LOT.Designer.cs:127, MetierTitre).</summary>
+    internal const string ChampImprimante = "Imprimante";
 
     /// <summary>Le refus de RIG v2 sans imprimante (OPE_EDT_DIFF_LOT.DoVerifier, :53-54).</summary>
     internal const string SansImprimante = "Vous devez choisir une imprimante pour pouvoir clôturer";
@@ -56,10 +74,16 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nom = geste.Demande.Nom;
-        if (nom is not (Cloturer or NePasImprimer or Remettre)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
+        if (nom is not (Cloturer or NePasImprimer or Remettre or ChoisirImprimante)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
-        if (ids.Length == 0) return IssueGeste.Refuser(nom == Cloturer ? "Aucun lot coché : rien n'est clôturé." : "Aucun document coché : rien n'est modifié.");
-        return nom == Cloturer ? await CloturerAsync(geste, ids, ct) : await ImpressionAsync(geste, ids, nom == Remettre, ct);
+        if (ids.Length == 0)
+            return IssueGeste.Refuser(nom switch
+            {
+                Cloturer => "Aucun lot coché : rien n'est clôturé.",
+                ChoisirImprimante => "Aucun lot coché : aucune imprimante n'est choisie.",
+                _ => "Aucun document coché : rien n'est modifié.",
+            });
+        return nom is Cloturer or ChoisirImprimante ? await LotsAsync(geste, nom, ids, ct) : await ImpressionAsync(geste, ids, nom == Remettre, ct);
     }
 
     /// <summary>« Ne pas imprimer » (<paramref name="imprimer"/> faux) ou « Remettre à l'impression » sur des documents (TRAITER).</summary>
@@ -98,13 +122,26 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
         return IssueGeste.Ecrit(message, [.. documents.Select(d => "E-" + d.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
     }
 
-    private static async Task<IssueGeste> CloturerAsync(GesteEnCours geste, string[] ids, CancellationToken ct)
+    /// <summary>« Clôturer le lot » ou « Choisir l'imprimante » sur des lots : la saisie « Imprimante » (la liste de la synthese) controlee
+    /// puis ecrite, et pour la cloture, la fermeture du lot.</summary>
+    private static async Task<IssueGeste> LotsAsync(GesteEnCours geste, string nom, string[] ids, CancellationToken ct)
     {
+        var saisie = geste.Demande.Valeurs.GetValueOrDefault(ChampImprimante)?.Trim() ?? "";
+        string? imprimante = null;
+        if (saisie.Length > 0)
+        {
+            imprimante = await ImprimanteAsync(geste, saisie, ct);
+            if (imprimante is null)
+                return IssueGeste.Refuser(new ChampEnErreur(ChampImprimante, $"« {saisie} » n'est pas une imprimante d'édition du greffe : choisissez-la dans la liste des imprimantes."));
+        }
+        else if (nom == ChoisirImprimante)
+            return IssueGeste.Refuser(new ChampEnErreur(ChampImprimante, "Choisissez l'imprimante du lot : la liste des imprimantes d'édition du greffe."));
+
         var lots = new List<Lot>();
         foreach (var id in ids)
         {
             if (id.StartsWith("E-", StringComparison.Ordinal))
-                return IssueGeste.Refuser($"« {Cloturer} » se joue sur la ligne du lot (« {LotsOuverts} »), pas sur un de ses documents ({id}).");
+                return IssueGeste.Refuser($"« {nom} » se joue sur la ligne du lot (« {LotsOuverts} »), pas sur un de ses documents ({id}).");
             Lot? lot = null;
             await using (var r = await geste.LireAsync(Requete.Replace("/*groupe*/", "AND g.GPIMP_NUM_GROUPE = @g", StringComparison.Ordinal),
                              ct, new SqlParameter("@plafond", 1), new SqlParameter("@g", id)))
@@ -112,12 +149,39 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
                     lot = new Lot(FormeLigne.Texte(r, "GPIMP_NUM_GROUPE"), FormeLigne.Texte(r, "LOT_NOM"), FormeLigne.Texte(r, "GPIMP_NOM_IMPRIMANTE"),
                                   Convert.ToInt32(r["NB"], CultureInfo.InvariantCulture));
             if (lot is null) return IssueGeste.Refuser($"Lot introuvable parmi les lots d'éditions différées ouverts ({id}).");
-            if (lot.Imprimante.Length == 0) return IssueGeste.Refuser(SansImprimante);
             lots.Add(lot);
         }
+        // DoVerifier (:52-54) : la liste vide, en rouge sur le champ, et chaque lot sans imprimante sur sa ligne.
+        if (nom == Cloturer && imprimante is null && lots.Where(l => l.Imprimante.Length == 0).ToList() is { Count: > 0 } sansImprimante)
+            return IssueGeste.Refuser(SansImprimante, [new ChampEnErreur(ChampImprimante, SansImprimante), .. sansImprimante.Select(l => IssueGeste.Ligne(l.Groupe, SansImprimante))]);
+        if (nom == ChoisirImprimante && lots.All(l => l.Imprimante == imprimante))
+            return IssueGeste.Refuser(lots.Count > 1 ? $"Ces lots ont déjà l'imprimante « {imprimante} »." : $"Le lot {lots[0].Nom} a déjà l'imprimante « {imprimante} ».");
 
-        var amitel = new List<string>();
+        // L'imprimante choisie, ecrite comme la sauvegarde du groupe de RIG v2 (LotGroupeImpression.Sauve, MetierEdtDiff.cs:34).
         var traces = new List<TraceGeste>();
+        if (imprimante is not null)
+            foreach (var l in lots.Where(l => l.Imprimante != imprimante))
+            {
+                await geste.EcrireAsync("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_NOM_IMPRIMANTE = @i WHERE GPIMP_NUM_GROUPE = @g AND GPIMP_DATE_FIN IS NULL", ct,
+                    new SqlParameter("@i", imprimante), new SqlParameter("@g", l.Groupe));
+                traces.Add(new TraceGeste("demande", $"l'imprimante du lot {l.Nom}", l.Groupe, "a modifie",
+                    new Dictionary<string, string> { ["Imprimante"] = l.Imprimante }, new Dictionary<string, string> { ["Imprimante"] = imprimante }));
+            }
+        var choisis = imprimante is null ? lots : [.. lots.Select(l => l with { Imprimante = imprimante })];
+        if (nom == ChoisirImprimante)
+        {
+            var amitelChoisie = await ImprimanteAmitelAsync(geste, imprimante!, ct);
+            var n = traces.Count;
+            return IssueGeste.Ecrit((n > 1 ? $"Imprimante « {imprimante} » choisie pour {n} lots." : $"Imprimante « {imprimante} » choisie pour le lot {lots.First(l => l.Imprimante != imprimante).Nom}.")
+                                    + (amitelChoisie ? " Attention, l'imprimante choisie est l'imprimante d'Amitel." : ""),
+                                    [.. lots.Select(l => l.Groupe)], [.. traces]);
+        }
+        return await CloturerAsync(geste, choisis, traces, ct);
+    }
+
+    private static async Task<IssueGeste> CloturerAsync(GesteEnCours geste, List<Lot> lots, List<TraceGeste> traces, CancellationToken ct)
+    {
+        var amitel = new List<string>();
         var retires = 0;
         foreach (var l in lots)
         {
@@ -151,6 +215,17 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     }
 
     private static string? NullSiVide(string s) => s.Length == 0 ? null : s;
+
+    /// <summary>L'imprimante d'edition du greffe de ce nom logique (la liste ULT_COMBO_IMPRIMANTE : IMPED_NOM_LOGIQUE, sans casse) ; null
+    /// si elle n'y est pas (une base sans la table, un banc, n'en a aucune).</summary>
+    private static async Task<string?> ImprimanteAsync(GesteEnCours geste, string saisie, CancellationToken ct)
+    {
+        await using (var existe = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL THEN 0 ELSE 1 END)", ct))
+            if (!await existe.ReadAsync(ct) || !existe.GetBoolean(0)) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) IMPED_NOM_LOGIQUE FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = @i", ct,
+                                                  new SqlParameter("@i", saisie));
+        return await r.ReadAsync(ct) ? r.GetString(0) : null;
+    }
 
     /// <summary>Vrai si <paramref name="imprimante"/> est une imprimante reservee a Amitel (ImprimanteLot2.IMPED_ONLY_AMITEL, :56-58).</summary>
     private static async Task<bool> ImprimanteAmitelAsync(GesteEnCours geste, string imprimante, CancellationToken ct)

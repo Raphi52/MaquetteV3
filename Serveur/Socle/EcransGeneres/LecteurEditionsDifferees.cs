@@ -27,7 +27,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// l'ordre des lots). Le plafond vaut pour chaque groupe (TotalParGroupe) : un detail long ne cache pas un lot.
 /// REGLE D'ETAT -- la cloture de RIG v2 exige une imprimante (OPE_EDT_DIFF_LOT.DoVerifier, :52-54), pas la case d'un document :
 ///   - un LOT : AFaire « À clôturer » si l'imprimante du groupe est choisie ; sinon EnAttente « Imprimante à choisir » (« Vous devez
-///     choisir une imprimante pour pouvoir clôturer ») -- la forme File ne saisit pas l'imprimante : la choisir dans RIG v2 ;
+///     choisir une imprimante pour pouvoir clôturer ») -- la choisir par la saisie « Imprimante » de la file et le geste « Choisir
+///     l'imprimante » (EcrivainEditionsDifferees.cs, lot 10 du plan-0b5d53ce) ;
 ///   - un DOCUMENT n'est jamais fige : RIG v2 le barre ou le retablit dans tout lot ouvert, imprimante choisie ou non
 ///     (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78), et la forme File ote sa case a une ligne ni AFaire ni EnCours
 ///     (web/src/ecrans/formes/commun.tsx:78). A imprimer : AFaire ; barre (DMNED_IMPRESSION = 0, :132-139) : EnCours « Ne pas imprimer ».
@@ -35,9 +36,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Id = GPIMP_NUM_GROUPE pour un lot, « E-&lt;DMNED_ID_DMNED&gt; » pour un document.
 ///
 /// Sans lot ouvert, RIG v2 affiche l'etape vide (ETP_EDT_DIFF_VIDE) : la liste est vide.
-/// NON REPRIS (nomme) : « Visualiser » un document (Document.AffichageByIdDemandeEdition, :142-147 : le moteur de documents de RIG v2) ;
-/// l'adresse du destinataire en info-bulle (infoDestinataire.AdresseBase) ; la liste « Imprimante » de la synthese (seule saisie de
-/// RIG v2) : la forme File n'a pas de champ.
+/// L'adresse du destinataire, en info-bulle dans RIG v2 (DataGridViewListeLot.cs:122 : infoDestinataire.AdresseBase, l'INFO_DESTINATAIRE
+/// DMNED_ID_INFDS de la demande d'edition et son adresse de base, DemandeEdition.cs:2409-2418) : « adresse ... » dans les precisions (6e
+/// passage du lot 10, 03/12/2026 ; la V3 n'a pas d'info-bulle de cellule).
+/// NON REPRIS (nomme) : « Visualiser » un document (Document.AffichageByIdDemandeEdition, :142-147 : le moteur de documents de RIG v2 ;
+/// ouvrir un document depuis une ligne est le lot 19, socle, decision du chef). La liste « Imprimante » de la synthese, elle, est reprise
+/// (lot 10 du plan-0b5d53ce) : la saisie « Imprimante » de la file et le geste « Choisir l'imprimante » (EcrivainEditionsDifferees.cs).
 /// </summary>
 internal sealed class LecteurEditionsDifferees : ILecteurEcran
 {
@@ -66,8 +70,10 @@ internal sealed class LecteurEditionsDifferees : ILecteurEcran
 
     /// <summary>Le detail des lots ouverts : leurs demandes d'edition (GroupeImpression._loadDemandeEdition, :102-107), un document ou
     /// tous (/*document*/). Un groupe ouvert d'un lot visible a forcement ses documents : le HAVING des lots n'a pas a etre repete.</summary>
-    internal const string RequeteDocuments = """
+    internal const string RequeteDocuments = $"""
         SELECT TOP (@plafond) l.LOT_NOM, g.GPIMP_NUM_GROUPE, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT,
+               (SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM v2.INFO_DESTINATAIRE AS inf JOIN rec.Adresse AS a ON a.Id = inf.INFDS_ID_ADRBS
+                WHERE inf.INFDS_ID_INFDS = e.DMNED_ID_INFDS) AS AdresseDestinataire,
                e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_DATE_CREATION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_CODE_MAQUETTE, e.DMNED_IMPRESSION,
                e.DMNED_PHASE_TRAITEMENT, d.DMND_NUM_INDICATIF, d.DMND_NOM_UTILISATEUR, COUNT(*) OVER () AS Total
         FROM v2.LOT AS l
@@ -119,6 +125,7 @@ internal sealed class LecteurEditionsDifferees : ILecteurEcran
         var maquette = FormeLigne.Texte(r, "DMNED_CODE_MAQUETTE");
         var utilisateur = FormeLigne.Texte(r, "DMND_NOM_UTILISATEUR");
         var precisions = FormeLigne.Joindre($"Lot {FormeLigne.Texte(r, "LOT_NOM")}", FormeLigne.Texte(r, "DMNED_DESIGNATION_DESTINATAIRE") is { Length: > 0 } dest ? dest : null,
+            FormeLigne.Texte(r, "AdresseDestinataire") is { Length: > 0 } adresse ? $"adresse {adresse}" : null,
             creation is null ? null : $"créé le {FormeLigne.Date(creation)}", exemplaires is { } n ? $"{n} exemplaire{(n > 1 ? "s" : "")}" : null,
             dossier.Length > 0 ? $"dossier {dossier}" : null, maquette.Length > 0 ? $"maquette {maquette}" : null,
             utilisateur.Length > 0 ? $"par {utilisateur}" : null, barre ? "ne pas imprimer" : null);

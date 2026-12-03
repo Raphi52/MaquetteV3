@@ -14,6 +14,8 @@
 # courriel ; SIGN J : en erreur Oodrive, et sans edition ; SIGN K : son document REDA sans edition JGTM. Jumeaux « aucune » : SIGN A, C
 # (envoyees au bloc 6 des .gestes), F (contresignee au bloc 7) ; D et E, chez le juge, et H, signee : RIG v2 n'y montre pas d'erreur ;
 # G : seul « Vous n'êtes pas le greffier signataire » la vise, que la liste ne controle pas (elle ignore qui la lit : le geste le refuse).
+# Lot 10 du plan-0b5d53ce, 3e passage (03/12/2026) : SIGN O a S (PROC_SIGNJUD.sql) -- O, saisie par requete, deux requetes en GED ; P, le juge
+# du document REDA n'est pas celui de la decision (et sans edition) ; Q, R, S sans erreur (jumeaux), envoyees au bloc 14 des .gestes.
 SIGN A | Rôle 2026SJ20301 · Ordonnance à signer du banc · décision du 10/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: aucune
 SIGN B | Rôle 2026SJ20302 · Ordonnance à signer du banc · décision du 11/03/1990 · juge JUGESANSMAIL Lea · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Pas de mail pour le juge
 SIGN C | Rôle 2026SJ20303 · Ordonnance à signer du banc · décision du 12/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Le document doit être corrigée · motif : Mauvaise date | Pour le juge | EnCours | [] | erreur: aucune
@@ -21,6 +23,12 @@ SIGN D | Rôle 2026SJ20304 · Ordonnance à signer du banc · décision du 13/03
 SIGN E | Rôle 2026SJ20305 · Ordonnance à signer du banc · décision du 14/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · En cours de signature (Oodrive) | Pour le juge | EnAttente | [] | erreur: aucune
 SIGN J | Rôle 2026SJ20310 · Ordonnance à signer du banc · décision du 19/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Erreur de signature juge | Pour le juge | Rejetee | [] | erreur: Erreur sur le traitement de la signature, état :ERREUR_JUGE ; Pas d'édition de la décision
 SIGN K | Rôle 2026SJ20311 · Jugement rédigé du banc · décision du 20/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Pas d'édition de la décision
+SIGN O | Rôle 2026SJ20315 · Ordonnance à signer du banc · décision du 24/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Plusieurs requêtes en GED
+SIGN P | Rôle 2026SJ20316 · Jugement rédigé du banc · décision du 25/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Il y a deux juges différents définit dans la décision judiciaire et en REDA ; Pas d'édition de la décision
+SIGN Q | Rôle 2026SJ20317 · Ordonnance à signer du banc · décision du 26/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: aucune
+SIGN R | Rôle 2026SJ20318 · Ordonnance à signer du banc · décision du 27/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: aucune
+SIGN S | Rôle 2026SJ20319 · Ordonnance à signer du banc · décision du 28/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge | Pour le juge | AFaire | [] | erreur: aucune
+SIGN Q | Rôle 2026SJ20317 · Ordonnance à signer du banc · décision du 29/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · à envoyer au juge · La requête ne sera pas ajoutée à la décision, ce n'est pas la première | Pour le juge | AFaire | [] | erreur: Pas d'édition de la décision
 REDA B | Rôle 2026RM20802 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Pas de juge ; Pas de greffier ; Pas d'édition de la décision
 REDA D | Rôle 2026RM20804 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Pas de juge ; Pas de greffier ; Pas d'édition de la décision
 REDA E | Rôle 2026RM20805 · Jugement rédigé du banc · décision du 18/07/1990 · pas de juge · pas de greffier · à envoyer au juge | Pour le juge | AFaire | [] | erreur: Pas de juge ; Pas de greffier ; Pas d'édition de la décision
@@ -28,3 +36,5 @@ REDA E | Rôle 2026RM20805 · Jugement rédigé du banc · décision du 18/07/19
 SIGN F | Rôle 2026SJ20306 · Ordonnance à signer du banc · décision du 15/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Signé par le juge | Pour le greffier | AFaire | [] | erreur: aucune
 SIGN G | Rôle 2026SJ20307 · Ordonnance à signer du banc · décision du 16/03/1990 · juge JUGESIGN Paul · greffier GREFFAUTRE Ines · Signé par le juge | Pour le greffier | AFaire | [] | erreur: aucune
 SIGN H | Rôle 2026SJ20308 · Ordonnance à signer du banc · décision du 17/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Signé par le greffier | Pour le greffier | Validee | [] | erreur: aucune
+SIGN U | Rôle 2026SJ20321 · Ordonnance à signer du banc · décision du 30/03/1990 · juge JUGESIGN Paul · pas de greffier : ce sera le greffier qui signe · Signé par le juge | Pour le greffier | AFaire | [] | erreur: aucune
+SIGN V | Rôle 2026SJ20322 · Ordonnance à signer du banc · décision du 31/03/1990 · juge JUGESIGN Paul · pas de greffier · Signé par le juge | Pour le greffier | AFaire | [] | erreur: Pas de greffier
