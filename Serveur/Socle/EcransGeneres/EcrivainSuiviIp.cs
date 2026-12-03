@@ -873,7 +873,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
     /// <summary>EvenementProcedure.CreateArticles (:2451-2492) pour IPCERTNOPP : ses articles CEP_ARTICLE de type « I » dont la condition
     /// est remplie (EditionsEvenementV2.Condition), au nombre de CEPAR_NOMBRE (GetNombreArticles, :2497-2560) quand il est un entier
-    /// signe ; un nombre par destinataire n'est pas repris : le refus le dit, les articles se saisissent dans « Articles ».</summary>
+    /// signe. RIG_DEV n'a que ce cas (21-1, 21-2, 801, nombre 1, sans condition : CEP_ARTICLE lu le 03/12/2026). Un nombre compte par
+    /// destinataire (« D », « AVD »...) et une condition hors de celles d'EditionsEvenementV2 dependent du calcul des destinataires d'un
+    /// evenement (DestinatairesEditionsLot2), confie au lot 20 du plan-0b5d53ce (decision du chef) : refuses avec ce nom, les articles se
+    /// saisissent dans « Articles » d'ici la.</summary>
     private static async Task<(List<FacturationV2.ArticleDemande> Liste, string? Refus)> ArticlesCertificatAsync(GesteEnCours geste, int idIp,
                                                                                                                  CancellationToken ct)
     {
@@ -902,14 +905,14 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         foreach (var (article, condition, nombre) in lignes)
         {
             if (EditionsEvenementV2.Condition(condition, inst) is not { } remplie)
-                return (liste, $"La condition « {condition.Trim()} » de l'article {article} du certificat (CEP_ARTICLE de IPCERTNOPP) n'est pas reprise par la V3 : saisissez les articles.");
+                return (liste, $"La condition « {condition.Trim()} » de l'article {article} du certificat (CEP_ARTICLE de IPCERTNOPP) se lit sur les destinataires de l'événement, calcul confié au lot 20 du plan : saisissez les articles dans « Articles ».");
             if (!remplie) continue;
             var total = 0;
             foreach (var morceau in (nombre.Length == 0 ? "1" : nombre).Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
                                       .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 if (!int.TryParse(morceau, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k))
-                    return (liste, $"Le nombre « {nombre} » de l'article {article} du certificat se compte par destinataire (GetNombreArticles, EvenementProcedure.cs:2526-2560) : non repris par la V3, saisissez les articles.");
+                    return (liste, $"Le nombre « {nombre} » de l'article {article} du certificat se compte par destinataire (GetNombreArticles, EvenementProcedure.cs:2497-2560), calcul confié au lot 20 du plan : saisissez les articles dans « Articles ».");
                 total += k;
             }
             if (total > 0) liste.Add(new FacturationV2.ArticleDemande(article, total));
