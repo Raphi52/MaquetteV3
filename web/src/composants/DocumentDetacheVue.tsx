@@ -3,6 +3,12 @@
 // PIECES du dossier (demande du 03/12/2026) : un clic y ouvre une autre piece
 // dans CETTE fenetre, sans revenir a la fenetre principale.
 //
+// La liste est rangee en INTERCALAIRES, comme le classeur de la fenetre
+// principale (ClasseurArbre.tsx, demande du 03/12/2026 avec sa capture) : un
+// onglet par domaine (« Dossier RCS 21 | Judiciaire 23 »), la carte des pieces
+// hors rubrique, puis une carte par rubrique (filet de sa couleur en haut, nombre
+// de pieces et date de la plus recente), UNE seule ouverte a la fois.
+//
 // Porte en React (lot 6 de la migration, 19/11/2026) depuis
 // Components/DocumentDetacheVue.razor : meme balisage, memes classes CSS.
 // RacineDocumentDetache (Pont/Racines.cs) suit l'emplacement de SA fenetre et
@@ -11,6 +17,7 @@
 // serveur, qui n'a pas de dossier : la fenetre montre alors le document seul).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
 
 /** Une valeur du formulaire portee au document (ValeurDocumentVue). */
@@ -51,6 +58,8 @@ export interface GroupeSommaireVue {
   domaine: string
   titre: string
   pieces: PieceSommaireVue[]
+  /** La couleur de son intercalaire, celle de sa carte dans le classeur (1 a 8) ; 0 hors rubrique. */
+  teinte: number
 }
 
 export interface ProprietesDocumentDetacheVue {
@@ -85,6 +94,24 @@ export function filtrerSommaire(sommaire: GroupeSommaireVue[], filtre: string): 
 
 const nombreDePieces = (n: number) => n + (n > 1 ? ' pieces' : ' piece')
 
+/** Les domaines (onglets) dans l'ordre de la liste. */
+export const domainesDuSommaire = (sommaire: GroupeSommaireVue[]) => [...new Set(sommaire.map((g) => g.domaine))]
+
+/** « 14/02/2022 » -> « 2022-02-14 », pour comparer. */
+const cleDate = (d: string) => d.slice(6) + '-' + d.slice(3, 5) + '-' + d.slice(0, 2)
+
+/** La date de la piece la plus recente du groupe (jj/mm/aaaa), vide quand aucune n'est datee. */
+export function derniereDate(pieces: PieceSommaireVue[]): string {
+  return pieces.reduce((d, p) => p.date.length === 10 && (d === '' || cleDate(p.date) > cleDate(d)) ? p.date : d, '')
+}
+
+/** Le groupe qui range la piece de cette cle, ou undefined. */
+const groupeDe = (sommaire: GroupeSommaireVue[], cle: number | null) =>
+  cle === null ? undefined : sommaire.find((g) => g.pieces.some((p) => p.cle === cle))
+
+/** L'identite d'une rubrique dans la liste (deux domaines peuvent avoir une rubrique du meme nom). */
+const idRubrique = (g: GroupeSommaireVue) => g.domaine + '|' + g.titre
+
 /** Largeur / hauteur d'une page A4 en portrait. */
 const RAPPORT_A4 = 210 / 297
 
@@ -117,7 +144,13 @@ function CadrePdf({ fichier, titre }: { fichier: string; titre: string }) {
   )
 }
 
-/** La liste laterale : les pieces du dossier, par domaine puis par rubrique, filtrables. */
+/**
+ * La liste laterale en INTERCALAIRES : un onglet par domaine, la carte hors rubrique,
+ * une carte par rubrique. L'onglet et la carte ouverts suivent la piece affichee ; un
+ * choix fait a la main (autre onglet, carte ouverte ou fermee) vaut tant qu'elle ne
+ * change pas, comme dans le classeur. Pendant une recherche, chaque carte qui garde une
+ * piece s'ouvre, et l'onglet passe a un domaine qui en garde quand le sien n'en a plus.
+ */
 function ListePieces({ sommaire, courante, choisir, replier }: {
   sommaire: GroupeSommaireVue[]
   courante: number | null
@@ -125,12 +158,37 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   replier: () => void
 }) {
   const [filtre, setFiltre] = useState('')
+  const [onglet, setOnglet] = useState<{ domaine: string, courante: number | null } | null>(null)
+  const [carte, setCarte] = useState<{ id: string | null, courante: number | null } | null>(null)
   const active = useRef<HTMLButtonElement>(null)
   // La piece ouverte reste en vue dans la liste (44 pieces ne tiennent pas en hauteur).
   useEffect(() => { active.current?.scrollIntoView?.({ block: 'nearest' }) }, [courante])
 
   const total = sommaire.reduce((n, g) => n + g.pieces.length, 0)
+  const recherche = filtre.trim().length > 0
   const groupes = filtrerSommaire(sommaire, filtre)
+  const domaines = domainesDuSommaire(sommaire)
+  const deLaPiece = groupeDe(sommaire, courante)
+  const voulu = (onglet !== null && onglet.courante === courante ? onglet.domaine : undefined)
+                ?? deLaPiece?.domaine ?? domaines[0] ?? ''
+  const affiche = recherche && !groupes.some((g) => g.domaine === voulu) ? groupes[0]?.domaine ?? voulu : voulu
+  const duDomaine = groupes.filter((g) => g.domaine === affiche)
+  const ouverte = carte !== null && carte.courante === courante ? carte.id : deLaPiece ? idRubrique(deLaPiece) : null
+
+  const ligne = (p: PieceSommaireVue) => {
+    const affichee = p.cle === courante
+    return (
+      <button key={p.cle} type="button" ref={affichee ? active : undefined}
+              className={'rig-arbre__ligne rig-detache__piece' + (affichee ? ' rig-arbre__ligne--actif' : '')}
+              aria-current={affichee ? 'true' : undefined} title={p.libelle}
+              onClick={() => { if (!affichee) choisir(p.cle) }}>
+        <EmojiPiece nature={p.icone} />
+        <span className="rig-arbre__texte">{p.libelle}</span>
+        {p.pages > 0 && <span className="rig-classeur__pages">{p.pages} p.</span>}
+        {p.date && <span className="rig-classeur__date">{p.date}</span>}
+      </button>
+    )
+  }
   return (
     <aside className="rig-detache__pieces" aria-label="Pieces du dossier">
       <div className="rig-detache__pieces-entete">
@@ -146,33 +204,48 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
                   aria-label="Effacer le filtre" onClick={() => setFiltre('')}>&times;</button>
         )}
       </div>
-      <nav className="rig-detache__liste">
-        {groupes.map((g, i) => (
-          <section key={g.domaine + '|' + g.titre} className="rig-detache__groupe">
-            {(i === 0 || groupes[i - 1]!.domaine !== g.domaine) && (
-              <div className="rig-kicker rig-detache__domaine">{g.domaine}</div>
-            )}
-            <div className="rig-classeur__hors-titre">
-              <Emoji emoji={emojiDeRubrique(g.titre)} />
-              {g.titre || 'Hors rubrique'} <span>{nombreDePieces(g.pieces.length)}</span>
-            </div>
-            {g.pieces.map((p) => {
-              const ouverte = p.cle === courante
-              return (
-                <button key={p.cle} type="button" ref={ouverte ? active : undefined}
-                        className={'rig-arbre__ligne rig-detache__piece' + (ouverte ? ' rig-arbre__ligne--actif' : '')}
-                        aria-current={ouverte ? 'true' : undefined} title={p.libelle}
-                        onClick={() => { if (!ouverte) choisir(p.cle) }}>
-                  <EmojiPiece nature={p.icone} />
-                  <span className="rig-arbre__texte">{p.libelle}</span>
-                  {p.pages > 0 && <span className="rig-classeur__pages">{p.pages} p.</span>}
-                  {p.date && <span className="rig-classeur__date">{p.date}</span>}
-                </button>
-              )
-            })}
-          </section>
-        ))}
-        {groupes.length === 0 && <div className="rig-classeur__vide">Aucune piece ne correspond.</div>}
+      {domaines.length > 1 && (
+        <div className="rig-classeur__bascule rig-detache__onglets" role="tablist" aria-label="Classeurs du dossier">
+          {domaines.map((d) => (
+            <button key={d} type="button" role="tab" aria-selected={d === affiche}
+                    className={'rig-classeur__domaine' + (d === affiche ? ' rig-classeur__domaine--on' : '')}
+                    onClick={() => setOnglet({ domaine: d, courante })}>
+              {d} <b>{groupes.filter((g) => g.domaine === d).reduce((n, g) => n + g.pieces.length, 0)}</b>
+            </button>
+          ))}
+        </div>
+      )}
+      <nav className="rig-detache__liste rig-classeur">
+        {duDomaine.map((g) => {
+          if (g.titre === '') {
+            return (
+              <section key={idRubrique(g)} className="rig-classeur__hors" aria-label={g.domaine + ' hors rubrique'}>
+                <div className="rig-classeur__hors-titre">
+                  <Emoji emoji={emojiDeRubrique('')} />{g.domaine} <span>{nombreDePieces(g.pieces.length)} hors rubrique</span>
+                </div>
+                {g.pieces.map(ligne)}
+              </section>
+            )
+          }
+          const ouvert = recherche || ouverte === idRubrique(g)
+          const date = derniereDate(g.pieces)
+          return (
+            <section key={idRubrique(g)} className={'rig-classeur__carte' + (ouvert ? ' rig-classeur__carte--ouverte' : '')}
+                     style={{ '--g': `var(--rig-groupe-${g.teinte})` } as CSSProperties} aria-label={g.titre}>
+              <button type="button" aria-expanded={ouvert}
+                      className={'rig-classeur__tete rig-detache__tete'
+                                 + (deLaPiece && idRubrique(deLaPiece) === idRubrique(g) ? ' rig-classeur__tete--chemin' : '')}
+                      onClick={() => setCarte({ id: ouverte === idRubrique(g) ? null : idRubrique(g), courante })}>
+                <Emoji emoji={emojiDeRubrique(g.titre)} />
+                <span className="rig-arbre__texte">{g.titre}</span>
+                <span className="rig-classeur__meta">{nombreDePieces(g.pieces.length)}{date ? ' · ' + date : ''}</span>
+                <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
+              </button>
+              {ouvert && <div className="rig-classeur__corps">{g.pieces.map(ligne)}</div>}
+            </section>
+          )
+        })}
+        {duDomaine.length === 0 && <div className="rig-classeur__vide">Aucune piece ne correspond.</div>}
       </nav>
     </aside>
   )

@@ -1306,7 +1306,7 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
         "liste de la fenetre detachee : vide tant qu'aucune n'est posee (document recu du serveur)");
     partageDoc.PoserSommaire(2,
         [new RigV3Desktop.GroupeSommaire("Dossier RCS", "", [new(piecesNav[0], "Renommee"), new(piecesNav[1], piecesNav[1].Libelle)]),
-         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pieces jointes", [new(piecesNav[2], piecesNav[2].Libelle)])],
+         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pieces jointes", [new(piecesNav[2], piecesNav[2].Libelle)], 3)],
         n => [("Piece", n.Libelle)]);
     var sommaireNav = RigV3Desktop.Pont.DocumentDetacheVue.Sommaire(partageDoc.Emplacement(2));
     Exiger(sommaireNav.Select(g => g.Titre).SequenceEqual(["", "Pieces jointes"])
@@ -1314,6 +1314,10 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
            && sommaireNav[0].Pieces[0].Libelle == "Renommee"
            && sommaireNav[1].Pieces[0].Icone == RigV3Desktop.AccesGed.CodeIcone(piecesNav[2]),
         "liste de la fenetre detachee : les groupes dans l'ordre, une cle par piece, le nom que montre l'arbre");
+    // Les intercalaires (demande du 03/12/2026) : chaque rubrique arrive avec la couleur de sa
+    // carte du classeur, le hors rubrique sans couleur.
+    Exiger(sommaireNav.Select(g => g.Teinte).SequenceEqual([0, 3]),
+        $"liste de la fenetre detachee : la couleur de chaque intercalaire passe a la page (lu : {string.Join(",", sommaireNav.Select(g => g.Teinte))})");
     var changesNav = 0;
     partageDoc.Emplacement(2).Change += () => changesNav++;
     Exiger(partageDoc.Emplacement(2).Choisir(2)

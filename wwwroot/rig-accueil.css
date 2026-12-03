@@ -2129,14 +2129,25 @@
 }
 /* La fenetre detachee porte a gauche la LISTE DES PIECES du dossier (demande du
    03/12/2026) : un clic y ouvre une autre piece dans cette fenetre. La liste se
-   replie (fleche) pour rendre toute la largeur au document. Les lignes reprennent
-   celles du classeur de la fenetre principale (icone, nom, pages, date). */
+   replie (fleche) pour rendre toute la largeur au document. Elle est rangee en
+   INTERCALAIRES comme le classeur de la fenetre principale (onglets par domaine,
+   cartes de rubrique a filet de couleur : regles .rig-classeur__* plus bas) ; 340 px
+   pour qu'un titre de rubrique tienne a cote de « 3 pieces · 15/10/2024 ». */
 .rig-detache { display: flex; height: 100%; min-height: 0; }
 .rig-detache__document { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rig-detache__pieces {
-  flex: 0 0 300px; max-width: 45%; display: flex; flex-direction: column; min-height: 0;
+  flex: 0 0 340px; max-width: 45%; display: flex; flex-direction: column; min-height: 0;
   border-right: 1px solid var(--rig-bord);
 }
+.rig-detache__onglets { flex: none; margin: 4px 8px 2px; }
+/* L'en-tete d'une carte est un vrai bouton ici (clavier) : sans fond ni bord de bouton. */
+.rig-detache__tete {
+  width: 100%; border: 0; background: transparent; text-align: left;
+  font: inherit; color: inherit;
+}
+/* La liste est plus etroite que le classeur : un titre long (« Depots des comptes
+   annuels ») passe sur deux lignes au lieu d'etre coupe. */
+.rig-detache__tete .rig-arbre__texte { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
 .rig-detache__pieces-entete {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 8px 4px 12px;
@@ -2148,8 +2159,8 @@
 }
 .rig-detache__bascule:hover { color: var(--rig-texte); border-color: var(--rig-bord); }
 .rig-detache__deplier { flex: none; width: 28px; height: auto; border-width: 0 1px 0 0; border-radius: 0; }
-.rig-detache__liste { flex: 1 1 auto; overflow: auto; min-height: 0; padding: 0 6px 12px; }
-.rig-detache__domaine { padding: 12px 8px 0; }
+.rig-detache__liste { flex: 1 1 auto; overflow: auto; min-height: 0; }
+.rig-detache__liste.rig-classeur { padding: 6px 8px 12px; }
 .rig-detache__piece {
   display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px;
   padding: 3px 6px; border: 0; background: none; text-align: left;
@@ -4034,8 +4045,9 @@
    ============================================================ */
 /* Les teintes des rubriques : moyennes, lisibles sur les fonds clairs comme
    sombres des cinq themes, et jamais l'or -- l'or dit deja « ou je suis »
-   (filet du chemin, ligne choisie). Pont/PlanTravailSuivi.cs en compte 8. */
-.rig-vged {
+   (filet du chemin, ligne choisie). Pont/PlanTravailSuivi.cs en compte 8.
+   Aussi dans la fenetre detachee : ses intercalaires ont la couleur des cartes du classeur. */
+.rig-vged, .rig-detache {
   --rig-groupe-1: #4C8BD9; --rig-groupe-2: #3EA67A; --rig-groupe-3: #D9793F; --rig-groupe-4: #9B6BD6;
   --rig-groupe-5: #D4517E; --rig-groupe-6: #2FA6B8; --rig-groupe-7: #A69A2E; --rig-groupe-8: #8C7A6B;
 }

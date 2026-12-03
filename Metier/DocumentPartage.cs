@@ -57,7 +57,8 @@ public sealed record PieceSommaire(NoeudGed Piece, string Libelle);
 
 /// <summary>Un groupe du sommaire : les pieces d'une rubrique (« Pieces jointes »), ou celles
 /// posees directement sous le domaine (<paramref name="Titre"/> vide, « hors rubrique »).</summary>
-public sealed record GroupeSommaire(string Domaine, string Titre, IReadOnlyList<PieceSommaire> Pieces);
+/// <param name="Teinte">La couleur de la rubrique dans le classeur (1 a 8, --rig-groupe-N) ; 0 hors rubrique.</param>
+public sealed record GroupeSommaire(string Domaine, string Titre, IReadOnlyList<PieceSommaire> Pieces, int Teinte = 0);
 
 /// <summary>
 /// Passe-plat entre la vue de l'affaire et les FENETRES DETACHEES du document.

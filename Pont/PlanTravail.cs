@@ -950,10 +950,13 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// voir, rangees comme l'arbre -- par domaine, celles posees sous le domaine d'abord (« hors
     /// rubrique »), puis une rubrique apres l'autre, sous-dossiers compris. Ajouts et renommages
     /// comptent, les supprimees non ; une fiche (« Informations du dossier ») n'a pas de document.
+    /// Chaque rubrique garde la couleur de sa carte dans le classeur (GroupesArbre) : la liste
+    /// detachee la montre en intercalaires de la meme teinte.
     /// </summary>
     private List<GroupeSommaire> SommaireDocuments()
     {
         var groupes = new List<GroupeSommaire>();
+        var teintes = GroupesArbre();
         foreach (var domaine in AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre))
         {
             if (domaine.EstPiece || domaine.EstFiche) continue;
@@ -963,7 +966,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             foreach (var rubrique in enfants.Where(e => !e.EstPiece && !e.EstFiche))
             {
                 var pieces = PiecesDe(rubrique).Select(p => new PieceSommaire(p, Libelle(p))).ToList();
-                if (pieces.Count > 0) groupes.Add(new GroupeSommaire(Libelle(domaine), Libelle(rubrique), pieces));
+                if (pieces.Count > 0)
+                    groupes.Add(new GroupeSommaire(Libelle(domaine), Libelle(rubrique), pieces, teintes.GetValueOrDefault(rubrique)));
             }
         }
         return groupes;
