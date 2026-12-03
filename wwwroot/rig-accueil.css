@@ -4129,15 +4129,34 @@
   transition: background-size .15s ease;
 }
 .rig-editions__poignee:hover { background-size: 40% 2px; }
-/* LA BARRE, tout entiere bouton : le chevron, « Editions », leur nombre. */
+/* LA BARRE, TOUJOURS EN BAS du panneau, replie comme deplie (demande du 03/12/2026) : le tableau
+   s'ouvre au-dessus d'elle, ses boutons restent au meme endroit. A gauche la bascule (le chevron,
+   « Editions », leur nombre), a droite l'avis de Valider, les erreurs, Annuler et Valider. */
 .rig-editions__barre {
-  flex: none; display: flex; align-items: center; gap: 8px; width: 100%;
-  cursor: pointer; text-align: left; font: 600 12px var(--rig-font); color: var(--rig-texte-2);
+  flex: none; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;
+  font: 600 12px var(--rig-font); color: var(--rig-texte-2);
 }
 /* Une barre fine : la carte de l'habillage (plus bas) lui donnerait les 10 px d'une carte. */
-.rig-vged__editions .rig-editions__barre { padding: 6px 12px; }
-.rig-editions__barre:hover { color: var(--rig-texte); border-color: var(--rig-texte-3); }
+.rig-vged__editions .rig-editions__barre { padding: 4px 6px 4px 12px; }
+.rig-editions__basculer {
+  flex: 1 1 auto; align-self: stretch; min-width: 0; display: flex; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit;
+}
+.rig-editions__basculer:hover { color: var(--rig-texte); }
 .rig-editions__barre svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rig-editions__avis {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 400; font-size: 11.5px; color: var(--rig-texte-2);
+}
+.rig-editions__erreurs { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--rig-erreur); }
+.rig-editions__actions { flex: none; display: inline-flex; gap: 6px; }
+.rig-editions__bouton { height: 26px; padding: 0 14px; border-radius: 999px; font: 600 12px var(--rig-font); cursor: pointer; }
+.rig-editions__annuler { border: 1px solid var(--rig-bord); background: transparent; color: var(--rig-texte-2); }
+.rig-editions__annuler:hover:not(:disabled) { color: var(--rig-texte); border-color: var(--rig-texte-3); }
+.rig-editions__valider { border: 1px solid var(--rig-or); background: var(--rig-or); color: var(--rig-or-texte); }
+.rig-editions__valider:hover:not(:disabled) { filter: brightness(1.06); }
+.rig-editions__bouton:disabled { opacity: .45; cursor: not-allowed; }
+.rig-editions__bouton:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 2px; }
 /* Le nombre d'editions, en pastille. */
 .rig-editions__nombre {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
@@ -4145,7 +4164,7 @@
   font: 600 10.5px/1 var(--rig-font-mono);
 }
 /* Deplie : le tableau dans sa carte, qui defile seul ; son en-tete reste en haut. */
-.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; margin-top: 8px; }
+.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; margin-bottom: 8px; }
 .rig-editions__carte { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* LE TABLEAU « CONFORT » (/draft du 03/12/2026, conv-2338) : une ligne par destinataire, une
    colonne par canal ; lignes de 48 px, champs de 30 px, valeurs en police normale. La carte de
@@ -4201,6 +4220,9 @@
 .rig-editions__champ:focus-within { border-color: var(--rig-or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 22%, transparent); }
 .rig-editions__champ--eteint { background: color-mix(in srgb, var(--rig-fond) 45%, var(--rig-surface)); color: var(--rig-texte-3); }
 .rig-editions__champ--vide { border-style: dashed; background: transparent; box-shadow: none; color: var(--rig-texte-3); }
+/* Un champ en erreur (regles de RIG v2) : bord rouge, le message en infobulle. */
+/* Le rouge passe AUSSI devant le contour de saisie : l'erreur se voit pendant qu'on tape (capture du 03/12/2026). */
+.rig-editions__champ--erreur, .rig-editions__champ--erreur:focus-within { border-color: var(--rig-erreur); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rig-erreur) 18%, transparent); }
 .rig-editions__saisie, .rig-editions__ex-saisie {
   field-sizing: content; min-width: 3ch; max-width: 100%; padding: 0; border: 0; outline: 0;
   background: transparent; font: inherit; color: inherit; text-overflow: ellipsis;

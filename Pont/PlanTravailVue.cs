@@ -93,6 +93,9 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// <param name="EditionsReplie">Le panneau des editions est replie en bas : une barre le remplace, et sa
 /// poignee disparait avec lui.</param>
 /// <param name="EditionsHauteur">La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee.</param>
+/// <param name="EditionsErreurs">Les erreurs du tableau des editions qui bloquent « Valider » (regles de RIG v2).</param>
+/// <param name="EditionsChangees">Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » a de quoi faire.</param>
+/// <param name="EditionsAvis">Ce que la barre des editions dit apres « Valider » ; null sinon.</param>
 public sealed record DossierVue(string Numero, string Objet, string Siren, string Type, string Statut,
                                 bool BoutonDocument, SommaireVue Sommaire, BandeauDefautsVue? Bandeau,
                                 string StyleCorps, TacheVue? Tache, string Filtre, LigneArbreVue Arbre,
@@ -101,7 +104,8 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 bool ArbreReplie, string[] Chemin, int Pieces, MessageFilVue[] Fil,
                                 bool SuiviReplie, string TriClasseur, bool Sortie,
                                 VerbeActionsVue[] Actions, EnCoursDossierVue EnCours,
-                                LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur);
+                                LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur,
+                                EditionErreur[] EditionsErreurs, bool EditionsChangees, string? EditionsAvis);
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
 public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, string? Principale);
@@ -462,7 +466,8 @@ public sealed partial class SessionPlanTravail
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
-            VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions);
+            VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
+            ErreursEditions(), EditionsChangees, AvisEditions);
     }
 
     /// <summary>
@@ -815,6 +820,8 @@ public sealed partial class SessionPlanTravail
             case "editionsDeplier": EditionsReplie = false; break;
             case "editionsHauteur": RegleHauteurEditions(valeur.GetDouble()); break;
             case "editionModifier": ModifierEdition(Lire<GesteEdition>(valeur)); break;
+            case "editionsValider": ValiderEditions(); break;
+            case "editionsAnnuler": AnnulerEditions(); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;
             case "ouvrirNouveau": OuvrirNouveau(); break;

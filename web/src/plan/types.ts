@@ -285,6 +285,19 @@ export interface DossierVue {
   editionsReplie: boolean
   /** La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee. */
   editionsHauteur: number
+  /** Les erreurs du tableau des editions qui bloquent « Valider » (regles de RIG v2). */
+  editionsErreurs: EditionErreur[]
+  /** Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » a de quoi faire. */
+  editionsChangees: boolean
+  /** Ce que la barre des editions dit apres « Valider » ; null sinon. */
+  editionsAvis: string | null
+}
+/** Une erreur du tableau des editions (Pont/PlanTravailEditions.cs) : la ligne (sa place dans le tableau,
+ *  groupes compris), le canal en faute et le message de RIG v2. */
+export interface EditionErreur {
+  ligne: number
+  canal: string
+  message: string
 }
 /** Une ligne du tableau des editions (Metier/ArbreGed.cs, LigneEdition) : un groupe (processus,
  *  dossier d'edition) ou un destinataire et son document. Colonnes de RIG v2 :

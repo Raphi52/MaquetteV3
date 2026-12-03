@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
+import type { ProprietesEditions } from './Editions'
 import type { DetailEdition, GestePlan, LigneEdition } from './types'
 
 afterEach(cleanup)
@@ -46,26 +47,26 @@ const editions: LigneEdition[] = [
   edition('SCI DU PARC', 'Facture : SCI DU PARC', { detail: { ...vide, designation: 'SCI DU PARC', courriel: 'compta@amitel.fr' } }),
 ]
 
-function rendre(e: LigneEdition[] = editions, replie = false, hauteur = 360) {
+function rendre(e: LigneEdition[] = editions, replie = false, hauteur = 360, barre: Partial<ProprietesEditions> = {}) {
   const plan = vi.fn<GestePlan>()
-  const r = render(<EditionsDossier editions={e} replie={replie} hauteur={hauteur} plan={plan} />)
+  const r = render(<EditionsDossier editions={e} replie={replie} hauteur={hauteur} plan={plan} {...barre} />)
   return { ...r, plan, gestes: () => plan.mock.calls.map(([nom, valeur]) => [nom, valeur ?? null]) }
 }
 
 describe('Panneau des editions : replie en barre', () => {
-  it('la barre seule, tout entiere bouton : « editionsDeplier », le nombre d\'editions sans les groupes', () => {
+  it('la barre seule : sa bascule remonte « editionsDeplier », le nombre d\'editions sans les groupes', () => {
     const { container, gestes } = rendre(editions, true)
     const panneau = container.querySelector('section')!
     expect(panneau.className).toBe('rig-vged__editions rig-vged__editions--replie')
     // Replie, il prend la hauteur de sa barre : ni hauteur posee, ni poignee, ni liste.
     expect(panneau.style.height).toBe('')
     expect([...panneau.children].map((e) => e.className)).toEqual(['rig-editions__barre'])
-    const barre = panneau.querySelector('.rig-editions__barre')!
-    expect(barre.textContent).toBe('Éditions3')
-    expect(barre.getAttribute('aria-expanded')).toBe('false')
-    expect(barre.getAttribute('title')).toBe('Déplier les éditions')
-    expect(barre.querySelector('.rig-editions__nombre')!.getAttribute('title')).toBe('3 éditions')
-    fireEvent.click(barre)
+    const bascule = panneau.querySelector('.rig-editions__basculer')!
+    expect(bascule.textContent).toBe('Éditions3')
+    expect(bascule.getAttribute('aria-expanded')).toBe('false')
+    expect(bascule.getAttribute('title')).toBe('Déplier les éditions')
+    expect(bascule.querySelector('.rig-editions__nombre')!.getAttribute('title')).toBe('3 éditions')
+    fireEvent.click(bascule)
     expect(gestes()).toEqual([['editionsDeplier', null]])
   })
 
@@ -76,19 +77,58 @@ describe('Panneau des editions : replie en barre', () => {
 })
 
 describe('Panneau des editions : deplie', () => {
-  it('la poignee, la barre au meme endroit, qui remonte « editionsReplier », puis la liste et le detail', () => {
+  it('la poignee, le tableau, puis la barre TOUJOURS EN BAS ; sa bascule remonte « editionsReplier »', () => {
     const { container, gestes } = rendre(editions, false, 320)
     const panneau = container.querySelector('section')!
     expect(panneau.className).toBe('rig-vged__editions')
     expect(panneau.style.height).toBe('320px')
     expect([...panneau.children].map((e) => e.className))
-      .toEqual(['rig-editions__poignee', 'rig-editions__barre', 'rig-editions__panneau'])
-    const barre = panneau.querySelector('.rig-editions__barre')!
-    expect(barre.textContent).toBe('Éditions3')
-    expect(barre.getAttribute('aria-expanded')).toBe('true')
-    expect(barre.getAttribute('title')).toBe('Replier les éditions')
-    fireEvent.click(barre)
+      .toEqual(['rig-editions__poignee', 'rig-editions__panneau', 'rig-editions__barre'])
+    const bascule = panneau.querySelector('.rig-editions__basculer')!
+    expect(bascule.textContent).toBe('Éditions3')
+    expect(bascule.getAttribute('aria-expanded')).toBe('true')
+    expect(bascule.getAttribute('title')).toBe('Replier les éditions')
+    fireEvent.click(bascule)
     expect(gestes()).toEqual([['editionsReplier', null]])
+  })
+
+  // LA BARRE : Annuler et Valider, au meme endroit replie comme deplie (demande du 03/12/2026).
+  const boutons = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__barre > .rig-editions__actions > button')] as HTMLButtonElement[]
+
+  it.each([true, false])('replie=%s : la barre, derniere du panneau, porte Annuler puis Valider', (replie) => {
+    const { container } = rendre(editions, replie)
+    const panneau = container.querySelector('section')!
+    expect(panneau.lastElementChild!.className).toBe('rig-editions__barre')
+    expect(boutons(container).map((b) => [b.textContent, b.disabled])).toEqual([['Annuler', true], ['Valider', false]])
+  })
+
+  it('Valider remonte « editionsValider » ; Annuler, actif quand des editions ont change, « editionsAnnuler »', () => {
+    const { container, gestes } = rendre(editions, true, 360, { changees: true })
+    const [annuler, valider] = boutons(container)
+    expect(annuler!.disabled).toBe(false)
+    fireEvent.click(valider!)
+    fireEvent.click(annuler!)
+    expect(gestes()).toEqual([['editionsValider', null], ['editionsAnnuler', null]])
+  })
+
+  it('une erreur bloque Valider, se compte dans la barre et se montre sur SON champ', () => {
+    const erreurs = [{ ligne: 2, canal: 'mel', message: 'Le courriel (x) n\'est pas correct.' }]
+    const { container } = rendre(editions, false, 360, { erreurs })
+    const [, valider] = boutons(container)
+    expect(valider!.disabled).toBe(true)
+    expect(valider!.getAttribute('title')).toBe('Corrigez les erreurs avant de valider')
+    const compte = container.querySelector('.rig-editions__erreurs')!
+    expect([compte.textContent, compte.getAttribute('title')]).toEqual(['1 erreur', 'Le courriel (x) n\'est pas correct.'])
+    const enFaute = [...container.querySelectorAll('.rig-editions__champ--erreur')]
+    expect(enFaute).toHaveLength(1)
+    expect(enFaute[0]!.querySelector('.rig-editions__saisie')!.getAttribute('aria-label')).toBe('Courriel : cible pour Monsieur le Procureur')
+    expect(enFaute[0]!.getAttribute('title')).toBe('Le courriel (x) n\'est pas correct.')
+  })
+
+  it("l'avis de Valider s'affiche dans la barre ; sans édition, Valider est éteint", () => {
+    const { container } = rendre([groupe('Processus : MPC', 0)], true, 360, { avis: 'Non envoyé : test' })
+    expect(container.querySelector('.rig-editions__avis[role="status"]')!.textContent).toBe('Non envoyé : test')
+    expect(boutons(container)[1]!.disabled).toBe(true)
   })
 
   it('la poignee : glisser vers le HAUT agrandit, depuis la hauteur RENDUE ; lachee, elle ne suit plus', () => {

@@ -12,14 +12,17 @@
 // Les colonnes sont celles de RIG v2 (PROC_TABLEAU_LOT3 : TreeviewEditions.cs) ; le detail du
 // destinataire (OPE_DESTINATAIRE) et les reglages d'impression restent lisibles en infobulle.
 // Le REPLI, la HAUTEUR et les editions sont tenus par le C# (Pont/PlanTravailEditions.cs) :
-// chaque changement y part tout de suite (geste « editionModifier »), sans bouton
-// « Enregistrer ». Il n'est pas encore ecrit en base : les editions sont celles de la
-// demonstration.
+// chaque changement y part tout de suite (geste « editionModifier »). Il n'est pas encore ecrit
+// en base : les editions sont celles de la demonstration.
+// LA BARRE (demande du 03/12/2026) est TOUJOURS EN BAS du panneau, replie comme deplie : le
+// tableau s'ouvre AU-DESSUS d'elle, et ses boutons « Annuler » et « Valider » restent exactement
+// au meme endroit. Valider est bloque tant qu'une erreur (regles de RIG v2, calculees par le C#)
+// reste ; il ne poste encore rien dans la file des editions et le dit dans la barre.
 
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Saisie } from '../session'
-import type { DetailEdition, GestePlan, LigneEdition } from './types'
+import type { DetailEdition, EditionErreur, GestePlan, LigneEdition } from './types'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -27,6 +30,12 @@ export interface ProprietesEditions {
   replie?: boolean
   /** La hauteur du panneau deplie, en pixels, poignee et barre comprises (geste « editionsHauteur »). */
   hauteur?: number
+  /** Les erreurs qui bloquent « Valider », chacune sur sa ligne et son canal. */
+  erreurs?: EditionErreur[]
+  /** Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » est actif. */
+  changees?: boolean
+  /** Ce que la barre dit apres « Valider ». */
+  avis?: string | null
   plan: GestePlan
 }
 
@@ -65,12 +74,15 @@ export function etatCanal(e: LigneEdition, code: CodeCanal): { coche: boolean, v
   }
 }
 
+/** Le saut de ligne d'une infobulle. */
+const SAUT = String.fromCharCode(10)
+
 /** « 1 édition », « 8 éditions ». */
 function nombreEditions(n: number): string {
   return n + (n === 1 ? ' édition' : ' éditions')
 }
 
-export function EditionsDossier({ editions, replie = false, hauteur = 360, plan }: ProprietesEditions) {
+export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], changees = false, avis = null, plan }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -78,15 +90,33 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, plan 
   const glisse = useRef<{ y: number, hauteur: number } | null>(null)
   const nombre = editions.filter((e) => !e.estGroupe).length
 
-  // LA BARRE, repliee comme depliee, au meme endroit : le chevron dit dans quel sens elle bascule.
+  // LA BARRE, toujours en bas, repliee comme depliee : a gauche la bascule (le chevron dit dans quel
+  // sens le panneau s'ouvre), a droite l'avis, les erreurs et les boutons, fixes.
+  const nbErreurs = erreurs.length
   const barre = (
-    <button type="button" className="rig-editions__barre" aria-expanded={!replie}
-            title={replie ? 'Déplier les éditions' : 'Replier les éditions'}
-            onClick={() => plan(replie ? 'editionsDeplier' : 'editionsReplier')}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={replie ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}></path></svg>
-      <span className="rig-editions__intitule">Éditions</span>
-      {nombre > 0 && <b className="rig-editions__nombre" title={nombreEditions(nombre)}>{nombre}</b>}
-    </button>
+    <div className="rig-editions__barre">
+      <button type="button" className="rig-editions__basculer" aria-expanded={!replie}
+              title={replie ? 'Déplier les éditions' : 'Replier les éditions'}
+              onClick={() => plan(replie ? 'editionsDeplier' : 'editionsReplier')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={replie ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}></path></svg>
+        <span className="rig-editions__intitule">Éditions</span>
+        {nombre > 0 && <b className="rig-editions__nombre" title={nombreEditions(nombre)}>{nombre}</b>}
+      </button>
+      {avis && <span className="rig-editions__avis" role="status">{avis}</span>}
+      {nbErreurs > 0 && (
+        <span className="rig-editions__erreurs" title={erreurs.map((x) => x.message).join(SAUT)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path></svg>
+          {nbErreurs + (nbErreurs > 1 ? ' erreurs' : ' erreur')}
+        </span>
+      )}
+      <span className="rig-editions__actions">
+        <button type="button" className="rig-editions__bouton rig-editions__annuler" disabled={!changees}
+                title="Revenir aux éditions de l'ouverture de l'affaire" onClick={() => plan('editionsAnnuler')}>Annuler</button>
+        <button type="button" className="rig-editions__bouton rig-editions__valider" disabled={nombre === 0 || nbErreurs > 0}
+                title={nbErreurs > 0 ? 'Corrigez les erreurs avant de valider' : 'Valider les éditions'}
+                onClick={() => plan('editionsValider')}>Valider</button>
+      </span>
+    </div>
   )
 
   if (replie) {
@@ -113,7 +143,6 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, plan 
            }}
            onPointerUp={() => { glisse.current = null }}
            onLostPointerCapture={() => { glisse.current = null }}></div>
-      {barre}
       <div className="rig-editions__panneau">
         <div className="rig-editions__carte rig-editions__tableau" role="table" aria-label="Éditions à envoyer">
           {nombre === 0
@@ -141,7 +170,8 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, plan 
                     </div>
                     {CANAUX.map((c) => (
                       <div key={c.code} className="rig-editions__case" role="cell">
-                        <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} />
+                        <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan}
+                                    erreur={erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message} />
                       </div>
                     ))}
                   </div>
@@ -150,19 +180,23 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, plan 
             )}
         </div>
       </div>
+      {barre}
     </section>
   )
 }
 
 /** Le champ d'un canal, qui porte son interrupteur. `ligne` : la place de l'edition dans le tableau
  *  du C#, groupes compris. */
-function ChampCanal({ edition: e, ligne, canal: c, plan }: { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan }) {
+function ChampCanal({ edition: e, ligne, canal: c, plan, erreur }:
+  { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, erreur: string | undefined }) {
   const { coche, valeur } = etatCanal(e, c.code)
   // allume : le canal part ; eteint : une valeur connue, canal coupe ; vide : ni l'un ni l'autre.
   const etat = coche ? 'allume' : valeur.trim().length > 0 ? 'eteint' : 'vide'
+  // Une erreur s'affiche sur son champ (bord rouge) ; son message ouvre l'infobulle.
+  const infobulle = [erreur, c.code === 'imp' ? infobulleImpression(e) : undefined].filter(Boolean).join(SAUT)
   return (
-    <div className={'rig-editions__champ rig-editions__champ--' + etat}
-         title={c.code === 'imp' ? infobulleImpression(e) : undefined}>
+    <div className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')}
+         title={infobulle || undefined}>
       <button type="button" role="switch" aria-checked={coche} className="rig-editions__inter"
               aria-label={`${c.nom} pour ${e.destinataire}`}
               onClick={() => plan('editionModifier', { ligne, canal: c.code, coche: !coche })}>

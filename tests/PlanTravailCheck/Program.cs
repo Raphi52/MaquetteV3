@@ -579,6 +579,35 @@ internal static class Programme
         Agir("ouvrirNumero", "004176");
         Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
             "les changements tiennent quand on quitte l'affaire et qu'on y revient");
+        // VALIDER ET ANNULER (barre du panneau, 03/12/2026) : les erreurs de RIG v2 bloquent Valider ;
+        // Valider dit que l'envoi n'est pas branche ; Annuler rend les editions de l'ouverture.
+        Exiger(plan.Vue().Dossier! is { EditionsChangees: true, EditionsErreurs.Length: 0, EditionsAvis: null },
+            "precondition : des editions changees, sans erreur, rien a dire");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "pas-une-adresse" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel", Message: "Le courriel (pas-une-adresse) n'est pas correct." } err] && err.Ligne == iProc,
+            "un courriel incorrect est une erreur, sur sa ligne et son canal (message de RIG v2)");
+        Agir("editionsValider");
+        Exiger(plan.Vue().Dossier!.EditionsAvis == "1 erreur à corriger avant de valider.", "Valider refuse tant qu'une erreur reste");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
+        Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0, EditionsAvis: null }, "corriger l'adresse leve l'erreur et efface l'avis");
+        var iDdfip = Array.FindIndex(plan.Vue().Dossier!.Editions, e => e.Detail?.ErreurTribunalDigital.Length > 0);
+        Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = true });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "trib", Message: "Le telephone ou le courriel n'est pas defini" }],
+            "le Tribunal digital coche d'un destinataire en erreur Tribunal digital bloque Valider");
+        Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = false });
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", valeur = "" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0 && !Proc().Imprimer,
+            "vider l'imprimante eteint l'impression : pas d'erreur « ni imprimante ni file differee »");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0, "jumeau : une file differee suffit sans imprimante (Production (PS))");
+        Agir("editionsValider");
+        Exiger(plan.Vue().Dossier!.EditionsAvis is { } avis && avis.StartsWith("Non envoyé", StringComparison.Ordinal),
+            $"sans erreur, Valider dit que la file des editions n'est pas branchee ({plan.Vue().Dossier!.EditionsAvis})");
+        Agir("editionsAnnuler");
+        Exiger(plan.Vue().Dossier! is { EditionsChangees: false, EditionsErreurs.Length: 0, EditionsAvis: null }
+               && Proc() is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr", Imprimer: true, TribunalDigital: false },
+            "Annuler rend les editions de l'ouverture de l'affaire");
         // L'affaire a ete rouverte : la suite lit l'arbre de CETTE vue, pas celui d'avant.
         d = plan.Vue().Dossier!;
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.

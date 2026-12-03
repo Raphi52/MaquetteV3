@@ -52,7 +52,81 @@ public sealed partial class SessionPlanTravail
     /// <summary>Les editions d'une affaire a son ouverture : celles qu'on y a changees pendant la
     /// session, sinon celles de la demonstration.</summary>
     private LigneEdition[] EditionsDe(Dossier d)
-        => EditionsModifiees.TryGetValue(d.Numero, out var lignes) ? lignes : ArbreDemo.Editions(d.Numero, d.Objet);
+    {
+        AvisEditions = null;
+        return EditionsModifiees.TryGetValue(d.Numero, out var lignes) ? lignes : ArbreDemo.Editions(d.Numero, d.Objet);
+    }
+
+    // ================= Valider / Annuler (barre du panneau, demande du 03/12/2026) =================
+    // RIG v2 : la barre d'outils du tableau a « Valider » et « Annuler » (PROC_TABLEAU_LOT3.cs,
+    // ButtonMoteurClick) ; Valider verifie le tableau (OPE_TAB_LOT3._VerifierLot2, :609-705) puis
+    // ecrit les editions dans la file. ICI : la verification est reprise ; l'ECRITURE dans la file
+    // (v2.DEMANDE_EDITION) n'est PAS branchee -- les lignes du panneau sont celles de la
+    // demonstration, sans parametre d'edition, et la file declenche la chaine d'edition de RIG v2
+    // (impressions, courriels). Valider le dit dans la barre au lieu de faire semblant.
+
+    /// <summary>Ce que la barre dit apres Valider ; efface par un changement, Annuler ou une autre affaire.</summary>
+    private string? AvisEditions;
+
+    /// <summary>Le message de Valider tant que la file des editions de la base n'est pas branchee.</summary>
+    internal const string AvisEnvoiNonBranche =
+        "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
+
+    /// <summary>Des editions de l'affaire ouverte ont ete changees depuis son ouverture (Annuler a de quoi faire).</summary>
+    private bool EditionsChangees => DossierOuvert is { } d && EditionsModifiees.ContainsKey(d.Numero);
+
+    /// <summary>Une adresse de courriel, comme RegEx.Email de RIG v2 : plusieurs separees par « ; ».</summary>
+    private static readonly System.Text.RegularExpressions.Regex Courriel =
+        new(@"^[^@\s;]+@[^@\s;]+\.[^@\s;]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Les erreurs qui bloquent Valider, edition par edition, reprises d'OPE_TAB_LOT3._VerifierLot2 (RIG v2) :
+    /// un courriel coche sans adresse, ou avec une adresse incorrecte (:645-663) ; une impression cochee sans
+    /// imprimante ni file differee (:680-683). En plus, le Tribunal digital coche d'un destinataire dont la fiche
+    /// porte une erreur Tribunal digital (OPE_DESTINATAIRE, « Tribunal digital : erreur »).
+    /// </summary>
+    private EditionErreur[] ErreursEditions()
+    {
+        var erreurs = new List<EditionErreur>();
+        for (var i = 0; i < Editions.Length; i++)
+        {
+            if (Editions[i] is not { EstGroupe: false } e) continue;
+            var d = e.Detail;
+            if (e.EnvoiParMail)
+            {
+                var adresse = d?.Courriel.Trim() ?? "";
+                if (adresse.Length == 0)
+                    erreurs.Add(new(i, "mel", "L'envoi par courriel nécessite un courriel valide."));
+                else if (adresse.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                                .FirstOrDefault(a => !Courriel.IsMatch(a)) is { } faux)
+                    erreurs.Add(new(i, "mel", $"Le courriel ({faux}) n'est pas correct."));
+            }
+            if (e.Imprimer && e.Imprimante.Trim().Length == 0 && e.FileDifferee.Trim().Length == 0)
+                erreurs.Add(new(i, "imp", "Imprimante incorrecte : ni imprimante ni file différée."));
+            if (e.TribunalDigital && d is { ErreurTribunalDigital: { Length: > 0 } erreurTd })
+                erreurs.Add(new(i, "trib", erreurTd));
+        }
+        return [.. erreurs];
+    }
+
+    /// <summary>Annuler : l'affaire retrouve ses editions d'ouverture (les changements de la session sont oublies).</summary>
+    private void AnnulerEditions()
+    {
+        if (DossierOuvert is not { } d) return;
+        EditionsModifiees.Remove(d.Numero);
+        Editions = ArbreDemo.Editions(d.Numero, d.Objet);
+        AvisEditions = null;
+    }
+
+    /// <summary>Valider : refuse tant qu'une erreur reste (le bouton est deja desactive) ; sinon dit que l'envoi
+    /// n'est pas branche.</summary>
+    private void ValiderEditions()
+    {
+        var erreurs = ErreursEditions();
+        AvisEditions = erreurs.Length > 0
+            ? $"{erreurs.Length} erreur{(erreurs.Length > 1 ? "s" : "")} à corriger avant de valider."
+            : AvisEnvoiNonBranche;
+    }
 
     /// <summary>Un changement dans une case du tableau (geste « editionModifier ») : la ligne, par sa
     /// place dans le tableau ; le canal (« imp », « cof », « mel », « trib ») ; et UN changement --
@@ -81,6 +155,11 @@ public sealed partial class SessionPlanTravail
         var lignes = (LigneEdition[])Editions.Clone();
         lignes[g.Ligne] = e;
         Editions = lignes;
+        AvisEditions = null;
         if (DossierOuvert is { } dossier) EditionsModifiees[dossier.Numero] = lignes;
     }
 }
+
+/// <summary>Une erreur du tableau des editions qui bloque Valider : la ligne (sa place dans le tableau, groupes
+/// compris), le canal en faute (« imp », « cof », « mel », « trib ») et le message de RIG v2.</summary>
+public sealed record EditionErreur(int Ligne, string Canal, string Message);
