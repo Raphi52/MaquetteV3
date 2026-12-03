@@ -66,8 +66,9 @@ public sealed record PassageLu(long Id, DateTime InstantUtc, int Commande, strin
 public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, DistributeurNumeros numeros, OptionsCourriels courriels,
                                          IConfiguration configuration, ILogger<AutomateCommandesWeb> journal) : BackgroundService
 {
-    /// <summary>Le réglage du greffe qui l'allume : « 1 » ; absent ou autre valeur, éteint.</summary>
-    public const string Reglage = "AUTOMATE_COMMANDES_WEB";
+    /// <summary>Le réglage du greffe qui l'allume : « 1 » ; absent ou autre valeur, éteint. Réglage propre à la V3, déclaré dans
+    /// <see cref="ReglagesV3"/> : la route des réglages le montre et le crée, la reprise V2 le garde.</summary>
+    public static ReglageV3 Reglage => ReglagesV3.AutomateCommandesWeb;
 
     /// <summary>La période des passes, en minutes (configuration du serveur).</summary>
     public const string CleMinutes = "CommandesWeb:AutomateMinutes";
@@ -80,7 +81,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     /// <summary>Son compte dans la base du greffe (soc.Compte, créé au premier passage, désactivé : personne ne s'y connecte).</summary>
     public const string CompteWindows = "rigv3.automate-commandes-web";
 
-    public const string Eteint = "L'automate des commandes web est éteint pour ce greffe (réglage " + Reglage + " absent ou différent de « 1 ») : "
+    public static readonly string Eteint = "L'automate des commandes web est éteint pour ce greffe (réglage " + Reglage.Code + " absent ou différent de « 1 ») : "
                                  + "aucune commande n'est traitée.";
 
     /// <summary>L'évènement de journal d'une commande ou d'un greffe que la passe n'a pas pu traiter.</summary>
@@ -410,7 +411,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     internal static async Task<bool> AllumeAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT Valeur FROM soc.Reglage WHERE Code = @code", cn);
-        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 100) { Value = Reglage });
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 100) { Value = Reglage.Code });
         return await cmd.ExecuteScalarAsync(ct) is string valeur && valeur.Trim() == "1";
     }
 
