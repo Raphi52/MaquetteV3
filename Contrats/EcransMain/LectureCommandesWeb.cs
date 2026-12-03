@@ -26,7 +26,7 @@ public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi
                                     DateTime? DateTraitement, string NumeroDemande = "", string DossierDemande = "",
                                     TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
-                                    EditionCommandeLue[]? Editions = null);
+                                    EditionCommandeLue[]? Editions = null, string Email = "");
 
 /// <summary>
 /// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre
@@ -36,8 +36,12 @@ public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi
 public sealed record TypeInscriptionLu(string Code, string[] CodesRig, string Libelle);
 
 /// <summary>Une édition de la file (DEMANDE_EDITION) : son libellé, sa maquette, son papier, ses exemplaires et sa phase (C : créée,
-/// en attente du service d'édition de RIG v2).</summary>
-public sealed record EditionCommandeLue(string Document, string Maquette, string Papier, int Exemplaires, string Phase);
+/// en attente du service d'édition de RIG v2) ; son imprimante, le modèle et l'adresse de son mail (DMNED_EMAIL_TYPE,
+/// DMNED_ADRESSE_MAIL_DESTINATAIRE) et ses lignes DEMANDE_EDITION_EMAIL (lot 2 du plan « Commandes web : parité complète ») ; pour l'état
+/// d'endettement (source CMD_ETAT_END), la valeur de sa pseudo-variable « AUTRES INSCRIPTIONS » (PSEUDO_VARIABLE), vide sinon.</summary>
+public sealed record EditionCommandeLue(string Document, string Maquette, string Papier, int Exemplaires, string Phase,
+                                        string Imprimante = "", string ModeleMail = "", string AdresseMail = "", int Mails = 0,
+                                        string AutresInscriptions = "");
 
 /// <summary>Les commandes lues (au plus le plafond), de la plus ancienne à la plus récente, et leur total.</summary>
 public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total);

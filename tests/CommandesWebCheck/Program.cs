@@ -282,7 +282,9 @@ Exiger(!File.Exists(ecranChemin), "plus de coquille EcranCommandesWeb.razor : l'
 Exiger(File.Exists(tsxChemin) && File.Exists(pontChemin), "l'ecran React EcranCommandesWeb.tsx et son pont Pont/EcranCommandesWeb.cs existent");
 var tsx = File.Exists(tsxChemin) ? File.ReadAllText(tsxChemin) : string.Empty;
 var pont = File.Exists(pontChemin) ? File.ReadAllText(pontChemin) : string.Empty;
-var ecran = tsx + "\n" + pont;
+// La zone « Édition & impression » vit dans son composant (lot 2 du plan-d8defb72) : ses libelles en font partie.
+var documentsChemin = Path.Combine(racine, "web/src/ecrans/commandesWeb/Documents.tsx");
+var ecran = tsx + "\n" + pont + "\n" + (File.Exists(documentsChemin) ? File.ReadAllText(documentsChemin) : string.Empty);
 // Le CODE du .tsx, sans ses commentaires (son en-tete cite Metier/TraitementCommandes.cs).
 var codeTsx = Regex.Replace(tsx, @"/\*[\s\S]*?\*/|//[^\n]*", "");
 // Depuis le lot 2 du plan « Vue du dossier » (20/11/2026), l'ecran recoit en plus,
@@ -361,10 +363,26 @@ Exiger(variantesSansRegle.Count == 0, "les classes composees (etat, rang, messag
 
 // ============================================================ 4. LIBELLES DE NeoRIG
 
+// La source est NéoRIG A JOUR, la version serveur (origin/dev de D:\RIG-V3, plan-d8defb72) : la copie de travail de l'utilisateur peut
+// etre en retard (mesure le 03/12/2026 : « Envoyer aussi par mail » y est encore, origin/dev l'a remplace par le mail par document).
 var resx = @"D:\RIG-V3\src\RIG.Presentation.ViewModels\Resources\Rcs\CommandesWeb\Libelles.resx";
-if (File.Exists(resx))
+static string? ResxAJour()
 {
-    var valeurs = Regex.Matches(File.ReadAllText(resx), @"<value>(.*?)</value>", RegexOptions.Singleline)
+    try
+    {
+        using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git",
+            ["-C", @"D:\RIG-V3", "show", "origin/dev:src/RIG.Presentation.ViewModels/Resources/Rcs/CommandesWeb/Libelles.resx"])
+            { RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true });
+        var texte = git!.StandardOutput.ReadToEnd();
+        git.WaitForExit();
+        return git.ExitCode == 0 && texte.Length > 0 ? texte : null;
+    }
+    catch (System.ComponentModel.Win32Exception) { return null; }
+}
+var texteResx = ResxAJour() ?? (File.Exists(resx) ? File.ReadAllText(resx) : null);
+if (texteResx is not null)
+{
+    var valeurs = Regex.Matches(texteResx, @"<value>(.*?)</value>", RegexOptions.Singleline)
         .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)).ToHashSet();
     var libelles = new[]
     {
@@ -373,14 +391,23 @@ if (File.Exists(resx))
         "Mettre en attente…", "Rejeter…", "Valider", "Confirmer le rejet", "Confirmer la mise en attente",
         "Motif du rejet", "Motif de la mise en attente (facultatif)", "Saisir le motif…", "Date de travail",
         "Validées en attente d'envoi", "Tous les débiteurs", "Tous les établissements", "Types d'inscription commandés",
-        "Contrôle de délivrance", "Type de certificat de non-opposition", "Envoyer aussi par mail", "Données reçues",
+        "Contrôle de délivrance", "Type de certificat de non-opposition", "Données reçues",
+        // L'envoi par mail PAR DOCUMENT et l'imprimante (#2573, lot 2 du plan-d8defb72 : commandesWeb/Documents.tsx).
+        "Par mail", "Adresse mail", "Modèle du mail", "Appliquer à tous", "— courrier seul —", "Adresse par défaut", "Imprimante",
+        "Garder par défaut",
         "Ce qui a été envoyé", "Sélectionnez une commande dans la liste pour la traiter.", "Aucune commande ne correspond aux critères.",
         "Délivrer le certificat de faillite", "Délivrer le certificat d'opposition", "Enregistrer la saisie", "Annuler la commande",
         // « Tout replier » n'y est pas : l'accordeon (conv-2024) replie ses groupes un a un.
         "Envoyer sans attendre", "Aperçu de l'enveloppe", "Enregistrer l'adresse", "Revenir à l'adresse reçue",
         "Informations saisies", "Certificats", "Dossier concerné", "Retenir", "Tout cocher",
     };
-    var absentsResx = libelles.Where(l => !valeurs.Contains(l)).ToList();
+    // NéoRIG A JOUR n'a plus ces libelles (origin/dev lu le 03/12/2026, lot 2 du plan-d8defb72) : l'ecran les affiche encore, leurs
+    // zones sont a reprendre par les lots qui les portent (3 : saisie au guichet ; 6 : adresse et enveloppe ; 9 : controle final). Dits
+    // en note, nommes, tant qu'ils restent a l'ecran ; le reste de la liste est exige.
+    string[] aReprendre = ["Date de travail", "Enregistrer la saisie", "Aperçu de l'enveloppe", "Informations saisies", "Tout cocher"];
+    var depasses = aReprendre.Where(l => !valeurs.Contains(l)).ToList();
+    if (depasses.Count > 0) Note("libelles de l'ecran que NéoRIG a jour n'a plus (a reprendre, lots 3, 6 et 9) : " + string.Join(" | ", depasses));
+    var absentsResx = libelles.Where(l => !valeurs.Contains(l) && !aReprendre.Contains(l)).ToList();
     Exiger(absentsResx.Count == 0, $"les {libelles.Length} libelles de l'ecran sont ceux de Libelles.resx de NeoRIG"
         + (absentsResx.Count == 0 ? "" : " — absents de NeoRIG : " + string.Join(" | ", absentsResx)));
     var absentsEcran = libelles.Where(l => !ecran.Contains(l, StringComparison.Ordinal)).ToList();
@@ -712,6 +739,9 @@ Exiger(fermee, "une session fermee ne repond plus");
 
 // ============================================================ 6. REJETER EN BASE (BaseRejet.cs, lot 1 du plan-d8defb72)
 await BancRejet.JouerAsync(Exiger, racine);
+
+// ============================================================ 7. LES DOCUMENTS DE LA VALIDATION EN BASE (BaseDocuments.cs, lot 2 du plan-d8defb72)
+await BancDocuments.JouerAsync(Exiger, racine);
 
 Console.WriteLine();
 if (echecs.Count == 0)

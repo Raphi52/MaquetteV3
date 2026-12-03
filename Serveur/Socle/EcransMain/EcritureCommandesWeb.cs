@@ -54,14 +54,17 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - les certificats, comme EditionCertificatsRequi.cs:355-420, :530-556 : l'entreprise sur la demande (DMND_ID_AUTRE), la
 ///     pseudo-variable DATE_CERTIFICAT, une ligne lot un et sa demande d'édition par document, la lettre en tête et de rang dernier ;
 ///   - les réglages du greffe (soc.Reglage, le PARAMETRAGE de RIG v2) : la signature de la lettre (NOM_FICHIER_SIGNATURE), le sceau
-///     des certificats (NOM_FICHIER_SCEAU_ET_SIGNATURE), le recto verso (REQUI_RECTO_VERSO), l'imprimante (REQUI_PRINTER_DEFAULT, sinon
-///     « Production », FileEdition.cs:34) ; un réglage ou une maquette absents : rien n'est édité, et le message le dit ;
+///     des certificats (NOM_FICHIER_SCEAU_ET_SIGNATURE), le recto verso (REQUI_RECTO_VERSO) ; un réglage ou une maquette absents : rien
+///     n'est édité, et le message le dit ;
+///   - CE QUI ACCOMPAGNE L'ÉDITION (lot 2 du plan « Commandes web : parité complète avec NéoRIG à jour », 03/12/2026 :
+///     EnvoisCommandesWeb.cs) : l'adresse du mail contrôlée avant toute écriture, le modèle et l'adresse du mail de chaque document sur sa
+///     demande d'édition puis une ligne DEMANDE_EDITION_EMAIL par document (RIG v2 l'envoie avec le PDF) ; l'imprimante choisie (sinon
+///     REQUI_PRINTER_DEFAULT), la file d'impression du greffe (REQUI_EDITION) et son groupe (GROUPE_IMPRESSION), FileEdition.ResoudreAsync ;
+///     la pseudo-variable « AUTRES INSCRIPTIONS », le débiteur et l'adresse de la commande d'état (EditionEtatEndettementRequi.cs:93-205) ;
 ///   - UN ÉCHEC D'ÉDITION NE DÉFAIT PAS LA VALIDATION ET SE DIT : la V3 l'écrit dans la transaction du geste, derrière un point de
 ///     sauvegarde -- un refus ou une erreur de la base y ramène, la validation reste écrite, et le message reprend celui de NéoRIG
 ///     (EditionValidationErrors.NonEditable / EchecTechnique, IEditionValidationCommandeWeb.cs:99-116).
-/// NON REPRIS (nommés) : l'envoi des documents par courriel (IEnvoiEditionParMail, un service externe), la file d'impression groupée
-/// (REQUI_EDITION, GROUPE_IMPRESSION : FileEdition.ResoudreAsync), la pseudo-variable « AUTRES INSCRIPTIONS » (les inscriptions du
-/// débiteur à d'autres adresses, EditionEtatEndettementRequi.cs:92-118), le certificat de faillite délivré à la place (sa maquette vient
+/// NON REPRIS (nommés) : le certificat de faillite délivré à la place (sa maquette vient
 /// d'un paramètre du greffe, RegleSubstitutionCertificat) et celui de non-inscription au RCS d'un établissement (CETBNQ_1_IMP) :
 /// leur validation reste écrite, leur édition est dite non faite. REFUSÉS (rien d'écrit) : la saisie au guichet (le choix des clients
 /// facturé et destinataire, :391-392) et le certificat de non-opposition (le contrôle de délivrance, :416-425, que la V3 ne joue pas en
@@ -156,7 +159,10 @@ public static class EcritureCommandesWeb
     {
         if (!int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return IssueGeste.Refuser(Introuvable);
-        // La cible d'abord, sans base (TraiterCommandeWebService.cs:374).
+        // L'adresse du mail d'abord, avant toute écriture (TraiterCommandeWebService.cs:159-162) : EnvoisCommandesWeb.Resoudre.
+        var (mails, refusMail) = EnvoisCommandesWeb.Resoudre(geste.Demande.Valeurs);
+        if (refusMail is not null) return IssueGeste.Refuser(refusMail);
+        // La cible ensuite, sans base (TraiterCommandeWebService.cs:374).
         if (!geste.Demande.Valeurs.TryGetValue(RoutesTraitementCommandesWeb.ChampDossier, out var cible) || string.IsNullOrWhiteSpace(cible))
             return IssueGeste.Refuser(CibleNonRetenue);
         if (!int.TryParse(cible.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idDossier)) return IssueGeste.Refuser(CibleDisparue);
@@ -240,16 +246,25 @@ public static class EcritureCommandesWeb
         // L'édition, APRÈS la validation et sans pouvoir la défaire (TraiterCommandeWebService.cs:160-170).
         var validee = new Validee(demande.Id, demande.Numero, idDossier, gestion, entreprise, designation, siren, famille,
                                   flux is null ? null : FluxCommandeWeb.Lire(flux), operateur);
-        var (editees, echec) = await EditerAsync(geste, validee, documents, ct);
+        var (editees, echec) = await EditerAsync(geste, validee, documents, mails, ct);
+        // Le mail, APRÈS l'édition et sans pouvoir la défaire (TraiterCommandeWebService.cs:181-187) : EnvoisCommandesWeb.DemanderAsync.
+        var echecMail = mails.Count == 0 ? null
+            : echec is null ? await EnvoisCommandesWeb.DemanderAsync(geste, demande.Id, ct)
+            : EnvoisCommandesWeb.NonEnvoye("les documents n'ont pas été édités");
 
         var nom = reference.Length > 0 ? reference : id.ToString(CultureInfo.InvariantCulture);
         var edition = echec ?? $"{editees.Count} document(s) dans la file des éditions : {string.Join(", ", editees)}. Ils attendent le "
                                + "service d'édition de RIG v2.";
-        return IssueGeste.Ecrit($"Commande {nom} validée et rattachée au dossier {gestion} (demande {demande.Numero}). {edition}",
-            [id.ToString(CultureInfo.InvariantCulture), demande.Numero],
-            new TraceGeste("demande", $"la commande web {nom}", id.ToString(CultureInfo.InvariantCulture), "a modifie",
+        // Documents non édités ou mail non demandé : la commande est validée, et l'écran le dit en avertissement
+        // (CommandesWebViewModel.cs:2377-2383, :2416-2427).
+        return new IssueGeste.Fait(EnvoisCommandesWeb.Dire($"Commande {nom} validée et rattachée au dossier {gestion} (demande {demande.Numero}). {edition}",
+                                                            mails, echecMail),
+            [new TraceGeste("demande", $"la commande web {nom}", id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Etat = etat, Demande = demandeReception },
-                new { Etat = "V", Dossier = gestion, Demande = demande.Numero, Editions = editees, EchecEdition = echec }));
+                new { Etat = "V", Dossier = gestion, Demande = demande.Numero, Editions = editees, EchecEdition = echec,
+                      Mails = mails.ToDictionary(m => m.Key, m => m.Value.Modele), EchecMail = echecMail })],
+            [id.ToString(CultureInfo.InvariantCulture), demande.Numero])
+        { Avertissement = echec is not null || echecMail is not null };
     }
 
     // ------------------------------------------------------------------------------------------ l'édition de la validation (lot 19)
@@ -268,9 +283,6 @@ public static class EcritureCommandesWeb
 
     private const string ParametreSignature = "NOM_FICHIER_SIGNATURE";
     private const string ParametreSceau = "NOM_FICHIER_SCEAU_ET_SIGNATURE";
-
-    /// <summary>FileEdition.ImprimanteParDefaut (FileEdition.cs:34).</summary>
-    private const string ImprimanteParDefaut = "Production";
 
     /// <summary>Les certificats de la famille faillite sur un dossier RCS (CodeModeleDocCertificat.Pour, cible inscrite), par nom de
     /// certificat (RoutesTraitementCommandesWeb.ChampCertificats) ; le motif quand la V3 ne l'édite pas encore.</summary>
@@ -332,13 +344,13 @@ public static class EcritureCommandesWeb
     /// les libellés posés, ou le message de NéoRIG qui dit pourquoi rien ne l'est (la validation, elle, reste écrite).
     /// </summary>
     private static async Task<(List<string> Editees, string? Echec)> EditerAsync(GesteEnCours geste, Validee v, List<DocumentValidation>? documents,
-                                                                               CancellationToken ct)
+                                                                               IReadOnlyDictionary<string, EnvoisCommandesWeb.Mail> mails, CancellationToken ct)
     {
         const string Point = "EditionCommandeWeb";
         await geste.Transaction.SaveAsync(Point, ct);
         try
         {
-            var (editees, motif) = await EcrireEditionsAsync(geste, v, documents ?? [], ct);
+            var (editees, motif) = await EcrireEditionsAsync(geste, v, documents ?? [], mails, ct);
             if (motif is null) return (editees, null);
             await geste.Transaction.RollbackAsync(Point, ct);
             return ([], NonEditable(motif));
@@ -354,7 +366,9 @@ public static class EcritureCommandesWeb
     /// <summary>Les contrôles de NéoRIG avant toute écriture (EditionEtatEndettementRequi.PreparerAsync, EditionCertificatsRequi.PreparerAsync)
     /// puis les écritures ; rend le motif d'un contrôle refusé, sans rien avoir écrit.</summary>
     private static async Task<(List<string> Editees, string? Motif)> EcrireEditionsAsync(GesteEnCours geste, Validee v,
-                                                                                        List<DocumentValidation> documents, CancellationToken ct)
+                                                                                        List<DocumentValidation> documents,
+                                                                                        IReadOnlyDictionary<string, EnvoisCommandesWeb.Mail> mails,
+                                                                                        CancellationToken ct)
     {
         var etat = documents.FirstOrDefault(d => d.Maquette == MaquetteEtatEndettement);
         var lettre = documents.FirstOrDefault(d => d.Maquette == MaquetteLettre);
@@ -378,7 +392,10 @@ public static class EcritureCommandesWeb
         var absents = certificats.Select(c => c.Maquette).Where(m => !libelles.ContainsKey(m)).Distinct(StringComparer.Ordinal).ToList();
         if (absents.Count > 0) return ([], $"la maquette {string.Join(", ", absents)} n'est pas paramétrée dans ce greffe");
         var rectoVerso = await ReglageAsync(geste, "REQUI_RECTO_VERSO", ct) != "0";
-        var imprimante = await ReglageAsync(geste, "REQUI_PRINTER_DEFAULT", ct) is { Length: > 0 } p ? p : ImprimanteParDefaut;
+        // L'imprimante choisie et la file du greffe (FileEdition.ResoudreAsync) : une imprimante non déclarée, une file absente n'éditent rien.
+        var (sortie, refusSortie) = await EnvoisCommandesWeb.ResoudreAsync(geste, ct);
+        if (sortie is null) return ([], refusSortie);
+        var imprimante = sortie.Imprimante;
 
         // Les certificats se composent depuis l'entité de la demande (EditionCertificatsRequi.cs:365-376) et portent leur date.
         if (certificats.Count > 0)
@@ -395,36 +412,49 @@ public static class EcritureCommandesWeb
 
         var destinataire = Destinataire(v.Flux);
         var idDestinataire = await DestinataireAsync(geste, destinataire, ct);
+        var rangement = await sortie.RangerAsync(geste, ct);
+        Dictionary<string, object?> Sortir(string maquette)
+            => new(rangement.Concat(EnvoisCommandesWeb.Colonnes(mails.GetValueOrDefault(maquette))), StringComparer.OrdinalIgnoreCase);
         var editees = new List<string>();
         // La lettre d'envoi s'écrit EN PREMIER (le plus petit identifiant, en tête de l'enveloppe) ; son rang : 1 devant un état,
         // le dernier derrière des certificats (EditionCertificatsRequi.cs:402-416).
         if (lettre is not null)
         {
             await Lot1Async(geste, v, destinataire, idDestinataire, MaquetteLettre, LibelleLettre, lettre.Exemplaires, signature!, "NORMAL",
-                            etat is not null ? 1 : certificats.Count + 1, rectoVerso, imprimante, ct);
+                            etat is not null ? 1 : certificats.Count + 1, rectoVerso, imprimante, Sortir(MaquetteLettre), ct);
             editees.Add(LibelleLettre.Trim());
         }
         var rang = 0;
         foreach (var certificat in certificats)
         {
             await Lot1Async(geste, v, destinataire, idDestinataire, certificat.Maquette, libelles[certificat.Maquette], certificat.Exemplaires,
-                            sceau!, "SECURISE", ++rang, rectoVerso, imprimante, ct);
+                            sceau!, "SECURISE", ++rang, rectoVerso, imprimante, Sortir(certificat.Maquette), ct);
             editees.Add(libelles[certificat.Maquette]);
         }
         if (etat is not null)
         {
+            // Les inscriptions du débiteur (EditionEtatEndettementRequi.cs:93-119, :185-205) : EnvoisCommandesWeb.DebiteurAsync.
+            var debiteur = await EnvoisCommandesWeb.DebiteurAsync(geste, entreprise, etat.Types, ct);
+            if (debiteur.AutresInscriptions)
+                await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+                {
+                    ["PSDVR_ID_DEMANDE"] = v.Demande, ["PSDVR_NOM_VARIABLE"] = EnvoisCommandesWeb.AutresInscriptions,
+                    ["PSDVR_VALEUR_VARIABLE"] = EnvoisCommandesWeb.ValeurAutresInscriptions,
+                }, ct);
             var commande = await geste.InsererAsync("v2.COMMANDE_ETAT_ENDETTEMENT", "CMDEND_ID_CMDEND", new Dictionary<string, object?>
             {
                 ["CMDEND_ID_DMND"] = v.Demande, ["CMDEND_TYPE_INS_CMND"] = string.Join(",", etat.Types), ["CMDEND_KBIS"] = false,
                 ["CMDEND_CERTIF_NON_FAILLITE"] = false, ["CMDEND_ETAT_TRAITEMENT"] = "4", ["CMDEND_ORIGINE"] = "ENTREPRISE",
-                ["CMDEND_ID_ENTRP"] = entreprise,
+                ["CMDEND_ID_ENTRP"] = entreprise, ["CMDEND_ID_DBEND"] = debiteur.Id, ["CMDEND_ID_ADRBS_CONCERNANT"] = debiteur.Adresse,
             }, ct);
             await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(LibelleEtat, parametre!.TypeGeneration), LibelleEtat,
-                "CMD_ETAT_END", EditionsV2.Texte(commande), null, imprimante, ct, Entete(v, destinataire, etat.Exemplaires, parametre.RectoVerso,
-                    parametre.TypePapier, $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new()
+                "CMD_ETAT_END", EditionsV2.Texte(commande), sortie.File, imprimante, ct, Entete(v, destinataire, etat.Exemplaires, parametre.RectoVerso,
+                    parametre.TypePapier, $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(Sortir(MaquetteEtatEndettement))
                     {
                         ["DMNED_CODE_MAQUETTE"] = parametre.Maquette, ["DMNED_CODE_PROCESSUS"] = parametre.Processus,
-                        ["DMNED_LIBELLE_SOURCE"] = v.Designation, ["DMNED_LES_NUMEROS"] = v.Siren.Length > 0 ? v.Siren : null,
+                        // Le débiteur à l'adresse retenue nomme la source, sinon le dossier (EditionEtatEndettementRequi.cs:113-119).
+                        ["DMNED_LIBELLE_SOURCE"] = debiteur.Id is null ? v.Designation : debiteur.Nom ?? "",
+                        ["DMNED_LES_NUMEROS"] = v.Siren.Length > 0 ? v.Siren : null,
                     }));
             editees.Add(LibelleEtat);
         }
@@ -435,13 +465,13 @@ public static class EcritureCommandesWeb
     /// (EditionCertificatsRequi.AjouterAsync :530-556, EcritureRequiV2.Entete et Sourcer).</summary>
     private static async Task Lot1Async(GesteEnCours geste, Validee v, (string Nom, string Bloc, string? CodePostal, string? Localite) destinataire,
                                         int idDestinataire, string maquette, string libelle, int exemplaires, string sceau, string bac, int numOrdre,
-                                        bool rectoVerso, string imprimante, CancellationToken ct)
+                                        bool rectoVerso, string imprimante, Dictionary<string, object?> sortie, CancellationToken ct)
     {
         var ligne = await LignesEditionV2.AjouterAsync(geste, v.Demande, maquette, (short)numOrdre, imprimante, sceau.Trim(), ct, (short)exemplaires, bac,
                                                        rectoVerso, idDestinataire, v.Operateur);
         await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(libelle, "RIG_LOT_UN"), libelle, "DOSSIER_RCS",
-            EditionsV2.Texte(v.Dossier), null, imprimante, ct, Entete(v, destinataire, exemplaires, rectoVerso, bac,
-                $"<PARAMETRES GARDER_EDITION_LOT1=\"1\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new()
+            EditionsV2.Texte(v.Dossier), sortie.GetValueOrDefault("DMNED_LOT") as string, imprimante, ct, Entete(v, destinataire, exemplaires, rectoVerso, bac,
+                $"<PARAMETRES GARDER_EDITION_LOT1=\"1\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(sortie, StringComparer.OrdinalIgnoreCase)
                 {
                     ["DMNED_CODE_MAQUETTE"] = maquette, ["DMNED_CODE_PROCESSUS"] = "REQUI", ["DMNED_ID_LGEDT"] = ligne,
                     ["DMNED_LIBELLE_SOURCE"] = v.NumeroDemande, ["DMNED_LES_NUMEROS"] = v.Gestion,

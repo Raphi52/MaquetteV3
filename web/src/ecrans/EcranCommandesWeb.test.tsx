@@ -45,7 +45,7 @@ function panneau(): PanneauCw {
     certificats: { dateTravail: '18/11/2026', basculeFaillite: false, certificatDeFaillite: false,
                    lignes: [{ valeur: 'NonFaillite', libelle: 'Certificat de non-faillite', quantite: 1, actif: true, bloque: false, motif: null }] },
     pied: { bande: null, barre: '1 document à éditer', documents: [{ document: 'Certificat', bac: 'Bac 1', exemplaires: '1', origine: 'Paramètre' }],
-            envoiMail: false, adresseMail: '', attenteRefusee: false, blocage: 'Retenez un dossier avant de valider.', avancement: '2 / 3' },
+            attenteRefusee: false, blocage: 'Retenez un dossier avant de valider.', avancement: '2 / 3' },
     etapes: [
       { nom: 'Dossier concerné', faite: false, resume: '', manque: 'Retenez un dossier avant de valider.' },
       { nom: 'Certificats', faite: true, resume: 'Certificat de non-faillite × 1', manque: null },
@@ -331,6 +331,22 @@ describe('EcranCommandesWeb', () => {
     render(<EcranCommandesWeb />)
     expect((await screen.findByText(/Demande n° D2633200014 · 2 document\(s\)/)).textContent).toBe('Demande n° D2633200014 · 2 document(s) envoyé(s)')
     expect(screen.getByText('Origine de la règle')).toBeTruthy()
+  })
+
+  it('commande validee : l\'etat de la file dit en entier, au survol, ce qu\'une ligne coupee cache (lot 2 du plan parite)', async () => {
+    // Une ligne de grille tient sur UNE ligne (rig-accueil.css, .rig-table tbody td, decision du 17/09/2026) : l'imprimante, le mail
+    // et la mention « AUTRES INSCRIPTIONS » de l'etat (Pont/EcranCommandesWebBase.cs, Envoye) depassent et sont coupes. Le texte entier
+    // est l'info-bulle de sa cellule. Jumeau : la cellule courte la porte aussi, identique a son texte.
+    const long = 'file des éditions · en attente du service d\'édition · imprimante Grenoble Procedures2'
+      + ' · avec la mention « il existe des inscriptions sur d\'autres adresses. »'
+    const court = 'file des éditions · en attente du service d\'édition'
+    session({ ...vueDeBase(), panneau: { ...panneau(), etat: { icone: 'check', libelle: 'Validée' }, certificats: null, pied: null, etapes: [],
+      traitee: { rejetee: false, motif: '', reference: 'D2633700010', rattachement: null, fileEditions: true, envoyes: [
+        { document: 'lettre d\'envoi REQUI', bac: 'Normal', exemplaires: '1', origine: court },
+        { document: 'Editer un état d\'inscriptions - nouvelle génération', bac: 'Sécurisé', exemplaires: '1', origine: long }] } } })
+    render(<EcranCommandesWeb />)
+    expect((await screen.findByText(long)).getAttribute('title')).toBe(long)
+    expect(screen.getByText(court).getAttribute('title')).toBe(court)
   })
 
   it('types d\'inscription : les types recus sans case sont dits sous les cases (lot 19)', async () => {

@@ -29,6 +29,7 @@ public static partial class EcranCommandesWeb
         if (lu.Mode == LectureEcransMain.Demo) return new SessionCommandesWeb();
         var session = new SessionCommandesWeb([], lu.Mode, lu.Message);
         if (lu.Valeur is { } v) session.Charger(v);
+        if (serveur is not null && greffe is not null) await PoserEnvoisAsync(serveur, greffe, session);
         return session;
     }
 
@@ -52,6 +53,7 @@ public static partial class EcranCommandesWeb
     {
         var s = Sessions.Lire(session);
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
+        if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
         var (route, demande) = !branche ? (null, null)
             : s.MiseEnAttenteEnBase(geste, valeur) is { } attente ? (RoutesTraitementCommandesWeb.MettreEnAttente, attente)
             : s.ValidationEnBase(geste, valeur) is { } validation ? (RoutesTraitementCommandesWeb.Valider, validation)
@@ -117,7 +119,8 @@ public static partial class EcranCommandesWeb
 /// serveur, LectureCommandesWeb.cs, lot 19 du plan « RIG v3 complet ») : les types d'inscription commandes, traduits en cases comme
 /// le panneau de NeoRIG (DetailCommandeWebNode.cs:1224-1244, CasesTypeInscription.CasePour : <see cref="CasePour"/>) et pre-coches ;
 /// les types sans case sont dits (« Types reçus sans case correspondante »), un flux illisible aussi ; l'adresse de livraison, la
-/// reference client, les numeros de gestion et d'affaire. NON LUS : l'e-mail (l'envoi par courriel n'est pas repris) et le sous-type.
+/// reference client, les numeros de gestion et d'affaire, l'e-mail (l'adresse par defaut du mail des documents, lot 2 du plan-d8defb72).
+/// NON LU : le sous-type.
 /// Une commande validee montre le dossier auquel sa demande la rattache (<see cref="Rattachements"/>) et les EDITIONS posees dans la
 /// file pour cette demande (« Ce qui a été envoyé »).
 ///
@@ -325,6 +328,7 @@ public sealed partial class SessionCommandesWeb
                 valeurs[RoutesTraitementCommandesWeb.ChampCertificatDeFaillite] = CertificatDeFaillite ? "1" : "0";
                 break;
         }
+        AjouterEnvois(valeurs, c);
         return valeurs;
     }
 
@@ -356,7 +360,8 @@ public sealed partial class SessionCommandesWeb
         var texte = r.Message;
         if (suivante is not null && Ordre.FirstOrDefault(x => x.Id == suivante.Id) is { } prochaine) Choisir(prochaine);
         else texte = $"{texte} C'était la dernière commande de la liste.";
-        Message = (texte, "succes");
+        // Fait, mais ses documents non édités ou leur mail non demandé : avertissement (CommandesWebViewModel.cs:2377-2383, :2416-2427).
+        Message = (texte, r.Avertissement ? "avertissement" : "succes");
     }
 
     /// <summary>La ligne « Rattachée au dossier … » d'une commande validee lue en base ; null sinon.</summary>
@@ -387,7 +392,12 @@ public sealed partial class SessionCommandesWeb
     /// ses exemplaires, et sa phase -- C, creee : elle attend le service d'edition de RIG v2.</summary>
     internal static DocumentEdite Envoye(EditionCommandeLue e)
         => new(e.Document.Length > 0 ? e.Document : e.Maquette, e.Papier == "SECURISE" ? "Sécurisé" : "Normal", e.Exemplaires,
-               e.Phase == "C" ? "file des éditions · en attente du service d'édition" : $"file des éditions · phase {e.Phase}");
+               (e.Phase == "C" ? "file des éditions · en attente du service d'édition" : $"file des éditions · phase {e.Phase}")
+               + (e.Imprimante.Length > 0 ? $" · imprimante {e.Imprimante}" : "")
+               // Le mail du document (lot 2) : son modèle et son adresse, et s'il attend RIG v2 (une ligne DEMANDE_EDITION_EMAIL).
+               + (e.ModeleMail.Length > 0 ? $" · par mail à {e.AdresseMail} (modèle {e.ModeleMail}{(e.Mails > 0 ? ", à envoyer par RIG v2" : ", mail non demandé")})" : "")
+               // L'état d'endettement qui imprimera « AUTRES INSCRIPTIONS » (EditionEtatEndettementRequi.cs:185-193), relu en base.
+               + (e.AutresInscriptions.Length > 0 ? $" · avec la mention « {e.AutresInscriptions} »" : ""));
 
     private static CommandeRecue Recue(CommandeWebLue c) => new()
     {
@@ -421,5 +431,6 @@ public sealed partial class SessionCommandesWeb
         ReferenceClient = c.ReferenceClient,
         NumeroGestion = c.NumeroGestion,
         NumeroAffaire = c.NumeroAffaire,
+        Email = c.Email,
     };
 }
