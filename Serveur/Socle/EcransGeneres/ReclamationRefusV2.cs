@@ -181,6 +181,22 @@ internal static class ReclamationRefusV2
                 new SqlParameter("@e", evenement));
     }
 
+    // fix-ok: extension, pas un correctif (lot 13, plan-0b5d53ce, 03/12/2026) -- fonction neuve ; EcrireAsync est inchangee.
+    /// <summary>
+    /// L'evenement attendu « RETOURNER » d'un REFUS (OPE_EVT_ATTENDU.DoAfterSauve, RIG\DLL\EtapeRCS\Rig_Etape_Demande\ETP_RECLAM_REFUS\
+    /// OPE_EVT_ATTENDU.cs:74-83 : apres un refus, si la demande n'en a pas, un evenement RETOURNER date de la date de travail, etat 1, sans
+    /// frais). Mesure dans RIG_DEV le 03/12/2026 : tous les refus depuis 2025 le portent (CINS 77/77, DCA 699/699, DAS 315/315). Ecrit par
+    /// les inscriptions (lot 13) ; le DCA et le DAS de la V3 ne l'appellent pas encore. Rend son id, ou null s'il existait deja.
+    /// </summary>
+    internal static async Task<int?> RetournerAsync(GesteEnCours geste, int idDemande, DateTime dateTravail, CancellationToken ct)
+    {
+        if (await EvenementAsync(geste, idDemande, "RETOURNER", ct) is not null) return null;
+        return await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+        {
+            ["EVNAT_ID_DMND"] = idDemande, ["EVNAT_TYPE_EVENEMENT"] = "RETOURNER", ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = dateTravail.Date,
+        }, ct);
+    }
+
     /// <summary>Les frais du refus sur l'evenement attendu (PROC_DCA.DoAfterSauveAfterEtape, PROC_DCA.cs:613-634) : le TTC de la facture du refus
     /// moins les frais de reclamation de ses details reclames.</summary>
     internal static async Task FraisRefusAsync(GesteEnCours geste, int evenement, decimal ttcFacture, CancellationToken ct)

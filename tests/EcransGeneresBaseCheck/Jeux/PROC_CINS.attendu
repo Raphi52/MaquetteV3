@@ -1,0 +1,7 @@
+# « Inscriptions d'endettement » (PROC_CINS) : les demandes CINS (la mere CINSM 1313200 n'en est pas une), la reclamation d'abord, puis les
+# validees par date de creation decroissante. Le debiteur et son SIREN (DEBITEUR_END), l'inscription, sa creance, sa peremption.
+# Groupes : « Saisie en masse » pour la fille d'une saisie en masse (1313202, mere 1313200), « Saisie unitaire » sinon. Etats : N -> EnAttente,
+# V -> Validee. La reclamation sans inscription prend le nom de sa demande.
+Réclamée à l'encontre de FONDS DU BANC | réclamation du 19/03/2026 | Saisie unitaire | EnAttente | [0,1,2]
+LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2026L000101 · créance de 72 512,78 € · péremption le 23/03/2031 · inscrite le 23/03/2026 | Saisie unitaire | Validee | [0,1,2,3,4,5]
+CREDIT PRENEUR · SIREN 513 133 020 | Inscription 2026C000201 · créance de 15 000,00 € · péremption le 20/03/2031 · inscrite le 20/03/2026 | Saisie en masse | Validee | [0,1,2,3,4,5]
