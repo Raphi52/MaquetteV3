@@ -119,7 +119,7 @@ internal sealed class LecteurCorrectionCasier : IRechercheEcran
             ? corrige is { } c && (rejet is null || c >= rejet) ? ("EnCours", new[] { 0 }) : ("AFaire", Array.Empty<int>())
             : corrige is not null ? ("Validee", new[] { 0, 1, 2, 4 }) : ("AFaire", Array.Empty<int>());
         var precisions = FormeLigne.Joindre(
-            "Casier " + FormeLigne.Texte(r, "CSRJD_NUM_CHRONO"),
+            FormeLigne.Texte(r, "CSRJD_NUM_CHRONO") is { Length: > 0 } chrono ? "Casier " + chrono : "Casier sans numéro",
             etat == "2" ? $"rejet du {FormeLigne.Date(rejet)}" + (motif.Length > 0 ? " : " + motif : "") : null,
             corrige is not null ? $"corrigé le {FormeLigne.Date(corrige)}" : null,
             etat == "2" ? null : FormeLigne.Texte(r, "EtatLibelle"));

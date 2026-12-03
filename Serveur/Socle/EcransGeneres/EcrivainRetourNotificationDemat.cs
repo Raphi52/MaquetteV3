@@ -20,8 +20,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// CE QUI S'ECRIT, par pli :
 ///   - v2.DEMANDE : la demande du retour, « LRAR <modalite> <numero> » (eTypeReceptionLrar, Description), numero indicatif = le numero de
 ///     role d'une injonction, sinon le numero de gestion, numeros « pli;gestion[;role] », le dossier, validee (createDemande puis
-///     node.Demande.Cloturer("V"), :300) -- avec son arrivee, sa categorie et sa ligne du rapport general (RelancesRsurv.DemandeAsync,
-///     processus RNSURVDEMAT) ;
+///     node.Demande.Cloturer("V"), :300) -- avec son arrivee et sa ligne du rapport general (RelancesRsurv.DemandeAsync). Son processus est
+///     RETOURLRAR, celui de la DLL (ProcessusEtFonctionnalite de PROC_RETOURLRAR), pas le code du menu : mesure dans RIG_DEV le
+///     04/12/2026, les 7 436 demandes « LRAR ... » sont RETOURLRAR (« LRAR NPAI EDT0004408950 », 2026OP00990,
+///     « EDT0004408950;2020B00454;2026OP00990 », V) ;
 ///   - v2.LRAR_INFOS : LRARI_DATE_VALIDATION_RIG = maintenant, date et modalite de reception relues (:215-226) ; LRARI_SLN_CITATION = 1 pour
 ///     une solution « Citation » (:276-278) ;
 ///   - une modalite « pas a gerer » (PARAM_LRAR_INFOS.PRMLI_A_GERER = 0) remet en emission les demandes d'edition du pli (:228-238) :
@@ -47,6 +49,9 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     public string Ecran => "Retour de notification démat";
 
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
+
+    /// <summary>Le processus de la demande du retour (en tete : RETOURLRAR, mesure dans RIG_DEV).</summary>
+    internal const string ProcessusDemande = "RETOURLRAR";
 
     internal const string AucunPli = "Vous devez sélectionner au moins un dossier à traiter.";
     internal const string PlusAValider = "Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.";
@@ -90,7 +95,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             // La demande du retour, validee.
             var numeros = $"{p.Numero};{p.NumeroGestion}" + (p.Injonction ? $";{p.Role}" : "");
             var (idDemande, numeroDemande, refus) = await RelancesRsurv.DemandeAsync(geste, p.IdDossier, $"LRAR {Description(p.TypeDate)} {p.Numero}",
-                p.Injonction ? p.Role : p.NumeroGestion, null, null, null, ct, "RNSURVDEMAT");
+                p.Injonction ? p.Role : p.NumeroGestion, null, null, null, ct, ProcessusDemande);
             if (idDemande is null) return IssueGeste.Refuser(refus ?? "Numérotation DMD : aucun numéro donné. Rien n'est enregistré.");
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128) WHERE DMND_ID_DMND = @id", ct,
                 new SqlParameter("@n", numeros), new SqlParameter("@id", idDemande));

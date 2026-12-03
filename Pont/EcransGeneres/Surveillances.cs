@@ -22,7 +22,11 @@ public sealed class DomaineSurveillances : IDomaineEcrans
         // (XCASIERJUD, ses 36 ULT) et les options de courriers (XCASIERFIN) ; Valider ecrit le casier (ULT 4ECS, ecrasement simple)
         // et valide la demande CJRECT (DMND_ID_AUTRE = le casier). La premiere etape est le casier vise : par lot, une ligne par casier,
         // le reste saisi une fois (un « État du casier » commun pour renvoyer un lot au CJN). « Vérifier » en quittant l'etape 1
-        // pose les valeurs du casier dans les champs restes vides (ResultatGeste.Propositions).
+        // pose les valeurs du casier dans les champs restes vides (ResultatGeste.Propositions). Seule l'etape du casier est exigee a l'ecran :
+        // RIG v2 n'en rend aucune obligatoire (ADPET_OBLIGATOIRE 0 des trois etapes) et ses champs exiges (ADPUL_OBLIGATOIRE 1 : sexe,
+        // patronyme, prenoms, registre, etat) arrivent remplis du casier charge ; l'ecrivain les controle sur la valeur retenue (saisie, ou
+        // celle du casier), en rouge -- un lot ne saisit ainsi que ce qui change. Le registre reste exige a l'ecran (un casier sans registre,
+        // 68 725 dans RIG_DEV, se complete : PROC_CJRECT.gestes bloc 7).
         new DescripteurEcran
         {
             Code = "PROC_CJRECT", Titre = "Correction du casier judiciaire", Sujet = "casiers judiciaires",
@@ -32,6 +36,9 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Valider = "Valider", // le bouton VALIDER du moteur VB6 (MDETP_SI_VALIDER), la demande CJRECT passe « V » (RIG_DEV : 8 892 demandes V).
             Rang = 1,
             Etats = EtatsEcran.Trois("À corriger", "En cours", "Corrigé"),
+            // Par lot, chaque ligne porte son casier ET son registre (exige : un casier sans registre se complete) ; le reste se saisit
+            // une fois, vide il garde la valeur de chaque casier.
+            ChampsParLigne = ["Casier › Numéro de casier", "Casier judiciaire › Registre"],
             // Le registre du casier (CSRJD_CODE_MOTIF) : la liste de l'ULT « Registre » (ADPUL_REQUETE_SQL : IRC « Inscrit au RCS »,
             // IRAC « Agent Commercial »), et le casier sans registre (68 725 dans RIG_DEV), que la correction oblige a renseigner.
             Groupes = ["Inscrit au RCS", "Agent Commercial", "Registre à saisir"],
@@ -39,18 +46,18 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             [
                 Marche("Casier", "Le casier se désigne par son numéro (AAAACJnnnnn) ; un numéro de cinq chiffres au plus prend l'année en cours (12 donne 2026CJ00012), comme RIG v2. Quitter l'étape pose les valeurs du casier dans les champs restés vides ; le motif du rejet du casier national est dans la ligne de la liste.", true,
                     Champ.Requis("Numéro de casier")),
-                Marche("Identité", "Sexe, patronyme et prénoms de l'état civil sont obligatoires. Contrôlés à votre place, en rouge, comme le casier national les rejette : un nom ou des prénoms qui ne sont pas alphabétiques.", true,
-                    Champ.Liste("Sexe", "Masculin", "Féminin").Requis(), Champ.Requis("Patronyme"), Champ.Requis("Prénoms de l'état civil"), "Nom d'usage"),
-                Marche("Naissance", "La naissance est obligatoire pour le casier : la date (ou, née à l'étranger sans date, la date non contrôlée), le lieu, le pays (code, FRA pour la France) et, en France, le département. L'arrondissement se saisit pour Paris, Lyon et Marseille (1 à 20). Le code INSEE du lieu se calcule à la validation ; un lieu français introuvable dans les communes est en rouge, le casier le rejetterait.", true,
+                Marche("Identité", "Sexe, patronyme et prénoms de l'état civil sont obligatoires ; vides, ceux du casier sont gardés. Contrôlés à votre place, en rouge, comme le casier national les rejette : un nom ou des prénoms qui ne sont pas alphabétiques.", false,
+                    Champ.Liste("Sexe", "Masculin", "Féminin"), "Patronyme", "Prénoms de l'état civil", "Nom d'usage"),
+                Marche("Naissance", "La naissance est obligatoire pour le casier : la date (ou, née à l'étranger sans date, la date non contrôlée), le lieu, le pays (code, FRA pour la France) et, en France, le département. L'arrondissement se saisit pour Paris, Lyon et Marseille (1 à 20). Le code INSEE du lieu se calcule à la validation ; un lieu français introuvable dans les communes est en rouge, le casier le rejetterait.", false,
                     Champ.Date("Date de naissance"), Champ.Case("Date non contrôlée"), "Date de naissance non contrôlée", "Lieu de naissance",
                     "Arrondissement de naissance", "Département de naissance", "Pays de naissance"),
                 Marche("Filiation", "Les noms et prénoms des parents, alphabétiques.", false,
                     "Nom du père", "Prénoms du père", "Nom de la mère", "Prénoms de la mère"),
-                Marche("Casier judiciaire", "Le registre et l'état du casier sont obligatoires. Un casier « à envoyer CJN » né dans une commune que le casier national traite par courrier passe « à envoyer par la poste », comme RIG v2.", true,
+                Marche("Casier judiciaire", "Le registre et l'état du casier sont obligatoires ; vides, ceux du casier sont gardés. Par lot, un état commun renvoie tout le lot (« à envoyer CJN »). Un casier « à envoyer CJN » né dans une commune que le casier national traite par courrier passe « à envoyer par la poste », comme RIG v2.", false,
                     Champ.Liste("Registre", "Inscrit au RCS", "Agent Commercial").Requis(),
                     Champ.Liste("État du casier", "à envoyer par la poste", "à envoyer CJN", "rejet casier (à corriger)", "à communiquer juge",
                         "consulter parquet", "régularisation en cours", "modification en cours", "radiation en cours", "pas de casier",
-                        "terminer, à archiver").Requis()),
+                        "terminer, à archiver")),
                 Marche("Courriers", "La demande d'acte de naissance à la mairie n'est pas encore reprise : sa case cochée est refusée en rouge (sans la table des mairies, demandée par le ticket 215, RIG v2 n'a pas de destinataire).", false,
                     Champ.Case("Demande d'acte de naissance à la mairie")),
             ],

@@ -31,7 +31,7 @@ erreur: ligne 2C1400000007:1400427 = Ce recommandé n'est plus à valider : il e
 # Valider quatre plis. 2C1400000001 (injonction recue) : l'evenement RETOURNOT survenu a la reception, son texte, signification a
 # personne, et la date limite de depot INJLIMITE a un mois, liee. 2C1400000002 (non reclame, citation) : RETOURNOT, la citation notee
 # sur le pli, pas de date limite. 2C1400000005 (S123-125 recu) : la diligence close regularisee, sa relance facturee. 2C1400000006 (non
-# envoye, « pas a gerer ») : sa demande d'edition remise en file d'emission. Chacun : la date de validation, une demande RNSURVDEMAT
+# envoye, « pas a gerer ») : sa demande d'edition remise en file d'emission. Chacun : la date de validation, une demande RETOURLRAR
 # validee. Restent le NPAI et l'affaire retiree du role.
 # Le message se compare par morceaux : la date limite est la reception (J-3) plus un mois, qu'aucun jeton de date ne dit ; les
 # controles SQL la verifient exactement (DATEADD(MONTH, 1, ...)).
@@ -53,10 +53,10 @@ controle: SELECT CAST(LRARI_SLN_CITATION AS int) FROM v2.LRAR_INFOS WHERE LRARI_
 controle: SELECT DLGRC_ETAT_DILIGENCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1400425 AND DLGRC_DATE_REGULARISATION IS NOT NULL => 9
 controle: SELECT CAST(RLCRC_FACTURE AS int) FROM v2.RELANCE_RCS WHERE RLCRC_ID_RLCRC = 1400435 => 1
 controle: SELECT DMNED_PHASE_TRAITEMENT FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1400466 => E
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ETAT_DEMANDE = 'V' => 4
-controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ID_DSRCS = 1400401 => LRAR Réception 2C1400000001
-controle: SELECT MAX(DMND_NUM_INDICATIF + '|' + DMND_LES_NUMEROS) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ID_DSRCS = 1400401 => 1999SV00441|2C1400000001;1999B00401;1999SV00441
-controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RNSURVDEMAT' AND DMND_ID_DSRCS = 1400405 => 1999B00405
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM LIKE 'LRAR % 2C14%' => 4
+controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400401 => LRAR Réception 2C1400000001
+controle: SELECT MAX(DMND_NUM_INDICATIF + '|' + DMND_LES_NUMEROS) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400401 => 1999SV00441|2C1400000001;1999B00401;1999SV00441
+controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400405 => 1999B00405
 lignes:
 Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444

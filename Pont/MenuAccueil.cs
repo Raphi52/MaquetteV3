@@ -114,7 +114,8 @@ public static class MenuAccueil
             ])
         ]),
         // SURV, RNSURVDEMAT, CJRECT (lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs). Une operation a elles : « Formalites »
-        // a ses huit ecrans (lot 11), et RIG v2 range les controles du casier dans la bibliotheque des surveillances (ULT_EHEURTIER_SURV).
+        // arrive a huit ecrans avec le lot 11 (PROC_IMMAT, le maximum de MenuGestesCheck), et RIG v2 range les controles du casier dans la
+        // bibliotheque des surveillances (ULT_EHEURTIER_SURV).
         new("Surveillances", "rcs", "V",
         [
             new("",
