@@ -57,6 +57,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //          geste: <TypeGeste> [<nom du geste>]      Enregistrer, Creer, Ajouter, Modifier, Supprimer, Agir Relancer...
 //          ids: <id>,<id>                           les LigneLue.Id vises (vide pour Creer / Ajouter)
 //          valeur: <cle> = <valeur>                 une par valeur saisie ; cle « Section › Libelle » ou colonne
+//                                                   (lot 3 du plan-0b5d53ce) : repetee pour une meme cle, ses lignes forment une valeur de
+//                                                   plusieurs lignes (une zone de texte), jointes par une fin de ligne
 //          resultat: fait | refuse | sans-ecrivain | verifie   (verifie : un « Vérifier » dont les controles passent, rien d'ecrit)
 //          message: <texte exact>                   ce que l'ecran affichera (le message de RIG v2 pour un refus)
 //          erreur: <cle> = <message>                facultatif, repetable (lot 1 du plan-0b5d53ce) : un champ que le refus met en
@@ -64,6 +66,9 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   presentes, elles sont TOUTES comparees, dans l'ordre
 //          verifier: oui                            facultatif : le geste est un « Vérifier » (GesteEcran.Verifier) -- les controles
 //                                                   de l'ecrivain, rien d'ecrit (verifie comme un refus : lignes et journal inchanges)
+//          proposition: <cle> = <ligne>             facultatif, repetable (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans le
+//                                                   champ <cle> (ResultatGeste.Propositions), une ligne de sa valeur par entree ; presentes,
+//                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre)
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
 //          fiche: <id>                              facultatif : puis des « Section › Libelle = valeur » que la fiche relue porte ;
 //                                                   la ligne n d'une sous-liste (Tableau) : « Section › Libelle › n = cellule | cellule »
@@ -593,6 +598,14 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             var attendues = bloc.Erreurs.Select(e => e.Id is null ? $"{e.Champ} = {e.Message}" : $"ligne {e.Id} = {e.Message}").ToArray();
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les erreurs en rouge « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
+        }
+        if (bloc.Propositions.Count > 0)
+        {
+            // Ce que « Vérifier » pose dans les champs (lot 3 du plan-0b5d53ce) : chaque cle, chacune de ses lignes, dans l'ordre.
+            var rendues = (r?.Propositions ?? new Dictionary<string, string>()).SelectMany(p => p.Value.Split('\n').Select(l => $"{p.Key} = {l}")).ToArray();
+            var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {p.Ligne}").ToArray();
+            Exiger(rendues.SequenceEqual(attendues),
+                $"{quoi} : les propositions « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }
         if (bloc.Fichier is { } nomFichier)
         {

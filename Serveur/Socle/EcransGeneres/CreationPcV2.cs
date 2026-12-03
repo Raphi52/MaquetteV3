@@ -210,8 +210,18 @@ internal static class CreationPcV2
     /// client divers de la facture d'un depot (FacturationV2.cs).
     /// </summary>
     // fix-ok: extraction, pas un correctif -- l'adresse du client de CreerClientAsync sortie telle quelle (memes colonnes, meme ordre)
-    // pour le client divers de la facture d'un depot (lot 3, plan-0b5d53ce, 03/12/2026) ; trois editions pour un seul deplacement.
+    // pour le client divers de la facture d'un depot (lot 3, plan-0b5d53ce, 03/12/2026) ; trois editions pour un seul deplacement. Puis
+    // (controle final du lot 3) ses lignes lues a part, AdresseClientAsync : la reprise normalisee du client divers les compare sans ecrire.
     internal static async Task AjouterAdresseClientAsync(GesteEnCours geste, int idClient, int idAdresse, CancellationToken ct)
+    {
+        var adresse = await AdresseClientAsync(geste, idAdresse, ct);
+        adresse["IdClient"] = idClient;
+        await geste.InsererAsync("rec.ClientAdresse", "Id", adresse, ct);
+    }
+
+    /// <summary>Les colonnes de l'adresse de client que <see cref="AjouterAdresseClientAsync"/> ecrit pour l'adresse <paramref name="idAdresse"/>
+    /// (CreateClientAdresse, ClientAdresse.cs:22-47), sans IdClient ; rien n'est ecrit.</summary>
+    internal static async Task<Dictionary<string, object?>> AdresseClientAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
     {
         var typesVoie = false;
         await using (var t = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.TYPE_VOIE') IS NULL THEN 0 ELSE 1 END)", ct))
@@ -234,12 +244,12 @@ internal static class CreationPcV2
             var localite = T("Localite") + (T("Cedex").Length > 0 ? " CEDEX " + T("Cedex") : "");
             adresse = new Dictionary<string, object?>
             {
-                ["IdClient"] = idClient, ["IdAdresse"] = idAdresse, ["TypeAdresse"] = "P", ["ParDefaut"] = true,
+                ["IdAdresse"] = idAdresse, ["TypeAdresse"] = "P", ["ParDefaut"] = true,
                 ["LigneAdresse"] = ligne, ["SuiteAdresse"] = T("SuiteAdresse"), ["CodePostal"] = T("CodePostal"),
                 ["Localite"] = localite, ["Pays"] = T("Pays"),
             };
         }
-        await geste.InsererAsync("rec.ClientAdresse", "Id", adresse, ct);
+        return adresse;
     }
 
     /// <summary>La juridiction exterieure <paramref name="code"/> si la table de reference la porte (ULT_COMBO_JURIDICTION_EXTERIEURE.cs:17).</summary>
