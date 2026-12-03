@@ -25,8 +25,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - Validee « Minute validée » : etat 3 « révisé à rendre » (la minute est attribuee ; la suite est l'impression legale).
 /// Id = DCJDC_ID_DCJDC.
 ///
-/// NON REPRIS (nomme) : les dates de delibere et de prononce modifiables dans la grille (colonnes boutons, FormAppelAffaire) ; le modele de
-/// document (ULT_COMBO_MODELE_DOCUMENT) : la forme Audience ne les saisit pas.
+/// Les dates de delibere et de prononce (colonnes boutons de la grille, FormAppelAffaire) se saisissent dans les parametres de l'ecran et
+/// s'ecrivent par le geste (EcrivainRedactionEnMasse) ; la recherche ne lit que la date de l'audience et la chambre.
+/// NON REPRIS (nomme) : le modele de document (ULT_COMBO_MODELE_DOCUMENT) -- il ne sert qu'a la generation du document, que la V3 ne peut
+/// pas lancer (EcrivainRedactionEnMasse, NON REPRIS).
 /// </summary>
 internal sealed class LecteurRedactionEnMasse : IRechercheEcran
 {

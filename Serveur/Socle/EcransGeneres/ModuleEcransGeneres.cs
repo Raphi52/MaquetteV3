@@ -44,6 +44,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 return Results.Ok(new LignesEcran(procedure, true, [.. lues.Lignes], lues.Total, Plafond)
                                   {
                                       Cherchee = cherche, Chercheur = lecteur is IRechercheEcran,
+                                      CriteresCherches = lecteur is IRechercheEcran chercheur ? [.. chercheur.Criteres] : [],
                                       TotalParGroupe = lues.TotalParGroupe?.ToDictionary(StringComparer.Ordinal),
                                   });
             });

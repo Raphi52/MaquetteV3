@@ -146,6 +146,11 @@ public sealed record LignesEcran(string Procedure, bool Branchee, LigneLue[] Lig
     /// recherche (<see cref="RoutesEcransGeneres.ParamTexte"/>, <see cref="RoutesEcransGeneres.ParamCritere"/>).</summary>
     public bool Chercheur { get; init; }
 
+    /// <summary>Les criteres du descripteur que ce lecteur applique dans la base (IRechercheEcran.Criteres) ; vide s'il ne cherche pas.
+    /// Une file (FormeFile.tsx) ne montre QUE ceux-la : un critere que la base n'applique pas n'y serait qu'un champ sans effet (lot 10
+    /// du plan-0b5d53ce, 03/12/2026).</summary>
+    public string[] CriteresCherches { get; init; } = [];
+
     /// <summary>Le total de CHAQUE groupe dans la base, quand le plafond vaut par groupe (des registres distincts) :
     /// <see cref="Total"/> en est la somme. Null : un plafond pour toute la procedure.</summary>
     public Dictionary<string, int>? TotalParGroupe { get; init; }

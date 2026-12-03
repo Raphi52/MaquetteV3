@@ -27,6 +27,9 @@ public sealed record VueLignesEcran(string Mode, string? Message, string? Greffe
     /// (EcranGenere.Chercher). Faux : l'ecran filtre les lignes qu'il a.</summary>
     public bool Recherche { get; init; }
 
+    /// <summary>Les criteres du descripteur que la base applique (LignesEcran.CriteresCherches) : une file ne montre que ceux-la.</summary>
+    public string[] CriteresCherches { get; init; } = [];
+
     /// <summary>Les groupes dont les lignes s'arretent au plafond du serveur (la base en a plus : Message dit combien). Un
     /// geste sur « les lignes affichees » n'y porte pas sur tout le groupe : FormeEtat refuse d'imprimer une liste coupee
     /// (RIG v2 imprime le registre entier, OPE_RESULTATS.cs:65-73 ; lot 6 du plan « RIG v3 100 % fonctionnel »). Quand le
@@ -173,7 +176,7 @@ public static partial class EcranGenere
         }
         return new VueLignesEcran("base", plafonds.Count == 0 ? null : string.Join(" ; ", plafonds) + ".", greffe,
                                   lignes, [], vide ? [d.Titre] : [])
-               { Cherchees = cherchees, Recherche = l.Chercheur, Plafonnees = [.. plafonnees] };
+               { Cherchees = cherchees, Recherche = l.Chercheur, CriteresCherches = l.CriteresCherches, Plafonnees = [.. plafonnees] };
     }
 
     /// <summary>La fiche <paramref name="id"/> de l'ecran <paramref name="code"/> (<paramref name="groupe"/> : le groupe de la ligne).</summary>

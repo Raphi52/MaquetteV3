@@ -44,6 +44,8 @@ export interface VueLignesEcran {
   cherchees?: string[]
   /** Vrai : au moins une procedure de l'ecran cherche dans la base (la recherche y part, EcranGenere.Chercher). */
   recherche?: boolean
+  /** Les criteres du descripteur que la base applique (Pont VueLignesEcran.CriteresCherches) : une File ne montre que ceux-la. */
+  criteresCherches?: string[]
   /** Les groupes dont les lignes s'arretent au plafond du serveur (message dit combien) : FormeEtat n'imprime pas une liste coupee. */
   plafonnees?: string[]
 }
@@ -958,8 +960,11 @@ export function GroupesVides({ vue }: { vue: VueLignesEcran | null }) {
   return <p className="rig-eg-note">Aucune ligne dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''} pour : {vides.join(' · ')}.</p>
 }
 
-/** La synthese d'une liste : les lignes reelles, et a part celles en exemple. */
-export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[]): ReactNode {
+/** La synthese d'une liste : les lignes reelles, et a part celles en exemple ; puis « À corriger : N », les lignes en rouge -- lues en
+ *  erreur ou refusees par un geste (erreurs, par ligne), plus enPlus (la ligne en edition d'un Referentiel dont une cellule est refusee) :
+ *  decision du chef du plan-0b5d53ce, « une liste avec des lignes rouges montre aussi leur nombre » (lot 10, 03/12/2026). */
+export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[], erreurs: Erreurs = {}, enPlus = 0): ReactNode {
   const exemples = lignes.filter((l) => enExemple(vue, l)).length
-  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}</>
+  const rouges = lignes.filter((l) => !enExemple(vue, l) && erreurDeLigne(l, erreurs)).length + enPlus
+  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}{rouges > 0 && <> · À corriger : {rouges}</>}</>
 }
