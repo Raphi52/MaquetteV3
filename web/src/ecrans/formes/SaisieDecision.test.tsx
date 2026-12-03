@@ -67,3 +67,38 @@ describe('Saisie : une décision (réclamer, refuser, mettre en attente) n’exi
     expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Geste')).toBe(false)
   })
 })
+
+describe('Saisie par lot : une décision commune n’exige pas les champs de la validation', () => {
+  interface LigneEnvoyee { cle: string; valeurs: Record<string, string> }
+  const lot = (_c: unknown, _g: unknown, _t: unknown, _n: unknown, _communes: unknown, lignes: unknown) => ({
+    lignes: (lignes as LigneEnvoyee[]).map((l) => ({ cle: l.cle, resultat: { fait: true, sansEcrivain: false, ids: ['1'], message: 'Refus enregistré.' } })),
+  })
+  async function parLot() {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Lot': lot })
+    const r = render(<EcranGenere descripteur={immat} />)
+    await waitFor(() => expect(r.container.querySelector('.rig-eg-note')).not.toBeNull())
+    fireEvent.click(bouton(r.container, 'Par lot'))
+    fireEvent.change(r.container.querySelector('textarea[aria-label="Liste à coller"]')!, { target: { value: 'D2611001010\nD2611001011' } })
+    fireEvent.click(bouton(r.container, 'Ajouter au lot'))
+    return { c: r.container, pont }
+  }
+  const commun = (c: HTMLElement, libelle: string) =>
+    c.querySelector<HTMLInputElement | HTMLSelectElement>(`section[aria-label="Champs communs du lot"] [aria-label="${libelle}"]`)!
+
+  it('deux demandes refusées d’un coup : le lot part, le SIREN exigé reste vide', async () => {
+    const { c, pont } = await parLot()
+    fireEvent.change(commun(c, 'Décision'), { target: { value: 'Refuser' } })
+    fireEvent.change(commun(c, 'Code du motif'), { target: { value: '9LIB' } })
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Lot')).toBe(true))
+    const lignes = pont.appels.mock.calls.find((x) => x[0] === 'EcranGenere.Lot')![6] as LigneEnvoyee[]
+    expect(lignes.map((l) => l.valeurs['Demande reçue › N° de la demande'])).toEqual(['D2611001010', 'D2611001011'])
+  })
+
+  it('jumeau : sans décision, le SIREN commun exigé vide bloque le lot', async () => {
+    const { c, pont } = await parLot()
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(commun(c, 'SIREN').getAttribute('aria-invalid')).toBe('true'))
+    expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Lot')).toBe(false)
+  })
+})

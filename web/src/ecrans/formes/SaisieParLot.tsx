@@ -167,23 +167,31 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   // LES CONTROLES AVANT L'ENVOI, ceux de la saisie unitaire (FormeSaisie.tsx) : les champs communs, puis chaque ligne -- ses champs, et
   // une etape obligatoire sans aucun champ rempli (communs et siens reunis). Une etape toute commune se controle sur les champs communs.
   const avecLigne = (e: MarcheEcranVue) => parLigne.some((x) => x.etape.titre === e.titre)
+  // UNE DECISION N'EST PAS UNE VALIDATION (FormeSaisie.tsx, lot 11 du plan-0b5d53ce) : une Décision commune (réclamer, refuser, mettre
+  // en attente plusieurs demandes d'un coup) n'exige pas les champs de la validation, ni communs ni par ligne ; les formats se controlent,
+  // et chaque ligne garde son premier champ a saisir (la demande visee). L'ecrivain met en rouge ce qui lui manque, ligne par ligne.
+  const decision = (communes[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== ''
   const controlerCommunes = (): Erreurs => {
-    const e: Record<string, string> = { ...controlerSections(communesEtapes, (s, c) => ({ valeur: communes[cleChamp(s.titre, c.libelle)] ?? '', saisie: true })) }
-    for (const titre of manquantes(etapes.filter((x) => !avecLigne(x)), communes))
-      if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[titre] = obligatoire(titre)
+    const e: Record<string, string> = {
+      ...controlerSections(communesEtapes, (s, c) => ({ valeur: communes[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
+    }
+    if (!decision)
+      for (const titre of manquantes(etapes.filter((x) => !avecLigne(x)), communes))
+        if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[titre] = obligatoire(titre)
     return e
   }
   const vide = (r: Rang) => !r.repere && parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '')
   const controlerRang = (r: Rang): Erreurs => {
     const e: Record<string, string> = {}
     for (const x of parLigne) {
-      const m = controleChamp(x.champ, r.valeurs[x.cle] ?? '')
+      const m = controleChamp(decision ? { ...x.champ, obligatoire: false } : x.champ, r.valeurs[x.cle] ?? '')
       if (m) e[x.cle] = m
     }
     // Une ligne venue d'une ligne cochee sans valeur lisible : son premier champ est a saisir.
     if (parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '') && parLigne[0]) e[parLigne[0].cle] ??= obligatoire(parLigne[0].champ.libelle)
-    for (const titre of manquantes(etapes.filter(avecLigne), { ...communes, ...r.valeurs }))
-      if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[''] = obligatoire(titre)
+    if (!decision)
+      for (const titre of manquantes(etapes.filter(avecLigne), { ...communes, ...r.valeurs }))
+        if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[''] = obligatoire(titre)
     return e
   }
 
