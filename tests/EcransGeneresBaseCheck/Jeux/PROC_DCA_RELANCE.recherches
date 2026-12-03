@@ -1,0 +1,22 @@
+# Les CRITERES DE RECHERCHE des relances de RIG v2 (CriteresRelance, LecteurRelancesComptesAnnuels.cs ; lot 5 du plan-0b5d53ce) sur le jeu
+# PROC_DCA_RELANCE.sql. Bloc 1 : MU (1800512), societe dissoute il y a trois mois, son exercice clos le 31/12/2024 -- ecartee par defaut
+# (EnDissolutionPrec « NONE » de RIG_DEV : INSPM_DATE_DISSOLUTION is null, NatureDiligence.parametre.cs:671). Jumeau, bloc 2 : « En
+# dissolution = Exercices précédents » (eModeRechercheExercices.PREC, :672-673) la reprend, l'exercice etant clos avant la dissolution.
+texte: 518005512
+lignes:
+---
+texte: 518005512
+critere: En dissolution = Exercices précédents
+lignes:
+R1 MU SAS · SIREN 518 005 512 | Exercice clos le 31/12/2024 · Relance 1 due | Sans réponse | AFaire | []
+---
+# Bloc 3 : les dates de cloture « du ... au ... » (OPE_EXERCICES, :873-877) -- ALPHA (exercice du 31/12/2024) ecarte par « Clôture du »
+# 2025 ; jumeau, bloc 4 : « Clôture au » 31/12/2024 le garde.
+texte: 518005501
+critere: Clôture du = 2025-01-01
+lignes:
+---
+texte: 518005501
+critere: Clôture au = 2024-12-31
+lignes:
+R1 ALPHA SAS · SIREN 518 005 501 | Exercice clos le 31/12/2024 · Relance 1 due | Sans réponse | AFaire | []

@@ -120,7 +120,9 @@ internal static class DepotsRcsV2
         /// <summary>La demande DEJA creee que le depot valide, au lieu d'en creer une : celle qu'un flux dematerialise a posee
         /// (DEMAT_DAS de l'ACIS, qualifiee), que l'agent reprend (PROC_DASBEN._Chargement, :642-646 ; ETP_DEPOT.cs:106-121) --
         /// validee avec son action et son depot, le service MAJFO de RIG v2 la reprend (MajfoDasEdiSortant._DemandeDasAExtraire,
-        /// Edi\DLL\EdiMetier\EdiFluxGenerique\Das\MajfoDasEdiSortant.cs:41-55). Null : une demande neuve.</summary>
+        /// Edi\DLL\EdiMetier\EdiFluxGenerique\Das\MajfoDasEdiSortant.cs:41-55) ; celle d'un DCA dematerialise (la demande DCADEMAT
+        /// qualifiee, PROC_DCA.cs:463-466) ou d'un depot en reclamation, que RIG v2 valide a la reponse (etat N puis V, ETP_RECLAM_REFUS.cs:
+        /// 290-303 ; lot 5 du plan-0b5d53ce). Null : une demande neuve.</summary>
         public int? IdDemandeExistante { get; init; }
 
         /// <summary>DMND_FOCUS de la demande d'un non-inscrit (ETP_DEPOT.cs:117).</summary>
@@ -151,7 +153,9 @@ internal static class DepotsRcsV2
         int idDemande;
         if (s.IdDemandeExistante is { } existante)
         {
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", existante));
+            // Valider la demande la cloture (Demande.Cloturer, Demande.cs:738-740) : etat V, plus en cours (lot 5 : la demande d'un flux DCADEMAT
+            // ou d'une reclamation est en cours jusque-la).
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", existante));
             // fix-ok: la demande qu'un flux pose (Demande.CreateDemandeAutomate sans creerAffaire, Demande.cs:637-653) n'a pas d'affaire ;
             // RIG v2 la cree a sa premiere lecture, avant la facture (Demande._loadAffaire, Demande.cs:1807-1813). Sans elle, la facture
             // du depot repris lisait un DMND_ID_AFFRE nul (banc PROC_DASBEN bloc 4 : SqlNullValueException, erreur 500).

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -238,5 +239,98 @@ internal static class EditionsV2
                && DateTime.TryParseExact(parts[1], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var debut)
                && DateTime.TryParseExact(parts[2], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fin)
             ? (parts[0], debut, fin) : null;
+    }
+
+    // fix-ok: extension, pas un correctif (lot 5 du plan-0b5d53ce, 03/12/2026) -- decision du chef : un geste montre les editions de sa
+    // demande (document, destinataire, file, etat) comme le tableau des editions de RIG v2 apres la validation ; aucune ecriture changee.
+    /// <summary>Les editions des demandes <paramref name="idsDemandes"/> (v2.DEMANDE_EDITION), dans leur ordre de creation : le libelle du
+    /// document, le destinataire, la file (DMNED_LOT) et la phase de traitement de RIG v2 en mots (DemandeEditionPourServices.cs:17-37).</summary>
+    internal static async Task<EditionGeste[]> DuGesteAsync(GesteEnCours geste, IReadOnlyCollection<int> idsDemandes, CancellationToken ct)
+    {
+        if (idsDemandes.Count == 0) return [];
+        var marques = idsDemandes.Select((_, i) => $"@d{i}").ToArray();
+        await using var r = await geste.LireAsync(RequeteEditions(marques), ct, [.. idsDemandes.Select((id, i) => new SqlParameter(marques[i], id))]);
+        return await EditionsLuesAsync(r, ct);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 5 du plan-0b5d53ce, 03/12/2026) -- decision du chef : les editions d'une demande deja validee
+    // se relisent, et leur document produit s'ouvre (PDF dans l'appli, Word sinon) ; DuGesteAsync garde sa lecture, mise en commun ici.
+    /// <summary>Les editions de la demande <paramref name="idDemande"/>, lues hors d'un geste (la route RoutesEcransGeneres.EditionsDemande :
+    /// le tableau des editions d'une demande validee, comme RIG v2 le rouvre en lecture seule).</summary>
+    internal static async Task<EditionGeste[]> DeLaDemandeAsync(SqlConnection baseGreffe, int idDemande, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(RequeteEditions(["@d0"]), baseGreffe);
+        cmd.Parameters.AddWithValue("@d0", idDemande);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        return await EditionsLuesAsync(r, ct);
+    }
+
+    private static string RequeteEditions(IEnumerable<string> marques) => $"""
+        SELECT DMNED_ID_DMNED, ISNULL(DMNED_LIBELLE_DOCUMENT, '') AS Document, ISNULL(DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire,
+               ISNULL(DMNED_LOT, '') AS Lot, ISNULL(DMNED_PHASE_TRAITEMENT, '') AS Phase,
+               CONVERT(bit, CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END) AS Produite
+        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", marques)}) ORDER BY DMNED_ID_DMNED
+        """;
+
+    private static async Task<EditionGeste[]> EditionsLuesAsync(SqlDataReader r, CancellationToken ct)
+    {
+        var editions = new List<EditionGeste>();
+        while (await r.ReadAsync(ct))
+            editions.Add(new EditionGeste(FormeLigne.Texte(r, "Document").Trim(), FormeLigne.Texte(r, "Destinataire").Trim(),
+                                          FormeLigne.Texte(r, "Lot").Trim(), Phase(FormeLigne.Texte(r, "Phase").Trim()))
+            {
+                IdEdition = r.GetInt32(0), Produite = r["Produite"] is true,
+            });
+        return [.. editions];
+    }
+
+    /// <summary>
+    /// Le DOCUMENT PRODUIT de l'edition <paramref name="idEdition"/>, comme RIG v2 l'affiche (Document.AffichageByIdDemandeEdition,
+    /// RigTools\DOCUMENT\Document.cs:559-565) : son document de GED_RIG (DMNED_NUM_DOCUMENT_EDITION = GDRG_NUM_DOCUMENT), decompresse et choisi
+    /// comme GedRig.GetFile (FichierGed.Extraire ; sans archive, sa version PDF). Type : celui que ses premiers octets disent (FichierGed.Type :
+    /// un PDF, une image) ; null pour un autre format (un Word .doc, que RIG v2 ouvre avec Word). Null : aucune edition de cet identifiant.
+    /// </summary>
+    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
+    {
+        string? numero = null, nom = "", extension = "";
+        byte[]? archive = null, versionPdf = null;
+        var aLaGed = false;
+        await using (var cmd = new SqlCommand("""
+            SELECT CONVERT(varchar(64), de.DMNED_NUM_DOCUMENT_EDITION) AS Numero, g.GDRG_FICHIER, g.GDRG_FICHIER_PDF,
+                   ISNULL(g.GDRG_NOM_FICHIER, '') AS NomFichier, ISNULL(g.GDRG_EXTENSION, '') AS Extension,
+                   CONVERT(bit, CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN 0 ELSE 1 END) AS ALaGed
+            FROM v2.DEMANDE_EDITION AS de LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION
+            WHERE de.DMNED_ID_DMNED = @id
+            """, baseGreffe))
+        {
+            cmd.Parameters.AddWithValue("@id", idEdition);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            if (!await r.ReadAsync(ct)) return null;
+            numero = r.IsDBNull(0) ? null : r.GetString(0).Trim();
+            archive = r.IsDBNull(1) ? null : (byte[])r[1];
+            versionPdf = r.IsDBNull(2) ? null : (byte[])r[2];
+            nom = r.GetString(3).Trim();
+            extension = r.GetString(4).Trim().ToLowerInvariant();
+            aLaGed = r["ALaGed"] is true;
+        }
+        var nomFichier = nom.Length > 0 ? Path.GetFileName(nom) : $"edition-{idEdition.ToString(CultureInfo.InvariantCulture)}.{(extension.Length > 0 ? extension : "doc")}";
+        if (numero is null)
+            return new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
+        if (!aLaGed || (archive is null && versionPdf is null))
+            return new DocumentEdition(nomFichier, null, null, $"Le document {numero} n'est pas dans la GED du greffe (GED_RIG).");
+        string? motif = null;
+        var fichier = archive is not null ? FichierGed.Extraire(archive, nom, out motif) : versionPdf;
+        if (fichier is null && versionPdf is not null) fichier = versionPdf;
+        return fichier is null ? new DocumentEdition(nomFichier, null, null, motif ?? "Le fichier du document est illisible.")
+                               : new DocumentEdition(nomFichier, FichierGed.Type(fichier), fichier);
+    }
+
+    /// <summary>La phase de traitement d'une edition en mots (DemandeEditionPourServices.cs:17-37) : I a fusionner, C a generer, G generee,
+    /// P prete a imprimer, E emise ; un suffixe T « en cours », Z « en erreur ».</summary>
+    internal static string Phase(string phase)
+    {
+        if (phase.Length == 0) return "";
+        var base_ = phase[0] switch { 'I' => "à fusionner", 'C' => "à générer", 'G' => "générée", 'P' => "prête à imprimer", 'E' => "émise", 'Z' => "en erreur", _ => phase };
+        return phase.Length > 1 ? phase[1] switch { 'T' => $"{base_} (en cours)", 'Z' => $"{base_} (en erreur)", _ => base_ } : base_;
     }
 }

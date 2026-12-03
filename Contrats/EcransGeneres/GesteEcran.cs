@@ -138,7 +138,30 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// Lot 3 du meme plan : un « Vérifier » dont les controles passent rend aussi ce que l'ecrivain a CALCULE avant d'ecrire
     /// (GesteEnCours.Proposer) -- les articles du tableau de facturation de RIG v2, que l'agent voit et modifie avant « Créer ».</summary>
     public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Les editions qu'un geste FAIT a mises dans la file (v2.DEMANDE_EDITION de ses demandes), comme le tableau des editions que
+    /// RIG v2 montre apres la validation : document, destinataire, file, etat. Vide : aucune edition, ou un ecrivain qui ne les rend pas.
+    /// Lot 5 du plan-0b5d53ce (03/12/2026, decision du chef : « le lot 5 montre sur le DCA les editions de la demande »).</summary>
+    public EditionGeste[] Editions { get; init; } = [];
 }
+
+/// <summary>Une edition mise dans la file par un geste : le document (DMNED_LIBELLE_DOCUMENT), son destinataire, sa file d'impression
+/// (DMNED_LOT ; vide : edition immediate) et son etat (la phase de traitement de RIG v2, en mots : « à générer »...).</summary>
+public sealed record EditionGeste(string Document, string Destinataire, string File, string Etat)
+{
+    /// <summary>La demande d'edition (DMNED_ID_DMNED) : de quoi ouvrir son document (RoutesEcransGeneres.DocumentEdition). Lot 5 du
+    /// plan-0b5d53ce (decision du chef : « ouvre le document produit »).</summary>
+    public int IdEdition { get; init; }
+
+    /// <summary>Vrai : le service d'edition de RIG v2 a produit le document (DMNED_NUM_DOCUMENT_EDITION, un document de GED_RIG) : il
+    /// s'ouvre. Faux : pas encore produit.</summary>
+    public bool Produite { get; init; }
+}
+
+/// <summary>Le document produit d'une edition (son document de GED_RIG, tel que RIG v2 l'affiche : Document.AffichageByIdDemandeEdition,
+/// RigTools\DOCUMENT\Document.cs:559) : le nom de son fichier, son type (« application/pdf », une image ; null pour un format qu'aucune
+/// visionneuse de la V3 n'ouvre -- un Word .doc, que RIG v2 ouvre avec Word), son contenu ; sans contenu, le motif.</summary>
+public sealed record DocumentEdition(string Nom, string? Type, byte[]? Contenu, string? Motif = null);
 
 /// <summary>Ce qu'un controle de RIG v2 demande de corriger : un champ saisi, ou une ligne cochee.</summary>
 /// <param name="Champ">La cle du champ dans <see cref="GesteEcran.Valeurs"/> : « Section › Libelle » (<see cref="GesteEcran.Cle"/>) pour un

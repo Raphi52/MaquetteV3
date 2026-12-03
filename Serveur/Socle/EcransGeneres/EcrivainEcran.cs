@@ -109,6 +109,9 @@ public abstract record IssueGeste
 
         /// <summary>Vrai : ecrit, mais une suite n'a pas abouti -- l'ecran le dit en avertissement (ResultatGeste.Avertissement).</summary>
         public bool Avertissement { get; init; }
+
+        /// <summary>Les editions mises dans la file par le geste (ResultatGeste.Editions ; EditionsV2.DuGesteAsync les lit).</summary>
+        public EditionGeste[] Editions { get; init; } = [];
     }
 
     /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
@@ -116,6 +119,9 @@ public abstract record IssueGeste
     public sealed record Refus(string Motif) : IssueGeste
     {
         public ChampEnErreur[] Erreurs { get; init; } = [];
+
+        /// <summary>Ce que RIG v2 pre-remplit pour les champs restes vides (ResultatGeste.Propositions).</summary>
+        public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
     }
 
     /// <summary>Un controle de RIG v2 refuse : <paramref name="motif"/>, au mot pres de la V2.</summary>
@@ -452,10 +458,10 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement };
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
-                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs };
+                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };
             default:
                 await tx.RollbackAsync(CancellationToken.None);
                 throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");

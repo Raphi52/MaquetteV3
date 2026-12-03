@@ -42,7 +42,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
+               d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, x.EXRCC_DATE_CLOTURE,
                m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE,
                COUNT(*) OVER () AS Total
@@ -93,7 +93,11 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         var inconnu = etatV2 is "A" or "Q" or "R" or "I" or "W" or "N" or "V" or "T" or "O" ? "" : $"état « {etatV2} » de l'ancien RIG";
 
         return new LigneLue(Nom(r), FormeLigne.Joindre(demat ? Origine(FormeLigne.Texte(r, "DMTDCA_ORIGINE")) : null, exercice, quand, inconnu),
-                            demat ? Dematerialise : Guichet, etat, faites);
+                            demat ? Dematerialise : Guichet, etat, faites)
+        {
+            // La demande : la ligne rouvre le tableau de ses editions (RoutesEcransGeneres.EditionsDemande, lot 5 du plan-0b5d53ce).
+            Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
+        };
     }
 
     /// <summary>La regle d'etat (en tete du fichier) : etat du descripteur et marches franchies.</summary>

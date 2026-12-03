@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     physique, dossier de type 2 ou siege etranger -> le premier etablissement du ressort ; personne morale de type 1 -> le siege
 ///     (ETABLISSEMENT SPM ou HRM non supprime, :907-918). Premier etablissement du ressort (:934-950) : EPP, EPM, ESM, APA, puis EC, puis
 ///     SPM, non supprime, du greffe (ETBLS_CODE_GREFFE vide ou celui de INFO_GREFFE.CODE_GREFFE_POURADRESSE), par numero d'ordre ;
-///     siege etranger : son adresse hors de France (pays renseigne autre que la France) ;
+///     siege etranger : la forme juridique « siege etranger » toujours, ou parfois avec un siege hors de France (SiegeAsync) ;
 ///   - LE BLOC ADRESSE (AdresseBase.AdresseMultiLignesPourEdition) : EditionsEvenement.BlocAdresseAsync ;
 ///   - LE PREMIER DIRIGEANT (DossierRCS.GetDirigeantsRepresentantLegauxVivants, premier par numero d'ordre) : une personne morale dont
 ///     le premier dirigeant est une personne physique domiciliee a l'adresse de l'etablissement referent recoit le courrier « designation
@@ -41,7 +41,13 @@ internal static class DestinataireDossierV2
             typeRcs = FormeLigne.Texte(r, "TypeRcs");
             pm = Convert.ToInt32(r["Pm"], CultureInfo.InvariantCulture) == 1;
         }
-        if (typeRcs != "AC" && pm && typeRcs.EndsWith('1') && await SiegeAsync(geste, idDossier, ct) is { } siege && !siege.Etranger) return siege.IdAdresse;
+        // fix-ok: sans siege, la V3 passait au premier etablissement du ressort ; RIG v2 garde le siege, nul (EtablissementSiege,
+        // DossierRCS.cs:885), donc aucune adresse -- mesure au banc (PROC_DCA_INJ.gestes, bloc 11, 1800611, 03/12/2026).
+        if (typeRcs != "AC" && pm && typeRcs.EndsWith('1'))
+        {
+            var siege = await SiegeAsync(geste, idDossier, ct);
+            if (!siege.Etranger) return siege.IdAdresse;
+        }
         var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_GREFFE", "CODE_GREFFE_POURADRESSE", ct)
             ? "(et.ETBLS_CODE_GREFFE IS NULL OR et.ETBLS_CODE_GREFFE = (SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE))" : "1 = 1";
         await using (var r = await geste.LireAsync($"""
@@ -52,17 +58,44 @@ internal static class DestinataireDossierV2
             return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
 
-    private static async Task<(int IdAdresse, bool Etranger)?> SiegeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    /// <summary>
+    /// Le siege (EtablissementSiege) et s'il est etranger, comme InscritPM.IsSiegeEtranger (_Dossier\InscritPM.cs:124-137) : la forme
+    /// juridique de l'inscrit PM le dit TOUJOURS (R_FORMEJURID_SIEGE_ETRANGER « 1 »), ou PARFOIS (« 2 ») quand le siege est au greffe
+    /// « 9999 » ou a une adresse hors de France (AdresseBase.isEtrangere, ADRESSE\AdresseBase.cs:842-846 : seul le pays « FRA » est la
+    /// France ; un pays vide n'en est pas un, TableRef\PAYS.cs:32) ; jamais sans forme juridique.
+    /// fix-ok: le pays seul decidait (« FRA », « FR », « FRANCE ») ; mesure au banc (PROC_DCA_INJ.gestes, bloc 10, 03/12/2026) : une forme
+    /// « siege etranger » au siege en France adressait le defendeur au siege (1800697) au lieu du premier etablissement du ressort (1800698).
+    /// Sans siege, ou siege sans adresse, IdAdresse est null : le referent d'une personne morale de type 1 non etrangere reste ce siege.
+    /// </summary>
+    private static async Task<(int? IdAdresse, bool Etranger)> SiegeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
+        string? formeEtrangere = null;
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_SIEGE_ETRANGER", ct)
+            && await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_FORME_JURIDIQUE_UTI", ct))
+            await using (var f = await geste.LireAsync("""
+                SELECT TOP (1) fj.R_FORMEJURID_SIEGE_ETRANGER FROM v2.INSCRIT_PM AS pm
+                JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+                WHERE pm.INSPM_ID_DSRCS = @d
+                """, ct, new SqlParameter("@d", idDossier)))
+                if (await f.ReadAsync(ct) && !f.IsDBNull(0)) formeEtrangere = f.GetValue(0).ToString();
         var pays = await DemandeClotureeV2.ColonneAsync(geste, "rec.Adresse", "Pays", ct);
+        var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", "ETBLS_CODE_GREFFE", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) et.ETBLS_ID_ADRBS, {(pays ? "ISNULL(a.Pays, '')" : "''")} AS Pays FROM v2.ETABLISSEMENT AS et
+            SELECT TOP (1) et.ETBLS_ID_ADRBS,
+                   CASE WHEN {(pays ? "a.Id IS NOT NULL AND ISNULL(a.Pays, '') <> 'FRA'" : "1 = 0")} THEN 1
+                        WHEN {(greffe ? "et.ETBLS_CODE_GREFFE = '9999'" : "1 = 0")} THEN 1 ELSE 0 END AS HorsFrance
+            FROM v2.ETABLISSEMENT AS et
             LEFT JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
             WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND et.ETBLS_SUPPRIME = 0 ORDER BY et.ETBLS_ID_ETBLS
             """, ct, new SqlParameter("@d", idDossier));
-        if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
-        var p = FormeLigne.Texte(r, "Pays").ToUpperInvariant();
-        return (Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), p.Length > 0 && p is not ("FRA" or "FR" or "FRANCE"));
+        int? idAdresse = null;
+        var horsFrance = false;
+        if (await r.ReadAsync(ct))
+        {
+            idAdresse = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            horsFrance = Convert.ToInt32(r["HorsFrance"], CultureInfo.InvariantCulture) == 1;
+        }
+        return (idAdresse, formeEtrangere == "1" || (formeEtrangere == "2" && horsFrance));
     }
 
     /// <summary>

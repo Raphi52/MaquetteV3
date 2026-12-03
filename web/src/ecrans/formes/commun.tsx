@@ -82,7 +82,20 @@ export interface ResultatGesteVue {
   controlesPasses?: boolean
   /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
   propositions?: Record<string, string>
+  /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
+  editions?: EditionGesteVue[]
 }
+
+/** Une edition mise dans la file par un geste (Contrats/EcransGeneres/GesteEcran.cs, EditionGeste). */
+export interface EditionGesteVue {
+  document: string; destinataire: string; file: string; etat: string
+  /** La demande d'edition et si son document est produit (lot 5 du plan-0b5d53ce) : il s'ouvre (EcranGenere.OuvrirEdition). */
+  idEdition?: number; produite?: boolean
+}
+/** Le document d'une visionneuse (Pont/EcranGenereEditions.cs, DocumentFiche) : son type et ses pages en base64 ; sans page, le motif. */
+export interface DocumentFicheVue { type: string; pages: string[]; motif: string | null }
+/** Le document produit d'une edition (Pont/EcranGenereEditions.cs) : « pdf » a l'ecran, « word » ouvert par Windows, « erreur ». */
+export interface VueDocumentEditionVue { mode: 'pdf' | 'word' | 'erreur'; message: string | null; document: DocumentFicheVue | null }
 
 /** Un champ en erreur (Contrats/EcransGeneres/GesteEcran.cs, ChampEnErreur) : la cle du champ (« Section › Libelle », ou le libelle d'un
  *  parametre), le message de RIG v2 ; id : la ligne cochee visee (File), champ vide. */
@@ -277,7 +290,7 @@ export function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean
 }
 
 /** Le geste envoye au pont (EcranGenere.Geste, ou EcranGenere.Verifier) ; null si le pont n'a pas repondu (la demonstration vaut alors). */
-async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
+export async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
   try {
     return await appeler<ResultatGesteVue>(g.verifier ? 'EcranGenere.Verifier' : 'EcranGenere.Geste', d.code, g.groupe, g.type, g.nom ?? null, g.ids, g.valeurs)
   } catch {
