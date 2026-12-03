@@ -60,6 +60,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
 import { EditionDocuments, type EditionCw } from './commandesWeb/Documents'
+import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
 
 export interface OptionCw { valeur: string; libelle: string }
 export interface MessageCw { texte: string; severite: string }
@@ -207,6 +208,8 @@ export interface PanneauCw {
   pied: PiedCw | null
   etapes: EtapeCw[]
   choixDeplie: boolean
+  /** Une commande au guichet lue en base : la carte « Client et envoi » (lot 3 du plan-d8defb72, commandesWeb/ChoixClient.tsx). */
+  guichet?: GuichetCw | null
 }
 export interface ChampAdresseCw { cle: string; libelle: string; large: boolean; valeur: string }
 export interface CoordonneesCw { lectureSeule: boolean; champs: ChampAdresseCw[]; lignes: string[]; alertes: string[]; adresseCorrigee: boolean }
@@ -625,7 +628,7 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
       </div>
 
       <div className="rig-tcw__detail">
-        {p.saisie ? (
+        {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
           <section className="rig-tcw__zone">
             <div className="rig-tcw__zone-tete">
               <span className="rig-tcw__section">Informations saisies</span>
@@ -752,18 +755,24 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
             <span className={`rig-tcw__voyant rig-tcw__voyant--fin ${pied.blocage === null ? 'rig-tcw__voyant--pret' : ''}`}
                   aria-hidden="true"></span>
             <div className="rig-tcw__decisions">
-              <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter"
-                      onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
-              <button className="rig-bouton rig-tcw__bouton"
-                      disabled={pied.attenteRefusee}
-                      onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
+              {/* Une saisie au guichet ne se rejette ni ne se met en attente : elle se valide ou s'annule (TraiterCommandeWebService.cs:422-425). */}
+              {!p.guichet && (
+                <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter"
+                        onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
+              )}
+              {!p.guichet && (
+                <button className="rig-bouton rig-tcw__bouton"
+                        disabled={pied.attenteRefusee}
+                        onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
+              )}
               <button className="rig-bouton rig-bouton--fort rig-tcw__valider" disabled={pied.blocage !== null}
-                      {...(pied.blocage !== null ? { title: pied.blocage } : {})} onClick={() => geste('Decider', 'Valider')}>Valider<b className="rig-tcw__valider-compte">{pied.avancement}</b></button>
+                      {...(pied.blocage !== null ? { title: pied.blocage } : {})} onClick={() => geste('Decider', 'Valider')}>{p.guichet ? p.guichet.valider : <>Valider</>}<b className="rig-tcw__valider-compte">{pied.avancement}</b></button>
             </div>
           </div>
           {pied.blocage !== null && <div className="rig-tcw__blocage">{pied.blocage}</div>}
         </footer>
       )}
+      {p.guichet?.choix && <ChoixClient c={p.guichet.choix} geste={geste} />}
     </section>
   )
 }
@@ -1002,7 +1011,11 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
           <span className="rig-tcw__loupe" aria-hidden="true">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
           </span>
+          {/* L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
+              Metier/RechercheParElements.cs (TraitementCommandes.Correspond). */}
           <Saisie className="rig-recherche__saisie" aria-label="Rechercher une commande"
+                  title={'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
+                    + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre."}
                   placeholder="Rechercher une commande, un SIREN, un n° IG-…"
                   valeur={vue.rapide} quand="input" changer={(texte) => geste('FiltrerRapide', texte)} />
           <span className="rig-touche">Ctrl K</span>

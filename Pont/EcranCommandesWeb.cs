@@ -119,7 +119,7 @@ public sealed record PanneauCw(int Id, string Titre, int Rang, string Type, Etat
                                EnveloppeCw? Enveloppe, SaisieCw? Saisie, ChampCw[] DonneesRecues, TraiteeCw? Traitee,
                                string? MotifAttente, RapprochementCw? Rapprochement, TypesCw? Types,
                                NonOppositionCw? NonOpposition, CertificatsCw? Certificats, PiedCw? Pied,
-                               EtapeCw[] Etapes, bool ChoixDeplie);
+                               EtapeCw[] Etapes, bool ChoixDeplie, GuichetCw? Guichet = null);
 
 public sealed record ChampAdresseCw(string Cle, string Libelle, bool Large, string Valeur);
 public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, string[] Lignes, string[] Alertes,
@@ -530,7 +530,7 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>Pourquoi Valider reste ferme ; nul quand la commande se valide.</summary>
     private string? BlocageValider(CommandeRecue c, IReadOnlyList<DocumentEdite> docs) =>
-        TraitementCommandes.Refus(c, ActionCommande.Valider, null)
+        (EnBase && c.Etat == EtatCommande.SaisieManuelle ? null : TraitementCommandes.Refus(c, ActionCommande.Valider, null))
         ?? Marches(c, ChoixEnCours, docs).Select(m => m.Manque).FirstOrDefault(m => m is not null);
 
     /// <summary>Une marche de l'escalier ; faite quand rien ne manque.</summary>
@@ -592,8 +592,9 @@ public sealed partial class SessionCommandesWeb
             .Select(cert => $"{TraitementCommandes.Libelle(cert)} × {choix.Certificats[cert]}")
             .Concat(choix.CertificatDeFaillite ? new[] { "Délivrer le certificat de faillite" } : []));
 
-    /// <summary>Les commandes dont on traite les zones : ni traitees, ni en saisie au guichet.</summary>
-    private static bool EnCours(CommandeRecue c) => !c.EstTraitee && c.Etat != EtatCommande.SaisieManuelle;
+    /// <summary>Les commandes dont on traite les zones : ni traitees, ni en saisie au guichet -- sauf en base, ou la saisie au guichet
+    /// se fait dans l'escalier, sans « Enregistrer la saisie » (EcranCommandesWebGuichet.cs).</summary>
+    private bool EnCours(CommandeRecue c) => !c.EstTraitee && (c.Etat != EtatCommande.SaisieManuelle || EnBase);
 
     private void OuvrirBande(ActionCommande action)
     {
@@ -792,6 +793,7 @@ public sealed partial class SessionCommandesWeb
                 ? (blocage, "avertissement") : (SansEcriture, "avertissement");
             return;
         }
+        if (AgirGuichet(geste, valeur)) return;
         switch (geste)
         {
             // ---- onglets, recherche, liste
@@ -958,7 +960,7 @@ public sealed partial class SessionCommandesWeb
     {
         // La commande ouverte compte sur ce que l'agent a choisi, les autres sur ce
         // qu'elles montreront a l'ouverture.
-        var marches = EnCours(cmd) ? MarchesDe(cmd, cmd.Id == Selection?.Id ? ChoixEnCours : ChoixCommande.ParDefaut(cmd)) : [];
+        var marches = EnCours(cmd) ? MarchesDe(cmd, cmd.Id == Selection?.Id ? ChoixEnCours : ChoixAOuvrir(cmd)) : [];
         var faites = marches.Count(m => m.Faite);
         return new LigneCw(cmd.Id, Rang(cmd), cmd.Id == Selection?.Id, Tiret(cmd.Denomination),
                            TraitementCommandes.Precisions(cmd),
@@ -980,7 +982,7 @@ public sealed partial class SessionCommandesWeb
                 enveloppe.Any(x => x.EnvoiGroupeEnAttente))
             : null;
 
-        var saisie = c.Etat == EtatCommande.SaisieManuelle
+        var saisie = c.Etat == EtatCommande.SaisieManuelle && !EnBase
             ? new SaisieCw(c.Famille.ToString(), Familles(), c.Denomination, c.Siren, c.Requerant)
             : null;
         var donnees = c.Etat == EtatCommande.SaisieManuelle
@@ -1041,7 +1043,7 @@ public sealed partial class SessionCommandesWeb
             c.Etat != EtatCommande.ATraiter ? new EtatCw(TraitementCommandes.IconeEtat(c.Etat), TraitementCommandes.Libelle(c.Etat)) : null,
             Tiret(c.Denomination), TraitementCommandes.LigneReference(c), vueEnveloppe, saisie, donnees, traitee,
             enCours && c.Etat == EtatCommande.EnAttente && c.Motif.Length > 0 ? c.Motif : null,
-            rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie);
+            rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie, VueGuichet(c));
     }
 
     private Marche[] MarchesDe(CommandeRecue c, ChoixCommande choix) => Marches(c, choix, DocumentsEnCours(c, choix));

@@ -50,5 +50,21 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
                 return bilan.Allume ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
             }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        // La saisie au guichet (lot 3 du même plan) : créer, annuler, valider avec ses clients et sa facture, choisir le client
+        // (GuichetCommandesWeb.cs) ; les clients cherchés et les personnes de la commande proposées, lus.
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.Creer, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesCreer, GuichetCommandesWeb.CreerAsync);
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.Annuler, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesAnnuler, GuichetCommandesWeb.AnnulerAsync);
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesValider, GuichetCommandesWeb.ValiderAsync);
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.ChoisirClient, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesClient, GuichetCommandesWeb.ChoisirClientAsync);
+        routes.MapGet(RoutesGuichetCommandesWeb.Clients, (string greffe, string? texte, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await GuichetCommandesWeb.RechercherClientsAsync(cn, texte, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapGet(RoutesGuichetCommandesWeb.Propositions, (string greffe, int? dossier, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await GuichetCommandesWeb.ProposerAsync(cn, dossier, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 }

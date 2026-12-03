@@ -178,6 +178,15 @@ internal static class EscalierCommande
         => CodesRigDesCases.FirstOrDefault(k => string.Equals(k.Case, code, StringComparison.OrdinalIgnoreCase)
                                                 || k.CodesRig.Contains(code, StringComparer.OrdinalIgnoreCase)).Case;
 
+    /// <summary>Toutes les cases, dans l'ordre de CasesTypeInscription.Toutes (CasesTypeInscription.cs:34-68) : au guichet, rien n'est
+    /// recu, toutes s'offrent (Pont/EcranCommandesWebBase.cs).</summary>
+    public static string[] Cases() => [.. CodesRigDesCases.Select(k => k.Case)];
+
+    /// <summary>Les codes RIG des cases cochees, une fois chacun : les types du dossier d'une saisie au guichet
+    /// (Pont/EcranCommandesWebGuichet.cs, DossierSaisi de NeoRIG).</summary>
+    public static string[] CodesRigDes(IReadOnlySet<string> cases)
+        => [.. CodesRigDesCases.Where(k => cases.Contains(k.Case)).SelectMany(k => k.CodesRig).Distinct(StringComparer.OrdinalIgnoreCase)];
+
     // --------------------------------------------------------------- le mail par defaut des documents
 
     public const string DocumentEtat = "État d'endettement";

@@ -56,6 +56,8 @@ public sealed class CommandeRecue
     public int Id { get; init; }
     /// <summary>N° de commande. Plusieurs commandes de meme numero forment une ENVELOPPE.</summary>
     public string Reference { get; set; } = string.Empty;
+    /// <summary>N° de suivi d'Infogreffe (CMDWB_NUMERO_SUIVI), que la loupe cherche aussi (RechercheParElements.Correspond).</summary>
+    public string NumeroSuivi { get; init; } = string.Empty;
     public DateTime Date { get; init; }
     public FamilleCommande Famille { get; set; }
     public OrigineCommande Origine { get; init; }
@@ -274,21 +276,12 @@ public static class TraitementCommandes
     }
 
     /// <summary>
-    /// La recherche rapide : le texte se trouve dans la raison sociale (casse et
-    /// accents ignores) ou dans le n° de commande ; un texte FAIT DE CHIFFRES se
-    /// cherche aussi dans le SIREN, espaces ignores. « IG-91004 » ne cherche donc
-    /// pas « 91004 » dans les SIREN : il ne trouverait que des coincidences.
+    /// La recherche rapide : la loupe de NéoRIG et sa syntaxe (PR 1951) -- chaque terme exigé, « + » entre des
+    /// éléments, "mots exacts", le SIREN reconnu, la dénomination, le n° de commande et le n° de suivi
+    /// (<see cref="RechercheParElements.Correspond"/>). « IG-91004 » ne cherche pas « 91004 » dans les SIREN :
+    /// seul un terme fait de chiffres y est cherché.
     /// </summary>
-    public static bool Correspond(CommandeRecue x, string? texte)
-    {
-        var t = (texte ?? string.Empty).Trim();
-        if (t.Length == 0) return true;
-        if (Fr.CompareInfo.IndexOf(x.Denomination, t, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0) return true;
-        if (x.Reference.Contains(t, StringComparison.OrdinalIgnoreCase)) return true;
-        var chiffres = Chiffres(t);
-        return chiffres.Length == t.Replace(" ", string.Empty).Length
-               && Chiffres(x.Siren).Contains(chiffres, StringComparison.Ordinal);
-    }
+    public static bool Correspond(CommandeRecue x, string? texte) => RechercheParElements.Correspond(x, texte);
 
     /// <summary>Les criteres en une ligne, separes par « · » : l'infobulle de la loupe (ResumerRecherche).</summary>
     public static string Resumer(CriteresCommandes c)
