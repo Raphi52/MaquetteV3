@@ -61,6 +61,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   7. le banc tests/EcransGeneresBaseCheck trouve tout ecrivain et le joue par ses jeux : <PROCEDURE>.gestes dans
 //      tests/EcransGeneresBaseCheck/Jeux/ (format en tete du Program.cs du banc) -- un geste, puis les lignes relues,
 //      ou le refus attendu et les lignes inchangees. Un ecrivain sans jeu .gestes rend le banc rouge.
+//   8. PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026) : RIEN a ajouter. La route POST RoutesEcransGeneres.Lots joue le MEME ecrivain
+//      ligne par ligne (EcrivainsEcrans.JouerLotAsync), chaque ligne dans sa transaction, avec les valeurs communes du lot et les
+//      siennes : un controle ecrit pour le geste unitaire vaut pour chaque ligne du lot, ses champs en rouge sur la ligne. D'ou la
+//      regle : un ecrivain ne lit que SON geste (GesteEnCours), jamais un etat garde d'une ligne a l'autre.
 //
 // Le droit : la route exige un agent admis dans le greffe (PolitiquesSocle.AgentAdmis), comme la lecture, et
 // l'identifie dans la base du greffe (ServiceDroits.AppelantAsync) pour le journal. Un droit par procedure (fonction V2)
@@ -346,6 +350,38 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
     public static Task<ResultatGeste> JouerAsync(IEcrivainEcran ecrivain, SqlConnection baseGreffe, GesteEcran demande, Appelant agent,
                                                  DateTime maintenant, DistributeurNumeros numeros, CancellationToken ct)
         => JouerAsync(ecrivain.Ecran, ecrivain.GetType().Name, ecrivain.JouerAsync, baseGreffe, demande, agent, maintenant, numeros, ct);
+
+    /// <summary>
+    /// Joue un LOT (<see cref="LotGestes"/>) par <paramref name="ecrivain"/> : chaque ligne est le geste unitaire de cette ligne
+    /// (<see cref="LotGestes.GesteDe"/>), joue par <see cref="JouerAsync(IEcrivainEcran, SqlConnection, GesteEcran, Appelant, DateTime, DistributeurNumeros, CancellationToken)"/>
+    /// dans SA transaction, au journal des gestes s'il est ecrit, a l'instant <paramref name="maintenant"/> de la ligne. Une ligne refusee ou en
+    /// erreur n'annule pas les autres : les lignes deja ecrites le restent, et le resultat de CHAQUE ligne est rendu dans l'ordre du lot.
+    /// Une erreur imprevue d'une ligne (base, ecrivain) devient le refus de cette ligne -- sa transaction est annulee par JouerAsync -- et
+    /// passe a <paramref name="signaler"/> : la lever perdrait le resultat des lignes deja ecrites, que l'ecran renverrait alors une seconde
+    /// fois. L'annulation de la requete arrete le lot. Lot 2 du plan-0b5d53ce (03/12/2026).
+    /// </summary>
+    public static async Task<ResultatLot> JouerLotAsync(IEcrivainEcran ecrivain, SqlConnection baseGreffe, LotGestes lot, Appelant agent,
+                                                        Func<DateTime> maintenant, DistributeurNumeros numeros, Action<LigneLot, Exception> signaler,
+                                                        CancellationToken ct)
+    {
+        var resultats = new List<ResultatLigneLot>(lot.Lignes.Length);
+        foreach (var ligne in lot.Lignes)
+        {
+            ct.ThrowIfCancellationRequested();
+            ResultatGeste resultat;
+            try
+            {
+                resultat = await JouerAsync(ecrivain, baseGreffe, lot.GesteDe(ligne), agent, maintenant(), numeros, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                signaler(ligne, e);
+                resultat = new ResultatGeste(false, $"Rien n'est enregistré pour cette ligne : le serveur a rencontré une erreur ({e.Message}).");
+            }
+            resultats.Add(new ResultatLigneLot(ligne.Cle, resultat));
+        }
+        return new ResultatLot([.. resultats]);
+    }
 
     /// <summary>
     /// La meme chose pour le geste d'un ECRAN FAIT MAIN (Serveur/Socle/EcransMain/Ecriture&lt;Ecran&gt;.cs), qui n'a pas de

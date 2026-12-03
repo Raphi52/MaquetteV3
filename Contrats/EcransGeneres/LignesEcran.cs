@@ -30,6 +30,11 @@ public static class RoutesEcransGeneres
     /// (rien n'est ecrit).</summary>
     public const string Gestes = "/ecrans-generes/{greffe}/{procedure}/gestes";
 
+    /// <summary>POST <see cref="LotGestes"/> : le meme geste sur chaque ligne d'un lot, chacune dans sa transaction (<see cref="ResultatLot"/>,
+    /// une ligne par ligne). 200 meme si des lignes sont refusees (chacune dit le sien) ; 400 : un lot vide, plus de
+    /// <see cref="LotGestes.Plafond"/> lignes ou deux lignes de meme repere, rien n'est joue.</summary>
+    public const string Lots = "/ecrans-generes/{greffe}/{procedure}/lots";
+
     /// <summary>Le nom du parametre d'adresse du champ de recherche.</summary>
     public const string ParamTexte = "texte";
 
@@ -55,6 +60,9 @@ public static class RoutesEcransGeneres
 
     /// <summary>L'adresse des gestes de la procedure.</summary>
     public static string GestesPour(string greffe, string procedure) => Remplir(Gestes, greffe, procedure);
+
+    /// <summary>L'adresse des gestes par lot de la procedure.</summary>
+    public static string LotsPour(string greffe, string procedure) => Remplir(Lots, greffe, procedure);
 
     private static string Remplir(string route, string greffe, string procedure)
         => route.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{procedure}", Uri.EscapeDataString(procedure));

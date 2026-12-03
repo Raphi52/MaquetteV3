@@ -77,6 +77,58 @@ public static partial class EcranGenere
     public static Task<ResultatGeste> Verifier(string code, string groupe, TypeGeste type, string? nom, string[] ids, Dictionary<string, string> valeurs)
         => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, new GesteEcran(type, ids, valeurs) { Nom = nom, Verifier = true });
 
+    /// <summary>Le geste <paramref name="type"/> PAR LOT : une ligne de la grille par objet, les valeurs <paramref name="communes"/> saisies une
+    /// fois, celles de chaque ligne ; « Vérifier » si <paramref name="verifier"/>. Le resultat de chaque ligne (<see cref="LotAsync"/>).</summary>
+    [JSInvokable("EcranGenere.Lot")]
+    public static Task<ResultatLot> Lot(string code, string groupe, TypeGeste type, string? nom, Dictionary<string, string> communes,
+                                        LigneLot[] lignes, bool verifier)
+        => LotAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe,
+                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier });
+
+    /// <summary>
+    /// Joue <paramref name="lot"/> pour la procedure de l'ecran (lot 2 du plan-0b5d53ce) : le serveur joue l'ecrivain de la saisie unitaire
+    /// ligne par ligne, chacune dans sa transaction (RoutesEcransGeneres.Lots). Envoye par paquets de <see cref="LotGestes.Plafond"/> lignes,
+    /// l'un apres l'autre : le resultat de chaque paquet est connu avant le suivant. Sans serveur, sans greffe, ou un ecran qui n'accepte pas
+    /// le lot : rien n'est ecrit, chaque ligne le dit. Un paquet que le serveur refuse avant de le jouer (sa reponse, 4xx/5xx) : rien d'ecrit
+    /// pour ses lignes ni pour les suivantes. Un paquet sans reponse (serveur muet, delai) : ses lignes ont PU etre ecrites -- chacune le
+    /// dit, et le lot s'arrete la. Jamais un faux succes.
+    /// </summary>
+    public static async Task<ResultatLot> LotAsync(ClientServeur? serveur, string? greffe, string code, string groupe, LotGestes lot)
+    {
+        var p = Descripteur(code);
+        ResultatLot Toutes(IEnumerable<LigneLot> lignes, ResultatGeste r) => new([.. lignes.Select(l => new ResultatLigneLot(l.Cle, r))]);
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return Toutes(lot.Lignes, new ResultatGeste(false, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true });
+        if (!p.ParLot || p.Forme != FormeEcran.Saisie)
+            return Toutes(lot.Lignes, new ResultatGeste(false, $"« {p.Titre} » ne se traite pas par lot : rien n'est enregistré."));
+
+        var rendues = new List<ResultatLigneLot>(lot.Lignes.Length);
+        for (var debut = 0; debut < lot.Lignes.Length; debut += LotGestes.Plafond)
+        {
+            var paquet = lot with { Lignes = lot.Lignes[debut..Math.Min(debut + LotGestes.Plafond, lot.Lignes.Length)] };
+            var restantes = lot.Lignes[debut..];
+            try
+            {
+                rendues.AddRange((await serveur.EnvoyerAsync<LotGestes, ResultatLot>(RoutesEcransGeneres.LotsPour(greffe, p.Code), paquet)).Lignes);
+            }
+            catch (ErreurServeur e)
+            {
+                var motif = e.CodeHttp == 400 ? MotifDuRefus(e) ?? $"le serveur a refusé le lot ({e.CodeHttp})." : Motif(e, serveur, greffe);
+                rendues.AddRange(Toutes(restantes, new ResultatGeste(false, $"Rien n'est enregistré : {motif}")).Lignes);
+                break;
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            {
+                rendues.AddRange(Toutes(paquet.Lignes, new ResultatGeste(false,
+                    $"Résultat inconnu : {Motif(e, serveur, greffe)} Cette ligne a pu être écrite : relisez la liste avant de la relancer.")).Lignes);
+                rendues.AddRange(Toutes(restantes[paquet.Lignes.Length..], new ResultatGeste(false,
+                    "Rien n'est enregistré : le lot s'est arrêté au paquet précédent, sans réponse du serveur.")).Lignes);
+                break;
+            }
+        }
+        return new ResultatLot([.. rendues]);
+    }
+
     /// <summary>Les lignes de l'ecran <paramref name="code"/> lues sur <paramref name="serveur"/> pour le greffe
     /// <paramref name="greffe"/> (serveur null : la demonstration, les exemples), cherchees par <paramref name="recherche"/>.</summary>
     public static async Task<VueLignesEcran> LignesAsync(ClientServeur? serveur, string? greffe, string code, RechercheEcran? recherche = null)

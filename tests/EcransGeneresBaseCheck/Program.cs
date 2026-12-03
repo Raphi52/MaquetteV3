@@ -842,6 +842,115 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
     $"pont, « {titreMjud} » : la recherche part dans la base, tous ses groupes cherches ({string.Join(", ", chercheeParPont.Cherchees)}), " +
     $"les lignes trouvees portent leur Id ({string.Join(", ", chercheeParPont.Lignes.Select(l => l.Nom))})");
 
+// ============================================================ 3d. LE MODE PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026)
+// Une Saisie se joue aussi PAR LOT : la route POST RoutesEcransGeneres.Lots joue l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune
+// dans sa transaction (EcrivainsEcrans.JouerLotAsync). Sur « Comptes annuels » (PROC_DCA), apres ses .gestes, l'exercice du 31/12/2023 que
+// les dossiers du jeu n'ont pas : (a) la route refuse un lot illisible (vide, trop long, deux reperes egaux) -- jumeau : un lot au plafond
+// passe -- et dit « sans ecrivain » ligne par ligne ; (b) « Vérifier » le lot rend, ligne par ligne, ce que le geste unitaire « Vérifier »
+// rend (le meme ecrivain) et n'ecrit rien ; (c) « Valider le lot » ecrit les lignes acceptees ; la ligne refusee, au MILIEU, n'ecrit rien et
+// n'annule pas celle d'avant ; (d) corrigee et relancee seule, elle s'ecrit ; (e) une ligne dont l'ecrivain LEVE est annulee seule, les
+// autres gardent leur resultat ; (f) le pont envoie un lot plus long que le plafond par paquets, et rend chaque ligne dans l'ordre.
+{
+    const string CleNumero = "Dossier RCS › Numéro de gestion";
+    var communesDca = new Dictionary<string, string> { ["Exercices › Date de clôture"] = "2023-12-31", ["Exercices › Date d'arrivée"] = "2026-11-02" };
+    LigneLot LigneDca(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleNumero] = numero });
+    var lotDca = new LotGestes(TypeGeste.Creer, communesDca, [LigneDca("L1", "2001B26001"), LigneDca("L2", "2001B26099"), LigneDca("L3", "2001B26003")]);
+    const string Introuvable = "Aucun dossier RCS ne porte le numéro « 2001B26099 » dans la base du greffe.";
+    const string Deposes2023 = "SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_DATE_CLOTURE = '20231231' AND EXRCC_DEPOSE = 1";
+    const string DemandesDca = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA'";
+    async Task<(HttpStatusCode Statut, ResultatLot? R)> JouerLot(LotGestes lot, string code = "PROC_DCA")
+    {
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, code), lot, json);
+        return (reponse.StatusCode, reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<ResultatLot>(json) : null);
+    }
+    static string Resume(ResultatGeste? r) => r is null ? "illisible"
+        : $"{(r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse")} « {r.Message} »"
+          + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    static string Lignes(ResultatLot? r) => r is null ? "illisible" : string.Join(" | ", r.Lignes.Select(l => $"{l.Cle} {Resume(l.Resultat)}"));
+
+    // (a) La route : sans session 401 ; vide, au-dela du plafond, deux reperes egaux : 400, rien joue ; jumeau : un lot AU plafond, 200,
+    // une ligne rendue par ligne envoyee. Sans ecrivain : chaque ligne le dit.
+    var journalAvantLot = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+    var lotAnonyme = await anonyme.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DCA"), lotDca, json);
+    var (statutVide, _) = await JouerLot(lotDca with { Lignes = [] });
+    var (statutTrop, _) = await JouerLot(lotDca with { Lignes = [.. Enumerable.Range(1, LotGestes.Plafond + 1).Select(i => LigneDca($"T{i}", "2001B26099"))] });
+    var (statutDouble, _) = await JouerLot(lotDca with { Lignes = [LigneDca("L1", "2001B26099"), LigneDca("L1", "2001B26098")] });
+    var (statutPlein, plein) = await JouerLot(lotDca with { Lignes = [.. Enumerable.Range(1, LotGestes.Plafond).Select(i => LigneDca($"P{i}", "2001B26099"))] });
+    var (statutSans, sans) = await JouerLot(lotDca, "PROC_SANS_ECRIVAIN");
+    Exiger(lotAnonyme.StatusCode == HttpStatusCode.Unauthorized && statutVide == HttpStatusCode.BadRequest && statutTrop == HttpStatusCode.BadRequest
+           && statutDouble == HttpStatusCode.BadRequest && statutPlein == HttpStatusCode.OK && plein?.Lignes.Length == LotGestes.Plafond
+           && plein.Lignes.All(l => l.Resultat is { Fait: false, Message: Introuvable }) && statutSans == HttpStatusCode.OK
+           && sans?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true && sans.Lignes.All(l => l.Resultat.SansEcrivain)
+           && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantLot,
+        $"route du lot : sans session {(int)lotAnonyme.StatusCode}, vide {(int)statutVide}, {LotGestes.Plafond + 1} lignes {(int)statutTrop}, reperes egaux " +
+        $"{(int)statutDouble} ; jumeau {LotGestes.Plafond} lignes {(int)statutPlein} ({plein?.Lignes.Length} rendues) ; sans ecrivain : {Lignes(sans)}");
+
+    // (b) « Vérifier » le lot = le geste unitaire « Vérifier » de chaque ligne, par le meme ecrivain ; rien d'ecrit.
+    var demandesAvantLot = await Valeur(DemandesDca);
+    var (statutVerif, verif) = await JouerLot(lotDca with { Verifier = true });
+    var unitaires = new List<ResultatGeste?>();
+    foreach (var l in lotDca.Lignes)
+        unitaires.Add(await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_DCA"), lotDca.GesteDe(l) with { Verifier = true }, json))
+            .Content.ReadFromJsonAsync<ResultatGeste>(json));
+    Exiger(statutVerif == HttpStatusCode.OK && verif?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+           && verif.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(unitaires.Select(Resume))
+           && verif.Lignes[0].Resultat.ControlesPasses && verif.Lignes[2].Resultat.ControlesPasses
+           && verif.Lignes[1].Resultat is { Fait: false, ControlesPasses: false, Message: Introuvable }
+           && await Valeur(DemandesDca) == demandesAvantLot && await Valeur(Deposes2023) == "0"
+           && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantLot,
+        $"PROC_DCA, « Vérifier » le lot : chaque ligne rend ce que rend son geste unitaire (le meme ecrivain), rien d'ecrit -- {Lignes(verif)}");
+
+    // (c) « Valider le lot » : L1 et L3 ecrites, L2 refusee au milieu sans rien ecrire ni annuler L1.
+    var (statutLot, ecrit) = await JouerLot(lotDca);
+    Exiger(statutLot == HttpStatusCode.OK && ecrit?.Lignes is [{ Cle: "L1", Resultat.Fait: true }, { Cle: "L2", Resultat: { Fait: false, Message: Introuvable } }, { Cle: "L3", Resultat.Fait: true }]
+           && int.Parse(await Valeur(DemandesDca)) == int.Parse(demandesAvantLot) + 2 && await Valeur(Deposes2023) == "2"
+           && await Valeur("SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_DATE_CLOTURE = '20231231' AND EXRCC_ID_DSRCS = 2601001 AND EXRCC_DEPOSE = 1") == "1"
+           && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) >= int.Parse(journalAvantLot) + 2,
+        $"PROC_DCA, « Valider le lot » : deux depots ecrits (demandes DCA {demandesAvantLot} -> {await Valeur(DemandesDca)}, exercices du 31/12/2023 " +
+        $"deposes : {await Valeur(Deposes2023)}), la ligne refusee au milieu n'ecrit rien et n'annule pas la premiere -- {Lignes(ecrit)}");
+
+    // (d) La ligne refusee, corrigee (un dossier qui existe), relancee SEULE : elle s'ecrit.
+    var (statutRelance, relance) = await JouerLot(lotDca with { Lignes = [LigneDca("L2", "2001B26005")] });
+    Exiger(statutRelance == HttpStatusCode.OK && relance?.Lignes is [{ Cle: "L2", Resultat.Fait: true }] && await Valeur(Deposes2023) == "3",
+        $"PROC_DCA, la ligne refusee corrigee puis relancee seule s'ecrit -- {Lignes(relance)}");
+
+    // (e) Une ligne dont l'ecrivain LEVE (base, ecrivain) : sa transaction est annulee (son ecriture n'est pas restee), elle est signalee, et
+    // les lignes d'avant et d'apres gardent leur resultat ecrit.
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        var idAgent = int.Parse(await Valeur($"SELECT Id FROM soc.Compte WHERE CompteWindows = '{Agent}'"));
+        var signalees = new List<string>();
+        var journalAvantCasse = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+        var casse = await EcrivainsEcrans.JouerLotAsync(new EcrivainQuiCasse(), cn,
+            new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+                [new("A", [], new Dictionary<string, string>()), new("B", [], new Dictionary<string, string> { ["casse"] = "oui" }),
+                 new("C", [], new Dictionary<string, string>())]),
+            new RigV3.Serveur.Socle.Comptes.Appelant(idAgent, Agent, "Banc", false, false, false), () => DateTime.Now,
+            new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), (l, e) => signalees.Add($"{l.Cle} : {e.Message}"), CancellationToken.None);
+        Exiger(casse.Lignes is [{ Cle: "A", Resultat.Fait: true }, { Cle: "B", Resultat: { Fait: false } b }, { Cle: "C", Resultat.Fait: true }]
+               && b.Message == "Rien n'est enregistré pour cette ligne : le serveur a rencontré une erreur (panne du banc)."
+               && signalees.SequenceEqual(["B : panne du banc"])
+               && await Valeur($"SELECT EXRCC_ETAT_INFO FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = {EcrivainQuiCasse.Exercice}") == "1"
+               && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalAvantCasse) + 2,
+            $"lot, une ligne dont l'ecrivain leve : annulee seule (son ecriture n'est pas restee), signalee, les autres ecrites -- {Lignes(casse)}");
+    }
+
+    // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
+    // demonstration ; un ecran qui n'est pas une Saisie ne se traite pas par lot.
+    var longLot = lotDca with { Verifier = true, Lignes = [.. Enumerable.Range(1, LotGestes.Plafond + 2).Select(i => LigneDca($"P{i}", i % 2 == 0 ? "2001B26099" : "2001B26004"))] };
+    var parPont = await EcranGenere.LotAsync(client, Greffe, "PROC_DCA", "Guichet", longLot);
+    var sansServeur = await EcranGenere.LotAsync(null, Greffe, "PROC_DCA", "Guichet", lotDca);
+    var pasUneSaisie = await EcranGenere.LotAsync(client, Greffe, corriger.Code, corriger.Groupes[0], lotDca);
+    Exiger(parPont.Lignes.Select(l => l.Cle).SequenceEqual(longLot.Lignes.Select(l => l.Cle))
+           && parPont.Lignes.Where((_, i) => i % 2 == 1).All(l => l.Resultat.Message == Introuvable)
+           && parPont.Lignes.Where((_, i) => i % 2 == 0).All(l => l.Resultat is { Fait: false, ControlesPasses: true })
+           && sansServeur.Lignes.All(l => l.Resultat.SansEcrivain)
+           && pasUneSaisie.Lignes.All(l => l.Resultat is { Fait: false, SansEcrivain: false } r && r.Message.EndsWith("ne se traite pas par lot : rien n'est enregistré.", StringComparison.Ordinal)),
+        $"pont, lot de {longLot.Lignes.Length} lignes en paquets de {LotGestes.Plafond} : {parPont.Lignes.Length} resultats dans l'ordre ; " +
+        $"sans serveur : {Lignes(sansServeur)} ; « {corriger.Titre} » ({corriger.Forme}) : {Resume(pasUneSaisie.Lignes[0].Resultat)}");
+}
+
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
 
 foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
@@ -1037,5 +1146,27 @@ sealed class RepondeurVide(string vide) : HttpMessageHandler
         var code = requete.RequestUri!.AbsolutePath.Split('/')[^2];
         var corps = new LignesEcran(code, code == vide, [], 0, 200);
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(corps, options: new JsonSerializerOptions(JsonSerializerDefaults.Web)) });
+    }
+}
+
+/// <summary>Un ecrivain du banc pour le mode par lot (section 3d, e) : une ligne « casse » ECRIT puis leve (sa transaction doit etre annulee) ;
+/// toute autre ecrit et rend une trace au journal des gestes.</summary>
+sealed class EcrivainQuiCasse : IEcrivainEcran
+{
+    /// <summary>L'exercice d'ALPHA du jeu PROC_DCA (etat info « 1 ») que la ligne qui casse modifie avant de lever.</summary>
+    public const int Exercice = 2601102;
+    public string Procedure => "BANC_LOT";
+    public string Ecran => "Banc du lot";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Valeurs.ContainsKey("casse"))
+        {
+            await geste.EcrireAsync($"UPDATE v2.EXERCICE SET EXRCC_ETAT_INFO = 'Z' WHERE EXRCC_ID_EXRCC = {Exercice}", ct);
+            throw new InvalidOperationException("panne du banc");
+        }
+        await geste.EcrireAsync($"UPDATE v2.EXERCICE SET EXRCC_ETAT_INFO = EXRCC_ETAT_INFO WHERE EXRCC_ID_EXRCC = {Exercice}", ct);
+        return IssueGeste.Ecrit("Ecrit par le banc.", [], new TraceGeste("dossier", "le banc du lot", null, "a modifie", null, null));
     }
 }

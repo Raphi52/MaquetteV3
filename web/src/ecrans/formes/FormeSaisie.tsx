@@ -8,6 +8,8 @@
 // (controlerSections), une etape obligatoire sans aucun champ rempli (manquantes) -- et met chaque fautif en rouge avec son message,
 // l'etape marquee dans la frise ; la saisie va a la PREMIERE etape en erreur, l'agent sur son premier champ. Rien ne part. Refuse par
 // l'ecrivain : ses champs en rouge de meme. « Vérifier » joue ces controles puis ceux de l'ecrivain, sans rien creer.
+// PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026) : une Saisie que son descripteur n'en exclut pas (d.parLot) offre « Un dossier | Par lot » ;
+// par lot, SaisieParLot.tsx (une grille, une ligne par dossier) joue le MEME ecrivain ligne par ligne. La liste du greffe lui est passee.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
@@ -16,15 +18,18 @@ import {
   Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, erreursDeChamps, manquantes, obligatoire, partiesDe,
   refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, type Erreurs, type Saisies,
 } from './commun'
+import { ChoixMode, SaisieParLot } from './SaisieParLot'
 
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
-  const { vue, lignes, relire } = useLignes(d)
+  const lues = useLignes(d)
+  const { vue, lignes, relire } = lues
   const etapes = partiesDe(d)
   const [courante, poserCourante] = useState(0)
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
+  const [parLot, poserParLot] = useState(false)
   const etape = etapes[courante]
 
   // Une etape est en erreur quand l'un de ses champs l'est, ou elle-meme (obligatoire, rien de rempli).
@@ -68,10 +73,13 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     rouges.retirer(cle, cle.split(' › ')[0]!)
   }
 
+  const lotOffert = d.parLot !== false
+  if (lotOffert && parLot) return <SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>} />
+        {lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />}
         <div className="rig-saisie rig-eg-saisie">
           <ol className="rig-frise" aria-label="Étapes de la saisie">
             {etapes.map((e, k) => {
