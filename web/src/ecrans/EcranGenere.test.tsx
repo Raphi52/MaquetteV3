@@ -78,7 +78,7 @@ function sansEscalier(container: HTMLElement) {
 }
 
 describe('EcranGenere : l’aiguilleur monte le composant de la forme', () => {
-  const formes: FormeEcranVue[] = ['File', 'Consultation', 'Fiche', 'Saisie', 'Referentiel', 'Etat', 'Audience', 'Document', 'Operation']
+  const formes: FormeEcranVue[] = ['File', 'Consultation', 'Fiche', 'Saisie', 'Referentiel', 'Etat', 'Audience', 'Operation']
   for (const forme of formes) {
     it(`forme ${forme}`, async () => {
       const partiel: Partial<DescripteurEcranVue> = forme === 'Saisie'
@@ -499,7 +499,7 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
   })
 })
 
-describe('Formes Audience, Document, Operation', () => {
+describe('Formes Audience, Operation', () => {
   it('Audience : la date et la chambre se choisissent, le geste vise les affaires cochees', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({
       forme: 'Audience', gestes: ['Renvoyer'], parametres: [champ('Date d’audience', 'Date'), champ('Chambre')] }))
@@ -507,15 +507,6 @@ describe('Formes Audience, Document, Operation', () => {
     fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
     fireEvent.click(bouton('Renvoyer'))
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Renvoyer » sur 1 affaire : le rôle n’est pas modifié.')
-  })
-
-  it('Document : Pivoter tourne la page a l’ecran sans rien ecrire ; Enregistrer dit « Demonstration »', async () => {
-    const { container, bouton, annonce } = await monter(descripteur({ forme: 'Document', gestes: ['Pivoter', 'Enregistrer le PDF'] }))
-    fireEvent.click(bouton('Pivoter'))
-    expect(container.querySelector('.rig-eg-page')!.getAttribute('data-angle')).toBe('90')
-    expect(annonce()).toBe('Page tournée à l’écran (90°) : le fichier n’est pas modifié.')
-    fireEvent.click(bouton('Enregistrer le PDF'))
-    expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Enregistrer le PDF » : « Alpha SARL » n’est pas modifié.')
   })
 
   it('Operation : choisir, voir les consequences, confirmer -- trois temps, pas un de plus', async () => {

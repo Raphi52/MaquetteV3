@@ -31,7 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - un « @Nom » devient un PARAMETRE SQL type (jamais du texte colle, comme la V2 colle ses DBString.ToSQL), borne au nom entier (la V2
 ///     remplace aussi « @Nom » dans « @NomSuite ») ; une date que ni le format du jour (jj/mm/aaaa) ni celui de l'ecran (aaaa-mm-jj) ne lit
 ///     est refusee (la V2 la colle telle quelle, et SQL Server echoue) ;
-///   - la base de RIG v3 range les tables de RIG v2 dans le schema v2 : SchemaV2 (EcrivainListesExcel.cs) qualifie leurs noms ;
+///   - la base de RIG v3 range les tables de RIG v2 dans le schema v2 : SchemaV2 (cs) qualifie leurs noms ;
 ///   - la requete s'execute par GesteEnCours.LireAsync, qui n'admet qu'un SELECT SEUL (LectureV2.ExigerLecture) : un texte que la V2 accepte
 ///     mais qui n'en est pas un (WITH, DECLARE, plusieurs instructions, table temporaire #) est refuse, nomme ; sans « #TOP# », la limite
 ///     s'applique a la lecture (les n premieres lignes rendues, ce que fait SET ROWCOUNT a l'instruction finale) ;
@@ -144,7 +144,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         var avecTop = sql.Contains("#TOP#", StringComparison.Ordinal);
         if (avecTop) sql = sql.Replace("#TOP#", $" TOP({limite.ToString(CultureInfo.InvariantCulture)}) ", StringComparison.Ordinal);
         var lecture = avecTop || limite <= 0 ? int.MaxValue : limite;
-        sql = EcrivainListesExcel.SchemaV2(sql, await EcrivainListesExcel.TablesV2Async(geste, ct)).Trim();
+        sql = SchemaV2(sql, await TablesV2Async(geste, ct)).Trim();
         try { LectureV2.ExigerLecture(sql); }
         catch (InvalidOperationException) { return IssueGeste.Refuser(PasUnSelectSeul(nom)); }
 
@@ -172,7 +172,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         var classeur = ClasseurExcel.Ecrire(nom, entetes.Select((e, k) => e.Length > 0 ? e : $"Colonne {k + 1}").ToArray(), lignes);
         var edition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(nom, "REPORT_SQL"), nom, null, null, null, null, ct,
             new Dictionary<string, object?> { ["DMNED_CODE_PROCESSUS"] = Processus, ["DMNED_LIBELLE_SOURCE"] = Source });
-        var fichier = EcrivainListesExcel.Fichier(nom);
+        var fichier = Fichier(nom);
         return new IssueGeste.Fait($"« {nom} » : {badge}. Résultat enregistré sur le poste ({fichier}) ; l'exécution est aussi placée dans la file des éditions.",
             [new TraceGeste("demande", $"l'exécution de la requête « {Couper(nom, 80)} »", EditionsV2.Texte(edition), "a cree", null,
                 new { Requete = id, Nom = nom, Criteres = valeursLues, Lignes = lignes.Count, Colonnes = entetes.Length, Fichier = fichier,
@@ -432,4 +432,110 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
     }
 
     private static string Couper(string s, int n) => s.Length <= n ? s : s[..n] + "…";
+
+    /// <summary>Le nom du fichier : le titre du classeur, sans les caracteres qu'un nom de fichier refuse.</summary>
+    internal static string Fichier(string titre) =>
+        string.Concat(titre.Select(c => c < ' ' || "\\/:*?\"<>|".Contains(c) ? '-' : c)) + ".xlsx";
+
+    /// <summary>Les tables et vues du schema v2 de la base du greffe : celles de RIG v2 qu'elle a reprises.</summary>
+    internal static async Task<HashSet<string>> TablesV2Async(GesteEnCours geste, CancellationToken ct)
+    {
+        var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var r = await geste.LireAsync("SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID(N'v2') AND o.type IN ('U', 'V')", ct);
+        while (await r.ReadAsync(ct)) tables.Add(r.GetString(0));
+        return tables;
+    }
+
+    /// <summary>
+    /// Un texte SQL de RIG v2 sur la base de RIG v3, ou ses tables sont dans le schema v2 (REC-001_transfert.sql:6) : un nom de
+    /// <paramref name="tables"/> -- ni apres un point, ni suivi d'un point ou d'une parenthese, ni apres AS (un alias) -- prend « v2. » ;
+    /// « dbo.&lt;table de v2&gt; » devient « v2.&lt;table&gt; » (« dbo.APPEL_AFFAIRE.APPAF_ID_ADNC » aussi). Un nom suivi d'un point
+    /// (« JUGE.JUG_NOM ») reste tel quel : il designe la table de la clause FROM, qui s'y nomme toujours ainsi. Litteraux, [noms], "noms" et
+    /// commentaires ne changent pas ; un nom qui n'est pas une table de v2 non plus (une fonction dbo.* de la V2 reste introuvable : refus).
+    /// </summary>
+    internal static string SchemaV2(string sql, IReadOnlySet<string> tables)
+    {
+        var sb = new StringBuilder(sql.Length + 64);
+        var motPrecedent = "";
+        var i = 0;
+        while (i < sql.Length)
+        {
+            var c = sql[i];
+            if (c is '\'' or '[' or '"')
+            {
+                var fin = c == '[' ? ']' : c;
+                var j = i + 1;
+                while (j < sql.Length)
+                {
+                    if (sql[j] != fin) { j++; continue; }
+                    if (j + 1 < sql.Length && sql[j + 1] == fin) { j += 2; continue; }
+                    break;
+                }
+                j = Math.Min(j + 1, sql.Length);
+                sb.Append(sql, i, j - i);
+                i = j;
+                motPrecedent = "";
+                continue;
+            }
+            if (c == '-' && i + 1 < sql.Length && sql[i + 1] == '-')
+            {
+                var j = sql.IndexOf('\n', i);
+                j = j < 0 ? sql.Length : j;
+                sb.Append(sql, i, j - i);
+                i = j;
+                continue;
+            }
+            if (c == '/' && i + 1 < sql.Length && sql[i + 1] == '*')
+            {
+                var j = sql.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                j = j < 0 ? sql.Length : j + 2;
+                sb.Append(sql, i, j - i);
+                i = j;
+                continue;
+            }
+            if (char.IsLetter(c) || c is '_' or '@' or '#')
+            {
+                var j = i + 1;
+                while (j < sql.Length && (char.IsLetterOrDigit(sql[j]) || sql[j] is '_' or '@' or '#' or '$')) j++;
+                var mot = sql[i..j];
+                var apresPoint = DernierVisible(sb) == '.';
+                var suivant = j < sql.Length ? sql[j] : '\0';
+                var prochain = ProchainVisible(sql, j);
+                if (!apresPoint && suivant == '.' && string.Equals(mot, "dbo", StringComparison.OrdinalIgnoreCase)
+                    && tables.Contains(MotA(sql, j + 1)))
+                    sb.Append("v2");
+                else if (!apresPoint && c is not ('@' or '#') && prochain != '.' && suivant != '(' && tables.Contains(mot)
+                         && !string.Equals(motPrecedent, "AS", StringComparison.OrdinalIgnoreCase))
+                    sb.Append("v2.").Append(mot);
+                else
+                    sb.Append(mot);
+                motPrecedent = mot;
+                i = j;
+                continue;
+            }
+            sb.Append(c);
+            if (!char.IsWhiteSpace(c)) motPrecedent = "";
+            i++;
+        }
+        return sb.ToString();
+    }
+
+    private static char DernierVisible(StringBuilder sb)
+    {
+        for (var k = sb.Length - 1; k >= 0; k--) if (!char.IsWhiteSpace(sb[k])) return sb[k];
+        return '\0';
+    }
+
+    private static char ProchainVisible(string s, int depuis)
+    {
+        for (var k = depuis; k < s.Length; k++) if (!char.IsWhiteSpace(s[k])) return s[k];
+        return '\0';
+    }
+
+    private static string MotA(string s, int depuis)
+    {
+        var j = depuis;
+        while (j < s.Length && (char.IsLetterOrDigit(s[j]) || s[j] == '_')) j++;
+        return s[depuis..j];
+    }
 }

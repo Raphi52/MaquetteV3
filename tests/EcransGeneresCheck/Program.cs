@@ -61,8 +61,11 @@ var horsOperations = MenuAccueil.HorsOperations.Select(e => e.Code).ToList();
 var codesAtteignables = codesMenu.Concat(horsOperations).Distinct().ToList();
 var libelleDuCode = MenuAccueil.Toutes.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.First().Libelle);
 var casAiguillage = Regex.Matches(aiguillage, @"case '([A-Z_0-9]+)':").Select(m => m.Groups[1].Value).ToHashSet();
-Exiger(codesAtteignables.Count >= 150,
-    $"les operations et la recherche exposent les procedures ({codesAtteignables.Count} codes : {codesMenu.Count} dans {operations.Count} operations, {horsOperations.Count} hors operation)");
+// Les ecrans que seule la recherche ouvrait sont retires de la V3 le 03/12/2026 (MenuAccueil.Retires) : servis ou ecartes par
+// decision ecrite, les procedures restent couvertes.
+Exiger(codesAtteignables.Count + MenuAccueil.Retires.Count >= 150 && !codesAtteignables.Any(MenuAccueil.Retires.Contains),
+    $"les operations et les autres chemins exposent les procedures, le reste est retire par decision ({codesAtteignables.Count} codes : {codesMenu.Count} dans " +
+    $"{operations.Count} operations, {horsOperations.Count} hors operation ; {MenuAccueil.Retires.Count} retires)");
 Exiger(operations.Count >= 8 && operations.All(m => m.Sous is [{ Titre: "" }]),
     $"{operations.Count} operations du terrain au menu, une liste chacune, {codesMenu.Count} ecrans");
 var codesReunis = MenuAccueil.Toutes.Select(e => e.Code).Where(c => c.StartsWith("SYNTHESE_", StringComparison.Ordinal) || c == "PROC_CREANCE").ToList();
@@ -164,11 +167,11 @@ foreach (var d in descripteurs)
     foreach (var defaut in defauts) Exiger(false, $"{d.Code} : {defaut}");
 }
 
-// Les onze ecrans de l'ancien verbe OUVRIR (creer une affaire, enregistrer un depot). PROC_CJUDINFOG a quitte le menu (voir DomaineOuvrir).
-var ouvrir = new[] { "PROC_XAFF", "PROC_NF", "PROC_NPC", "PROC_IPE", "PROC_MESIN", "PROC_JOIN",
-                     "PROC_CORDJRCS", "PROC_DAS", "PROC_DEP", "PROC_DEPPCM", "PROC_DASBEN" };
+// Les ecrans de l'ancien verbe OUVRIR (creer une affaire, enregistrer un depot). PROC_CJUDINFOG a quitte le menu (voir DomaineOuvrir) ;
+// PROC_NF, PROC_JOIN et PROC_CORDJRCS sont retires de la V3 le 03/12/2026 (Pont/MenuAccueil.cs, Retires).
+var ouvrir = new[] { "PROC_XAFF", "PROC_NPC", "PROC_IPE", "PROC_MESIN", "PROC_DAS", "PROC_DEP", "PROC_DEPPCM", "PROC_DASBEN" };
 Exiger(ouvrir.All(parCode.ContainsKey),
-    $"les onze ecrans pour creer une affaire ou enregistrer un depot sont generiques ({ouvrir.Count(parCode.ContainsKey)}/{ouvrir.Length})");
+    $"les huit ecrans pour creer une affaire ou enregistrer un depot sont generiques ({ouvrir.Count(parCode.ContainsKey)}/{ouvrir.Length})");
 
 // Ce que web/src lit : les noms camelCase du descripteur, tels que la vue les envoie.
 if (descripteurs.Count > 0)
@@ -271,26 +274,29 @@ try
         $"l'agent de l'endettement ne voit dans « DCA » que les ecrans de son metier ({string.Join(", ", ecransEndettement)}), et pas « Audiences »");
     session.SurGesteAccueil(new GesteIle("login", JsonSerializer.SerializeToElement(JeuDemo.Comptes[0].Login)));
 
-    // Les ecrans des anciens « Journaux et lettrage » et « Paiements » (reunis en onglets par leurs formes jusqu'au 02/12/2026)
-    // s'ouvrent seuls, par leur code ou par la recherche.
-    Agir("ouvrirCode", "PROC_JLR");
-    Exiger(Proc() is { Code: "PROC_JLR", Ecran.Descripteur.Code: "PROC_JLR" },
-        $"« Livre de repertoire » ouvert par son code montre son propre ecran ({Proc()?.Code})");
+    // Un ecran genere s'ouvre seul, par son code ou par la recherche.
+    Agir("ouvrirCode", "PROC_MMA");
+    Exiger(Proc() is { Code: "PROC_MMA", Ecran.Descripteur.Code: "PROC_MMA" },
+        $"« Mentions en marge » ouvert par son code montre son propre ecran ({Proc()?.Code})");
     Agir("paletteOuvrir");
-    Agir("paletteTexte", "Tiers payeurs");
-    Agir("paletteAller", new { nature = "ecran", cle = "PROC_GESTTIERSPAYEURS" });
-    Exiger(Proc() is { Code: "PROC_GESTTIERSPAYEURS" },
-        $"« Tiers payeurs » cherche ouvre son propre ecran ({Proc()?.Code})");
+    Agir("paletteTexte", "Diligences RCS");
+    Agir("paletteAller", new { nature = "ecran", cle = "PROC_MDIL" });
+    Exiger(Proc() is { Code: "PROC_MDIL" },
+        $"« Diligences RCS » cherche ouvre son propre ecran ({Proc()?.Code})");
 
     // La fiche des touches (Pont/EcranCorrespondances.cs, EcranV3De) : une touche s'essaie dans l'ecran de sa procedure, et
     // l'aide « ? » de cet ecran la montre.
+    var touchePreparation = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Preparation d'audience");
+    Exiger(touchePreparation is { EcranV3: "PROC_PREAUD" } && EcranCorrespondances.DeLEcran("PROC_PREAUD").Contains(touchePreparation),
+        $"la touche de « Preparation d'audience » s'essaie dans SON ecran, et l'aide « ? » de l'ecran la montre (ecran {touchePreparation?.EcranV3 ?? "aucun"})");
+    Agir("ouvrirCode", touchePreparation?.EcranV3);
+    Exiger(Proc() is { Code: "PROC_PREAUD" }, $"« Essayer » la touche de la preparation d'audience ouvre son ecran ({Proc()?.Code})");
+    Exiger(EcranCorrespondances.EcranV3De("PROC_FCLIENT") == "PROC_FCLIENT",
+        $"une procedure hors operation s'essaie dans son propre ecran (PROC_FCLIENT : {EcranCorrespondances.EcranV3De("PROC_FCLIENT")})");
+    // Un ecran retire de la V3 le 03/12/2026 : ses touches sont « supprimees », avec la raison, et ne s'essaient nulle part.
     var toucheCaisse = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Journal de caisse");
-    Exiger(toucheCaisse is { EcranV3: "PROC_JCAISSE" } && EcranCorrespondances.DeLEcran("PROC_JCAISSE").Contains(toucheCaisse),
-        $"la touche du « Journal de caisse » s'essaie dans SON ecran, et l'aide « ? » de l'ecran la montre (ecran {toucheCaisse?.EcranV3 ?? "aucun"})");
-    Agir("ouvrirCode", toucheCaisse?.EcranV3);
-    Exiger(Proc() is { Code: "PROC_JCAISSE" }, $"« Essayer » la touche du journal de caisse ouvre son ecran ({Proc()?.Code})");
-    Exiger(EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML") == "PROC_REJETSKBISXML",
-        $"une procedure hors operation s'essaie dans son propre ecran (PROC_REJETSKBISXML : {EcranCorrespondances.EcranV3De("PROC_REJETSKBISXML")})");
+    Exiger(toucheCaisse is { EcranV3: null, Statut: StatutsCorrespondance.Supprimee, Explication: EcranCorrespondances.RaisonRetire },
+        $"la touche du « Journal de caisse », ecran retire, est supprimee avec sa raison ({toucheCaisse?.Statut} : {toucheCaisse?.Explication})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_ACTRET") == "PROC_ACTRET",
         $"rangee par l'operation DAS, la retention d'actes s'essaie dans son propre ecran (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
 }
@@ -426,7 +432,7 @@ foreach (var d in descripteurs)
             defauts.Add("un Etat sans parametre ou sans colonne"); break;
         case FormeEcran.Audience when d.Parametres.Length == 0:
             defauts.Add("une Audience sans choix de l'audience (parametres)"); break;
-        case FormeEcran.File or FormeEcran.Consultation or FormeEcran.Fiche or FormeEcran.Document or FormeEcran.Operation
+        case FormeEcran.File or FormeEcran.Consultation or FormeEcran.Fiche or FormeEcran.Operation
             when d.Sections.Length == 0:
             defauts.Add($"une forme {d.Forme} sans section"); break;
     }
@@ -447,42 +453,18 @@ foreach (var d in descripteurs)
 }
 
 // Les ecrans de la reception du lot (critere du chef) : chacun a la forme de sa fonction.
-string[] corrigerUneAffaire = ["PROC_MJUD", "PROC_MPC", "PROC_MDJUD", "PROC_MODIF_REPER", "PROC_PARTIES"];
+string[] corrigerUneAffaire = ["PROC_MJUD", "PROC_MPC"];
 Exiger(corrigerUneAffaire.All(c => parCode.GetValueOrDefault(c) is { Forme: FormeEcran.Fiche } fiche
            && fiche.Sections.SelectMany(s => s.Champs).Any(ch => ch.Type is TypeChamp.Texte or TypeChamp.Date or TypeChamp.Liste or TypeChamp.Case)),
-    "corriger une affaire judiciaire (instance, PC, mots directeurs, repertoire, parties) : des Fiches, chacune a des champs editables");
-string[] relances = ["PROC_DCA_RELANCE", "PROC_DCA_INJ", "PROC_DBE_RELANCE", "PROC_DBE_INJ", "PROC_SRBE_RAPPEL", "PROC_ROFSURVEILLANCES"];
+    "corriger une affaire judiciaire (instance, PC) : des Fiches, chacune a des champs editables");
+string[] relances = ["PROC_DCA_RELANCE", "PROC_DCA_INJ", "PROC_DBE_RELANCE", "PROC_DBE_INJ", "PROC_SRBE_RAPPEL"];
 Exiger(relances.All(c => parCode.GetValueOrDefault(c) is { Forme: FormeEcran.File }),
-    "les relances et les injonctions (comptes annuels, beneficiaires, RBE, radiations d'office) sont des Files de travail");
-Exiger(parCode.GetValueOrDefault("PROC_GESTMODEPAIEMENT") is { Forme: FormeEcran.Referentiel, Colonnes.Length: > 0 },
-    "« Modes de paiement » est un Referentiel (grille)");
-Exiger(parCode.GetValueOrDefault("PROC_JCAISSE") is { Forme: FormeEcran.Etat } jc
-       && jc.Parametres.Any(p => p.Type == TypeChamp.Periode) && jc.Colonnes.Any(c => c.Type == TypeChamp.Montant)
-       && jc.Lignes.All(l => l.Valeurs.Length == jc.Colonnes.Length),
-    "« Journal de caisse » est un Etat : une periode, une colonne montant a totaliser, ses cellules d'exemple");
+    "les relances et les injonctions (comptes annuels, beneficiaires, RBE) sont des Files de travail");
 // Les deux formes tranchees par le chef apres le controle final du lot 1 (25/11/2026), d'apres leur fiche RIG v2 :
-// « Mesure provisoire » modifie une mesure qui EXISTE (proc_mesin.md:19, :177, :211) ; « Analyse IA » lance l'analyse
-// d'UNE liasse recue en parametre (proc_ia.md:192), en deux temps (:151-156) -- ni file, ni geste en lot.
+// « Mesure provisoire » modifie une mesure qui EXISTE (proc_mesin.md:19, :177, :211).
 Exiger(parCode.GetValueOrDefault("PROC_MESIN") is { Forme: FormeEcran.Fiche, Marches.Length: 0 } mesin
        && mesin.Sections.SelectMany(s => s.Champs).Any(c => c.Type != TypeChamp.Tableau),
     "« Mesure provisoire » est une Fiche (modifier une mesure existante) : des champs editables, aucune etape");
-// Analyse IA : la liasse est RECUE (OPE_DOC_DEMAT.cs:818), d'abord le lancement -- rien a saisir avant, la V2 ne fait que
-// confirmer (OPE_IA.cs:66) --, ensuite la restitution (Resultat), ou passent les champs verifies, la synthese et l'avis.
-Exiger(parCode.GetValueOrDefault("PROC_IA") is { Forme: FormeEcran.Operation, ObjetUnique: true, Gestes.Length: 0, Criteres.Length: 1, Resultat.Length: > 0 } ia
-       && ia.Sections.SelectMany(s => s.Champs).All(c => c.Type == TypeChamp.Tableau),
-    "« Analyse IA » est une Operation sur UNE liasse recue par son numero : lancement (rien a saisir), puis resultat");
-// Lot 12 (27/11/2026) : a l'ecran, Creer exige un champ rempli dans chaque etape obligatoire (web/src/ecrans/formes/commun.tsx,
-// manquantes) -- le banc des gestes, qui poste au serveur, ne passe pas par ce controle. « Ajouter une creance » declarait
-// obligatoire l'etape « Integration » et son champ « Erreur d'integration » : Creer refusait toujours (mesure sur le bureau cache).
-// Les etapes obligatoires sont les controles d'OPE_CREANCE (PC, creancier, au moins un montant) ; l'integration se lit, sans champ.
-Exiger(parCode.GetValueOrDefault("PROC_ADDCREANCE") is { Forme: FormeEcran.Saisie } ajout
-       && ajout.Marches.Where(m => m.Obligatoire).Select(m => m.Titre).SequenceEqual(new[] { "Procédure collective", "Créancier", "Montants" })
-       && ajout.Marches.Any(m => m.Titre == "Intégration" && !m.Obligatoire && !m.Champs.Any()),
-    "« Ajouter une creance » : etapes obligatoires PC, creancier et montants (OPE_CREANCE) ; l'integration se lit, sans champ a saisir");
-// Le jumeau, une Operation : le rejet ne fait saisir que ce que son ecrivain lit (EcrivainRejetsEncaissement : Destinataire, Motif).
-Exiger(parCode.GetValueOrDefault("PROC_REJET") is { Forme: FormeEcran.Operation } rejet
-       && rejet.Sections.Where(s => s.Champs.Any()).Select(s => s.Titre).SequenceEqual(new[] { "Destinataire", "Motif" }),
-    "« Rejets d'encaissement » : seuls le destinataire et le motif se saisissent, le cheque choisi se lit sur sa ligne");
 // La meme regle pour TOUT jeu de gestes : le geste « fait » que le banc des gestes poste au serveur doit passer le controle que
 // l'ecran fait avant de l'envoyer -- Confirmer d'une Operation sur la liste, Creer d'une Saisie : chaque section (ou etape)
 // OBLIGATOIRE qui a un champ saisissable doit en avoir un rempli (web/src/ecrans/formes/commun.tsx, manquantes). Sinon le

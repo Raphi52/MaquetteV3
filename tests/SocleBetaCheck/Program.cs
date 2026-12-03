@@ -32,7 +32,7 @@ using RigV3Desktop.Pont;
 //                  des touches ; « vue » suit l'agent d'un serveur RDS a l'autre ; elle se rouvre depuis le menu.
 //
 // Le vrai serveur en memoire (ServeurRig.Construire), sur une base commune et la base V3 d'un greffe, jetables ; les
-// ponts des ecrans (Pont/EcranCertificat.cs, EcranSignalement.cs, EcranSupervision.cs, EcranAide.cs) avec le client de
+// ponts des ecrans (Pont/EcranSignalement.cs, SignalementErreurs.cs, EcranAide.cs) avec le client de
 // l'app ; deux « postes » (deux fichiers accueil.json, RIGV3_ETAT) et deux serveurs RDS. Il lui faut le SQL Server de
 // developpement : « docker compose up -d » a la racine du depot. Rien n'est lu ni ecrit sur SQL-DEV ni SQL-PROD.
 
@@ -157,15 +157,11 @@ try
     Console.WriteLine("--- SOC-019 CA04 : le certificat de la V3, dans la V3");
     var routeCertificat = RoutesCertification.Pour(Greffe);
 
-    // Sans certificat enregistre : « certification en cours », jamais un faux certificat (le serveur, puis l'ecran).
+    // Sans certificat enregistre : « certification en cours », jamais un faux certificat. (L'ecran « Certificat NF525 de la V3 »
+    // est retire de la V3 le 03/12/2026 : la route seule est jouee.)
     var avant = await agent.LireAsync<EtatCertificat>(routeCertificat);
-    var ecranAvant = await EcranCertificat.OuvrirAsync(agent, Greffe);
-    Exiger(avant is { Etat: EtatsCertificat.EnCours, Certificat: null, EnregistreLe: null } && avant.VersionEnService == versionServeur
-           && ecranAvant is { Mode: "serveur", Etat: { Etat: EtatsCertificat.EnCours, Certificat: null } },
+    Exiger(avant is { Etat: EtatsCertificat.EnCours, Certificat: null, EnregistreLe: null } && avant.VersionEnService == versionServeur,
         $"SOC-019 CA04 : sans certificat enregistre, le greffe lit « {avant.Etat} » (version en service {avant.VersionEnService}), sans certificat d'exemple");
-    var demo = await EcranCertificat.OuvrirAsync(null, null);
-    Exiger(demo is { Mode: "demo", Etat: { Etat: EtatsCertificat.EnCours, Certificat: null } } && demo.Message!.Contains("aucun d'exemple"),
-        "SOC-019 CA04 : sans serveur (demonstration), l'ecran dit « certification en cours » et ne montre aucun certificat");
 
     // L'enregistrement : Amitel seul ; un certificat qui n'en est pas un est refuse ; son jumeau complet passe.
     Certificat Cert(string numero, string version, DateOnly delivre, DateOnly jusqua, string accreditation = "COFRAC 5-0012")
@@ -189,9 +185,7 @@ try
 
     // Le greffe le retrouve, avec sa date de validite, dans la V3.
     var lu = await agent.LireAsync<EtatCertificat>(routeCertificat);
-    var ecran = await EcranCertificat.OuvrirAsync(agent, Greffe);
-    Exiger(lu is { Etat: EtatsCertificat.Valide, Motifs.Length: 0 } && lu.Certificat == valide && lu.Greffe == Greffe && lu.EnregistreLe is not null
-           && ecran.Etat?.Certificat == valide && ecran.Mode == "serveur",
+    Exiger(lu is { Etat: EtatsCertificat.Valide, Motifs.Length: 0 } && lu.Certificat == valide && lu.Greffe == Greffe && lu.EnregistreLe is not null,
         $"SOC-019 CA04 : le greffe {Greffe} retrouve le certificat {lu.Certificat?.Numero} de {lu.Certificat?.Organisme} ({lu.Certificat?.Accreditation}), " +
         $"version {lu.Certificat?.VersionCouverte}, valide jusqu'au {lu.Certificat?.ValideJusquau:dd/MM/yyyy} : « {lu.Etat} » pour la version {lu.VersionEnService}");
 
@@ -226,15 +220,6 @@ try
            && await Valeur<int>(commune.Connexion, "SELECT COUNT(*) FROM soc.CertificatLogiciel;") == 4,
         "SOC-019 CA04 : le certificat renouvele par Amitel est celui que le greffe lit ; les precedents restent (historique)");
 
-    // L'ecran hors operation (le menu « Configurer » est retire le 02/12/2026) : la recherche l'ouvre, avec ses trois
-    // listes, sans origine V2.
-    var menu = Lire(Path.Combine("Pont", "MenuAccueil.cs"));
-    var aiguillage = Lire(Path.Combine("web", "src", "plan", "Aiguillage.tsx"));
-    Exiger(MenuAccueil.HorsOperations.Any(e => e.Code == EcranCertificat.Code) && CatalogueEcrans.Nom(EcranCertificat.Code) == EcranCertificat.NomEcran
-           && aiguillage.Contains("case 'PROC_CERTIFICAT':") && aiguillage.Contains("<EcranCertificat />")
-           && Lire(Path.Combine("web", "src", "ecrans", "EcranCertificat.tsx")).Contains("Sans origine RIG v2"),
-        $"SOC-019 T04 : l'ecran « {EcranCertificat.NomEcran} » s'ouvre {EcranAide.Rouvrir(EcranCertificat.Code)}, catalogue et aiguillage compris");
-
     // =================================================================================================================
     // SOC-022 CA06 — signaler un defaut depuis la V3, en un geste, avec l'identifiant de suivi
     // =================================================================================================================
@@ -242,8 +227,8 @@ try
     Console.WriteLine("--- SOC-022 CA06 : un defaut signale depuis la V3");
     // L'agent ouvre son greffe (la session de l'app), puis une erreur lui est montree (le mecanisme du lot 2).
     var identite = await SessionAgent.OuvrirAsync(agent, new GreffeDuPoste(Greffe, "Le Puy", EtatsGreffeDuPoste.Ouvrable));
-    var erreurMontree = await EcranSupervision.SignalerAsync(agent, "EcranCompteurs.Rendre", new InvalidOperationException("panne d'essai du banc"), Greffe);
-    Exiger(identite.Admis && SessionAgent.CodeGreffe == Greffe && erreurMontree is not null && EcranSupervision.DerniereErreur == erreurMontree,
+    var erreurMontree = await SignalementErreurs.SignalerAsync(agent, "EcranCompteurs.Rendre", new InvalidOperationException("panne d'essai du banc"), Greffe);
+    Exiger(identite.Admis && SessionAgent.CodeGreffe == Greffe && erreurMontree is not null && SignalementErreurs.DerniereErreur == erreurMontree,
         $"SOC-022 CA06 : l'agent a ouvert son greffe {SessionAgent.Greffe?.Libelle} ; la derniere erreur montree ({erreurMontree?.Suivi}) est gardee par la session");
 
     // Ce qui part sans saisie, montre a l'agent avant qu'il ecrive.
@@ -299,18 +284,16 @@ try
         $"SOC-022 CA06 : sans phrase, avec une phrase de plus de {RoutesSupervision.PhraseAuPlus} signes ou une « derniere erreur » qui n'est pas un identifiant, rien ne s'ecrit " +
         $"({(int)vide.StatusCode}, {(int)trop.StatusCode}, {(int)mauvaiseErreur.StatusCode}) ; {RoutesSupervision.PhraseAuPlus} signes passent ; sans serveur, rien ne part ni aucun identifiant ({nombre} defauts)");
 
-    // Amitel le voit dans l'ecran Supervision ; un agent de greffe ne lit pas la liste.
-    var supervision = await EcranSupervision.OuvrirAsync(amitel);
-    var recherche = await EcranSupervision.RechercherAsync(amitel, new RechercheErreurs(suivi.ToLowerInvariant(), null, null, null, null));
+    // Amitel le lit par la route de l'exploitation (l'ecran « Supervision » est retire de la V3 le 03/12/2026) ; un agent de greffe
+    // ne lit pas la liste.
+    var defautsAmitel = await amitel.LireAsync<DefautSignale[]>(RoutesSupervision.DefautsSignales);
     var listeParAgent = await Envoyer(HttpMethod.Get, RoutesSupervision.DefautsSignales, null, Agent1);
-    Exiger(supervision.Mode == "serveur" && supervision.Defauts?.Any(d => d.Suivi == suivi && d.Phrase == Phrase && d.Compte == Agent1) == true
-           && recherche.Defauts is [{ } trouve] && trouve.Suivi == suivi && recherche.Message!.Contains("est un défaut signalé")
+    Exiger(defautsAmitel.Any(d => d.Suivi == suivi && d.Phrase == Phrase && d.Compte == Agent1)
            && listeParAgent.StatusCode == HttpStatusCode.Forbidden,
-        $"SOC-022 CA06 : Amitel voit le defaut {suivi} dans l'ecran Supervision ({supervision.Defauts?.Length} defaut(s)) et le retrouve par l'identifiant que l'agent dicte " +
-        $"(« {recherche.Message} ») ; un agent de greffe ne lit pas la liste ({(int)listeParAgent.StatusCode})");
-    var parcoursErreur = await EcranSupervision.RechercherAsync(amitel, new RechercheErreurs(erreurMontree.Suivi, null, null, null, null));
-    Exiger(parcoursErreur.Erreurs.Any(e => e.Programme == "EcranCompteurs.Rendre"),
-        $"SOC-022 CA06 : la derniere erreur que le defaut emporte ({erreurMontree.Suivi}) ramene son parcours dans la Supervision");
+        $"SOC-022 CA06 : Amitel lit le defaut {suivi} ({defautsAmitel.Length} defaut(s)) ; un agent de greffe ne lit pas la liste ({(int)listeParAgent.StatusCode})");
+    var parcoursErreur = await amitel.LireAsync<ErreurTechnique[]>(RoutesSupervision.PourParcours(erreurMontree.Suivi));
+    Exiger(parcoursErreur.Any(e => e.Programme == "EcranCompteurs.Rendre"),
+        $"SOC-022 CA06 : la derniere erreur que le defaut emporte ({erreurMontree.Suivi}) ramene son parcours");
 
     // « RigV3.Passage beta defauts » le lit, avec son identifiant de suivi, et la regle de CA03 le classe une fois decrit.
     var carnet = Directory.CreateDirectory(Path.Combine(temp.FullName, "carnet")).FullName;
@@ -326,7 +309,7 @@ try
     }
     var listeBrute = await Beta("defauts");
     var finBrute = await Beta("terminer");
-    var tousLesSuivis = (await EcranSupervision.OuvrirAsync(amitel)).Defauts!.Select(d => d.Suivi).ToList();
+    var tousLesSuivis = (await amitel.LireAsync<DefautSignale[]>(RoutesSupervision.DefautsSignales)).Select(d => d.Suivi).ToList();
     Exiger(listeBrute.Code == 0 && Regex.IsMatch(listeBrute.Texte, $@"A CLASSER\s+\(V3\)\s+suivi {suivi}\s+greffe {Greffe}\s+{Regex.Escape(Phrase)}")
            && listeBrute.Texte.Contains("ecran « Compteurs de numéros »") && listeBrute.Texte.Contains($"derniere erreur {erreurMontree.Suivi}")
            && tousLesSuivis.All(listeBrute.Texte.Contains),
@@ -402,6 +385,7 @@ try
     GesteAide? Geste(string debut) => vueAide.Gestes.FirstOrDefault(g => g.Titre.StartsWith(debut, StringComparison.Ordinal));
     var apercu = Lire(Path.Combine("web", "src", "plan", "Apercu.tsx"));
     var clavier = Lire(Path.Combine("web", "src", "plan", "clavier.ts"));
+    var aiguillage = Lire(Path.Combine("web", "src", "plan", "Aiguillage.tsx"));
     Exiger(Geste("Trouver un écran : le menu des opérations") is { } g1 && MenuAccueil.Moments.All(m => g1.Comment.Contains(m.Titre))
            && Geste("Lancer une recherche")?.Touche == "Entrée, F5 ou F7" && EcranCorrespondances.TouchesDeRecherche.SetEquals(["Entree", "F5", "F7"])
            && Geste("Rechercher partout")?.Touche == "Ctrl K" && page.Contains("e.key.toLowerCase() !== 'k'")

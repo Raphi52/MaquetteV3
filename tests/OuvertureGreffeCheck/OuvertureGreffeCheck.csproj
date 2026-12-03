@@ -18,7 +18,6 @@
     <Compile Include="../../Pont/ClientServeur.cs" Link="Pont/ClientServeur.cs" />
     <Compile Include="../../Pont/SessionAgent.cs" Link="Pont/SessionAgent.cs" />
     <Compile Include="../../Pont/JSInvokable.cs" Link="Pont/JSInvokable.cs" />
-    <Compile Include="../../Pont/EcranCompteurs.cs" Link="Pont/EcranCompteurs.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

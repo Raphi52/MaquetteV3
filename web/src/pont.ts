@@ -16,8 +16,6 @@
 //    (Pont/Racines.cs) ;
 //  - C# -> React : ecouter(evenement, ...) recoit ce que le C# envoie de
 //    lui-meme (la racine redessinee apres un minuteur, une autre fenetre).
-// A cote, chargementEnCours() / suivreChargement() disent si un appel attend
-// encore sa reponse : le signal « ca charge » (filet du logo du menu).
 //
 // Garde-fou : src/regles.test.ts echoue si un autre fichier touche a
 // chrome.webview. Generique par construction : aucune liste d'ecrans ici. Un
@@ -47,12 +45,6 @@ let branchee: MessagerieWebView | undefined
 let numero = 0
 const enAttente = new Map<number, AppelEnAttente>()
 const ecouteurs = new Map<string, Set<(valeur: unknown) => void>>()
-const suiveursDuChargement = new Set<() => void>()
-
-/** Previent les suiveurs que la liste des appels en attente a change. */
-function signalerChargement(): void {
-  for (const suiveur of [...suiveursDuChargement]) suiveur()
-}
 
 function recevoir(e: { data: unknown }): void {
   const message = e.data as MessageDuCSharp | null
@@ -61,7 +53,6 @@ function recevoir(e: { data: unknown }): void {
     const appel = enAttente.get(message.reponse)
     if (!appel) return
     enAttente.delete(message.reponse)
-    signalerChargement()
     if (typeof message.erreur === 'string') appel.rejeter(new Error(`${appel.nom} : ${message.erreur}`))
     else appel.resoudre(message.valeur)
     return
@@ -100,35 +91,16 @@ export function appeler<T>(nom: string, ...args: unknown[]): Promise<T> {
     const appel = ++numero
     return new Promise<T>((resoudre, rejeter) => {
       enAttente.set(appel, { nom, resoudre: resoudre as (valeur: unknown) => void, rejeter })
-      signalerChargement()
       try {
         webview.postMessage({ appel, nom, args: args.map((a) => a ?? null) })
       } catch (erreur) {
         enAttente.delete(appel)
-        signalerChargement()
         rejeter(erreur instanceof Error ? erreur : new Error(String(erreur)))
       }
     })
   } catch (erreur) {
     return Promise.reject(erreur)
   }
-}
-
-/**
- * Vrai tant qu'au moins un appel au C# attend sa reponse : le signal « ca
- * charge » de la fenetre (le filet du logo, accueil/Menu.tsx).
- */
-export function chargementEnCours(): boolean {
-  return enAttente.size > 0
-}
-
-/**
- * Previent `suiveur` a chaque appel parti ou revenu. Rend la fonction qui cesse
- * le suivi : la forme que useSyncExternalStore attend.
- */
-export function suivreChargement(suiveur: () => void): () => void {
-  suiveursDuChargement.add(suiveur)
-  return () => { suiveursDuChargement.delete(suiveur) }
 }
 
 /**

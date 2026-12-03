@@ -23,8 +23,15 @@
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
-import { quand } from './EcranComptes'
 import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, normaliser, type Teinte } from '../composants/ListeModerne'
+
+/** Un instant du serveur en « 21/11/2026 14:05 » ; la valeur brute si elle ne se lit pas. */
+function quand(instant: string): string {
+  const d = new Date(instant)
+  if (Number.isNaN(d.getTime())) return instant
+  const deux = (n: number) => String(n).padStart(2, '0')
+  return `${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} ${deux(d.getHours())}:${deux(d.getMinutes())}`
+}
 
 export interface ChampEcart {
   /** La colonne de la V2 : seulement en infobulle. */

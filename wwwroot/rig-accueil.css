@@ -245,8 +245,9 @@
 /* ---------- Le LOGO NeoRIG (« Filet fantome », /draft conv-2323, 03/12/2026) ----------
    Le nom seul, en demi-gras, a la couleur du texte du rail. Dessous, un filet de
    2 px au degrade de la marque du theme (--rig-grad-marque, celui de
-   .rig-filet-marque), INVISIBLE au repos : il n'apparait et ne court qu'en
-   chargement, tant qu'un appel au C# attend sa reponse (Menu.tsx, pont.ts).
+   .rig-filet-marque), TOUJOURS la, son reflet courant en boucle. D'abord
+   reserve aux chargements, il ne se voyait qu'une fois : l'utilisateur l'a
+   voulu permanent (03/12/2026).
    --rig-logo-h regle la taille du logo : 36 px, choisis au /draft. */
 .rig-menu__marque {
   --rig-logo-h: 36px;
@@ -262,26 +263,17 @@
 .rig-menu__filet-marque {
   display: block;
   height: 2px; margin-top: 5px; border-radius: 1px;
-  /* Un reflet blanc qui court sur le degrade, comme le chargement du /draft. */
+  /* Un reflet blanc qui court sur le degrade, comme dans le /draft. */
   background:
     linear-gradient(90deg, transparent 0, transparent 35%, rgba(255, 255, 255, .75) 50%, transparent 65%, transparent 100%),
     var(--rig-grad-marque);
   background-size: 300% 100%, 100% 100%;
   background-repeat: no-repeat;
-  opacity: 0;
-  transition: opacity .3s ease;
-}
-/* Le filet apparait des que l'appel part et court au moins une passe (Menu.tsx,
-   PASSE_DU_FILET_MS) : la plupart des appels repondent en moins de 200 ms, un
-   delai avant d'apparaitre le cachait (constate le 03/12/2026). */
-.rig-menu__marque--charge .rig-menu__filet-marque {
-  opacity: 1;
-  transition-duration: .15s;
   animation: rig-marque-court 1.2s linear infinite;
 }
 /* Pas de garde « prefers-reduced-motion » : le reflet qui court FAIT partie du
-   choix (« le filet apparait et court ») et le poste de l'utilisateur a ce
-   reglage actif, il ne le verrait jamais (meme choix que les anneaux). */
+   choix (« le liseré animé ») et le poste de l'utilisateur a ce reglage actif,
+   il ne le verrait jamais (meme choix que les anneaux). */
 @keyframes rig-marque-court {
   from { background-position: 100% 0, 0 0; }
   to   { background-position: 0% 0, 0 0; }
@@ -695,9 +687,10 @@
   position: fixed; inset: var(--rig-bandeau-h, 39px) 0 0 0; z-index: 89;
   background: var(--rig-fond);
   display: grid;
-  /* Deux rangees (19/11/2026) : l'entete -- qui porte desormais la fiche
-     sommaire et les points a corriger -- puis la zone de travail. */
-  grid-template-rows: auto minmax(0, 1fr);
+  /* Trois rangees : l'entete -- qui porte depuis le 19/11/2026 la fiche
+     sommaire et les points a corriger --, la zone de travail, puis le panneau
+     des editions en bas (03/12/2026), a la hauteur de son contenu. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   /* Une colonne a la largeur de la fenetre, jamais plus : implicite (« auto »), elle
      grandissait jusqu'a la largeur minimale de son contenu, et a 1100 px l'entete de
      004151 sortait de la fenetre, croix de l'affaire comprise (parcours du lot 6). */
@@ -734,10 +727,11 @@
 /* Arbre a gauche, tableau des editions en colonne de droite : la mise
    en page de PROC_VDOSSIER + PROC_TABLEAU_LOT3 dans RIG v2. */
 .rig-vged__corps {
-  /* Toujours la DERNIERE rangee, celle de hauteur souple, quel que soit le
-     nombre de bandeaux au-dessus (le bandeau des defauts y etait conditionnel
-     avant de passer en pastille dans l'entete, le 19/11/2026). */
-  grid-row: -2;
+  /* Toujours l'AVANT-DERNIERE rangee, celle de hauteur souple, juste au-dessus du
+     panneau des editions, quel que soit le nombre de bandeaux au-dessus (le bandeau
+     des defauts y etait conditionnel avant de passer en pastille dans l'entete,
+     le 19/11/2026). */
+  grid-row: -3;
   display: grid; grid-template-columns: 520px 6px minmax(0, 1fr);
   min-height: 0; position: relative;
 }
@@ -4065,20 +4059,19 @@
 .rig-vged__arbre .rig-arbre__entete { grid-template-columns: minmax(0, 1fr) auto auto; }
 .rig-vged__arbre .rig-arbre__entete > .rig-arbre__libelle { overflow: hidden; white-space: nowrap; }
 .rig-arbre__pieces { text-transform: none; letter-spacing: 0; color: var(--rig-texte-3); }
-/* Le meme bouton replie l'arbre a gauche, la colonne de suivi et le panneau des editions a droite. */
-.rig-arbre__replier, .rig-suivi__replier, .rig-editions__replier {
+/* Le meme bouton replie l'arbre a gauche et la colonne de suivi a droite. */
+.rig-arbre__replier, .rig-suivi__replier {
   flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
   border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm);
   background: var(--rig-fond-2); color: var(--rig-texte-2); cursor: pointer;
 }
-.rig-arbre__replier:hover, .rig-suivi__replier:hover, .rig-editions__replier:hover { color: var(--rig-texte); border-color: var(--rig-texte-3); }
-.rig-arbre__replier svg, .rig-suivi__replier svg, .rig-editions__replier svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rig-arbre__replier:hover, .rig-suivi__replier:hover { color: var(--rig-texte); border-color: var(--rig-texte-3); }
+.rig-arbre__replier svg, .rig-suivi__replier svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ARBRE REPLIE : le chemin de l'element choisi, en premiere rangee, au-dessus
    des donnees et du document (la colonne de suivi prend les deux rangees). */
 .rig-vged__chemin {
-  /* Jusqu'a la gouttiere du panneau des editions : il prend, comme le suivi, les deux rangees. */
-  grid-column: 1 / -4; grid-row: 1;
+  grid-column: 1 / -2; grid-row: 1;
   display: flex; align-items: center; gap: var(--rig-esp-2); min-width: 0;
   padding: 6px var(--rig-esp-3); border-bottom: 1px solid var(--rig-bord);
 }
@@ -4155,41 +4148,45 @@
 }
 .rig-suivi__vide { padding: 2px 6px; font-size: 12px; color: var(--rig-texte-3); }
 
-/* LE PANNEAU DES EDITIONS (web/src/plan/Editions.tsx, 03/12/2026) : l'avant-derniere
-   colonne, juste avant le suivi, sur toute la hauteur ; il se replie et se glisse comme lui. */
+/* LE PANNEAU DES EDITIONS (web/src/plan/Editions.tsx, 03/12/2026) : la derniere rangee de
+   la vue, SOUS l'arbre, le document et le suivi (en colonne, il se serrait a cote du suivi).
+   Replie, sa barre seule ; deplie, la hauteur glissee a sa poignee (posee par l'ecran,
+   Pont/PlanTravailEditions.cs), plafonnee ici dans une fenetre basse. */
 .rig-vged__editions {
-  grid-column: -4 / -3; grid-row: 1 / -1;
-  display: flex; flex-direction: column; gap: 10px;
-  min-width: 0; min-height: 0; overflow: hidden;
+  grid-row: -2;
+  display: flex; flex-direction: column;
+  min-width: 0; min-height: 0; max-height: 65vh; box-sizing: border-box;
+  padding: 0 12px 12px; background: var(--rig-fond);
 }
-/* Sa poignee, dans la gouttiere devant lui, placee d'office comme celle du suivi. */
-.rig-vged__poignee--editions { grid-column: -5 / -4; grid-row: 1 / -1; }
-.rig-editions__tete { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rig-editions__intitule {
-  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px;
-  padding: 5px 10px; border: 1px solid var(--rig-bord-faible); border-radius: 999px;
-  background: var(--rig-surface); font: 600 12px var(--rig-font); color: var(--rig-texte);
+/* Replie, le vide qui le separe des cartes du dessus ; deplie, la poignee le fait. */
+.rig-vged__editions--replie { padding-top: 10px; }
+/* La poignee : le vide au-dessus de la barre, un filet d'accent au survol comme les autres. */
+.rig-editions__poignee {
+  flex: none; height: 10px; cursor: row-resize; touch-action: none;
+  background: linear-gradient(var(--rig-accent), var(--rig-accent)) center / 0 2px no-repeat;
+  transition: background-size .15s ease;
 }
-/* Le nombre d'editions, en pastille : dans l'intitule et sur le rail. */
+.rig-editions__poignee:hover { background-size: 40% 2px; }
+/* LA BARRE, tout entiere bouton : le chevron, « Editions », leur nombre. */
+.rig-editions__barre {
+  flex: none; display: flex; align-items: center; gap: 8px; width: 100%;
+  cursor: pointer; text-align: left; font: 600 12px var(--rig-font); color: var(--rig-texte-2);
+}
+/* Une barre fine : la carte de l'habillage (plus bas) lui donnerait les 10 px d'une carte. */
+.rig-vged__editions .rig-editions__barre { padding: 6px 12px; }
+.rig-editions__barre:hover { color: var(--rig-texte); border-color: var(--rig-texte-3); }
+.rig-editions__barre svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Le nombre d'editions, en pastille. */
 .rig-editions__nombre {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
   border-radius: 999px; background: var(--rig-fond-2); color: var(--rig-texte-2);
   font: 600 10.5px/1 var(--rig-font-mono);
 }
-/* REPLIE A DROITE : un rail, tout entier bouton pour le rouvrir, comme le suivi. */
-.rig-vged__editions--replie { gap: 0; }
-.rig-editions__rouvrir {
-  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  cursor: pointer; color: var(--rig-texte-2); font: 600 12px var(--rig-font);
-}
-.rig-editions__rouvrir:hover { color: var(--rig-texte); border-color: var(--rig-texte-3); }
-.rig-editions__rouvrir svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.rig-editions__rouvrir-libelle { writing-mode: vertical-rl; letter-spacing: .08em; }
-/* Deux cartes : la liste prend la hauteur et defile seule, le detail dessous. */
-.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.rig-editions__carte { display: flex; flex-direction: column; min-height: 0; }
-.rig-editions__carte--liste { flex: 1 1 60%; }
-.rig-editions__carte--detail { flex: 0 1 auto; max-height: 45%; overflow-y: auto; }
+/* Deplie : la liste prend la largeur et defile seule, le detail a cote. */
+.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; margin-top: 8px; }
+.rig-editions__carte { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.rig-editions__carte--liste { flex: 1 1 auto; }
+.rig-editions__carte--detail { flex: 0 0 clamp(280px, 34%, 460px); overflow-y: auto; }
 .rig-editions__liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
 /* Les groupes de RIG v2 : le processus en petites capitales, le dossier d'edition en intertitre. */
 .rig-editions__groupe--n0 {
@@ -4197,12 +4194,13 @@
   text-transform: uppercase; color: var(--rig-texte-3);
 }
 .rig-editions__groupe--n1 {
-  padding: 8px 6px 2px; font: 600 11.5px/1.3 var(--rig-font); color: var(--rig-texte);
+  padding: 6px 6px 2px; font: 600 11.5px/1.3 var(--rig-font); color: var(--rig-texte);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* Une edition : le destinataire, son document, ses canaux. */
+/* Une edition sur UNE ligne : le destinataire, son document, ses canaux a droite. */
 .rig-editions__ligne {
-  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 5px 6px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: 12px;
+  width: 100%; padding: 4px 6px;
   background: none; border: 0; border-radius: 5px; cursor: pointer; text-align: left;
   font: 12px/1.3 var(--rig-font); color: var(--rig-texte-2);
 }
@@ -4214,15 +4212,18 @@
 }
 .rig-editions__dest, .rig-editions__doc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig-editions__dest { font-weight: 600; color: var(--rig-texte); }
-.rig-editions__doc { font-size: 11px; color: var(--rig-texte-3); }
-.rig-editions__canaux { display: flex; flex-wrap: wrap; gap: 3px; }
+.rig-editions__doc { font-size: 11.5px; color: var(--rig-texte-3); }
+.rig-editions__canaux { display: flex; justify-content: flex-end; gap: 3px; }
 .rig-editions__canal {
-  padding: 1px 6px; border-radius: 999px; background: var(--rig-fond-2);
+  padding: 1px 6px; border-radius: 999px; background: var(--rig-fond-2); white-space: nowrap;
   font: 10.5px/1.4 var(--rig-font); color: var(--rig-texte-2);
 }
-/* Le detail : reglages d'envoi, puis destinataire ; libelle au-dessus de sa valeur. */
+/* Le detail : reglages d'envoi, puis destinataire ; les champs en grille pour tenir dans
+   la hauteur du panneau, libelle au-dessus de sa valeur. */
 .rig-editions__sous-titre { padding: 6px 6px 2px; font: 600 11px var(--rig-font); color: var(--rig-texte); }
-.rig-editions__champs { margin: 0; padding: 0 6px; display: flex; flex-direction: column; gap: 4px; }
+.rig-editions__champs {
+  margin: 0; padding: 0 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 12px;
+}
 .rig-editions__champ { min-width: 0; }
 .rig-editions__champ > dt { font-size: 10.5px; color: var(--rig-texte-3); }
 .rig-editions__champ > dd { margin: 0; font-size: 12px; color: var(--rig-texte); white-space: pre-line; overflow-wrap: anywhere; }
@@ -4369,11 +4370,11 @@
    rangees calculees par le C# ne s'appliquent plus, le suivi passe dessous. */
 @media (max-width: 1100px) {
   .rig-vged__corps { grid-template-rows: auto minmax(340px, 1fr) auto !important; }
-  .rig-vged__suivi, .rig-vged__editions, .rig-vged__chemin { grid-column: auto; grid-row: auto; }
-  .rig-vged__suivi, .rig-vged__editions { border-left: 0; border-top: 1px solid var(--rig-bord); max-height: 60vh; }
+  .rig-vged__suivi, .rig-vged__chemin { grid-column: auto; grid-row: auto; }
+  .rig-vged__suivi { border-left: 0; border-top: 1px solid var(--rig-bord); max-height: 60vh; }
   /* Empilee dessous, la colonne repliee devient une barre couchee. */
-  .rig-suivi__rouvrir, .rig-editions__rouvrir { flex-direction: row; justify-content: center; }
-  .rig-suivi__rouvrir-libelle, .rig-editions__rouvrir-libelle { writing-mode: horizontal-tb; }
+  .rig-suivi__rouvrir { flex-direction: row; justify-content: center; }
+  .rig-suivi__rouvrir-libelle { writing-mode: horizontal-tb; }
 }
 
 /* ============================================================
@@ -4546,7 +4547,8 @@
 }
 
 /* ---- Le corps : des cartes sur le fond, separees par un vide ---- */
-.rig-vged__corps { padding: 10px 12px 12px; background: var(--rig-fond); }
+/* Pas de marge en bas : le panneau des editions, dessous, porte le vide qui l'en separe. */
+.rig-vged__corps { padding: 10px 12px 0; background: var(--rig-fond); }
 .rig-vged__arbre,
 .rig-vged__milieu,
 .rig-vged__corps > .rig-vged__apercu {
@@ -4918,8 +4920,8 @@
 .rig-fil__liste,
 .rig-fil__vide,
 .rig-suivi__rouvrir,
-.rig-editions__carte,
-.rig-editions__rouvrir {
+.rig-editions__barre,
+.rig-editions__carte {
   background: var(--rig-surface);
   border: 1px solid var(--rig-bord-faible); border-radius: var(--rig-radius);
   box-shadow: 0 1px 2px rgba(20, 30, 60, .06);

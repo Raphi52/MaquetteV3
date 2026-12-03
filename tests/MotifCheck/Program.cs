@@ -75,9 +75,10 @@ internal static class Programme
             $"le menu de gauche est bien parcouru ({codes.Count} entrees lues, {affiches} affichees)");
 
         // Les ecrans hors operation (02/12/2026, le catalogue par gestes retire) ne sont plus au menu, mais
-        // la recherche les ouvre : un ecran encore a porter y dit lui aussi son motif.
+        // un autre chemin les ouvre (alerte, affaire, autre ecran) : un ecran encore a porter y dit lui aussi son motif.
+        // Ceux que seule la recherche ouvrait sont retires de la V3 le 03/12/2026 (MenuAccueil.Retires).
         var hors = RigV3Desktop.Pont.MenuAccueil.HorsOperations;
-        Exiger(hors.Length > 100, $"les ecrans hors operation sont lus ({hors.Length})");
+        Exiger(hors.Length > 0, $"les ecrans hors operation sont lus ({hors.Length})");
         codes.AddRange(hors.Select(e => (e.Code, e.Libelle)));
 
         var muettes = new List<string>();

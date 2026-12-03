@@ -61,14 +61,9 @@ export const memeRecherche = (a: RechercheVue | null, b: RechercheVue | null) =>
 /** Un champ d'une fiche lue (Contrats/EcransGeneres/FicheEcran.cs) : sa valeur, s'il se saisit, sa sous-liste. */
 export interface ChampFicheVue { libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][] }
 export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
-/** Le document d'une visionneuse (Contrats/EcransGeneres/FicheEcran.cs, DocumentFiche) : son type et ses pages en base64 ; sans page,
- *  le motif (lot 17 du plan « RIG v3 complet »). */
-export interface DocumentFicheVue { type: string; pages: string[]; motif: string | null }
-/** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2 ; le document d'une
- *  visionneuse (Voir un PDF, Voir une image). */
+/** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
   procedure: string; id: string; nom: string; sections: SectionFicheVue[]; lectureSeule: boolean; motif: string | null
-  document?: DocumentFicheVue | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }

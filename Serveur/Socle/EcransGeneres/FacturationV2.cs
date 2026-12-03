@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LE TARIF (ArticleUtilise.CreateArticleUtilise, RigMetier\Facture\ArticleUtilise.cs:119-144) : la version en vigueur de l'article
 ///     (Article.GetArticle), son libellé, son prix HT, son taux de TVA (Article.BaseRetournerTauxTVA), ses charges BODACC, INPI et
 ///     autres débours (Article.ConstruitRequete) multipliées par la quantité, le TTC arrondi au centime (au pair, Math.Round) plus les
-///     charges ; ces calculs sont ceux du calcul de prix des bornes (EcrivainBornes.cs : ArticleAsync, ChargeAsync, TauxTvaAsync),
+///     charges ; ces calculs sont lus par ArticlesTarifaires.cs (ArticleAsync, ChargeAsync, TauxTvaAsync),
 ///     réutilisés ; puis Facture.SaveArticleUtilise (:858-900) : chaque article qui suit un titre (TI) lui est lié (ARTUT_ID_TITRE_LIE) ;
 ///   - LE CLIENT (OPE_FACTU_RCS.cs:73-155, 179-233, 262-330) : celui que l'agent choisit (son abrégé) ; sinon le premier de la liste de
 ///     RIG v2 -- le client de la facture du dernier dépôt validé du même processus pour ce dossier, s'il est actif et n'est pas
@@ -237,7 +237,7 @@ internal static class FacturationV2
         foreach (var a in (saisis ?? calcules).Concat(frais).Where(a => a.Quantite != 0))
         {
             var code = await CorrespondanceAsync(geste, a.Code, dateReference, ct);
-            if (code is null || await EcrivainBornes.ArticleAsync(geste, code, ct) is not { } article) { ignores.Add(code ?? a.Code); continue; }
+            if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is not { } article) { ignores.Add(code ?? a.Code); continue; }
             if (article.Type is not ("PR" or "TI")) return (null, Erreur(ChampArticles, $"Tentative d'ajout d'un article non PR ou TI : {code}"));
             // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
             if (boiteAuGreffe && code.StartsWith("80", StringComparison.Ordinal) && code is not ("806" or "807" or "808" or "809")) continue;
@@ -246,7 +246,7 @@ internal static class FacturationV2
             if (article.Type == "TI" && a.TraiterCodeTitre)
                 foreach (var (fils, quantite) in await CompositionAsync(geste, article.Id, ct))
                 {
-                    if (await EcrivainBornes.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
+                    if (await ArticlesTarifaires.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
                     if (boiteAuGreffe && fils.StartsWith("80", StringComparison.Ordinal) && fils is not ("806" or "807" or "808" or "809")) continue;
                     lignes.Add(await TarifierAsync(geste, new ArticleDemande(fils, a.Quantite * quantite, null, a.NumDemande), fils, compose, ct));
                 }
@@ -591,7 +591,7 @@ internal static class FacturationV2
 
     /// <summary>ArticleUtilise.CreateArticleUtilise (ArticleUtilise.cs:119-144) : la version en vigueur de l'article, son libellé, son prix HT,
     /// son taux de TVA, ses charges BODACC, INPI et autres multipliées par la quantité, le TTC arrondi au centime plus les charges.</summary>
-    private static async Task<LigneTarifee> TarifierAsync(GesteEnCours geste, ArticleDemande a, string code, EcrivainBornes.ArticleLu article,
+    private static async Task<LigneTarifee> TarifierAsync(GesteEnCours geste, ArticleDemande a, string code, ArticlesTarifaires.ArticleLu article,
         CancellationToken ct)
     {
         // Le taux : celui de l'article (Article.Taux_TVA) ; un article sans prix HT (titre, taxes INPI et BODACC) est enregistré à 0 par le
@@ -599,10 +599,10 @@ internal static class FacturationV2
         // 03/12/2026 : 35 575 des 36 073 articles à prix nul des DCA, DAS et DBE depuis 2025 portent 0 (facture 26-022773 : 26-DCA, 821, 835).
         // fix-ok: mesuré au banc (PROC_DCA.gestes bloc 12, chaîne des articles de 26-022773) -- sans cette règle, 26-DCA, 821 et 835 sortaient
         // à 20 % ; et le message nomme le client divers CRÉÉ par son nom, pas par son abrégé (« DI » + identifiant de la base, qui varie).
-        var taux = article.PrixUnitaire == 0 ? 0 : await EcrivainBornes.TauxTvaAsync(geste, article.Id, ct);
-        var bodacc = (decimal)await EcrivainBornes.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
-        var inpi = (decimal)await EcrivainBornes.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
-        var autre = (decimal)await EcrivainBornes.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
+        var taux = article.PrixUnitaire == 0 ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
+        var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
+        var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
+        var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
         var ttc = decimal.Round(article.PrixUnitaire * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         return new LigneTarifee(code, a.Quantite, a.Commentaire, a.NumDemande, article.Type, await LibelleAsync(geste, article.Id, ct),
                                 article.PrixUnitaire, taux, bodacc, inpi, autre, ttc);

@@ -284,42 +284,41 @@ internal static class Programme
             "Entree sur un ecran du menu l'ouvre");
 
         // --- 12 bis. Ctrl K trouve TOUT le menu par son libelle, pas seulement les ecrans du
-        // plan de travail (Groupes). « Mandataires » et « Tables de reference » ne sont qu'au
-        // menu. Le filtre de profil vaut aussi pour le menu : PROC_MANDATAIRE est reserve au
+        // plan de travail (Groupes). « Nouvelle instance » et « Mentions en marge » ne sont qu'au
+        // menu. Le filtre de profil vaut aussi pour le menu : PROC_XAFF est reserve au
         // judiciaire, donc un login RCS seul ne le trouve pas. Un ecran present dans les deux
-        // sources ne sort qu'une fois (« Commandes web »).
+        // sources ne sort qu'une fois (« Commandes web »). (Mandataires et Tables de reference, les
+        // exemples d'avant, sont retires de la V3 le 03/12/2026.)
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Mandataires");
-        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_MANDATAIRE", Libelle: "Mandataires" }),
-            "Ctrl K « Mandataires » trouve l'ecran du menu par son libelle");
-        Agir("paletteTexte", "Tables de reference");
-        Exiger(P().Ecrans.Any(e => e.Code == "PROC_GTABREF"),
-            "Ctrl K « Tables de reference » trouve l'ecran du menu par son libelle");
+        Agir("paletteTexte", "Nouvelle instance");
+        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_XAFF", Libelle: "Nouvelle instance" }),
+            "Ctrl K « Nouvelle instance » trouve l'ecran du menu par son libelle");
+        Agir("paletteTexte", "Mentions en marge");
+        Exiger(P().Ecrans.Any(e => e.Code == "PROC_MMA"),
+            "Ctrl K « Mentions en marge » trouve l'ecran du menu par son libelle");
         Agir("paletteTexte", "Commandes web");
         Exiger(P().Ecrans.Count(e => e.Code == "PROC_COMMANDES_WEB") == 1,
             "Ctrl K « Commandes web » reste trouve, et une seule fois");
         Agir("paletteFermer");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("cmartin")));
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Mandataires");
-        Exiger(!P().Ecrans.Any(e => e.Code == "PROC_MANDATAIRE"),
+        Agir("paletteTexte", "Nouvelle instance");
+        Exiger(!P().Ecrans.Any(e => e.Code == "PROC_XAFF"),
             "un login RCS seul ne trouve pas un ecran reserve au judiciaire : le filtre du profil vaut pour le menu");
         Agir("paletteFermer");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("rvilain")));
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Mandataires");
-        Agir("paletteAller", new { nature = "ecran", cle = "PROC_MANDATAIRE" });
-        // Depuis le 02/12/2026, les mandataires ne sont plus au menu (aucune operation ne les range) ni reunis avec
-        // les destinataires (l'ecran « Mandataires et destinataires » est parti avec le catalogue par gestes) : la
-        // palette les trouve par leur nom et les ouvre dans leur propre ecran.
-        Exiger(plan.Vue().Proc is { Code: "PROC_MANDATAIRE", Libelle: "Mandataires" },
-            $"Entree sur « Mandataires » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
+        Agir("paletteTexte", "Nouvelle instance");
+        Agir("paletteAller", new { nature = "ecran", cle = "PROC_XAFF" });
+        // La palette ouvre un ecran du menu dans son propre ecran, comme le menu.
+        Exiger(plan.Vue().Proc is { Code: "PROC_XAFF", Libelle: "Nouvelle instance" },
+            $"Entree sur « Nouvelle instance » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
 
         // --- 12 ter. Ctrl K trouve le menu par son libelle, et Entree ouvre le premier ecran.
         // fix-ok: Pont/PlanTravail.cs TraitementsPour : les Groupes passaient avant le menu, sans
         // rang, puis Take(4). Mesure par ce banc avant correction : 5 libelles du menu n'etaient pas
-        // en tete (Requisitions, Redaction, Archivage, Clients, Fiche client) et « EDI » ne faisait
-        // pas figurer les deux ecrans du menu qui commencent par ce mot.
+        // en tete (Requisitions, Redaction, Archivage, Clients, Fiche client) et « EDI » (EDI RPVA, EDI RPJC, retires
+        // depuis) ne faisait pas figurer les deux ecrans du menu qui commencent par ce mot.
         // Mesure sur TOUTES les entrees visibles du menu, pas sur un echantillon, et sur les ecrans hors operation
         // (02/12/2026) : hors du menu, la palette est leur seul chemin.
         Agir("accueil");
@@ -343,10 +342,10 @@ internal static class Programme
             $"tape en entier, un libelle du menu sort en tete : Entree l'ouvre ({pasEnTete.Count} hors tete : {string.Join(", ", pasEnTete)})");
 
         // Un mot tape qui COMMENCE deux libelles du menu les fait figurer tous les deux (la limite
-        // de 4 ne coupe qu'au-dela) : « EDI » commence « EDI RPVA » et « EDI RPJC ».
-        Agir("paletteTexte", "EDI");
-        Exiger(P().Ecrans.Any(e => e.Code == "PROC_EDI_RPVAINS") && P().Ecrans.Any(e => e.Code == "PROC_EDI_RPJC_TRCNC"),
-            "« EDI » fait figurer les deux libelles du menu qui commencent par ce mot, pas seulement les ecrans du plan qui le contiennent");
+        // de 4 ne coupe qu'au-dela) : « Relances » commence « Relances comptes annuels » et « Relances beneficiaires ».
+        Agir("paletteTexte", "Relances");
+        Exiger(P().Ecrans.Any(e => e.Code == "PROC_DCA_RELANCE") && P().Ecrans.Any(e => e.Code == "PROC_DBE_RELANCE"),
+            "« Relances » fait figurer les deux libelles du menu qui commencent par ce mot, pas seulement les ecrans du plan qui le contiennent");
         Agir("paletteFermer");
 
         // --- 12. Ctrl K SUR L'ACCUEIL : la liste deroulante de sa barre ; sur un

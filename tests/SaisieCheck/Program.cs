@@ -373,10 +373,11 @@ foreach (var code in codesMenu)
 // d aucune procedure, il NOMME celle qui n a pas d ecran (porte au lot 5, 18/11/2026).
 // Une procedure v2 du menu n a pas toujours de classe PROC_ : celles de type PROCVB6
 // de PROCESSUS_ET_FONCTIONALITE (XNUMERO, LNUMCM...) se citent par leur code, sous la
-// forme « Procedure RIG v2 : XNUMERO » (EcranCompteurs.tsx, 21/11/2026) ; un PROC_
+// forme « Procedure RIG v2 : XNUMERO » ; un PROC_
 // invente pour passer la regle aurait fait croire a une classe v2 qui n existe pas.
 var ecransPortes = fichiersTsx.Where(f => Regex.IsMatch(Path.GetFileName(f), @"^Ecran\w*\.tsx$")).ToArray();
-Exiger(ecransPortes.Length >= 37, $"les ecrans React sont tous lus ({ecransPortes.Length})");
+// 37 avant le 03/12/2026, puis 18 ecrans faits main retires de la V3 (seule la recherche les ouvrait, conv-2336).
+Exiger(ecransPortes.Length >= 30, $"les ecrans React sont tous lus ({ecransPortes.Length})");
 foreach (var fichier in ecransPortes)
 {
     var nom = Path.GetFileName(fichier);

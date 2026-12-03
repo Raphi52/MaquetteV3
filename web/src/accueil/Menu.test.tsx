@@ -1,18 +1,16 @@
 // LE LOGO DU MENU (« Filet fantome », /draft conv-2323, 03/12/2026) : le nom NeoRIG en tete du
-// menu, « N » seul sur le rail, et un filet qui n'apparait que pendant un chargement -- tant
-// qu'un appel au C# attend sa reponse (web/src/pont.ts) -- et y court AU MOINS une passe : un
-// chargement court se voit aussi. Le faux pont joue le vrai transport.
+// menu, « N » seul sur le rail, et dessous un filet anime TOUJOURS la. D'abord reserve aux
+// chargements, il ne se voyait qu'une fois : l'utilisateur l'a voulu permanent (03/12/2026).
 
-import { act, render } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { appeler } from '../pont'
-import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { render } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 import { Menu } from './Menu'
 import type { MenuVue } from './types'
 
-afterEach(() => { retirerFauxPont(); vi.useRealTimers() })
-
 const menuVide: MenuVue = { favorisOuverts: false, favoris: [], moments: [] }
+const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
 
 function marque(conteneur: HTMLElement): Element {
   const m = conteneur.querySelector('.rig-menu__entete .rig-menu__marque')
@@ -20,8 +18,11 @@ function marque(conteneur: HTMLElement): Element {
   return m
 }
 
-function allume(conteneur: HTMLElement): boolean {
-  return marque(conteneur).classList.contains('rig-menu__marque--charge')
+/** Le corps de la regle CSS dont le selecteur est exactement `selecteur`. */
+function regle(selecteur: string): string {
+  const m = new RegExp(`(?:^|\\n)${selecteur.replace(/[.-]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(feuille)
+  if (!m) throw new Error(`regle ${selecteur} absente de rig-accueil.css`)
+  return m[1]!
 }
 
 describe('Menu : le logo NeoRIG', () => {
@@ -37,42 +38,19 @@ describe('Menu : le logo NeoRIG', () => {
     expect(marque(container).querySelector('.rig-menu__nom')?.textContent).toBe('N')
   })
 
-  it('allume le filet des qu\'un appel part et le garde une passe (1,2 s), meme si la reponse arrive aussitot', async () => {
-    vi.useFakeTimers()
-    installerFauxPont({ 'Racine.Court': () => 'vite' })
-    const { container } = render(<Menu menu={menuVide} reduit={false} geste={() => {}} />)
-    expect(marque(container).querySelector('.rig-menu__filet-marque')).not.toBeNull()
-    expect(allume(container)).toBe(false)
-
-    await act(async () => { await appeler('Racine.Court') })
-    expect(allume(container)).toBe(true)
-    act(() => { vi.advanceTimersByTime(1199) })
-    expect(allume(container)).toBe(true)
-    act(() => { vi.advanceTimersByTime(1) })
-    expect(allume(container)).toBe(false)
+  it('pose le filet sous le nom, deplie comme reduit, sans etat a attendre', () => {
+    for (const reduit of [false, true]) {
+      const { container, unmount } = render(<Menu menu={menuVide} reduit={reduit} geste={() => {}} />)
+      expect(marque(container).lastElementChild?.className).toBe('rig-menu__filet-marque')
+      expect(marque(container).className).toBe('rig-menu__marque')
+      unmount()
+    }
   })
 
-  it('le garde tant qu\'un appel long attend, et l\'eteint a sa reponse', async () => {
-    vi.useFakeTimers()
-    let repondre: (valeur: unknown) => void = () => {}
-    installerFauxPont({ 'Racine.Lent': () => new Promise((r) => { repondre = r }) })
-    const { container } = render(<Menu menu={menuVide} reduit={false} geste={() => {}} />)
-
-    let appel: Promise<unknown> = Promise.resolve()
-    act(() => { appel = appeler('Racine.Lent') })
-    act(() => { vi.advanceTimersByTime(3000) })
-    expect(allume(container)).toBe(true)
-
-    await act(async () => { repondre('fini'); await appel })
-    expect(allume(container)).toBe(false)
-  })
-
-  it('eteint aussi le filet apres sa passe quand le C# rend une erreur', async () => {
-    vi.useFakeTimers()
-    installerFauxPont({ 'Racine.Casse': () => Promise.reject(new Error('boum')) })
-    const { container } = render(<Menu menu={menuVide} reduit={false} geste={() => {}} />)
-    await act(async () => { await appeler('Racine.Casse').catch(() => {}) })
-    act(() => { vi.advanceTimersByTime(1200) })
-    expect(allume(container)).toBe(false)
+  it('le filet est TOUJOURS visible et son reflet court en boucle (rig-accueil.css)', () => {
+    const filet = regle('.rig-menu__filet-marque')
+    expect(filet).not.toMatch(/opacity\s*:\s*0\b/)
+    expect(filet).toMatch(/animation\s*:\s*rig-marque-court\b[^;]*\binfinite\b/)
+    expect(feuille).not.toMatch(/rig-menu__marque--charge/)
   })
 })

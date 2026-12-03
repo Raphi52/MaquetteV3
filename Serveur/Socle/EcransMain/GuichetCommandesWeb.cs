@@ -729,7 +729,7 @@ public static class GuichetCommandesWeb
 
     /// <summary>
     /// TarificationGuichet.EcrireAsync (TarificationGuichet.cs:15-62), sans rien écrire : chaque code passe par sa correspondance
-    /// (FacturationV2.CorrespondanceAsync), l'article actif le plus récent (EcrivainBornes.ArticleAsync), chiffré comme
+    /// (FacturationV2.CorrespondanceAsync), l'article actif le plus récent (ArticlesTarifaires.ArticleAsync), chiffré comme
     /// ArticleUtilise.CreateArticleUtilise (taux, débours BODACC, INPI, autres, TTC au centime) ; un titre se déploie en sa composition, chaque
     /// article lié à lui ; un article qui n'est pas un titre suit le dernier titre. Rend le premier code absent : rien ne sera écrit.
     /// </summary>
@@ -740,7 +740,7 @@ public static class GuichetCommandesWeb
         foreach (var demande in demandes)
         {
             var code = await FacturationV2.CorrespondanceAsync(geste, demande.Code, geste.Maintenant, ct);
-            if (code is null || await EcrivainBornes.ArticleAsync(geste, code, ct) is not { } article) return ([], demande.Code);
+            if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is not { } article) return ([], demande.Code);
             var titre = await LigneAsync(geste, code, article, demande.Quantite, demande.Commentaire, article.Type == "TI" ? null : dernierTitre, ct);
             lignes.Add(titre);
             if (article.Type != "TI") continue;
@@ -753,20 +753,20 @@ public static class GuichetCommandesWeb
                 while (await r.ReadAsync(ct)) enfants.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
             foreach (var (codeEnfant, quantite) in enfants)
             {
-                if (await EcrivainBornes.ArticleAsync(geste, codeEnfant, ct) is not { } compose) return ([], codeEnfant);
+                if (await ArticlesTarifaires.ArticleAsync(geste, codeEnfant, ct) is not { } compose) return ([], codeEnfant);
                 lignes.Add(await LigneAsync(geste, codeEnfant, compose, demande.Quantite * quantite, null, dernierTitre, ct));
             }
         }
         return (lignes, null);
     }
 
-    private static async Task<LigneArticle> LigneAsync(GesteEnCours geste, string code, EcrivainBornes.ArticleLu article, int quantite, string? commentaire,
+    private static async Task<LigneArticle> LigneAsync(GesteEnCours geste, string code, ArticlesTarifaires.ArticleLu article, int quantite, string? commentaire,
                                                        int? titre, CancellationToken ct)
     {
-        var taux = await EcrivainBornes.TauxTvaAsync(geste, article.Id, ct);
-        var bodacc = (decimal)await EcrivainBornes.ChargeAsync(geste, article.Id, "BO", ct) * quantite;
-        var inpi = (decimal)await EcrivainBornes.ChargeAsync(geste, article.Id, "IN", ct) * quantite;
-        var autre = (decimal)await EcrivainBornes.ChargeAsync(geste, article.Id, "DE", ct) * quantite;
+        var taux = await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
+        var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * quantite;
+        var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * quantite;
+        var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * quantite;
         var ttc = decimal.Round(article.PrixUnitaire * quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         string libelle;
         await using (var r = await geste.LireAsync("SELECT ISNULL(ARTCL_LIBELLE, '') FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = @id", ct, new SqlParameter("@id", article.Id)))

@@ -125,11 +125,11 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
             retires += await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE = NULL WHERE DMNED_NUM_GROUPE = @g AND DMNED_IMPRESSION = 0",
                 ct, new SqlParameter("@g", l.Groupe));
             await geste.EcrireAsync("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_PHASE_TRAITEMENT = @p, GPIMP_DATE_FIN = @fin WHERE GPIMP_NUM_GROUPE = @g AND GPIMP_DATE_FIN IS NULL",
-                ct, new SqlParameter("@p", LecteurGroupesImpression.PhasePret), new SqlParameter("@fin", geste.Maintenant), new SqlParameter("@g", l.Groupe));
+                ct, new SqlParameter("@p", PhasePret), new SqlParameter("@fin", geste.Maintenant), new SqlParameter("@g", l.Groupe));
             if (await ImprimanteAmitelAsync(geste, l.Imprimante, ct)) amitel.Add(l.Imprimante);
             traces.Add(new TraceGeste("demande", $"Clôture LOT {l.Nom} ({l.Documents} document(s))", l.Groupe, "a modifie",
                 new Dictionary<string, string> { ["Phase"] = "en préparation", ["Date de fin"] = "" },
-                new Dictionary<string, string> { ["Phase"] = LecteurGroupesImpression.LibellePhase(LecteurGroupesImpression.PhasePret), ["Date de fin"] = FormeLigne.Date(geste.Maintenant) }));
+                new Dictionary<string, string> { ["Phase"] = LibellePhase(PhasePret), ["Date de fin"] = FormeLigne.Date(geste.Maintenant) }));
         }
         var n = lots.Count;
         var message = (n > 1 ? $"{n} lots clôturés" : $"Lot {lots[0].Nom} clôturé") + " : prêt à imprimer, le service d'impression de RIG v2 le prend."
@@ -163,4 +163,18 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
                                                   ct, new SqlParameter("@i", imprimante));
         return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
     }
+
+
+    /// <summary>Les phases d'un groupe d'impression (DemandeEditionPourServices.cs, GroupeImpression.cs:175-180).</summary>
+    private const string PhaseInitial = "I", PhasePret = "P", PhaseEnCoursEmission = "PT", PhaseEmis = "E";
+
+    /// <summary>Le libelle de la phase dans RIG v2 (GroupeImpression.Phase) : toute phase inconnue est « Erreur ».</summary>
+    private static string LibellePhase(string phase) => phase switch
+    {
+        PhaseEmis => "Emis",
+        PhasePret => "Prêt à l'émission",
+        PhaseEnCoursEmission => "En cours d'émission",
+        PhaseInitial => "Initial",
+        _ => "Erreur",
+    };
 }

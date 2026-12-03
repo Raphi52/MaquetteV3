@@ -214,7 +214,7 @@ export interface DescripteurEcranVue {
   champsParLigne?: string[]
 }
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
-export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Document' | 'Operation'
+export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
 export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
@@ -281,8 +281,10 @@ export interface DossierVue {
   enCours: EnCoursDossierVue
   /** Le tableau des editions de l'affaire, montre par le panneau des editions (Pont/PlanTravailEditions.cs). */
   editions: LigneEdition[]
-  /** Le panneau des editions est replie : un rail le remplace, sa poignee disparait. */
+  /** Le panneau des editions est replie en bas : sa barre le remplace, sa poignee disparait. */
   editionsReplie: boolean
+  /** La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee. */
+  editionsHauteur: number
 }
 /** Une ligne du tableau des editions (Metier/ArbreGed.cs, LigneEdition) : un groupe (processus,
  *  dossier d'edition) ou un destinataire et son document. Colonnes de RIG v2 :

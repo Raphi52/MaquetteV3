@@ -1399,8 +1399,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private bool DonneesVisible = true;
     private bool Redimensionne;
     // Quelle poignee est saisie : 1 = entre l'arbre et les donnees,
-    // 2 = entre les donnees et le document, 3 = devant la colonne de suivi,
-    // 4 = devant le panneau des editions (PlanTravailEditions.cs).
+    // 2 = entre les donnees et le document, 3 = devant la colonne de suivi.
     private int ColonneRedim = 1;
     private double LargeurArbre = 400;
     private double LargeurDonnees = 420;
@@ -1450,10 +1449,6 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                     morceaux.Add("minmax(0, 1fr)");
                 }
             }
-            // Le panneau des editions, juste avant le suivi et derriere sa gouttiere (la
-            // quatrieme poignee y glisse) : replie en rail, glisse en pixels, sinon souple.
-            morceaux.Add(Gouttiere);
-            morceaux.Add(ColonneEditions);
             // La colonne de suivi, derriere sa gouttiere (la troisieme poignee y
             // glisse) : repliee en rail, glissee en pixels, sinon souple.
             morceaux.Add(Gouttiere);
@@ -1497,9 +1492,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         if (!Redimensionne) return;
         var largeur = LargeurDepart + (clientX - XDepart);
-        if (ColonneRedim == 4)
-            LargeurEditionsReglee = Math.Clamp(LargeurDepart - (clientX - XDepart), LargeurSuiviMin, LargeurSuiviMax);
-        else if (ColonneRedim == 3)
+        if (ColonneRedim == 3)
             LargeurSuiviReglee = Math.Clamp(LargeurDepart - (clientX - XDepart), LargeurSuiviMin, LargeurSuiviMax);
         else if (ColonneRedim == 2)
             LargeurDonnees = Math.Clamp(largeur, LargeurDonneesMin, LargeurDonneesMax);

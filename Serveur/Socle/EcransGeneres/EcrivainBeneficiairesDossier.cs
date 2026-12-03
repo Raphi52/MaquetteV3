@@ -33,11 +33,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      naissance 50, nationalite 50) et la date ;
 ///   6. la nationalite (facultative, ultNationalite sans MetierObligatoire, Designer :155-156) changee est dans la liste de la
 ///      V2 : NATIONALITE, ses valeurs utilisables en saisie (ULT_COMBO_NATIONALITE.cs:15-17 ; comme les listes du Répertoire,
-///      EcrivainRepertoire.UtilisableEnSaisieAsync).
+///      UtilisableEnSaisieAsync).
 ///
 /// L'ADRESSE SE LIT SEULEMENT : ultAdresse (Ult_Adresse, OPE_IDENTITE.cs:60) ouvre la recherche d'adresse de RIG, un ecran a
 /// part qui rend l'identifiant d'une ADRESSE_BASE partagee (Ult_Adresse.cs:283-301) ; la V3 n'a pas cet ecran (meme raison
-/// que pour le Répertoire, EcrivainRepertoire.cs).
+/// que pour l'ecran du Répertoire, retire de la V3 le 03/12/2026).
 ///
 /// CE QUI S'ECRIT (v2.BENEFICIAIRE_EFFECTIF) : les colonnes des champs modifies ; un pays vide a l'ouverture vaut « FRA »
 /// (OPE_IDENTITE.cs:62-64) et s'enregistre ainsi. Trace : famille « dossier », « a modifie », avant et apres.
@@ -180,7 +180,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
 
         // 6. La nationalite changee, dans la liste de la V2.
         if (changes.GetValueOrDefault(ChampNationalite) is { Length: > 0 } nationalite
-            && !await EcrivainRepertoire.UtilisableEnSaisieAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
+            && !await UtilisableEnSaisieAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
             return IssueGeste.Refuser(Rouge(ChampNationalite, $"« {ChampNationalite} » : « {nationalite} » n'est pas dans la liste des nationalités utilisables du greffe."));
         if (ajout) return await AjouterAsync(geste, b, changes, valeurs, ct);
 
@@ -355,5 +355,16 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             else nom.Append(char.IsAsciiLetterOrDigit(c) || c == '\u00B0' ? char.ToLowerInvariant(c) : ' ');
         }
         return nom.ToString().Trim();
+    }
+
+    /// <summary>La valeur <paramref name="valeur"/> est-elle dans la liste de la V2 de <paramref name="table"/>, parmi ses valeurs
+    /// utilisables en saisie (Outils.makeSqlStandard, RigComboBoxObjectMoteurCache.cs:69) ? (La nationalite.)
+    /// <paramref name="table"/> et <paramref name="prefixe"/> sont des constantes
+    /// du code, jamais une saisie.</summary>
+    internal static async Task<bool> UtilisableEnSaisieAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT COUNT(*) AS N FROM {table} WHERE {prefixe}_VALEUR = @valeur AND {prefixe}_UTILISABLE_SAISIE = 1",
+                                                  ct, new SqlParameter("@valeur", valeur));
+        return await r.ReadAsync(ct) && Convert.ToInt32(r["N"], CultureInfo.InvariantCulture) > 0;
     }
 }

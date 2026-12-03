@@ -417,7 +417,7 @@ await using (var vide = new SqlConnection(lecture.Connexion))
 }
 var dossierCommuns = Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux", "Communs");
 var jeux = Directory.GetFiles(dossierCommuns, "*.sql").Order(StringComparer.Ordinal).ToArray();
-string[] codes = ["PROC_REQUETES", "PROC_BORNE", "PROC_WIKI", "PROC_ACTUALITES", "PROC_PAPERCUT", "PROC_SUIVI_IMPRESSION", "PROC_CONTROLE_VIDIGED"];
+string[] codes = ["PROC_REQUETES", "PROC_ACTUALITES", "PROC_CONTROLE_VIDIGED"];
 Exiger(codes.Order().SequenceEqual(jeux.Select(j => Path.GetFileNameWithoutExtension(j)).Order()),
     $"jeux : un fichier par procedure dans Jeux\\Communs ({string.Join(", ", jeux.Select(Path.GetFileName))})");
 foreach (var jeu in jeux)
@@ -446,19 +446,6 @@ Attendre(await LectureCommune.RequetesAsync(cnL, Greffe, activesSeules: false, d
 Attendre(await LectureCommune.CriteresRequeteAsync(cnL, 300002), "REQCRIT_ID_REQCRIT", "300012, 300011",
     "PROC_REQUETES, criteres de 300002 par numero d'ordre");
 
-// Bornes d'accueil
-Attendre(await LectureCommune.JournalBornesAsync(cnL, null, erreursSeules: false), "BRNLP_ID", "300031, 300032, 300021, 300022, 300011, 300012",
-    "PROC_BORNE, journal de la V2 (sans filtre de greffe), essai decroissant puis parametre");
-Attendre(await LectureCommune.JournalBornesAsync(cnL, null, erreursSeules: true), "BRNLP_ID", "300031, 300032, 300021, 300022",
-    "PROC_BORNE, erreurs seules (« erreur » / « impossible ») -- refus de l'essai 300001");
-Attendre(await LectureCommune.JournalBornesAsync(cnL, Greffe, erreursSeules: false), "BRNLP_ID", "300031, 300032, 300011, 300012",
-    "PROC_BORNE, greffe 9201 -- refus de l'essai 300002 (7501), jumeau 300001");
-Attendre(await LectureCommune.JournalBornesAsync(cnL, Greffe, erreursSeules: true), "BRNLP_ID", "300031, 300032", "PROC_BORNE, greffe 9201, erreurs seules");
-Attendre(await LectureCommune.JournalBornesAsync(cnL, null, erreursSeules: false, plafond: 3), "BRNLP_ID", "300031, 300032, 300021", "PROC_BORNE, plafond 3");
-var essai = (await LectureCommune.JournalBornesAsync(cnL, Greffe, erreursSeules: true))[0];
-Exiger(essai.Texte("BRNLG_FONCTION") == "Paiement" && essai.Texte("BRNLG_CODE_GREFFE") == Greffe,
-    $"PROC_BORNE : chaque parametre porte la fonction et le greffe de son essai ({essai.Texte("BRNLG_FONCTION")}, {essai.Texte("BRNLG_CODE_GREFFE")})");
-
 // Actualites
 Attendre(await LectureCommune.ActualitesAsync(cnL, Greffe, jour), "NEWSR_ID_NEWS_RIG", "300006, 300008, 300012, 300001, 300010",
     "PROC_ACTUALITES, greffe 9201 a la date du jour -- refus 300002 (7501), 300003 (obsolete), 300004 (inactive), 300005 (finie hier), " +
@@ -470,46 +457,6 @@ Attendre(await LectureCommune.ActualitesAsync(cnL, Greffe, jour.AddDays(1)), "NE
 Exiger(string.Join(", ", (await LectureCommune.GreffesActualiteAsync(cnL, 300012)).Select(g => g.Texte("NEWSR_CODE_GREFFE"))) == "7501, 9201",
     "PROC_ACTUALITES : les greffes d'une actualite (NEWS_RIG_GREFFE)");
 
-// File d'impression PaperCut
-Attendre(await LectureCommune.FileImpressionAsync(cnL, Greffe, new CriteresFileImpression()), "PPC_ID_PPC", "300005, 300001, 300004",
-    "PROC_PAPERCUT, greffe 9201, non imprimes (defaut V2), ordre d'impression -- refus 300002 (imprime), 300003 (travail du greffe 7501)");
-Attendre(await LectureCommune.FileImpressionAsync(cnL, Greffe, new CriteresFileImpression(NonImprimesSeuls: false)), "PPC_ID_PPC",
-    "300005, 300001, 300002, 300004", "PROC_PAPERCUT, imprimes compris (jumeau de 300002)");
-Attendre(await LectureCommune.FileImpressionAsync(cnL, "7501", new CriteresFileImpression()), "PPC_ID_PPC", "300003",
-    "PROC_PAPERCUT, greffe 7501 (jumeau de 300003)");
-Attendre(await LectureCommune.FileImpressionAsync(cnL, Greffe, new CriteresFileImpression(Utilisateur: "banc.ecrans")), "PPC_ID_PPC",
-    "300005, 300001", "PROC_PAPERCUT, agent banc.ecrans -- refus 300004 (autre.agent)");
-Attendre(await LectureCommune.FileImpressionAsync(cnL, Greffe, new CriteresFileImpression(Imprimante: "IMP-GREFFE")), "PPC_ID_PPC",
-    "300005, 300004", "PROC_PAPERCUT, imprimante IMP-GREFFE -- refus 300001 (IMP-ACCUEIL)");
-Attendre(await LectureCommune.FileImpressionAsync(cnL, Greffe, new CriteresFileImpression(Du: jour.AddDays(-1))), "PPC_ID_PPC", "300001",
-    "PROC_PAPERCUT, cree apres la veille a 0 h (« > Du » sans Au) -- refus 300005 et 300004");
-Attendre(await LectureCommune.FileImpressionAsync(cnL, Greffe, new CriteresFileImpression(Du: jour.AddDays(-6), Au: jour.AddDays(-4))), "PPC_ID_PPC",
-    "300005", "PROC_PAPERCUT, cree entre J-6 et J-4 (« between ») -- refus 300004 (J-3), 300001");
-Exiger((await LectureCommune.DocumentPaperCutAsync(cnL, 300001))?.SequenceEqual(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D }) == true
-       && await LectureCommune.DocumentPaperCutAsync(cnL, 300004) is null,
-    "PROC_PAPERCUT : le document de 300001 (« %PDF- ») ; 300004 sans document (null)");
-
-// Suivi d'impression
-var j0 = jour;
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression()), "TRVIMPR_ID", "300012, 300011, 300001, 300014",
-    "PROC_SUIVI_IMPRESSION, greffe 9201 (agent du greffe), soumission decroissante -- refus 300013 et 300002 (7501)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, null, new CriteresSuiviImpression()), "TRVIMPR_ID",
-    "300013, 300012, 300011, 300002, 300001, 300014", "PROC_SUIVI_IMPRESSION, tous greffes (agent d'Amitel) -- jumeaux de 300013 et 300002");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression(EnErreur: true)), "TRVIMPR_ID", "300012",
-    "PROC_SUIVI_IMPRESSION, 9201 en erreur -- refus 300011 (ImpressionReussie), 300014 (AttenteImpression)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, null, new CriteresSuiviImpression(EnErreur: true)), "TRVIMPR_ID", "300013, 300012, 300002",
-    "PROC_SUIVI_IMPRESSION, tous greffes en erreur (Refuse, ImpressionEchouee, Refuse)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression(Du: j0.AddDays(-1))), "TRVIMPR_ID", "300012, 300011",
-    "PROC_SUIVI_IMPRESSION, soumis apres la veille a 0 h -- refus 300001 (il y a 40 h)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression(Au: j0.AddDays(-1).AddMinutes(-1))), "TRVIMPR_ID",
-    "300001, 300014", "PROC_SUIVI_IMPRESSION, soumis au plus tard avant-hier 23 h 59 -- refus 300011 (jumeau du Du)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression(Programme: "Lot")), "TRVIMPR_ID", "300012",
-    "PROC_SUIVI_IMPRESSION, programme contenant « Lot » -- refus 300011 (RIG.exe)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression(Imprimante: "IMP-GREFFE")), "TRVIMPR_ID",
-    "300012, 300014", "PROC_SUIVI_IMPRESSION, imprimante IMP-GREFFE -- refus 300011 (IMP-ACCUEIL)");
-Attendre(await LectureCommune.TravauxImpressionAsync(cnL, Greffe, new CriteresSuiviImpression(Utilisateur: "banc.ecrans")), "TRVIMPR_ID",
-    "300011, 300001", "PROC_SUIVI_IMPRESSION, utilisateur banc.ecrans -- refus 300012 (autre.agent)");
-
 // Controle des scans
 Attendre(await LectureCommune.ControlesVidigedAsync(cnL, [Greffe], ["DEPOT"]), "CTRVD_KEY_CTRVD", "300004, 300001",
     "PROC_CONTROLE_VIDIGED, 9201 / DEPOT, cle decroissante -- refus 300002 (JUDICIAIRE), 300003 (7501)");
@@ -519,23 +466,6 @@ Attendre(await LectureCommune.ControlesVidigedAsync(cnL, [Greffe, "7501"], ["DEP
     "PROC_CONTROLE_VIDIGED, 9201 + 7501 / DEPOT (jumeau de 300003)");
 Attendre(await LectureCommune.ControlesVidigedAsync(cnL, [], ["DEPOT"]), "CTRVD_KEY_CTRVD", "", "PROC_CONTROLE_VIDIGED, aucun greffe choisi : rien (comme la V2)");
 Attendre(await LectureCommune.ControlesEnCoursAsync(cnL, [Greffe]), "CTRVE_ID_CTRVE", "300001", "PROC_CONTROLE_VIDIGED, en cours du greffe 9201 -- refus 300002 (7501)");
-
-// Aide du greffe
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, archives: false, domaine: null, categorie: null, texte: null), "WART_ID_ARTICLE",
-    "300004, 300002, 300001", "PROC_WIKI, non archives (defaut V2), identifiant decroissant -- refus 300003 (archive)");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, archives: true, domaine: null, categorie: null, texte: null), "WART_ID_ARTICLE", "300003",
-    "PROC_WIKI, archives (jumeau de 300003)");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, false, domaine: 300001, categorie: null, texte: null), "WART_ID_ARTICLE", "300002, 300001",
-    "PROC_WIKI, domaine Exploitation -- refus 300004 (Developpement)");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, false, domaine: null, categorie: 300001, texte: null), "WART_ID_ARTICLE", "300002",
-    "PROC_WIKI, categorie Impression -- refus 300001 (Sauvegarde seule)");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, false, null, null, "incident"), "WART_ID_ARTICLE", "300004", "PROC_WIKI, « incident » dans les mots-cles");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, false, null, null, "attestation"), "WART_ID_ARTICLE", "300002", "PROC_WIKI, « attestation » dans le titre");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, false, null, null, "4521"), "WART_ID_ARTICLE", "300001", "PROC_WIKI, « 4521 » : la fiche Team");
-Attendre(await LectureCommune.ArticlesWikiAsync(cnL, false, null, null, "300004"), "WART_ID_ARTICLE", "300004", "PROC_WIKI, « 300004 » : l'identifiant");
-var article = (await LectureCommune.ArticlesWikiAsync(cnL, false, null, 300001, null))[0];
-Exiger(article.Texte("categories") == "Impression, Sauvegarde" && article.Texte("domaine") == "Exploitation",
-    $"PROC_WIKI : 300002 porte ses categories par ordre alphabetique et le libelle de son domaine ({article.Texte("categories")} ; {article.Texte("domaine")})");
 
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "RepriseCommuneCheck : VERT" : $"RepriseCommuneCheck : ROUGE ({echecs.Count} echec(s))");

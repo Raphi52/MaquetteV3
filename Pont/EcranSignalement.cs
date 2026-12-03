@@ -57,7 +57,7 @@ public static class EcranSignalement
                string.IsNullOrWhiteSpace(ecran) ? "Accueil" : ecran.Trim(), string.IsNullOrWhiteSpace(code) ? null : code.Trim(),
                SessionAgent.CodeGreffe, SessionAgent.Greffe?.Libelle,
                SessionAgent.NomAgent ?? SessionAgent.Identite?.Compte ?? Environment.UserName,
-               Version, heure.ToString("dd/MM/yyyy HH:mm"), EcranSupervision.DerniereErreur?.Suivi);
+               Version, heure.ToString("dd/MM/yyyy HH:mm"), SignalementErreurs.DerniereErreur?.Suivi);
 
     /// <summary>
     /// Envoie le defaut a <paramref name="serveur"/> ; rend l'identifiant de suivi que le serveur a donne. Une phrase vide ou
