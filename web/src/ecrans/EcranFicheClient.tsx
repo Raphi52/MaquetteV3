@@ -48,13 +48,31 @@
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import type { VueClients } from './EcranClients'
 import { dateCourte } from '../criteres'
 import { euros } from '../format'
 import {
   CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, VuesListe, montant, normaliser,
 } from '../composants/ListeModerne'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+
+/** Un client de la liste du choix (Pont/EcranClientsBase.cs, ClientRcs). */
+interface ClientRcs {
+  id: number
+  compte: string
+  abrege: string
+  nom: string
+  groupe: string
+  statut: string
+  type: string
+}
+
+/** La liste du choix que rend le pont (Pont/EcranClientsBase.cs, VueClients). */
+export interface VueClients {
+  mode: ModeLecture
+  message: string | null
+  clients: ClientRcs[]
+  total: number
+}
 
 /** Les champs de la fiche modifiables en base, nommés comme la saisie du pont (ClientSaisi, Pont/EcranFicheClientBase.cs). */
 type ChampModifiable = 'nom' | 'mail' | 'telPrincipal' | 'telPortable' | 'notes'

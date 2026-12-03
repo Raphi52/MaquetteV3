@@ -110,7 +110,8 @@ internal static class Programme
                               .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension).ToArray();
         var montes = ecrans.Where(n => Regex.IsMatch(aiguillage, $@"import \{{ {n} \}} from '\.\./ecrans/{n}'")
                                        && Regex.IsMatch(aiguillage, $@"<{n}[\s/>]")).ToArray();
-        Exiger(montes.Length == ecrans.Length && ecrans.Length >= 37,
+        // 37 ecrans faits main avant le 03/12/2026, puis 18 retires de la V3 (seule la recherche les ouvrait, conv-2336).
+        Exiger(montes.Length == ecrans.Length && ecrans.Length >= 30,
             $"les ecrans React sont montes DIRECTEMENT par l'aiguillage, sans coquille .razor ({montes.Length}/{ecrans.Length})");
         // Sur le CODE de l'aiguillage : ses commentaires citent Home.razor et les coquilles.
         var codeAiguillage = Regex.Replace(aiguillage, @"/\*[\s\S]*?\*/|//[^\n]*", "");
@@ -136,17 +137,9 @@ internal static class Programme
                && ActionsDossier.Verbes.All(v => catalogue.Any(a => a.Verbe == v)),
             "barre du dossier : codes neutres et uniques, chaque action sous un des cinq verbes, pour le RCS ou le judiciaire, une lettre");
         // Lot 9 : « Ecrire › Courriers divers » ouvrait le CATALOGUE des modeles, un ecran de
-        // parametrage (constate par le chef le 20/11/2026 depuis 004182). Il reste a l'accueil.
-        Exiger(catalogue.All(a => a.Ecran != "PROC_COURRIER_DIVERS") && Monte("PROC_COURRIER_DIVERS"),
-            "aucune action du dossier n'ouvre le CATALOGUE des courriers divers (ecran de parametrage, toujours monte pour l'accueil)");
-        var ecranCatalogue = File.ReadAllText(Path.Combine(racine, "web/src/ecrans/EcranCourriersDivers.tsx"));
-        var catalogueCourriers = EcranCourriersDivers.Exemple();   // la demonstration du pont (sans serveur), lot 8 du plan « parcours complet »
-        Exiger(ecranCatalogue.Contains("appeler<CatalogueCourriersVue>('EcranCourriersDivers.Catalogue')")
-               && CourriersDivers.Modeles.All(m => !ecranCatalogue.Contains(m.ParamEdition))
-               && catalogueCourriers.Courriers.Select(c => c.Code).SequenceEqual(CourriersDivers.Modeles.Select(m => m.Code))
-               && catalogueCourriers.Courriers.Count(c => c.Actif) == 4
-               && catalogueCourriers.Types.SequenceEqual(CourriersDivers.TypesEntite),
-            "une seule liste des modeles : l'ecran du catalogue la lit par son pont, il n'en garde aucune copie");
+        // parametrage (constate par le chef le 20/11/2026 depuis 004182) ; ce catalogue est retire de la V3 le 03/12/2026.
+        Exiger(catalogue.All(a => a.Ecran != "PROC_COURRIER_DIVERS") && !Monte("PROC_COURRIER_DIVERS"),
+            "aucune action du dossier n'ouvre le CATALOGUE des courriers divers (ecran de parametrage retire de la V3)");
         // Le courrier produit sorti dans une fenetre detachee (elle s'ouvrirait a l'ecran ici) : ses
         // valeurs viennent de ValeursDocument, qui ecarte le courrier par la meme regle que l'apercu.
         var sourcePlan = File.ReadAllText(Path.Combine(racine, "Pont/PlanTravail.cs"));

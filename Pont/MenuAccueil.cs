@@ -194,133 +194,140 @@ public static class MenuAccueil
         ])
     ];
 
-    /// <summary>Les ecrans portes qu'aucune operation ne range. Le catalogue par gestes (« Ouvrir », « Trouver »,
-    /// « Modifier »...) qui les montrait est retire du menu le 02/12/2026 : les agents travaillent par operation, et
-    /// ses ecrans reunis par geste (« Corriger une affaire judiciaire », « Relances et injonctions ») sont partis avec
-    /// lui. Ces ecrans-ci ne sont plus au menu ; ils s'ouvrent encore par la recherche, un favori, un onglet retenu ou
-    /// une affaire, sous leur nom. Ils entreront dans une operation, ou sortiront, quand le greffe aura dit s'il s'en sert.</summary>
+    /// <summary>Les ecrans portes qu'aucune operation ne range, mais qu'un autre chemin ouvre : une alerte de l'accueil,
+    /// la barre d'actions d'une affaire, un autre ecran, ou l'aide de la premiere ouverture. Le catalogue par gestes
+    /// (« Ouvrir », « Trouver », « Modifier »...) qui les montrait est retire du menu le 02/12/2026 ; ceux que SEULE la
+    /// recherche ouvrait encore sont retires de la V3 le 03/12/2026 (<see cref="Retires"/>).</summary>
     public static readonly EntreeMenu[] HorsOperations =
     [
-        new("Jonction d'instances",              "joindre deux affaires",                   "PROC_JOIN"),
-        new("Nouvelle formalite",                "ouvrir une procedure collective",         "PROC_NF"),
         new("Courrier du jour",                  "le papier entre ce matin",                "PROC_ARRIVEE"),
-        new("Ordonnance d'enrolement",           "ordonnance RCS",                          "PROC_CORDJRCS"),
         new("Requisitions",                      "commander des documents",                 "PROC_REQUI"),
         new("Depots au tribunal",                "les depots judiciaires",                  "PROC_DEPOTJUD"),
-        new("Mes affaires",                      "tout ce qui m'est confie",                "PROC_RECHAFF"),
-        new("Registres judiciaires",             "les registres du greffe",                 "PROC_REGJUD"),
-        new("Navires",                           "recherche de bateaux",                    "PROC_RECHERCHE_BATEAU"),
-        new("Documents",                         "chercher dans la GED",                    "PROC_RECHERCHE_GED"),
-        new("Voir un PDF",                       "lire une piece",                          "PROC_PDF"),
-        new("Voir une image",                    "image ou PDF multi-pages",                "PROC_IMAGE"),
         new("Documents de l'affaire",            "la GED de l'affaire",                     "PROC_DOC_DEMAT"),
         new("Controle des scans",                "verifier avant de valider",               "PROC_CONTROLE_VIDIGED"),
-        new("Tarifs",                            "articles tarifaires RCS",                 "PROC_TARIFS"),
-        new("Encaissements",                     "retrouver un reglement",                  "PROC_RECHENC"),
-        new("Interdits de gerer",                "consultation FNIG",                       "PROC_VFNIG"),
-        new("FIBEN",                             "fichier bancaire des entreprises",        "PROC_FIBEN"),
-        new("Mots directeurs",                   "qualification judiciaire",                "PROC_MDJUD"),
-        new("Repertoire",                        "corriger le repertoire",                  "PROC_MODIF_REPER"),
-        new("Parties d'une instance",            "qui s'oppose a qui",                      "PROC_PARTIES"),
-        new("Liens entre PC",                    "rattacher ou detacher",                   "PROC_XLIEN"),
-        new("Supprimer une instance",            "et rendre les numeros",                   "PROC_XXAFF"),
-        new("Liberer une affaire",               "rendre la main sur un dossier",           "PROC_LIBAFFAIRE"),
-        new("Changer le juge-commissaire",       "sur plusieurs PC",                        "PROC_CHM"),
-        new("Changer les organes",               "mandataires sur un lot de PC",            "PROC_CHORGANESENMASSE"),
-        new("Debiteurs multiples",               "plusieurs debiteurs sur une PC",          "PROC_DEBITEURS_MULTIPLES"),
-        new("Occultations",                      "masquer avant diffusion",                 "PROC_DJ_OCCULTATIONS"),
-        new("Impression legale",                 "jugements en masse",                      "PROC_IMPLEG"),
-        new("Courriers divers",                  "les lettres types du greffe",             "PROC_COURRIER_DIVERS"),
-        new("Courriers en masse",                "un courrier pour un lot",                 "PROC_COURRIERM"),
-        new("Pivoter des pages",                 "redresser un scan",                       "PROC_PDF_WRITER"),
-        new("Documents ocerises",                "numerotation des pages",                  "PROC_NUM"),
-        new("Transmission",                      "envoyer un document dematerialise",       "PROC_TRANSDOC"),
-        new("Bordereaux LR",                     "recommandes du jour",                     "PROC_BORDLR"),
-        new("Courriers revenus NPAI",            "n'habite pas a l'adresse indiquee",       "PROC_TRAITEMENTNPAI"),
-        new("Envoi JAL / BODACC",                "ce qui part en publication",              "PROC_ENV_JAL"),
-        new("Publications BODACC",               "gerer les annonces",                      "PROC_GESTBOD"),
-        new("Surveillance BODACC",               "rejets et annonces en attente",           "PROC_SURVBOD"),
-        new("File d'impression",                 "ce qui attend l'imprimante",              "PROC_PAPERCUT"),
-        new("File des editions",                 "ce qui attend d'etre emis",               "PROC_POOLEDITION"),
-        new("Suivi d'impression",                "ce qui est sorti",                        "PROC_SUIVI_IMPRESSION"),
-        new("Relancer un fichier",               "edition bloquee",                         "PROC_RELANCEFILE"),
-        new("Relancer un lot",                   "lot d'impression bloque",                 "PROC_RELANCELOT"),
-        new("Export Excel",                      "sortir une liste",                        "PROC_LISTEEXCEL"),
-        new("Taxes et tours de role",            "editions PC d'audience",                  "PROC_TAXESETTOURS"),
-        new("Radiations d'office",               "relances expirees, lettre au procureur",  "PROC_ROFSURVEILLANCES"),
-        new("Kbis XML rejetes",                  "erreurs bloquantes et avertissements",    "PROC_REJETSKBISXML"),
-        new("Mesures",                           "surveillance des mesures",                "PROC_SURVMES"),
-        new("Lots",                              "les lots en cours",                       "PROC_GESTLOT"),
         new("Fiches en conflit",                 "modifiees dans les deux RIG",             "PROC_FICHES_CONFLIT"),
-        new("Historique de l'ancien RIG",        "affaires des deux RIG, anciens numeros",  "PROC_HISTORIQUE_ANCIEN_RIG"),
-        new("Statistiques",                      "les chiffres du greffe",                  "PROC_STAT"),
-        new("Pilotage",                          "tableaux de bord",                        "PROC_XPILOTAGE"),
-        new("Statistiques cour d'appel",         "ce qui remonte a la CA",                  "PROC_STATCA"),
-        new("Numeros manquants",                 "le registre chronologique",               "PROC_NUMEROS_MANQUANTS"),
         new("Archivage",                         "archiver ou radier",                      "PROC_ARCHIRAD"),
         new("Factures",                          "ce qui est du",                           "PROC_FACTURE"),
-        new("Refacturation",                     "reediter une facture",                    "PROC_FACTREEDIT"),
-        new("Releve de compte",                  "le compte d'un client",                   "PROC_RELCLI"),
-        new("Articles tarifaires",               "ce qu'on facture",                        "PROC_ARTICLE"),
-        new("Reversements INPI",                 "ce qui part a l'INPI",                    "PROC_INPIPAY"),
-        new("Formalites INPI",                   "paiements en attente",                    "PROC_GINPI"),
-        new("Ajouter une creance",               "declarer une creance",                    "PROC_ADDCREANCE"),
         new("Modifier une creance",              "corriger une declaration",                "PROC_MODCREANCE"),
-        new("Representation",                    "qui represente le creancier",             "PROC_CREANREP"),
         new("Encaissements",                     "ce qui est rentre",                       "PROC_ENCAISS"),
-        new("Remise en banque",                  "porter les reglements en banque",         "PROC_REMBANQ"),
-        new("Rejets d'encaissement",             "un reglement revenu",                     "PROC_REJET"),
-        new("Cheques emis",                      "ce que le greffe a paye",                 "PROC_EDCHQEMIS"),
-        new("Journal de caisse",                 "la caisse du jour",                       "PROC_JCAISSE"),
-        new("Journal de vente",                  "les ventes du greffe",                    "PROC_JVENTE"),
-        new("Livre de repertoire",               "le journal du repertoire",                "PROC_JLR"),
-        new("Lettrage",                          "solder les mouvements",                   "PROC_VLETTRAGE"),
-        new("Figer les ecritures",               "comptabiliser la journee",                "PROC_COMPTABILISATION"),
-        new("Certification NF525",               "journal et grands totaux signes",         "PROC_CERTIF"),
         new("Acteurs judiciaires",               "juges, parquet, intervenants",            "PROC_ACTEUR_JUD"),
-        new("Experts",                           "qui designer, qui a deja siege",          "PROC_EXPERT"),
-        new("Mandataires",                       "mandataires et praticiens",               "PROC_MANDATAIRE"),
-        new("Destinataires institutionnels",     "parquet, administrations, coffre-fort",   "PROC_GDEST_INST"),
-        new("Rapprocher des acteurs",            "fusionner deux fiches",                   "PROC_RAPPACTEUR"),
-        new("Remplacer un acteur",               "substituer dans les instances",           "PROC_SUPP_ACTEUR_JUD"),
-        new("Clients",                           "comptes et fiches",                       "PROC_GCLIENT"),
         new("Fiche client",                      "le detail d'un client",                   "PROC_FCLIENT"),
-        new("Non-inscrits",                      "creer une personne hors registre",        "PROC_CNI"),
-        new("Mon accueil",                       "tuiles et alertes",                       "PROC_ACCUEIL_PARAM"),
         new("Actualites",                        "les messages de l'accueil",               "PROC_ACTUALITES"),
-        new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),
-        new("Comptes des agents",                "qui ouvre RIG, et avec quels droits",     "PROC_UTILISATEUR"),
-        new("Aide du greffe",                    "le wiki interne",                         "PROC_WIKI"),
-        new("Page web interne",                  "ouvrir un site dans RIG",                 "PROC_WEB_BROWSER"),
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
-        new("Certificat NF525 de la V3",         "organisme, numero, validite",             "PROC_CERTIFICAT"),
-        new("Tables de reference",               "les codes du greffe",                     "PROC_GTABREF"),
-        new("Natures de document",               "typologie de la GED",                     "PROC_GED_NATURE_DOC"),
-        new("Cabinets",                          "les salles d'audience",                   "PROC_CABINET"),
-        new("Codes chefs IP",                    "parametrage des injonctions",             "PROC_PARAM_IP"),
-        new("Modeles de redaction",              "maquettes des decisions",                 "PROC_REDAA"),
-        new("Compteurs de numeros",              "rendre un numero donne par erreur",       "PROC_COMPTEURS_NUM"),
-        new("Reglages du greffe",                "les parametres propres au greffe",        "PROC_REGLAGES_GREFFE"),
-        new("Modeles d'edition",                 "la forme des courriers",                  "PROC_EDIT_MAQUETTE"),
-        new("Sceaux",                            "elements de fusion",                      "PROC_SCEAU"),
-        new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
-        new("Courriels envoyes",                 "la trace de chaque envoi",                "PROC_MAIL_LOT1"),
-        new("Banques",                           "les comptes du greffe",                   "PROC_GESTBANQ"),
-        new("Modes de paiement",                 "les moyens acceptes",                     "PROC_GESTMODEPAIEMENT"),
-        new("Tiers payeurs",                     "qui regle a la place du client",          "PROC_GESTTIERSPAYEURS"),
-        new("Facturation Expresso",              "parametrage de la facturation",           "PROC_PARAMEXPRESSO"),
-        new("Listes Excel",                      "parametrage des exports",                 "PROC_PARAM_LISTEEXCEL"),
-        new("Analyse IA",                        "controle des formalites INPI",            "PROC_IA"),
-        new("Retours CFE-NET",                   "traitement des retours XML",              "PROC_CFENET_RET"),
-        new("EDI RPVA",                          "inscriptions mandataires",                "PROC_EDI_RPVAINS"),
-        new("EDI RPJC",                          "traitement / conciliation",               "PROC_EDI_RPJC_TRCNC"),
-        new("EDI RPJC inscriptions",             "demandes d'inscription des avocats",      "PROC_EDI_RPJC_INS"),
-        new("EDI RPJC renvois",                  "demandes de renvoi d'audience",           "PROC_EDI_RPJC_REN"),
-        new("Bornes d'accueil",                  "les kiosques KBIS",                       "PROC_BORNE"),
-        new("Imprimantes du greffe",             "lots, bacs et pilotes",                   "PROC_IMP_WIN"),
-        new("Supervision",                       "greffes, traitements, erreurs (Amitel)",  "PROC_SUPERVISION")
+        new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL")
     ];
+
+    /// <summary>Les ecrans RETIRES de la V3 le 03/12/2026 (conv-2336), a la demande de l'utilisateur : hors du menu depuis le
+    /// 02/12/2026, seule la recherche les ouvrait encore. Leur ecran, leur pont et leur lecture en base sont supprimes ; ne
+    /// reste que leur code, pour que la fiche « Ancienne touche, nouvelle touche » dise de leurs touches qu'elles ne sont
+    /// pas reprises (Pont/EcranCorrespondances.cs) au lieu de les annoncer « a venir ».</summary>
+    public static readonly IReadOnlySet<string> Retires = new HashSet<string>
+    {
+        "PROC_JOIN", // Jonction d'instances
+        "PROC_NF", // Nouvelle formalite
+        "PROC_CORDJRCS", // Ordonnance d'enrolement
+        "PROC_RECHAFF", // Mes affaires
+        "PROC_REGJUD", // Registres judiciaires
+        "PROC_RECHERCHE_BATEAU", // Navires
+        "PROC_RECHERCHE_GED", // Documents
+        "PROC_PDF", // Voir un PDF
+        "PROC_IMAGE", // Voir une image
+        "PROC_TARIFS", // Tarifs
+        "PROC_RECHENC", // Encaissements
+        "PROC_VFNIG", // Interdits de gerer
+        "PROC_FIBEN", // FIBEN
+        "PROC_MDJUD", // Mots directeurs
+        "PROC_MODIF_REPER", // Repertoire
+        "PROC_PARTIES", // Parties d'une instance
+        "PROC_XLIEN", // Liens entre PC
+        "PROC_XXAFF", // Supprimer une instance
+        "PROC_LIBAFFAIRE", // Liberer une affaire
+        "PROC_CHM", // Changer le juge-commissaire
+        "PROC_CHORGANESENMASSE", // Changer les organes
+        "PROC_DEBITEURS_MULTIPLES", // Debiteurs multiples
+        "PROC_DJ_OCCULTATIONS", // Occultations
+        "PROC_IMPLEG", // Impression legale
+        "PROC_COURRIER_DIVERS", // Courriers divers
+        "PROC_COURRIERM", // Courriers en masse
+        "PROC_PDF_WRITER", // Pivoter des pages
+        "PROC_NUM", // Documents ocerises
+        "PROC_TRANSDOC", // Transmission
+        "PROC_BORDLR", // Bordereaux LR
+        "PROC_TRAITEMENTNPAI", // Courriers revenus NPAI
+        "PROC_ENV_JAL", // Envoi JAL / BODACC
+        "PROC_GESTBOD", // Publications BODACC
+        "PROC_SURVBOD", // Surveillance BODACC
+        "PROC_PAPERCUT", // File d'impression
+        "PROC_POOLEDITION", // File des editions
+        "PROC_SUIVI_IMPRESSION", // Suivi d'impression
+        "PROC_RELANCEFILE", // Relancer un fichier
+        "PROC_RELANCELOT", // Relancer un lot
+        "PROC_LISTEEXCEL", // Export Excel
+        "PROC_TAXESETTOURS", // Taxes et tours de role
+        "PROC_ROFSURVEILLANCES", // Radiations d'office
+        "PROC_REJETSKBISXML", // Kbis XML rejetes
+        "PROC_SURVMES", // Mesures
+        "PROC_GESTLOT", // Lots
+        "PROC_HISTORIQUE_ANCIEN_RIG", // Historique de l'ancien RIG
+        "PROC_STAT", // Statistiques
+        "PROC_XPILOTAGE", // Pilotage
+        "PROC_STATCA", // Statistiques cour d'appel
+        "PROC_NUMEROS_MANQUANTS", // Numeros manquants
+        "PROC_FACTREEDIT", // Refacturation
+        "PROC_RELCLI", // Releve de compte
+        "PROC_ARTICLE", // Articles tarifaires
+        "PROC_INPIPAY", // Reversements INPI
+        "PROC_GINPI", // Formalites INPI
+        "PROC_ADDCREANCE", // Ajouter une creance
+        "PROC_CREANREP", // Representation
+        "PROC_REMBANQ", // Remise en banque
+        "PROC_REJET", // Rejets d'encaissement
+        "PROC_EDCHQEMIS", // Cheques emis
+        "PROC_JCAISSE", // Journal de caisse
+        "PROC_JVENTE", // Journal de vente
+        "PROC_JLR", // Livre de repertoire
+        "PROC_VLETTRAGE", // Lettrage
+        "PROC_COMPTABILISATION", // Figer les ecritures
+        "PROC_CERTIF", // Certification NF525
+        "PROC_EXPERT", // Experts
+        "PROC_MANDATAIRE", // Mandataires
+        "PROC_GDEST_INST", // Destinataires institutionnels
+        "PROC_RAPPACTEUR", // Rapprocher des acteurs
+        "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
+        "PROC_GCLIENT", // Clients
+        "PROC_CNI", // Non-inscrits
+        "PROC_ACCUEIL_PARAM", // Mon accueil
+        "PROC_GESTDATE", // Dates de travail
+        "PROC_UTILISATEUR", // Comptes des agents
+        "PROC_WIKI", // Aide du greffe
+        "PROC_WEB_BROWSER", // Page web interne
+        "PROC_CERTIFICAT", // Certificat NF525 de la V3
+        "PROC_GTABREF", // Tables de reference
+        "PROC_GED_NATURE_DOC", // Natures de document
+        "PROC_CABINET", // Cabinets
+        "PROC_PARAM_IP", // Codes chefs IP
+        "PROC_REDAA", // Modeles de redaction
+        "PROC_COMPTEURS_NUM", // Compteurs de numeros
+        "PROC_REGLAGES_GREFFE", // Reglages du greffe
+        "PROC_EDIT_MAQUETTE", // Modeles d'edition
+        "PROC_SCEAU", // Sceaux
+        "PROC_MAIL_LOT1", // Courriels envoyes
+        "PROC_GESTBANQ", // Banques
+        "PROC_GESTMODEPAIEMENT", // Modes de paiement
+        "PROC_GESTTIERSPAYEURS", // Tiers payeurs
+        "PROC_PARAMEXPRESSO", // Facturation Expresso
+        "PROC_PARAM_LISTEEXCEL", // Listes Excel
+        "PROC_IA", // Analyse IA
+        "PROC_CFENET_RET", // Retours CFE-NET
+        "PROC_EDI_RPVAINS", // EDI RPVA
+        "PROC_EDI_RPJC_TRCNC", // EDI RPJC
+        "PROC_EDI_RPJC_INS", // EDI RPJC inscriptions
+        "PROC_EDI_RPJC_REN", // EDI RPJC renvois
+        "PROC_BORNE", // Bornes d'accueil
+        "PROC_IMP_WIN", // Imprimantes du greffe
+        "PROC_SUPERVISION", // Supervision
+    };
 
     /// <summary>Toutes les entrees : les ecrans des operations, puis les ecrans hors operation.
     /// C'est ce qu'on cherche par son code (nom d'un ecran, favori, palette) ; le menu affiche,

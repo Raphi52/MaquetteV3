@@ -19,7 +19,6 @@
 import type { DescripteurEcranVue } from '../plan/types'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
-import { FormeDocument } from './formes/FormeDocument'
 import { FormeEtat } from './formes/FormeEtat'
 import { FormeFiche } from './formes/FormeFiche'
 import { FormeFile } from './formes/FormeFile'
@@ -47,7 +46,6 @@ function Forme({ d }: { d: DescripteurEcranVue }) {
     case 'Referentiel': return <FormeReferentiel key={d.code} d={d} />
     case 'Etat': return <FormeEtat key={d.code} d={d} />
     case 'Audience': return <FormeAudience key={d.code} d={d} />
-    case 'Document': return <FormeDocument key={d.code} d={d} />
     case 'Operation': return <FormeOperation key={d.code} d={d} />
   }
 }

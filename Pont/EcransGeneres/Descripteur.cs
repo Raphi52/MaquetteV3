@@ -65,8 +65,6 @@ public enum FormeEcran
     Etat,
     /// <summary>Choisir une audience, les affaires au role, un geste par affaire, imprimer le role.</summary>
     Audience,
-    /// <summary>Visionneuse : PDF, image, pages a pivoter, page web, aide.</summary>
-    Document,
     /// <summary>Geste ponctuel sur un ou deux objets : choisir, voir les consequences, confirmer.</summary>
     Operation,
 }

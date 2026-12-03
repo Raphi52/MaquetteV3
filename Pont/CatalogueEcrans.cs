@@ -26,7 +26,6 @@ public static class CatalogueEcrans
         new("RCS", "RCS", "action",
         [
             new("OUVERTURE_DOSSIER", "Ouverture d'un dossier RCS"),
-            new("PROC_RECHAFF",   "Recherche d'affaires"),
             new("PROC_DEMANDE",   "Demandes"),
             new("PROC_REQUI",     "Requisitions - commande de documents"),
             new("PROC_COMMANDES_WEB", "Commandes web"),
@@ -43,7 +42,6 @@ public static class CatalogueEcrans
             new("PROC_CJUD",       "Consultation judiciaire"),
             new("PROC_AUDIENCE",   "Audiences"),
             new("PROC_GESTAUDS",   "Gestion des audiences"),
-            new("PROC_EXPERT",     "Experts"),
             new("PROC_GEDJUD",     "GED judiciaire"),
             new("PROC_REDA",       "Redaction d'une decision")
         ]),
@@ -61,33 +59,17 @@ public static class CatalogueEcrans
             // PROC_CREANCE a quitte ce catalogue le 24/11/2026 (conv-2142) : ce n'est pas un ecran
             // porte mais l'ecran REUNI des creances (Pont/MenuAccueil.cs), comme dans RIG v2 ou
             // FORM_CREANCE n'etait qu'un conteneur.
-            new("PROC_FCLIENT", "Fiches clients"),
-            new("PROC_GCLIENT", "Gestion clients"),
-            new("PROC_COMPTABILISATION", "Comptabilisation"),
-            new("PROC_CERTIF", "Certification NF525")
+            new("PROC_FCLIENT", "Fiches clients")
         ]),
         new("ADM", "Administration", "attente",
         [
-            new("PROC_ACCUEIL_PARAM", "Parametres d'accueil"),
             new("PROC_TOUCHES",       "Ancienne touche, nouvelle touche"),
             new("PROC_PREMIERS_PAS",  "Premiers pas"),
-            new("PROC_CERTIFICAT",    "Certificat NF525 de la V3"),
             new("PROC_ACTUALITES", "Actualites"),
-            new("PROC_UTILISATEUR",   "Comptes des agents"),
-            new("PROC_COMPTEURS_NUM", "Compteurs de numeros"),
-            new("PROC_REGLAGES_GREFFE", "Reglages du greffe"),
-            new("PROC_NUMEROS_MANQUANTS", "Numeros manquants"),
-            new("PROC_SUPERVISION",   "Supervision"),
             new("PROC_FICHES_CONFLIT", "Fiches en conflit"),
-            new("PROC_HISTORIQUE_ANCIEN_RIG", "Historique de l'ancien RIG"),
             new("PROC_TACHES_LOT",    "Taches en lot"),
             new("PROC_VERROUS",       "Dossiers verrouilles"),
-            new("PROC_STAT",       "Statistiques"),
-            new("PROC_GESTEMAIL",     "Messagerie"),
-            new("PROC_MAIL_LOT1",     "Courriels envoyes"),
-            new("PROC_GESTBANQ",      "Banques"),
-            new("PROC_EDIT_MAQUETTE", "Maquettes d'edition"),
-            new("PROC_COURRIER_DIVERS", "Courriers divers")
+            new("PROC_GESTEMAIL",     "Messagerie")
         ])
     ];
 

@@ -183,7 +183,6 @@ try
         finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
     }
     var clientAgent = ClientDe(Agent);
-    var clientAmitel = ClientDe(Amitel);
     async Task<ErreurTechnique[]> Parcours(string suivi) => await Lire<ErreurTechnique[]>(RoutesSupervision.PourParcours(suivi));
 
     // Acces : toutes les routes du module portent une politique, lue dans le serveur lui-meme.
@@ -222,7 +221,7 @@ try
         $"la pile et l'identifiant ({grave?.Instant:O} {grave?.CodeGreffe} {grave?.Compte} {grave?.Serveur} « {grave?.Programme} »)");
 
     // CA01 cote ecran (T03) : une methode du pont qui leve part au journal ; l'agent recoit l'identifiant.
-    var suiviEcran = await EcranSupervision.SignalerAsync(clientAgent, "EcranBanc.Ouvrir",
+    var suiviEcran = await SignalementErreurs.SignalerAsync(clientAgent, "EcranBanc.Ouvrir",
         new NullReferenceException("Object reference not set to an instance of an object."), "9871");
     var ligneEcran = suiviEcran is null ? null : (await Parcours(suiviEcran.Suivi)).SingleOrDefault();
     Exiger(suiviEcran is not null && suiviEcran.Message.Contains(suiviEcran.Suivi) && ligneEcran is { Origine: OriginesErreur.Ecran, Niveau: NiveauxErreur.Grave }
@@ -236,7 +235,7 @@ try
     try { await clientAgent.LireAsync<object>("/banc/8002/panne"); }
     catch (ErreurServeur e) { recue = e; }
     var suiviParcours = recue?.Suivi;
-    if (recue is not null) await EcranSupervision.SignalerAsync(clientAgent, "EcranBanc.Rendre", recue, "8002");
+    if (recue is not null) await SignalementErreurs.SignalerAsync(clientAgent, "EcranBanc.Rendre", recue, "8002");
     var parcours = suiviParcours is null ? [] : await Attendre(() => Parcours(suiviParcours), l => l.Length >= 3);
     Exiger(recue is { CodeHttp: 500 } && parcours.Length == 3
            && parcours.Select(l => (l.Origine, l.Niveau)).SequenceEqual([(OriginesErreur.Serveur, NiveauxErreur.Erreur),
@@ -244,9 +243,6 @@ try
                                                                         (OriginesErreur.Ecran, NiveauxErreur.Grave)]),
         $"SOC-017 CA02 : l'identifiant {suiviParcours} ramene tout le parcours, dans l'ordre : l'erreur interceptee, la panne du serveur, " +
         $"puis l'erreur de l'ecran ({string.Join(" ; ", parcours.Select(l => $"{l.Origine}/{l.Niveau} {l.Programme}"))})");
-    var vueParcours = await EcranSupervision.RechercherAsync(clientAmitel, new RechercheErreurs(suiviParcours?.ToLowerInvariant(), null, null, null, null));
-    Exiger(vueParcours.Mode == "serveur" && vueParcours.Erreurs.Length == 3 && vueParcours.Message!.Contains("3 message(s)"),
-        $"SOC-017 CA02 : l'ecran « Supervision » retrouve le parcours par l'identifiant dicte en minuscules ({vueParcours.Message})");
 
     // Le detail est reserve a Amitel (controle cle, contre-epreuve faite : docs\reconstruction\socle-supervision.md).
     var refusAgent = await Envoyer(HttpMethod.Get, RoutesSupervision.PourParcours(suiviAgent.Suivi), compte: Agent);
@@ -259,9 +255,6 @@ try
            && accepte.StatusCode == HttpStatusCode.OK && (await accepte.Content.ReadAsStringAsync()).Contains("Panne du banc"),
         $"SOC-017 CA02 : le detail d'une erreur est refuse hors Amitel (agent de greffe {(int)refusAgent.StatusCode} et {(int)refusListe.StatusCode}, " +
         $"sans session {(int)sansSession.StatusCode}) ; jumeau : l'exploitation d'Amitel le lit ({(int)accepte.StatusCode})");
-    var vueRefus = await EcranSupervision.OuvrirAsync(clientAgent);
-    Exiger(vueRefus.Mode == "refuse" && vueRefus.Etat is null && vueRefus.Erreurs.Length == 0,
-        $"SOC-017 CA02 : l'ecran « Supervision » d'un agent de greffe ne montre rien ({vueRefus.Mode} : {vueRefus.Message})");
 
     // CA03 : jamais avalee en silence. (a) A l'execution : l'erreur interceptee par le code de la route (catch + journal)
     // est dans le parcours (ci-dessus, niveau « erreur »). (b) Dans le code : aucun « catch » qui attrape tout sans relancer
@@ -481,10 +474,6 @@ try
         $"(deux passages et la lecture en {lecture.TotalSeconds:0.0} s)");
     Exiger(refusEtat.StatusCode == HttpStatusCode.Forbidden,
         $"SOC-011 CA03 : l'etat des greffes est reserve a Amitel (agent de greffe : {(int)refusEtat.StatusCode})");
-    var vueEcran = await EcranSupervision.OuvrirAsync(clientAmitel);
-    Exiger(vueEcran.Mode == "serveur" && vueEcran.Etat!.Greffes.Length == 40 && vueEcran.Etat.Alertes.Any(a => a.FermeeLe is null)
-           && vueEcran.Erreurs.Length > 0,
-        $"SOC-011 CA03 : l'ecran « Supervision » d'Amitel montre les 40 greffes, les alertes ouvertes et les erreurs ({vueEcran.Erreurs.Length})");
     Reste("SOC-011 CA03 : la vue des 40 VRAIES bases (instances SQL-PROD, RIGBD-ANTILLES, RIGBD-REUNION, RIGBD-POLYNESIE) se verifiera au " +
           "deploiement du serveur chez Amitel -- ce poste n'a ni ces instances ni le droit de les joindre");
 
@@ -517,10 +506,9 @@ try
         $"SOC-011 CA04 : un traitement en marche ne se relance pas ({(int)deuxFois.StatusCode}), un traitement inconnu non plus ({(int)inconnu.StatusCode})");
     moteur.Arreter("Banc");
     var etatArrete = await EtatDe("Banc");
-    var vueRelance = await EcranSupervision.RelancerAsync(clientAmitel, "Banc");
-    Exiger(etatArrete == EtatsTraitement.Arrete && !vueRelance.Echec && vueRelance.Message!.Contains("arrete → en marche")
-           && await EtatDe("Banc") == EtatsTraitement.EnMarche,
-        $"SOC-011 CA04 : un traitement « arrete » se relance depuis l'ecran « Supervision » ({vueRelance.Message})");
+    var relanceArrete = await Envoyer(HttpMethod.Post, RoutesSupervision.Relancer, new DemandeRelance("Banc"));
+    Exiger(etatArrete == EtatsTraitement.Arrete && relanceArrete.IsSuccessStatusCode && await EtatDe("Banc") == EtatsTraitement.EnMarche,
+        $"SOC-011 CA04 : un traitement « arrete » se relance par la route de l'exploitation ({(int)relanceArrete.StatusCode})");
 
     // CA05 : purge de l'historique des etats (et des alertes fermees, des elements faits) selon les durees ecrites.
     await Executer(commune.Nom, """

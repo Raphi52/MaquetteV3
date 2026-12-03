@@ -193,7 +193,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
             [ChampNaissance] = FormeLigne.DateFiche(FormeLigne.DateDe(r, "BENEF_DATE_NAISSANCE")),
             [ChampDepartement] = FormeLigne.Texte(r, "BENEF_DEPARTEMENT_NAISS"), [ChampPays] = pays.Length == 0 ? "FRA" : pays,
             [ChampLieu] = FormeLigne.Texte(r, "BENEF_LIEU_NAISSANCE"), [ChampNationalite] = FormeLigne.Texte(r, "BENEF_NATIONALITE"),
-            [ChampAdresse] = LecteurPartiesInstance.AdresseLue(r),
+            [ChampAdresse] = AdresseLue(r),
         });
     }
 
@@ -205,5 +205,15 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
         [
             new SectionFiche(SectionIdentite, [.. ChampsIdentite.Select(c => new ChampFiche(c, b.Valeurs[c]) { Modifiable = c != ChampAdresse })]),
         ]);
+    }
+
+    /// <summary>L'adresse partagee (rec.Adresse, l'ADRESSE_BASE de la V2) d'une ligne lue avec les colonnes NumeroVoie,
+    /// ComplementNumero, TypeVoie, NomVoie, CodePostal et Localite : la voie puis la ville.</summary>
+    internal static string AdresseLue(SqlDataReader r)
+    {
+        var voie = string.Join(" ", new[] { "NumeroVoie", "ComplementNumero", "TypeVoie", "NomVoie" }
+            .Select(c => FormeLigne.Texte(r, c)).Where(t => t.Length > 0));
+        var ville = string.Join(" ", new[] { "CodePostal", "Localite" }.Select(c => FormeLigne.Texte(r, c)).Where(t => t.Length > 0));
+        return FormeLigne.Joindre(voie, ville);
     }
 }

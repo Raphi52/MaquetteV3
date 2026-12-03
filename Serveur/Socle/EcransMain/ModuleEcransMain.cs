@@ -66,10 +66,6 @@ internal sealed class ModuleEcransMain : IModuleServeur
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureActes.LireAsync(cn, recherche, DateTime.Today, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
-        // Lot 6 : « Recherche d'affaires » (LectureAffaires.cs).
-        routes.MapPost(RoutesAffaires.Affaires, (string greffe, RechercheAffaires recherche, CatalogueGreffes c, CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureAffaires.LireAsync(cn, recherche, ct))))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         // Lot 10 : « Rédaction d'une décision » (LectureRedaction.cs), les décisions des instances que RIG v2 rédige.
         routes.MapGet(RoutesRedaction.Decisions, (string greffe, CatalogueGreffes c, CancellationToken ct)
@@ -86,10 +82,6 @@ internal sealed class ModuleEcransMain : IModuleServeur
         routes.MapGet(RoutesDocDemat.Pieces, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureDocDemat.LireAsync(cn, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Lot 12 : « Gestion des banques » (LectureBanques.cs).
-        routes.MapGet(RoutesBanques.Banques, (string greffe, CatalogueGreffes c, CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureBanques.LireAsync(cn, ct))))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Lot 12 : « Encaissements » et « Factures » ouverts pour un dossier (LectureEncaissements.cs, LectureFactures.cs).
         routes.MapGet(RoutesEncaissements.Depart, (string greffe, string dossier, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureEncaissements.LireAsync(cn, dossier, DateTime.Now, ct))))
@@ -97,20 +89,12 @@ internal sealed class ModuleEcransMain : IModuleServeur
         routes.MapGet(RoutesFactures.Demande, (string greffe, string dossier, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(new DemandeDuDossierLue(await LectureFactures.LireAsync(cn, dossier, DateTime.Now, ct)))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Lot 9 : « Statistiques » (LectureStatistiques.cs), les volets de RIG v2 calcules dans la base.
-        routes.MapPost(RoutesStatistiques.Statistiques, (string greffe, RechercheStatistiques recherche, CatalogueGreffes c, CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureStatistiques.LireAsync(cn, recherche, ct))))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Lot 13 : « Comptabilisation » (LectureComptabilisation.cs), les journées à comptabiliser, règles de RIG v2.
-        routes.MapGet(RoutesComptabilisation.Journees, (string greffe, CatalogueGreffes c, CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureComptabilisation.LireAsync(cn, ct))))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Lot 6 : « Réquisitions », la recherche des entreprises (LectureEntreprisesRequi.cs).
         routes.MapPost(RoutesRequisitions.Entreprises, (string greffe, RechercheEntreprises recherche, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureEntreprisesRequi.LireAsync(cn, recherche, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Lot 20 : la recherche BODACC de la palette Ctrl K (LectureBodacc.ChercherAsync), puis Clôture, Archivage, Coffre-fort,
-        // Commandes web (LectureCloture/Archivage/CoffreFort/CommandesWeb.cs) et les réglages d'accueil de l'agent appelant.
+        // Commandes web (LectureCloture/Archivage/CoffreFort/CommandesWeb.cs).
         routes.MapPost(RoutesBodaccRecherche.Recherche, (string greffe, RechercheBodacc recherche, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureBodacc.ChercherAsync(cn, recherche.Texte, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
@@ -126,42 +110,9 @@ internal sealed class ModuleEcransMain : IModuleServeur
         routes.MapGet(RoutesCommandesWeb.Commandes, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireAsync(cn, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        routes.MapGet(RoutesParametresAccueil.Parametres, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
-                                                           CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => await droits.AppelantAsync(http, commune, cn, ct) is { } moi
-                ? Results.Ok(await LectureParametresAccueil.LireAsync(cn, moi.Id, moi.EstAdministrateur, moi.EstAmitel, ct))
-                : Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden)))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Lot 15 : « Edition des maquettes » (LectureMaquettesEdition.cs) ; un agent Amitel voit aussi les types avances (OPE_MAQUETTE.cs:81-84).
-        routes.MapGet(RoutesMaquettesEdition.Maquettes, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
-                                                         CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => await droits.AppelantAsync(http, commune, cn, ct) is { } moi
-                ? Results.Ok(await LectureMaquettesEdition.LireAsync(cn, moi.EstAmitel, ct))
-                : Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden)))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Lot 15 : Enregistrer / Supprimer un parametre d'edition (EcritureParametresEdition.cs), dans la transaction et le journal des
-        // gestes des ecrans generes ; un refus de RIG v2 = 422, comme la route des gestes generes (ModuleEcransGeneres).
-        // fix-ok: les deux branches rendent Task<IResult> (Task.FromResult) : un IResult nu d'un cote et le Task de SurLaBase de l'autre
-        // ne donnent pas de type au lambda, mesure par compiler.ps1 (error CS1593, RequestDelegate n'accepte pas 8 arguments).
-        routes.MapPost(RoutesMaquettesEdition.Parametre, (string greffe, GesteEcran geste, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                          BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
-            => !EcritureParametresEdition.Gestes.Contains(geste.Type)
-                ? Task.FromResult(Results.Ok(new ResultatGeste(false, $"{EcritureParametresEdition.Ecran} n'écrit pas le geste {geste.Type} : rien n'est enregistré.") { SansEcrivain = true }))
-                : SurLaBase(c, greffe, ct, async cn =>
-                {
-                    if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi)
-                        return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
-                    var resultat = await EcrivainsEcrans.JouerAsync(EcritureParametresEdition.Ecran, nameof(EcritureParametresEdition),
-                        (g, t) => EcritureParametresEdition.JouerAsync(g, moi.EstAmitel, t), cn, geste, moi, DateTime.Now, numeros, ct);
-                    return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
-                }))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Lot 14 : Acteurs, Experts, Clients et la fiche d'un client (LectureActeurs/Experts/Clients.cs).
+        // Lot 14 : Acteurs, Clients et la fiche d'un client (LectureActeurs/Clients.cs).
         routes.MapGet(RoutesActeurs.Acteurs, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureActeurs.LireAsync(cn, ct))))
-            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        routes.MapGet(RoutesExperts.Experts, (string greffe, CatalogueGreffes c, CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureExperts.LireAsync(cn, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         routes.MapGet(RoutesClients.Clients, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureClients.LireAsync(cn, ct))))

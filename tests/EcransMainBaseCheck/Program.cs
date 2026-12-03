@@ -856,11 +856,9 @@ Exiger((await EcranActes.TrouverAsync(null, null, CritActes())) is { Mode: "demo
 Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { Mode: "erreur", Lignes.Length: 0, Message: not null },
     "pont Actes, greffe absent : le motif, AUCUNE ligne");
 
-// ============================================================ 8. RECHERCHE D'AFFAIRES (LectureAffaires.cs, lot 6)
-// « Recherche d'affaires » (PROC_RECHAFF) : AFFAIRE par son numero, celui d'une demande ou d'une facture (OPE_CRITERES.cs:30-126),
-// solde de Affaire.GetSolde (ventilations - articles utilises, Affaire.cs:318-335), demandes et factures jointes ; ajouts de la V3 :
-// libelle ou SIREN, instance rattachee (role sans blancs, comme PROC_VJUD). Sans critere : rien. Identifiants 1 642 0xx.
-// La colonne ajoutee doit exister avant que le lot qui l'ecrit soit compile : un appel a part.
+// ============================================================ 8. DONNEES DE L'ANCIENNE SECTION « RECHERCHE D'AFFAIRES »
+// L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
+// a sa place : les tables AFFAIRE, VENTILATION et ARTICLE_UTILISE et leurs lignes, que les sections 13 a 22 lisent.
 await Sql("ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL");
 await Sql("""
     CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_LIBELLE varchar(255) NULL, AFFRE_DATE_CREATION datetime NULL);
@@ -878,58 +876,6 @@ await Sql("""
     INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_ID_AFFRE, INSTN_DATE_SAISINE_GREFFE)
         VALUES (1642201, '2026J64201', 'AFF BETA SARL', 'CT64', 1642002, '20260227');
     """);
-RechercheAffaires Affaires(string numero = "", string libelle = "", string idInstance = "", string role = "", string code = "", string nom = "",
-                           DateTime? du = null, DateTime? au = null) => new(numero, libelle, idInstance, role, code, nom, du, au, 200);
-await using (var cn = new SqlConnection(greffe.Connexion))
-{
-    await cn.OpenAsync();
-    async Task<int[]> Ids(RechercheAffaires r) => [.. (await LectureAffaires.LireAsync(cn, r, CancellationToken.None)).Lignes.Select(a => a.Id)];
-    Exiger((await Ids(Affaires())).Length == 0, "affaires : sans aucun critere, rien (SearchQuery vide, OPE_CRITERES.cs:48)");
-    var alpha = await LectureAffaires.LireAsync(cn, Affaires(numero: "1642001"), CancellationToken.None);
-    Exiger(alpha.Total == 1 && alpha.Lignes[0] is { Id: 1642001, Libelle: "Immatriculation - AFF ALPHA", Solde: -42.50m, Demandes: "D1642101",
-                                                      Factures: "F1642101", Siren: "516410001", AvecDossierRcs: true, IdInstance: "", Role: "" }
-           && alpha.Lignes[0].Creation == new DateTime(2026, 2, 1),
-        "affaires : par numero d'affaire ; solde = ventilations - articles (Affaire.cs:318-335), demandes, factures, SIREN du dossier");
-    Exiger((await Ids(Affaires(numero: "D1642102"))).SequenceEqual([1642002]) && (await Ids(Affaires(numero: "F1642101"))).SequenceEqual([1642001])
-           && (await Ids(Affaires(numero: "1642999"))).Length == 0,
-        "affaires : le numero d'une demande ou d'une facture trouve son affaire ; un numero inconnu, rien");
-    Exiger((await Ids(Affaires(libelle: "AFF"))).SequenceEqual([1642002, 1642001, 1642003]) && (await Ids(Affaires(libelle: "516 410 001"))).SequenceEqual([1642001]),
-        "affaires : libelle contient, ou SIREN du dossier ; de la plus recente a la plus ancienne");
-    var beta = await LectureAffaires.LireAsync(cn, Affaires(role: "2026 J 64201"), CancellationToken.None);
-    Exiger(beta.Lignes is [{ Id: 1642002, IdInstance: "1642201", Role: "2026J64201", CodeAffaire: "CT64", Nom: "AFF BETA SARL", Solde: 0m, Factures: "" }]
-           && beta.Lignes[0].Saisine == new DateTime(2026, 2, 27) && (await Ids(Affaires(role: "2026J64202"))).Length == 0,
-        "affaires : le role de l'instance, blancs retires (comme PROC_VJUD) ; un autre role, rien");
-    Exiger((await Ids(Affaires(nom: "BETA"))).SequenceEqual([1642002]) && (await Ids(Affaires(code: "CT64"))).SequenceEqual([1642002])
-           && (await Ids(Affaires(idInstance: "1642201"))).SequenceEqual([1642002]) && (await Ids(Affaires(idInstance: "abc"))).Length == 0,
-        "affaires : nom courant, code affaire et id de l'instance ; un id illisible ne trouve rien");
-    Exiger((await Ids(Affaires(du: new DateTime(2026, 2, 28)))).Length == 0 && (await Ids(Affaires(au: new DateTime(2026, 2, 27)))).SequenceEqual([1642002]),
-        "affaires : periode de saisine de l'instance, bornes incluses");
-}
-var affRoute = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesAffaires.Affaires, Greffe), Affaires(libelle: "AFF"), json);
-Exiger((await affRoute.Content.ReadFromJsonAsync<AffairesLues>(json)) is { Total: 3 }, "route des affaires : les lignes de la lecture");
-Exiger((await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesAffaires.Affaires, GreffeAbsent), Affaires(), json)).StatusCode == HttpStatusCode.NotFound,
-    "route des affaires : greffe absent -> 404, sans repli");
-CriteresAffaires CritAff(string numero = "", string libelle = "", string type = "", string etat = "", string nom = "")
-    => new(numero, libelle, type, "", "", "", "", nom, etat, null, null);
-var affBase = await EcranRechAffaires.TrouverAsync(client, Greffe, CritAff(numero: "1642001"), null, true, "1642001");
-Exiger(affBase is { Mode: "serveur", Message: EcranRechAffaires.NoteBase, AucunCritere: false, Choisie.Numero: "1642001" }
-       && affBase.Lignes is [{ Numero: "1642001", Type: "RCS", Siren: "516 410 001", SoldeValeur: -42.50m, Creation: "01/02/2026", Saisine: "",
-                               Demandes: "D1642101", Factures: "F1642101", Nature: "", Etat: "" }],
-    "pont Recherche d'affaires branche : l'affaire de la base, type RCS (demande sur un dossier), la note");
-Exiger((await EcranRechAffaires.TrouverAsync(client, Greffe, CritAff(nom: "BETA", type: "JUD"), null, true, null)).Lignes is [{ Numero: "1642002", Nature: "instance", Role: "2026J64201" }]
-       && (await EcranRechAffaires.TrouverAsync(client, Greffe, CritAff(nom: "BETA", type: "RCS"), null, true, null)).Lignes.Length == 0,
-    "pont Recherche d'affaires : le type se filtre en memoire sur les affaires lues (JUD avec instance)");
-Exiger((await EcranRechAffaires.TrouverAsync(client, Greffe, CritAff(libelle: "AFF", etat: "En cours"), null, true, null)).Lignes.Length == 0,
-    "pont Recherche d'affaires : AFFAIRE n'a pas d'etat -> le critere « Etat » ne trouve rien en base");
-Exiger((await EcranRechAffaires.TrouverAsync(client, Greffe, CritAff(), null, true, null)) is { Mode: "serveur", AucunCritere: true, Lignes.Length: 0 },
-    "pont Recherche d'affaires : sans critere, aucune ligne (comme RIG v2)");
-Exiger((await EcranRechAffaires.CompterAsync(client, Greffe, [CritAff(libelle: "AFF"), CritAff(libelle: "AFF", type: "JUD"), CritAff(type: "JUD")]))
-       .SequenceEqual([3, 1, null]),
-    "pont Recherche d'affaires : le compte des vues sur la base ; une vue sans critere cherche n'a pas de compte (null, jamais un faux 0)");
-Exiger((await EcranRechAffaires.TrouverAsync(null, null, CritAff(), null, true, null)) is { Mode: "demo", Lignes.Length: > 0 },
-    "pont Recherche d'affaires sans serveur : la demonstration, mode « demo »");
-Exiger((await EcranRechAffaires.TrouverAsync(client, GreffeAbsent, CritAff(numero: "1"), null, true, null)) is { Mode: "erreur", Lignes.Length: 0, Message: not null },
-    "pont Recherche d'affaires, greffe absent : le motif, AUCUNE ligne");
 
 // ============================================================ 9. REQUISITIONS (LectureEntreprisesRequi.cs, lot 6)
 // « Réquisitions » (PROC_REQUI), la recherche des entreprises (OPE_REQUI_RECHERCHE.cs:140-256 de la branche 275) sur la requete de
@@ -1235,10 +1181,9 @@ Exiger((await EcranRedaction.DecisionsAsync(null, null)) is { Mode: "demo", Deci
 Exiger((await EcranRedaction.DecisionsAsync(client, GreffeAbsent)) is { Mode: "erreur", Decisions.Length: 0, Message: not null },
     "pont Redaction, greffe absent : le motif, AUCUNE decision");
 
-// ============================================================ 12. STATISTIQUES (LectureStatistiques.cs, lot 9)
-// « Statistiques » (PROC_STAT), calcule au lot 9 : les requetes de RIG v2 (Outils\DLLEdition\RigRapport\Jud\Stats) sur une
-// periode ISOLEE, mars 1971, ou aucun autre jeu n'a de ligne. Chaque compte a son jumeau ecarte (hors periode, exterieure,
-// autre motif de role, autre type de decision). Les tables du jeu sont posees ici aux types de RIG_DEV. Identifiants 19110xx.
+// ============================================================ 12. DONNEES DE L'ANCIENNE SECTION « STATISTIQUES »
+// L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
+// a sa place : les decisions, procedures collectives et codes que les sections suivantes lisent.
 await Sql("""
     IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_ACTE_PROCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_ACTE_PROCE varchar(10) NULL;
     IF OBJECT_ID(N'v2.DECISION_JUDICIAIRE') IS NULL
@@ -1274,12 +1219,6 @@ await Sql("""
     CREATE TABLE v2.EQUIV_NAF (EQNAF_NIV_5 varchar(10) NOT NULL PRIMARY KEY, EQNAF_NIV_1 varchar(10) NULL, EQNAF_NIV_2 varchar(10) NULL,
         EQNAF_NIV_3 varchar(10) NULL, EQNAF_NIV_4 varchar(10) NULL);
     """);
-// Instances : 1911001 F et 1911002 J enrolees dans la periode (la fin a 0 h comprise, comme l'ecran V2) ; 1911003 R ; 1911004 J
-// enrolee le 1er avril (jumeau ecarte) ; 1911005 IP ; 1911006 OP ; 1911007 JC (repartitions) ; 1911008 IP enrolee en 1970.
-// Decisions (audience de prononce, MetierStats.cs:190-229) : 1911101 JF sur 1911001, prononce <> delibere -> apres instruction ;
-// 1911102 JF sur 1911002, prononce = delibere -> sur siege ; 1911103 « XX » sur 1911002 -> autres ; 1911104 JF sur 1911001 en
-// avril (jumeau) ; 1911105 sur 1911003 (R) -> refere ; 1911106 sur 1911005, prevue le 12 (sans date rendue) -> IP ; 1911107 sur
-// 1911006 -> ordonnance sur requete ; 1911108 sur 1911007 -> JC. Reglages : ceux de RIG_DEV ('JF','ZIND' et 'JF').
 await Sql("""
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('STAT_TYPE_DECISION_JUGEMENTS_INSTRUCTION', 'banc', '''JF'',''ZIND'''),
         ('STAT_TYPE_DECISION_JUGEMENTS_SIEGE', 'banc', '''JF''');
@@ -1303,17 +1242,6 @@ await Sql("""
         (1911105, 1911003, 'ORD', 1911306, 1911306, NULL, NULL), (1911106, 1911005, NULL, NULL, NULL, NULL, '19710312'),
         (1911107, 1911006, NULL, NULL, NULL, '19710303', NULL), (1911108, 1911007, NULL, NULL, NULL, '19710305', NULL);
     """);
-// Procedures collectives (MetierStats.cs:262-587) : 1911401 ouverte le 5 mars, assignation (B9ASS -> ASS) -> RJ ; 1911402
-// liquidation (LIJI) le 10 mars, regime 5 -> LJ et LJ simplifiee ; 1911403 sauvegarde le 8 puis ouverture le 20, saisine du
-// parquet (B9SORP -> SORP) -> sauvegarde et conversion en RJ ; 1911404 EXTERIEURE ouverte le 6 (jumeau de 1911401, ecartee
-// partout) ; 1911405 cession (CS1) le 25 puis LJ en solution 2 le 26 -> plan de cession et conversion en LJ ; 1911406 close le
-// 31 a 15 h -- comptee par les clotures internes (la fin portee a 23:59:59, :606-612), PAS par celles du volet web (la fin a 0 h,
-// _RequeteWebClotListe :1661-1671) ; 1911409 close le 15 (comptee par les deux) ; 1911407 close le 1er avril (jumeau) ; 1911408
-// retablissement professionnel le 12.
-// Chiffres : 1911401 10 salaries, CA 100,50, passif 2000, actif 500 ; 1911402 3 salaries, CA 800 ; 1911403 5 salaries, CA 20,
-// passif 300 ; 1911405 7 salaries repris dans le plan. Etablissements (activites) : 1911401 code NAF 4711A (G « Commerce ») ;
-// 1911402 un code absent d'EQUIV_NAF (« Sans activité ou activité inconnue ») ; 1911403 sans etablissement (ecarte, :215).
-// Evenements : DESRJ sur 1911001 (dessaisissement), ICAUSEFIN et IPEXECUT sur 1911005 ; IPEXECUT sur 1911008 en avril (jumeau).
 await Sql("""
     INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR, R_CODEACTEPR_SYNO_AMITEL) VALUES ('B9ASS', 'ASS'), ('B9SORP', 'SORP');
     INSERT INTO v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR, R_CODECLOTUR_LIBELLE_ECRAN) VALUES ('B9CIA', 'Insuffisance d''actif (banc 9)');
@@ -1341,77 +1269,6 @@ await Sql("""
         (1911701, 1911001, 'DESRJ', '19710311'), (1911702, 1911005, 'ICAUSEFIN', '19710315'), (1911703, 1911005, 'IPEXECUT', '19710316'),
         (1911704, 1911008, 'IPEXECUT', '19710410');
     """);
-var mars1971 = (Debut: new DateTime(1971, 3, 1), Fin: new DateTime(1971, 3, 31));
-string Rendu(StatistiquesLues s) => string.Join(" || ", s.Tableaux.Select(t =>
-    $"{t.Titre}{(t.Cause is null ? "" : $" [{t.Cause}]")} : " + string.Join(" ; ", t.Lignes.Select(l => $"{l.Libelle}={string.Join("/", l.Valeurs)}"))));
-await using (var cn = new SqlConnection(greffe.Connexion))
-{
-    await cn.OpenAsync();
-    Task<StatistiquesLues> Volet(string v, string? niveau = null)
-        => LectureStatistiques.LireAsync(cn, new RechercheStatistiques(v, mars1971.Debut, mars1971.Fin, niveau), CancellationToken.None);
-
-    var internes = await Volet(VoletsStatistiques.Internes);
-    var vu = Rendu(internes);
-    Exiger(vu.StartsWith("Statistiques judiciaires : Affaires enrôlées=2 ; Affaires en file R enrôlées=1 ; Affaires en file J enrôlées=1 ; "
-           + "Affaires en file F enrôlées=1 ; Jugements après instruction=1 ; Jugements sur siège=1 ; Autres=1 ; Ordonnances de référé=1 ; "
-           + "Injonctions de payer=1 ; Ordonnances sur requête=1 || ", StringComparison.Ordinal),
-        $"statistiques internes, judiciaires (MetierStats.cs:118-260, reglages 'JF','ZIND' / 'JF') : {vu}");
-    Exiger(vu.Contains("Procédures collectives : Ouvertures de procédures RJ=1 ; Ouvertures de procédures LJ=1 ; Ouvertures de procédures LJ simplifiées=1 ; "
-           + "Ouvertures de sauvegardes=1 ; Conversion de sauvegarde en RJ=1 ; Conversion en LJ=1 ; Plan de cession=1 ; Plans de continuation=0 ; "
-           + "Plans de sauvegarde=0 ; Salariés concernés par les ouvertures de RJ=10 ; Salariés concernés par les ouvertures de LJ=3 ; "
-           + "Salariés concernés par les ouvertures de sauvegarde=5 ; Salariés concernés par les ouvertures (total)=15 ; Salariés repris dans les plans=7 ; "
-           + "Chiffre d'affaires des entreprises=120,5 ; Passif déclaré=2300 ; Actif déclaré=500 ; Assignations en RJ ou LJ=1 ; Dessaisissements=1 ; "
-           + "Déboutés=0 ; Ouvertures de PC par assignation=1 ; Ouvertures de PC par saisine du parquet=1 ; Ouvertures de PC par saisine d'office=0 ; "
-           + "Ouvertures de PC de rétablissement professionnel=1 ; Ouvertures de traitement de sortie de crise=0 ; Plans de traitement de sortie de crise=0 || ",
-               StringComparison.Ordinal),
-        "statistiques internes, procedures collectives (:262-587) : la PC exterieure 1911404 n'est comptee nulle part");
-    Exiger(vu.Contains("Procédures collectives - Clôtures : Insuffisance d'actif (banc 9)=2 || ", StringComparison.Ordinal)
-           && vu.EndsWith("Statistiques IP : Mises au rôle=1 ; Ordonnances IP=1 ; Ordonnances de fin d'instance=1 ; Exécutoires=1 ; Oppositions=0", StringComparison.Ordinal),
-        "statistiques internes : les clotures du 15 et du 31 a 15 h comptees, celle du 1er avril non ; IP (:619-700), l'executoire d'avril ecarte");
-
-    var web = Rendu(await Volet(VoletsStatistiques.Web));
-    Exiger(web.StartsWith("Ouvertures, transformations et plans : Ouvertures RJ=1/0/0/0/0/1/0/0/0/1 ; Ouvertures LJ=0/0/1/0/0/1/0/0/0/1 ; "
-           + "Ouvertures sauvegardes=1/0/0/0/0/1/0/0/0/1 ; Transformations RJ en LJ=1/0/0/0/1/0/0/0/0/1 ; Conversions LJ en LJS=0/0/0/0/0/0/0/0/0/0 ; "
-           + "Plans de continuation=0/0/0/0/0/0/0/0/0/0 ; Plans de cession=1/0/0/0/1/0/0/0/0/1 ; Plans de sauvegarde=0/0/0/0/0/0/0/0/0/0 || "
-           + "Totaux : Total des ouvertures=3 ; Total des transformations et conversions=1 ; Total des plans=1 || "
-           + "Clôtures : Insuffisance d'actif (banc 9)=1/0/0/0/1/0/0/0/0/1 ; Total=/////////1", StringComparison.Ordinal),
-        $"statistiques web (:817-1729) : tranches de CA (sans chiffre : la premiere) et de salaries, totaux, clotures (celle du 31 a 15 h ecartee) : {web}");
-
-    var rep = Rendu(await Volet(VoletsStatistiques.RepartitionsJcOp));
-    Exiger(rep == "Jugements de contentieux (JC) : 9S1 - Nature banc 9 un=1 ; Total=1 || Ordonnances (OP) : 9S2 - Nature banc 9 deux=1 ; Total=1",
-        $"repartitions JC et OP (:704-814) : {rep}");
-
-    var ca = Rendu(await Volet(VoletsStatistiques.ActivitesCa, "1"));
-    Exiger(ca == "Ouvertures par activités et chiffre d'affaires, niveau 1 : =Sans activité ou activité inconnue/0/0/1/0/1 ; G=Commerce/1/0/0/0/1 ; TOTAL=/1/0/1/0/2",
-        $"activites par CA, niveau 1 (MetierStats.Activites.cs) : la PC sans etablissement ecartee : {ca}");
-    var sal = Rendu(await Volet(VoletsStatistiques.ActivitesSalaries, "9"));
-    Exiger(sal == "Ouvertures par activités et nombre de salariés, niveau 1 : =Sans activité ou activité inconnue/0/1/0/0/0/1 ; G=Commerce/0/1/0/0/0/1 ; TOTAL=/0/2/0/0/0/2",
-        $"activites par salaries, un niveau hors 1-4 ramene a 1 (OPE_NIVEAU) : {sal}");
-
-    var semestre = await Volet(VoletsStatistiques.Semestrielles);
-    Exiger(semestre is { NombrePc: "non calculé", Tableaux: [{ Cause: { } cause }] } && cause.Contains("GERER_PC (absente de la base V3)", StringComparison.Ordinal)
-           && cause.Contains("MANDATAIRE_PC (absente de la base V3)", StringComparison.Ordinal),
-        $"semestrielles : les tables des mandataires absentes de cette base sont nommees, rien n'est invente ({Rendu(semestre)})");
-
-    var inversees = await LectureStatistiques.LireAsync(cn, new RechercheStatistiques(VoletsStatistiques.Internes, mars1971.Fin, mars1971.Debut, null), CancellationToken.None);
-    Exiger(inversees is { Refus: LectureStatistiques.DatesInversees, Tableaux.Length: 0 },
-        "statistiques : debut apres la fin -> le message de RIG v2 (OPE_DATES.cs:37-38), rien de calcule");
-    var avril = Rendu(await LectureStatistiques.LireAsync(cn, new RechercheStatistiques(VoletsStatistiques.Internes, new DateTime(1971, 4, 1), new DateTime(1971, 4, 30), null), CancellationToken.None));
-    Exiger(avril.StartsWith("Statistiques judiciaires : Affaires enrôlées=1 ; ", StringComparison.Ordinal) && avril.Contains("Exécutoires=1", StringComparison.Ordinal),
-        $"statistiques internes d'avril 1971 : les jumeaux d'avril y sont (1911004, l'executoire de 1911008) : {avril}");
-}
-var statRoute = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesStatistiques.Statistiques, Greffe),
-    new RechercheStatistiques(VoletsStatistiques.RepartitionsJcOp, mars1971.Debut, mars1971.Fin, null), json);
-var statLue = await statRoute.Content.ReadFromJsonAsync<StatistiquesLues>(json);
-Exiger(statRoute.IsSuccessStatusCode && statLue is { Tableaux: [{ Lignes: [{ Libelle: "9S1 - Nature banc 9 un" }, ..] }, ..] },
-    $"route Statistiques par le serveur : le volet calcule ({(int)statRoute.StatusCode})");
-var statPont = await EcranStatistiques.CalculerAsync(client, Greffe, VoletsStatistiques.RepartitionsJcOp, "1971-03-01", "1971-03-31", null);
-Exiger(statPont is { Mode: "serveur", Tableaux: [{ Lignes: [{ Libelle: "9S1 - Nature banc 9 un", Valeurs: ["1"] }, ..] }, ..] },
-    "pont Statistiques branche : les tableaux de la base, mode « serveur » (aucune mention exemple)");
-Exiger((await EcranStatistiques.CalculerAsync(null, null, VoletsStatistiques.Internes, "1971-03-01", "1971-03-31", null)) is { Mode: "demo", Tableaux.Length: > 0 },
-    "pont Statistiques sans serveur : la demonstration, mode « demo »");
-Exiger((await EcranStatistiques.CalculerAsync(client, GreffeAbsent, VoletsStatistiques.Internes, "1971-03-01", "1971-03-31", null)) is { Mode: "erreur", Tableaux.Length: 0, Message: not null },
-    "pont Statistiques, greffe absent : le motif, AUCUN tableau");
 
 // ============================================================ 12. GED JUDICIAIRE ET DOCUMENTS DEMATERIALISES (lot 11)
 // « GED judiciaire » (PROC_GEDJUD, LectureGedJud.cs) et « Documents dématérialisés » (PROC_DOC_DEMAT, LectureDocDemat.cs),
@@ -1540,13 +1397,9 @@ Exiger((await EcranDocDemat.PiecesAsync(null, null)) is { Mode: "demo", Pieces.L
 Exiger((await EcranDocDemat.PiecesAsync(client, GreffeAbsent)) is { Mode: "erreur", Pieces.Length: 0, Message: not null },
     "pont Documents dematerialises, greffe absent : le motif, AUCUNE piece");
 
-// ============================================================ 13. COMPTABILISATION (LectureComptabilisation.cs, lot 13)
-// « Comptabilisation » (PROC_COMPTABILISATION), branchee au lot 13 du plan : l'arbre des journees de RIG v2 (OPE_COMPTABILISATION,
-// TreeViewJoursCompta). La lecture prend TOUTES les factures et tous les encaissements non comptabilises de la base : les factures
-// des sections precedentes sont marquees comptabilisees le 01/01/1900 le temps de la section, puis rendues. Journees isolees en mars
-// 1971. Identifiants 2313xxx (lot 13 : 2 300 000 a 2 399 999). Chaque regle a son jumeau ecarte.
-// fix-ok: mesure au premier passage du banc (27/11/2026) -- la comparaison formatait les montants dans la culture du poste
-// (« 50,00 » contre « 50.00 » attendu) et l'UPDATE de soc.Reglage sans AuteurModif/DateModif levait « SOC-003 CA07 ».
+// ============================================================ 13. DONNEES DE L'ANCIENNE SECTION « COMPTABILISATION »
+// L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
+// a sa place : les colonnes et lignes de FACTURE, ENCAISSEMENT et MODE_PAIEMENT que les sections 22 a 26 lisent.
 await Sql("""
     IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
     IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_COMPTABILISATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_COMPTABILISATION datetime NULL;
@@ -1590,75 +1443,23 @@ await Sql("""
     INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT, VENTI_ID_ENCMT) VALUES
         (2313401, 2313001, 30.00, 2313301), (2313402, 2313002, 7.77, 2313308);
     """);
-await using (var cn = new SqlConnection(greffe.Connexion))
-{
-    await cn.OpenAsync();
-    var compta = await LectureComptabilisation.LireAsync(cn, CancellationToken.None);
-    Exiger(compta is { Anomalie: null, EncaissementsSeuls: false, Total: 2 }
-           && compta.Journees.Select(j => j.Date).SequenceEqual([new DateTime(1971, 3, 1), new DateTime(1971, 3, 2)]),
-        "comptabilisation : les journees = jours des factures (demande ET affaire) UNION jours des encaissements ventiles, de la plus "
-        + $"ancienne a la plus recente ; le 03/03 (demande sans affaire) et le 04/03 (sans ventilation) ecartes ({string.Join(",", compta.Journees.Select(j => j.Date.ToString("dd/MM")))})");
-    var mars1 = compta.Journees[0];
-    Exiger(mars1 is { Factures: 2, MontantTtc: 150.15m, AffairesEnCours: 1, SansDemande: 0 },
-        $"comptabilisation : l'agregat FactureJour du 01/03 -- 2 factures, 150,15 TTC exact, 1 affaire en cours ; la facture deja comptabilisee ecartee ({mars1})");
-    // Montant en ecriture invariante : « 50.00 », quelle que soit la culture du poste.
-    Exiger(mars1.Encaissements.Select(e => $"{e.Remis?.ToString() ?? "-"}|{e.Mode}|{e.Libelle}|{e.TypeMode}|{e.Nombre}|{e.Montant.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}|{e.Observation}")
-               .SequenceEqual(["77|CH13|Chèque du banc|CH|2|50.00|", "-|REG|Régularisation|RG|1|5.00|",
-                               $"-|CH13|Chèque du banc|CH|1|10.00|{LectureComptabilisation.RemisDejaPresents}", "-|ES13|Espèces du banc|ES|1|1.23|"]),
-        "comptabilisation : sous le 01/03, le remis 77 (2 cheques, 50,00), puis les non remis REG, puis les autres modes par code, le cheque "
-        + "non remis avec l'observation de RIG v2 ; l'encaissement comptabilise et celui sans mode ecartes ("
-        + string.Join(" ; ", mars1.Encaissements.Select(e => $"{e.Remis}|{e.Mode}|{e.Nombre}|{e.Montant}")) + ")");
-    Exiger(compta.Journees[1] is { Factures: 0, MontantTtc: 0m } && compta.Journees[1].Encaissements is [{ Remis: null, Mode: "VI13", Montant: 7.77m }],
-        "comptabilisation : le 02/03, une journee par son seul encaissement (virement non remis 7,77)");
-    var une = await LectureComptabilisation.LireAsync(cn, CancellationToken.None, plafond: 1);
-    Exiger(une.Journees.Length == 1 && une.Total == 2, $"comptabilisation : plafond 1 -> une journee, total 2 ({une.Total})");
-}
-// Le reglage EXPRESSO_FIGERFACTAUTO (« 1 » par defaut) : « 0 » affiche le libelle du parametre ; jumeau « 1 » : non.
 await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('EXPRESSO_FIGERFACTAUTO', 'Banc EcransMainBase lot 13', '0')");
-await using (var cn = new SqlConnection(greffe.Connexion))
-{
-    await cn.OpenAsync();
-    Exiger((await LectureComptabilisation.LireAsync(cn, CancellationToken.None)).EncaissementsSeuls, "comptabilisation : EXPRESSO_FIGERFACTAUTO a « 0 » -> encaissements seuls");
-    // SOC-003 CA07 : modifier un reglage pose son auteur et sa date.
-    await Sql("UPDATE soc.Reglage SET Valeur = '1', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'EXPRESSO_FIGERFACTAUTO'");
-    Exiger(!(await LectureComptabilisation.LireAsync(cn, CancellationToken.None)).EncaissementsSeuls, "comptabilisation : jumeau, « 1 » -> non");
-}
-var comptaRoute = await http.GetFromJsonAsync<ComptabilisationLue>(RoutesEcransMain.Pour(RoutesComptabilisation.Journees, Greffe), json);
-Exiger(comptaRoute is { Total: 2, Anomalie: null } && comptaRoute.Journees[0].MontantTtc == 150.15m, "route de la comptabilisation : les journees de la lecture");
-Exiger((await http.GetAsync(RoutesEcransMain.Pour(RoutesComptabilisation.Journees, GreffeAbsent))).StatusCode == HttpStatusCode.NotFound,
-    "route de la comptabilisation : greffe absent -> 404, sans repli");
-var comptaPont = await EcranComptabilisation.JourneesAsync(client, Greffe);
-Exiger(comptaPont is { Mode: "serveur", Total: 2, Anomalie: null } && comptaPont.Journees[0] is { Date: "1971-03-01", MontantTotalTTC: 15015, NbFactures: 2 }
-       && comptaPont.Journees[0].Remis[0] is { NumeroRemis: 77, ModePaiement: "Chèque du banc", TypeMode: "CH", SommeEncaissement: 5000, DateEncaissement: "1971-03-01" }
-       && comptaPont.Journees[0].Remis[2] is { NumeroRemis: 0, Observation: LectureComptabilisation.RemisDejaPresents }
-       && !comptaPont.Journees.Any(j => EcranComptabilisation.Exemple().Journees.Any(e => e.Date == j.Date)),
-    "pont Comptabilisation branche : les journees de la base (aaaa-mm-jj, montants en centimes, non remis = 0), aucune de la demonstration");
-// Une facture non comptabilisee sans demande bloque l'arbre (RIG v2), son affaire par ARTICLE_UTILISE ; retiree ensuite.
+await Sql("UPDATE soc.Reglage SET Valeur = '1', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'EXPRESSO_FIGERFACTAUTO'");
 await Sql("""
     INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_DATE_CREATION, FACTU_MONTANT_TTC) VALUES ('F2313205', 'D2313999', '19710301', 1.00);
     INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_NUMERO_FACTURE) VALUES (2313501, 2313001, 'F2313205');
     """);
-var anomalie = await EcranComptabilisation.JourneesAsync(client, Greffe);
-Exiger(anomalie is { Mode: "serveur", Journees.Length: 0, Total: 0 }
-       && anomalie.Anomalie == "ANOMALIE : 1 facture(s) ne sont rattachées à aucune demande. Merci de contacter Amitel.\n\nFacture N° F2313205 (affaire N° 2313001)",
-    $"comptabilisation : une facture sans demande -> le message de RIG v2 et AUCUNE journee ({anomalie.Anomalie})");
 await Sql("DELETE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2313501; DELETE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'F2313205';");
-Exiger((await EcranComptabilisation.JourneesAsync(client, Greffe)) is { Anomalie: null, Total: 2 }, "comptabilisation : jumeau, la facture retiree -> les journees reviennent");
-Exiger((await EcranComptabilisation.JourneesAsync(null, null)) is { Mode: "demo", Journees.Length: 3, EncaissementsSeuls: true },
-    "pont Comptabilisation sans serveur : la demonstration, mode « demo »");
-Exiger((await EcranComptabilisation.JourneesAsync(client, GreffeAbsent)) is { Mode: "erreur", Journees.Length: 0, Message: not null },
-    "pont Comptabilisation, greffe absent : le motif, AUCUNE journee");
 await Sql("UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_DATE_COMPTABILISATION = '19000101';");
 
-// ============================================================ 20. LOT 20 : recherche BODACC, Cloture, Archivage, Coffre-fort, Commandes web, Mon accueil (Lot20.cs)
+// ============================================================ 20. LOT 20 : recherche BODACC, Cloture, Archivage, Coffre-fort, Commandes web (Lot20.cs)
 await new BancLot20((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent, jour).JouerAsync();
 
 // Les sections 21 et 22 (lot 12) viennent APRES celles des lots 13 et 20 : la Comptabilisation (section 13) lit TOUS les encaissements
 // non comptabilises de la base, les lignes du lot 12 la fausseraient ; leurs ajouts de colonnes sont donc conditionnels.
-// ============================================================ 21. GESTION DES BANQUES (LectureBanques.cs, lot 12)
-// « Gestion des banques » (PROC_GESTBANQ), branchee au lot 12 du plan : BANQUE dans l'ordre de sa cle (Banque.GetListBanque, sans tri,
-// Banque.cs:63-67), ses modes de paiement par leur CODE (MODE_PAIEMENT_BANQUE, Banque.GetListeModePaiementBanque, :32-43). Aucune
-// banque avant cette section. Types : RIG_DEV (SSDT BANQUE.sql, MODE_PAIEMENT_BANQUE.sql). Identifiants du lot 12 : 2 200 000 a 2 299 999.
+// ============================================================ 21. DONNEES DE L'ANCIENNE SECTION « GESTION DES BANQUES »
+// L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
+// a sa place : les tables BANQUE et MODE_PAIEMENT_BANQUE, que l'encaissement de la section 22 lit.
 await Sql("""
     CREATE TABLE v2.BANQUE (BANQU_ID_BANQU int NOT NULL PRIMARY KEY, BANQU_CODE varchar(10) NOT NULL, BANQU_NOM varchar(100) NOT NULL,
         BANQU_LIGNE_ADRESSE varchar(255) NULL, BANQU_SUITE_ADRESSE varchar(255) NULL, BANQU_CODE_POSTAL varchar(32) NULL,
@@ -1672,36 +1473,6 @@ await Sql("""
     -- les modes de 2201901 dans l'ordre du code (VIR insere avant CHQ) ; un mode d'une autre banque ne lui est pas compte.
     INSERT INTO v2.MODE_PAIEMENT_BANQUE VALUES (2201951, 'VIR', 2201901), (2201952, 'CHQ', 2201901), (2201953, 'ESP', 2201903);
     """);
-await using (var cn = new SqlConnection(greffe.Connexion))
-{
-    await cn.OpenAsync();
-    var banques = await LectureBanques.LireAsync(cn, CancellationToken.None);
-    Exiger(banques.Lignes.Select(b => b.Id).SequenceEqual([2201901, 2201902]) && banques.Total == 2,
-        $"banques : dans l'ordre de la cle BANQU_ID_BANQU ({string.Join(",", banques.Lignes.Select(b => b.Id))})");
-    Exiger(banques.Lignes[0] is { Code: "ZZ12", Nom: "BANQUE DU BANC 12", LigneAdresse: "1 rue du Banc", SuiteAdresse: "Batiment B", CodePostal: "80000",
-                                  Localite: "AMIENS", Compte: "512100", Journal: "BQ1", ModeleLettreCheque: "LC_BANC", CompteurLettreCheque: 42,
-                                  PourTropPercu: true, PourNotification: true, PourFournisseur: false }
-           && banques.Lignes[0].Modes.SequenceEqual(["CHQ", "VIR"]),
-        "banques : identite, adresse, parametre comptable, lettres cheques ; modes par leur CODE, dans l'ordre du code");
-    Exiger(banques.Lignes[1] is { Code: "AA12", CompteurLettreCheque: null, PourTropPercu: false, LigneAdresse: "" } && banques.Lignes[1].Modes.Length == 0,
-        "banques : une banque sans mode ni adresse se lit, sans mode (ESP est a une autre banque)");
-    var une = await LectureBanques.LireAsync(cn, CancellationToken.None, plafond: 1);
-    Exiger(une.Lignes.Length == 1 && une.Total == 2, $"banques : plafond 1 -> une ligne, total 2 ({une.Total})");
-}
-Exiger((await http.GetFromJsonAsync<BanquesLues>(RoutesEcransMain.Pour(RoutesBanques.Banques, Greffe), json)) is { Total: 2 },
-    "route des banques par le serveur : les banques de la base");
-Exiger((await http.GetAsync(RoutesEcransMain.Pour(RoutesBanques.Banques, GreffeAbsent))).StatusCode == HttpStatusCode.NotFound,
-    "route des banques : greffe absent -> 404, sans repli");
-var banquesPont = await EcranBanques.BanquesAsync(client, Greffe);
-Exiger(banquesPont is { Mode: "serveur", Message: null, Total: 2 }
-       && banquesPont.Banques[0] is { Code: "ZZ12", Designation: "BANQUE DU BANC 12", Adresse: "1 rue du Banc\nBatiment B\n80000 AMIENS", NumLettreCheque: "42",
-                                      MaquetteCheque: "LC_BANC", ChequeTropPercu: true, ChequeNotification: true, ChequeFournisseur: false }
-       && banquesPont.Banques[1] is { Adresse: "", NumLettreCheque: "" },
-    "pont Banques branche : la forme de l'ecran (adresse en lignes, « code postal localite », compteur en texte, vide sans compteur)");
-Exiger((await EcranBanques.BanquesAsync(null, null)) is { Mode: "demo", Banques.Length: 0 },
-    "pont Banques sans serveur : mode « demo », aucune banque (la demonstration reste celle de l'ecran)");
-Exiger((await EcranBanques.BanquesAsync(client, GreffeAbsent)) is { Mode: "erreur", Banques.Length: 0, Message: not null },
-    "pont Banques, greffe absent : le motif, AUCUNE banque");
 
 // ============================================================ 22. ENCAISSEMENTS ET FACTURES D'UN DOSSIER (lot 12)
 // « Encaissements » (PROC_ENCAISS) et « Factures » (PROC_FACTURE) ouverts pour un dossier, branches au lot 12 : l'encaissement que
@@ -1833,8 +1604,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger((await LectureFactures.LireAsync(cn, "L12DOS02", DateTime.Now, CancellationToken.None)) is { Numero: "D12E002", Abrege: "L12ENB", Adresse: "", Solde: -65.00m }
            && await LectureFactures.LireAsync(cn, "L12AUCUN", DateTime.Now, CancellationToken.None) is null,
         "demande du dossier L12DOS02 : son client sans adresse ; un dossier sans demande : aucune");
-    // Le dossier ouvert par son NUMERO D'AFFAIRE (« Mes affaires » → Ouvrir : EcranRechAffaires.tsx ouvre l'affaire par son numero, et
-    // Encaissements / Factures recoivent ce numero) : les factures et la demande de CETTE affaire, comme RIG v2 encaisse les factures de
+    // Le dossier ouvert par son NUMERO D'AFFAIRE (Encaissements / Factures recoivent ce numero) : les factures et la demande de CETTE affaire, comme RIG v2 encaisse les factures de
     // l'affaire ouverte. Mesure le 29/11/2026 sur les donnees de dev (lot 7 du plan « copie de dev enrichie ») : l'affaire 5505041,
     // due de 13,40, ouvrait un encaissement « solde nul ». Le jumeau : un numero d'affaire sans demande ne lit rien.
     var parAffaire = await LectureEncaissements.LireAsync(cn, "2201102", DateTime.Now, CancellationToken.None);
@@ -1894,14 +1664,10 @@ Exiger((await EcranFactures.DemandeDeAsync(client, Greffe, null)) is { Mode: "se
 Exiger(EcranFactures.DateDuJour(client, new DateTime(2026, 11, 27)) == "2026-11-27" && EcranFactures.DateDuJour(null, new DateTime(2026, 11, 27)) != "2026-11-27",
     "date du jour : celle du poste avec un serveur, celle de la demonstration sans");
 
-// ============================================================ 23. LOT 14 : Acteurs, Experts, Clients, Fiche client (Lot14.cs)
+// ============================================================ 23. LOT 14 : Acteurs, Clients, Fiche client (Lot14.cs)
 // Apres toutes les autres : ses lignes s'ajoutent aux tables qu'elles lisent (JUGE, FACTURE, VENTILATION…), et ses lectures les
 // reconnaissent par leur numero.
 await new BancLot14((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent).JouerAsync();
-
-// ============================================================ 24. LOT 15 : Edition des maquettes (Lot15.cs)
-// Apres le lot 14 : ses lignes s'ajoutent aux tables deja creees (CODE_EVE_PRO, TYPE_DECISION, VIDIGED_PARAMETRAGE), lues par leur code.
-await new BancLot15((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent).JouerAsync();
 
 // ============================================================ 25. PARCOURS COMPLET, LOT 7 : gestes Arrivee, Demandes, Commandes web (ParcoursLot7.cs)
 // Apres Lot20.cs (COMMANDE_WEB) et les sections 1a-1b (DEMANDE, MODE_ARRIVEE, ARRIVEE) : ses lignes s'y ajoutent, lues par leur numero.
@@ -1911,15 +1677,10 @@ await new BancParcoursLot7((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, cl
 // Apres la section 4 (INSTANCE, CODE_AFFAIRE, CODE_EVE_PRO) et la section 25 (DEMANDE) : une instance JROP a elle, gardee pour la capture.
 await new BancParcoursLot16((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, Greffe, jour).JouerAsync();
 
-// ============================================================ 27. COPIE DE DEV, LOT 7 : le transfert en comptabilite (CopieDevLot7.cs)
-// Apres la section 13 (FACTURE, ARTICLE_UTILISE) et les sections 25-26 (DEMANDE, compteur DMD) : ses factures du 12/04/1972, ses tables
-// COMPTA_* et le parametrage comptable du greffe, retire a la fin.
-await new BancCopieDevLot7((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, Greffe).JouerAsync();
-
 // BASES GARDEES pour une preuve a l'ecran (meme regle que tests/EcransGeneresBaseCheck/Program.cs, lot 12) : avec RIGV3_BANC_GARDER =
 // <fichier>, le banc ecrit dans ce fichier sa base commune, son greffe et son agent, puis attend que ce fichier disparaisse. Un serveur
 // lance a part sur cette base commune (ConnectionStrings__RigV3) sert alors a l'application les lignes des sections ci-dessus (une
-// facture et ses articles, un encaissement, des banques, aux montants que le banc vient de controler). Le fichier supprime, le banc
+// facture et ses articles, un encaissement, aux montants que le banc vient de controler). Le fichier supprime, le banc
 // s'arrete (code 3) et SUPPRIME ses bases (await using). Sans la variable : rien ne change.
 // fix-ok: pas un correctif a l'aveugle -- les retouches du lot 12 sur ce banc sont quatre AJOUTS (banques, encaissements et factures
 // d'un dossier, articles de la facture, ce mode), chacun vert ici et rouge sur son defaut reinjecte (modes non filtres : 2 echecs,

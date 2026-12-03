@@ -47,4 +47,6 @@ resultat: fait
 message: Minute 9019900001 validée au greffe : révisé à rendre. L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
 lignes:
 REDA J | Rôle 2026RM20810 · Jugement rédigé du banc · brouillon · Audience du {J-9} à 09:30 · appel 1 | Jugements | EnCours | []
+# IMPLEG F reste « à rendre » : « Impression légale » (retire de la V3 le 03/12/2026) la passait « Impression légale effectuée ».
+IMPLEG F | Rôle 2026IL20706 · Jugement du banc lot 10 · projet révisé à rendre · minute 9016400001 · Audience du {J-1} à 11:00 | Jugements | Validee | []
 controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) + ' / ' + CONVERT(varchar(10), DCJDC_DATE_PREVUE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000801 => 9019900001 / 312 / 18/07/1990 / 18/07/1990

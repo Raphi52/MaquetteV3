@@ -120,12 +120,26 @@ var horsOperations = finHors < 0 ? new List<(string Libelle, string Code)>()
         .Select(x => reHors.Match(x.TrimEnd('\r'))).Where(m => m.Success)
         .Select(m => (Libelle: m.Groups[1].Value, Code: m.Groups[2].Value)).ToList();
 
+// ---- Les ecrans RETIRES de la V3 (03/12/2026) : un code par ligne, a 8 espaces ------
+var debutRetires = texte.IndexOf("public static readonly IReadOnlySet<string> Retires =", StringComparison.Ordinal);
+Exiger(debutRetires >= 0, "la liste des ecrans retires est trouvee dans Pont/MenuAccueil.cs");
+var finRetires = debutRetires < 0 ? -1 : texte.IndexOf("\n    };", debutRetires, StringComparison.Ordinal);
+var retires = finRetires < 0 ? new HashSet<string>()
+    : Regex.Matches(texte[debutRetires..finRetires], @"^        ""(PROC_[A-Z0-9_]+)"",", RegexOptions.Multiline)
+        .Select(m => m.Groups[1].Value).ToHashSet();
+
 var toutesEntrees = gestes.SelectMany(g => g.Verbes).SelectMany(v => v.Entrees).ToList();
-// Le catalogue v2 est couvert par les operations ET par les ecrans hors operation.
 var toutesProcedures = toutesEntrees.Concat(horsOperations).ToList();
-Exiger(toutesProcedures.Select(x => x.Code).Distinct().Count() >= 150,
-    $"le menu et la liste hors operation couvrent largement le catalogue v2 (lu : {toutesEntrees.Count} ecrans d'operation, "
-    + $"{horsOperations.Count} hors operation, {toutesProcedures.Select(x => x.Code).Distinct().Count()} procedures distinctes)");
+// Le catalogue v2 est couvert par les operations, les ecrans hors operation ET les ecrans retires de la V3 : un ecran de la V2
+// est servi, ou ecarte par une decision ecrite (Pont/MenuAccueil.cs, Retires), jamais oublie.
+var couverts = toutesProcedures.Select(x => x.Code).Concat(retires).Distinct().Count();
+Exiger(couverts >= 150,
+    $"le menu, la liste hors operation et les ecrans retires couvrent largement le catalogue v2 (lu : {toutesEntrees.Count} ecrans "
+    + $"d'operation, {horsOperations.Count} hors operation, {retires.Count} retires, {couverts} procedures distinctes)");
+var retiresEncoreOuverts = toutesProcedures.Where(x => retires.Contains(x.Code)).Select(x => x.Code).Distinct().ToList();
+Exiger(retiresEncoreOuverts.Count == 0,
+    "un ecran retire n'est ni au menu ni hors operation"
+    + (retiresEncoreOuverts.Count == 0 ? "" : $" ({string.Join(", ", retiresEncoreOuverts)})"));
 var horsEtDedans = horsOperations.Where(h => toutesEntrees.Any(e => e.Code == h.Code)).Select(h => h.Code).ToList();
 Exiger(horsEtDedans.Count == 0,
     "un ecran range dans une operation n'est pas aussi liste hors operation"
@@ -199,42 +213,12 @@ foreach (var (libelle, code) in toutesProcedures)
 // PROC_COMMANDES_WEB est NEUVE aussi : c'est l'ecran « Traitement des
 // commandes » de NeoRIG (D:\RIG-V3, CommandesWebViewModel) ; la V2 traitait
 // les commandes web depuis PROC_REQUI, sans procedure a elles.
-// PROC_UTILISATEUR (« Comptes des agents », lot 3 de la reconstruction) n'a pas
-// de fiche mais un dossier de sources : Source\Outils\Exe\Processus\PROC_UTILISATEUR
-// (FORM_UTILISATEUR, OPE_EDITION_UTILISATEUR, processus GUTILI de MODELE_PROCESSUS).
-// PROC_MAIL_LOT1 (« Courriels envoyes », SOC-006) n'a pas de fiche dans ce dossier mais
-// un dossier de sources : Source\RIG\DLL\Processus\PROC_MAIL_LOT1 (OPE_LISTE_MAILS_LOT1,
-// fonction MAIL_LOT1 « Mails envoyés en Lot 1 » de PROCESSUS_ET_FONCTIONALITE).
-// PROC_COMPTEURS_NUM (« Compteurs de numeros ») est l'ecran de reattribution
-// d'un numero de NUM-004 T04. Il reprend XNUMERO de la V2 (« Reattribution de
-// numero metier », procedure VB6 du menu), qui n'a ni fiche ni source ici.
-// PROC_REGLAGES_GREFFE (« Reglages du greffe », SOC-003 T03) est NEUVE : la V2
-// n'a pas d'ecran generique de sa table PARAMETRAGE (chaque ecran ecrit les siens).
-// PROC_NUMEROS_MANQUANTS (« Numeros manquants », NUM-013 T04) reprend LNUMCM de
-// la V2, procedure VB6 du menu sans fiche ni source ici, comme XNUMERO.
 // PROC_TOUCHES (« Ancienne touche, nouvelle touche », SOC-027) est NEUVE : la fiche
 // qui fait correspondre les raccourcis de la V2 a ceux de la V3 n'existe pas dans la V2.
-// PROC_SUPERVISION (« Supervision », SOC-011 T04 et SOC-017 T04) est NEUVE : la V2
-// n'a pas d'ecran ; l'exploitation lit COMMUN_RIG (ETAT_SERVICE, LOG_RIG_ERREUR) a
-// la main et relance par l'outil MaintenanceServices, hors de RIG.
-// PROC_PREMIERS_PAS (« Premiers pas », SOC-026 CA06) et PROC_CERTIFICAT (« Certificat NF525 de la V3 », SOC-019 CA04) sont
-// NEUVES (lot 17 de la reconstruction) : la V2 n'a ni aide a la premiere ouverture ni ecran du certificat (il circule en
-// piece jointe, un greffe le demande a l'assistance).
-// PROC_CERTIF (« Certification NF525 », SOC-018 T03) n'a pas de fiche mais un dossier de sources, dans la branche
-// origin/Development de la V2 seulement : Source\RIG\DLL\Processus\PROC_CERTIF (FORM_CERTIF, journaux JET_NP et JET_P,
-// grands totaux des factures et des encaissements).
-var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_SUIVI_IMPRESSION", "PROC_REQUI",
-                        "PROC_ACTUALITES", "PROC_COMMANDES_WEB", "PROC_UTILISATEUR", "PROC_MAIL_LOT1",
-                        "PROC_COMPTEURS_NUM", "PROC_REGLAGES_GREFFE",
-                        "PROC_NUMEROS_MANQUANTS", "PROC_TOUCHES", "PROC_SUPERVISION", "PROC_CERTIF",
-                        "PROC_FICHES_CONFLIT", "PROC_HISTORIQUE_ANCIEN_RIG", "PROC_PREMIERS_PAS", "PROC_CERTIFICAT",
-                        // Les fonctions retrouvees le 24/11/2026 (Pont/EcransGeneres/FonctionsRetrouvees.cs) : pas de fiche,
-                        // mais un dossier de sources et leurs touches dans l'inventaire de la V2 (Pont/InventaireTouchesV2.cs) :
-                        // RCS\Exe\PROC_ROFSurveillances, RCS\Exe\PROC_RejetsKbisXml, Judiciaire\Exe\PROC_EDI_RPJC_INS,
-                        // Judiciaire\Exe\PROC_GDEST_INST, RIG\EXE\Accueil\PROC_PoolEdition, RCS\Exe\PROC_TraitementNpai,
-                        // Outils\Impression\PROC_IMP_WIN.
-                        "PROC_ROFSURVEILLANCES", "PROC_REJETSKBISXML", "PROC_EDI_RPJC_INS", "PROC_GDEST_INST",
-                        "PROC_POOLEDITION", "PROC_TRAITEMENTNPAI", "PROC_IMP_WIN" };
+// PROC_PREMIERS_PAS (« Premiers pas », SOC-026 CA06) est NEUVE (lot 17 de la reconstruction) : la V2 n'a pas d'aide a la
+// premiere ouverture. PROC_FICHES_CONFLIT (REC-004) est NEUVE : l'ancien logiciel n'a pas de recopie.
+var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 

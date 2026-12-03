@@ -294,13 +294,7 @@ try
            && vueSansGreffe is { Mode: "sans-greffe", Affaires.Length: 0 },
         "SOC-015 CA01 (jumeau) : aiguillage refuse (403), greffe inconnu, ou aucun greffe ouvert : aucune mention, l'ecran reste celui d'avant");
 
-    // CA01 + CA04 a l'ecran : la mention, le bloc « Ancien RIG », la suppression refusee. Ce sont les tests de
-    // l'ecran (vitest), JOUES ici pour que ce banc couvre chaque critere.
-    var vitest = Jouer("cmd.exe", "/c npx vitest run src/ecrans/EcranRechAffaires.test.tsx -t SOC-015", Path.Combine(racine, "web"));
-    Exiger(vitest.Code == 0 && Regex.IsMatch(vitest.Sortie, @"Tests\s+3 passed"),
-        "SOC-015 CA01, CA02, CA04 (ecran, vitest « SOC-015 ») : mention « traitee dans la V2 », « Ouvrir dans l'ancien RIG » sur l'affaire choisie, " +
-        $"suppression refusee sur une ancienne affaire et simulee sur une affaire de la V3 (code {vitest.Code})"
-        + (vitest.Code == 0 ? "" : " -- " + string.Join(" | ", vitest.Sortie.Split('\n').Where(l => l.Contains("FAIL") || l.Contains("Error")).Take(4))));
+    // CA01 + CA04 a l'ecran : ils se jouaient dans « Mes affaires » (EcranRechAffaires.test.tsx), retire de la V3 le 03/12/2026.
 
     // CA02 (gestes) : V2 deja ouverte -> ramenee, sans second lancement ; affaire de la V3 -> refus.
     var poste = new PosteFactice { Fenetre = (IntPtr)0x4242 };

@@ -34,9 +34,8 @@
     <Compile Include="../../Pont/SessionAgent.cs" Link="Pont/SessionAgent.cs" />
     <Compile Include="../../Pont/PreferencesServeur.cs" Link="Pont/PreferencesServeur.cs" />
     <Compile Include="../../Pont/DocumentsRecus.cs" Link="Pont/DocumentsRecus.cs" />
-    <Compile Include="../../Pont/EcranSupervision.cs" Link="Pont/EcranSupervision.cs" />
+    <Compile Include="../../Pont/SignalementErreurs.cs" Link="Pont/SignalementErreurs.cs" />
     <Compile Include="../../Pont/EcranSignalement.cs" Link="Pont/EcranSignalement.cs" />
-    <Compile Include="../../Pont/EcranCertificat.cs" Link="Pont/EcranCertificat.cs" />
     <Compile Include="../../Pont/EcranAide.cs" Link="Pont/EcranAide.cs" />
     <!-- La fiche des touches (la touche du signalement y est), son inventaire de la V2 et le menu de la maquette. -->
     <Compile Include="../../Pont/EcranCorrespondances.cs" Link="Pont/EcranCorrespondances.cs" />

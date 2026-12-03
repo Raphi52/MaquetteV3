@@ -214,7 +214,7 @@ export interface DescripteurEcranVue {
   champsParLigne?: string[]
 }
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
-export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Document' | 'Operation'
+export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
 export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */

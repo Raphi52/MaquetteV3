@@ -766,7 +766,6 @@ public sealed partial class SessionPlanTravail
             // ---- Ecran de procedure et ouvertures demandees par les ecrans ----
             case "ouvrirCode": OuvrirCode(Texte(valeur)); break;
             case "ouvrirNumero": OuvrirParNumero(Texte(valeur)); break;
-            case "ouvrirUnDossier": OuvrirUnDossierPour(Texte(valeur)); break;
 
             // ---- La palette Ctrl K (PlanTravailPalette.cs) ----
             case "paletteOuvrir":

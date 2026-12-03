@@ -7,10 +7,9 @@ using RigV3.Serveur.Socle.EcransMain;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
 
-// Banc du LOT 14 du plan « RIG v3 100 % fonctionnel » (27/11/2026) : les quatre ecrans faits main que le chef a confies au lot des
+// Banc du LOT 14 du plan « RIG v3 100 % fonctionnel » (27/11/2026) : les ecrans faits main que le chef a confies au lot des
 // acteurs et referentiels, joues a la fin de Program.cs sur la meme base jetable et le meme serveur en memoire, un fichier a lui :
 //   A. « Acteurs » (LectureActeurs) : les six types de RIG v2 et leurs champs, une table absente ne rend rien ;
-//   B. « Experts » (LectureExperts) : les experts et leurs mesures (PARTICIPANT joint a MESURE), en cours ou terminees ;
 //   C. « Clients » (LectureClients.LireAsync) : CLIEN_TYPE = 'C', le libelle du groupe (INNER JOIN CLIENT_GROUPE_REF), le type V2 ;
 //   D. « Fiche client » (LectureClients.FicheAsync) : identification, parametrage, informations, six derniers soldes, contacts.
 // Chaque section : la lecture (lignes du banc reconnues par leur numero : d'autres sections ont rempli les memes tables), la route par
@@ -41,7 +40,6 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
     public async Task JouerAsync()
     {
         await ActeursAsync();
-        await ExpertsAsync();
         await ClientsAsync();
     }
 
@@ -118,40 +116,6 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             "pont Acteurs sans serveur : mode « demo », aucun acteur (l'ecran garde ses exemples, marques)");
         Exiger((await EcranActeurs.ActeursAsync(Client, GreffeAbsent)) is { Mode: "erreur", Acteurs.Length: 0, Message: not null },
             "pont Acteurs, greffe absent : le motif, AUCUN acteur");
-    }
-
-    // ============================================================ B. EXPERTS (LectureExperts.cs)
-    // L'expert 2400506 : participant ACTIF a la mesure ouverte 2400601 (en cours), participant a la mesure CLOTUREE 2400602 (terminee) ;
-    // le participant 2400613 cite un autre expert (2400507) : il n'est pas dans les mesures de 2400506.
-    private async Task ExpertsAsync()
-    {
-        await Sql(Table("MESURE", "MSINS_ID_MSINS", ("MSINS_NUM_MESURE", "varchar(11)"), ("MSINS_DATE_CLOTURE", "datetime"))
-                + Table("PARTICIPANT", "PRTCP_ID_PRTCP", ("PRTCP_ID_MSINS", "int"), ("PRTCP_ID_EXPRT", "int"), ("PRTCP_ID_ADRBS", "int"),
-                      ("PRTCP_CIVILITE", "varchar(7)"), ("PRTCP_NOM", "varchar(70)"), ("PRTCP_COMPLEMENT_NOM", "varchar(70)"), ("PRTCP_ACTIF", "bit"),
-                      ("PRTCP_QUALIF_PROFESSION", "varchar(5)")));
-        await Sql("""
-            INSERT INTO v2.MESURE (MSINS_ID_MSINS, MSINS_NUM_MESURE, MSINS_DATE_CLOTURE) VALUES (2400601, 'M14OUV', NULL), (2400602, 'M14CLO', '20250101');
-            INSERT INTO v2.PARTICIPANT (PRTCP_ID_PRTCP, PRTCP_ID_MSINS, PRTCP_ID_EXPRT, PRTCP_CIVILITE, PRTCP_NOM, PRTCP_COMPLEMENT_NOM, PRTCP_ACTIF, PRTCP_QUALIF_PROFESSION)
-            VALUES (2400611, 2400601, 2400506, 'MR', 'ACTEUREXPERT', 'Cabinet', 1, 'EC'), (2400612, 2400602, 2400506, 'MR', 'ACTEUREXPERT', NULL, 1, 'EC'),
-                   (2400613, 2400601, 2400507, 'MR', 'ACTEURRETIRE', NULL, 1, 'EC');
-            """);
-        var lus = await SurLaBase(cn => LectureExperts.LireAsync(cn, CancellationToken.None));
-        Exiger(lus.Experts.FirstOrDefault(e => e.Id == 2400506) is { Abrege: "L14EXP", Naissance: "14/05/1970", Actif: true, Qualification: "EC" }
-               && lus.Experts.FirstOrDefault(e => e.Id == 2400507) is { Actif: false },
-            "Experts : la fiche de l'expert (naissance jj/mm/aaaa) ; l'inactif reste lu (l'ecran filtre)");
-        var mesures = lus.Mesures.Where(m => m.IdExpert == 2400506).Select(m => $"{m.NumMesure}:{(m.EnCours ? "en cours" : "terminee")}").ToArray();
-        Exiger(mesures.SequenceEqual(["M14CLO:terminee", "M14OUV:en cours"]) && lus.Mesures.Any(m => m.IdExpert == 2400507 && m.NumMesure == "M14OUV"),
-            $"Experts : ses mesures (PARTICIPANT joint a MESURE), en cours si active et non cloturee ; le participant d'un autre expert lui reste ({string.Join(", ", mesures)})");
-        Exiger((await Http.GetFromJsonAsync<ExpertsLus>(RoutesEcransMain.Pour(RoutesExperts.Experts, Greffe), Json)) is { } route
-               && route.Experts.Any(e => e.Id == 2400506),
-            "route Experts par le serveur : les experts de la base");
-        var pont = await EcranExperts.ExpertsAsync(Client, Greffe);
-        Exiger(pont is { Mode: "serveur" } && pont.Experts.FirstOrDefault(e => e.Cle == "2400506") is { Nom: "ACTEUREXPERT" }
-               && pont.Mesures.Count(m => m.Expert == "2400506") == 2,
-            "pont Experts branche : l'expert par son numero, ses deux mesures");
-        Exiger((await EcranExperts.ExpertsAsync(null, null)) is { Mode: "demo", Experts.Length: 0 }
-               && (await EcranExperts.ExpertsAsync(Client, GreffeAbsent)) is { Mode: "erreur", Experts.Length: 0, Message: not null },
-            "pont Experts sans serveur : « demo », aucun expert ; greffe absent : le motif, aucun expert");
     }
 
     // ============================================================ C-D. CLIENTS ET FICHE CLIENT (LectureClients.cs)
