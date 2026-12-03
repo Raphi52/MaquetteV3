@@ -13,8 +13,16 @@
 // LA FICHE d'une ligne de la base se lit au pont (useFiche, EcranGenere.Fiche) : ses champs portent leur valeur, et ceux
 // que l'ecrivain sait enregistrer seuls se saisissent (Sections, prop fiche). LA RECHERCHE va dans la base quand le
 // lecteur sait chercher (useLignes().chercher, EcranGenere.Chercher) ; sinon l'ecran filtre ce qu'il a.
+// LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : ce que l'agent doit corriger se montre SUR le champ, en rouge avec son
+// message dessous (Sections, ChampSaisie : prop erreur), sur la section ou sur la ligne (TableLignes) -- jamais une seule phrase en bas
+// d'ecran. Deux sources : AVANT l'envoi, les controles que RIG v2 fait dans le champ meme (controleChamp : obligatoire vide, date,
+// montant, SIREN et sa cle, numero de gestion) ; APRES, ceux de l'ecrivain (ResultatGesteVue.erreurs, champ par champ ou ligne par
+// ligne). useErreurs amene l'agent au premier. « Vérifier » (DemandeGeste.verifier, EcranGenere.Verifier) joue les controles de
+// l'ecrivain sans rien ecrire. Couleurs : --rig-erreur du theme (wwwroot/rig-ecrans-generes.css).
+// fix-ok: pas un correctif -- lu avant l'ajout : un refus n'etait qu'un texte (Annonce, { refus }) et aucun champ ne savait etre en
+// erreur ; la Saisie disait « « X » est obligatoire » en bas d'ecran (FormeSaisie.tsx, manquantes). Ajout du socle des champs rouges.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import {
   CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
@@ -73,7 +81,15 @@ export interface ResultatGesteVue {
   /** Le fichier que le geste rend pour le poste (Contrats ResultatGeste.Fichier : un export que RIG v2 ecrit dans un dossier choisi) ;
    *  enBase64 : contenu porte ses OCTETS en base64 (le classeur .xlsx de l'Export Excel), sinon son texte. */
   fichier?: { nom: string; contenu: string; enBase64?: boolean } | null
+  /** Un refus : ce que l'agent doit corriger, champ par champ ou ligne par ligne (Contrats ResultatGeste.Erreurs) ; l'ecran les met en rouge. */
+  erreurs?: ChampEnErreurVue[]
+  /** Un « Vérifier » dont tous les controles passent : rien n'est ecrit (Contrats ResultatGeste.ControlesPasses). */
+  controlesPasses?: boolean
 }
+
+/** Un champ en erreur (Contrats/EcransGeneres/GesteEcran.cs, ChampEnErreur) : la cle du champ (« Section › Libelle », ou le libelle d'un
+ *  parametre), le message de RIG v2 ; id : la ligne cochee visee (File), champ vide. */
+export interface ChampEnErreurVue { champ: string; message: string; id?: string | null }
 
 /** Les trois etats qui portent les gestes : le descripteur les nomme ainsi (EcransGeneresCheck le verifie). */
 export const AFAIRE = 'AFaire'
@@ -230,19 +246,22 @@ export function FicheLue({ d, l, vue, sections }: {
 /** Un geste demande par une forme : son type, son nom (File, Audience), le groupe (la procedure) et les objets vises. */
 export interface DemandeGeste {
   type: TypeGesteVue; nom?: string | undefined; groupe: string; ids: (string | null | undefined)[]; valeurs: Saisies
+  /** « Vérifier » : l'ecrivain joue ses controles, rien n'est ecrit (EcranGenere.Verifier). */
+  verifier?: boolean | undefined
 }
 
 /**
  * Joue un geste : au pont si la ligne vient de la base, sinon la phrase de demonstration, AUSSITOT (sans attendre).
  * Ecrit : le message de l'ecrivain, le FICHIER qu'il rend enregistre sur le poste (un export de RIG v2, lot 16 du plan-f4fb097f :
  * « exportListeExcel_<type>.sql » des Listes Excel, OPE_LISTE.cs:125-136), puis apres() (relire les lignes, la fiche). Refuse : le
- * message de RIG v2. Sans ecrivain ou pont en panne : la demonstration. Rend le resultat, null s'il n'est pas alle au serveur.
+ * message de RIG v2 (ses champs en erreur : r.erreurs, que la forme met en rouge). « Vérifier » dont les controles passent : son message,
+ * sans badge de refus. Sans ecrivain ou pont en panne : la demonstration. Rend le resultat, null s'il n'est pas alle au serveur.
  */
 export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, annoncer: (texte: CompteRendu) => void) {
   return async (g: DemandeGeste, demonstration: string, apres?: () => void): Promise<ResultatGesteVue | null> => {
     if (!versLaBase(vue, g)) { annoncer(demonstration); return null }
     const r = await envoyerGeste(d, g)
-    annoncer(r === null || r.sansEcrivain ? demonstration : r.fait ? r.message : { refus: r.message })
+    annoncer(r === null || r.sansEcrivain ? demonstration : r.fait || r.controlesPasses ? r.message : { refus: r.message })
     // fix-ok: cause mesuree (vitest « un geste fait qui rend un fichier », rouge : aucun telechargement) -- le resultat d'un geste n'avait
     // pas de fichier et l'ecran n'en enregistrait aucun : l'export des Listes Excel restait une demande jamais executee (reception lot 2).
     if (r?.fait && r.fichier)
@@ -260,10 +279,10 @@ function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean {
   return g.ids.length > 0 && g.ids.every((id) => deLaBase(vue, { groupe: g.groupe, id }))
 }
 
-/** Le geste envoye au pont (EcranGenere.Geste) ; null si le pont n'a pas repondu (la demonstration vaut alors). */
+/** Le geste envoye au pont (EcranGenere.Geste, ou EcranGenere.Verifier) ; null si le pont n'a pas repondu (la demonstration vaut alors). */
 async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<ResultatGesteVue | null> {
   try {
-    return await appeler<ResultatGesteVue>('EcranGenere.Geste', d.code, g.groupe, g.type, g.nom ?? null, g.ids, g.valeurs)
+    return await appeler<ResultatGesteVue>(g.verifier ? 'EcranGenere.Verifier' : 'EcranGenere.Geste', d.code, g.groupe, g.type, g.nom ?? null, g.ids, g.valeurs)
   } catch {
     return null
   }
@@ -272,31 +291,49 @@ async function envoyerGeste(d: DescripteurEcranVue, g: DemandeGeste): Promise<Re
 /**
  * Un geste EN LOT sur des lignes cochees (File, Audience, Operation) : un envoi par groupe de lignes (des registres
  * distincts). Aucune ligne de la base : la demonstration, aussitot. Sinon chaque groupe dit ce qui a ete fait (ou sa
- * demonstration) ; apres() si l'un a ecrit.
+ * demonstration) ; apres() si l'un a ecrit. Rend les resultats du serveur par groupe (leurs lignes en erreur : erreursDeLignes).
  */
 export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null, annoncer: (texte: CompteRendu) => void) {
   const jouer = useGeste(d, vue, annoncer)
   return async (type: TypeGesteVue, nom: string, visees: LigneTenue[], valeurs: Saisies, demonstration: (n: number) => string,
-                apres?: () => void): Promise<void> => {
+                apres?: () => void): Promise<ResultatsParGroupe> => {
     const groupes = [...new Set(visees.map((l) => l.groupe))]
     if (groupes.length <= 1) {
-      await jouer({ type, nom, groupe: groupes[0] ?? d.titre, ids: visees.map((l) => l.id), valeurs }, demonstration(visees.length), apres)
-      return
+      const groupe = groupes[0] ?? d.titre
+      const r = await jouer({ type, nom, groupe, ids: visees.map((l) => l.id), valeurs }, demonstration(visees.length), apres)
+      return r === null ? [] : [{ groupe, resultat: r }]
     }
     const demande = (g: string): DemandeGeste =>
       ({ type, nom, groupe: g, ids: visees.filter((l) => l.groupe === g).map((l) => l.id), valeurs })
-    if (!groupes.some((g) => versLaBase(vue, demande(g)))) { annoncer(demonstration(visees.length)); return }
+    if (!groupes.some((g) => versLaBase(vue, demande(g)))) { annoncer(demonstration(visees.length)); return [] }
     const textes: string[] = []
+    const resultats: { groupe: string; resultat: ResultatGesteVue }[] = []
     let ecrit = false
     for (const g of groupes) {
       const n = visees.filter((l) => l.groupe === g).length
       const r = versLaBase(vue, demande(g)) ? await envoyerGeste(d, demande(g)) : null
       textes.push(`${g} : ${r === null || r.sansEcrivain ? demonstration(n) : r.message}`)
+      if (r !== null) resultats.push({ groupe: g, resultat: r })
       ecrit ||= r?.fait === true
     }
     annoncer(textes.join(' '))
     if (ecrit) apres?.()
+    return resultats
   }
+}
+
+/** Ce qu'un geste en lot a rendu, groupe par groupe (useGesteEnLot). */
+export type ResultatsParGroupe = readonly { groupe: string; resultat: ResultatGesteVue }[]
+
+/** La cle d'une ligne pour ses erreurs : son groupe et son id (deux registres peuvent porter le meme id). */
+export const cleLigne = (l: { groupe: string; id?: string | null | undefined }) => `${l.groupe}\u0000${l.id ?? ''}`
+
+/** Les lignes qu'un refus met en rouge (ResultatGesteVue.erreurs avec un id), par cleLigne. */
+export function erreursDeLignes(resultats: ResultatsParGroupe): Erreurs {
+  const erreurs: Record<string, string> = {}
+  for (const { groupe, resultat } of resultats)
+    for (const e of resultat.erreurs ?? []) if (e.id) erreurs[cleLigne({ groupe, id: e.id })] = e.message
+  return erreurs
 }
 
 /** Les parties d'une procedure : ses etapes (Saisie), sinon ses sections. */
@@ -389,11 +426,166 @@ export function manquantes(sections: MarcheEcranVue[], saisies: Saisies): string
   return sections.filter((s) => s.obligatoire && saisissable(s) && !sectionFaite(s, saisies)).map((s) => s.titre)
 }
 
-/** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. */
-export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false }: {
+// ---------------------------------------------------------------- LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026)
+
+/** Ce qui est en rouge : le message par cle de champ (« Section › Libelle », le libelle d'un parametre), par titre de section (une
+ *  section obligatoire vide), ou par cleLigne (une ligne de liste). */
+export type Erreurs = Readonly<Record<string, string>>
+
+// LES CONTROLES AVANT L'ENVOI : ceux que RIG v2 fait dans le champ meme, au mot pres de ses messages.
+/** Un champ exige vide (MetierObligatoire) : le refus du moteur de RIG v2 (Serveur/Socle/EcransGeneres/CreationV2.cs, Obligatoire). */
+export const obligatoire = (libelle: string) => `« ${libelle} » est obligatoire.`
+/** Une date qui n'est pas une date du calendrier (OPE_DATE_TRAVAIL.cs:84). */
+export const DATE_INVALIDE = 'Date invalide'
+/** Un montant illisible (ArticlesDataGridView.cs:666) : RegEx.montant de RigTools (RegEx.cs:7). */
+export const MONTANT_INVALIDE = 'Montant invalide'
+/** Un SIREN faux (ULT_TEXT_SIREN.cs:38) : RegEx.Siren (RegEx.cs:27) et sa cle de Luhn (Siren.IsValid, Siren.cs:22-35). */
+export const SIREN_INVALIDE = 'Numéro de Siren invalide.'
+/** Un numero de gestion faux (ULT_TEXT_NUMERO_METIER.cs:211) : RegEx.NumeroMetier (RegEx.cs:37), « 2026B00701 ». */
+export const NUMERO_INVALIDE = 'Numéro invalide.'
+const MONTANT = /^[+-]?\d*[.,]?\d{0,2}$/
+const SIREN = /^[0-9]{3} ?[0-9]{3} ?[0-9]{3}$/
+const NUMERO_GESTION = /^[0-9]{1,4}[a-zA-Z]{1,2}[0-9]{1,5}$/
+
+/** Une date du calendrier, aaaa-mm-jj (celle d'un champ date, que l'ecrivain lit : CreationV2.Date). */
+export function dateValide(v: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
+  if (!m) return false
+  const [a, mo, j] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const d = new Date(Date.UTC(a, mo - 1, j))
+  return d.getUTCFullYear() === a && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j
+}
+
+/** La cle de Luhn d'un SIREN, comme Siren.IsValid (Siren.cs:22-35) : ses chiffres seuls (DeFormat), neuf, un sur deux double depuis la fin. */
+export function sirenValide(v: string): boolean {
+  const n = v.replace(/[^0-9]/g, '')
+  if (n.length !== 9) return false
+  let somme = 0
+  for (let i = 0; i < 9; i++) {
+    let c = Number(n[8 - i])
+    if (i % 2 === 1) { c *= 2; if (c > 9) c -= 9 }
+    somme += c
+  }
+  return somme % 10 === 0
+}
+
+/** Le champ porte-t-il UN SIREN (« SIREN », « N° de Siren », « SIREN du dirigeant ») ? Pas « Numéro de gestion ou SIREN », ni un SIRET. */
+export const estSiren = (libelle: string) => { const n = normaliser(libelle); return /\bsiren\b/.test(n) && !/\bou\b|gestion|siret|documents/.test(n) }
+/** Le champ porte-t-il UN numero de gestion (« Numéro de gestion », « N° de gestion RCS ») ? */
+export const estNumeroGestion = (libelle: string) => /^(n°|no|numero) de gestion( rcs)?$/.test(normaliser(libelle).trim())
+
+/** Un champ vide (une periode « du|au » sans aucune date aussi). */
+const vide = (c: ChampEcranVue, v: string) => (c.type === 'Periode' ? v.replace('|', '') : v).trim() === ''
+
+/** Le format faux d'une valeur saisie (date, montant, SIREN et sa cle, numero de gestion) : le message de RIG v2 ; null s'il passe. */
+export function formatFaux(c: ChampEcranVue, valeur: string): string | null {
+  const v = valeur.trim()
+  if (vide(c, valeur)) return null
+  switch (c.type) {
+    case 'Date': return dateValide(v) ? null : DATE_INVALIDE
+    case 'Periode': return v.split('|').every((p) => p.trim() === '' || dateValide(p.trim())) ? null : DATE_INVALIDE
+    case 'Montant': {
+      const m = v.replace(/[\s  ]/g, '').replace(/€$/, '')
+      return /\d/.test(m) && MONTANT.test(m) ? null : MONTANT_INVALIDE
+    }
+    case 'Texte':
+      if (estSiren(c.libelle)) return SIREN.test(v) && sirenValide(v) ? null : SIREN_INVALIDE
+      if (estNumeroGestion(c.libelle)) return NUMERO_GESTION.test(v) ? null : NUMERO_INVALIDE
+      return null
+    default: return null
+  }
+}
+
+/** Le controle d'UN champ avant l'envoi : exige et vide, ou format faux (si la valeur est SAISIE) ; null s'il passe. */
+export function controleChamp(c: ChampEcranVue, valeur: string, saisie = true): string | null {
+  if (c.type === 'Tableau') return null
+  if (vide(c, valeur)) return c.obligatoire && c.type !== 'Case' ? obligatoire(c.libelle) : null
+  return saisie ? formatFaux(c, valeur) : null
+}
+
+/**
+ * Les controles avant l'envoi d'un formulaire par sections (Saisie, Fiche). courante(s, c) : la valeur du champ et si l'agent l'a saisie
+ * (le format ne se controle que sur une saisie : une valeur lue dans la base ne bloque pas) ; null : le champ ne se controle pas (en
+ * lecture, non modifiable). exiger faux : les formats seuls (une Fiche sans fiche lue, ou un champ vide garde la valeur de la base). Un
+ * champ masque par sa case (visibleSi) ne se controle pas.
+ */
+export function controlerSections(sections: MarcheEcranVue[],
+                                  courante: (s: MarcheEcranVue, c: ChampEcranVue) => { valeur: string; saisie: boolean } | null,
+                                  exiger = true): Erreurs {
+  const erreurs: Record<string, string> = {}
+  for (const s of sections) {
+    for (const c of s.champs) {
+      if (c.visibleSi) {
+        const commande = s.champs.find((x) => x.libelle === c.visibleSi)
+        if (!commande || courante(s, commande)?.valeur !== 'oui') continue
+      }
+      const v = courante(s, c)
+      if (v === null) continue
+      const e = controleChamp(exiger ? c : { ...c, obligatoire: false }, v.valeur, v.saisie)
+      if (e) erreurs[cleChamp(s.titre, c.libelle)] = e
+    }
+  }
+  return erreurs
+}
+
+/** Les controles avant l'envoi de champs a plat (les saisies de l'action d'une File, cle = libelle). */
+export function controlerChamps(champs: ChampEcranVue[], saisies: Saisies): Erreurs {
+  const erreurs: Record<string, string> = {}
+  for (const c of champs) {
+    const e = controleChamp(c, saisies[c.libelle] ?? '')
+    if (e) erreurs[c.libelle] = e
+  }
+  return erreurs
+}
+
+/** Les champs qu'un refus de l'ecrivain met en rouge (ResultatGesteVue.erreurs sans id), par cle ; deux messages d'un champ se suivent. */
+export function erreursDeChamps(r: ResultatGesteVue | null): Erreurs {
+  const erreurs: Record<string, string> = {}
+  for (const e of r?.erreurs ?? []) if (!e.id && e.champ) erreurs[e.champ] = erreurs[e.champ] ? `${erreurs[e.champ]} ${e.message}` : e.message
+  return erreurs
+}
+
+/** Le refus AVANT l'envoi : les champs en rouge disent quoi corriger, rien ne part au serveur. */
+export const aCorriger = (n: number) => `${n} ${n > 1 ? 'erreurs' : 'erreur'} à corriger, en rouge : rien n’est envoyé.`
+
+/** Le premier element en erreur, dans l'ordre de l'ecran : un champ (aria-invalid), le premier champ d'une section en erreur, une ligne. */
+const PREMIERE_ERREUR = '[aria-invalid="true"], .rig-eg-section--erreur :is(input, select, textarea), tr.rig-eg-ligne--erreur'
+
+/**
+ * Ce qui est en rouge dans une forme, et l'agent amene au PREMIER : poser(e) met les erreurs puis, apres le rendu, le focus va au premier
+ * element en erreur de racine (et l'y fait defiler) ; retirer(cle) efface le rouge d'un champ que l'agent corrige.
+ */
+export function useErreurs(): { erreurs: Erreurs; poser: (e: Erreurs) => void; retirer: (...cles: string[]) => void; racine: RefObject<HTMLDivElement | null> } {
+  const [erreurs, poserErreurs] = useState<Erreurs>({})
+  const [tour, poserTour] = useState(0)
+  const racine = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (tour === 0) return
+    const cible = racine.current?.querySelector<HTMLElement>(PREMIERE_ERREUR)
+    cible?.focus()
+    cible?.scrollIntoView?.({ block: 'center' })
+  }, [tour])
+  const poser = useCallback((e: Erreurs) => {
+    poserErreurs(e)
+    if (Object.keys(e).length > 0) poserTour((t) => t + 1)
+  }, [])
+  const retirer = useCallback((...cles: string[]) => poserErreurs((avant) => {
+    if (!cles.some((c) => c in avant)) return avant
+    return Object.fromEntries(Object.entries(avant).filter(([c]) => !cles.includes(c)))
+  }), [])
+  return { erreurs, poser, retirer, racine }
+}
+
+/** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
+ *  champ en rouge, son message dessous (aria-invalid, aria-describedby). */
+export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
+  erreur?: string | undefined
 }) {
-  const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie' }
+  const idErreur = useId()
+  const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': compact ? undefined : idErreur, title: compact ? erreur : undefined } : {}
+  const message = erreur && !compact ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
+  const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
   let controle: ReactNode
   switch (champ.type) {
     case 'Zone':
@@ -421,10 +613,11 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
       break
     case 'Case':
       return (
-        <label className="rig-eg-case">
-          <input type="checkbox" aria-label={champ.libelle} disabled={lecture} checked={valeur === 'oui'}
+        <label className={`rig-eg-case${erreur ? ' rig-eg-case--erreur' : ''}`}>
+          <input type="checkbox" aria-label={champ.libelle} disabled={lecture} checked={valeur === 'oui'} {...enErreur}
                  onChange={(e) => changer(e.target.checked ? 'oui' : '')} />
           {!compact && <span>{champ.libelle}</span>}
+          {message}
         </label>
       )
     case 'Liste':
@@ -443,9 +636,12 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
   }
   if (compact) return <>{controle}</>
   return (
-    <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}`}>
-      <span className="rig-saisie-champ__libelle">{champ.libelle}</span>
+    <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+      <span className="rig-saisie-champ__libelle">
+        {champ.libelle}{champ.obligatoire && !lecture && <> <span className="rig-saisie-champ__requis">requis</span></>}
+      </span>
       {controle}
+      {message}
     </label>
   )
 }
@@ -490,10 +686,15 @@ export const NON_LU = 'Non lu dans la base par la V3'
  * du plan », « Code clôture » et « À sauver » s'affichaient toujours et se saisissaient, quand la V2 les masque ou les bloque :
  * aucune regle d'affichage n'atteignait la grille (test « Sections : les regles d'affichage de la fiche RIG v2 », rouge sans elles).
  */
-export function Sections({ sections, saisies, changer, lecture = false, fiche = null }: {
+export function Sections({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {} }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture?: boolean
   fiche?: FicheVue | null
+  /** Ce qui est en rouge (useErreurs) : un champ par sa cle, une section par son titre. */
+  erreurs?: Erreurs | undefined
 }) {
+  // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
+  const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}`
+  const erreurSection = (s: MarcheEcranVue) => erreurs[s.titre] ? <p className="rig-eg-section__erreur">{erreurs[s.titre]}</p> : null
   // La valeur courante d'un champ de la section : saisie, sinon lue dans la fiche.
   const courante = (s: MarcheEcranVue, libelle: string) =>
     saisies[cleChamp(s.titre, libelle)] ?? champLu(fiche, s.titre, libelle)?.valeur ?? ''
@@ -515,25 +716,28 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
     return (
       <div className="rig-eg-sections">
         {sections.map((s) => (
-          <section key={s.titre} className="rig-eg-section" aria-label={s.titre}>
+          <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
             <header className="rig-eg-section__tete"><span className="rig-eg-section__titre">{s.titre}</span></header>
             <p className="rig-eg-section__consigne">{s.consigne}</p>
+            {erreurSection(s)}
             <div className="rig-champs rig-eg-champs">
               {s.champs.map((c) => {
                 if (masque(s, c)) return null
                 const lu = champLu(fiche, s.titre, c.libelle)
                 const cle = cleChamp(s.titre, c.libelle)
                 if (c.type === 'Tableau' || lecture || !lu?.modifiable) {
+                  // Un champ en lecture que l'ecrivain refuse quand meme (il ne se corrige pas ici) : rouge, son message dessous.
                   return (
-                    <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu${c.type === 'Tableau' || c.type === 'Zone' ? ' rig-saisie-champ--pleine' : ''}`}>
+                    <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu${c.type === 'Tableau' || c.type === 'Zone' ? ' rig-saisie-champ--pleine' : ''}${erreurs[cle] ? ' rig-saisie-champ--erreur' : ''}`}>
                       <span className="rig-saisie-champ__libelle">{c.libelle}</span>
                       {!lu ? <span className="rig-eg-non-lu">{NON_LU}</span>
                         : c.type === 'Tableau' ? <TableauLu champ={lu} />
                           : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>}
+                      {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
                     </div>
                   )
                 }
-                return <ChampSaisie key={c.libelle} champ={c} valeur={saisies[cle] ?? lu.valeur} lecture={bloque(s, c)}
+                return <ChampSaisie key={c.libelle} champ={c} valeur={saisies[cle] ?? lu.valeur} lecture={bloque(s, c)} erreur={erreurs[cle]}
                                     changer={(v) => changerSuivi(s, c.libelle, v)} />
               })}
             </div>
@@ -545,12 +749,13 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
   return (
     <div className="rig-eg-sections">
       {sections.map((s) => (
-        <section key={s.titre} className="rig-eg-section" aria-label={s.titre}>
+        <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
           <header className="rig-eg-section__tete">
             <span className="rig-eg-section__titre">{s.titre}</span>
             {s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>}
           </header>
           <p className="rig-eg-section__consigne">{s.consigne}</p>
+          {erreurSection(s)}
           {s.champs.length > 0 && (lecture ? (
             <dl className="rig-eg-lecture">
               {s.champs.map((c) => (
@@ -564,7 +769,7 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
             <div className="rig-champs rig-eg-champs">
               {s.champs.filter((c) => !masque(s, c)).map((c) => (
                 <ChampSaisie key={c.libelle} champ={c} valeur={saisies[cleChamp(s.titre, c.libelle)] ?? ''} lecture={bloque(s, c)}
-                             changer={(v) => changerSuivi(s, c.libelle, v)} />
+                             erreur={erreurs[cleChamp(s.titre, c.libelle)]} changer={(v) => changerSuivi(s, c.libelle, v)} />
               ))}
             </div>
           ))}
@@ -634,14 +839,22 @@ export interface ProprietesTableLignes {
   ouverte?: number | null | undefined
   /** Les actions du menu « … » de la ligne. */
   actions?: ((l: LigneTenue) => ActionLigne[]) | undefined
+  /** Ce qu'un geste refuse a rendu sur une ligne (erreursDeLignes, par cleLigne) ; il passe devant celle de la lecture (l.erreur). */
+  erreurs?: Erreurs | undefined
 }
 
-/** La table des lignes d'un ecran genere : identite (nom, precisions), procedure ou groupe, etat. */
-export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouverte, actions }: ProprietesTableLignes) {
+/** Ce que l'agent doit corriger sur une ligne : le refus d'un geste, sinon l'erreur lue avec elle (LigneLue.Erreur). */
+const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] ?? l.erreur ?? null
+
+/**
+ * La table des lignes d'un ecran genere : identite (nom, precisions), procedure ou groupe, etat. Une ligne EN ERREUR (lue avec son erreur,
+ * ou refusee par un geste) est rouge, son message sur une rangee dessous ; lue en erreur, elle ne se coche pas (CanSignature de RIG v2).
+ */
+export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
   const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (avecGroupe ? 1 : 0) + (actions ? 1 : 0)
-  const cochable = cases?.cochable ?? ((l: LigneTenue) => !figee(l.etat))
+  const cochable = cases?.cochable ?? ((l: LigneTenue) => !figee(l.etat) && !l.erreur)
   const cochables = cases ? lignes.filter(cochable) : []
   const toutesCochees = cases !== undefined && cochables.length > 0 && cochables.every((l) => cases.cochees.has(l.i))
   const basculerDepliee = (i: number) => poserDepliees((avant) => {
@@ -660,13 +873,15 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
   const rangee = (l: LigneTenue) => {
     const etat = etatDe(d, l)
     const ouverteIci = depliees.has(l.i)
+    const erreur = erreurDeLigne(l, erreurs)
+    const classes = [ouvrir ? 'rig-eg-ligne--ouvrable' : '', ouverte === l.i ? 'rig-eg-ligne--ouverte' : '', erreur ? 'rig-eg-ligne--erreur' : '']
     return [
-      <tr key={l.i} className={[ouvrir ? 'rig-eg-ligne--ouvrable' : '', ouverte === l.i ? 'rig-eg-ligne--ouverte' : ''].join(' ').trim() || undefined}
+      <tr key={l.i} className={classes.join(' ').trim() || undefined} tabIndex={erreur ? -1 : undefined}
           aria-current={ouverte === l.i ? 'true' : undefined} onClick={ouvrir ? () => ouvrir(l) : undefined}>
         {cases && (
           <td className="rig-eg-case-cellule" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" aria-label={`Cocher ${l.nom}`} checked={cases.cochees.has(l.i)} disabled={!cochable(l)}
-                   title={cochable(l) ? undefined : `Ligne figée (${etat?.libelle ?? l.etat}) : aucun geste`}
+                   title={cochable(l) ? undefined : l.erreur ? `À corriger : ${l.erreur}` : `Ligne figée (${etat?.libelle ?? l.etat}) : aucun geste`}
                    onChange={() => cases.basculer(l.i)} />
           </td>
         )}
@@ -681,6 +896,9 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
         <td><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
         {actions && <td className="rig-lm-cellule-menu"><MenuLigne actions={actions(l)} libelle={`Actions — ${l.nom}`} /></td>}
       </tr>,
+      erreur
+        ? <tr key={`${l.i}-erreur`} className="rig-eg-ligne-erreur"><td colSpan={nbColonnes}><span className="rig-eg-ligne__erreur">{erreur}</span></td></tr>
+        : null,
       detail && ouverteIci ? <tr key={`${l.i}-detail`} className="rig-eg-detail"><td colSpan={nbColonnes}>{detail(l)}</td></tr> : null,
     ]
   }

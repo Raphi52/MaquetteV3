@@ -33,7 +33,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Id = DCJDC_ID_DCJDC.
 ///
 /// NON REPRIS (nomme) : les criteres de la recherche (juge, greffier, audience, dates, types de role, etats) : la forme File n'en
-/// saisit pas, la liste est celle des etats coches par defaut ; les compteurs GED (requete, document, annexes) et les couleurs.
+/// saisit pas, la liste est celle des etats coches par defaut ; les compteurs GED (requete, document, annexes) et les couleurs des
+/// avertissements. Les ERREURS METIER, elles, sont rendues (LigneLue.Erreur, EcrivainSignatureElectronique.ErreursMetier) : ligne rouge.
 /// </summary>
 internal sealed class LecteurSignatureElectronique : ILecteurEcran
 {
@@ -116,7 +117,13 @@ internal sealed class LecteurSignatureElectronique : ILecteurEcran
             d.Juge.Length > 0 ? $"juge {d.Juge}" : "pas de juge", d.Greffier.Length > 0 ? $"greffier {d.Greffier}" : "pas de greffier",
             d.EtatOodrive is null ? "à envoyer au juge" : d.LibelleEtat.Length > 0 ? d.LibelleEtat : d.EtatOodrive,
             d.Motif.Length > 0 ? $"motif : {d.Motif}" : null);
-        return new LigneLue(d.Nom.Length > 0 ? d.Nom : d.Role, precisions, groupe, etat, []) { Id = d.Id.ToString(CultureInfo.InvariantCulture) };
+        // Les erreurs metier de RIG v2, la ou il les rend visibles (_HasVisibleError, SignJudDecision.cs:573-581) : sur une decision a
+        // envoyer, a corriger ou en erreur (juge), a contresigner (greffier). La ligne passe en rouge et ne se coche pas (lot 1 du plan-0b5d53ce).
+        var erreurs = etat is "AFaire" or "EnCours" or "Rejetee" ? EcrivainSignatureElectronique.ErreursMetier(d, null, agentConnu: false) : [];
+        return new LigneLue(d.Nom.Length > 0 ? d.Nom : d.Role, precisions, groupe, etat, [])
+        {
+            Id = d.Id.ToString(CultureInfo.InvariantCulture), Erreur = erreurs.Count == 0 ? null : string.Join(" ; ", erreurs),
+        };
     }
 
     /// <summary>Les decisions de la liste (toutes, ou la seule <paramref name="id"/>) et leur nombre ; <paramref name="lire"/> execute un

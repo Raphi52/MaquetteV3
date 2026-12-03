@@ -71,6 +71,12 @@ public static partial class EcranGenere
     public static Task<ResultatGeste> Geste(string code, string groupe, TypeGeste type, string? nom, string[] ids, Dictionary<string, string> valeurs)
         => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, new GesteEcran(type, ids, valeurs) { Nom = nom });
 
+    /// <summary>« Vérifier » le geste : l'ecrivain joue ses controles, rien n'est ecrit (<see cref="GesteEcran.Verifier"/>) ; ses erreurs,
+    /// ou <see cref="ResultatGeste.ControlesPasses"/>. Memes gardes que <see cref="Geste"/> (sans serveur, ligne d'exemple : « Demonstration »).</summary>
+    [JSInvokable("EcranGenere.Verifier")]
+    public static Task<ResultatGeste> Verifier(string code, string groupe, TypeGeste type, string? nom, string[] ids, Dictionary<string, string> valeurs)
+        => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, new GesteEcran(type, ids, valeurs) { Nom = nom, Verifier = true });
+
     /// <summary>Les lignes de l'ecran <paramref name="code"/> lues sur <paramref name="serveur"/> pour le greffe
     /// <paramref name="greffe"/> (serveur null : la demonstration, les exemples), cherchees par <paramref name="recherche"/>.</summary>
     public static async Task<VueLignesEcran> LignesAsync(ClientServeur? serveur, string? greffe, string code, RechercheEcran? recherche = null)
@@ -93,7 +99,7 @@ public static partial class EcranGenere
         // Sans lecteur, l'ecran garde ses lignes d'exemple, tous ses groupes marques « exemple ».
         if (!l.Branchee) return Exemples(d, "exemple", greffe, null) with { Cherchees = cherchees, Recherche = l.Chercheur };
 
-        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs })];
+        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur })];
         var vide = l.Total == 0 && lignes.Length == 0;
         var plafonds = new List<string>();
         var plafonnees = new List<string>();

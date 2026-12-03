@@ -48,6 +48,12 @@ public sealed record GesteEcran(TypeGeste Type, string[] Ids, IReadOnlyDictionar
     /// <summary>Le geste que la fiche RIG v2 nomme (« Relancer », « Renvoyer ») : Agir, Decider, Confirmer ; null sinon.</summary>
     public string? Nom { get; init; }
 
+    /// <summary>Vrai : « Vérifier » -- l'ecrivain joue ses CONTROLES sur ce geste, et RIEN n'est ecrit : le socle l'arrete a sa premiere
+    /// ecriture (les controles de RIG v2 passent avant toute ecriture, mode d'emploi d'EcrivainEcran.cs, point 4) et annule la transaction.
+    /// Refuse : les memes erreurs que le geste (<see cref="ResultatGeste.Erreurs"/>) ; sinon <see cref="ResultatGeste.ControlesPasses"/>.
+    /// Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
+    public bool Verifier { get; init; }
+
     /// <summary>La cle d'un champ de section dans <see cref="Valeurs"/> : « Section › Libelle » (celle de l'ecran,
     /// web/src/ecrans/formes/commun.tsx, cleChamp).</summary>
     public static string Cle(string section, string libelle) => $"{section} › {libelle}";
@@ -61,12 +67,31 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// <summary>Vrai : la procedure n'a pas d'ecrivain pour ce geste ; rien n'est ecrit (l'ecran dit « Demonstration »).</summary>
     public bool SansEcrivain { get; init; }
 
+    /// <summary>Un refus : CE QUE L'AGENT DOIT CORRIGER, champ par champ ou ligne par ligne -- l'ecran met chacun en rouge avec son
+    /// message (web/src/ecrans/formes/commun.tsx) ; <see cref="Message"/> les resume. Vide : un refus sans champ (demande close...), ou
+    /// un geste fait. Lot 1 du plan-0b5d53ce (03/12/2026) : un geste refuse ne rendait qu'une phrase.</summary>
+    public ChampEnErreur[] Erreurs { get; init; } = [];
+
+    /// <summary>Vrai : un geste « Vérifier » (<see cref="GesteEcran.Verifier"/>) dont tous les controles passent ; rien n'est ecrit.</summary>
+    public bool ControlesPasses { get; init; }
+
     /// <summary>Les objets ecrits (un objet cree porte ici son nouvel identifiant).</summary>
     public string[] Ids { get; init; } = [];
 
     /// <summary>Le fichier que le geste produit pour le POSTE, comme RIG v2 l'ecrit dans un dossier choisi (un export) ; l'ecran
     /// l'enregistre (web/src/ecrans/formes/commun.tsx, useGeste). Null : aucun fichier. Lot 16 du plan-f4fb097f (28/11/2026).</summary>
     public FichierGeste? Fichier { get; init; }
+}
+
+/// <summary>Ce qu'un controle de RIG v2 demande de corriger : un champ saisi, ou une ligne cochee.</summary>
+/// <param name="Champ">La cle du champ dans <see cref="GesteEcran.Valeurs"/> : « Section › Libelle » (<see cref="GesteEcran.Cle"/>) pour un
+/// champ de section, le libelle d'un parametre ou d'une colonne ; vide quand l'erreur porte sur la ligne <see cref="Id"/> entiere.</param>
+/// <param name="Message">Le message de RIG v2, au mot pres (celui que l'ecran ecrit sous le champ).</param>
+public sealed record ChampEnErreur(string Champ, string Message)
+{
+    /// <summary>La ligne visee (<see cref="LigneLue.Id"/>) quand l'erreur porte sur un objet coche (File : « Pas de juge ») ; null pour une
+    /// saisie.</summary>
+    public string? Id { get; init; }
 }
 
 /// <summary>Un fichier rendu par un geste : son nom (celui de RIG v2) et son texte entier.</summary>

@@ -14,24 +14,28 @@ geste: Agir Envoyer au juge
 ids: 2000302
 resultat: refuse
 message: Rôle 2026SJ20302 : Pas de mail pour le juge
+erreur: ligne 2000302 = Pas de mail pour le juge
 ---
 # Refus : 2000306 est deja signee par le juge : elle est dans l'onglet du greffier. Jumeau accepte : bloc 6, 2000301 (a envoyer).
 geste: Agir Envoyer au juge
 ids: 2000306
 resultat: refuse
 message: Rôle 2026SJ20306 : la décision n'est ni à envoyer ni à corriger : elle ne part pas au juge.
+erreur: ligne 2000306 = la décision n'est ni à envoyer ni à corriger : elle ne part pas au juge.
 ---
 # Refus : le greffier de 2000307 n'est pas l'agent du banc (CanSignature, :345-357). Jumeau accepte : bloc 7, 2000306 (greffier = l'agent).
 geste: Agir Signer les décisions
 ids: 2000307
 resultat: refuse
 message: Rôle 2026SJ20307 : Vous n'êtes pas le greffier signataire
+erreur: ligne 2000307 = Vous n'êtes pas le greffier signataire
 ---
 # Refus : 2000308 est contresignee : elle ne repart pas a la correction. Jumeau accepte : bloc 8, 2000304 (chez le juge).
 geste: Agir Corriger
 ids: 2000308
 resultat: refuse
 message: Rôle 2026SJ20308 : la décision est signée par le greffier : elle ne passe pas « à corriger ».
+erreur: ligne 2000308 = la décision est signée par le greffier : elle ne passe pas « à corriger ».
 ---
 # « Envoyer au juge » 2000301 (a envoyer) et 2000303 (a corriger, renvoyee : l'ancienne ligne Oodrive est detachee) : une ligne Oodrive
 # EN_ATTENTE chacune -> « Attente de signature ».
@@ -71,3 +75,30 @@ SIGN F | Rôle 2026SJ20306 · Ordonnance à signer du banc · décision du 15/03
 SIGN G | Rôle 2026SJ20307 · Ordonnance à signer du banc · décision du 16/03/1990 · juge JUGESIGN Paul · greffier GREFFAUTRE Ines · Signé par le juge | Pour le greffier | AFaire | []
 SIGN H | Rôle 2026SJ20308 · Ordonnance à signer du banc · décision du 17/03/1990 · juge JUGESIGN Paul · greffier GREFFSIGN Marc · Signé par le greffier | Pour le greffier | Validee | []
 controle: SELECT COUNT(*) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC IN (2000304, 2000305) AND OODDS_ETAT = 'A_CORRIGER' => 2
+---
+# 9. LIGNE PAR LIGNE (lot 1 du plan-0b5d53ce, 03/12/2026) : « Envoyer au juge » 2000302 et 2000802 (REDA B) -- les DEUX sont refusees,
+#    chacune avec toutes ses erreurs (sa ligne en rouge) ; le motif nomme la premiere de chacune. Rien d'ecrit, ni pour l'une ni pour
+#    l'autre. Jumeau accepte : bloc 6, deux decisions sans erreur.
+geste: Agir Envoyer au juge
+ids: 2000302,2000802
+resultat: refuse
+message: Rôle 2026SJ20302 : Pas de mail pour le juge ; Rôle 2026RM20802 : Pas de juge
+erreur: ligne 2000302 = Pas de mail pour le juge
+erreur: ligne 2000802 = Pas de juge ; Pas de greffier ; Pas d'édition de la décision
+---
+# 10. « Vérifier » le meme envoi : les memes lignes en rouge, rien d'ecrit. Jumeau accepte : bloc 11, les controles passent.
+geste: Agir Envoyer au juge
+verifier: oui
+ids: 2000302,2000802
+resultat: refuse
+message: Rôle 2026SJ20302 : Pas de mail pour le juge ; Rôle 2026RM20802 : Pas de juge
+erreur: ligne 2000302 = Pas de mail pour le juge
+erreur: ligne 2000802 = Pas de juge ; Pas de greffier ; Pas d'édition de la décision
+---
+# 11. « Vérifier » « Corriger » sur 2000301, chez le juge depuis le bloc 6 : les controles passent, sa ligne Oodrive reste EN_ATTENTE.
+geste: Agir Corriger
+verifier: oui
+ids: 2000301
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+controle: SELECT OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = 2000301 => EN_ATTENTE

@@ -44,7 +44,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   4. les CONTROLES de RIG v2 passent AVANT toute ecriture, chacun cite (fichier:ligne du code V2 ou fiche
 //      proc_<code>.md), son message AU MOT PRES de la V2. Un controle qui refuse rend IssueGeste.Refuser(message) : le
 //      socle annule la transaction, RIEN n'est ecrit, l'ecran affiche le message. L'objet verrouille par RIG v2
-//      (VerrouDemandeV2.MotifAsync, relu DANS la transaction) est un refus comme un autre ;
+//      (VerrouDemandeV2.MotifAsync, relu DANS la transaction) est un refus comme un autre.
+//      CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : ce que l'agent doit corriger se rend CHAMP PAR CHAMP --
+//      IssueGeste.Refuser(IssueGeste.Champ(section, libelle, message), ...) pour un champ saisi, IssueGeste.Ligne(id, message)
+//      pour une ligne cochee (File). Joue TOUS les controles de champ avant de refuser : l'ecran met chaque champ en rouge avec
+//      son message (ResultatGeste.Erreurs). « Vérifier » (GesteEcran.Verifier) joue ces memes controles sans rien ecrire : le
+//      socle arrete l'ecrivain a sa PREMIERE ecriture (EcrireAsync, InsererAsync, AttribuerNumeroAsync, RestituerNumeroAsync,
+//      ModifierReglageAsync) -- d'ou la regle : aucun controle apres une ecriture ;
 //   5. un geste reussi rend IssueGeste.Ecrit(message, traces) : au moins UNE trace (TraceGeste : famille de
 //      soc.FamilleJournal, l'objet en mots, son id, le verbe du journal, avant, apres). Le socle l'ecrit au journal des
 //      gestes (Serveur/Socle/Comptes/JournalGestes.cs) au nom de l'agent, DANS la meme transaction, puis valide : un
@@ -98,11 +104,31 @@ public abstract record IssueGeste
         public FichierGeste? Fichier { get; init; }
     }
 
-    /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction.</summary>
-    public sealed record Refus(string Motif) : IssueGeste;
+    /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
+    /// corriger, champ par champ ou ligne par ligne (ResultatGeste.Erreurs) ; vide pour un refus sans champ.</summary>
+    public sealed record Refus(string Motif) : IssueGeste
+    {
+        public ChampEnErreur[] Erreurs { get; init; } = [];
+    }
 
     /// <summary>Un controle de RIG v2 refuse : <paramref name="motif"/>, au mot pres de la V2.</summary>
     public static IssueGeste Refuser(string motif) => new Refus(motif);
+
+    /// <summary>Des controles de RIG v2 refusent des champs ou des lignes : chacun en rouge a l'ecran avec son message ; le motif les
+    /// resume (le message seul s'il n'y en a qu'un).</summary>
+    public static IssueGeste Refuser(params ChampEnErreur[] erreurs)
+        => erreurs.Length == 0
+            ? throw new ArgumentException("Un refus champ par champ nomme au moins un champ.", nameof(erreurs))
+            : new Refus(erreurs.Length == 1 ? erreurs[0].Message : string.Join(" ; ", erreurs.Select(e => e.Message.TrimEnd('.'))) + ".") { Erreurs = erreurs };
+
+    /// <summary>Le meme refus, avec le motif <paramref name="motif"/> ecrit par l'ecrivain.</summary>
+    public static IssueGeste Refuser(string motif, IReadOnlyCollection<ChampEnErreur> erreurs) => new Refus(motif) { Erreurs = [.. erreurs] };
+
+    /// <summary>Le champ <paramref name="libelle"/> de la section <paramref name="section"/> est a corriger : <paramref name="message"/>.</summary>
+    public static ChampEnErreur Champ(string section, string libelle, string message) => new(GesteEcran.Cle(section, libelle), message);
+
+    /// <summary>La ligne cochee <paramref name="id"/> (LigneLue.Id) est a corriger : <paramref name="message"/>.</summary>
+    public static ChampEnErreur Ligne(string id, string message) => new("", message) { Id = id };
 
     /// <summary>Le geste est ecrit sur <paramref name="ids"/> ; <paramref name="traces"/> vont au journal des gestes.</summary>
     public static IssueGeste Ecrit(string message, string[] ids, params TraceGeste[] traces) => new Fait(message, traces, ids);
@@ -130,6 +156,12 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     /// <summary>L'instant du geste (le DateTime.Now de la V2) : fixe par un banc.</summary>
     public DateTime Maintenant { get; } = maintenant;
 
+    /// <summary>« Vérifier » (<see cref="GesteEcran.Verifier"/>) : la premiere ecriture arrete l'ecrivain, ses controles etant passes.</summary>
+    private void ArreterSiVerification()
+    {
+        if (Demande.Verifier) throw new ControlesPasses();
+    }
+
     /// <summary>La valeur SAISIE du champ <paramref name="libelle"/> de la section <paramref name="section"/> ; null si
     /// l'ecran ne l'envoie pas (une Fiche n'envoie que ce qui change).</summary>
     public string? Valeur(string section, string libelle)
@@ -151,6 +183,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public async Task<int> EcrireAsync(string sql, CancellationToken ct, params SqlParameter[] parametres)
     {
         ExigerEcritureV2(sql);
+        ArreterSiVerification();
         await using var cmd = new SqlCommand(sql, Base, Transaction) { CommandTimeout = 120 };
         cmd.Parameters.AddRange(parametres);
         return await cmd.ExecuteNonQueryAsync(ct);
@@ -167,6 +200,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     {
         if (!TableEcrite().IsMatch(table) || !Identifiant().IsMatch(colonneId) || valeurs.Keys.Any(c => !Identifiant().IsMatch(c)))
             throw new InvalidOperationException($"Geste refuse par le socle : insertion illisible dans « {table} » ({colonneId}, {string.Join(", ", valeurs.Keys)}).");
+        ArreterSiVerification();
         await using (var lu = await LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID(@t), @c, 'IsIdentity')", ct,
                          new SqlParameter("@t", table), new SqlParameter("@c", colonneId)))
         {
@@ -212,11 +246,17 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     // l'IDENTITY de RIG_DEV sur v2.INSTANCE.INSTN_ID_INSTN alors que les jeux des bancs la creent sans : InsererAsync sert
     // les deux. Ces deux entrees typees sont la seule porte, pas un EXEC libre.
     public Task<NumeroAttribue> AttribuerNumeroAsync(DemandeNumero demande, CancellationToken ct)
-        => numeros.AttribuerAsync(Base, Transaction, demande, Agent.CompteWindows, null, ct);
+    {
+        ArreterSiVerification();
+        return numeros.AttribuerAsync(Base, Transaction, demande, Agent.CompteWindows, null, ct);
+    }
 
     /// <summary>Rendre un numero donne (num.Restituer, NUM-004), dans la transaction du geste, au nom de l'agent.</summary>
     public Task<ResultatRestitution> RestituerNumeroAsync(DemandeRestitution demande, CancellationToken ct)
-        => numeros.RestituerAsync(Base, Transaction, demande, Agent.CompteWindows, null, ct);
+    {
+        ArreterSiVerification();
+        return numeros.RestituerAsync(Base, Transaction, demande, Agent.CompteWindows, null, ct);
+    }
 
     /// <summary>
     /// Modifier la VALEUR du reglage <paramref name="code"/> du greffe (soc.Reglage, la reprise de PARAMETRAGE), comme l'ecran RIG v2
@@ -230,7 +270,10 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     // fix-ok: pas un correctif -- lot 14 (27/11/2026, ordre du chef msg-cab1a60f) : soc.Reglage s'ouvre aux gestes par cette entree
     // typee seule ; ExigerEcritureV2 refuse toujours soc.* (le banc EcransGeneresBaseCheck le verifie).
     public async Task<ReglageEcrit> ModifierReglageAsync(string code, string valeur, CancellationToken ct)
-        => await EcritureReglage.ModifierAsync(Base, Transaction, await AuteurReglage.DeLAgentAsync(Base, Transaction, Agent, ct), code, valeur, ct);
+    {
+        ArreterSiVerification();
+        return await EcritureReglage.ModifierAsync(Base, Transaction, await AuteurReglage.DeLAgentAsync(Base, Transaction, Agent, ct), code, valeur, ct);
+    }
 
     /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans v2.*, rec.* ou commun.*, ou change la structure de la base.</summary>
     // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
@@ -264,6 +307,12 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 
     private static string Couper(string s) => s.Length <= 80 ? s : s[..80] + "…";
 }
+
+/// <summary>Un geste « Vérifier » arrive a sa premiere ecriture : ses controles sont passes, le socle annule tout (EcrivainsEcrans.JouerAsync).
+/// Pas une <see cref="InvalidOperationException"/> : un ecrivain en attrape (EcrivainRequetesMetier.cs:149).</summary>
+// fix-ok: pas un correctif -- lot 1 du plan-0b5d53ce (03/12/2026), lu avant l'ajout : IssueGeste.Refus ne portait que Motif (un refus = une
+// phrase, aucun champ a mettre en rouge) et aucun geste ne jouait ses controles sans ecrire. Ajouts : Refus.Erreurs, Champ/Ligne, « Vérifier ».
+internal sealed class ControlesPasses() : Exception("Vérification : les contrôles de RIG v2 passent, rien n'est écrit.");
 
 /// <summary>Les ecrivains trouves dans le serveur, par procedure.</summary>
 public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> parProcedure)
@@ -314,6 +363,9 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         try
         {
             issue = await jouer(new GesteEnCours(baseGreffe, tx, demande, agent, maintenant, numeros), ct);
+            // « Vérifier » : un ecrivain qui rend son geste sans avoir rien ecrit (un export) a passe ses controles, comme celui qui
+            // arrive a sa premiere ecriture (ControlesPasses) ; ni journal, ni fichier, ni validation.
+            if (demande.Verifier && issue is IssueGeste.Fait) throw new ControlesPasses();
             if (issue is IssueGeste.Fait fait)
             {
                 if (fait.Traces.Length == 0)
@@ -325,6 +377,11 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                     await JournalGestes.EcrireAsync(baseGreffe, tx, agent, ecran, t.Famille, t.Objet, t.IdObjet, t.Verbe, t.Avant, t.Apres, ct);
                 }
             }
+        }
+        catch (ControlesPasses passes) when (demande.Verifier)
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+            return new ResultatGeste(false, passes.Message) { ControlesPasses = true };
         }
         catch
         {
@@ -338,7 +395,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                 return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
-                return new ResultatGeste(false, r.Motif);
+                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs };
             default:
                 await tx.RollbackAsync(CancellationToken.None);
                 throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");

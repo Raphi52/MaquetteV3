@@ -13,13 +13,18 @@
 // descripteur (confirmations) -- « Annuler » des travaux d'impression, « Vider » une file PaperCut. Il ne part qu'apres « Oui », a la
 // place des actions ; « Non » n'envoie rien. La question cite une saisie de l'action ({Autre imprimante}) ou les lignes visees
 // ({lignes}) ; une saisie citee vide, la question ne se pose pas : le geste part, l'ecrivain le refuse avec le message de RIG v2.
+// LES LIGNES EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : une ligne LUE avec son erreur (LigneLue.Erreur : « Pas de juge » d'une
+// decision a signer) est rouge, son message dessous, et ne se coche pas -- aucun geste ne la vise ; un geste refuse met en rouge chaque
+// ligne cochee que l'ecrivain refuse (ResultatGesteVue.erreurs, par id) et l'agent est amene a la premiere. Les saisies de l'action se
+// controlent avant l'envoi (controlerChamps : exige vide, format faux), en rouge sous le champ.
 
 import { useState } from 'react'
 import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, type CarteChiffree } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, NoteRecherche, Provenance, TableLignes, enExemple, gesteVaut, gestesDe, refus, synthese, teinteEtat,
-  useAnnonce, useGesteEnLot, useLignes, useRecherche, type LigneTenue, type Saisies,
+  Annonce, ChampSaisie, NoteRecherche, Provenance, TableLignes, aCorriger, controlerChamps, enExemple, erreursDeChamps, erreursDeLignes,
+  gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche, type LigneTenue,
+  type Saisies,
 } from './commun'
 
 /** Une file n'a pas de panneau de criteres : seul le champ de recherche cherche (objet stable, la recherche en depend). */
@@ -36,6 +41,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const [annonce, annoncer] = useAnnonce()
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
+  // En rouge : les saisies de l'action (par libelle) et les lignes refusees par un geste (par cleLigne).
+  const rouges = useErreurs()
 
   // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
   const comptees = lignes.filter((l) => !enExemple(vue, l))
@@ -56,8 +63,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const gestes = gestesDe(d)
   const choisies = lignes.filter((l) => cochees.has(l.i))
   // Un geste vise une ligne dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se coche si
-  // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16).
-  const vaut = (geste: string, l: LigneTenue) => gestes.includes(geste) && gesteVaut(d, geste, l.etat)
+  // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16). Une ligne lue en erreur, aucun (CanSignature).
+  const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat)
   const cochable = (l: LigneTenue) => gestes.some((g) => vaut(g, l))
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
   // Pourquoi une action est grisee : rien de coche, ou des lignes dans un etat qu'elle ne vise pas.
@@ -67,9 +74,11 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
   }
   const enLot = useGesteEnLot(d, vue, annoncer)
+  // Refuse : chaque ligne et chaque saisie que l'ecrivain refuse passe en rouge ; ecrit, plus rien ne l'est.
   const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
     (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
     () => { poserCochees(new Set()); relire() })
+    .then((resultats) => rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat)))))
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
     const modele = d.confirmations?.[geste]
@@ -83,6 +92,10 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return vide ? null : texte.trim()
   }
   const demander = (geste: string, visees: LigneTenue[]) => {
+    // Les saisies de l'action d'abord : une fautive en rouge, rien ne part (ni question, ni geste).
+    const fautives = controlerChamps(champs, saisies)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
     const question = questionDe(geste, visees)
     if (question === null) jouer(geste, visees)
     else poserAConfirmer({ geste, visees, question })
@@ -99,16 +112,16 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   })
 
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="File">
+    <div className="rig-proc__corps rig-eg" data-forme="File" ref={rouges.racine}>
       {champs.length > 0 && (
         <aside className="rig-criteres" aria-label={`Saisies de l’action — ${d.titre}`}>
           <div className="rig-kicker">Saisies de l’action</div>
           {champs.map((c) => (
-            <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''}
-                         changer={(v) => poserSaisies((avant) => ({ ...avant, [c.libelle]: v }))} />
+            <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={rouges.erreurs[c.libelle]}
+                         changer={(v) => { poserSaisies((avant) => ({ ...avant, [c.libelle]: v })); rouges.retirer(c.libelle) }} />
           ))}
           <div className="rig-criteres__actions">
-            <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => poserSaisies({})}>Effacer</button>
+            <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => { poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }}>Effacer</button>
           </div>
         </aside>
       )}
@@ -145,7 +158,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         )}
         <Annonce texte={annonce} />
 
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}
                      detail={() => {
                        return (

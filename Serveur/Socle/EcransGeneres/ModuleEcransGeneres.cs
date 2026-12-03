@@ -72,7 +72,8 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 var moi = await droits.AppelantAsync(http, commune, cn, ct);
                 if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
                 var resultat = await EcrivainsEcrans.JouerAsync(ecrivain, cn, geste, moi, DateTime.Now, numeros, ct);
-                return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
+                // « Vérifier » dont les controles passent : rien d'ecrit, mais rien de refuse (200, ControlesPasses).
+                return resultat.Fait || resultat.ControlesPasses ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
             });
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }

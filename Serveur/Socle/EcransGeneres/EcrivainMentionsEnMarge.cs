@@ -27,6 +27,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      peut pas valider un MMA sans saisir une mention ») -- son type et son texte (ultTypeMention et ultTexte MetierObligatoire,
 ///      OPE_MENTION_MARGINALE.Designer.cs:85, :97) ; le type est un code de TYPE_MMA (la combo, TYPE_MMA.GetTYPE_MMA,
 ///      OPE_MENTION_MARGINALE.cs:118) ; la date, si elle est saisie, est une date ;
+///      CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : les controles 3 a 5 refusent CHAMP PAR CHAMP (IssueGeste.Champ) et tous a
+///      la fois -- une decision et une mention vides mettent « Décision », « Type de mention » et « Mention marginale » en rouge ensemble.
+///      La mention est exigee quelle que soit la decision : RIG v2 la rend obligatoire des la phase de saisie (PROC_MMA.cs:34-40) ;
 ///   6. une inscription MARITIME (un bateau) est refusee : sa validation suit l'etat de transmission blockchain des hypotheques
 ///      maritimes (Inscription.IsInscriptionBlockchain, Inscription.cs:876-879 ; PROC_MMA.cs:122-131), que la V3 ne reprend pas.
 ///
@@ -80,32 +83,42 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (d.Etat is "V" or "T" or "O")
             return IssueGeste.Refuser($"La demande {d.Numero} est close (« {d.LibelleEtat} ») : RIG v2 la rouvre en consultation, rien ne s'y enregistre.");
 
-        // 3. et 4. La decision.
+        // fix-ok: pas un correctif -- lot 1 du plan-0b5d53ce (03/12/2026), lu avant : chaque controle rendait IssueGeste.Refuser(phrase) au
+        // premier champ vide, aucun champ ne pouvait passer en rouge ; ils rendent maintenant leurs champs, tous a la fois (PROC_MMA.gestes).
+        // 3. et 4. La decision. Réclamer, Refuser, Attendre : refuses aussitot (la mention n'y change rien).
+        var erreurs = new List<ChampEnErreur>();
         var decision = geste.Valeur(SectionDecision, ChampDecision)?.Trim() ?? "";
-        if (decision.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(ChampDecision));
-        if (decision is Reclamer or Refuser or Attendre)
-            return IssueGeste.Refuser($"« {decision} » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre " +
-                                      $"de {(decision == Reclamer ? "réclamation" : decision == Refuser ? "refus" : "mise en attente")}. " +
-                                      $"{(decision == Refuser ? "Le refus est facturé. " : "")}Traiter cette demande dans RIG v2.");
-        if (decision != Valider)
-            return IssueGeste.Refuser($"« {ChampDecision} » : {decision} n'est pas une décision de l'écran ({Valider}, {Reclamer}, {Refuser}, {Attendre}).");
+        if (decision.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision, CreationV2.Obligatoire(ChampDecision)));
+        else if (decision is Reclamer or Refuser or Attendre)
+            return IssueGeste.Refuser(IssueGeste.Champ(SectionDecision, ChampDecision,
+                $"« {decision} » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre " +
+                $"de {(decision == Reclamer ? "réclamation" : decision == Refuser ? "refus" : "mise en attente")}. " +
+                $"{(decision == Refuser ? "Le refus est facturé. " : "")}Traiter cette demande dans RIG v2."));
+        else if (decision != Valider)
+            erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision,
+                $"« {ChampDecision} » : {decision} n'est pas une décision de l'écran ({Valider}, {Reclamer}, {Refuser}, {Attendre})."));
 
-        // 5. La mention, obligatoire : type et texte ; le type est un code de TYPE_MMA ; la date saisie est une date.
+        // 5. La mention, obligatoire : type et texte ; le type est un code de TYPE_MMA ; la date saisie est une date. Tous ensemble.
         var type = geste.Valeur(SectionMention, ChampType)?.Trim() ?? "";
         var texte = geste.Valeur(SectionMention, ChampMention)?.Trim() ?? "";
-        if (type.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(ChampType));
-        if (texte.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(ChampMention));
+        if (type.Length == 0) erreurs.Add(IssueGeste.Champ(SectionMention, ChampType, CreationV2.Obligatoire(ChampType)));
+        if (texte.Length == 0) erreurs.Add(IssueGeste.Champ(SectionMention, ChampMention, CreationV2.Obligatoire(ChampMention)));
         string? libelleType = null;
-        await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_LIBELLE_ECRAN FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct, new SqlParameter("@t", type)))
-            if (await r.ReadAsync(ct)) libelleType = FormeLigne.Texte(r, "R_TYPEMMA_LIBELLE_ECRAN");
-        if (libelleType is null) return IssueGeste.Refuser($"« {ChampType} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA).");
+        if (type.Length > 0)
+        {
+            await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_LIBELLE_ECRAN FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct, new SqlParameter("@t", type)))
+                if (await r.ReadAsync(ct)) libelleType = FormeLigne.Texte(r, "R_TYPEMMA_LIBELLE_ECRAN");
+            if (libelleType is null)
+                erreurs.Add(IssueGeste.Champ(SectionMention, ChampType, $"« {ChampType} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
+        }
         var dateSaisie = geste.Valeur(SectionMention, ChampDate)?.Trim() ?? "";
         DateTime? date = null;
         if (dateSaisie.Length > 0)
         {
             date = CreationV2.Date(dateSaisie);
-            if (date is null) return IssueGeste.Refuser($"« {ChampDate} » : date illisible ({dateSaisie}).");
+            if (date is null) erreurs.Add(IssueGeste.Champ(SectionMention, ChampDate, $"« {ChampDate} » : date illisible ({dateSaisie})."));
         }
+        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // 6. Une hypotheque maritime suit la blockchain des inscriptions maritimes.
         if (d.Maritime)

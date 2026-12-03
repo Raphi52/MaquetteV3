@@ -10,14 +10,18 @@
 // v2 tient verrouille s'ouvre en lecture seule avec le message de RIG v2. Enregistrer n'envoie que les champs CHANGES
 // (useGeste) ; ecrit, la fiche et la liste sont relues dans la base ; refuse par un controle de RIG v2, son message, et
 // la saisie reste a l'ecran. Une ligne d'exemple garde la demonstration.
+// LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : Enregistrer controle d'abord (controlerSections : un champ exige vide, un
+// format faux) et met chaque champ fautif en rouge, son message dessous, l'agent amene au premier -- rien ne part ; refuse par
+// l'ecrivain, ses champs passent en rouge de meme (ResultatGesteVue.erreurs). « Vérifier » joue les memes controles, puis ceux de
+// l'ecrivain, sans rien ecrire (EcranGenere.Verifier). Corriger un champ retire son rouge.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
 import {
-  Annonce, Sections, champLu, cleChamp, etatDe, figee, refus, teinteEtat, useAnnonce, useFiche,
-  useGeste, useLignes, type Saisies,
+  Annonce, Sections, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
+  useErreurs, useFiche, useGeste, useLignes, type Erreurs, type Saisies,
 } from './commun'
 
 export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
@@ -27,6 +31,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
+  const rouges = useErreurs()
   // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son
   // id -- deux registres peuvent porter le meme id.
   const [objet, poserObjet] = useState<{ groupe: string; id: string } | null>(null)
@@ -37,7 +42,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
 
   if (!sel) {
     return <Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour ouvrir sa fiche."
-                      ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null) }} />
+                      ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null); rouges.poser({}) }} />
   }
 
   const etat = etatDe(d, sel)
@@ -46,7 +51,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   // remodifie une instance autant de fois qu'il faut (une demande MJUD par fois). Fiche LUE : la base decide (verrou de
   // RIG v2 = LectureSeule) ; sans fiche (ligne d'exemple), l'etat de la ligne fige comme avant.
   const lecture = fiche ? fiche.lectureSeule : figee(sel.etat)
-  const fermer = () => { poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null) }
+  const fermer = () => { poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
   // Les champs CHANGES : une saisie qui differe de la valeur lue (sans fiche lue : tout champ rempli).
   const changes = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
     const cle = cleChamp(s.titre, c.libelle)
@@ -55,7 +60,26 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     if (fiche) return champLu(fiche, s.titre, c.libelle)?.modifiable && v !== champLu(fiche, s.titre, c.libelle)!.valeur ? [cle, v] as const : null
     return v.trim() !== '' && c.type !== 'Tableau' ? [cle, v] as const : null
   }).filter((x): x is readonly [string, string] => x !== null)))
+  // Les controles avant l'envoi : un champ que l'ecrivain enregistre, exige et vide (sa valeur courante : saisie, sinon lue) ; un format
+  // faux sur ce que l'agent a SAISI. Sans fiche lue (ligne d'exemple), les formats seuls : un champ vide y garde la valeur de la base.
+  const controler = (): Erreurs => controlerSections(d.sections, (s, c) => {
+    if (lecture) return null
+    const saisie = saisies[cleChamp(s.titre, c.libelle)]
+    if (!fiche) return saisie === undefined ? null : { valeur: saisie, saisie: true }
+    const lu = champLu(fiche, s.titre, c.libelle)
+    if (!lu?.modifiable) return null
+    return { valeur: saisie ?? lu.valeur, saisie: saisie !== undefined && saisie !== lu.valeur }
+  }, fiche !== null)
+  // Rien ne part tant qu'un champ est rouge : l'agent est amene au premier.
+  const bloque = (prefixe = ''): boolean => {
+    const e = controler()
+    rouges.poser(e)
+    const n = Object.keys(e).length
+    if (n > 0) annoncer({ refus: `${prefixe}${aCorriger(n)}` })
+    return n > 0
+  }
   const enregistrer = () => {
+    if (bloque()) return
     // Sans fiche lue, « change » = rempli : la meme regle que sectionFaite (la demonstration d'avant le lot 2).
     if (Object.keys(changes).length === 0) {
       annoncer(fiche
@@ -65,10 +89,20 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     }
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes },
       refus('Enregistrer', `: « ${sel.nom} » n’est pas modifiée dans la base, la fiche reste ouverte`),
-      () => { poserSaisies({}); relireFiche(); relire() })
+      () => { poserSaisies({}); relireFiche(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+  }
+  // « Vérifier » : les controles de l'ecran, puis ceux de l'ecrivain sur les champs changes ; rien n'est ecrit, la saisie reste.
+  const verifier = () => {
+    if (bloque('Vérification : ')) return
+    void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes, verifier: true },
+      refus('Vérifier', `: « ${sel.nom} » n’est pas vérifiée dans la base`)).then((r) => rouges.poser(erreursDeChamps(r)))
+  }
+  const changer = (cle: string, v: string) => {
+    poserSaisies((avant) => ({ ...avant, [cle]: v }))
+    rouges.retirer(cle, cle.split(' › ')[0]!)
   }
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Fiche">
+    <div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
       <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
         <EnteteListe titre={sel.nom} synthese={<>{sel.precisions}</>} />
         <div className="rig-lm-outils">
@@ -80,11 +114,12 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
           : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
         {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
         {fiche && <p className="rig-eg-note" role="note">Fiche lue dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''}.</p>}
-        <Sections sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
-                  changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
+        <Sections sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={rouges.erreurs} changer={changer} />
         <Annonce texte={annonce} />
         <PiedListe aide={lecture ? undefined : fiche ? 'Seuls les champs modifiés sont enregistrés.' : 'Les champs vides gardent la valeur de la base.'}>
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={lecture} onClick={enregistrer}>Enregistrer</button>
+          <button type="button" className="rig-lm-outil" disabled={lecture} onClick={verifier}
+                  title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
           <button type="button" className="rig-lm-outil" onClick={fermer}>Annuler</button>
         </PiedListe>
       </ListeModerne>

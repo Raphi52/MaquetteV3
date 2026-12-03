@@ -349,7 +349,11 @@ describe('Forme Saisie : creer en etapes, aux vrais champs', () => {
     fireEvent.click(bouton('Suivant'))
     expect(container.querySelector('input[aria-label="Aide juridictionnelle"]')).not.toBeNull()
     fireEvent.click(bouton('Créer'))
-    expect(annonce()).toBe('Contrôle de la fiche RIG v2 : « Instance » est obligatoire. Démonstration : rien n’est enregistré.')
+    // Lot 1 du plan-0b5d53ce : l'etape obligatoire vide est EN ROUGE avec son message (plus une phrase en bas d'ecran), la saisie y revient.
+    expect(annonce()).toBe('Refus 1 erreur à corriger, en rouge : rien n’est envoyé.')
+    expect(container.querySelector('section.rig-eg-section--erreur[aria-label="Instance"] .rig-eg-section__erreur')?.textContent)
+      .toBe('« Instance » est obligatoire.')
+    expect(container.querySelector('.rig-frise__pas--erreur .rig-frise__libelle')?.textContent).toBe('Instance')
     expect(container.querySelector('input[aria-label="Code affaire"]')).not.toBeNull()
     fireEvent.change(container.querySelector('input[aria-label="Code affaire"]')!, { target: { value: 'X' } })
     fireEvent.click(bouton('Créer'))

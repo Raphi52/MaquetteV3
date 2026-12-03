@@ -24,7 +24,10 @@ using RigV3Desktop.Pont.EcransGeneres;
 //      son code (la recherche), elle mene a l'operation, sur SON onglet ;
 //   8. LES FORMES (25/11/2026, plan « RIG v3 100 % fonctionnel », lot 1) : tout descripteur a une forme ; seules Saisie
 //      et Operation ont des etapes ; une Fiche a des champs editables ; un Referentiel a des colonnes ; un Etat, des
-//      parametres et des colonnes.
+//      parametres et des colonnes ;
+//   9. LES CHAMPS EN ROUGE (03/12/2026, lot 1 du plan-0b5d53ce) : un champ exige se saisit ; tout champ qu'un ecrivain refuse
+//      vide dans ses jeux est exige dans le descripteur (l'ecran le met en rouge AVANT l'envoi) ; les formes Saisie, Fiche et
+//      File montrent les erreurs sur leurs champs et leurs lignes.
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -511,7 +514,11 @@ foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Orde
             .Where(p => p.Length == 2 && p[1].Trim().Length > 0).Select(p => p[0].Trim()).ToHashSet(StringComparer.Ordinal);
         var manque = parties.Where(s => s.Obligatoire && s.Champs.Any(c => c.Type != TypeChamp.Tableau)
                                         && !s.Champs.Any(c => c.Type != TypeChamp.Tableau && saisies.Contains($"{s.Titre} › {c.Libelle}")))
-            .Select(s => s.Titre).ToList();
+            .Select(s => s.Titre)
+            // Une Saisie controle aussi chaque champ EXIGE (FormeSaisie.tsx, controlerSections ; lot 1 du plan-0b5d53ce).
+            .Concat(typeEcran != "Creer" ? [] : parties.SelectMany(s => s.Champs.Where(c => c.Obligatoire && !saisies.Contains($"{s.Titre} › {c.Libelle}"))
+                .Select(c => $"{s.Titre} › {c.Libelle}")))
+            .ToList();
         gestesControles++;
         if (manque.Count > 0) gestesBloquesAEcran.Add($"{code} « {geste} » : « {string.Join(" », « ", manque)} » vide");
     }
@@ -519,6 +526,55 @@ foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Orde
 Exiger(gestesControles > 0 && gestesBloquesAEcran.Count == 0,
     $"les {gestesControles} gestes « fait » des jeux (Confirmer d'une Operation, Creer d'une Saisie) passent le controle des sections " +
     $"obligatoires de leur ecran{(gestesBloquesAEcran.Count == 0 ? "" : " -- bloques a l'ecran : " + string.Join(" ; ", gestesBloquesAEcran))}");
+// ============================================================ 9. LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026)
+// Ce que l'agent doit corriger se montre SUR le champ (web/src/ecrans/formes/commun.tsx) : un champ EXIGE (ChampEcran.Obligatoire) passe
+// en rouge vide AVANT l'envoi (controleChamp), et un refus de l'ecrivain met ses champs et ses lignes en rouge (ResultatGeste.Erreurs).
+// (a) Un champ exige se saisit : ni sous-liste (rien a remplir), ni case (decochee n'est pas « vide »).
+var exigesInsaisissables = descripteurs.SelectMany(d => d.Parties.Concat(d.Resultat)
+        .SelectMany(s => s.Champs.Where(c => c.Obligatoire && c.Type is TypeChamp.Tableau or TypeChamp.Case).Select(c => $"{d.Code} « {s.Titre} › {c.Libelle} »")))
+    .Concat(descripteurs.SelectMany(d => d.Parametres.Where(c => c.Obligatoire && c.Type is TypeChamp.Tableau or TypeChamp.Case).Select(c => $"{d.Code} « {c.Libelle} »")))
+    .ToList();
+Exiger(exigesInsaisissables.Count == 0,
+    "un champ exige se saisit (ni sous-liste ni case)" + (exigesInsaisissables.Count == 0 ? "" : " : " + string.Join(", ", exigesInsaisissables)));
+// (b) Tout champ qu'un ecrivain refuse VIDE dans ses jeux (« erreur: <Section › Libelle> = « X » est obligatoire. », format en tete de
+// tests/EcransGeneresBaseCheck/Program.cs) est exige dans le descripteur : sinon l'agent ne le voit rouge qu'apres l'aller-retour au
+// serveur. Mesure a l'ajout : PROC_MMA (type et texte de la mention, decision : PROC_MMA.cs:34-40).
+var obligatoiresDesJeux = 0;
+var exigesAbsents = new List<string>();
+foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Order(StringComparer.Ordinal))
+{
+    var code = Path.GetFileNameWithoutExtension(fichierGestes);
+    if (!parCode.TryGetValue(code, out var d)) continue;
+    foreach (var ligne in File.ReadLines(fichierGestes).Select(l => l.Trim()))
+    {
+        var m = Regex.Match(ligne, @"^erreur:\s*(?<section>[^›]+?) › (?<libelle>[^=]+?) = « (?<nom>[^»]+) » est obligatoire\.$");
+        if (!m.Success) continue;
+        obligatoiresDesJeux++;
+        var exige = d.Parties.Concat(d.Resultat).Where(s => s.Titre == m.Groups["section"].Value)
+            .SelectMany(s => s.Champs).Any(c => c.Libelle == m.Groups["libelle"].Value && c.Obligatoire);
+        if (!exige) exigesAbsents.Add($"{code} « {m.Groups["section"].Value} › {m.Groups["libelle"].Value} »");
+    }
+}
+Exiger(obligatoiresDesJeux > 0 && exigesAbsents.Count == 0,
+    $"les {obligatoiresDesJeux} champs que les ecrivains refusent vides dans leurs jeux sont exiges a l'ecran, en rouge avant l'envoi"
+    + (exigesAbsents.Count == 0 ? "" : " -- non exiges : " + string.Join(", ", exigesAbsents.Distinct())));
+Exiger(parCode.GetValueOrDefault("PROC_MMA")?.Sections.SelectMany(s => s.Champs).Where(c => c.Obligatoire).Select(c => c.Libelle)
+           .SequenceEqual(["Type de mention", "Mention marginale", "Décision"]) == true,
+    "« Mentions en marge » exige le type et le texte de la mention, et la decision ; la date reste facultative (date de travail)");
+// (c) Les formes Saisie, Fiche et File montrent les erreurs sur leurs champs et leurs lignes, par le socle commun ; le rouge est la
+// variable du theme (--rig-erreur, rig-charte.css), jamais une couleur en dur.
+foreach (var forme in new[] { "Saisie", "Fiche", "File" })
+{
+    var source = Lire($"web/src/ecrans/formes/Forme{forme}.tsx");
+    Exiger(source.Contains("useErreurs()") && source.Contains("ref={rouges.racine}") && source.Contains("erreurs={rouges.erreurs}"),
+        $"la forme {forme} met ses erreurs en rouge sur les champs (et les lignes) et amene l'agent a la premiere (useErreurs)");
+}
+Exiger(formesCommun.Contains("'aria-invalid': true") && formesCommun.Contains("'EcranGenere.Verifier'") && formesCommun.Contains("controlesPasses"),
+    "le socle des formes marque un champ en erreur (aria-invalid, son message dessous) et sait « Vérifier » sans rien ecrire");
+var blocRouge = cssGenere[Math.Max(0, cssGenere.IndexOf("LES CHAMPS EN ROUGE", StringComparison.Ordinal))..];
+Exiger(cssGenere.Contains("LES CHAMPS EN ROUGE") && blocRouge.Contains("var(--rig-erreur)") && !Regex.IsMatch(blocRouge, @"#[0-9a-fA-F]{3,8}\b|rgba?\("),
+    "le rouge des champs, sections et lignes est la variable du theme --rig-erreur (rig-ecrans-generes.css), aucune couleur en dur");
+
 // « Suivi des preventions » (PROC_IPSUIVI) saisit les dates des actes d'UNE injonction de payer, retrouvee par son « N° IP »
 // (OPE_IPSUIVI.Designer.cs:389) : le Detail OPE fait foi (proc_ipsuivi.md:161), role reel :173. Le haut de la fiche (dix
 // etats, prise en charge, cloture) n'existe pas dans le code : rangee en File d'apres lui, elle est une Fiche (controle
