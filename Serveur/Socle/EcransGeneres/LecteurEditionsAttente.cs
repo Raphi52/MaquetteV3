@@ -122,8 +122,9 @@ internal static class LecteurEditionsAttente
     /// <summary>Le SIREN tel que la base l'ecrit : ses chiffres (l'ecran l'espace, « 109 678 235 »).</summary>
     internal static string Siren(string? siren) => new((siren ?? "").Where(char.IsAsciiDigit).ToArray());
 
-    /// <summary>Le dossier RCS de l'affaire : son numero de gestion ET son SIREN (en-tete, le rattachement).</summary>
-    private const string RequeteDossier = """
+    /// <summary>Le dossier RCS de l'affaire : son numero de gestion ET son SIREN (en-tete, le rattachement) ; relu par l'ecriture des
+    /// changements (EcrivainEditionsAttente.cs, lot 2).</summary>
+    internal const string RequeteDossier = """
         SELECT TOP (1) s.Id FROM rec.DossierRcs AS s WHERE s.NumeroGestion = @numero AND ISNULL(s.Siren, '') = @siren ORDER BY s.Id
         """;
 
@@ -161,10 +162,7 @@ internal static class LecteurEditionsAttente
             await using var r = await LectureV2.LireAsync(baseGreffe, RequeteDossier, ct, new SqlParameter("@numero", n), new SqlParameter("@siren", s));
             if (await r.ReadAsync(ct)) dossier = r.GetInt32(0);
         }
-        if (dossier is not { } id)
-            return new EditionsAttenteLues(n, false, [], 0,
-                $"Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « {n} » avec le SIREN « {s} » : " +
-                "l'affaire n'est rattachée à aucune demande d'édition.");
+        if (dossier is not { } id) return new EditionsAttenteLues(n, false, [], 0, MotifNonRattachee(n, s));
 
         var lignes = new List<EditionAttenteLue>();
         var total = 0;
@@ -178,6 +176,12 @@ internal static class LecteurEditionsAttente
         }
         return new EditionsAttenteLues(n, true, [.. lignes], total, null);
     }
+
+    /// <summary>Pourquoi l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/> (ses chiffres) n'est rattachee a rien : le
+    /// motif de la lecture, et le refus de l'ecriture des changements (EcrivainEditionsAttente.cs, lot 2).</summary>
+    internal static string MotifNonRattachee(string numero, string siren)
+        => $"Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « {numero} » avec le SIREN « {siren} » : " +
+           "l'affaire n'est rattachée à aucune demande d'édition.";
 
     /// <summary>Une demande d'edition, ses canaux et ce qui y est encore modifiable (tableau de l'en-tete).</summary>
     private static EditionAttenteLue Ligne(SqlDataReader r)
