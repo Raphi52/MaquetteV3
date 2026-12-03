@@ -1044,34 +1044,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (e is not null) OuvrirProc(new Proc(code, e.Libelle));
     }
 
-    /// <summary>Toutes les entrees du menu de l'accueil : les ecrans des operations, leurs onglets et les
-    /// ecrans hors operation. La palette trouve « Comptes annuels » meme si le menu ne montre que « DCA »
-    /// (OuvrirProc mene alors a la vue de l'operation, sur son onglet).</summary>
+    /// <summary>Toutes les entrees du menu de l'accueil : les ecrans des operations et les ecrans hors
+    /// operation. Chacun s'ouvre dans SON onglet (03/12/2026), d'ou qu'on l'ouvre -- menu, recherche,
+    /// favori, onglet retenu, affaire.</summary>
     private IEnumerable<Pont.EntreeMenu> EntreesDuMenu => Pont.MenuAccueil.Toutes;
-
-    /// <summary>Une procedure rangee dans une OPERATION (Pont/MenuAccueil.cs, VuesDesOperations) s'ouvre
-    /// dans la vue de l'operation, sur son onglet (« Relances comptes annuels » cherchee montre « DCA »,
-    /// onglet des relances). Les autres passent telles quelles. C'est ici que toutes les ouvertures par
-    /// code passent -- menu, recherche, favori, onglet retenu, affaire.</summary>
-    private Proc EcranQuiReunit(Proc proc)
-    {
-        if (Pont.MenuAccueil.SyntheseDe(proc.Code) is not { } reunion) return proc;
-        OngletDesReunions[reunion.Code] = proc.Code;
-        return new Proc(reunion.Code, reunion.Libelle);
-    }
-
-    /// <summary>L'onglet montre par chaque ecran d'operation (code de l'ecran -> code de sa
-    /// procedure) : la derniere demandee, ou la derniere choisie dans l'ecran. Absent : la premiere.</summary>
-    private readonly Dictionary<string, string> OngletDesReunions = new(StringComparer.Ordinal);
-
-    /// <summary>Un onglet choisi dans l'ecran d'une operation (geste « ongletReuni ») : il reste montre
-    /// quand l'ecran est redessine. Il se retient pour l'ecran MONTRE. Un code qui n'est pas un onglet
-    /// de l'ecran montre est ignore.</summary>
-    private void ChoisirOngletReuni(string code)
-    {
-        if (ProcOuverte is { } p && Pont.MenuAccueil.VueOperation(p.Code) is { } vue
-            && vue.Membres.Any(m => m.Code == code)) OngletDesReunions[vue.Code] = code;
-    }
 
     /// <summary>L'entree de menu qui porte un code, ou null.</summary>
     private Pont.EntreeMenu? EntreeDeCode(string code)
@@ -1322,7 +1298,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// l'affaire.</summary>
     private Proc[] TraitementsPour(string terme)
         => [.. ProcsDuMenu.Concat(Groupes.SelectMany(g => g.Procs))
-               .Where(p => Pont.MenuAccueil.Visible(p.Code, Domaines))
+               .Where(p => PerimetreProfil.Visible(p.Code, Domaines))
                .Where(p => RecherchePalette.Correspond(terme, p.Libelle))
                .OrderBy(p => RangDuLibelle(terme, p.Libelle))
                .DistinctBy(p => p.Code)
@@ -1698,7 +1674,6 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     private void OuvrirProc(Proc proc)
     {
-        proc = EcranQuiReunit(proc);
         ProcsConnues[proc.Code] = proc;
         // Deja ouverte ? On revient dessus au lieu d en creer un doublon.
         Onglets.Ouvrir(proc.Code, proc.Libelle);
@@ -1939,7 +1914,6 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// (sa puce « ← Dossier » y ramene) et la remontre quand on le ferme.</summary>
     private void OuvrirProcDepuisAffaire(Proc proc)
     {
-        proc = EcranQuiReunit(proc);
         var depuis = DossierOuvert;
         OuvrirProc(proc);
         if (depuis is null) return;

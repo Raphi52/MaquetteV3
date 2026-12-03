@@ -138,7 +138,7 @@ public static class EcranCorrespondances
         ["PROC_RECHRECHE_JUGE"] = PageRecherche,
         ["PROC_RECHRECHE_MANDATAIRE_PC"] = PageRecherche,
         // Releve du 24/11/2026 (conv-2142) : les ecrans de la V2 qui sortaient « pas encore au menu » alors que la V3 sert
-        // deja leur fonction sous un autre code. Une cible REUNIE (Pont/MenuAccueil.cs) mene a l'ecran qui la reunit.
+        // deja leur fonction sous un autre code.
         ["PROC_RAPPRO_ACTEURS"] = "PROC_RAPPACTEUR",           // meme rapprochement des juges et des mandataires
         ["PROC_ENV_BOD"] = "BODACC",                           // web/src/ecrans/EcranBodacc.tsx en cite la source
         ["PROC_RSURV"] = "PROC_DCA_RELANCE",                   // surveillance des relances DCA / DBE
@@ -205,8 +205,7 @@ public static class EcranCorrespondances
     /// <summary>Le code de l'ecran de la V3 ou essayer une touche d'une procedure de la V2 ; null si la V3 n'en a pas.</summary>
     public static string? EcranV3De(string procedureV2)
     {
-        // Une procedure rangee dans une operation garde son ecran (son onglet) : son code ouvre la vue de l'operation sur
-        // cet onglet (Pont/PlanTravail.cs, EcranQuiReunit).
+        // Une procedure rangee dans une operation garde son ecran : son code l'ouvre dans son propre onglet.
         return EcransRemplaces.TryGetValue(procedureV2, out var remplace) ? remplace
              : CatalogueEcrans.Nom(procedureV2).Length > 0 ? procedureV2 : null;
     }

@@ -7,8 +7,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //
 // Les ECRANS REUNIS par geste du catalogue (24/11/2026, conv-2142 : plusieurs procedures en une
 // liste, un descripteur fabrique ici) sont retires avec ce catalogue le 02/12/2026 : chaque
-// descripteur est celui d'UNE procedure. Les ecrans d'une operation se reunissent en onglets,
-// chacun dans son propre ecran (Pont/MenuAccueil.cs, VuesDesOperations).
+// descripteur est celui d'UNE procedure, ouverte dans son propre onglet (Pont/MenuAccueil.cs).
 public static class CatalogueGenere
 {
     private static readonly Dictionary<string, DescripteurEcran> _parCode = Charger();

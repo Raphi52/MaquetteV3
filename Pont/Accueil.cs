@@ -72,11 +72,15 @@ public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Ent
 
 public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments);
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
-/// <summary>Une operation du terrain (« DCA ») au menu : un clic ouvre son ecran, ou ses ecrans sont des onglets.</summary>
+/// <summary>Une operation du terrain (« DCA ») au menu, en accordeon : un clic la deplie sur ses ecrans,
+/// un clic sur un ecran l'ouvre dans son propre onglet.</summary>
 /// <param name="Compte">Le nombre d'ecrans de l'operation que le login voit.</param>
-/// <param name="Operation">Le code de l'ecran de l'operation (MenuAccueil.VuesDesOperations).</param>
-/// <param name="Actif">L'ecran de l'operation est celui qu'on regarde.</param>
-public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, string Operation, bool Actif);
+/// <param name="Ouvert">L'operation est depliee.</param>
+/// <param name="Actif">L'ecran qu'on regarde est l'un des siens : sa tete le dit meme repliee.</param>
+/// <param name="Ecrans">Ses ecrans visibles pour ce login, seulement quand elle est depliee.</param>
+public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, bool Actif, EntreeVue[] Ecrans);
+/// <summary>Un ecran d'une operation depliee. <paramref name="Actif"/> : c'est l'onglet montre.</summary>
+public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori);
 
 // fix-ok: lot 10 -- le greffe passe a cote de l'agent, pas en dernier : un 7e argument apres Profil() cassait le controle
 // tests/CharteCheck/Program.cs:198-200 (« ctx.Recouvert ? null : Profil()); », mesure au banc du 21/11/2026).
@@ -335,15 +339,14 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// aller directement.</summary>
     public bool FavorisOuverts { get; private set; } = true;
 
-    /// <summary>Les ecrans d'un verbe que le login courant a le droit de voir.</summary>
-    private EntreeMenu[] EntreesVisibles(SousMenu s)
-        => s.Entrees.Where(e => PerimetreProfil.Visible(e.Code, Domaines)).ToArray();
+    /// <summary>Les ecrans d'une operation que le login courant a le droit de voir.</summary>
+    private EntreeMenu[] EcransVisibles(MomentMenu m)
+        => m.Ecrans.Where(e => PerimetreProfil.Visible(e.Code, Domaines)).ToArray();
 
     /// <summary>Les ecrans etoiles, dans l'ordre ou ils l'ont ete. Un favori
     /// pointant vers un ecran que le profil courant ne voit plus est FILTRE
     /// ici, pas efface du fichier : le droit peut revenir. Un favori sur une
-    /// procedure aujourd'hui REUNIE (« Mentions en marge ») reste a sa place :
-    /// il ouvre l'ecran qui la reunit.</summary>
+    /// ecran ouvre son propre onglet, comme depuis le menu.</summary>
     private EntreeMenu[] EntreesFavorites()
         => Etat.VuesFavorites
                .Select(c => MenuAccueil.Toutes.FirstOrDefault(e => e.Code == c))
@@ -358,10 +361,26 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// <summary>Les operations qui gardent au moins un ecran pour ce login : une operation vide
     /// n'est pas affichee du tout (l'agent de l'endettement ne voit pas « Audiences »).</summary>
     private MomentMenu[] MomentsVisibles
-        => MenuAccueil.Moments.Where(m => NombreEcransVisibles(m) > 0).ToArray();
+        => MenuAccueil.Moments.Where(m => EcransVisibles(m).Length > 0).ToArray();
 
-    private int NombreEcransVisibles(MomentMenu m)
-        => m.Sous.Sum(s => EntreesVisibles(s).Length);
+    /// <summary>Operations depliees (accordeon, 03/12/2026), reperees par leur titre. Aucune a
+    /// l'ouverture : le menu montre d'abord la liste des operations, l'agent deplie la sienne.
+    /// Plusieurs peuvent l'etre a la fois.</summary>
+    private readonly HashSet<string> MomentsOuverts = new(StringComparer.Ordinal);
+
+    /// <summary>Clic sur la tete d'une operation : elle se deplie ou se replie. Menu reduit, le clic
+    /// le deploie d'abord et deplie l'operation : sur le rail, les noms des ecrans ne se lisent pas.</summary>
+    private void BasculerMoment(string titre)
+    {
+        if (MenuAccueil.Moments.All(m => m.Titre != titre)) return;
+        if (MenuReduit)
+        {
+            MenuReduit = false;
+            MomentsOuverts.Add(titre);
+            return;
+        }
+        if (!MomentsOuverts.Add(titre)) MomentsOuverts.Remove(titre);
+    }
 
     /// <summary>Menu de gauche replie sur un rail etroit. Le menu reste
     /// visible dans les deux etats : seule la largeur de sa colonne change.</summary>
@@ -1143,6 +1162,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             // --- Menu de gauche
             case "menu": BasculerMenu(); return null;
             case "favorisOuverts": FavorisOuverts = !FavorisOuverts; return null;
+            case "moment": BasculerMoment(Exiger(valeur)); return null;
             case "ouvrir": return new(DemandeAccueil.OuvrirCode, Exiger(valeur));
             case "favori": BasculerFavori(Exiger(valeur)); return null;
             // --- Entete : panneau des tuiles
@@ -1343,10 +1363,14 @@ public sealed class SessionAccueil : IAsyncDisposable
     {
         var favoris = EntreesFavorites()
             .Select(e => new FavoriVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code)).ToArray();
-        // Une operation ne se deplie pas : ses ecrans sont les onglets de SON ecran (MenuAccueil.VuesDesOperations).
-        var moments = MomentsVisibles
-            .Select(m => new MomentVue(m.Titre, m.Teinte, m.Signe, NombreEcransVisibles(m), m.Ecran, ctx.CodeOuvert == m.Ecran))
-            .ToArray();
+        var moments = MomentsVisibles.Select(m =>
+        {
+            var ecrans = EcransVisibles(m);
+            var ouvert = MomentsOuverts.Contains(m.Titre);
+            return new MomentVue(m.Titre, m.Teinte, m.Signe, ecrans.Length, ouvert, ecrans.Any(e => e.Code == ctx.CodeOuvert),
+                !ouvert ? [] : [.. ecrans.Select(e => new EntreeVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code,
+                                                                     Etat.EstFavori(e.Code)))]);
+        }).ToArray();
         return new MenuVue(FavorisOuverts, favoris, moments);
     }
 

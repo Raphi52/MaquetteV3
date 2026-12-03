@@ -8,9 +8,8 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // (essais de developpeur, outil d'exploitation, menu configurable). Restent les onze ci-dessous.
 //
 // Consigne de l'utilisateur : « on ne reprend pas les vues telles quelles, on groupe ce qui peut
-// l'etre ». Aucune n'a donc d'entree a elle seule dans le menu sauf les imprimantes : chacune entre
-// dans un ECRAN REUNI (Pont/MenuAccueil.cs, EntreeMenu.Reunit) avec les procedures qui traitent
-// le meme objet (les comptes annuels avec les depots au registre, les radiations d'office avec les
+// l'etre ». Chacune est rangee avec les procedures qui traitent le meme objet, dans une operation
+// du menu (Pont/MenuAccueil.cs) (les comptes annuels avec les depots au registre, les radiations d'office avec les
 // relances, les actes web et les Kbis XML avec les actes rejetes...).
 //
 // Chaque descripteur est FONDE sur RIG v2, comme ceux des verbes : sa fiche (« Detail OPE » faisant

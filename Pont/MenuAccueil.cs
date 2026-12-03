@@ -14,18 +14,19 @@ namespace RigV3Desktop.Pont;
 //
 // LES OPERATIONS DU TERRAIN (02/12/2026, conv-2292). Les agents des greffes, observes a
 // leur poste, ne travaillent pas par verbe (« Ouvrir », « Modifier ») mais par OPERATION :
-// celle qui fait des DCA veut UN menu « DCA » et UNE vue « DCA » ou tout ce qu'il lui faut
-// est range. Le menu ne montre donc que les operations : chacune une seule liste (sans titre),
-// les ecrans de la V3 qui la servent. Un clic sur l'operation ouvre SON ecran, un seul onglet
-// « DCA » qui reunit ces ecrans EN ONGLETS (VuesDesOperations, web/src/ecrans/EcranOnglets.tsx),
-// chacun limite au metier de l'agent (Pont/PlanTravailVue.cs, VueOngletsReunis). Une procedure
-// rangee dans une operation s'ouvre dans la vue de l'operation, sur son onglet, d'ou qu'on
-// l'ouvre (SyntheseDe). Les codes PROCESSUS releves sur le terrain et leur ecran V3 :
+// celle qui fait des DCA veut UN menu « DCA » ou tout ce qu'il lui faut est range. Le menu ne
+// montre donc que les operations : chacune une seule liste (sans titre), les ecrans de la V3
+// qui la servent. Les codes PROCESSUS releves sur le terrain et leur ecran V3 :
 // docs/reconstruction/operations-terrain.md.
+//
+// LE MENU EN ACCORDEON (03/12/2026, conv-2312). Un clic sur l'operation la DEPLIE et montre ses
+// ecrans ; un clic sur un ecran l'ouvre dans SON onglet de la barre du haut, comme un onglet de
+// navigateur. L'ecran « DCA » qui les reunissait en sous-onglets (25/11-02/12/2026) est retire,
+// a la demande de l'utilisateur : « chaque vue est un onglet a part entiere ».
 //
 // Le catalogue par GESTES (« Ouvrir », « Trouver », « Modifier », « Surveiller », « Terminer »,
 // « Facturer », « Configurer », 19/11/2026) et ses ecrans REUNIS par geste (24-25/11/2026) sont
-// retires le meme jour, a la demande de l'utilisateur : « on n'utilisera pas cette approche ».
+// retires le 02/12/2026, a la demande de l'utilisateur : « on n'utilisera pas cette approche ».
 // Les ecrans qu'il etait seul a ranger restent ouvrables hors du menu (HorsOperations).
 // ============================================================
 
@@ -33,29 +34,21 @@ namespace RigV3Desktop.Pont;
 /// l'outil. « Procedure » est un mot de l'architecture de RIG v2 : l'agent ne
 /// cherche pas « PROC_ARRIVEE », il cherche le courrier arrive ce matin.
 /// <paramref name="Detail"/> dit ce qu'on y trouve, pour qu'on n'ait pas a
-/// ouvrir pour savoir. <paramref name="Reunit"/> : les procedures que cet ecran
-/// reunit EN ONGLETS (l'ecran d'une operation : chacune garde son ecran, un onglet
-/// chacune), null pour un ecran d'une seule procedure.</summary>
-public sealed record EntreeMenu(string Libelle, string Detail, string Code, EntreeMenu[]? Reunit = null)
-{
-    /// <summary>Les procedures reunies, vide pour un ecran simple.</summary>
-    public EntreeMenu[] Membres => Reunit ?? [];
-}
+/// ouvrir pour savoir.</summary>
+public sealed record EntreeMenu(string Libelle, string Detail, string Code);
 
 /// <summary>Une OPERATION du terrain (« DCA »). <paramref name="Teinte"/> nomme la couleur du
 /// groupe (le CSS porte les valeurs), <paramref name="Signe"/> le symbole de sa pastille.
-/// La couleur n'est pas decorative : elle dit dans quel monde on est.
-/// <paramref name="Ecran"/> : le code de l'ecran de l'operation, qui reunit en onglets les ecrans
-/// de ses listes (MenuAccueil.VuesDesOperations). Ce code est celui de son onglet (retenu au
-/// redemarrage, renvoye au serveur avec les preferences) : il ne change pas avec le titre.</summary>
-public sealed record MomentMenu(string Titre, string Teinte, string Signe, SousMenu[] Sous, string Ecran)
+/// La couleur n'est pas decorative : elle dit dans quel monde on est. Son titre est sa cle
+/// (groupe deplie au menu).</summary>
+public sealed record MomentMenu(string Titre, string Teinte, string Signe, SousMenu[] Sous)
 {
-    /// <summary>Le compte affiche a droite de l'operation : le nombre d'ECRANS.</summary>
-    public int NombreEcrans => Sous.Sum(s => s.Entrees.Length);
+    /// <summary>Les ecrans de l'operation, dans l'ordre du menu.</summary>
+    public EntreeMenu[] Ecrans => [.. Sous.SelectMany(s => s.Entrees)];
 }
 
-/// <summary>Une liste d'ecrans d'une operation. Son titre est vide : l'operation se lit d'un
-/// bloc, ses ecrans sont les onglets de sa vue.</summary>
+/// <summary>Une liste d'ecrans d'une operation. Son titre est vide : l'operation se deplie
+/// d'un bloc sur ses ecrans.</summary>
 public sealed record SousMenu(string Titre, EntreeMenu[] Entrees);
 
 public static class MenuAccueil
@@ -80,7 +73,7 @@ public static class MenuAccueil
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
                 new("Édition interne d'un Kbis", "extrait Kbis a usage interne",     "PROC_XEX")
             ])
-        ], Ecran: "OPERATION_FORMALITES"),
+        ]),
         // DCA, DCADEMAT.
         new("DCA", "rcs", "C",
         [
@@ -92,7 +85,7 @@ public static class MenuAccueil
                 new("Bilans en rejet",        "comptes annuels refuses",            "PROC_REJETS_BILANS"),
                 new("Chiffres d'un dossier",  "donnees financieres RCS",            "PROC_VCHIFFRES")
             ])
-        ], Ecran: "OPERATION_DCA"),
+        ]),
         // DBE.
         new("DBE", "rcs", "B",
         [
@@ -106,7 +99,7 @@ public static class MenuAccueil
                 new("Beneficiaires d'un dossier", "les BE d'une societe",           "PROC_BE"),
                 new("Rechercher un beneficiaire", "consultation BEN",               "PROC_BEN")
             ])
-        ], Ecran: "OPERATION_DBE"),
+        ]),
         // DAS.
         new("DAS", "rcs", "A",
         [
@@ -118,7 +111,7 @@ public static class MenuAccueil
                 new("Actes web non transmis", "commandes web bloquees avant la GED", "PROC_ACTREJ_CMD_WEB"),
                 new("Actes numerises",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
             ])
-        ], Ecran: "OPERATION_DAS"),
+        ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
         new("Affaires", "jud", "J",
         [
@@ -132,7 +125,7 @@ public static class MenuAccueil
                 new("Documents judiciaires",  "la GED du judiciaire",               "PROC_GEDJUD"),
                 new("Tribunal digital",       "ce qui vient du portail",            "PROC_VTRID")
             ])
-        ], Ecran: "OPERATION_AFFAIRES"),
+        ]),
         // PREAUD et PRECAB (le plumitif), GCONV, RETAUD et RETCAB : RIG v2 traite le cabinet du
         // juge dans PROC_PREAUD et PROC_RETAUD.
         new("Audiences", "jud", "R",
@@ -148,7 +141,7 @@ public static class MenuAccueil
                 new("Deliberes",              "ce qui reste a rendre",              "PROC_LISTE_DELIBERES"),
                 new("Audiences",              "les dates qui approchent",           "PROC_AUDIENCE")
             ])
-        ], Ecran: "OPERATION_AUDIENCES"),
+        ]),
         // REDA, SIGNJUD, ORDOSIGN, EDT_DIFF.
         new("Décisions", "jud", "D",
         [
@@ -161,7 +154,7 @@ public static class MenuAccueil
                 new("Ordonnances a signer",   "la pile a signer",                   "PROC_ORDOSIGN"),
                 new("Editions differees",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
             ])
-        ], Ecran: "OPERATION_DECISIONS"),
+        ]),
         // DEPPC, MPC et MODPC, CLOT, INTCREA.
         new("Procédures collectives", "jud", "P",
         [
@@ -174,7 +167,7 @@ public static class MenuAccueil
                 new("Integrer des creances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
                 new("Cloture",                "fermer une affaire terminee",        "PROC_CLOT")
             ])
-        ], Ecran: "OPERATION_PC"),
+        ]),
         // IPE (CINS et CINSM, les inscriptions d'endettement, n'ont pas encore d'ecran).
         new("Injonctions de payer", "jud", "I",
         [
@@ -184,7 +177,7 @@ public static class MenuAccueil
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
                 new("Suivi des preventions",  "les IP de prevention",               "PROC_IPSUIVI")
             ])
-        ], Ecran: "OPERATION_IP"),
+        ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, REQUETES.
         new("Suivis", "surv", "S",
         [
@@ -197,7 +190,7 @@ public static class MenuAccueil
                 new("Coffre-fort",            "les pieces mises a l'abri",          "PROC_COFFRE_FORT"),
                 new("Requetes metier",        "executer une requete preparee",      "PROC_REQUETES")
             ])
-        ], Ecran: "OPERATION_SUIVIS")
+        ])
     ];
 
     /// <summary>Les ecrans portes qu'aucune operation ne range. Le catalogue par gestes (« Ouvrir », « Trouver »,
@@ -329,47 +322,16 @@ public static class MenuAccueil
         new("Supervision",                       "greffes, traitements, erreurs (Amitel)",  "PROC_SUPERVISION")
     ];
 
-    /// <summary>L'ECRAN de chaque operation du terrain : un seul onglet (« DCA ») qui reunit EN
-    /// ONGLETS les ecrans de l'operation, dans l'ordre du menu. Il n'est pas ecrit dans
-    /// <see cref="Moments"/> (le menu montre l'operation, pas une entree « DCA » sous « DCA ») :
-    /// il se deduit de chaque operation.</summary>
-    public static readonly EntreeMenu[] VuesDesOperations =
-        [.. Moments.Select(m =>
-        {
-            var ecrans = m.Sous.SelectMany(s => s.Entrees).ToArray();
-            return new EntreeMenu(m.Titre, string.Join(", ", ecrans.Take(3).Select(e => e.Libelle)) + (ecrans.Length > 3 ? "…" : ""),
-                                  m.Ecran, ecrans);
-        })];
-
-    /// <summary>Toutes les entrees : les ecrans des operations, leurs onglets, puis les ecrans hors
-    /// operation. C'est ce qu'on cherche par son code (nom d'un ecran, favori, palette) ; le menu
-    /// affiche, lui, <see cref="Moments"/>. Les ecrans des operations en tete : la palette trouve « DCA ».</summary>
+    /// <summary>Toutes les entrees : les ecrans des operations, puis les ecrans hors operation.
+    /// C'est ce qu'on cherche par son code (nom d'un ecran, favori, palette) ; le menu affiche,
+    /// lui, <see cref="Moments"/>.</summary>
     public static readonly EntreeMenu[] Toutes =
-        [.. VuesDesOperations.SelectMany(v => v.Membres.Prepend(v)), .. HorsOperations];
+        [.. Moments.SelectMany(m => m.Ecrans), .. HorsOperations];
 
-    /// <summary>L'ecran d'operation qui range une procedure, ou null si elle n'est dans aucune
-    /// (elle a alors son propre ecran). Une procedure rangee dans une operation s'ouvre dans la
-    /// vue de l'operation, sur son onglet, d'ou qu'on l'ouvre (menu, recherche, favori, affaire) :
-    /// l'agent qui fait des DCA retrouve toujours sa vue « DCA ».</summary>
-    public static EntreeMenu? SyntheseDe(string code)
-        => VuesDesOperations.FirstOrDefault(v => v.Membres.Any(x => x.Code == code));
-
-    /// <summary>L'ecran d'une operation du terrain, ou null pour tout autre code.</summary>
-    public static EntreeMenu? VueOperation(string code)
-        => VuesDesOperations.FirstOrDefault(v => v.Code == code);
-
-    /// <summary>Un ecran est-il dans le perimetre de ces domaines ? Celui d'une operation l'est
-    /// s'il garde au moins un onglet : l'agent de l'endettement voit « DCA » pour ses relances
-    /// et ses injonctions, pas « Audiences », dont aucun ecran ne le concerne.</summary>
-    public static bool Visible(string code, string[] domaines)
-        => VueOperation(code) is { } vue
-            ? vue.Membres.Any(m => PerimetreProfil.Visible(m.Code, domaines))
-            : PerimetreProfil.Visible(code, domaines);
-
-    /// <summary>L'OPERATION du menu (« DCA ») qui range un ecran -- son propre ecran ou l'un de ses
-    /// onglets --, ou null pour un ecran hors operation (<see cref="HorsOperations"/>, PROC_TACHES_LOT
-    /// ouvert par une alerte de lot). L'onglet de la vue en porte la pastille (19/11/2026) : on
-    /// reconnait d'un coup d'oeil ce qu'on est venu y faire, aux couleurs du menu.</summary>
+    /// <summary>L'OPERATION du menu (« DCA ») qui range un ecran, ou null pour un ecran hors
+    /// operation (<see cref="HorsOperations"/>, PROC_TACHES_LOT ouvert par une alerte de lot).
+    /// L'onglet de l'ecran en porte la pastille (19/11/2026) : on reconnait d'un coup d'oeil ce
+    /// qu'on est venu y faire, aux couleurs du menu.</summary>
     public static MomentMenu? VerbeDe(string code)
-        => Moments.FirstOrDefault(m => m.Ecran == code || m.Sous.Any(s => s.Entrees.Any(e => e.Code == code)));
+        => Moments.FirstOrDefault(m => m.Ecrans.Any(e => e.Code == code));
 }

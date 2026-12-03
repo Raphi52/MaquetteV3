@@ -64,21 +64,9 @@ public sealed record ProcVue(string Code, string Libelle, EcranProcVue Ecran);
 /// web/src/ecrans/EcranGenere.tsx ; null pour une procedure sans descripteur (EcranNonMaquette).
 /// fix-ok: sans ce champ, l'aiguillage React ne recevait jamais de descripteur : EcranProcVue n'en
 /// portait aucun (mesure : un seul constructeur, VueProc), donc EcranGenere ne pouvait pas etre monte.</param>
-/// <param name="Reunis">L'ecran d'une OPERATION, ses ecrans en onglets (Pont/MenuAccueil.cs, VuesDesOperations),
-/// monte par web/src/ecrans/EcranOnglets.tsx ; null pour tout autre ecran.</param>
 public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string CleOuverture,
                                   SessionEcranVue? Lot, string? Motif, PaletteVue? Recherche,
-                                  ContexteDossierVue? Dossier, DescripteurEcran? Descripteur,
-                                  OngletsReunisVue? Reunis);
-
-/// <summary>Les onglets de l'ecran d'une operation : une procedure chacun, dans l'ordre du menu.</summary>
-/// <param name="Actif">Le code de la procedure montree : celle demandee par son code (recherche, favori,
-/// affaire) ou choisie dans l'ecran, sinon la premiere.</param>
-public sealed record OngletsReunisVue(OngletReuniVue[] Onglets, string Actif);
-
-/// <summary>Un onglet : la procedure, son nom au menu, et son descripteur quand son ecran est generique
-/// (Pont/EcransGeneres/) -- un ecran fait a la main n'en a pas, l'aiguillage le monte par son code.</summary>
-public sealed record OngletReuniVue(string Code, string Libelle, DescripteurEcran? Descripteur);
+                                  ContexteDossierVue? Dossier, DescripteurEcran? Descripteur);
 
 /// <summary>Le contexte d'une affaire transmis a l'ecran ouvert pour elle.</summary>
 /// <param name="Nom">La denomination (fiche sommaire), sinon l'objet de l'affaire.</param>
@@ -314,7 +302,6 @@ public sealed partial class SessionPlanTravail
     {
         if (ProcOuverte is not { } p) return null;
 
-        var reunis = VueOngletsReunis(p.Code);
         return new ProcVue(p.Code, p.Libelle,
             new EcranProcVue(
                 JeuDemo.Demandes.Select(d => d.Dossier).Distinct().Where(EstValide).ToArray(),
@@ -323,24 +310,7 @@ public sealed partial class SessionPlanTravail
                 MotifNonMaquette(p.Code),
                 p.Code == CodePageRecherche ? VuePageRecherche() : null,
                 ContexteDeLEcran(p.Code),
-                // Un ecran en onglets ne porte que ses onglets : chacun porte son descripteur.
-                reunis is null ? CatalogueGenere.Descripteur(p.Code) : null,
-                reunis));
-    }
-
-    /// <summary>Les onglets de l'ecran d'une operation du terrain, null pour tout autre ecran. Seulement
-    /// ceux que le metier de l'agent voit (Metier/PerimetreProfil.cs) : « DCA » range des ecrans de
-    /// metiers differents, l'endettement n'y voit que les relances et les injonctions.</summary>
-    private OngletsReunisVue? VueOngletsReunis(string code)
-    {
-        if (Pont.MenuAccueil.VueOperation(code) is not { } reunion) return null;
-        // Aucun onglet visible (une operation d'un autre metier, rouverte par un onglet retenu) : un ecran vide,
-        // jamais les ecrans d'un metier que l'agent ne pratique pas.
-        var visibles = reunion.Membres.Where(m => PerimetreProfil.Visible(m.Code, Domaines)).ToArray();
-        var actif = OngletDesReunions.GetValueOrDefault(code);
-        return new OngletsReunisVue(
-            [.. visibles.Select(m => new OngletReuniVue(m.Code, m.Libelle, CatalogueGenere.Descripteur(m.Code)))],
-            visibles.Any(m => m.Code == actif) ? actif! : visibles.FirstOrDefault()?.Code ?? "");
+                CatalogueGenere.Descripteur(p.Code)));
     }
 
     // ---- Taches en lot : la session que Components/Ecrans/EcranTachesLot.razor ouvrait ----
@@ -789,7 +759,6 @@ public sealed partial class SessionPlanTravail
 
             // ---- Ecran de procedure et ouvertures demandees par les ecrans ----
             case "ouvrirCode": OuvrirCode(Texte(valeur)); break;
-            case "ongletReuni": ChoisirOngletReuni(Texte(valeur)); break;
             case "ouvrirNumero": OuvrirParNumero(Texte(valeur)); break;
             case "ouvrirUnDossier": OuvrirUnDossierPour(Texte(valeur)); break;
 
