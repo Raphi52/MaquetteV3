@@ -916,6 +916,123 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         "apercu Kbis PROC_XEX sans serveur : aucun extrait, le motif");
 }
 
+// ============================================================ 7. LES EDITIONS EN ATTENTE D'UNE AFFAIRE (plan-8b84ee34, lot 1, 03/12/2026)
+// Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs (tableau phases x canaux de RIG v2 en tete) par sa route GET, au nom de l'agent
+// du banc. Joue APRES tous les ecrans : ses demandes d'edition en attente n'entrent dans aucune liste comparee plus haut (File des
+// editions, Editions differees). Colonnes ajoutees si un jeu ne les a pas posees, types de RIG v2 (DEMANDE_EDITION.sql:9-70,
+// DEMANDE_EDITION_TRIBUNAL_DIGITAL.sql:2-5).
+// fix-ok: pas un correctif -- section neuve du lot 1 (plan-8b84ee34) ; la seconde retouche vient de Comparer, qui ne prend que des
+// LigneLue des ecrans generes (lu plus haut, sa signature) : les editions en attente se comparent en texte, sur place.
+{
+    await Sql("""
+        IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_BLOC_ADRESSE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(max) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_PAPIER') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_PAPIER varchar(10) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IMPRIMANTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IMPRIMANTE varchar(255) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_AU_COFFRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_AU_COFFRE bit NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOM_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOM_COFFRE_FORT varchar(max) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_CFECP') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_CFECP varchar(50) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_PAR_MAIL') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_PAR_MAIL bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ADRESSE_MAIL_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TRIBUNAL_DIGITAL_NATURE_DOC') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL;
+        IF OBJECT_ID(N'v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL') IS NULL CREATE TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD int NOT NULL PRIMARY KEY);
+        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_ID_DMNED') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_ID_DMNED int NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_SIREN') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_SIREN varchar(9) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_IDENUM_ID') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_IDENUM_ID varchar(36) NULL;
+        -- Les quatre cases NOT NULL que PROC_REGJUD.sql pose sans defaut, comme la base V3 (PROC_RETOURLRAR.sql:58-59) : ecrites a 0.
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLRAR bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IS_NON_SUPPRESSIBLE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IS_NON_SUPPRESSIBLE bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLR bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_MASQUER_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_MASQUER_COFFRE_FORT bit NOT NULL DEFAULT (0);
+        """);
+    // L'affaire (2001B88001), une AUTRE affaire du greffe (2001B88002), et un piege : une demande sans dossier dont l'indicatif est le
+    // numero d'une affaire de demonstration (004151, FondsDemo de Pont/PlanTravail.cs).
+    await Dossier(88001, "BANC EDITIONS ATTENTE SARL", "488000001");
+    await Dossier(88002, "BANC EDITIONS AUTRE SAS", "488000002");
+    await Sql("""
+        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_NUM_INDICATIF) VALUES
+            (4100011, 88001, '26004100011', 'V', 'MPC', '2001B88001'), (4100012, 88001, '26004100012', 'V', 'DCA', '2001B88001'),
+            (4100021, 88002, '26004100021', 'V', 'MPC', '2001B88002'), (4100031, NULL, '26004100031', 'V', 'MPC', '004151');
+        INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT)
+            VALUES ('BANC-EA-G1', 'AMI_BANC_EA', @j, 'IMP-LOT-EA', 'I');
+        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+            DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_LOT, DMNED_NUM_GROUPE, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_IMPRIMANTE,
+            DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT, DMNED_CODE_CFECP, DMNED_ENVOI_PAR_MAIL, DMNED_ADRESSE_MAIL_DESTINATAIRE,
+            DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR, DMNED_MASQUER_COFFRE_FORT) VALUES
+            (4100101, 4100011, 'C',  'Publicité Procureur', 'MONSIEUR LE PROCUREUR', 'TRIBUNAL JUDICIAIRE 38000 GRENOBLE', 'NORMAL', NULL, NULL,
+             1, 2, 'IMP-GREFFE-01', 0, NULL, NULL, 1, 'parquet@banc.example', 'JUGEMENT', 0, 0, 0, 0),
+            (4100102, 4100011, 'P',  'Publicité Trésor', 'DIRECTION DES FINANCES PUBLIQUES', 'POLE FISCAL 38000 GRENOBLE', 'NORMAL', 'AMI_BANC_EA',
+             'BANC-EA-G1', 1, 1, 'IMP-AUTRE', 1, '3801_GRENOBLE_DDFIP', 'COURRIER', 0, NULL, NULL, 0, 0, 0, 0),
+            (4100103, 4100012, 'GT', 'Lettre de relance', 'GREFFE BANC', '', 'ENTETE', NULL, NULL, 1, NULL, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100104, 4100012, 'IZ', 'Injonction', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 0, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100105, 4100012, 'E',  'Lettre émise', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100106, 4100012, 'EZ', 'Courriel en erreur', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 0, 1, NULL, 0, NULL, NULL, 1, 'x@banc.example', NULL, 0, 0, 0, 0),
+            (4100201, 4100021, 'C',  'Autre affaire', 'AUTRE DESTINATAIRE', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
+            (4100301, 4100031, 'C',  'Piège démonstration', 'DESTINATAIRE DEMO', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0);
+        INSERT INTO v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID) VALUES (4100901, 4100101, '130000001', NULL);
+        """, ("@j", jour));
+
+    async Task<(HttpStatusCode Code, EditionsAttenteLues? Lues)> EditionsAttente(string numero, string siren, HttpClient? par = null)
+    {
+        var reponse = await (par ?? http).GetAsync(RoutesEditionsAttente.Pour(Greffe, numero, siren));
+        return (reponse.StatusCode, reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<EditionsAttenteLues>(json) : null);
+    }
+    static string Canal(CanalAttente c) => $"{(c.Coche ? "oui" : "non")} « {c.Cible} » {c.Nature} {(c.Modifiable ? "modifiable" : "fige")}";
+    static string Edition(EditionAttenteLue e)
+        => $"{e.Id} | {e.Phase} {e.LibellePhase}{(e.EnCours ? " (en cours)" : "")} | dem {e.NumeroDemande} {e.Processus} | {e.Destinataire.Designation} / "
+           + $"{e.Destinataire.BlocAdresse} / {e.Destinataire.TypePapier} | {e.Document} | lot « {e.Lot} » groupe « {e.Groupe} » | impression "
+           + $"{(e.Impression.Coche ? "oui" : "non")} x{e.Impression.Exemplaires?.ToString() ?? "?"} sur « {e.Impression.Imprimante} » "
+           + $"{(e.Impression.Modifiable ? "modifiable" : "fige")}, imprimante {(e.Impression.ImprimanteModifiable ? "modifiable" : "figee")} | "
+           + $"coffre {Canal(e.CoffreFort)} | courriel {Canal(e.Courriel)} | tribunal {Canal(e.TribunalDigital)}";
+
+    // L'affaire, SIREN espace comme a l'ecran : ses quatre demandes d'edition en attente, par demande puis destinataire. La C (rien de
+    // groupe : imprimante modifiable), la P (groupee : l'imprimante DU GROUPE, figee ; coffre coche), la GT (en cours : rien de
+    // modifiable), l'IZ (en erreur : modifiable, reprise). REFUS (jumeaux de la meme demande 4100012) : la E et l'EZ, emises.
+    var (codeAffaire, affaire) = await EditionsAttente("2001B88001", "488 000 001");
+    Exiger(codeAffaire == HttpStatusCode.OK && affaire is { Rattachee: true, Total: 4, Motif: null }, $"editions en attente : l'affaire 2001B88001 est rattachee ({(int)codeAffaire}, {affaire?.Total} lignes)");
+    string[] lignesAttente =
+    [
+        "4100102 | P 4 - Impression | dem 26004100011 MPC | DIRECTION DES FINANCES PUBLIQUES / POLE FISCAL 38000 GRENOBLE / NORMAL | Publicité Trésor | "
+        + "lot « AMI_BANC_EA » groupe « BANC-EA-G1 » | impression oui x1 sur « IMP-LOT-EA » modifiable, imprimante figee | "
+        + "coffre oui « 3801_GRENOBLE_DDFIP » COURRIER modifiable | courriel non «  »  modifiable | tribunal non «  »  modifiable",
+        "4100101 | C 2 - Création | dem 26004100011 MPC | MONSIEUR LE PROCUREUR / TRIBUNAL JUDICIAIRE 38000 GRENOBLE / NORMAL | Publicité Procureur | "
+        + "lot «  » groupe «  » | impression oui x2 sur « IMP-GREFFE-01 » modifiable, imprimante modifiable | "
+        + "coffre non «  »  modifiable | courriel oui « parquet@banc.example »  modifiable | tribunal oui « 130000001 » JUGEMENT modifiable",
+        "4100103 | GT 3 - Génération en cours... (en cours) | dem 26004100012 DCA | GREFFE BANC /  / ENTETE | Lettre de relance | "
+        + "lot «  » groupe «  » | impression oui x? sur «  » fige, imprimante figee | coffre non «  »  fige | courriel non «  »  fige | tribunal non «  »  fige",
+        "4100104 | IZ 1 - ERREUR en Initialisation !!! | dem 26004100012 DCA | GREFFE BANC /  / NORMAL | Injonction | "
+        + "lot «  » groupe «  » | impression non x1 sur «  » modifiable, imprimante modifiable | "
+        + "coffre non «  »  modifiable | courriel non «  »  modifiable | tribunal non «  »  modifiable",
+    ];
+    var lignesLues = affaire?.Lignes.Select(Edition).ToArray() ?? [];
+    Exiger(lignesLues.SequenceEqual(lignesAttente),
+        "editions en attente de 2001B88001 : phases C, P, GT, IZ dans l'ordre des demandes puis des destinataires, canaux, cibles et ce qui est modifiable");
+    if (!lignesLues.SequenceEqual(lignesAttente))
+    {
+        Console.WriteLine("      attendu :"); foreach (var a in lignesAttente) Console.WriteLine("        " + a);
+        Console.WriteLine("      obtenu  :"); foreach (var o in lignesLues) Console.WriteLine("        " + o);
+    }
+    var ids = affaire?.Lignes.Select(e => e.Id).ToHashSet() ?? [];
+    Exiger(!ids.Contains(4100105) && !ids.Contains(4100106), "editions en attente : refus des emises E et EZ de la meme demande (jumelles de la GT et de l'IZ)");
+    Exiger(!ids.Contains(4100201) && !ids.Contains(4100301), "editions en attente : refus de l'edition d'une autre affaire et du piege de demonstration");
+
+    // L'AUTRE affaire : la sienne seule (le jumeau accepte de 4100201, refusee plus haut).
+    var (_, autre) = await EditionsAttente("2001B88002", "488000002");
+    Exiger(autre is { Rattachee: true, Total: 1 } && autre.Lignes.Single().Id == 4100201,
+        $"editions en attente : l'autre affaire 2001B88002 a la sienne, 4100201, seule ({string.Join(", ", autre?.Lignes.Select(e => e.Id) ?? [])})");
+
+    // UN NUMERO DE DEMONSTRATION (004151, SIREN de TRANSNORD SA dans FondsDemo) : rattache a rien, malgre la demande 4100031 qui porte
+    // ce numero en indicatif avec une edition en attente. Et le jumeau du SIREN : le bon numero, un autre SIREN (celui d'AMIENS BILLARDS).
+    var (codeDemo, affaireDemo) = await EditionsAttente("004151", "318 552 007");
+    Exiger(codeDemo == HttpStatusCode.OK && affaireDemo is { Rattachee: false, Total: 0, Lignes.Length: 0, Motif: not null },
+        $"editions en attente : le numero de demonstration 004151 n'est rattache a rien ({(int)codeDemo}, « {affaireDemo?.Motif} »)");
+    var (_, mauvaisSiren) = await EditionsAttente("2001B88001", "109 678 235");
+    Exiger(mauvaisSiren is { Rattachee: false, Lignes.Length: 0 }, "editions en attente : le bon numero avec un autre SIREN n'est rattache a rien");
+    var (sansSessionEditions, _) = await EditionsAttente("2001B88001", "488000001", anonyme);
+    Exiger(sansSessionEditions == HttpStatusCode.Unauthorized, $"editions en attente : sans session -> 401 ({(int)sansSessionEditions})");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
