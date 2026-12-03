@@ -219,11 +219,9 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2026L000101 est de type L : seules les inscriptions du Trésor (T) se renouvellent ici.
 ---
-# 14. Le RENOUVELLEMENT d'une inscription du Tresor (comme D2501401439 de RIG_DEV : 2025T000001 renouvelle 2024T000016) : la nouvelle
-#     2025T000001 (EPT 2025, registre 25e0000003, peremption a 4 ans) liee a l'ancienne, sa mention REN2 ; l'ancienne 2023T000101 non
-#     renouvelable, mise a jour du jour, radiee a la date de l'inscription sous SON registre 23e0000101, sa mention REN1 ; les deux mentions
-#     au registre EAR 2025 (25e0000004, 25e0000005), cochees « ne pas editer dans le certificat », sans formalite ; la demande « (INS_PT) » ;
-#     la facture de l'article de renouvellement 24-PNPTRE et sa composition 24-86 ; les frais postaux au poids du Tresor nommes, non calcules.
+# 14 bis. Le meme renouvellement SANS article saisi : RIG v2 prend l'article de la formalite REN dans RIG_PARAMETRE (PROC_CINS.cs:424-437),
+#     que la V3 n'a pas ; la colonne R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER (16-PNPTRE) est l'ancien traitement, en commentaire -- EN ROUGE sur
+#     « Facturation › Articles ». Jumeau accepte : bloc 14, l'article saisi.
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = T · Privilège du trésor
@@ -235,6 +233,27 @@ valeur: Créancier › Code postal = 38000
 valeur: Créancier › Ville = Grenoble
 valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Facturation › Articles = L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : saisissez l'article du renouvellement (« code » ou « code x quantité »).
+---
+# 14. Le RENOUVELLEMENT d'une inscription du Tresor (comme D2501401439 de RIG_DEV : 2025T000001 renouvelle 2024T000016) : la nouvelle
+#     2025T000001 (EPT 2025, registre 25e0000003, peremption a 4 ans) liee a l'ancienne, sa mention REN2 ; l'ancienne 2023T000101 non
+#     renouvelable, mise a jour du jour, radiee a la date de l'inscription sous SON registre 23e0000101, sa mention REN1 ; les deux mentions
+#     au registre EAR 2025 (25e0000004, 25e0000005), cochees « ne pas editer dans le certificat », sans formalite ; la demande « (INS_PT) » ;
+#     la facture de l'article que l'agent saisit, 24-PNPTRS et sa composition 24-86 (ceux de RIG_DEV : la mere CINSM D2501401438 de
+#     D2501401439, et D2401801021 saisie seule ; ni la colonne 16-PNPTRE du type ni son ancien traitement) ; les frais postaux au poids nommes.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Inscription › N° de l'inscription renouvelée = 2023T000101
+valeur: Créancier › Nom du créancier = POLE DE RECOUVREMENT SPECIALISE DE L'ISERE
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Créance › Montant total = 1234,56
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNPTRS · commentaire : | : LOCATAIRE DU BANC (513133010)
 resultat: fait
 contient: Inscription 2025T000001 (Privilège du trésor) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de POLE DE RECOUVREMENT SPECIALISE DE L'ISERE (registre 25e0000003, péremption le 16/06/2029)
 contient: elle renouvelle l'inscription 2023T000101, radiée le 16/06/2025 et devenue non renouvelable, une mention en marge sur chacune
@@ -245,7 +264,7 @@ controle: SELECT STRING_AGG(CONCAT(r.RDTTL_ID_INSCR, '|', CONVERT(varchar(8), r.
 controle: SELECT STRING_AGG(CONCAT(m.MNMRG_TYPE_MMA, '|', CASE m.MNMRG_ID_INSCR WHEN 1313104 THEN 'ancienne' ELSE 'nouvelle' END, '|', CONVERT(varchar(8), m.MNMRG_DATE, 112), '|', m.MNMRG_NUM_REGISTRE, '|', CONVERT(int, m.MNMRG_ETAT_EDIT_C), '|', m.MNMRG_TEXTE_MENTION), ' / ') WITHIN GROUP (ORDER BY m.MNMRG_ID_MNMRG) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_TYPE_MMA IN ('REN1', 'REN2') => REN2|nouvelle|20250616|25e0000004|1|Cette inscription renouvelle celle prise le 15/01/2023 sous le numéro 2023T000101 / REN1|ancienne|20250616|25e0000005|1|Cette inscription est renouvelée par celle prise le 16/06/2025 sous le numéro 2025T000001
 controle: SELECT COUNT(*) FROM v2.FORMALITE_ENDETTEMENT AS f JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE m.MNMRG_TYPE_MMA IN ('REN1', 'REN2') => 0
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_LES_NUMEROS) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '2025T000001' => V|LOCATAIRE DU BANC (513133010) (INS_PT)|25e0000003
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025T000001' => 24-PNPTRE:| : LOCATAIRE DU BANC (513133010):titre / 24-86::lie
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025T000001' => 24-PNPTRS:| : LOCATAIRE DU BANC (513133010):titre / 24-86::lie
 ---
 # 15. Le meme renouvellement rejoue : l'inscription 2023T000101 vient d'etre radiee par le bloc 14 -- EN ROUGE (la grille de RIG v2 ne la
 #     propose plus : RDTTL_ID_INSCR is null, Inscription.cs:1374). Jumeau accepte : bloc 14, la meme inscription avant sa radiation.

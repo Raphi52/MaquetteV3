@@ -70,10 +70,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     PROC_CINS.cs:539-557) quand le paramètre FacturerFraisPostaux du type le veut (FT 14804, PROC_CINS.cs:118-119) ou que l'agent coche
 ///     la case. L'ARTICLE DU TYPE : RIG v2 le lit dans la table commune RIG_PARAMETRE (INSCRIPTION_CODE_ARTICLE et INSCRIPTION_BORNE_PALIER,
 ///     Inscription.parametre.cs:583-588, 1456-1562), que la V3 ne reprend pas ; la V3 lit les colonnes d'article de TYPE_INSCRIPTION
-///     (R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, _PALIER1 à 4, _REN_SANS_PALIER) aux paliers de Inscription.cs:2188-2196 (7 800, 20 800,
+///     (R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, _PALIER1 à 4) aux paliers de Inscription.cs:2188-2196 (7 800, 20 800,
 ///     41 600 € ; 100 000 et 10 000 000 € pour l'hypothèque maritime) -- mesuré sur RIG_DEV le 03/12/2026, ce sont les articles facturés
 ///     (L : 16-PNLM -> 26-PNLM ; C : 16-PNCB -> 26-PNCB ; V au palier 1 : 16-PNVF1 -> 26-PNVF1). Un type sans article dans ces colonnes (G,
-///     NP : l'article suit la catégorie du bien) : l'agent saisit l'article (« Facturation › Articles » en rouge sinon).
+///     NP : l'article suit la catégorie du bien) : l'agent saisit l'article (« Facturation › Articles » en rouge sinon). UN RENOUVELLEMENT
+///     aussi : RIG v2 prend l'article de la formalité REN dans RIG_PARAMETRE (Inscription.GetCodeArticle, PROC_CINS.cs:424-437) ; la colonne
+///     R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER est son « ancien traitement », en commentaire (PROC_CINS.cs:412-413, 441-445) -- mesuré dans
+///     RIG_DEV le 04/12/2026 : la colonne du Trésor vaut 16-PNPTRE, mais ses renouvellements sont facturés PNPTRS (« Subrogation d'une
+///     inscription de trésor ») et 86 : 21-PNPTRS + 21-86 + 801 sur D2401801021 (2024T000003, saisie seule), 24-PNPTRS x3 + 24-86 x3 sur la
+///     demande mère CINSM D2501401438 de D2501401439. La V3 ne devine pas cet article : « Facturation › Articles » en rouge tant qu'il n'est
+///     pas saisi. Les inscriptions saisies SEULES sont facturées à tous les types (RIG_DEV, CINS validées sans demande mère depuis 2024 :
+///     T 4 sur 4, L 266 sur 268, C 493 sur 508) ; une ligne de saisie en masse ne l'est jamais, sa demande mère porte la facture (T 0 sur 36,
+///     C 0 sur 396) -- la V3, qui joue chaque ligne d'un lot seule, les facture une à une (NON REPRIS : la demande mère).
 ///   - les ÉDITIONS (PROC_CINS.DoGenererLesDemandesEditions, PROC_CINS.cs:325-350 ; PROC_INSCRIPTION_GENERIQUE._CreateDemandeEdition,
 ///     :538-557, DoGenererEditions :560-624) mises dans la file des éditions (EditionsRcsV2, lot 4), au client facturé (_AddDestinataire,
 ///     :526-536 : désignation, bloc et courriel, SANS INFO_DESTINATAIRE), immédiates, dans l'ordre du tableau des éditions : la lettre
@@ -201,7 +209,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         public string Designation => (Denomination.Length > 0 ? Denomination : $"{Patronyme} {Prenom}".Trim()) + (Siren.Length > 0 ? $" ({Siren})" : "");
     }
 
-    private sealed record TypeLu(string Code, string Libelle, string? SansPalier, string?[] Paliers, string? Renouvellement);
+    private sealed record TypeLu(string Code, string Libelle, string? SansPalier, string?[] Paliers);
 
     // fix-ok: extension, pas un correctif a l'aveugle (lot 13, reprise du 03/12/2026) -- cause mesuree par le controle final : la demande
     // de reference D2608200613 porte 4 editions dans RIG_DEV (DEMANDE_EDITION) et 14 demandes CINS depuis 2025 sont reclamees ou refusees,
@@ -361,7 +369,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // La facture : les articles de PROC_CINS.DoGetArticles, préparés AVANT toute écriture.
         var articles = new List<FacturationV2.ArticleDemande>();
-        var codeArticle = precedente is not null ? t.Renouvellement : t.SansPalier ?? Palier(t, monnaie == monnaieParDefaut ? montant ?? 0 : 0);
+        // Un renouvellement : RIG v2 lit son article dans RIG_PARAMETRE (formalité REN, PROC_CINS.cs:424-437), que la V3 n'a pas -- la colonne
+        // R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER est l'« ancien traitement », en commentaire (PROC_CINS.cs:412-413, 441-445) : l'agent le saisit.
+        var codeArticle = precedente is not null ? null : t.SansPalier ?? Palier(t, monnaie == monnaieParDefaut ? montant ?? 0 : 0);
         var designation = deb.Designation.Length > 100 ? deb.Designation[..100] : deb.Designation;
         if (codeArticle is not null) articles.Add(new FacturationV2.ArticleDemande(codeArticle, 1, $"| : {designation}"));
         var caseFrais = geste.Valeur(FacturationV2.Etape, ChampFraisPostaux)?.Trim();
@@ -370,9 +380,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var fraisAuPoids = fraisPostaux && t.Code is "S" or "T";
         if (fraisPostaux && !fraisAuPoids) articles.Add(new FacturationV2.ArticleDemande(t.Code is "C" or "L" ? "801" : "802", 1, "Envoi des documents"));
         if (codeArticle is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
-            return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
-                $"L'article du type {t.Code} ({t.Libelle}) dépend d'un tarif que la V3 ne reprend pas (catégorie du bien, table commune RIG_PARAMETRE) : " +
-                "saisissez l'article de l'inscription (« code » ou « code x quantité »)."));
+            return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, precedente is not null
+                ? "L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : " +
+                  "saisissez l'article du renouvellement (« code » ou « code x quantité »)."
+                : $"L'article du type {t.Code} ({t.Libelle}) dépend d'un tarif que la V3 ne reprend pas (catégorie du bien, table commune RIG_PARAMETRE) : " +
+                  "saisissez l'article de l'inscription (« code » ou « code x quantité »)."));
         if (fraisAuPoids) geste.Calculer($"Frais postaux au poids du type {t.Code} non calculés par la V3 : ajoutez l'article courrier dans « Facturation › Articles ».");
         var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct);
         if (preparation is null) return refusFacture!;
@@ -745,14 +757,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_INS_PALIER1, R_TYPEINSCRI_ARTICLE_INS_PALIER2,
-                   R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER
+                   R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4
             FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_VALEUR = @t
             """, ct, new SqlParameter("@t", code));
         if (!await r.ReadAsync(ct)) return null;
         string? Article(string colonne) => FormeLigne.Texte(r, colonne) is { Length: > 0 } a && a != "TODO" ? a : null;
         return new TypeLu(code, FormeLigne.Texte(r, "R_TYPEINSCRI_LIBELLE_ECRAN"), Article("R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER"),
             [Article("R_TYPEINSCRI_ARTICLE_INS_PALIER1"), Article("R_TYPEINSCRI_ARTICLE_INS_PALIER2"), Article("R_TYPEINSCRI_ARTICLE_INS_PALIER3"),
-             Article("R_TYPEINSCRI_ARTICLE_INS_PALIER4")], Article("R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER"));
+             Article("R_TYPEINSCRI_ARTICLE_INS_PALIER4")]);
     }
 
     /// <summary>Inscription.GetCodeArticlePalier (Inscription.cs:2219-2233) : le palier du montant en euros ; l'hypothèque maritime a ses bornes.</summary>

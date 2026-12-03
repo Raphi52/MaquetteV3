@@ -190,8 +190,9 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EAR'' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EAR'', 2025, ''ALC'', 2, ''e'', 7, 1);
 
 -- Le privilege du Tresor (T), aux valeurs de RIG_DEV (TYPE_INSCRIPTION et INSCRIPTION_PARAMETRE lus le 03/12/2026) : serie EPT (« 2025T000001 »,
--- comme 2025T000001 de RIG_DEV), 4 ans, montant facultatif ; son article de renouvellement 16-PNPTRE -> 24-PNPTRE en 2025 (titre) et sa
--- composition 24-86 a 2,13 HT (« Inscription suivante, le renouvellement d''une inscription ou la subrogation »).
+-- comme 2025T000001 de RIG_DEV), 4 ans, montant facultatif ; sa colonne d''article de renouvellement vaut 16-PNPTRE, comme dans RIG_DEV, que
+-- RIG v2 ne lit plus (ancien traitement, PROC_CINS.cs:412-413) : il facture 24-PNPTRS (titre, « Subrogation d''une inscription de tresor »)
+-- et sa composition 24-86 a 2,13 HT (D2501401438 et D2401801021 de RIG_DEV, lus le 04/12/2026), l''article que l''agent saisit au bloc 14.
 INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
     R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
 SELECT ''T'', ''Privilège du trésor'', ''EPT'', 4, 1, 0, ''16-PNPT'', ''16-PNPTRE'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_VALEUR = ''T'');
@@ -202,12 +203,12 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EPT'' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EPT'', 2025, ''ALC'', 4, ''T'', 6, 1);
 INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
     ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1313707, ''24-PNPTRE'', ''Renouvellement d''''inscription du privilège de trésor public'', 0, ''TI'', ''20240501'', ''A'', ''24-PNPTRE'', 2300191),
+    (1313707, ''24-PNPTRS'', ''Subrogation d''''une inscription de trésor'', 0, ''TI'', ''20240501'', ''A'', ''24-PNPTRS'', 2300191),
     (1313708, ''24-86'', ''Inscription suivante, le renouvellement d''''une inscription ou la subrogation'', 2.13, ''PR'', ''20240501'', ''A'', ''24-86'', 2300191);
 INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313707, 1313708, 1);
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
-    (1313715, ''16-PNPTRE'', ''21-PNPTRE'', ''20210101'', ''R-PNPTRE'', 4), (1313716, ''21-PNPTRE'', ''24-PNPTRE'', ''20240501'', ''R-PNPTRE'', 5),
-    (1313717, ''24-PNPTRE'', ''26-PNPTRE'', ''20260302'', ''R-PNPTRE'', 6);
+    (1313715, ''16-PNPTRS'', ''21-PNPTRS'', ''20210101'', ''R-PNPTRS'', 4), (1313716, ''21-PNPTRS'', ''24-PNPTRS'', ''20240501'', ''R-PNPTRS'', 5),
+    (1313717, ''24-PNPTRS'', ''26-PNPTRS'', ''20260302'', ''R-PNPTRS'', 6);
 
 -- L''inscription du Tresor a renouveler (comme 2024T000016 de RIG_DEV, renouvelee par D2501401439) : prise contre LOCATAIRE DU BANC,
 -- renouvelable, perimee le 15/01/2027, non radiee ; son registre 23e0000101 sera celui de sa radiation.

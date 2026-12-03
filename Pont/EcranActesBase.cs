@@ -13,8 +13,9 @@ namespace RigV3Desktop.Pont;
 /// dit : son titre reste celui du menu). Les criteres partent a la base : « N Dossier / N Depot », abreges (separes par des
 /// virgules ou des espaces), categorie, periode, « Lister actes non numerisables » (ACTDP_SANS_DOCUMENT = 1, la case REMPLACE
 /// la liste comme dans la V2), le nombre maxi. « Avec anomalie seulement » vise les bilans (mode Bilan de la V2, vue
-/// ViewDcaEnAnomalie absente de la base V3) : aucune ligne, et la note le dit. La date de cloture, la confidentialite et les
-/// anomalies (mode Bilan) restent vides. SANS serveur : la demonstration (Trouver, JeuDemo.Actes), marquee « exemple ». En
+/// ViewDcaEnAnomalie) : aucune ligne, COMME RIG v2, dont la requete de ce mode echoue toujours (colonne ACTDP_SANS_DOCUMENT absente
+/// de la vue : Msg 207 sur RIG_DEV et RIG_RECETTE, rejoue le 03/12/2026, Serveur/Socle/EcransMain/LectureActes.cs), et la note le
+/// dit. La date de cloture, la confidentialite et les anomalies (mode Bilan) restent donc vides. SANS serveur : la demonstration (Trouver, JeuDemo.Actes), marquee « exemple ». En
 /// panne : le motif et aucune ligne.
 /// Le geste « Définir le document comme (non) numérisable » d'un acte (menu de la grille de RIG v2) s'ecrit dans la base du greffe
 /// par le serveur (<see cref="ModifierSansDocumentAsync"/>, Serveur/Socle/EcransMain/EcritureActes.cs) ; sans serveur, rien n'est
@@ -27,8 +28,8 @@ public static partial class EcranActes
                                  + "(« Actes non numérisés ou manquants » de RIG v2).";
 
     /// <summary>La note de « Avec anomalie seulement » en base.</summary>
-    public const string NoteAnomalies = "Les anomalies sont celles des bilans (mode Bilan de RIG v2, vue ViewDcaEnAnomalie), "
-                                      + "que la base V3 ne porte pas : aucun acte n'a d'anomalie lue.";
+    public const string NoteAnomalies = "Les anomalies sont celles des bilans (mode Bilan de RIG v2) : RIG v2 n'en liste aucune, "
+                                      + "sa recherche de ce mode échoue sur la base du greffe ; la liste reste vide ici aussi.";
 
     [JSInvokable("EcranActes.Trouver")]
     public static Task<VueActes> TrouverBase(CriteresActes criteres)
