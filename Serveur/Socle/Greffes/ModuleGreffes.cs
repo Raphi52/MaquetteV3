@@ -87,16 +87,19 @@ internal sealed class ModuleGreffes : IModuleServeur
                 return Results.Ok(new EtatBaseGreffe(code, fiche.Serveur, fiche.BaseV3, true, jouees, derniere, null));
             }));
 
+        // Un reglage propre a la V3 (ReglagesV3) se lit meme sans ligne, a sa valeur par defaut : c'est la que l'agent l'allume.
         greffes.MapGet(RoutesGreffes.Reglages, async (string greffe, CatalogueGreffes c, CancellationToken ct) =>
-            await SurBaseV3(c, greffe, ct, async cn => Results.Ok(await LireReglagesAsync(cn, null, null, ct))));
+            await SurBaseV3(c, greffe, ct, async cn => Results.Ok(ReglagesV3.Completer(await LireReglagesAsync(cn, null, null, ct)))));
 
         greffes.MapGet(RoutesGreffes.Reglage, async (string greffe, string reglage, CatalogueGreffes c, CancellationToken ct) =>
             await SurBaseV3(c, greffe, ct, async cn =>
-                (await LireReglagesAsync(cn, null, reglage, ct)).FirstOrDefault() is { } r ? Results.Ok(r) : ReglageAbsent(greffe, reglage)));
+                ((await LireReglagesAsync(cn, null, reglage, ct)).FirstOrDefault() ?? ReglagesV3.De(reglage)?.Absent) is { } r
+                    ? Results.Ok(r) : ReglageAbsent(greffe, reglage)));
 
         // CA07 : comme Parametrage.UpdateValeurParametrage (Parametrage.cs:103-121) -- l'auteur
         // (le NOM de l'agent, AuteurReglage) et la date sont poses avec la valeur ; un reglage
-        // absent ne se cree pas (404). L'agent est celui que la politique AgentAdmis vient de
+        // absent ne se cree pas (404), sauf un reglage propre a la V3 (ReglagesV3), dont la
+        // premiere modification cree la ligne. L'agent est celui que la politique AgentAdmis vient de
         // juger dans la base de CE greffe : DeLAppelantAsync le reprend de la requete.
         // fix-ok: la route ecrivait le compte de la session (« AMITEL\banc.socle », banc rouge du 2026-11-21) au lieu du nom UTLST_NOM de la V2.
         // fix-ok: pas un correctif -- lot 14 (27/11/2026, ordre du chef msg-cab1a60f) : UPDATE et relecture extraits dans
