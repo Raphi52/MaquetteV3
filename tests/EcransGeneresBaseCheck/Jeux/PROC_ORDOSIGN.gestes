@@ -91,6 +91,7 @@ ORDO H | Rôle 2026OS20108 · Ordonnance sans minute du banc · signée le {J+0}
 IPE NOUVEAU DEMANDEUR # IPE DOSSIER SA | Rôle 2026IP00001 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
 IPE NOUVEAU DEMANDEUR # IPE SECOND DEFENDEUR | Rôle 2026IP00002 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
 IPE NOUVEAU DEMANDEUR # IPE NOUVEAU DEFENDEUR | Rôle 2026IP00003 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
+IPE DEMANDEUR REFUSE # IPE DEFENDEUR REFUSE | Rôle 2026IP00004 · IP acceptation totale · prévue le 02/11/2026 | IP | AFaire | []
 ORDO K | Rôle 2026OS20111 · Ordonnance sans minute du banc · prévue le {J+11} | JC | AFaire | []
 ORDO L | Rôle 2026OS20112 · Ordonnance sans minute du banc · prévue le {J+12} | Juge RCS | AFaire | []
 ORDO N | Rôle 2026OS20114 · Ordonnance sans minute du banc · prévue le {J+14} | Injonction DCA | AFaire | []

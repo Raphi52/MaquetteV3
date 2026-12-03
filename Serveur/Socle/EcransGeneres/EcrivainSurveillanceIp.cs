@@ -78,14 +78,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// L'ORDONNANCE DE L'OP d'un juge qui signe en demat les instances de son type n'est pas imprimee (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES,
 /// Instance.cs:3517-3519 ; lot 9 du plan-0b5d53ce). La facture : RIG v2 ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
 ///
-/// NON REPRIS (nomme, le message du geste le dit ; decision demandee au chef du plan-0b5d53ce, lot 9, 03/12/2026) : la reedition de
-/// l'ordonnance en TITRE EXECUTOIRE (TrtTitreExecu, :1022-1046 ; RecupPieceNum, :1048-1115 ; VidigedIndex.
-/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436). RIG v2 lit le PDF de l'ordonnance NUMERISEE
-/// dans VidiGED par son service de fichiers (FichierVidiged.GetFichier, hors de la base du greffe), y appose LUI-MEME la formule
-/// executoire et le sceau (Aspose), le range en GED puis l'edite : aucune file d'attente qu'un service de RIG v2 reprendrait. La V3 n'a ni
-/// ce fichier ni d'outil PDF.
-/// MANQUE DU SOCLE, commun a toutes les demandes de la V3 (note du lot 5) : la ligne de rapport general (LIGNE_RAPP_GENE, demandeValidee,
-/// :1000-1003).
+/// LA REEDITION DE L'ORDONNANCE EN TITRE EXECUTOIRE (TrtTitreExecu, :1022-1046, appelee pour une ligne « Titre exécutoire », :684-687) :
+/// RIG v2 ne reedite que l'ordonnance NUMERISEE de la premiere decision de l'IP (djIP.VidigedIndex : la ligne v2.VIDIGED_INDEX de la
+/// decision, VGIDX_ID_DCJDC) ; sans elle, il ne reedite rien et la ligne est traitee -- la V3 fait de meme. Avec elle, RIG v2 lit le PDF
+/// dans VidiGED par son service de fichiers, y appose lui-meme la formule executoire et le sceau (RecupPieceNum, :1048-1115 ; VidigedIndex.
+/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436), le range en GED et l'edite : ce geste va au lot 20
+/// du plan-0b5d53ce (socle, decision du chef du 03/12/2026). D'ici la, la ligne est REFUSEE en rouge avec son nom, rien n'est ecrit pour
+/// elle : son opposition reste attendue et l'IP reste dans la liste de RIG v2, qui fait le traitement entier (expirer l'opposition sans
+/// le titre la ferait sortir des deux listes, et le titre serait perdu).
+/// L'ARRIVEE ET LA LIGNE DE RAPPORT GENERAL de la demande (LIGNE_RAPP_GENE, demandeValidee, :1000-1003) : CreationV2.EnregistrerDemandeAsync
+/// (lot 5), que le lot 18 branche sur toutes les demandes de la V3 (decision du chef) -- pas recopiee ici.
 /// </summary>
 internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 {
@@ -157,6 +159,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         var objets = new List<string>();
         var editions = new List<string>();
         var bilans = new List<EditionsEvenement.Bilan>();
+        var enRouge = new List<ChampEnErreur>();
 
         // 3. Ligne par ligne (PreparationTraitements, :641-861).
         foreach (var id in ids)
@@ -184,6 +187,14 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             {
                 codeOp = await CodeOpAsync(geste, type == Caducite ? "IPCADSO" : "IPNAVSO", ct);
                 if (codeOp is null || juge is null) { erreurs.Add($"Problème à la création de l'OP pour l'instance {e.Role}."); continue; }
+            }
+
+            // Le titre executoire d'une ordonnance numerisee (TrtTitreExecu, :1022-1046) : lot 20 ; la ligne est refusee, rien n'est ecrit.
+            if (type == TitreExecutoire && await OrdonnanceNumeriseeAsync(geste, e.IdInstance, ct) is not null)
+            {
+                erreurs.Add(TitreExecutoireLot20(e.Role));
+                enRouge.Add(IssueGeste.Ligne(id, TitreExecutoireLot20(e.Role)));
+                continue;
             }
 
             // La demande SURVIP de l'IP.
@@ -253,12 +264,11 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 }));
         }
 
-        if (faits.Count == 0) return IssueGeste.Refuser(string.Join(Environment.NewLine, erreurs));
+        if (faits.Count == 0) return IssueGeste.Refuser(string.Join(Environment.NewLine, erreurs), enRouge);
         var nb = faits.Count;
         var message = $"Traitements appliqués à {nb} injonction{(nb > 1 ? "s" : "")} de payer : {string.Join(" ; ", faits)}"
                     + (editions.Count == 0 ? "" : $" ; ordonnance{(editions.Count > 1 ? "s" : "")} « {string.Join(" », « ", editions.Distinct())} » en file d'édition")
                     + "." + EditionsEvenement.Message(bilans)
-                    + " Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe)."
                     + (erreurs.Count == 0 ? "" : " Erreurs : " + string.Join(" ; ", erreurs));
         return IssueGeste.Ecrit(message, [.. objets], [.. traces]);
     }
@@ -282,6 +292,28 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         }, ct);
         return (id, numero, null);
     }
+
+    /// <summary>
+    /// L'ordonnance NUMERISEE de l'IP (djIP.VidigedIndex de TrtTitreExecu : la premiere decision de l'instance, sa ligne v2.VIDIGED_INDEX,
+    /// DecisionJudiciaire.LoadVidigedIndex, DecisionJudiciaire.cs:1526-1531 ; VidigedIndex.GetVidigedIndexParDJ, VidigedIndex.cs:200-219), ou
+    /// null : sans elle, RIG v2 ne reedite pas l'ordonnance en titre executoire (OPE_TRAITEMENTS.cs:1027-1029 ; OPE_IPSUIVI.cs:2197-2215).
+    /// </summary>
+    internal static async Task<int?> OrdonnanceNumeriseeAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        if (!await EcransMain.DemandeClotureeV2.TableAsync(geste, "v2.VIDIGED_INDEX", ct)) return null;
+        return await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) v.VGIDX_ID_VGIDX
+            FROM (SELECT TOP (1) d.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i
+                  ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
+            JOIN v2.VIDIGED_INDEX AS v ON v.VGIDX_ID_DCJDC = dj.DCJDC_ID_DCJDC
+            ORDER BY v.VGIDX_ID_VGIDX
+            """, ct, new SqlParameter("@i", idInstance)) is int idVidiged ? idVidiged : null;
+    }
+
+    /// <summary>Le refus du titre executoire d'une ordonnance numerisee, laisse au lot 20 du plan-0b5d53ce (decision du chef, 03/12/2026).</summary>
+    internal static string TitreExecutoireLot20(string role)
+        => $"Titre exécutoire de l'IP {role} : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF " +
+           "VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.";
 
     /// <summary>« , EVNPR_TEXTE = NULL » si la table porte la colonne (le texte se reconstruit a la sauvegarde dans RIG v2).</summary>
     private static string Texte(HashSet<string> colonnes) => colonnes.Contains("EVNPR_TEXTE") ? ", EVNPR_TEXTE = NULL" : "";

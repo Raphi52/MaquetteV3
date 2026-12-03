@@ -104,6 +104,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     /// <summary>Les réponses au tribunal digital (ULT_COMBO_ACCEPTE_REFUSE : A / R, DematTriDigCREFO.cs:15-17).</summary>
     internal const string Accepter = "Accepter", Refuser = "Refuser";
 
+    /// <summary>Le seul type de rejet de RIG v2, sa valeur par défaut (ULT_TRIDIG_TYPE_REJET.cs:15-20).</summary>
+    internal const string TypeRejetGreffe = "REFUS_GREFFE";
+
     /// <summary>L'étape des événements survenus (ETP_EVENEMENT_INSTANCE_SURVENU) : ceux que l'agent ajoute, et la pièce numérisée.</summary>
     internal const string EtapeEvenements = "Événements", ChampEvenements = "Événements survenus", ChampPieceNumerisee = "Pièce numérisée";
 
@@ -204,6 +207,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         // 2b. La requête reçue du tribunal digital, et la réponse.
         Formalite? formalite = null;
         var refusTribunal = false;
+        string? typeRejet = null;
         if (S(EtapeInstance, ChampDemandeTribunalDigital) is { Length: > 0 } numeroTri)
         {
             formalite = await FormaliteAsync(geste, numeroTri, ct);
@@ -214,9 +218,15 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             if (reponse.Length > 0 && reponse != Accepter && reponse != Refuser)
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampReponse, $"« {Accepter} » ou « {Refuser} » attendu."));
             refusTribunal = reponse == Refuser;
-            if (refusTribunal && S(EtapeTribunalDigital, ChampTypeRejet).Length == 0)
-                return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampTypeRejet,
-                    $"« {EtapeTribunalDigital} › {ChampTypeRejet} » est obligatoire pour refuser la requête."));
+            // Le type de rejet : la liste de RIG v2 n'a qu'une valeur, posee d'office au refus (ULT_TRIDIG_COMBO_TYPE_REJET, ULT_TRIDIG_TYPE_REJET.cs:
+            // 15-20 ; OPE_TRIBUNAL_DIGITAL.cs:442-443 ; les 92 refus de RIG_DEV la portent, lu le 03/12/2026) ; une autre valeur est refusee.
+            if (refusTribunal)
+            {
+                typeRejet = S(EtapeTribunalDigital, ChampTypeRejet) is { Length: > 0 } t ? t : TypeRejetGreffe;
+                if (typeRejet != TypeRejetGreffe)
+                    return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampTypeRejet,
+                        $"« {typeRejet} » n'est pas un type de rejet de RIG v2 : sa liste n'a que « {TypeRejetGreffe} » (Refusé par le greffe.), posé d'office."));
+            }
         }
         else if (S(EtapeTribunalDigital, ChampReponse).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeTribunalDigital, ChampReponse,
@@ -284,7 +294,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         {
             articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQREFUS", 1, nom));
             // Les frais de rejet : JRECLAM, un par réclamation faite sur la demande reprise (les détails de son événement attendu,
-            // PROC_IPE.cs:293-297 ; EVENEMENT_ATTENDU.EVNAT_ID_DMND, EVENEMENT_ATTENDU_DETAIL.EVATDT_ID_EVNAT de RIG_DEV). Aucune
+            // PROC_IPE.cs:293-297 ; EVENEMENT_ATTENDU.EVNAT_ID_DMND, EVENEMENT_ATTENDU_DETAIL.EVATDT_ID_EVNAT de RIG_DEV ; l'événement
+            // attendu est le premier qui n'est pas « RETOURNER », Demande.EvenementAttendu, Demande.cs:1852-1860). Aucune
             // réclamation : RIG v2 ajoute l'article avec 0, qui ne facture rien ; la V3 ne l'écrit pas.
             if (await ReclamationsAsync(geste, formalite!.IdDemande, ct) is var reclamations and > 0)
                 articles.Add(new FacturationV2.ArticleDemande(prefixe + "JRECLAM", reclamations));
@@ -399,7 +410,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
                        DTDCREFO_ETAT_TRAITEMENT_RIG = @etat, DTDCREFO_TYPE_REJET = @typeRejet, DTDCREFO_MOTIF_REJET = @motif, DTDCREFO_ID_INSTN = @i
                 WHERE DTDCREFO_ID_DTDCREFO = @f
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", refusTribunal ? "R" : "A"),
-                new SqlParameter("@typeRejet", refusTribunal ? S(EtapeTribunalDigital, ChampTypeRejet) : DBNull.Value),
+                new SqlParameter("@typeRejet", (object?)typeRejet ?? DBNull.Value),
                 new SqlParameter("@motif", refusTribunal && S(EtapeTribunalDigital, ChampMotifRejet) is { Length: > 0 } m ? m : DBNull.Value),
                 new SqlParameter("@i", idInstance), new SqlParameter("@f", formalite.IdFormalite));
             await geste.EcrireAsync("""
@@ -538,7 +549,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
            && (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU", ct)).Contains("EVNAT_ID_DMND")
             ? Convert.ToInt32(await RelancesRsurv.Scalaire(geste, """
                 SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
-                WHERE d.EVATDT_ID_EVNAT = (SELECT TOP (1) a.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU AS a WHERE a.EVNAT_ID_DMND = @d ORDER BY a.EVNAT_ID_EVNAT)
+                WHERE d.EVATDT_ID_EVNAT = (SELECT TOP (1) a.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU AS a
+                                           WHERE a.EVNAT_ID_DMND = @d AND ISNULL(a.EVNAT_TYPE_EVENEMENT, '') <> 'RETOURNER' ORDER BY a.EVNAT_ID_EVNAT)
                 """, ct, new SqlParameter("@d", idDemande)), CultureInfo.InvariantCulture)
             : 0;
 

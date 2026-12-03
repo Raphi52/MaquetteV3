@@ -271,7 +271,8 @@ INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_DATE, AUDN
 -- Lot 9 (plan-0b5d53ce, 03/12/2026) : les PIECES SCANNEES du suivi des IP (EcrivainSuiviIp.DocumentScanneAsync), ici parce que
 -- DOCUMENT_OCERISE, ses tags et VIDIGED_INDEX_TMP_OCR sont crees par Retires/PROC_NUM.sql (trie apres PROC_IPSUIVI.sql). 1801995 :
 -- un PDF marque pour le traitement differe (tag OCR_DIFFERE « 1 », comme les 467 de RIG_DEV) -- rattache au bloc 23 ; 1801996 : un PDF
--- sans ce tag -- RIG v2 l'archiverait aussitot dans VidiGED : refuse au bloc 22b. Les colonnes de la file d'attente de RIG_DEV.
+-- sans ce tag -- RIG v2 l'archiverait aussitot dans VidiGED par son service, la V3 le pose dans la meme file marque sans OCR (bloc 23b,
+-- l'opposition de 1801704). Les colonnes de la file d'attente de RIG_DEV.
 IF COL_LENGTH('v2.VIDIGED_INDEX_TMP_OCR', 'VITOC_NUM_SOURCE_EVENEMENT') IS NULL ALTER TABLE v2.VIDIGED_INDEX_TMP_OCR ADD VITOC_NUM_SOURCE_EVENEMENT varchar(50) NULL;
 IF COL_LENGTH('v2.VIDIGED_INDEX_TMP_OCR', 'VITOC_PAGES_BLANCHES') IS NULL ALTER TABLE v2.VIDIGED_INDEX_TMP_OCR ADD VITOC_PAGES_BLANCHES bit NULL;
 IF COL_LENGTH('v2.VIDIGED_INDEX_TMP_OCR', 'VITOC_IENTITE_KEY') IS NULL ALTER TABLE v2.VIDIGED_INDEX_TMP_OCR ADD VITOC_IENTITE_KEY varchar(255) NULL;
@@ -282,3 +283,12 @@ INSERT INTO v2.DOCUMENT_OCERISE (DOCOC_ID_DOCOC, DOCOC_NOM_FICHIER, DOCOC_DATE_C
     (1801996, ''signification sans OCR.pdf'', ''20990115 10:31:00'', 1, 9, 0x255044462D312E340A);
 INSERT INTO v2.DOCUMENT_OCERISE_TAGS (DOCOT_ID_DOCOT, DOCOT_ID_DOCOC, DOCOT_DONNEES_OCERISEES, DOCOT_NUM_PAGE, DOCOT_TYPE) VALUES
     (1801997, 1801995, ''1'', NULL, ''OCR_DIFFERE'');';
+
+-- Lot 9 (plan-0b5d53ce, 03/12/2026) : les ORDONNANCES NUMERISEES (la ligne v2.VIDIGED_INDEX de la premiere decision de l'IP,
+-- VGIDX_ID_DCJDC : djIP.VidigedIndex de TrtTitreExecu ; la table vient de PROC_ORDOSIGN.sql, trie avant celui-ci). Leur reedition en
+-- titre executoire va au lot 20 : refusee en rouge -- la ligne 1801482 de 1801410 (une decision de 2021, toujours retenue en titre
+-- executoire ; PROC_SURVIP.gestes, bloc 9) et le 2e executoire de 1801704 (PROC_IPSUIVI.gestes, bloc 29b). Leurs jumeaux acceptes,
+-- sans ordonnance numerisee : 1801401 (bloc 5) et 1801904 (PROC_IPSUIVI, bloc 30).
+EXEC sp_executesql N'
+INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE) VALUES (1801460, 1801410, 1, ''20210601'');
+INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC) VALUES (1801998, 1801460, ''ORDONNANCE''), (1801999, 1801754, ''ORDONNANCE'');';

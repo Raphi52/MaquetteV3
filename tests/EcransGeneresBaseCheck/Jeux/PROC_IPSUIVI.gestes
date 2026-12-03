@@ -289,7 +289,7 @@ valeur: Audience › Commentaire pour l’audience (présent sur plumitif) = Opp
 valeur: Facturation › Articles = 26-9
 valeur: Facturation › Mode de paiement = L12ESP
 resultat: fait
-message: Enregistré sur l'IP 2026IP81702 : provision du 25/01/2099 (événement IPCONSOPOS ; opposition enrôlée au fond sous le n° 2026J81901, code affaire TIP1, appelée à l'Audience du 17/02/2099 à 14:00 - Chambre Seconde chambre IP du banc (CH18B), appel à 14:30, classement ANL, avec son commentaire, ses mots directeurs enregistrés) ; facture n°V3-26-000012 de 1,24 € TTC (dont TVA 0,21 €) pour le nouveau client divers PM CREANCIER OMICRON, articles 26-9, encaissement de 1,24 € (L12ESP). 2 éditions en file : « Convo dem. suite à opposition - LRAR » → CREANCIER OMICRON ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER OMICRON. Tableau récapitulatif : N° IP 2026IP81702 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER OMICRON · Défendeur DEBITEUR OMICRON · Signification — · À personne — · Certificat — · Opposition 15/01/2099 · Juridiction extérieure — · Réception LRAR 20/01/2099 · Provision 25/01/2099 · N° rôle 2026J81901 · Information —.
+message: Enregistré sur l'IP 2026IP81702 : provision du 25/01/2099 (événement IPCONSOPOS ; opposition enrôlée au fond sous le n° 2026J81901, code affaire TIP1, appelée à l'Audience du 17/02/2099 à 14:00 - Chambre Seconde chambre IP du banc (CH18B), appel à 14:30, classement ANL, avec son commentaire, ses mots directeurs enregistrés) ; facture n°V3-26-000021 de 1,24 € TTC (dont TVA 0,21 €) pour le nouveau client divers PM CREANCIER OMICRON, articles 26-9, encaissement de 1,24 € (L12ESP). 2 éditions en file : « Convo dem. suite à opposition - LRAR » → CREANCIER OMICRON ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER OMICRON. Tableau récapitulatif : N° IP 2026IP81702 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER OMICRON · Défendeur DEBITEUR OMICRON · Signification — · À personne — · Certificat — · Opposition 15/01/2099 · Juridiction extérieure — · Réception LRAR 20/01/2099 · Provision 25/01/2099 · N° rôle 2026J81901 · Information —.
 fiche: 1801702
 Actes après l'ordonnance › Provision = 2099-01-25
 controle: SELECT i.INSTN_CODE_AFFAIRE + '|' + i.INSTN_TYPE_INSTANCE + '|' + i.INSTN_NUM_ROLE + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'repertoire' END + '|' + i.INSTN_NOM_COURANT + '|' + ISNULL(i.INSTN_NATURE_AFFAIRE, '-') + '|' + ISNULL(i.INSTN_NAT_AFF_PART, '-') + '|' + ISNULL(i.INSTN_CODE_ACTE_PROCE, '-') + '|' + CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103) + '|' + CASE WHEN DATEDIFF(DAY, i.INSTN_DATE_JONCTION, SYSDATETIME()) = 0 THEN 'jointe du jour' ELSE 'jonction ?' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 AND i.INSTN_CODE_AFFAIRE = 'TIP1' => TIP1|07|2026J81901|repertoire|CREANCIER OMICRON # DEBITEUR OMICRON|-|1B|LOI|15/01/2099|jointe du jour
@@ -369,18 +369,6 @@ valeur: Actes après l'ordonnance › Signification = 2001-01-01
 resultat: refuse
 message: La date de signification ne peut pas être inférieure à la date de l'IP
 ---
-# 22b. Refus : la piece scannee 1801996 n'est pas marquee pour le traitement differe -- RIG v2 l'archiverait aussitot dans VidiGED
-#     (_TraitementDocOcSansOCR, OPE_IPSUIVI.cs:2393-2453), par un service que la V3 n'appelle pas : le champ passe en rouge. Jumeau
-#     accepte : bloc 23, 1801995 marque OCR.
-geste: Enregistrer
-ids: 1801707
-valeur: Actes après l'ordonnance › Signification = 2099-01-15
-valeur: Pièce de l'acte › Pièce scannée = 1801996
-resultat: refuse
-message: Le document océrisé n° 1801996 n'est pas marqué pour le traitement différé (OCR) : RIG v2 l'archive aussitôt dans VidiGED par son service de fichiers (OPE_IPSUIVI.cs:2393-2453), que la V3 n'appelle pas. Le rattacher dans RIG v2.
-erreur: Pièce de l'acte › Pièce scannée = Le document océrisé n° 1801996 n'est pas marqué pour le traitement différé (OCR) : RIG v2 l'archive aussitôt dans VidiGED par son service de fichiers (OPE_IPSUIVI.cs:2393-2453), que la V3 n'appelle pas. Le rattacher dans RIG v2.
-controle: SELECT COUNT(*) FROM v2.VIDIGED_INDEX_TMP_OCR WHERE VITOC_ID_DOC_OCR IN (1801995, 1801996) => 0
----
 # 23. FAIT : 1801707 (ancienne loi) signifiee a temps le 15/01/2099 -- ISIGNI survient, l'opposition IOIP est attendue au 15/02/2099.
 #     Lot 9 : sa PIECE SCANNEE 1801995 (marquee OCR) est posee pour l'archivage differe de RIG v2 (_TraitementDocOcDiffere, :2455-2488) :
 #     l'evenement porte la piece (nature IPOPP du code, deposant AUTRE), le PDF en GED (archive ZIP), la ligne d'attente
@@ -399,6 +387,23 @@ controle: SELECT x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_CODE_ENTITE_SOURCE + '
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801707' WHERE x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%' => 0
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801707 AND e.EVNPR_CODE_EVE_PRO = 'ISIGNI' => ISIGNI|15/01/2099|-|10|-
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801707 AND e.EVNPR_CODE_EVE_PRO = 'IOIP' => IOIP|-|15/02/2099|00|SRC-1801777
+---
+# 23b. FAIT (lot 9) : l'opposition de 1801704 au 20/01/2099 (apres sa signification du 10/01/2099 : le jumeau accepte du bloc 20) avec la
+#     PIECE SCANNEE 1801996, NON marquee pour l'OCR. RIG v2 l'archiverait sur le moment dans VidiGED par son service de fichiers
+#     (_TraitementDocOcSansOCR, OPE_IPSUIVI.cs:2393-2453) ; la V3 la pose dans la file du traitement differe, marquee sans OCR
+#     (VITOC_OCR = 0), que le batch archive tel quel (TraitementDiffereOCR.cs:381-385) : l'evenement porte la piece, le PDF en GED, la
+#     ligne d'attente et l'edition de la piece, non imprimee ; pas de code-barre (la piece est la).
+geste: Enregistrer
+ids: 1801704
+valeur: Actes après l'ordonnance › Opposition = 2099-01-20
+valeur: Pièce de l'acte › Pièce scannée = 1801996
+resultat: fait
+message: Enregistré sur l'IP 2026IP81704 : opposition du 20/01/2099 (événement IPOPOS, IPAROPOS attendu) ; pièce scannée n° 1801996 rattachée à l'événement IPOPOS, en attente d'archivage différé sans OCR (VIDIGED_INDEX_TMP_OCR n° 2110323). Tableau récapitulatif : N° IP 2026IP81704 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification 10/01/2099 · À personne Non · Certificat — · Opposition 20/01/2099 · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
+controle: SELECT CONVERT(varchar(1), e.EVNPR_AVEC_PIECE_NUMERISE) + '|' + e.EVNPR_NATURE_DOC_GED + '|' + e.EVNPR_TYPE_DEPOSANT_GED FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801704 AND e.EVNPR_CODE_EVE_PRO = 'IPOPOS' AND e.EVNPR_SURVENU = 1 => 1|IPOPP|AUTRE
+controle: SELECT CONVERT(varchar(1), t.VITOC_OCR) + CONVERT(varchar(1), t.VITOC_PAGES_BLANCHES) + '|' + t.VITOC_IENTITE_KEY + '|' + REPLACE(t.VITOC_COMMENTAIRE, e.EVNPR_NUMERO_SOURCE, 'SRC') + '|' + CASE WHEN t.VITOC_DATE_TRAITEMENT IS NULL THEN 'en attente' ELSE 'traite' END FROM v2.VIDIGED_INDEX_TMP_OCR AS t JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_NUMERO_SOURCE = t.VITOC_NUM_SOURCE_EVENEMENT WHERE t.VITOC_ID_DOC_OCR = 1801996 => 00|||||||Ientite : 2026IP81704 - Evt : SRC - Libelle : 2026IP81704 - Evènement sur l'instance : IPOPOS - 20/01/2099 - Opposition attendue (2022)|en attente
+controle: SELECT g.GDRG_EXTENSION + '|' + g.GDRG_REFERENCE + '|' + g.GDRG_NOM_FICHIER + '|' + CONVERT(varchar(2), SUBSTRING(g.GDRG_FICHIER, 1, 2)) FROM v2.GED_RIG AS g JOIN v2.VIDIGED_INDEX_TMP_OCR AS t ON t.VITOC_NUM_DOCUMENT_GED_RIG = g.GDRG_NUM_DOCUMENT WHERE t.VITOC_ID_DOC_OCR = 1801996 => pdf|DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION|signification sans OCR.pdf|PK
+controle: SELECT x.DMNED_CODE_ENTITE_SOURCE + '|' + CONVERT(varchar(1), x.DMNED_IMPRESSION) + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + CASE WHEN x.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), t.VITOC_ID_VITOC) AND x.DMNED_NUM_DOCUMENT_EDITION = t.VITOC_NUM_DOCUMENT_GED_RIG THEN 'liee' ELSE 'non liee' END FROM v2.DEMANDE_EDITION AS x JOIN v2.VIDIGED_INDEX_TMP_OCR AS t ON x.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), t.VITOC_ID_VITOC) WHERE t.VITOC_ID_DOC_OCR = 1801996 => VIDI_IDX_TMP_OCR|0|Document interne|liee
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801704' WHERE x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%' => 0
 ---
 # LA PROVISION HORS DELAI ET LE 2e EXECUTOIRE (blocs 24 a 31, IP 18019xx de PROC_IPSUIVI.sql). fix-ok: mesure le 27/11/2026 (controle
 # final du lot 8) -- la provision, la non-avenue et le 2e executoire etaient refuses « pas encore » ; ces blocs prouvent leur ecriture.
@@ -473,14 +478,26 @@ valeur: Options du traitement › 2ème exécut. = oui
 resultat: refuse
 message: Une seule date par validation : RIG v2 grise les autres dès qu'une date est saisie (OPE_IPSUIVI.cs:1196-1250), sauf la signification avec le certificat de non-opposition (:101-103).
 ---
+# 29b. Refus (lot 9) : le 2e executoire de 1801704 (nouvelle loi), dont l'ordonnance est NUMERISEE (VIDIGED_INDEX 1801999 de sa
+#     decision, PROC_SURVIP.sql) -- RIG v2 la reedite en titre executoire (TrtTitreExecu, OPE_IPSUIVI.cs:2139-2141), ce qui va au lot 20 :
+#     la case passe en rouge, rien n'est ecrit. Jumeau accepte : bloc 30 (1801904, ordonnance non numerisee).
+geste: Enregistrer
+ids: 1801704
+valeur: Options du traitement › 2ème exécut. = oui
+resultat: refuse
+message: Titre exécutoire de l'IP 2026IP81704 : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
+erreur: Options du traitement › 2ème exécut. = Titre exécutoire de l'IP 2026IP81704 : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1801704 AND EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%' => 0
+---
 # 30. FAIT : le 2e executoire de 1801904 (nouvelle loi : case toujours offerte, :870) -- l'evenement IPEXECU2 survient du jour, UNE
 #     fois (RIG v2 le cree deux fois, :205-208 et :220-223) ; son edition IP_2ND_EXECUT part au demandeur (« AVD », sans avocat), a
-#     son ADRESSE. La reedition depuis la GED n'est pas reprise. Relue : la fiche coche la case.
+#     son ADRESSE. Son ordonnance n'est pas numerisee : comme RIG v2, rien n'est reedite et le message le dit (OPE_IPSUIVI.cs:2215).
+#     Relue : la fiche coche la case.
 geste: Enregistrer
 ids: 1801904
 valeur: Options du traitement › 2ème exécut. = oui
 resultat: fait
-message: Enregistré sur l'IP 2026IP81904 : 2e exécutoire (événement IPEXECU2). 1 édition en file : « IP envoi 2nd exécutoire » → CREANCIER PHI. Tableau récapitulatif : N° IP 2026IP81904 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER PHI · Défendeur — · Signification — · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —. Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe).
+message: Enregistré sur l'IP 2026IP81904 : 2e exécutoire (événement IPEXECU2). 1 édition en file : « IP envoi 2nd exécutoire » → CREANCIER PHI. Tableau récapitulatif : N° IP 2026IP81904 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER PHI · Défendeur — · Signification — · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —. L'ordonnance n'a pas été numérisée. Le titre exécutoire ne pourra pas être édité.
 fiche: 1801904
 Options du traitement › 2ème exécut. = oui
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + '|' + CASE WHEN DATEDIFF(DAY, e.EVNPR_DATE, SYSDATETIME()) = 0 THEN 'du jour' ELSE 'autre date' END, ' / ') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801904 AND e.EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%' => IPEXECU2|1|du jour
