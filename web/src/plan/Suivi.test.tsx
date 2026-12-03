@@ -38,7 +38,7 @@ describe('Vue du dossier : l\'arbre se replie', () => {
     expect(container.querySelector('.rig-vged__arbre')).toBeNull()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
       'rig-vged__chemin', 'rig-vged__milieu', 'rig-vged__poignee', 'rig-vged__guide rig-vged__apercu',
-      'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
+      'rig-vged__editions rig-vged__editions--replie', 'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
     const etapes = [...container.querySelectorAll('.rig-vged__chemin-etapes > li')]
     expect(etapes.map((e) => e.textContent)).toEqual(['004176', 'Dossier RCS', 'Statuts signes'])

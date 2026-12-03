@@ -62,12 +62,11 @@ var pontArbre = LireSource("Pont/ArbreGedNoeud.cs");
 var tsxFiche = LireSource("web/src/composants/FicheInformationsDossier.tsx");
 var pontFiche = LireSource("Pont/FicheInformationsDossier.cs");
 var css = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-accueil.css"));
-// Le tableau des editions a son propre ecran depuis 09/2026 : les colonnes et
-// le detail du destinataire s'y trouvent, plus dans Home.razor.
-// PORTE EN REACT (lot 3, 19/11/2026) : le .razor n'est plus qu'une coquille ;
-// colonnes et detail se lisent dans web/src/ecrans/EcranTableauEditions.tsx.
-var tsxEditions = Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx");
-var editions = File.Exists(tsxEditions) ? File.ReadAllText(tsxEditions) : string.Empty;
+// Le tableau des editions est le PANNEAU DES EDITIONS de la vue du dossier depuis le
+// 03/12/2026 (conv-2338), a gauche du suivi : canaux et detail du destinataire se lisent
+// dans web/src/plan/Editions.tsx. L'ecran a part (web/src/ecrans/EcranTableauEditions.tsx),
+// qu'aucun bouton n'ouvrait plus, est retire.
+var editions = LireSource("web/src/plan/Editions.tsx");
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -118,18 +117,12 @@ Exiger(!vue.Contains("Nb pages")
        && tsxArbre.Contains("rig-classeur__date") && tsxArbre.Contains("rig-classeur__pages"),
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
-// --- 4. Le tableau des editions, colonnes de TreeviewEditions.cs (v2).
-// Le bouton d acces a quitte la visionneuse (barre du haut retiree le 15/09/2026) ;
-// l ecran lui-meme est conserve.
-Exiger(editions.Contains("Tableau des editions"), "l ecran « Tableau des editions » est conserve");
-Exiger(editions.Contains("editions?: LigneEdition[] | null") && editions.Contains("affaire?: string | null")
-       && editions.Contains("fermer: () => void")
-       && editions.Contains("export function EcranTableauEditions({ editions, affaire, fermer }")
-       && !File.Exists(Path.Combine(racine, "Components/Ecrans/EcranTableauEditions.razor")),
-    "l'ecran React du tableau des editions garde Editions, Affaire et Fermer (plus de coquille .razor)");
-Exiger(editions.Contains("appeler<string[]>('EcranTableauEditions.TypesPapier')")
-       && RigV3Desktop.Pont.EcranTableauEditions.TypesPapier().SequenceEqual(RigV3Desktop.ArbreDemo.TypesPapier),
-    "les types de papier du detail viennent d'ArbreDemo par le pont, dans leur ordre");
+// --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse.
+Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, plan }")
+       && balisage.Contains("<EditionsDossier key={d.numero} editions={d.editions} replie={d.editionsReplie} plan={plan} />")
+       && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
+       && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
+    "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");
 // --- Les etapes du dossier : un accordeon, l'en-tete en bas (proposition 6 du
 // /draft du 19/11/2026, conv-2022), champs charges a la demande.
 Exiger(vue.Contains("rig-accordeon__etapes") && vue.Contains("rig-guide__controle")
@@ -138,28 +131,29 @@ Exiger(vue.Contains("rig-accordeon__etapes") && vue.Contains("rig-guide__control
 Exiger(Regex.IsMatch(codePlan, @"var ouverte = EtapesOuvertes\.Contains\(i\);")
        && Regex.IsMatch(balisage, @"page\.ouverte && <Corps "),
     "seules les etapes depliees portent leurs champs (chargement a la demande)");
-foreach (var colonne in new[] { "Destinataire", "Nom du document", "Ex.", "Imprimante",
-                                "File ou imprimante", "File differee" })
+// Les colonnes de RIG v2 : le destinataire, le document et les canaux sur chaque ligne,
+// les reglages d'impression dans le detail.
+foreach (var colonne in new[] { "rig-editions__dest", "rig-editions__doc", "'Coffre-fort'", "'Tribunal digital'", "'Courriel'",
+                                "'Exemplaires'", "'Imprimante'", "'File ou imprimante'", "'File différée'" })
 {
-    Exiger(vue.Contains(colonne) || editions.Contains(colonne),
-        $"le tableau des editions porte la colonne v2 « {colonne} »");
+    Exiger(editions.Contains(colonne), $"le panneau des editions porte la colonne v2 « {colonne} »");
 }
 
-// --- 5. Le detail de l'edition selectionnee, champs d'OPE_DESTINATAIRE (v2).
-Exiger(editions.Contains("Detail de l'edition selectionnee") || vue.Contains("Detail de l'edition selectionnee"),
-    "le bloc de detail est present");
-foreach (var champ in new[] { "Designation", "A l'attention de", "Adresse postale",
-                              "Type de papier", "Telephone", "Siren",
+// --- 5. Le detail de l'edition choisie, champs d'OPE_DESTINATAIRE (v2).
+Exiger(editions.Contains("Détail de l'édition"), "le bloc de detail est present");
+foreach (var champ in new[] { "Désignation", "À l'attention de", "Adresse postale",
+                              "Type de papier", "Téléphone", "SIREN",
                               "Coffre-fort : nature du document", "Coffre-fort",
                               "Tribunal digital : nature du document", "Tribunal digital",
-                              "Tribunal digital : Erreur", "Courriel", "Observation" })
+                              "Tribunal digital : erreur", "Courriel", "Observation" })
 {
-    Exiger(vue.Contains(champ) || editions.Contains(champ),
+    Exiger(editions.Contains("'" + champ + "'") || editions.Contains("\"" + champ + "\""),
         $"le detail porte le champ v2 « {champ} »");
 }
 
-// --- 6. La mise en page : arbre + sidebar d'edition.
-Exiger(Regex.IsMatch(css, @"\.rig-vged__editions\b"), "rig-accueil.css style la sidebar d'edition");
+// --- 6. La mise en page : le panneau des editions, colonne de la vue avant le suivi.
+Exiger(Regex.IsMatch(css, @"\.rig-vged__editions\s*\{\s*grid-column: -4 / -3; grid-row: 1 / -1;"),
+    "rig-accueil.css pose le panneau des editions juste avant la colonne de suivi");
 
 // --- 7. Cliquer une piece ouvre l'apercu du document, avec ses trois
 //        actions, et « Imprimer » ouvre le choix de l'imprimante.

@@ -279,6 +279,49 @@ export interface DossierVue {
   actions: VerbeActionsVue[]
   /** Ce qui est en cours sur l'affaire, en tete de l'onglet Suivi (Pont/PlanTravailSuivi.cs). */
   enCours: EnCoursDossierVue
+  /** Le tableau des editions de l'affaire, montre par le panneau des editions (Pont/PlanTravailEditions.cs). */
+  editions: LigneEdition[]
+  /** Le panneau des editions est replie : un rail le remplace, sa poignee disparait. */
+  editionsReplie: boolean
+}
+/** Une ligne du tableau des editions (Metier/ArbreGed.cs, LigneEdition) : un groupe (processus,
+ *  dossier d'edition) ou un destinataire et son document. Colonnes de RIG v2 :
+ *  PROC_TABLEAU_LOT3\Processus\TreeviewEditions.cs. */
+export interface LigneEdition {
+  destinataire: string
+  nomDocument: string
+  agrafage: boolean
+  coffreFort: boolean
+  tribunalDigital: boolean
+  envoiParMail: boolean
+  exemplaires: number
+  imprimer: boolean
+  imprimante: string
+  fileImprimante: string
+  affAvantImpression: boolean
+  rectoVerso: boolean
+  fileDifferee: string
+  impressionSupplementaire: boolean
+  niveau: number
+  estGroupe: boolean
+  detail: DetailEdition | null
+}
+/** Le destinataire d'une edition (Metier/ArbreGed.cs, DetailEdition) : champs d'OPE_DESTINATAIRE (RIG v2). */
+export interface DetailEdition {
+  designation: string
+  attentionDe: string
+  adressePostale: string
+  typePapier: string
+  telephone: string
+  siren: string
+  natureCoffreFort: string
+  coffreFort: string
+  natureTribunalDigital: string
+  tribunalDigital: string
+  erreurTribunalDigital: string
+  courriel: string
+  conserverPjOrigine: boolean
+  observation: string
 }
 /** Le travail en cours sur l'affaire et les derniers gestes poses dessus. */
 export interface EnCoursDossierVue {

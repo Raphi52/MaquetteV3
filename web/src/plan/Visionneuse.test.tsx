@@ -183,12 +183,24 @@ describe('Visionneuse : les colonnes', () => {
       .toBe('400px 6px 420px 6px minmax(0px, 1fr)')
   })
 
-  it('arbre, poignee, donnees, poignee, document, poignee, suivi : dans cet ordre', () => {
+  it('arbre, poignee, donnees, poignee, document, editions (rail), poignee, suivi : dans cet ordre', () => {
     const { container } = rendre()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
       'rig-vged__arbre', 'rig-vged__poignee', 'rig-vged__milieu', 'rig-vged__poignee',
-      'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
+      'rig-vged__guide rig-vged__apercu', 'rig-vged__editions rig-vged__editions--replie',
+      'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
+  })
+
+  it('panneau des editions deplie : sa poignee le precede, elle remonte la colonne 4 et sa largeur rendue', () => {
+    const { container, gestes } = rendre(dossier({ editionsReplie: false }))
+    expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className).slice(4)).toEqual([
+      'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee rig-vged__poignee--editions', 'rig-vged__editions',
+      'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
+    ])
+    container.querySelector('.rig-vged__editions')!.getBoundingClientRect = () => ({ width: 280 }) as DOMRect
+    fireEvent.pointerDown(container.querySelector('.rig-vged__poignee--editions')!, { clientX: 1200 })
+    expect(gestes()).toEqual([['redimDebut', { colonne: 4, x: 1200, largeur: 280 }]])
   })
 
   it('les poignees remontent leur colonne et l\'abscisse ; le voile suit le pointeur puis lache', () => {

@@ -107,8 +107,7 @@ internal static class Programme
             "la racine rejoue les changements venus d'ailleurs, demarre et libere la session");
         var aiguillage = File.ReadAllText(Path.Combine(racine, "web/src/plan/Aiguillage.tsx"));
         var ecrans = Directory.GetFiles(Path.Combine(racine, "web/src/ecrans"), "Ecran*.tsx")
-                              .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension)
-                              .Where(n => n != "EcranTableauEditions").ToArray();
+                              .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension).ToArray();
         var montes = ecrans.Where(n => Regex.IsMatch(aiguillage, $@"import \{{ {n} \}} from '\.\./ecrans/{n}'")
                                        && Regex.IsMatch(aiguillage, $@"<{n}[\s/>]")).ToArray();
         Exiger(montes.Length == ecrans.Length && ecrans.Length >= 37,
@@ -501,6 +500,32 @@ internal static class Programme
         d = plan.Vue().Dossier!;
         Exiger(!d.Voile && d.StyleCorps.Contains(" 10px 350px; ") && !d.StyleCorps.Contains("user-select"),
             "la largeur glissee du suivi tient, d'une affaire a l'autre");
+
+        // LE PANNEAU DES EDITIONS (demande du 03/12/2026, conv-2338), juste avant le suivi :
+        // replie en rail au depart, il se deplie, se glisse et se replie comme lui.
+        Exiger(d.EditionsReplie && d.StyleCorps.Contains(" 10px 38px 10px 350px; ")
+               && d.Editions.Count(e => !e.EstGroupe) > 0 && d.Editions[0] is { EstGroupe: true, Niveau: 0 },
+            $"le panneau des editions est un rail de 38 px avant le suivi, avec les editions de l'affaire ({d.StyleCorps})");
+        var colonnesEditionsReplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
+        Agir("editionsDeplier");
+        d = plan.Vue().Dossier!;
+        Exiger(!d.EditionsReplie && d.StyleCorps.Contains(" 10px minmax(240px, 20%) 10px 350px; ")
+               && d.StyleCorps.Split(';')[0].Split(' ').Length == colonnesEditionsReplie + 1,
+            $"deplie, il prend la largeur souple du suivi ({d.StyleCorps})");
+        Agir("redimDebut", new { colonne = 4, x = 1200.0, largeur = 300.0 });
+        Agir("redim", new { x = 1150.0, y = 10.0 });
+        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" 10px 350px 10px 350px; "),
+            $"glisse de 50 px vers la gauche, il passe de 300 a 350 px, le suivi ne bouge pas ({plan.Vue().Dossier!.StyleCorps})");
+        Agir("redim", new { x = 3000.0, y = 10.0 });
+        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" 10px 240px 10px 350px; "), "il ne descend pas sous 240 px");
+        Agir("redimFin");
+        Agir("ouvrirNumero", "004176");
+        d = plan.Vue().Dossier!;
+        Exiger(!d.EditionsReplie && d.StyleCorps.Contains(" 10px 240px 10px 350px; "),
+            "deplie et glisse, il le reste d'une affaire a l'autre");
+        Agir("editionsReplier");
+        d = plan.Vue().Dossier!;
+        Exiger(d.EditionsReplie && d.StyleCorps.Contains(" 10px 38px 10px 350px; "), "il se replie en rail");
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.
         Exiger(d.Pieces > 0 && d.Pieces == d.Arbre.Compte,
             $"l'entete de l'arbre compte les pieces visibles ({d.Pieces})");
