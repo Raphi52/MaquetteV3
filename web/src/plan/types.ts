@@ -450,7 +450,6 @@ export interface EtapesVue {
   courante: number
   /** Le nombre d'etapes de la liste : le controle n'en fait plus partie. */
   total: number
-  titre: string
   oeil: boolean
   pas: PasEtapeVue[]
   pages: PageEtapeVue[]

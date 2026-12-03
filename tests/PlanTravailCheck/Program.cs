@@ -444,19 +444,23 @@ internal static class Programme
                && d.Historique.Single(p => p.Libelle == "Kbis a jour").Groupe == 0,
             "dans l'historique, le point d'une piece prend la teinte de sa rubrique dans l'arbre");
 
-        Exiger(!d.ArbreReplie && d.Poignee
-               && d.StyleCorps.StartsWith("grid-template-columns: ") && d.StyleCorps.Contains(" minmax(240px, 20%); grid-template-rows: minmax(0, 1fr)"),
-            "la colonne de suivi est la derniere colonne du corps, sur une seule rangee");
-        var colonnesDeplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
+        // PROPOSITION 3 « Colonne de numeros » (/draft du 03/12/2026, conv-2344) : au depart,
+        // l'arbre est un rail a gauche (38 px, sa gouttiere derriere lui) ; une seule rangee.
+        Exiger(d.ArbreReplie && !d.Poignee
+               && d.StyleCorps.StartsWith("grid-template-columns: 38px 10px ")
+               && d.StyleCorps.Contains(" minmax(240px, 20%); grid-template-rows: minmax(0, 1fr)"),
+            $"au depart l'arbre est un rail a gauche ; la colonne de suivi est la derniere colonne du corps, sur une seule rangee ({d.StyleCorps})");
+        var colonnesReplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
         var choisie = Lignes(d.Arbre).Single(l => l.Actif).Texte;
+        Exiger(d.Chemin.Length >= 2 && d.Chemin[0] == "004176" && d.Chemin[^1] == choisie,
+            $"le chemin va du numero de l'affaire a l'element choisi dans l'arbre ({string.Join(" > ", d.Chemin)})");
+        Agir("arbreDeplier");
+        d = plan.Vue().Dossier!;
+        var colonnesDeplie = d.StyleCorps.Split(';')[0].Split(' ').Length;
+        Exiger(!d.ArbreReplie && d.Poignee && colonnesDeplie == colonnesReplie
+               && !d.StyleCorps.Contains("38px") && d.StyleCorps.Contains("grid-template-rows: minmax(0, 1fr)"),
+            $"deplie, l'arbre reprend sa colonne a la place du rail, sur la meme rangee ({d.StyleCorps})");
         Agir("arbreReplier");
-        var replie = plan.Vue().Dossier!;
-        Exiger(replie.ArbreReplie && !replie.Poignee
-               && replie.StyleCorps.Split(';')[0].Split(' ').Length == colonnesDeplie - 2
-               && replie.StyleCorps.Contains("grid-template-rows: auto minmax(0, 1fr)"),
-            "arbre replie : sa colonne et sa poignee partent, une rangee s'ouvre pour le chemin");
-        Exiger(replie.Chemin.Length >= 2 && replie.Chemin[0] == "004176" && replie.Chemin[^1] == choisie,
-            $"le chemin va du numero de l'affaire a l'element choisi dans l'arbre ({string.Join(" > ", replie.Chemin)})");
         Agir("ouvrirNumero", "004176");
         Exiger(plan.Vue().Dossier!.ArbreReplie, "l'arbre reste replie d'une affaire a l'autre, comme sa largeur");
         Agir("arbreDeplier");
@@ -574,7 +578,20 @@ internal static class Programme
                                             Refus: "a passer a « Conforme » pour valider le dossier" },
             "le pied porte les champs du controle : la mention et l'etat du dossier, refuse tant qu'il n'est pas « Conforme »");
         Exiger(d.Apercu?.Apercu is { Libelle: "Statuts signes" } && d.Apercu.Apercu.Feuilles.Length > 0,
-            "la piece s'affiche a droite, page par page");
+            "la piece s'affiche, page par page");
+        // Proposition 3 « Colonne de numeros » (/draft du 03/12/2026) : le DOCUMENT au centre,
+        // souple ; les donnees a sa DROITE, a leur largeur (420 px au depart).
+        Exiger(d.Poignee2 && d.StyleCorps.Contains(" minmax(0, 1fr) 10px 420px 10px "),
+            $"le document au centre, les donnees a sa droite ({d.StyleCorps})");
+        // Les donnees sont a droite de leur poignee : la glisser a GAUCHE les elargit.
+        Agir("redimDebut", new { colonne = 2, x = 1000.0 });
+        Agir("redim", new { x = 900.0, y = 10.0 });
+        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" minmax(0, 1fr) 10px 520px 10px "),
+            $"glissee de 100 px vers la gauche, la colonne des donnees passe de 420 a 520 px ({plan.Vue().Dossier!.StyleCorps})");
+        Agir("redim", new { x = 1000.0, y = 10.0 });
+        Agir("redimFin");
+        Exiger(plan.Vue().Dossier!.StyleCorps.Contains(" minmax(0, 1fr) 10px 420px 10px "),
+            "revenue au point de depart, elle reprend ses 420 px");
 
         // --- 4. Passer les etapes (accordeon, l'en-tete en bas).
         Agir("allerEtape", 1);

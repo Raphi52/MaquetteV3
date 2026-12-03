@@ -1402,8 +1402,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     // « Voir le document » revient.
     private bool DonneesVisible = true;
     private bool Redimensionne;
-    // Quelle poignee est saisie : 1 = entre l'arbre et les donnees,
-    // 2 = entre les donnees et le document, 3 = devant la colonne de suivi.
+    // Quelle poignee est saisie : 1 = derriere l'arbre,
+    // 2 = entre le document et les donnees (a sa droite), 3 = devant la colonne de suivi.
     private int ColonneRedim = 1;
     private double LargeurArbre = 400;
     private double LargeurDonnees = 420;
@@ -1424,14 +1424,21 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         get
         {
-            // QUATRE zones cote a cote : l'arbre, les donnees, le document et,
-            // toujours a droite, la colonne de SUIVI (onglets Suivi / Fil,
-            // proposition 3 du /draft du 19/11/2026). L'arbre se replie, les
-            // donnees et le document se ferment ; les colonnes se recalculent alors.
+            // QUATRE zones cote a cote : l'arbre, le DOCUMENT AU CENTRE, les donnees
+            // a sa droite et, toujours a droite, la colonne du fil et de l'historique
+            // (proposition 3 « Colonne de numeros » du /draft du 03/12/2026, conv-2344).
+            // L'arbre se replie en rail, les donnees et le document se ferment ; les
+            // colonnes se recalculent alors.
             static string Px(double v) =>
                 v.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "px";
 
             var morceaux = new List<string>();
+            // Arbre replie : un rail etroit, suivi de sa gouttiere (le rail couvre les deux).
+            if (ArbreReplie)
+            {
+                morceaux.Add(LargeurArbreReplie);
+                morceaux.Add(Gouttiere);
+            }
             if (!DonneesVisible && !GuideVisible)
             {
                 morceaux.Add("minmax(0, 1fr)");
@@ -1439,18 +1446,18 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             else
             {
                 if (!ArbreReplie) morceaux.Add(Px(LargeurArbre));
-                // Sans document a droite, les donnees prennent toute la largeur
-                // restante : une largeur fixe laissait un grand vide (demande du 2026-09-15).
-                // Arbre replie, la premiere poignee part avec lui.
-                if (DonneesVisible)
-                {
-                    if (!ArbreReplie) morceaux.Add(Gouttiere);
-                    morceaux.Add(GuideVisible ? Px(LargeurDonnees) : "minmax(0, 1fr)");
-                }
                 if (GuideVisible)
                 {
-                    if (!ArbreReplie || DonneesVisible) morceaux.Add(Gouttiere);
+                    if (!ArbreReplie) morceaux.Add(Gouttiere);
                     morceaux.Add("minmax(0, 1fr)");
+                }
+                // Les donnees a DROITE du document, a leur largeur glissee ; sans
+                // document, elles prennent toute la largeur restante : une largeur
+                // fixe laissait un grand vide (demande du 2026-09-15).
+                if (DonneesVisible)
+                {
+                    if (!ArbreReplie || GuideVisible) morceaux.Add(Gouttiere);
+                    morceaux.Add(GuideVisible ? Px(LargeurDonnees) : "minmax(0, 1fr)");
                 }
             }
             // La colonne de suivi, derriere sa gouttiere (la troisieme poignee y
@@ -1458,10 +1465,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             morceaux.Add(Gouttiere);
             morceaux.Add(SuiviReplie ? LargeurSuiviReplie
                          : LargeurSuiviReglee is { } suivi ? Px(suivi) : LargeurSuiviSouple);
-            // Arbre replie : une premiere rangee porte le chemin de l'element choisi,
-            // au-dessus des donnees et du document ; la colonne de suivi prend les deux.
             var colonnes = "grid-template-columns: " + string.Join(" ", morceaux)
-                         + "; grid-template-rows: " + (ArbreReplie ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)");
+                         + "; grid-template-rows: minmax(0, 1fr)";
             // Pendant le glissement, le navigateur selectionnerait le texte
             // survole : la vue se couvrait de surlignage bleu.
             return Redimensionne ? colonnes + "; user-select: none" : colonnes;
@@ -1483,7 +1488,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         Redimensionne = true;
     }
 
-    /// <summary>Seconde poignee : entre la colonne des donnees et le document.</summary>
+    /// <summary>Seconde poignee : entre le document et la colonne des donnees, a sa droite.</summary>
     private void DebutRedim2(double clientX)
     {
         XDepart = clientX;
@@ -1499,7 +1504,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (ColonneRedim == 3)
             LargeurSuiviReglee = Math.Clamp(LargeurDepart - (clientX - XDepart), LargeurSuiviMin, LargeurSuiviMax);
         else if (ColonneRedim == 2)
-            LargeurDonnees = Math.Clamp(largeur, LargeurDonneesMin, LargeurDonneesMax);
+            // Les donnees sont a DROITE de leur poignee : glisser a gauche les elargit.
+            LargeurDonnees = Math.Clamp(LargeurDepart - (clientX - XDepart), LargeurDonneesMin, LargeurDonneesMax);
         else
             LargeurArbre = Math.Clamp(largeur, LargeurArbreMin, LargeurArbreMax);
     }

@@ -18,8 +18,13 @@ public sealed partial class SessionPlanTravail
     public const int TeintesDeGroupe = 8;
 
     /// <summary>L'arbre est replie (geste « arbreReplier ») : il le reste d'une affaire a l'autre,
-    /// comme la largeur de sa colonne.</summary>
-    private bool ArbreReplie;
+    /// comme la largeur de sa colonne. REPLIE AU DEPART (proposition 3 « Colonne de numeros » du
+    /// /draft du 03/12/2026, conv-2344) : le document au centre et le formulaire a sa droite
+    /// prennent la place, l'arbre n'est qu'un rail a gauche jusqu'a ce qu'on le rouvre.</summary>
+    private bool ArbreReplie = true;
+
+    /// <summary>La largeur du rail de l'arbre replie, a gauche (sa gouttiere le suit).</summary>
+    private const string LargeurArbreReplie = "38px";
 
     /// <summary>La colonne de suivi, derniere colonne du corps, tant qu'on ne l'a pas glissee :
     /// un cinquieme de la largeur, jamais moins de 240 px (ses onglets et ses dates tiennent).</summary>

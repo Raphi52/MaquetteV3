@@ -75,11 +75,11 @@ public sealed record ContexteDossierVue(string Numero, string Siren, string Obje
 public sealed record SessionEcranVue(string Session, int Version);
 
 // ---- La visionneuse d'affaire (div.rig-vged) ----
-/// <param name="ArbreReplie">L'arbre est replie : sa colonne disparait, le chemin de la piece
-/// choisie le remplace au-dessus des donnees (proposition 3 du /draft du 19/11/2026).</param>
+/// <param name="ArbreReplie">L'arbre est replie (au depart) : sa colonne devient un rail etroit a gauche, qui le rouvre
+/// (proposition 3 « Colonne de numeros » du /draft du 03/12/2026, conv-2344).</param>
 /// <param name="Chemin">Les libelles du numero de l'affaire jusqu'a l'element choisi dans l'arbre.</param>
 /// <param name="Pieces">Le nombre de pieces que l'arbre montre a ce login.</param>
-/// <param name="Fil">Le fil de l'affaire, du plus ancien au plus recent (onglet « Fil » de la colonne de suivi).</param>
+/// <param name="Fil">Le fil de l'affaire, du plus ancien au plus recent (en tete de la colonne de droite, au-dessus de l'historique).</param>
 /// <param name="SuiviReplie">La colonne de suivi est repliee a droite : un rail la remplace, et sa
 /// poignee (la troisieme, qui regle sa largeur) disparait avec elle (demande du 19/11/2026).</param>
 /// <param name="TriClasseur">Le classement de la carte ouverte du classeur : « date » ou « dossier »
@@ -184,12 +184,13 @@ public sealed record FicheColonneVue(string Branche, string Session, int Version
 /// <summary>La saisie guidee en ACCORDEON : une ligne par etape, qui se deplie
 /// (proposition 6 « En-tete en bas » du /draft du 19/11/2026, conv-2022).</summary>
 /// <param name="Total">Le nombre d'etapes de la LISTE : le controle n'en fait plus partie.</param>
-/// <param name="Recap">Le controle du dossier, calcule a chaque rendu : il vit dans
-/// le PIED du panneau, avec le titre.</param>
+/// <param name="Recap">Le controle du dossier, calcule a chaque rendu : son bilan se
+/// deroule sous la pastille des points a corriger de l'entete (proposition 3 du /draft
+/// du 03/12/2026, conv-2344).</param>
 /// <param name="Controle">Les champs visibles de l'etape CONTROLE (etat du dossier,
 /// mention), poses dans le pied a cote de « Valider le dossier » : l'etape n'est plus
 /// une ligne de l'accordeon (19/11/2026, conv-2022).</param>
-public sealed record EtapesVue(int Courante, int Total, string Titre, bool Oeil, PasEtapeVue[] Pas,
+public sealed record EtapesVue(int Courante, int Total, bool Oeil, PasEtapeVue[] Pas,
                                PageEtapeVue[] Pages, RecapVue Recap, ChampSaisieVue[] Controle);
 /// <param name="Fiches">« 3 dirigeants » : le nombre, ou 0 quand il ne s'affiche pas.</param>
 public sealed record PasEtapeVue(string Etat, bool Courant, string Pastille, string Titre, int Fiches,
@@ -626,7 +627,7 @@ public sealed partial class SessionPlanTravail
                 ChampsVue(courante));
         }
 
-        return new EtapesVue(EtapeCourante, nombre, ApercuNoeud?.Libelle ?? d.Numero, !GuideVisible && DocumentAReafficher is not null,
+        return new EtapesVue(EtapeCourante, nombre, !GuideVisible && DocumentAReafficher is not null,
                              pas, pages, VueRecap(), ChampsVue(Etapes[IndexControle]));
     }
 
