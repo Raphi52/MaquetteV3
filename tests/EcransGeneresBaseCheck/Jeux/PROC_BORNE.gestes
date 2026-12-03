@@ -46,10 +46,21 @@ message: Résultat : 29,3
 controle: SELECT CONCAT(l.BRNLG_FONCTION, '|', l.BRNLG_CODE_GREFFE, '|', (SELECT STRING_AGG(CONCAT(p.BRNLP_NOM_PARAMETRE, '=', p.BRNLP_VALEUR_PARAMETRE), ';') WITHIN GROUP (ORDER BY p.BRNLP_ID) FROM commun.BORNE_LOG_PARAMETRE AS p WHERE p.BRNLP_BORNE_LOG_ID = l.BRNLG_ID)) FROM commun.BORNE_LOG AS l WHERE l.BRNLG_ID = (SELECT MAX(BRNLG_ID) FROM commun.BORNE_LOG) => CalculPrixArticle|COMMO|codeGreffe=9201;codeArticle=TARIF#L13BO06/TTC+L6TI05/TTC;CalculPrixArticle=29,3;réponse=Ok
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Bornes d''accueil' AND Famille = 'reglage' AND Verbe = 'a cree' AND Apres LIKE N'%"Prix":"29,3"%' => 1
 ---
-# FAIT, sans article ni greffe saisis : l'article par defaut de la V2 (« TARIF#211/TTC+822/TTC », OPE_BORNE.cs:32), absent du banc : aucun
-# terme trouve, aucun taux -> -1, que la V2 affiche aussi (« Résultat : -1 ») ; l'essai est note.
+# FAIT, sans article ni greffe saisis : l'article par defaut de la V2 (« TARIF#211/TTC+822/TTC », OPE_BORNE.cs:32). 211, absent du
+# banc, est saute ; 822 est celui de PROC_DASBEN.sql (lot 7 du plan-0b5d53ce : principal a 0, compose de la taxe INPI IN38 5,90, hors
+# TVA) -> 5,9 ; l'essai est note. Le prix impossible (-1) : bloc suivant.
 geste: Confirmer Calculer un prix
 ids: 400001
 resultat: fait
+message: Résultat : 5,9
+controle: SELECT STRING_AGG(CONCAT(p.BRNLP_NOM_PARAMETRE, '=', p.BRNLP_VALEUR_PARAMETRE), ';') WITHIN GROUP (ORDER BY p.BRNLP_ID) FROM commun.BORNE_LOG_PARAMETRE AS p WHERE p.BRNLP_BORNE_LOG_ID = (SELECT MAX(BRNLG_ID) FROM commun.BORNE_LOG) => codeGreffe=9201;codeArticle=TARIF#211/TTC+822/TTC;CalculPrixArticle=5,9;réponse=Ok
+---
+# FAIT, un article absent du banc (ZZ99) : aucun terme trouve, aucun taux -> -1, que la V2 affiche aussi (« Résultat : -1 ») ; l'essai
+# est note. (Avant le lot 7 du plan-0b5d53ce, l'article par defaut du bloc precedent, alors absent, portait ce cas.)
+geste: Confirmer Calculer un prix
+ids: 400001
+valeur: Calcul de prix › Greffe = 9201
+valeur: Calcul de prix › Article = TARIF#ZZ99/TTC
+resultat: fait
 message: Résultat : -1
-controle: SELECT STRING_AGG(CONCAT(p.BRNLP_NOM_PARAMETRE, '=', p.BRNLP_VALEUR_PARAMETRE), ';') WITHIN GROUP (ORDER BY p.BRNLP_ID) FROM commun.BORNE_LOG_PARAMETRE AS p WHERE p.BRNLP_BORNE_LOG_ID = (SELECT MAX(BRNLG_ID) FROM commun.BORNE_LOG) => codeGreffe=9201;codeArticle=TARIF#211/TTC+822/TTC;CalculPrixArticle=-1;réponse=Ok
+controle: SELECT STRING_AGG(CONCAT(p.BRNLP_NOM_PARAMETRE, '=', p.BRNLP_VALEUR_PARAMETRE), ';') WITHIN GROUP (ORDER BY p.BRNLP_ID) FROM commun.BORNE_LOG_PARAMETRE AS p WHERE p.BRNLP_BORNE_LOG_ID = (SELECT MAX(BRNLG_ID) FROM commun.BORNE_LOG) => codeGreffe=9201;codeArticle=TARIF#ZZ99/TTC;CalculPrixArticle=-1;réponse=Ok

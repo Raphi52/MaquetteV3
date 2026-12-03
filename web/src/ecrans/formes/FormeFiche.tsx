@@ -14,6 +14,12 @@
 // format faux) et met chaque champ fautif en rouge, son message dessous, l'agent amene au premier -- rien ne part ; refuse par
 // l'ecrivain, ses champs passent en rouge de meme (ResultatGesteVue.erreurs). « Vérifier » joue les memes controles, puis ceux de
 // l'ecrivain, sans rien ecrire (EcranGenere.Verifier). Corriger un champ retire son rouge.
+// LES GESTES NOMMES D'UNE FICHE (descripteur Gestes ; lot 7 du plan-0b5d53ce, 03/12/2026 : « Ajouter un bénéficiaire » et « Supprimer le
+// bénéficiaire » de PROC_BE, les modes AddBe et ListBe de RIG v2) : un bouton par geste, envoye sous son nom sur l'objet ouvert avec ce
+// que la fiche AFFICHE dans ses champs modifiables (la saisie, sinon la valeur lue ; non vide) ; l'ecrivain dit ce qu'il en fait. Fait :
+// la fiche se ferme et la liste est relue (l'objet a pu disparaitre, ou un autre apparaitre) ; refuse : ses champs en rouge, la saisie
+// reste. fix-ok: mesure sur le bureau cache (03/12/2026, capture c10 du lot 7) -- envoyer la seule saisie faisait refuser « Ajouter un
+// bénéficiaire » sur des champs AFFICHES remplis (MORICE, 27/04/1940...) : l'ecrivain partait d'une identite vide, l'ecran montrait la lue.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe, PointEtat } from '../../composants/ListeModerne'
@@ -97,6 +103,19 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes, verifier: true },
       refus('Vérifier', `: « ${sel.nom} » n’est pas vérifiée dans la base`)).then((r) => rouges.poser(erreursDeChamps(r)))
   }
+  // Un geste nomme part avec ce que l'agent VOIT : un champ rouge « obligatoire » ne peut pas etre un champ affiche rempli.
+  const affiches = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
+    const cle = cleChamp(s.titre, c.libelle)
+    const lu = fiche ? champLu(fiche, s.titre, c.libelle) : undefined
+    if (fiche ? !lu?.modifiable : c.type === 'Tableau') return null
+    const v = saisies[cle] ?? lu?.valeur ?? ''
+    return v.trim() !== '' ? [cle, v] as const : null
+  }).filter((x): x is readonly [string, string] => x !== null)))
+  const agir = (geste: string) => {
+    void jouer({ type: 'Enregistrer', nom: geste, groupe: sel.groupe, ids: [sel.id], valeurs: affiches },
+      refus(geste, `: « ${sel.nom} » n’est pas modifiée dans la base`),
+      () => { fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+  }
   const changer = (cle: string, v: string) => {
     poserSaisies((avant) => ({ ...avant, [cle]: v }))
     rouges.retirer(cle, cle.split(' › ')[0]!)
@@ -120,6 +139,9 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={lecture} onClick={enregistrer}>Enregistrer</button>
           <button type="button" className="rig-lm-outil" disabled={lecture} onClick={verifier}
                   title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
+          {d.gestes.map((g) => (
+            <button key={g} type="button" className="rig-lm-outil" disabled={lecture} onClick={() => agir(g)}>{g}</button>
+          ))}
           <button type="button" className="rig-lm-outil" onClick={fermer}>Annuler</button>
         </PiedListe>
       </ListeModerne>

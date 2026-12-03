@@ -31,8 +31,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA LISTE DE LA V3 N'EST PAS CELLE DE RIG v2 (dit dans LecteurRappelsRbe.cs) : les requetes qui proposaient les dossiers A ENVOYER
 /// n'existent plus dans l'ancien RIG ; la V3 montre les demandes SRBE passees. Le geste, lui, est celui de RIG v2, applique aux dossiers des
 /// lignes cochees (un dossier coche deux fois recoit un courrier).
-/// NON REPRIS (nommes) : le bloc adresse du destinataire (EtablissementReferent.Adresse.AdresseMultiLignesPourEdition, :176 -- l'adresse de
-/// l'etablissement referent n'est pas une fiche lue ici) ; le fichier de donnees XML de la liste Word (EditionsV2.DemandeEditionWordAsync).
+/// LE BLOC ADRESSE du destinataire (EtablissementReferent.Adresse.AdresseMultiLignesPourEdition, :176) : l'adresse de l'etablissement referent
+/// du dossier (DestinataireDossierV2.AdresseReferentAsync, lot 7 du plan-0b5d53ce, 03/12/2026) ; vide sans etablissement adresse.
+/// NON REPRIS (nomme ; manque du socle, NON REPRIS aussi dans EditionsV2.DemandeEditionWordAsync) : le fichier de donnees XML de la
+/// fusion Word de la liste.
 /// Traces : famille « demande », chaque demande SRBE creee (et la liste), « a cree ».
 /// </summary>
 internal sealed class EcrivainRappelsRbe : IEcrivainEcran
@@ -90,11 +92,13 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
             if (await EditionsV2.ParametreAsync(geste, code, ct) is { } parametre)
             {
                 var (rectoVerso, avantImpression, maquette) = await OptionsAsync(geste, code, ct);
+                var bloc = await DestinataireDossierV2.AdresseReferentAsync(geste, d.Id, ct) is { } adresse
+                    ? await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct) : "";
                 edition = await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametre, null, "DOSSIER_RCS", dossier, lot, null, ct,
                     new Dictionary<string, object?>
                     {
                         ["DMNED_LIBELLE_SOURCE"] = d.NumeroGestion, ["DMNED_RECTO_VERSO"] = rectoVerso, ["DMNED_AFF_AVANT_IMPRESSION"] = avantImpression,
-                        ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_CODE_MAQUETTE"] = maquette,
+                        ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_CODE_MAQUETTE"] = maquette,
                     });
                 editions++;
             }

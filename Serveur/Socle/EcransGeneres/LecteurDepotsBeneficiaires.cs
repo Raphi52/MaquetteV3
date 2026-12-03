@@ -12,9 +12,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (ACTRC_CODE_PROSS = "DASBEN", PROC_DASBEN.cs:1044) ; son depot est celui de son action du registre. GROUPES : « Non-inscrit »
 /// si la demande porte le non-inscrit (DMND_ID_AUTRE, PROC_DASBEN\ETP_DEPOT\ETP_DEPOT.cs:92-95), sinon « Dossier RCS ».
 ///
-/// REGLE D'ETAT (DepotsRcsV2.Ligne) et MARCHES (rangs du descripteur : 0 Entreprise, 2 Actes, 3 Acte déposé obligatoires ;
-/// 5 Numérotation) : validee (V) → « Enregistré », les obligatoires et le numero ; sinon les marches lues (entreprise, numero
-/// de depot, evenement, acte). Pas d'etat refuse a l'ecran : la fiche n'en donne pas (descripteur). La copie de RIG_DEV n'a
+/// REGLE D'ETAT (DepotsRcsV2.Ligne) et MARCHES (rangs du descripteur, lot 7 du plan-0b5d53ce : 0 Entreprise, 1 Actes, 2 Acte déposé
+/// obligatoires ; 3 Pièces ; 4 Facturation ; 5 Éditions) : validee (V) → « Enregistré », les obligatoires, la facture et les editions
+/// (ecrites a l'enregistrement) ; sinon les marches lues (entreprise, evenement aux Actes, numero de depot a l'Acte déposé). Pas d'etat refuse a l'ecran : la fiche n'en donne pas (descripteur). La copie de RIG_DEV n'a
 /// aucune demande DASBEN (lu le 26/11/2026) : la liste est vide tant que la V3 n'en cree pas.
 /// </summary>
 internal sealed class LecteurDepotsBeneficiaires : ILecteurEcran
@@ -24,6 +24,6 @@ internal sealed class LecteurDepotsBeneficiaires : ILecteurEcran
     private static readonly string Requete = DepotsRcsV2.Requete("DASBEN");
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, r => DepotsRcsV2.Ligne(r, [0, 2, 3, 5], 0, 5, 2, 3, null), ct,
+        => LectureEcran.LireAsync(baseGreffe, Requete, r => DepotsRcsV2.Ligne(r, [0, 1, 2, 4, 5], 0, 2, 1, -1, null), ct,
             new SqlParameter("@plafond", plafond));
 }

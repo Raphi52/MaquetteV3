@@ -20,9 +20,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// REGLE D'ETAT : toute ligne est « Ouverte » (AFaire) -- la V2 ne liste QUE DIVER_STATUS = 0. Les deux autres tuiles du
 /// descripteur restent a 0 : la V2 n'a pas d'etat intermediaire, et une divergence traitee (statut 1, 2) sort de la liste.
 ///
-/// GESTES : aucun a ecrire. Le seul geste de la V2, « Visualiser le signalement » (menu et double-clic,
-/// Resultat\OPE_DIVERGENCES.cs:49-59, 115-117, 132), OUVRE la divergence dans l'ecran de traitement PROC_DBEN : il ne
-/// modifie rien ici, l'ecran est en lecture seule (FORM_DBEN_ALERT.cs:12-14 masque VALIDER, VERIFIER, INTERROMPRE).
+/// GESTE (lot 7 du plan-0b5d53ce, 03/12/2026) : « Visualiser le signalement » de la V2 (Resultat\OPE_DIVERGENCES.cs:49-59, 115-117,
+/// 132) OUVRE la divergence dans PROC_DBEN, qui la traite ; la V3 joue ce traitement sur les lignes cochees -- « Terminer le
+/// signalement », EcrivainDivergencesBen.cs (Id = DIVER_ID_DIVER).
 /// </summary>
 internal sealed class LecteurDivergencesBen : ILecteurEcran
 {
@@ -58,6 +58,6 @@ internal sealed class LecteurDivergencesBen : ILecteurEcran
                                             FormeLigne.Texte(r, "Detail"),
                                             radiation is null ? null : $"radié le {FormeLigne.Date(radiation)}");
         // La regle d'etat (en tete du fichier) : toute divergence listee est ouverte.
-        return new LigneLue(nom, precisions, radiation is null ? Actifs : Radies, "AFaire", []);
+        return new LigneLue(nom, precisions, radiation is null ? Actifs : Radies, "AFaire", []) { Id = FormeLigne.Texte(r, "DIVER_ID_DIVER") };
     }
 }

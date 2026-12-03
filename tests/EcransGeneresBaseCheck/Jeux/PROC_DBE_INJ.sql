@@ -393,3 +393,33 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_NOM, PRT_QUALIF_PARTIE, PRT_ID_DSRCS)
     VALUES (1800108, 1800108, 1, ''PM'', N''ENJOINDRE DEJA OPINJRBE'', N''ENJOINDRE DEJA OPINJRBE'', ''F'', 1800108);',
     N'@aujourdhui datetime', @aujourdhui;
+
+-- IGNORER L'EXISTENCE D'UNE RELANCE (lot 7 du plan-0b5d53ce, 03/12/2026 ; EcrivainInjonctionsBeneficiaires.cs) : le reglage
+-- IgnorerExistenceRelance de SDBE / ISURV vaut « 1 » dans RIG_DEV (NATURE_DILIGENCE_PARAM, sans numero) : la recherche d'injonction de
+-- RIG v2 propose aussi les dossiers BEN SANS diligence SDBE en cours (NatureDiligence.parametre.cs:784-785), que la recherche ISURV
+-- retient (ExclusionsIsurv). 1100109 : un tel dossier (forme SAI18 non cotee, son gerant representant legal, le meme que celui de
+-- 1100102 : il le remplace au bloc 7 de PROC_DBE_INJ.gestes), dont le dernier rappel
+-- RBE de l'ancien traitement (SRBE_OLD) a ete valide le 15/01/2025 : sa relance creee avant l'injonction en prend la date (arrivee
+-- RA1 de 2025, sans decaler les arrivees de 2026 des jeux suivants). Les autres dossiers BEN sans relance des jeux PROC_BE.sql et
+-- PROC_DBE_RELANCE.sql entrent aussi a cet ecran, comme dans RIG v2 (PROC_DBE_INJ.attendu). Le jumeau refuse (reglage absent) :
+-- DossierSansRelanceAsync, non joue ici -- le reglage est celui de RIG_DEV.
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1100109, '511000109', '', N'ENJOINDRE SANS RELANCE SAS', 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+VALUES (1100109, 1100109, 'B1', '2018B00109', '511000109', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+EXEC sp_executesql N'
+INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_CODE_PROCESSUS, NADIP_NUM_ORDRE, NADIP_TYPE_PARAM,
+    NADIP_CODE_PARAM, NADIP_VALEUR_PARAM) VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'');
+INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE) VALUES (1100109, ''SAI18'', 0);
+INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT, DRGNT_NUM_SIREN) VALUES
+    (1100181, 1100109, 1, 0, ''GER18'', ''123456789'');
+INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRGPP_PATRONYME, DRGPP_NOM_USAGE, DRGPP_PRENOM_USAGE,
+    DRGPP_PRENOMS_ETAT_CIVIL, DRGPP_DATE_NAISSANCE, DRGPP_LIEU_NAISSANCE, DRGPP_DEPARTEMENT_NAISS, DRGPP_PAYS) VALUES
+    (1100182, 1100181, ''MME'', ''MARTIN'', ''BERNARD'', ''Julie'', ''Julie Anne'', ''19800102'', ''Nantes'', ''44'', ''FRA'');
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION)
+    VALUES (1100191, 1100109, ''D1511000191'', ''V'', ''SRBE_OLD'', ''20250110'', ''20250115'');';

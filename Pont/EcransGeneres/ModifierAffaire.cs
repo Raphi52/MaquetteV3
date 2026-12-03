@@ -343,6 +343,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             Rang = 2,
             Etats = [.. EtatsEcran.Trois("À déclarer", "En cours", "Déclaré"), new EtatEcran("EnAttente", "Consultation seule", "en-attente")],
             Groupes = ["Déclaration standard", "Placement collectif"],
+            // Les modes AddBe et ListBe de RIG v2 (OPE_BE.DoSauve, OPE_BE.cs:150-160) : ajouter un bénéficiaire au dossier de la fiche ouverte,
+            // supprimer celui-ci -- lot 7 du plan-0b5d53ce, EcrivainBeneficiairesDossier.cs (Ajouter, Supprimer), au mot près.
+            Gestes = ["Ajouter un bénéficiaire", "Supprimer le bénéficiaire"],
             Sections =
             [
                 // Le pays de naissance (ultPaysNaissance, obligatoire, OPE_IDENTITE.Designer.cs:144) : les controles du departement
@@ -353,9 +356,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // Lu et enregistre dans la base (lot 3) : LecteurBeneficiairesDossier.cs, EcrivainBeneficiairesDossier.cs.
                 // Nationalite (:59, Designer :155) et adresse (:60, Designer :176) : au commit b604f96 elles manquaient ; l'adresse
                 // se lit seulement (EcrivainBeneficiairesDossier.cs dit pourquoi).
-                Marche("Identité", "Patronyme, prénoms de l'état civil, date, pays et lieu de naissance sont obligatoires ; né en France, le département l'est aussi, et seulement dans ce cas. Une commune retrouvée remplit le département, qui doit être le sien. La nationalité se prend dans sa liste.", true,
-                    "Civilité", "Patronyme", "Prénoms (état civil)", "Nom d'usage", Champ.Date("Date de naissance"), "Département de naissance",
-                    "Pays de naissance", "Lieu de naissance", "Nationalité", Champ.Zone("Adresse")),
+                // Exigés : les obligatoires que EcrivainBeneficiairesDossier refuse vides (ses Colonnes, OPE_IDENTITE.Designer.cs:89, :107,
+                // :125, :144) -- rouges avant l'envoi (lot 7 du plan-0b5d53ce, EcransGeneresCheck section 9b).
+                Marche("Identité", "Patronyme, prénoms de l'état civil, date, pays et lieu de naissance sont obligatoires ; né en France, le département l'est aussi, et seulement dans ce cas. Une commune retrouvée remplit le département, qui doit être le sien. La nationalité se prend dans sa liste. « Ajouter un bénéficiaire » crée un nouveau bénéficiaire du même dossier avec l'identité affichée ici (retouchez-la d'abord) ; « Supprimer le bénéficiaire » le retire du dossier, sauf s'il est cité par une divergence ou a un historique. Chaque geste enregistre sa demande BE ; le Kbis XML, lui, n'est pas recomposé par RIG v3.", true,
+                    "Civilité", Champ.Requis("Patronyme"), Champ.Requis("Prénoms (état civil)"), "Nom d'usage", Champ.Date("Date de naissance").Requis(),
+                    "Département de naissance", Champ.Requis("Pays de naissance"), Champ.Requis("Lieu de naissance"), "Nationalité", Champ.Zone("Adresse")),
                 Marche("Modalités de contrôle", "Les champs changent selon le type de déclaration du dossier : le placement collectif en ajoute sept.", true,
                     Champ.Tableau("Modalités selon la déclaration")),
                 Marche("Acte déposé", "Visualise l'acte déposé, et les données brutes renvoyées par le service de déclaration.", false,
