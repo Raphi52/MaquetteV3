@@ -581,17 +581,15 @@ public sealed class DomaineSurveiller : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_ACTRET", Titre = "Retention d'actes", Sujet = "dépôts",
-            Forme = FormeEcran.File,
+            // fix-ok: mesure (lot 6 du plan-0b5d53ce, 03/12/2026) -- RIG v2 n'ecrit rien sur cet ecran : _RenvoyerAInfogreffe est en
+            // commentaire (PROC_ACTRET\RESULTATS\OPE_RESULTATS.cs:89-97), son entree jamais montree (cms_Opening, :43), le processus est
+            // sans demande (PROC_ACTRET.cs:5, base(param, false)), VALIDER est masque (FORM_ACTRET.cs:26), les autres gestes ne font que
+            // lire (Copier, Voir dans la GED, Kbis -> VKBIS, FORM_ACTRET.cs:31-38). Une File annoncait un geste d'ecriture qui n'existe pas :
+            // l'ecran est une CONSULTATION, sa recherche est celle de RIG v2 (OPE_SEARCH : numeros, anomalies -- LecteurRetentionActes.cs).
+            Forme = FormeEcran.Consultation,
             Recherche = "Rechercher un dépôt ou un numéro de dossier…",
             Criteres = ["Numéro de dépôt", "Numéro de dossier", "Anomalies sur les pièces"],
-            // Le menu de la ligne de la V2 offre « Renvoyer à Infogreffe », mais son geste ne fait RIEN : le corps de
-            // _RenvoyerAInfogreffe est en commentaire (PROC_ACTRET\RESULTATS\OPE_RESULTATS.cs:89-97). Aucun écrivain, donc :
-            // l'écran le dit (« Démonstration »). Lot 8 (26/11/2026) : lu dans la base -- LecteurRetentionActes.cs.
-            // Relu au lot 1 du plan-f4fb097f (28/11/2026) : l'entrée n'est même jamais montrée (cms_Opening la masque, :43) ; le
-            // processus est sans demande (PROC_ACTRET.cs:5, base(param, false)), VALIDER est masqué (FORM_ACTRET.cs:26) et les
-            // autres gestes ne font que lire (Copier, Voir dans la GED, Kbis -> VKBIS, FORM_ACTRET.cs:31-38) : aucun geste
-            // d'écriture à reprendre, la ligne du banc du parcours complet reste rouge pour cette raison.
-            Valider = "Renvoyer à Infogreffe",
+            Valider = "Rechercher",
             Rang = 5,
             // Les trois anomalies que la recherche V2 filtre (Metier.cs:191-205) : piece absente ou non numerisee, piece marquee
             // a ne pas envoyer ; « Pieces completes » ne sort jamais de la liste V2 (tuile a 0).
@@ -600,12 +598,12 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Groupes = ["Bilan", "Compte de résultat"],
             Sections =
             [
-                Marche("Recherche", "Numéro de dépôt, numéro de dossier, anomalies sur les pièces. Entrée, F5 ou F7 lancent la recherche.", true,
-                    "Numéro de dépôt", "Numéro de dossier", "Anomalies"),
+                Marche("Recherche", "Numéro de dépôt, numéro de dossier, anomalies sur les pièces (« Non numérisées », « Absentes », « Marquées à ne pas envoyer », séparées par des virgules). Entrée, F5 ou F7 lancent la recherche.", true,
+                    "Numéro de dépôt", "Numéro de dossier", Champ.Liste("Anomalies sur les pièces", "Non numérisées", "Absentes", "Marquées à ne pas envoyer")),
                 Marche("Pièces", "Bilan (BILA), déclaration de confidentialité (CONFI), compte de résultat (RESUL) : un dépôt est complet quand ses pièces attendues sont numérisées.", true,
                     "Bilan", "Déclaration de confidentialité", "Compte de résultat"),
-                Marche("Renvoi", "Le renvoi à Infogreffe du menu de la ligne ne fait rien dans RIG v2 (son code est en commentaire) : un dépôt quitte la rétention quand ses pièces attendues sont prêtes.", true,
-                    "Actes à renvoyer", "Confirmation"),
+                Marche("Sortie de rétention", "RIG v2 n'écrit rien ici (son « Renvoyer à Infogreffe » est vide) : un dépôt quitte la rétention quand ses pièces attendues sont numérisées et prêtes à l'envoi, dans « Actes numérisés » ou la GED.", true,
+                    "Pièces attendues"),
                 Marche("Consultation", "Voir le dépôt ou le dossier dans la GED depuis le menu de la ligne.", false,
                     "Dépôt", "Dossier"),
             ],

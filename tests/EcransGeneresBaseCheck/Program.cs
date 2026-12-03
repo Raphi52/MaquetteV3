@@ -73,6 +73,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   (lot 16 du plan-f4fb097f : « exportListeExcel_<type>.sql » des Listes Excel) ;
 //                                                   un classeur .xlsx (Fichier.EnBase64, lot 21 : l'Export Excel) : ses lignes
 //                                                   relues dans le zip, format en tete de ClasseurLu.cs
+//          reglage: <CODE> = <valeur>               facultatif, repetable (lot 5 du plan-0b5d53ce) : le reglage du greffe
+//                                                   (soc.Reglage, cree par le .sql du jeu) pose avant le geste et garde ensuite
 //          agent: <compte Windows>                  facultatif : le bloc est joue au nom de ce compte (cree par le .sql du jeu,
 //                                                   admis dans le greffe) au lieu de l'agent du banc -- un geste que la V2 reserve a
 //                                                   un utilisateur Amitel (PROC_REDAA, les sections : OPE_EDT_SECTION.cs:64-72, lot 15)
@@ -361,12 +363,48 @@ await Sql("DELETE FROM soc.Reglage WHERE Code = 'ROFSURV_S123_136';");
 
 // ============================================================ 2. LA ROUTE, PAR LE VRAI SERVEUR EN MEMOIRE
 
+// La BASE DES ECHANGES (EDI_GREFFE) que « Afficher le détail de la commande » d'« Actes web non transmis » lit en lecture seule
+// (EcrivainActesWebNonTransmis.cs, lot 6 du plan-0b5d53ce), reglee au serveur ci-dessous (Recopie:BaseEchanges, ModuleHistorique.cs) :
+// FLUX_ENTRANT, les colonnes que le geste lit (Edi\DLL\EdiBase\EDIGREFFE\FLUX_ENTRANT.cs : FLUENT_FLUX varbinary(max) NULL), et la
+// commande du flux 5001 de l'acte 200111 (PROC_ACTREJ_CMD_WEB.sql) au format que RIG v2 y range (CmdWebEdiEntrant.cs:108-121 :
+// documentParIdentifiantCommande ; AmiSerialisation.SerializeObjetToString(this, false, true, true) : sans xsi/xsd, avec l'en-tete de
+// version, indentee, UTF-8 sans BOM ; une ligne d'adresse vide comme XmlSerializer l'ecrit). Le flux 5005 (acte 200115) n'y est pas.
+const string CommandeWebBanc = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <documentParIdentifiantCommande>
+      <identifiantCommande>
+        <referenceCommande>CMD-BANC-5001</referenceCommande>
+        <dateHeureCommande>2026-12-03T10:00:00</dateHeureCommande>
+        <typeMedia>WEB</typeMedia>
+      </identifiantCommande>
+      <referenceClient>REF CLIENT</referenceClient>
+      <identificationClient>CLIENT-BANC-42</identificationClient>
+      <nbDocumentsParGreffe>1</nbDocumentsParGreffe>
+      <nbDocumentsTotal>1</nbDocumentsTotal>
+      <coordonneesLivraison>
+        <adresseLigne1>Société Acheteuse</adresseLigne1>
+        <adresseLigne2>12 rue des Dépôts</adresseLigne2>
+        <adresseLigne3 />
+        <codePostal>75001</codePostal>
+        <bureauDistributeur>PARIS</bureauDistributeur>
+        <codePays>FR</codePays>
+        <adresseEmail>commande@exemple.fr</adresseEmail>
+      </coordonneesLivraison>
+    </documentParIdentifiantCommande>
+    """;
+await using var echanges = await BaseJetable.CreerAsync("EcrGenEchanges");
+await Executer(echanges.Connexion, """
+    CREATE TABLE dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT int NOT NULL PRIMARY KEY, FLUENT_CODE_GREFFE char(4) NOT NULL, FLUENT_FLUX varbinary(max) NULL);
+    INSERT INTO dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT, FLUENT_CODE_GREFFE, FLUENT_FLUX) VALUES (5001, @g, @x);
+    """, ("@g", Greffe), ("@x", new System.Text.UTF8Encoding(false).GetBytes(CommandeWebBanc)));
+
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
 {
     s.WebHost.UseTestServer();
     s.Logging.SetMinimumLevel(LogLevel.Warning);
     s.Configuration["ConnectionStrings:RigV3"] = commune.Connexion;
     s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
+    s.Configuration["Recopie:BaseEchanges"] = echanges.Connexion; // ModuleHistorique.ReglageEchanges (interne au serveur)
 });
 await app.StartAsync();
 var http = app.GetTestClient();
@@ -655,6 +693,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         rang++;
         var quoi = $"{code}.gestes bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
         if (bloc.Geste is null || bloc.Resultat is null) { Exiger(false, $"{quoi} : « geste: » et « resultat: » sont obligatoires"); continue; }
+        // « reglage: » (lot 5 du plan-0b5d53ce) : le reglage du greffe pose avant le geste, garde ensuite (en-tete, 6).
+        foreach (var (reglage, valeurReglage) in bloc.Reglages)
+            await Sql("UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = @c", ("@v", valeurReglage), ("@c", reglage));
         var avant = (await Lire(code)).Lignes.Select(Texte).ToArray();
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), bloc.Geste, json);
@@ -776,6 +817,54 @@ Exiger(reponseMixte.StatusCode == HttpStatusCode.OK && mixte is { Fait: true }
            && mdj.Message == "1 édition placée dans la file des éditions : Certificat de parution au Bodacc, 1990P14101 EP BANC11C du 15/05/2001 00:00:00 "
                + "→ Me MANDAUN Selarl (coffre-fort). Impression et envoi au coffre-fort simulés : le service d'édition de RIG v2 les fait, RIG v3 ne l'appelle pas.",
         $"PROC_GESTBOD, jumeau : CERTIF_BOD_DEST = « MDJ » -- une seule edition, au mandataire ({refusBodacc} -> {apresBodacc} ; « {mdj?.Message} »)");
+}
+
+// « Actes web non transmis », « Afficher le détail de la commande » (EcrivainActesWebNonTransmis.cs, controle 3 ; lot 6 du plan-0b5d53ce) :
+// trois refus que les .gestes ne peuvent pas poser, joues ICI apres eux sur l'acte 200111 (PROC_ACTREJ_CMD_WEB.gestes, dernier bloc
+// accepte). Le XML du flux 5001 dans la base des echanges est remplace par un XML illisible, puis par un XML qui n'est pas une commande
+// (la racine du fichier recu, COWE_DEMANDE_COMMANDE, et non la commande unitaire que CmdWebEdiEntrant.cs:108-121 range) : refus, rien
+// d'ecrit, journal inchange. Puis l'ecrivain NON regle (celui que le banc a trouve lui-meme, sans la configuration du serveur) : refus
+// « non reglee ». Jumeau accepte : la commande remise, le meme geste par la route lit la commande.
+{
+    const string ProcedureWeb = "PROC_ACTREJ_CMD_WEB", DetailWeb = "Afficher le détail de la commande";
+    var gesteDetail = new GesteEcran(TypeGeste.Agir, ["200111"], new Dictionary<string, string>()) { Nom = DetailWeb };
+    async Task<(HttpStatusCode Statut, ResultatGeste? R)> Detail()
+    {
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, ProcedureWeb), gesteDetail, json);
+        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json));
+    }
+    Task Flux(byte[] xml) => Executer(echanges.Connexion, "UPDATE dbo.FLUX_ENTRANT SET FLUENT_FLUX = @x WHERE FLUENT_ID_FLUENT = 5001", ("@x", xml));
+    var journalAvantWeb = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+    await Flux(System.Text.Encoding.UTF8.GetBytes("<documentParIdentifiantCommande><identifiantCommande>"));
+    var (statutIllisible, illisible) = await Detail();
+    await Flux(System.Text.Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?><COWE_DEMANDE_COMMANDE><version>1</version></COWE_DEMANDE_COMMANDE>"));
+    var (statutAutre, autre) = await Detail();
+    await Flux(new System.Text.UTF8Encoding(false).GetBytes(CommandeWebBanc));
+    ResultatGeste nonRegle;
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        var idAgent = int.Parse(await Valeur($"SELECT Id FROM soc.Compte WHERE CompteWindows = '{Agent}'"));
+        nonRegle = await EcrivainsEcrans.JouerAsync(ecrivains.ParProcedure[ProcedureWeb], cn, gesteDetail,
+            new RigV3.Serveur.Socle.Comptes.Appelant(idAgent, Agent, "Banc", false, false, false), DateTime.Now,
+            new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), CancellationToken.None);
+    }
+    var journalRefusWeb = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+    var (statutLu, lu) = await Detail();
+    Exiger(statutIllisible == HttpStatusCode.UnprocessableEntity
+           && illisible?.Message.StartsWith("La commande du flux entrant 5001 ne se lit pas : son XML est illisible (", StringComparison.Ordinal) == true
+           && statutAutre == HttpStatusCode.UnprocessableEntity
+           && autre?.Message == "La commande du flux entrant 5001 ne se lit pas : son XML n'est pas une commande web (documentParIdentifiantCommande)."
+           && nonRegle is { Fait: false }
+           && nonRegle.Message == "Détail de la commande non lu : la base des échanges n'est pas réglée sur ce serveur (Recopie:BaseEchanges)."
+           && journalRefusWeb == journalAvantWeb,
+        $"{ProcedureWeb}, {DetailWeb} : XML illisible, XML qui n'est pas une commande, base des echanges non reglee -- trois refus, aucune trace "
+        + $"({journalAvantWeb} -> {journalRefusWeb} ; « {illisible?.Message} » / « {autre?.Message} » / « {nonRegle.Message} »)");
+    Exiger(statutLu == HttpStatusCode.OK && lu is { Fait: true }
+           && lu.Message == "Détails de la commande (flux n° 5001) — Référence commande web : CMD-BANC-5001 ; Identification client : CLIENT-BANC-42 ; "
+                            + "E-mail : commande@exemple.fr ; Adresse livraison : Société Acheteuse, 12 rue des Dépôts, 75001 PARIS FR."
+           && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalRefusWeb) + 1,
+        $"{ProcedureWeb}, {DetailWeb}, jumeau : la commande remise se lit par la route, une trace « a ouvert » ({(int)statutLu} « {lu?.Message} »)");
 }
 
 // Le PONT (Pont/EcranGenere.cs) : un geste sans serveur est une demonstration ; sur une ligne d'« Instance judiciaire »

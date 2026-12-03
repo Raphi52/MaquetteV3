@@ -1,12 +1,17 @@
 using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Recopie;
+using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Actes web non transmis » (PROC_ACTREJ_CMD_WEB) : « Annuler » la commande web de l'acte choisi. Mode d'emploi : EcrivainEcran.cs ;
-/// la liste : LecteurActesWebNonTransmis.cs (Id = l'acte déposé). Plan « RIG v3 100 % fonctionnel », lot 16, 27/11/2026.
+/// « Actes web non transmis » (PROC_ACTREJ_CMD_WEB) : « Annuler » la commande web de l'acte choisi, et « Afficher le détail de la
+/// commande ». Mode d'emploi : EcrivainEcran.cs ; la liste : LecteurActesWebNonTransmis.cs (Id = l'acte déposé). Plan « RIG v3 100 %
+/// fonctionnel », lot 16, 27/11/2026 ; le détail : lot 6 du plan-0b5d53ce, 03/12/2026.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_ACTREJ_CMD_WEB\PROC_ACTREJ_CMD_WEB\RESULTAT\OPE_RESULTATS.cs,
 /// _tsmiAnnuler_Click (l. 84-117), l'entrée « Annuler » du menu de la ligne (OPE_RESULTATS.Designer.cs:154) :
@@ -16,38 +21,68 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      ne garde que les actes d'une commande web).
 /// CE QUE LA V3 ÉCRIT : le 2, l'état V2 de la ligne, dans la base du greffe. Le 1 est la PARTIE EXTERNE : la base EDI n'est pas dans la
 /// base V3 (FLUX_ENTRANT n'est pas une table de RIG_DEV, lu le 27/11/2026) -- le flux n'est pas annulé d'ici, et le message le dit.
+/// « Afficher le détail de la commande... » (OPE_RESULTATS.Designer.cs:142 ; _tsmiDisplayInfoCommande_Click l. 118-121 et le double-clic
+/// _dgvActs_CellDoubleClick l. 130-135, tous deux _DisplayInfosCommande l. 200-246) : LECTURE SEULE. Le XML du flux (FLUENT_FLUX lu par
+/// FluxEntrant.GetXmlFonctionnel, Edi\DLL\EdiTools\FluxEntrant.cs:265-270 : UTF-8) est une commande « documentParIdentifiantCommande »
+/// (EdiClassXSD\EdiCmdWeb\cowe_demande_commande_extention.cs:42-59, écrite par CmdWebEdiEntrant.cs:108-121) ; la V2 en montre la
+/// référence de la commande web, l'identification du client, son e-mail et l'adresse de livraison (lignes 1 à 4, puis code postal,
+/// bureau distributeur et pays). La V3 lit ce XML dans la base des échanges du serveur (réglage Recopie:BaseEchanges, celle de
+/// l'historique : ModuleHistorique.cs), sans y écrire (intention ReadOnly, LectureV2), par l'identifiant du flux seul comme
+/// FluxEntrant.GetFluxEntrant(idFlux) (FluxEntrant.cs:57-70), et rend ces quatre informations dans le message, aux libellés de la V2.
+/// Le journal des gestes en garde la lecture (« a ouvert », comme « Vérifier » d'EcrivainsImpression.cs).
 /// CONTRÔLES, avant toute écriture :
 ///   1. exactement UN acte coché : la V2 ne fait rien sans une seule ligne choisie (« if (_dgvActs.SelectedRows.Count != 1) return; »,
-///      l. 85). Message sans source V2 (elle ne dit rien) ;
+///      l. 85 ; son menu ne s'ouvre pas sur plusieurs lignes, _OpenContextMenu l. 57-58). Message sans source V2 (elle ne dit rien) ;
 ///   2. l'acte existe et attend encore sa commande web : flux posé, pas encore dans la GED (le filtre de la liste, _SqlBase de
-///      PROC_ACTREJ_CMD_WEB.cs:36-48). Message sans source V2 : elle n'agit que sur les lignes de sa grille.
+///      PROC_ACTREJ_CMD_WEB.cs:36-48). Message sans source V2 : elle n'agit que sur les lignes de sa grille ;
+///   3. (détail) la base des échanges est réglée, répond, porte le flux (« Le flux entrant {0} n'existe pas dans {1} », l. 94, le
+///      message de la V2 pour le même flux absent) et son XML est une commande web ; la V2 ne montre rien d'un flux absent (l. 205) et
+///      dit « Une erreur s'est produite » d'un XML illisible (l. 242) : la V3 nomme la cause.
 /// NON REPRIS (nommés) : « Envoyer au VGED » (_tsmiSendToVged_Click, l. 62-80) ouvre la GED du dépôt ou du dossier dans un autre
-/// processus (VGED) pour y ranger l'acte : un écran, pas une écriture de celui-ci -- le descripteur ne l'offre donc pas ; « Afficher le détail de la commande » lit le flux EDI
-/// (absent de la base V3) ; « Copier » copie une cellule.
-/// Traces : famille « dossier », l'acte en mots, l'id du dossier, « a modifie », le flux de commande avant et après.
+/// processus (VGED) pour y ranger l'acte : un écran, pas une écriture de celui-ci -- le descripteur ne l'offre donc pas ; repris au
+/// lot 19 du plan-0b5d53ce (ouvrir un écran depuis une ligne, décision du chef du 03/12/2026). « Copier » copie une cellule.
+/// Traces : famille « dossier », l'acte en mots, l'id du dossier ; « a modifie » et le flux de commande avant et après (Annuler),
+/// « a ouvert » et la commande lue (détail).
 /// </summary>
-internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran
+internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainRegle
 {
     public string Procedure => "PROC_ACTREJ_CMD_WEB";
     public string Ecran => "Actes web non transmis";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
-    /// <summary>Le geste du descripteur, au mot près (le menu de la ligne, OPE_RESULTATS.Designer.cs:154).</summary>
-    internal const string Annuler = "Annuler";
+    /// <summary>Les gestes du descripteur, au mot près : le menu de la ligne (OPE_RESULTATS.Designer.cs:154 et :142, sans ses points).</summary>
+    internal const string Annuler = "Annuler", Detail = "Afficher le détail de la commande";
 
     internal const string UneSeule = "« Annuler » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).";
 
-    private sealed record Acte(int Id, int Flux, string Depot, string Numero, int? IdDossier);
+    internal const string UnSeulDetail =
+        "« Afficher le détail de la commande » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).";
+
+    internal const string SansBaseEchanges =
+        "Détail de la commande non lu : la base des échanges n'est pas réglée sur ce serveur (Recopie:BaseEchanges).";
+
+    /// <summary>La chaîne de la base des échanges (ModuleHistorique.ReglageEchanges), donnée au démarrage ; null : non réglée.</summary>
+    private string? _baseEchanges;
+
+    public void Regler(IConfiguration configuration) => _baseEchanges = configuration[ModuleHistorique.ReglageEchanges];
+
+    private sealed record Acte(int Id, int Flux, string Depot, string Numero, int? IdDossier)
+    {
+        public string Objet => $"l'acte déposé {Id} du dépôt {Depot}{(Numero.Length > 0 ? $" ({FormeLigne.NumeroGestion(Numero)})" : "")}";
+        public string IdTrace => (IdDossier ?? Id).ToString(CultureInfo.InvariantCulture);
+    }
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (geste.Demande.Nom != Annuler) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {geste.Demande.Nom}.");
+        var nom = geste.Demande.Nom;
+        if (nom is not (Annuler or Detail)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         // 1. Une seule ligne.
-        if (ids.Length != 1) return IssueGeste.Refuser(UneSeule);
-        // 2. L'acte, encore en attente de sa commande web.
-        if (!int.TryParse(ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var n) || await LireAsync(geste, n, ct) is not { } a)
+        if (ids.Length != 1) return IssueGeste.Refuser(nom == Annuler ? UneSeule : UnSeulDetail);
+        // 2. L'acte, encore en attente de sa commande web (verrouillé pour l'annuler, lu seulement pour son détail).
+        if (!int.TryParse(ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var n) || await LireAsync(geste, n, nom == Annuler, ct) is not { } a)
             return IssueGeste.Refuser($"L'acte {ids[0]} n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.");
+        if (nom == Detail) return await DetailAsync(a, ct);
 
         // _tsmiAnnuler_Click, l. 104-106.
         await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_CMDWEB_FLUX_ID = NULL WHERE ACTDP_ID_ACDPS = @id", ct, new SqlParameter("@id", a.Id));
@@ -55,18 +90,50 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran
             $"Commande web de l'acte du dépôt {a.Depot} annulée : l'acte quitte la liste. Le flux EDI n° {a.Flux.ToString(CultureInfo.InvariantCulture)} " +
             "(base EDI du greffe, hors de la V3) n'est pas annulé d'ici.",
             [a.Id.ToString(CultureInfo.InvariantCulture)],
-            new TraceGeste("dossier", $"l'acte déposé {a.Id} du dépôt {a.Depot}{(a.Numero.Length > 0 ? $" ({FormeLigne.NumeroGestion(a.Numero)})" : "")}",
-                (a.IdDossier ?? a.Id).ToString(CultureInfo.InvariantCulture), "a modifie",
+            new TraceGeste("dossier", a.Objet, a.IdTrace, "a modifie",
                 new Dictionary<string, string> { ["Commande web (flux)"] = a.Flux.ToString(CultureInfo.InvariantCulture) },
                 new Dictionary<string, string> { ["Commande web (flux)"] = "(aucune : commande annulée ; flux EDI non annulé, hors V3)" }));
     }
 
-    /// <summary>L'acte <paramref name="id"/> s'il attend encore sa commande web (le filtre du lecteur), verrouillé pour le geste.</summary>
-    private static async Task<Acte?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
+    /// <summary>_DisplayInfosCommande (OPE_RESULTATS.cs:200-246) : le XML du flux de <paramref name="a"/>, lu dans la base des échanges
+    /// (contrôle 3 de l'en-tête), rendu aux libellés de la V2 ; rien n'est écrit hors du journal des gestes.</summary>
+    private async Task<IssueGeste> DetailAsync(Acte a, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
+        if (string.IsNullOrWhiteSpace(_baseEchanges)) return IssueGeste.Refuser(SansBaseEchanges);
+        var flux = a.Flux.ToString(CultureInfo.InvariantCulture);
+        byte[]? xml;
+        try
+        {
+            await using var cn = new SqlConnection(new SqlConnectionStringBuilder(_baseEchanges) { ApplicationIntent = ApplicationIntent.ReadOnly }.ConnectionString);
+            await cn.OpenAsync(ct);
+            await using var r = await LectureV2.LireAsync(cn, "SELECT f.FLUENT_FLUX FROM dbo.FLUX_ENTRANT AS f WHERE f.FLUENT_ID_FLUENT = @id", ct,
+                new SqlParameter("@id", a.Flux));
+            if (!await r.ReadAsync(ct))
+                return IssueGeste.Refuser($"Le flux entrant {flux} n'existe pas dans la base des échanges : la commande de l'acte du dépôt {a.Depot} ne se lit pas.");
+            xml = r.IsDBNull(0) ? null : (byte[])r[0];
+        }
+        catch (SqlException e)
+        {
+            return IssueGeste.Refuser($"Détail de la commande non lu : la base des échanges ne répond pas ({e.Number.ToString(CultureInfo.InvariantCulture)}).");
+        }
+        CommandeWeb? c;
+        try { c = CommandeWeb.Lire(xml); }
+        catch (XmlException e) { return IssueGeste.Refuser($"La commande du flux entrant {flux} ne se lit pas : son XML est illisible ({e.Message})."); }
+        if (c is null)
+            return IssueGeste.Refuser($"La commande du flux entrant {flux} ne se lit pas : son XML n'est pas une commande web (documentParIdentifiantCommande).");
+        return IssueGeste.Ecrit($"Détails de la commande (flux n° {flux}) — {c.Texte}",
+            [a.Id.ToString(CultureInfo.InvariantCulture)],
+            new TraceGeste("dossier", $"la commande web de {a.Objet}", a.IdTrace, "a ouvert", null,
+                new Dictionary<string, string> { ["Commande web (flux)"] = flux, ["Référence commande web"] = c.Reference }));
+    }
+
+    /// <summary>L'acte <paramref name="id"/> s'il attend encore sa commande web (le filtre du lecteur) ; verrouillé pour un geste qui
+    /// l'écrit (<paramref name="verrou"/>).</summary>
+    private static async Task<Acte?> LireAsync(GesteEnCours geste, int id, bool verrou, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"""
             SELECT ad.ACTDP_ID_ACDPS, ad.ACTDP_CMDWEB_FLUX_ID, p.DPTRC_NUM_DEPOT, s.NumeroGestion, s.Id AS IdDossier
-            FROM v2.ACTE_DEPOSE AS ad WITH (UPDLOCK)
+            FROM v2.ACTE_DEPOSE AS ad{(verrou ? " WITH (UPDLOCK)" : "")}
             JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
             OUTER APPLY (SELECT TOP (1) d.Id, d.NumeroGestion FROM rec.ActionRegistre AS a JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
                          WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
@@ -75,5 +142,39 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return null;
         return new Acte(id, Convert.ToInt32(r["ACTDP_CMDWEB_FLUX_ID"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DPTRC_NUM_DEPOT"),
             FormeLigne.Texte(r, "NumeroGestion"), r["IdDossier"] is int d ? d : null);
+    }
+
+    /// <summary>
+    /// Ce que _DisplayInfosCommande montre d'une commande web « documentParIdentifiantCommande » (cowe_demande_commande.cs : racine sans
+    /// espace de noms, identifiantCommande/referenceCommande, identificationClient, coordonneesLivraison/adresseLigne1-4, codePostal,
+    /// bureauDistributeur, codePays, adresseEmail). Une balise absente se lit vide (la V2 la désérialise à null).
+    /// </summary>
+    internal sealed record CommandeWeb(string Reference, string Client, string Courriel, IReadOnlyList<string> Adresse)
+    {
+        /// <summary>« Référence commande web : … ; Identification client : … ; E-mail : … ; Adresse livraison : … », les libellés de la V2
+        /// (l. 235-238), sur une ligne : l'adresse ligne par ligne, séparée par des virgules, le code postal, la ville et le pays ensemble.</summary>
+        public string Texte => $"Référence commande web : {Reference} ; Identification client : {Client} ; E-mail : {Courriel} ; " +
+                               $"Adresse livraison : {string.Join(", ", Adresse)}.";
+
+        /// <summary>La commande du XML <paramref name="xml"/> (UTF-8, GetXmlFonctionnel) ; null si ce n'en est pas une. Lève XmlException si
+        /// le XML est illisible. Aucune DTD ni ressource externe n'est suivie.</summary>
+        public static CommandeWeb? Lire(byte[]? xml)
+        {
+            if (xml is null || xml.Length == 0) return null;
+            using var lecteur = XmlReader.Create(new MemoryStream(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            var racine = XDocument.Load(lecteur).Root;
+            if (racine?.Name.LocalName != "documentParIdentifiantCommande") return null;
+            var livraison = Enfant(racine, "coordonneesLivraison");
+            var adresse = new[] { "adresseLigne1", "adresseLigne2", "adresseLigne3", "adresseLigne4" }.Select(l => Valeur(livraison, l)).Where(l => l.Length > 0).ToList();
+            // Code postal / ville (l. 222-234) : code postal, bureau distributeur et pays, séparés d'un blanc.
+            var cpVille = string.Join(" ", new[] { "codePostal", "bureauDistributeur", "codePays" }.Select(l => Valeur(livraison, l)).Where(l => l.Length > 0));
+            if (cpVille.Length > 0) adresse.Add(cpVille);
+            return new CommandeWeb(Valeur(Enfant(racine, "identifiantCommande"), "referenceCommande"), Valeur(racine, "identificationClient"),
+                                   Valeur(livraison, "adresseEmail"), adresse);
+        }
+
+        private static XElement? Enfant(XElement? parent, string nom) => parent?.Elements().FirstOrDefault(e => e.Name.LocalName == nom);
+
+        private static string Valeur(XElement? parent, string nom) => Enfant(parent, nom)?.Value.Trim() ?? "";
     }
 }

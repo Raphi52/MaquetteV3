@@ -128,8 +128,10 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             Criteres = ["N° dossier", "Siren", "Date de la commande"],
             Valider = "Envoyer au VGED", // OPE_RES.Designer.cs : tsmiSendToVged « Envoyer au VGED ».
             // « Annuler » du menu de la ligne (_tsmiAnnuler_Click, OPE_RESULTATS.cs:84-117) : la commande web de l'acte (lot 16 :
-            // EcrivainActesWebNonTransmis.cs). « Envoyer au VGED » ouvre la GED dans un autre processus : pas une ecriture, pas offert.
-            Gestes = ["Annuler"],
+            // EcrivainActesWebNonTransmis.cs) ; « Afficher le détail de la commande... » (OPE_RESULTATS.cs:118-121 et 200-246) : le XML
+            // de la commande, lu dans la base des echanges (lot 6 du plan-0b5d53ce). « Envoyer au VGED » ouvre la GED dans un autre
+            // processus : pas une ecriture, pas offert (lot 19).
+            Gestes = ["Afficher le détail de la commande", "Annuler"],
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À transmettre", "En cours", "Transmis"), new EtatEcran("Rejetee", "Annulé", "rejetee")],
             Groupes = ["Commandes du jour", "Commandes plus anciennes"],
@@ -137,7 +139,7 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             [
                 Marche("Acte", "L'acte est déposé mais pas encore dans la GED : la commande web l'attend. La liste montre le dossier, le SIREN, la dénomination, le dépôt et la date de la commande.", true,
                     "N° dossier", "Siren", "Dénomination", "N° dépôt"),
-                Marche("Détail de la commande", "Un double-clic ouvre la commande reçue par EDI, avec son adresse de livraison.", false,
+                Marche("Détail de la commande", "« Afficher le détail de la commande » sur une seule ligne choisie : la commande reçue par EDI, avec son adresse de livraison.", false,
                     "Commande", "Adresse de livraison"),
                 Marche("Kbis", "Le Kbis du dossier s'ouvre, mis à jour depuis son XML.", false,
                     "Extrait Kbis"),

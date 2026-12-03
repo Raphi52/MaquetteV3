@@ -79,7 +79,14 @@ internal static class FacturationV2
 
     /// <summary>Un ArticleData de RIG v2 : le code (avant correspondance), la quantité, le commentaire, la demande facturée (null : celle
     /// du dépôt).</summary>
-    internal sealed record ArticleDemande(string Code, int Quantite, string? Commentaire = null, string? NumDemande = null);
+    internal sealed record ArticleDemande(string Code, int Quantite, string? Commentaire = null, string? NumDemande = null)
+    {
+        /// <summary>ArticleData.TraiterCodeTitre (RigMetier Facture\ArticleData.cs:17, vrai par defaut, :46-70) : un TITRE (TI) calcule par la
+        /// procedure est facture AVEC sa composition (Facture.ConvertArticleDataToArticleUtilise, Facture.cs:718-728 : chaque article de la
+        /// composition, quantite x quantite de composition, sans commentaire) -- le DASBEN : 18-BENMOD = 18-84-2 + 801 (lot 7 du plan-0b5d53ce).
+        /// Faux pour les articles saisis a la main (leur composition n'est pas reprise : en-tete, NON REPRIS).</summary>
+        public bool TraiterCodeTitre { get; init; } = true;
+    }
 
     /// <summary>Le client retenu : existant (Id), ou le siège à créer en client divers (IdAdresse du siège).</summary>
     internal sealed record ClientChoisi(int? Id, string Abrege, string Type, string Civilite, string Nom, string? Prenom, int? IdAdresseSiege,
@@ -159,7 +166,7 @@ internal static class FacturationV2
                 if (morceaux[0].Length == 0 || morceaux[0].Contains(' ')
                     || (morceaux.Length == 2 && !int.TryParse(morceaux[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
                     return (null, Erreur(ChampArticles, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."));
-                saisis.Add(new ArticleDemande(morceaux[0], quantite));
+                saisis.Add(new ArticleDemande(morceaux[0], quantite) { TraiterCodeTitre = false });
             }
         }
 
@@ -200,14 +207,28 @@ internal static class FacturationV2
         var fraisReclamation = Coche(geste.Valeur(Etape, ChampFraisReclamation));
         var fraisRefus = Coche(geste.Valeur(Etape, ChampFraisRefus));
         var (frais, fraisFactures) = await ReclamationsRefusAsync(geste, fraisReclamation, fraisRefus, entite, codeProcessus, ct);
+        // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (refus DAS D2607700078, facture
+        // 26-018282) : les frais d'un depot d'actes sont 26-RCDASREJ et 26-RCDASRET, pas les articles du DCA que ce socle posait pour tout processus.
+        // Le depot d'actes (PROC_DAS._GetArticlesReclamEtRefusNonFactures, PROC_DAS.cs:949-980) : case cochee sans ligne non facturee, RIG v2
+        // facture les frais generiques d'UN refus ou d'UNE reclamation : 21-RCDASRET ou 21-RCDASREJ et la lettre (ToolsRcs.GetArticlesPostaux :
+        // 806 en recommande -- DAS_REFUS_LRAR, DAS_RECLAM_LRAR --, sinon 801).
+        if (codeProcessus == "DAS")
+        {
+            if (fraisRefus && !frais.Any(a => a.Code.EndsWith("RCDASRET", StringComparison.Ordinal)))
+                frais.AddRange([new ArticleDemande("21-RCDASRET", 1, entite.Designation),
+                                new ArticleDemande(await ReglageAsync(geste, "DAS_REFUS_LRAR", ct) == "1" ? "806" : "801", 1)]);
+            if (fraisReclamation && !frais.Any(a => a.Code.EndsWith("RCDASREJ", StringComparison.Ordinal)))
+                frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite.Designation),
+                                new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
+        }
         // PROC_DCA.cs:1918-1950 : case cochée SANS réclamation (de cette demande) ni refus non facturés enregistrés, RIG v2 facture les frais
         // d'UNE réclamation ou d'UN refus du processus (_ArticlesReclamation, _ArticlesRefus, PROC_DCA.cs:334-412) ; la V3 ne les calcule pas
         // et le dit au champ, jamais en silence : l'agent les saisit dans « Articles », comme au tableau de facturation.
-        if (fraisReclamation && !frais.Any(a => a.Code.EndsWith("RCDCAREC", StringComparison.Ordinal)))
+        if (codeProcessus != "DAS" && fraisReclamation && !frais.Any(a => a.Code.EndsWith("RCDCAREC", StringComparison.Ordinal)))
             return (null, Erreur(ChampFraisReclamation, "aucune réclamation non facturée n'est enregistrée pour cette demande : les frais d'une réclamation " +
                                                         "(21-RCDCAREC et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
                                                         "saisissez ces articles dans « Articles »."));
-        if (fraisRefus && !frais.Any(a => a.Code.EndsWith("RCDCARET", StringComparison.Ordinal)))
+        if (codeProcessus != "DAS" && fraisRefus && !frais.Any(a => a.Code.EndsWith("RCDCARET", StringComparison.Ordinal)))
             return (null, Erreur(ChampFraisRefus, "aucun refus non facturé n'est enregistré pour ce dossier : les frais d'un refus (21-RCDCARET, le " +
                                                   "dépôt refusé et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
                                                   "saisissez ces articles dans « Articles »."));
@@ -222,6 +243,14 @@ internal static class FacturationV2
             // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
             if (boiteAuGreffe && code.StartsWith("80", StringComparison.Ordinal) && code is not ("806" or "807" or "808" or "809")) continue;
             lignes.Add(await TarifierAsync(geste, a, code, article, ct));
+            // Le titre calcule et sa composition (Facture.cs:718-728) ; les frais postaux d'une boite au greffe sautes de meme.
+            if (article.Type == "TI" && a.TraiterCodeTitre)
+                foreach (var (fils, quantite) in await CompositionAsync(geste, article.Id, ct))
+                {
+                    if (await EcrivainBornes.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
+                    if (boiteAuGreffe && fils.StartsWith("80", StringComparison.Ordinal) && fils is not ("806" or "807" or "808" or "809")) continue;
+                    lignes.Add(await TarifierAsync(geste, new ArticleDemande(fils, a.Quantite * quantite, null, a.NumDemande), fils, compose, ct));
+                }
         }
         if (lignes.Count == 0)
             return (null, Erreur(ChampArticles, "Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe " +
@@ -249,6 +278,20 @@ internal static class FacturationV2
             encaissement = new EncaissementSaisi(mode, montant, Saisi(geste, ChampTitre), Saisi(geste, ChampBanque), Saisi(geste, ChampPayeur));
         }
         return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc), null);
+    }
+
+    /// <summary>La composition de l'article <paramref name="idArticle"/> (Article.LitComposition) : le code de chaque article et sa quantite.</summary>
+    private static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idArticle, CancellationToken ct)
+    {
+        var composition = new List<(string, int)>();
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return composition;
+        await using var r = await geste.LireAsync("""
+            SELECT RTRIM(f.ARTCL_CODE_ARTICLE_RIG), ISNULL(c.X_ARTCP_QUANTITE, 1)
+            FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
+            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id ORDER BY f.ARTCL_ID_ARTCL
+            """, ct, new SqlParameter("@id", idArticle));
+        while (await r.ReadAsync(ct)) composition.Add((r.GetString(0), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
+        return composition;
     }
 
     /// <summary>Un client saisi par son abrégé : existant, actif, avec une adresse.</summary>
@@ -447,17 +490,25 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
             while (await r.ReadAsync(ct))
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3)));
+        // Le depot d'actes a ses articles (ReclamationRefusAFacturerExtended.ArticlesDAS, RigMetier\ActionRcs\ReclamationRefusAFacturer.cs:231-281) :
+        // 21-RCDASREJ et 21-RCDASRET de la date de chaque ligne ; la lettre 806 en recommande, 801 en lettre simple ; en dematerialise 801 pour
+        // une reclamation (FDNC 17198), 902 pour un refus.
+        var das = codeProcessus == "DAS";
         foreach (var l in lues.Where(l => l.Etat == "N" && fraisReclamation))
         {
-            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "21-RCDCAREC", l.Date, ct) ?? "21-RCDCAREC", 1, $"le {l.Date:dd/MM/yyyy}"));
-            if (l.Mode == "D") articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "902", l.Date, ct) ?? "902", 1));
+            var titre = das ? "21-RCDASREJ" : "21-RCDCAREC";
+            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
+            if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode is "LS" or "D") articles.Add(new ArticleDemande("801", 1)); }
+            else if (l.Mode == "D") articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "902", l.Date, ct) ?? "902", 1));
             else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1));
             lignes.Add(l.Id);
         }
         foreach (var l in lues.Where(l => l.Etat == "O" && fraisRefus))
         {
-            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "21-RCDCARET", l.Date, ct) ?? "21-RCDCARET", 1, $"le {l.Date:dd/MM/yyyy}"));
-            if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
+            var titre = das ? "21-RCDASRET" : "21-RCDCARET";
+            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
+            if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1)); else if (l.Mode == "D") articles.Add(new ArticleDemande("902", 1)); }
+            else if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
             else if (l.Mode == "LRAR") articles.Add(new ArticleDemande("809", 1));
             lignes.Add(l.Id);
         }
