@@ -412,7 +412,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     {
         await using var cmd = new SqlCommand("SELECT Valeur FROM soc.Reglage WHERE Code = @code", cn);
         cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 100) { Value = Reglage.Code });
-        return await cmd.ExecuteScalarAsync(ct) is string valeur && valeur.Trim() == "1";
+        return await cmd.ExecuteScalarAsync(ct) is string valeur && valeur.Trim() == RoutesTraitementCommandesWeb.AutomateAllume;
     }
 
     /// <summary>Le compte de l'automate dans la base du greffe, créé désactivé au premier passage (soc.Compte : le journal des gestes

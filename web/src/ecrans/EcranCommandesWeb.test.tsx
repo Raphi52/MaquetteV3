@@ -168,6 +168,31 @@ describe('EcranCommandesWeb', () => {
     expect(gestes).toEqual([['ChoisirFamille', 'NonOpposition'], ['ChoisirFamille', ''], ['LancerAutomate', null]])
   })
 
+  it('l\'interrupteur « Automate » dit son etat, remonte la valeur voulue, et n\'existe pas sans base', async () => {
+    const { gestes } = session({ ...vueDeBase(), automateAllume: false }, (v, geste, valeur) => {
+      if (geste === 'BasculerAutomate') v.automateAllume = valeur as boolean
+      return v
+    })
+    const { unmount } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const inter = screen.getByRole('switch', { name: 'Automate : éteint' })
+    expect(inter.getAttribute('aria-checked')).toBe('false')
+    // A cote de « Lancer l'automate », dans la meme rangee que les etiquettes.
+    expect(inter.closest('.rig-tcw__etiquettes')).not.toBeNull()
+    fireEvent.click(inter)
+    const allume = await screen.findByRole('switch', { name: 'Automate : allumé' })
+    expect(allume.getAttribute('aria-checked')).toBe('true')
+    expect(allume.className).toContain('rig-bascule--actif')
+    fireEvent.click(allume)
+    await screen.findByRole('switch', { name: 'Automate : éteint' })
+    expect(gestes).toEqual([['BasculerAutomate', true], ['BasculerAutomate', false]])
+    unmount()
+    session(vueDeBase())
+    const demo = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    expect(demo.container.querySelector('[role="switch"]')).toBeNull()
+  })
+
   it('« À traiter » : les statistiques de l\'automate, puis ses raisons classees avec leur barre', async () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
