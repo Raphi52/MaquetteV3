@@ -183,3 +183,50 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
     (1101007, ''D2611001007'', ''IMMAT11 UN COMMERCANT'', ''A'', ''A1_C'', DATEADD(day, -8, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101008, ''D2611001008'', ''IMMAT11 BETA NEGOCE'', ''I'', ''B1_C'', DATEADD(day, -9, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101009, ''D2611001009'', NULL, ''A'', ''B1_C'', DATEADD(day, -3, @aujourdhui), NULL, NULL, NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
+
+-- ---------------------------------------------------------------- LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS (lot 11, 2e passage)
+-- Les demandes que PROC_IMMAT.gestes reclame, met en attente ou refuse (ReclamationRefusV2 et EcrivainImmatriculation.DeciderAsync) :
+--   1101010 D2611001010  Q  guichet unique J00261100010, action d'arrivee 1101010 (2026000910) -- reclamee puis validee (frais RCREJ)
+--   1101011 D2611001011  Q  guichet unique J00261100011, action d'arrivee 1101011 (2026000911) -- reclamee puis refusee (RCREJ + RCRET)
+--   1101012 D2611001012  A  guichet, sans action                                                -- mise en attente
+--   (1101009 D2611001009, guichet sans action, est refusee sans reclamation : lettre ARECLARET_24_IMP.)
+-- Les tables d'evenements attendus, de motifs et de lettres recommandees sont celles de PROC_DCA.sql (joue avant) ; les colonnes RCS des
+-- motifs (R_CODEMOTIF_RCS_RECL, _RCS_REF) et le client d'expedition de la demande sont aux types de RIG_DEV.
+IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_RCS_RECL') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_RCS_RECL bit NULL;
+IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_RCS_REF') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_RCS_REF bit NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_CLIENT_EXPEDITION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_CLIENT_EXPEDITION int NULL;
+EXEC sp_executesql N'
+-- Les motifs RCS de RIG_DEV (9LIB et ADECEC ouverts aux reclamations et aux refus) ; L11NOREF, un motif de reclamation que le refus n''admet pas.
+INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE)
+SELECT v.c, v.l, v.d, 1 FROM (VALUES (''9LIB'', ''motif à saisie libre'', NULL), (''ADECEC'', ''Extrait d''''acte de décès du conjoint'', ''Extrait d''''acte de décès du conjoint''),
+    (''L11NOREF'', ''Pièce à compléter'', ''Une pièce est à compléter.'')) AS v (c, l, d)
+WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MOTIF AS x WHERE x.R_CODEMOTIF_VALEUR = v.c);
+UPDATE v2.CODE_MOTIF SET R_CODEMOTIF_RCS_RECL = 1, R_CODEMOTIF_RCS_REF = 1 WHERE R_CODEMOTIF_VALEUR IN (''9LIB'', ''ADECEC'');
+UPDATE v2.CODE_MOTIF SET R_CODEMOTIF_RCS_RECL = 1, R_CODEMOTIF_RCS_REF = 0 WHERE R_CODEMOTIF_VALEUR = ''L11NOREF'';
+
+-- Les articles du refus et de la reclamation (tarif 2026 de RIG_DEV, facture 26-018077 du refus D2607700107) : les titres 26-RCREJ (composition
+-- 26-1) et 26-RCRET (composition 26-1, 806 LRAR, 26-9) ; correspondances 21 -> 24 -> 26.
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (1103111, ''26-RCREJ'', ''Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2)'', 0, ''TI'', ''20260302'', ''A'', ''26-RCREJ'', 2300191),
+    (1103112, ''26-RCRET'', ''Décision de refus d''''inscription (R 123-97 al 3) + courrier demande'', 0, ''TI'', ''20260302'', ''A'', ''26-RCRET'', 2300191),
+    (1103113, ''26-1'', ''Acte de greffe.'', 1.03, ''PR'', ''20260302'', ''A'', ''26-1'', 2300191),
+    (1103114, ''806'', ''LRAR < 20g'', 6.82, ''PR'', ''20260302'', ''A'', ''806'', 2300191),
+    (1103115, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20260302'', ''A'', ''26-9'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+    (1103111, 1103113, 1), (1103112, 1103113, 1), (1103112, 1103114, 1), (1103112, 1103115, 1);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (1103411, ''21-RCREJ'', ''24-RCREJ'', ''20240501'', ''R-RCREJ'', 5), (1103412, ''24-RCREJ'', ''26-RCREJ'', ''20260302'', ''R-RCREJ'', 6),
+    (1103413, ''21-RCRET'', ''24-RCRET'', ''20240501'', ''R-RCRET'', 5), (1103414, ''24-RCRET'', ''26-RCRET'', ''20260302'', ''R-RCRET'', 6);
+
+-- Les actions d''arrivee des deux demandes de l''INPI (comme l''action 1550492 de la demande 7035482 : B1_C, sans dossier, etat 1).
+SET IDENTITY_INSERT rec.ActionRegistre ON;
+INSERT INTO rec.ActionRegistre (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
+    (1101010, ''2026000910'', DATEADD(day, -4, CAST(@aujourdhui AS date)), ''B1_C'', ''1'', ''1'', 0),
+    (1101011, ''2026000911'', DATEADD(day, -5, CAST(@aujourdhui AS date)), ''B1_C'', ''1'', ''1'', 0);
+SET IDENTITY_INSERT rec.ActionRegistre OFF;
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON,
+    DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+    (1101010, ''D2611001010'', ''IMMAT11 THETA LOGISTIQUE J00261100010'', ''Q'', ''B1_C'', DATEADD(day, -4, @aujourdhui), ''J00261100010'', 1101010, 0),
+    (1101011, ''D2611001011'', ''IMMAT11 IOTA TRANSPORTS J00261100011'', ''Q'', ''B1_C'', DATEADD(day, -5, @aujourdhui), ''J00261100011'', 1101011, 0),
+    (1101012, ''D2611001012'', ''IMMAT11 KAPPA RESTAURATION'', ''A'', ''B1_C'', DATEADD(day, -10, @aujourdhui), NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;

@@ -19,8 +19,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// REGLE D'ETAT (DMND_ETAT_DEMANDE -> etats du descripteur, Pont/EcransGeneres/Formalites.cs ; marches 0 a 8 obligatoires) :
 ///   A, Q, R      -> AFaire « À saisir » : aucune marche ;
-///   I, W, autre  -> EnCours « En cours » : la demande (0), le dossier (1) s'il est deja rattache ;
-///   N            -> EnAttente « Réclamation » : la demande et la reclamation (0, 10) ;
+///   I, autre     -> EnCours « En cours » : la demande (0), le dossier (1) s'il est deja rattache ;
+///   N, W         -> EnAttente « Réclamation » : la demande et la reclamation (0, 10) -- « en réclamation » ou « en attente » ;
 ///   V, T         -> Validee « Immatriculée » : toutes les marches obligatoires (0 a 8) ;
 ///   O            -> Rejetee « Refusée » : la demande et le refus (0, 10).
 /// </summary>
@@ -44,7 +44,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         WHERE d.DMND_CODE_PROSS = 'B1_C' AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 2
+                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
                       WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
                  d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
@@ -71,7 +71,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         var quand = etat switch
         {
             "Validee" => $"immatriculée le {FormeLigne.Date(FormeLigne.DateDe(r, "DateImmatriculation") ?? close)}",
-            "EnAttente" => "en réclamation",
+            "EnAttente" => etatV2 == "W" ? "en attente" : "en réclamation",
             "Rejetee" => $"refusée le {FormeLigne.Date(close)}",
             _ => creee is null ? "" : $"reçue le {FormeLigne.Date(creee)}",
         };
@@ -93,7 +93,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     {
         "A" or "Q" or "R" => ("AFaire", []),
         "V" or "T" => ("Validee", Obligatoires),
-        "N" => ("EnAttente", [0, MarcheReclamation]),
+        "N" or "W" => ("EnAttente", [0, MarcheReclamation]),
         "O" => ("Rejetee", [0, MarcheReclamation]),
         _ => ("EnCours", avecDossier ? [0, 1] : [0]),
     };

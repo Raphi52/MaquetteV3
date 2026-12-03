@@ -63,9 +63,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // facture, Kbis (deux lignes) et certificat de depot d'actes.
                 Marche("Éditions", "À la validation, la formalité met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (un pour le dossier, quatre pour le client) et le certificat de dépôt des actes. Le service d'édition de RIG v2 les produit. Cochez « Sans … » pour en retirer une. L'annonce BODACC de la création est posée pour le flux BODACC de RIG v2.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt")),
-                // 5RCR_1 « élément attendu, motif et avis » et GNOVALID « à rejeter, réserver ou attendre ».
-                Marche("Réclamation ou refus", "Le motif et la date de réception. La réclamation, le refus et la mise en attente d'une immatriculation ne sont pas encore repris par la V3 : un motif saisi ici fait refuser la validation ; traitez-les dans RIG v2.", false,
-                    "Motif", "Date de réception"),
+                // 5RCR_1 « élément attendu, motif et avis » et GNOVALID « à rejeter, réserver ou attendre » (les boutons Rejeter, Retourner,
+                // Attendre de RIG v2 : ULT_1ACTREPR.cls) ; 9RMJ21 « rejet attendre formalité » écrit la décision (ReclamationRefusV2.cs).
+                Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception. Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
+                    Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception"),
             ],
             Lignes =
             [

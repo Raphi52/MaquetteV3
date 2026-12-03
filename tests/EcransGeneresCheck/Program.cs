@@ -501,6 +501,9 @@ foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Orde
             .Concat(typeEcran != "Creer" ? [] : parties.SelectMany(s => s.Champs.Where(c => c.Obligatoire && !saisies.Contains($"{s.Titre} › {c.Libelle}"))
                 .Select(c => $"{s.Titre} › {c.Libelle}")))
             .ToList();
+        // Une DECISION (« Réclamation ou refus › Décision » remplie) n'exige rien avant l'envoi d'une Saisie (FormeSaisie.tsx, lot 11 du
+        // plan-0b5d53ce) : RIG v2 reclame, refuse ou met en attente a toute etape ; l'ecrivain met en rouge ce qui lui manque.
+        if (typeEcran == "Creer" && saisies.Contains("Réclamation ou refus › Décision")) manque.Clear();
         gestesControles++;
         if (manque.Count > 0) gestesBloquesAEcran.Add($"{code} « {geste} » : « {string.Join(" », « ", manque)} » vide");
     }

@@ -64,13 +64,40 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     -- LignesEditionV2 ; l'annonce BODACC de creation (BodaccV2.EcrireImmatriculationAsync : capital, activite, siege, debut, une phrase
 ///     par dirigeant, categorie CPMI).
 ///
-/// NON REPRIS (nommes, le message du geste les repete) : la reclamation, le refus et la mise en attente (5RCR_1, GNOVALID, 9RMJ21 : le socle
-/// ReclamationRefusV2 du lot 5 n'est pas encore reuni) ; la declaration des beneficiaires effectifs jointe a la formalite (etapes BEEFFECTIF,
+///   Une demande RECLAMEE ou EN ATTENTE se valide avec la date de reception de la reponse (VERATTRJ 9VSURVENU) : elle se pose sur le dernier
+///   detail de son evenement RINFO, ses motifs passent survenus ; la facture y ajoute les frais de la reclamation (REJETRCS, titre RCREJ et sa
+///   composition -- 911 des 933 B1_C validees apres une reclamation depuis le 01/06/2025), reportes sur l'evenement et son detail. La validation
+///   reprend l'ACTION de l'arrivee de la demande (une demande de l'INPI l'a des son arrivee) au lieu d'en creer une.
+///
+/// CE QU'ECRIT UNE DECISION (etape « Réclamation ou refus » : GNOVALID, les boutons Rejeter, Attendre, Retourner -- ULT_1ACTREPR.cls:97-103 --,
+/// puis 9RMJ21 « rejet attendre formalité » : R9NSQ, R9DARACT) ; mesure dans RIG_DEV sur la reclamation D2619900496 (7035482) et le refus
+/// D2607700107 (7021161), et sur toutes les B1_C reclamees ou refusees depuis 2025 :
+///   - controles : le motif (ReclamationRefusV2.MotifAsync, R_CODEMOTIF_RCS_RECL ou _RCS_REF), la denomination (saisie, sinon le nom de la
+///     demande sans son numero de liaison), la date d'arrivee, la date de reception (seulement en reponse a une reclamation), le client
+///     d'un refus ; une reclamation ou une attente ne se facture pas a sa saisie ;
+///   - la DEMANDE : recue, ou creee (formalite neuve du guichet) ; etat N (reclamee), W (en attente : Demande.eEtatDemande.EnAttente,
+///     Demande.cs:27) ou O (refusee), plus en cours ; son ACTION du registre, celle de l'arrivee, sinon creee avec son numero RA1 (l'action
+///     1550492 de 7035482 : sans dossier, etat 1) ; le client de la lettre d'une reclamation (DMND_ID_CLIENT_EXPEDITION, ULT_7FACTRECLM.cs:22) ;
+///   - l'evenement attendu RINFO (2EVATRINFO, la valeur d'office : 1 718 sur 1 718), son detail N, W ou O et le motif (ReclamationRefusV2) ;
+///   - au REFUS : l'evenement RETOURNER (158 refus sur 158), la facture (158 sur 158 : RCSIMPMCR1 titre RCRET, et REJETRCS titre RCREJ apres une
+///     reclamation, chacun avec sa composition), les frais de la reclamation et du refus sur l'evenement (1,24 et 10,65 pour la facture
+///     26-018077 de 11,89 TTC) ;
+///   - les LETTRES, immediates : de reclamation ARECLAREJ_9_IMP (rang 1) ; au refus, ARECLARET_23_IMP apres une reclamation (rang 1),
+///     ARECLARET_24_IMP sinon (rang 5) -- la regle de PROC_DAS.cs:1029-1030 --, la facture FACT_3_IMP (rang 8), la lettre recommandee
+///     ILRARRET_1_IMP (rang 9, bac SB3) et sa LETTRE_RECOMMANDEE liee a l'action (avec accuse de reception, taux R1, reference le numero de
+///     liaison ; son numero de recommande est pose par le service d'edition). RIG_DEV porte aussi ARECLARET_22_IMP (57 refus sur 158), dont la
+///     regle de choix n'est dans aucune source lue (le parametrage des editions du moteur VB6) : non repris.
+///
+/// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
+/// une decision ; la lettre de refus ARECLARET_22_IMP ; la declaration des beneficiaires effectifs jointe a la formalite (etapes BEEFFECTIF,
 /// FORMALBE, deuxieme action BEF, article 26-BEIMM : a deposer par « Dépôts bénéficiaires », PROC_DASBEN) ; le KBIS_XML que le service Kbis lit
 /// (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE, etapes RM0) et la reponse a l'INPI (DEMAT_MAJFO) ; la ligne du rapport
 /// general (LIGNE_RAPP_GENE : socle du lot 5) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; la reprise des
 /// valeurs que le guichet unique pose dans la demande (v2.ULT) : la saisie V3 les attend de l'agent.
 /// </summary>
+// fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
+// 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
+// la demande. Et « Réclamation ou refus » etait refuse faute du socle ReclamationRefusV2 (reuni sur main par le lot 5) : il est branche.
 internal sealed class EcrivainImmatriculation : IEcrivainEcran
 {
     internal const string NomEcran = "Immatriculation d'une société";
@@ -79,7 +106,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     // Les etapes et champs du descripteur PROC_IMMAT (Pont/EcransGeneres/Formalites.cs), au mot pres.
     internal const string EtapeDemande = "Demande reçue", EtapeDossier = "Dossier RCS", EtapeEntreprise = "Entreprise",
                           EtapeSiege = "Siège et établissement", EtapeActivite = "Activité", EtapeDirigeants = "Dirigeants",
-                          EtapeActes = "Actes déposés", EtapeExercice = "Premier exercice", EtapeReclamation = "Réclamation ou refus";
+                          EtapeActes = "Actes déposés", EtapeExercice = "Premier exercice", EtapeReclamation = ReclamationRefusV2.Etape;
 
     internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampSiren = "SIREN", ChampImmat = "Date d'immatriculation",
                           ChampDenomination = "Dénomination", ChampSigle = "Sigle", ChampNomCommercial = "Nom commercial", ChampForme = "Forme juridique",
@@ -118,11 +145,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         GesteEcran.Cle(EtapeExercice, ChampCloture),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
+        .. ReclamationRefusV2.Saisies,
     ];
 
-    /// <summary>Le refus de l'etape « Réclamation ou refus » remplie (voir NON REPRIS).</summary>
-    internal const string ReclamationNonReprise = "« Réclamation ou refus » est rempli : la réclamation, le refus et la mise en attente d'une immatriculation " +
-                                                  "ne sont pas encore repris par la V3, à faire dans RIG v2 ; « Valider la formalité » n'enregistre qu'une immatriculation acceptée.";
+    /// <summary>Le type de l'evenement attendu d'une formalite reclamee, refusee ou mise en attente : RINFO, la valeur d'office du moteur
+    /// (5RCR_1, G5EVA, ULT 2EVATRINFO) -- 1 718 evenements des B1_C de RIG_DEV depuis 2025 sur 1 718 (hors RETOURNER) ; RETOURNER, l'evenement
+    /// qu'un refus ajoute (158 refus sur 158).</summary>
+    internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
     internal const string NonRepris = "Non repris par la V3 : la déclaration des bénéficiaires effectifs jointe (à déposer par « Dépôts bénéficiaires »), " +
@@ -138,15 +167,16 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     private sealed record Dirigeant(string Fonction, string Civilite, string Nom, string Prenoms, string? NomUsage, DateTime Naissance, string Lieu,
                                     string? Departement, string Pays, string Nationalite, string Voie, string CodePostal, string Commune);
 
-    /// <summary>La demande recue : son id, son numero, son nom, son affaire, sa date de creation, le guichet unique.</summary>
-    private sealed record DemandeRecue(int Id, string Numero, string Nom, int? IdAffaire, DateTime? Creation, bool Inpi);
+    /// <summary>La demande recue : son id, son numero, son nom, son affaire, sa date de creation, le guichet unique ; son etat, son numero de
+    /// liaison (J... de l'INPI), et l'action du registre que son arrivee a creee (DMND_ID_ACTRC : une demande de l'INPI l'a des son arrivee,
+    /// avec son numero RA1 -- demande 7035482, action 1550492, arrivee 26r019503).</summary>
+    private sealed record DemandeRecue(int Id, string Numero, string Nom, int? IdAffaire, DateTime? Creation, bool Inpi, string Etat = "A",
+                                       string Liaison = "", int? IdAction = null);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
-        // 0. Une etape que la V3 ne reprend pas, une saisie non lue.
-        if (geste.Demande.Valeurs.Any(v => v.Key.StartsWith(GesteEcran.Cle(EtapeReclamation, ""), StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(v.Value)))
-            return IssueGeste.Refuser(ReclamationNonReprise);
+        // 0. Une saisie non lue.
         if (geste.Demande.Valeurs.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value) && !SaisiesLues.Contains(v.Key)) is { Key: { } nonLue })
             return IssueGeste.Refuser($"« {nonLue} » n'est pas lu par « Valider la formalité » de la V3 : l'immatriculation l'ignorerait, rien n'est enregistré.");
 
@@ -160,6 +190,28 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             if (lue is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
             demande = lue;
         }
+        // La decision de l'etape « Réclamation ou refus » (GNOVALID, les boutons Rejeter, Retourner, Attendre) : la formalite n'est pas validee.
+        if (ReclamationRefusV2.Decision(geste).Length > 0) return await DeciderAsync(geste, demande, ct);
+        if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
+                $"Un motif est saisi sans décision : choisissez « {ReclamationRefusV2.Reclamer} », « {ReclamationRefusV2.Refuser} » ou « {ReclamationRefusV2.Attendre} », ou videz le motif pour valider la formalité."));
+        // La reponse a une reclamation (ou a une mise en attente) : la date de reception est obligatoire et les motifs passent survenus
+        // (VERATTRJ 9VSURVENU « Verif survenu si validation » ; ETP_RECLAM_REFUS.cs:290-303, :479-480 ; ReclamationRefusV2.ReceptionAsync).
+        var evenementEnAttente = demande is { Etat: "N" or "W" } ? await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenementAttendu, ct) : null;
+        DateTime? reception = null;
+        if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
+        {
+            if (evenementEnAttente is null)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    "La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+            if (Date(texteReception) is not { } lueReception || lueReception.Date > geste.Maintenant.Date)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+            reception = lueReception.Date;
+        }
+        else if (evenementEnAttente is not null)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                $"La demande {demande!.Numero} est {(demande.Etat == "N" ? "en réclamation" : "en attente")} : la date de réception de la réponse est obligatoire pour valider la formalité."));
 
         var erreurs = new List<ChampEnErreur>();
         void Rouge(string etape, string champ, string message) => erreurs.Add(IssueGeste.Champ(etape, champ, message));
@@ -290,10 +342,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
         // La facture, tarifee a la date d'arrivee (RCSIMPMC1), avant toute ecriture.
         var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", "B1", false, false, denomination, null);
+        // La reponse a une reclamation facture aussi ses frais (REJETRCS « Dossier Rejeté au RCS » : le titre RCREJ et sa composition -- 911
+        // des 933 B1_C validees apres une reclamation depuis le 01/06/2025 dans RIG_DEV).
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus,
         [
             new FacturationV2.ArticleDemande("21-RCIPM", 1, $"PM {denomination}"), new FacturationV2.ArticleDemande("21-42", 1),
-            new FacturationV2.ArticleDemande("21-52", 1),
+            new FacturationV2.ArticleDemande("21-52", 1), .. demande?.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande?.Inpi ?? false, ct);
         if (facturation is null) return refusFacturation!;
         // 8. L'annonce BODACC de la creation (CCREB) : son type, avant toute ecriture.
@@ -308,8 +362,10 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
             demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false);
         }
-        var (numArrivee, r1) = await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
-        if (numArrivee is null) return IssueGeste.Refuser(r1!);
+        // L'action de l'arrivee de la demande (INPI, ou une demande reclamee ou mise en attente) garde son numero RA1 ; sinon il est donne ici.
+        var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
+                                                                     : await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
+        if (numArrivee is null) return IssueGeste.Refuser(r1 ?? $"L'action du registre {demande.IdAction} de la demande {demande.Numero} est introuvable.");
         var (gestion, r2) = await NumeroAsync(geste, "RGB", immat!.Value.Year, ct);
         if (gestion is null) return IssueGeste.Refuser(r2!);
         var (chrono, r3) = await NumeroAsync(geste, "RC1", jour.Year, ct);
@@ -376,11 +432,22 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             ["DPTRC_SAISIE_SIMPLIFIEE"] = true, ["DPTRC_ENVOI_INPI"] = demande.Inpi, ["DPTRC_GRATUIT"] = demande.Inpi, ["DPTRC_ETAT_INFO"] = "1",
             ["DPTRC_ETAT_VAX"] = "0101", ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
         }, ct);
-        var idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        int idAction;
+        if (demande.IdAction is { } actionExistante)
         {
-            ["IdDossier"] = idDossier, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
-            ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
-        }, ct);
+            idAction = actionExistante;
+            await geste.EcrireAsync("""
+                UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1'
+                WHERE Id = @id
+                """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@depot", idDepot), new SqlParameter("@inscription", idInscription),
+                new SqlParameter("@id", idAction));
+        }
+        else
+            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            {
+                ["IdDossier"] = idDossier, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
+                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+            }, ct);
         await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
         {
             ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = "CCREB", ["EVNRC_DATE_EFFET"] = debut,
@@ -474,14 +541,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         }
 
         // La demande validee (ses numeros « chrono-depot », comme RIG_DEV : « F26/009854-A2026/004017 »), avec son affaire.
-        int idAffaire;
-        if (demande.IdAffaire is { } affaireExistante) idAffaire = affaireExistante;
-        else
-        {
-            idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
-                new SqlParameter("@a", idAffaire), new SqlParameter("@id", demande.Id));
-        }
+        var idAffaire = await AffaireAsync(geste, demande, ct);
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
                    DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant,
@@ -490,11 +550,16 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@action", idAction), new SqlParameter("@gestion", gestion),
             new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", denomination),
             new SqlParameter("@id", demande.Id));
+        // La reponse a la reclamation : sa date de reception, ses motifs survenus.
+        if (evenementEnAttente is { } evenementRepondu)
+            await ReclamationRefusV2.ReceptionAsync(geste, evenementRepondu, reception!.Value, survenus: true, ct);
 
         // La facture preparee (RCSIMPMC1 puis 9VALCLI), les editions « lot un », l'annonce BODACC.
         var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
             new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
         if (facture is null) return IssueGeste.Refuser(refusFacture!);
+        if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame)
+            await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
         var editions = new List<string>();
         foreach (var (code, ordreEdition, nombre, sceau, bac, sans, libelle) in Editions())
             if (!Coche(Saisi(geste, EditionsRcsV2.Etape, sans)))
@@ -528,6 +593,255 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         ]);
     }
 
+    /// <summary>
+    /// LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS d'une immatriculation (voir l'en-tete, « CE QU'ECRIT UNE DECISION ») : la formalite
+    /// n'est pas enregistree ; la demande passe reclamee (N), en attente (W) ou refusee (O), avec son evenement attendu, son motif, sa lettre
+    /// et, pour un refus, sa facture et sa lettre recommandee.
+    /// </summary>
+    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue? demande, CancellationToken ct)
+    {
+        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        var jour = geste.Maintenant.Date;
+        // Le motif (G5MTF1 : CODE_MOTIF ouvert aux reclamations RCS, R_CODEMOTIF_RCS_RECL, ou aux refus, R_CODEMOTIF_RCS_REF).
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_RCS_RECL", "R_CODEMOTIF_RCS_REF", ct, attenteAdmise: true);
+        var erreurs = new List<ChampEnErreur>(erreursMotif);
+        var decision = ReclamationRefusV2.Decision(geste);
+        var (refus, attente) = (decision == ReclamationRefusV2.Refuser, decision == ReclamationRefusV2.Attendre);
+        var etat = refus ? "O" : attente ? "W" : "N";
+        // La denomination : saisie, sinon le nom de la demande recue (« <denomination> <numero de liaison> » d'une arrivee de l'INPI).
+        var denomination = S(EtapeEntreprise, ChampDenomination);
+        if (denomination.Length == 0 && demande is not null) denomination = NomSansLiaison(demande);
+        if (denomination.Length == 0)
+            erreurs.Add(IssueGeste.Champ(EtapeEntreprise, ChampDenomination, Obligatoire($"{EtapeEntreprise} › {ChampDenomination}")));
+        // La date d'arrivee : saisie, sinon celle de la demande recue ; obligatoire pour une formalite neuve du guichet.
+        DateTime? arrivee = demande?.Creation?.Date;
+        if (S(EtapeDemande, ChampArrivee) is { Length: > 0 } texteArrivee)
+        {
+            if (Date(texteArrivee) is { } lue) arrivee = lue.Date;
+            else erreurs.Add(IssueGeste.Champ(EtapeDemande, ChampArrivee, $"« {EtapeDemande} › {ChampArrivee} » : date illisible ({texteArrivee})."));
+        }
+        else if (arrivee is null) erreurs.Add(IssueGeste.Champ(EtapeDemande, ChampArrivee, Obligatoire($"{EtapeDemande} › {ChampArrivee}")));
+        if (arrivee > jour) erreurs.Add(IssueGeste.Champ(EtapeDemande, ChampArrivee, "La date d'arrivée doit être antérieure ou égale à la date du jour."));
+        // La date de reception de la reponse a une reclamation (une nouvelle reclamation, ou un refus, apres elle).
+        var evenement = demande is null ? null : await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenementAttendu, ct);
+        var reclamee = evenement is { } ev && await ReclameeAsync(geste, ev, ct);
+        DateTime? reception = null;
+        if (S(EtapeReclamation, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
+        {
+            if (evenement is null)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    "La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+            else if (Date(texteReception) is not { } lue || lue.Date > jour)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+            else reception = lue.Date;
+        }
+        // Un refus se facture (RCSIMPMCR1 : 158 refus de B1_C sur 158 factures depuis 2025 dans RIG_DEV) : le client est obligatoire. Une
+        // reclamation ou une attente ne se facture pas a sa saisie (aucune facture pour la demande reclamee 7035482) : ses frais le sont avec
+        // le refus ou la validation qui suit ; son client devient le client d'expedition de la demande (DMND_ID_CLIENT_EXPEDITION, que la
+        // lettre de reclamation lit : ULT_7FACTRECLM.cs:22-24).
+        var client = S(FacturationV2.Etape, FacturationV2.ChampClient);
+        if (refus && client.Length == 0)
+            erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
+                "Le client à facturer est obligatoire : un refus d'immatriculation est facturé (décision de refus, avec la réclamation qui l'a précédé)."));
+        if (!refus && Facturation.Skip(2).FirstOrDefault(c => S(FacturationV2.Etape, c).Length > 0) is { } champFacture)
+            erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, champFacture,
+                $"{(attente ? "Une mise en attente" : "Une réclamation")} n'est pas facturée à sa saisie : ses frais le sont avec le refus ou la validation qui suit. Videz ce champ."));
+        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+
+        // La facture du refus, preparee avant toute ecriture : les frais de la reclamation (REJETRCS : le titre RCREJ, « PM <denomination> »),
+        // puis la decision de refus (RCSIMPMCR1 : le titre RCRET) -- chaque titre avec sa composition (TraiterCodeTitre : 26-1, 806 LRAR, 26-9
+        // pour la facture 26-018077 du refus D2607700107 de RIG_DEV). Le client de la lettre d'une reclamation ou d'une attente.
+        var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", "B1", false, false, denomination, null);
+        FacturationV2.Preparation? facturation = null;
+        FacturationV2.ClientChoisi? clientLettre = null;
+        if (refus)
+        {
+            List<FacturationV2.ArticleDemande> articles = reclamee
+                ? [new("21-RCREJ", 1, $"PM {denomination}"), new("21-RCRET", 1)]
+                : [new("21-RCRET", 1, $"PM {denomination}")];
+            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
+            if (preparee is null) return refusFacturation!;
+            facturation = preparee;
+        }
+        else if (client.Length > 0)
+        {
+            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, entite, CodeProcessus, ct);
+            if (lu is null) return refusClient!;
+            clientLettre = expedition ?? lu;
+        }
+
+        // ------------------------------------------------ LES ECRITURES (9RMJ21 « rejet attendre formalité » : R9NSQ, R9DARACT)
+        // La demande : la demande recue, ou celle d'une formalite neuve du guichet, creee ici comme son arrivee dans RIG v2 (Demande.cs:493) ;
+        // son action du registre, celle de l'arrivee, sinon creee avec son numero RA1 (R9DARACT « enregistrer action rcs sur attente » : l'action
+        // 1550492 de la demande reclamee 7035482, sans dossier, etat 1).
+        if (demande is null)
+        {
+            var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, etat, ct);
+            if (creee is null) return IssueGeste.Refuser(refusCreation!);
+            demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false);
+        }
+        string? numArrivee = null;
+        var idAction = demande.IdAction;
+        if (idAction is null)
+        {
+            var (numero, refusNumero) = await NumeroAsync(geste, "RA1", arrivee!.Value.Year, ct);
+            if (numero is null) return IssueGeste.Refuser(refusNumero!);
+            numArrivee = numero;
+            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            {
+                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1",
+                ["SurNotification"] = false,
+            }, ct);
+        }
+        int? idExpedition = null;
+        if (clientLettre is not null) idExpedition = (await FacturationV2.ClientAsync(geste, clientLettre, ct)).Id;
+        var expeditionEcrite = idExpedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct);
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_ACTRC = @action,
+                   DMND_NOM = CASE WHEN NULLIF(LTRIM(RTRIM(DMND_NOM)), '') IS NULL THEN LEFT(@nom, 255) ELSE DMND_NOM END
+                   {(expeditionEcrite ? ", DMND_ID_CLIENT_EXPEDITION = @expedition" : "")}
+            WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@etat", etat), new SqlParameter("@action", idAction), new SqlParameter("@nom", denomination),
+            new SqlParameter("@expedition", (object?)idExpedition ?? DBNull.Value), new SqlParameter("@id", demande.Id));
+
+        // L'evenement attendu RINFO (cree a la premiere decision), son detail N, W ou O, le motif ; la date de reception sur le detail precedent.
+        var ecrite = await ReclamationRefusV2.EcrireAsync(geste, demande.Id, TypeEvenementAttendu, etat, motif!, reception, ct);
+        FacturationV2.Facturation? facture = null;
+        int? idClientCree = null;
+        if (refus)
+        {
+            // L'evenement RETOURNER que le refus ajoute (sans detail ni frais : 278431 du refus D2607700107).
+            await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+            {
+                ["EVNAT_ID_DMND"] = demande.Id, ["EVNAT_TYPE_EVENEMENT"] = TypeEvenementRetour, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
+            }, ct);
+            var (ecriteFacture, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation!,
+                new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, await AffaireAsync(geste, demande, ct)), ct);
+            if (ecriteFacture is null) return IssueGeste.Refuser(refusFacture!);
+            (facture, idClientCree) = (ecriteFacture, cree);
+            // Les frais : ceux de la reclamation sur l'evenement et son detail reclame, le reste au refus (EVNAT_FRAIS_REFUS = 10,65 =
+            // 11,89 TTC - 1,24 de reclamation pour D2607700107).
+            await FraisReclamationAsync(geste, ecrite.IdEvenement, ecriteFacture.Articles, ct);
+            await ReclamationRefusV2.FraisRefusAsync(geste, ecrite.IdEvenement, ecriteFacture.Facture.Ttc, ct);
+        }
+
+        // Les lettres « lot un », immediates (LGEDT_DIFFERE 0), aux valeurs de RIG_DEV (B1_C reclamees et refusees depuis 2025) : la lettre de
+        // reclamation ARECLAREJ_9_IMP ; au refus, la lettre ARECLARET_23_IMP apres une reclamation, ARECLARET_24_IMP sinon (la regle de
+        // PROC_DAS.cs:1029-1030, la meme famille LOT2_ARECLARET : EdiInpiFormalite.cs:105-107), la facture et la lettre recommandee ILRARRET_1_IMP
+        // avec sa LETTRE_RECOMMANDEE liee a l'action (LTREC_ID_ACTRC ; son numero de recommande, 5NUM_LRAR, est pose par le service d'edition).
+        var editions = new List<string>();
+        var sansLettre = Coche(S(EditionsRcsV2.Etape, SansLettre));
+        if (!refus)
+        {
+            if (!sansLettre)
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, "ARECLAREJ_9_IMP", 1, null, "signature", ct, rectoVerso: true);
+                editions.Add("lettre de réclamation");
+            }
+        }
+        else
+        {
+            if (!sansLettre)
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, reclamee ? "ARECLARET_23_IMP" : "ARECLARET_24_IMP", (short)(reclamee ? 1 : 5), null,
+                    "sceau-et-signature", ct, rectoVerso: true);
+                editions.Add("lettre de refus");
+            }
+            if (!Coche(S(EditionsRcsV2.Etape, SansFacture)))
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, "FACT_3_IMP", 8, null, "sceau-et-signature", ct, rectoVerso: true);
+                editions.Add("facture");
+            }
+            if (!sansLettre)
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, "ILRARRET_1_IMP", 9, null, "sceau-et-signature", ct, bac: "SB3");
+                if (await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
+                {
+                    var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
+                    var reference = demande.Liaison.Length > 0 ? demande.Liaison : demande.Numero;
+                    await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC", new Dictionary<string, object?>
+                    {
+                        ["LTREC_ID_ACTRC"] = idAction, ["LTREC_DATE"] = jour, ["LTREC_REFERENCES_1"] = reference.Length > 15 ? reference[..15] : reference,
+                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
+                    }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                }
+                editions.Add("lettre recommandée avec accusé de réception");
+            }
+        }
+
+        var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
+        var message = $"{quoi} de l'immatriculation de {denomination} {(refus ? "enregistré" : "enregistrée")} dans la base du greffe : demande {demande.Numero} " +
+                      $"{(refus ? "refusée" : attente ? "en attente" : "en réclamation")}" + (numArrivee is null ? "" : $", arrivée {numArrivee}") +
+                      $", motif {motif!.Code} : {motif.Texte}" +
+                      (facture is not null ? $" ; {facture.Message()}" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
+                      $" ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))}." +
+                      (demande.Inpi ? " Non repris par la V3 : la réponse au guichet unique (INPI)." : "");
+        return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
+        [
+            new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de l'immatriculation de {denomination}",
+                demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null, new Dictionary<string, string>
+                {
+                    ["Demande"] = demande.Numero, ["État"] = etat, ["Motif"] = $"{motif.Code} : {motif.Texte}", ["Événement attendu"] = TypeEvenementAttendu,
+                }),
+            .. (facture?.Traces(idClientCree) ?? []),
+        ]);
+    }
+
+    /// <summary>La denomination d'une demande recue : son nom, sans le numero de liaison que l'arrivee de l'INPI y ajoute (« ARCH MARKET
+    /// J00261778740 »).</summary>
+    private static string NomSansLiaison(DemandeRecue demande)
+    {
+        var nom = demande.Nom.Trim();
+        return demande.Liaison.Length > 0 && nom.EndsWith(" " + demande.Liaison, StringComparison.Ordinal) ? nom[..^(demande.Liaison.Length + 1)].Trim() : nom;
+    }
+
+    /// <summary>Vrai si l'evenement attendu <paramref name="evenement"/> a deja ete reclame (un detail N).</summary>
+    private static async Task<bool> ReclameeAsync(GesteEnCours geste, int evenement, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N'", ct,
+            new SqlParameter("@e", evenement));
+        return await r.ReadAsync(ct);
+    }
+
+    /// <summary>Les frais de la reclamation facturee (le titre RCREJ et sa composition, jusqu'au titre suivant) : sur l'evenement attendu
+    /// (EVNAT_FRAIS_RECLAMATION) et son dernier detail reclame (EVATDT_FRAIS_RECLAMATION) -- 1,24 et 1,24 pour le refus D2607700107.</summary>
+    private static async Task FraisReclamationAsync(GesteEnCours geste, int evenement, IReadOnlyList<FacturationV2.ArticleEcrit> articles, CancellationToken ct)
+    {
+        decimal frais = 0;
+        var dans = false;
+        foreach (var a in articles)
+        {
+            if (a.Code.EndsWith("-RCREJ", StringComparison.Ordinal)) dans = true;
+            else if (a.Code.EndsWith("-RCRET", StringComparison.Ordinal) || a.Code.EndsWith("-RCIPM", StringComparison.Ordinal)) dans = false;
+            if (dans) frais += a.Ttc;
+        }
+        if (frais == 0) return;
+        await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_FRAIS_RECLAMATION = @f WHERE EVNAT_ID_EVNAT = @e", ct,
+            new SqlParameter("@f", frais), new SqlParameter("@e", evenement));
+        await geste.EcrireAsync("""
+            UPDATE v2.EVENEMENT_ATTENDU_DETAIL SET EVATDT_FRAIS_RECLAMATION = @f
+            WHERE EVATDT_ID_EVATDT = (SELECT MAX(EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N')
+            """, ct, new SqlParameter("@f", frais), new SqlParameter("@e", evenement));
+    }
+
+    /// <summary>L'affaire de la demande ; creee et liee si elle n'en a pas (Demande.cs:493).</summary>
+    private static async Task<int> AffaireAsync(GesteEnCours geste, DemandeRecue demande, CancellationToken ct)
+    {
+        if (demande.IdAffaire is { } existante) return existante;
+        var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@a", idAffaire), new SqlParameter("@id", demande.Id));
+        return idAffaire;
+    }
+
+    /// <summary>Le numero d'arrivee (RA1) de l'action du registre <paramref name="idAction"/> ; null si elle n'existe pas.</summary>
+    private static async Task<string?> NumeroArriveeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT NumeroArrivee FROM rec.ActionRegistre WHERE Id = @a", ct, new SqlParameter("@a", idAction));
+        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroArrivee") : null;
+    }
+
     /// <summary>Les editions « lot un » d'une B1_C validee, dans l'ordre et avec les valeurs de RIG_DEV (300 B1_C validees sur 300, lues le
     /// 03/12/2026) : code du modele, rang, exemplaires, sceau, bac, la case qui la retire, son libelle au message.</summary>
     private static IEnumerable<(string Code, short Ordre, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> Editions() =>
@@ -544,7 +858,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
-                   d.DMND_NUM_LIAISON
+                   d.DMND_NUM_LIAISON, d.DMND_ID_ACTRC
             FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n ORDER BY d.DMND_ID_DMND DESC
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
@@ -555,9 +869,11 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : son dossier est immatriculé.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
         if (etat == "X") return (null, $"La demande {numero} est supprimée.");
+        var liaison = FormeLigne.Texte(r, "DMND_NUM_LIAISON");
         return (new DemandeRecue(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"),
                                  r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture),
-                                 FormeLigne.DateDe(r, "DMND_DATE_CREATION"), FormeLigne.Texte(r, "DMND_NUM_LIAISON").StartsWith('J')), null);
+                                 FormeLigne.DateDe(r, "DMND_DATE_CREATION"), liaison.StartsWith('J'), etat, liaison,
+                                 r.IsDBNull(8) ? null : Convert.ToInt32(r.GetValue(8), CultureInfo.InvariantCulture)), null);
     }
 
     /// <summary>Le controle du SIREN de RIG v2 (ULT_G1SIR02.cls:70-125), au mot pres : null s'il passe.</summary>
