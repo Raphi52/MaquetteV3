@@ -1307,7 +1307,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     [
         .. AffairesOuvertes.Toutes.Select(a =>
                new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut)),
-        .. FondsDemo
+        .. FondsDemo,
+        // Avec le serveur, les dossiers RCS de la base deja ouverts depuis la palette (Pont/PlanTravailPalette.cs) ;
+        // apres la demonstration, qui reste l'affaire cherchee par defaut. Sans serveur, aucun.
+        .. DossiersRcsRetenus()
     ];
 
     /// <summary>Les entrees du menu, vues comme des traitements (meme code, meme libelle).</summary>
