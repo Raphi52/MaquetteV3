@@ -9,6 +9,11 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // (Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs, qui cite chaque source).
 //
 // Les lignes sont une demonstration ANONYME (noms fictifs).
+//
+// fix-ok: mesure dans RIG_DEV le 03/12/2026 (2e reprise du lot 11) -- l'etape BEEFFECTIF est OBLIGATOIRE dans le modele B1_C (ETAPE de 7035482 :
+// ETP_OBLIGATOIRE 1, cardinalite 1 a n ; 3 357 B1_C validees sur 3 361 depuis 2025 ont beneficiaires, deuxieme action et mention BEF) et
+// manquait a l'ecran ; la lettre d'un refus est l'une des trois notifications ARECRET22/23/24 (MODELE_LI_EDITION), choisie selon sa raison
+// (22 apres reclamation ou non, 23 toujours apres, 24 jamais : 158 refus), pas deduite de la seule reclamation.
 public sealed class DomaineFormalites : IDomaineEcrans
 {
     public IEnumerable<DescripteurEcran> Ecrans() =>
@@ -29,7 +34,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).
-                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C) qui n'est ni validée, ni refusée, ni supprimée. Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
                     "N° de la demande", Champ.Requis("Date d'arrivée")),
                 // RDOS_1C « créer le dossier RCS » : SIREN (G1SIR02), date d'immatriculation (5DTW, le jour), motif C, type B1.
                 Marche("Dossier RCS", "Le dossier naît de la formalité : type B1, motif « création », numéro de gestion attribué à la validation. Le SIREN compte neuf chiffres et sa clé est contrôlée ; un SIREN déjà porté par un dossier du greffe est refusé. Vide, la date d'immatriculation est celle du jour.", true,
@@ -48,6 +53,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Dirigeants", "Le premier dirigeant, personne physique : sa fonction (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), son identité, sa naissance et son domicile. Il a au moins 18 ans ; au-delà de 90 ans, c'est signalé. D'autres dirigeants, un par ligne : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ». Chaque dirigeant part au casier judiciaire.", true,
                     Champ.Requis("Fonction"), Champ.Requis("Civilité"), Champ.Requis("Nom"), Champ.Requis("Prénoms"), "Nom d'usage", Champ.Requis("Date de naissance"), Champ.Requis("Lieu de naissance"), "Département de naissance",
                     "Pays de naissance", "Nationalité", Champ.Requis("Domicile — voie"), Champ.Requis("Domicile — code postal"), Champ.Requis("Domicile — commune"), Champ.Zone("Autres dirigeants")),
+                // BEEFFECTIF « Bénéficiaire Effectif » (obligatoire, une occurrence au moins par beneficiaire : INFIDBEEFF l'identite et
+                // l'adresse, MODCTRLBE les modalites de controle) et FORMALBE « Traitement formalité BE » : la deuxieme action, la mention BEF.
+                Marche("Bénéficiaires effectifs", "La déclaration des bénéficiaires effectifs jointe à l'immatriculation, obligatoire comme dans RIG v2 : sa date d'effet, puis un bénéficiaire par ligne. Un dirigeant saisi : « dirigeant N ; % du capital ; % des droits de vote » (1 : celui de l'étape « Dirigeants », 2 et suivants : les autres dirigeants), son identité et son domicile sont repris. Une autre personne : « civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ; % du capital ; % des droits de vote ». La déclaration est inscrite (mention BEF) et facturée avec l'immatriculation.", true,
+                    Champ.Requis("Date d'effet"), Champ.Zone("Bénéficiaires").Requis()),
                 // 2RDAS « dépôt d'actes d'une société » et 2RACT_S : les statuts (STC), l'attestation de depot des fonds (BANQ), la liste des
                 // souscripteurs (LSOU), chacun « <piece> du <date> ».
                 Marche("Actes déposés", "Les statuts constitutifs sont obligatoires ; l'attestation de dépôt des fonds et la liste des souscripteurs se déposent avec leur date.", true,
@@ -65,18 +74,19 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt")),
                 // 5RCR_1 « élément attendu, motif et avis » et GNOVALID « à rejeter, réserver ou attendre » (les boutons Rejeter, Retourner,
                 // Attendre de RIG v2 : ULT_1ACTREPR.cls) ; 9RMJ21 « rejet attendre formalité » écrit la décision (ReclamationRefusV2.cs).
-                Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception. Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
-                    Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception"),
+                Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client ». Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
+                    Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
+                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
             ],
             Lignes =
             [
                 Ligne("Alpha Conseil SAS", "Demande D2633700001 · arrivée au guichet", "Guichet", "AFaire"),
                 Ligne("Bêta Négoce SARL", "Demande D2633700002 · SIREN et forme saisis", "Guichet", "EnCours", 0, 1, 2),
-                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8),
+                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
                 Ligne("Delta Voyages SAS J00261778740", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
-                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 10),
-                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8),
-                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 10),
+                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 11),
+                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 11),
             ],
         },
     ];

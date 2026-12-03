@@ -53,11 +53,11 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
 
-    /// <summary>Les marches obligatoires du descripteur (0 a 8 : de « Demande reçue » a « Facturation »).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    /// <summary>Les marches obligatoires du descripteur (0 a 9 : de « Demande reçue » a « Facturation », « Bénéficiaires effectifs » compris).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 10;
+    internal const int MarcheReclamation = 11;
 
     private static LigneLue Ligne(SqlDataReader r)
     {

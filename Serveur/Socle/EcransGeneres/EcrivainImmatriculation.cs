@@ -82,18 +82,38 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - au REFUS : l'evenement RETOURNER (158 refus sur 158), la facture (158 sur 158 : RCSIMPMCR1 titre RCRET, et REJETRCS titre RCREJ apres une
 ///     reclamation, chacun avec sa composition), les frais de la reclamation et du refus sur l'evenement (1,24 et 10,65 pour la facture
 ///     26-018077 de 11,89 TTC) ;
-///   - les LETTRES, immediates : de reclamation ARECLAREJ_9_IMP (rang 1) ; au refus, ARECLARET_23_IMP apres une reclamation (rang 1),
-///     ARECLARET_24_IMP sinon (rang 5) -- la regle de PROC_DAS.cs:1029-1030 --, la facture FACT_3_IMP (rang 8), la lettre recommandee
-///     ILRARRET_1_IMP (rang 9, bac SB3) et sa LETTRE_RECOMMANDEE liee a l'action (avec accuse de reception, taux R1, reference le numero de
-///     liaison ; son numero de recommande est pose par le service d'edition). RIG_DEV porte aussi ARECLARET_22_IMP (57 refus sur 158), dont la
-///     regle de choix n'est dans aucune source lue (le parametrage des editions du moteur VB6) : non repris.
+///   - les LETTRES, immediates : de reclamation ARECLAREJ_9_IMP (rang 1) ; au refus, la NOTIFICATION DE REFUS que l'agent choisit selon la
+///     raison du refus (MODELE_LI_EDITION de RIG_DEV : ARECRET23 « réclamation non régularisée » -> ARECLARET_23_IMP rang 1, ARECRET22
+///     « demande du client » -> ARECLARET_22_IMP rang 3, ARECRET24 « non conformité (direct) » -> ARECLARET_24_IMP rang 5) ; controle mesure
+///     sur les 158 refus : la 23 suit toujours une reclamation (94 sur 94), la 24 jamais (7 sur 7), la 22 l'une ou l'autre (49 et 8) ; puis la
+///     facture FACT_3_IMP (rang 8), la lettre recommandee ILRARRET_1_IMP (rang 9, bac SB3) et sa LETTRE_RECOMMANDEE liee a l'action (avec
+///     accuse de reception, taux R1, reference le numero de liaison ; son numero de recommande est pose par le service d'edition).
+///
+/// LES BENEFICIAIRES EFFECTIFS (etape BEEFFECTIF, OBLIGATOIRE dans le modele B1_C : ETP_OBLIGATOIRE 1, cardinalite 1 a n -- 3 357 des 3 361
+/// B1_C validees depuis 2025 ; FORMALBE « Traitement formalité BE ») ; ce que 7029838 a ecrit pour ses deux beneficiaires (76251, 76252) :
+///   - controles : la date d'effet (INFIDBEEFF 1DT01, obligatoire) pas apres le jour ; un beneficiaire au moins ; chacun un dirigeant saisi
+///     (BENEF_ID_DRGNT : 2 988 des 4 451 beneficiaires) ou une personne au patronyme, prenoms et adresse obligatoires (2APUSAG, 1AP13, S6EF01) ;
+///     les pourcentages de 0 a 100 ;
+///   - la DEUXIEME ACTION B1_C sans depot (26r018886 : un numero RA1 de plus), son inscription de type B (F26/009855 : un numero RC1 de plus),
+///     son evenement BEF (rang 2, « Bénéficiaire effectif du <date d'effet> », objet du depot), sa mention BEF (rang 2, numero = le chrono) ;
+///   - chaque BENEFICIAIRE_EFFECTIF (date d'effet, identite -- celle du dirigeant qu'il est --, adresse -- son domicile --, nouveau « N »,
+///     non supprime, cree le jour) et ses modalites BEN_EFFEC_MODAL_CTRL (pourcentages total et direct en pleine propriete du capital et des
+///     droits de vote, pouvoirs non coches : 76204 et 76205) ;
+///   - la facture : le titre 21-BEIMM « Dépôt relatif au bénéficiaire effectif lors de l'immatriculation » et sa composition 84-1 (3 355 des
+///     3 361 B1_C validees depuis 2025 ; 26-BEIMM et 26-84-1 sur la facture de 7029838).
+///
+/// LA REPRISE DE CE QUE LA DEMANDE PORTE (RepriseAsync) : une demande du guichet unique arrive avec SA saisie du moteur VB6 deja remplie par le
+/// flux INPI (v2.ETAPE / OPERATION / ULT de la demande, ULT_TABLE et ULT_ATTRIBUT nommant la colonne, ULT_VALEUR la valeur : 7035482, ARCH
+/// MARKET). Un champ que l'agent laisse vide prend cette valeur ; « Vérifier » (l'ecran le joue en quittant la premiere etape) la rend en
+/// proposition, meme refuse. La route par lot (/lots) fait de meme pour chaque ligne ; l'ecran « Par lot » exige encore les champs
+/// communs avant l'envoi (SaisieParLot.tsx, controlerCommunes) : pre-remplir chaque ligne depuis sa demande est le lot 19 (socle). Une
+/// demande sans ces lignes (arrivee au guichet) ne porte que sa date.
 ///
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
-/// une decision ; la lettre de refus ARECLARET_22_IMP ; la declaration des beneficiaires effectifs jointe a la formalite (etapes BEEFFECTIF,
-/// FORMALBE, deuxieme action BEF, article 26-BEIMM : a deposer par « Dépôts bénéficiaires », PROC_DASBEN) ; le KBIS_XML que le service Kbis lit
-/// (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE, etapes RM0) et la reponse a l'INPI (DEMAT_MAJFO) ; la ligne du rapport
-/// general (LIGNE_RAPP_GENE : socle du lot 5) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; la reprise des
-/// valeurs que le guichet unique pose dans la demande (v2.ULT) : la saisie V3 les attend de l'agent.
+/// une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE, etapes RM0) et la
+/// reponse a l'INPI (DEMAT_MAJFO) ; la ligne du rapport general (LIGNE_RAPP_GENE : socle du lot 5) ; les dirigeants personnes morales (RDPM_1C) ;
+/// les numeros de piece d'identite ; les beneficiaires personnes morales et les detentions indirectes, en indivision ou en nue-propriete
+/// (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete).
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -106,7 +126,14 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     // Les etapes et champs du descripteur PROC_IMMAT (Pont/EcransGeneres/Formalites.cs), au mot pres.
     internal const string EtapeDemande = "Demande reçue", EtapeDossier = "Dossier RCS", EtapeEntreprise = "Entreprise",
                           EtapeSiege = "Siège et établissement", EtapeActivite = "Activité", EtapeDirigeants = "Dirigeants",
-                          EtapeActes = "Actes déposés", EtapeExercice = "Premier exercice", EtapeReclamation = ReclamationRefusV2.Etape;
+                          EtapeActes = "Actes déposés", EtapeExercice = "Premier exercice", EtapeReclamation = ReclamationRefusV2.Etape,
+                          EtapeBeneficiaires = "Bénéficiaires effectifs";
+
+    /// <summary>Les champs de l'etape « Bénéficiaires effectifs » (BEEFFECTIF) et le choix de la lettre d'un refus (MODELE_LI_EDITION
+    /// ARECRET22, 23, 24 : « Notification de refus - demande du client », « - réclamation non régularisée », « - non conformité (direct) »).</summary>
+    internal const string ChampDateEffet = "Date d'effet", ChampBeneficiaires = "Bénéficiaires", ChampLettreRefus = "Lettre de refus",
+                          LettreNonRegularisee = "Réclamation non régularisée", LettreNonConformite = "Non-conformité",
+                          LettreDemandeClient = "Demande du client";
 
     internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampSiren = "SIREN", ChampImmat = "Date d'immatriculation",
                           ChampDenomination = "Dénomination", ChampSigle = "Sigle", ChampNomCommercial = "Nom commercial", ChampForme = "Forme juridique",
@@ -143,9 +170,11 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                    ChampNationalite, ChampDomVoie, ChampDomCp, ChampDomCommune, ChampAutres }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)),
         .. new[] { ChampStatuts, ChampFonds, ChampSouscripteurs }.Select(c => GesteEcran.Cle(EtapeActes, c)),
         GesteEcran.Cle(EtapeExercice, ChampCloture),
+        .. new[] { ChampDateEffet, ChampBeneficiaires }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
         .. ReclamationRefusV2.Saisies,
+        GesteEcran.Cle(EtapeReclamation, ChampLettreRefus),
     ];
 
     /// <summary>Le type de l'evenement attendu d'une formalite reclamee, refusee ou mise en attente : RINFO, la valeur d'office du moteur
@@ -154,8 +183,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
-    internal const string NonRepris = "Non repris par la V3 : la déclaration des bénéficiaires effectifs jointe (à déposer par « Dépôts bénéficiaires »), " +
-                                      "le Kbis XML du service Kbis, le passage CFE et la réponse à l'INPI.";
+    internal const string NonRepris = "Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE et la réponse à l'INPI.";
 
     public string Procedure => "PROC_IMMAT";
     public string Ecran => NomEcran;
@@ -167,6 +195,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     private sealed record Dirigeant(string Fonction, string Civilite, string Nom, string Prenoms, string? NomUsage, DateTime Naissance, string Lieu,
                                     string? Departement, string Pays, string Nationalite, string Voie, string CodePostal, string Commune);
 
+    /// <summary>Un beneficiaire effectif saisi (BEEFFECTIF : INFIDBEEFF l'identite et l'adresse, MODCTRLBE les modalites de controle) :
+    /// <paramref name="Dirigeant"/>, le rang (0, 1...) du dirigeant qu'il est (BENEF_ID_DRGNT : 2 988 des 4 451 beneficiaires des B1_C de
+    /// RIG_DEV depuis 2025), dont il prend l'identite et le domicile ; sinon son identite et son adresse.</summary>
+    private sealed record Beneficiaire(int? Dirigeant, string? Civilite, string Nom, string Prenoms, DateTime? Naissance, string? Lieu, string? Departement,
+                                       string Nationalite, string? Voie, string? CodePostal, string? Commune, double? Capital, double? Votes);
+
     /// <summary>La demande recue : son id, son numero, son nom, son affaire, sa date de creation, le guichet unique ; son etat, son numero de
     /// liaison (J... de l'INPI), et l'action du registre que son arrivee a creee (DMND_ID_ACTRC : une demande de l'INPI l'a des son arrivee,
     /// avec son numero RA1 -- demande 7035482, action 1550492, arrivee 26r019503).</summary>
@@ -175,7 +209,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        // Ce que la demande recue porte deja (RepriseAsync : les valeurs que le guichet unique pose dans v2.ULT, la date d'arrivee) : la
+        // valeur d'un champ que l'agent laisse vide -- en saisie unitaire, proposee des la premiere etape ; par lot, une demande par ligne.
+        var reprises = new Dictionary<string, string>();
+        string S(string etape, string champ) => Saisi(geste, etape, champ) is { Length: > 0 } saisi ? saisi : reprises.GetValueOrDefault(GesteEcran.Cle(etape, champ), "");
+        Dictionary<string, string> Propositions() => reprises.Where(p => string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(p.Key)))
+                                                            .ToDictionary(p => p.Key, p => p.Value);
         // 0. Une saisie non lue.
         if (geste.Demande.Valeurs.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value) && !SaisiesLues.Contains(v.Key)) is { Key: { } nonLue })
             return IssueGeste.Refuser($"« {nonLue} » n'est pas lu par « Valider la formalité » de la V3 : l'immatriculation l'ignorerait, rien n'est enregistré.");
@@ -192,6 +231,10 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         }
         // La decision de l'etape « Réclamation ou refus » (GNOVALID, les boutons Rejeter, Retourner, Attendre) : la formalite n'est pas validee.
         if (ReclamationRefusV2.Decision(geste).Length > 0) return await DeciderAsync(geste, demande, ct);
+        if (Saisi(geste, EtapeReclamation, ChampLettreRefus).Length > 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
+        if (demande is not null) reprises = await RepriseAsync(geste, demande, ct);
         if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
                 $"Un motif est saisi sans décision : choisissez « {ReclamationRefusV2.Reclamer} », « {ReclamationRefusV2.Refuser} » ou « {ReclamationRefusV2.Attendre} », ou videz le motif pour valider la formalité."));
@@ -324,6 +367,64 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             if (Age(d.Naissance, jour) is var age && (age >= 90 || age < 18))
                 avertissements.Add($"{d.Nom} {d.Prenoms} : " + (age >= 90 ? "Ce dirigeant a plus de 90 ans." : "Ce dirigeant a moins de 18 ans."));
 
+        // 5 bis. Les beneficiaires effectifs (BEEFFECTIF, etape OBLIGATOIRE d'une B1_C, une occurrence au moins : ETAPE de 7035482,
+        //        ETP_OBLIGATOIRE 1, cardinalite 1 a n ; 3 357 des 3 361 B1_C validees depuis 2025 en declarent). INFIDBEEFF : date d'effet,
+        //        patronyme, prenoms et adresse obligatoires ; MODCTRLBE : les pourcentages de capital et de droits de vote.
+        var dateEffet = LireDate(EtapeBeneficiaires, ChampDateEffet, true);
+        if (dateEffet > jour) Rouge(EtapeBeneficiaires, ChampDateEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
+        var beneficiaires = new List<Beneficiaire>();
+        var lignesBe = S(EtapeBeneficiaires, ChampBeneficiaires).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lignesBe.Length == 0)
+            Rouge(EtapeBeneficiaires, ChampBeneficiaires, "Au moins un bénéficiaire effectif est obligatoire : RIG v2 exige l'étape « Bénéficiaire Effectif » d'une immatriculation de société.");
+        var nombreDirigeants = 1 + ligneAutre;
+        var ligneBe = 0;
+        foreach (var ligne in lignesBe)
+        {
+            ligneBe++;
+            var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
+            int? rang = x.Length == 3 && x[0].StartsWith("dirigeant ", StringComparison.OrdinalIgnoreCase)
+                        && int.TryParse(x[0]["dirigeant ".Length..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+            if (rang is null && (x.Length != 12 || x[1].Length == 0 || x[2].Length == 0 || x[7].Length == 0 || x[8].Length == 0 || x[9].Length == 0))
+            {
+                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} illisible : « dirigeant N ; % du capital ; % des droits de vote » pour un dirigeant saisi (1 : celui de l'étape « Dirigeants », 2 et suivants : les autres dirigeants), sinon « civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ; % du capital ; % des droits de vote », le nom, les prénoms et l'adresse obligatoires.");
+                continue;
+            }
+            if (rang is { } r0 && (r0 < 1 || r0 > nombreDirigeants))
+            {
+                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : aucun dirigeant n° {r0} n'est saisi ({nombreDirigeants} dirigeant{(nombreDirigeants > 1 ? "s" : "")}).");
+                continue;
+            }
+            double? Pourcentage(string texte, string quoi)
+            {
+                if (texte.Length == 0) return null;
+                if (double.TryParse(texte.Replace(',', '.').TrimEnd('%').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p) && p is >= 0 and <= 100) return p;
+                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : le pourcentage {quoi} « {texte} » doit être un nombre de 0 à 100.");
+                return null;
+            }
+            var (texteCapital2, texteVotes) = rang is null ? (x[10], x[11]) : (x[1], x[2]);
+            var capitalBe = Pourcentage(texteCapital2, "du capital");
+            var votesBe = Pourcentage(texteVotes, "des droits de vote");
+            DateTime? naissanceBe = null;
+            if (rang is null && x[3].Length > 0)
+            {
+                naissanceBe = Date(x[3]);
+                if (naissanceBe is null || naissanceBe >= jour)
+                {
+                    Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : « {x[3]} » n'est pas une date de naissance (aaaa-mm-jj) antérieure à la date du jour.");
+                    continue;
+                }
+            }
+            if (rang is null && !CodePostalFrancais(x[8]))
+            {
+                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : le code postal « {x[8]} » doit compter cinq chiffres.");
+                continue;
+            }
+            beneficiaires.Add(rang is { } rangDirigeant
+                ? new Beneficiaire(rangDirigeant - 1, null, "", "", null, null, null, "FRA", null, null, null, capitalBe, votesBe)
+                : new Beneficiaire(null, NulSiVide(x[0].ToUpperInvariant()), x[1].ToUpperInvariant(), x[2], naissanceBe, NulSiVide(x[4]), NulSiVide(x[5]),
+                                   x[6].Length > 0 ? x[6].ToUpperInvariant() : "FRA", x[7], x[8], x[9], capitalBe, votesBe));
+        }
+
         // 6. Les actes et le premier exercice.
         var statuts = LireDate(EtapeActes, ChampStatuts, true);
         var fonds = LireDate(EtapeActes, ChampFonds, false);
@@ -336,18 +437,22 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
             erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
                 "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
-        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
-        if (S(EtapeDemande, ChampArrivee).Length == 0)
-            geste.Proposer(EtapeDemande, ChampArrivee, arrivee!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        // Un refus rend aussi ce que la demande porte (les champs vides que l'ecran remplit en quittant la premiere etape).
+        if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
+        foreach (var (cle, valeur) in Propositions())
+            if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
 
         // La facture, tarifee a la date d'arrivee (RCSIMPMC1), avant toute ecriture.
         var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", "B1", false, false, denomination, null);
         // La reponse a une reclamation facture aussi ses frais (REJETRCS « Dossier Rejeté au RCS » : le titre RCREJ et sa composition -- 911
-        // des 933 B1_C validees apres une reclamation depuis le 01/06/2025 dans RIG_DEV).
+        // des 933 B1_C validees apres une reclamation depuis le 01/06/2025 dans RIG_DEV). La declaration des beneficiaires effectifs jointe :
+        // le titre BEIMM « Dépôt relatif au bénéficiaire effectif lors de l'immatriculation » et sa composition 84-1 (16,11 HT en 2026 : la
+        // facture de 7029838 ; 3 355 des 3 361 B1_C validees depuis 2025).
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus,
         [
             new FacturationV2.ArticleDemande("21-RCIPM", 1, $"PM {denomination}"), new FacturationV2.ArticleDemande("21-42", 1),
-            new FacturationV2.ArticleDemande("21-52", 1), .. demande?.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
+            new FacturationV2.ArticleDemande("21-52", 1), new FacturationV2.ArticleDemande("21-BEIMM", 1),
+            .. demande?.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande?.Inpi ?? false, ct);
         if (facturation is null) return refusFacturation!;
         // 8. L'annonce BODACC de la creation (CCREB) : son type, avant toute ecriture.
@@ -372,6 +477,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         if (chrono is null) return IssueGeste.Refuser(r3!);
         var (numDepot, r4) = await NumeroAsync(geste, "RD1", jour.Year, ct);
         if (numDepot is null) return IssueGeste.Refuser(r4!);
+        // La deuxieme action de la formalite, celle des beneficiaires effectifs : son numero d'arrivee et son numero chronologique (26r018886
+        // et F26/009855 pour 7029838, apres 26r018877 et F26/009854 de la creation).
+        var (arriveeBe, r6) = await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
+        if (arriveeBe is null) return IssueGeste.Refuser(r6!);
+        var (chronoBe, r7) = await NumeroAsync(geste, "RC1", jour.Year, ct);
+        if (chronoBe is null) return IssueGeste.Refuser(r7!);
 
         var siege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct);
         var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
@@ -503,6 +614,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
         var administration = new List<string>();
         var numerosCasier = new List<string>();
+        var ecrits = new List<(int Id, int Domicile)>();
         for (var i = 0; i < dirigeants.Count; i++)
         {
             var d = dirigeants[i];
@@ -515,6 +627,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1", ["DRGNT_ENG_SEUL_STE_OUI"] = false,
                 ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = "N", ["DRGNT_NUM_INFOGREFFE"] = i + 1, ["DRGNT_ADRESSE_OCCULTEE"] = false,
             }), ct);
+            ecrits.Add((idDirigeant, domicile));
             await InsererAsync(geste, "v2.DIRIGEANT_PP", "DRGPP_ID_DRGPP", Present(colPp, new Dictionary<string, object?>
             {
                 ["DRGPP_ID_DRGNT"] = idDirigeant, ["DRGPP_CIVILITE"] = d.Civilite, ["DRGPP_PATRONYME"] = d.Nom, ["DRGPP_PRENOMS_ETAT_CIVIL"] = d.Prenoms,
@@ -538,6 +651,61 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 }), ct);
             }
             administration.Add(BodaccV2.PhraseDirigeant(await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction, d.Nom, d.Prenoms, d.NomUsage ?? d.Nom));
+        }
+
+        // Les beneficiaires effectifs (FORMALBE « Traitement formalité BE ») : la deuxieme action B1_C (sans depot), son inscription de type B,
+        // son evenement BEF « Bénéficiaire effectif du <date d'effet> » et sa mention BEF (rang 2, numero = son chronologique) ; chaque
+        // beneficiaire (BENEFICIAIRE_EFFECTIF, nouveau « N », au domicile du dirigeant qu'il est) et ses modalites de controle
+        // (BEN_EFFEC_MODAL_CTRL : pourcentages total et direct en pleine propriete du capital et des droits de vote, comme 76204 et 76205).
+        var idInscriptionBe = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+            new Dictionary<string, object?>
+            {
+                ["INSRC_NUM_CHRONO"] = chronoBe, ["INSRC_TYPE_INS_RCS"] = "B", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
+                ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+            }), ct);
+        var idActionBe = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        {
+            ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscriptionBe, ["NumeroArrivee"] = arriveeBe, ["DateArrivee"] = arrivee.Value,
+            ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+        }, ct);
+        await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+        {
+            ["EVNRC_ID_ACTRC"] = idActionBe, ["EVNRC_NUM_ORDRE"] = (short)2, ["EVNRC_CODE_EVENEMENT_RCS"] = "BEF", ["EVNRC_DATE_EFFET"] = dateEffet,
+            ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Bénéficiaire effectif du {dateEffet:dd/MM/yyyy}",
+        }, ct);
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
+            await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+                new Dictionary<string, object?>
+                {
+                    ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idActionBe, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)2,
+                    ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = "BEF", ["MNTOB_NUM_MENTION"] = chronoBe, ["MNTOB_ETAT_INFO"] = "1",
+                    ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                }), ct);
+        var colBe = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
+        var modalites = await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct);
+        var colModal = modalites ? await EditionsV2.ColonnesAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct) : [];
+        foreach (var b in beneficiaires)
+        {
+            var dirigeant = b.Dirigeant is { } k ? dirigeants[k] : null;
+            var adresseBe = b.Dirigeant is { } k2 ? ecrits[k2].Domicile : await AdresseAsync(geste, "", "", b.Voie!, "", b.CodePostal!, b.Commune!, ct);
+            var idBeneficiaire = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", Present(colBe, new Dictionary<string, object?>
+            {
+                ["BENEF_ID_DSRCS"] = idDossier, ["BENEF_DATE_EFFET"] = dateEffet, ["BENEF_CIVILITE"] = dirigeant?.Civilite ?? b.Civilite,
+                ["BENEF_PATRONYME"] = dirigeant?.Nom ?? b.Nom, ["BENEF_PRENOM_ETAT_CIVIL"] = dirigeant?.Prenoms ?? b.Prenoms,
+                ["BENEF_NOM_USAGE"] = dirigeant is null ? b.Nom : dirigeant.NomUsage ?? dirigeant.Nom,
+                ["BENEF_DATE_NAISSANCE"] = (object?)dirigeant?.Naissance ?? b.Naissance, ["BENEF_LIEU_NAISSANCE"] = dirigeant?.Lieu ?? b.Lieu,
+                ["BENEF_DEPARTEMENT_NAISS"] = dirigeant is null ? b.Departement : dirigeant.Departement, ["BENEF_PAYS"] = dirigeant?.Pays ?? "FRA",
+                ["BENEF_NATIONALITE"] = dirigeant?.Nationalite ?? b.Nationalite, ["BENEF_ID_ADRBS"] = adresseBe,
+                ["BENEF_ID_DRGNT"] = b.Dirigeant is { } k3 ? ecrits[k3].Id : null, ["BENEF_SUPPRIME"] = false, ["BENEF_CREATE_DATE"] = geste.Maintenant,
+                ["BENEF_TYPE_MODIF_BE"] = "N",
+            }), ct);
+            if (modalites)
+                await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", new Dictionary<string, object?>
+                {
+                    ["BENMC_ID_BENEF"] = idBeneficiaire, ["BENMC_CAPITAL_PCT_TOTAL"] = b.Capital, ["BENMC_DROITVOTE_PCT_TOTAL"] = b.Votes,
+                    ["BENMC_CAP_DIRECT_plein"] = b.Capital, ["BENMC_DV_DIRECT_plein"] = b.Votes, ["BENMC_POUVOIRNR"] = false, ["BENMC_POUVOIRAUTRE"] = false,
+                    ["BENMC_REPLEGAL"] = false, ["BENMC_DETER_DECI_AG_SD"] = false,
+                }.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
 
         // La demande validee (ses numeros « chrono-depot », comme RIG_DEV : « F26/009854-A2026/004017 »), avec son affaire.
@@ -579,6 +747,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                       $"(SIREN {FormeLigne.Siren(siren)}), demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, dépôt {numDepot}, " +
                       $"{dirigeants.Count} dirigeant{(dirigeants.Count > 1 ? "s" : "")}" +
                       (numerosCasier.Count > 0 ? $" (casier judiciaire à interroger : {string.Join(", ", numerosCasier)})" : "") +
+                      $", {beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")} effectif{(beneficiaires.Count > 1 ? "s" : "")} " +
+                      $"(arrivée {arriveeBe}, inscription {chronoBe})" +
                       $" ; {facture.Message()} ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
                       $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}";
         if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
@@ -586,7 +756,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         [
             new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(gestion)}", idDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Gestion = gestion, Siren = siren, Denomination = denomination, Forme = forme, Demande = demande.Numero, Arrivee = numArrivee,
-                      Chrono = chrono, Depot = numDepot, Dirigeants = dirigeants.Select(d => $"{d.Fonction} {d.Nom} {d.Prenoms}").ToArray() }),
+                      Chrono = chrono, Depot = numDepot, Dirigeants = dirigeants.Select(d => $"{d.Fonction} {d.Nom} {d.Prenoms}").ToArray(),
+                      Beneficiaires = beneficiaires.Select(b => b.Dirigeant is { } k ? $"{dirigeants[k].Nom} {dirigeants[k].Prenoms}" : $"{b.Nom} {b.Prenoms}").ToArray(),
+                      ArriveeBeneficiaires = arriveeBe, ChronoBeneficiaires = chronoBe }),
             .. facture.Traces(idClientCree),
             new TraceGeste("dossier", $"l'annonce BODACC {annonce.Type} du dossier {FormeLigne.NumeroGestion(gestion)}", idAnnonce.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { annonce.Type, Etat = annonceEcrite.Etat, Action = idAction }),
@@ -625,6 +797,28 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // La date de reception de la reponse a une reclamation (une nouvelle reclamation, ou un refus, apres elle).
         var evenement = demande is null ? null : await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenementAttendu, ct);
         var reclamee = evenement is { } ev && await ReclameeAsync(geste, ev, ct);
+        // La lettre d'un refus : l'une des trois notifications de refus de RIG v2 (MODELE_LI_EDITION ARECRET22, 23, 24), choisie selon la
+        // raison du refus. Mesure sur les 158 refus de B1_C de RIG_DEV depuis 2025 : « réclamation non régularisée » (23) suit toujours une
+        // réclamation (94 sur 94), « non-conformité (direct) » (24) jamais (7 sur 7), « demande du client » (22) l'une ou l'autre (49 et 8).
+        var lettre = S(EtapeReclamation, ChampLettreRefus);
+        var sansLettreRefus = Coche(S(EditionsRcsV2.Etape, SansLettre));
+        if (!refus && lettre.Length > 0)
+            erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus, $"La lettre de refus ne sert qu'à un refus : videz-la pour « {decision} »."));
+        else if (refus && !sansLettreRefus)
+        {
+            if (lettre.Length == 0)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"La lettre de refus est obligatoire : « {LettreNonRegularisee} », « {LettreNonConformite} » ou « {LettreDemandeClient} » (les notifications de refus de RIG v2)."));
+            else if (lettre is not (LettreNonRegularisee or LettreNonConformite or LettreDemandeClient))
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"« {lettre} » n'est pas une lettre de refus : « {LettreNonRegularisee} », « {LettreNonConformite} » ou « {LettreDemandeClient} »."));
+            else if (lettre == LettreNonRegularisee && !reclamee)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"« {LettreNonRegularisee} » notifie le refus d'une demande réclamée : celle-ci ne l'a jamais été. Choisissez « {LettreNonConformite} » ou « {LettreDemandeClient} »."));
+            else if (lettre == LettreNonConformite && reclamee)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"« {LettreNonConformite} » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « {LettreNonRegularisee} » ou « {LettreDemandeClient} »."));
+        }
         DateTime? reception = null;
         if (S(EtapeReclamation, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
         {
@@ -727,9 +921,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         }
 
         // Les lettres « lot un », immediates (LGEDT_DIFFERE 0), aux valeurs de RIG_DEV (B1_C reclamees et refusees depuis 2025) : la lettre de
-        // reclamation ARECLAREJ_9_IMP ; au refus, la lettre ARECLARET_23_IMP apres une reclamation, ARECLARET_24_IMP sinon (la regle de
-        // PROC_DAS.cs:1029-1030, la meme famille LOT2_ARECLARET : EdiInpiFormalite.cs:105-107), la facture et la lettre recommandee ILRARRET_1_IMP
-        // avec sa LETTRE_RECOMMANDEE liee a l'action (LTREC_ID_ACTRC ; son numero de recommande, 5NUM_LRAR, est pose par le service d'edition).
+        // reclamation ARECLAREJ_9_IMP ; au refus, la lettre choisie -- ARECLARET_23_IMP (rang 1), ARECLARET_22_IMP (rang 3) ou ARECLARET_24_IMP
+        // (rang 5), les rangs de RIG_DEV --, la facture et la lettre recommandee ILRARRET_1_IMP avec sa LETTRE_RECOMMANDEE liee a l'action
+        // (LTREC_ID_ACTRC ; son numero de recommande, 5NUM_LRAR, est pose par le service d'edition).
         var editions = new List<string>();
         var sansLettre = Coche(S(EditionsRcsV2.Etape, SansLettre));
         if (!refus)
@@ -744,8 +938,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         {
             if (!sansLettre)
             {
-                await LignesEditionV2.AjouterAsync(geste, demande.Id, reclamee ? "ARECLARET_23_IMP" : "ARECLARET_24_IMP", (short)(reclamee ? 1 : 5), null,
-                    "sceau-et-signature", ct, rectoVerso: true);
+                var (codeLettre, rangLettre) = lettre switch
+                {
+                    LettreNonRegularisee => ("ARECLARET_23_IMP", (short)1),
+                    LettreDemandeClient => ("ARECLARET_22_IMP", (short)3),
+                    _ => ("ARECLARET_24_IMP", (short)5),
+                };
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, codeLettre, rangLettre, null, "sceau-et-signature", ct, rectoVerso: true);
                 editions.Add("lettre de refus");
             }
             if (!Coche(S(EditionsRcsV2.Etape, SansFacture)))
@@ -874,6 +1073,159 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                                  r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture),
                                  FormeLigne.DateDe(r, "DMND_DATE_CREATION"), liaison.StartsWith('J'), etat, liaison,
                                  r.IsDBNull(8) ? null : Convert.ToInt32(r.GetValue(8), CultureInfo.InvariantCulture)), null);
+    }
+
+    /// <summary>
+    /// CE QUE LA DEMANDE RECUE PORTE DEJA, cle « Section › Libelle » de l'ecran : sa date d'arrivee, et les valeurs que le flux du guichet
+    /// unique (INPI) a posees dans SA saisie du moteur VB6 -- v2.ETAPE (ETP_IDDMD), OPERATION, ULT : chaque ULT nomme sa table, sa colonne
+    /// (ULT_TABLE, ULT_ATTRIBUT) et porte sa valeur (ULT_VALEUR), comme la demande 7035482 de RIG_DEV (ARCH MARKET : SIREN, forme, capital,
+    /// siege, activite, dirigeant BRAUN, beneficiaires et leurs pourcentages). Une adresse y vaut « id@lignes » (S6EF01) : celle de
+    /// rec.Adresse (ADRESSE_BASE) si elle existe, sinon ses lignes (la derniere « code postal commune »). Une base sans ces tables, ou une
+    /// demande sans saisie (une arrivee au guichet), ne rend que la date d'arrivee.
+    /// </summary>
+    private static async Task<Dictionary<string, string>> RepriseAsync(GesteEnCours geste, DemandeRecue demande, CancellationToken ct)
+    {
+        var reprises = new Dictionary<string, string>();
+        void Poser(string etape, string champ, string? valeur) { if (!string.IsNullOrWhiteSpace(valeur)) reprises.TryAdd(GesteEcran.Cle(etape, champ), valeur.Trim()); }
+        var ults = new List<(string Etape, int Occurrence, string Operation, string Table, string Attribut, string Valeur)>();
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.ULT", ct) && await DemandeClotureeV2.TableAsync(geste, "v2.OPERATION", ct)
+            && await DemandeClotureeV2.TableAsync(geste, "v2.ETAPE", ct))
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT e.ETP_CODE, e.ETP_NUM_OCCURENCE, o.OPRTN_CODE, u.ULT_TABLE, ISNULL(u.ULT_ATTRIBUT, ''), CONVERT(varchar(max), u.ULT_VALEUR)
+                FROM v2.ETAPE AS e JOIN v2.OPERATION AS o ON o.OPRTN_ID_ETP = e.ETP_ID_ETP JOIN v2.ULT AS u ON u.ULT_ID_OPRTN = o.OPRTN_ID_OPRTN
+                WHERE e.ETP_IDDMD = @d AND u.ULT_TABLE IS NOT NULL AND u.ULT_VALEUR IS NOT NULL AND CONVERT(varchar(max), u.ULT_VALEUR) <> ''
+                ORDER BY e.ETP_NUM_ORDRE, e.ETP_NUM_OCCURENCE, o.OPRTN_NUM_ORDRE, u.ULT_NUM_ORDRE
+                """, ct, new SqlParameter("@d", demande.Id));
+            while (await r.ReadAsync(ct))
+                ults.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), r.GetString(2).Trim(), r.GetString(3).Trim(),
+                          r.GetString(4).Trim(), r.GetString(5)));
+        }
+        string? V(string etape, string table, string attribut, int occurrence = 1, string? operation = null) =>
+            ults.FirstOrDefault(u => u.Etape == etape && u.Occurrence == occurrence && u.Table == table && u.Attribut == attribut
+                                     && (operation is null || u.Operation == operation)).Valeur is { } v && v.Trim().Length > 0 ? v.Trim() : null;
+        static string? Jour(string? v) => v is not null && DateTime.TryParseExact(v.Trim(), ["dd/MM/yyyy", "dd/MM/yyyy HH:mm:ss"], CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var d) ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+        static string? Case(string? v) => v is "1" or "True" or "true" ? "true" : null;
+        static string? Pourcent(string? v) => v is not null && double.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var p)
+            ? p.ToString("0.##", CultureInfo.InvariantCulture) : null;
+        int[] Occurrences(string etape) => [.. ults.Where(u => u.Etape == etape).Select(u => u.Occurrence).Distinct().Order()];
+
+        Poser(EtapeDemande, ChampArrivee, Jour(V("1RBC", "ACTION_RCS", "DATE_ARRIVEE")) ?? demande.Creation?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        if (ults.Count == 0) return reprises;
+        Poser(EtapeDossier, ChampSiren, V("1RBC", "DOSSIER_RCS", "SIREN"));
+        Poser(EtapeEntreprise, ChampDenomination, V("2RIPM_1", "INSCRIT_PM", "DENOMINATION_USAGE"));
+        Poser(EtapeEntreprise, ChampSigle, V("2RIPM_1", "INSCRIT_PM", "SIGLE"));
+        Poser(EtapeEntreprise, ChampNomCommercial, V("2RIPM_1", "INSCRIT_PM", "NOM_COMMERCIAL") ?? V("ETB_PCPEC", "ETABLISSEMENT", "NOM_COMMERCIAL"));
+        Poser(EtapeEntreprise, ChampForme, V("2RIPM_1", "INSCRIT_PM", "FORME_JURIDIQUE_UTI") ?? V("1RBC", "INSCRIT_PM", "FORME_JURIDIQUE_UTI"));
+        Poser(EtapeEntreprise, ChampAssocieUnique, Case(V("2RIPM_1", "INSCRIT_PM", "ASSOCIE_UNIQUE")));
+        Poser(EtapeEntreprise, ChampDuree, V("2RIPM_1", "INSCRIT_PM", "DUREE"));
+        Poser(EtapeEntreprise, ChampCapital, V("2RIPM_1", "CAPITAL", "MONTANT"));
+        Poser(EtapeEntreprise, ChampMonnaie, V("2RIPM_1", "CAPITAL", "MONNAIE"));
+        Poser(EtapeEntreprise, ChampVariable, Case(V("2RIPM_1", "CAPITAL", "VARIABLE")));
+        if (await AdresseRepriseAsync(geste, V("ETB_SIEGE", "ADRESSE_BASE", "ID_ADRBS"), ct) is { } siege)
+        {
+            Poser(EtapeSiege, ChampNumeroVoie, siege.Numero);
+            Poser(EtapeSiege, ChampTypeVoie, siege.Type);
+            Poser(EtapeSiege, ChampVoie, siege.Voie);
+            Poser(EtapeSiege, ChampComplement, siege.Complement);
+            Poser(EtapeSiege, ChampCodePostal, siege.CodePostal);
+            Poser(EtapeSiege, ChampCommune, siege.Commune);
+        }
+        Poser(EtapeSiege, ChampDebut, Jour(V("ETB_PCPEC", "ETABLISSEMENT", "DATE_DEBUT")));
+        Poser(EtapeSiege, ChampEnseigne, V("ETB_PCPEC", "ETABLISSEMENT", "ENSEIGNE"));
+        Poser(EtapeActivite, ChampActivite, V("2RPAC_2", "ACTIVITE", "ACTIVITE_DECLAREE"));
+        Poser(EtapeActivite, ChampNaf, V("2RPAC_2", "ACTIVITE", "CODE_NAF"));
+
+        // Les dirigeants personnes physiques (2RDIR_S1, une occurrence chacun) : le premier dans les champs de l'etape, les autres en lignes.
+        var identites = new List<(string Nom, string Prenoms, string? Naissance)>();
+        var autres = new List<string>();
+        foreach (var occ in Occurrences("2RDIR_S1"))
+        {
+            if (V("2RDIR_S1", "DIRIGEANT", "PERSONNE_PHYSIQUE", occ) is "0") continue;
+            string? D(string attribut) => V("2RDIR_S1", "DIRIGEANT_PP", attribut, occ);
+            var domicile = await AdresseRepriseAsync(geste, V("2RDIR_S1", "ADRESSE_BASE", "ID_ADRBS", occ), ct);
+            var (fonction, nom, prenoms, naissance) = (V("2RDIR_S1", "DIRIGEANT", "FONCTION_DIRIGEANT", occ), D("PATRONYME"), D("PRENOMS_ETAT_CIVIL"), Jour(D("DATE_NAISSANCE")));
+            if (nom is null) continue;
+            identites.Add((nom.ToUpperInvariant(), prenoms ?? "", naissance));
+            var voie = domicile is null ? null : string.Join(" ", new[] { domicile.Numero, domicile.Type, domicile.Voie }.Where(p => !string.IsNullOrWhiteSpace(p)));
+            if (identites.Count == 1)
+            {
+                Poser(EtapeDirigeants, ChampFonction, fonction);
+                Poser(EtapeDirigeants, ChampCivilite, D("CIVILITE"));
+                Poser(EtapeDirigeants, ChampNom, nom);
+                Poser(EtapeDirigeants, ChampPrenoms, prenoms);
+                Poser(EtapeDirigeants, ChampNomUsage, D("NOM_USAGE"));
+                Poser(EtapeDirigeants, ChampNaissance, naissance);
+                Poser(EtapeDirigeants, ChampLieu, D("LIEU_NAISSANCE"));
+                Poser(EtapeDirigeants, ChampDepartement, D("DEPARTEMENT_NAISS"));
+                Poser(EtapeDirigeants, ChampPays, D("PAYS"));
+                Poser(EtapeDirigeants, ChampNationalite, D("NATIONALITE"));
+                Poser(EtapeDirigeants, ChampDomVoie, voie);
+                Poser(EtapeDirigeants, ChampDomCp, domicile?.CodePostal);
+                Poser(EtapeDirigeants, ChampDomCommune, domicile?.Commune);
+            }
+            else
+                autres.Add(string.Join(" ; ", fonction, D("CIVILITE"), nom, prenoms, naissance, D("LIEU_NAISSANCE"), D("DEPARTEMENT_NAISS"), D("NATIONALITE"),
+                                       voie, domicile?.CodePostal, domicile?.Commune));
+        }
+        Poser(EtapeDirigeants, ChampAutres, autres.Count == 0 ? null : string.Join("\n", autres));
+
+        // Les actes (2RACT_S, une occurrence par piece : STC, BANQ, LSOU) et le premier exercice (1REXEPM).
+        foreach (var occ in Occurrences("2RACT_S"))
+        {
+            var date = Jour(V("2RACT_S", "ACTE_DEPOSE", "DATE", occ));
+            switch (V("2RACT_S", "ACTE_DEPOSE", "ABREGE_PIECE", occ))
+            {
+                case "STC": Poser(EtapeActes, ChampStatuts, date); break;
+                case "BANQ": Poser(EtapeActes, ChampFonds, date); break;
+                case "LSOU": Poser(EtapeActes, ChampSouscripteurs, date); break;
+            }
+        }
+        Poser(EtapeExercice, ChampCloture, Jour(ults.FirstOrDefault(u => u.Etape == "1REXEPM" && u.Table == "EXERCICE" && u.Attribut == "DATE_CLOTURE"
+                                                                    && u.Valeur.Trim().Length > 0).Valeur));
+
+        // Les beneficiaires effectifs (BEEFFECTIF, une occurrence chacun) : « dirigeant N » s'il est un dirigeant repris (meme nom, prenoms
+        // et naissance), sinon son identite et son adresse ; ses pourcentages du capital et des droits de vote (MODCTRLBE).
+        var lignesBe = new List<string>();
+        foreach (var occ in Occurrences("BEEFFECTIF"))
+        {
+            string? B(string attribut) => V("BEEFFECTIF", "BENEFICIAIRE_EFFECTIF", attribut, occ);
+            var nom = B("PATRONYME");
+            if (nom is null) continue;
+            if (lignesBe.Count == 0) Poser(EtapeBeneficiaires, ChampDateEffet, Jour(B("DATE_EFFET")));
+            var (capital, votes) = (Pourcent(V("BEEFFECTIF", "BEN_EFFEC_MODAL_CTRL", "CAPITAL_PCT_TOTAL", occ)) ?? "",
+                                    Pourcent(V("BEEFFECTIF", "BEN_EFFEC_MODAL_CTRL", "DROITVOTE_PCT_TOTAL", occ)) ?? "");
+            var naissance = Jour(B("DATE_NAISSANCE"));
+            var rang = identites.FindIndex(i => i.Nom == nom.ToUpperInvariant() && i.Prenoms == (B("PRENOM_ETAT_CIVIL") ?? "") && i.Naissance == naissance);
+            if (rang >= 0) { lignesBe.Add($"dirigeant {rang + 1} ; {capital} ; {votes}"); continue; }
+            var adresse = await AdresseRepriseAsync(geste, V("BEEFFECTIF", "ADRESSE_BASE", "ID_ADRBS", occ, "INFIDBEEFF"), ct);
+            lignesBe.Add(string.Join(" ; ", B("CIVILITE"), nom, B("PRENOM_ETAT_CIVIL"), naissance, B("LIEU_NAISSANCE"), B("DEPARTEMENT_NAISS"), B("NATIONALITE"),
+                adresse is null ? null : string.Join(" ", new[] { adresse.Numero, adresse.Type, adresse.Voie }.Where(p => !string.IsNullOrWhiteSpace(p))),
+                adresse?.CodePostal, adresse?.Commune, capital, votes));
+        }
+        Poser(EtapeBeneficiaires, ChampBeneficiaires, lignesBe.Count == 0 ? null : string.Join("\n", lignesBe));
+        return reprises;
+    }
+
+    /// <summary>Une adresse reprise d'une ULT S6EF01 (« id@lignes ») : celle de rec.Adresse d'identifiant id, sinon ses lignes.</summary>
+    private sealed record AdresseReprise(string? Numero, string? Type, string Voie, string? Complement, string CodePostal, string Commune);
+
+    private static async Task<AdresseReprise?> AdresseRepriseAsync(GesteEnCours geste, string? valeur, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(valeur)) return null;
+        var arobase = valeur.IndexOf('@', StringComparison.Ordinal);
+        if (arobase > 0 && int.TryParse(valeur[..arobase], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+        {
+            await using var r = await geste.LireAsync("SELECT NumeroVoie, TypeVoie, NomVoie, SuiteAdresse, CodePostal, Localite FROM rec.Adresse WHERE Id = @id", ct,
+                new SqlParameter("@id", id));
+            if (await r.ReadAsync(ct) && !r.IsDBNull(2) && !r.IsDBNull(4))
+                return new AdresseReprise(NulSiVide(FormeLigne.Texte(r, "NumeroVoie")), NulSiVide(FormeLigne.Texte(r, "TypeVoie")), FormeLigne.Texte(r, "NomVoie").Trim(),
+                    NulSiVide(FormeLigne.Texte(r, "SuiteAdresse")), FormeLigne.Texte(r, "CodePostal").Trim(), FormeLigne.Texte(r, "Localite").Trim());
+        }
+        var lignes = valeur[(arobase + 1)..].Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+        if (lignes.Length < 2 || lignes[^1].Length < 7 || !lignes[^1][..5].All(char.IsAsciiDigit)) return null;
+        return new AdresseReprise(null, null, lignes[0], lignes.Length > 2 ? string.Join(" ", lignes[1..^1]) : null, lignes[^1][..5], lignes[^1][5..].Trim());
     }
 
     /// <summary>Le controle du SIREN de RIG v2 (ULT_G1SIR02.cls:70-125), au mot pres : null s'il passe.</summary>
