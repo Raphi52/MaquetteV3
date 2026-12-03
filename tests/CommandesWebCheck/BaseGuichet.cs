@@ -550,9 +550,9 @@ internal static class BancGuichet
             var nouvelle = await Geste("NouvelleCommande");
             var p = nouvelle.Panneau;
             Exiger(nouvelle.Message is { Severite: "info" } m0 && m0.Texte == GuichetCommandesWeb.Creee("MAN-0045")
-                   && nouvelle.Tuiles.Any(t => t.Etat == "SaisieManuelle" && t.Actif) && p is { Saisie: null, Guichet: { Valider: "Valider la commande", Facture: null } }
+                   && nouvelle.Tuiles.Any(t => t.Etat == "Manuelles" && t.Actif) && p is { Saisie: null, Guichet: { Valider: "Valider la commande", Facture: null } }
                    && p.Pied?.Bande is null && p.Etapes.Length == 3,
-                $"pont : « Nouvelle commande » écrite par le serveur, ouverte sous « Saisie manuelle », sa carte « Client et envoi », l'escalier, "
+                $"pont : « Nouvelle commande » écrite par le serveur, ouverte sous « Commandes manuelles », sa carte « Client et envoi », l'escalier, "
                 + $"aucun « Enregistrer la saisie » (lu : « {nouvelle.Message?.Texte} »)");
             var idNouvelle = p!.Id;
             await Geste("Texte", new { champ = "RechSiren", valeur = "" });

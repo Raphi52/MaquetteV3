@@ -327,15 +327,20 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
 
         JsonElement Valeur(object? v) => JsonSerializer.SerializeToElement(v);
         var vue = await EcranCommandesWeb.OuvrirAsync(Client, Greffe);
-        Exiger(vue is { Mode: "serveur", Provenance: null } && vue.Lignes.Select(l => l.Id).SequenceEqual([3000401])
-               && vue.Tuiles.Single(t => t.Etat == "Rejetee").Nombre == 1,
-            "pont Commandes web branche : la tuile « A traiter » montre la commande A de la base, la rejetee compte sous sa tuile ; aucune de JeuDemo");
+        // Le tableau « A traiter » (plan « Commandes web : automate de traitement », lot 2) : la rejetee AVEC la commande a traiter, la
+        // plus ancienne d'abord, chacune avec sa raison -- le motif du rejet, et « pas encore passee par l'automate » (aucun passage).
+        Exiger(vue is { Mode: "serveur", Provenance: null } && vue.Lignes.Select(l => l.Id).SequenceEqual([3000402, 3000401])
+               && vue.Tuiles.Single(t => t.Etat == "ATraiter") is { Nombre: 2, Detail: "dont 1 rejetée(s)" }
+               && vue.Lignes[0] is { Raison: "Rejetée : Siren inconnu", SorteRaison: "rejet" }
+               && vue.Lignes[1] is { Raison: TraitementCommandes.PasEncorePassee, SorteRaison: "attente" }
+               && vue.Statistiques is { Reussies: 0, Ratees: 0, NonPassees: 1, Raisons.Length: 0 },
+            "pont Commandes web branche : la tuile « A traiter » montre la commande A de la base ET la rejetee, avec leur raison ; aucune de JeuDemo");
         EcranCommandesWeb.Agir(vue.Session, "Choisir", Valeur(3000401));
         // Sur la session seule (sans le serveur, qui cherche le debiteur et ecrit : tests/EcransMainBaseCheck/ParcoursLot7.cs), Valider
         // reste ferme par sa premiere marche, aucun debiteur n'etant retenu, et rien n'est ecrit (lot 7 du plan « RIG v3 complet »).
         var apres = EcranCommandesWeb.Agir(vue.Session, "Decider", Valeur("Valider"));
         Exiger(apres.Message is { Severite: "avertissement", Texte: "Retenez le débiteur dans le rapprochement pour rattacher la commande." }
-               && apres.Lignes.Select(l => l.Id).SequenceEqual([3000401])
+               && apres.Lignes.Select(l => l.Id).SequenceEqual([3000402, 3000401])
                && await Compter("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ETAT = 'A' AND CMDWB_ID_CMDWB = 3000401") == 1,
             "pont Commandes web branche, sans debiteur retenu : « Valider » FERME par sa marche et dit pourquoi ; la commande reste « A traiter », rien n'est ecrit");
         var saisie = EcranCommandesWeb.Agir(vue.Session, "NouvelleCommande", Valeur(null));

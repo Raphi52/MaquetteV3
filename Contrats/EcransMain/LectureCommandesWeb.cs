@@ -19,14 +19,15 @@ public static class RoutesCommandesWeb
 /// (<paramref name="Types"/>), l'adresse de livraison (<paramref name="Livraison"/>, ses lignes non vides puis « code postal
 /// ville »), la référence client, le numéro de gestion et d'affaire ; <paramref name="FluxIllisible"/> : un flux présent mais
 /// mal formé (ce qui en vient manque, et l'écran le dit). <paramref name="Editions"/> : les éditions posées dans la file des
-/// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon.
+/// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon. <paramref name="ValideePar"/> : l'agent que la demande
+/// de la commande nomme (DMND_NOM_UTILISATEUR ; « Automate des commandes web » pour une validation de l'automate), vide sans demande.
 /// </summary>
 public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi, DateTime? DateCommande, int Famille, string TypeProduit,
                                     string Origine, string Siren, string Denomination, string Requerant, string Etat, string Motif,
                                     DateTime? DateTraitement, string NumeroDemande = "", string DossierDemande = "",
                                     TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
-                                    EditionCommandeLue[]? Editions = null, string Email = "");
+                                    EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "");
 
 /// <summary>
 /// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre
@@ -43,5 +44,13 @@ public sealed record EditionCommandeLue(string Document, string Maquette, string
                                         string Imprimante = "", string ModeleMail = "", string AdresseMail = "", int Mails = 0,
                                         string AutresInscriptions = "");
 
-/// <summary>Les commandes lues (au plus le plafond), de la plus ancienne à la plus récente, et leur total.</summary>
-public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total);
+/// <summary>Les commandes lues (au plus le plafond), de la plus ancienne à la plus récente, et leur total ; <paramref name="Passages"/> :
+/// le DERNIER passage de l'automate (soc.Journal, Serveur/Socle/EcransMain/AutomateCommandesWeb.cs) sur chacune de ces commandes qui
+/// en a un -- l'écran en tire ses statistiques, ses réussies et la raison de ses ratées (plan « Commandes web : automate de traitement +
+/// écrans réussies / ratées / manuelles », lot 2).</summary>
+public sealed record CommandesWebLues(CommandeWebLue[] Lignes, int Total, PassageAutomateLu[]? Passages = null);
+
+/// <summary>Un passage de l'automate sur une commande : quand (UTC), réussi (validée par lui) ou raté, la raison mot pour mot (ce qui
+/// manque à l'escalier, ou le refus de Valider), et combien de dossiers son rapprochement direct a trouvés (0 : aucun, 1 : retenu,
+/// 2 et plus : plusieurs possibles).</summary>
+public sealed record PassageAutomateLu(int Commande, DateTime InstantUtc, bool Reussi, string Raison, int Candidats);

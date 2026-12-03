@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http;
 using System.Text.Json;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -57,6 +58,13 @@ public static partial class EcranCommandesWeb
         var s = Sessions.Lire(session);
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
         if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
+        if (branche && geste == "LancerAutomate")
+        {
+            var (passe, coupee) = await LancerAutomateAsync(serveur!, greffe!);
+            var relue = passe.Fait || coupee ? await LireAsync(serveur, greffe) : null;
+            s.ApresAutomate(passe, coupee, relue?.Valeur, relue?.Message);
+            return s.Vue(session);
+        }
         // La saisie au guichet (lot 3 du plan-d8defb72) : ses gestes passent par le serveur (EcranCommandesWebGuichet.cs).
         var guichet = branche && await s.GuichetAsync(serveur!, greffe!, geste, valeur);
         var (route, demande) = !branche || guichet ? (null, null)
@@ -76,6 +84,38 @@ public static partial class EcranCommandesWeb
         s.SuivreGuichet();
         return s.Vue(session);
     }
+
+    /// <summary>
+    /// « Lancer l'automate » : une passe de l'automate des commandes web sur le greffe, tout de suite, jouee par le serveur
+    /// (RoutesTraitementCommandesWeb.LancerAutomate, sans corps ; Serveur/Socle/EcransMain/AutomateCommandesWeb.cs) ; son bilan, ou son
+    /// refus (422 : eteint pour ce greffe), ou le motif d'une panne. <c>Coupee</c> : l'ecran n'a pas attendu la fin de la passe (le delai
+    /// de ClientServeur) -- ce n'est PAS « rien n'est enregistre » : le serveur a pu valider des commandes avant d'etre interrompu.
+    /// PANSEMENT TEMPORAIRE, dit tel quel a l'agent (<see cref="SessionCommandesWeb.PasseCoupee"/>) -- cause reelle, mesuree sur la copie
+    /// de dev le 03/12/2026 : la passe prend 0,2 s par commande (178 en 40 s) et la route attend sa fin ; vitesse ou route asynchrone a
+    /// trancher (decision notee au plan « Commandes web : automate de traitement »).
+    /// </summary>
+    private static async Task<(ResultatGeste Resultat, bool Coupee)> LancerAutomateAsync(ClientServeur serveur, string greffe)
+    {
+        try
+        {
+            return (await serveur.EnvoyerAsync<object?, ResultatGeste>(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.LancerAutomate, greffe), null),
+                    false);
+        }
+        catch (TaskCanceledException)
+        {
+            return (new ResultatGeste(false, SessionCommandesWeb.PasseCoupee), true);
+        }
+        catch (ErreurServeur e) when (e.CodeHttp == 422 && e.Corps is { Length: > 0 } corps)
+        {
+            return (JsonSerializer.Deserialize<ResultatGeste>(corps, JsonWeb) ?? new ResultatGeste(false, e.Message), false);
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or JsonException)
+        {
+            return (new ResultatGeste(false, $"L'automate n'a pas été lancé : {e.Message}"), false);
+        }
+    }
+
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
 
     /// <summary>
     /// LA RECHERCHE DU DEBITEUR (ou du dossier concerne) DANS LA BASE DU GREFFE : celle de « Réquisitions », le REQUI de RIG v2
@@ -225,6 +265,19 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Le dossier et la demande d'une commande lue en base (le numero de sa demande, le n° de gestion qu'elle porte).</summary>
     private readonly Dictionary<int, (string Demande, string Dossier)> Rattachements = [];
 
+    /// <summary>Le dernier passage de l'automate sur chaque commande lue en base qui en a un (soc.Journal, lu par le serveur) : les
+    /// statistiques, les reussies et la raison des ratees ; vide en demonstration.</summary>
+    private readonly Dictionary<int, PassageAutomateLu> Passages = [];
+
+    /// <summary>« Lancer l'automate » interrompu : l'ecran n'a pas attendu la fin de la passe (EcranCommandesWeb.LancerAutomateAsync).</summary>
+    public const string PasseCoupee =
+        "L'automate n'a pas fini sa passe dans le temps d'attente de l'écran : elle s'est arrêtée en cours de route. Ce qu'il a déjà validé "
+        + "l'est vraiment, la liste ci-dessous est relue de la base ; sa passe régulière, sur le serveur, reprend les autres commandes.";
+
+    /// <summary>« Lancer l'automate » sans base : rien a traiter.</summary>
+    public const string SansAutomate =
+        "L'automate traite les commandes de la base du greffe : sans serveur, ces commandes d'exemple ne lui sont pas confiées.";
+
     /// <summary>La recherche du rapprochement qu'un geste demande, a lire en base par le pont ; null sinon.</summary>
     private (string Siren, string Raison)? RechercheDemandee;
 
@@ -257,6 +310,8 @@ public sealed partial class SessionCommandesWeb
         TypesLus.Clear();
         TypesSansCase.Clear();
         FluxIllisibles.Clear();
+        Passages.Clear();
+        foreach (var p in lues.Passages ?? []) Passages[p.Commande] = p;
         // Une commande au guichet garde le dossier retenu a l'ecran jusqu'a sa validation (EcranCommandesWebGuichet.cs).
         foreach (var c in Toutes.Where(c => CiblesGuichet.ContainsKey(c.Id))) c.CibleRetenue = CiblesGuichet[c.Id];
         foreach (var c in lues.Lignes)
@@ -384,6 +439,29 @@ public sealed partial class SessionCommandesWeb
         Message = (texte, r.Avertissement ? "avertissement" : "succes");
     }
 
+    /// <summary>
+    /// Apres « Lancer l'automate » : refusee (eteint) ou en panne, son message ; faite -- ou <paramref name="coupee"/>, interrompue en
+    /// cours de route --, les commandes et les passages RELUS dans la base remplacent ceux de la session (tuiles, statistiques et tableau
+    /// suivent) et le bilan de la passe s'affiche (avertissement si une commande n'a pas pu etre traitee, ou si la passe a ete coupee).
+    /// La commande ouverte se ferme : elle a pu etre validee par la passe.
+    /// </summary>
+    internal void ApresAutomate(ResultatGeste r, bool coupee, CommandesWebLues? relues, string? motifLecture)
+    {
+        if (!r.Fait && !coupee)
+        {
+            Message = (r.Message, "avertissement");
+            return;
+        }
+        FermerPanneau();
+        if (relues is null)
+        {
+            Message = ($"{r.Message} La liste n'a pas pu être relue : {motifLecture}", "avertissement");
+            return;
+        }
+        Charger(relues);
+        Message = (r.Message, coupee || r.Avertissement ? "avertissement" : "succes");
+    }
+
     /// <summary>La ligne « Rattachée au dossier … » d'une commande validee lue en base ; null sinon.</summary>
     private string? RattachementDe(CommandeRecue c)
         => EnBase && c.Etat == EtatCommande.Validee && Rattachements.TryGetValue(c.Id, out var r) && r.Dossier.Length > 0
@@ -452,5 +530,7 @@ public sealed partial class SessionCommandesWeb
         NumeroGestion = c.NumeroGestion,
         NumeroAffaire = c.NumeroAffaire,
         Email = c.Email,
+        DateTraitement = c.DateTraitement,
+        ValideePar = c.ValideePar,
     };
 }

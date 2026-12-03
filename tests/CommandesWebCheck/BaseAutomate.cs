@@ -401,6 +401,45 @@ internal static class BancAutomate
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 
+        // --- E2. L'ACCUEIL DE L'ECRAN lit les passages (lot 2 du meme plan, maquette validee le 03/12/2026) : les tuiles choisissent le
+        //     tableau, « À traiter » porte la raison de chaque ratee (le dossier : aucun ou plusieurs, par le nombre trouve) et les
+        //     statistiques ; « Validée » dit qui a valide (l'automate, ou l'agent de la demande) ; « Lancer l'automate » rejoue une passe.
+        //     L'ENTREE QUI LE REND ROUGE : 3190402 et 3190403 ont la MEME raison ; sans les candidats du passage, elles se confondraient.
+        var accueil = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            string Ids(VueCommandesWeb v) => string.Join(",", v.Lignes.Select(l => l.Id).Order());
+            string Tuiles(VueCommandesWeb v) => string.Join(", ", v.Tuiles.Select(t => $"{t.Etat} {t.Nombre}"));
+            Exiger(Tuiles(accueil) == "ATraiter 5, EnAttente 1, Validee 2, Manuelles 1" && Ids(accueil) == "3190402,3190403,3190404,3190407,3190408",
+                $"accueil : les tuiles comptent leur tableau, « À traiter » montre les cinq ratees ({Tuiles(accueil)} | {Ids(accueil)})");
+            const string debiteur = "Retenez le débiteur dans le rapprochement pour rattacher la commande.";
+            string? Raison(int id) => accueil.Lignes.Single(l => l.Id == id) is { SorteRaison: "automate" } l ? l.Raison : null;
+            Exiger(Raison(3190402) == $"{debiteur} (aucun dossier trouvé)" && Raison(3190403) == $"{debiteur} (plusieurs dossiers possibles)"
+                   && Raison(3190404) == passages.Single(p => p.Commande == 3190404).Raison && Raison(3190408) == SessionCommandesWeb.SansTypesRecus,
+                $"accueil : chaque ratee porte la raison de l'automate, aucun et plusieurs debiteurs separes ({Raison(3190402)} | {Raison(3190403)})");
+            Exiger(accueil.Statistiques is { Reussies: 1, Ratees: 5, Taux: 17, NonPassees: 0 } st && st.Raisons.Length == 5
+                   && st.Raisons.All(r => r.Nombre == 1 && r.Part == 100) && st.Raisons.Select(r => r.Texte).SequenceEqual(st.Raisons.Select(r => r.Texte).Order(StringComparer.Ordinal)),
+                $"accueil : statistiques de l'automate -- 1 reussie, 5 ratees, 17 %, cinq raisons classees ({accueil.Statistiques?.Reussies}/{accueil.Statistiques?.Ratees}/{accueil.Statistiques?.Taux})");
+            var opposition = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirFamille", V("NonOpposition"));
+            Exiger(Ids(opposition) == "3190404" && opposition.Statistiques is { Reussies: 0, Ratees: 1 },
+                $"accueil : l'etiquette « Non-opposition » filtre le tableau et les statistiques ({Ids(opposition)})");
+            await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirFamille", V(""));
+            var ouverte = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Choisir", V(3190403));
+            Exiger(ouverte.Panneau is { Raison: $"{debiteur} (plusieurs dossiers possibles)", Pied: not null },
+                $"accueil : le detail d'une ratee porte sa raison en tete, avec Valider en pied ({ouverte.Panneau?.Raison})");
+            var validees = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirOnglet", V("Validee"));
+            Exiger(validees.Lignes.SingleOrDefault(l => l.Id == 3190401)?.ValideePar == SessionCommandesWeb.Automate
+                   && validees.Lignes.SingleOrDefault(l => l.Id == 3190409)?.ValideePar == "Agent BANC"
+                   && validees.Tuiles.Single(t => t.Etat == "Validee").Detail == "dont 1 par l'automate" && validees.Statistiques is null,
+                $"accueil : « Validée » dit qui a valide -- l'automate, ou l'agent de la demande ({string.Join(" | ", validees.Lignes.Select(l => $"{l.Id} {l.ValideePar}"))})");
+            var manuelles = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirOnglet", V("Manuelles"));
+            Exiger(Ids(manuelles) == "3190405", $"accueil : « Commandes manuelles » montre la saisie au guichet ({Ids(manuelles)})");
+            var relancee = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "LancerAutomate", V(null));
+            Exiger(relancee.Message is { Severite: "succes" } m && m.Texte == r2!.Message && relancee.Panneau is null && Tuiles(relancee) == Tuiles(accueil),
+                $"accueil : « Lancer l'automate » joue une passe par le serveur, en dit le bilan et relit les commandes (« {relancee.Message?.Texte} »)");
+        }
+        finally { EcranCommandesWeb.Fermer(accueil.Session); }
+
         // --- G. L'HISTORIQUE D'UN GREFFE : 500 commandes deja validees, puis une NOUVELLE commande a traiter (3190410, la plus recente).
         //     La lecture de l'ecran s'arrete aux 500 plus anciennes, tous etats confondus : l'automate lit, lui, toutes les commandes A.
         await Sql("""

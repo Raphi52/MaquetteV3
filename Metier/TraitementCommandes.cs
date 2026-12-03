@@ -35,6 +35,14 @@ public enum EtatCommande { ATraiter, EnAttente, Validee, Rejetee, SaisieManuelle
 /// <summary>D'ou vient la commande ; « Guichet » = saisie manuelle.</summary>
 public enum OrigineCommande { SiteLocal, Infogreffe, Guichet }
 
+/// <summary>
+/// Les tableaux de l'ecran, choisis par ses tuiles chiffrees (maquette validee par l'utilisateur le 03/12/2026, plan « Commandes
+/// web : automate de traitement + écrans réussies / ratées / manuelles », lot 2) : « À traiter », les commandes recues que l'automate
+/// n'a pas validees ET les rejetees, ensemble ; « Mise en attente » ; « Validée » ; « Commandes manuelles », les saisies au guichet
+/// (origine MAN), quel que soit leur etat -- elles ne sont dans aucun autre tableau.
+/// </summary>
+public enum TableauCommandes { ATraiter, EnAttente, Validee, Manuelles }
+
 /// <summary>Les trois decisions du pied de l'ecran.</summary>
 public enum ActionCommande { Valider, MettreEnAttente, Rejeter }
 
@@ -84,6 +92,10 @@ public sealed class CommandeRecue
     public List<DocumentEdite> Envoyes { get; } = [];
     /// <summary>Validee mais pas encore partie : l'enveloppe attend ses autres commandes.</summary>
     public bool EnvoiGroupeEnAttente { get; set; }
+    /// <summary>Quand elle a ete traitee (CMDWB_DATE_TRAITEMENT) : la date du tableau « Validée » ; nulle sinon.</summary>
+    public DateTime? DateTraitement { get; set; }
+    /// <summary>L'agent qui a valide sa demande (DMND_NOM_UTILISATEUR), lu en base ; vide sinon.</summary>
+    public string ValideePar { get; init; } = string.Empty;
 
     public bool EstTraitee => Etat is EtatCommande.Validee or EtatCommande.Rejetee;
     public string[] AdresseEnVigueur => AdresseCorrigee.Length > 0 ? AdresseCorrigee : AdresseLivraison;
@@ -116,16 +128,13 @@ public sealed record DocumentEdite(string Document, string Bac, int? Exemplaires
 
 /// <summary>
 /// Les criteres de la carte de recherche ; une valeur vide ne filtre pas.
+/// <c>Tableau</c> : celui de la tuile choisie (null : tous) ; <c>Famille</c> : l'etiquette de famille posee.
 /// <c>Texte</c> : la recherche rapide de la pilule (direction « Proue », /draft
 /// du 19/11/2026), un seul champ qui cherche partout (voir <see cref="TraitementCommandes.Correspond"/>).
 /// </summary>
-public sealed record CriteresCommandes(FamilleCommande? Famille, IReadOnlySet<EtatCommande> Etats,
+public sealed record CriteresCommandes(FamilleCommande? Famille, TableauCommandes? Tableau,
                                        DateTime? Du, DateTime? Au, string Siren, string Reference,
                                        bool EnAttenteEnvoi, string Texte = "");
-
-/// <summary>Un groupe de la liste de gauche : une famille, sa couleur (rang), ses commandes.</summary>
-public sealed record GroupeCommandes(FamilleCommande Famille, string Titre, int Rang,
-                                     IReadOnlyList<CommandeRecue> Commandes);
 
 /// <summary>Une case de type d'inscription (CasesTypeInscription), simple ou regroupement.</summary>
 public sealed record CaseType(string Code, string Libelle, IReadOnlyList<CaseType> Enfants)
@@ -181,6 +190,16 @@ public static class TraitementCommandes
         EtatCommande.Rejetee => "Rejetée",
         EtatCommande.SaisieManuelle => "Saisie manuelle",
         _ => throw new ArgumentOutOfRangeException(nameof(e)),
+    };
+
+    /// <summary>Le nom de la tuile d'un tableau.</summary>
+    public static string Libelle(TableauCommandes t) => t switch
+    {
+        TableauCommandes.ATraiter => "À traiter",
+        TableauCommandes.EnAttente => "Mise en attente",
+        TableauCommandes.Validee => "Validée",
+        TableauCommandes.Manuelles => "Commandes manuelles",
+        _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
 
     public static string Libelle(OrigineCommande o) => o switch
@@ -253,10 +272,15 @@ public static class TraitementCommandes
     }
 
     // ------------------------------------------------------------ liste et filtre
+    //
+    // fix-ok: pas un correctif a l'aveugle -- lot 2 du plan « Commandes web : automate de traitement + écrans réussies / ratées /
+    // manuelles » (03/12/2026) : les tuiles choisissent un TABLEAU (TableauCommandes) au lieu d'un etat, ecrit en plusieurs retouches
+    // de ce fichier ; cause de depart mesuree : la maquette validee par l'utilisateur (À traiter = ratees + rejetees, Commandes
+    // manuelles a la place de Rejetée et de Saisie manuelle) ne se rendait pas avec un onglet par etat.
 
-    /// <summary>Les criteres a l'ouverture : seules les commandes « À traiter ».</summary>
+    /// <summary>Les criteres a l'ouverture : le tableau « À traiter ».</summary>
     public static CriteresCommandes CriteresParDefaut() =>
-        new(null, new HashSet<EtatCommande> { EtatCommande.ATraiter }, null, null, string.Empty, string.Empty, false);
+        new(null, TableauCommandes.ATraiter, null, null, string.Empty, string.Empty, false);
 
     /// <summary>Les commandes qui repondent aux criteres de la carte de recherche.</summary>
     public static List<CommandeRecue> Filtrer(IEnumerable<CommandeRecue> commandes, CriteresCommandes c)
@@ -265,7 +289,7 @@ public static class TraitementCommandes
         var reference = (c.Reference ?? string.Empty).Trim();
         return commandes.Where(x =>
                 (c.Famille is null || x.Famille == c.Famille)
-                && (c.Etats.Count == 0 || c.Etats.Contains(x.Etat))
+                && (c.Tableau is null || Tableau(x) == c.Tableau)
                 && (c.Du is null || x.Date.Date >= c.Du.Value.Date)
                 && (c.Au is null || x.Date.Date <= c.Au.Value.Date)
                 && (siren.Length == 0 || Chiffres(x.Siren).Contains(siren, StringComparison.Ordinal))
@@ -289,7 +313,7 @@ public static class TraitementCommandes
         var pastilles = new List<string>
         {
             c.Famille is { } f ? Libelle(f) : "Toutes",
-            c.Etats.Count == 0 ? "Toutes" : string.Join(", ", c.Etats.OrderBy(e => e).Select(Libelle)),
+            c.Tableau is { } t ? Libelle(t) : "Toutes",
         };
         if (c.Du is not null || c.Au is not null)
             pastilles.Add($"{c.Du?.ToString("dd/MM", Fr)} → {c.Au?.ToString("dd/MM", Fr)}");
@@ -313,56 +337,69 @@ public static class TraitementCommandes
         _ => 6,
     };
 
-    /// <summary>
-    /// Groupe par famille ; dans un groupe, la plus ancienne d'abord, et, case
-    /// « Rapprochements directs en tete » cochee, les rapprochements directs devant.
-    /// </summary>
-    public static List<GroupeCommandes> Regrouper(IEnumerable<CommandeRecue> commandes, bool directsEnTete)
-    {
-        return commandes
-            .GroupBy(c => Groupe(c.Famille))
-            .OrderBy(g => RangGroupe(g.Key))
-            .Select(g => new GroupeCommandes(g.Key, Libelle(g.Key), RangGroupe(g.Key),
-                g.OrderByDescending(c => directsEnTete && EstRapprochementDirect(c))
-                 .ThenBy(c => c.Date)
-                 .ToList()))
-            .ToList();
-    }
-
-    /// <summary>« 8 commande(s) · 3 groupe(s) » (Liste_Compteur).</summary>
-    public static string Compteur(IReadOnlyCollection<GroupeCommandes> groupes) =>
-        $"{groupes.Sum(g => g.Commandes.Count)} commande(s) · {groupes.Count} groupe(s)";
-
-    // ------------------------------------------------------------ onglets d'etat (Boite de tri)
+    // ------------------------------------------------------------ tableaux (tuiles) et etiquettes de famille
     //
-    // Direction « Boite de tri » choisie au /draft du 18/11/2026 : l'etat ne se
-    // choisit plus par des puces dans la carte de recherche mais par des ONGLETS
-    // au-dessus de la liste, chacun avec son compte. Un onglet = un etat : NeoRIG
-    // permet d'en cocher plusieurs a la fois, la Boite de tri non.
+    // Maquette validee par l'utilisateur le 03/12/2026 (plan « Commandes web : automate de traitement + écrans réussies / ratées /
+    // manuelles ») : les tuiles chiffrees de l'accueil choisissent un TABLEAU ; sous elles, les ETIQUETTES de famille filtrent le
+    // tableau affiche (le critere Famille, celui de la carte de recherche).
 
-    /// <summary>Les etats qui ont toujours leur onglet, dans l'ordre d'affichage.</summary>
-    public static readonly EtatCommande[] OngletsFixes =
-        [EtatCommande.ATraiter, EtatCommande.EnAttente, EtatCommande.Validee, EtatCommande.Rejetee];
+    /// <summary>Le tableau d'une commande : une saisie au guichet (origine MAN) dans « Commandes manuelles », quel que soit son etat ;
+    /// une commande recue selon son etat -- a traiter ou rejetee dans « À traiter », ensemble.</summary>
+    public static TableauCommandes Tableau(CommandeRecue c) => c.Origine == OrigineCommande.Guichet
+        ? TableauCommandes.Manuelles
+        : c.Etat switch
+        {
+            EtatCommande.EnAttente => TableauCommandes.EnAttente,
+            EtatCommande.Validee => TableauCommandes.Validee,
+            _ => TableauCommandes.ATraiter,
+        };
 
     /// <summary>
-    /// Les onglets et leur compte : les commandes qui repondent aux autres criteres
-    /// de la recherche, TOUS ETATS confondus, comptees par etat. « Saisie manuelle »
-    /// n'a d'onglet que pendant qu'une saisie au guichet est en cours.
+    /// Les tuiles et leur compte, toujours les quatre : les commandes qui repondent aux autres criteres (famille, recherche),
+    /// TOUS TABLEAUX confondus, comptees par tableau.
     /// </summary>
-    public static List<(EtatCommande Etat, int Nombre)> Onglets(IEnumerable<CommandeRecue> commandes, CriteresCommandes c)
+    public static List<(TableauCommandes Tableau, int Nombre)> Onglets(IEnumerable<CommandeRecue> commandes, CriteresCommandes c)
     {
-        var parEtat = Filtrer(commandes, c with { Etats = new HashSet<EtatCommande>() })
-            .GroupBy(x => x.Etat)
-            .ToDictionary(g => g.Key, g => g.Count());
-        var onglets = OngletsFixes.Select(e => (e, parEtat.GetValueOrDefault(e))).ToList();
-        if (parEtat.GetValueOrDefault(EtatCommande.SaisieManuelle) is var saisies and > 0)
-            onglets.Add((EtatCommande.SaisieManuelle, saisies));
-        return onglets;
+        var parTableau = Filtrer(commandes, c with { Tableau = null }).GroupBy(Tableau).ToDictionary(g => g.Key, g => g.Count());
+        return [.. Enum.GetValues<TableauCommandes>().Select(t => (t, parTableau.GetValueOrDefault(t)))];
     }
 
-    /// <summary>Les criteres sur l'onglet choisi : les autres criteres restent, l'etat devient celui-la.</summary>
-    public static CriteresCommandes SurOnglet(CriteresCommandes c, EtatCommande etat) =>
-        c with { Etats = new HashSet<EtatCommande> { etat } };
+    /// <summary>Les criteres sur la tuile choisie : les autres criteres restent, le tableau devient celui-la.</summary>
+    public static CriteresCommandes SurOnglet(CriteresCommandes c, TableauCommandes tableau) => c with { Tableau = tableau };
+
+    /// <summary>Les etiquettes de famille du tableau choisi : chaque famille et ses commandes dans ce tableau, les autres criteres
+    /// gardes sauf la famille (une etiquette posee ne vide pas les autres).</summary>
+    public static List<(FamilleCommande Famille, int Nombre)> Familles(IEnumerable<CommandeRecue> commandes, CriteresCommandes c)
+    {
+        var parFamille = Filtrer(commandes, c with { Famille = null }).GroupBy(x => x.Famille).ToDictionary(g => g.Key, g => g.Count());
+        return [.. Enum.GetValues<FamilleCommande>().Select(f => (f, parFamille.GetValueOrDefault(f)))];
+    }
+
+    /// <summary>
+    /// L'ordre d'un tableau : une file de travail (« À traiter », « Mise en attente ») la plus ancienne d'abord, comme la liste de
+    /// NéoRIG ; un historique (« Validée » par sa date de traitement, « Commandes manuelles » par sa date de saisie) le plus recent
+    /// d'abord.
+    /// </summary>
+    public static List<CommandeRecue> Ordonner(IEnumerable<CommandeRecue> commandes, TableauCommandes tableau) =>
+        tableau is TableauCommandes.Validee or TableauCommandes.Manuelles
+            ? [.. commandes.OrderByDescending(c => tableau == TableauCommandes.Validee ? c.DateTraitement ?? c.Date : c.Date).ThenByDescending(c => c.Id)]
+            : [.. commandes.OrderBy(c => c.Date).ThenBy(c => c.Id)];
+
+    /// <summary>La raison d'une commande que l'automate n'a pas encore examinee.</summary>
+    public const string PasEncorePassee = "Pas encore passée par l'automate.";
+
+    /// <summary>
+    /// La raison d'un passage RATÉ de l'automate, telle que l'ecran la montre et la compte : son manque mot pour mot (la regle qui ferme
+    /// Valider, Metier/EscalierCommande.cs, ou le refus du serveur) ; quand c'est la marche du dossier qui manque, ce que le rapprochement
+    /// direct a trouve (<paramref name="candidats"/>, note au passage), qui separe « aucun » de « plusieurs » sans reecrire la marche.
+    /// </summary>
+    public static string RaisonAutomate(string raison, int candidats) =>
+        raison is EscalierCommande.DebiteurNonRetenu or EscalierCommande.DossierNonRetenu
+            ? $"{raison} ({(candidats == 0 ? "aucun dossier trouvé" : "plusieurs dossiers possibles")})"
+            : raison;
+
+    /// <summary>La raison d'une commande rejetee, dans le tableau « À traiter » : son motif.</summary>
+    public static string RaisonRejet(CommandeRecue c) => string.IsNullOrWhiteSpace(c.Motif) ? "Rejetée." : $"Rejetée : {c.Motif.Trim()}";
 
     /// <summary>
     /// Vrai quand la recherche restreint plus que l'onglet (type, periode, SIREN,
@@ -803,6 +840,7 @@ public static class TraitementCommandes
         }
 
         c.Etat = EtatCommande.Validee;
+        c.DateTraitement = JeuDemo.Aujourdhui;
         c.Motif = string.Empty;
         c.Envoyes.Clear();
         c.Envoyes.AddRange(documents);

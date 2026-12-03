@@ -185,12 +185,12 @@ describe('Application : un onglet quitte garde son ecran', () => {
   const deux = [onglet('PROC_COMMANDES_WEB', 'Commandes web'), onglet('PROC_CREANCE', 'Creances')]
 
   function sessionCommandes() {
-    const ligne = { id: 7, rang: 5, nom: 'SCI DU PARC', precisions: 'IG-12399', type: 'Faillite', direct: false, avancement: null, prete: false }
+    const ligne = { id: 7, rang: 5, nom: 'SCI DU PARC', precisions: 'IG-12399', type: 'Faillite', direct: false, avancement: null, prete: false,
+                    date: '13/11/2026', reference: 'IG-12399', raison: null, sorteRaison: null, valideePar: null, etat: 'À traiter' }
     const fermee: VueCommandesWeb = {
       session: 'S', tuiles: [], rapide: '', rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: '',
       recherche: { famille: '', familles: [], du: '', au: '', siren: '', reference: '', enAttenteEnvoi: false, dateTravail: '19/11/2026' },
-      message: null, compteur: '1 commande(s)', directsEnTete: false,
-      groupes: [{ rang: 5, titre: 'Non-opposition', nombre: 1 }], lignes: [{ ...ligne, active: false }],
+      message: null, tableau: 'ATraiter', etiquettes: [], statistiques: null, lignes: [{ ...ligne, active: false }],
       panneau: null, coordonnees: null,
     }
     const ouverte: VueCommandesWeb = {
@@ -215,7 +215,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     const pont = sessionCommandes()
     const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets: deux, proc: commandes }))
     const montrer = (v: VueApplication) => rerender(<Application vue={v} geste={geste} plan={plan} />)
-    fireEvent.click((await screen.findByText('SCI DU PARC')).closest('button')!)
+    fireEvent.click((await screen.findByText('SCI DU PARC')).closest('tr')!)
     const panneau = await screen.findByRole('region', { name: 'Faillite — SCI DU PARC' })
 
     // Un autre onglet : l'ecran des commandes est cache, pas detruit.

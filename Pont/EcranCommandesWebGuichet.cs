@@ -250,7 +250,7 @@ public sealed partial class SessionCommandesWeb
         if (!await RelireAsync(serveur, greffe, r.Message)) return;
         if (int.TryParse(r.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && Toutes.FirstOrDefault(x => x.Id == id) is { } creee)
         {
-            PoserOnglet(EtatCommande.SaisieManuelle);
+            PoserOnglet(TableauCommandes.Manuelles);
             Rafraichir();
             Choisir(creee);
         }

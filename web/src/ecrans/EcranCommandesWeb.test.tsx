@@ -15,22 +15,35 @@ function vueDeBase(): VueCommandesWeb {
   return {
     session: 'S',
     tuiles: [
-      { etat: 'ATraiter', libelle: 'À traiter', nombre: 6, actif: true, part: 67, detail: '2 groupe(s)' },
-      { etat: 'EnAttente', libelle: 'Mise en attente', nombre: 2, actif: false, part: 22, detail: '1 groupe(s)' },
-      { etat: 'Validee', libelle: 'Validée', nombre: 0, actif: false, part: 0, detail: '0 groupe(s)' },
-      { etat: 'Rejetee', libelle: 'Rejetée', nombre: 1, actif: false, part: 11, detail: '1 groupe(s)' },
+      { etat: 'ATraiter', libelle: 'À traiter', nombre: 6, actif: true, part: 67, detail: 'dont 1 rejetée(s)' },
+      { etat: 'EnAttente', libelle: 'Mise en attente', nombre: 2, actif: false, part: 22, detail: 'en attente d\'un complément' },
+      { etat: 'Validee', libelle: 'Validée', nombre: 0, actif: false, part: 0, detail: 'dont 0 par l\'automate' },
+      { etat: 'Manuelles', libelle: 'Commandes manuelles', nombre: 1, actif: false, part: 11, detail: 'saisies au guichet' },
     ],
     rapide: '',
     rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: 'Tous les types',
     recherche: { famille: '', familles: [{ valeur: 'Faillite', libelle: 'Faillite' }], du: '', au: '', siren: '',
                  reference: '', enAttenteEnvoi: false, dateTravail: '18/11/2026' },
-    message: null, compteur: '2 commande(s) · 2 groupe(s)', directsEnTete: false,
-    groupes: [{ rang: 1, titre: 'État d\'endettement', nombre: 1 }, { rang: 5, titre: 'Non-opposition', nombre: 1 }],
+    message: null, tableau: 'ATraiter',
+    etiquettes: [
+      { famille: '', libelle: 'Toutes', nombre: 2, active: true },
+      { famille: 'EtatEndettement', libelle: 'État d\'endettement', nombre: 1, active: false },
+      { famille: 'NonOpposition', libelle: 'Non-opposition', nombre: 1, active: false },
+    ],
+    statistiques: {
+      reussies: 3, ratees: 2, taux: 60, nonPassees: 1,
+      raisons: [
+        { texte: 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)', nombre: 2, part: 100 },
+        { texte: 'Cochez au moins un type d\'inscription, avec une quantité.', nombre: 1, part: 50 },
+      ],
+    },
     lignes: [
       { id: 3, rang: 1, active: false, nom: 'TRANSNORD SA', precisions: 'IG-12345 · 12/11', type: 'État d\'endettement', direct: true,
-        avancement: '2/3', prete: false },
-      { id: 7, rang: 5, active: false, nom: 'SCI DU PARC', precisions: 'IG-12399 · 13/11', type: 'Faillite', direct: false,
-        avancement: '3/3', prete: true },
+        avancement: '2/3', prete: false, date: '12/11/2026', reference: 'IG-12345', etat: 'À traiter', valideePar: null,
+        raison: 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)', sorteRaison: 'automate' },
+      { id: 7, rang: 5, active: false, nom: 'SCI DU PARC', precisions: 'IG-12399 · 13/11', type: 'Non-opposition', direct: false,
+        avancement: '3/3', prete: true, date: '13/11/2026', reference: 'IG-12399', etat: 'Rejetée', valideePar: null,
+        raison: 'Rejetée : doublon', sorteRaison: 'rejet' },
     ],
     panneau: null, coordonnees: null,
   }
@@ -75,72 +88,125 @@ describe('EcranCommandesWeb', () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
-    // L'ordre : pilule, tuiles, puis liste et detail. L'en-tete date + compte a ete
+    // L'ordre : pilule, tuiles, etiquettes de famille, puis tableau et detail. L'en-tete date + compte a ete
     // retire (conv-2010) : il prenait de la place, les tuiles donnent ces chiffres.
     expect([...container.querySelector('.rig-tcw')!.children].map((e) => e.className.trim()))
-      .toEqual(['rig-tcw__cherche', 'rig-tcw__tuiles', 'rig-tcw__scene'])
+      .toEqual(['rig-tcw__cherche', 'rig-tcw__tuiles', 'rig-tcw__etiquettes', 'rig-tcw__scene'])
     expect(container.querySelector('.rig-proue')).toBeNull()
     expect(container.textContent).not.toContain('commandes à traiter')
   })
 
-  it('une tuile de l\'accueil par statut (anneau rempli de sa part), puis la liste de la tuile active', async () => {
+  it('une tuile par tableau (anneau rempli de sa part), puis le tableau de la tuile active, ses colonnes et ses raisons', async () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
     const tuiles = [...container.querySelectorAll('.rig-tcw__tuiles > .rig-chiffre')]
     expect(tuiles.map((t) => t.className)).toEqual([
-      'rig-chiffre rig-chiffre--1 rig-tcw__tuile rig-chiffre--deplie', 'rig-chiffre rig-chiffre--4 rig-tcw__tuile ',
-      'rig-chiffre rig-chiffre--2 rig-tcw__tuile ', 'rig-chiffre rig-chiffre--3 rig-tcw__tuile ',
+      'rig-chiffre rig-chiffre--3 rig-tcw__tuile rig-chiffre--deplie', 'rig-chiffre rig-chiffre--4 rig-tcw__tuile ',
+      'rig-chiffre rig-chiffre--2 rig-tcw__tuile ', 'rig-chiffre rig-chiffre--1 rig-tcw__tuile ',
     ])
     expect(tuiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
-    expect(tuiles.map((t) => t.querySelector('.rig-chiffre__libelle')!.textContent)).toEqual(['À traiter', 'Mise en attente', 'Validée', 'Rejetée'])
+    expect(tuiles.map((t) => t.querySelector('.rig-chiffre__libelle')!.textContent))
+      .toEqual(['À traiter', 'Mise en attente', 'Validée', 'Commandes manuelles'])
     expect(tuiles[0]!.querySelector('.rig-chiffre__valeur')!.textContent).toBe('6')
-    expect(tuiles[0]!.querySelector('.rig-chiffre__detail')!.textContent).toBe('2 groupe(s)')
+    expect(tuiles[0]!.querySelector('.rig-chiffre__detail')!.textContent).toBe('dont 1 rejetée(s)')
     expect((tuiles[0]!.querySelector('.rig-chiffre__cercle--jauge') as HTMLElement).style.getPropertyValue('--rig-anneau-cible')).toBe('67')
     expect(tuiles.every((t) => t.querySelector('.rig-chiffre__rond svg') !== null)).toBe(true)
 
-    // Le compte de NeoRIG sur deux etages, le nombre en grand ; le libelle entier en infobulle.
-    const compteur = container.querySelector('.rig-tcw__compteur')!
-    expect(compteur.querySelector('.rig-tcw__compteur-nombre')!.textContent).toBe('2')
-    expect(compteur.querySelector('.rig-tcw__compteur-detail')!.textContent).toBe('commande(s)2 groupe(s)')
-    expect(compteur.getAttribute('title')).toBe('2 commande(s) · 2 groupe(s)')
-    const lignes = [...container.querySelectorAll('.rig-tcw__scene > .rig-tcw__liste .rig-tcw__lignes .rig-tcw__cmd')]
-    expect(lignes.map((b) => b.querySelector('.rig-tcw__cmd-nom')!.textContent)).toEqual(['TRANSNORD SA', 'SCI DU PARC'])
-    const [transnord, parc] = lignes
-    expect(transnord!.className).toBe('rig-tcw__cmd rig-tcw__rang-1 ')
-    expect((transnord as HTMLElement).style.getPropertyValue('--tcw-ordre')).toBe('0')
-    expect((parc as HTMLElement).style.getPropertyValue('--tcw-ordre')).toBe('1')
-    expect(transnord!.querySelector('.rig-tcw__cmd-type')!.textContent).toBe('État d\'endettement')
-    expect(transnord!.querySelector('.rig-tcw__cmd-precisions')!.textContent).toBe('IG-12345 · 12/11')
-    expect(transnord!.querySelector('.rig-tcw__direct')!.textContent).toBe('Rapprochement direct')
-    expect(parc!.querySelector('.rig-tcw__direct')).toBeNull()
-    expect(transnord!.hasAttribute('aria-current')).toBe(false)
-    // Escalier : chaque ligne dit ses marches faites ; une commande prete passe au vert.
-    expect(transnord!.querySelector('.rig-tcw__avancement')!.className).toBe('rig-tcw__avancement ')
-    expect(transnord!.querySelector('.rig-tcw__avancement')!.textContent).toBe('2/3')
-    expect(parc!.querySelector('.rig-tcw__avancement')!.className).toBe('rig-tcw__avancement rig-tcw__avancement--prete')
-    // Sans commande ouverte : la liste seule, et l'invite.
+    // « À traiter » : reçue le, référence, débiteur, famille, raison ; la raison de l'automate et le motif du rejet, teintés.
+    const tableau = container.querySelector('.rig-tcw__scene > .rig-tcw__liste table.rig-table')!
+    expect([...tableau.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Reçue le', 'Référence', 'Débiteur', 'Famille', 'Raison'])
+    const lignes = [...tableau.querySelectorAll('tbody tr')]
+    expect(lignes.map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent))).toEqual([
+      ['12/11/2026', 'IG-12345', 'TRANSNORD SARapprochement direct', 'État d\'endettement',
+       'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)'],
+      ['13/11/2026', 'IG-12399', 'SCI DU PARC', 'Non-opposition', 'Rejetée : doublon'],
+    ])
+    expect(lignes[0]!.querySelector('td:nth-child(4) .rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
+    expect(lignes[0]!.querySelector('td:nth-child(5) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
+    expect(lignes[1]!.querySelector('td:nth-child(5) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
+    expect(lignes[0]!.hasAttribute('aria-current')).toBe(false)
     expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene')
-    expect(container.querySelector('.rig-tcw__liste > .rig-tcw__invite')!.textContent)
-      .toBe('Sélectionnez une commande dans la liste pour la traiter.')
   })
 
-  it('cliquer une tuile remonte son etat, une ligne son IDENTIFIANT ; la commande s\'ouvre a cote de la liste', async () => {
+  it('les colonnes suivent la tuile : « Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
+    const ligne = vueDeBase().lignes[0]!
+    session({ ...vueDeBase(), tableau: 'Validee', statistiques: null, lignes: [
+      { ...ligne, id: 1, raison: null, sorteRaison: null, valideePar: 'Automate', date: '03/12/2026' },
+      { ...ligne, id: 2, raison: null, sorteRaison: null, valideePar: 'arthur.lepley', date: '01/12/2026', direct: false },
+    ] })
+    const { container, unmount } = render(<EcranCommandesWeb />)
+    await screen.findByText('arthur.lepley')
+    expect([...container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Traitée le', 'Référence', 'Débiteur', 'Famille', 'Validée par'])
+    expect(container.querySelector('tbody tr td:nth-child(5) .rig-lm-pastille')!.textContent).toBe('Automate')
+    // Pas de statistiques hors « À traiter ».
+    expect(container.querySelector('.rig-tcw__statistiques')).toBeNull()
+    unmount()
+    cleanup()
+    retirerFauxPont()
+
+    session({ ...vueDeBase(), tableau: 'Manuelles', statistiques: null, lignes: [
+      { ...ligne, id: 12, nom: 'DECOR LOISIRS', reference: 'MAN-3801-0001', date: '01/10/2026', raison: null, sorteRaison: null, etat: 'Validée', direct: false },
+    ] })
+    const deux = render(<EcranCommandesWeb />)
+    await screen.findByText('DECOR LOISIRS')
+    expect([...deux.container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Saisie le', 'Référence', 'Client', 'État'])
+    expect([...deux.container.querySelectorAll('tbody td')].map((c) => c.textContent)).toEqual(['01/10/2026', 'MAN-3801-0001', 'DECOR LOISIRS', 'Validée'])
+    expect(deux.container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
+  })
+
+  it('les etiquettes de famille remontent leur famille (« Toutes » : vide) ; « Lancer l\'automate » remonte son geste', async () => {
+    const { gestes } = session(vueDeBase())
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const puces = [...container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')]
+    expect(puces.map((p) => p.textContent)).toEqual(['Toutes 2', 'État d\'endettement 1', 'Non-opposition 1'])
+    expect(puces.map((p) => p.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    fireEvent.click(puces[2]!)
+    fireEvent.click(puces[0]!)
+    fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+    expect(gestes).toEqual([['ChoisirFamille', 'NonOpposition'], ['ChoisirFamille', ''], ['LancerAutomate', null]])
+  })
+
+  it('« À traiter » : les statistiques de l\'automate, puis ses raisons classees avec leur barre', async () => {
+    session(vueDeBase())
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const stats = container.querySelector('.rig-tcw__liste > .rig-tcw__statistiques')!
+    expect([...stats.querySelectorAll('.rig-lm-carte')].map((c) => [c.querySelector('.rig-lm-carte__titre')!.textContent,
+                                                                     c.querySelector('.rig-lm-carte__valeur')!.textContent]))
+      .toEqual([['Réussies', '3 validées par l\'automate'], ['Ratées', '2 laissées à traiter'], ['Taux de réussite', '60 % sur 5 passage(s)'],
+                ['Pas encore passées', '1 par l\'automate']])
+    const raisons = [...stats.querySelectorAll('.rig-tcw__raison')]
+    expect(raisons.map((r) => [r.querySelector('.rig-lm-montant__texte')!.textContent, r.querySelector('.rig-tcw__raison-texte')!.textContent,
+                               (r.querySelector('.rig-lm-montant__barre b') as HTMLElement).style.width]))
+      .toEqual([['2', 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)', '100%'],
+                ['1', 'Cochez au moins un type d\'inscription, avec une quantité.', '50%']])
+  })
+
+  it('cliquer une tuile remonte son tableau, une ligne son IDENTIFIANT ; la commande s\'ouvre a cote, le tableau se resserre', async () => {
     const { gestes } = session(vueDeBase(), (v, geste) => {
-      if (geste === 'Choisir') { v.panneau = panneau(); v.lignes[1]!.active = true }
+      if (geste === 'Choisir') { v.panneau = { ...panneau(), raison: 'Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)' }; v.lignes[1]!.active = true }
       return v
     })
     const { container } = render(<EcranCommandesWeb />)
     fireEvent.click(await screen.findByRole('button', { name: /^Mise en attente/ }))
-    fireEvent.click(screen.getByText('SCI DU PARC'))
+    fireEvent.click(screen.getByText('SCI DU PARC').closest('tr')!)
     await waitFor(() => expect(container.querySelector('.rig-tcw__scene > .rig-tcw__panneau')).not.toBeNull())
     expect(gestes).toEqual([['ChoisirOnglet', 'EnAttente'], ['Choisir', 7]])
     // L'ouverture est une bascule animee (fondu sur place, conv-2021), qui retombe d'elle-meme.
     expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene rig-tcw__scene--ouverte rig-tcw__scene--bascule')
     await waitFor(() => expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene rig-tcw__scene--ouverte'))
     expect(container.querySelector('.rig-tcw__panneau')!.getAttribute('aria-label')).toBe('Faillite — SCI DU PARC')
-    expect(container.querySelector('.rig-tcw__cmd--active')!.getAttribute('aria-current')).toBe('true')
-    expect(container.querySelector('.rig-tcw__invite')).toBeNull()
+    expect(container.querySelector('tr.rig-ligne--valide')!.getAttribute('aria-current')).toBe('true')
+    // Resserre : une colonne, le nom, ses precisions et sa raison ; les statistiques laissent la place au detail.
+    expect([...container.querySelectorAll('.rig-tcw__liste thead th')].map((t) => t.textContent)).toEqual(['Commande'])
+    expect(container.querySelector('tr.rig-ligne--valide .rig-lm-etat')!.textContent).toBe('Rejetée : doublon')
+    expect(container.querySelector('.rig-tcw__statistiques')).toBeNull()
+    // La raison de l'automate en tete du detail.
+    const detail = container.querySelector('.rig-tcw__panneau .rig-tcw__detail')!
+    expect(detail.firstElementChild!.textContent).toBe('Retenez le débiteur dans le rapprochement pour rattacher la commande. (aucun dossier trouvé)')
+    expect(detail.firstElementChild!.getAttribute('role')).toBe('note')
   })
 
   it('fermer une commande la fait RESSORTIR : le meme panneau reste, inerte, le temps de la bascule, puis s\'en va', async () => {
@@ -163,9 +229,9 @@ describe('EcranCommandesWeb', () => {
     // Le MEME element (rien n'est remonte), inerte : ni clic ni focus, la session ne le connait plus.
     expect(container.querySelector('.rig-tcw__scene > .rig-tcw__panneau')).toBe(ouvert)
     expect(ouvert.hasAttribute('inert')).toBe(true)
-    // La liste, elle, est deja celle d'une commande fermee : plus de poignee, l'invite revient.
+    // Le tableau, lui, est deja celui d'une commande fermee : plus de poignee, toutes ses colonnes.
     expect(container.querySelector('.rig-tcw__poignee')).toBeNull()
-    expect(container.querySelector('.rig-tcw__invite')).not.toBeNull()
+    expect(container.querySelectorAll('.rig-tcw__liste thead th')).toHaveLength(5)
 
     await waitFor(() => expect(container.querySelector('.rig-tcw__panneau')).toBeNull())
     expect(scene().className).toBe('rig-tcw__scene')
@@ -174,7 +240,7 @@ describe('EcranCommandesWeb', () => {
   it('commande ouverte : une poignee ENTRE la liste et le panneau regle la largeur de la liste, sans rien remonter a la session', async () => {
     const { gestes } = session({ ...vueDeBase(), panneau: panneau() })
     const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('SCI DU PARC', { selector: '.rig-tcw__cmd-nom' })
+    await screen.findByText('SCI DU PARC', { selector: '.rig-lm-identite__nom' })
     const scene = container.querySelector('.rig-tcw__scene') as HTMLElement
     expect([...scene.children].map((e) => e.className)).toEqual(['rig-tcw__liste', 'rig-tcw__poignee', 'rig-tcw__panneau'])
     // jsdom ne mesure rien : la scene fait 1200 px, la liste 300, la poignee 8.
@@ -201,56 +267,6 @@ describe('EcranCommandesWeb', () => {
     expect(gestes).toEqual([])
   })
 
-  it('accordeon : un titre par groupe, dans l\'ordre de la session ; un clic le replie, et il resume ses noms', async () => {
-    const { gestes } = session(vueDeBase())
-    const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('TRANSNORD SA')
-    const groupes = () => [...container.querySelectorAll('.rig-tcw__lignes > .rig-tcw__groupe')]
-    expect(groupes().map((g) => g.className.trim())).toEqual(['rig-tcw__groupe rig-tcw__rang-1', 'rig-tcw__groupe rig-tcw__rang-5'])
-    expect(groupes().map((g) => [g.querySelector('.rig-tcw__groupe-titre')!.textContent, g.querySelector('.rig-tcw__groupe-nombre')!.textContent]))
-      .toEqual([['État d\'endettement', '1'], ['Non-opposition', '1']])
-    expect(groupes().map((g) => [...g.querySelectorAll('.rig-tcw__cmd-nom')].map((n) => n.textContent)))
-      .toEqual([['TRANSNORD SA'], ['SCI DU PARC']])
-    // Sans commande ouverte, tout est deplie, sans resume.
-    const tete = screen.getByRole('button', { name: /^Non-opposition/ })
-    expect(tete.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('.rig-tcw__groupe-resume')).toBeNull()
-
-    fireEvent.click(tete)
-    const parc = groupes()[1]!
-    expect(parc.className).toBe('rig-tcw__groupe rig-tcw__rang-5 rig-tcw__groupe--plie')
-    expect(tete.getAttribute('aria-expanded')).toBe('false')
-    expect(parc.querySelector('.rig-tcw__groupe-resume')!.textContent).toBe('SCI DU PARC')
-    // Les lignes refermees ne prennent ni clic ni Tab.
-    expect(parc.querySelector('.rig-tcw__groupe-corps')!.hasAttribute('inert')).toBe(true)
-    fireEvent.click(tete)
-    expect(tete.getAttribute('aria-expanded')).toBe('true')
-    // Replier est un reglage d'affichage : rien ne remonte a la session.
-    expect(gestes).toEqual([])
-  })
-
-  it('accordeon : une commande qui s\'ouvre replie les AUTRES groupes ; le sien reste deplie, meme au clic', async () => {
-    session(vueDeBase(), (v, geste) => {
-      if (geste === 'Choisir') { v.panneau = panneau(); v.lignes[1]!.active = true }
-      return v
-    })
-    const { container } = render(<EcranCommandesWeb />)
-    fireEvent.click(await screen.findByText('SCI DU PARC'))
-    await waitFor(() => expect(container.querySelector('.rig-tcw__panneau')).not.toBeNull())
-    const endettement = screen.getByRole('button', { name: /^État d'endettement/ })
-    const opposition = screen.getByRole('button', { name: /^Non-opposition/ })
-    expect(endettement.getAttribute('aria-expanded')).toBe('false')
-    expect(container.querySelector('.rig-tcw__rang-1 .rig-tcw__groupe-resume')!.textContent).toBe('TRANSNORD SA')
-    expect(opposition.getAttribute('aria-expanded')).toBe('true')
-    expect(opposition.className).toBe('rig-tcw__groupe-tete rig-tcw__groupe-tete--fixe')
-    expect(opposition.getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(opposition)
-    expect(opposition.getAttribute('aria-expanded')).toBe('true')
-    // Un autre groupe se deplie a la demande.
-    fireEvent.click(endettement)
-    expect(endettement.getAttribute('aria-expanded')).toBe('true')
-  })
-
   it('sans commande ouverte, pas de poignee : la liste occupe toute la largeur', async () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
@@ -260,10 +276,10 @@ describe('EcranCommandesWeb', () => {
   })
 
   it('une tuile sans commande : la liste le dit', async () => {
-    session({ ...vueDeBase(), groupes: [], lignes: [], compteur: '0 commande(s) · 0 groupe(s)' })
+    session({ ...vueDeBase(), lignes: [] })
     const { container } = render(<EcranCommandesWeb />)
     expect((await screen.findByText('Aucune commande ne correspond aux critères.')).className).toBe('rig-tcw__vide')
-    expect(container.querySelector('.rig-tcw__invite')).toBeNull()
+    expect(container.querySelector('table')).toBeNull()
   })
 
   it('la pilule filtre a chaque frappe et montre le texte de la session ; Ctrl K y pose le curseur', async () => {

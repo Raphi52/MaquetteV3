@@ -40,20 +40,25 @@ Exiger(Enumerable.Range(0, 4).All(i => jeu[i].Reference == v2[i].Numero
         && jeu[i].Siren == TraitementCommandes.Chiffres(v2[i].Siren)),
     "les 4 premieres sont les commandes des requisitions : memes numeros, memes SIREN (une seule verite)");
 
-var groupes = TraitementCommandes.Regrouper(TraitementCommandes.Filtrer(jeu, TraitementCommandes.CriteresParDefaut()), false);
-Exiger(TraitementCommandes.Compteur(groupes) == "8 commande(s) · 3 groupe(s)",
-    $"a l'ouverture : 8 commandes a traiter en 3 groupes (lu : {TraitementCommandes.Compteur(groupes)})");
-Exiger(groupes.Select(g => g.Famille).SequenceEqual(new[] { FamilleCommande.EtatEndettement, FamilleCommande.Faillite, FamilleCommande.NonOpposition }),
-    "ordre des groupes : endettement, non-faillite, non-opposition (OrdreGroupe de NeoRIG)");
-Exiger(groupes[0].Commandes.Count == 5 && groupes[0].Commandes.Any(c => c.Famille == FamilleCommande.EtatEndettementNonInscrit)
-        && groupes[0].Commandes.Any(c => c.Famille == FamilleCommande.EtatEndettementRequisition),
-    "les variantes non-inscrit et requisition se rangent sous l'etat d'endettement");
-Exiger(groupes[0].Commandes.Select(c => c.Reference).First() == "IG-91004",
-    "dans un groupe, la plus ancienne d'abord");
-Exiger(groupes.Select(g => g.Rang).SequenceEqual(new[] { 1, 4, 5 }), "rangs de couleur 1, 4, 5 comme NeoRIG");
+// Le tableau « À traiter » (maquette validee le 03/12/2026, plan « Commandes web : automate de traitement », lot 2) : les commandes
+// a traiter ET la rejetee, la plus ancienne d'abord.
+var aTraiter = TraitementCommandes.Ordonner(TraitementCommandes.Filtrer(jeu, TraitementCommandes.CriteresParDefaut()), TableauCommandes.ATraiter);
+Exiger(aTraiter.Count == 9 && aTraiter.Count(c => c.Etat == EtatCommande.Rejetee) == 1 && aTraiter.All(c => c.Etat is EtatCommande.ATraiter or EtatCommande.Rejetee),
+    $"a l'ouverture, le tableau « À traiter » : les 8 commandes a traiter et la rejetee ({aTraiter.Count})");
+Exiger(aTraiter.Select(c => c.Date).SequenceEqual(aTraiter.Select(c => c.Date).Order()) && aTraiter[0].Reference == "IG-90601",
+    "« À traiter » : la plus ancienne d'abord (la rejetee IG-90601 du 01/09)");
+Exiger(new[] { FamilleCommande.EtatEndettement, FamilleCommande.EtatEndettementNonInscrit, FamilleCommande.EtatEndettementRequisition,
+               FamilleCommande.Faillite, FamilleCommande.NonOpposition }.Select(f => TraitementCommandes.RangGroupe(TraitementCommandes.Groupe(f)))
+           .SequenceEqual(new[] { 1, 1, 1, 4, 5 }),
+    "rangs de couleur 1, 4, 5 comme NeoRIG ; les variantes non-inscrit et requisition prennent celle de l'etat d'endettement");
+var validees = TraitementCommandes.JeuDemoCommandes();
+validees.Single(c => c.Id == 1).Etat = EtatCommande.Validee;
+validees.Single(c => c.Id == 1).DateTraitement = new DateTime(2026, 9, 3);
+Exiger(TraitementCommandes.Ordonner(validees.Where(c => c.Etat == EtatCommande.Validee), TableauCommandes.Validee).Select(c => c.Id).SequenceEqual([1, 10]),
+    "« Validée » : la plus recemment traitee d'abord (sa date de traitement, sinon sa date de commande)");
 
-var tous = TraitementCommandes.CriteresParDefaut() with { Etats = new HashSet<EtatCommande>() };
-Exiger(TraitementCommandes.Filtrer(jeu, tous).Count == 11, "sans etat coche, toutes les commandes");
+var tous = TraitementCommandes.CriteresParDefaut() with { Tableau = null };
+Exiger(TraitementCommandes.Filtrer(jeu, tous).Count == 11, "sans tableau choisi, toutes les commandes");
 Exiger(TraitementCommandes.Filtrer(jeu, tous with { Siren = "812 445" }).Count == 2, "filtre SIREN par chiffres, espaces ignores");
 Exiger(TraitementCommandes.Filtrer(jeu, tous with { Reference = "ig-908" }).Count == 2, "filtre n° de commande, casse ignoree");
 Exiger(TraitementCommandes.Filtrer(jeu, tous with { Famille = FamilleCommande.Faillite }).Count == 3, "filtre par type");
@@ -62,22 +67,37 @@ Exiger(TraitementCommandes.Filtrer(jeu, tous with { Du = new DateTime(2026, 9, 7
 Exiger(TraitementCommandes.Resumer(TraitementCommandes.CriteresParDefaut()) == "Toutes · À traiter",
     "la loupe resume les criteres : « Toutes · À traiter »");
 
-// --- Onglets d'etat de la Boite de tri (direction choisie au /draft du 18/11/2026)
+// --- Les tuiles choisissent un TABLEAU (maquette validee le 03/12/2026) : toujours les quatre.
 var onglets = TraitementCommandes.Onglets(jeu, TraitementCommandes.CriteresParDefaut());
-var lusOnglets = string.Join(", ", onglets.Select(o => $"{TraitementCommandes.Libelle(o.Etat)} {o.Nombre}"));
-Exiger(lusOnglets == "À traiter 8, Mise en attente 1, Validée 1, Rejetée 1",
-    $"onglets a l'ouverture : quatre etats et leur compte, tous etats confondus (lu : {lusOnglets})");
+var lusOnglets = string.Join(", ", onglets.Select(o => $"{TraitementCommandes.Libelle(o.Tableau)} {o.Nombre}"));
+Exiger(lusOnglets == "À traiter 9, Mise en attente 1, Validée 1, Commandes manuelles 0",
+    $"tuiles a l'ouverture : quatre tableaux et leur compte, la rejetee dans « À traiter » (lu : {lusOnglets})");
 var ongletsFiltres = TraitementCommandes.Onglets(jeu, TraitementCommandes.CriteresParDefaut() with { Famille = FamilleCommande.NonOpposition });
-Exiger(ongletsFiltres.Select(o => o.Nombre).SequenceEqual(new[] { 1, 1, 0, 1 }),
-    "les comptes des onglets suivent les autres criteres (type non-opposition : 1, 1, 0, 1)");
+Exiger(ongletsFiltres.Select(o => o.Nombre).SequenceEqual(new[] { 2, 1, 0, 0 }),
+    "les comptes des tuiles suivent les autres criteres (type non-opposition : 2, 1, 0, 0)");
 var avecSaisie = TraitementCommandes.JeuDemoCommandes();
-TraitementCommandes.NouvelleSaisie(avecSaisie);
-Exiger(TraitementCommandes.Onglets(avecSaisie, TraitementCommandes.CriteresParDefaut()).LastOrDefault() == (EtatCommande.SaisieManuelle, 1),
-    "« Saisie manuelle » n'a son onglet que pendant une saisie au guichet");
-var surRejetees = TraitementCommandes.SurOnglet(TraitementCommandes.CriteresParDefaut() with { Siren = "999" }, EtatCommande.Rejetee);
-Exiger(surRejetees.Etats.SetEquals(new[] { EtatCommande.Rejetee }) && surRejetees.Siren == "999"
+var saisieGuichet = TraitementCommandes.NouvelleSaisie(avecSaisie);
+Exiger(TraitementCommandes.Onglets(avecSaisie, TraitementCommandes.CriteresParDefaut()).LastOrDefault() == (TableauCommandes.Manuelles, 1)
+       && TraitementCommandes.Tableau(saisieGuichet) == TableauCommandes.Manuelles,
+    "une saisie au guichet (origine MAN) compte sous « Commandes manuelles », et seulement la");
+saisieGuichet.Etat = EtatCommande.Validee;
+Exiger(TraitementCommandes.Tableau(saisieGuichet) == TableauCommandes.Manuelles, "… validee, elle y reste : aucune commande manuelle n'est dans « Validée »");
+var surRejetees = TraitementCommandes.SurOnglet(TraitementCommandes.CriteresParDefaut() with { Siren = "999" }, TableauCommandes.ATraiter);
+Exiger(surRejetees.Tableau == TableauCommandes.ATraiter && surRejetees.Siren == "999"
         && TraitementCommandes.Filtrer(jeu, surRejetees).Single().Reference == "IG-90601",
-    "un onglet remplace l'etat et garde les autres criteres");
+    "une tuile remplace le tableau et garde les autres criteres");
+var etiquettes = TraitementCommandes.Familles(jeu, TraitementCommandes.CriteresParDefaut() with { Famille = FamilleCommande.Faillite });
+Exiger(etiquettes.Select(f => f.Nombre).SequenceEqual(new[] { 3, 1, 1, 2, 2 }),
+    $"les etiquettes de famille comptent le tableau, sans la famille posee (lu : {string.Join(", ", etiquettes.Select(f => f.Nombre))})");
+// Les raisons de l'automate (mot pour mot, les manques de Metier/EscalierCommande.cs, interne a l'application) : la marche du dossier
+// separe « aucun » de « plusieurs ».
+const string debiteurNonRetenu = "Retenez le débiteur dans le rapprochement pour rattacher la commande.";
+const string dossierNonRetenu = "Sélectionnez le dossier concerné pour rattacher le certificat.";
+const string aucunType = "Cochez au moins un type d'inscription, avec une quantité.";
+Exiger(TraitementCommandes.RaisonAutomate(debiteurNonRetenu, 0) == $"{debiteurNonRetenu} (aucun dossier trouvé)"
+       && TraitementCommandes.RaisonAutomate(dossierNonRetenu, 3) == $"{dossierNonRetenu} (plusieurs dossiers possibles)"
+       && TraitementCommandes.RaisonAutomate(aucunType, 1) == aucunType,
+    "raison d'un passage rate : le manque tel quel ; pour le dossier, aucun ou plusieurs dossiers trouves");
 Exiger(!TraitementCommandes.RechercheAffinee(TraitementCommandes.CriteresParDefaut())
         && TraitementCommandes.RechercheAffinee(TraitementCommandes.CriteresParDefaut() with { Reference = "IG" }),
     "la pastille « Rechercher » ne s'allume que pour un critere au-dela de l'onglet");
@@ -202,7 +222,7 @@ Exiger(TraitementCommandes.Refus(jeu.Single(c => c.Id == 7), ActionCommande.Mett
 Exiger(TraitementCommandes.Refus(jeu.Single(c => c.Id == 10), ActionCommande.Valider, null) == "Cette commande est déjà traitée : aucune action possible.",
     "commande validee : consultation seule");
 
-var ordre = groupes.SelectMany(g => g.Commandes).ToList();
+var ordre = aTraiter.Where(c => !c.EstTraitee).ToList();
 Exiger(TraitementCommandes.Suivante(ordre, ordre[0])?.Id == ordre[1].Id, "apres un traitement, la suivante de la liste s'ouvre");
 Exiger(TraitementCommandes.Suivante(ordre, ordre[^1]) is null, "apres la derniere, plus rien : « C'était la dernière commande de la liste. »");
 
@@ -284,7 +304,10 @@ var tsx = File.Exists(tsxChemin) ? File.ReadAllText(tsxChemin) : string.Empty;
 var pont = File.Exists(pontChemin) ? File.ReadAllText(pontChemin) : string.Empty;
 // La zone « Édition & impression » vit dans son composant (lot 2 du plan-d8defb72) : ses libelles en font partie.
 var documentsChemin = Path.Combine(racine, "web/src/ecrans/commandesWeb/Documents.tsx");
-var ecran = tsx + "\n" + pont + "\n" + (File.Exists(documentsChemin) ? File.ReadAllText(documentsChemin) : string.Empty);
+// Le tableau, ses etiquettes et ses statistiques aussi (lot 2 du plan « Commandes web : automate de traitement » : commandesWeb/Tableaux.tsx).
+var tableauxChemin = Path.Combine(racine, "web/src/ecrans/commandesWeb/Tableaux.tsx");
+var ecran = tsx + "\n" + pont + "\n" + (File.Exists(documentsChemin) ? File.ReadAllText(documentsChemin) : string.Empty)
+            + "\n" + (File.Exists(tableauxChemin) ? File.ReadAllText(tableauxChemin) : string.Empty);
 // Le CODE du .tsx, sans ses commentaires (son en-tete cite Metier/TraitementCommandes.cs).
 var codeTsx = Regex.Replace(tsx, @"/\*[\s\S]*?\*/|//[^\n]*", "");
 // Depuis le lot 2 du plan « Vue du dossier » (20/11/2026), l'ecran recoit en plus,
@@ -319,18 +342,18 @@ Exiger(tsx.Contains("'EcranCommandesWeb.Ouvrir'") && tsx.Contains("'EcranCommand
 // rig-tcw__panneau. L'en-tete date + compte « à traiter » (.rig-proue) qui
 // surmontait la pilule a ete retire (conv-2010) : il prenait de la place.
 Exiger(!codeTsx.Contains("rig-proue") && !codeTsx.Contains("rig-tcw__barre") && !pont.Contains("Proue(")
-        && pont.Contains("TraitementCommandes.Onglets(") && tsx.Contains("rig-tcw__chercher")
+        && pont.Contains("TraitementCommandes.Onglets(") && pont.Contains("TraitementCommandes.Ordonner(") && tsx.Contains("rig-tcw__chercher")
         // ({} : ce qui reste d'un commentaire JSX une fois les commentaires otes)
         && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<div className=""rig-tcw__cherche"">")
-        && Regex.IsMatch(tsx, @"rig-tcw__pilule[\s\S]*rig-tcw__tuiles[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Panneau\b")
+        && Regex.IsMatch(tsx, @"rig-tcw__pilule[\s\S]*rig-tcw__tuiles[\s\S]*<Etiquettes\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b")
         && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?rig-chiffre rig-chiffre--[\s\S]*?rig-chiffre__anneau")
         && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau"""),
-    "mise en page « Proue » : recherche en pilule en haut (sans en-tete au-dessus), une tuile par etat, liste et panneau a cote");
+    "mise en page « Proue » : recherche en pilule en haut (sans en-tete au-dessus), une tuile par tableau, les etiquettes, le tableau et le panneau a cote");
 // Une tuile est un FILTRE : son clic remonte « ChoisirOnglet » avec son etat ; la
 // pilule remonte chaque frappe (« FiltrerRapide »). Le filtre est dans le pont.
 Exiger(codeTsx.Contains("geste('ChoisirOnglet', t.etat)") && codeTsx.Contains("geste('FiltrerRapide', texte)")
         && pont.Contains("case \"FiltrerRapide\":") && !codeTsx.Contains("Deposer") && !pont.Contains("Deposer"),
-    "les tuiles filtrent par « ChoisirOnglet », la pilule par « FiltrerRapide » ; plus aucun glisser-deposer");
+    "les tuiles choisissent le tableau par « ChoisirOnglet », la pilule filtre par « FiltrerRapide » ; plus aucun glisser-deposer");
 var decisions = new[] { ">Rejeter…<", ">Mettre en attente…<", ">Valider<" }.Select(l => tsx.IndexOf(l, StringComparison.Ordinal)).ToList();
 Exiger(decisions.All(i => i > 0) && decisions.SequenceEqual(decisions.Order()),
     "decisions dans l'ordre de la maquette : Rejeter…, Mettre en attente…, Valider");
@@ -386,7 +409,7 @@ if (texteResx is not null)
         .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)).ToHashSet();
     var libelles = new[]
     {
-        "Nouvelle commande saisie au guichet", "Rapprochements directs en tête", "Rapprochement direct",
+        "Nouvelle commande saisie au guichet", "Rapprochement direct",
         "Coordonnées du destinataire", "Kbis", "État de synthèse", "Kbis hors ressort", "Synthèse RNE",
         "Mettre en attente…", "Rejeter…", "Valider", "Confirmer le rejet", "Confirmer la mise en attente",
         "Motif du rejet", "Motif de la mise en attente (facultatif)", "Saisir le motif…", "Date de travail",
@@ -395,7 +418,7 @@ if (texteResx is not null)
         // L'envoi par mail PAR DOCUMENT et l'imprimante (#2573, lot 2 du plan-d8defb72 : commandesWeb/Documents.tsx).
         "Par mail", "Adresse mail", "Modèle du mail", "Appliquer à tous", "— courrier seul —", "Adresse par défaut", "Imprimante",
         "Garder par défaut",
-        "Ce qui a été envoyé", "Sélectionnez une commande dans la liste pour la traiter.", "Aucune commande ne correspond aux critères.",
+        "Ce qui a été envoyé", "Aucune commande ne correspond aux critères.",
         "Délivrer le certificat de faillite", "Délivrer le certificat d'opposition", "Enregistrer la saisie", "Annuler la commande",
         // « Tout replier » n'y est pas : l'accordeon (conv-2024) replie ses groupes un a un.
         "Envoyer sans attendre", "Aperçu de l'enveloppe", "Enregistrer l'adresse", "Revenir à l'adresse reçue",
@@ -433,82 +456,99 @@ else
 
 var temoin = TraitementCommandes.JeuDemoCommandes();
 var defaut = TraitementCommandes.CriteresParDefaut();
-List<CommandeRecue> OrdreTemoin(CriteresCommandes cr, bool directs) =>
-    TraitementCommandes.Regrouper(TraitementCommandes.Filtrer(temoin, cr), directs).SelectMany(g => g.Commandes).ToList();
-List<int> Ids(CriteresCommandes cr, bool directs) => OrdreTemoin(cr, directs).Select(c => c.Id).ToList();
-string OngletsTemoin(EtatCommande actif) => string.Join(", ", TraitementCommandes.Onglets(temoin, defaut)
-    .Select(o => $"{TraitementCommandes.Libelle(o.Etat)} {o.Nombre}{(o.Etat == actif ? "*" : "")}"));
+List<CommandeRecue> OrdreTemoin(CriteresCommandes cr) =>
+    TraitementCommandes.Ordonner(TraitementCommandes.Filtrer(temoin, cr), cr.Tableau ?? TableauCommandes.ATraiter);
+List<int> Ids(CriteresCommandes cr) => OrdreTemoin(cr).Select(c => c.Id).ToList();
+string OngletsTemoin(TableauCommandes actif) => string.Join(", ", TraitementCommandes.Onglets(temoin, defaut)
+    .Select(o => $"{TraitementCommandes.Libelle(o.Tableau)} {o.Nombre}{(o.Tableau == actif ? "*" : "")}"));
 
 var vue = await EcranCommandesWeb.Ouvrir();
 VueCommandesWeb Geste(string geste, object? valeur = null) =>
     vue = EcranCommandesWeb.Agir(vue.Session, geste, JsonSerializer.SerializeToElement(valeur));
-// Proue : un onglet d'etat = une tuile, qui filtre la liste sur son etat.
+// Proue : une tuile = un tableau (maquette validee le 03/12/2026), que les etiquettes de famille filtrent.
 string OngletsLus() => string.Join(", ", vue.Tuiles.Select(o => $"{o.Libelle} {o.Nombre}{(o.Actif ? "*" : "")}"));
 LigneCw[] LignesLues() => vue.Lignes;
 IEnumerable<int> IdsLus() => LignesLues().Select(l => l.Id);
 string? OngletActif() => vue.Tuiles.SingleOrDefault(o => o.Actif)?.Etat;
 
 var aTraiterOuverture = vue.Tuiles.Single(o => o.Etat == "ATraiter");
-Exiger(vue.Compteur == "8 commande(s) · 3 groupe(s)" && aTraiterOuverture is { Nombre: 8, Detail: "3 groupe(s)" }
-       && OngletsLus() == OngletsTemoin(EtatCommande.ATraiter),
-    $"joue : a l'ouverture, 8 commandes en 3 groupes, tuile « À traiter » active (lu : {vue.Compteur} | {OngletsLus()})");
-Exiger(IdsLus().SequenceEqual(Ids(defaut, false))
+Exiger(vue.Tableau == "ATraiter" && aTraiterOuverture is { Nombre: 9, Detail: "dont 1 rejetée(s)" }
+       && OngletsLus() == OngletsTemoin(TableauCommandes.ATraiter),
+    $"joue : a l'ouverture, le tableau « À traiter » (8 a traiter et la rejetee), sa tuile active (lu : {OngletsLus()})");
+Exiger(IdsLus().SequenceEqual(Ids(defaut))
        && LignesLues().All(l => l.Precisions == TraitementCommandes.Precisions(temoin.Single(c => c.Id == l.Id))
-                           && l.Direct == TraitementCommandes.EstRapprochementDirect(temoin.Single(c => c.Id == l.Id))),
-    "joue : la liste suit l'ordre de Regrouper, ses precisions et pastilles sont celles de TraitementCommandes");
-// Accordeon (conv-2024) : l'ecran range les lignes sous un titre par groupe, par
-// le rang. Les groupes de la vue sont ceux de Regrouper, dans son ordre, et
-// chaque ligne trouve le sien.
-var groupesTemoin = TraitementCommandes.Regrouper(TraitementCommandes.Filtrer(temoin, defaut), false);
-Exiger(vue.Groupes.Select(g => (g.Rang, g.Titre, g.Nombre))
-           .SequenceEqual(groupesTemoin.Select(g => (g.Rang, g.Titre, g.Commandes.Count)))
-       && vue.Groupes.Select(g => g.Rang).Distinct().Count() == vue.Groupes.Length
-       && LignesLues().All(l => vue.Groupes.Any(g => g.Rang == l.Rang)),
-    $"joue : les titres de groupe sont ceux de Regrouper, chacun avec son nombre (lu : {string.Join(" | ", vue.Groupes.Select(g => $"{g.Titre} {g.Nombre}"))})");
-// Chaque tuile, CLIQUEE, montre dans la liste les commandes de son etat, dans
-// l'ordre de Regrouper ; son nombre est celui de la liste, ses groupes son detail,
-// et les parts des anneaux font le tout.
+                           && l.Direct == TraitementCommandes.EstRapprochementDirect(temoin.Single(c => c.Id == l.Id))
+                           && l.Reference == temoin.Single(c => c.Id == l.Id).Reference
+                           && l.Date == temoin.Single(c => c.Id == l.Id).Date.ToString("dd/MM/yyyy")),
+    "joue : le tableau suit l'ordre de Ordonner ; date, reference, precisions et pastilles sont celles de TraitementCommandes");
+// Sans base, aucun passage de l'automate : chaque commande a traiter « pas encore passée », la rejetee son motif ; statistiques a zero.
+Exiger(LignesLues().All(l => temoin.Single(c => c.Id == l.Id) is var c
+                             && (c.Etat == EtatCommande.Rejetee ? l is { SorteRaison: "rejet" } && l.Raison == TraitementCommandes.RaisonRejet(c)
+                                                                : l is { Raison: TraitementCommandes.PasEncorePassee, SorteRaison: "attente" }))
+       && vue.Statistiques is { Reussies: 0, Ratees: 0, Taux: 0, NonPassees: 8, Raisons.Length: 0 },
+    "joue : « À traiter » sans automate — chaque commande « pas encore passée », la rejetee son motif, statistiques a zero");
+// Les etiquettes de famille : « Toutes » puis chaque famille, comptees dans le tableau ; une etiquette filtre, la meme la retire.
+Exiger(vue.Etiquettes.Select(e => (e.Famille, e.Nombre)).SequenceEqual(
+           [("", Ids(defaut).Count), .. TraitementCommandes.Familles(temoin, defaut).Select(f => (f.Famille.ToString(), f.Nombre))])
+       && vue.Etiquettes.Single(e => e.Active).Famille == "",
+    $"joue : les etiquettes de famille, « Toutes » active, comptent le tableau (lu : {string.Join(", ", vue.Etiquettes.Select(e => $"{e.Libelle} {e.Nombre}"))})");
+Geste("ChoisirFamille", "NonOpposition");
+var surOpposition = defaut with { Famille = FamilleCommande.NonOpposition };
+Exiger(IdsLus().SequenceEqual(Ids(surOpposition)) && LignesLues().Length is > 0 and < 9
+       && vue.Etiquettes.Single(e => e.Active).Famille == "NonOpposition" && vue.Recherche.Famille == "NonOpposition"
+       && OngletsLus() == string.Join(", ", TraitementCommandes.Onglets(temoin, surOpposition)
+              .Select(o => $"{TraitementCommandes.Libelle(o.Tableau)} {o.Nombre}{(o.Tableau == TableauCommandes.ATraiter ? "*" : "")}")),
+    $"joue : l'etiquette « Non-opposition » filtre le tableau ({LignesLues().Length} ligne(s) sur 9) et recompte les tuiles");
+Geste("ChoisirFamille", "NonOpposition");
+Exiger(IdsLus().SequenceEqual(Ids(defaut)) && vue.Etiquettes.Single(e => e.Active).Famille == "" && vue.Recherche.Famille == "",
+    "joue : la meme etiquette une seconde fois retire le filtre");
+// « Lancer l'automate » sans base : rien n'est confie, le message le dit, la liste ne bouge pas.
+Geste("LancerAutomate");
+Exiger(vue.Message is { Texte: SessionCommandesWeb.SansAutomate, Severite: "info" } && IdsLus().SequenceEqual(Ids(defaut)),
+    "joue : « Lancer l'automate » sans base le dit, rien ne change");
+Geste("FermerMessage");
+// Chaque tuile, CLIQUEE, montre son tableau dans l'ordre de Ordonner ; son nombre est celui du tableau, les statistiques ne sont
+// que dans « À traiter », et les parts des anneaux font le tout.
 var tuilesFausses = new List<string>();
 foreach (var t in vue.Tuiles.ToList())
 {
     Geste("ChoisirOnglet", t.Etat);
-    var surEtat = TraitementCommandes.SurOnglet(defaut, Enum.Parse<EtatCommande>(t.Etat));
-    var groupesEtat = TraitementCommandes.Regrouper(TraitementCommandes.Filtrer(temoin, surEtat), false).Count;
-    if (OngletActif() != t.Etat || !IdsLus().SequenceEqual(Ids(surEtat, false)) || LignesLues().Length != t.Nombre
-        || t.Detail != $"{groupesEtat} groupe(s)" || vue.Panneau is not null)
+    var surTableau = TraitementCommandes.SurOnglet(defaut, Enum.Parse<TableauCommandes>(t.Etat));
+    if (OngletActif() != t.Etat || vue.Tableau != t.Etat || !IdsLus().SequenceEqual(Ids(surTableau)) || LignesLues().Length != t.Nombre
+        || vue.Panneau is not null || (vue.Statistiques is not null) != (t.Etat == "ATraiter"))
         tuilesFausses.Add(t.Etat);
 }
 Geste("ChoisirOnglet", "ATraiter");
 Exiger(tuilesFausses.Count == 0 && vue.Tuiles.Sum(o => o.Part) is >= 99 and <= 101,
-    $"joue : chaque tuile filtre la liste sur son etat (Regrouper), compte ses groupes, et les anneaux font 100 % (fausses : "
+    $"joue : chaque tuile montre son tableau (Ordonner), les statistiques dans « À traiter » seul, et les anneaux font 100 % (fausses : "
     + string.Join(", ", tuilesFausses) + ")");
 
-Geste("ChoisirOnglet", "Rejetee");
-Exiger(OngletActif() == "Rejetee" && IdsLus().SequenceEqual(new[] { 11 }), "joue : l'onglet « Rejetée » ne montre que IG-90601");
-Geste("ChoisirOnglet", "ATraiter");
-// Choisir une commande d'un AUTRE etat (un membre d'enveloppe) active sa tuile.
+Geste("ChoisirOnglet", "Validee");
+Exiger(OngletActif() == "Validee" && IdsLus().SequenceEqual(new[] { 10 }) && LignesLues()[0] is { ValideePar: "—", Raison: null },
+    "joue : la tuile « Validée » ne montre que IG-90655, son agent inconnu de l'exemple (« — ») ; aucune raison");
+// Choisir une commande d'un AUTRE tableau (un membre d'enveloppe) active sa tuile.
 Geste("Choisir", 11);
-Exiger(OngletActif() == "Rejetee" && vue.Panneau?.Id == 11 && vue.Panneau.Traitee is { Rejetee: true }
+Exiger(OngletActif() == "ATraiter" && vue.Panneau?.Id == 11 && vue.Panneau.Traitee is { Rejetee: true } && vue.Panneau.Raison is null
        && LignesLues().Single(l => l.Active).Id == 11,
-    "joue : choisir la commande rejetee IG-90601 ouvre son panneau et active la tuile « Rejetée », ou elle est en surbrillance");
-Geste("ChoisirOnglet", "ATraiter");
+    "joue : choisir la commande rejetee IG-90601 depuis « Validée » ouvre son panneau et active « À traiter », ou elle est en surbrillance");
+Geste("FermerPanneau");
 
 Geste("Basculer", "RechercheOuverte");
 Geste("Texte", new { champ = "SirenCherche", valeur = "812 445" });
 Geste("Rechercher");
 var critSiren = defaut with { Siren = "812 445" };
 Exiger(vue.RechercheOuverte && vue.RechercheAffinee && vue.ResumeCriteres == TraitementCommandes.Resumer(critSiren)
-       && IdsLus().SequenceEqual(Ids(critSiren, false)) && LignesLues().Length > 0,
+       && IdsLus().SequenceEqual(Ids(critSiren)) && LignesLues().Length > 0,
     $"joue : la saisie d'un SIREN puis « Rechercher » filtre comme Filtrer (lu : {LignesLues().Length} ligne(s), « {vue.ResumeCriteres} »)");
 Geste("Texte", new { champ = "SirenCherche", valeur = "" });
 Geste("Rechercher");
-Exiger(!vue.RechercheAffinee && IdsLus().SequenceEqual(Ids(defaut, false)), "joue : SIREN efface, la liste revient entiere");
+Exiger(!vue.RechercheAffinee && IdsLus().SequenceEqual(Ids(defaut)), "joue : SIREN efface, la liste revient entiere");
 
 var c1t = temoin.Single(c => c.Id == 1);
 Geste("Choisir", 1);
 Exiger(vue.Panneau is { } p1 && p1.Titre == TraitementCommandes.Titre(c1t) && p1.Reference == TraitementCommandes.LigneReference(c1t)
-       && p1.Rapprochement is { Entites.Length: 1 } && !vue.RechercheOuverte,
-    "joue : choisir une commande ouvre son panneau (titre, reference, rapprochement de TraitementCommandes) et replie la recherche");
+       && p1.Rapprochement is { Entites.Length: 1 } && !vue.RechercheOuverte && p1.Raison == TraitementCommandes.PasEncorePassee,
+    "joue : choisir une commande ouvre son panneau (titre, reference, rapprochement de TraitementCommandes, la raison en tete) et replie la recherche");
 // « Correspondance » du debiteur (/draft du 19/11/2026) : la commande face a chaque
 // dossier trouve ; la recherche reste repliee tant qu'un dossier est trouve.
 Exiger(vue.Panneau!.Rapprochement is { Debiteur: true, RechercheOuverte: false, Message: null } r1
@@ -571,18 +611,19 @@ Exiger(vue.Message is { Texte: "Motif obligatoire pour un rejet.", Severite: "av
     "joue : rejeter sans motif est refuse, la commande reste ouverte");
 Geste("Texte", new { champ = "MotifSaisi", valeur = " Doublon " });
 Exiger(vue.Panneau?.Pied?.Bande is { ConfirmerRefuse: false, MotifSaisi: " Doublon " }, "joue : le motif saisi ouvre la confirmation");
-var suivante = TraitementCommandes.Suivante(OrdreTemoin(defaut, false), c1t);
+var suivante = TraitementCommandes.Suivante(OrdreTemoin(defaut), c1t);
 var attenduRejet = TraitementCommandes.Appliquer(temoin, c1t, ActionCommande.Rejeter, " Doublon ", []);
 Geste("Decider", "Rejeter");
 Exiger(vue.Message is { Severite: "succes" } m1 && m1.Texte == attenduRejet && suivante is not null && vue.Panneau?.Id == suivante.Id,
     $"joue : avec un motif, le rejet passe (« {attenduRejet} ») et la suivante s'ouvre");
-Exiger(OngletsLus() == OngletsTemoin(EtatCommande.ATraiter) && IdsLus().SequenceEqual(Ids(defaut, false)),
-    $"joue : onglets et liste suivent l'etat rejete (lu : {OngletsLus()})");
+Exiger(OngletsLus() == OngletsTemoin(TableauCommandes.ATraiter) && IdsLus().SequenceEqual(Ids(defaut))
+       && LignesLues().Single(l => l.Id == c1t.Id) is { SorteRaison: "rejet", Raison: "Rejetée : Doublon" },
+    $"joue : la rejetee reste dans « À traiter », avec son motif (lu : {OngletsLus()})");
 
 Geste("NouvelleCommande");
-Exiger(vue.Panneau?.Saisie is not null && OngletActif() == "SaisieManuelle"
+Exiger(vue.Panneau?.Saisie is not null && OngletActif() == "Manuelles"
        && vue.Message?.Texte.StartsWith("Commande MAN-0001 créée") == true,
-    "joue : « Nouvelle commande saisie au guichet » ouvre la saisie MAN-0001 dans son onglet");
+    "joue : « Nouvelle commande saisie au guichet » ouvre la saisie MAN-0001 dans « Commandes manuelles »");
 Geste("EnregistrerSaisie");
 Exiger(vue.Message is { Texte: "Saisissez une raison sociale ou un SIREN.", Severite: "avertissement" },
     "joue : enregistrer une saisie vide est refuse");
@@ -592,27 +633,18 @@ Geste("Texte", new { champ = "Requerant", valeur = "M. DURAND" });
 Exiger(vue.Panneau?.Saisie is { Famille: "Faillite", Denomination: "BATIPRO SARL", Requerant: "M. DURAND" },
     "joue : la saisie au guichet (type choisi, raison sociale, requerant) est retenue");
 Geste("EnregistrerSaisie");
-Exiger(vue.Message is { Texte: "Commande MAN-0001 enregistrée.", Severite: "succes" } && OngletActif() == "ATraiter"
-       && vue.Panneau is { Saisie: null, Nom: "BATIPRO SARL" },
-    "joue : la saisie complete est enregistree et passe « À traiter »");
+Exiger(vue.Message is { Texte: "Commande MAN-0001 enregistrée.", Severite: "succes" } && OngletActif() == "Manuelles"
+       && vue.Panneau is { Saisie: null, Nom: "BATIPRO SARL" } && LignesLues().Single(l => l.Active).Etat == "À traiter",
+    "joue : la saisie complete est enregistree, passe « À traiter » et reste dans « Commandes manuelles »");
 // Le temoin suit la meme saisie, par Metier directement.
 var saisieTemoin = TraitementCommandes.NouvelleSaisie(temoin);
 saisieTemoin.Famille = FamilleCommande.Faillite;
 saisieTemoin.Denomination = "BATIPRO SARL";
 saisieTemoin.Requerant = "M. DURAND";
-Exiger(TraitementCommandes.EnregistrerSaisie(saisieTemoin) is null && IdsLus().SequenceEqual(Ids(defaut, false)),
-    $"joue : la commande du guichet prend sa place dans la liste, comme dans Regrouper (lu : {string.Join(",", IdsLus())})");
-
-// Le tri de cet ecran : « Rapprochements directs en tête ». Sur le jeu d'exemple
-// a l'ouverture, les directs sont DEJA en tete de leur groupe : la bascule n'y
-// change rien a voir. La commande du guichet (type non-faillite, BATIPRO SARL,
-// un seul dossier) est plus recente que TRANSNORD (deux dossiers) : elle doit
-// remonter devant lui.
-Geste("BasculerDirects");
-Exiger(vue.DirectsEnTete && IdsLus().SequenceEqual(Ids(defaut, true)) && !Ids(defaut, true).SequenceEqual(Ids(defaut, false)),
-    $"joue : « Rapprochements directs en tête » reordonne la liste comme Regrouper(…, true) (lu : {string.Join(",", IdsLus())} ; sans : {string.Join(",", Ids(defaut, false))})");
-Geste("BasculerDirects");
-Exiger(!vue.DirectsEnTete && IdsLus().SequenceEqual(Ids(defaut, false)), "joue : … et la rebascule rend l'ordre d'origine");
+Exiger(TraitementCommandes.EnregistrerSaisie(saisieTemoin) is null
+       && IdsLus().SequenceEqual(Ids(defaut with { Tableau = TableauCommandes.Manuelles }))
+       && vue.Tuiles.Single(t => t.Etat == "Manuelles").Nombre == 1,
+    $"joue : la commande du guichet prend sa place dans « Commandes manuelles », comme Ordonner (lu : {string.Join(",", IdsLus())})");
 
 Geste("OuvrirCoordonnees");
 Geste("Adresse", new { cle = "Voie", valeur = new string('X', 40) });
@@ -629,7 +661,7 @@ vue = await EcranCommandesWeb.Ouvrir();
 // a) Pour chaque commande de la liste : le compte affiche AVANT de l'ouvrir est celui
 //    de son escalier A L'OUVERTURE, et Valider se ferme sur le manque de la premiere
 //    marche non faite, mot pour mot (une seule regle, pas deux qui divergent).
-foreach (var ligne in LignesLues().ToList())
+foreach (var ligne in LignesLues().Where(l => l.Avancement is not null).ToList())
 {
     var avant = ligne.Avancement;
     Geste("Choisir", ligne.Id);
@@ -690,9 +722,9 @@ EcranCommandesWeb.Fermer(vue.Session);
 vue = await EcranCommandesWeb.Ouvrir();
 var neuf = TraitementCommandes.JeuDemoCommandes();
 List<int> IdsNeufs(CriteresCommandes cr) =>
-    TraitementCommandes.Regrouper(TraitementCommandes.Filtrer(neuf, cr), false).SelectMany(g => g.Commandes).Select(c => c.Id).ToList();
+    TraitementCommandes.Ordonner(TraitementCommandes.Filtrer(neuf, cr), cr.Tableau ?? TableauCommandes.ATraiter).Select(c => c.Id).ToList();
 string TuilesNeuves(CriteresCommandes cr) => string.Join(", ", TraitementCommandes.Onglets(neuf, cr)
-    .Select(o => $"{TraitementCommandes.Libelle(o.Etat)} {o.Nombre}{(o.Etat == EtatCommande.ATraiter ? "*" : "")}"));
+    .Select(o => $"{TraitementCommandes.Libelle(o.Tableau)} {o.Nombre}{(o.Tableau == TableauCommandes.ATraiter ? "*" : "")}"));
 // a) Une raison sociale, sans la casse : la liste ET les tuiles se recomptent ; la
 //    commande ouverte reste ouverte.
 Geste("Choisir", 1);
