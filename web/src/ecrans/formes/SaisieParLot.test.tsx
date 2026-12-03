@@ -179,7 +179,7 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(rangees(c)).toHaveLength(2)
     expect(numeroDe(c, 0).value).toBe('2001B26001')
     expect(numeroDe(c, 1).value).toBe('')
-    expect(rangees(c)[1]!.querySelector('.rig-eg-lot__repere')!.textContent).toBe('BETA SAS · SIREN 900 300 002')
+    expect(rangees(c)[1]!.querySelector('.rig-eg-parlot__repere')!.textContent).toBe('BETA SAS · SIREN 900 300 002')
     saisirCommun(c, 'Date d\'arrivée', '2026-11-02')
     fireEvent.click(bouton(c, 'Valider le lot'))
     await waitFor(() => expect(etatDe(c, 0)).toBe('ecrite'))
@@ -207,6 +207,29 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(champsParLigne(dca).map((x) => x.cle)).toEqual(['Dossier RCS › Numéro de gestion'])
     expect(champsParLigne({ ...dca, champsParLigne: ['Dossier RCS › Numéro de gestion', 'Exercices › Date de clôture'] }).map((x) => x.cle))
       .toEqual(['Dossier RCS › Numéro de gestion', 'Exercices › Date de clôture'])
+  })
+
+  it('les étapes communes facultatives sont repliées sous la grille à portée ; un refus qui en nomme un champ les ouvre, le champ en rouge', async () => {
+    // Comme le vrai PROC_DCA : Pieces jointes et Facturation sont facultatives, et longues -- depliees, elles poussaient la liste a
+    // coller et la grille a 1 350 px du haut (capture du bureau cache, 03/12/2026).
+    const avecFacturation: DescripteurEcranVue = { ...dca, marches: [...dca.marches.slice(0, 2),
+      { titre: 'Facturation', consigne: '', obligatoire: false, champs: [champ('Client à facturer'), champ('Articles', 'Zone')] }] }
+    const refusClient = () => ({ lignes: [{ cle: 'L1', resultat: { fait: false, sansEcrivain: false, ids: [], message: '« Facturation › Client à facturer » : Le client X est en sommeil.',
+      erreurs: [{ champ: 'Facturation › Client à facturer', message: 'Le client X est en sommeil.' }] } }] })
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': refusClient })
+    const c = await ouvrirParLot(pont, avecFacturation)
+    const replie = c.querySelector<HTMLDetailsElement>('section[aria-label="Champs communs du lot"] details')!
+    expect(replie.open).toBe(false)
+    expect(replie.querySelector('summary')!.textContent).toBe('Champs communs facultatifs : Facturation')
+    expect(replie.querySelector('section[aria-label="Facturation"]')).not.toBeNull()
+    expect(c.querySelector('section[aria-label="Exercices"]')!.closest('details')).toBeNull()      // obligatoire : toujours a la vue
+    coller(c, '2001B26001')
+    saisirCommun(c, 'Date d\'arrivée', '2026-11-02')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 0)).toBe('refusee'))
+    expect(replie.open).toBe(true)                                                                 // jumeau : le rouge l'ouvre
+    expect(c.querySelector('input[aria-label="Client à facturer"]')!.getAttribute('aria-invalid')).toBe('true')
+    expect(erreurDe(c, 0)).toBe('« Facturation › Client à facturer » : Le client X est en sommeil.')
   })
 
   it('plusieurs champs par ligne : collés en colonnes, la date jj/mm/aaaa devient celle du champ date ; la date commune reste en tête', async () => {

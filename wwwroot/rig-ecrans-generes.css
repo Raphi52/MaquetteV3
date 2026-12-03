@@ -137,6 +137,27 @@
 .rig-eg-tableau-lu { width: 100%; font-size: 12px; }
 .rig-eg-tableau-lu th { text-align: left; font-weight: 600; color: var(--rig-texte-3); }
 
+/* LE MODE « PAR LOT » D'UNE SAISIE (lot 2 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/SaisieParLot.tsx) : le choix « Un dossier |
+   Par lot » en tete, les champs communs saisis une fois, la liste a coller, puis la grille -- une ligne par dossier, son resultat. Bloc
+   distinct de .rig-eg-lot, la barre des gestes sur les lignes cochees d'une File. Le rouge d'une ligne : LES CHAMPS EN ROUGE, plus bas. */
+.rig-eg-mode { display: flex; gap: 4px; padding: 6px 14px; border-bottom: 1px solid var(--rig-bord-faible); }
+.rig-eg-mode .rig-lm-outil[aria-pressed="true"] { background: var(--rig-texte); color: var(--rig-surface); box-shadow: none; font-weight: 600; }
+.rig-eg-parlot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.rig-eg-parlot__titre { margin: 0 14px; font-size: 12px; font-weight: 600; color: var(--rig-texte-3); }
+/* Les etapes communes facultatives, repliees sous un resume (ouvertes d'elles-memes si l'une est remplie ou en rouge). */
+.rig-eg-parlot__facultatives { margin: 0 14px; }
+.rig-eg-parlot__facultatives > summary { padding: 4px 0; font-size: 12px; color: var(--rig-texte-2); cursor: pointer; }
+.rig-eg-parlot__facultatives > .rig-eg-sections { padding-left: 0; padding-right: 0; }
+.rig-eg-parlot__coller { display: flex; align-items: flex-end; gap: 8px; padding: 0 14px; }
+.rig-eg-parlot__coller .rig-saisie-champ { flex: 1 1 auto; }
+.rig-eg-parlot__coller textarea { resize: vertical; font-family: var(--rig-font); }
+.rig-eg-parlot__grille .rig-eg-parlot__rang { width: 32px; text-align: right; color: var(--rig-texte-3); }
+.rig-eg-parlot__repere { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--rig-texte-2); }
+.rig-eg-parlot__cellule { min-width: 170px; overflow: visible; white-space: normal; }
+.rig-eg-parlot__cellule .rig-saisie-champ__saisie { width: 100%; padding: 3px 6px; font-size: 12px; }
+.rig-eg-parlot__grille tr.rig-eg-parlot__ecrite td { color: var(--rig-texte-2); }
+.rig-eg-parlot__grille tr.rig-eg-parlot__message td { padding-top: 0; white-space: normal; font-size: 12px; color: var(--rig-texte-3); }
+
 /* LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/commun.tsx) : un champ, une section, une etape ou une
    ligne que l'agent doit corriger, en --rig-erreur du theme (rig-charte.css, une valeur par theme) -- jamais une couleur en dur. Le
    message se lit sous le champ (ou sous la ligne), dans la meme couleur. */

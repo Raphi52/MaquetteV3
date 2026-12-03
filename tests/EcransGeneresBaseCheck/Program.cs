@@ -937,8 +937,10 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
     }
 
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
-    // demonstration ; un ecran qui n'est pas une Saisie ne se traite pas par lot.
-    var longLot = lotDca with { Verifier = true, Lignes = [.. Enumerable.Range(1, LotGestes.Plafond + 2).Select(i => LigneDca($"P{i}", i % 2 == 0 ? "2001B26099" : "2001B26004"))] };
+    // demonstration ; un ecran qui n'est pas une Saisie ne se traite pas par lot. Les lignes paires : ALPHA, facturable (son depot de (c) a
+    // un client), sur un exercice 2022 qu'elle n'a pas -- pas DELTA, que la facture d'un depot (lot 3) refuse faute de client.
+    var longLot = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(communesDca) { ["Exercices › Date de clôture"] = "2022-12-31" },
+        [.. Enumerable.Range(1, LotGestes.Plafond + 2).Select(i => LigneDca($"P{i}", i % 2 == 0 ? "2001B26099" : "2001B26001"))]) { Verifier = true };
     var parPont = await EcranGenere.LotAsync(client, Greffe, "PROC_DCA", "Guichet", longLot);
     var sansServeur = await EcranGenere.LotAsync(null, Greffe, "PROC_DCA", "Guichet", lotDca);
     var pasUneSaisie = await EcranGenere.LotAsync(client, Greffe, corriger.Code, corriger.Groupes[0], lotDca);
@@ -947,8 +949,8 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
            && parPont.Lignes.Where((_, i) => i % 2 == 0).All(l => l.Resultat is { Fait: false, ControlesPasses: true })
            && sansServeur.Lignes.All(l => l.Resultat.SansEcrivain)
            && pasUneSaisie.Lignes.All(l => l.Resultat is { Fait: false, SansEcrivain: false } r && r.Message.EndsWith("ne se traite pas par lot : rien n'est enregistré.", StringComparison.Ordinal)),
-        $"pont, lot de {longLot.Lignes.Length} lignes en paquets de {LotGestes.Plafond} : {parPont.Lignes.Length} resultats dans l'ordre ; " +
-        $"sans serveur : {Lignes(sansServeur)} ; « {corriger.Titre} » ({corriger.Forme}) : {Resume(pasUneSaisie.Lignes[0].Resultat)}");
+        $"pont, lot de {longLot.Lignes.Length} lignes en paquets de {LotGestes.Plafond} : {parPont.Lignes.Length} resultats dans l'ordre " +
+        $"({string.Join(" / ", parPont.Lignes.Select(l => Resume(l.Resultat)).Distinct())}) ; sans serveur : {Lignes(sansServeur)} ; « {corriger.Titre} » ({corriger.Forme}) : {Resume(pasUneSaisie.Lignes[0].Resultat)}");
 }
 
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE

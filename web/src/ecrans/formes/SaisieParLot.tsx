@@ -113,6 +113,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const [collage, poserCollage] = useState('')
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [occupe, poserOccupe] = useState(false)
+  const [facultativesOuvertes, poserFacultativesOuvertes] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()
   const suivant = useRef(0)
@@ -276,6 +277,14 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   }
 
   const retirer = (cle: string) => poserRangs((avant) => avant.filter((r) => r.cle !== cle))
+  // Les etapes communes FACULTATIVES (Pieces jointes, Facturation... de PROC_DCA) se replient. fix-ok: mesure sur le bureau cache le
+  // 03/12/2026 (fenetre 1500 x 1000, PROC_DCA par lot) : depliees, elles mettaient la liste a coller a y = 1 370 px (arbre
+  // d'accessibilite, « Liste à coller » hors ecran) et la grille plus bas encore, rien du lot a la vue. Elles s'ouvrent d'elles-memes quand l'une a un champ rempli ou en
+  // rouge : ce qui part avec le lot, et ce que l'agent doit corriger, restent a la vue.
+  const requises = communesEtapes.filter((e) => e.obligatoire)
+  const facultatives = communesEtapes.filter((e) => !e.obligatoire)
+  const facultativeAMontrer = facultatives.some((e) => [...Object.keys(rouges.erreurs), ...Object.keys(remplies(communes))]
+    .some((k) => k === e.titre || k.startsWith(`${e.titre} › `)))
   const ecrites = rangs.filter((r) => r.etat === 'ecrite').length
   const aCorrigerN = rangs.filter((r) => r.etat === 'refusee').length
   const avecRepere = rangs.some((r) => r.repere)
@@ -287,12 +296,12 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     const erreurLigne = r.erreurs[''] ?? null
     const enRouge = r.etat === 'refusee'
     return [
-      <tr key={r.cle} className={`${enRouge ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-lot__ecrite' : ''}`.trim() || undefined}
+      <tr key={r.cle} className={`${enRouge ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-parlot__ecrite' : ''}`.trim() || undefined}
           data-etat={r.etat} tabIndex={enRouge && erreurLigne ? -1 : undefined} aria-label={`Ligne ${k + 1}`}>
-        <td className="rig-eg-lot__rang">{k + 1}</td>
-        {avecRepere && <td className="rig-eg-lot__repere" title={r.repere}>{r.repere ?? ''}</td>}
+        <td className="rig-eg-parlot__rang">{k + 1}</td>
+        {avecRepere && <td className="rig-eg-parlot__repere" title={r.repere}>{r.repere ?? ''}</td>}
         {parLigne.map((x) => (
-          <td key={x.cle} className={r.erreurs[x.cle] ? 'rig-eg-lot__cellule rig-eg-lot__cellule--erreur' : 'rig-eg-lot__cellule'}>
+          <td key={x.cle} className={r.erreurs[x.cle] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
             <ChampSaisie compact champ={{ ...x.champ, libelle: `${x.champ.libelle}, ligne ${k + 1}` }} valeur={r.valeurs[x.cle] ?? ''}
                          lecture={ecrite || occupe} erreur={r.erreurs[x.cle]} changer={(v) => changerRang(r.cle, x.cle, v)} />
             {r.erreurs[x.cle] && <span className="rig-saisie-champ__erreur">{r.erreurs[x.cle]}</span>}
@@ -308,7 +317,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
         ? <tr key={`${r.cle}-erreur`} className="rig-eg-ligne-erreur"><td colSpan={nbColonnes}><span className="rig-eg-ligne__erreur">{erreurLigne}</span></td></tr>
         : null,
       (ecrite || r.etat === 'verifiee' || r.etat === 'demonstration') && r.message
-        ? <tr key={`${r.cle}-message`} className="rig-eg-lot__message"><td colSpan={nbColonnes}>{r.message}</td></tr>
+        ? <tr key={`${r.cle}-message`} className="rig-eg-parlot__message"><td colSpan={nbColonnes}>{r.message}</td></tr>
         : null,
     ]
   }
@@ -320,12 +329,19 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
                      synthese={<>Par lot · <b>{rangs.length}</b> {rangs.length > 1 ? 'lignes' : 'ligne'}{ecrites > 0 && <> · {ecrites} écrite{ecrites > 1 ? 's' : ''}</>}
                        {aCorrigerN > 0 && <> · À corriger : {aCorrigerN}</>}</>} />
         {mode}
-        <div className="rig-eg-lot">
-          <section className="rig-eg-lot__communs" aria-label="Champs communs du lot">
-            <h3 className="rig-eg-lot__titre">Saisis une fois pour tout le lot</h3>
-            <Sections sections={communesEtapes} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+        <div className="rig-eg-parlot">
+          <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
+            <h3 className="rig-eg-parlot__titre">Saisis une fois pour tout le lot</h3>
+            <Sections sections={requises} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+            {facultatives.length > 0 && (
+              <details className="rig-eg-parlot__facultatives" open={facultativesOuvertes || facultativeAMontrer}
+                       onToggle={(e) => poserFacultativesOuvertes(e.currentTarget.open)}>
+                <summary>Champs communs facultatifs : {facultatives.map((e) => e.titre).join(', ')}</summary>
+                <Sections sections={facultatives} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+              </details>
+            )}
           </section>
-          <section className="rig-eg-lot__coller" aria-label="Ajouter des lignes au lot">
+          <section className="rig-eg-parlot__coller" aria-label="Ajouter des lignes au lot">
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Coller {parLigne.length === 1 ? `des « ${libelles[0]} »` : 'des lignes'}</span>
               <textarea className="rig-saisie-champ__saisie" aria-label="Liste à coller" rows={3} value={collage}
@@ -335,10 +351,10 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
             <button type="button" className="rig-lm-outil" disabled={collage.trim() === ''} onClick={ajouterCollage}>Ajouter au lot</button>
           </section>
           <div className="rig-table-cadre">
-            <table className="rig-table rig-lm-table rig-eg-table rig-eg-lot__grille" aria-label="Lignes du lot">
+            <table className="rig-table rig-lm-table rig-eg-table rig-eg-parlot__grille" aria-label="Lignes du lot">
               <thead>
                 <tr>
-                  <th className="rig-eg-lot__rang">#</th>
+                  <th className="rig-eg-parlot__rang">#</th>
                   {avecRepere && <th>Ligne cochée</th>}
                   {parLigne.map((x) => <th key={x.cle}>{x.champ.libelle}</th>)}
                   <th>Résultat</th>
