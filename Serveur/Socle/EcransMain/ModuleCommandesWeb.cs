@@ -1,4 +1,8 @@
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Courriels;
+using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.Identite;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -19,5 +23,11 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         // Rejeter (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour ») : le courriel à Infogreffe part APRÈS le rejet validé.
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Rejeter, EcritureCommandesWeb.Ecran, nameof(RejetCommandesWeb),
                               EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, RejetCommandesWeb.NotifierAsync);
+        // Les documents de la validation (lot 2 du même plan) : les réglages d'envoi lus, et « Garder par défaut » (EnvoisCommandesWeb.cs).
+        routes.MapGet(RoutesEnvoisCommandesWeb.Reglages, (string greffe, CatalogueGreffes c, OptionsCourriels courriels, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await EnvoisCommandesWeb.LireAsync(cn, courriels.Production, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        GesteFaitMain.Publier(routes, RoutesEnvoisCommandesWeb.GarderImprimante, EcritureCommandesWeb.Ecran, nameof(EnvoisCommandesWeb),
+                              [TypeGeste.Agir], EnvoisCommandesWeb.GarderAsync);
     }
 }

@@ -394,7 +394,10 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                 $"pont Commandes web : le dossier concerne de 3700407 est lu en base ({faillite.Panneau?.Rapprochement?.Message})");
             await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Retenir", V(SessionCommandesWeb.CleDossier(2700001)));
             var validee = await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Decider", V("Valider"));
-            Exiger(validee.Message is { Severite: "succes", Texte: var texteValide } && texteValide.StartsWith("Commande IG-L7CW7 validée et rattachée au dossier 2019B27001", StringComparison.Ordinal)
+            // Validee, mais ses documents non edites (aucun flux recu) : AVERTISSEMENT, pas succes (CommandesWebViewModel.cs:2377-2383 de NéoRIG ;
+            // lot 2 du plan-d8defb72, 03/12/2026 -- ce controle attendait le vert que NéoRIG ne donne pas).
+            Exiger(validee.Message is { Severite: "avertissement", Texte: var texteValide } && texteValide.StartsWith("Commande IG-L7CW7 validée et rattachée au dossier 2019B27001", StringComparison.Ordinal)
+                   && texteValide.Contains("ses documents n'ont pas été édités", StringComparison.Ordinal)
                    && await Valeur("""
                        SELECT CONCAT(c.CMDWB_ETAT, '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', d.DMND_ID_DSRCS, '|',
                                      d.DMND_NUM_INDICATIF, '|', d.DMND_NOM)

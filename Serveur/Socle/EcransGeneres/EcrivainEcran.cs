@@ -102,6 +102,9 @@ public abstract record IssueGeste
     public sealed record Fait(string Message, TraceGeste[] Traces, string[] Ids) : IssueGeste
     {
         public FichierGeste? Fichier { get; init; }
+
+        /// <summary>Vrai : ecrit, mais une suite n'a pas abouti -- l'ecran le dit en avertissement (ResultatGeste.Avertissement).</summary>
+        public bool Avertissement { get; init; }
     }
 
     /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
@@ -392,7 +395,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier };
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs };

@@ -98,9 +98,10 @@ public sealed record CertificatCw(string Valeur, string Libelle, int Quantite, b
 public sealed record CertificatsCw(string DateTravail, CertificatCw[] Lignes, bool BasculeFaillite, bool CertificatDeFaillite);
 
 public sealed record BandeCw(bool Rejet, string MotifSaisi, bool ConfirmerRefuse, int LongueurMax);
-/// <summary>Le pied ; <c>Avancement</c> (« 2 / 3 ») s'ecrit dans Valider tant qu'il est ferme, vide sinon.</summary>
-public sealed record PiedCw(BandeCw? Bande, string Barre, DocumentCw[] Documents, bool EnvoiMail, string AdresseMail,
-                            bool AttenteRefusee, string? Blocage, string Avancement);
+/// <summary>Le pied ; <c>Avancement</c> (« 2 / 3 ») s'ecrit dans Valider tant qu'il est ferme, vide sinon ;
+/// <c>Edition</c> : la zone « Édition &amp; impression », l'envoi par mail par document et l'imprimante (EcranCommandesWebEditions.cs).</summary>
+public sealed record PiedCw(BandeCw? Bande, string Barre, DocumentCw[] Documents, bool AttenteRefusee, string? Blocage, string Avancement,
+                            EditionCw? Edition = null);
 
 /// <summary>
 /// Une marche de l'escalier (direction « Escalier », /draft du 19/11/2026, conv-1993) :
@@ -236,7 +237,6 @@ public sealed partial class SessionCommandesWeb
     // La marche du choix (types, certificats), faite, se replie en une ligne ;
     // « Modifier » la rouvre. Chaque commande choisie repart repliee.
     private bool ChoixDeplie;
-    private bool EnvoiMail;
     private string AdresseMail = string.Empty;
     private ActionCommande? BandeOuverte;
     private string MotifSaisi = string.Empty;
@@ -429,9 +429,10 @@ public sealed partial class SessionCommandesWeb
         CertificatDeFaillite = choix.CertificatDeFaillite;
         ChoixDeplie = false;
 
-        // Une commande web porte deja son adresse mail : la case est cochee par defaut (#2294).
+        // L'adresse de la commande est l'adresse par defaut de ses documents ; chacun part par mail selon son modele (#2573,
+        // EcranCommandesWebEditions.cs), plus par une case unique (#2294).
         AdresseMail = c.Email;
-        EnvoiMail = c.Origine != OrigineCommande.Guichet && c.Email.Length > 0;
+        RemettreEnvois();
     }
 
     private static List<(string Libelle, string Valeur)> DonneesRecues(CommandeRecue c)
@@ -642,7 +643,7 @@ public sealed partial class SessionCommandesWeb
 
         var ordre = Ordre;
         var texte = TraitementCommandes.Appliquer(Toutes, c, action, MotifSaisi, docs,
-                                                   action == ActionCommande.Valider && EnvoiMail ? AdresseMail : null);
+                                                   action == ActionCommande.Valider ? AdressesDuMail(c) : null);
         BandeOuverte = null;
         MotifSaisi = string.Empty;
 
@@ -860,6 +861,7 @@ public sealed partial class SessionCommandesWeb
             case "OuvrirBande": OuvrirBande(Enum.Parse<ActionCommande>(Texte(valeur))); break;
             case "FermerBande": FermerBande(); break;
             case "Decider": Decider(Enum.Parse<ActionCommande>(Texte(valeur))); break;
+            case "Envoi": Envoi(valeur); break;
 
             // ---- coordonnees du destinataire
             case "FermerCoordonnees": FermerCoordonnees(); break;
@@ -917,7 +919,6 @@ public sealed partial class SessionCommandesWeb
             case nameof(TousDebiteurs): TousDebiteurs = !TousDebiteurs; break;
             case nameof(TousEtablissements): TousEtablissements = !TousEtablissements; break;
             case nameof(RechercheRapprochementOuverte): RechercheRapprochementOuverte = !RechercheRapprochementOuverte; break;
-            case nameof(EnvoiMail): EnvoiMail = !EnvoiMail; break;
             default: throw new ArgumentException($"Bascule inconnue : « {champ} ».", nameof(champ));
         }
     }
@@ -1050,9 +1051,9 @@ public sealed partial class SessionCommandesWeb
                 ? new BandeCw(b == ActionCommande.Rejeter, MotifSaisi,
                               ConfirmationFermee(c, b), TraitementCommandes.LongueurMaxMotif)
                 : null;
-            pied = new PiedCw(bande, TraitementCommandes.BarreEdition(docs), Documents(docs), EnvoiMail, AdresseMail,
+            pied = new PiedCw(bande, TraitementCommandes.BarreEdition(docs), Documents(docs),
                               TraitementCommandes.Refus(c, ActionCommande.MettreEnAttente, "") is not null, blocage,
-                              blocage is null ? "" : $"{marches.Count(m => m.Faite)} / {marches.Length}");
+                              blocage is null ? "" : $"{marches.Count(m => m.Faite)} / {marches.Length}", VueEdition(docs));
         }
 
         return new PanneauCw(c.Id, TraitementCommandes.Titre(c), Rang(c), TraitementCommandes.Libelle(c.Famille),

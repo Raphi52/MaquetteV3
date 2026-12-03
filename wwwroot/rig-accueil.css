@@ -4003,6 +4003,11 @@ table.rig-editions tbody tr:hover td { background: var(--rig-fond-2); }
 .rig-tcw__edition > summary { cursor: pointer; color: var(--rig-texte-2); font-weight: 600; }
 .rig-tcw__mail { display: flex; align-items: center; gap: var(--rig-esp-2); }
 .rig-tcw__mail-adresse { width: 220px; }
+/* La zone « Édition & impression » d'une commande : le mail par document et l'imprimante (commandesWeb/Documents.tsx, lot 2 du plan-d8defb72). */
+.rig-tcw__envois { display: grid; gap: var(--rig-esp-1); min-width: 0; }
+/* Les listes « Appliquer à tous » et « Imprimante » à la largeur de NéoRIG (LargeurChoixModele 280, Imprimante 260 : DetailCommandeWebNode.cs:2230, :2245, :2790). */
+.rig-tcw__choix-modele { width: 280px; flex: none; }
+.rig-tcw__choix-imprimante { width: 260px; flex: none; }
 .rig-tcw__decisions { display: flex; gap: var(--rig-esp-2); margin-left: auto; }
 .rig-tcw__rejeter { border-color: var(--rig-bord); color: var(--rig-texte-2); }
 .rig-tcw__rejeter:hover { border-color: var(--rig-erreur); color: var(--rig-erreur); }

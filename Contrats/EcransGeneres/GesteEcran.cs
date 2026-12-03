@@ -75,6 +75,11 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// <summary>Vrai : un geste « Vérifier » (<see cref="GesteEcran.Verifier"/>) dont tous les controles passent ; rien n'est ecrit.</summary>
     public bool ControlesPasses { get; init; }
 
+    /// <summary>Vrai : un geste FAIT dont une suite n'a pas abouti (les documents d'une commande validee non edites, leur mail non
+    /// demande) : l'ecran dit <see cref="Message"/> en avertissement, pas en succes -- l'agent doit le lire, pas le croire fait
+    /// (CommandesWebViewModel.cs:2377-2383 et :2416-2427 de NéoRIG). Lot 2 du plan-d8defb72 (03/12/2026).</summary>
+    public bool Avertissement { get; init; }
+
     /// <summary>Les objets ecrits (un objet cree porte ici son nouvel identifiant).</summary>
     public string[] Ids { get; init; } = [];
 

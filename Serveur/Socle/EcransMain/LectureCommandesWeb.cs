@@ -65,12 +65,21 @@ public static class LectureCommandesWeb
 
     /// <summary>Les éditions de la demande des commandes validées, dans l'ordre où elles ont été posées. Une colonne que la table
     /// d'un banc n'a pas se lit vide (<paramref name="colonnes"/> : celles de la base).</summary>
-    private static string RequeteEditions(IReadOnlySet<string> colonnes)
+    private static string RequeteEditions(IReadOnlySet<string> colonnes, bool mails, bool pseudo)
     {
         string C(string nom) => colonnes.Contains(nom) ? $"e.{nom}" : $"NULL AS {nom}";
+        // « AUTRES INSCRIPTIONS » : la pseudo-variable est celle de la DEMANDE (EcritureCommandesWeb), seule l'édition de l'état
+        // (source CMD_ETAT_END) l'imprime -- la lettre de la même demande ne la porte pas.
+        // fix-ok: la lecture des éditions ne relisait pas PSEUDO_VARIABLE (banc CommandesWebCheck rouge, « lecture LOT2_ETAT_END_RSM= » sur ALPHA).
+        var autres = pseudo && colonnes.Contains("DMNED_CODE_ENTITE_SOURCE")
+            ? "CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' THEN (SELECT TOP (1) p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p "
+              + $"WHERE p.PSDVR_ID_DEMANDE = e.DMNED_ID_DMND AND p.PSDVR_NOM_VARIABLE = '{EnvoisCommandesWeb.AutresInscriptions}') END"
+            : "NULL";
         return $"""
             SELECT e.DMNED_ID_DMND, {C("DMNED_LIBELLE_DOCUMENT")}, {C("DMNED_CODE_MAQUETTE")}, {C("DMNED_TYPE_PAPIER")},
-                   {C("DMNED_NOMBRE_EXEMPLAIRE")}, {C("DMNED_PHASE_TRAITEMENT")}
+                   {C("DMNED_NOMBRE_EXEMPLAIRE")}, {C("DMNED_PHASE_TRAITEMENT")}, {C("DMNED_IMPRIMANTE")}, {C("DMNED_EMAIL_TYPE")},
+                   {C("DMNED_ADRESSE_MAIL_DESTINATAIRE")}, {autres} AS AutresInscriptions,
+                   {(mails ? "(SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL AS m WHERE m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED)" : "0")} AS Mails
             FROM v2.DEMANDE_EDITION AS e
             WHERE e.DMNED_ID_DMND IN (SELECT c.CMDWB_ID_DMND FROM v2.COMMANDE_WEB AS c WHERE c.CMDWB_ETAT = 'V' AND c.CMDWB_FAMILLE IN {Familles})
             ORDER BY e.DMNED_ID_DMND, e.DMNED_ID_DMNED
@@ -103,7 +112,7 @@ public static class LectureCommandesWeb
                     T("CMDWB_TYPE_PRODUIT"), T("CMDWB_ORIGINE"), T("CMDWB_SIREN"), denomination, T("CMDWB_NOM_REQUERANT"),
                     T("CMDWB_ETAT"), T("CMDWB_MOTIF"), FormeLigne.DateDe(r, "CMDWB_DATE_TRAITEMENT"), T("NumeroDemande"), T("DossierDemande"),
                     Livraison: [.. flux.Livraison], ReferenceClient: flux.ReferenceClient ?? "", NumeroGestion: flux.NumeroGestion ?? "",
-                    NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible),
+                    NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible, Email: flux.EmailLivraison ?? ""),
                     flux, r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture)));
             }
         }
@@ -150,7 +159,9 @@ public static class LectureCommandesWeb
         await using (var c = await LectureV2.LireAsync(baseGreffe, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('v2.DEMANDE_EDITION')", ct))
             while (await c.ReadAsync(ct)) colonnes.Add(c.GetString(0));
         if (!colonnes.Contains("DMNED_ID_DMND") || !colonnes.Contains("DMNED_ID_DMNED")) return parDemande;
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEditions(colonnes), ct);
+        var mails = await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.DEMANDE_EDITION_EMAIL') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+        var pseudo = await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEditions(colonnes, mails, pseudo), ct);
         while (await r.ReadAsync(ct))
         {
             var demande = Convert.ToInt32(r["DMNED_ID_DMND"], CultureInfo.InvariantCulture);
@@ -158,7 +169,9 @@ public static class LectureCommandesWeb
             liste.Add(new EditionCommandeLue(FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT").Trim(), FormeLigne.Texte(r, "DMNED_CODE_MAQUETTE").Trim(),
                 FormeLigne.Texte(r, "DMNED_TYPE_PAPIER").Trim(),
                 r["DMNED_NOMBRE_EXEMPLAIRE"] is DBNull ? 1 : Convert.ToInt32(r["DMNED_NOMBRE_EXEMPLAIRE"], CultureInfo.InvariantCulture),
-                FormeLigne.Texte(r, "DMNED_PHASE_TRAITEMENT").Trim()));
+                FormeLigne.Texte(r, "DMNED_PHASE_TRAITEMENT").Trim(), FormeLigne.Texte(r, "DMNED_IMPRIMANTE").Trim(),
+                FormeLigne.Texte(r, "DMNED_EMAIL_TYPE").Trim(), FormeLigne.Texte(r, "DMNED_ADRESSE_MAIL_DESTINATAIRE").Trim(),
+                Convert.ToInt32(r["Mails"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "AutresInscriptions").Trim()));
         }
         return parDemande;
     }

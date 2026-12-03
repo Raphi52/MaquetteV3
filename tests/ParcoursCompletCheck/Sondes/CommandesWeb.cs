@@ -110,6 +110,10 @@ public sealed class SondeCommandesWeb : ISondeEcran
         SELECT r.c, r.l, r.v FROM (VALUES ('NOM_FICHIER_SIGNATURE', N'Signature de la lettre d''envoi (sonde Commandes web)', 'Signature'),
                                           ('NOM_FICHIER_SCEAU_ET_SIGNATURE', N'Sceau des certificats (sonde Commandes web)', 'sceau-et-signature')) AS r(c, l, v)
         WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
+        -- La sortie des editions du REQUI (FileEdition.ResoudreAsync de NéoRIG, lot 2 du plan-d8defb72) : emission immediate, comme le
+        -- greffe de RIG_DEV (lu le 03/12/2026) ; sans ce reglage, NéoRIG retient la file AMIDCA, absente de cette base.
+        INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT 'REQUI_EDITION', N'Sortie des editions du REQUI (sonde Commandes web)', '0'
+        WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = 'REQUI_EDITION');
 
         IF OBJECT_ID('v2.INFO_DESTINATAIRE') IS NULL CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.INFO_DESTINATAIRE', 'INFDS_TRANSMISSION') IS NULL ALTER TABLE v2.INFO_DESTINATAIRE ADD INFDS_TRANSMISSION varchar(3) NULL;

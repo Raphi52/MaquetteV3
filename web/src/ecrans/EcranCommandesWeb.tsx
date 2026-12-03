@@ -59,6 +59,7 @@ import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
+import { EditionDocuments, type EditionCw } from './commandesWeb/Documents'
 
 export interface OptionCw { valeur: string; libelle: string }
 export interface MessageCw { texte: string; severite: string }
@@ -179,11 +180,11 @@ export interface PiedCw {
   bande: BandeCw | null
   barre: string
   documents: DocumentCw[]
-  envoiMail: boolean
-  adresseMail: string
   attenteRefusee: boolean
   blocage: string | null
   avancement: string
+  /** La zone « Édition & impression » : mail par document, imprimante (lot 2 du plan-d8defb72, commandesWeb/Documents.tsx). */
+  edition?: EditionCw | null
 }
 export interface EtapeCw { nom: string; faite: boolean; resume: string; manque: string | null }
 export interface PanneauCw {
@@ -264,7 +265,8 @@ function Documents({ documents, titreLigne, colonneOrigine = 'Origine de la règ
       <tbody>
         {documents.map((d, i) => (
           <tr key={i} title={titreLigne}>
-            <td>{d.document}</td><td>{d.bac}</td><td>{d.exemplaires}</td><td>{d.origine}</td>
+            {/* La ligne tient sur une ligne (.rig-table tbody td) : l'origine, longue (imprimante, mail, mention de l'état), se lit entière au survol. */}
+            <td>{d.document}</td><td>{d.bac}</td><td>{d.exemplaires}</td><td title={d.origine}>{d.origine}</td>
           </tr>
         ))}
       </tbody>
@@ -716,10 +718,11 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
                 </Marche>
                 <Marche e={edition}>
                   <details className="rig-tcw__edition">
-                    <summary title="Édition & impression">{pied.barre}</summary>
-                    <Documents documents={pied.documents}
-                               titreLigne="Voir le document tel que la validation l'éditera (rien n'est imprimé). Double-clic sur la ligne : même effet." />
-                    <div className="rig-tcw__discret">Aucun paramètre d'impression ici : agrafage, coffre, envoi par mail et choix de l'imprimante restent dans le Tableau des éditions.</div>
+                    <summary title="Édition & impression">{pied.edition?.barre ?? pied.barre}</summary>
+                    {pied.edition ? <EditionDocuments e={pied.edition} geste={geste} /> : (
+                      <Documents documents={pied.documents}
+                                 titreLigne="Voir le document tel que la validation l'éditera (rien n'est imprimé). Double-clic sur la ligne : même effet." />
+                    )}
                   </details>
                 </Marche>
               </div>
@@ -748,18 +751,6 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
             {/* Le bout du trait de l'escalier : anneau tant que Valider est ferme. */}
             <span className={`rig-tcw__voyant rig-tcw__voyant--fin ${pied.blocage === null ? 'rig-tcw__voyant--pret' : ''}`}
                   aria-hidden="true"></span>
-            <div className="rig-tcw__mail">
-              <button className={`rig-bascule ${pied.envoiMail ? 'rig-bascule--actif' : ''}`}
-                      title="Les documents sont imprimés comme d'habitude, et envoyés en plus par mail une fois générés, avec le modèle de mail du greffe. Plusieurs adresses se séparent par « ; »."
-                      onClick={() => geste('Basculer', 'EnvoiMail')}>
-                <span className="rig-bascule__temoin"></span><span>Envoyer aussi par mail</span>
-              </button>
-              {pied.envoiMail && (
-                <Saisie className="rig-saisie-champ__saisie rig-tcw__mail-adresse" title="Adresse du destinataire"
-                        aria-label="Adresse du destinataire" valeur={pied.adresseMail} changer={texte('AdresseMail')} />
-              )}
-            </div>
-
             <div className="rig-tcw__decisions">
               <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter"
                       onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
