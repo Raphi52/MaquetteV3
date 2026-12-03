@@ -47,12 +47,34 @@ public static class EcritureFactures
 
     private sealed record Article(int Id, decimal PrixUht, decimal Taux, int Quantite, decimal Bodacc, decimal Inpi, decimal Autre);
 
+    /// <summary>La facture écrite par <see cref="FacturerDemandeAsync"/> : son numéro, ses montants, son client, ses articles.</summary>
+    internal sealed record FactureEcrite(string Numero, string Demande, int Client, string Abrege, decimal Ttc, decimal Tva, int[] Articles);
+
     /// <summary>Facture la demande tarifée dont le numéro est la Valeur <see cref="RoutesFactures.ChampDemande"/>.</summary>
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var numeroDemande = DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampDemande) ?? "";
         if (numeroDemande.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesFactures.ChampDemande));
+        var (f, refus) = await FacturerDemandeAsync(geste, numeroDemande, ct);
+        if (f is null) return IssueGeste.Refuser(refus!);
+        return IssueGeste.Ecrit($"Facture n°{f.Numero} de {CriteresConsultation.Euros(f.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(f.Tva)}) enregistrée pour {f.Abrege}, " +
+                                $"{f.Articles.Length} article(s) de la demande {f.Demande}.", [f.Numero], Trace(f));
+    }
 
+    /// <summary>La ligne du journal des gestes d'une facture écrite (famille « facture », « a cree »).</summary>
+    internal static TraceGeste Trace(FactureEcrite f)
+        => new("facture", $"la facture n°{f.Numero}", f.Numero, "a cree", null,
+               new { f.Numero, f.Demande, Client = f.Abrege, MontantTtc = f.Ttc, MontantTva = f.Tva, f.Articles });
+
+    /// <summary>
+    /// LA FACTURE D'UNE DEMANDE TARIFÉE (Facture.Sauve, règles en tête de ce fichier) : la route « Valider » de l'écran Factures, et la
+    /// facture d'un dépôt (FacturationV2.cs, PROC_FACTURE appelé par le moteur de RIG v2 : Processus.TableauFacture.cs, _TableauFacture.Valider)
+    /// -- les mêmes règles, une seule écriture. Rien n'est écrit si la demande est refusée (refus : son motif).
+    /// </summary>
+    // fix-ok: extraction, pas un correctif (lot 3, plan-0b5d53ce, 03/12/2026) -- le corps de JouerAsync et le calcul des montants sortis tels
+    // quels pour la facture d'un dépôt ; mêmes refus, mêmes colonnes, mêmes arrondis (Sondes/Factures.cs et PROC_DCA.gestes, verts).
+    internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct)
+    {
         int idDemande;
         int? affaire;
         string? facture;
@@ -62,13 +84,13 @@ public static class EcritureFactures
             FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @demande
             """, ct, new SqlParameter("@demande", numeroDemande)))
         {
-            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"La demande {numeroDemande} n'existe pas dans la base de ce greffe.");
+            if (!await r.ReadAsync(ct)) return (null, $"La demande {numeroDemande} n'existe pas dans la base de ce greffe.");
             idDemande = r.GetInt32(0);
             affaire = r.IsDBNull(1) ? null : r.GetInt32(1);
             facture = r.IsDBNull(2) ? null : r.GetString(2).Trim();
         }
-        if (facture is not null) return IssueGeste.Refuser($"La demande {numeroDemande} a déjà sa facture n°{facture} : RIG v2 la rouvre, il n'en crée pas une seconde.");
-        if (affaire is null) return IssueGeste.Refuser($"La demande {numeroDemande} n'a pas d'affaire : rien n'est tarifé, la facture serait vide.");
+        if (facture is not null) return (null, $"La demande {numeroDemande} a déjà sa facture n°{facture} : RIG v2 la rouvre, il n'en crée pas une seconde.");
+        if (affaire is null) return (null, $"La demande {numeroDemande} n'a pas d'affaire : rien n'est tarifé, la facture serait vide.");
 
         // Le client du premier article tarifé de la demande, puis tous les articles non facturés de l'affaire pour lui (LectureFactures.cs).
         int client;
@@ -78,7 +100,7 @@ public static class EcritureFactures
             ORDER BY ARTUT_ID_ARTUT
             """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@demande", numeroDemande)))
         {
-            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"La demande {numeroDemande} n'a aucun article tarifé à facturer.");
+            if (!await r.ReadAsync(ct)) return (null, $"La demande {numeroDemande} n'a aucun article tarifé à facturer.");
             client = r.GetInt32(0);
         }
         var articles = new List<Article>();
@@ -101,14 +123,14 @@ public static class EcritureFactures
             FROM rec.Client AS c WHERE c.Id = @client
             """, ct, new SqlParameter("@client", client)))
         {
-            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le client n° {client} des articles tarifés n'existe pas dans la base de ce greffe.");
+            if (!await r.ReadAsync(ct)) return (null, $"Le client n° {client} des articles tarifés n'existe pas dans la base de ce greffe.");
             designation = r.GetString(0);
             abrege = r.GetString(1);
             comptePc = r.GetBoolean(2);
         }
         if (comptePc)
-            return IssueGeste.Refuser($"Le client {abrege} est un compte de procédure collective : son tiers payeur (Facture.Sauve, SauveTiersPayeur) n'est pas repris " +
-                                      "par la V3. Rien n'est facturé.");
+            return (null, $"Le client {abrege} est un compte de procédure collective : son tiers payeur (Facture.Sauve, SauveTiersPayeur) n'est pas repris " +
+                          "par la V3. Rien n'est facturé.");
         (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays) adresse = (null, null, null, null, null);
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
@@ -116,16 +138,11 @@ public static class EcritureFactures
             if (await r.ReadAsync(ct))
                 adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3));
 
-        // Facture.Sauve (:776-788) : TVA arrondie au centime, TTC, TVA à 0 quand le TTC est nul. L'arrondi est celui de Math.Round(x, 2)
-        // (Facture.cs:786), AU PAIR : 20,125 donne 20,12. fix-ok: mesuré le 29/11/2026 au banc du parcours (Sondes/Factures.cs, formalité
-        // 1,25 HT à 10 %) : l'arrondi « au-dessus » (AwayFromZero) écrivait TVA 20,13 / TTC 171,38 au lieu de 20,12 / 171,37.
-        var tva = decimal.Round(articles.Sum(a => a.PrixUht * (a.Taux / 100m) * a.Quantite), 2, MidpointRounding.ToEven);
-        var ttc = tva + articles.Sum(a => a.PrixUht * a.Quantite + a.Bodacc + a.Inpi + a.Autre);
-        if (ttc == 0) tva = 0;
+        var (tva, ttc) = Montants(articles.Select(a => (a.PrixUht, a.Taux, a.Quantite, a.Bodacc, a.Inpi, a.Autre)));
 
         var n = await geste.AttribuerNumeroAsync(new Contrats.Numerotation.DemandeNumero(Serie, geste.Maintenant.Year), ct);
         if (n.Code != Contrats.Numerotation.CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
-            return IssueGeste.Refuser($"Numérotation {Serie} : {n.Message ?? "aucun numéro donné"} (code {n.Code}). La facture n'est pas enregistrée.");
+            return (null, $"Numérotation {Serie} : {n.Message ?? "aucun numéro donné"} (code {n.Code}). La facture n'est pas enregistrée.");
         var numero = n.Numero;
 
         await geste.EcrireAsync("""
@@ -148,10 +165,23 @@ public static class EcritureFactures
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FACTURE", ct))
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
 
-        return IssueGeste.Ecrit($"Facture n°{numero} de {CriteresConsultation.Euros(ttc)} TTC (dont TVA {CriteresConsultation.Euros(tva)}) enregistrée pour {abrege}, " +
-                                $"{articles.Count} article(s) de la demande {numeroDemande}.", [numero],
-            new TraceGeste("facture", $"la facture n°{numero}", numero, "a cree", null,
-                new { Numero = numero, Demande = numeroDemande, Client = abrege, MontantTtc = ttc, MontantTva = tva, Articles = articles.Select(a => a.Id) }));
+        return (new FactureEcrite(numero, numeroDemande, client, abrege, ttc, tva, [.. articles.Select(a => a.Id)]), null);
+    }
+
+    /// <summary>
+    /// Les montants d'une facture (Facture.Sauve, :776-788) : TVA = somme arrondie au centime de prix HT x taux x quantité, TTC = TVA +
+    /// somme (prix HT x quantité + BODACC + INPI + autres débours), TVA à 0 quand le TTC est nul. Partagé avec la facture d'un dépôt
+    /// (FacturationV2.cs : le montant encaissé par défaut, calculé avant toute écriture).
+    /// </summary>
+    internal static (decimal Tva, decimal Ttc) Montants(IEnumerable<(decimal PrixUht, decimal Taux, int Quantite, decimal Bodacc, decimal Inpi, decimal Autre)> lignes)
+    {
+        var l = lignes.ToList();
+        // L'arrondi est celui de Math.Round(x, 2) (Facture.cs:786), AU PAIR : 20,125 donne 20,12. fix-ok: mesuré le 29/11/2026 au banc du
+        // parcours (Sondes/Factures.cs, formalité 1,25 HT à 10 %) : l'arrondi « au-dessus » (AwayFromZero) écrivait TVA 20,13 / TTC 171,38
+        // au lieu de 20,12 / 171,37.
+        var tva = decimal.Round(l.Sum(a => a.PrixUht * (a.Taux / 100m) * a.Quantite), 2, MidpointRounding.ToEven);
+        var ttc = tva + l.Sum(a => a.PrixUht * a.Quantite + a.Bodacc + a.Inpi + a.Autre);
+        return (ttc == 0 ? 0 : tva, ttc);
     }
 
     private static string? Texte(SqlDataReader r, int i, int longueur)

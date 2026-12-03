@@ -101,7 +101,7 @@ public static class PreparationDonneesDev
             // RIG_DEV) et les compteurs leurs valeurs (NUMERO_METIER : 26 561). Mesure du 2026-11-24.
             // Les tables des modeles de courriel aussi (etape 5) : une liste de diffusion sans son modele serait refusee.
             // Et les parametres d'edition : une edition V2 posee par un geste en lit le sien (EditionsV2.cs, PARAMETRE_EDITION).
-            TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels, .. TablesDesEditions],
+            TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels, .. TablesDesEditions, .. TablesDesTarifs],
             Elargir = Elargissement,
             Garder = true,
             Sortie = o.Sortie,
@@ -233,6 +233,13 @@ public static class PreparationDonneesDev
     /// copie n'avait pas LOT2_ETAT_END_RSM, et un etat d'endettement valide sur la copie de dev n'editait rien (« la maquette
     /// LOT2_ETAT_END_RSM n'est pas paramétrée », EcritureCommandesWeb.cs ; lot 8 du plan « copie de dev enrichie »).</summary>
     public static readonly string[] TablesDesEditions = ["PARAMETRE_EDITION"];
+
+    /// <summary>Les TARIFS du greffe, en entier (ARTICLE 6 090 lignes, ARTICLE_COMPOSITION 10 138, ARTICLE_CORRESP 4 035, le reste moins de
+    /// 200 dans RIG_DEV le 03/12/2026) : coupee a 200 lignes, la copie n'avait que 16 articles anciens, et un DCA valide sur la copie de
+    /// dev etait refuse, « aucun article a facturer » (21-DCA, 801, 821... absents) -- la facture d'un depot tarife ses articles a la
+    /// periode tarifaire de l'arrivee (FacturationV2.cs ; lot 3 du plan-0b5d53ce).</summary>
+    public static readonly string[] TablesDesTarifs =
+        ["ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_GROUPE", "ARTICLE_TVA", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "TYPE_BODACC", "CODE_TARIF_BODACC"];
 
     /// <summary>Les procedures collectives que l'ecran de cloture propose a l'examen (LectureCloture.AExaminer, OPE_SELECT_PC.cs:441-454) :
     /// non exterieures, non cloturees, un evenement 4CLO futur, aucune instance de cloture (codes des reglages CLOT_CODE_AFFAIRE*).</summary>

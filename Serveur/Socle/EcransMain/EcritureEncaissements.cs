@@ -82,20 +82,8 @@ public static class EcritureEncaissements
             ventilations.Add(new Ventilation(affaire, client, decimal.Round(m, 2)));
         }
 
-        // Le mode : un de la liste de la saisie (MODE_PAIEMENT utilisable en saisie), et le signe qu'il permet (:138-139).
-        string typeMode;
-        await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(RTRIM(R_MODEPAIEME_TYPE), '') FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = @mode AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
-            """, ct, new SqlParameter("@mode", mode)))
-        {
-            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le mode de paiement « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_PAIEMENT).");
-            typeMode = r.GetString(0);
-        }
-        if (montant < 0 && mode is not ("RBT" or "REG" or "PV" or "PROFI"))
-            return IssueGeste.Refuser("Vous ne pouvez pas saisir de montant négatif pour ce mode de paiement.");
-        if (montant > 0 && mode == "RBT") return IssueGeste.Refuser("Vous ne pouvez pas saisir de montant positif pour ce mode de paiement.");
-        if (mode == "PV")
-            return IssueGeste.Refuser("Un encaissement de provision reprise (mode PV, ENCAISSEMENT_REPRIS) ne se saisit pas encore dans la V3 : rien n'est enregistré.");
+        var (typeMode, refusMode) = await ModeAsync(geste, mode, montant, ct);
+        if (typeMode is null) return IssueGeste.Refuser(refusMode!);
         if (typeMode == "VI")
         {
             var mini = await DateVirementMiniAsync(geste, ct);
@@ -149,20 +137,8 @@ public static class EcritureEncaissements
         // L'écriture : Encaissement.Sauve puis ses ventilations, à sa date (:396-401).
         var payeur = S(RoutesEncaissements.ChampPayeur);
         if (payeur.Length > 100) payeur = payeur[..100];
-        string? Coupe(string cle, int longueur) => S(cle) is { Length: > 0 } v ? (v.Length > longueur ? v[..longueur] : v) : null;
-        var id = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
-        {
-            ["ENCMT_MONTANT"] = montant, ["ENCMT_DATE_ENCAISSEMENT"] = date, ["ENCMT_DESIGNATION_PAYEUR"] = payeur.Length == 0 ? null : payeur,
-            ["ENCMT_NUMERO_TITRE"] = Coupe(RoutesEncaissements.ChampTitre, 32), ["ENCMT_MODE_PAIEMENT"] = mode,
-            ["ENCMT_DESIGNATION_BANQUE"] = Coupe(RoutesEncaissements.ChampBanque, 100), ["ENCMT_ID_UTLST"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
-            ["ENCMT_GUID"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["ENCMT_COMMENTAIRE"] = Coupe(RoutesEncaissements.ChampCommentaire, 255),
-        }, ct);
-        foreach (var v in ventilations)
-            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
-            {
-                ["VENTI_MONTANT"] = v.Montant, ["VENTI_DATE_VENTILATION"] = date, ["VENTI_ID_CLIEN"] = v.Client, ["VENTI_ID_AFFRE"] = v.Affaire,
-                ["VENTI_ID_ENCMT"] = id,
-            }, ct);
+        var id = await EcrireAsync(geste, montant, date, payeur, S(RoutesEncaissements.ChampTitre), mode, S(RoutesEncaissements.ChampBanque),
+            S(RoutesEncaissements.ChampCommentaire), [.. ventilations.Select(v => (v.Affaire, v.Client, v.Montant))], ct);
 
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
             $"Création de l'encaissement numéro {id}, de {payeur}, du {date.ToString("dd/MM/yyyy", Francais)}", affaireInitiale, ct);
@@ -173,6 +149,53 @@ public static class EcritureEncaissements
             [idTexte], new TraceGeste("encaissement", $"l'encaissement n°{id} de {payeur}", idTexte, "a cree", null,
                 new { Montant = montant, Mode = mode, Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Payeur = payeur,
                       Ventilations = ventilations.Select(v => new { v.Affaire, v.Client, v.Montant }) }));
+    }
+
+    /// <summary>
+    /// Le mode de paiement <paramref name="mode"/> : un de la liste de la saisie (MODE_PAIEMENT utilisable en saisie) et le signe qu'il
+    /// permet (OPE_FORM_SAISIE.cs:138-139) ; rend son type (R_MODEPAIEME_TYPE), ou le refus de RIG v2. Partagé avec l'encaissement saisi
+    /// dans la facture d'un dépôt (FacturationV2.cs, OPE_FACTU_ENCAISS).
+    /// </summary>
+    // fix-ok: extraction, pas un correctif -- le controle du mode et l'ecriture de l'encaissement sortis tels quels de JouerAsync pour
+    // l'encaissement de la facture d'un depot (lot 3, plan-0b5d53ce, 03/12/2026) : memes refus, memes colonnes.
+    internal static async Task<(string? TypeMode, string? Refus)> ModeAsync(GesteEnCours geste, string mode, decimal montant, CancellationToken ct)
+    {
+        string typeMode;
+        await using (var r = await geste.LireAsync("""
+            SELECT ISNULL(RTRIM(R_MODEPAIEME_TYPE), '') FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = @mode AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
+            """, ct, new SqlParameter("@mode", mode)))
+        {
+            if (!await r.ReadAsync(ct)) return (null, $"Le mode de paiement « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_PAIEMENT).");
+            typeMode = r.GetString(0);
+        }
+        if (montant < 0 && mode is not ("RBT" or "REG" or "PV" or "PROFI"))
+            return (null, "Vous ne pouvez pas saisir de montant négatif pour ce mode de paiement.");
+        if (montant > 0 && mode == "RBT") return (null, "Vous ne pouvez pas saisir de montant positif pour ce mode de paiement.");
+        if (mode == "PV")
+            return (null, "Un encaissement de provision reprise (mode PV, ENCAISSEMENT_REPRIS) ne se saisit pas encore dans la V3 : rien n'est enregistré.");
+        return (typeMode, null);
+    }
+
+    /// <summary>Encaissement.Sauve (Encaissement.cs:344-412) puis ses ventilations, à sa date (:396-401) ; rend l'identifiant de
+    /// l'encaissement. Les textes sont coupés à la longueur de leur colonne (payeur 100, titre 32, banque 100, commentaire 255).</summary>
+    internal static async Task<int> EcrireAsync(GesteEnCours geste, decimal montant, DateTime date, string? payeur, string? titre, string mode,
+        string? banque, string? commentaire, IReadOnlyList<(int Affaire, int Client, decimal Montant)> ventilations, CancellationToken ct)
+    {
+        static string? Coupe(string? v, int longueur) => v is { Length: > 0 } t ? (t.Length > longueur ? t[..longueur] : t) : null;
+        var id = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+        {
+            ["ENCMT_MONTANT"] = montant, ["ENCMT_DATE_ENCAISSEMENT"] = date, ["ENCMT_DESIGNATION_PAYEUR"] = Coupe(payeur, 100),
+            ["ENCMT_NUMERO_TITRE"] = Coupe(titre, 32), ["ENCMT_MODE_PAIEMENT"] = mode,
+            ["ENCMT_DESIGNATION_BANQUE"] = Coupe(banque, 100), ["ENCMT_ID_UTLST"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
+            ["ENCMT_GUID"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["ENCMT_COMMENTAIRE"] = Coupe(commentaire, 255),
+        }, ct);
+        foreach (var v in ventilations)
+            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+            {
+                ["VENTI_MONTANT"] = v.Montant, ["VENTI_DATE_VENTILATION"] = date, ["VENTI_ID_CLIEN"] = v.Client, ["VENTI_ID_AFFRE"] = v.Affaire,
+                ["VENTI_ID_ENCMT"] = id,
+            }, ct);
+        return id;
     }
 
     /// <summary>Encaissement.GetDateVirementMini (:276-296) : le plus récent du dernier solde de CLIENT_SOLDE (tous clients) et du premier jour

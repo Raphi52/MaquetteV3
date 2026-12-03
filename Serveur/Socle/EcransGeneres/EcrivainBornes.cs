@@ -186,10 +186,10 @@ internal sealed class EcrivainBornes : IEcrivainEcran
         return total <= 0 ? -1 : (decimal)Math.Round(total, 2);
     }
 
-    private readonly record struct ArticleLu(int Id, string Type, decimal PrixUnitaire);
+    internal readonly record struct ArticleLu(int Id, string Type, decimal PrixUnitaire);
 
     /// <summary>Article.GetArticle(code, maintenant, greffe, false) (Article.cs:185-199).</summary>
-    private static async Task<ArticleLu?> ArticleAsync(GesteEnCours geste, string code, CancellationToken ct)
+    internal static async Task<ArticleLu?> ArticleAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) ARTCL_ID_ARTCL, ARTCL_TYPE_ARTICLE, ARTCL_PRIX_UHT FROM v2.ARTICLE
@@ -218,7 +218,7 @@ internal sealed class EcrivainBornes : IEcrivainEcran
 
     /// <summary>Article.ConstruitRequete (Article.cs:655-667) : la charge d'un type (DE, IN, BO) de la composition, la plus recente par
     /// identifiant, deja appliquee et active ; son prix unitaire, ou 0.</summary>
-    private static async Task<double> ChargeAsync(GesteEnCours geste, int id, string type, CancellationToken ct)
+    internal static async Task<double> ChargeAsync(GesteEnCours geste, int id, string type, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) a.ARTCL_PRIX_UHT FROM v2.ARTICLE AS a INNER JOIN v2.ARTICLE_COMPOSITION AS c ON a.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
@@ -230,7 +230,7 @@ internal sealed class EcrivainBornes : IEcrivainEcran
 
     /// <summary>Article.BaseRetournerTauxTVA (Article.cs:669-693) : le taux du groupe de l'article ; s'il n'est pas nul, le taux normal
     /// en vigueur le remplace (le plus recent deja applique, hors codes « D… », non nul).</summary>
-    private static async Task<double> TauxTvaAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<double> TauxTvaAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         double taux = 0;
         await using (var r = await geste.LireAsync("""

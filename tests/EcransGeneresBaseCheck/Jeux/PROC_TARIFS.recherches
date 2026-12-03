@@ -2,6 +2,8 @@
 # « Statut = tous » leve le filtre du statut : l'article en sommeil entre (EnCours) ; le type reste TI (son defaut).
 critere: Statut = tous
 lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Article 26-DCA · Dépôt des comptes annuels | 0,00 € HT · type TI · catégorie Aucune | Article dérivé | AFaire | []
 Article L6TI01 · Inscription banc | 25,50 € HT · type TI · catégorie Aucune · incohérence justifiée | Article de base | Validee | []
 Article L6TI03 · Copie banc | 10,00 € HT · type TI · en sommeil · catégorie Aucune | Article de base | EnCours | []
 Article L6TI04 · Inscription derivee | 0,00 € HT · type TI · catégorie Aucune · incohérence justifiée | Article dérivé | Validee | []
@@ -12,6 +14,14 @@ Article L6TI05 · Recherche banc | 22,00 € HT · type TI · catégorie L6 RCS 
 # Les principaux actifs de PROC_ARTICLE.sql (lot 13 : L13PR01, derniere version ; L13PR03, a venir) sont des principaux comme les autres.
 critere: Type d'article = PR
 lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Article 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | 4,03 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
+Article 26-2 · Certificat. | 1,03 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
+Article 26-50 · Dépôt des comptes annuels. | 5,05 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
+Article 26-51 · Dépôt des comptes annuels assortis d'une déclaration de confidentialité | 5,05 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
+Article 801 · Lettre simple < 20g | 1,05 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
+Article 821 · TAXES INPI (Depôt Comptes Annuels) | 0,00 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
+Article 835 · TAXES BODACC (Dépôt des Comptes Annuels) | 0,00 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
 Article ART17B · Renvoi facture du banc | 10,00 € HT · type PR · catégorie Aucune · codes événement EV17B, EV17C | Article de base | AFaire | []
 Article L13PR01 · Copie banc | 2,25 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
 Article L13PR03 · Extrait banc futur | 3,10 € HT · type PR · catégorie Aucune | Article de base | AFaire | []

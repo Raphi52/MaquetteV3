@@ -198,10 +198,21 @@ internal static class CreationPcV2
             ["ReleveFacture"] = true, ["EstComptePc"] = true, ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant,
             ["BlocNotes"] = $"Client crée automatiquement dans la demande {numeroDemande}",
         }, ct);
+        await AjouterAdresseClientAsync(geste, id, idAdresse, ct);
+        return id;
+    }
 
-        // CreateClientAdresse (ClientAdresse.cs:22-47) : ligne = numero, complement, type de voie, nom de voie (« . » si vide),
-        // puis « BP » ; localite suivie de « CEDEX » ; type P ; la premiere adresse d'un client est celle par defaut.
-        // Le libelle du type de voie vient de v2.TYPE_VOIE (R_TYPEVOIE_LIBELLE_ECRAN) quand la base la porte, sinon son code.
+    /// <summary>
+    /// Client.AddClientAdresse : l'adresse <paramref name="idAdresse"/> (rec.Adresse) devient l'adresse par defaut du client
+    /// <paramref name="idClient"/>. CreateClientAdresse (ClientAdresse.cs:22-47) : ligne = numero, complement, type de voie, nom de voie
+    /// (« . » si vide), puis « BP » ; localite suivie de « CEDEX » ; type P ; la premiere adresse d'un client est celle par defaut. Le
+    /// libelle du type de voie vient de v2.TYPE_VOIE (R_TYPEVOIE_LIBELLE_ECRAN) quand la base la porte, sinon son code. Partage avec le
+    /// client divers de la facture d'un depot (FacturationV2.cs).
+    /// </summary>
+    // fix-ok: extraction, pas un correctif -- l'adresse du client de CreerClientAsync sortie telle quelle (memes colonnes, meme ordre)
+    // pour le client divers de la facture d'un depot (lot 3, plan-0b5d53ce, 03/12/2026) ; trois editions pour un seul deplacement.
+    internal static async Task AjouterAdresseClientAsync(GesteEnCours geste, int idClient, int idAdresse, CancellationToken ct)
+    {
         var typesVoie = false;
         await using (var t = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.TYPE_VOIE') IS NULL THEN 0 ELSE 1 END)", ct))
             if (await t.ReadAsync(ct)) typesVoie = t.GetBoolean(0);
@@ -223,13 +234,12 @@ internal static class CreationPcV2
             var localite = T("Localite") + (T("Cedex").Length > 0 ? " CEDEX " + T("Cedex") : "");
             adresse = new Dictionary<string, object?>
             {
-                ["IdClient"] = id, ["IdAdresse"] = idAdresse, ["TypeAdresse"] = "P", ["ParDefaut"] = true,
+                ["IdClient"] = idClient, ["IdAdresse"] = idAdresse, ["TypeAdresse"] = "P", ["ParDefaut"] = true,
                 ["LigneAdresse"] = ligne, ["SuiteAdresse"] = T("SuiteAdresse"), ["CodePostal"] = T("CodePostal"),
                 ["Localite"] = localite, ["Pays"] = T("Pays"),
             };
         }
         await geste.InsererAsync("rec.ClientAdresse", "Id", adresse, ct);
-        return id;
     }
 
     /// <summary>La juridiction exterieure <paramref name="code"/> si la table de reference la porte (ULT_COMBO_JURIDICTION_EXTERIEURE.cs:17).</summary>

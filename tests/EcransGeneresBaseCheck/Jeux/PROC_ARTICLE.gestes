@@ -48,6 +48,15 @@ valeur: Prix HT = 2,60
 resultat: fait
 message: Article L13PR01 enregistré : Copie banc 2026, 2,60 € HT.
 lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Certificat. | Article 26-2 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels. | Article 26-50 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels assortis d'une déclaration de confidentialité | Article 26-51 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · en vigueur | Articles principaux | Validee | []
+TAXES BODACC (Dépôt des Comptes Annuels) | Article 835 · Article principal · 0,00 € HT · depuis le 03/02/2007 · en vigueur | Articles principaux | Validee | []
 Renvoi facture du banc | Article ART17B · Article principal · 10,00 € HT · depuis le 01/01/2000 · en vigueur | Articles principaux | Validee | []
 Copie banc 2026 | Article L13PR01 · Article principal · 2,60 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | [] | valeurs: Copie banc 2026 ; L13PR01 ; Article principal ; depuis le 01/01/2025 ; 2.60
 Extrait banc futur | Article L13PR03 · Article principal · 3,10 € HT · depuis le {A+1} · à venir | Articles principaux | EnCours | []
@@ -118,6 +127,15 @@ valeur: Prix HT = 12,40
 resultat: fait
 message: Article L13NEW créé : Article neuf banc, 12,40 € HT, applicable depuis le 01/01/2030.
 lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Certificat. | Article 26-2 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels. | Article 26-50 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels assortis d'une déclaration de confidentialité | Article 26-51 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · en vigueur | Articles principaux | Validee | []
+TAXES BODACC (Dépôt des Comptes Annuels) | Article 835 · Article principal · 0,00 € HT · depuis le 03/02/2007 · en vigueur | Articles principaux | Validee | []
 Renvoi facture du banc | Article ART17B · Article principal · 10,00 € HT · depuis le 01/01/2000 · en vigueur | Articles principaux | Validee | []
 Article neuf banc | Article L13NEW · Article principal · 12,40 € HT · depuis le 01/01/2030 · à venir | Articles principaux | EnCours | [] | valeurs: Article neuf banc ; L13NEW ; Article principal ; depuis le 01/01/2030 ; 12.40
 Copie banc 2026 | Article L13PR01 · Article principal · 2,60 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
