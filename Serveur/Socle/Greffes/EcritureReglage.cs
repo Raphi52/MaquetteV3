@@ -13,7 +13,8 @@ namespace RigV3.Serveur.Socle.Greffes;
 ///
 /// CE QU'ELLE FAIT, comme Parametrage.UpdateValeurParametrage (Parametrage.cs:103-121), DANS la transaction de l'appelant :
 ///   1. le reglage doit EXISTER : un code absent ne se cree pas (GetParametrage null -> false, l. 110 ; ni INSERT, ni DELETE : la
-///      valeur d'un code existant seulement) ;
+///      valeur d'un code existant seulement). Seule exception, que la V2 n'a pas : un reglage propre a la V3 (<see cref="ReglagesV3"/>)
+///      sans ligne vaut sa valeur par defaut, et sa premiere modification CREE sa ligne ;
 ///   2. une valeur de plus de 1 000 caracteres est REFUSEE, rien n'est ecrit : PARAMETRAGE.Verifier (PARAMETRAGE.cs:242, PARAM_VALEUR
 ///      varchar(1000)) leve TROPGRAND, « PARAMETRAGE.PARAM_VALEUR est limité à 1000 caractères » (DBObject.cs:993-994, libelle
 ///      table.champ de DBchamps.cs:260-262). Le parametre varchar(1000) de l'UPDATE la coupait sans rien dire : la colonne
@@ -41,18 +42,38 @@ internal static class EcritureReglage
     public static async Task<ReglageEcrit> ModifierAsync(SqlConnection cn, SqlTransaction tx, string auteur, string code, string? valeur,
                                                        CancellationToken ct)
     {
-        if ((await ModuleGreffes.LireReglagesAsync(cn, tx, code, ct)).FirstOrDefault() is not { } avant) return new ReglageEcrit.Absent();
+        // fix-ok: lot 5 du plan des commandes web -- un code absent rendait Absent (404) sans exception ; AUTOMATE_COMMANDES_WEB, propre a la V3, n'existait dans aucune base et ne pouvait donc s'allumer que par SQL.
+        var lu = (await ModuleGreffes.LireReglagesAsync(cn, tx, code, ct)).FirstOrDefault();
+        // Un reglage propre a la V3 (ReglagesV3) n'a pas de ligne tant que personne ne l'a ecrit : il vaut alors sa valeur par defaut,
+        // et c'est cette ligne-la, celle que la route montrait, qui est l'« avant » du geste.
+        var propre = lu is null ? ReglagesV3.De(code) : null;
+        if ((lu ?? propre?.Absent) is not { } avant) return new ReglageEcrit.Absent();
         if (valeur is { Length: > LongueurMax }) return new ReglageEcrit.TropLong(MotifTropLong);
-        await using (var cmd = new SqlCommand(
-            "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = @a, DateModif = GETDATE() WHERE Code = @c;", cn, tx))
+        var ecrit = propre?.Code ?? lu!.Code;
+        // Creation (reglage propre a la V3 sans ligne) : auteur et date de creation ET de modification, IdV2 NULL (ne en V3,
+        // SOC-003_reglages.sql:24). Le verrou du NOT EXISTS fait d'une seconde creation simultanee une modification, pas un doublon.
+        // Sinon, la modification de la V2 : valeur, auteur et date seulement.
+        await using (var cmd = new SqlCommand(propre is null
+            ? "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = @a, DateModif = GETDATE() WHERE Code = @c;"
+            : """
+              INSERT INTO soc.Reglage (Code, Libelle, Valeur, Utilisation, AuteurCreation, DateCreation, AuteurModif, DateModif, IdV2)
+              SELECT @c, @l, @v, @u, @a, GETDATE(), @a, GETDATE(), NULL
+              WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage WITH (UPDLOCK, HOLDLOCK) WHERE Code = @c);
+              IF @@ROWCOUNT = 0 UPDATE soc.Reglage SET Valeur = @v, AuteurModif = @a, DateModif = GETDATE() WHERE Code = @c;
+              """, cn, tx))
         {
             cmd.Parameters.Add(new SqlParameter("@v", System.Data.SqlDbType.VarChar, LongueurMax) { Value = (object?)valeur ?? DBNull.Value });
             // varchar(50) comme PARAM_AUTEUR_MODIF : la V2 coupe aussi ses textes a la taille de la colonne.
             cmd.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.VarChar, 50) { Value = auteur.Length > 50 ? auteur[..50] : auteur });
-            cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 100) { Value = code });
+            cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 100) { Value = ecrit });
+            if (propre is not null)
+            {
+                cmd.Parameters.Add(new SqlParameter("@l", System.Data.SqlDbType.VarChar, 1000) { Value = propre.Libelle });
+                cmd.Parameters.Add(new SqlParameter("@u", System.Data.SqlDbType.VarChar, 500) { Value = propre.Utilisation });
+            }
             await cmd.ExecuteNonQueryAsync(ct);
         }
-        return new ReglageEcrit.Modifie(avant, (await ModuleGreffes.LireReglagesAsync(cn, tx, code, ct)).Single());
+        return new ReglageEcrit.Modifie(avant, (await ModuleGreffes.LireReglagesAsync(cn, tx, ecrit, ct)).Single());
     }
 }
 
@@ -61,7 +82,7 @@ public abstract record ReglageEcrit
 {
     private ReglageEcrit() { }
 
-    /// <summary>Le reglage n'existe pas dans la base du greffe : rien n'est ecrit (un reglage ne se cree pas).</summary>
+    /// <summary>Le reglage n'existe pas dans la base du greffe et n'est pas propre a la V3 : rien n'est ecrit (un reglage ne se cree pas).</summary>
     public sealed record Absent : ReglageEcrit;
 
     /// <summary>La valeur depasse les 1 000 caracteres de la colonne : rien n'est ecrit ; <paramref name="Motif"/>, celui de la V2.</summary>
