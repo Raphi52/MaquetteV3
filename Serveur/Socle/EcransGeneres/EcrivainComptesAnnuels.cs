@@ -38,7 +38,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     5. la facturation (FacturationV2.PreparerAsync) : le client saisi existe, est actif et a une adresse, sinon un client est
 ///        propose (dernier DCA facture, siege avec adresse) ; les articles saisis sont lisibles ; l'encaissement a son mode et un montant
 ///        non nul du signe du mode ;
-///     6. numerotation (RA1, puis la serie du depot, puis la facture) : un numero refuse, rien d'ecrit.
+///     6. les editions et l'annonce BODACC (EditionsRcsV2.cs, BodaccV2.cs) : le parametre d'edition de chaque edition retenue existe,
+///        l'evenement DCA a son type BODACC de personne morale ; sinon refus nomme, rien d'ecrit ;
+///     7. numerotation (RA1, puis la serie du depot, puis la facture) : un numero refuse, rien d'ecrit.
 ///   AVERTISSEMENTS (non bloquants dans RIG v2), au mot pres dans le message de reussite : un autre exercice non depose a +/- 2 mois
 ///   (ETP_EXERCICES.cs:187-195) ; une date d'arrivee de plus de trois mois (OPE_ACTES.cs:159-163).
 ///   CE QUI S'ECRIT (validation, ETP_EXERCICES.cs:365-399 et 517-615 ; DossierRCS.AddDCA, RigMetier _Dossier\DossierRCS.cs:205-258) :
@@ -58,8 +60,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       l'exercice (RelancesAFacturerAsync : ETP_EXERCICES.cs:526-544, marquees facturees :481-515), tarifes a la date d'arrivee ; le
 ///       client (saisi, celui du dernier DCA facture, sinon le siege), le client d'expedition, l'encaissement, la facture ; ses controles
 ///       refusent AVANT toute ecriture (controle 5, erreurs du champ de l'etape « Facturation »).
-///   NON REPRIS (nommes ; le message le dit) : les editions Lot1/Lot2 et la lettre d'avertissement (DossierRCS.cs:298-303) ; l'annonce
-///   BODACC d'une personne morale (AddBodaccDCA, DossierRCS.cs:261-264) ; le depot consolide (DCACO) et la presentation simplifiee (pas de
+///     - LES EDITIONS du depot (EditionsRcsV2.cs, lot 4 du plan-0b5d53ce, 03/12/2026 ; PROC_DCA._DoGenererLesEditions, PROC_DCA.cs:1050-1165 :
+///       Editions) dans la file des editions que le service d'edition de RIG v2 relit : lettre d'envoi, facture, certificat de depot, lettre
+///       d'avertissement d'une cloture hors date statutaire, bordereaux de numerisation et du mandataire (reglage DCA_IMP_BNUM), KBis ; au
+///       client d'expedition (la facture au client facture), dans la file differee du reglage DCA_EDITION ; chacune se decoche (« Éditions ›
+///       Sans ... », le tableau des editions de RIG v2) ;
+///     - la LETTRE D'AVERTISSEMENT d'une cloture hors date statutaire (Exercice.ErreurDateCloture) : son edition, et la diligence ADCA de
+///       l'action avec sa relance du jour (DossierRCS.cs:298-303) ;
+///     - L'ANNONCE BODACC d'une personne morale (BodaccV2.cs ; ActionRcs.AddBodaccDCA, ActionRcs.cs:257-333, appele par DossierRCS.cs:268-272) :
+///       BODACC et BODACC_RCS_XML, a envoyer (en attente du SIREN sans SIREN), liee a l'action, pour le flux BODACC de RIG v2.
+///   NON REPRIS (nommes ; le message le dit) : le depot consolide (DCACO) et la presentation simplifiee (pas de
 ///   case dans la saisie V3) ; le DCA dematerialise (DCADEMAT : il arrive avec son flux INPI ou CREFO) ; la reclamation et le refus
 ///   (RECLAMATION_REFUS_A_FACTURER : l'etape remplie refuse, controle 0) ; le pre-remplissage de la date d'arrivee
 ///   (Arrivee.GetDateArriveeForProcessusRCS, RigMetier Demande\Arrivee.cs:77-94 : la date saisie a l'ARRIVEE, sinon celle du dernier DCA
@@ -75,6 +85,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // lues : un motif de refus donnait un depot valide. Une seule cause, des saisies non lues : les controles 0 et 1 les lisent.
 // fix-ok: extension, pas un correctif (lot 3, plan-0b5d53ce, 03/12/2026) -- le depot etait valide sans facture (NON REPRIS mesure dans le
 // message du bloc 11 de PROC_DCA.gestes) ; la facture s'ajoute par FacturationV2.cs (controle 5, puis ecriture apres le depot).
+// fix-ok: extension, pas un correctif (lot 4, plan-0b5d53ce, 03/12/2026) -- le depot ne posait ni editions ni annonce BODACC (NON REPRIS,
+// mesure rouge au banc : PROC_DCA.gestes blocs 11 a 23, 21 echecs avant ce lot) ; EditionsRcsV2.cs et BodaccV2.cs les ecrivent (controle 6).
 internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 {
     internal const string NomEcran = "Comptes annuels";
@@ -88,6 +100,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     internal const string ChampNumero = "Numéro de gestion", ChampCloture = "Date de clôture", ChampBilanConfidentiel = "Bilan confidentiel",
                           ChampResultatConfidentiel = "Résultat confidentiel", ChampArrivee = "Date d'arrivée";
+
+    /// <summary>Les cases de l'etape « Éditions » (EditionsRcsV2.Etape) : l'agent decoche une edition du tableau des editions de RIG v2.</summary>
+    internal const string SansLettreEnvoi = "Sans lettre d'envoi", SansFacture = "Sans facture", SansCertificat = "Sans certificat de dépôt",
+                          SansAvertissement = "Sans lettre d'avertissement", SansBordereau = "Sans bordereau de numérisation", SansKbis = "Sans Kbis";
+
+    internal static readonly string[] CasesEditions = [SansLettreEnvoi, SansFacture, SansCertificat, SansAvertissement, SansBordereau, SansKbis];
 
     /// <summary>Les refus d'une etape remplie que « Valider le dépôt » n'ecrit pas (controle 0).</summary>
     internal const string ReclamationNonReprise = "« Réclamation ou refus » est rempli : la réclamation et le refus d'un dépôt de comptes ne sont " +
@@ -106,7 +124,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     [
         GesteEcran.Cle(EtapeDossier, ChampNumero), GesteEcran.Cle(EtapeExercices, ChampCloture),
         GesteEcran.Cle(EtapeExercices, ChampBilanConfidentiel), GesteEcran.Cle(EtapeExercices, ChampResultatConfidentiel),
-        GesteEcran.Cle(EtapeExercices, ChampArrivee), .. FacturationV2.Saisies,
+        GesteEcran.Cle(EtapeExercices, ChampArrivee), .. FacturationV2.Saisies, .. EditionsRcsV2.Saisies(CasesEditions),
     ];
 
     internal static string SaisieNonLue(string cle) =>
@@ -185,6 +203,22 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, CodeProcessus, articles, arrivee.Date, inpi: false, ct);
         if (facturation is null) return refusFacturation!;
 
+        // 6. Les editions et l'annonce BODACC (lot 4 du plan-0b5d53ce : EditionsRcsV2.cs, BodaccV2.cs), lues avant toute ecriture : la lettre
+        //    d'avertissement d'une cloture hors date statutaire, les parametres des editions retenues, l'annonce d'une personne morale.
+        var avertissement = await LettreAvertissementAsync(geste, dossier, cible, exercices.Count == 0, cloture, ct);
+        var reglageEdition = await FacturationV2.ReglageAsync(geste, "DCA_EDITION", ct);
+        var reglageBordereau = await FacturationV2.ReglageAsync(geste, "DCA_IMP_BNUM", ct);
+        var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste,
+            EditionsRcsV2.Retenues(geste, Editions(0, cloture, avertissement, reglageBordereau, null, null)), ct);
+        if (parametres is null) return refusEdition!;
+        BodaccV2.Annonce? annonce = null;
+        if (!dossier.PersonnePhysique)
+        {
+            var (lue, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier, "DCA", ct);
+            if (lue is null) return IssueGeste.Refuser(refusBodacc!);
+            annonce = lue;
+        }
+
         // L'avertissement +/- 2 mois (ETP_EXERCICES.cs:187-195), au mot pres.
         var voisin = exercices.FirstOrDefault(e => !e.Depose && e != cible
             && ((e.Cloture < cloture && e.Cloture.AddDays(60) > cloture) || (e.Cloture > cloture && e.Cloture.AddDays(-60) < cloture)));
@@ -238,13 +272,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
         // La facture du depot, preparee au controle 5 : ses articles, la facture, l'encaissement (FacturationV2.EcrireAsync).
         string numeroDemande;
-        int idAffaire;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        int idAffaire, idAction;
+        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE, DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
                          new SqlParameter("@id", depot.IdDemande)))
         {
             await r.ReadAsync(ct);
             numeroDemande = r.GetString(0).Trim();
             idAffaire = r.GetInt32(1);
+            idAction = r.GetInt32(2);
         }
         var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
             new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct);
@@ -253,10 +288,23 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         foreach (var r in relances)
             await geste.EcrireAsync("UPDATE v2.RELANCE_RCS SET RLCRC_FACTURE = 1 WHERE RLCRC_ID_RLCRC = @id", ct, new SqlParameter("@id", r.Id));
 
+        // Les editions (PROC_DCA._DoGenererLesEditions, PROC_DCA.cs:1050-1165) : la facture au client facture, le reste au client d'expedition
+        // (le client facture s'il n'y en a pas, OPE_FACTU_CLIEXPE.cs:338), dans la file que le reglage DCA_EDITION donne a ce client.
+        var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, facture.Facture.Client, null, ct);
+        var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != facture.Facture.Client
+            ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
+        var editions = await EditionsRcsV2.EcrireAsync(geste, dossier,
+            [.. EditionsRcsV2.Retenues(geste, Editions(depot.IdDemande, cloture, avertissement, reglageBordereau, clientFacture, expedition))],
+            parametres, EditionsRcsV2.FileDifferee(reglageEdition, expedition), ct);
+        // L'annonce BODACC d'une personne morale (DossierRCS.cs:268-272) et la diligence de la lettre d'avertissement (:298-303).
+        int? idAnnonce = annonce is null ? null
+            : await BodaccV2.EcrireAsync(geste, annonce, idAction, cloture, BodaccV2.DescriptifDca(bilanConfidentiel, resultatConfidentiel), ct);
+        int? idAvertissement = avertissement ? await DiligenceAvertissementAsync(geste, idAction, ct) : null;
+
         var objetExercice = $"l'exercice clos le {cloture:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}";
         var message = $"Dépôt des comptes annuels {depot.NumeroDepot} enregistré dans la base du greffe pour {dossier.Designation} " +
                       $"({FormeLigne.NumeroGestion(dossier.Numero)}), exercice clos le {cloture:dd/MM/yyyy}, arrivée {depot.NumeroArrivee} ; " +
-                      $"{facture.Message()} ; les éditions et l'annonce BODACC ne sont pas reprises par la V3.";
+                      $"{facture.Message()} ; {EditionsRcsV2.Message(editions)}" + (annonce is null ? "." : $" ; {BodaccV2.Message(annonce)}.");
         if (voisin is not null) message += $" Attention : Il existe un exercice non déposé à +/- 2 mois ({voisin.Cloture:dd/MM/yyyy})";
         if (arrivee.Date < geste.Maintenant.Date.AddMonths(-3)) message += " Attention : Veuillez contrôler la date d'arrivée qui semble erronée.";
         return IssueGeste.Ecrit(message, [depot.IdDemande.ToString(CultureInfo.InvariantCulture)],
@@ -270,7 +318,113 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                     ["Limite de dépôt"] = limiteDepot.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 }),
             .. facture.Traces(idClientCree),
+            .. EditionsRcsV2.Traces(editions),
+            .. Traces(dossier, annonce, idAnnonce, idAvertissement),
         ]);
+    }
+
+    /// <summary>
+    /// Les editions d'un DCA valide au guichet (PROC_DCA._DoGenererLesEditions, PROC_DCA.cs:1050-1165), dans l'ordre ou RIG v2 les genere :
+    /// la lettre d'envoi LOT2_ENVOI_FORMA_RCS (differee, au client d'expedition, :1050-1066) ; la facture DCA_FACTURE_DCA (differee, au client
+    /// facture, :1069-1083) ; le certificat LOT2_CDCA_CERTIF_DEP de l'exercice (differe, source « date de cloture », au destinataire de la
+    /// lettre d'envoi, :1085-1101) ; la lettre d'avertissement LOT1_AMCLOT2_1_IMP (differee, meme destinataire, :1119-1135) si la cloture est
+    /// hors date statutaire -- la case de RIG v2, cochee d'office (:831), est ici « Sans lettre d'avertissement » ; si DCA_IMP_BNUM vaut 1, le
+    /// bordereau de numerisation LOT1_CDCA_2_IMP (immediat, DEPOT-ACTE, :1140-1150) et le bordereau du mandataire BDX_MANDA_DCA (source « »,
+    /// DEPOT-MAND, :1152-1155) ; le KBis LOT1_KBISXML_1_PDF (sans impression, :1159-1163). Chaque edition a sa case « Sans ... ».
+    /// <paramref name="idDemande"/> 0 et destinataires nuls : la liste des parametres a controler avant toute ecriture.
+    /// </summary>
+    internal static IEnumerable<EditionsRcsV2.EditionPrevue> Editions(int idDemande, DateTime cloture, bool avertissement, string? bordereau,
+        EditionsRcsV2.Destinataire? clientFacture, EditionsRcsV2.Destinataire? expedition)
+    {
+        const string Envoi = "envoi";
+        var dateCloture = cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        yield return new(SansLettreEnvoi, "LOT2_ENVOI_FORMA_RCS", idDemande, EditionsRcsV2.TypeEdition.Differe, null, expedition) { Partage = Envoi };
+        yield return new(SansFacture, "DCA_FACTURE_DCA", idDemande, EditionsRcsV2.TypeEdition.Differe, null, clientFacture);
+        yield return new(SansCertificat, "LOT2_CDCA_CERTIF_DEP", idDemande, EditionsRcsV2.TypeEdition.Differe, dateCloture, expedition) { Partage = Envoi };
+        if (avertissement)
+            yield return new(SansAvertissement, "LOT1_AMCLOT2_1_IMP", idDemande, EditionsRcsV2.TypeEdition.Differe, null, expedition) { Partage = Envoi };
+        if (bordereau == "1")
+        {
+            yield return new(SansBordereau, "LOT1_CDCA_2_IMP", idDemande, EditionsRcsV2.TypeEdition.Immediat, dateCloture, null) { TypeDocument = "DEPOT-ACTE" };
+            yield return new(SansBordereau, "BDX_MANDA_DCA", idDemande, EditionsRcsV2.TypeEdition.Immediat, " ", null) { TypeDocument = "DEPOT-MAND" };
+        }
+        yield return new(SansKbis, "LOT1_KBISXML_1_PDF", idDemande, EditionsRcsV2.TypeEdition.Aucune, null, null);
+    }
+
+    /// <summary>
+    /// La lettre d'avertissement (ExerciceDca.LettreAvertissement, PROC_DCA\Classes\ExerciceDca.cs:56 : un exercice non depose a la date
+    /// de cloture EN ERREUR) -- Exercice.ErreurDateCloture (RigMetier Depot\Exercice.cs:481-509, regle UTL_9VERICLOT) : un dossier B1 ou D1
+    /// dont la forme juridique de l'inscrit PM a le depot des comptes obligatoire (R_FORMEJURID_DCA_OBLIGATOIRE = 1), un exercice qui n'est
+    /// pas le premier (type 1) ni en derogation de cloture, clos un autre jour que la cloture statutaire (INSPM_CLOTURE_STATUTAIRE, « jjmm »),
+    /// sauf deux fins de fevrier. L'exercice neuf prend le type que la V3 lui ecrit (1 pour le premier du dossier, sinon 2).
+    /// </summary>
+    private static async Task<bool> LettreAvertissementAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, ExerciceLu? cible, bool premier,
+        DateTime cloture, CancellationToken ct)
+    {
+        if (dossier.TypeRcs is not ("B1" or "D1")) return false;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_DCA_OBLIGATOIRE", ct)
+            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_CLOTURE_STATUTAIRE", ct))
+            return false;
+        string statutaire;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) ISNULL(pm.INSPM_CLOTURE_STATUTAIRE, '') AS Statutaire, ISNULL(fj.R_FORMEJURID_DCA_OBLIGATOIRE, '') AS Obligatoire
+            FROM v2.INSCRIT_PM AS pm LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM
+            """, ct, new SqlParameter("@d", dossier.Id)))
+        {
+            if (!await r.ReadAsync(ct) || r.GetString(1).Trim() != "1") return false;
+            statutaire = r.GetString(0).Trim();
+        }
+        var type = premier ? "1" : "2";
+        var derogation = false;
+        if (cible is not null)
+        {
+            var avecDerogation = await DemandeClotureeV2.ColonneAsync(geste, "v2.EXERCICE", "EXRCC_DEROGATION_CLOTURE", ct);
+            await using var r = await geste.LireAsync($"""
+                SELECT ISNULL(EXRCC_TYPE_EXERCICE, ''), {(avecDerogation ? "CONVERT(bit, ISNULL(EXRCC_DEROGATION_CLOTURE, 0))" : "CONVERT(bit, 0)")}
+                FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = @e
+                """, ct, new SqlParameter("@e", cible.Id));
+            if (await r.ReadAsync(ct)) { type = r.GetString(0).Trim(); derogation = r.GetBoolean(1); }
+        }
+        var jjmm = cloture.ToString("ddMM", CultureInfo.InvariantCulture);
+        return type != "1" && !derogation && jjmm != statutaire
+               && ((jjmm != "2802" && jjmm != "2902") || (statutaire != "2802" && statutaire != "2902"));
+    }
+
+    /// <summary>
+    /// La diligence de la lettre d'avertissement (DossierRCS.AddDCA, RigMetier _Dossier\DossierRCS.cs:298-303), liee a l'ACTION et pas a
+    /// l'exercice : origine G (greffe), nature ADCA, motif NP (non pertinent), en cours (1), premiere relance faite (2) -- ActionRcs.
+    /// AddDiligenceRcs, ActionRcs.cs:384-399 ; sa relance : ordre 1, auteur 3 (greffe), intervenant 1 (inscrit RCS), lettre simple S, du
+    /// jour (DiligenceRcs.AddRelanceRcs, Surveillances\DiligenceRcs.cs:33-37 ; RelanceRcs.cs:35-43). RIG_DEV (03/12/2026) : 1 749 diligences
+    /// ADCA « GADCANP12 » et leur relance « 1 3 1 S » du jour. Rend la diligence.
+    /// </summary>
+    private static async Task<int> DiligenceAvertissementAsync(GesteEnCours geste, int idAction, CancellationToken ct)
+    {
+        var diligences = await EditionsV2.ColonnesAsync(geste, "v2.DILIGENCE_RCS", ct);
+        var diligence = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", new Dictionary<string, object?>
+        {
+            ["DLGRC_ID_ACTRC"] = idAction, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = "ADCA", ["DLGRC_MOTIF_DILIGENCE"] = "NP",
+            ["DLGRC_ETAT_DILIGENCE"] = "1", ["DLGRC_ETAT_RELANCE"] = "2",
+        }.Where(v => diligences.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var relances = await EditionsV2.ColonnesAsync(geste, "v2.RELANCE_RCS", ct);
+        await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+        {
+            ["RLCRC_ID_DLGRC"] = diligence, ["RLCRC_NUM_ORDRE"] = (short)1, ["RLCRC_AUTEUR"] = "3", ["RLCRC_INTERVENANT"] = "1",
+            ["RLCRC_TYPE_RELANCE"] = "S", ["RLCRC_DATE_RELANCE"] = geste.Maintenant.Date, ["RLCRC_FACTURE"] = false,
+        }.Where(v => relances.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        return diligence;
+    }
+
+    /// <summary>Les lignes du journal de l'annonce BODACC et de la diligence de la lettre d'avertissement (famille « dossier »).</summary>
+    private static IEnumerable<TraceGeste> Traces(DepotsRcsV2.EntiteRcs dossier, BodaccV2.Annonce? annonce, int? idAnnonce, int? idAvertissement)
+    {
+        var numero = FormeLigne.NumeroGestion(dossier.Numero);
+        if (annonce is not null && idAnnonce is { } id)
+            yield return new TraceGeste("dossier", $"l'annonce BODACC {annonce.Type} du dossier {numero}", id.ToString(CultureInfo.InvariantCulture),
+                "a cree", null, new Dictionary<string, string> { ["Type"] = annonce.Type, ["État"] = annonce.Etat });
+        if (idAvertissement is { } diligence)
+            yield return new TraceGeste("dossier", $"la diligence ADCA du dossier {numero}", diligence.ToString(CultureInfo.InvariantCulture),
+                "a cree", null, new Dictionary<string, string> { ["Nature"] = "ADCA", ["Relance"] = "lettre simple du jour" });
     }
 
     /// <summary>

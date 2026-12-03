@@ -28,8 +28,8 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             Criteres = ["Numéro de gestion ou SIREN", "Exercice", "Origine : guichet, INPI, CREFO"],
             Valider = "Valider le dépôt", // proc_dca.md, FORM_DCA : bouton VALIDER, état Validee (dépôt accepté).
             // « Valider le dépôt » au guichet écrit l'exercice, le dépôt (BILA, CONFI, RESUL), l'événement DCA et la demande validée
-            // (ETP_EXERCICES.cs:365-615, DossierRCS.AddDCA) ; facture, éditions et BODACC restent à RIG v2 (lot 16 du plan « RIG v3 100 %
-            // fonctionnel » : EcrivainComptesAnnuels.cs). Les deux confidentialités sont des cases de la grille V2 (ExerciceDca.cs:50-55) ; la
+            // (ETP_EXERCICES.cs:365-615, DossierRCS.AddDCA), sa facture (lot 3 du plan-0b5d53ce), ses éditions et son annonce BODACC (lot 4 :
+            // EditionsRcsV2.cs, BodaccV2.cs) -- EcrivainComptesAnnuels.cs. Les deux confidentialités sont des cases de la grille V2 (ExerciceDca.cs:50-55) ; la
             // date d'arrivée est la saisie obligatoire de OPE_ACTES, dans l'étape des exercices (OPE_ACTES.Designer.cs:104, contrôles :153-163).
             Rang = 1,
             Etats = [.. EtatsEcran.Trois("À enregistrer", "En cours", "Déposé"),
@@ -53,6 +53,13 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
                 Marche("Facturation", "Un dépôt accepté est toujours facturé. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse (client divers créé). Articles : vides, ceux de RIG v2 (dépôt, certificat, BODACC, INPI, lettre, relances facturées) ; saisis, un par ligne (« code » ou « code x quantité »), ils les remplacent, comme le tableau de facturation. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total de la facture), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client. « Ajout frais refus » ajoute les refus non facturés du dossier ; sans refus enregistré, et pour une réclamation, la V3 ne calcule pas ces frais : saisissez-les dans Articles. Un client sans adresse, en sommeil ou inconnu, un article illisible, un encaissement à zéro : le champ est signalé, rien n'est enregistré.", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
                     "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                // Le tableau des éditions de RIG v2 (PROC_DCA._DoGenererLesEditions), écrit par la V3 : Serveur/Socle/EcransGeneres/EditionsRcsV2.cs
+                // (lot 4, plan-0b5d53ce) ; une case « Sans … » par édition, au mot près de EcrivainComptesAnnuels.CasesEditions.
+                // fix-ok: mesure sur RIG_DEV le 03/12/2026 -- l'aide disait que tout document produit s'ouvre dans « Voir un PDF » ; seuls la
+                // facture et le Kbis sont des PDF, le certificat, la lettre d'envoi et les bordereaux sont des Word .doc sans PDF (EditionsRcsV2.cs).
+                Marche("Éditions", "À la validation, le dépôt met dans la file des éditions de RIG v2 : la lettre d'envoi, la facture et le certificat de dépôt (au client d'expédition, la facture au client facturé), la lettre d'avertissement si l'exercice est clos hors de la date statutaire, les bordereaux de numérisation et du mandataire si le greffe les imprime, et le Kbis. Le service d'édition de RIG v2 les produit : la facture et le Kbis, produits en PDF, se consultent ensuite dans « Voir un PDF » ; le certificat, la lettre d'envoi et les bordereaux sont des documents Word que RIG v3 n'affiche pas encore. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une, comme on la décoche dans le tableau des éditions de RIG v2. Une personne morale a aussi son annonce BODACC, posée pour le flux BODACC de RIG v2.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de dépôt"),
+                    Champ.Case("Sans lettre d'avertissement"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis")),
                 // Récapitulatif V2 : après Validee/Reclamee/Refusee, etpRcs et etpExercices passent en lecture seule
                 // (PROC_DCA.cs:603-606, proc_dca.md:421) ; l'écran V3 n'a pas ce mode, il se vide après « Créer ».
                 Marche("Réclamation ou refus", "Le motif et la date de réception. La réclamation et le refus ne sont pas repris par la V3 : un motif saisi ici fait refuser le dépôt, à traiter dans RIG v2. Le récapitulatif de RIG v2 (dossier et exercices en lecture seule après la validation) n'est pas repris non plus : la V3 revient à une saisie vide, et le dépôt enregistré se relit dans la liste.", false,
