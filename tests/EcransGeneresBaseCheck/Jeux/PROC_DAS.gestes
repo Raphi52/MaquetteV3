@@ -441,8 +441,9 @@ valeur: Actes déposés › Date de l'acte = 2025-12-10
 valeur: Facturation › Client à facturer = DAS6CLI
 valeur: Facturation › Ajout frais refus = oui
 valeur: Facturation › Ajout frais réclamation = oui
-# Facturables au banc : la lettre 801 du depot et la taxe INPI 822 (7,16 TTC dont 0,21 de TVA) ; les titres du depot d'actes et 806 n'y
-# sont pas (PROC_DAS.sql) : leurs NOMS, dans l'ordre de RIG v2 (refus non factures, puis la reclamation), sont ce que ce bloc compare.
+# Facturables au banc : la lettre 801 du depot, la taxe INPI 822 et la LRAR 806 de chaque refus et de la reclamation (tarif 806 de RIG_DEV
+# pose par PROC_IMMAT.sql, lot 11 : 31,71 TTC dont 4,30 de TVA) ; les titres du depot d'actes n'y sont pas (PROC_DAS.sql) : leurs NOMS,
+# dans l'ordre de RIG v2 (refus non factures, puis la reclamation), sont ce que ce bloc compare -- un DAS traite en DCA y mettrait 809.
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 2 articles, 7,16 € TTC dont 0,21 € de TVA, pour le client DAS6CLI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 21-RCDAS, 21-RCDASRET, 806, 21-RCDASRET, 806, 21-RCDASREJ, 806 ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 31,71 € TTC dont 4,30 € de TVA, pour le client DAS6CLI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 21-RCDAS, 21-RCDASRET, 21-RCDASRET, 21-RCDASREJ ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
