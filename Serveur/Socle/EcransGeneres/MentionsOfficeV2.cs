@@ -41,6 +41,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// les remplit depuis l'entreprise, l'adresse, l'activite, les PC jointes) -- elles sont retirees et nommees en tete, comme une balise sans
 /// valeur, et l'agent complete le texte ; la notification des greffes exterieurs (NotifEtbExterieur, RefreshAffichageNotifPC :2429-2528) ;
 /// le courriel a la hotline des erreurs de parametrage (_listeErreurParam : RIG v2 l'envoie directement, Outils.SendMailJudHL).
+/// Ces trois manques vont au LOT 25 du plan-0b5d53ce (decision du chef du 03/12/2026, msg-82ce9425 et msg-707bfd8e : « mention d'office
+/// et envoi BDF → lot 25 ») ; le lot 8 ne les fait pas.
 /// </summary>
 internal static partial class MentionsOfficeV2
 {
