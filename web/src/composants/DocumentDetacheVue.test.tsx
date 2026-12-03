@@ -94,7 +94,12 @@ describe('DocumentDetacheVue', () => {
     expect(container.querySelector('.rig-apercu--detache')).not.toBeNull()
   })
 
-  it('les intercalaires : un onglet par domaine, la carte hors rubrique, une carte par rubrique a sa couleur', () => {
+  // Les rubriques (sections a filet de couleur), sans les pieces hors rubrique.
+  const intercalaires = (racine: ParentNode) =>
+    [...racine.querySelectorAll<HTMLElement>('section.rig-detache__int:not(.rig-detache__int--hors)')]
+  const barre = (racine: ParentNode) => racine.querySelector('.rig-detache__barre > span')!.textContent
+
+  it('les intercalaires : un onglet par domaine, les pieces hors rubrique, un intercalaire par rubrique a sa couleur', () => {
     const choix: number[] = []
     const { container } = render(
       <DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={(cle) => choix.push(cle)} />)
@@ -105,14 +110,27 @@ describe('DocumentDetacheVue', () => {
     const onglets = screen.getAllByRole('tab')
     expect(onglets.map((o) => o.textContent)).toEqual(['Dossier RCS 5', 'Judiciaire 1'])
     expect(onglets.map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false'])
-    expect(onglets[0]!.className).toContain('rig-classeur__domaine--on')
-    // La carte hors rubrique, toujours ouverte ; puis les cartes, fermees, a la couleur du classeur.
-    expect(textes(liste, '.rig-classeur__hors-titre')).toEqual(['Dossier RCS 2 pieces hors rubrique'])
-    const cartes = [...liste.querySelectorAll<HTMLElement>('section.rig-classeur__carte')]
+    expect(onglets[0]!.className).toContain('rig-detache__domaine--on')
+    // Les pieces hors rubrique, toujours ouvertes : leur nombre en pastille dans l'onglet, pas une ligne dessous.
+    const hors = liste.querySelector('section.rig-detache__int--hors')!
+    expect(hors.getAttribute('aria-label')).toBe('Dossier RCS hors rubrique')
+    expect(morceaux(hors.querySelector('.rig-detache__tete'))).toEqual(['<span>', '<span>'])
+    expect([...hors.querySelector('.rig-detache__onglet')!.children].map((e) => e.className))
+      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-detache__n'])
+    expect(hors.querySelector('.rig-detache__onglet .rig-arbre__texte')!.textContent).toBe('Dossier RCS')
+    expect(hors.querySelector('.rig-detache__n')!.textContent).toBe('2')
+    expect(hors.querySelector('.rig-detache__n')!.getAttribute('title')).toBe('2 pieces')
+    expect(hors.querySelector('.rig-detache__date')!.textContent).toBe('hors rubrique')
+    // Puis les rubriques, fermees, a la couleur du classeur : nom et pastille dans l'onglet, date a droite.
+    const cartes = intercalaires(liste)
     expect(cartes.map((c) => c.getAttribute('aria-label'))).toEqual(['Pieces jointes', "Depots d'actes"])
     expect(cartes.map((c) => c.style.getPropertyValue('--g'))).toEqual(['var(--rig-groupe-1)', 'var(--rig-groupe-2)'])
-    expect(textes(liste, '.rig-classeur__meta')).toEqual(['2 pieces · 15/09/2026', '1 piece · 12/03/2024'])
-    expect(cartes.map((c) => c.querySelector('.rig-classeur__tete')!.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
+    expect([...cartes[0]!.querySelector('.rig-detache__onglet')!.children].map((e) => e.className))
+      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-detache__n', 'rig-arbre__chevron'])
+    expect(textes(liste, 'button.rig-detache__tete .rig-detache__n')).toEqual(['2', '1'])
+    expect(textes(liste, 'button.rig-detache__tete .rig-detache__date')).toEqual(['15/09/2026', '12/03/2024'])
+    expect(cartes.map((c) => c.querySelector('.rig-detache__tete')!.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
+    expect(barre(liste)).toBe('2 rubriques · 0 ouverte')
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes'])
     const lignes = [...liste.querySelectorAll('button.rig-detache__piece')]
     expect(lignes[0]!.className).toContain('rig-arbre__ligne--actif')
@@ -122,27 +140,41 @@ describe('DocumentDetacheVue', () => {
     // Le document reste a cote de la liste.
     expect(container.querySelector('.rig-detache__document .rig-apercu__titre')!.textContent).toBe('Kbis a jour')
 
-    // Un clic sur une carte l'ouvre ; une autre ouverte la referme ; un second clic la ferme.
+    // Plusieurs rubriques ouvertes a la fois : un clic ouvre la sienne sans fermer les
+    // autres, un second clic la ferme.
     fireEvent.click(tete('Pieces jointes'))
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matiere de difficultes'])
-    expect(cartes[0]!.className).toContain('rig-classeur__carte--ouverte')
+    expect(cartes[0]!.querySelector('.rig-detache__tete')!.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(tete("Depots d'actes"))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', 'Bail commercial'])
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
+      'Certificat en matiere de difficultes', 'Bail commercial'])
+    expect(barre(liste)).toBe('2 rubriques · 2 ouvertes')
     fireEvent.click(tete("Depots d'actes"))
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matiere de difficultes'])
+    expect(barre(liste)).toBe('2 rubriques · 1 ouverte')
+    // « Tout fermer », puis « Tout ouvrir » ; chacun est grise quand il n'a rien a faire.
+    fireEvent.click(screen.getByText('Tout fermer'))
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes'])
+    expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByText('Tout ouvrir'))
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
+      'Certificat en matiere de difficultes', 'Bail commercial'])
+    expect((screen.getByText('Tout ouvrir') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(false)
 
     // Un clic sur une piece l'ouvre dans cette fenetre ; la piece deja ouverte ne se rouvre pas.
-    fireEvent.click(tete('Pieces jointes'))
     fireEvent.click(screen.getByTitle("Pièce d'identité du président"))
     fireEvent.click(screen.getByTitle('Kbis a jour'))
     expect(choix).toEqual([2])
 
-    // L'autre onglet : ses cartes seulement ; une piece sans date ni page n'en montre pas.
+    // L'autre onglet : ses rubriques seulement ; une piece sans date ni page n'en montre pas.
     fireEvent.click(onglets[1]!)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
-    expect(liste.querySelector('.rig-classeur__hors')).toBeNull()
-    expect([...liste.querySelectorAll('section.rig-classeur__carte')].map((c) => c.getAttribute('aria-label'))).toEqual(['Jugements'])
-    expect(textes(liste, '.rig-classeur__meta')).toEqual(['1 piece'])
+    expect(liste.querySelector('.rig-detache__int--hors')).toBeNull()
+    expect(intercalaires(liste).map((c) => c.getAttribute('aria-label'))).toEqual(['Jugements'])
+    expect(textes(liste, 'button.rig-detache__tete .rig-detache__n')).toEqual(['1'])
+    expect(liste.querySelector('button.rig-detache__tete .rig-detache__date')).toBeNull()
+    expect(barre(liste)).toBe('1 rubrique · 0 ouverte')
     fireEvent.click(tete('Jugements'))
     const jugement = liste.querySelector('button.rig-detache__piece')!
     expect(jugement.querySelector('.rig-arbre__texte')!.textContent).toBe('Jugement de cloture')
@@ -150,21 +182,24 @@ describe('DocumentDetacheVue', () => {
     expect(jugement.querySelector('.rig-classeur__date')).toBeNull()
   })
 
-  it('la piece affichee choisit l\'onglet et ouvre sa carte, meme apres un choix a la main', () => {
+  it('la piece affichee choisit l\'onglet et ouvre sa rubrique, sans refermer celles deja ouvertes', () => {
     const { container, rerender } = render(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={5} choisir={() => {}} />)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
     expect(pieces(container)).toEqual(['Jugement de cloture'])
     fireEvent.click(screen.getAllByRole('tab')[0]!)
     expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
-    // Une autre piece est ouverte (depuis la fenetre principale ou cette liste) : la liste la suit.
+    fireEvent.click(tete("Depots d'actes"))
+    // Une autre piece est ouverte (depuis la fenetre principale ou cette liste) : la liste la suit,
+    // et la rubrique ouverte a la main le reste.
     rerender(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={3} choisir={() => {}} />)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false'])
-    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matiere de difficultes'])
-    expect(tete('Pieces jointes').className).toContain('rig-classeur__tete--chemin')
+    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
+      'Certificat en matiere de difficultes', 'Bail commercial'])
+    expect(tete('Pieces jointes').getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByTitle('Certificat en matiere de difficultes').getAttribute('aria-current')).toBe('true')
   })
 
-  it('le filtre : sans casse ni accents, chaque carte qui garde une piece s\'ouvre, l\'onglet suit, la croix l\'efface', () => {
+  it('le filtre : sans casse ni accents, chaque rubrique qui garde une piece s\'ouvre, l\'onglet suit, la croix l\'efface', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={() => {}} />)
     const filtre = screen.getByLabelText('Filtrer les pieces') as HTMLInputElement
     fireEvent.change(filtre, { target: { value: 'introuvable' } })
@@ -173,7 +208,10 @@ describe('DocumentDetacheVue', () => {
     expect(screen.getAllByRole('tab').map((o) => o.textContent)).toEqual(['Dossier RCS 0', 'Judiciaire 0'])
     fireEvent.change(filtre, { target: { value: 'pièce' } })
     expect(pieces(container)).toEqual(["Pièce d'identité du président"])
-    expect(textes(container, 'section.rig-classeur__carte')).toHaveLength(1)
+    expect(intercalaires(container)).toHaveLength(1)
+    expect(barre(container)).toBe('1 rubrique · 1 ouverte')
+    expect((screen.getByText('Tout ouvrir') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getAllByRole('tab').map((o) => o.textContent)).toEqual(['Dossier RCS 1', 'Judiciaire 0'])
     // Rien dans l'onglet affiche : la liste passe a celui qui a des resultats.
     fireEvent.change(filtre, { target: { value: 'JUGEMENT' } })

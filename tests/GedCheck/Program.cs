@@ -579,8 +579,13 @@ foreach (var code in RigV3Desktop.AccesGed.Natures.Select(n => n.Code)
         $"la nature « {code} » a son emoji dans EmojiPiece.tsx");
 Exiger(Regex.IsMatch(css, @"\.rig-emoji::before \{ content: attr\(data-emoji\); \}"),
     "l'emoji est dessine par la feuille de style : le texte d'une ligne reste son libelle");
-Exiger(Regex.IsMatch(css, @"\.rig-detache__piece\.rig-arbre__ligne--actif \{[^}]*rgba\(239, 63, 145, \.09\)[^}]*inset 0 0 0 1px var\(--rig-or"),
-    "la piece ouverte des deux listes : fond rose 9 % et bord or, comme l'onglet actif d'Autowin");
+Exiger(Regex.IsMatch(css, @"\.rig-vged__arbre \.rig-arbre__ligne--actif \{[^}]*rgba\(239, 63, 145, \.09\)[^}]*inset 0 0 0 1px var\(--rig-or"),
+    "la piece ouverte du classeur : fond rose 9 % et bord or, comme l'onglet actif d'Autowin");
+// La fenetre detachee (proposition 3 « Onglets vifs », retour du 03/12/2026 : « j'aime pas
+// la couleur autour de l'element selectionne ») : fond neutre, ni cadre or ni rose ni filet.
+Exiger(Regex.IsMatch(css, @"\.rig-detache__piece\.rig-arbre__ligne--actif \{[^}]*background: rgba\(255, 255, 255, \.08\);[^}]*box-shadow: none;")
+       && !Regex.IsMatch(css, @"\.rig-detache__piece\.rig-arbre__ligne--actif( \.[\w-]+)? \{[^}]*(239, 63, 145|--rig-or)"),
+    "la piece ouverte de la fenetre detachee : un fond neutre discret, sans couleur autour");
 // La nature LUE dans le nom de la piece : sans elle, presque tout sortait en feuille.
 foreach (var (libelle, attendu) in new[] {
              ("Kbis a jour", "kbis"), ("Certificat de depot d'actes", "certificat"),

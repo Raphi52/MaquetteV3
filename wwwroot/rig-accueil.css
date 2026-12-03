@@ -2130,24 +2130,74 @@
 /* La fenetre detachee porte a gauche la LISTE DES PIECES du dossier (demande du
    03/12/2026) : un clic y ouvre une autre piece dans cette fenetre. La liste se
    replie (fleche) pour rendre toute la largeur au document. Elle est rangee en
-   INTERCALAIRES comme le classeur de la fenetre principale (onglets par domaine,
-   cartes de rubrique a filet de couleur : regles .rig-classeur__* plus bas) ; 340 px
-   pour qu'un titre de rubrique tienne a cote de « 3 pieces · 15/10/2024 ». */
+   INTERCALAIRES (/draft du 03/12/2026, conv-2328, proposition 3 « Onglets vifs » des
+   affinages) : onglets de classeur par domaine, puis un intercalaire par rubrique --
+   onglet en couleur pleine (--g = --rig-groupe-N, la couleur de sa carte dans le
+   classeur), nombre de pieces en pastille, date a droite, filet de 3 px ; plusieurs
+   rubriques ouvertes a la fois. 340 px pour que l'onglet et la date tiennent cote a cote. */
 .rig-detache { display: flex; height: 100%; min-height: 0; }
 .rig-detache__document { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rig-detache__pieces {
   flex: 0 0 340px; max-width: 45%; display: flex; flex-direction: column; min-height: 0;
   border-right: 1px solid var(--rig-bord);
 }
-.rig-detache__onglets { flex: none; margin: 4px 8px 2px; }
-/* L'en-tete d'une carte est un vrai bouton ici (clavier) : sans fond ni bord de bouton. */
-.rig-detache__tete {
-  width: 100%; border: 0; background: transparent; text-align: left;
-  font: inherit; color: inherit;
+/* Les domaines en onglets de classeur : celui qu'on lit est pose sur la liste, filet or en haut. */
+.rig-detache__onglets { flex: none; display: flex; gap: 2px; margin: 4px 8px 0; box-shadow: inset 0 -1px 0 var(--rig-bord); }
+.rig-detache__domaine {
+  min-width: 0; padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: transparent;
+  font: 12px var(--rig-font); color: var(--rig-texte-3); cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* La liste est plus etroite que le classeur : un titre long (« Depots des comptes
-   annuels ») passe sur deux lignes au lieu d'etre coupe. */
-.rig-detache__tete .rig-arbre__texte { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.rig-detache__domaine b { font: 700 10px var(--rig-font-mono); margin-left: 4px; }
+.rig-detache__domaine:hover { color: var(--rig-texte); }
+.rig-detache__domaine--on {
+  font-weight: 700; color: var(--rig-texte); background: var(--rig-surface);
+  box-shadow: inset 0 0 0 1px var(--rig-bord), inset 0 2px 0 var(--rig-accent);
+}
+.rig-detache__domaine--on b { color: var(--rig-accent); }
+/* « 5 rubriques · 2 ouvertes » et « Tout ouvrir · Tout fermer ». */
+.rig-detache__barre {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 12px 0; font: 10px var(--rig-font-mono); color: var(--rig-texte-3);
+}
+.rig-detache__barre button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--rig-accent); }
+.rig-detache__barre button:hover:not(:disabled) { text-decoration: underline; }
+.rig-detache__barre button:disabled { color: var(--rig-texte-3); cursor: default; }
+/* Un intercalaire. Les pieces hors rubrique ont le leur, gris, toujours ouvert. */
+.rig-detache__int { --g: #8A8A8A; }
+.rig-detache__tete {
+  display: flex; align-items: flex-end; gap: 8px; width: 100%; padding: 0; border: 0;
+  background: transparent; text-align: left; font: inherit; color: inherit;
+  box-shadow: inset 0 -3px 0 var(--g);
+}
+button.rig-detache__tete { cursor: pointer; }
+.rig-detache__onglet {
+  flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 10px 7px 8px; border-radius: 10px 10px 0 0; color: #fff;
+  background: linear-gradient(color-mix(in srgb, var(--g) 70%, var(--rig-fond)), color-mix(in srgb, var(--g) 52%, var(--rig-fond)));
+}
+button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
+/* Un titre long (« Depots des comptes annuels ») passe sur deux lignes dans son onglet. */
+.rig-detache__onglet .rig-arbre__texte {
+  min-width: 0; font-weight: 700; font-size: 12.5px; line-height: 1.25; color: #fff;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.rig-detache__onglet .rig-emoji { width: 18px; height: 18px; font-size: 15px; }
+.rig-detache__onglet .rig-arbre__chevron { color: #fff; font-size: 11px; }
+/* Le nombre de pieces : une pastille dans l'onglet (comme la 1 des affinages), pas une ligne dessous. */
+.rig-detache__n {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 18px; height: 17px; padding: 0 5px; border-radius: 9px;
+  background: color-mix(in srgb, var(--g) 45%, var(--rig-fond)); font: 700 10px var(--rig-font-mono); color: #fff;
+}
+.rig-detache__date { flex: none; margin-left: auto; padding: 0 2px 6px; font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
+.rig-detache__corps {
+  padding: 4px 3px 5px; border-radius: 0 0 9px 9px;
+  background: linear-gradient(color-mix(in srgb, var(--g) 12%, var(--rig-fond)), var(--rig-fond));
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--g) 30%, transparent),
+              inset -1px 0 0 color-mix(in srgb, var(--g) 30%, transparent),
+              inset 0 -1px 0 color-mix(in srgb, var(--g) 30%, transparent);
+}
 .rig-detache__pieces-entete {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 8px 4px 12px;
@@ -2160,15 +2210,19 @@
 .rig-detache__bascule:hover { color: var(--rig-texte); border-color: var(--rig-bord); }
 .rig-detache__deplier { flex: none; width: 28px; height: auto; border-width: 0 1px 0 0; border-radius: 0; }
 .rig-detache__liste { flex: 1 1 auto; overflow: auto; min-height: 0; }
-.rig-detache__liste.rig-classeur { padding: 6px 8px 12px; }
+.rig-detache__liste.rig-classeur { padding: 6px 8px 12px; gap: 5px; }
 .rig-detache__piece {
   display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px;
   padding: 3px 6px; border: 0; background: none; text-align: left;
 }
 .rig-detache__piece:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
-/* La piece ouverte : cadre or sur fond rose, comme dans le classeur (regle commune plus bas,
-   « LA PIECE OUVERTE »). */
-.rig-detache__piece.rig-arbre__ligne--actif { color: var(--rig-texte); }
+/* La piece ouverte : un fond neutre discret et son nom en gras, SANS couleur autour --
+   ni le cadre or et le fond rose du classeur, ni le filet or de l'arbre (retour du
+   03/12/2026 sur la proposition 3 : « j'aime pas la couleur autour de l'element
+   selectionne ») : l'intercalaire porte deja la couleur. */
+.rig-detache__piece.rig-arbre__ligne--actif {
+  color: var(--rig-texte); border-radius: 7px; background: rgba(255, 255, 255, .08); box-shadow: none;
+}
 .rig-detache__piece.rig-arbre__ligne--actif .rig-arbre__texte { font-weight: 700; }
 .rig-detache__piece .rig-arbre__texte {
   flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.3; overflow-wrap: anywhere;
@@ -4618,14 +4672,13 @@
 .rig-vged__donnees .rig-infos__filtre { padding: 0 14px; margin-top: 2px; }
 .rig-vged__arbre .rig-arbre__filtre:focus,
 .rig-vged__donnees .rig-infos__filtre:focus { outline: 0; border-color: var(--rig-accent); background: var(--rig-surface); }
-/* LA PIECE OUVERTE, dans le classeur comme dans la liste de la fenetre detachee :
-   l'onglet actif du menu de gauche d'Autowin (app-shell.css, .nav-item.active :
-   fond rose a 9 %, bord or de 1 px tout autour, coins ronds) — /draft du
-   03/12/2026, conv-2328, proposition 6. Le bord est une ombre interieure : un
-   vrai `border` decalerait le texte d'un pixel. Remplace le filet or a gauche
-   du 19/11/2026. */
-.rig-vged__arbre .rig-arbre__ligne--actif,
-.rig-detache__piece.rig-arbre__ligne--actif {
+/* LA PIECE OUVERTE dans le classeur : l'onglet actif du menu de gauche d'Autowin
+   (app-shell.css, .nav-item.active : fond rose a 9 %, bord or de 1 px tout autour,
+   coins ronds) — /draft du 03/12/2026, conv-2328, proposition 6. Le bord est une
+   ombre interieure : un vrai `border` decalerait le texte d'un pixel. Remplace le
+   filet or a gauche du 19/11/2026. La fenetre detachee a la sienne, sans couleur
+   (.rig-detache__piece.rig-arbre__ligne--actif, plus haut). */
+.rig-vged__arbre .rig-arbre__ligne--actif {
   border-radius: 9px;
   background: rgba(239, 63, 145, .09);
   box-shadow: inset 0 0 0 1px var(--rig-or, #C8963E);

@@ -3,11 +3,13 @@
 // PIECES du dossier (demande du 03/12/2026) : un clic y ouvre une autre piece
 // dans CETTE fenetre, sans revenir a la fenetre principale.
 //
-// La liste est rangee en INTERCALAIRES, comme le classeur de la fenetre
-// principale (ClasseurArbre.tsx, demande du 03/12/2026 avec sa capture) : un
-// onglet par domaine (« Dossier RCS 21 | Judiciaire 23 »), la carte des pieces
-// hors rubrique, puis une carte par rubrique (filet de sa couleur en haut, nombre
-// de pieces et date de la plus recente), UNE seule ouverte a la fois.
+// La liste est rangee en INTERCALAIRES (demande du 03/12/2026 ; dessin : /draft du
+// meme jour, conv-2328, proposition 3 « Onglets vifs » des affinages) : un onglet
+// de classeur par domaine (« Dossier RCS 21 | Judiciaire 23 »), les pieces hors
+// rubrique, puis une rubrique par intercalaire -- onglet en couleur pleine (celle
+// de sa carte dans le classeur), nombre de pieces en pastille, date de la plus
+// recente a droite, filet de sa couleur. PLUSIEURS rubriques s'ouvrent a la fois,
+// avec « Tout ouvrir · Tout fermer ».
 //
 // Porte en React (lot 6 de la migration, 19/11/2026) depuis
 // Components/DocumentDetacheVue.razor : meme balisage, memes classes CSS.
@@ -145,11 +147,13 @@ function CadrePdf({ fichier, titre }: { fichier: string; titre: string }) {
 }
 
 /**
- * La liste laterale en INTERCALAIRES : un onglet par domaine, la carte hors rubrique,
- * une carte par rubrique. L'onglet et la carte ouverts suivent la piece affichee ; un
- * choix fait a la main (autre onglet, carte ouverte ou fermee) vaut tant qu'elle ne
- * change pas, comme dans le classeur. Pendant une recherche, chaque carte qui garde une
- * piece s'ouvre, et l'onglet passe a un domaine qui en garde quand le sien n'en a plus.
+ * La liste laterale en INTERCALAIRES : un onglet par domaine, les pieces hors rubrique,
+ * un intercalaire par rubrique. L'onglet suit la piece affichee ; un autre choisi a la
+ * main vaut tant qu'elle ne change pas, comme dans le classeur. Les rubriques ouvertes
+ * le restent : un clic ouvre ou ferme la sienne sans toucher aux autres, et celle de
+ * chaque nouvelle piece affichee s'ouvre. Pendant une recherche, chaque rubrique qui
+ * garde une piece s'ouvre, et l'onglet passe a un domaine qui en garde quand le sien
+ * n'en a plus.
  */
 function ListePieces({ sommaire, courante, choisir, replier }: {
   sommaire: GroupeSommaireVue[]
@@ -157,9 +161,17 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   choisir: (cle: number) => void
   replier: () => void
 }) {
+  const deLaPiece = groupeDe(sommaire, courante)
   const [filtre, setFiltre] = useState('')
   const [onglet, setOnglet] = useState<{ domaine: string, courante: number | null } | null>(null)
-  const [carte, setCarte] = useState<{ id: string | null, courante: number | null } | null>(null)
+  const [ouvertes, setOuvertes] = useState<ReadonlySet<string>>(() => new Set(deLaPiece ? [idRubrique(deLaPiece)] : []))
+  // Une nouvelle piece affichee ouvre sa rubrique, pendant le rendu meme (pas d'image
+  // intermediaire ou elle serait encore fermee).
+  const [suivie, setSuivie] = useState(courante)
+  if (suivie !== courante) {
+    setSuivie(courante)
+    if (deLaPiece) setOuvertes((o) => new Set(o).add(idRubrique(deLaPiece)))
+  }
   const active = useRef<HTMLButtonElement>(null)
   // La piece ouverte reste en vue dans la liste (44 pieces ne tiennent pas en hauteur).
   useEffect(() => { active.current?.scrollIntoView?.({ block: 'nearest' }) }, [courante])
@@ -168,12 +180,18 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   const recherche = filtre.trim().length > 0
   const groupes = filtrerSommaire(sommaire, filtre)
   const domaines = domainesDuSommaire(sommaire)
-  const deLaPiece = groupeDe(sommaire, courante)
   const voulu = (onglet !== null && onglet.courante === courante ? onglet.domaine : undefined)
                 ?? deLaPiece?.domaine ?? domaines[0] ?? ''
   const affiche = recherche && !groupes.some((g) => g.domaine === voulu) ? groupes[0]?.domaine ?? voulu : voulu
   const duDomaine = groupes.filter((g) => g.domaine === affiche)
-  const ouverte = carte !== null && carte.courante === courante ? carte.id : deLaPiece ? idRubrique(deLaPiece) : null
+  const rubriques = duDomaine.filter((g) => g.titre !== '').map(idRubrique)
+  const estOuverte = (id: string) => recherche || ouvertes.has(id)
+  const nbOuvertes = rubriques.filter(estOuverte).length
+  const changer = (ids: string[], ouvrir: boolean) => setOuvertes((o) => {
+    const suite = new Set(o)
+    for (const id of ids) { if (ouvrir) suite.add(id); else suite.delete(id) }
+    return suite
+  })
 
   const ligne = (p: PieceSommaireVue) => {
     const affichee = p.cle === courante
@@ -205,43 +223,61 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
         )}
       </div>
       {domaines.length > 1 && (
-        <div className="rig-classeur__bascule rig-detache__onglets" role="tablist" aria-label="Classeurs du dossier">
+        <div className="rig-detache__onglets" role="tablist" aria-label="Classeurs du dossier">
           {domaines.map((d) => (
             <button key={d} type="button" role="tab" aria-selected={d === affiche}
-                    className={'rig-classeur__domaine' + (d === affiche ? ' rig-classeur__domaine--on' : '')}
+                    className={'rig-detache__domaine' + (d === affiche ? ' rig-detache__domaine--on' : '')}
                     onClick={() => setOnglet({ domaine: d, courante })}>
               {d} <b>{groupes.filter((g) => g.domaine === d).reduce((n, g) => n + g.pieces.length, 0)}</b>
             </button>
           ))}
         </div>
       )}
+      {rubriques.length > 0 && (
+        <div className="rig-detache__barre">
+          <span>{rubriques.length} {rubriques.length > 1 ? 'rubriques' : 'rubrique'} &middot; {nbOuvertes} {nbOuvertes > 1 ? 'ouvertes' : 'ouverte'}</span>
+          <span>
+            <button type="button" disabled={recherche || nbOuvertes === rubriques.length}
+                    onClick={() => changer(rubriques, true)}>Tout ouvrir</button>
+            {' · '}
+            <button type="button" disabled={recherche || nbOuvertes === 0}
+                    onClick={() => changer(rubriques, false)}>Tout fermer</button>
+          </span>
+        </div>
+      )}
       <nav className="rig-detache__liste rig-classeur">
         {duDomaine.map((g) => {
+          // L'intercalaire : onglet en couleur pleine (emoji, nom, nombre de pieces en
+          // pastille), date a droite sur le filet de sa couleur ; dessous, ses pieces.
+          const pastille = <span className="rig-detache__n" title={nombreDePieces(g.pieces.length)}>{g.pieces.length}</span>
           if (g.titre === '') {
             return (
-              <section key={idRubrique(g)} className="rig-classeur__hors" aria-label={g.domaine + ' hors rubrique'}>
-                <div className="rig-classeur__hors-titre">
-                  <Emoji emoji={emojiDeRubrique('')} />{g.domaine} <span>{nombreDePieces(g.pieces.length)} hors rubrique</span>
+              <section key={idRubrique(g)} className="rig-detache__int rig-detache__int--hors" aria-label={g.domaine + ' hors rubrique'}>
+                <div className="rig-detache__tete">
+                  <span className="rig-detache__onglet">
+                    <Emoji emoji={emojiDeRubrique('')} /><span className="rig-arbre__texte">{g.domaine}</span>{pastille}
+                  </span>
+                  <span className="rig-detache__date">hors rubrique</span>
                 </div>
-                {g.pieces.map(ligne)}
+                <div className="rig-detache__corps">{g.pieces.map(ligne)}</div>
               </section>
             )
           }
-          const ouvert = recherche || ouverte === idRubrique(g)
+          const id = idRubrique(g)
+          const ouvert = estOuverte(id)
           const date = derniereDate(g.pieces)
           return (
-            <section key={idRubrique(g)} className={'rig-classeur__carte' + (ouvert ? ' rig-classeur__carte--ouverte' : '')}
+            <section key={id} className="rig-detache__int"
                      style={{ '--g': `var(--rig-groupe-${g.teinte})` } as CSSProperties} aria-label={g.titre}>
-              <button type="button" aria-expanded={ouvert}
-                      className={'rig-classeur__tete rig-detache__tete'
-                                 + (deLaPiece && idRubrique(deLaPiece) === idRubrique(g) ? ' rig-classeur__tete--chemin' : '')}
-                      onClick={() => setCarte({ id: ouverte === idRubrique(g) ? null : idRubrique(g), courante })}>
-                <Emoji emoji={emojiDeRubrique(g.titre)} />
-                <span className="rig-arbre__texte">{g.titre}</span>
-                <span className="rig-classeur__meta">{nombreDePieces(g.pieces.length)}{date ? ' · ' + date : ''}</span>
-                <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
+              <button type="button" aria-expanded={ouvert} className="rig-detache__tete"
+                      onClick={() => changer([id], !ouvert)}>
+                <span className="rig-detache__onglet">
+                  <Emoji emoji={emojiDeRubrique(g.titre)} /><span className="rig-arbre__texte">{g.titre}</span>{pastille}
+                  <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
+                </span>
+                {date && <span className="rig-detache__date">{date}</span>}
               </button>
-              {ouvert && <div className="rig-classeur__corps">{g.pieces.map(ligne)}</div>}
+              {ouvert && <div className="rig-detache__corps">{g.pieces.map(ligne)}</div>}
             </section>
           )
         })}
