@@ -596,6 +596,35 @@ Exiger(descripteurs.All(d => d.Parties.All(s => s.Titre is not ("Résultat" or "
     "aucune section ne repete la liste de resultats de sa forme (titree « Resultat » ou « Resultats »)");
 Exiger(descripteurs.Any(d => d.Parties.Any(s => s.Titre == "Résultat par affaire")),
     "une section qui nomme ce qu'elle porte (« Resultat par affaire ») reste admise");
+// 10. LE MODE PAR LOT (03/12/2026, lot 2 du plan-0b5d53ce) : une Saisie se fait aussi par lot, sauf si son descripteur le refuse. Ses
+// champs PAR LIGNE (ChampsParLigne, sinon la premiere etape) sont des champs SAISISSABLES de ses etapes : une cle fausse ferait une
+// colonne que l'ecrivain ne lit pas. Hors d'une Saisie, aucun champ par ligne (rien ne les montrerait). L'ecran Saisie offre le mode
+// (FormeSaisie.tsx monte SaisieParLot), qui envoie le lot au pont (EcranGenere.Lot).
+var saisiesParLot = descripteurs.Where(d => d.Forme == FormeEcran.Saisie && d.ParLot).ToList();
+foreach (var d in descripteurs)
+{
+    var saisissables = d.Marches.SelectMany(m => m.Champs.Where(c => c.Type != TypeChamp.Tableau).Select(c => (Cle: $"{m.Titre} › {c.Libelle}", Etape: m))).ToList();
+    var parLigne = d.ChampsParLigne.Length > 0
+        ? d.ChampsParLigne
+        : [.. saisissables.Where(x => x.Etape == d.Marches.FirstOrDefault()).Select(x => x.Cle)];
+    if (d.Forme != FormeEcran.Saisie)
+        Exiger(d.ChampsParLigne.Length == 0, $"{d.Code} : champs par ligne sur une forme {d.Forme} (seule une Saisie se fait par lot)");
+    else if (d.ParLot)
+        Exiger(parLigne.Length > 0 && parLigne.All(cle => saisissables.Any(x => x.Cle == cle)),
+            $"{d.Code} : par lot, ses champs par ligne sont des champs saisissables de ses etapes ({string.Join(", ", parLigne)})");
+}
+Exiger(saisiesParLot.Count > 0 && saisiesParLot.Any(d => d.Code == "PROC_DCA"),
+    $"les {saisiesParLot.Count} Saisies se font par lot par defaut, « Comptes annuels » comprise");
+var formeSaisie = Lire("web/src/ecrans/formes/FormeSaisie.tsx");
+var saisieParLot = Lire("web/src/ecrans/formes/SaisieParLot.tsx");
+Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot") && saisieParLot.Contains("'EcranGenere.Lot'"),
+    "l'ecran Saisie offre le mode « Par lot » quand son descripteur l'accepte, et envoie le lot au pont (EcranGenere.Lot)");
+{
+    var json = JsonSerializer.Serialize(parCode["PROC_DCA"], new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    Exiger(json.Contains("\"parLot\":true") && json.Contains("\"champsParLigne\":[]"),
+        "le descripteur sort en JSON avec « parLot » et « champsParLigne », les noms que web/src/plan/types.ts lit");
+}
+
 // Le compte par operation du menu : ce que l'utilisateur voit, operation par operation.
 foreach (var operation in MenuAccueil.Moments)
     Note($"operation {operation.Titre} : {descripteurs.Count(d => MenuAccueil.VerbeDe(d.Code)?.Titre == operation.Titre)} ecran(s) generique(s)");

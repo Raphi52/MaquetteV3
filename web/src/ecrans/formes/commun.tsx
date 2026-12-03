@@ -272,8 +272,8 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
   }
 }
 
-/** Le geste peut-il aller a la base : des objets lus dans la base, ou une creation dans un groupe branche. */
-function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean {
+/** Le geste peut-il aller a la base : des objets lus dans la base, ou une creation dans un groupe branche (aussi pour un lot : SaisieParLot). */
+export function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean {
   if (g.type === 'Creer' || g.type === 'Ajouter')
     return vue !== null && (vue.mode === 'base' || vue.mode === 'mixte') && !vue.exemples.includes(g.groupe)
   return g.ids.length > 0 && g.ids.every((id) => deLaBase(vue, { groupe: g.groupe, id }))

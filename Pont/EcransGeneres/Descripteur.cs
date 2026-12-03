@@ -214,6 +214,17 @@ public sealed record DescripteurEcran
     /// est legitime pour creer). Vide pour toute autre forme.</summary>
     public MarcheEcran[] Marches { get; init; } = [];
 
+    /// <summary>Une <see cref="FormeEcran.Saisie"/> qui se fait aussi PAR LOT (vrai par defaut) : l'ecran offre « Par lot », une grille ou chaque
+    /// ligne est un objet (numeros colles en liste, ou lignes cochees de la liste), les champs communs saisis une fois en tete, et
+    /// « Valider le lot » joue l'ecrivain de la saisie unitaire ligne par ligne (web/src/ecrans/formes/SaisieParLot.tsx, route
+    /// RoutesEcransGeneres.Lots). Faux : un dossier a la fois. Sans effet hors d'une Saisie. Lot 2 du plan-0b5d53ce (03/12/2026).</summary>
+    public bool ParLot { get; init; } = true;
+
+    /// <summary>Par lot : les champs PROPRES a chaque ligne de la grille, cle « Etape › Libelle » (GesteEcran.Cle) ; tous les autres se saisissent
+    /// une fois en tete du lot. Vide : les champs de la PREMIERE etape (l'objet vise : « Dossier RCS › Numéro de gestion »). Le banc
+    /// tests/EcransGeneresCheck exige que chaque cle soit un champ saisissable d'une etape.</summary>
+    public string[] ChampsParLigne { get; init; } = [];
+
     /// <summary>Les SECTIONS : les parties de l'objet, sans ordre a franchir (une fiche en lecture, un formulaire, les
     /// regles d'une file, les consequences d'une operation). Vide pour une Saisie, qui les tient en etapes.</summary>
     public MarcheEcran[] Sections { get; init; } = [];

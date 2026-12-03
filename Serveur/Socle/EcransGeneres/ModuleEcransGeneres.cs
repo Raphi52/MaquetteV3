@@ -76,6 +76,33 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 return resultat.Fait || resultat.ControlesPasses ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
             });
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
+        // PAR LOT (lot 2 du plan-0b5d53ce) : le meme ecrivain, ligne par ligne, chacune dans sa transaction (EcrivainsEcrans.JouerLotAsync).
+        // 200 meme avec des lignes refusees : chaque ligne porte le sien. Un lot illisible (vide, trop long, deux reperes egaux) : 400, rien joue.
+        routes.MapPost(RoutesEcransGeneres.Lots, async (string greffe, string procedure, LotGestes lot, HttpContext http, CatalogueGreffes c,
+                                                        EcrivainsEcrans ecrivains, ServiceDroits droits, BaseRig commune,
+                                                        DistributeurNumeros numeros, ILogger<ModuleEcransGeneres> journal, CancellationToken ct) =>
+        {
+            if (lot.Lignes.Length == 0 || lot.Lignes.Length > LotGestes.Plafond)
+                return Results.BadRequest(new { motif = $"Un envoi porte de 1 à {LotGestes.Plafond} lignes ({lot.Lignes.Length} reçues)." });
+            if (lot.Lignes.Select(l => l.Cle).Distinct(StringComparer.Ordinal).Count() != lot.Lignes.Length)
+                return Results.BadRequest(new { motif = "Deux lignes du lot portent le même repère : leurs résultats se confondraient." });
+            if (!ecrivains.ParProcedure.TryGetValue(procedure, out var ecrivain) || !ecrivain.Gestes.Contains(lot.Type))
+            {
+                var motif = ecrivain is null
+                    ? $"Aucun écrivain pour {procedure} : rien n'est enregistré."
+                    : $"{ecrivain.Ecran} n'écrit pas encore le geste {lot.Type} : rien n'est enregistré.";
+                return Results.Ok(new ResultatLot([.. lot.Lignes.Select(l => new ResultatLigneLot(l.Cle, new ResultatGeste(false, motif) { SansEcrivain = true }))]));
+            }
+            return await SurLaBase(c, greffe, ct, async cn =>
+            {
+                var moi = await droits.AppelantAsync(http, commune, cn, ct);
+                if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                return Results.Ok(await EcrivainsEcrans.JouerLotAsync(ecrivain, cn, lot, moi, () => DateTime.Now, numeros,
+                    (ligne, e) => journal.LogError(e, "Lot {Procedure} du greffe {Greffe}, ligne {Cle} : erreur, ligne annulee.", procedure, greffe, ligne.Cle),
+                    ct));
+            });
+        }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 
     /// <summary>

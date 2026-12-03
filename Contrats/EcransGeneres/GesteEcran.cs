@@ -59,6 +59,50 @@ public sealed record GesteEcran(TypeGeste Type, string[] Ids, IReadOnlyDictionar
     public static string Cle(string section, string libelle) => $"{section} › {libelle}";
 }
 
+/// <summary>
+/// Un geste PAR LOT (corps de <see cref="RoutesEcransGeneres.Lots"/>) : le MEME geste sur plusieurs objets, une ligne de la grille de l'ecran
+/// par objet (web/src/ecrans/formes/SaisieParLot.tsx). Chaque ligne part a l'ecrivain de la procedure comme un geste unitaire
+/// (<see cref="GesteDe"/>), dans SA transaction : une ligne refusee n'annule pas les autres, et aucune regle n'est recopiee pour le lot.
+/// Lot 2 du plan-0b5d53ce (03/12/2026) : une Saisie ne traitait qu'un dossier a la fois.
+/// </summary>
+/// <param name="Type">Le type du geste de chaque ligne (Creer pour une Saisie).</param>
+/// <param name="Communes">Les valeurs saisies UNE fois en tete du lot (la date d'arrivee, l'exercice...), cle « Section › Libelle ».</param>
+/// <param name="Lignes">Les lignes, dans l'ordre de la grille : jouees dans cet ordre.</param>
+public sealed record LotGestes(TypeGeste Type, IReadOnlyDictionary<string, string> Communes, LigneLot[] Lignes)
+{
+    /// <summary>Le nombre maximal de lignes d'UN envoi : l'ecran en a plus, le pont les envoie par paquets (Pont/EcranGenere.cs, LotAsync),
+    /// chacun rendu avant le suivant -- un serveur qui tarde ne laisse jamais plus d'un paquet dans le doute.</summary>
+    public const int Plafond = 25;
+
+    /// <summary>Le geste nomme par la fiche RIG v2, comme <see cref="GesteEcran.Nom"/>.</summary>
+    public string? Nom { get; init; }
+
+    /// <summary>Vrai : « Vérifier » chaque ligne (<see cref="GesteEcran.Verifier"/>) : ses controles, rien d'ecrit.</summary>
+    public bool Verifier { get; init; }
+
+    /// <summary>Le geste unitaire de <paramref name="ligne"/> : ses objets, les valeurs communes puis les siennes (une valeur de la ligne
+    /// prime sur la valeur commune de meme cle), le nom et « Vérifier » du lot.</summary>
+    public GesteEcran GesteDe(LigneLot ligne)
+    {
+        var valeurs = new Dictionary<string, string>(Communes, StringComparer.Ordinal);
+        foreach (var (cle, valeur) in ligne.Valeurs) valeurs[cle] = valeur;
+        return new GesteEcran(Type, ligne.Ids, valeurs) { Nom = Nom, Verifier = Verifier };
+    }
+}
+
+/// <summary>Une ligne d'un lot : un objet.</summary>
+/// <param name="Cle">Le repere de la ligne dans la grille de l'ecran, rendu avec son resultat (<see cref="ResultatLigneLot.Cle"/>) ; unique
+/// dans le lot.</param>
+/// <param name="Ids">Les objets vises par la ligne (<see cref="GesteEcran.Ids"/>) ; vide pour une creation.</param>
+/// <param name="Valeurs">Les valeurs PROPRES a la ligne (le numero de gestion du dossier...), cle « Section › Libelle ».</param>
+public sealed record LigneLot(string Cle, string[] Ids, IReadOnlyDictionary<string, string> Valeurs);
+
+/// <summary>Ce que le lot a donne : le resultat de CHAQUE ligne, dans l'ordre du lot.</summary>
+public sealed record ResultatLot(ResultatLigneLot[] Lignes);
+
+/// <summary>Le resultat d'une ligne du lot : celui de son geste unitaire (fait, refuse avec ses champs en rouge, verifie, sans ecrivain).</summary>
+public sealed record ResultatLigneLot(string Cle, ResultatGeste Resultat);
+
 /// <summary>Ce que le geste a donne.</summary>
 /// <param name="Fait">Vrai : ecrit dans la base du greffe (et trace au journal des gestes).</param>
 /// <param name="Message">Ce que l'ecran dit : ce qui est fait, ou pourquoi rien ne l'est (le message de RIG v2).</param>
