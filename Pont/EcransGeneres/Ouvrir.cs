@@ -225,6 +225,9 @@ public sealed class DomaineOuvrir : IDomaineEcrans
         // fix-ok: mesure le 26/11/2026 (lot 5) -- les descripteurs des quatre depots n'avaient pas l'etape qui designe le dossier
         // ou la PC, sans laquelle RIG v2 ne valide rien, et DAS inversait ses articles de refus et de reclamation (fiche :224) ;
         // le banc des ecrans controle chaque marche et chaque etat lus contre ce descripteur.
+        // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure : l'ecran n'avait qu'un evenement et un acte, ni
+        // facture, ni refus, ni BODACC, ni editions (« Non repris ») ; EcrivainDepotsActes.cs les ecrit, ces champs sont ceux qu'il lit
+        // (SaisiesLues), au mot pres. L'ordre des marches 0 a 5 est garde : LecteurDepotsActes.cs les lit par rang.
         new DescripteurEcran
         {
             Code = "PROC_DAS", Titre = "Depots d'actes RCS", Sujet = "dépôts d'actes",
@@ -236,20 +239,34 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Groupes = ["Dossier RCS", "Non-inscrit"],
             Marches =
             [
-                Marche("Dossier", "Le dossier RCS par son numéro de gestion, ou le non-inscrit par son numéro : sans lui, rien ne se valide.", true,
-                    "N° de gestion ou de non-inscrit"),
-                Marche("Dépôt", "Date de dépôt obligatoire ; la date d'arrivée est celle du jour si elle est vide. Le numéro de dépôt suit le type RCS du dossier.", true,
-                    Champ.Date("Date de dépôt"), Champ.Date("Date d'arrivée"), Champ.Case("Dépôt gratuit INPI")),
-                Marche("Évènement RCS", "Code de l'évènement obligatoire. Un code qui modifie l'exercice social (NACO, PEEXE, PEXE, EXER) reste à RIG v2.", true,
-                    "Code de l'évènement", Champ.Date("Date d'effet"), "Texte"),
-                Marche("Actes déposés", "Pièce obligatoire et date d'acte obligatoire.", true,
-                    "Pièce", Champ.Date("Date de l'acte"), "Description"),
-                Marche("Comptes annuels", "Selon l'évènement : la case de non-approbation des comptes doit être cochée, ou la date de clôture modifiée. Non repris par la V3.", false,
-                    Champ.Case("Non-approbation des comptes"), Champ.Date("Date de clôture")),
-                Marche("Facturation", "Articles du dépôt ; un refus (21-RCDASRET) ou une réclamation (21-RCDASREJ) non facturés sont repris. Non reprise par la V3 : le dépôt est validé sans facture.", true,
-                    Champ.Tableau("Articles de facturation")),
-                Marche("Refus ou réclamation", "La lettre de refus ou la lettre de réclamation est éditée selon le cas.", false,
-                    "Lettre de refus", "Lettre de réclamation"),
+                Marche("Dossier", "Le dossier RCS par son numéro de gestion, ou le non-inscrit par son numéro : sans lui, rien ne se valide. Seuls les types B1, C1, D1, I1, A1, AC.", true,
+                    Champ.Requis("N° de gestion ou de non-inscrit")),
+                // La demande reprise (PROC_DAS._ChargerDonnees, PROC_DAS.cs:458-496) : celle d'un flux dematerialise (DEMAT_DAS) ou d'un depot en
+                // reclamation, que RIG v2 ouvre depuis la liste des demandes ; « Numérisation manuelle » est la case de OPE_DEPOT en dematerialise.
+                Marche("Dépôt", "Date de dépôt obligatoire, ni après le jour ni à plus d'un an ; la date d'arrivée est celle du jour si elle est vide (celle du flux pour un dépôt dématérialisé). Le numéro de dépôt suit le type RCS du dossier ; un nantissement ou une immatriculation est gratuit côté INPI d'office. « N° de la demande reprise » : la demande d'un dépôt dématérialisé (INPI, Infogreffe, annonceur) ou d'un dépôt en réclamation, sur ce dossier ; « Numérisation manuelle » imprime le bordereau d'un dépôt dématérialisé.", true,
+                    Champ.Date("Date de dépôt").Requis(), Champ.Date("Date d'arrivée"), Champ.Case("Dépôt gratuit INPI"), "N° de la demande reprise",
+                    Champ.Case("Numérisation manuelle")),
+                Marche("Évènement RCS", "Code de l'évènement obligatoire, parmi ceux du type RCS du dossier. Un dépôt porte jusqu'à 99 évènements : les suivants dans « Autres évènements », un par ligne « CODE [jj/mm/aaaa] [texte] ». Jamais deux fois le même code, ni deux codes d'exercice, ni deux codes BODACC. Les bénéficiaires effectifs (BEN, BENH, BENM) se déposent dans « Dépôts bénéficiaires ».", true,
+                    Champ.Requis("Code de l'évènement"), Champ.Date("Date d'effet"), "Texte", Champ.Zone("Autres évènements")),
+                Marche("Actes déposés", "Pièce obligatoire et date d'acte obligatoire (sauf en refus ou réclamation). Un dépôt porte jusqu'à 99 actes : les suivants dans « Autres actes », un par ligne « PIÈCE jj/mm/aaaa [description] ».", true,
+                    Champ.Requis("Pièce"), Champ.Date("Date de l'acte"), "Description", Champ.Zone("Autres actes")),
+                Marche("Comptes annuels", "Pour un code qui modifie l'exercice : l'exercice non déposé se désigne par sa date de clôture (vide : un exercice neuf). NACO : cochez la non-approbation des comptes. PEEXE, PEXE, EXER : saisissez la nouvelle date de clôture (limites d'AGO et de dépôt recalculées, exercice dérogatoire pour PEXE et PEEXE).", false,
+                    Champ.Date("Exercice clos le"), Champ.Date("Nouvelle date de clôture"), Champ.Case("Non-approbation des comptes")),
+                // L'etape de RIG v2 (etpFactuGestcom) ecrite par la V3 : FacturationV2.cs (lot 3 du plan-0b5d53ce), branchee sur DAS au lot 6.
+                Marche("Facturation", "Un dépôt enregistré est toujours facturé : 21-RCDAS, la lettre, l'annonce BODACC et sa lettre, la taxe INPI (822) ou l'EIRL. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse. Articles saisis (un par ligne, « code » ou « code x quantité ») : ils remplacent les calculés. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés (21-RCDASRET, 21-RCDASREJ). Un refus est facturé si le greffe l'a réglé (DAS_GENERE_FACTURE_REFUS), sinon ses frais attendent le prochain dépôt.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                // L'etape partagee des depots (ReclamationRefusV2.cs, lot 5 du plan-0b5d53ce), au mot pres de ses champs.
+                Marche("Réclamation ou refus", "Vide : le dépôt est enregistré. « Réclamer » ou « Refuser » : un motif du référentiel est obligatoire (son texte d'office, modifiable ; un « 9PAY… » exige le montant manquant), un motif ouvert à la réclamation ou au refus d'un dépôt d'actes ; la lettre de refus (et la facture si le greffe facture les refus) ou la lettre de réclamation part au client. Rien n'est numéroté comme dépôt. Réponse à une réclamation (demande reprise en réclamation) : la date de réception est obligatoire pour enregistrer le dépôt.", false,
+                    Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"),
+                    Champ.Date("Date de réception")),
+                Marche("BODACC", "Une fusion, une scission ou un apport (PSCIS, PFUTR, PFUS, APAF, PTRAT) pose l'annonce BODACC du dépôt (type A0107, oppositions selon le code) : la description des modifications est obligatoire.", false,
+                    Champ.Zone("Description des modifications")),
+                // Le tableau des editions de RIG v2 (PROC_DAS et ETP_DEPOT._DoGenererLesEditions), ecrit par EditionsRcsV2.cs.
+                Marche("Éditions", "À l'enregistrement : la lettre d'envoi, la facture, le certificat de dépôt d'actes, le bordereau de numérisation si le greffe l'imprime et le Kbis d'un dossier, dans la file des éditions de RIG v2 ; au refus, la lettre de refus ; à la réclamation, la lettre de réclamation ; et, si le greffe les envoie en recommandé, la lettre recommandée (imprimé LRAR La Poste) au client d'expédition. Cochez « Sans … » pour en retirer une, comme dans le tableau des éditions de RIG v2.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de dépôt"),
+                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis"), Champ.Case("Sans lettre de refus"),
+                    Champ.Case("Sans lettre de réclamation"), Champ.Case("Sans lettre recommandée")),
             ],
             Lignes =
             [
