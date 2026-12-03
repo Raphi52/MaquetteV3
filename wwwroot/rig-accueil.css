@@ -1696,11 +1696,14 @@
   .rig-resultats-proc .rig-table-cadre { min-height: 240px; }
 }
 
-/* ---------- Fiches d une etape multiple (dirigeants, etablissements) ---------- */
+/* ---------- Fiches d une etape multiple (dirigeants, etablissements) ----------
+   Aucune marge haute negative : les onglets s ouvrent sous le filet or de la
+   ligne de l etape, apres le retrait haut du corps de l accordeon (une marge de
+   -16px sur un retrait de 12px les faisait remonter de 4px sur ce filet). */
 .rig-fiches {
   display: flex; align-items: center; gap: var(--rig-esp-2);
   flex-wrap: wrap;
-  margin: calc(var(--rig-esp-4) * -1) 0 var(--rig-esp-5);
+  margin: 0 0 var(--rig-esp-5);
   padding-bottom: var(--rig-esp-3);
   border-bottom: 1px solid var(--rig-bord-faible);
 }
