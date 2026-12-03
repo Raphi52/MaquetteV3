@@ -162,11 +162,12 @@ public static class TraitementCommandes
 
     public static string Libelle(FamilleCommande f) => f switch
     {
-        FamilleCommande.EtatEndettement => "État d'endettement",
-        FamilleCommande.EtatEndettementNonInscrit => "État d'endettement — non-inscrit",
-        FamilleCommande.EtatEndettementRequisition => "État d'endettement — réquisition",
-        FamilleCommande.Faillite => "Certificat de non-faillite",
-        FamilleCommande.NonOpposition => "Non-opposition",
+        // Les libelles communs a l'ecran et a l'automate du serveur (Metier/EscalierCommande.cs).
+        FamilleCommande.EtatEndettement => EscalierCommande.FamilleEtat,
+        FamilleCommande.EtatEndettementNonInscrit => EscalierCommande.FamilleNonInscrit,
+        FamilleCommande.EtatEndettementRequisition => EscalierCommande.FamilleRequisition,
+        FamilleCommande.Faillite => EscalierCommande.FamilleFaillite,
+        FamilleCommande.NonOpposition => EscalierCommande.FamilleNonOpposition,
         _ => throw new ArgumentOutOfRangeException(nameof(f)),
     };
 
@@ -619,25 +620,21 @@ public static class TraitementCommandes
     /// <summary>
     /// Pourquoi ce certificat de la famille faillite ne peut pas etre delivre
     /// pour cette entite ; nul quand il le peut (MotifBlocageNonFaillite,
-    /// DelivranceCertificatsRcs).
+    /// DelivranceCertificatsRcs). La regle est commune a l'ecran et a l'automate du serveur
+    /// (Metier/EscalierCommande.cs).
     /// </summary>
     public static string? MotifBlocage(CertificatFaillite certificat, EntiteRapprochee e) => certificat switch
     {
-        CertificatFaillite.NonFaillite when e.ProcedureCollective => MotifProcedureCollective,
-        CertificatFaillite.NonFaillite when e.Radie => "Bloqué — dossier radié",
-        CertificatFaillite.NonFaillite when !e.NonInscrit && !e.ASiege => "Bloqué — dossier secondaire",
-        CertificatFaillite.NonRcs when !e.NonInscrit =>
-            "Certificat non délivré : une adresse atteste une immatriculation au registre du commerce.",
+        CertificatFaillite.NonFaillite => EscalierCommande.BlocageNonFaillite(e.ProcedureCollective, e.Radie, e.NonInscrit, e.ASiege),
+        CertificatFaillite.NonRcs => EscalierCommande.BlocageNonRcs(e.NonInscrit),
         _ => null,
     };
-
-    private const string MotifProcedureCollective = "Bloqué — procédure collective en cours et diffusable";
 
     /// <summary>
     /// Le motif ouvre-t-il la bascule « Délivrer le certificat de faillite » ?
     /// Seulement s'il ETABLIT la procedure : un autre refus reste un refus.
     /// </summary>
-    public static bool OuvreLaBasculeFaillite(string? motif) => motif == MotifProcedureCollective;
+    public static bool OuvreLaBasculeFaillite(string? motif) => motif == EscalierCommande.MotifProcedureCollective;
 
     // ---------------------------------------------------------- types d'inscription
 

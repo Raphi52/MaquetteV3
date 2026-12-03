@@ -541,59 +541,40 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>
     /// Les trois marches de l'escalier, dans l'ordre ou Valider les exige : le dossier,
-    /// le choix (types, type de certificat ou certificats), l'edition. C'est la regle
-    /// qui fermait Valider, decoupee par zone : chaque controle d'avant est porte par la
-    /// marche ou l'agent le corrige, avec son motif mot pour mot. La premiere marche non
-    /// faite donne donc le motif de <see cref="BlocageValider"/> (tests/CommandesWebCheck).
+    /// le choix (types, type de certificat ou certificats), l'edition. Leur nom, ce qui
+    /// leur manque et leur ordre sont LA REGLE qui ferme Valider, commune a l'ecran et a
+    /// l'automate du serveur (Metier/EscalierCommande.cs) : l'ecran lui donne ce que
+    /// l'agent a choisi et pose le resume d'une ligne de chaque marche. La premiere marche
+    /// non faite donne le motif de <see cref="BlocageValider"/> (tests/CommandesWebCheck).
     /// </summary>
     private Marche[] Marches(CommandeRecue c, ChoixCommande choix, IReadOnlyList<DocumentEdite> docs)
     {
         var groupe = TraitementCommandes.Groupe(c.Famille);
         var retenue = Entite(c.CibleRetenue);
-        var dossier = groupe == FamilleCommande.EtatEndettement
-            ? new Marche("Débiteur", retenue is null ? "Retenez le débiteur dans le rapprochement pour rattacher la commande." : null,
-                         retenue?.Designation ?? "")
-            : new Marche("Dossier concerné", retenue is null ? "Sélectionnez le dossier concerné pour rattacher le certificat." : null,
-                         retenue?.Designation ?? "");
-
-        // Seule la lettre d'accompagnement : il ne reste rien a delivrer.
-        var produits = docs.Count(d => d.Document != "Lettre d'accompagnement" && d.Document != "Facture");
-        var rienADelivrer = produits > 0 ? null : groupe switch
+        var regle = EscalierCommande.Marches(new EntreeEscalier(
+            groupe switch
+            {
+                FamilleCommande.Faillite => GroupeEscalier.Faillite,
+                FamilleCommande.NonOpposition => GroupeEscalier.NonOpposition,
+                _ => GroupeEscalier.EtatEndettement,
+            },
+            DossierRetenu: retenue is not null,
+            // Seule la lettre d'accompagnement (et la facture d'une saisie au guichet) : il ne reste rien a delivrer.
+            Produits: docs.Count(d => d.Document != EscalierCommande.DocumentLettre && d.Document != "Facture"),
+            TypesCoches: TypesCochesCommandes(c, choix),
+            CertificatChoisi: choix.CertificatDeFaillite || choix.Certificats.Values.Any(q => q > 0),
+            choix.CertificatDOpposition, choix.SousTypes.Count, EnBase, FluxIllisibles.Contains(c.Id), c.TypesRecus.Length,
+            // Hors base seulement : le controle de delivrance lit la demonstration (TraitementCommandes.Entites).
+            () => TraitementCommandes.ControlerNonOpposition(c) is { Issue: IssueDelivrance.Rejet } controle ? controle.Motif : null));
+        var choixResume = groupe switch
         {
-            FamilleCommande.Faillite => "Aucun certificat n'est délivrable : la commande doit être rejetée.",
-            FamilleCommande.EtatEndettement => "Cochez au moins un type d'inscription, avec une quantité.",
-            _ => "Aucun certificat n'est commandé : la quantité est à zéro.",
+            FamilleCommande.NonOpposition => ResumeNonOpposition(choix),
+            FamilleCommande.Faillite => ResumeCertificats(choix),
+            _ => ResumeTypes(c, choix),
         };
-
-        // Le choix est fait quand quelque chose est demande ; s'il ne produit aucun
-        // document (quantite a zero, certificat bloque), c'est l'edition qui manque.
-        var choisi = groupe switch
-        {
-            FamilleCommande.NonOpposition => new Marche("Type de certificat de non-opposition",
-                ManqueNonOpposition(c, choix), ResumeNonOpposition(choix)),
-            FamilleCommande.Faillite => new Marche("Certificats",
-                choix.CertificatDeFaillite || choix.Certificats.Values.Any(q => q > 0) ? null : rienADelivrer,
-                ResumeCertificats(choix)),
-            // En base, une commande sans type recu (son flux XML n'en porte aucun, ou il est illisible) ne peut rien cocher :
-            // l'etape dit pourquoi.
-            _ => new Marche("Types d'inscription commandés",
-                TypesCochesCommandes(c, choix) > 0 ? null
-                : EnBase && FluxIllisibles.Contains(c.Id) ? FluxIllisible
-                : EnBase && c.TypesRecus.Length == 0 ? SansTypesRecus : rienADelivrer,
-                ResumeTypes(c, choix)),
-        };
-        return [dossier, choisi, new Marche("Édition", rienADelivrer, TraitementCommandes.BarreEdition(docs))];
-    }
-
-    private string? ManqueNonOpposition(CommandeRecue c, ChoixCommande choix)
-    {
-        if (choix.CertificatDOpposition) return null;
-        if (choix.SousTypes.Count == 0) return SansTypeCoche;
-        // En base, le controle chercherait l'entreprise dans la demonstration (TraitementCommandes.Entites, a sa date de
-        // travail) : son rejet serait faux. Meme garde que VueNonOpposition, qui n'affiche pas le controle.
-        if (EnBase) return SansControleDelivrance;
-        var controle = TraitementCommandes.ControlerNonOpposition(c);
-        return controle.Issue == IssueDelivrance.Rejet ? controle.Motif : null;
+        return [new Marche(regle[0].Nom, regle[0].Manque, retenue?.Designation ?? ""),
+                new Marche(regle[1].Nom, regle[1].Manque, choixResume),
+                new Marche(regle[2].Nom, regle[2].Manque, TraitementCommandes.BarreEdition(docs))];
     }
 
     // Les resumes d'une ligne de la marche du choix, repliee quand elle est faite.

@@ -28,6 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- La regle qui ferme « Valider » d'une commande web, UNE seule source pour l'ecran (Pont/EcranCommandesWeb.cs) et l'automate
+         du serveur (Socle/EcransMain/AutomateCommandesWeb.cs) : le serveur ne reference pas l'application, le fichier lui est lie. -->
+    <Compile Include="../Metier/EscalierCommande.cs" Link="Socle/EcransMain/EscalierCommande.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- SOC-011 : la supervision lit les echecs de numerotation de l'ancien RIG par LE script que l'exploitation
          lance a la main (NUM-007 CA05), embarque tel quel : Socle/Supervision/Surveillant.cs (LectureEchecs). -->
     <EmbeddedResource Include="../Base/v2/echecs.sql" LogicalName="RigV3.Serveur.echecs.sql" Link="Socle/Supervision/echecs.sql" />

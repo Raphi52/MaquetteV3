@@ -164,34 +164,16 @@ public sealed partial class SessionCommandesWeb
         "Rien n'est enregistré : dans NéoRIG, la saisie au guichet passe par le choix des clients. RIG v3 ne la reprend pas encore : "
         + "seuls la mise en attente, la validation et le rejet s'enregistrent.";
 
-    /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun
-    /// (Inscriptions_Aucune de NeoRIG, Libelles.resx:425-427) : rien a cocher, l'etat d'endettement n'a rien a editer.</summary>
-    public const string SansTypesRecus =
-        "Aucun type d'inscription n'a été reçu avec cette commande : il n'y a rien à cocher, l'état d'endettement ne se valide pas.";
+    /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun (la regle commune a
+    /// l'ecran et a l'automate du serveur : Metier/EscalierCommande.cs).</summary>
+    public const string SansTypesRecus = EscalierCommande.SansTypesRecus;
 
     /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande est mal forme.</summary>
-    public const string FluxIllisible =
-        "Le flux XML reçu avec cette commande est illisible : ses types d'inscription n'ont pas pu être lus, l'état d'endettement ne se "
-        + "valide pas.";
+    public const string FluxIllisible = EscalierCommande.FluxIllisible;
 
-    /// <summary>
-    /// Les cases du panneau et les codes RIG (TYPE_INSCRIPTION) que chacune couvre, dans l'ordre de CasesTypeInscription.Toutes de
-    /// NeoRIG (src\RIG.Domain\Rcs\CommandesWeb\CasesTypeInscription.cs:34-68), regroupements a plat : les cases de
-    /// <see cref="TraitementCommandes.CasesTypes"/>, avec les codes RIG que la maquette ne porte pas.
-    /// </summary>
-    private static readonly (string Case, string[] CodesRig)[] CodesRigDesCases =
-    [
-        ("PE/CN", ["P", "E"]), ("D", ["D"]), ("F", ["F"]), ("W", ["W"]), ("WA", ["WA"]), ("IN", ["I"]), ("U", ["U"]), ("SP", ["SP"]),
-        ("X", ["X"]), ("G/PNOM/K", ["G", "O", "K"]), ("SS", ["S"]), ("PT", ["T"]), ("PV", ["V"]), ("PN/NJ/FA/PNAG", ["N", "J", "A", "B"]),
-        ("NP", ["NP", "Y"]), ("Z", ["Z"]), ("CB", ["C"]), ("L/R", ["L", "R"]), ("HF", ["H"]), ("JF", ["JF"]), ("SF", ["SF"]), ("Q", ["Q"]),
-        ("SM", ["SM"]),
-    ];
-
-    /// <summary>CasesTypeInscription.CasePour (CasesTypeInscription.cs:71-72) : la case simple qui couvre le code RIG recu (compare a
-    /// son code de case ou a ses codes RIG) ; null sans case.</summary>
-    internal static string? CasePour(string code)
-        => CodesRigDesCases.FirstOrDefault(k => string.Equals(k.Case, code, StringComparison.OrdinalIgnoreCase)
-                                                || k.CodesRig.Contains(code, StringComparer.OrdinalIgnoreCase)).Case;
+    /// <summary>CasesTypeInscription.CasePour : la case simple qui couvre le code RIG recu ; null sans case (Metier/EscalierCommande.cs,
+    /// commune a l'automate du serveur).</summary>
+    internal static string? CasePour(string code) => EscalierCommande.CasePour(code);
 
     /// <summary>Les types lus dans le flux de chaque commande en base (son identifiant) : leurs codes RIG font la valeur « Types » de
     /// Valider (CasesTypeInscription.TypesEdites : les types recus dont la case est restee cochee).</summary>
@@ -370,14 +352,11 @@ public sealed partial class SessionCommandesWeb
             ? $"Rattachée au dossier {r.Dossier} · demande n° {r.Demande}" : null;
 
     /// <summary>L'etape « Type de certificat de non-opposition » et le cadre du controle, tant qu'aucun type n'est coche.</summary>
-    public const string SansTypeCoche = "Cochez un type de certificat pour lancer le contrôle de délivrance.";
+    public const string SansTypeCoche = EscalierCommande.SansTypeCoche;
 
-    /// <summary>L'etape « Type de certificat de non-opposition » en base : le controle de delivrance (NeoRIG,
-    /// DelivranceNonOpposition.Evaluer) lit la date de la derniere formalite du dossier ; joue sur la demonstration, il rejetait a
-    /// tort. Il n'est pas joue, et l'etape le dit (le serveur refuse aussi : EcritureCommandesWeb.SansControleDelivrance).</summary>
-    public const string SansControleDelivrance =
-        "Contrôle de délivrance non joué : il lit la date de la dernière formalité du dossier, que RIG v3 ne reprend pas encore. "
-        + "Le certificat de non-opposition ne se valide pas ici.";
+    /// <summary>L'etape « Type de certificat de non-opposition » en base : le controle de delivrance n'est pas joue, et l'etape le dit
+    /// (Metier/EscalierCommande.cs ; le serveur refuse aussi : EcritureCommandesWeb.SansControleDelivrance).</summary>
+    public const string SansControleDelivrance = EscalierCommande.SansControleDelivrance;
 
     /// <summary>Une commande de la base, en CommandeRecue (les regles de l'ecran) : ses types recus en cases, ses editions de la file
     /// en documents envoyes.</summary>

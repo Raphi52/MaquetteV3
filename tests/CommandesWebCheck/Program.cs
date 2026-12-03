@@ -743,6 +743,9 @@ await BancRejet.JouerAsync(Exiger, racine);
 // ============================================================ 7. LES DOCUMENTS DE LA VALIDATION EN BASE (BaseDocuments.cs, lot 2 du plan-d8defb72)
 await BancDocuments.JouerAsync(Exiger, racine);
 
+// ============================================================ 8. L'AUTOMATE DES COMMANDES WEB EN BASE (BaseAutomate.cs, lot 1 du plan-e1519f1d)
+await BancAutomate.JouerAsync(Exiger, racine);
+
 Console.WriteLine();
 if (echecs.Count == 0)
 {

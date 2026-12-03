@@ -62,17 +62,6 @@ public sealed partial class SessionCommandesWeb
     private static readonly EnvoisCommandesWebLus EnvoisDemo = new([new("RCS", "Envoi des documents RCS", "Vos documents du greffe")],
         new Dictionary<string, string>(), ["Production"], "Production", null, false);
 
-    /// <summary>La maquette de chaque document que la validation édite (DocumentsValidation.cs:140-146, CodeModeleDocCertificat.cs:44-89) ;
-    /// un document absent (Kbis, non-opposition, facture) n'est pas retouché par la commande : il part au courrier seul.</summary>
-    private static readonly IReadOnlyDictionary<string, string> Maquettes = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["État d'endettement"] = "LOT2_ETAT_END_RSM", ["Lettre d'accompagnement"] = "EFORMA1_3_IMP",
-        ["Certificat de non-faillite"] = "ACNF_1_IMP", ["Certificat de non RSAC"] = "CNIRC_2_IMP", ["Certificat de non RCS"] = "CETBNQ_1_IMP",
-    };
-
-    /// <summary>Le modèle RCS de la V2, retenu quand le greffe n'a rien posé pour la maquette (RegleModeleMailParDefaut.TypeRcs).</summary>
-    private const string TypeRcs = "RCS";
-
     /// <summary>Pose les réglages lus du serveur ; une lecture en panne garde la démonstration hors base, aucun modèle en base.</summary>
     internal void PoserEnvois(EnvoisCommandesWebLus? lus, string? panne)
     {
@@ -88,19 +77,17 @@ public sealed partial class SessionCommandesWeb
         ImprimanteChoisie = null;
     }
 
-    private static bool EstDelivre(DocumentEdite d) => d.Document == "État d'endettement" || d.Document.StartsWith("Certificat", StringComparison.Ordinal);
+    // La maquette, le document délivré et le modèle d'office : la règle commune à l'écran et à l'automate du serveur (Metier/EscalierCommande.cs).
+    private static bool EstDelivre(DocumentEdite d) => EscalierCommande.EstDelivre(d.Document);
 
-    private static string? Maquette(DocumentEdite d) => Maquettes.GetValueOrDefault(d.Document);
+    private static string? Maquette(DocumentEdite d) => EscalierCommande.Maquette(d.Document);
 
     private ModeleMailLu? Trouver(string? type) => string.IsNullOrWhiteSpace(type) ? null
         : Envois.Modeles.FirstOrDefault(m => string.Equals(m.Type.Trim(), type.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>RegleModeleMailParDefaut.DuGreffe : le modèle de la maquette, sinon le modèle RCS, s'ils sont proposés.</summary>
-    private string? DuGreffe(DocumentEdite d)
-        => (Trouver(Maquette(d) is { } m ? Envois.ParMaquette.GetValueOrDefault(m) : null) ?? Trouver(TypeRcs))?.Type;
+    private string? DuGreffe(DocumentEdite d) => EscalierCommande.ModeleDuGreffe(d.Document, Envois);
 
-    /// <summary>RegleModeleMailParDefaut.Pour : d'office, seulement en production et pour un document délivré.</summary>
-    private string? Doffice(DocumentEdite d) => Envois.EnvoiParDefaut && EstDelivre(d) ? DuGreffe(d) : null;
+    private string? Doffice(DocumentEdite d) => EscalierCommande.ModeleDoffice(d.Document, Envois);
 
     private EnvoiLigne ChoixDe(DocumentEdite d) => EnvoisLignes.GetValueOrDefault(d.Document) ?? new EnvoiLigne(null, null, null);
 
