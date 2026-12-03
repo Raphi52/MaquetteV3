@@ -115,6 +115,12 @@ internal static class DepotsRcsV2
         /// <summary>Les pieces deposees, dans l'ordre, a la place de la seule <see cref="Piece"/> : celles d'un depot de comptes
         /// annuels (BILA, CONFI, RESUL : DossierRCS.AddDCA, DossierRCS.cs:243-258). Null : la piece saisie, ordre 1.</summary>
         public IReadOnlyList<PieceDeposee>? Pieces { get; init; }
+
+        /// <summary>La demande DEJA en base que ce depot valide, au lieu d'en creer une : celle d'un DCA dematerialise arrive par son flux
+        /// (INPI, CREFO : la demande DCADEMAT qualifiee, PROC_DCA.cs:463-466), ou celle d'un depot en reclamation, que RIG v2 valide a la
+        /// reponse (etat N puis V, ETP_RECLAM_REFUS.cs:290-303). Null : une demande neuve (DAS, DASBEN, DCA au guichet). Lot 5 du
+        /// plan-0b5d53ce (03/12/2026).</summary>
+        public int? IdDemandeExistante { get; init; }
     }
 
     // fix-ok: extension, pas un correctif -- le depot de comptes annuels de RIG v2 (DossierRCS.AddDCA, DossierRCS.cs:205-258 ;
@@ -138,8 +144,31 @@ internal static class DepotsRcsV2
         var (numero, refusDepot) = await NumeroAsync(geste, s.Serie, s.DateDepot.Year, ct);
         if (numero is null) return (null, refusDepot);
 
-        var (demande, refusDemande) = await CreerDemandeAsync(geste, s.CodeProcessus, "V", ct);
-        if (demande is null) return (null, refusDemande);
+        DemandeCreee? demande;
+        if (s.IdDemandeExistante is { } existante)
+        {
+            // La demande du flux ou de la reclamation passe validee (etat V, plus en cours), son numero et son affaire gardes.
+            await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+                             new SqlParameter("@id", existante)))
+                demande = await r.ReadAsync(ct) ? new DemandeCreee(existante, r.GetString(0).Trim(), r.IsDBNull(1) ? 0 : r.GetInt32(1)) : null;
+            if (demande is null) return (null, $"La demande {existante} n'existe plus dans la base du greffe.");
+            // fix-ok: cause mesuree (lot 5, 03/12/2026) -- la reprise d'une demande de flux gardait l'affaire 0 (DMND_ID_AFFRE nul) : banc
+            // PROC_DCA.gestes bloc 36, demande DCADEMAT sans affaire, rouge « sans affaire » sans ce bloc, vert avec (erreur 500 a la facture
+            // mesuree au lot 7).
+            // Une demande posee par un flux (Demande.CreateDemandeAutomate) n'a pas d'affaire : RIG v2 la cree a sa premiere lecture
+            // (Demande._loadAffaire, Demande.cs:1807-1813 : Affaire.CreateAffaire, puis DMND_ID_AFFRE), avant la facture qui la porte.
+            if (demande.IdAffaire == 0)
+                demande = demande with { IdAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
+                    new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) };
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @id", ct,
+                new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", existante));
+        }
+        else
+        {
+            var (creee, refusDemande) = await CreerDemandeAsync(geste, s.CodeProcessus, "V", ct);
+            if (creee is null) return (null, refusDemande);
+            demande = creee;
+        }
 
         // L'etat de transmission n'est pas pose ici : le DEFAULT de RIG_DEV (« M », CreationV2.DefautsRigDev) le donne, et la
         // recopie vers la V2 pose le sien a la creation (FichesV3.cs, ReglesObjetsDuRegistre : DPTRC_ETAT_TRANSMISSION 'N').

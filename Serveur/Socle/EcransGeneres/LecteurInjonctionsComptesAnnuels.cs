@@ -119,8 +119,8 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond),
-            new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = aujourdhui.Date });
+        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, [new SqlParameter("@plafond", plafond),
+            new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = aujourdhui.Date }, .. CriteresRelance.ParDefaut.Parametres()]);
 
     private static LigneLue Ligne(SqlDataReader r)
     {

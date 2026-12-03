@@ -62,13 +62,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la demande du lot « ISURV », « Injonctions du groupe <groupe> - n occurence(s) » (:651-652), validee.
 /// Deux exercices d'une meme diligence : la V3 relit ses relances avant chaque injonction (numero et etat suivants).
 ///
-/// NON REPRIS (nommes, le message du geste le dit) : la FACTURE de chaque injonction (_GenererFacture, :517-576 ; ModeFactu F ou T)
-/// -- la V3 n'a pas encore la facturation, la demande reste sans facture ; les editions des evenements du code affaire
+/// MANQUE DU SOCLE (note au plan-0b5d53ce, lot 5 ; le message du geste le dit) : la FACTURE JUDICIAIRE de chaque injonction
+/// (_GenererFacture, :517-576 ; ModeFactu « F » pour SDCA dans RIG_DEV) -- ses articles sont ceux du type de decision
+/// (EvenementProcedure.CreateArticles, EvenementProcedure.cs:2451-2492 : CEP_ARTICLE de type « I » dont la condition est remplie) et son
+/// client celui des parties (Client.CreateClientInstance, Client.cs:811-...) ; FacturationV2 ne facture que les depots RCS et les PC, la
+/// demande reste sans facture ; les MOTS DIRECTEURS de l'instance (Instance.GenererMotDirecteur, Instance.cs:5489-5560) -- aucune
+/// creation d'instance de la V3 ne les ecrit. Le recapitulatif des injonctions est rendu au poste pour SDCA
+/// (EcrivainInjonctionsComptesAnnuels, lot 5), pas encore pour SDBE (lot 7). NON REPRIS (nommes) : les editions des evenements du code affaire
 /// (evePro.CreateDemandeEdition, :431-440), les destinataires et le parametre LOT de l'ordonnance (:415-428) ; la designation du
 /// defendeur avec sa forme juridique (Outils.RecupNomAvecFormeJuridique, reglage PRT_LA_SOCIETE) -- la denomination seule ;
 /// l'adresse d'un siege etranger, d'un dossier de type 2 ou d'une personne physique (premier etablissement du ressort,
-/// DossierRCS.cs:874-892) ; les mots directeurs de l'instance (:666) ; la ligne de rapport general (:614-622) ; le recapitulatif Word
-/// des injonctions (_EditionRecapitulativeInjonction, :742-824) ; la relance RDBE d'un vieux dossier SRBE sans diligence (:682-707) :
+/// DossierRCS.cs:874-892) ; la ligne de rapport general (:614-622, manque du socle commun aux demandes) ; la relance RDBE d'un vieux
+/// dossier SRBE sans diligence (:682-707) :
 /// les lignes de l'ecran ont toutes leur diligence ; la CREATION d'un cabinet depuis la fenetre de recherche des cabinets
 /// (ParamCreationAudCab = true, OPE_CABINET_INJONCTION.cs:33) -- le cabinet doit deja exister dans AUDIENCE_CABINET. Mesure le
 /// 26/11/2026 : RIG_DEV n'a AUCUN cabinet a venir (AUDNC_AUDIENCE 0, date >= aujourd'hui : 0), la copie de dev non plus (ses cabinets
@@ -476,7 +481,9 @@ internal static class InjonctionsIsurv
 
     /// <summary>Le message de l'ecran : « Traitements effectues » (PROC_ISURV.cs:675), les roles, l'ordonnance, l'avertissement du
     /// cabinet, et ce que la V3 ne reprend pas.</summary>
-    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie)
+    /// <param name="recapitulatif">Vrai : l'ecrivain rend le recapitulatif des injonctions au poste (EcrivainInjonctionsComptesAnnuels,
+    /// lot 5 du plan-0b5d53ce) ; le message ne le dit plus non repris.</param>
+    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie, bool recapitulatif = false)
     {
         var ordonnances = faites.Where(f => f.Ordonnance is not null).Select(f => f.Ordonnance!).Distinct().ToArray();
         var n = faites.Count;
@@ -487,6 +494,7 @@ internal static class InjonctionsIsurv
                    ordonnances.Length == 0 ? "aucune ordonnance, pas de paramètre d'édition pour ce type de décision dans la base du greffe"
                                            : $"ordonnance « {string.Join(" », « ", ordonnances)} » en file d'édition",
                    saisie.Avertissement)
-               + ". Non repris par la V3 : la facture, les mots directeurs et le récapitulatif Word des injonctions.";
+               + (recapitulatif ? ". Non repris par la V3 : la facture et les mots directeurs des injonctions."
+                                : ". Non repris par la V3 : la facture, les mots directeurs et le récapitulatif Word des injonctions.");
     }
 }

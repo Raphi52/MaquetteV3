@@ -73,6 +73,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   (lot 16 du plan-f4fb097f : « exportListeExcel_<type>.sql » des Listes Excel) ;
 //                                                   un classeur .xlsx (Fichier.EnBase64, lot 21 : l'Export Excel) : ses lignes
 //                                                   relues dans le zip, format en tete de ClasseurLu.cs
+//          reglage: <CODE> = <valeur>               facultatif, repetable (lot 5 du plan-0b5d53ce) : le reglage du greffe
+//                                                   (soc.Reglage, cree par le .sql du jeu) pose avant le geste et garde ensuite
 //          agent: <compte Windows>                  facultatif : le bloc est joue au nom de ce compte (cree par le .sql du jeu,
 //                                                   admis dans le greffe) au lieu de l'agent du banc -- un geste que la V2 reserve a
 //                                                   un utilisateur Amitel (PROC_REDAA, les sections : OPE_EDT_SECTION.cs:64-72, lot 15)
@@ -655,6 +657,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         rang++;
         var quoi = $"{code}.gestes bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
         if (bloc.Geste is null || bloc.Resultat is null) { Exiger(false, $"{quoi} : « geste: » et « resultat: » sont obligatoires"); continue; }
+        // « reglage: » (lot 5 du plan-0b5d53ce) : le reglage du greffe pose avant le geste, garde ensuite (en-tete, 6).
+        foreach (var (reglage, valeurReglage) in bloc.Reglages)
+            await Sql("UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = @c", ("@v", valeurReglage), ("@c", reglage));
         var avant = (await Lire(code)).Lignes.Select(Texte).ToArray();
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), bloc.Geste, json);
@@ -841,6 +846,27 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
        && chercheeParPont.Lignes.Select(l => l.Nom).SequenceEqual(["EPSILON BANC"]) && chercheeParPont.Lignes.All(l => l.Id is not null),
     $"pont, « {titreMjud} » : la recherche part dans la base, tous ses groupes cherches ({string.Join(", ", chercheeParPont.Cherchees)}), " +
     $"les lignes trouvees portent leur Id ({string.Join(", ", chercheeParPont.Lignes.Select(l => l.Nom))})");
+
+// LES EDITIONS D'UNE DEMANDE ET LEUR DOCUMENT PRODUIT (lot 5 du plan-0b5d53ce, decision du chef ; RoutesEcransGeneres.EditionsDemande et
+// .DocumentEdition, EditionsV2.DeLaDemandeAsync et .DocumentAsync) : le DCA d'ALPHA (PROC_DCA.gestes bloc 11) relu ; sa facture recoit le
+// document « L6-PDF-01 » de la GED du banc (PROC_PDF.sql), comme le service d'edition de RIG v2 l'y poserait : elle est produite et
+// s'ouvre en PDF ; sa lettre d'envoi, non produite, le dit (jumeau).
+var demandeAlpha = int.Parse(await Valeur("SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601001 AND DMND_CODE_PROSS = 'DCA' AND DMND_ETAT_DEMANDE = 'V' ORDER BY DMND_ID_DMND"));
+var factureAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT = 'Facture'"));
+var envoiAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT <> 'Facture' ORDER BY DMNED_ID_DMNED"));
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L6-PDF-01' WHERE DMNED_ID_DMNED = {factureAlpha}");
+var editionsAlpha = await http.GetFromJsonAsync<EditionGeste[]>(RoutesEcransGeneres.EditionsDemandePour(Greffe, demandeAlpha), json) ?? [];
+var docFacture = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, factureAlpha), json);
+var docEnvoi = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, envoiAlpha), json);
+var editionInconnue = await http.GetAsync(RoutesEcransGeneres.DocumentEditionPour(Greffe, 999999999));
+Exiger(editionsAlpha.Length >= 3 && editionsAlpha.Count(e => e.Produite) == 1 && editionsAlpha.Single(e => e.Produite).IdEdition == factureAlpha
+       && docFacture is { Type: "application/pdf", Contenu.Length: > 0, Motif: null, Nom: "jugement-annexe.pdf" }
+       && docEnvoi is { Contenu: null, Motif: "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »)." }
+       && editionInconnue.StatusCode == HttpStatusCode.NotFound,
+    $"Editions de la demande DCA d'ALPHA ({editionsAlpha.Length}, produites : {string.Join(", ", editionsAlpha.Where(e => e.Produite).Select(e => e.Document))}) ; " +
+    $"la facture s'ouvre ({docFacture?.Type} {docFacture?.Nom} {docFacture?.Contenu?.Length} octets) ; la lettre d'envoi « {docEnvoi?.Motif} » ; " +
+    $"edition inconnue {(int)editionInconnue.StatusCode}");
+await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {factureAlpha}");
 
 // ============================================================ 3d. LE MODE PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026)
 // Une Saisie se joue aussi PAR LOT : la route POST RoutesEcransGeneres.Lots joue l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune

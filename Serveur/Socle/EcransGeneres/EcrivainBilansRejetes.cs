@@ -27,13 +27,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   2. le bilan est encore un bilan en rejet : un acte depose d'un exercice, a l'un des codes de rejet de la liste
 ///      (LecteurBilansRejetes.CodesRejet, proc_rejets_bilans.md:501) -- la V2 n'agit que sur les lignes de sa grille.
 ///
-/// NON REPRIS (nommes) : l'ouverture de l'ecran XDCA sur la demande (AmiCommunication.RigAccueil.ExecuteDemande, l. 257 -- RIG v3
-/// n'a pas cet ecran : la demande se reprend dans RIG v2) ; l'arrivee et la ligne du rapport general que Demande.CreateDemande cree
-/// pour l'ecran de recherche des demandes (ARRIVEE, LIGNE_RAPP_GENE), la categorie de la demande (DMND_ID_CTGR, Metier.CategorieId)
-/// et le verrou de l'affaire (VerrouillageAffaire) : comme les autres demandes creees par la V3 (CreationV2.CreerDemandeAsync).
-/// Les autres gestes de la V2 n'ecrivent pas, ou pas seuls : VGED ouvre un autre ecran (l. 230-234) ; le bordereau de
-/// numerisation est une edition creee puis effacee aussitot affichee (l. 271-293) ; le renvoi a Infogreffe re-archive le PDF du
-/// bilan dans Vidiged avant de marquer l'acte (l. 364-436), un service que la V3 n'appelle pas ; l'export est un fichier du poste.
+/// SANS ECRAN DANS LA V3 (dit au chef, lot 5 du plan-0b5d53ce) : l'ouverture de l'ecran XDCA sur la demande creee
+/// (AmiCommunication.RigAccueil.ExecuteDemande, l. 257) -- la correction XDCA n'a pas d'ecran dans RIG v3, la demande posee se reprend
+/// dans RIG v2. MANQUE DU SOCLE (note au plan, commun a toutes les demandes de la V3 : CreationV2.CreerDemandeAsync) : l'arrivee et la
+/// ligne du rapport general que Demande.CreateDemande cree pour l'ecran de recherche des demandes (ARRIVEE, LIGNE_RAPP_GENE), la
+/// categorie de la demande (DMND_ID_CTGR, Metier.CategorieId) et le verrou de l'affaire (VerrouillageAffaire).
+/// IMPOSSIBLE SANS SERVICE (dit au chef) : le renvoi a Infogreffe (_RenvoyerBilanToInfogreffe, l. 364-436 ; FDDA 17758) EXTRAIT le PDF
+/// du bilan de Vidiged, en change les metadonnees pour que son empreinte MD5 change, le RE-ARCHIVE dans Vidiged (nouveau GUID) et
+/// seulement alors marque l'acte (GUID et MD5 neufs, ACTDP_EDI_INFOGREFFE_Etat_GEIDE « 1 », ACTDP_INPI_ETAT « 1 », image a transferer,
+/// date d'archivage, code et motif de rejet effaces) : sans le nouveau fichier archive, marquer l'acte renverrait a Infogreffe le meme
+/// PDF, de la meme empreinte, qu'il a rejete. RIG v2 le fait dans le poste, sans file d'attente qu'un service reprendrait ; la V3
+/// n'appelle pas Vidiged. Les autres gestes de la V2 n'ecrivent pas : VGED ouvre un autre ecran (l. 230-234) ; le bordereau de
+/// numerisation est une edition creee puis effacee aussitot affichee (l. 271-293) ; l'export est un fichier du poste.
 /// Trace : famille « dossier », « a cree », la demande XDCA et son affaire.
 /// </summary>
 internal sealed class EcrivainBilansRejetes : IEcrivainEcran

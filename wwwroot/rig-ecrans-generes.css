@@ -83,6 +83,18 @@
 /* La saisie en etapes : la frise a gauche, l'etape a droite (motif .rig-saisie de rig-accueil.css). */
 .rig-eg-saisie { border-top: 1px solid var(--rig-bord-faible); }
 .rig-eg-etape { display: flex; flex-direction: column; min-width: 0; }
+/* Le recapitulatif d'une saisie creee, en lecture seule (FormeSaisie.tsx, lot 5 du plan-0b5d53ce). */
+.rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px; font-size: 12.5px; color: var(--rig-texte); }
+.rig-eg-recap__message { margin: 0; }
+.rig-eg-recap__saisies { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.rig-eg-recap__saisie { display: contents; }
+/* Le document produit d'une edition, ouvert depuis le tableau des editions (lot 5 du plan-0b5d53ce). */
+.rig-eg-recap__document { width: 100%; min-height: 420px; border: 1px solid var(--rig-bord, #ccc); }
+.rig-eg-recap__saisie dt { font-size: 11.5px; color: var(--rig-texte-3); }
+.rig-eg-recap__saisie dd { margin: 0; font-weight: 600; }
+.rig-eg-recap__editions { border-collapse: collapse; width: 100%; }
+.rig-eg-recap__editions th, .rig-eg-recap__editions td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--rig-bord-faible); }
+.rig-eg-recap > .rig-lm-outil { align-self: flex-start; }
 /* Les trois temps d'une Operation, en tete. La frise horizontale partagee se colle au BAS de sa carte (margin-top: auto,
    rig-accueil.css, faite pour l'escalier) : au temps « Confirmer », dont le recapitulatif est court, elle tombait au
    pied de la carte sous un grand vide (capture de l'Analyse IA, 25/11/2026). Deux classes pour passer devant elle. */

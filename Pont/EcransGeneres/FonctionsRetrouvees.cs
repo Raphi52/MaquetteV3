@@ -27,10 +27,13 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             Recherche = "Rechercher un dossier RCS, un numéro de gestion, un SIREN…",
             Criteres = ["Numéro de gestion ou SIREN", "Exercice", "Origine : guichet, INPI, CREFO"],
             Valider = "Valider le dépôt", // proc_dca.md, FORM_DCA : bouton VALIDER, état Validee (dépôt accepté).
-            // « Valider le dépôt » au guichet écrit l'exercice, le dépôt (BILA, CONFI, RESUL), l'événement DCA et la demande validée
-            // (ETP_EXERCICES.cs:365-615, DossierRCS.AddDCA), sa facture (lot 3 du plan-0b5d53ce), ses éditions et son annonce BODACC (lot 4 :
-            // EditionsRcsV2.cs, BodaccV2.cs) -- EcrivainComptesAnnuels.cs. Les deux confidentialités sont des cases de la grille V2 (ExerciceDca.cs:50-55) ; la
-            // date d'arrivée est la saisie obligatoire de OPE_ACTES, dans l'étape des exercices (OPE_ACTES.Designer.cs:104, contrôles :153-163).
+            // « Valider le dépôt » écrit l'exercice, le dépôt (BILA, CONFI, RESUL, BILAS, SIMPL), l'événement DCA ou DCACO et la demande validée
+            // (ETP_EXERCICES.cs:365-615, DossierRCS.AddDCA), sa facture (lot 3 du plan-0b5d53ce), ses éditions et son annonce BODACC (lot 4) ;
+            // « Réclamer » et « Refuser » (la Décision de l'étape « Réclamation ou refus ») écrivent la demande réclamée ou refusée, son
+            // événement attendu et son motif, sa lettre et la facture d'un refus selon le réglage (lot 5 : ReclamationRefusV2.cs) ; l'origine
+            // « Dématérialisé » valide la demande DCADEMAT de son flux, après le contrôle de ses pièces -- EcrivainComptesAnnuels.cs. Les cases
+            // sont celles de la grille V2 (ExerciceDca.cs:50-55, ChoixDCACO) ; la date d'arrivée est la saisie obligatoire de OPE_ACTES
+            // (OPE_ACTES.Designer.cs:104, contrôles :153-163). Par lot : les champs du dossier (numéro, SIREN, origine) par ligne, le reste une fois.
             Rang = 1,
             Etats = [.. EtatsEcran.Trois("À enregistrer", "En cours", "Déposé"),
                      new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusé", "rejetee")],
@@ -42,11 +45,12 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
                 // fait refuser le dépôt (PROC_DCA.gestes bloc 10).
                 // fix-ok: mesuré le 27/11/2026 (banc-r5-rouge.log, PROC_DCA.gestes bloc 10 « obtenu fait 200 ») -- l'écran offrait des champs
                 // que l'écrivain ne lit pas et annonçait une grille d'exercices proposés que la V3 n'a pas : le dépôt s'écrivait en les ignorant.
-                Marche("Dossier RCS", "Le dossier se retrouve par son numéro de gestion. En dépôt dématérialisé, le numéro arrive avec le flux et ne se modifie pas. La recherche par SIREN de RIG v2 n'est pas reprise par la V3.", true,
-                    "Numéro de gestion"),
-                Marche("Exercices", "L'exercice se désigne par sa date de clôture : l'exercice non déposé de cette date, sinon un exercice neuf. La date d'arrivée est obligatoire et jamais après le jour ; à plus de trois mois, elle est signalée. Un exercice sous injonction de déposer ne se dépose pas ici : RIG v2 y traite le retrait du rôle ou le dépôt hors délai, que la V3 ne reprend pas. Non repris par la V3, à saisir par l'agent : la liste des exercices non déposés, l'exercice coché d'office, la confidentialité du dernier dépôt et la date d'arrivée pré-remplie.", true,
-                    "Date de clôture", Champ.Case("Bilan confidentiel"), Champ.Case("Résultat confidentiel"), "Date d'arrivée"),
-                Marche("Pièces jointes", "En dépôt dématérialisé : le bilan toujours ; la déclaration de confidentialité, le compte de résultat confidentiel ou le bilan simplifié selon le niveau choisi. Une pièce absente bloque si le greffe l'a réglé ainsi, sinon elle est signalée. Le dépôt dématérialisé n'est pas repris par la V3 : une pièce saisie ici fait refuser le dépôt.", false,
+                Marche("Dossier RCS", "Le dossier se retrouve par son numéro de gestion, ou par son SIREN (le dernier dossier de ce SIREN, comme RIG v2) ; les deux saisis doivent désigner le même dossier. Origine « Dématérialisé (INPI, CREFO) » : le dépôt valide la demande que son flux a posée pour la même date de clôture.", true,
+                    "Numéro de gestion", "SIREN", Champ.Liste("Origine", "Guichet", "Dématérialisé (INPI, CREFO)")),
+                Marche("Exercices", "L'exercice se désigne par sa date de clôture : l'exercice non déposé de cette date, sinon un exercice neuf. Les cases sont celles de la grille de RIG v2 ; en dématérialisé, sans case cochée, celles du flux. La date d'arrivée est obligatoire et jamais après le jour. Contrôlés à votre place, en rouge : un exercice déjà déposé à cette date, un exercice sous injonction (son dépôt, qui retire l'affaire du rôle ou la juge hors délai, n'est pas encore écrit par la V3). Signalés en rouge, comme les avertissements de RIG v2 : un dossier radié, un exercice non déposé à 2 mois près, une date d'arrivée de plus de trois mois, une case contraire au flux ; cochez « Malgré les avertissements » pour enregistrer quand même.", true,
+                    Champ.Requis("Date de clôture"), Champ.Case("Bilan confidentiel"), Champ.Case("Résultat confidentiel"), Champ.Case("Présentation simplifiée"),
+                    Champ.Case("Comptes consolidés"), Champ.Requis("Date d'arrivée"), Champ.Case("Malgré les avertissements")),
+                Marche("Pièces jointes", "En dépôt dématérialisé venu de l'INPI, les pièces se lisent dans le flux : le bilan toujours ; la déclaration de confidentialité, le compte de résultat confidentiel ou le bilan simplifié selon les cases. Une pièce absente passe en rouge ici : elle bloque la validation si le greffe l'a réglé ainsi, sinon elle est un avertissement. Rien ne s'y saisit.", false,
                     "Bilan", "Déclaration de confidentialité", "Compte de résultat confidentiel", "Bilan simplifié"),
                 // L'étape de RIG v2 (etpFactuGestcom, ETP_FACTU_RCS) écrite par la V3 : Serveur/Socle/EcransGeneres/FacturationV2.cs (lot 3,
                 // plan-0b5d53ce), au mot près de ses champs. Facultative : sans saisie, le client proposé par RIG v2 et les articles calculés.
@@ -57,13 +61,15 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
                 // (lot 4, plan-0b5d53ce) ; une case « Sans … » par édition, au mot près de EcrivainComptesAnnuels.CasesEditions.
                 // fix-ok: mesure sur RIG_DEV le 03/12/2026 -- l'aide disait que tout document produit s'ouvre dans « Voir un PDF » ; seuls la
                 // facture et le Kbis sont des PDF, le certificat, la lettre d'envoi et les bordereaux sont des Word .doc sans PDF (EditionsRcsV2.cs).
-                Marche("Éditions", "À la validation, le dépôt met dans la file des éditions de RIG v2 : la lettre d'envoi, la facture et le certificat de dépôt (au client d'expédition, la facture au client facturé), la lettre d'avertissement si l'exercice est clos hors de la date statutaire, les bordereaux de numérisation et du mandataire si le greffe les imprime, et le Kbis. Le service d'édition de RIG v2 les produit : la facture et le Kbis, produits en PDF, se consultent ensuite dans « Voir un PDF » ; le certificat, la lettre d'envoi et les bordereaux sont des documents Word que RIG v3 n'affiche pas encore. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une, comme on la décoche dans le tableau des éditions de RIG v2. Une personne morale a aussi son annonce BODACC, posée pour le flux BODACC de RIG v2.", false,
+                Marche("Éditions", "À la validation, le dépôt met dans la file des éditions de RIG v2 : la lettre d'envoi, la facture et le certificat de dépôt (au client d'expédition, la facture au client facturé), la lettre d'avertissement si l'exercice est clos hors de la date statutaire, les bordereaux de numérisation et du mandataire si le greffe les imprime, et le Kbis. Le service d'édition de RIG v2 les produit ; après « Créer », le tableau des éditions (document, destinataire, file, état) reste affiché, et une ligne de la liste le rouvre pour sa demande : « Ouvrir » montre un document produit, en PDF dans RIG v3 (la facture, le Kbis), avec Word pour un document .doc (le certificat, la lettre d'envoi, les bordereaux), comme RIG v2. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une, comme on la décoche dans le tableau des éditions de RIG v2. Une personne morale a aussi son annonce BODACC, posée pour le flux BODACC de RIG v2.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de dépôt"),
-                    Champ.Case("Sans lettre d'avertissement"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis")),
-                // Récapitulatif V2 : après Validee/Reclamee/Refusee, etpRcs et etpExercices passent en lecture seule
-                // (PROC_DCA.cs:603-606, proc_dca.md:421) ; l'écran V3 n'a pas ce mode, il se vide après « Créer ».
-                Marche("Réclamation ou refus", "Le motif et la date de réception. La réclamation et le refus ne sont pas repris par la V3 : un motif saisi ici fait refuser le dépôt, à traiter dans RIG v2. Le récapitulatif de RIG v2 (dossier et exercices en lecture seule après la validation) n'est pas repris non plus : la V3 revient à une saisie vide, et le dépôt enregistré se relit dans la liste.", false,
-                    "Motif", "Date de réception"),
+                    Champ.Case("Sans lettre d'avertissement"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis"),
+                    Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
+                // Les boutons « Réclamer » et « Refuser » de RIG v2 (etpReclamRefus, ETP_RECLAM_REFUS.cs) : ReclamationRefusV2.cs, au mot près.
+                // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- l'écran annonçait non repris la réclamation, le refus,
+                // le dématérialisé, le SIREN et les cases simplifiée et consolidés : leurs champs sont ceux qu'EcrivainComptesAnnuels lit désormais.
+                Marche("Réclamation ou refus", "Décision vide : le dépôt est validé. « Réclamer » ou « Refuser » : le motif (code des motifs du greffe ouverts au DCA, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire ; la demande passe réclamée ou refusée, sa lettre part au client d'expédition, un refus est facturé si le greffe l'a réglé, sinon ses frais le seront avec le dépôt suivant ; si le greffe refuse en recommandé (réglage DCA_LRAR_REFUS), un refus au guichet pose aussi la lettre recommandée avec accusé de réception et son édition, et ses frais sont ceux du recommandé. Un exercice en réclamation se valide avec la date de réception de la réponse.", false,
+                    Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception"),
             ],
             Lignes =
             [

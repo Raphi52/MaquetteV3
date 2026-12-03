@@ -47,8 +47,10 @@ valeur: Cabinet = CB18
 valeur: Juge = JGB18
 valeur: Date prévue = 2099-01-15
 resultat: fait
-message: Traitements effectués : 3 injonctions pour 2 dossiers, rôles 2026OP00003, 2026OP00004, 2026OP00005 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · aucune ordonnance, pas de paramètre d'édition pour ce type de décision dans la base du greffe. Non repris par la V3 : la facture, les mots directeurs et le récapitulatif Word des injonctions.
+message: Traitements effectués : 3 injonctions pour 2 dossiers, rôles 2026OP00003, 2026OP00004, 2026OP00005 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · aucune ordonnance, pas de paramètre d'édition pour ce type de décision dans la base du greffe. Non repris par la V3 : la facture et les mots directeurs des injonctions. Récapitulatif des injonctions enregistré sur le poste.
 lignes:
+RELANCE GAMMA SARL · SIREN 511 000 403 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
+RELANCE SIGMA SARL · SIREN 518 004 404 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJ DELTA SAS · SIREN 518 006 604 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJONCTION BETA SAS · SIREN 511 000 302 | Injonction du {J-30} · reçu le {J-1} | Dépôts papier | AFaire | [0,1,2]
 INJONCTION ALPHA SARL · SIREN 511 000 301 | Injonction du {J-30} · reçu le {J-2} | Dépôts dématérialisés | AFaire | [0,1,2]

@@ -348,7 +348,7 @@ internal sealed class EcrivainPublicationsBodacc : IEcrivainEcran
     /// (TYPE_GREFFE.R_TYPEGREFFE_NOM_GREFFE_MAJ du CODE_GREFFE du greffe), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MAJ (« | » devenus
     /// « &lt;BR&gt; », :1543) ; vide sans type trouve. Le code du greffe : INFO_GREFFE.CODE_GREFFE, comme l'etat du bordereau LR de RIG v2
     /// (MetierProcBordlr.cs, EcrivainBordereauxLr.RequeteEdition). Null : une de ces tables manque a la base.</summary>
-    private static async Task<string?> GreffeNomAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<string?> GreffeNomAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using (var t = await geste.LireAsync("""
             SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.INFO_GREFFE') IS NULL OR OBJECT_ID(N'v2.CODE_GREFFE') IS NULL

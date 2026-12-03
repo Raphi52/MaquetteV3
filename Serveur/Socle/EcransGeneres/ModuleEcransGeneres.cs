@@ -59,6 +59,17 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 : Results.NotFound(new { motif = $"Rien ne porte l'identifiant {id} dans la base du greffe {greffe}." }));
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // Les editions d'une demande et le document produit d'une edition (lot 5 du plan-0b5d53ce, decision du chef : le tableau des editions
+        // de RIG v2 et son document, ouvert comme Document.AffichageByIdDemandeEdition) : lecture seule.
+        routes.MapGet(RoutesEcransGeneres.EditionsDemande, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn => Results.Ok(await EditionsV2.DeLaDemandeAsync(cn, id, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapGet(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn => await EditionsV2.DocumentAsync(cn, id, ct) is { } document
+                ? Results.Ok(document)
+                : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." })))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         routes.MapPost(RoutesEcransGeneres.Gestes, async (string greffe, string procedure, GesteEcran geste, HttpContext http, CatalogueGreffes c,
                                                           EcrivainsEcrans ecrivains, ServiceDroits droits, BaseRig commune,
                                                           DistributeurNumeros numeros, CancellationToken ct) =>

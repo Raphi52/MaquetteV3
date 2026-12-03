@@ -46,7 +46,9 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
 
   // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
   const comptees = lignes.filter((l) => !enExemple(vue, l))
-  const { visibles: trouvees, enBase } = useRecherche(lues, texte, SANS_CRITERE)
+  // Une file dont les saisies sont aussi des criteres de recherche (parametresCherchent : les relances, lot 5 du plan-0b5d53ce) les envoie
+  // a la recherche dans la base ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
+  const { visibles: trouvees, enBase } = useRecherche(lues, texte, d.parametresCherchent ? saisies : SANS_CRITERE, !d.parametresCherchent)
   const visibles = trouvees.filter((l) => etatChoisi === null || l.etat === etatChoisi)
   const cartes: CarteChiffree[] = d.etats.map((e) => {
     const nombre = comptees.filter((l) => l.etat === e.code).length

@@ -164,30 +164,8 @@ internal static class FacturationV2
         }
 
         // Le client et le client d'expédition.
-        ClientChoisi? client = null, expedition = null;
-        if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
-        {
-            var (lu, refus) = await ClientSaisiAsync(geste, ChampClient, abrege, ct);
-            if (lu is null) return (null, refus);
-            client = lu;
-        }
-        else
-        {
-            var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
-            client = dernier ?? await SiegeAsync(geste, entite, ct);
-            expedition = expeDernier;
-            if (client is null)
-                return (null, Erreur(ChampClient, "Le mode de facturation doit être sélectionné dans l'étape 'Facturation -> Gestion Commerciale' ou la facturation " +
-                                                  "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : le siège n'a pas " +
-                                                  "d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
-        }
-        if (Saisi(geste, ChampExpedition) is { Length: > 0 } abregeExpedition)
-        {
-            var (lu, refus) = await ClientSaisiAsync(geste, ChampExpedition, abregeExpedition, ct);
-            if (lu is null) return (null, refus);
-            expedition = lu;
-        }
-        if (expedition is not null && client.Id is { } idClient && expedition.Id == idClient) expedition = null;
+        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct);
+        if (client is null) return (null, refusClient);
         // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte ; un compte PC a un tiers
         // payeur, que la V3 ne reprend pas (EcritureFactures.FacturerDemandeAsync le refuse aussi).
         if (inpi && client.Type == "C")
@@ -249,6 +227,66 @@ internal static class FacturationV2
             encaissement = new EncaissementSaisi(mode, montant, Saisi(geste, ChampTitre), Saisi(geste, ChampBanque), Saisi(geste, ChampPayeur));
         }
         return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc), null);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- le refus non facturé d'un DCA adresse sa lettre au client
+    // d'expédition de la facture (PROC_DCA.cs:966) sans émettre de facture : le choix du client et la création du client divers, jusque-là
+    // dans PreparerAsync et EcrireAsync, en sont extraits tels quels (ClientsAsync, ClientAsync) ; leur règle ne change pas (banc PROC_DCA vert).
+    /// <summary>
+    /// Le client et le client d'expédition de l'étape « Facturation » (OPE_FACTU_GESTCOM : l'abrégé saisi, sinon le client du dernier dépôt
+    /// facturé du processus et son client d'expédition, sinon le siège à créer en client divers) ; le client d'expédition égal au client est
+    /// retiré. Lu AVANT toute écriture ; sans client, l'erreur du champ. Sert aussi la lettre d'une réclamation ou d'un refus NON facturé :
+    /// RIG v2 l'adresse au client d'expédition de la facture même quand la facture n'est pas émise (this.facture.clientexpe, PROC_DCA.cs:966 ;
+    /// plan-0b5d53ce, lot 5, 03/12/2026 -- extrait de PreparerAsync sans changer sa règle).
+    /// </summary>
+    internal static async Task<(ClientChoisi? Client, ClientChoisi? Expedition, IssueGeste? Refus)> ClientsAsync(GesteEnCours geste,
+        DepotsRcsV2.EntiteRcs entite, string codeProcessus, CancellationToken ct)
+    {
+        ClientChoisi? client, expedition = null;
+        if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
+        {
+            var (lu, refus) = await ClientSaisiAsync(geste, ChampClient, abrege, ct);
+            if (lu is null) return (null, null, refus);
+            client = lu;
+        }
+        else
+        {
+            var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
+            client = dernier ?? await SiegeAsync(geste, entite, ct);
+            expedition = expeDernier;
+            if (client is null)
+                return (null, null, Erreur(ChampClient, "Le mode de facturation doit être sélectionné dans l'étape 'Facturation -> Gestion Commerciale' ou la facturation " +
+                                                        "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : le siège n'a pas " +
+                                                        "d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
+        }
+        if (Saisi(geste, ChampExpedition) is { Length: > 0 } abregeExpedition)
+        {
+            var (lu, refus) = await ClientSaisiAsync(geste, ChampExpedition, abregeExpedition, ct);
+            if (lu is null) return (null, null, refus);
+            expedition = lu;
+        }
+        if (expedition is not null && client.Id is { } idClient && expedition.Id == idClient) expedition = null;
+        return (client, expedition, null);
+    }
+
+    /// <summary>
+    /// L'identifiant du client <paramref name="client"/> : existant, ou le client divers du siège créé (Client.Sauve : abrégé TEMPO, puis
+    /// « DI » + identifiant sur 8 chiffres, l'adresse du siège). Rend aussi l'abrégé créé (null pour un client existant).
+    /// </summary>
+    internal static async Task<(int Id, string? Cree)> ClientAsync(GesteEnCours geste, ClientChoisi client, CancellationToken ct)
+    {
+        if (client.Id is { } existant) return (existant, null);
+        var nom = client.Nom.Length > 255 ? client.Nom[..255] : client.Nom;
+        var idClient = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
+        {
+            ["Abrege"] = Client.AbregeTempo, ["NumeroCompte"] = "41100100", ["Nom"] = nom, ["Prenom"] = client.Prenom, ["Type"] = "D",
+            ["Civilite"] = client.Civilite, ["Statut"] = "A", ["ModePaiement"] = "CH", ["AssujettiTva"] = true, ["ReleveFacture"] = false,
+            ["EstComptePc"] = false, ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant,
+        }, ct);
+        var cree = "DI" + idClient.ToString("D8", CultureInfo.InvariantCulture);
+        await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", cree), new SqlParameter("@id", idClient));
+        await CreationPcV2.AjouterAdresseClientAsync(geste, idClient, client.IdAdresseSiege!.Value, ct);
+        return (idClient, cree);
     }
 
     /// <summary>Un client saisi par son abrégé : existant, actif, avec une adresse.</summary>
@@ -478,24 +516,8 @@ internal static class FacturationV2
         var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
 
         // Le client divers du siège (Client.Sauve : abrégé TEMPO, puis « DI » + identifiant sur 8 chiffres).
-        int idClient;
-        string? clientCree = null;
-        int? idClientCree = null;
-        if (p.Client.Id is { } existant) idClient = existant;
-        else
-        {
-            var nom = p.Client.Nom.Length > 255 ? p.Client.Nom[..255] : p.Client.Nom;
-            idClient = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
-            {
-                ["Abrege"] = Client.AbregeTempo, ["NumeroCompte"] = "41100100", ["Nom"] = nom, ["Prenom"] = p.Client.Prenom, ["Type"] = "D",
-                ["Civilite"] = p.Client.Civilite, ["Statut"] = "A", ["ModePaiement"] = "CH", ["AssujettiTva"] = true, ["ReleveFacture"] = false,
-                ["EstComptePc"] = false, ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant,
-            }, ct);
-            clientCree = "DI" + idClient.ToString("D8", CultureInfo.InvariantCulture);
-            idClientCree = idClient;
-            await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", clientCree), new SqlParameter("@id", idClient));
-            await CreationPcV2.AjouterAdresseClientAsync(geste, idClient, p.Client.IdAdresseSiege!.Value, ct);
-        }
+        var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
+        int? idClientCree = clientCree is null ? null : idClient;
 
         // Les articles (ArticleUtilise.CreateArticleUtilise, Facture.SaveArticleUtilise).
         var colonnes = await ColonnesAsync(geste, ct);

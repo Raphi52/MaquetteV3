@@ -18,7 +18,97 @@ internal static class RelancesRsurv
 {
     /// <summary>Les reglages de la relance N d'une nature, processus RSURV : type de relance, delai, parametre d'edition et file
     /// d'impression. Une base sans la table de reglages les laisse vides : relance « S », sans limite ni courrier.</summary>
-    internal sealed record Reglages(string Type, string? Delai, string? CodeEdition, string? File);
+    internal sealed record Reglages(string Type, string? Delai, string? CodeEdition, string? File)
+    {
+        /// <summary>Le reglage DestinataireRelance (« D » : le courrier va au premier dirigeant, PROC_RSURV.cs:391-402 ; « S » ou rien : a
+        /// la societe). RIG_DEV (03/12/2026) : SDCA relance 2 = « S ». Lot 5 du plan-0b5d53ce.</summary>
+        public string? Destinataire { get; init; }
+    }
+
+    /// <summary>Le destinataire du courrier de relance : sa designation et le bloc de son adresse (« ligne|ligne »).</summary>
+    internal sealed record DestinataireCourrier(string Designation, string Bloc);
+
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- le courrier de relance n'avait ni adresse ni destinataire
+    // « premier dirigeant » (NON REPRIS d'EcrivainRelancesComptesAnnuels) : DestinataireAsync les lit comme GenererLesEditionsRelance,
+    // CourrierAsync les pose ; sans eux (bloc null), l'ecriture d'avant est inchangee (bancs PROC_DCA_RELANCE et PROC_DBE_*).
+    /// <summary>
+    /// Le destinataire du courrier de relance du dossier (GenererLesEditionsRelance, PROC_RSURV.cs:372-405) : la designation du dossier
+    /// <paramref name="designation"/> (DesignationShortAvecCivilite) et l'adresse de son ETABLISSEMENT REFERENT (DossierRCS.EtablissementReferent,
+    /// _Dossier\DossierRCS.cs:868-940 : une personne morale de type « 1 » son siege SPM ou HRM, sinon le premier etablissement du ressort --
+    /// EPP, EPM, ESM, APA, puis EC, puis SPM, par numero d'ordre -- non supprime) ; une personne morale dont le premier representant legal
+    /// vivant (GetDirigeantsRepresentantLegauxVivants, :1254-1262 : fonction R_FONCTIONDI_REP_LEGAL, non supprime, par numero d'ordre) est une
+    /// personne physique a la meme adresse : sa designation s'ajoute a la ligne suivante ; reglage DestinataireRelance « D » : le courrier va a
+    /// ce premier dirigeant, a son adresse (DesignationShortSansCivilite). Un dossier sans etablissement referent garde un bloc vide (signale a
+    /// l'ecran dans RIG v2, FT 15679, et editable). Le siege a l'etranger (IsSiegeEtranger, premier etablissement du ressort) n'est pas
+    /// distingue : la base V3 ne porte pas ce drapeau.
+    /// </summary>
+    internal static async Task<DestinataireCourrier> DestinataireAsync(GesteEnCours geste, int idDossier, string designation, string? reglage,
+        CancellationToken ct)
+    {
+        var (adresseReferent, pm) = await AdresseReferentAsync(geste, idDossier, ct);
+        var bloc = adresseReferent is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
+
+        // Le premier representant legal vivant.
+        (int? Adresse, bool Pp, string AvecCivilite, string SansCivilite)? premier = null;
+        if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.DIRIGEANT')", ct) is not DBNull and not null
+            && await Scalaire(geste, "SELECT OBJECT_ID(N'v2.FONCTION_DIRIGEANT')", ct) is not DBNull and not null
+            && (await ColonnesAsync(geste, "v2.FONCTION_DIRIGEANT", ct)).Contains("R_FONCTIONDI_REP_LEGAL"))
+        {
+            var pp = (await ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct)).Contains("DRGPP_NOM_USAGE");
+            var pmCol = (await ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct)).Contains("DRGPM_DENOMINATION_STATUT");
+            await using var r = await geste.LireAsync($"""
+                SELECT TOP (1) g.DRGNT_ID_ADRBS,
+                       {(pp ? "CONVERT(bit, CASE WHEN p.DRGPP_ID_DRGNT IS NOT NULL THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Pp,
+                       {(pp ? "LTRIM(RTRIM(CONCAT(p.DRGPP_CIVILITE, ' ', p.DRGPP_NOM_USAGE, ' ', p.DRGPP_PRENOM_USAGE)))" : "''")} AS AvecCivilite,
+                       {(pp ? "LTRIM(RTRIM(CONCAT(p.DRGPP_NOM_USAGE, ' ', p.DRGPP_PRENOM_USAGE)))" : "''")} AS SansCivilitePp,
+                       {(pmCol ? "ISNULL(m.DRGPM_DENOMINATION_STATUT, '')" : "''")} AS DenominationPm
+                FROM v2.DIRIGEANT AS g JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = g.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
+                {(pp ? "LEFT JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
+                {(pmCol ? "LEFT JOIN v2.DIRIGEANT_PM AS m ON m.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
+                WHERE g.DRGNT_ID_DSRCS = @d AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0
+                ORDER BY g.DRGNT_NUM_ORDRE, g.DRGNT_ID_DRGNT
+                """, ct, new SqlParameter("@d", idDossier));
+            if (await r.ReadAsync(ct))
+            {
+                var estPp = r.GetBoolean(1);
+                premier = (r.IsDBNull(0) ? null : r.GetInt32(0), estPp, estPp ? r.GetString(2) : r.GetString(4), estPp ? r.GetString(3) : r.GetString(4));
+            }
+        }
+        if (pm && premier is { Pp: true } dirigeant && adresseReferent is not null && dirigeant.Adresse is { } adresseDirigeant
+            && (adresseDirigeant == adresseReferent || await EditionsEvenement.BlocAdresseAsync(geste, adresseDirigeant, ct) == bloc))
+            designation += "\r\n" + dirigeant.AvecCivilite;
+        if (reglage == "D" && premier is { Adresse: { } adresse } choisi)
+            return new DestinataireCourrier(choisi.SansCivilite, await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct));
+        return new DestinataireCourrier(designation, bloc);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- extrait tel quel de DestinataireAsync : la lettre
+    // recommandee d'un refus DCA (PROC_DCA.cs:1245-1247) porte la meme adresse de l'etablissement referent.
+    /// <summary>L'adresse (ADRBS) de l'ETABLISSEMENT REFERENT du dossier (DossierRCS.EtablissementReferent, _Dossier\DossierRCS.cs:868-940 :
+    /// regle en tete de DestinataireAsync) et si le dossier est une personne morale ; adresse null : aucun etablissement referent.</summary>
+    internal static async Task<(int? Adresse, bool PersonneMorale)> AdresseReferentAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        int? adresseReferent = null;
+        var pm = false;
+        if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.ETABLISSEMENT')", ct) is not DBNull and not null)
+        {
+            var colonnes = await ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+            var supprime = colonnes.Contains("ETBLS_SUPPRIME") ? "AND ISNULL(t.ETBLS_SUPPRIME, 0) = 0" : "";
+            var ordre = colonnes.Contains("ETBLS_NUM_ORDRE") ? "t.ETBLS_NUM_ORDRE" : "t.ETBLS_ID_ETBLS";
+            await using var r = await geste.LireAsync($"""
+                SELECT TOP (1) t.ETBLS_ID_ADRBS, CONVERT(bit, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END) AS Pm
+                FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+                JOIN v2.ETABLISSEMENT AS t ON t.ETBLS_ID_DSRCS = d.Id {supprime}
+                     AND ((ISNULL(e.Patronyme, '') = '' AND RIGHT(d.TypeRcs, 1) = '1' AND d.TypeRcs <> 'AC' AND t.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'))
+                          OR (NOT (ISNULL(e.Patronyme, '') = '' AND RIGHT(d.TypeRcs, 1) = '1' AND d.TypeRcs <> 'AC')
+                              AND t.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')))
+                WHERE d.Id = @d
+                ORDER BY CASE WHEN t.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN t.ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, {ordre}
+                """, ct, new SqlParameter("@d", idDossier));
+            if (await r.ReadAsync(ct)) { adresseReferent = r.IsDBNull(0) ? null : r.GetInt32(0); pm = r.GetBoolean(1); }
+        }
+        return (adresseReferent, pm);
+    }
 
     /// <summary>Les reglages de la relance <paramref name="relance"/> de la nature <paramref name="nature"/> (NATURE_DILIGENCE_PARAM,
     /// processus RSURV) ; type « S » sans reglage TypeRelance (PROC_RSURV.cs:334-335).</summary>
@@ -29,11 +119,11 @@ internal static class RelancesRsurv
             await using (var r = await geste.LireAsync("""
                 SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
                 WHERE NADIP_NATURE_DILIGENCE = @nature AND NADIP_CODE_PROCESSUS = 'RSURV' AND NADIP_NUM_ORDRE = @num
-                  AND NADIP_CODE_PARAM IN ('TypeRelance', 'DelaiRelance', 'CodeParamEdition', 'FileImpression')
+                  AND NADIP_CODE_PARAM IN ('TypeRelance', 'DelaiRelance', 'CodeParamEdition', 'FileImpression', 'DestinataireRelance')
                 """, ct, new SqlParameter("@nature", nature), new SqlParameter("@num", relance)))
                 while (await r.ReadAsync(ct)) valeurs[FormeLigne.Texte(r, "NADIP_CODE_PARAM")] = FormeLigne.Texte(r, "NADIP_VALEUR_PARAM");
         string? Lu(string code) => valeurs.TryGetValue(code, out var v) && v.Length > 0 ? v : null;
-        return new Reglages(Lu("TypeRelance") ?? "S", Lu("DelaiRelance"), Lu("CodeParamEdition"), Lu("FileImpression"));
+        return new Reglages(Lu("TypeRelance") ?? "S", Lu("DelaiRelance"), Lu("CodeParamEdition"), Lu("FileImpression")) { Destinataire = Lu("DestinataireRelance") };
     }
 
     /// <summary>La date limite d'apres le reglage DelaiRelance (« Jour=15 », « Mois=1 », « Annee=1 ») : la derniere cle lue
@@ -74,12 +164,13 @@ internal static class RelancesRsurv
 
     /// <summary>Le courrier de la relance (v2.DEMANDE_EDITION) du dossier <paramref name="idDossier"/>, si le parametre d'edition
     /// de ses reglages existe ; son libelle (celui du parametre + la nature, PROC_RSURV.cs:366), null sinon.</summary>
+    /// <paramref name="bloc"/> : le bloc d'adresse du destinataire (DestinataireAsync, DMNED_BLOC_ADRESSE_DESTINATAIRE) ; null : non pose.
     internal static Task<string?> CourrierAsync(GesteEnCours geste, int idDemande, int idDossier, string designation, string nature,
-        Reglages reglages, CancellationToken ct)
+        Reglages reglages, CancellationToken ct, string? bloc = null)
         => reglages.CodeEdition is null
             ? Task.FromResult<string?>(null)
             : EditionAsync(geste, idDemande, reglages.CodeEdition, $" {nature}", "DOSSIER_RCS", idDossier.ToString(CultureInfo.InvariantCulture),
-                           reglages.File, designation, ct);
+                           reglages.File, designation, ct, bloc);
 
     /// <summary>
     /// Une demande d'edition (v2.DEMANDE_EDITION) par son parametre d'edition <paramref name="code"/>, comme
@@ -93,7 +184,7 @@ internal static class RelancesRsurv
     // que le courrier de relance (CreateDemandeEditionByParametreGeneration) : la meme ecriture, partagee plutot que recopiee ; idem
     // pour la demande d'un autre processus (DemandeAsync, « ISURV ») et le libelle du groupe de la nature (GroupeAsync).
     internal static async Task<string?> EditionAsync(GesteEnCours geste, int idDemande, string code, string suffixe, string entite, string idSource,
-        string? lot, string? designation, CancellationToken ct)
+        string? lot, string? designation, CancellationToken ct, string? bloc = null)
     {
         if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null) return null;
         // Les colonnes du parametre que la table du greffe porte (une base de banc n'en a qu'une partie).
@@ -120,6 +211,7 @@ internal static class RelancesRsurv
         valeurs["DMNED_CODE_CFECP"] = p.Cfecp;
         valeurs["DMNED_LOT"] = lot;
         valeurs["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
+        if (bloc is not null) valeurs["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc;
         // Le type de generation du parametre (CreateDemandeEditionByParametreGeneration, DemandeEdition.cs:2588-2589).
         valeurs["DMNED_TYPE_GENERATION"] = p.TypeGeneration;
         // Les colonnes que la table du greffe porte (une base de banc n'en a qu'une partie) : celles de RIG v2 sinon.
@@ -172,6 +264,150 @@ internal static class RelancesRsurv
             JOIN v2.NATURE_DILIGENCE_GROUPE AS gr ON gr.NDILGRP_ID_NDILGRP = n.R_NATUREDILI_ID_NDILGRP
             WHERE n.R_NATUREDILI_VALEUR = @nature
             """, ct, new SqlParameter("@nature", nature)) is string libelle && libelle.Trim().Length > 0 ? libelle.Trim() : nature;
+    }
+
+    /// <summary>Une ligne de la liste des dossiers relances (DossierRcsAspose, Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs) : un
+    /// exercice relance -- numero de gestion, denomination (InscritPM.Denomination), cloture et limite de depot.</summary>
+    internal sealed record LigneListe(string NumGestion, string Denomination, DateTime Cloture, DateTime? Limite);
+
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la liste des dossiers relances etait NON REPRISE
+    // (EcrivainRelancesComptesAnnuels, « un document produit sur le poste ») : RIG v2 la pose en DEMANDE_EDITION a fusionner par son
+    // service, ses donnees dans la GED (mesure sur RIG_DEV, demandes d'edition 4448594 et 4427164) ; la V3 pose la meme.
+    /// <summary>
+    /// LA LISTE DES DOSSIERS RELANCES de la relance <paramref name="relance"/> de la nature <paramref name="nature"/>, sur la demande du lot
+    /// <paramref name="idDemandeLot"/> (numero <paramref name="numeroLot"/>), comme CreateDemandeEditionListeDossierRcs (PROC_RSURV.cs:466-500)
+    /// et DemandeEdition.CreateDemandeEditionForDocWord (RigMetier\Edition\DemandeEdition.cs:728-760) : si le reglage EditionListAspose de la
+    /// nature (RSURV, sans numero) vaut « 1 » et que le parametre d'edition de CodeParamEditionListAspose existe (LRNDCA_1_LIST_IMP dans
+    /// RIG_DEV), une demande d'edition FUSION_ASPOSE, phase « I » (PHASE_TRAITEMENT_INITIAL, DemandeEditionPourServices.cs:17), non
+    /// imprimee (:495), libelle source « SDCA. n occurence(s) » (:493), maquette, libelle et reglages du parametre
+    /// (CreateDemandeEditionWithParametreEdition, :~2570), et son FLUX : le XML d'AsposeHelper.ToXML (AmiAspose\AsposeHelper.cs) --
+    /// en-tete (TypeEtNomGreffeMaj), pied (PRMED_ADRESSE_MIN, « | » en « - »), titre (« Surveillance des SDCA », la relance et sa date, le
+    /// nombre de lignes, la demande mere, les criteres : CriteresRechercheSurveillance.ToString), puis une ligne DossierRcsAspose par
+    /// exercice --, zippe dans une GED_RIG de reference DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX (GedRig.CreateGedRig puis ZipFile). Le
+    /// service des editions de RIG v2 fusionne la maquette et produit le document Word. Le libelle du document, null sans liste.
+    /// Le XML est en ISO-8859-1 comme le declare son en-tete ; un caractere hors de ce jeu s'ecrit en entite numerique (RIG v2 l'ecrit dans
+    /// la page de code du poste, ou il n'est plus de l'ISO-8859-1).
+    /// </summary>
+    internal static async Task<string?> ListeDossiersAsync(GesteEnCours geste, int idDemandeLot, string numeroLot, string nature, int relance,
+        IReadOnlyList<LigneListe> lignes, CancellationToken ct)
+    {
+        if (lignes.Count == 0 || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null
+            || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null) return null;
+        var criteres = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using (var r = await geste.LireAsync("""
+            SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
+            WHERE NADIP_NATURE_DILIGENCE = @nature AND NADIP_CODE_PROCESSUS = 'RSURV' AND NADIP_NUM_ORDRE IS NULL
+            """, ct, new SqlParameter("@nature", nature)))
+            while (await r.ReadAsync(ct)) criteres[FormeLigne.Texte(r, "NADIP_CODE_PARAM")] = FormeLigne.Texte(r, "NADIP_VALEUR_PARAM").Trim();
+        string Critere(string code) => criteres.TryGetValue(code, out var v) ? v : "";
+        if (Critere("EditionListAspose") != "1" || Critere("CodeParamEditionListAspose").Length == 0) return null;
+
+        var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
+        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
+        Dictionary<string, object?>? parametre = null;
+        await using (var r = await geste.LireAsync($"""
+            SELECT {Colonne("PRMED_LIBELLE_DOCUMENT")}, {Colonne("PRMED_CODE_MAQUETTE")},
+                   {Colonne("PRMED_LOT")}, {Colonne("PRMED_AFFICHER_AVANT_IMPRESSION")}, {Colonne("PRMED_AGRAFAGE")}, {Colonne("PRMED_GROUPAGE_AUTOMATIQUE")},
+                   {Colonne("PRMED_IMPRIMANTE")}, {Colonne("PRMED_NOMBRE_EXEMPLAIRES")}, {Colonne("PRMED_READ_ONLY")}, {Colonne("PRMED_RECTO_VERSO")},
+                   {Colonne("PRMED_TYPE_PAPIER")}, {Colonne("PRMED_CODE_PROCESSUS")}, {Colonne("PRMED_NATURE_EDITION")}, {Colonne("PRMED_CODE_ENTITE_SOURCE")}
+            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
+            """, ct, new SqlParameter("@code", Critere("CodeParamEditionListAspose"))))
+            if (await r.ReadAsync(ct))
+            {
+                parametre = new Dictionary<string, object?>(StringComparer.Ordinal);
+                for (var i = 0; i < r.FieldCount; i++) parametre[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+            }
+        if (parametre is null) return null;
+        object? P(string nom) => parametre.GetValueOrDefault(nom);
+        var libelle = P("PRMED_LIBELLE_DOCUMENT") as string ?? "";
+
+        // Les champs simples (PROC_RSURV.cs:474-483) et le titre, critères compris (CriteresRechercheSurveillance.ToString, :455-505).
+        var entete = await EcrivainPublicationsBodacc.GreffeNomAsync(geste, ct) ?? "";
+        var pied = await Scalaire(geste, "SELECT CASE WHEN OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN NULL ELSE 1 END", ct) is DBNull or null ? ""
+                 : await Scalaire(geste, "SELECT TOP (1) PRMED_ADRESSE_MIN FROM v2.PARAM_EDITIONS", ct) as string ?? "";
+        var titre = $"Surveillance des {nature}\r\nRelance {relance} en date du {FormeLigne.Date(geste.Maintenant)}\r\n"
+                  + $"Nombre de dossiers : {lignes.Count}\r\nNuméro de la demande mère : {numeroLot}\r\nCritères : {CriteresTexte(criteres)}";
+        var xml = new System.Text.StringBuilder();
+        xml.Append("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<DemandeEditionAspose>\r\n<ChampsSimples>\r\n");
+        foreach (var (cle, valeur) in new[] { ("EntetePage", entete), ("PiedPage", pied.Replace("|", " - ").Replace("<BR>", " - ")), ("Titre", titre) })
+            xml.Append($"<item key=\"{cle}\" value=\"{Encode(valeur)}\" />\r\n");
+        xml.Append("</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"DossierRcsAspose\">\r\n");
+        foreach (var l in lignes)
+            xml.Append($"<DossierRcsAspose NumGestion=\"{Encode(l.NumGestion)}\" Denomination=\"{Encode(l.Denomination)}\" DateCloture=\"{FormeLigne.Date(l.Cloture)}\"")
+               .Append(l.Limite is { } limite ? $" DateLimite=\"{FormeLigne.Date(limite)}\"" : "").Append(" />");
+        xml.Append("</items>\r\n</ChampsTableaux>\r\n</DemandeEditionAspose>\r\n");
+
+        // Le flux dans la GED (GedRig.CreateGedRig, ZipFile) : le XML zippe sous un nom de fichier temporaire, comme RIG v2.
+        var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
+        var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            using (var flux = zip.CreateEntry(nomFichier).Open())
+            {
+                var octets = System.Text.Encoding.Latin1.GetBytes(xml.ToString());
+                flux.Write(octets);
+            }
+            archive = memoire.ToArray();
+        }
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+            ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+
+        var valeurs = ValeursEdition(geste, idDemandeLot);
+        valeurs["DMNED_TYPE_GENERATION"] = "FUSION_ASPOSE";
+        valeurs["DMNED_PHASE_TRAITEMENT"] = "I";
+        valeurs["DMNED_LIBELLE_DOCUMENT"] = libelle;
+        valeurs["DMNED_LIBELLE_SOURCE"] = $"{nature}. {lignes.Count} occurence(s)";
+        valeurs["DMNED_NUM_DOCUMENT_FLUX"] = numeroFlux;
+        valeurs["DMNED_IMPRESSION"] = false;
+        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
+        valeurs["DMNED_CODE_MAQUETTE"] = P("PRMED_CODE_MAQUETTE");
+        valeurs["DMNED_CODE_PROCESSUS"] = P("PRMED_CODE_PROCESSUS");
+        valeurs["DMNED_NATURE_EDITION"] = P("PRMED_NATURE_EDITION");
+        valeurs["DMNED_CODE_ENTITE_SOURCE"] = P("PRMED_CODE_ENTITE_SOURCE");
+        valeurs["DMNED_LOT"] = (P("PRMED_LOT") as string)?.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
+        valeurs["DMNED_IMPRIMANTE"] = P("PRMED_IMPRIMANTE");
+        if (P("PRMED_AFFICHER_AVANT_IMPRESSION") is bool afficher) valeurs["DMNED_AFF_AVANT_IMPRESSION"] = afficher;
+        if (P("PRMED_AGRAFAGE") is bool agrafage) valeurs["DMNED_AGRAFAGE"] = agrafage;
+        if (P("PRMED_GROUPAGE_AUTOMATIQUE") is bool groupage) valeurs["DMNED_GROUPAGE_AUTOMATIQUE"] = groupage;
+        if (P("PRMED_READ_ONLY") is bool lecture) valeurs["DMNED_READ_ONLY"] = lecture;
+        if (P("PRMED_RECTO_VERSO") is bool recto) valeurs["DMNED_RECTO_VERSO"] = recto;
+        if (P("PRMED_NOMBRE_EXEMPLAIRES") is { } exemplaires) valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt32(exemplaires, CultureInfo.InvariantCulture);
+        if (P("PRMED_TYPE_PAPIER") is string papier && papier.Trim().Length > 0) valeurs["DMNED_TYPE_PAPIER"] = papier;
+        var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+            valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        return $"« {libelle} » ({lignes.Count} exercice{(lignes.Count > 1 ? "s" : "")})";
+
+        // HttpUtility.HtmlEncode de RIG v2 : < > " & ' et les caracteres 160 a 255 en entites ; au-dela de 255, l'entite numerique aussi.
+        static string Encode(string texte)
+        {
+            var e = System.Net.WebUtility.HtmlEncode(texte);
+            var sb = new System.Text.StringBuilder(e.Length);
+            foreach (var c in e) sb.Append(c > 255 ? $"&#{(int)c};" : c.ToString());
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>CriteresRechercheSurveillance.ToString (CriteresRechercheSurveillance.cs:453-505) pour les criteres par defaut de la nature
+    /// (GetCriteresRechercheSurveillanceByNatDil, :513-628) : types de dossier (TypeDossier « B,D » -> « B1/D1 »), delai supplementaire, et
+    /// en mode « jusqu'a ce jour » (JusquaCeJourOuPeriode « 1 ») les N derniers exercices ; l'ecran de la V3 n'a pas d'autre critere.</summary>
+    internal static string CriteresTexte(IReadOnlyDictionary<string, string> criteres)
+    {
+        string Critere(string code) => criteres.TryGetValue(code, out var v) ? v : "";
+        var types = Critere("TypeDossier").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var libelles = new[] { ("A", "A1"), ("B", "B1"), ("C", "C1"), ("D", "D1"), ("AC", "AC") }.Where(t => types.Contains(t.Item1)).Select(t => t.Item2);
+        var texte = $"Sociétés {string.Join("/", libelles)}.";
+        texte += $" Délai supplémentaire accordé : {(int.TryParse(Critere("DelaiSupplementaire"), CultureInfo.InvariantCulture, out var delai) ? delai : 0)} jrs.";
+        if (Critere("JusquaCeJourOuPeriode") == "1")
+            texte += $"\r\nRelances des {Critere("NbDernierExercARelancer")} dernières années d'exercies "
+                   + (Critere("RelancerExercPrecExercDejaDepose") == "1" ? " + relance des exercices précédants un exercice déposé." : "");
+        return texte;
     }
 
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe.</summary>

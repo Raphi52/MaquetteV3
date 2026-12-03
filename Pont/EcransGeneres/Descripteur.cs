@@ -220,6 +220,13 @@ public sealed record DescripteurEcran
     /// RoutesEcransGeneres.Lots). Faux : un dossier a la fois. Sans effet hors d'une Saisie. Lot 2 du plan-0b5d53ce (03/12/2026).</summary>
     public bool ParLot { get; init; } = true;
 
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- les criteres de recherche des relances de RIG v2 (dates de
+    // cloture, cases entreprise : OPE_EXERCICES, OPE_ENTREPRISE) n'avaient pas de champ : une File n'a que son champ de recherche.
+    /// <summary>Une <see cref="FormeEcran.File"/> dont les <see cref="Parametres"/> sont AUSSI les criteres de sa recherche dans la base (les
+    /// criteres de l'etape de recherche de RIG v2, que le geste relit) : l'ecran les envoie a la recherche (EcranGenere.Chercher) et avec le
+    /// geste. Faux par defaut : les Parametres ne partent qu'avec le geste. Lot 5 du plan-0b5d53ce (Relances comptes annuels).</summary>
+    public bool ParametresCherchent { get; init; }
+
     /// <summary>Par lot : les champs PROPRES a chaque ligne de la grille, cle « Etape › Libelle » (GesteEcran.Cle) ; tous les autres se saisissent
     /// une fois en tete du lot. Vide : les champs de la PREMIERE etape (l'objet vise : « Dossier RCS › Numéro de gestion »). Le banc
     /// tests/EcransGeneresCheck exige que chaque cle soit un champ saisissable d'une etape.</summary>

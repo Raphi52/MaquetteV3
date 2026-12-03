@@ -64,10 +64,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Traces : famille « dossier », « a modifie », la relance avant et apres.
 ///
 /// La demande du dossier porte l'action RCS de la diligence (trt.Dmnd.AddActionRcs, l. 115 : DMND_ID_ACTRC).
-/// NON REPRIS (nomme) : l'arrivee et la ligne de rapprochement que Demande.CreateDemande cree avec chaque demande
-/// (Demande.cs:479-517) ; le destinataire « premier dirigeant » de la relance 2 (reglage DestinataireRelance, l. 391) : a
-/// faire, v2.DIRIGEANT_PP/PM sont dans la base V3 (mesure le 26/11/2026) ; la liste Aspose des dossiers relances (EditionListAspose) ; l'adresse du destinataire
-/// (etablissement referent : rec.Adresse non lue ici).
+/// LE DESTINATAIRE DU COURRIER (lot 5 du plan-0b5d53ce, 03/12/2026 ; GenererLesEditionsRelance, PROC_RSURV.cs:372-405 :
+/// RelancesRsurv.DestinataireAsync) : l'adresse de l'etablissement referent du dossier, la designation du premier representant legal
+/// personne physique a la meme adresse ajoutee a la ligne suivante, et le premier dirigeant a son adresse quand le reglage
+/// DestinataireRelance vaut « D » (RIG_DEV : « S » pour la relance 2 SDCA).
+/// LA LISTE DES DOSSIERS RELANCES (lot 5 du plan-0b5d53ce ; CreateDemandeEditionListeDossierRcs, PROC_RSURV.cs:466-500 ;
+/// RelancesRsurv.ListeDossiersAsync) : une par numero de relance, sur la demande du lot -- une demande d'edition FUSION_ASPOSE et son flux
+/// XML dans la GED, que le service des editions de RIG v2 fusionne (reglages EditionListAspose et CodeParamEditionListAspose de la nature).
+/// MANQUE DU SOCLE (note au plan-0b5d53ce, commun a toutes les demandes de la V3, depot compris) : l'arrivee et la ligne de rapport general
+/// que Demande.CreateDemande cree avec chaque demande (Demande.cs:479-517), pour l'ecran de recherche des demandes de RIG v2.
 /// </summary>
 internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
 {
@@ -95,8 +100,9 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
 
     // Les exercices a relancer de la diligence (la regle du lecteur).
     private const string Exercices = $"""
-        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE
+        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_LIMITE_DEPOT
         FROM v2.EXERCICE AS xd JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = xd.EXRCC_ID_DLGRC
+        JOIN rec.DossierRcs AS s ON s.Id = xd.EXRCC_ID_DSRCS
         WHERE g.DLGRC_ID_DLGRC = @id AND {ExerciceARelancerSql}
         ORDER BY xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_EXRCC
         """;
@@ -111,7 +117,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
         """;
 
     private const string ExercicesRelance1 = $"""
-        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_DLGRC
+        SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_DLGRC, xd.EXRCC_LIMITE_DEPOT
         FROM v2.EXERCICE AS xd JOIN rec.DossierRcs AS s ON s.Id = xd.EXRCC_ID_DSRCS
         WHERE s.Id = @id AND {ExerciceRelance1Sql}
         ORDER BY xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_EXRCC
@@ -138,10 +144,20 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
         // 1. Le volume (DoVerifier).
         if (ids.Length > RelancesMax) return IssueGeste.Refuser(MessageVolume);
         var jour = geste.Maintenant.Date;
+        // Les criteres de la recherche (CriteresRelance, les Parametres de l'ecran) : la relance relit les exercices trouves AVEC eux ; une
+        // saisie fautive passe en rouge sur son champ (OPE_EXERCICES.DoVerifier, CriteresRechercheSurveillance.TestOpeExercice).
+        var erreursCriteres = CriteresRelance.Erreurs(geste.Demande.Valeurs).Select(e => new ChampEnErreur(e.Champ, e.Message)).ToArray();
+        if (erreursCriteres.Length > 0) return IssueGeste.Refuser(erreursCriteres);
+        var criteres = CriteresRelance.Lire(geste.Demande.Valeurs);
+        SqlParameter[] Recherche() => [Jour(jour), .. criteres.Parametres()];
 
         // 2. et 3. Chaque ligne : un dossier de la relance 1, ou une diligence dont la relance est due et pas deja faite.
         var lignes = new List<(Ligne L, List<(int Id, DateTime Cloture)> Exercices)>();
         var dossiers = new List<DossierR1>();
+        // La liste des dossiers relances (PROC_RSURV._AjouterLigneListeEditee, l. 289-317) : la denomination du dossier, et la limite de
+        // depot de chaque exercice relance.
+        var denominations = new Dictionary<int, string>();
+        var limites = new Dictionary<int, DateTime?>();
         foreach (var id in ids)
         {
             if (id.StartsWith(PrefixeDossier, StringComparison.Ordinal))
@@ -151,12 +167,18 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 DossierR1? d = null;
                 await using (var r = await geste.LireAsync(DossierRelance1, ct, new SqlParameter("@id", idDossier)))
                     if (await r.ReadAsync(ct))
+                        {
                         d = new DossierR1(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r),
                                           string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)), []);
+                        denominations[idDossier] = FormeLigne.Texte(r, "Denomination");
+                    }
                 if (d is null) return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
-                await using (var r = await geste.LireAsync(ExercicesRelance1, ct, new SqlParameter("@id", idDossier), Jour(jour)))
+                await using (var r = await geste.LireAsync(ExercicesRelance1, ct, [new SqlParameter("@id", idDossier), .. Recherche()]))
                     while (await r.ReadAsync(ct))
+                    {
                         d.Exercices.Add(((int)r["EXRCC_ID_EXRCC"], (DateTime)r["EXRCC_DATE_CLOTURE"], r["EXRCC_ID_DLGRC"] is int g ? g : null));
+                        limites[(int)r["EXRCC_ID_EXRCC"]] = FormeLigne.DateDe(r, "EXRCC_LIMITE_DEPOT");
+                    }
                 if (d.Exercices.Count == 0)
                     return IssueGeste.Refuser($"{d.Nom} : aucune relance n'est due (aucun exercice du dossier n'est dans la recherche de la relance 1).");
                 dossiers.Add(d);
@@ -165,18 +187,25 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
             if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var idDiligence))
                 return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
             Ligne? l = null;
-            await using (var r = await geste.LireAsync(Diligence, ct, new SqlParameter("@id", idDiligence), Jour(jour)))
+            await using (var r = await geste.LireAsync(Diligence, ct, [new SqlParameter("@id", idDiligence), .. Recherche()]))
                 if (await r.ReadAsync(ct))
+                {
+                    denominations[(int)r["IdDossier"]] = FormeLigne.Texte(r, "Denomination");
                     l = new Ligne(idDiligence, FormeLigne.Texte(r, "DLGRC_ETAT_RELANCE"), (int)r["DLGRC_ID_ACTRC"], (int)r["IdDossier"],
                                   FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r),
                                   string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)),
                                   r["RelanceDue"] is int n ? n : 0);
+                }
             if (l is null) return IssueGeste.Refuser($"Relance introuvable dans la base du greffe ({id}).");
             if (l.Relance == 0)
                 return IssueGeste.Refuser($"{l.Nom} : aucune relance n'est due (la relance précédente n'est pas échue, ou la diligence est close).");
             var exercices = new List<(int, DateTime)>();
-            await using (var r = await geste.LireAsync(Exercices, ct, new SqlParameter("@id", idDiligence), Jour(jour)))
-                while (await r.ReadAsync(ct)) exercices.Add(((int)r["EXRCC_ID_EXRCC"], (DateTime)r["EXRCC_DATE_CLOTURE"]));
+            await using (var r = await geste.LireAsync(Exercices, ct, [new SqlParameter("@id", idDiligence), .. Recherche()]))
+                while (await r.ReadAsync(ct))
+                {
+                    exercices.Add(((int)r["EXRCC_ID_EXRCC"], (DateTime)r["EXRCC_DATE_CLOTURE"]));
+                    limites[(int)r["EXRCC_ID_EXRCC"]] = FormeLigne.DateDe(r, "EXRCC_LIMITE_DEPOT");
+                }
             if (Convert.ToInt32(await RelancesRsurv.Scalaire(geste, RelanceExistante, ct, new SqlParameter("@id", idDiligence), new SqlParameter("@num", l.Relance)),
                                 CultureInfo.InvariantCulture) > 0)
                 return IssueGeste.Refuser(
@@ -244,7 +273,9 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 var fille = await RelancesRsurv.DemandeAsync(geste, d.IdDossier, $"Relance 1 SDCA{clotures} : {d.Designation}", d.NumeroGestion, lot.Id,
                                                              parametres, action, ct);
                 if (fille.Refus is not null) return IssueGeste.Refuser(fille.Refus);
-                var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, d.IdDossier, d.Designation, "SDCA", reglages1, ct);
+                var destinataire1 = await RelancesRsurv.DestinataireAsync(geste, d.IdDossier, d.Designation, reglages1.Destinataire, ct);
+                var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, d.IdDossier, destinataire1.Designation, "SDCA", reglages1, ct,
+                                                                 destinataire1.Bloc);
                 if (courrier is not null) courriers.Add(courrier);
                 faites.Add(1);
                 traces.Add(new TraceGeste("dossier", $"le dossier {d.NumeroGestion}", d.IdDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
@@ -282,7 +313,9 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 parametres, l.IdAction, ct);
             if (fille.Refus is not null) return IssueGeste.Refuser(fille.Refus);
 
-            var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, l.IdDossier, l.Designation, "SDCA", reglages, ct);
+            var destinataire = await RelancesRsurv.DestinataireAsync(geste, l.IdDossier, l.Designation, reglages.Destinataire, ct);
+            var courrier = await RelancesRsurv.CourrierAsync(geste, fille.Id!.Value, l.IdDossier, destinataire.Designation, "SDCA", reglages, ct,
+                                                             destinataire.Bloc);
             if (courrier is not null) courriers.Add(courrier);
             traces.Add(new TraceGeste("dossier", $"le dossier {l.NumeroGestion}", l.IdDossier.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new Dictionary<string, string> { ["Relance"] = $"relance {l.Relance - 1} échue", ["Etat relance"] = l.EtatRelance },
@@ -295,7 +328,21 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
 
         faites.AddRange(lignes.Select(x => x.L.Relance));
         idsFaits.AddRange(lignes.Select(x => x.L.Id.ToString(CultureInfo.InvariantCulture)));
-        var message = Message(faites, courriers);
+
+        // La liste des dossiers relances, une par numero de relance (CreateDemandeEditionListeDossierRcs, PROC_RSURV.cs:466-500), sur
+        // la demande du lot : un exercice par ligne, dans l'ordre de la relance.
+        var listes = new List<string>();
+        var parRelance = dossiers.SelectMany(d => d.Exercices.Select(x => (Relance: 1, d.IdDossier, d.NumeroGestion, x.Id, x.Cloture)))
+            .Concat(lignes.SelectMany(l => l.Exercices.Select(x => (l.L.Relance, l.L.IdDossier, l.L.NumeroGestion, x.Id, x.Cloture))))
+            .GroupBy(x => x.Relance).OrderBy(g => g.Key);
+        foreach (var g in parRelance)
+        {
+            var liste = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, "SDCA", g.Key,
+                [.. g.Select(x => new RelancesRsurv.LigneListe(x.NumeroGestion.Trim(), denominations.GetValueOrDefault(x.IdDossier, ""),
+                                                               x.Cloture, limites.GetValueOrDefault(x.Id)))], ct);
+            if (liste is not null) listes.Add(liste);
+        }
+        var message = Message(faites, courriers) + (listes.Count == 0 ? "" : $" Liste des dossiers relancés : {string.Join(", ", listes)}.");
         return IssueGeste.Ecrit(avertissements.Count == 0 ? message : $"{message} {string.Join(" ", avertissements)}", [.. idsFaits], [.. traces]);
     }
 

@@ -10,13 +10,20 @@
 // l'ecrivain : ses champs en rouge de meme. « Vérifier » joue ces controles puis ceux de l'ecrivain, sans rien creer.
 // PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026) : une Saisie que son descripteur n'en exclut pas (d.parLot) offre « Un dossier | Par lot » ;
 // par lot, SaisieParLot.tsx (une grille, une ligne par dossier) joue le MEME ecrivain ligne par ligne. La liste du greffe lui est passee.
+// PRE-REMPLI ET RECAPITULATIF (lot 5 du plan-0b5d53ce, 03/12/2026) : RIG v2 pre-remplit sa fiche (la date d'arrivee, l'exercice non depose
+// qu'il coche d'office : PROC_DCA.cs:837-850) et montre, une fois la saisie validee, son recapitulatif en lecture seule et le tableau des
+// editions. En quittant la premiere etape remplie (« Suivant », la frise), la saisie demande en silence a l'ecrivain ce qu'il propose
+// (un « Vérifier », ResultatGeste.Propositions) et en remplit les champs restes vides ; un refus qui propose fait de meme. Creee, la saisie
+// laisse son recapitulatif (ce qui a ete saisi, le message, les editions mises dans la file) jusqu'a « Nouvelle saisie ».
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { appeler } from '../../pont'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, erreursDeChamps, manquantes, obligatoire, partiesDe,
-  refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, type Erreurs, type Saisies,
+  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, envoyerGeste, erreursDeChamps, manquantes, obligatoire,
+  partiesDe, refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
+  type ResultatGesteVue, type Saisies, type VueDocumentEditionVue,
 } from './commun'
 import { ChoixMode, SaisieParLot } from './SaisieParLot'
 
@@ -30,6 +37,8 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
   const [parLot, poserParLot] = useState(false)
+  // Le recapitulatif de la derniere saisie creee (lecture seule), jusqu'a « Nouvelle saisie ».
+  const [recap, poserRecap] = useState<{ saisies: Saisies; message: string; editions: EditionGesteVue[] } | null>(null)
   const etape = etapes[courante]
 
   // Une etape est en erreur quand l'un de ses champs l'est, ou elle-meme (obligatoire, rien de rempli).
@@ -56,17 +65,41 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     return n > 0
   }
 
+  // Ce que l'ecrivain propose (ResultatGeste.Propositions) remplit les champs restes vides, et leur retire le rouge.
+  const proposer = (r: ResultatGesteVue | null) => {
+    const p = r?.propositions ?? {}
+    const cles = Object.keys(p).filter((c) => (saisies[c] ?? '').trim() === '')
+    if (cles.length === 0) return
+    poserSaisies((avant) => ({ ...avant, ...Object.fromEntries(cles.filter((c) => (avant[c] ?? '').trim() === '').map((c) => [c, p[c]!])) }))
+    rouges.retirer(...cles, ...cles.map((c) => c.split(' › ')[0]!))
+  }
+  // En silence : ce que RIG v2 pre-remplit une fois la premiere etape remplie (un « Vérifier » dont seules les propositions servent).
+  const preremplir = () => {
+    const premiere = etapes[0]
+    if (!premiere || !sectionFaite(premiere, saisies)) return
+    const g = { type: 'Creer' as const, groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true }
+    if (versLaBase(vue, g)) void envoyerGeste(d, g).then(proposer)
+  }
+  const aller = (k: number) => {
+    if (courante === 0 && k > 0) preremplir()
+    poserCourante(k)
+  }
   const creer = () => {
     if (bloque()) return
-    void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies() },
+    const valeurs = remplies()
+    void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs },
       refus('Créer', ': rien n’est créé dans la base, la saisie reste à l’écran'),
-      () => { poserSaisies({}); poserCourante(0); relire() }).then((r) => montrer(erreursDeChamps(r)))
+      () => { poserSaisies({}); poserCourante(0); relire() }).then((r) => {
+      if (r?.fait) { poserRecap({ saisies: valeurs, message: r.message, editions: r.editions ?? [] }); return }
+      montrer(erreursDeChamps(r))
+      proposer(r)
+    })
   }
   // « Vérifier » : les memes controles, puis ceux de l'ecrivain ; rien n'est cree, la saisie reste.
   const verifier = () => {
     if (bloque('Vérification : ')) return
     void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true },
-      refus('Vérifier', ': rien n’est vérifié dans la base')).then((r) => montrer(erreursDeChamps(r)))
+      refus('Vérifier', ': rien n’est vérifié dans la base')).then((r) => { montrer(erreursDeChamps(r)); proposer(r) })
   }
   const changer = (cle: string, v: string) => {
     poserSaisies((avant) => ({ ...avant, [cle]: v }))
@@ -88,7 +121,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
               return (
                 <li key={e.titre} className={`rig-frise__pas${faite ? ' rig-frise__pas--complet' : ''}${k === courante ? ' rig-frise__pas--courant' : ''}${fautive ? ' rig-frise__pas--erreur' : ''}`}>
                   <button type="button" className="rig-frise__bouton" aria-current={k === courante ? 'step' : undefined}
-                          onClick={() => poserCourante(k)}>
+                          onClick={() => aller(k)}>
                     <span className="rig-frise__pastille">{faite ? '✓' : k + 1}</span>
                     <span className="rig-frise__libelle">{e.titre}</span>
                     {e.obligatoire && saisissable(e) && <span className="rig-saisie-champ__requis">requis</span>}
@@ -98,15 +131,18 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
             })}
           </ol>
           <div className="rig-eg-etape">
-            {etape && <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />}
+            {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
+            {recap === null && etape && <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />}
             <Annonce texte={annonce} />
             <PiedListe>
-              <button type="button" className="rig-lm-outil" disabled={courante === 0} onClick={() => poserCourante(courante - 1)}>Précédent</button>
-              <button type="button" className="rig-lm-outil" disabled={courante >= etapes.length - 1} onClick={() => poserCourante(courante + 1)}>Suivant</button>
+              <button type="button" className="rig-lm-outil" disabled={recap !== null || courante === 0} onClick={() => poserCourante(courante - 1)}>Précédent</button>
+              <button type="button" className="rig-lm-outil" disabled={recap !== null || courante >= etapes.length - 1} onClick={() => aller(courante + 1)}>Suivant</button>
               <span className="rig-eg-espace" />
-              <button type="button" className="rig-lm-outil" onClick={verifier}
+              {/* Le recapitulatif est en lecture seule : rien a verifier ni a creer avant « Nouvelle saisie ». */}
+              <button type="button" className="rig-lm-outil" onClick={verifier} disabled={recap !== null}
                       title="Joue les contrôles de RIG v2 sur la saisie, sans rien créer">Vérifier</button>
-              <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={creer} title={`Dans RIG v2 : « ${d.valider} »`}>Créer</button>
+              <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={creer} disabled={recap !== null}
+                      title={`Dans RIG v2 : « ${d.valider} »`}>Créer</button>
             </PiedListe>
           </div>
         </div>
@@ -115,8 +151,61 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
       <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
         <EnteteListe titre="Saisies du greffe" synthese={<><b>{lignes.length}</b> {d.sujet}</>} />
         {vue && <Provenance vue={vue} />}
-        <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length} />
+        {/* Une ligne de la base rouvre le tableau des editions de sa demande, en lecture seule (lot 5 du plan-0b5d53ce) ; le
+            recapitulatif le montre a la place de la saisie, jusqu'a « Nouvelle saisie ». */}
+        <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
+                     ouvrir={(l) => {
+                       if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
+                       void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id)
+                         .then((editions) => poserRecap({ saisies: {}, message: `${l.nom} — ${l.precisions}`, editions: editions ?? [] }))
+                     }} />
       </ListeModerne>
     </div>
+  )
+}
+
+/** Le recapitulatif d'une saisie creee, en lecture seule (RIG v2 la montre ainsi apres la validation) : ce qui a ete saisi, etape par
+ *  etape, le message de l'ecrivain et le tableau des editions mises dans la file (document, destinataire, file, etat). */
+function Recapitulatif({ recap, nouvelle }: { recap: { saisies: Saisies; message: string; editions: EditionGesteVue[] }; nouvelle: () => void }) {
+  const saisies = Object.entries(recap.saisies)
+  // Le document produit d'une edition (lot 5 du plan-0b5d53ce, decision du chef) : un PDF s'affiche ici, un Word part a Word (le pont).
+  const [ouvert, poserOuvert] = useState<VueDocumentEditionVue | null>(null)
+  const [pdf, poserPdf] = useState<{ url: string; titre: string } | null>(null)
+  useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url) }, [pdf])
+  const ouvrir = (e: EditionGesteVue) => void appeler<VueDocumentEditionVue>('EcranGenere.OuvrirEdition', e.idEdition).then((v) => {
+    poserOuvert(v)
+    const page = v?.mode === 'pdf' ? v.document?.pages[0] : undefined
+    poserPdf(page && v.document
+      ? { url: URL.createObjectURL(new Blob([Uint8Array.from(atob(page), (c) => c.charCodeAt(0))], { type: v.document.type })), titre: e.document }
+      : null)
+  })
+  return (
+    <section className="rig-eg-recap" aria-label="Récapitulatif de la saisie enregistrée">
+      <div className="rig-kicker">Enregistré — récapitulatif (lecture seule)</div>
+      <p className="rig-eg-recap__message">{recap.message}</p>
+      <dl className="rig-eg-recap__saisies">
+        {saisies.map(([cle, valeur]) => (
+          <div key={cle} className="rig-eg-recap__saisie"><dt>{cle}</dt><dd>{valeur}</dd></div>
+        ))}
+      </dl>
+      {recap.editions.length > 0 && (
+        <table className="rig-eg-recap__editions" aria-label="Éditions mises dans la file">
+          <thead><tr><th>Document</th><th>Destinataire</th><th>File</th><th>État</th><th /></tr></thead>
+          <tbody>
+            {recap.editions.map((e, i) => (
+              <tr key={i}>
+                <td>{e.document}</td><td>{e.destinataire}</td><td>{e.file || 'immédiate'}</td><td>{e.etat}</td>
+                <td>{e.produite && e.idEdition !== undefined
+                  ? <button type="button" className="rig-lm-outil" onClick={() => ouvrir(e)}>Ouvrir</button>
+                  : <span className="rig-eg-note">pas encore produit</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {ouvert?.mode === 'erreur' || ouvert?.mode === 'word' ? <p className="rig-eg-note" role="status">{ouvert.message}</p> : null}
+      {pdf && <iframe className="rig-eg-recap__document" title={`Document — ${pdf.titre}`} src={pdf.url} />}
+      <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={nouvelle}>Nouvelle saisie</button>
+    </section>
   )
 }

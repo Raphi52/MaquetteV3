@@ -35,6 +35,22 @@ public static class RoutesEcransGeneres
     /// <see cref="LotGestes.Plafond"/> lignes ou deux lignes de meme repere, rien n'est joue.</summary>
     public const string Lots = "/ecrans-generes/{greffe}/{procedure}/lots";
 
+    /// <summary>GET : les editions de la demande {id} (<see cref="EditionGeste"/>[], le tableau des editions de RIG v2 d'une demande deja
+    /// validee). Lot 5 du plan-0b5d53ce.</summary>
+    public const string EditionsDemande = "/ecrans-generes/{greffe}/demandes/{id}/editions";
+
+    /// <summary>GET : le document produit de l'edition {id} (<see cref="DocumentEdition"/>) ; 404 si l'edition n'existe pas. Lot 5 du
+    /// plan-0b5d53ce.</summary>
+    public const string DocumentEdition = "/ecrans-generes/{greffe}/editions/{id}/document";
+
+    /// <summary>L'adresse des editions de la demande <paramref name="id"/>.</summary>
+    public static string EditionsDemandePour(string greffe, int id)
+        => EditionsDemande.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{id}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>L'adresse du document produit de l'edition <paramref name="id"/>.</summary>
+    public static string DocumentEditionPour(string greffe, int id)
+        => DocumentEdition.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{id}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     /// <summary>Le nom du parametre d'adresse du champ de recherche.</summary>
     public const string ParamTexte = "texte";
 
