@@ -719,7 +719,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         }
 
         // La demande validee (ses numeros « chrono-depot », comme RIG_DEV : « F26/009854-A2026/004017 »), avec son affaire, et son lien a
-        // l'action des beneficiaires (DMND_ID_ACTION_2 : ULT_7FORMALBE.cs:413 ; 3 357 des 3 361 B1_C validees de RIG_DEV depuis 2025, que
+        // l'action des beneficiaires (DMND_ID_ACTION_2 : ULT_7FORMALBE.cs:413 ; 3 359 des 3 361 B1_C validees de RIG_DEV depuis 2025, que
         // l'archivage GED de la liasse des beneficiaires et l'etat INPI relisent : ArchivageLiasse.cs:252, ULT_JINPI_ETAT.cs:42).
         var idAffaire = await AffaireAsync(geste, demande, ct);
         var action2Ecrite = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_ACTION_2", ct);
