@@ -23,6 +23,7 @@ message: 3 encaissements remis en banque dans la base du greffe : remis n° 43, 
 lignes:
 # Lot 3 (plan-0b5d53ce, 03/12/2026) : l'encaissement en especes du jour du DCA de ZETA (PROC_DCA.gestes bloc 20), a remettre, entre aussi.
 Encaissement n° 2500202 | Espèces (banc 12) · 8,58 € · le {J+0} · CABINET DU BANC LOT3 · à remettre | Encaissements de la période | AFaire | []
+Encaissement n° 2500204 | Espèces (banc 12) · 1,24 € · le {J+0} · CREANCIER OMICRON · à remettre | Encaissements de la période | AFaire | []
 Encaissement R12TPE04 | Terminal sans banque (banc 12) · 33,33 € · le {J+0} · PAYEUR R12D · à remettre | Encaissements de la période | AFaire | []
 Encaissement VIR12-001-REFERENCE-BANCAIRE-TRE | Virement INPI (banc 12) · 245,50 € · le {J+0} · INPI · à remettre | Encaissements de la période | AFaire | []
 Encaissement R12CB03 | Carte (banc 12) · 45,00 € · le {J+0} · PAYEUR R12C · remis n° 43 | Encaissements de la période | EnCours | [] | valeurs: Encaissement R12CB03 ; Carte (banc 12) ; 45.00 ; 43
@@ -60,6 +61,7 @@ message: Traitement terminé. Le remis n°44 a été annulé. Encaissements de n
 lignes:
 # Lot 3 (plan-0b5d53ce, 03/12/2026) : l'encaissement en especes du jour du DCA de ZETA (PROC_DCA.gestes bloc 20), a remettre, entre aussi.
 Encaissement n° 2500202 | Espèces (banc 12) · 8,58 € · le {J+0} · CABINET DU BANC LOT3 · à remettre | Encaissements de la période | AFaire | []
+Encaissement n° 2500204 | Espèces (banc 12) · 1,24 € · le {J+0} · CREANCIER OMICRON · à remettre | Encaissements de la période | AFaire | []
 Encaissement R12ESP01 | Espèces (banc 12) · 120,50 € · le {J+0} · PAYEUR R12A · à remettre | Encaissements de la période | AFaire | []
 Encaissement R12ESP02 | Espèces (banc 12) · 79,50 € · le {J+0} · PAYEUR R12B · à remettre | Encaissements de la période | AFaire | []
 Encaissement R12TPE04 | Terminal sans banque (banc 12) · 33,33 € · le {J+0} · PAYEUR R12D · à remettre | Encaissements de la période | AFaire | []

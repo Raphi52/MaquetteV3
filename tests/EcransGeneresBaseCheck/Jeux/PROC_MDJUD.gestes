@@ -54,9 +54,13 @@ ids: I-1311002
 valeur: Mots directeurs › Mots directeurs = nrabc   fnDUPONT SI513110002
 resultat: fait
 message: Mots directeurs de l'instance 2026M13102 enregistrés dans la base du greffe.
+# Lot 9 (plan-0b5d53ce) : l'OP 2026OP00001 et l'instance au fond 2026J81901 du suivi des IP (PROC_IPSUIVI.gestes, joue avant) ont
+# leurs mots directeurs (MotsDirecteursV2.cs).
 lignes:
 OMEGA MD INSTANCE | Instance · rôle 2026P13101 · 2 mots directeurs | Instances | Validee | []
+Juge # CREANCIER RHO | Instance · rôle 2026OP00001 · 15 mots directeurs | Instances | Validee | []
 SIGMA MD INSTANCE | Instance · rôle 2026M13102 · 3 mots directeurs | Instances | Validee | []
+CREANCIER OMICRON # DEBITEUR OMICRON | Instance · rôle 2026J81901 · 22 mots directeurs | Instances | Validee | []
 PC MD BETA | PC 2026P13112 · 4 mots directeurs | Procédures collectives | Validee | []
 PC MD ALPHA | PC 2026P13111 · 2 mots directeurs | Procédures collectives | Validee | []
 MPC PRV GAMMA | Prévention 2027V16201 · 2 mots directeurs | Préventions | Validee | []

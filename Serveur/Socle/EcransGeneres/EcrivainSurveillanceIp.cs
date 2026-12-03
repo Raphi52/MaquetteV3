@@ -72,11 +72,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// evenements de creation de l'OP, sur sa demande OPE (Instance.cs:3471-3476) : EditionsEvenement.cs (maquettes CEP_EDITION du
 /// code, une ligne v2.DEMANDE_EDITION par destinataire) ; ce qu'il ne reprend pas est dit dans le message.
 ///
-/// NON REPRIS (nommes, le message du geste le dit) : la reedition de l'ordonnance en TITRE
-/// EXECUTOIRE (TrtTitreExecu, :1029-1051 : fichier PDF de la GED Vidiged, service externe) ; les pieces numerisees
-/// (GererPiecesNum) ; la ligne de rapport general ; les MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-554) ; l'impression
-/// demat du juge signataire (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, :3513-3515). La facture : RIG v2 ne facture pas en SURVIP
-/// (l'avertissement de DoVerifier, :509-511).
+/// LES MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-556) : calcules et enregistres a sa creation, MotsDirecteursV2.cs (lot 9 du
+/// plan-0b5d53ce, 03/12/2026).
+///
+/// NON REPRIS (nommes, le message du geste le dit) : la reedition de l'ordonnance en TITRE EXECUTOIRE (TrtTitreExecu, :1029-1051 ;
+/// VidigedIndex.CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436 : RIG v2 lit le PDF de
+/// l'ordonnance NUMERISEE dans la base VidiGED, hors de la base du greffe, y appose la formule executoire et le sceau avec Aspose,
+/// l'archive dans la GED puis l'edite : la V3 n'a ni ce fichier ni d'outil PDF) ; les pieces numerisees (GererPiecesNum) ; la ligne
+/// de rapport general ; l'impression demat du juge signataire (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, :3513-3515). La facture : RIG v2
+/// ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
 /// </summary>
 internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 {
@@ -182,7 +186,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
 
             // L'OP.
-            (int Id, string Role, string? Ordonnance)? op = null;
+            (int Id, string Role, string? Ordonnance, string? Mots)? op = null;
             if (codeOp is not null)
             {
                 var (creee, refusOp) = await CreerOpAsync(geste, e, codeOp, juge!, idGreffier, datePrevue, bilans, ct);
@@ -231,7 +235,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             }
 
             var quoi = FormeLigne.Joindre($"IP {e.Role} {Libelle(type)}", survenu is null ? null : $"événement {survenu}",
-                                          op is { } o2 ? $"opposition {o2.Role} enrôlée" : null);
+                                          op is { } o2 ? $"opposition {o2.Role} enrôlée{(o2.Mots is null ? "" : ", ses mots directeurs enregistrés")}" : null);
             faits.Add(quoi);
             objets.Add(e.IdEvenement.ToString(CultureInfo.InvariantCulture));
             traces.Add(new TraceGeste("affaire", $"l'injonction de payer {e.Role}", idInstance, "a modifie",
@@ -239,7 +243,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 new Dictionary<string, string?>
                 {
                     ["Traitement"] = type, ["Evenement"] = type == CertifNonOpposition ? $"{e.Code} survenu" : $"{e.Code} expiré",
-                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role,
+                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role, ["MotsDirecteurs"] = op?.Mots,
                     ["Envoi"] = codeOp is null && type != CertifNonOpposition ? lrar ? "LRAR" : lr ? "LR" : null : null,
                 }));
         }
@@ -249,7 +253,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         var message = $"Traitements appliqués à {nb} injonction{(nb > 1 ? "s" : "")} de payer : {string.Join(" ; ", faits)}"
                     + (editions.Count == 0 ? "" : $" ; ordonnance{(editions.Count > 1 ? "s" : "")} « {string.Join(" », « ", editions.Distinct())} » en file d'édition")
                     + "." + EditionsEvenement.Message(bilans)
-                    + " Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (fichier de la GED) et les mots directeurs des oppositions."
+                    + " Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe)."
                     + (erreurs.Count == 0 ? "" : " Erreurs : " + string.Join(" ; ", erreurs));
         return IssueGeste.Ecrit(message, [.. objets], [.. traces]);
     }
@@ -396,7 +400,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 
     /// <summary>CreateInstanceOPSurIP puis ValiderInstancesDemandes (en tete du fichier) : l'OP, ses parties, son dossier judiciaire,
     /// ses evenements, sa decision et son ordonnance, et sa demande OPE validee.</summary>
-    internal static async Task<((int Id, string Role, string? Ordonnance)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
+    internal static async Task<((int Id, string Role, string? Ordonnance, string? Mots)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
         Juge juge, int? idGreffier, DateTime? datePrevue, List<EditionsEvenement.Bilan> bilans, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
@@ -506,6 +510,10 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                                         idOp.ToString(CultureInfo.InvariantCulture), ct);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
-        return ((idOp, role, ordonnance), null);
+
+        // Ses mots directeurs (objInsDde.instanceOP.GenererMotDirecteur, OPE_TRAITEMENTS.cs:556 ; insOp.GenererMotDirecteur,
+        // OPE_IPSUIVI.cs:1583) : l'OP complete (parties, decision et son juge), dans la transaction du geste (MotsDirecteursV2.cs).
+        var mots = await MotsDirecteursV2.GenererAsync(geste, idOp, ct);
+        return ((idOp, role, ordonnance, mots?.Mots), null);
     }
 }

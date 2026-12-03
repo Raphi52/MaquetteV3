@@ -15,6 +15,8 @@ lignes:
 Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BENIMM · Titre composé · 16,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif | Article 26-BENMOD · Titre composé · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête | Article 26-IPREQ · Titre composé · 25,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Avis communication ou notification supplémentaire de l'injonction | Article 26-IPREQSUP · Titre composé · 3,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Inscription banc | Article L6TI01 · Titre composé · 25,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Inscription derivee | Article L6TI04 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
@@ -22,6 +24,7 @@ Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 0
 # Le libelle : « copie » trouve L13PR01 (Copie banc, sa derniere version) ; L6TI03 (Copie banc, en sommeil) reste ecarte par le statut.
 texte: copie
 lignes:
+Copie certifiée conforme d'une ordonnance | Article 26-12 · Article principal · 2,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 Copie banc | Article L13PR01 · Article principal · 2,25 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 ---
 # Un type que le formulaire ne connait pas : rien (jumeau : le bloc 2).

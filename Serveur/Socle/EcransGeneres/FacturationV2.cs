@@ -151,8 +151,11 @@ internal static class FacturationV2
     /// tarifés à la date de référence (<paramref name="calcules"/> : ceux du processus ; les saisis les remplacent), l'encaissement.
     /// Rend ce qui est retenu, ou l'erreur du champ (rien n'est écrit). <paramref name="inpi"/> : la demande vient de l'INPI.
     /// </summary>
-    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
-        string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct)
+    // fix-ok: ajout, pas un correctif (lot 9, plan-0b5d53ce, 03/12/2026) -- la facture JUDICIAIRE (décision du chef : le lot 9 l'ajoute au
+    // socle) : une instance n'a pas d'entité RCS ; son client proposé vient des parties (clientPropose : PositionnerCombo de RIG v2).
+    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
+        string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
+        ClientChoisi? clientPropose = null)
     {
         // Les articles modifiés à la main (le tableau de facturation).
         List<ArticleDemande>? saisis = null;
@@ -178,7 +181,16 @@ internal static class FacturationV2
             if (lu is null) return (null, refus);
             client = lu;
         }
-        else
+        else if (entite is null && clientPropose is not null)
+        {
+            // Une entité judiciaire (OPE_FACTU_GESTCOM.PositionnerCombo, Rig_Etape_Facture\OPE_FACTU_GESTCOM.cs:626-770) : le client de la partie
+            // proposée par le processus, ou un client divers créé de sa désignation et de son adresse (Client.CreateClientInstance, :1209-1213) ;
+            // sans adresse, l'erreur de RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
+            if (clientPropose.Id is null && clientPropose.IdAdresseSiege is null)
+                return (null, Erreur(ChampClient, $"Le client à facturer ({clientPropose.Nom}) n'a pas d'adresse."));
+            client = clientPropose;
+        }
+        else if (entite is not null)
         {
             var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
             client = dernier ?? await SiegeAsync(geste, entite, ct);
@@ -188,6 +200,7 @@ internal static class FacturationV2
                                                   "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : le siège n'a pas " +
                                                   "d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
         }
+        if (client is null) return (null, Erreur(ChampClient, "Aucun client n'est proposé : saisir l'abrégé du client à facturer."));
         if (Saisi(geste, ChampExpedition) is { Length: > 0 } abregeExpedition)
         {
             var (lu, refus) = await ClientSaisiAsync(geste, ChampExpedition, abregeExpedition, ct);
@@ -206,7 +219,7 @@ internal static class FacturationV2
         // Les articles : calculés ou saisis, plus les réclamations et refus cochés, TARIFÉS (Facture.ConvertArticleDataToArticleUtilise).
         var fraisReclamation = Coche(geste.Valeur(Etape, ChampFraisReclamation));
         var fraisRefus = Coche(geste.Valeur(Etape, ChampFraisRefus));
-        var (frais, fraisFactures) = await ReclamationsRefusAsync(geste, fraisReclamation, fraisRefus, entite, codeProcessus, ct);
+        var (frais, fraisFactures) = entite is null ? ([], []) : await ReclamationsRefusAsync(geste, fraisReclamation, fraisRefus, entite, codeProcessus, ct);
         // PROC_DCA.cs:1918-1950 : case cochée SANS réclamation (de cette demande) ni refus non facturés enregistrés, RIG v2 facture les frais
         // d'UNE réclamation ou d'UN refus du processus (_ArticlesReclamation, _ArticlesRefus, PROC_DCA.cs:334-412) ; la V3 ne les calcule pas
         // et le dit au champ, jamais en silence : l'agent les saisit dans « Articles », comme au tableau de facturation.

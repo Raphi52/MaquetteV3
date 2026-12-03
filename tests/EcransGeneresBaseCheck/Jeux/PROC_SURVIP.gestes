@@ -38,7 +38,7 @@ ids: 1801472,1801474
 valeur: Juge = JIP18
 valeur: LRAR = oui
 resultat: fait
-message: Traitements appliqués à 2 injonctions de payer : IP 2026IP81401 en titre exécutoire · événement IPEXECUTLR ; IP 2026IP81403 non avenue · événement IPCNAVLR. 2 éditions en file : « IP envoi exécutoire - LRAR » → CREANCIER ALPHA ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER ALPHA. Éditions non reprises par la V3 : l'édition IP_ENVOI_EXECUT de l'événement IPEXECUTLR (condition « +TF701 » non reprise). Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (fichier de la GED) et les mots directeurs des oppositions.
+message: Traitements appliqués à 2 injonctions de payer : IP 2026IP81401 en titre exécutoire · événement IPEXECUTLR ; IP 2026IP81403 non avenue · événement IPCNAVLR. 2 éditions en file : « IP envoi exécutoire - LRAR » → CREANCIER ALPHA ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER ALPHA. Éditions non reprises par la V3 : l'édition IP_ENVOI_EXECUT de l'événement IPEXECUTLR (condition « +TF701 » non reprise). Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe).
 lignes:
 IP 2026IP81410 · IP TITRE OMEGA | échéance du {J-7} dépassée | Titre exécutoire | AFaire | []
 IP 2026IP81405 · IP CADUCITE EPSILON | échéance du {J-2} dépassée | Caducité | AFaire | []
@@ -85,12 +85,15 @@ valeur: Juge = JIP18
 valeur: Date prévue = 2099-01-15
 valeur: LRAR = oui
 resultat: fait
-message: Traitements appliqués à 2 injonctions de payer : IP 2026IP81405 caduque · événement IPCAD · opposition 2026OP00002 enrôlée ; IP 2026IP81407 certificat de non-opposition · événement IPCERTNOPP ; ordonnance « Ordonnance de caducite 2026IP81405 » en file d'édition. 1 édition en file : « Note de caducite » → Document interne. Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (fichier de la GED) et les mots directeurs des oppositions.
+message: Traitements appliqués à 2 injonctions de payer : IP 2026IP81405 caduque · événement IPCAD · opposition 2026OP00002 enrôlée, ses mots directeurs enregistrés ; IP 2026IP81407 certificat de non-opposition · événement IPCERTNOPP ; ordonnance « Ordonnance de caducite 2026IP81405 » en file d'édition. 1 édition en file : « Note de caducite » → Document interne. Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe).
 lignes:
 IP 2026IP81410 · IP TITRE OMEGA | échéance du {J-7} dépassée | Titre exécutoire | AFaire | []
 controle: SELECT i.INSTN_CODE_AFFAIRE + '|' + i.INSTN_TYPE_INSTANCE + '|' + i.INSTN_NATURE_AFFAIRE + '|' + i.INSTN_CODE_ACTE_PROCE + '|' + LEFT(i.INSTN_NUM_ROLE, 6) + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans' ELSE 'rep' END + '|' + CASE WHEN i.INSTN_DATE_JONCTION = CAST(GETDATE() AS date) THEN 'jointe' ELSE 'non' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => IPCADSO|RP|OPCAD|SO|2026OP|rep|jointe
 controle: SELECT STRING_AGG(p.PRT_QUALIF_PARTIE + ':' + p.PRT_DESIGNATION + ':' + p.PRT_CIVILITE, ' / ') FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => D:Juge:PM
 controle: SELECT d.DSJUD_NOM_DOSSIER FROM v2.DOSSIER_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_DSJUD = d.DSJUD_ID_DSJUD WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => Inconnu
+# Lot 9 (plan-0b5d53ce) : les mots directeurs de l'OP (OPE_TRAITEMENTS.cs:556), calcules a la main : NR du role, NI et MN « juge »
+# (seul le juge est partie, l'IP n'en a pas), DD de la date prevue (aucune date de decision), JG du juge de la decision.
+controle: SELECT m.MDPCI_MOTS FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => NR2026op00002 NIjuge MNjuge DD15/01/2099 JGjugeip
 controle: SELECT dj.DCJDC_TYPE_DECISION + '|' + CAST(dj.DCJDC_ID_JUG AS varchar(10)) + '|' + CONVERT(varchar(10), dj.DCJDC_DATE_PREVUE, 103) + '|' + dj.DCJDC_ETAT_ARCHIVAGE FROM v2.DECISION_JUDICIAIRE AS dj JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => IPCAD|1801701|15/01/2099|0
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND DMNED_LIBELLE_DOCUMENT = 'Ordonnance de caducite 2026IP81405' => 1
 controle: SELECT d.DMND_ETAT_DEMANDE + '|' + LEFT(d.DMND_LES_NUMEROS, 18) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' JOIN v2.INSTANCE AS i ON CAST(i.INSTN_ID_INSTN AS varchar(10)) = dd.DSSDM_VALEUR_SEQUENCEUR WHERE d.DMND_CODE_PROSS = 'OPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => V|2026IP81405 2026OP
