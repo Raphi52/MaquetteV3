@@ -36,3 +36,35 @@ geste: Agir Annuler
 ids: 200112
 resultat: refuse
 message: L'acte 200112 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# « Afficher le détail de la commande » (_DisplayInfosCommande, OPE_RESULTATS.cs:200-246) : LECTURE SEULE de la commande du flux 5001 dans
+# la base des échanges du banc (Program.cs, Recopie:BaseEchanges) : référence, client, e-mail, adresse de livraison aux libellés de la V2 ;
+# la ligne d'adresse vide est sautée. Rien d'écrit hors du journal (« a ouvert ») : la commande de l'acte reste posée. Refus jumeaux : les
+# blocs suivants, et, dans Program.cs après les gestes, XML illisible, XML qui n'est pas une commande, base des échanges non réglée.
+geste: Agir Afficher le détail de la commande
+ids: 200111
+resultat: fait
+message: Détails de la commande (flux n° 5001) — Référence commande web : CMD-BANC-5001 ; Identification client : CLIENT-BANC-42 ; E-mail : commande@exemple.fr ; Adresse livraison : Société Acheteuse, 12 rue des Dépôts, 75001 PARIS FR.
+lignes:
+ACTES WEB ALPHA SARL · 2020 B 10101 | Dépôt W200121 · Statuts mis à jour · SIREN 512 000 101 · commande du {J+0} | Commandes du jour | AFaire | []
+controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 200111 AND ACTDP_CMDWEB_FLUX_ID = 5001 => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Actes web non transmis' AND Famille = 'dossier' AND Objet = 'la commande web de l''acte déposé 200111 du dépôt W200121 (2020 B 10101)' AND Verbe = 'a ouvert' => 1
+---
+# Refus : deux actes cochés (la V2 n'ouvre pas son menu sur plusieurs lignes, l. 57-58). Jumeau accepté : le bloc précédent (un seul acte).
+geste: Agir Afficher le détail de la commande
+ids: 200111,200115
+resultat: refuse
+message: « Afficher le détail de la commande » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).
+---
+# Refus : 200113 est déjà rangé dans la GED : il n'attend plus de commande. Jumeau accepté : 200111, hors GED.
+geste: Agir Afficher le détail de la commande
+ids: 200113
+resultat: refuse
+message: L'acte 200113 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# Refus : le flux 5005 de 200115 n'est pas dans la base des échanges (le message de la V2 pour un flux absent, l. 94). Jumeau accepté : le
+# flux 5001 de 200111, présent.
+geste: Agir Afficher le détail de la commande
+ids: 200115
+resultat: refuse
+message: Le flux entrant 5005 n'existe pas dans la base des échanges : la commande de l'acte du dépôt W200125 ne se lit pas.

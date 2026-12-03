@@ -69,7 +69,7 @@ geste: Enregistrer
 ids: 1801601
 valeur: Actes après l'ordonnance › Désistement = 2099-01-15
 resultat: fait
-message: Enregistré sur l'IP 2026IP81601 : désistement du 15/01/2099 (événement IPDESIN). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81601 : désistement du 15/01/2099 (événement IPDESIN). Tableau récapitulatif : N° IP 2026IP81601 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification — · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information Relance faite Désistement.
 fiche: 1801601
 Actes après l'ordonnance › Désistement = 2099-01-15
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(10), e.EVNPR_DATE, 103) + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801601 AND e.EVNPR_CODE_EVE_PRO = 'IPDESIN' => IPDESIN|15/01/2099|1
@@ -90,7 +90,7 @@ geste: Enregistrer
 ids: 1801605
 valeur: Actes après l'ordonnance › Désistement = 2099-01-15
 resultat: fait
-message: Enregistré sur l'IP 2026IP81605 : désistement du 15/01/2099 (événement IPDESIN). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81605 : désistement du 15/01/2099 (événement IPDESIN). Tableau récapitulatif : N° IP 2026IP81605 · Date IP {J-5} · Acceptée Oui · Demandeur — · Défendeur — · Signification — · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information Désistement.
 controle: SELECT INSTN_NOTE_AUDIENCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1801605 => Désistement
 ---
 # 11. Refus : rejouer 1801601 -- son desistement est enregistre (bloc 9). Jumeau accepte : bloc 9.
@@ -108,7 +108,7 @@ ids: 1801701
 valeur: Actes après l'ordonnance › Signification = 2099-01-15
 valeur: Actes après l'ordonnance › À personne = oui
 resultat: fait
-message: Enregistré sur l'IP 2026IP81701 : signification du 15/01/2099 à personne (événement IPSIGNIF, IPCERTNOPP attendu). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81701 : signification du 15/01/2099 à personne (événement IPSIGNIF, IPCERTNOPP attendu). Tableau récapitulatif : N° IP 2026IP81701 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER SIGMA · Défendeur DEBITEUR SIGMA · Signification 15/01/2099 · À personne Oui · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
 fiche: 1801701
 Actes après l'ordonnance › Signification = 2099-01-15
 Actes après l'ordonnance › À personne = oui
@@ -130,7 +130,7 @@ geste: Enregistrer
 ids: 1801701
 valeur: Actes après l'ordonnance › Certificat de non-opposition = 2099-02-10
 resultat: fait
-message: Enregistré sur l'IP 2026IP81701 : certificat de non-opposition du 10/02/2099 (événement IPCERTNOPP). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81701 : certificat de non-opposition du 10/02/2099 (événement IPCERTNOPP). Tableau récapitulatif : N° IP 2026IP81701 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER SIGMA · Défendeur DEBITEUR SIGMA · Signification 15/01/2099 · À personne Oui · Certificat 10/02/2099 · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801701 AND e.EVNPR_CODE_EVE_PRO = 'IPCERTNOPP' => IPCERTNOPP|10/02/2099|-|10|SRC-1801771
 ---
 # 15. FAIT : l'opposition de 1801702 au 15/01/2099. IPOPOS attendu survient, son suivant IPAROPOS (la LRAR de provision) est attendu
@@ -140,13 +140,14 @@ geste: Enregistrer
 ids: 1801702
 valeur: Actes après l'ordonnance › Opposition = 2099-01-15
 resultat: fait
-message: Enregistré sur l'IP 2026IP81702 : opposition du 15/01/2099 (événement IPOPOS, IPAROPOS attendu). 2 éditions en file : « IP opposition - LRAR » → CREANCIER OMICRON ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER OMICRON. Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81702 : opposition du 15/01/2099 (événement IPOPOS, IPAROPOS attendu). 3 éditions en file : « Code barre : IPOPOS du 15/01/2099 » → Document interne ; « IP opposition - LRAR » → CREANCIER OMICRON ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER OMICRON. Tableau récapitulatif : N° IP 2026IP81702 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER OMICRON · Défendeur DEBITEUR OMICRON · Signification — · À personne — · Certificat — · Opposition 15/01/2099 · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
 fiche: 1801702
 Actes après l'ordonnance › Opposition = 2099-01-15
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801702 AND e.EVNPR_CODE_EVE_PRO = 'IPOPOS' => IPOPOS|15/01/2099|-|10|-
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801702 AND e.EVNPR_CODE_EVE_PRO = 'IPAROPOS' => IPAROPOS|-|15/02/2099|00|SRC-1801772
 controle: SELECT STRING_AGG(x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_CODE_ENTITE_SOURCE + '|' + x.DMNED_VALEUR_ID_SOURCE + '|' + x.DMNED_CODE_ENTITE_DESTINATAIRE + '|' + x.DMNED_VALEUR_ID_DESTINATAIRE + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + x.DMNED_LIBELLE_SOURCE + '|' + x.DMNED_LES_NUMEROS, ' / ') WITHIN GROUP (ORDER BY x.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801702' => IP opposition - LRAR|EVT_PROC|SRC-1801772|PART_D|PRT-1801763|CREANCIER OMICRON|IPOPOS - 15/01/2099 (EP n° 1)|2026IP81702 / Imprimé LRAR La Poste - Imprimé LR La Poste|EVT_PROC|SRC-1801772|PART_D|PRT-1801763|CREANCIER OMICRON|IPOPOS - 15/01/2099 (EP n° 1)|2026IP81702
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801702' WHERE x.DMNED_PARAMETRE_GENERATION LIKE '<PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LRAR" NUM_DEMANDE="%" />' => 2
+controle: SELECT x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_CODE_MAQUETTE + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + x.DMNED_LIBELLE_SOURCE + '|' + CONVERT(varchar(1), e.EVNPR_AVEC_PIECE_NUMERISE) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801702' JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_NUMERO_SOURCE = x.DMNED_VALEUR_ID_SOURCE WHERE x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%' => Code barre : IPOPOS du 15/01/2099|3801_CODE_BARRE|Document interne|IPOPOS - 15/01/2099 (EP n° 1)|1
 ---
 # 16. FAIT : la reception de la LRAR de 1801702 au 20/01/2099 -- IPAROPOS attendu (bloc 15) survient ; aucune provision n'est
 #     survenue : son suivant, la provision IPCONSOPOS, est attendue au 04/02/2099 (15 jours).
@@ -154,7 +155,7 @@ geste: Enregistrer
 ids: 1801702
 valeur: Actes après l'ordonnance › Réception LRAR = 2099-01-20
 resultat: fait
-message: Enregistré sur l'IP 2026IP81702 : réception de la LRAR du 20/01/2099 (événement IPAROPOS, IPCONSOPOS attendu). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81702 : réception de la LRAR du 20/01/2099 (événement IPAROPOS, IPCONSOPOS attendu). Tableau récapitulatif : N° IP 2026IP81702 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER OMICRON · Défendeur DEBITEUR OMICRON · Signification — · À personne — · Certificat — · Opposition 15/01/2099 · Juridiction extérieure — · Réception LRAR 20/01/2099 · Provision — · N° rôle — · Information —.
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801702 AND e.EVNPR_CODE_EVE_PRO = 'IPAROPOS' => IPAROPOS|20/01/2099|-|10|SRC-1801772
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103) + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801702 AND e.EVNPR_CODE_EVE_PRO = 'IPCONSOPOS' => IPCONSOPOS|04/02/2099|00
 fiche: 1801702
@@ -172,13 +173,37 @@ valeur: Actes après l'ordonnance › Provision = 2099-01-25
 resultat: refuse
 message: « Audience › Date » est obligatoire. RIG v2 rend l'appel à l'audience de l'instance au fond obligatoire (OPE_APP_AFFAIRE.cs:324-337).
 ---
-# 16b. Refus : aucune audience le 18/02/2099 -- RIG v2 ouvrirait la creation d'audience (PROC_AUDIENCE), non reprise.
+# 16b. Refus : aucune audience le 18/02/2099 -- RIG v2 ouvre la creation d'audience (PROC_AUDIENCE) : sans type d'audience, le champ
+#      passe en rouge (lot 9 du plan-0b5d53ce). Jumeau : bloc 16b' (le type saisi, « Vérifier »).
 geste: Enregistrer
 ids: 1801702
 valeur: Actes après l'ordonnance › Provision = 2099-01-25
 valeur: Audience › Date = 2099-02-18
 resultat: refuse
-message: Aucune audience le 18/02/2099 dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420), que la V3 ne reprend pas. Rien n'est enregistré.
+message: Aucune audience le 18/02/2099 dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420). Saisissez le type d'audience (et l'heure) pour la créer.
+erreur: Audience › Type d'audience = Aucune audience le 18/02/2099 dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420). Saisissez le type d'audience (et l'heure) pour la créer.
+---
+# 16b'. VERIFIE : la meme audience absente, avec son type et son heure -- l'audience est a creer (PROC_AUDIENCE, joue dans la
+#       transaction par EcritureAudiences) : les controles passent jusqu'a sa creation, rien n'est ecrit (« Vérifier »).
+geste: Enregistrer
+ids: 1801702
+verifier: oui
+valeur: Actes après l'ordonnance › Provision = 2099-01-25
+valeur: Audience › Date = 2099-02-18
+valeur: Audience › Heure = 09:00
+valeur: Audience › Type d'audience = L14T2
+valeur: Facturation › Facturer = non
+resultat: verifie
+---
+# 16b''. Refus : la meme, sans heure -- l'heure de l'audience a creer est obligatoire (OPE_CREATION_AUDIENCE.Designer.cs:98), en rouge.
+geste: Enregistrer
+ids: 1801702
+valeur: Actes après l'ordonnance › Provision = 2099-01-25
+valeur: Audience › Date = 2099-02-18
+valeur: Audience › Type d'audience = L14T2
+resultat: refuse
+message: Aucune audience le 18/02/2099 : l'heure de l'audience à créer est obligatoire (PROC_AUDIENCE, OPE_CREATION_AUDIENCE.Designer.cs:98).
+erreur: Audience › Heure = Aucune audience le 18/02/2099 : l'heure de l'audience à créer est obligatoire (PROC_AUDIENCE, OPE_CREATION_AUDIENCE.Designer.cs:98).
 ---
 # 16c. Refus : deux audiences le 17/02/2099 (CH18A et CH18B), au message de RIG v2 (OPE_APP_AFFAIRE_AUDIENCE.cs:432-439).
 geste: Enregistrer
@@ -196,7 +221,8 @@ valeur: Audience › Date = 2099-02-17
 valeur: Audience › Heure = 14:00
 valeur: Audience › Chambre = CH18A
 resultat: refuse
-message: Aucune audience le 17/02/2099 à 14:00 pour la chambre CH18A dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420), que la V3 ne reprend pas. Rien n'est enregistré.
+message: Aucune audience le 17/02/2099 à 14:00 pour la chambre CH18A dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420). Saisissez le type d'audience (et l'heure) pour la créer.
+erreur: Audience › Type d'audience = Aucune audience le 17/02/2099 à 14:00 pour la chambre CH18A dans la base du greffe : RIG v2 ouvre alors la création d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:384-420). Saisissez le type d'audience (et l'heure) pour la créer.
 ---
 # 16e. Refus : l'audience 1802004 du 16/02/2001 existe mais est passee -- VerifierDates (OPE_APP_AFFAIRE_AUDIENCE.cs:660-661), la
 #      saisine de l'instance au fond etant du jour.
@@ -234,6 +260,18 @@ valeur: Audience › Date = 2099-02-16
 resultat: refuse
 message: « Audience › Date » se saisit avec l'enrôlement au fond d'une provision reçue dans les délais : RIG v2 ne montre l'audience qu'avec « Enrôlement » cochée (OPE_IPSUIVI.cs:3211-3228).
 ---
+# 17a. Refus : la meme provision, facture cochee d'office (ActualiserFacture, OPE_IPSUIVI.cs:1415-1419) : les articles de l'opposition
+#      (ListeOppositionIPGreffe : un demandeur, sans avocat -> 16-IPOPPDR seul) sont absents des tarifs du banc : le champ « Articles »
+#      passe en rouge. Jumeau accepte : bloc 17 (articles saisis).
+geste: Enregistrer
+ids: 1801702
+valeur: Actes après l'ordonnance › Provision = 2099-01-25
+valeur: Audience › Date = 2099-02-17
+valeur: Audience › Chambre = CH18B
+resultat: refuse
+message: « Facturation › Articles » : Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (16-IPOPPDR).
+erreur: Facturation › Articles = Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (16-IPOPPDR).
+---
 # 17. FAIT : la provision de 1801702 au 25/01/2099, avant sa date prevue (04/02/2099, bloc 16) -- l'opposition est ENROLEE AU FOND
 #     (:2033-2052) : instance TIP1 (serie JRCT, repertoire JGAFF ; acte a la date d'opposition du bloc 15), jointe a l'IP ; son chef de
 #     demande et ses parties dupliques (DOIP, FOIP ; numeros source neufs, adresse du demandeur gardee) ; l'evenement de creation NOIP
@@ -247,8 +285,11 @@ valeur: Actes après l'ordonnance › Provision = 2099-01-25
 valeur: Audience › Date = 2099-02-17
 valeur: Audience › Chambre = CH18B
 valeur: Audience › H. appel = 14:30
+valeur: Audience › Commentaire pour l’audience (présent sur plumitif) = Opposition du banc lot 9
+valeur: Facturation › Articles = 26-9
+valeur: Facturation › Mode de paiement = L12ESP
 resultat: fait
-message: Enregistré sur l'IP 2026IP81702 : provision du 25/01/2099 (événement IPCONSOPOS ; opposition enrôlée au fond sous le n° 2026J81901, code affaire TIP1, appelée à l'Audience du 17/02/2099 à 14:00 - Chambre Seconde chambre IP du banc (CH18B), appel à 14:30, classement ANL). 2 éditions en file : « Convo dem. suite à opposition - LRAR » → CREANCIER OMICRON ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER OMICRON. Non repris par la V3 : le tableau récapitulatif, la facture et l'encaissement de la provision, le commentaire de l'appel et les mots directeurs de l'instance au fond.
+message: Enregistré sur l'IP 2026IP81702 : provision du 25/01/2099 (événement IPCONSOPOS ; opposition enrôlée au fond sous le n° 2026J81901, code affaire TIP1, appelée à l'Audience du 17/02/2099 à 14:00 - Chambre Seconde chambre IP du banc (CH18B), appel à 14:30, classement ANL, avec son commentaire, ses mots directeurs enregistrés) ; facture n°V3-26-000038 de 1,24 € TTC (dont TVA 0,21 €) pour le nouveau client divers PM CREANCIER OMICRON, articles 26-9, encaissement de 1,24 € (L12ESP). 2 éditions en file : « Convo dem. suite à opposition - LRAR » → CREANCIER OMICRON ; « Imprimé LRAR La Poste - Imprimé LR La Poste » → CREANCIER OMICRON. Tableau récapitulatif : N° IP 2026IP81702 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER OMICRON · Défendeur DEBITEUR OMICRON · Signification — · À personne — · Certificat — · Opposition 15/01/2099 · Juridiction extérieure — · Réception LRAR 20/01/2099 · Provision 25/01/2099 · N° rôle 2026J81901 · Information —.
 fiche: 1801702
 Actes après l'ordonnance › Provision = 2099-01-25
 controle: SELECT i.INSTN_CODE_AFFAIRE + '|' + i.INSTN_TYPE_INSTANCE + '|' + i.INSTN_NUM_ROLE + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'repertoire' END + '|' + i.INSTN_NOM_COURANT + '|' + ISNULL(i.INSTN_NATURE_AFFAIRE, '-') + '|' + ISNULL(i.INSTN_NAT_AFF_PART, '-') + '|' + ISNULL(i.INSTN_CODE_ACTE_PROCE, '-') + '|' + CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103) + '|' + CASE WHEN DATEDIFF(DAY, i.INSTN_DATE_JONCTION, SYSDATETIME()) = 0 THEN 'jointe du jour' ELSE 'jonction ?' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 AND i.INSTN_CODE_AFFAIRE = 'TIP1' => TIP1|07|2026J81901|repertoire|CREANCIER OMICRON # DEBITEUR OMICRON|-|1B|LOI|15/01/2099|jointe du jour
@@ -256,6 +297,14 @@ controle: SELECT STRING_AGG(p.PRT_QUALIF_PARTIE + '|' + p.PRT_DESIGNATION + '|' 
 controle: SELECT STRING_AGG(c.CHFDM_CODE_CHEF + '|' + c.CHFDM_TEXTE_LIBRE, ' / ') FROM v2.CHEF_DEMANDE AS c JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = c.CHFDM_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 AND i.INSTN_CODE_AFFAIRE = 'TIP1' => NCPC|Facture impayee lot 8
 controle: SELECT STRING_AGG(CAST(a.APPAF_NUM_ORDRE AS varchar(3)) + '|' + CAST(a.APPAF_ID_ADNC AS varchar(10)) + '|' + a.APPAF_TYPE_CLASSEMENT + '|' + ISNULL(a.APPAF_HEURE_APPEL, '-') + '|' + a.APPAF_ETAT_PREPARATION + a.APPAF_ETAT_RETOUR + '|' + ISNULL(a.APPAF_CODE_PLUMITIF, '-'), ' / ') FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 AND i.INSTN_CODE_AFFAIRE = 'TIP1' => 1|1802003|ANL|14:30|00|-
 controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1801702 => 0
+# Lot 9 (plan-0b5d53ce) : le commentaire de l'appel ; la facture de l'opposition sur la demande OIPE (26-9 saisi, client divers cree du
+# demandeur et de son adresse) et son encaissement ventile sur l'affaire de l'instance au fond (:1506-1513) ; les mots directeurs de
+# l'instance au fond, calcules a la main (MotsDirecteursV2) : NR du role, NI du nom courant et ses chaines, MN / MA (« 7 BD18 des Essais
+# 38000 GRENOBLE » : « bd18 » separe en « bd 18 », « des » ecarte), FN ; sans juge ni decision : ni JU, ni DD, ni JG.
+controle: SELECT a.APPAF_NOTE_AUDIENCE FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 => Opposition du banc lot 9
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', f.FACTU_DESIGNATION_FACTURATION, '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2))) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'OIPE' => OIPE|PM CREANCIER OMICRON|1.24
+controle: SELECT CONCAT(CAST(SUM(v.VENTI_MONTANT) AS decimal(9,2)), '|', COUNT(*)) FROM v2.VENTILATION AS v JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = v.VENTI_ID_AFFRE WHERE d.DMND_CODE_PROSS = 'OIPE' => 1.24|1
+controle: SELECT m.MDPCI_MOTS FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 AND i.INSTN_CODE_AFFAIRE = 'TIP1' => NR2026j81901 NIcreancier NIomicron NIdebiteur NIcreancieromicron NIcreancieromicrondebiteur NIcreancieromicrondebiteuromicron NIomicrondebiteur NIomicrondebiteuromicron NIdebiteuromicron MNcreancier MNomicron MNcreancieromicron MA7 MAbd MA18 MAessais MA38000 MAgrenoble FNdebiteur FNomicron FNdebiteuromicron
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + '|' + CASE WHEN DATEDIFF(DAY, e.EVNPR_DATE, SYSDATETIME()) = 0 THEN 'du jour' ELSE 'autre date' END, ' / ') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 AND i.INSTN_CODE_AFFAIRE = 'TIP1' => NOIP|1|du jour
 controle: SELECT d.DMND_ETAT_DEMANDE + '|' + d.DMND_NOM + '|' + d.DMND_NUM_INDICATIF + '|' + d.DMND_LES_NUMEROS + '|' + CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' JOIN v2.INSTANCE AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.DSSDM_VALEUR_SEQUENCEUR WHERE d.DMND_CODE_PROSS = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 => V|CREANCIER OMICRON # DEBITEUR OMICRON|2026J81901|2026J81901 2026IP81702|validee
 controle: SELECT STRING_AGG(x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_CODE_ENTITE_DESTINATAIRE + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + ISNULL(x.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), ' / ') WITHIN GROUP (ORDER BY x.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMNED_ID_DMND AND d.DMND_CODE_PROSS = 'OIPE' JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' JOIN v2.INSTANCE AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.DSSDM_VALEUR_SEQUENCEUR WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801702 => Convo dem. suite à opposition - LRAR|PART_D|CREANCIER OMICRON|Bâtiment B|7 Boulevard des Essais|38000 GRENOBLE CEDEX 5 / Imprimé LRAR La Poste - Imprimé LR La Poste|PART_D|CREANCIER OMICRON|Bâtiment B|7 Boulevard des Essais|38000 GRENOBLE CEDEX 5
@@ -286,7 +335,7 @@ ids: 1801703
 valeur: Actes après l'ordonnance › Signification = 2099-01-15
 valeur: Actes après l'ordonnance › Certificat de non-opposition = 2099-02-20
 resultat: fait
-message: Enregistré sur l'IP 2026IP81703 : signification du 15/01/2099 (événement IPSIGNIF, IPCERTNOPP attendu) ; certificat de non-opposition du 20/02/2099 (événement IPCERTNOPP). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81703 : signification du 15/01/2099 (événement IPSIGNIF, IPCERTNOPP attendu) ; certificat de non-opposition du 20/02/2099 (événement IPCERTNOPP). Tableau récapitulatif : N° IP 2026IP81703 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification 15/01/2099 · À personne Non · Certificat 20/02/2099 · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801703 AND e.EVNPR_CODE_EVE_PRO = 'IPSIGNIF' => IPSIGNIF|15/01/2099|-|10|-
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801703 AND e.EVNPR_CODE_EVE_PRO = 'IPCERTNOPP' => IPCERTNOPP|20/02/2099|-|10|SRC-1801773
 ---
@@ -307,7 +356,7 @@ ids: 1801706
 valeur: Actes après l'ordonnance › Signification = 2099-01-15
 valeur: Options du traitement › Envoi en LRAR = oui
 resultat: fait
-message: Enregistré sur l'IP 2021IP81706 : signification du 15/01/2099 après sa date maxi (01/01/2099) : IP non avenue (ISIGNI expiré, événement IPCNAVLR). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2021IP81706 : signification du 15/01/2099 après sa date maxi (01/01/2099) : IP non avenue (ISIGNI expiré, événement IPCNAVLR). Tableau récapitulatif : N° IP 2021IP81706 · Date IP 01/06/2021 · Acceptée Oui · Demandeur — · Défendeur — · Signification 15/01/2099 · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801706 AND e.EVNPR_CODE_EVE_PRO = 'ISIGNI' => ISIGNI|-|01/01/2099|01
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + CASE WHEN DATEDIFF(DAY, e.EVNPR_DATE, SYSDATETIME()) = 0 THEN 'du jour' ELSE 'autre date' END + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801706 AND e.EVNPR_CODE_EVE_PRO = 'IPCNAVLR' => IPCNAVLR|10|du jour|SRC-1801776
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1801706 AND EVNPR_CODE_EVE_PRO IN ('IOIP', 'IPOPOS') => 0
@@ -321,13 +370,40 @@ resultat: refuse
 message: La date de signification ne peut pas être inférieure à la date de l'IP
 ---
 # 23. FAIT : 1801707 (ancienne loi) signifiee a temps le 15/01/2099 -- ISIGNI survient, l'opposition IOIP est attendue au 15/02/2099.
+#     Lot 9 : sa PIECE SCANNEE 1801995 (marquee OCR) est posee pour l'archivage differe de RIG v2 (_TraitementDocOcDiffere, :2455-2488) :
+#     l'evenement porte la piece (nature IPOPP du code, deposant AUTRE), le PDF en GED (archive ZIP), la ligne d'attente
+#     VIDIGED_INDEX_TMP_OCR (commentaire au format de RIG_DEV) et l'edition de la piece, non imprimee, source VIDI_IDX_TMP_OCR ; pas de
+#     code-barre (la piece est la).
 geste: Enregistrer
 ids: 1801707
 valeur: Actes après l'ordonnance › Signification = 2099-01-15
+valeur: Pièce de l'acte › Pièce scannée = 1801995
 resultat: fait
-message: Enregistré sur l'IP 2021IP81707 : signification du 15/01/2099 (événement ISIGNI, IOIP attendu). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2021IP81707 : signification du 15/01/2099 (événement ISIGNI, IOIP attendu) ; pièce scannée n° 1801995 rattachée à l'événement ISIGNI, en attente d'archivage différé (VIDIGED_INDEX_TMP_OCR n° 2110322). Tableau récapitulatif : N° IP 2021IP81707 · Date IP 01/06/2021 · Acceptée Oui · Demandeur — · Défendeur — · Signification 15/01/2099 · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
+controle: SELECT CONVERT(varchar(1), e.EVNPR_AVEC_PIECE_NUMERISE) + '|' + e.EVNPR_NATURE_DOC_GED + '|' + e.EVNPR_TYPE_DEPOSANT_GED FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801707 AND e.EVNPR_CODE_EVE_PRO = 'ISIGNI' AND e.EVNPR_SURVENU = 1 => 1|IPOPP|AUTRE
+controle: SELECT CONVERT(varchar(1), t.VITOC_OCR) + CONVERT(varchar(1), t.VITOC_PAGES_BLANCHES) + '|' + t.VITOC_IENTITE_KEY + '|' + REPLACE(t.VITOC_COMMENTAIRE, e.EVNPR_NUMERO_SOURCE, 'SRC') + '|' + CASE WHEN t.VITOC_DATE_TRAITEMENT IS NULL THEN 'en attente' ELSE 'traite' END FROM v2.VIDIGED_INDEX_TMP_OCR AS t JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_NUMERO_SOURCE = t.VITOC_NUM_SOURCE_EVENEMENT WHERE t.VITOC_ID_DOC_OCR = 1801995 => 10|||||||Ientite : 2021IP81707 - Evt : SRC - Libelle : 2021IP81707 - Evènement sur l'instance : ISIGNI - 15/01/2099 - Signification attendue|en attente
+controle: SELECT g.GDRG_EXTENSION + '|' + g.GDRG_REFERENCE + '|' + g.GDRG_NOM_FICHIER + '|' + CONVERT(varchar(2), SUBSTRING(g.GDRG_FICHIER, 1, 2)) FROM v2.GED_RIG AS g JOIN v2.VIDIGED_INDEX_TMP_OCR AS t ON t.VITOC_NUM_DOCUMENT_GED_RIG = g.GDRG_NUM_DOCUMENT WHERE t.VITOC_ID_DOC_OCR = 1801995 => pdf|DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION|signification du banc.pdf|PK
+controle: SELECT x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_CODE_ENTITE_SOURCE + '|' + CONVERT(varchar(1), x.DMNED_IMPRESSION) + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + CASE WHEN x.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), t.VITOC_ID_VITOC) AND x.DMNED_NUM_DOCUMENT_EDITION = t.VITOC_NUM_DOCUMENT_GED_RIG THEN 'liee' ELSE 'non liee' END FROM v2.DEMANDE_EDITION AS x JOIN v2.VIDIGED_INDEX_TMP_OCR AS t ON t.VITOC_ID_DOC_OCR = 1801995 WHERE x.DMNED_CODE_ENTITE_SOURCE = 'VIDI_IDX_TMP_OCR' => signification du banc.pdf 15/01/2099 10:30:00|VIDI_IDX_TMP_OCR|0|Document interne|liee
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801707' WHERE x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%' => 0
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801707 AND e.EVNPR_CODE_EVE_PRO = 'ISIGNI' => ISIGNI|15/01/2099|-|10|-
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801707 AND e.EVNPR_CODE_EVE_PRO = 'IOIP' => IOIP|-|15/02/2099|00|SRC-1801777
+---
+# 23b. FAIT (lot 9) : l'opposition de 1801704 au 20/01/2099 (apres sa signification du 10/01/2099 : le jumeau accepte du bloc 20) avec la
+#     PIECE SCANNEE 1801996, NON marquee pour l'OCR. RIG v2 l'archiverait sur le moment dans VidiGED par son service de fichiers
+#     (_TraitementDocOcSansOCR, OPE_IPSUIVI.cs:2393-2453) ; la V3 la pose dans la file du traitement differe, marquee sans OCR
+#     (VITOC_OCR = 0), que le batch archive tel quel (TraitementDiffereOCR.cs:381-385) : l'evenement porte la piece, le PDF en GED, la
+#     ligne d'attente et l'edition de la piece, non imprimee ; pas de code-barre (la piece est la).
+geste: Enregistrer
+ids: 1801704
+valeur: Actes après l'ordonnance › Opposition = 2099-01-20
+valeur: Pièce de l'acte › Pièce scannée = 1801996
+resultat: fait
+message: Enregistré sur l'IP 2026IP81704 : opposition du 20/01/2099 (événement IPOPOS, IPAROPOS attendu) ; pièce scannée n° 1801996 rattachée à l'événement IPOPOS, en attente d'archivage différé sans OCR (VIDIGED_INDEX_TMP_OCR n° 2110323). Tableau récapitulatif : N° IP 2026IP81704 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification 10/01/2099 · À personne Non · Certificat — · Opposition 20/01/2099 · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
+controle: SELECT CONVERT(varchar(1), e.EVNPR_AVEC_PIECE_NUMERISE) + '|' + e.EVNPR_NATURE_DOC_GED + '|' + e.EVNPR_TYPE_DEPOSANT_GED FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801704 AND e.EVNPR_CODE_EVE_PRO = 'IPOPOS' AND e.EVNPR_SURVENU = 1 => 1|IPOPP|AUTRE
+controle: SELECT CONVERT(varchar(1), t.VITOC_OCR) + CONVERT(varchar(1), t.VITOC_PAGES_BLANCHES) + '|' + t.VITOC_IENTITE_KEY + '|' + REPLACE(t.VITOC_COMMENTAIRE, e.EVNPR_NUMERO_SOURCE, 'SRC') + '|' + CASE WHEN t.VITOC_DATE_TRAITEMENT IS NULL THEN 'en attente' ELSE 'traite' END FROM v2.VIDIGED_INDEX_TMP_OCR AS t JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_NUMERO_SOURCE = t.VITOC_NUM_SOURCE_EVENEMENT WHERE t.VITOC_ID_DOC_OCR = 1801996 => 00|||||||Ientite : 2026IP81704 - Evt : SRC - Libelle : 2026IP81704 - Evènement sur l'instance : IPOPOS - 20/01/2099 - Opposition attendue (2022)|en attente
+controle: SELECT g.GDRG_EXTENSION + '|' + g.GDRG_REFERENCE + '|' + g.GDRG_NOM_FICHIER + '|' + CONVERT(varchar(2), SUBSTRING(g.GDRG_FICHIER, 1, 2)) FROM v2.GED_RIG AS g JOIN v2.VIDIGED_INDEX_TMP_OCR AS t ON t.VITOC_NUM_DOCUMENT_GED_RIG = g.GDRG_NUM_DOCUMENT WHERE t.VITOC_ID_DOC_OCR = 1801996 => pdf|DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION|signification sans OCR.pdf|PK
+controle: SELECT x.DMNED_CODE_ENTITE_SOURCE + '|' + CONVERT(varchar(1), x.DMNED_IMPRESSION) + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + CASE WHEN x.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), t.VITOC_ID_VITOC) AND x.DMNED_NUM_DOCUMENT_EDITION = t.VITOC_NUM_DOCUMENT_GED_RIG THEN 'liee' ELSE 'non liee' END FROM v2.DEMANDE_EDITION AS x JOIN v2.VIDIGED_INDEX_TMP_OCR AS t ON x.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), t.VITOC_ID_VITOC) WHERE t.VITOC_ID_DOC_OCR = 1801996 => VIDI_IDX_TMP_OCR|0|Document interne|liee
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801704' WHERE x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%' => 0
 ---
 # LA PROVISION HORS DELAI ET LE 2e EXECUTOIRE (blocs 24 a 31, IP 18019xx de PROC_IPSUIVI.sql). fix-ok: mesure le 27/11/2026 (controle
 # final du lot 8) -- la provision, la non-avenue et le 2e executoire etaient refuses « pas encore » ; ces blocs prouvent leur ecriture.
@@ -348,13 +424,16 @@ ids: 1801901
 valeur: Actes après l'ordonnance › Provision = 2099-03-01
 valeur: Options du traitement › Juge = JIP18
 resultat: fait
-message: Enregistré sur l'IP 2026IP81901 : provision du 01/03/2099 après sa date prévue (04/02/2099) : caducité (IPCONSOPOS expiré, événement IPCAD, opposition 2026OP00001 enrôlée) ; ordonnance « Ordonnance de caducite 2026IP81901 » en file d'édition. 1 édition en file : « Note de caducite » → Document interne. Non repris par la V3 : le tableau récapitulatif, les mots directeurs de l'opposition.
+message: Enregistré sur l'IP 2026IP81901 : provision du 01/03/2099 après sa date prévue (04/02/2099) : caducité (IPCONSOPOS expiré, événement IPCAD, opposition 2026OP00001 enrôlée, ses mots directeurs enregistrés) ; ordonnance « Ordonnance de caducite 2026IP81901 (non imprimée : le juge signe en démat) » en file d'édition. 1 édition en file : « Note de caducite » → Document interne. Tableau récapitulatif : N° IP 2026IP81901 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER RHO · Défendeur DEBITEUR RHO · Signification {J-15} · À personne Non · Certificat — · Opposition {J-10} · Juridiction extérieure — · Réception LRAR {J-5} · Provision 01/03/2099 · N° rôle 2026OP00001 · Information Caducité.
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE_MAXI, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801901 AND e.EVNPR_CODE_EVE_PRO = 'IPCONSOPOS' => IPCONSOPOS|04/02/2099|01
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + '|' + CASE WHEN DATEDIFF(DAY, e.EVNPR_DATE, SYSDATETIME()) = 0 THEN 'du jour' ELSE 'autre date' END + '|' + ISNULL(e.EVNPR_NUMERO_SOURCE_EP_LIE, '-') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801901 AND e.EVNPR_CODE_EVE_PRO = 'IPCAD' => IPCAD|10|du jour|SRC-1801974
 controle: SELECT i.INSTN_CODE_AFFAIRE + '|' + i.INSTN_TYPE_INSTANCE + '|' + LEFT(i.INSTN_NUM_ROLE, 6) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801901 => IPCADSO|RP|2026OP
 controle: SELECT LEFT(d.DMND_LES_NUMEROS, 11) + '|' + RIGHT(d.DMND_LES_NUMEROS, 11) + '|' + d.DMND_ETAT_DEMANDE FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' JOIN v2.INSTANCE AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.DSSDM_VALEUR_SEQUENCEUR WHERE d.DMND_CODE_PROSS = 'OPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801901 => 2026OP00001|2026IP81901|V
 controle: SELECT i.INSTN_NOTE_AUDIENCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = 1801901 => Caducité
 controle: SELECT STRING_AGG(x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + ISNULL(x.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), ' / ') FROM v2.DEMANDE_EDITION AS x JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = x.DMNED_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801901' => Note de caducite|Document interne|-
+# Lot 9 : les mots directeurs de l'OP (OPE_IPSUIVI.cs:1580-1586) : D = le juge par son statut (« Juge »), F = le demandeur de l'IP,
+# I = son defendeur ; ni juge d'instance ni date prevue saisie : ni JU ni DD ; JG = le juge de la decision (JUGEIP).
+controle: SELECT m.MDPCI_MOTS FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801901 => NR2026op00001 NIjuge NIcreancier NIrho NIjugecreancier NIjugecreancierrho NIcreancierrho MNjuge FNcreancier FNrho FNcreancierrho MIdebiteur MIrho MIdebiteurrho JGjugeip
 ---
 # 26. FAIT : 1801902, provision recue apres sa date prevue, « Enrôler une OP » decochee -- caducite sans OP (:2094-2097) : la provision
 #     attendue expire avec IPCAD ; aucune instance jointe.
@@ -363,7 +442,7 @@ ids: 1801902
 valeur: Actes après l'ordonnance › Provision = 2099-03-01
 valeur: Options du traitement › Enrôler une OP =
 resultat: fait
-message: Enregistré sur l'IP 2026IP81902 : provision du 01/03/2099 après sa date prévue (04/02/2099) : caducité (IPCONSOPOS expiré, événement IPCAD). 1 édition en file : « Note de caducite » → Document interne. Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81902 : provision du 01/03/2099 après sa date prévue (04/02/2099) : caducité (IPCONSOPOS expiré, événement IPCAD). 1 édition en file : « Note de caducite » → Document interne. Tableau récapitulatif : N° IP 2026IP81902 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification {J-15} · À personne Non · Certificat — · Opposition {J-10} · Juridiction extérieure — · Réception LRAR {J-5} · Provision 01/03/2099 · N° rôle — · Information Caducité.
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801902 AND e.EVNPR_CODE_EVE_PRO IN ('IPCONSOPOS', 'IPCAD') ORDER BY e.EVNPR_CODE_EVE_PRO => IPCAD|10
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801902 => 0
 ---
@@ -376,7 +455,7 @@ valeur: Actes après l'ordonnance › Provision = 2099-03-01
 valeur: Options du traitement › Dans les délais = oui
 valeur: Options du traitement › Enrôlement =
 resultat: fait
-message: Enregistré sur l'IP 2026IP81903 : provision du 01/03/2099 (événement IPCONSOPOS). Non repris par la V3 : le tableau récapitulatif.
+message: Enregistré sur l'IP 2026IP81903 : provision du 01/03/2099 (événement IPCONSOPOS) ; Attention, il n'y aura pas de facture, ni d'encaissement de créée. Tableau récapitulatif : N° IP 2026IP81903 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification {J-15} · À personne Non · Certificat — · Opposition {J-10} · Juridiction extérieure — · Réception LRAR {J-5} · Provision 01/03/2099 · N° rôle — · Information Date de provision forcée, malgré Caducité.
 fiche: 1801903
 Actes après l'ordonnance › Provision = 2099-03-01
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + ISNULL(CONVERT(varchar(10), e.EVNPR_DATE, 103), '-') + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + CAST(CAST(e.EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801903 AND e.EVNPR_CODE_EVE_PRO = 'IPCONSOPOS' => IPCONSOPOS|01/03/2099|10
@@ -399,14 +478,26 @@ valeur: Options du traitement › 2ème exécut. = oui
 resultat: refuse
 message: Une seule date par validation : RIG v2 grise les autres dès qu'une date est saisie (OPE_IPSUIVI.cs:1196-1250), sauf la signification avec le certificat de non-opposition (:101-103).
 ---
+# 29b. Refus (lot 9) : le 2e executoire de 1801704 (nouvelle loi), dont l'ordonnance est NUMERISEE (VIDIGED_INDEX 1801999 de sa
+#     decision, PROC_SURVIP.sql) -- RIG v2 la reedite en titre executoire (TrtTitreExecu, OPE_IPSUIVI.cs:2139-2141), ce qui va au lot 20 :
+#     la case passe en rouge, rien n'est ecrit. Jumeau accepte : bloc 30 (1801904, ordonnance non numerisee).
+geste: Enregistrer
+ids: 1801704
+valeur: Options du traitement › 2ème exécut. = oui
+resultat: refuse
+message: Titre exécutoire de l'IP 2026IP81704 : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
+erreur: Options du traitement › 2ème exécut. = Titre exécutoire de l'IP 2026IP81704 : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1801704 AND EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%' => 0
+---
 # 30. FAIT : le 2e executoire de 1801904 (nouvelle loi : case toujours offerte, :870) -- l'evenement IPEXECU2 survient du jour, UNE
 #     fois (RIG v2 le cree deux fois, :205-208 et :220-223) ; son edition IP_2ND_EXECUT part au demandeur (« AVD », sans avocat), a
-#     son ADRESSE. La reedition depuis la GED n'est pas reprise. Relue : la fiche coche la case.
+#     son ADRESSE. Son ordonnance n'est pas numerisee : comme RIG v2, rien n'est reedite et le message le dit (OPE_IPSUIVI.cs:2215).
+#     Relue : la fiche coche la case.
 geste: Enregistrer
 ids: 1801904
 valeur: Options du traitement › 2ème exécut. = oui
 resultat: fait
-message: Enregistré sur l'IP 2026IP81904 : 2e exécutoire (événement IPEXECU2). 1 édition en file : « IP envoi 2nd exécutoire » → CREANCIER PHI. Non repris par la V3 : le tableau récapitulatif, la réédition de l'ordonnance en titre exécutoire (fichier de la GED).
+message: Enregistré sur l'IP 2026IP81904 : 2e exécutoire (événement IPEXECU2). 1 édition en file : « IP envoi 2nd exécutoire » → CREANCIER PHI. Tableau récapitulatif : N° IP 2026IP81904 · Date IP {J-20} · Acceptée Oui · Demandeur CREANCIER PHI · Défendeur — · Signification — · À personne Non · Certificat — · Opposition — · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —. L'ordonnance n'a pas été numérisée. Le titre exécutoire ne pourra pas être édité.
 fiche: 1801904
 Options du traitement › 2ème exécut. = oui
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CAST(CAST(e.EVNPR_SURVENU AS int) AS varchar(1)) + '|' + CASE WHEN DATEDIFF(DAY, e.EVNPR_DATE, SYSDATETIME()) = 0 THEN 'du jour' ELSE 'autre date' END, ' / ') FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = 1801904 AND e.EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%' => IPEXECU2|1|du jour

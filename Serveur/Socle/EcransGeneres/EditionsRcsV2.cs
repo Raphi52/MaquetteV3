@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Numerotation;
+using RigV3.Serveur.Numerotation.Series;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -97,16 +99,31 @@ internal static class EditionsRcsV2
 
         /// <summary>La LETTRE RECOMMANDEE que l'edition emporte (DemandeEdition.AddLettreRecommandeeNoLoad, RigMetier Edition\
         /// DemandeEdition.cs:1788-1792), ses colonnes LTREC_* : ecrite APRES l'edition, liee a elle (LTREC_ID_DMNED) avec le numero de
-        /// recommande de l'edition -- vide tant que le service d'edition ne l'a pas numerotee (DemandeEdition.Sauve, :1316-1321 :
-        /// LTREC_NUM_RECOMMANDE = DMNED_NUM_LRAR). Null : aucune.</summary>
+        /// recommande de l'edition (DemandeEdition.Sauve, :1316-1321 : LTREC_NUM_RECOMMANDE = DMNED_NUM_LRAR) -- tire a la creation quand
+        /// le parametre porte NUMLRAR (<see cref="ParametreLu.NumeroLrar"/>, lot 6), vide sinon. Null : aucune.</summary>
         public IReadOnlyDictionary<string, object?>? LettreRecommandee { get; init; }
     }
 
     /// <summary>Ce qu'un parametre d'edition donne a sa demande : le libelle du document, le type de generation, les colonnes reprises.</summary>
-    internal sealed record ParametreLu(string Libelle, string TypeGeneration, IReadOnlyDictionary<string, object?> Valeurs);
+    internal sealed record ParametreLu(string Libelle, string TypeGeneration, IReadOnlyDictionary<string, object?> Valeurs)
+    {
+        /// <summary>Vrai : la liste du parametre porte la cle NUMLRAR (JLRAR et LRAR_RCS de RIG_DEV : NUMLRAR="", lu le 03/12/2026). RIG v2
+        /// numerote alors l'edition A SA CREATION (DemandeEdition.RequeteSauve, RigMetier Edition\DemandeEdition.cs:1145-1149 et
+        /// _insertLrar :1163-1199 : GENERATION_LRAR, :226-234) -- d'ou NumeroLrarAsync pour une edition qui emporte sa lettre recommandee.
+        /// Lot 6 du plan-0b5d53ce.</summary>
+        public bool NumeroLrar { get; init; }
+    }
 
     /// <summary>Une edition ecrite : son id, son libelle, son destinataire.</summary>
-    internal sealed record EditionEcrite(int Id, string Libelle, string Destinataire);
+    internal sealed record EditionEcrite(int Id, string Libelle, string Destinataire)
+    {
+        /// <summary>Vrai : l'edition emporte une lettre recommandee (<see cref="EditionPrevue.LettreRecommandee"/>) ; son numero de recommande
+        /// est <see cref="NumeroLrar"/>, null si la numerotation n'en a pas donne.</summary>
+        public bool Recommandee { get; init; }
+
+        /// <summary>DMNED_NUM_LRAR (= LTREC_NUM_RECOMMANDE) d'une edition qui emporte sa lettre recommandee (NumeroLrarAsync) ; null sinon.</summary>
+        public string? NumeroLrar { get; init; }
+    }
 
     /// <summary>Les saisies de l'etape « Éditions » que la procedure lit (une case par edition).</summary>
     internal static IEnumerable<string> Saisies(IEnumerable<string> cases) => cases.Select(c => GesteEcran.Cle(Etape, c));
@@ -198,6 +215,7 @@ internal static class EditionsRcsV2
             IssueGeste Absent() => IssueGeste.Refuser(IssueGeste.Champ(Etape, prevue.Case, ParametreAbsent(code, prevue.Case)));
             if (colonnes.Count == 0) return (null, Absent());
             string libelle, typeGeneration;
+            bool numeroLrar;
             var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             await using (var r = await geste.LireAsync($"""
                 SELECT PRMED_LIBELLE, {Colonne("PRMED_LISTE")}, {Colonne("PRMED_LIBELLE_DOCUMENT")}, {Colonne("PRMED_TYPE_GENERATION")},
@@ -211,6 +229,7 @@ internal static class EditionsRcsV2
                 libelle = DeListe("LIBELLE_DOCUMENT") is { Length: > 0 } l ? l
                         : FormeLigne.Texte(r, "PRMED_LIBELLE_DOCUMENT") is { Length: > 0 } c ? c : FormeLigne.Texte(r, "PRMED_LIBELLE");
                 typeGeneration = RelancesRsurv.TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), liste);
+                numeroLrar = DeListe("NUMLRAR") is not null;
                 foreach (var (cle, colonne, edition) in Reprises)
                     if (DeListe(cle) is { Length: > 0 } x) valeurs[edition] = x;
                     else if (r[colonne] is not DBNull and var v) valeurs[edition] = v;
@@ -222,9 +241,32 @@ internal static class EditionsRcsV2
                 valeurs[cle] = valeurs[cle] is string s ? s is "1" || s.Equals("true", StringComparison.OrdinalIgnoreCase) : Convert.ToBoolean(valeurs[cle], CultureInfo.InvariantCulture);
             if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
                 valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
-            lus[code] = new ParametreLu(libelle, typeGeneration, valeurs);
+            lus[code] = new ParametreLu(libelle, typeGeneration, valeurs) { NumeroLrar = numeroLrar };
         }
         return (lus, null);
+    }
+
+    /// <summary>
+    /// Le numero de recommande d'une edition a sa creation (_insertLrar, DemandeEdition.cs:1163-1199) : un numero de la serie LRARN, annee
+    /// 2000 (Numerotation.GenererLR(true), Numerotation.cs:124-145 ; NumerosSpeciaux.LettreRecommandeeAsync), cle calculee, sans espaces
+    /// (:1182), et sa ligne LRAR_INFOS de type LRAR (LrarInfo.CreateLrarInfo, LrarInfo.cs:110-118 ; RIG_DEV : 3801_JLRAR 2C03473387166,
+    /// LRARI_TYPE « LRAR »). Null si la numerotation ne le donne pas : RIG v2 laisse alors l'edition sans numero (GenererLR rend « »).
+    /// </summary>
+    // fix-ok: lettre recommandee sans numero (lot 6, 03/12/2026) -- cause mesuree : la version du lot 5 ecrivait DMNED_NUM_LRAR et
+    // LTREC_NUM_RECOMMANDE vides, alors que RIG v2 numerote des la creation si le parametre porte NUMLRAR (DemandeEdition.cs:1145-1149 ;
+    // JLRAR et LRAR_RCS de RIG_DEV : NUMLRAR=""). Banc EcransGeneresBaseCheck, numero vide reinjecte : 5 echecs (PROC_DAS
+    // blocs 24 et 26, message et controles du numero) ; avec ce code : 0.
+    internal static async Task<string?> NumeroLrarAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var n = await geste.AttribuerNumeroAsync(new DemandeNumero("LRARN", NumerosSpeciaux.AnneeLettresRecommandees), ct);
+        if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero)) return null;
+        var numero = FinitionV2.LettreRecommandee(n.Numero).Replace(" ", "", StringComparison.Ordinal);
+        if (numero.Length == 0) return null;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LRAR_INFOS", ct);
+        if (colonnes.Count > 0)
+            await geste.EcrireAsync($"INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE{(colonnes.Contains("LRARI_SLN_CITATION") ? ", LRARI_SLN_CITATION" : "")}) " +
+                                    $"VALUES (@n, 'LRAR'{(colonnes.Contains("LRARI_SLN_CITATION") ? ", 0" : "")})", ct, new SqlParameter("@n", numero));
+        return numero;
     }
 
     /// <summary>Le refus d'un parametre d'edition absent de la base du greffe, sur la case qui retire l'edition.</summary>
@@ -278,18 +320,24 @@ internal static class EditionsRcsV2
             }
             else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
             var libelle = p.LibelleDocument ?? e.Libelle;
-            // La source : la demande (l'edition LRAR_RCS d'un refus DCA en recommande, _DoAddDemandeEditionLRAR, PROC_DCA.cs:1279-1280), le
-            // dossier, ou le non-inscrit d'un depot de beneficiaires (PROC_DASBEN._GenererDemandeEdition, PROC_DASBEN.cs:1363-1370).
-            var (entite, idSource) = p.SourceDemande ? ("DEMANDE", p.IdDemande) : (dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT", dossier.Id);
+            // Le numero de recommande d'une edition qui emporte sa lettre, tire a sa creation si son parametre porte NUMLRAR (NumeroLrarAsync).
+            var numeroLrar = p.LettreRecommandee is not null && e.NumeroLrar ? await NumeroLrarAsync(geste, ct) : null;
+            if (numeroLrar is not null) autres["DMNED_NUM_LRAR"] = numeroLrar;
+            // La source : la demande (SourceDemande), le dossier, ou le non-inscrit d'un depot de beneficiaires (PROC_DASBEN._GenererDemandeEdition,
+            // PROC_DASBEN.cs:1363-1370).
             var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(libelle, e.TypeGeneration), libelle,
-                entite, idSource.ToString(CultureInfo.InvariantCulture), p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
+                p.SourceDemande ? "DEMANDE" : dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT",
+                (p.SourceDemande ? p.IdDemande : dossier.Id).ToString(CultureInfo.InvariantCulture),
+                p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
             if (p.LettreRecommandee is { } lettre)
             {
                 var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
                 await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC",
-                    new Dictionary<string, object?>(lettre) { ["LTREC_ID_DMNED"] = id }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                    new Dictionary<string, object?>(lettre) { ["LTREC_ID_DMNED"] = id, ["LTREC_NUM_RECOMMANDE"] = numeroLrar }
+                        .Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             }
-            ecrites.Add(new EditionEcrite(id, libelle, p.Destinataire?.Designation ?? DocumentInterne));
+            ecrites.Add(new EditionEcrite(id, libelle, p.Destinataire?.Designation ?? DocumentInterne)
+                { Recommandee = p.LettreRecommandee is not null, NumeroLrar = numeroLrar });
         }
         return ecrites;
     }

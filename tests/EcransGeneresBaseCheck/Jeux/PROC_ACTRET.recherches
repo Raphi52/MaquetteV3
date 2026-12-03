@@ -1,0 +1,25 @@
+# La recherche de « Retention d'actes » (LecteurRetentionActes, RECHERCHE\OPE_SEARCH.cs et Metier.GetSql, Metier.cs:160-205 de RIG v2) :
+# le numero de depot, le numero de dossier, les anomalies des pieces. Lot 6 du plan-0b5d53ce (03/12/2026) : RIG v2 n'ecrit rien sur cet
+# ecran, la recherche est son geste.
+# Bloc 1 : les pieces ABSENTES du depot -- 1801111 (declaration absente) et 1801115 (compte de resultat absent) ; jumeaux ecartes :
+# 1801112 (non numerisee) et 1801113 (marquee a ne pas envoyer).
+critere: Anomalies sur les pièces = Absentes
+lignes:
+RETENTION ALPHA SARL · 2026 B 81101 | Dépôt T1801111 du {J-1} · Bilan : Numérisé · Déclaration de confidentialité : Absente du dépôt · Compte de résultat : NC | Bilan | AFaire | []
+RETENTION BETA SAS · 2026 B 81102 | Dépôt T1801115 du {J-5} · Bilan : Numérisé · Déclaration de confidentialité : Numérisée · Compte de résultat : Absent du dépôt | Compte de résultat | AFaire | []
+---
+# Bloc 2 : la piece NON NUMERISEE (1801112) OU marquee a ne pas envoyer (1801113) -- les cases cumulees en OU comme dans RIG v2.
+critere: Anomalies sur les pièces = Non numérisées, Marquées à ne pas envoyer
+lignes:
+RETENTION ALPHA SARL · 2026 B 81101 | Dépôt T1801113 du {J-3} · Bilan : Numérisé · Déclaration de confidentialité : Numérisée  (marquée à ne pas envoyer) · Compte de résultat : NC | Bilan | EnCours | []
+RETENTION ALPHA SARL · 2026 B 81101 | Dépôt T1801112 du {J-2} · Bilan : Numérisé · Déclaration de confidentialité : Non numérisée · Compte de résultat : NC | Bilan | AFaire | []
+---
+# Bloc 3 : le numero de dossier (le numero de gestion, blancs retires) -- jumeaux ecartes : les trois depots d'ALPHA.
+critere: Numéro de dossier = 2026 B 81102
+lignes:
+RETENTION BETA SAS · 2026 B 81102 | Dépôt T1801115 du {J-5} · Bilan : Numérisé · Déclaration de confidentialité : Numérisée · Compte de résultat : Absent du dépôt | Compte de résultat | AFaire | []
+---
+# Bloc 4 : le numero de depot, egal.
+critere: Numéro de dépôt = T1801112
+lignes:
+RETENTION ALPHA SARL · 2026 B 81101 | Dépôt T1801112 du {J-2} · Bilan : Numérisé · Déclaration de confidentialité : Non numérisée · Compte de résultat : NC | Bilan | AFaire | []

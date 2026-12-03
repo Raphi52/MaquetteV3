@@ -37,12 +37,25 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   sinon                                                -> Validee « Pieces completes ». La liste V2 n'en montre jamais : un
 ///   depot dont toutes les pieces attendues sont pretes n'est plus retenu. La tuile reste a 0.
 ///
-/// GESTES : aucun. Le « Renvoyer a Infogreffe » du menu de la V2 ne fait RIEN : le corps de _RenvoyerAInfogreffe est en
-/// commentaire (RESULTATS\OPE_RESULTATS.cs:89-97), et l'entree est masquee a l'ouverture du menu (l. 43). « Voir dans VGED »
-/// (l. 63-85) ouvre la GED, un autre ecran : rien a ecrire. Pas d'ecrivain, donc ; l'ecran le dit (« Demonstration »).
+/// RECHERCHE (IRechercheEcran ; RECHERCHE\OPE_SEARCH.cs:51-79 et Metier.GetSql, Metier.cs:160-205, lot 6 du plan-0b5d53ce) : « Numéro de
+/// dépôt » (DPTRC_NUM_DEPOT egal), « Numéro de dossier » (le numero de gestion egal, blancs retires), « Anomalies sur les pièces » -- l'une ou
+/// plusieurs, separees par des virgules : « Non numérisées » (une piece « Non numerise(e) »), « Absentes » (« Absent(e) du depot »),
+/// « Marquées à ne pas envoyer » (« Numerise(e)  (marque(e) a ne pas envoyer) »), au mot pres des libelles des pieces de RIG v2 ; plusieurs
+/// anomalies se cumulent en OU, comme les cases de la V2. Le texte du champ cherche le numero de depot, de gestion ou la denomination.
+///
+/// GESTES : aucun -- RIG v2 n'ecrit RIEN sur cet ecran : le « Renvoyer a Infogreffe » du menu ne fait rien (le corps de
+/// _RenvoyerAInfogreffe est en commentaire, RESULTATS\OPE_RESULTATS.cs:89-97, et l'entree est masquee a l'ouverture du menu, l. 43), le
+/// processus est sans demande (PROC_ACTRET.cs:5) et VALIDER est masque (FORM_ACTRET.cs:26) ; « Voir dans VGED » (l. 63-85) ouvre la GED, un
+/// autre ecran. L'ecran V3 est donc une CONSULTATION (Surveiller.cs), prouvee par sa recherche (PROC_ACTRET.recherches).
 /// </summary>
-internal sealed class LecteurRetentionActes : ILecteurEcran
+internal sealed class LecteurRetentionActes : IRechercheEcran
 {
+    /// <summary>Les criteres du descripteur (Surveiller.cs), au mot pres, et les anomalies de la recherche V2 (OPE_SEARCH : 1, 2, 3).</summary>
+    internal const string CritereDepot = "Numéro de dépôt", CritereDossier = "Numéro de dossier", CritereAnomalies = "Anomalies sur les pièces";
+    internal const string NonNumerisees = "Non numérisées", Absentes = "Absentes", MarqueesNePasEnvoyer = "Marquées à ne pas envoyer";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereDepot, CritereDossier, CritereAnomalies];
+
     public string Procedure => "PROC_ACTRET";
 
     /// <summary>Les groupes du descripteur, au mot pres (Metier.cs:8-9).</summary>
@@ -80,7 +93,7 @@ internal sealed class LecteurRetentionActes : ILecteurEcran
         OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'BILA' ORDER BY x.ACTDP_ID_ACDPS) AS Bila
         OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'CONFI' ORDER BY x.ACTDP_ID_ACDPS) AS Confi
         OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'RESUL' ORDER BY x.ACTDP_ID_ACDPS) AS Resul
-        WHERE p.DPTRC_NUM_DEPOT_REMPLACE IS NULL
+        WHERE p.DPTRC_NUM_DEPOT_REMPLACE IS NULL /*filtres*/
           AND EXISTS (SELECT 1 FROM v2.ACTE_DEPOSE AS t WHERE {Prete} AND t.ACTDP_ABREGE_PIECE IN ('BILA', 'CONFI', 'RESUL'))
           AND ((p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE = 1
                 AND (SELECT COUNT(*) FROM v2.ACTE_DEPOSE AS t WHERE {Prete} AND t.ACTDP_ABREGE_PIECE IN ('BILA', 'CONFI')) <> 2)
@@ -90,7 +103,45 @@ internal sealed class LecteurRetentionActes : ILecteurEcran
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
+        => Lire(baseGreffe, new FiltresRecherche(), plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+            f.Ajouter("(p.DPTRC_NUM_DEPOT LIKE @texte OR s.NumeroGestion LIKE @texte OR e.Denomination LIKE @texte)",
+                ("@texte", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
+        if (recherche.Critere(CritereDepot) is { Length: > 0 } depot) f.Ajouter("p.DPTRC_NUM_DEPOT = @depot", ("@depot", depot.Trim()));
+        if (recherche.Critere(CritereDossier) is { Length: > 0 } dossier)
+            f.Ajouter("s.NumeroGestion = @dossier", ("@dossier", dossier.Replace(" ", "", StringComparison.Ordinal)));
+        if (recherche.Critere(CritereAnomalies) is { Length: > 0 } anomalies)
+        {
+            var clauses = new List<string>();
+            foreach (var a in anomalies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                clauses.Add(a switch
+                {
+                    NonNumerisees => $"({NonNumerisee("Bila")} OR {NonNumerisee("Confi")} OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND {NonNumerisee("Resul")}))",
+                    Absentes => "(Bila.ACTDP_ID_ACDPS IS NULL OR Confi.ACTDP_ID_ACDPS IS NULL OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND Resul.ACTDP_ID_ACDPS IS NULL))",
+                    MarqueesNePasEnvoyer => $"({Marquee("Bila")} OR {Marquee("Confi")} OR (p.DPTRC_RESULTAT_CONFIDENTIEL = 1 AND {Marquee("Resul")}))",
+                    _ => "1 = 0",
+                });
+            f.Ajouter(string.Join(" OR ", clauses));
+        }
+        return Lire(baseGreffe, f, plafond, ct);
+    }
+
+    // Les anomalies de Metier.cs:190-205 : la piece presente, non numerisee (l'egalite au libelle seul, sans marque, comme la V2) ; numerisee
+    // et marquee une seule fois a ne pas envoyer (« Numérisé  (marqué à ne pas envoyer) », au mot pres).
+    private static string NonNumerisee(string alias)
+        => $"({alias}.ACTDP_ID_ACDPS IS NOT NULL AND {alias}.ACTDP_GUID_VIDIGED IS NULL AND {alias}.ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '1' AND {alias}.ACTDP_EDI_INFOGREFFE_Image_ATransferer = 1)";
+
+    private static string Marquee(string alias)
+        => $"({alias}.ACTDP_ID_ACDPS IS NOT NULL AND {alias}.ACTDP_GUID_VIDIGED IS NOT NULL AND " +
+           $"(CASE WHEN {alias}.ACTDP_EDI_INFOGREFFE_Etat_GEIDE <> '1' THEN 1 ELSE 0 END + CASE WHEN {alias}.ACTDP_EDI_INFOGREFFE_Image_ATransferer <> 1 THEN 1 ELSE 0 END) = 1)";
+
+    private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
+            f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static LigneLue Ligne(SqlDataReader r)
     {
