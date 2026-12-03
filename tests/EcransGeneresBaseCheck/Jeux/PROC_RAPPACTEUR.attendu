@@ -1,6 +1,6 @@
 # « Rapprocher des acteurs » (LecteurRapprochementActeurs) : TOUS les acteurs des trois types de la V2 (le filtre « TOUS » de la grille
 # a supprimer, OPE_SELECTION_ACTEUR.Juges.cs:58), un groupe par type (Juges, Mandataires, Mandataires PC), chacun par nom puis par id.
-# Les juges et mandataires PC viennent des jeux joues avant (PROC_CHM, PROC_COMPO, PROC_DBE_INJ, PROC_LISTE_DELIBERES, PROC_PREAUD,
+# Les juges et mandataires PC viennent des jeux joues avant (PROC_CHM, PROC_COMPO, PROC_NPC, PROC_DBE_INJ, PROC_LISTE_DELIBERES, PROC_PREAUD,
 # PROC_RETAUD, PROC_SIGNJUD, PROC_SURVIP, PROC_TAXESETTOURS), les mandataires de PROC_MANDATAIRE.sql, des jeux RPJC et de ce jeu
 # (2400101-2400104) : meme tables, et la V2 les liste tous.
 # Etat : mandataire actif a numero CNBF -> Validee (« Protégé », la V2 refuse de le supprimer, Res.cs:35 -- jumeau : 2400101 actif sans
@@ -16,6 +16,8 @@ Mme FUSIONJUGE Rose | sans abrégé · actif | Juges | AFaire | []
 M. FUSIONSANS Abel | sans abrégé · actif | Juges | AFaire | []
 Mme GARDE Karine | abrégé J14K · actif | Juges | AFaire | []
 M. INACTIF Xavier | abrégé J14X · inactif | Juges | EnCours | []
+JUGE NPC | abrégé JUGNPC · actif | Juges | AFaire | []
+JUGE PREVENTION | abrégé JUGPRV · actif | Juges | AFaire | []
 M. JUGEA Paul | abrégé J17A · actif | Juges | AFaire | []
 Mme JUGEB Anne | abrégé J17B · actif | Juges | AFaire | []
 M. JUGEBANC Paul | sans abrégé · actif | Juges | AFaire | []
@@ -70,8 +72,11 @@ VERGER Anne | abrégé L15VER · actif | Mandataires | AFaire | []
 VERGER Anne-Marie | abrégé L15DBL · inactif | Mandataires | EnCours | []
 ADMIN SCP | sans abrégé · actif | Mandataires PC | AFaire | []
 ADMINISTRA | sans abrégé · actif | Mandataires PC | AFaire | []
+Me ADMINISTRATEUR NPC | abrégé ABADJ · actif | Mandataires PC | AFaire | []
 Me ALPHA MANDATAIRE SELARL | abrégé MA17 · actif | Mandataires PC | AFaire | []
+Me ANCIEN NPC | abrégé ABOFF · inactif | Mandataires PC | EnCours | []
 Me BETA ADMINISTRATEUR SCP | abrégé AD17 · actif | Mandataires PC | AFaire | []
+Me CONCILIATEUR NPR | abrégé ABCON · actif | Mandataires PC | AFaire | []
 Me FINI | sans abrégé · actif | Mandataires PC | AFaire | []
 Me FUSIONPC Selarl | abrégé M14G · actif | Mandataires PC | AFaire | []
 Me FUSIONPC Selarl | sans abrégé · actif | Mandataires PC | AFaire | []
@@ -81,6 +86,8 @@ Me MANDA | sans abrégé · actif | Mandataires PC | AFaire | []
 Me MANDA GARDE Selarl | abrégé M14K · actif | Mandataires PC | AFaire | []
 Me MANDA REMPLACE Selarl | abrégé M14R · actif | Mandataires PC | AFaire | []
 Me MANDAFINI | sans abrégé · actif | Mandataires PC | AFaire | []
+Me MANDATAIRE AD HOC NPR | abrégé ABMAH · actif | Mandataires PC | AFaire | []
+Me MANDATAIRE NPC | abrégé ABMDJ · actif | Mandataires PC | AFaire | []
 Me MANDAUN Selarl | sans abrégé · actif | Mandataires PC | AFaire | []
 Me MDJRANG1 | sans abrégé · actif | Mandataires PC | AFaire | []
 Me MDJRANG2 | sans abrégé · actif | Mandataires PC | AFaire | []

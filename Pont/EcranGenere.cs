@@ -83,7 +83,7 @@ public static partial class EcranGenere
     public static Task<ResultatLot> Lot(string code, string groupe, TypeGeste type, string? nom, Dictionary<string, string> communes,
                                         LigneLot[] lignes, bool verifier)
         => LotAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe,
-                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier });
+                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier, Identifiant = Guid.NewGuid().ToString("N") });
 
     /// <summary>
     /// Joue <paramref name="lot"/> pour la procedure de l'ecran (lot 2 du plan-0b5d53ce) : le serveur joue l'ecrivain de la saisie unitaire

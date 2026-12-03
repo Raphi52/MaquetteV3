@@ -578,6 +578,20 @@ export function useErreurs(): { erreurs: Erreurs; poser: (e: Erreurs) => void; r
 
 /** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
  *  champ en rouge, son message dessous (aria-invalid, aria-describedby). */
+/** Un fichier du poste pour un champ Fichier (TypeChamp.Fichier, Pont/EcransGeneres/Descripteur.cs) : « nom|contenu en base64 », comme
+ * l'ecrivain le lit (Serveur/Socle/EcransGeneres/ImportFichierCreances.cs). Lot 8 du plan-0b5d53ce. */
+export function lireFichier(f: File): Promise<string> {
+  return new Promise((resoudre, rejeter) => {
+    const lecteur = new FileReader()
+    lecteur.onload = () => {
+      const url = String(lecteur.result)
+      resoudre(`${f.name}|${url.slice(url.indexOf(',') + 1)}`)
+    }
+    lecteur.onerror = () => rejeter(lecteur.error)
+    lecteur.readAsDataURL(f)
+  })
+}
+
 export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
   erreur?: string | undefined
@@ -631,6 +645,18 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     case 'Tableau':
       controle = <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
       break
+    case 'Fichier': {
+      // Un fichier du poste (TypeChamp.Fichier) : « nom|contenu en base64 » ; vide (Effacer), le choix du poste se remet a zero.
+      const nom = valeur.includes('|') ? valeur.slice(0, valeur.indexOf('|')) : ''
+      controle = (
+        <span className="rig-eg-fichier">
+          <input {...commun} key={nom === '' ? 'vide' : 'choisi'} type="file"
+                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void lireFichier(f).then(changer); else changer('') }} />
+          {nom !== '' && <span className="rig-eg-fichier__nom">{nom}</span>}
+        </span>
+      )
+      break
+    }
     default:
       controle = <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }

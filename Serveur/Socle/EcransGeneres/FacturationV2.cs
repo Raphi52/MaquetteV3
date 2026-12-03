@@ -55,8 +55,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// facture le titre seul, comme le DCA) ; le client d'expédition repris des demandes d'édition du dernier dépôt (LigneEdition,
 /// DemandeEdition : OPE_FACTU_RCS.cs:199-211) ; le premier dirigeant proposé quand le siège n'a pas d'adresse (OPE_FACTU_RCS.cs:309-330 :
 /// l'agent saisit l'abrégé) ; le mode « Tarifer » (une tarification sans facture) ; les références client, l'« à l'attention de » et le
-/// courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) ; l'arrivée et le reçu de l'encaissement ; le tiers payeur d'un compte PC (refusé par
-/// EcritureFactures) ; le flux XML de la facture, son édition et sa signature NF525 (EcritureFactures.cs, NON REPRIS).
+/// courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) ; l'arrivée et le reçu de l'encaissement ; le flux XML de la facture, son édition et sa
+/// signature NF525 (EcritureFactures.cs, NON REPRIS).
+/// UN DÉPÔT SUR UNE PROCÉDURE COLLECTIVE (DEPPC, DEPPCM : lot 8) n'a pas d'entité RCS : le client proposé est le compte PC de la procédure
+/// (clientParDefaut), sans réclamation ni refus ; sa facture reçoit son tiers payeur (EcritureFactures.TiersPayeurPcAsync).
 /// </summary>
 internal static class FacturationV2
 {
@@ -144,8 +146,11 @@ internal static class FacturationV2
     /// tarifés à la date de référence (<paramref name="calcules"/> : ceux du processus ; les saisis les remplacent), l'encaissement.
     /// Rend ce qui est retenu, ou l'erreur du champ (rien n'est écrit). <paramref name="inpi"/> : la demande vient de l'INPI.
     /// </summary>
-    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
-        string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct)
+    // fix-ok: ajout, pas un correctif (lot 8, plan-0b5d53ce, 03/12/2026) -- la facture d'un dépôt sur une procédure collective : sans entité
+    // RCS, le client proposé est le compte PC de la procédure (clientParDefaut), et son tiers payeur est posé par EcritureFactures.
+    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
+        string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
+        int? clientParDefaut = null)
     {
         // Les articles modifiés à la main (le tableau de facturation).
         List<ArticleDemande>? saisis = null;
@@ -171,7 +176,15 @@ internal static class FacturationV2
             if (lu is null) return (null, refus);
             client = lu;
         }
-        else
+        else if (clientParDefaut is { } idParDefaut)
+        {
+            // PROC_DEPPC.SetPhase (PROC_DEPPC.cs:96-97, ChargerClientCompte = false puis ListeClient.Add(procedureCollective.client)) : le
+            // client proposé d'un dépôt sur une PC est son compte PC.
+            client = await ClientActifAsync(geste, idParDefaut, ct);
+            if (client is null)
+                return (null, Erreur(ChampClient, "Le client de la procédure (son compte PC) est en sommeil ou absent de la base du greffe : saisir l'abrégé du client à facturer."));
+        }
+        else if (entite is not null)
         {
             var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
             client = dernier ?? await SiegeAsync(geste, entite, ct);
@@ -181,6 +194,7 @@ internal static class FacturationV2
                                                   "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : le siège n'a pas " +
                                                   "d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
         }
+        if (client is null) return (null, Erreur(ChampClient, "Aucun client n'est proposé : saisir l'abrégé du client à facturer."));
         if (Saisi(geste, ChampExpedition) is { Length: > 0 } abregeExpedition)
         {
             var (lu, refus) = await ClientSaisiAsync(geste, ChampExpedition, abregeExpedition, ct);
@@ -188,13 +202,10 @@ internal static class FacturationV2
             expedition = lu;
         }
         if (expedition is not null && client.Id is { } idClient && expedition.Id == idClient) expedition = null;
-        // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte ; un compte PC a un tiers
-        // payeur, que la V3 ne reprend pas (EcritureFactures.FacturerDemandeAsync le refuse aussi).
+        // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte. Un compte PC reçoit son tiers
+        // payeur à l'écriture de la facture (EcritureFactures.TiersPayeurPcAsync, Facture.Sauve).
         if (inpi && client.Type == "C")
             return (null, Erreur(ChampClient, "Cette demande vient de l'INPI : vous ne pouvez pas facturer un client en compte. Vous devez sélectionner un client divers."));
-        if (client.ComptePc)
-            return (null, Erreur(ChampClient, $"Le client {client.Abrege} est un compte de procédure collective : son tiers payeur (Facture.Sauve, " +
-                                              "SauveTiersPayeur) n'est pas repris par la V3. Rien n'est facturé."));
 
         // Les articles : calculés ou saisis, plus les réclamations et refus cochés, TARIFÉS (Facture.ConvertArticleDataToArticleUtilise).
         var fraisReclamation = Coche(geste.Valeur(Etape, ChampFraisReclamation));
@@ -433,11 +444,12 @@ internal static class FacturationV2
     /// refus non facturés du dossier entrent.
     /// </summary>
     internal static async Task<(List<ArticleDemande> Articles, List<int> Lignes)> ReclamationsRefusAsync(GesteEnCours geste, bool fraisReclamation,
-        bool fraisRefus, DepotsRcsV2.EntiteRcs entite, string codeProcessus, CancellationToken ct)
+        bool fraisRefus, DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct)
     {
         var articles = new List<ArticleDemande>();
         var lignes = new List<int>();
-        if ((!fraisReclamation && !fraisRefus) || !await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return (articles, lignes);
+        if (entite is null || (!fraisReclamation && !fraisRefus) || !await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct))
+            return (articles, lignes);
         var lues = new List<(int Id, string Etat, DateTime Date, string Mode)>();
         await using (var r = await geste.LireAsync($"""
             SELECT RRAFA_ID_RRAFA, RRAFA_CODE_ETAT, RRAFA_DATE_CREATION, ISNULL(RTRIM(RRAFA_MODE_ENVOI), '') FROM v2.RECLAMATION_REFUS_A_FACTURER

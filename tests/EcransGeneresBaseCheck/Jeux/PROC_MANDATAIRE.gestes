@@ -2,7 +2,8 @@
 # (OPE_SAISIE_MANDATAIRE de PROC_MANDATAIRE ; la suppression de la V2 est celle de la fusion, PROC_RAPPACTEUR). Les cellules
 # arrivent par libelle de colonne. Lignes du jeu : PROC_MANDATAIRE.sql, PROC_RAPPACTEUR.sql et les jeux RPJC (PROC_MANDATAIRE.attendu).
 # Joue APRES PROC_DEST_REDA.gestes : la partie 2000601 de PROC_DEST_REDA.sql a 1500101 pour avocat postulant et 1500102 pour
-# avocat plaidant -- deux liaisons reelles.
+# avocat plaidant -- deux liaisons reelles. Et APRES PROC_INTEGCREANCE.gestes (blocs 7 a 13) : l'import des fichiers de creances y cree
+# les mandataires ME BILLIOUD, ME FIXE et ME MANDATAIRE IMPORT (Mandataire.CreateMandataire), relus ici.
 
 # Refus : la civilite est obligatoire (MetierObligatoire du combo civilite). Jumeau accepte : bloc 5.
 geste: Ajouter
@@ -64,9 +65,13 @@ Me GAMMA Olga | non répertorié · CNBF 130003 | Personne physique | Validee | 
 KAPPA AVOCATS SELARL | abrégé KAPPA15 · SIREN 900 500 002 | Personne morale | Validee | [0,2]
 LAMBDA CONSEIL | civilité non déterminée · non répertorié | Personne physique | Validee | [0,4]
 MARRON Paul | civilité à saisir · abrégé L15DBL · CNBF 250777 | Personne physique | EnCours | [2]
+ME BILLIOUD | civilité à saisir · non répertorié | Personne physique | EnCours | [1]
+ME FIXE | civilité à saisir · non répertorié | Personne physique | EnCours | [1]
+ME MANDATAIRE IMPORT | civilité à saisir · non répertorié | Personne physique | EnCours | [1]
 Me NOUVEAU Banc | abrégé NOU24 | Personne physique | Validee | [0,1,2,4] | valeurs: NOUVEAU Banc ; ME ; NOU24 ;  ; nouveau@exemple.test ; AV ; oui
 NU JURIS SAS | non répertorié | Personne morale | Validee | [0,1]
 VERGER Anne | civilité à saisir · abrégé L15VER · SIREN 512 500 101 · CNBF 250001 | Personne physique | EnCours | [1,2]
+Me WAGNER LIGNES | non répertorié | Personne physique | Validee | [0,1]
 M. AARON Paul | abrégé AAR15 · inactif | Personne physique | Validee | [0,2]
 ANCIEN BETA | civilité à saisir · non répertorié · CNBF 300013 · inactif | Personne physique | AFaire | []
 Me BETA Simon | abrégé BET13 · CNBF 130002 · inactif | Personne physique | Validee | [0,2]
@@ -144,8 +149,12 @@ Me GAMMA Olga | non répertorié · CNBF 130003 | Personne physique | Validee | 
 KAPPA AVOCATS SELARL | abrégé KAPPA15 · SIREN 900 500 002 | Personne morale | Validee | [0,2]
 LAMBDA CONSEIL | civilité non déterminée · non répertorié | Personne physique | Validee | [0,4]
 MARRON Paul | civilité à saisir · abrégé L15DBL · CNBF 250777 | Personne physique | EnCours | [2]
+ME BILLIOUD | civilité à saisir · non répertorié | Personne physique | EnCours | [1]
+ME FIXE | civilité à saisir · non répertorié | Personne physique | EnCours | [1]
+ME MANDATAIRE IMPORT | civilité à saisir · non répertorié | Personne physique | EnCours | [1]
 Me NOUVEAU Banc | abrégé NOU24 | Personne physique | Validee | [0,1,2,4]
 VERGER Anne | civilité à saisir · abrégé L15VER · SIREN 512 500 101 · CNBF 250001 | Personne physique | EnCours | [1,2]
+Me WAGNER LIGNES | non répertorié | Personne physique | Validee | [0,1]
 M. AARON Paul | abrégé AAR15 · inactif | Personne physique | Validee | [0,2]
 ANCIEN BETA | civilité à saisir · non répertorié · CNBF 300013 · inactif | Personne physique | AFaire | []
 Me BETA Simon | abrégé BET13 · CNBF 130002 · inactif | Personne physique | Validee | [0,2]

@@ -951,6 +951,268 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
            && pasUneSaisie.Lignes.All(l => l.Resultat is { Fait: false, SansEcrivain: false } r && r.Message.EndsWith("ne se traite pas par lot : rien n'est enregistré.", StringComparison.Ordinal)),
         $"pont, lot de {longLot.Lignes.Length} lignes en paquets de {LotGestes.Plafond} : {parPont.Lignes.Length} resultats dans l'ordre " +
         $"({string.Join(" / ", parPont.Lignes.Select(l => Resume(l.Resultat)).Distinct())}) ; sans serveur : {Lignes(sansServeur)} ; « {corriger.Titre} » ({corriger.Forme}) : {Resume(pasUneSaisie.Lignes[0].Resultat)}");
+
+    // (g) UNE demande de lot pour tout le lot (« Dépôts PC en masse », decision du chef, option b, lot 8 du plan-0b5d53ce ; PROC_DEPPCM.cs:41-60) :
+    // un lot de 3 lignes dont la 1re refusee = 1 demande de lot, 1 liste LDEPPCM, 2 demandes filles rattachees, les 2 numeros de PC au libelle
+    // source de la liste ; un 2e paquet du MEME lot (meme identifiant) s'y rattache encore ; jumeau : un AUTRE lot a sa demande de lot a lui.
+    LigneLot LignePc(string cle, string numero, string date) => new(cle, [], new Dictionary<string, string>
+        { ["Numéro de PC › Numéro de PC"] = numero, ["Événement › Code événement"] = "D15SAI", ["Événement › Date"] = date });
+    const string LotsDeppcm = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DEPPCM' AND DMND_ID_DMND_MERE IS NULL";
+    const string DernierLot = """
+        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE AS f WHERE f.DMND_ID_DMND_MERE = m.DMND_ID_DMND), '|',
+                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND), '|',
+                      (SELECT MAX(e.DMNED_LIBELLE_SOURCE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées'))
+        FROM v2.DEMANDE AS m WHERE m.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DEPPCM' AND DMND_ID_DMND_MERE IS NULL)
+        """;
+    // Les parametres de generation de la liste (PROC_DEPPCM.cs:41-84) : GreffeNom (TYPE_GREFFE + PARAM_EDITIONS de PROC_DEP.sql), HAS_OBSERVATION,
+    // NUM_DEMANDE = la demande du lot, SQL = la requete des depots du lot (chaque ligne ecrite y ajoute son numero source), TitreEtat.
+    const string ParametresLot = """
+        SELECT CONCAT(CASE WHEN g.p LIKE '<PARAMETRES GreffeNom="Greffe du Tribunal de Commerce du Banc" HAS_OBSERVATION="0" NUM_DEMANDE="'
+                                         + RTRIM(m.DMND_NUM_DEMANDE) + '" SQL="select %' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
+                      (SELECT COUNT(*) FROM v2.DEPOT_PC AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
+                      CASE WHEN g.p LIKE '%where %DPTPC_NUMERO_SOURCE% in (''%'', ''%'', ''%'')" TitreEtat="Liste des dépôts PC créés" />' THEN 'titre' ELSE 'titre?' END)
+        FROM v2.DEMANDE AS m
+        CROSS APPLY (SELECT MAX(e.DMNED_PARAMETRE_GENERATION) AS p FROM v2.DEMANDE_EDITION AS e
+                     WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées') AS g
+        WHERE m.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DEPPCM' AND DMND_ID_DMND_MERE IS NULL)
+        """;
+    var lotsAvant = int.Parse(await Valeur(LotsDeppcm));
+    var lotPc = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+        [LignePc("M1", "1990P99999", "2026-11-05"), LignePc("M2", "1990P14102", "2026-11-05"), LignePc("M3", "1990P14102", "2026-11-06")])
+        { Identifiant = "banc-lot-deppcm-1" };
+    var (statutPc, ecritPc) = await JouerLot(lotPc, "PROC_DEPPCM");
+    var lotsApres = int.Parse(await Valeur(LotsDeppcm));
+    var leLot = await Valeur(DernierLot);
+    var (statutPaquet2, paquet2) = await JouerLot(lotPc with { Lignes = [LignePc("M4", "1990P14102", "2026-11-08")] }, "PROC_DEPPCM");
+    var leLotPaquet2 = await Valeur(DernierLot);
+    var parametresLot = await Valeur(ParametresLot);
+    var lotsPaquet2 = int.Parse(await Valeur(LotsDeppcm));
+    var (statutAutre, autre) = await JouerLot(lotPc with { Identifiant = "banc-lot-deppcm-2", Lignes = [LignePc("N1", "1990P14102", "2026-11-10")] }, "PROC_DEPPCM");
+    var leLotAutre = await Valeur(DernierLot);
+    Exiger(statutPc == HttpStatusCode.OK && ecritPc?.Lignes is [{ Cle: "M1", Resultat.Fait: false }, { Cle: "M2", Resultat.Fait: true }, { Cle: "M3", Resultat.Fait: true }]
+           && ecritPc.Lignes[0].Resultat.Message == "Aucune procédure collective ne porte le numéro « 1990P99999 » dans la base du greffe."
+           && lotsApres == lotsAvant + 1 && leLot == "2|1|1990P14102, 1990P14102"
+           && ecritPc.Lignes[2].Resultat.Message.Contains("rattaché à la demande du lot", StringComparison.Ordinal)
+           && statutPaquet2 == HttpStatusCode.OK && paquet2?.Lignes is [{ Resultat.Fait: true }] && lotsPaquet2 == lotsApres
+           && leLotPaquet2 == "3|1|1990P14102, 1990P14102, 1990P14102" && parametresLot == "tete|3|titre"
+           && statutAutre == HttpStatusCode.OK && autre?.Lignes is [{ Resultat.Fait: true }] && int.Parse(await Valeur(LotsDeppcm)) == lotsApres + 1
+           && leLotAutre == "1|1|1990P14102",
+        $"PROC_DEPPCM par lot : 3 lignes dont 1 refusee -> demandes de lot {lotsAvant} -> {lotsApres}, filles|editions|libelle de la liste du lot = {leLot} ; " +
+        $"2e paquet du meme lot : {leLotPaquet2} (lots {lotsPaquet2}), parametres de la liste {parametresLot} ; autre lot : {leLotAutre} -- {Lignes(ecritPc)} | {Lignes(paquet2)} | {Lignes(autre)}");
+}
+
+// ============================================================ 3e. LA FACTURE DU COURRIER AUX DEBITEURS DE LA CLOTURE (lot 8 du plan-0b5d53ce)
+// fix-ok: mesure le 03/12/2026 (lot 8) -- le controle de l'article lisait v2.LIGNE_FACTURE, que ni RIG v2 ni la V3 n'ecrivent (le banc a
+// leve « Invalid object name 'v2.LIGNE_FACTURE' ») : les articles factures sont dans v2.ARTICLE_UTILISE (ARTUT_NUMERO_FACTURE,
+// EcritureFactures.cs) ; puis le message du refus sans client, rendu propre a l'ecran de la cloture (il n'a pas de champ client).
+// « Clôture » (PROC_CLOT, ecran fait main, EcritureCloture.JouerAsync joue par le socle comme sa route) : FACTURATION enfoncé, chaque PC hors
+// forfait est facturee sur sa demande CLOT (GenererFacture, OPE_SELECT_PC.cs:2352-2398) : les articles « P » de l'evenement (D15CLO : 26-2,
+// hors forfait), au compte PC de la procedure (CHMCPT, son tiers payeur DEBITEUR deja cree par PROC_DEP.gestes, reutilise). Refus : une PC
+// hors forfait SANS client, rien d'ecrit ; jumeau : la meme sans FACTURATION, ecrite sans facture.
+{
+    await Sql("""
+        INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CLOT_EVE_PRO_INCITR', 'CLOT : évènement du courrier aux débiteurs', 'D15CLO');
+        INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO) VALUES ('D15CLO', 'Courrier aux débiteurs du banc', 'C');
+        INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
+            VALUES (1519951, 'D15CLO', 'P', '26-2', '1', '+HF', 1);
+        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
+        INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
+            PRCLL_CODE_SOLUTION, PRCLL_DATE_SOLUTION, PRCLL_CODE_CLOTURE) VALUES
+            (1519901, '1990P15199', 'CLOT FACTUREE', 0, 0, 1400601, 'S14', '20260115', NULL),
+            (1519902, '1990P15198', 'CLOT SANS CLIENT', 0, 0, NULL, 'S14', '20260115', NULL);
+        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
+        INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI)
+            VALUES (1519911, 1519901, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE())), (1519912, 1519902, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE()));
+        """);
+    await using var cn = new SqlConnection(greffe.Connexion);
+    await cn.OpenAsync();
+    var idAgent = int.Parse(await Valeur($"SELECT Id FROM soc.Compte WHERE CompteWindows = '{Agent}'"));
+    var agent = new RigV3.Serveur.Socle.Comptes.Appelant(idAgent, Agent, "Banc", false, false, false);
+    Task<ResultatGeste> Courrier(int pc, bool facturer) => EcrivainsEcrans.JouerAsync(RigV3.Serveur.Socle.EcransMain.EcritureCloture.Ecran, "EcritureCloture",
+        RigV3.Serveur.Socle.EcransMain.EcritureCloture.JouerAsync, cn,
+        new GesteEcran(TypeGeste.Agir, [pc.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+            new Dictionary<string, string> { [RigV3.Contrats.EcransMain.RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" }) { Nom = "Courrier aux débiteurs" },
+        agent, DateTime.Now, new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), CancellationToken.None);
+    const string DemandesClot = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CLOT'";
+    const string FactureClot = """
+        SELECT CONCAT(COUNT(*), '|', MAX(f.FACTU_ID_CLIEN), '|', MAX(d.DMND_NUM_INDICATIF), '|', (SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601))
+        FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CLOT'
+        """;
+    var clotAvant = int.Parse(await Valeur(DemandesClot));
+    var sansClient = await Courrier(1519902, facturer: true);
+    var clotApresRefus = int.Parse(await Valeur(DemandesClot));
+    var sansFacture = await Courrier(1519902, facturer: false);
+    var factureAvant = await Valeur(FactureClot);
+    var facturee = await Courrier(1519901, facturer: true);
+    var factureApres = await Valeur(FactureClot);
+    var article = await Valeur("""
+        SELECT MAX(RTRIM(a.ARTUT_CODE_ARTICLE)) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
+        JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CLOT'
+        """);
+    Exiger(sansClient is { Fait: false } && sansClient.Message.StartsWith("La PC n°1990P15198, facture : ", StringComparison.Ordinal)
+           && sansClient.Message.Contains("n'a pas de client (compte PC) ; renseignez son compte PC", StringComparison.Ordinal) && clotApresRefus == clotAvant
+           && sansFacture is { Fait: true } && !sansFacture.Message.Contains("facture", StringComparison.OrdinalIgnoreCase)
+           && factureAvant.StartsWith("0|", StringComparison.Ordinal)
+           && facturee is { Fait: true } && facturee.Message.Contains("PC 1990P15199 : facture n°", StringComparison.Ordinal)
+           && factureApres == "1|1400601|1990P15199|1" && article == "26-2",
+        $"Clôture, courrier aux débiteurs facturé : sans client {sansClient.Message} (demandes CLOT {clotAvant} -> {clotApresRefus}) ; jumeau sans " +
+        $"FACTURATION : {sansFacture.Message} ; facturé : {facturee.Message} ; facture|client|PC|payeurs = {factureAvant} -> {factureApres}, article {article}");
+}
+
+// ============================================================ 3f. LA MENTION D'OFFICE ET L'ENVOI BANQUE DE FRANCE D'UN DEPOT PC (lot 8 du plan-0b5d53ce)
+// fix-ok: mesure le 03/12/2026 (lot 8) -- v2.INSCRIT_PM existe deja sur le banc, cle IDENTITY (« Cannot insert explicit value for identity column ») : une ligne sans id, retiree a la fin ; un refus revient en HTTP non 2xx avec son ResultatGeste (lu « illisible ») : le corps est lu quel que soit le statut.
+// « Dépôts d'événement PC » (PROC_DEP, MentionsOfficeV2 ; OPE_EVENEMENT RefreshAffichageMOF_BDF et ValidationSauver) sur deux PC posees
+// ICI, apres les jeux (aucune liste relue n'en change) : 1519961 (1990P15196, non exterieure, ouverte le 01/11/2026, cessation 15/10/2026,
+// dossier 1990B16101 et entreprise de PROC_NPC.sql, inscrit PM « NPC ALPHA SAS », liquidateur ABMDJ et son adresse) ; 1519962 (1990P15195,
+// le meme dossier, SANS date). D15MOF (PROC_DEP.sql) : le texte calcule (tribunal du greffe, date, developpe, « Liquidateur judiciaire : »
+// et l'adresse BODACC, cessation), la mention EDI_MOF du dossier, l'envoi EDI_BDF (code LJ1, action C, narratif + « Dénomination de
+// l'entreprise : », type M, SIREN de l'entreprise, cessation). Refus, en rouge et sans rien ecrire : la PC sans date (« PC non ouverte ») ;
+// D15MOFPA (texte a completer) ; jumeau de ce dernier : son texte saisi. L'inscrit PM et le SIREN poses ici sont retires a la fin.
+{
+    await Sql("""
+        IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(250) NULL;
+        INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE) VALUES (1516101, 'NPC ALPHA SAS');
+        UPDATE rec.Entreprise SET Siren = '516101000' WHERE Id = 1516101;
+        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
+        INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
+            PRCLL_ID_DSRCS, PRCLL_ID_RPRTR, PRCLL_DATE_OUVERTURE, PRCLL_DATE_CESS_PAIEMENT) VALUES
+            (1519961, '1990P15196', 'NPC ALPHA SAS', 0, 0, 1400601, 1516101, 1516101, '20261101', '20261015'),
+            (1519962, '1990P15195', 'NPC ALPHA SAS', 0, 0, 1400601, 1516101, 1516101, NULL, NULL);
+        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
+        INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
+            (1519981, 1516371, 1519961, 1, 'LIQ', 0);
+        """);
+    async Task<ResultatGeste?> Deposer(string pc, string code, string date, string? texte = null)
+    {
+        var valeurs = new Dictionary<string, string>
+        {
+            ["Procédure › Numéro de procédure"] = pc, ["Événement survenu › Code de l'événement"] = code, ["Événement survenu › Date"] = date,
+        };
+        if (texte is not null) valeurs["Événement survenu › Texte de la mention d'office"] = texte;
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_DEP"), new GesteEcran(TypeGeste.Creer, [], valeurs), json);
+        return await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
+    }
+    static string Lu(ResultatGeste? r) => r is null ? "illisible" : $"{(r.Fait ? "fait" : "refuse")} « {r.Message} »"
+        + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    const string Evenements = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL IN (1519961, 1519962)";
+    const string Ouverte = "La procédure collective n'est pas ouverte or l'évènement doit générer une MOF, un envoi BDF ou une notification PC par EDI ce qui " +
+                           "nécessite une procédure ouverte. Veuillez saisir une date d'ouverture, de sauvegarde, de rétablissement professionnel ou de " +
+                           "traitement de sortie de crise dans la PC ou supprimer l'évènement.";
+    const string ChampTexte = "Événement survenu › Texte de la mention d'office";
+    var evenementsAvant = await Valeur(Evenements);
+    var nonOuverte = await Deposer("1990P15195", "D15MOF", "2026-11-10");
+    var aCompleter = await Deposer("1990P15196", "D15MOFPA", "2026-11-10");
+    var evenementsApresRefus = await Valeur(Evenements);
+    var mof = await Deposer("1990P15196", "D15MOF", "2026-11-10");
+    const string TexteMof = "Jugement du Tribunal de Commerce du Banc en date du 10/11/2026 prononçant la liquidation judiciaire du banc - Liquidateur " +
+                            "judiciaire : Maître MANDATAIRE NPC 3 Rue des Mandataires 38000 Grenoble - Date de cessation des paiements : 15/10/2026";
+    var narratif = await Valeur("SELECT MAX(EVNPR_TEXTE_NARRATIF) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1519961 AND EVNPR_CODE_EVE_PRO = 'D15MOF'");
+    var ligneMof = await Valeur("""
+        SELECT CONCAT(COUNT(*), '|', MAX(m.EDIMOF_NUM_GESTION), '|', MAX(m.EDIMOF_TYPE_MOF), '|', MAX(CONVERT(varchar(8), m.EDIMOF_DATE_EFFET, 112)), '|',
+                      MAX(CONVERT(int, m.EDIMOF_XML_GENERE)), '|', MAX(CASE WHEN m.EDIMOF_TEXTE_MOF = e.EVNPR_TEXTE_NARRATIF THEN 'texte' ELSE 'autre' END))
+        FROM v2.EDI_MOF AS m JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '1990P15196' AND m.EDIMOF_CODE_EVE_PRO = 'D15MOF'
+        """);
+    var ligneBdf = await Valeur("""
+        SELECT CONCAT(COUNT(*), '|', MAX(EDIBDF_CODE_JGT_BDF), '|', MAX(EDIBDF_CODE_ACTION), '|', MAX(EDIBDF_TYPE_ENTITE), '|', MAX(EDIBDF_NUM_SIREN), '|',
+                      MAX(EDIBDF_NUM_GESTION), '|', MAX(CONVERT(varchar(8), EDIBDF_DATE_EFFET_JGT, 112)), '|', MAX(CONVERT(varchar(8), EDIBDF_DATE_CESS_PAIEMENT, 112)), '|',
+                      MAX(EDIBDF_CODE_EVE_PRO_RIG), '|', MAX(REPLACE(SUBSTRING(EDIBDF_NARRATIF_JGT, CHARINDEX(CHAR(13), EDIBDF_NARRATIF_JGT), 200), CHAR(13) + CHAR(10), ' ¶ ')))
+        FROM v2.EDI_BDF WHERE EDIBDF_NUM_PC = '1990P15196' AND EDIBDF_CODE_EVE_PRO_RIG = 'D15MOF'
+        """);
+    const string TexteSaisi = "Jugement du Tribunal de Commerce du Banc en date du 12/11/2026 autorisant la poursuite d'activité jusqu'au 12/05/2027.";
+    var saisi = await Deposer("1990P15196", "D15MOFPA", "2026-11-12", TexteSaisi);
+    var ligneSaisie = await Valeur("SELECT MAX(EDIMOF_TEXTE_MOF) FROM v2.EDI_MOF WHERE EDIMOF_NUM_PC = '1990P15196' AND EDIMOF_CODE_EVE_PRO = 'D15MOFPA'");
+    await Sql("DELETE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 1516101 AND INSPM_DENOMINATION_USAGE = 'NPC ALPHA SAS'; UPDATE rec.Entreprise SET Siren = NULL WHERE Id = 1516101;");
+    Exiger(nonOuverte is { Fait: false } && nonOuverte.Message == Ouverte && nonOuverte.Erreurs is [{ Champ: ChampTexte, Message: Ouverte }]
+           && aCompleter is { Fait: false } && aCompleter.Message.StartsWith("Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte " +
+                                                                             "calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Date de poursuite activité ¶ ", StringComparison.Ordinal)
+           && aCompleter.Erreurs is [{ Champ: ChampTexte }] && evenementsApresRefus == evenementsAvant
+           && mof is { Fait: true } && mof.Message.Contains("mention d'office au RCS posée sur 1990B16101 ; envoi Banque de France posé (1 ligne)", StringComparison.Ordinal)
+           && narratif == TexteMof && ligneMof == "1|1990B16101|C|20261110|0|texte"
+           && ligneBdf == "1|LJ1|C|M|516101000|1990B16101|20261110|20261015|D15MOF| ¶ Dénomination de l'entreprise : NPC ALPHA SAS"
+           && saisi is { Fait: true } && ligneSaisie == TexteSaisi,
+        $"PROC_DEP, mention d'office et envoi BDF : PC sans date {Lu(nonOuverte)} ; à compléter {Lu(aCompleter)} (événements {evenementsAvant} -> " +
+        $"{evenementsApresRefus}) ; D15MOF {Lu(mof)} -- texte « {narratif} », EDI_MOF {ligneMof}, EDI_BDF {ligneBdf} ; texte saisi {Lu(saisi)} -> « {ligneSaisie} »");
+}
+
+// ============================================================ 3g. LE DEPOT SUR UNE PREVENTION (PROC_DEPPRV, DEPPR ; lot 8 du plan-0b5d53ce)
+// « Dépôts d'événement PC » (PROC_DEP) sur une PREVENTION posee ICI, apres les jeux (aucune liste relue n'en change) : 1519971 (1990V15197,
+// ouverte le 01/10/2026, compte prevention 1400601 de PROC_CHM.sql). RIG v2 : PROC_DEPPRV.cs (meme ETP_EVENEMENT, depot obligatoire, :38-42 ;
+// facture DEPPR au compte prevention, :88-101), OPE_DEPOT.cs:254-256 (certificat DEPOT_PRV « Certificat de dépôt Prévention - n° »),
+// EvenementProcedure.HF (:3989 : une prevention est hors forfait). Codes poses ici : D15PRV (categorie S5P, serie JD15R, certificat d'office ;
+// article 26-2 « +HF »), D15PRVX (article a condition « +PM », que la V3 ne lit pas sur une prevention), D15PRVB (avec BODACC, que la V3 ne
+// redige pas pour une prevention). Refus en rouge, rien d'ecrit : D15PRVB (le code), D15PRVX (Facturation › Articles), un texte de mention
+// saisi (une prevention n'a pas de mention d'office, OPE_EVENEMENT.cs:1876). Jumeau accepte : D15PRV.
+{
+    await Sql("""
+        INSERT INTO v2.PREVENTION (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_DATE_OUVERTURE, PREVE_ID_CLIEN) VALUES
+            (1519971, '1990V15197', 'PRV DEPOT BANC', '20261001', 1400601);
+        INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
+            R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT) VALUES
+            ('D15PRV', 'Rapport du conciliateur du banc', '1', 'S5P', 1, 0, 'rapport du conciliateur du banc'),
+            ('D15PRVX', 'Rapport à condition PM', '1', 'S5P', 1, 0, 'rapport à condition'),
+            ('D15PRVB', 'Rapport avec BODACC', '1', 'S5P', 1, 0, 'rapport avec annonce');
+        UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_BODACC = 1 WHERE R_CODEEVEPRO_VALEUR = 'D15PRVB';
+        INSERT INTO v2.CATEGORIE_DEPOT (R_CATEGORIED_VALEUR, R_CATEGORIED_TYPE_NUM_DEPOT, R_CATEGORIED_AVEC_CERTIFICAT_DEPOT) VALUES ('S5P', 'JD15R', 1);
+        INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JD15R', 2026, 'LC', 4, 'DR15', 5, 1);
+        INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
+            (1519991, 'D15PRV', 'P', '26-2', '1', '+HF', 1), (1519992, 'D15PRVX', 'P', '26-2', '1', '+PM', 1);
+        INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_CODE_MAQUETTE, PRMED_CODE_PROCESSUS, PRMED_TYPE_GENERATION) VALUES
+            ('DEPOT_PRV', 'certificat de dépôt Prévention', '3801_DEPOT_PRV', 'EDIT_DEPOT', 'FUSION_RIG');
+        """);
+    async Task<ResultatGeste?> DeposerPrv(string code, string date, string? texte = null)
+    {
+        var valeurs = new Dictionary<string, string>
+        {
+            ["Procédure › Numéro de procédure"] = "1990V15197", ["Événement survenu › Code de l'événement"] = code, ["Événement survenu › Date"] = date,
+        };
+        if (texte is not null) valeurs["Événement survenu › Texte de la mention d'office"] = texte;
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_DEP"), new GesteEcran(TypeGeste.Creer, [], valeurs), json);
+        return await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
+    }
+    static string LuPrv(ResultatGeste? r) => r is null ? "illisible" : $"{(r.Fait ? "fait" : "refuse")} « {r.Message} »"
+        + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    const string EvenementsPrv = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1519971";
+    var avant = await Valeur(EvenementsPrv);
+    var bodacc = await DeposerPrv("D15PRVB", "2026-11-12");
+    var conditionPm = await DeposerPrv("D15PRVX", "2026-11-12");
+    var texteMention = await DeposerPrv("D15PRV", "2026-11-12", "Un texte de mention");
+    var apresRefus = await Valeur(EvenementsPrv);
+    var depot = await DeposerPrv("D15PRV", "2026-11-12");
+    var demandePrv = await Valeur("""
+        SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', RTRIM(d.DMND_NUM_INDICATIF), '|', dd.DSSDM_CODE_SEQUENCEUR, '|', CONVERT(int, d.DMND_FACTURE))
+        FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
+        WHERE d.DMND_CODE_PROSS = 'DEPPR' AND d.DMND_NUM_INDICATIF = '1990V15197'
+        """);
+    var evenementPrv = await Valeur("""
+        SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
+                      p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_TEXTE)
+        FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
+        """);
+    var facturePrv = await Valeur("""
+        SELECT CONCAT(f.FACTU_ID_CLIEN, '|', a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, '|', a.ARTUT_COMMENTAIRE)
+        FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+        JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE d.DMND_CODE_PROSS = 'DEPPR' AND d.DMND_NUM_INDICATIF = '1990V15197'
+        """);
+    var certificatPrv = await Valeur("""
+        SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CONVERT(int, e.DMNED_ENVOI_AU_COFFRE), '|',
+                      -- Le destinataire tel que RIG v2 l'enregistre (aucun certificat PC de RIG_DEV ne garde LISTE_ENTITE_DESTINATION) : le document interne.
+                      CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="%" />' AND e.DMNED_TYPE_DESTINATAIRE = 'ENTITE'
+                                AND e.DMNED_DESIGNATION_DESTINATAIRE = 'Document interne' AND e.DMNED_CODE_ENTITE_DESTINATAIRE IS NULL THEN 'interne' ELSE '?' END)
+        FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
+        """);
+    const string ChampCode = "Événement survenu › Code de l'événement", ChampArticles = "Facturation › Articles",
+                 ChampTexteMof = "Événement survenu › Texte de la mention d'office";
+    Exiger(bodacc is { Fait: false } && bodacc.Erreurs is [{ Champ: ChampCode }] && bodacc.Message.Contains("ne rédige pas l'annonce d'un événement de prévention", StringComparison.Ordinal)
+           && conditionPm is { Fait: false } && conditionPm.Erreurs is [{ Champ: ChampArticles }] && conditionPm.Message.Contains("« +PM »", StringComparison.Ordinal)
+           && texteMention is { Fait: false } && texteMention.Erreurs is [{ Champ: ChampTexteMof }] && apresRefus == avant
+           && depot is { Fait: true } && depot.Message.StartsWith("Dépôt DR1500001 enregistré dans la base du greffe sur la prévention 1990V15197 (D15PRV du 12/11/2026)", StringComparison.Ordinal)
+           && depot.Message.Contains("certificat de dépôt Prévention - DR1500001 dans la file des éditions", StringComparison.Ordinal)
+           && demandePrv == "V|1990V15197|2R|1"
+           && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
+           && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
+           && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne",
+        $"PROC_DEP sur une prevention : BODACC {LuPrv(bodacc)} ; condition +PM {LuPrv(conditionPm)} ; texte de mention {LuPrv(texteMention)} (evenements " +
+        $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}");
 }
 
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
@@ -1052,7 +1314,10 @@ var GestesDeLaForme = new Dictionary<FormeEcran, TypeGeste[]>
 foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
 {
     var d = CatalogueGenere.Descripteur(code);
-    Exiger(d is not null && ecrivain.Gestes.Count > 0 && ecrivain.Gestes.All(GestesDeLaForme[d.Forme].Contains),
+    // Une File qui AJOUTE sans ligne cochee (DescripteurEcran.GesteAjout : « Importer un nouveau fichier » de PROC_INTEGCREANCE, lot 8 du
+    // plan-0b5d53ce) joue aussi Ajouter ; sans GesteAjout, une File qui l'ecrirait reste refusee ici.
+    Exiger(d is not null && ecrivain.Gestes.Count > 0
+           && ecrivain.Gestes.All(g => GestesDeLaForme[d.Forme].Contains(g) || (d.Forme == FormeEcran.File && d.GesteAjout is not null && g == TypeGeste.Ajouter)),
         $"{code} : son ecrivain ({ecrivain.GetType().Name}) ecrit une procedure qui a son descripteur, des gestes de sa forme " +
         $"{d?.Forme} ({string.Join(", ", ecrivain.Gestes)})");
     Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")),

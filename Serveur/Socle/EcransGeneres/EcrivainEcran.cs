@@ -368,6 +368,8 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                                                         CancellationToken ct)
     {
         var resultats = new List<ResultatLigneLot>(lot.Lignes.Length);
+        // Un identifiant commun a toutes les lignes (GesteEcran.Lot) : celui du pont, sinon un pour cet envoi (plan-0b5d53ce, lot 8).
+        if (string.IsNullOrWhiteSpace(lot.Identifiant)) lot = lot with { Identifiant = Guid.NewGuid().ToString("N") };
         foreach (var ligne in lot.Lignes)
         {
             ct.ThrowIfCancellationRequested();

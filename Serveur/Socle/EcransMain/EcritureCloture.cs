@@ -36,9 +36,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - les éditions (Editions, :1979-1990) : evePro.CreateDemandeEdition(demande) -- celles du code pour une PC (CEP_EDITION,
 ///     CEPED_TYPE_EP « P » : INCIT_RDEB_CLOT_PC sur RIG_DEV), dans la file des éditions (EditionsV2.DemandeEditionAsync) : entité source
 ///     EVT_PROC = le numéro source de l'évènement, la maquette du paramètre, processus EDIT_EP (les éditions de RIG_DEV, lues le 28/11/2026).
-/// LA FACTURE : la V3 n'a pas de moteur de facturation. Le bouton FACTURATION enfoncé (<see cref="RoutesCloture.ChampFacturer"/> « oui »)
-/// sur une PC hors forfait dont le code porte un article (CEP_ARTICLE, type P) est REFUSÉ (rien d'écrit) ; relâché, RIG v2 ne facture
-/// pas (« if (!EtapeSelectionPC.MetierFacture) return; », :2353).
+/// LA FACTURE (GenererFacture, :2352-2398 ; plan-0b5d53ce, lot 8) : bouton FACTURATION enfoncé (<see cref="RoutesCloture.ChampFacturer"/>
+/// « oui »), chaque PC hors forfait est facturée sur SA demande : les articles de l'évènement (evePro.CreateArticles : CEP_ARTICLE type P et
+/// leurs conditions sur la PC), au client de la PC (son compte PC), référence le n° de PC, à la date de référence de la PC, et son tiers
+/// payeur -- DepotsPcV2.PreparerFactureAsync, le calcul du dépôt d'évènement PC, préparé pour TOUTES les PC avant toute écriture ; sans
+/// article, pas de facture (« ListeArticles.Count > 0 »). Relâché, RIG v2 ne facture pas (« if (!EtapeSelectionPC.MetierFacture) return; »).
 /// NON REPRIS (nommés) : une édition à condition (CEPED_CONDITION) est refusée ; les destinataires de l'édition (LISTE_ENTITE_DESTINATION,
 /// les dirigeants « DIR » de CEP_EDITION), que le tableau des éditions de RIG v2 pose ; le second DOSSIER_DEMANDE des demandes de RIG_DEV ;
 /// les modes de clôture « Liste préparatoire » (4, une édition sans écriture), « Enrôlement sur requête » et « Convocations à imprimer »
@@ -133,19 +135,26 @@ public static class EcritureCloture
         }
         if (aTraiter.Count == 0) return IssueGeste.Refuser(string.Join(" ", [.. decochees, AucuneSelection]));
 
-        // La facture (GenererFacture, :2352-2365) : bouton FACTURATION enfoncé, PC hors forfait, un article sur le code.
-        if (string.Equals(geste.Demande.Valeurs.GetValueOrDefault(RoutesCloture.ChampFacturer)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase)
-            && aTraiter.Any(p => !p.AuForfait))
-            await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) CEPAR_CODE_ARTICLE FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = @c AND CEPAR_TYPE_EP = 'P' ORDER BY CEPAR_ID_CEPAR
-                """, ct, new SqlParameter("@c", code)))
-                if (await r.ReadAsync(ct))
-                    return IssueGeste.Refuser($"La facture de l'article {FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE").Trim()} de l'évènement {code} n'est pas " +
-                                              "reprise par RIG v3 : rien n'est enregistré, faire le courrier aux débiteurs dans RIG v2.");
+        // La facture (GenererFacture, :2352-2398) : bouton FACTURATION enfoncé, chaque PC hors forfait, préparée AVANT toute écriture.
+        var factures = new Dictionary<int, DepotsPcV2.FacturePrevue>();
+        if (string.Equals(geste.Demande.Valeurs.GetValueOrDefault(RoutesCloture.ChampFacturer)?.Trim(), "oui", StringComparison.OrdinalIgnoreCase))
+            foreach (var pc in aTraiter.Where(p => !p.AuForfait))
+            {
+                if (await DepotsPcV2.TrouverAsync(geste, pc.Numero, ct) is not { } aFacturer || aFacturer.Id != pc.Id)
+                    return IssueGeste.Refuser($"La PC n°{pc.Numero} : son numéro désigne plusieurs procédures collectives, la facture ne peut pas la retrouver. Rien n'est enregistré.");
+                var (prevue, refusFacture) = await DepotsPcV2.PreparerFactureAsync(geste, aFacturer, code, CodeProcessus, ct);
+                if (prevue is null)
+                    return IssueGeste.Refuser(aFacturer.IdClient is null
+                        // L'écran de la clôture n'a pas de champ client : RIG v2 facture au client de la PC (facture.client = PCTraite.client, :2371).
+                        ? $"La PC n°{pc.Numero}, facture : la procédure n'a pas de client (compte PC) ; renseignez son compte PC ou relâchez FACTURATION. Rien n'est enregistré."
+                        : $"La PC n°{pc.Numero}, facture : {(refusFacture as IssueGeste.Refus)?.Motif} Rien n'est enregistré.");
+                factures[pc.Id] = prevue;
+            }
 
         var jour = geste.Maintenant.Date;
         var traces = new List<TraceGeste>();
         var demandes = new List<string>();
+        var facturesFaites = new List<string>();
         var editees = 0;
         foreach (var pc in aTraiter)
         {
@@ -171,6 +180,17 @@ public static class EcritureCloture
                 WHERE n.EVNPR_ID_EVNPR = v2.EVENEMENT_PROCEDURE.EVNPR_ID_EVNPR
                 """, ct, new SqlParameter("@pc", pc.Id));
 
+            string? facture = null;
+            if (factures.TryGetValue(pc.Id, out var prevueFacture) && prevueFacture.Preparation is { } preparation)
+            {
+                var (f, clientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
+                    new FacturationV2.DemandeAFacturer(idDemande, numero!, affaire), ct);
+                if (f is null) return IssueGeste.Refuser($"La PC n°{pc.Numero}, facture : {refusEcriture} Rien n'est enregistré.");
+                facture = f.Message();
+                traces.AddRange(f.Traces(clientCree));
+            }
+            else if (prevueFacture is not null) facture = prevueFacture.SansFacture;
+
             var lesEditions = new List<string>();
             foreach (var edition in editions)
             {
@@ -188,11 +208,13 @@ public static class EcritureCloture
                 Pc = pc.Numero, Evenement = code, Date = jour.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), IdEvenement = evenement,
                 Demande = numero, Editions = lesEditions,
             }));
+            if (facture is not null) facturesFaites.Add($"PC {pc.Numero} : {facture}");
         }
 
         var faites = string.Join(", ", aTraiter.Select(p => p.Numero));
         var message = $"Courrier aux débiteurs : {aTraiter.Count} procédure(s) collective(s) traitée(s) ({faites}), évènement {code} du " +
                       $"{jour:dd/MM/yyyy}, {editees} courrier(s) dans la file des éditions.";
+        if (facturesFaites.Count > 0) message += $" {string.Join(" ; ", facturesFaites)}.";
         if (decochees.Count > 0) message += " " + string.Join(" ", decochees);
         return IssueGeste.Ecrit(message, [.. aTraiter.Select(p => EditionsV2.Texte(p.Id))], [.. traces]);
     }
@@ -272,7 +294,8 @@ public static class EcritureCloture
     /// huissiers hors répertoire (RIG v2 adresse la convocation à chacun ; la V3 au premier, celui que la grille montre, :644) ; le
     /// courriel de l'huissier dans les destinataires (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
     /// récapitulatif (son en-tête « Résumé des N enrôlements… » et son pied, :2328-2331 : EditionsV2.DemandeEditionWordAsync ne l'écrit
-    /// pas) ; la facture (le moteur de facturation, pas un écran : refusée bouton enfoncé, voir plus haut).
+    /// pas) ; la facture de l'enrôlement (les articles d'INSTANCE, CEP_ARTICLE type I, au client des parties : la facture JUDICIAIRE, que
+    /// le socle FacturationV2 n'a pas -- le lot 9 du plan-0b5d53ce l'y ajoute, décision du chef : refusée bouton enfoncé d'ici là).
     /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync) ; famille « demande », le récapitulatif.
     /// </summary>
     public static async Task<IssueGeste> EnrolerAsync(GesteEnCours geste, CancellationToken ct)
@@ -331,7 +354,10 @@ public static class EcritureCloture
         foreach (var (nom, reglage) in new[] { ("@code1", LectureCloture.CodeAffaireSo), ("@code2", LectureCloture.CodeAffaire),
                                               ("@code3", LectureCloture.CodeAffaireAv2006) })
             codes.Add((nom, await ReglageAsync(geste, reglage.Code, ct) is { Length: > 0 } c ? c : DBNull.Value));
-        var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEBITEUR_PC_AUTRE')", ct) is int;
+        // fix-ok: mesure le 03/12/2026 (lot 8 du plan-0b5d53ce) -- la table des autres debiteurs s'appelle DEBITEUR_AUTRE dans RIG_DEV (et
+        // EcrivainChangementJuge, EcrivainDebiteursMultiples) ; « v2.DEBITEUR_PC_AUTRE » n'existait nulle part : le refus ne partait jamais
+        // (sonde Cloture, jumelle 2 bis : enrolement fait malgre l'autre debiteur, rouge ; vert avec ce nom).
+        var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEBITEUR_AUTRE')", ct) is int;
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "v2.CIVILITE" })
             foreach (var colonne in await RelancesRsurv.ColonnesAsync(geste, table, ct)) colonnes.Add($"{table}.{colonne}");
@@ -374,7 +400,7 @@ public static class EcritureCloture
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a {pc.Liquidateurs} liquidateurs : RIG v2 l'enrôle sans appel à l'audience (sa ligne « [{pc.Liquidateurs}] " +
                                           $"{pc.Liquidateur.Split('/')[0]} » ne rejoint aucun liquidateur de la grille d'enrôlement, OPE_SELECT_PC.cs:1841). Non repris par " +
                                           "RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
-            if (autresDebiteurs && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_PC_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
+            if (autresDebiteurs && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
                                                                  new SqlParameter("@pc", id)) is int n && n > 0)
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a d'autres débiteurs : une partie défenderesse par débiteur (Instance.cs:1465-1489) n'est pas " +
                                           "reprise par RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");

@@ -623,12 +623,22 @@ public sealed class DomaineFacturer : IDomaineEcrans
             // Bouton cité par la fiche (proc_integcreance.md, Boutons) : INTEGRER_SELECTIONNEES.
             Valider = "Intégrer les créances sélectionnées",
             Rang = 6,
+            // Lot 8 du plan-0b5d53ce (03/12/2026) : l'import du fichier (« Importer un nouveau fichier », sans ligne cochée, le fichier
+            // choisi sur le poste) et « Supprimer » un fichier importé (menu de la grille des fichiers, OPE_INTEGRER_INTEGCREANCE.cs:398-424,
+            // sa question :405-408) -- EcrivainIntegrationCreances.cs, ImportFichierCreances.cs.
+            Gestes = ["Intégrer les créances sélectionnées", "Supprimer le fichier"],
+            GesteAjout = "Importer un nouveau fichier",
+            Parametres = [Champ.Fichier("Fichier de créances")],
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Supprimer le fichier"] = "Les créances en attente du fichier de : {lignes} seront supprimées.",
+            },
             // Une créance en attente ; en erreur (CRTRA_NATURE_ERREUR), elle se ré-intègre ; intégrée, elle sort de la liste.
             Etats = EtatsEcran.Trois("À intégrer", "En erreur", "Intégrée"),
             Groupes = ["Admissions", "Contestations", "Défauts de réponse"],
             Sections =
             [
-                Marche("Import du fichier", "Un fichier de créances, venu d'un cabinet de mandataires, pour une seule procédure collective. Il alimente les créances en attente d'intégration (non repris par la V3 : un fichier du poste).", true,
+                Marche("Import du fichier", "Un fichier de créances, venu d'un cabinet de mandataires (formats Walzack, OGMI, Billioud, Realisme, Cip). Choisissez-le dans « Fichier de créances », puis « Importer un nouveau fichier » : ses créances attendent leur intégration, ses statistiques s'affichent. « Supprimer le fichier » ignore les créances en attente du fichier des lignes cochées.", true,
                     "Fichier", "Procédure collective"),
                 Marche("Intégration", "Créance par créance : la créance PC et son créancier dans la PC. Une erreur sur une créance n'arrête pas les autres : elle est notée sur la créance. Contestations et défauts de réponse créent une instance dans RIG v2 : la V3 ne les intègre pas encore.", true,
                     "Nature", "Erreur"),

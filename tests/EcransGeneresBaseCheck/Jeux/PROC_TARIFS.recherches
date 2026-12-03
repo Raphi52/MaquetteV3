@@ -15,11 +15,12 @@ Article L6TI05 · Recherche banc | 22,00 € HT · type TI · catégorie L6 RCS 
 critere: Type d'article = PR
 lignes:
 # Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
-Article 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | 4,03 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
-Article 26-2 · Certificat. | 1,03 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
-Article 26-50 · Dépôt des comptes annuels. | 5,05 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
-Article 26-51 · Dépôt des comptes annuels assortis d'une déclaration de confidentialité | 5,05 € HT · type PR · catégorie Aucune | Article dérivé | AFaire | []
-Article 801 · Lettre simple < 20g | 1,05 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
+# Lot 8 (plan-0b5d53ce) : les articles des evenements D15FAC et D15IE de PROC_DEP.sql (CEP_ARTICLE) les portent en codes evenement.
+Article 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | 4,03 € HT · type PR · catégorie Aucune · codes événement D15FAC | Article dérivé | AFaire | []
+Article 26-2 · Certificat. | 1,03 € HT · type PR · catégorie Aucune · codes événement D15FAC | Article dérivé | AFaire | []
+Article 26-50 · Dépôt des comptes annuels. | 5,05 € HT · type PR · catégorie Aucune · codes événement D15FAC | Article dérivé | AFaire | []
+Article 26-51 · Dépôt des comptes annuels assortis d'une déclaration de confidentialité | 5,05 € HT · type PR · catégorie Aucune · codes événement D15FAC | Article dérivé | AFaire | []
+Article 801 · Lettre simple < 20g | 1,05 € HT · type PR · catégorie Aucune · codes événement D15IE, D15FAC | Article de base | AFaire | []
 Article 821 · TAXES INPI (Depôt Comptes Annuels) | 0,00 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
 Article 835 · TAXES BODACC (Dépôt des Comptes Annuels) | 0,00 € HT · type PR · catégorie Aucune | Article de base | AFaire | []
 Article ART17B · Renvoi facture du banc | 10,00 € HT · type PR · catégorie Aucune · codes événement EV17B, EV17C | Article de base | AFaire | []

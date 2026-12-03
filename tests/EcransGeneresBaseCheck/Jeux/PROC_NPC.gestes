@@ -71,7 +71,7 @@ valeur: Procédure › Nature = Sauvegarde
 valeur: Procédure › Date du jugement = 2026-03-10
 valeur: Procédure › Juridiction extérieure = J15EX
 resultat: fait
-message: Procédure collective extérieure 2026EX0001 enregistrée dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC 26EX0001 créé ; la facture, les éditions, les établissements, dirigeants et organes ne sont pas repris par la V3.
+message: Procédure collective extérieure 2026EX0001 enregistrée dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC 26EX0001 créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; sans facture (aucun article à facturer sur les événements saisis).
 controle: SELECT p.PRCLL_ETAT_PC + '|' + p.PRCLL_TYPE_PC + '|' + p.PRCLL_ETAT_INFO + '|' + CONVERT(varchar(1), p.PRCLL_EXTERIEUR) + '|' + p.PRCLL_JURIDICTION_EXTERIEURE + '|' + CONVERT(varchar(8), p.PRCLL_DATE_SAUVEGARDE, 112) + '|' + CONVERT(varchar(10), p.PRCLL_ID_DSRCS) + '|' + CONVERT(varchar(10), p.PRCLL_ID_RPRTR) + '|' + CONVERT(varchar(5), p.PRCLL_COMPTEUR_MAJ) + '|' + CONVERT(varchar(5), LEN(p.PRCLL_NUMERO_SOURCE)) + '|' + p.PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = '2026EX0001' => 10|10|1|1|J15EX|20260310|1516101|1516101|1|36|NPC ALPHA SAS
 controle: SELECT c.Nom + '|' + c.Type + '|' + c.Groupe + '|' + c.NumeroCompte + '|' + c.ModePaiement + '|' + c.Statut + '|' + CONVERT(varchar(1), c.EstComptePc) + CONVERT(varchar(1), c.EstCompteWeb) + CONVERT(varchar(1), c.AssujettiTva) + CONVERT(varchar(1), c.ReleveFacture) + '|' + CASE WHEN c.BlocNotes = N'Client crée automatiquement dans la demande ' + d.DMND_NUM_DEMANDE THEN 'note de la demande' ELSE c.BlocNotes END FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(10), p.PRCLL_ID_PRCLL) JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE p.PRCLL_NUM_PC = '2026EX0001' AND c.Abrege = '26EX0001' => NPC ALPHA SAS|C|PC|41100199|CH|A|1011|note de la demande
 controle: SELECT a.LigneAdresse + '|' + a.Localite + '|' + a.CodePostal + '|' + a.Pays + '|' + a.TypeAdresse + '|' + CONVERT(varchar(1), a.ParDefaut) + '|' + CONVERT(varchar(10), a.IdAdresse) FROM rec.ClientAdresse AS a JOIN rec.Client AS c ON c.Id = a.IdClient WHERE c.Abrege = '26EX0001' => 12 B rue du banc des Essais BP 15|PARIS CEDEX 15|75015|FR|P|1|1516111
@@ -86,7 +86,7 @@ valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
 valeur: Procédure › Date du jugement = 2026-04-01
 valeur: Procédure › Juridiction extérieure = J15EX
 resultat: fait
-message: Procédure collective extérieure 2026EX0002 enregistrée dans la base du greffe pour NPC BETA (NI16102, juridiction J15EX), client existant 26EX0002 ; la facture, les éditions, les établissements, dirigeants et organes ne sont pas repris par la V3.
+message: Procédure collective extérieure 2026EX0002 enregistrée dans la base du greffe pour NPC BETA (NI16102, juridiction J15EX), client existant 26EX0002 ; 0 établissement et 0 dirigeant recopiés du débiteur ; sans facture (aucun article à facturer sur les événements saisis).
 controle: SELECT CONVERT(varchar(10), p.PRCLL_ID_CLIEN) + '|' + CONVERT(varchar(10), p.PRCLL_ID_NINSC) + '|' + ISNULL(CONVERT(varchar(10), p.PRCLL_ID_DSRCS), '-') + '|' + p.PRCLL_ETAT_PC + '|' + p.PRCLL_TYPE_PC + '|' + CONVERT(varchar(8), p.PRCLL_DATE_OUVERTURE, 112) + '|' + CONVERT(varchar(10), p.PRCLL_ID_RPRTR) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = '2026EX0002' => 1516201|1516102|-|1|1|20260401|1516102
 controle: SELECT CONVERT(varchar(5), (SELECT COUNT(*) FROM rec.Client WHERE Abrege = '26EX0002')) + '|' + CONVERT(varchar(5), (SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 1516201)) => 1|0
 ---
@@ -98,7 +98,7 @@ valeur: Procédure › Débiteur = 1990A16103
 valeur: Procédure › Nom de l'affaire = NPC GAMMA
 valeur: Procédure › Juridiction extérieure = J15EX
 resultat: fait
-message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC GAMMA (1990A16103, juridiction J15EX), client compte PC créé ; la facture, les éditions, les établissements, dirigeants et organes ne sont pas repris par la V3.
+message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC GAMMA (1990A16103, juridiction J15EX), client compte PC créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; sans facture (aucun article à facturer sur les événements saisis).
 lignes:
 NPC GAMMA | Procédure sans numéro | Procédure collective (PC) | Validee | [0,7]
 NPC BETA | Procédure 2026EX0002 | Procédure collective (PC) | Validee | [0,7]
@@ -108,3 +108,289 @@ NPR INTERROMPUE | Prévention 2026V16123 · interrompue | Prévention (PRV) | En
 NPC REFUSEE | demande D1516100122 · refusée | Procédure collective (PC) | Rejetee | [6]
 NPC ENREGISTREE | Procédure 2025EX0076 | Procédure collective (PC) | Validee | [0,7]
 controle: SELECT p.PRCLL_ETAT_PC + '|' + p.PRCLL_TYPE_PC + '|' + ISNULL(p.PRCLL_NUM_PC, 'sans') + '|' + CASE WHEN COALESCE(p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_RETABL_PROF, p.PRCLL_DATE_TRAITEMENT_SORTIE_CRISE) IS NULL THEN 'sans date' ELSE 'date' END + '|' + c.Nom + '|' + CASE WHEN c.Abrege = RIGHT(d.DMND_NUM_DEMANDE, 8) THEN 'abrege de la demande' ELSE c.Abrege END + '|' + a.LigneAdresse + '|' + a.Localite FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(10), p.PRCLL_ID_PRCLL) JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE p.PRCLL_ID_DSRCS = 1516103 => N|0|sans|sans date|MME NPC GAMMA Anne|abrege de la demande|.|MARSEILLE
+---
+# 11. LA CREATION COMPLETE (lot 8 du plan-0b5d53ce) sur le dossier 1990B16301 (PROC_NPC.sql) : 2026EX0003 ; ses ETABLISSEMENTS recopies
+#     (le siege SPM recoit l'enseigne et le nom commercial de l'EPM a la meme adresse, qui ne s'ajoute pas ; le secondaire SEC ; le hors
+#     ressort vivant HPC ; ecartes : ancien, supprime, XPP, hors ressort supprime ; activite et NAF du dossier a tout type « S* », le
+#     secondaire SEC compris, comme RIG v2 : StartsWith("S"), ProcedureCollective.cs:3497 ; sigle EPS) et leur
+#     nombre (3) ; ses DIRIGEANTS (fonctions copiees au judiciaire, non supprimes, par ordre : le president PM, puis le directeur PP ; ecartes :
+#     le commissaire aux comptes, le supprime) ; ses ORGANES (ABMDJ MDJ, ABADJ ADJ mission ASS, le juge JUGNPC JCT) ; ses CHIFFRES en EUR ;
+#     sa NOTE ; ses EVENEMENTS (D15SANS survenu, D15FAC survenu avec son depot DC15, son certificat et son evenement a venir lie D15FUT au
+#     02/02/2027, D15FUT saisi au 15/01/2027 ; renumerotes : les a venir d'abord) ; sa FACTURE (les articles de D15FAC : 26-2 hors forfait,
+#     801 un par juge-commissaire ; au compte PC cree 26EX0003, avec son tiers payeur) ; la NOTIFICATION CFEC 1516391 traitee (etat 2,
+#     rattachee a la demande NPC).
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC EPSILON SA
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-15
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Organes › Mandataire judiciaire = ABMDJ
+valeur: Organes › Administrateur judiciaire = ABADJ
+valeur: Organes › Mission de l'administrateur = ASS
+valeur: Organes › Juge-commissaire = JUGNPC
+valeur: Chiffres › Chiffre d'affaires = 125 000,50
+valeur: Chiffres › Effectif = 12
+valeur: Événements › Événements survenus = D15SANS 01/12/2026 ; D15FAC 02/12/2026
+valeur: Événements › Événements à venir = D15FUT 15/01/2027
+valeur: Note › Note sur la procédure = Note du banc
+valeur: Notification CFEC › Notification = 1516391
+valeur: Notification CFEC › Décision = Accepter
+resultat: fait
+controle: SELECT CONVERT(varchar(5), p.PRCLL_NOMBRE_ETABLISSEMENT) + '|' + p.PRCLL_ETAT_PC + '|' + p.PRCLL_TYPE_PC + '|' + CONVERT(varchar(8), p.PRCLL_DATE_OUVERTURE, 112) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = '2026EX0003' => 3|1|1|20261115
+controle: SELECT STRING_AGG(CONVERT(varchar(2), e.ETBPC_NUM_ORDRE) + ':' + ISNULL(e.ETBPC_TYPE_ADRESSE, '-') + ':' + ISNULL(e.ETBPC_ENSEIGNE, '-') + ':' + ISNULL(e.ETBPC_NOM_COMMERCIAL, '-') + ':' + ISNULL(e.ETBPC_SIGLE, '-') + ':' + ISNULL(e.ETBPC_CODE_NAF, '-') + ':' + ISNULL(e.ETBPC_NIC, '-') + ':' + ISNULL(CONVERT(varchar(5), e.ETBPC_NB_SALARIES), '-') + ':' + ISNULL(e.ETBPC_NUM_GESTION_HORS_RESSORT, '-') + ':' + ISNULL(e.ETBPC_ETAT_INFO, '-'), ',') WITHIN GROUP (ORDER BY e.ETBPC_NUM_ORDRE) FROM v2.ETABLISSEMENT_PC AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.ETBPC_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' => 1:SPM:ENSEIGNE EPS:COMMERCE EPS:EPS:4711A:00011:10::1,2:SEC:LYON EPS:-:EPS:4711A:00022:3::1,3:HPC:-:-:-:-:-:-:2001B00341:1
+controle: SELECT STRING_AGG(CONVERT(varchar(2), d.DRGPC_NUM_ORDRE) + ':' + d.DRGPC_CIVILITE + ':' + d.DRGPC_FONCTION_DIRIGEANT + ':' + ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME) + ':' + ISNULL(d.DRGPC_SIGLE, d.DRGPC_PRENOMS) + ':' + ISNULL(d.DRGPC_NUM_SIREN, '-') + ':' + CONVERT(varchar(10), d.DRGPC_ID_ADRBS) + ':' + CONVERT(varchar(5), LEN(d.DRGPC_NUMERO_SOURCE)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC AS d JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = d.DRGPC_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' => 1:PM:N16P:HOLDING EPSILON:HEPS:516352000:1516311:36,2:M.:N16D:DIRECTEUR:Paul:-:1516312:36
+controle: SELECT STRING_AGG(g.GRRPC_FONCTION_PC + ':' + CONVERT(varchar(2), g.GRRPC_NUM_ORDRE) + ':' + ISNULL(g.GRRPC_CODE_MISSION, '-') + ':' + m.MNDPC_ABREGE + ':' + CONVERT(varchar(1), g.GRRPC_FIN_MISSION), ',') WITHIN GROUP (ORDER BY g.GRRPC_FONCTION_PC) FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = g.GRRPC_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' => ADJ:1:ASS:ABADJ:0,MDJ:1:-:ABMDJ:0
+controle: SELECT j.ETJCM_FONCTION_PC + ':' + CONVERT(varchar(2), j.ETJCM_NUM_ORDRE) + ':' + CONVERT(varchar(10), j.ETJCM_ID_JUG) FROM v2.ETRE_JUGE_COMM AS j JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = j.ETJCM_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' => JCT:1:1516381
+controle: SELECT CONVERT(varchar(20), CAST(c.CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))) + '|' + CONVERT(varchar(5), c.CHFPC_SALARIES_OUVERTURE) + '|' + c.CHFPC_MONNAIE + '|' + n.NTPRC_TEXTE_NOTE + '|' + CONVERT(varchar(2), n.NTPRC_NUM_ORDRE) FROM v2.PROCEDURE_COLLECTIVE AS p JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_PRCLL = p.PRCLL_ID_PRCLL JOIN v2.NOTE_PROCEDURE AS n ON n.NTPRC_ID_PRCLL = p.PRCLL_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' => 125000.50|12|EUR|Note du banc|1
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + ':' + CONVERT(varchar(2), e.EVNPR_NUM_ORDRE) + ':' + CONVERT(varchar(1), e.EVNPR_SURVENU) + ':' + ISNULL(CONVERT(varchar(8), e.EVNPR_DATE, 112), CONVERT(varchar(8), e.EVNPR_DATE_MAXI, 112)) + ':' + CASE WHEN e.EVNPR_NUMERO_SOURCE_EP_LIE IS NULL THEN 'seul' ELSE 'lie' END, ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' => D15FUT:1:0:20270115:seul,D15FUT:2:0:20270202:lie,D15SANS:3:1:20261201:seul,D15FAC:4:1:20261202:seul
+controle: SELECT e.EVNPR_TEXTE FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0003' AND e.EVNPR_NUM_ORDRE = 1 => Au plus tard le 15/01/2027, examen du banc
+controle: SELECT CONVERT(varchar(5), COUNT(*)) + '|' + MIN(LEFT(dp.DPTPC_NUM_DEPOT, 4)) + '|' + MIN(ev.EVNPR_CODE_EVE_PRO) + '|' + MIN(de.DMNED_CODE_ENTITE_SOURCE) + '|' + CASE WHEN MIN(de.DMNED_LIBELLE_DOCUMENT) = 'Certificat de dépôt PC - ' + MIN(dp.DPTPC_NUM_DEPOT) THEN 'certificat du dépôt' ELSE 'autre' END + '|' + MIN(d.DMND_CODE_PROSS) FROM v2.DEPOT_PC AS dp JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_EVNPR = dp.DPTPC_ID_EVNPR JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = ev.EVNPR_ID_PRCLL JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = dp.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE p.PRCLL_NUM_PC = '2026EX0003' => 1|DC15|D15FAC|DEPOT_PC|certificat du dépôt|NPC
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) + '|' + MIN(c.Abrege) + '|' + CASE WHEN MIN(f.FACTU_ID_PYEUR) IS NULL THEN 'sans payeur' ELSE 'payeur' END + '|' + MIN(d.DMND_CODE_PROSS) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2P' JOIN v2.PROCEDURE_COLLECTIVE AS p ON CONVERT(varchar(10), p.PRCLL_ID_PRCLL) = dd.DSSDM_VALEUR_SEQUENCEUR WHERE p.PRCLL_NUM_PC = '2026EX0003' => 26-2 x1, 801 x1|26EX0003|payeur|NPC
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_NUM_INDICATIF + '|' + CASE WHEN n.DMTNTF_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = 1516391 => 2|NPCV|2026EX0003|date
+---
+# 12. Refuser une notification sans motif (ult_textMotifRejet) : le motif passe en rouge. Jumeau : bloc 13.
+geste: Creer
+valeur: Notification CFEC › Notification = 1516392
+valeur: Notification CFEC › Décision = Refuser
+resultat: refuse
+message: « Notification CFEC › Motif du rejet » est obligatoire.
+erreur: Notification CFEC › Motif du rejet = Le motif du rejet est obligatoire pour refuser la notification.
+---
+# 13. La notification refusee (PROC_NPC.DoValider → Refuser ; OPE_NOTIF_JUD_INFO.cs:151-156) : la demande NPC refusee (O) a son nom, la
+#     notification traitee (etat 2) avec son motif ; aucune PC.
+geste: Creer
+valeur: Notification CFEC › Notification = 1516392
+valeur: Notification CFEC › Décision = Refuser
+valeur: Notification CFEC › Motif du rejet = doublon
+resultat: fait
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_NOM FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = 1516392 => 2|doublon|NPCO|Notification PCL pour le siren 516392000 rejeté (Référence formalitée : 2026JUD000392)
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS = 1516301 => 1
+---
+# 14. Une notification deja traitee par le greffe (etat 2) : refusee, le champ en rouge. Jumeau : bloc 11 (etat 1).
+geste: Creer
+valeur: Notification CFEC › Notification = 1516393
+valeur: Notification CFEC › Décision = Accepter
+resultat: refuse
+message: Aucune notification CFEC n° « 1516393 » n'attend le greffe (DEMAT_NOTIF à l'état 1).
+erreur: Notification CFEC › Notification = Aucune notification CFEC n° « 1516393 » n'attend le greffe (DEMAT_NOTIF à l'état 1).
+---
+# 15. Un mandataire inactif (MNDPC_ACTIF = 0) : refuse, le champ en rouge. Jumeau : bloc 11 (ABMDJ actif).
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC EPSILON SA
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Organes › Mandataire judiciaire = ABOFF
+resultat: refuse
+message: Aucun mandataire actif n'a l'abrégé « ABOFF » dans le répertoire du greffe (MANDATAIRE_PC).
+erreur: Organes › Mandataire judiciaire = Aucun mandataire actif n'a l'abrégé « ABOFF » dans le répertoire du greffe (MANDATAIRE_PC).
+---
+# 16. Une ligne d'evenement sans date : refusee, le champ en rouge. Jumeau : bloc 11.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC EPSILON SA
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = D15SANS
+resultat: refuse
+message: La ligne « D15SANS » est illisible : un événement par ligne, son code, sa date, puis la catégorie de dépôt si le code n'en porte pas (« 1RJ 11/03/2026 », « EXTGRF 18/03/2026 DIV »).
+erreur: Événements › Événements survenus = La ligne « D15SANS » est illisible : un événement par ligne, son code, sa date, puis la catégorie de dépôt si le code n'en porte pas (« 1RJ 11/03/2026 », « EXTGRF 18/03/2026 DIV »).
+---
+# 17. Un code d'evenement inconnu : refuse, le champ en rouge. Jumeau : bloc 11.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC EPSILON SA
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements à venir = ZZ99 15/01/2027
+resultat: refuse
+message: Le code d'événement « ZZ99 » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+erreur: Événements › Événements à venir = Le code d'événement « ZZ99 » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+---
+# 18. LA PREVENTION (mode NPR, PROC_NPC.cs:96-144 ; lot 8) sur le dossier 1990B16301 : 2026PR0001 (JPRV, annee d'ouverture), conciliation
+#     ouverte le 20/11/2026, categorie C15PV ; la demande NPR validee sur la prevention (2R, indicatif et numeros = numero de prevention, nom
+#     = nom de l'affaire) ; le client « compte » 26PR0001 de groupe PR et son tiers payeur DEBITEUR (CreateAndSauveTiersPayeur_ForPRV) ;
+#     l'adresse = celle du premier etablissement (siege SPM 1516311) ; les ETABLISSEMENTS et DIRIGEANTS recopies sur ETBPC_ID_PREVE /
+#     DRGPC_ID_PREVE (memes lignes que la PC du bloc 11), sans PREVE_NOMBRE_ETABLISSEMENT (nul dans RIG_DEV) ; les ORGANES CON ABCON, MAH
+#     ABMAH, JCP JUGPRV ; chiffres et note ; les EVENEMENTS (D15FUT saisi a venir, D15SANS survenu, renumerotes) sur EVNPR_ID_PREVE ; AUCUNE
+#     facture (PROC_NPC.cs:136).
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPR EPSILON SA
+valeur: Prévention › Type de prévention = Conciliation
+valeur: Prévention › Date d'ouverture = 2026-11-20
+valeur: Prévention › Catégorie juridique = C15PV
+valeur: Organes › Conciliateur = ABCON
+valeur: Organes › Mandataire ad hoc = ABMAH
+valeur: Organes › Juge chargé de la prévention = JUGPRV
+valeur: Chiffres › Chiffre d'affaires = 5000
+valeur: Chiffres › Effectif = 4
+valeur: Note › Note sur la procédure = Note de prévention
+valeur: Événements › Événements survenus = D15SANS 01/12/2026
+valeur: Événements › Événements à venir = D15FUT 15/01/2027
+resultat: fait
+message: Prévention 2026PR0001 enregistrée dans la base du greffe pour NPR EPSILON SA (1990B16301, conciliation), client compte 26PR0001 créé et son tiers payeur ; 3 établissements et 2 dirigeants recopiés du débiteur ; organes ABCON (CON), ABMAH (MAH), JUGPRV (JCP) ; chiffres enregistrés ; note enregistrée ; 1 événement survenu et 1 à venir saisis ; sans facture (une prévention ne se facture pas à sa création).
+controle: SELECT p.PREVE_TYPE_PRV + '|' + CONVERT(varchar(8), p.PREVE_DATE_OUVERTURE, 112) + '|' + p.PREVE_CATEGORIE_JURIDIQUE + '|' + p.PREVE_ETAT_INFO + '|' + CONVERT(varchar(2), p.PREVE_COMPTEUR_MAJ) + '|' + CONVERT(varchar(2), LEN(p.PREVE_NUMERO_SOURCE)) + '|' + CONVERT(varchar(10), p.PREVE_ID_ADRBS) + '|' + CONVERT(varchar(10), p.PREVE_ID_DSRCS) + '|' + CONVERT(varchar(10), p.PREVE_ID_RPRTR) + '|' + ISNULL(CONVERT(varchar(5), p.PREVE_NOMBRE_ETABLISSEMENT), 'nul') + '|' + CONVERT(varchar(1), p.PREVE_INSCRIT_REGISTRE_METIER) + CONVERT(varchar(1), p.PREVE_PRV_PRINCIPALE) + CONVERT(varchar(1), p.PREVE_TOP_EXPERIAN) + CONVERT(varchar(1), p.PREVE_TAE) + '|' + p.PREVE_NOM_AFFAIRE FROM v2.PREVENTION AS p WHERE p.PREVE_NUM_PRV = '2026PR0001' => 3|20261120|C15PV|1|1|36|1516311|1516301|1516301|nul|0000|NPR EPSILON SA
+controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_NOM + '|' + d.DMND_NUM_INDICATIF + '|' + d.DMND_LES_NUMEROS FROM v2.PREVENTION AS p JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_CODE_SEQUENCEUR = '2R' AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(10), p.PREVE_ID_PREVE) JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE p.PREVE_NUM_PRV = '2026PR0001' => NPRV|NPR EPSILON SA|2026PR0001|2026PR0001
+controle: SELECT c.Abrege + '|' + c.Groupe + '|' + CONVERT(varchar(1), c.EstComptePc) + '|' + a.Localite + '|' + y.PYEUR_ABREGE + '|' + CASE WHEN y.PYEUR_ID_CLIEN = c.Id THEN 'payeur du client' ELSE 'autre' END + '|' + y.PYEUR_LIBELLE FROM v2.PREVENTION AS p JOIN rec.Client AS c ON c.Id = p.PREVE_ID_CLIEN JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id JOIN v2.PAYEUR AS y ON y.PYEUR_ID_PYEUR = p.PREVE_ID_PYEUR WHERE p.PREVE_NUM_PRV = '2026PR0001' => 26PR0001|PR|1|PARIS|DEBITEUR|payeur du client|NPC EPSILON SA
+controle: SELECT STRING_AGG(CONVERT(varchar(2), e.ETBPC_NUM_ORDRE) + ':' + ISNULL(e.ETBPC_TYPE_ADRESSE, '-') + ':' + ISNULL(e.ETBPC_ENSEIGNE, '-'), ',') WITHIN GROUP (ORDER BY e.ETBPC_NUM_ORDRE) + '|' + CASE WHEN MAX(e.ETBPC_ID_PRCLL) IS NULL THEN 'sans PC' ELSE 'PC' END FROM v2.ETABLISSEMENT_PC AS e JOIN v2.PREVENTION AS p ON p.PREVE_ID_PREVE = e.ETBPC_ID_PREVE WHERE p.PREVE_NUM_PRV = '2026PR0001' => 1:SPM:ENSEIGNE EPS,2:SEC:LYON EPS,3:HPC:-|sans PC
+controle: SELECT STRING_AGG(CONVERT(varchar(2), d.DRGPC_NUM_ORDRE) + ':' + d.DRGPC_FONCTION_DIRIGEANT + ':' + ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC AS d JOIN v2.PREVENTION AS p ON p.PREVE_ID_PREVE = d.DRGPC_ID_PREVE WHERE p.PREVE_NUM_PRV = '2026PR0001' => 1:N16P:HOLDING EPSILON,2:N16D:DIRECTEUR
+controle: SELECT STRING_AGG(g.GRRPC_FONCTION_PC + ':' + CONVERT(varchar(2), g.GRRPC_NUM_ORDRE) + ':' + m.MNDPC_ABREGE, ',') WITHIN GROUP (ORDER BY g.GRRPC_FONCTION_PC) FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC JOIN v2.PREVENTION AS p ON p.PREVE_ID_PREVE = g.GRRPC_ID_PREVE WHERE p.PREVE_NUM_PRV = '2026PR0001' => CON:1:ABCON,MAH:1:ABMAH
+controle: SELECT j.ETJCM_FONCTION_PC + ':' + CONVERT(varchar(2), j.ETJCM_NUM_ORDRE) + ':' + CONVERT(varchar(10), j.ETJCM_ID_JUG) FROM v2.ETRE_JUGE_COMM AS j JOIN v2.PREVENTION AS p ON p.PREVE_ID_PREVE = j.ETJCM_ID_PREVE WHERE p.PREVE_NUM_PRV = '2026PR0001' => JCP:1:1516581
+controle: SELECT CONVERT(varchar(20), CAST(c.CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))) + '|' + CONVERT(varchar(5), c.CHFPC_SALARIES_OUVERTURE) + '|' + ISNULL(CONVERT(varchar(10), c.CHFPC_ID_PRCLL), 'sans PC') + '|' + n.NTPRC_TEXTE_NOTE FROM v2.PREVENTION AS p JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_PREVE = p.PREVE_ID_PREVE JOIN v2.NOTE_PROCEDURE AS n ON n.NTPRC_ID_PREVE = p.PREVE_ID_PREVE WHERE p.PREVE_NUM_PRV = '2026PR0001' => 5000.00|4|sans PC|Note de prévention
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + ':' + CONVERT(varchar(2), e.EVNPR_NUM_ORDRE) + ':' + CONVERT(varchar(1), e.EVNPR_SURVENU) + ':' + ISNULL(CONVERT(varchar(8), e.EVNPR_DATE, 112), CONVERT(varchar(8), e.EVNPR_DATE_MAXI, 112)), ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) + '|' + CASE WHEN MAX(e.EVNPR_ID_PRCLL) IS NULL THEN 'sans PC' ELSE 'PC' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PREVENTION AS p ON p.PREVE_ID_PREVE = e.EVNPR_ID_PREVE WHERE p.PREVE_NUM_PRV = '2026PR0001' => D15FUT:1:0:20270115,D15SANS:2:1:20261201|sans PC
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.PREVENTION AS p ON p.PREVE_ID_CLIEN = f.FACTU_ID_CLIEN WHERE p.PREVE_NUM_PRV = '2026PR0001' => 0
+---
+# 18b. Une prevention dont le debiteur n'a aucun etablissement (1990B16101) : l'adresse de la prevention manque, refusee au mot pres de
+#      RIG v2 (OPE_PREVENTION.cs:410-418), le debiteur en rouge ; rien n'est ecrit. Jumeau : bloc 18 (debiteur a siege).
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPR ALPHA SAS
+valeur: Prévention › Type de prévention = Mandat ad hoc
+resultat: refuse
+message: L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.
+erreur: Procédure › Débiteur = L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.
+controle: SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_NOM_AFFAIRE = 'NPR ALPHA SAS' => 0
+---
+# 18c. Le type de prevention manque (Type Prévention obligatoire, OPE_PREVENTION.Designer.cs:240 ; exige pour une prevention seulement,
+#      donc pas a l'ecran) : le champ en rouge. Jumeau : bloc 18.
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPR EPSILON SA
+resultat: refuse
+message: Le type de prévention est obligatoire pour créer une prévention (Type Prévention, OPE_PREVENTION.Designer.cs:240).
+erreur: Prévention › Type de prévention = Le type de prévention est obligatoire pour créer une prévention (Type Prévention, OPE_PREVENTION.Designer.cs:240).
+---
+# 18d. Une juridiction exterieure saisie pour une prevention (etape « Procédure collective » cachee en NPR, PROC_NPC.cs:98-100) : en rouge.
+#      Jumeau : bloc 18 (vide).
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPR EPSILON SA
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Prévention › Type de prévention = Prévention
+resultat: refuse
+message: « Procédure › Juridiction extérieure » ne se saisit pas pour une prévention (étape « Procédure collective » cachée en mode NPR, PROC_NPC.cs:98-100) : sa date se saisit dans « Prévention › Date d'ouverture ».
+erreur: Procédure › Juridiction extérieure = « Procédure › Juridiction extérieure » ne se saisit pas pour une prévention (étape « Procédure collective » cachée en mode NPR, PROC_NPC.cs:98-100) : sa date se saisit dans « Prévention › Date d'ouverture ».
+---
+# 18e. Un juge qui n'est pas juge de la prevention (JUGNPC : juge-commissaire, JUG_JUGE_PREVENTION = 0) : en rouge. Jumeau : bloc 18 (JUGPRV).
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPR EPSILON SA
+valeur: Prévention › Type de prévention = Prévention
+valeur: Organes › Juge chargé de la prévention = JUGNPC
+resultat: refuse
+message: Aucun juge actif n'a l'abrégé « JUGNPC » comme juge chargé de la prévention (JUGE).
+erreur: Organes › Juge chargé de la prévention = Aucun juge actif n'a l'abrégé « JUGNPC » comme juge chargé de la prévention (JUGE).
+---
+# 18f. Des articles saisis pour une prevention (MetierFacture = false, PROC_NPC.cs:136) : en rouge. Jumeau : bloc 18 (facturation vide).
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPR EPSILON SA
+valeur: Prévention › Type de prévention = Prévention
+valeur: Facturation › Articles = 801
+resultat: refuse
+message: Une prévention ne se facture pas à sa création (PROC_NPC.cs:136 : MetierFacture = false) : laisser la facturation vide.
+erreur: Facturation › Articles = Une prévention ne se facture pas à sa création (PROC_NPC.cs:136 : MetierFacture = false) : laisser la facturation vide.
+---
+# 18g. Une categorie juridique inconnue : en rouge. Jumeau : bloc 18 (C15PV).
+geste: Creer
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPR EPSILON SA
+valeur: Prévention › Type de prévention = Prévention
+valeur: Prévention › Catégorie juridique = ZZZZ
+resultat: refuse
+message: « ZZZZ » n'est pas une catégorie juridique de la base du greffe (CATEGORIE_JURIDIQUE).
+erreur: Prévention › Catégorie juridique = « ZZZZ » n'est pas une catégorie juridique de la base du greffe (CATEGORIE_JURIDIQUE).
+---
+# 18h. Un conciliateur saisi pour une procedure collective (case NPR non cochee) : en rouge. Jumeau : bloc 18 (case cochee).
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC EPSILON SA
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Organes › Conciliateur = ABCON
+resultat: refuse
+message: « Organes › Conciliateur » est une saisie de prévention : cocher « Prévention › Prévention (NPR) », sinon le laisser vide (l'étape est cachée pour une procédure collective, PROC_NPC.cs:42-47).
+erreur: Organes › Conciliateur = « Organes › Conciliateur » est une saisie de prévention : cocher « Prévention › Prévention (NPR) », sinon le laisser vide (l'étape est cachée pour une procédure collective, PROC_NPC.cs:42-47).
+---
+# 19. Lot 8 : un evenement survenu a depot dont le code n'a pas de categorie (D15NOCAT, comme EXTGRF de RIG_DEV), sans categorie
+#     choisie : RIG v2 la fait choisir (OPE_DEPOT.cs:174-183) ; refuse, le champ en rouge. Jumeau : bloc 20.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = D15NOCAT 03/12/2026
+resultat: refuse
+message: Le code « D15NOCAT » ne porte pas de catégorie de dépôt : choisissez-la (« Catégorie de dépôt »), comme dans RIG v2.
+erreur: Événements › Événements survenus = Le code « D15NOCAT » ne porte pas de catégorie de dépôt : choisissez-la (« Catégorie de dépôt »), comme dans RIG v2.
+---
+# 20. Lot 8 : la meme, la categorie S5N choisie en fin de ligne (« code date categorie ») : le depot prend la serie de S5N (JD15N).
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = D15NOCAT 03/12/2026 S5N
+resultat: fait
+message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; 1 événement survenu et 0 à venir saisis ; dépôt DN1500003 ; sans facture (aucun article à facturer sur les événements saisis). Les avis au RCS et la publicité JAL que ces événements déclenchent ne sont pas repris par la V3.
+controle: SELECT CONCAT(p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_CODE_EVE_PRO) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DN1500003' => S5N|D15NOCAT
+---
+# 21. Lot 8 : un evenement a mention (N15RJ, type C) sur une PC SANS date de jugement : RIG v2 refuse (DoVerifier, OPE_EVENEMENT.cs:1812-1816 :
+#     « PC non ouverte », message au mot pres), le texte de la mention en rouge ; rien n'est ecrit. Jumeau : bloc 22, la date saisie.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = N15RJ 20/11/2026
+resultat: refuse
+message: La procédure collective n'est pas ouverte or l'évènement doit générer une MOF, un envoi BDF ou une notification PC par EDI ce qui nécessite une procédure ouverte. Veuillez saisir une date d'ouverture, de sauvegarde, de rétablissement professionnel ou de traitement de sortie de crise dans la PC ou supprimer l'évènement.
+erreur: Événements › Texte de la mention d'office = La procédure collective n'est pas ouverte or l'évènement doit générer une MOF, un envoi BDF ou une notification PC par EDI ce qui nécessite une procédure ouverte. Veuillez saisir une date d'ouverture, de sauvegarde, de rétablissement professionnel ou de traitement de sortie de crise dans la PC ou supprimer l'évènement.
+---
+# 22. Lot 8 : LA MENTION D'OFFICE d'une PC creee (MentionsOfficeV2) : N15RJ (le masque de 1RJ de RIG_DEV) sur 1990B16101, ouverte le
+#     20/11/2026, mandataire ABMDJ et administrateur ABADJ (mission ASS) : le texte narratif calcule comme TexteMOF (tribunal de la
+#     juridiction exterieure, date, mandataire « Maître » + nom + adresse BODACC, « , ¶ Administrateur judiciaire : … mission : assistance »,
+#     cessation vide), pose sur l'evenement et sur la mention EDI_MOF du dossier 1990B16101 (type C, XML non genere) ; PC exterieure : AUCUN
+#     envoi BDF (Verification_CanCreateEdiBDF, :5013-5016).
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-20
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Organes › Mandataire judiciaire = ABMDJ
+valeur: Organes › Administrateur judiciaire = ABADJ
+valeur: Organes › Mission de l'administrateur = ASS
+valeur: Événements › Événements survenus = N15RJ 20/11/2026
+resultat: fait
+controle: SELECT REPLACE(RTRIM(e.EVNPR_TEXTE_NARRATIF), CHAR(13) + CHAR(10), ' ¶ ') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0004' AND e.EVNPR_CODE_EVE_PRO = 'N15RJ' => Jugement du Tribunal de Commerce du Banc en date du 20/11/2026 ouvrant la procédure de redressement  judiciaire. ¶ Mandataire judiciaire : Maître MANDATAIRE NPC 3 Rue des Mandataires 38000 Grenoble,  ¶ Administrateur judiciaire : Maître ADMINISTRATEUR NPC mission : assistance.
+controle: SELECT CONCAT(m.EDIMOF_NUM_GESTION, '|', m.EDIMOF_CODE_EVE_PRO, '|', m.EDIMOF_TYPE_MOF, '|', CONVERT(varchar(8), m.EDIMOF_DATE_EFFET, 112), '|', CONVERT(int, m.EDIMOF_XML_GENERE), '|', CONVERT(int, m.EDIMOF_VERIF_MO), '|', CASE WHEN m.EDIMOF_TEXTE_MOF = e.EVNPR_TEXTE_NARRATIF THEN 'texte de l''evenement' ELSE 'autre texte' END, '|', CASE WHEN m.EDIMOF_ID_EVEPRO = e.EVNPR_ID_EVNPR THEN 'evenement' ELSE 'autre' END) FROM v2.EDI_MOF AS m JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '2026EX0004' => 1990B16101|N15RJ|C|20261120|0|0|texte de l'evenement|evenement
+controle: SELECT COUNT(*) FROM v2.EDI_BDF WHERE EDIBDF_NUM_PC = '2026EX0004' => 0
+---
+# 23. Lot 8 : un masque dont une balise n'a pas de valeur (N15PA : <DatePA>, la date de poursuite d'activite que la V3 ne saisit pas) : le
+#     texte calcule commence par « VEUILLEZ COMPLETER… » et RIG v2 refuse (DoVerifier, :1803-1806) ; le texte en rouge, rien n'est ecrit.
+#     Jumeau : bloc 24, le texte complet saisi.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-21
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = N15PA 21/11/2026
+resultat: refuse
+message: Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Date de poursuite activité ¶ Jugement du Tribunal de Commerce du Banc en date du 21/11/2026 autorisant la poursuite d'activité jusqu'au . ») : saisissez le texte complet dans « Texte de la mention d'office ».
+erreur: Événements › Texte de la mention d'office = Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Date de poursuite activité ¶ Jugement du Tribunal de Commerce du Banc en date du 21/11/2026 autorisant la poursuite d'activité jusqu'au . ») : saisissez le texte complet dans « Texte de la mention d'office ».
+---
+# 24. Lot 8 : le meme, le texte complet saisi (ultTBTexteMOF_BDF) : il remplace le calcul, sur l'evenement et la mention EDI_MOF.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-21
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = N15PA 21/11/2026
+valeur: Événements › Texte de la mention d'office = Jugement du Tribunal de Commerce du Banc en date du 21/11/2026 autorisant la poursuite d'activité jusqu'au 21/05/2027.
+resultat: fait
+controle: SELECT CONCAT(m.EDIMOF_TEXTE_MOF, '|', m.EDIMOF_NUM_GESTION, '|', CASE WHEN e.EVNPR_TEXTE_NARRATIF = m.EDIMOF_TEXTE_MOF THEN 'meme texte' ELSE 'autre' END) FROM v2.EDI_MOF AS m JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '2026EX0005' => Jugement du Tribunal de Commerce du Banc en date du 21/11/2026 autorisant la poursuite d'activité jusqu'au 21/05/2027.|1990B16101|meme texte

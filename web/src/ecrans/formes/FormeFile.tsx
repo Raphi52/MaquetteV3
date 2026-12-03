@@ -100,6 +100,17 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     if (question === null) jouer(geste, visees)
     else poserAConfirmer({ geste, visees, question })
   }
+  // Le geste qui AJOUTE a la file sans ligne cochee (d.gesteAjout : « Importer un nouveau fichier » de PROC_INTEGCREANCE), avec les
+  // saisies de l'action ; ecrit, les saisies se vident et la file est relue. Lot 8 du plan-0b5d53ce (03/12/2026).
+  const gesteAjout = d.gesteAjout ?? null
+  const ajouter = (geste: string) => {
+    const fautives = controlerChamps(champs, saisies)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    void enLot('Ajouter', geste, [], saisies, () => refus(geste, 'n’est pas envoyé : rien n’est ajouté dans la base'),
+      () => { poserSaisies({}); relire() })
+      .then((resultats) => rouges.poser(Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))))
+  }
   const confirmer = () => {
     if (aConfirmer === null) return
     poserAConfirmer(null)
@@ -153,6 +164,9 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
             })}
             {choisies.length > 0 && (
               <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
+            )}
+            {gesteAjout && (
+              <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>
             )}
           </div>
         )}

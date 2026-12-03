@@ -394,6 +394,25 @@ public sealed class SondeCloture : ISondeEcran
             return new(false, false, $"jumelle sans huissier : attendu le seul refus « {refusHuissier}… », rendu {(sansHuissier.Fait ? "fait" : "refus")} « {sansHuissier.Message} »");
         if (await c.Journal() != journal) return new(false, false, "jumelle sans huissier refusée mais écrite au journal des gestes");
 
+        // 2 bis. La jumelle des autres débiteurs (lot 8 du plan-0b5d53ce, 03/12/2026) : la seconde PC reçoit un autre débiteur dans
+        //    v2.DEBITEUR_AUTRE (la table de RIG_DEV et des autres écrans de la V3) -> « La PC n°… a d'autres débiteurs » (Instance.cs:1465-1489,
+        //    non repris), rien au journal ; retiré ensuite, le geste 3 est son jumeau accepté. EnrolerAsync lisait v2.DEBITEUR_PC_AUTRE, une
+        //    table qu'aucune base n'a : ce refus ne partait jamais.
+        await c.Sql($"""
+            IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL
+                CREATE TABLE v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT int NOT NULL PRIMARY KEY, DBTAT_ID_PRCLL int NOT NULL, DBTAT_ID_NINSC int NULL,
+                    DBTAT_ID_DSRCS int NULL, DBTAT_ID_RPRTR int NOT NULL, DBTAT_NUM_ORDRE int NOT NULL, DBTAT_NOM_DEBITEUR varchar(250) NOT NULL,
+                    DBTAT_ID_ADRBS int NOT NULL, DBTAT_DATE_EXTENSION datetime NOT NULL, DBTAT_INSCRIT_REGISTRE_METIER bit NOT NULL);
+            INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
+                DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (5200171, {PcSecond}, 5200171, 1, 'SONDE AUTRE DEBITEUR', 5200171, GETDATE(), 0);
+            """);
+        var autreDebiteur = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id, idSecond], [ligne1, ligne2], facturer: false);
+        await c.Sql("DELETE FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_DBTAT = 5200171");
+        if (autreDebiteur.Fait || autreDebiteur.SansEcrivain || !autreDebiteur.Message.Contains($"La PC n°{NumPcSecond} a d'autres débiteurs", StringComparison.Ordinal))
+            return new(false, false, $"jumelle des autres débiteurs : attendu un refus « La PC n°{NumPcSecond} a d'autres débiteurs… », rendu " +
+                                     $"{(autreDebiteur.Fait ? "fait" : "refus")} « {autreDebiteur.Message} »");
+        if (await c.Journal() != journal) return new(false, false, "jumelle des autres débiteurs refusée mais écrite au journal des gestes");
+
         // 3. L'enrôlement des deux PC : la première à l'audience du jour + 14 (09:30, appel 09:45), la seconde à celle du jour + 21 (14:00, appel
         //    14:15) avec l'huissier choisi dans la grille ; classement par défaut (CLOT_SO_TYPECLA = PC).
         string Recapitulatifs() => $"""
