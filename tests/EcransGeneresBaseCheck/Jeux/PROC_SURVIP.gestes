@@ -85,7 +85,7 @@ valeur: Juge = JIP18
 valeur: Date prévue = 2099-01-15
 valeur: LRAR = oui
 resultat: fait
-message: Traitements appliqués à 2 injonctions de payer : IP 2026IP81405 caduque · événement IPCAD · opposition 2026OP00002 enrôlée, ses mots directeurs enregistrés ; IP 2026IP81407 certificat de non-opposition · événement IPCERTNOPP ; ordonnance « Ordonnance de caducite 2026IP81405 » en file d'édition. 1 édition en file : « Note de caducite » → Document interne. Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe).
+message: Traitements appliqués à 2 injonctions de payer : IP 2026IP81405 caduque · événement IPCAD · opposition 2026OP00002 enrôlée, ses mots directeurs enregistrés ; IP 2026IP81407 certificat de non-opposition · événement IPCERTNOPP ; ordonnance « Ordonnance de caducite 2026IP81405 (non imprimée : le juge signe en démat) » en file d'édition. 1 édition en file : « Note de caducite » → Document interne. Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (RIG v2 tamponne le PDF de l'ordonnance numérisée, rangé dans la base VidiGED hors de la base du greffe).
 lignes:
 IP 2026IP81410 · IP TITRE OMEGA | échéance du {J-7} dépassée | Titre exécutoire | AFaire | []
 controle: SELECT i.INSTN_CODE_AFFAIRE + '|' + i.INSTN_TYPE_INSTANCE + '|' + i.INSTN_NATURE_AFFAIRE + '|' + i.INSTN_CODE_ACTE_PROCE + '|' + LEFT(i.INSTN_NUM_ROLE, 6) + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans' ELSE 'rep' END + '|' + CASE WHEN i.INSTN_DATE_JONCTION = CAST(GETDATE() AS date) THEN 'jointe' ELSE 'non' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1801405 => IPCADSO|RP|OPCAD|SO|2026OP|rep|jointe

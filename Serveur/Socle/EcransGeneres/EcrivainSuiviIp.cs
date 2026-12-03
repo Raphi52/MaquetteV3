@@ -102,12 +102,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ETP_LISTESUIVI de la session) : la ligne est rendue dans le message du geste et sa trace ;
 ///   - les dates en faute passent en ROUGE (le champ et son message ; lot 1 du plan).
 ///
-/// NON REPRIS (le message du geste le dit) : la reedition de l'ordonnance en titre executoire (TrtTitreExecu, :2192-2230 ; VidigedIndex.
-/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436 : RIG v2 lit le PDF de l'ordonnance numerisee dans
-/// la base VidiGED, hors de la base du greffe, y appose la formule executoire et le sceau avec Aspose et l'archive dans la GED : la V3 n'a
-/// ni ce fichier ni d'outil PDF) ; les pieces scannees (opE_SCAN, le document oceriser rattache a l'evenement, :1738-1760, :2357-2420) et
-/// le code-barre de la piece numerisee (GenerateCodeBarre, :1727-1736 ; EvenementProcedure._GetEditionsCodeBarre :3172-3215, que les
-/// editions du socle ne reprennent pas : EditionsEvenementV2.cs). Ce que les editions ne reprennent pas est dit par EditionsEvenement.
+/// LA PIECE DE L'ACTE (lot 9 du plan-0b5d53ce, 03/12/2026 ; opE_GESTION_DOC_GED et opE_SCAN, :3378-3463) : avec la signification ou
+/// l'opposition dont le code prend une piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES : IOIP, IPOPOS dans RIG_DEV), « Pièce numérisée »
+/// cochee d'office ; l'evenement porte la piece (EVNPR_AVEC_PIECE_NUMERISE) et, sans piece scannee, le CODE-BARRE de la piece a numeriser
+/// part en file d'edition avant ses maquettes (GenerateCodeBarre, :1727-1799 ; EditionsEvenement.cs -- 1 127 « Code barre : IPOPOS » en
+/// IPSUIVI dans RIG_DEV). Une « Pièce scannée » (un document oceriser marque OCR) est posee pour l'archivage DIFFERE de RIG v2
+/// (_TraitementDocOcDiffere, :2455-2488 : PoserPieceScanneeAsync). Decochee : ni piece ni code-barre.
+///
+/// NON REPRIS (le message du geste le dit ; decision demandee au chef du plan-0b5d53ce, lot 9) : la reedition de l'ordonnance en titre
+/// executoire du 2e executoire (TrtTitreExecu, :2192-2230 ; VidigedIndex.cs:324-436 : la meme cause que la surveillance,
+/// EcrivainSurveillanceIp.cs) ; l'archivage IMMEDIAT d'une piece scannee non marquee OCR (_TraitementDocOcSansOCR, :2393-2453 :
+/// RigVidiged.ArchiverDocument, un service hors de la base du greffe) -- refuse en rouge sur « Pièce scannée ». Ce que les editions ne
+/// reprennent pas est dit par EditionsEvenement.
 /// </summary>
 internal sealed class EcrivainSuiviIp : IEcrivainEcran
 {
@@ -152,6 +158,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                  : ChampsOptions.FirstOrDefault(c => GesteEcran.Cle(SectionOptions, c) == cle) is { } o ? (SectionOptions, o)
                                  : ChampsAudience.FirstOrDefault(c => GesteEcran.Cle(SectionAudience, c) == cle) is { } au ? (SectionAudience, au)
                                  : ChampsFacturation.FirstOrDefault(c => GesteEcran.Cle(FacturationV2.Etape, c) == cle) is { } fa ? (FacturationV2.Etape, fa)
+                                 : ChampsPiece.FirstOrDefault(c => GesteEcran.Cle(SectionPiece, c) == cle) is { } pi ? (SectionPiece, pi)
                                  : ("", (string?)null);
             if (champ is null) return IssueGeste.Refuser($"« {cle} » n'est pas une date de la fiche que RIG v2 laisse saisir.");
             saisies[champ] = valeur.Trim();
@@ -283,6 +290,26 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                                          new SqlParameter("@c", codeExecutoire2)) is null or DBNull)
             return IssueGeste.Refuser($"L'événement « {codeExecutoire2} » est absent des codes d'événement de la base du greffe : RIG v2 le crée pour le 2e exécutoire (OPE_IPSUIVI.cs:2101-2108). Rien n'est enregistré.");
 
+        // 4b. La piece de l'acte (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) : celle de l'opposition ou de la signification
+        // saisie, quand le code de son evenement la demande (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) ; « Pièce numérisée » cochee d'office.
+        var avecPiece = !saisies.ContainsKey(ChampAvecPiece) || Coche(Saisie(ChampAvecPiece));
+        var codeActe = Lue(ChampOpposition) is not null ? etat.NouvelleLoi ? "IPOPOS" : "IOIP"
+                     : Lue(ChampSignification) is not null && nonAvenueApres is null ? etat.NouvelleLoi ? "IPSIGNIF" : "ISIGNI" : null;
+        var pieceActe = codeActe is null ? null : await PieceCodeAsync(geste, codeActe, ct);
+        DocumentScanne? document = null;
+        if (Saisie(ChampDocument) is { Length: > 0 } numeroDocument)
+        {
+            if (codeActe is null)
+                return Rouge(SectionPiece, ChampDocument, "La pièce scannée se rattache à la signification ou à l'opposition saisie : RIG v2 n'ouvre le scan qu'avec l'une d'elles (OPE_IPSUIVI.cs:3378-3390).");
+            if (pieceActe is not { Avec: true })
+                return Rouge(SectionPiece, ChampDocument, $"L'événement {codeActe} ne prend pas de pièce numérisée (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) : RIG v2 n'ouvre pas le scan (OPE_IPSUIVI.cs:3397-3399).");
+            if (!avecPiece)
+                return Rouge(SectionPiece, ChampDocument, $"Cocher « {ChampAvecPiece} » pour rattacher une pièce scannée : décochée, RIG v2 cache le scan (OPE_IPSUIVI.cs:3459-3463).");
+            var (lu, refusDocument) = await DocumentScanneAsync(geste, numeroDocument, ct);
+            if (lu is null) return Rouge(SectionPiece, ChampDocument, refusDocument!);
+            document = lu;
+        }
+
         // 5. La facture (ActualiserFacture, DoGenererLesArticles), preparee et controlee AVANT toute ecriture (FacturationV2.cs).
         // L'opposition se facture avec son enrolement au fond, ou vers la juridiction exterieure ; « Enrôlement » decochee, RIG v2 previent
         // qu'il n'y aura ni facture ni encaissement et cache la facturation (ult_EnrolementJ, OPE_IPSUIVI.cs:3484-3492).
@@ -323,7 +350,24 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var apres = new Dictionary<string, string?> { ["Demande"] = numeroDemande };
         var note = etat.Note ?? "";
         void Noter(string texte) { if (!note.Contains(texte, StringComparison.Ordinal)) note = (note + " " + texte).Trim(); }
-        async Task Editions(int idEvenement) => bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande.Value, numeroDemande, idEvenement, ct));
+        async Task Editions(int idEvenement, bool codeBarre = false)
+            => bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande.Value, numeroDemande, idEvenement, ct, codeBarre: codeBarre));
+        // fix-ok: pas un correctif -- lot 9 du plan-0b5d53ce : la piece de l'acte de RIG v2 (OPE_IPSUIVI.cs:1727-1799, :3378-3463) posee en
+        // plusieurs points de JouerAsync (lecture du champ, controles 4b, ecriture ci-dessous) ; aucun defaut corrige.
+        // La piece de l'acte, puis ses editions (PreparerObjectsEtEditions, :1727-1799, :1943-1955 ; DoAfterSauve, :1644-1660) : la piece
+        // portee par l'evenement (EVNPR_AVEC_PIECE_NUMERISE : vrai si son code la demande et la case est cochee, faux sinon) ; une piece
+        // scannee est posee pour l'archivage differe ; sans elle, le code-barre de la piece a numeriser.
+        var piecesPosees = new List<string>();
+        async Task EditionsActe(int idEve, string codeEve, DateTime dateEve)
+        {
+            var avec = pieceActe is { Avec: true } && avecPiece;
+            if (colEve.Contains("EVNPR_AVEC_PIECE_NUMERISE"))
+                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = @p WHERE EVNPR_ID_EVNPR = @e", ct,
+                    new SqlParameter("@p", avec), new SqlParameter("@e", idEve));
+            if (avec && document is not null)
+                piecesPosees.Add(await PoserPieceScanneeAsync(geste, idDemande.Value, idEve, etat.Role, codeEve, dateEve, pieceActe!, document, colEve, ct));
+            await Editions(idEve, codeBarre: avec && document is null);
+        }
         var nom = etat.NomCourant ?? etat.Role;
 
         if (Lue(ChampDesistement) is { } dd)
@@ -359,7 +403,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             // (:2809-2822), puis le traitement du certificat le fait survenir (:1891-1896).
             var lie = !etat.OppositionSurvenue && etat.Certificat is null && !etat.FuturCertificat;
             var (idEve, suivant) = await SurvenirAsync(geste, n, code, ds2, aPersonne, lie, colEve, ct);
-            await Editions(idEve);
+            await EditionsActe(idEve, code, ds2);
             faits.Add($"signification du {FormeLigne.Date(ds2)}{(aPersonne ? " à personne" : "")} (événement {code}{(suivant is null ? "" : $", {suivant} attendu")})");
             apres["Signification"] = FormeLigne.Date(ds2);
         }
@@ -375,7 +419,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         {
             var code = etat.NouvelleLoi ? "IPOPOS" : "IOIP";
             var (idEve, suivant) = await SurvenirAsync(geste, n, code, dop, null, true, colEve, ct);
-            await Editions(idEve);
+            await EditionsActe(idEve, code, dop);
             await ExpirerFutursAsync(geste, n, "IPCERTNOPP", colEve, ct);
             faits.Add($"opposition du {FormeLigne.Date(dop)} (événement {code}{(suivant is null ? "" : $", {suivant} attendu")})");
             apres["Opposition"] = FormeLigne.Date(dop);
@@ -484,7 +528,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var recap = await RecapitulatifAsync(geste, n, etat, Lue, roleOp ?? roleJ, note, ct);
         apres["Recapitulatif"] = recap;
 
-        var message = $"Enregistré sur l'IP {etat.Role} : {string.Join(" ; ", faits)}"
+        var message = $"Enregistré sur l'IP {etat.Role} : {string.Join(" ; ", faits.Concat(piecesPosees))}"
                     + (factureTexte is null ? "" : $" ; {factureTexte}") + (sansFacture is null ? "" : $" ; {sansFacture.TrimEnd('.')}")
                     + $".{EditionsEvenement.Message(bilans)} Tableau récapitulatif : {recap}."
                     + (nonRepris.Count == 0 ? "" : $" Non repris par la V3 : {string.Join(", ", nonRepris)}.");
@@ -962,6 +1006,152 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     private static async Task<string?> CodeExpireAsync(GesteEnCours geste, string code, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
                                         new SqlParameter("@c", code)) is string { Length: > 0 } x && x.Trim().Length > 0 ? x.Trim() : null;
+
+    /// <summary>Ce que le code d'un evenement dit de sa piece (CODE_EVE_PRO) : avec piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES), nature,
+    /// type et nom du deposant GED (les valeurs d'office du panneau, OPE_IPSUIVI.cs:3393-3423), libelle ecran (MetierTitreBase).</summary>
+    internal sealed record PieceCode(bool Avec, string? Nature, string? TypeDeposant, string? NomDeposant, string? Libelle);
+
+    private static async Task<PieceCode?> PieceCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
+        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
+        string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(100)) AS {c}";
+        await using var r = await geste.LireAsync(
+            $"SELECT {C("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES")}, {C("R_CODEEVEPRO_NATURE_DOC_GED")}, {C("R_CODEEVEPRO_TYPE_DEPOSANT_GED")}, "
+            + $"{C("R_CODEEVEPRO_NOM_DEPOSANT_GED")}, {C("R_CODEEVEPRO_LIBELLE_ECRAN")} FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+            new SqlParameter("@c", code));
+        if (!await r.ReadAsync(ct)) return null;
+        string? T(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } v ? v : null;
+        return new PieceCode(r["R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES"] is true or 1 or "1", T("R_CODEEVEPRO_NATURE_DOC_GED"),
+                             T("R_CODEEVEPRO_TYPE_DEPOSANT_GED"), T("R_CODEEVEPRO_NOM_DEPOSANT_GED"), T("R_CODEEVEPRO_LIBELLE_ECRAN"));
+    }
+
+    /// <summary>Un document oceriser choisi au scan (DocumentOcerise : DOCUMENT_OCERISE), son fichier PDF et son marquage « pages blanches ».</summary>
+    internal sealed record DocumentScanne(int Id, string NomFichier, DateTime? Creation, byte[] Fichier, bool PagesBlanches);
+
+    /// <summary>
+    /// Le document scanne <paramref name="saisi"/> (son DOCOC_ID_DOCOC), s'il peut etre rattache comme RIG v2 le rattache depuis IPSUIVI.
+    /// RIG v2 prend la voie DIFFEREE pour un document marque pour l'OCR (IsTraitementDiffere = un tag OCR_DIFFERE a « 1 »,
+    /// Divers\DocumentOcerise.cs:59-68 ; DOCUMENT_OCERISE_TAGS) : la file VIDIGED_INDEX_TMP_OCR, que le batch TraitementDiffereProcNUM archive
+    /// dans VidiGED (TraitementDiffereOCR.cs). Un document NON marque est archive AUSSITOT dans VidiGED (_TraitementDocOcSansOCR, :2393-2453 ;
+    /// DocumentOcerise.CreateVidigedIndex -> RigVidiged.ArchiverDocument, un service hors de la base du greffe) : la V3 ne l'appelle pas, elle
+    /// le refuse en le disant. Refus aussi : un document reserve par un autre traitement (DOCOC_ID_UTLST_EN_COURS), sans fichier
+    /// (« Fichier introuvable ou corrompu », CreateVidigedIndex), pas un PDF (RIG v2 le convertit, GetFichierPDF ; les 467 documents marques
+    /// OCR de RIG_DEV sont des PDF, lu le 03/12/2026), ou deja en attente d'archivage.
+    /// </summary>
+    private static async Task<(DocumentScanne? Document, string? Refus)> DocumentScanneAsync(GesteEnCours geste, string saisi, CancellationToken ct)
+    {
+        if (!int.TryParse(saisi, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            return (null, $"« {saisi} » n'est pas un n° de document océrisé (un nombre).");
+        foreach (var table in new[] { "v2.DOCUMENT_OCERISE", "v2.DOCUMENT_OCERISE_TAGS", "v2.VIDIGED_INDEX_TMP_OCR", "v2.GED_RIG" })
+            if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(@t)", ct, new SqlParameter("@t", table)) is DBNull or null)
+                return (null, $"La table {table[3..]} est absente de la base du greffe : la pièce scannée ne peut pas être rattachée.");
+        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.DOCUMENT_OCERISE", ct);
+        DocumentScanne? doc = null;
+        var reserve = false;
+        await using (var r = await geste.LireAsync(
+            "SELECT DOCOC_NOM_FICHIER, DOCOC_DATE_CREATION, DOCOC_FICHIER, "
+            + (col.Contains("DOCOC_ID_UTLST_EN_COURS") ? "DOCOC_ID_UTLST_EN_COURS" : "CAST(NULL AS int) AS DOCOC_ID_UTLST_EN_COURS")
+            + " FROM v2.DOCUMENT_OCERISE WHERE DOCOC_ID_DOCOC = @id", ct, new SqlParameter("@id", id)))
+        {
+            if (!await r.ReadAsync(ct)) return (null, $"Aucun document océrisé ne porte le n° {id} dans la base du greffe.");
+            reserve = r["DOCOC_ID_UTLST_EN_COURS"] is not DBNull;
+            doc = new DocumentScanne(id, FormeLigne.Texte(r, "DOCOC_NOM_FICHIER"), FormeLigne.DateDe(r, "DOCOC_DATE_CREATION"),
+                                     r["DOCOC_FICHIER"] as byte[] ?? [], false);
+        }
+        if (reserve) return (null, $"Le document océrisé n° {id} est pris par un autre traitement de RIG v2 (réservé) : le libérer avant de le rattacher.");
+        if (doc.Fichier.Length == 0) return (null, $"Document océrisé n° {id} : Fichier introuvable ou corrompu");
+        if (doc.Fichier.Length < 4 || doc.Fichier[0] != '%' || doc.Fichier[1] != 'P' || doc.Fichier[2] != 'D' || doc.Fichier[3] != 'F')
+            return (null, $"Le document océrisé n° {id} n'est pas un PDF : RIG v2 le convertit avant de l'archiver (DocumentOcerise.GetFichierPDF), la V3 ne convertit pas d'image. Le rattacher dans RIG v2.");
+        var ocr =Convert.ToInt32(await RelancesRsurv.Scalaire(geste,
+            "SELECT COUNT(*) FROM v2.DOCUMENT_OCERISE_TAGS WHERE DOCOT_ID_DOCOC = @id AND DOCOT_TYPE = 'OCR_DIFFERE' AND DOCOT_DONNEES_OCERISEES = '1'", ct,
+            new SqlParameter("@id", id)), CultureInfo.InvariantCulture) > 0;
+        if (!ocr)
+            return (null, $"Le document océrisé n° {id} n'est pas marqué pour le traitement différé (OCR) : RIG v2 l'archive aussitôt dans VidiGED par son service de fichiers (OPE_IPSUIVI.cs:2393-2453), que la V3 n'appelle pas. Le rattacher dans RIG v2.");
+        if (Convert.ToInt32(await RelancesRsurv.Scalaire(geste,
+                "SELECT COUNT(*) FROM v2.VIDIGED_INDEX_TMP_OCR WHERE VITOC_ID_DOC_OCR = @id AND VITOC_DATE_TRAITEMENT IS NULL", ct,
+                new SqlParameter("@id", id)), CultureInfo.InvariantCulture) > 0)
+            return (null, $"Le document océrisé n° {id} attend déjà son archivage différé (VIDIGED_INDEX_TMP_OCR) : il est rattaché ailleurs.");
+        var pagesBlanches = Convert.ToInt32(await RelancesRsurv.Scalaire(geste,
+            "SELECT COUNT(*) FROM v2.DOCUMENT_OCERISE_TAGS WHERE DOCOT_ID_DOCOC = @id AND DOCOT_TYPE = 'PB_DIFFERE' AND DOCOT_DONNEES_OCERISEES = '1'", ct,
+            new SqlParameter("@id", id)), CultureInfo.InvariantCulture) > 0;
+        return (doc with { PagesBlanches = pagesBlanches }, null);
+    }
+
+    /// <summary>
+    /// La piece scannee <paramref name="doc"/> posee pour l'archivage differe, sur l'evenement <paramref name="idEve"/> de l'IP
+    /// (_TraitementDocOcDiffere, OPE_IPSUIVI.cs:2455-2488 ; RecupererParametreDocument, :1611-1630 ; VidigedTmpOCR.CreateVidigedTmpOCRFromEvenement,
+    /// JUDICIAIRE\VidigedTmpOCR.cs) :
+    ///   - l'evenement porte la piece : nature GED du code (sinon « ISCAN »), type de deposant du code, son nom s'il est « AUTRE » ;
+    ///   - le PDF en GED (GedRig.CreateGedRig : le fichier dans une archive ZIP, Divers\GedRig.cs:173-225), reference
+    ///     « DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION » pour ne pas etre nettoye ;
+    ///   - la ligne d'attente VIDIGED_INDEX_TMP_OCR : document, GED, numero source de l'evenement, OCR, pages blanches, cle « ||||| »,
+    ///     commentaire « Ientite : role - Evt : source - Libelle : role - Evènement sur l'instance : CODE - date - libelle » (la forme des
+    ///     lignes de RIG_DEV, VITOC 4999-5000) ;
+    ///   - l'edition de la piece, non imprimee (PreparerObjectsEtEditions, :1733-1755), source VIDI_IDX_TMP_OCR (:2476-2481,
+    ///     DemandeEditionPourServices.cs:40), libelle « nom du fichier date de creation », au document interne.
+    /// Le batch de RIG v2 l'archive ensuite dans VidiGED, cree son VIDIGED_INDEX et repointe l'edition (TraitementDiffereOCR.cs:390-500).
+    /// </summary>
+    private static async Task<string> PoserPieceScanneeAsync(GesteEnCours geste, int idDemande, int idEve, string role, string codeEve, DateTime date,
+        PieceCode piece, DocumentScanne doc, HashSet<string> colEve, CancellationToken ct)
+    {
+        var sets = new List<string> { "EVNPR_AVEC_PIECE_NUMERISE = 1" };
+        if (colEve.Contains("EVNPR_NATURE_DOC_GED")) sets.Add("EVNPR_NATURE_DOC_GED = @nature");
+        if (colEve.Contains("EVNPR_TYPE_DEPOSANT_GED")) sets.Add("EVNPR_TYPE_DEPOSANT_GED = @type");
+        if (colEve.Contains("EVNPR_NOM_DEPOSANT_GED")) sets.Add("EVNPR_NOM_DEPOSANT_GED = @nom");
+        if (colEve.Contains("EVNPR_ID_DEPOSANT_GED")) sets.Add("EVNPR_ID_DEPOSANT_GED = NULL");
+        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @e", ct,
+            new SqlParameter("@nature", piece.Nature ?? "ISCAN"), new SqlParameter("@type", (object?)piece.TypeDeposant ?? DBNull.Value),
+            new SqlParameter("@nom", piece.TypeDeposant == "AUTRE" && piece.NomDeposant is { } nd ? nd : DBNull.Value), new SqlParameter("@e", idEve));
+
+        // Le PDF en GED, dans une archive ZIP comme GedRig.ZipFile.
+        var nomFichier = string.Concat((doc.NomFichier.Length > 0 ? doc.NomFichier : $"document{doc.Id}").Split(Path.GetInvalidFileNameChars()));
+        if (!nomFichier.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) nomFichier += ".pdf";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            await using (var entree = zip.CreateEntry(nomFichier).Open())
+                await entree.WriteAsync(doc.Fichier, ct);
+            archive = memoire.ToArray();
+        }
+        var numeroGed = Guid.NewGuid().ToString();
+        var login = geste.Agent.CompteWindows;
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "pdf",
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
+            ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+
+        // La ligne d'attente du batch.
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
+                                                  new SqlParameter("@e", idEve)) as string ?? "";
+        var commentaire = $"Ientite : {role} - Evt : {source} - Libelle : {role} - Evènement sur l'instance : {codeEve} - "
+                        + $"{date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}{(piece.Libelle is { } l ? $" - {l}" : "")}";
+        // VerifieLongueurMax(true) : tronque a la longueur de la colonne (en caracteres ; -1 = max).
+        if (await RelancesRsurv.Scalaire(geste, """
+                SELECT CASE WHEN TYPE_NAME(system_type_id) LIKE 'n%' AND max_length > 0 THEN max_length / 2 ELSE max_length END
+                FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.VIDIGED_INDEX_TMP_OCR') AND name = 'VITOC_COMMENTAIRE'
+                """, ct) is { } longueur and not DBNull
+            && Convert.ToInt32(longueur, CultureInfo.InvariantCulture) is > 0 and var max && commentaire.Length > max)
+            commentaire = commentaire[..max];
+        var idAttente = await geste.InsererAsync("v2.VIDIGED_INDEX_TMP_OCR", "VITOC_ID_VITOC", new Dictionary<string, object?>
+        {
+            ["VITOC_DATE_CREATION"] = geste.Maintenant, ["VITOC_ID_DOC_OCR"] = doc.Id, ["VITOC_NUM_DOCUMENT_GED_RIG"] = numeroGed,
+            ["VITOC_NUM_SOURCE_EVENEMENT"] = source, ["VITOC_OCR"] = true, ["VITOC_PAGES_BLANCHES"] = doc.PagesBlanches,
+            ["VITOC_IENTITE_KEY"] = "|||||", ["VITOC_COMMENTAIRE"] = commentaire,
+        }, ct);
+
+        // L'edition de la piece, non imprimee.
+        var libelle = $"{doc.NomFichier} {(doc.Creation is { } c ? c.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")}".Trim();
+        await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
+            idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
+            {
+                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
+                ["DMNED_LES_NUMEROS"] = role,
+            });
+        return $"pièce scannée n° {doc.Id} rattachée à l'événement {codeEve}, en attente d'archivage différé (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
+    }
 
     /// <summary>L'evenement attendu <paramref name="code"/> de l'instance SURVIENT a <paramref name="date"/> (PasserEnSurvenuEveProFutur,
     /// EvenementProcedure.cs:1968-1997 : dates mini, maxi et fixe effacees, texte a reconstruire) ; sans evenement attendu, il est

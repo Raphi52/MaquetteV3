@@ -65,10 +65,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// de la série du code affaire, répertoire JGAFF) ; v2.PARTIE (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
 /// dossier) ; v2.DECISION_JUDICIAIRE préparée ; v2.CHEF_DEMANDE ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.
+/// Et (lot 9 du plan-0b5d53ce, 03/12/2026) : LES ÉVÉNEMENTS -- ceux de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA,
+/// OPE_INSTANCE.cs:414-430 : « NIP;IPPIECES » pour PDIP), survenus du jour, et ceux que l'agent ajoute à l'étape « Événements »
+/// (ETP_EVENEMENT_INSTANCE_SURVENU : un code utilisable en saisie, sa date, son futur lié) -- et LEURS ÉDITIONS (EditionsEvenement.cs) :
+/// le code-barre de chaque événement avec pièce numérisée (_GetEditionsCodeBarre) puis ses maquettes ; L'ORDONNANCE de la décision
+/// préparée (DecisionJudiciaire.CreateDemandeEdition, :1656-1680), non imprimée pour un juge qui signe en démat ; LES FRAIS DE REJET
+/// JRECLAM d'une requête du tribunal digital refusée, un par réclamation de sa demande (PROC_IPE.cs:293-297). Comparé à la demande
+/// 7032256 de RIG_DEV (lue le 03/12/2026) : NIP et IPPIECES survenus avec pièce, « Code barre : NIP », placet, « Code barre :
+/// IPPIECES », KBis, ordonnance, facture, dans cet ordre.
 ///
-/// NON REPRIS (nommés) : les événements survenus que l'agent ajoute à la main (étape « Événements survenus », facultative) ; les frais de
-/// réclamation JRECLAM d'une requête refusée (événements attendus, PROC_IPE.cs:293-297) ; la reprise des encaissements reçus par IPDEMAT
-/// (DoSauveAfterEtape, :311-325, IP dématérialisée hors tribunal digital).
+/// SANS OBJET dans un geste d'agent : la reprise des encaissements IPDEMAT (DoSauveAfterEtape, :311-325). Elle ne vaut que pour une
+/// IP créée par l'automate IP_DEMAT, qui appelle PROC_IPE sans écran (:381-383) ; RIG_DEV n'a plus d'IP d'origine IPDEMAT depuis le
+/// 08/02/2022 (357 IP, de 2007 à 2022 ; le tribunal digital, TRIDIG, les a remplacées : lu le 03/12/2026).
 /// </summary>
 internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 {
@@ -95,6 +103,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
     /// <summary>Les réponses au tribunal digital (ULT_COMBO_ACCEPTE_REFUSE : A / R, DematTriDigCREFO.cs:15-17).</summary>
     internal const string Accepter = "Accepter", Refuser = "Refuser";
+
+    /// <summary>L'étape des événements survenus (ETP_EVENEMENT_INSTANCE_SURVENU) : ceux que l'agent ajoute, et la pièce numérisée.</summary>
+    internal const string EtapeEvenements = "Événements", ChampEvenements = "Événements survenus", ChampPieceNumerisee = "Pièce numérisée";
 
     /// <summary>Les paramètres d'édition du défendeur (PROC_IPE.cs:219, :234).</summary>
     internal const string EditionKbis = "LOT1_KBISXML_1_PDF", EditionCertificat = "CERTIF_NINSC";
@@ -257,12 +268,27 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         var (chefs, refusChef) = await ChefsAsync(geste, S(EtapeChef, ChampChefs), ct);
         if (chefs is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeChef, ChampChefs, refusChef!));
 
+        // Les événements : ceux de création du code affaire, puis ceux que l'agent ajoute (« CODE » ou « CODE = date », un par ligne).
+        var (ajoutes, refusEvenements) = await EvenementsSaisisAsync(geste, S(EtapeEvenements, ChampEvenements), geste.Maintenant.Date, ct);
+        if (ajoutes is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeEvenements, ChampEvenements, refusEvenements!));
+        var (avecPieces, refusPiece) = OuiNon(S(EtapeEvenements, ChampPieceNumerisee), true);
+        if (refusPiece) return IssueGeste.Refuser(IssueGeste.Champ(EtapeEvenements, ChampPieceNumerisee, "« Oui » ou « Non » attendu."));
+        var creation = await CodesCreationAsync(geste, code.Valeur, ct);
+
         // 5. La facture (DoGenererLesArticles), préparée et contrôlée AVANT toute écriture.
         var nom = NomCourant(demandeur.Designation, defendeur.Designation);
         var prefixe = saisine < new DateTime(2016, 5, 1) ? "" : saisine < new DateTime(2018, 5, 1) ? "16-" : "18-";
         var nbDemandeurs = demandeursRepris ? demandeursPrec.Count : 1;
         var articles = new List<FacturationV2.ArticleDemande>();
-        if (refusTribunal) articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQREFUS", 1, nom));
+        if (refusTribunal)
+        {
+            articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQREFUS", 1, nom));
+            // Les frais de rejet : JRECLAM, un par réclamation faite sur la demande reprise (les détails de son événement attendu,
+            // PROC_IPE.cs:293-297 ; EVENEMENT_ATTENDU.EVNAT_ID_DMND, EVENEMENT_ATTENDU_DETAIL.EVATDT_ID_EVNAT de RIG_DEV). Aucune
+            // réclamation : RIG v2 ajoute l'article avec 0, qui ne facture rien ; la V3 ne l'écrit pas.
+            if (await ReclamationsAsync(geste, formalite!.IdDemande, ct) is var reclamations and > 0)
+                articles.Add(new FacturationV2.ArticleDemande(prefixe + "JRECLAM", reclamations));
+        }
         else
         {
             articles.Add(new FacturationV2.ArticleDemande(prefixe + "IPREQ", 1, nom));
@@ -277,6 +303,11 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         // Les éditions du défendeur : leur paramètre, lu avant d'écrire.
         var parametreEdition = lien.IdDossier is not null ? await EditionsV2.ParametreAsync(geste, EditionKbis, ct)
                              : lien.IdNonInscrit is not null ? await EditionsV2.ParametreAsync(geste, EditionCertificat, ct) : null;
+        // L'ordonnance de la décision préparée : le paramètre d'édition de son type (R_TYPEDECISI_PARAMETRE_EDITION), lu avant d'écrire.
+        var parametreOrdonnance = (await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_DECISION", ct)).Contains("R_TYPEDECISI_PARAMETRE_EDITION")
+            && await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_PARAMETRE_EDITION FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+                                            new SqlParameter("@t", type.Valeur)) is string { Length: > 0 } codeOrdonnance
+            ? await EditionsV2.ParametreAsync(geste, codeOrdonnance.Trim(), ct) : null;
 
         // ÉCRITURES. 6. La demande (neuve validée, ou celle du tribunal digital reprise), l'instance et ses parties (numérotées).
         DemandeCreee demande;
@@ -377,10 +408,23 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
                 """, ct, new SqlParameter("@i", idInstance));
         }
 
-        // La facture de la demande (FacturationV2.EcrireAsync).
-        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
-            new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
-        if (facture is null) return IssueGeste.Refuser(refusFacture!);
+        // Les événements (OPE_INSTANCE.cs:414-430, ETP_EVENEMENT_INSTANCE_SURVENU) : ceux de création du code affaire
+        // (R_CODEAFFAIR_CODE_EVE_PRO_CREA, « NIP;IPPIECES » pour PDIP dans RIG_DEV), survenus du jour, puis ceux que l'agent ajoute, avec
+        // leur événement futur lié. Leurs éditions (OPE_INSTANCE.DoGenererLesDemandesEditions, :448-455 ; EditionsEvenement.cs) : le
+        // code-barre d'un événement avec pièce numérisée, puis ses maquettes -- la demande 7032256 de RIG_DEV : « Code barre : NIP »,
+        // le placet, « Code barre : IPPIECES ». « Pièce numérisée » à Non : ni pièce ni code-barre (la case d'OPE_GESTION_DOC_GED).
+        var bilans = new List<EditionsEvenement.Bilan>();
+        var evenements = new List<string>();
+        foreach (var (codeEve, dateEve, ajoute) in creation.Select(c => (c, geste.Maintenant.Date, false)).Concat(ajoutes.Select(a => (a.Code, a.Date, true))))
+        {
+            var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, codeEve, dateEve, avecFutur: ajoute, ct);
+            var piece = ecrit.Evenements[0].AvecPieceNumerisee && avecPieces;
+            if (ecrit.Evenements[0].AvecPieceNumerisee && !avecPieces)
+                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 0 WHERE EVNPR_ID_EVNPR = @e", ct,
+                    new SqlParameter("@e", ecrit.IdSurvenu));
+            bilans.Add(await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct, codeBarre: piece));
+            evenements.Add($"{codeEve} du {FormeLigne.Date(dateEve)}{(ecrit.CodeFutur is { } futur ? $" ({futur} attendu)" : "")}");
+        }
 
         // L'édition du défendeur (DoGenererLesDemandesEditions) : KBis ou certificat de non-inscription.
         string? edition = null;
@@ -392,6 +436,32 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreEdition, edition, "INSTANCE", numeroSource, null, null, ct);
         }
 
+        // L'ordonnance de la décision préparée (OPE_PREP_DECISION.DoGenererLesDemandesEditions, :468-490 ; DecisionJudiciaire.
+        // CreateDemandeEdition, :1656-1680) : le paramètre du type, son libellé, source DECI_JUDICIAIRE, libellé source = le type de
+        // décision (RIG_DEV 4432565 : « Ordonnance IP acceptation totale », « IPAP », numéros = le rôle) ; non imprimée quand le juge
+        // signe en démat les instances de ce type (:483-485, JUG_SIGNATURE_DEMAT_TYPE_INSTANCES.Contains).
+        string? ordonnance = null;
+        if (parametreOrdonnance is not null)
+        {
+            var sourceDecision = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @d", ct,
+                                                              new SqlParameter("@d", decision.Id)) as string;
+            var demat = idJuge is { } j && (await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")
+                        && (await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+                                                         new SqlParameter("@j", j)) as string ?? "").Contains(code.TypeInstance, StringComparison.Ordinal);
+            await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreOrdonnance, null, "DECI_JUDICIAIRE", sourceDecision, null, null, ct,
+                new Dictionary<string, object?>
+                {
+                    ["DMNED_LIBELLE_SOURCE"] = type.Valeur, ["DMNED_LES_NUMEROS"] = creeeInstance.NumRole,
+                    ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne", ["DMNED_IMPRESSION"] = !demat,
+                });
+            ordonnance = parametreOrdonnance.Libelle + (demat ? " (non imprimée : le juge signe en démat)" : "");
+        }
+
+        // La facture de la demande (FacturationV2.EcrireAsync).
+        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
+            new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
+        if (facture is null) return IssueGeste.Refuser(refusFacture!);
+
         var precisions = new List<string>
         {
             $"décision préparée {type.Valeur} (prévue le {FormeLigne.Date(datePrevue)})",
@@ -400,14 +470,18 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         };
         if (prec is not null) precisions.Insert(0, $"dupliquée de {prec.Role}{(demandeursRepris ? $" ({demandeursPrec.Count} demandeur{(demandeursPrec.Count > 1 ? "s" : "")} repris)" : "")}");
         if (formalite is not null) precisions.Insert(0, $"requête du tribunal digital {formalite.Numero} {(refusTribunal ? "refusée" : "acceptée")}");
+        if (evenements.Count > 0)
+            precisions.Insert(precisions.FindIndex(p => p.StartsWith("décision préparée", StringComparison.Ordinal)) + 1,
+                $"événement{(evenements.Count > 1 ? "s" : "")} survenu{(evenements.Count > 1 ? "s" : "")} {string.Join(", ", evenements)}");
         if (edition is not null) precisions.Add($"{edition} du défendeur en file d'édition");
         else if (lien.IdDossier is not null || lien.IdNonInscrit is not null)
             precisions.Add($"le paramètre d'édition {(lien.IdDossier is not null ? EditionKbis : EditionCertificat)} est absent de la base du greffe : pas d'édition du défendeur (RIG v2 n'en crée pas non plus)");
+        if (ordonnance is not null) precisions.Add($"ordonnance « {ordonnance} » en file d'édition");
         // fix-ok: mesure le 26/11/2026 -- la serie DMD a la structure « LAQC » (num.Compteur de la copie de dev) : son numero porte le
         // quantieme du jour ; il va au journal des gestes, pas dans le message, que le banc compare au mot pres.
         return IssueGeste.Ecrit(
             $"Injonction de payer {creeeInstance.NumRole} enregistrée dans la base du greffe (répertoire général {creeeInstance.NumRepGeneral ?? "—"}) : " +
-            string.Join(" ; ", precisions) + ".",
+            string.Join(" ; ", precisions) + "." + EditionsEvenement.Message(bilans),
             [demande.Id.ToString(CultureInfo.InvariantCulture)],
             [new TraceGeste("affaire", $"injonction de payer {creeeInstance.NumRole}", id, "a cree", null,
                 new
@@ -421,6 +495,52 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
     private static SqlParameter Nul(string nom, int? valeur)
         => new(nom, System.Data.SqlDbType.Int) { Value = (object?)valeur ?? DBNull.Value };
+
+    /// <summary>Les événements de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA, codes séparés par « ; ») ; aucun sans la colonne.</summary>
+    private static async Task<List<string>> CodesCreationAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
+        => (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct)).Contains("R_CODEAFFAIR_CODE_EVE_PRO_CREA")
+           && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct,
+                                           new SqlParameter("@c", codeAffaire)) is string codes
+            ? [.. codes.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
+            : [];
+
+    /// <summary>Les événements que l'agent ajoute (l'étape ETP_EVENEMENT_INSTANCE_SURVENU) : « CODE » ou « CODE = date », un par ligne
+    /// ou séparés par « ; » ; sans date, <paramref name="jour"/>. Le code existe et est utilisable en saisie
+    /// (R_CODEEVEPRO_UTILISABLE_SAISIE, la liste des codes que RIG v2 propose).</summary>
+    private static async Task<(List<(string Code, DateTime Date)>? Evenements, string? Refus)> EvenementsSaisisAsync(GesteEnCours geste, string texte,
+        DateTime jour, CancellationToken ct)
+    {
+        var evenements = new List<(string, DateTime)>();
+        var utilisable = (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_UTILISABLE_SAISIE");
+        foreach (var ligne in texte.Split(['\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var morceaux = ligne.Split('=', 2, StringSplitOptions.TrimEntries);
+            var codeEve = morceaux[0].ToUpperInvariant();
+            var date = jour;
+            if (morceaux.Length == 2 && morceaux[1].Length > 0)
+            {
+                if (Date(morceaux[1]) is not { } d) return (null, $"la date de la ligne « {ligne} » est illisible : un événement par ligne, son code puis « = » et sa date (« IPPIECES = 04/06/2026 »).");
+                date = d;
+            }
+            var connu = await RelancesRsurv.Scalaire(geste, utilisable
+                    ? "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c AND R_CODEEVEPRO_UTILISABLE_SAISIE = 1"
+                    : "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", codeEve));
+            if (connu is null or DBNull) return (null, $"le code d'événement « {codeEve} » est inconnu ou inutilisable en saisie dans la base du greffe.");
+            evenements.Add((codeEve, date));
+        }
+        return (evenements, null);
+    }
+
+    /// <summary>Les réclamations de la demande (demande.EvenementAttendu.EvenementsAttenduDetail.Count, PROC_IPE.cs:294-295) : les détails
+    /// de son événement attendu ; 0 sans les tables.</summary>
+    private static async Task<int> ReclamationsAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU_DETAIL", ct)).Contains("EVATDT_ID_EVNAT")
+           && (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU", ct)).Contains("EVNAT_ID_DMND")
+            ? Convert.ToInt32(await RelancesRsurv.Scalaire(geste, """
+                SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
+                WHERE d.EVATDT_ID_EVNAT = (SELECT TOP (1) a.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU AS a WHERE a.EVNAT_ID_DMND = @d ORDER BY a.EVNAT_ID_EVNAT)
+                """, ct, new SqlParameter("@d", idDemande)), CultureInfo.InvariantCulture)
+            : 0;
 
     private static string Texte(IReadOnlyDictionary<string, object?> partie, string colonne)
         => partie.TryGetValue(colonne, out var v) && v is not null ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";
@@ -542,9 +662,18 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             oui = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_DECISION_OUI");
             non = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_DECISION_NON");
         }
-        var possible = LecteurChangementJuge.TypesDecision(oui);
-        var impossible = LecteurChangementJuge.TypesDecision(non);
+        var possible = TypesDecision(oui);
+        var impossible = TypesDecision(non);
         return (possible is null || possible.IsMatch(type)) && (impossible is null || !impossible.IsMatch(type));
+    }
+
+    /// <summary>ConstructionRegEx (TableRef\CODE_AFFAIRE.cs:220-241), au caractere pres : les valeurs separees par « ; », chacune
+    /// exacte, ou a « * » (remplace par « . » puis suivi de « *$ ») ; sans casse ; null pour une liste vide.</summary>
+    private static System.Text.RegularExpressions.Regex? TypesDecision(string liste)
+    {
+        var motif = string.Join("|", liste.Split(';').Where(s => s.Trim().Length > 0)
+            .Select(s => s.Contains('*', StringComparison.Ordinal) ? "(^" + s.Replace('*', '.') + "*$)" : "(^" + s + "$)"));
+        return motif.Length == 0 ? null : new System.Text.RegularExpressions.Regex(motif, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     /// <summary>Les chefs de demande saisis (« code = somme », un par ligne ou séparés par « ; »), leur code utilisable en saisie et leur

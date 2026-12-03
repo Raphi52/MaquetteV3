@@ -75,12 +75,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LES MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-556) : calcules et enregistres a sa creation, MotsDirecteursV2.cs (lot 9 du
 /// plan-0b5d53ce, 03/12/2026).
 ///
-/// NON REPRIS (nommes, le message du geste le dit) : la reedition de l'ordonnance en TITRE EXECUTOIRE (TrtTitreExecu, :1029-1051 ;
-/// VidigedIndex.CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436 : RIG v2 lit le PDF de
-/// l'ordonnance NUMERISEE dans la base VidiGED, hors de la base du greffe, y appose la formule executoire et le sceau avec Aspose,
-/// l'archive dans la GED puis l'edite : la V3 n'a ni ce fichier ni d'outil PDF) ; les pieces numerisees (GererPiecesNum) ; la ligne
-/// de rapport general ; l'impression demat du juge signataire (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, :3513-3515). La facture : RIG v2
-/// ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
+/// L'ORDONNANCE DE L'OP d'un juge qui signe en demat les instances de son type n'est pas imprimee (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES,
+/// Instance.cs:3517-3519 ; lot 9 du plan-0b5d53ce). La facture : RIG v2 ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
+///
+/// NON REPRIS (nomme, le message du geste le dit ; decision demandee au chef du plan-0b5d53ce, lot 9, 03/12/2026) : la reedition de
+/// l'ordonnance en TITRE EXECUTOIRE (TrtTitreExecu, :1022-1046 ; RecupPieceNum, :1048-1115 ; VidigedIndex.
+/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436). RIG v2 lit le PDF de l'ordonnance NUMERISEE
+/// dans VidiGED par son service de fichiers (FichierVidiged.GetFichier, hors de la base du greffe), y appose LUI-MEME la formule
+/// executoire et le sceau (Aspose), le range en GED puis l'edite : aucune file d'attente qu'un service de RIG v2 reprendrait. La V3 n'a ni
+/// ce fichier ni d'outil PDF.
+/// MANQUE DU SOCLE, commun a toutes les demandes de la V3 (note du lot 5) : la ligne de rapport general (LIGNE_RAPP_GENE, demandeValidee,
+/// :1000-1003).
 /// </summary>
 internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 {
@@ -503,6 +508,23 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             var source = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", ct,
                                                       new SqlParameter("@id", idDecision)) as string ?? "";
             ordonnance = await RelancesRsurv.EditionAsync(geste, demande.Id, parametre, " " + ip.Role, "DECI_JUDICIAIRE", source, null, null, ct);
+            // Un juge qui signe en demat les instances de ce type : l'ordonnance n'est pas imprimee (Instance.cs:3517-3519,
+            // JUG_SIGNATURE_DEMAT_TYPE_INSTANCES.Contains(INSTN_TYPE_INSTANCE) : une sous-chaine, comme en C#).
+            if (ordonnance is not null && (await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES"))
+            {
+                var demat = (await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+                                                          new SqlParameter("@j", juge.Id)) as string ?? "").Trim();
+                var typeOp = (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_TYPE_INSTANCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                                                           new SqlParameter("@i", idOp)) as string ?? "").Trim();
+                if (demat.Contains(typeOp, StringComparison.Ordinal))
+                {
+                    await geste.EcrireAsync("""
+                        UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0
+                        WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND DMNED_VALEUR_ID_SOURCE = @s
+                        """, ct, new SqlParameter("@d", demande.Id), new SqlParameter("@s", source));
+                    ordonnance += " (non imprimée : le juge signe en démat)";
+                }
+            }
         }
 
         // La demande OPE validee (MajListeDemande, :969-976).

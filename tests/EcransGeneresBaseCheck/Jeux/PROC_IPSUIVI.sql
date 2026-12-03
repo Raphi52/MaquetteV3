@@ -201,3 +201,11 @@ INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_OR
     (1801984, 1801904, 1, ''IPSIGNIF'', NULL, 0, 0, DATEADD(DAY, 20, @aujourdhui), NULL, ''SRC-1801984'');
 ',
     N'@aujourdhui datetime', @aujourdhui;
+
+-- Lot 9 (plan-0b5d53ce, 03/12/2026) : la PIECE DE L'ACTE. IPOPOS et ISIGNI prennent une piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES,
+-- ajoutee par PROC_IPE.sql ; IOIP et IPOPOS a 1 dans RIG_DEV, nature IPOPP) : l'opposition de 1801702 (bloc 15) met son CODE-BARRE en
+-- file ; la signification de 1801707 (bloc 23) rattache la piece scannee 1801995 (PROC_SURVIP.sql : les documents oceriser n'existent
+-- qu'apres Retires/PROC_NUM.sql).
+EXEC sp_executesql N'
+UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES = 1, R_CODEEVEPRO_NATURE_DOC_GED = ''IPOPP'', R_CODEEVEPRO_TYPE_DEPOSANT_GED = ''AUTRE''
+WHERE R_CODEEVEPRO_VALEUR IN (''IPOPOS'', ''ISIGNI'');';

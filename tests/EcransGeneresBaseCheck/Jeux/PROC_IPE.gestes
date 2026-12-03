@@ -151,6 +151,27 @@ resultat: refuse
 message: Numérotation JRX15 2026 : Type de numéro inconnu : « JRX15 ». (code -2).
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IPE' AND DMND_ID_DMND > 1500108 => 0
 ---
+# 8b. Un evenement ajoute inutilisable en saisie (IPI15 : R_CODEEVEPRO_UTILISABLE_SAISIE = 0, la liste de RIG v2 ne le propose pas) :
+#    refuse au champ, rien d'ecrit. Jumeau : bloc 9, IPA15.
+geste: Creer
+valeur: Instance › Code affaire = IP15
+valeur: Instance › Nature affaire = N12
+valeur: Instance › Nature particulière de l'affaire = 0A
+valeur: Instance › Acte de saisine = R15
+valeur: Instance › Date de l'acte = 2026-11-02
+valeur: Instance › Saisine tribunal = 2026-11-02
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = IPE NOUVEAU DEMANDEUR
+valeur: Défendeur › Civilité = M.
+valeur: Défendeur › Désignation = IPE NOUVEAU DEFENDEUR
+valeur: Décision › Type de décision = IPAT
+valeur: Décision › Date prévue = 2026-11-02
+valeur: Événements › Événements survenus = IPI15
+resultat: refuse
+message: le code d'événement « IPI15 » est inconnu ou inutilisable en saisie dans la base du greffe.
+erreur: Événements › Événements survenus = le code d'événement « IPI15 » est inconnu ou inutilisable en saisie dans la base du greffe.
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IPE' AND DMND_ID_DMND > 1500108 => 0
+---
 # 9. ENREGISTREE, comme RIG v2 la valide : l'instance NUMEROTEE (JRI15 : 2026IP00001 ; repertoire general JGAFF 2026000006 -- les
 #    cinq premiers vont aux injonctions de PROC_DBE_INJ.gestes et PROC_DCA_INJ.gestes, jouees avant), ses parties DOIP (copie de la
 #    decision) et FOIP lie a son dossier RCS par son SIREN (515009001 : dossier 1500941), la decision preparee IPAT (sens ACCTT, piece
@@ -174,8 +195,9 @@ valeur: Décision › Juge = JIP18
 valeur: Décision › Date prévue = 2026-11-02
 valeur: Chef de demande › Chefs de demande = IPPRIN = 1500 ; IPPEN = 200,50
 valeur: Facturation › Client à facturer = IPEAVOCAT
+valeur: Événements › Événements survenus = IPA15 = 2026-11-02
 resultat: fait
-message: Injonction de payer 2026IP00001 enregistrée dans la base du greffe (répertoire général 2026000006) : décision préparée IPAT (prévue le 02/11/2026) ; chefs de demande IPPRIN 1 500,00 €, IPPEN 200,50 € ; facture n°V3-26-000009 de 30,23 € TTC (dont TVA 5,04 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16 ; KBis du défendeur en file d'édition.
+message: Injonction de payer 2026IP00001 enregistrée dans la base du greffe (répertoire général 2026000006) : décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0}, IPA15 du 02/11/2026 ; chefs de demande IPPRIN 1 500,00 €, IPPEN 200,50 € ; facture n°V3-26-000009 de 30,23 € TTC (dont TVA 5,04 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16 ; KBis du défendeur en file d'édition ; ordonnance « Ordonnance IP acceptation totale (non imprimée : le juge signe en démat) » en file d'édition. 3 éditions en file : « Code barre : NIP15 du {J+0} » → Document interne ; « Placet des injonctions de payer » → Document interne ; « Code barre : IPP15 du {J+0} » → Document interne.
 controle: SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '2026IP00001' => 2026000006
 controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_LES_NUMEROS FROM v2.DEMANDE AS d WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => IPEV 2026IP00001 2026000006
 controle: SELECT CONVERT(varchar(10), d.DMND_ID_DSRCS) FROM v2.DEMANDE AS d WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => 1500941
@@ -185,7 +207,10 @@ controle: SELECT STRING_AGG(c.CHFDM_CODE_CHEF + '|' + c.CHFDM_TEXTE_DEMANDE, ' /
 controle: SELECT STRING_AGG(p.PRT_QUALIF_PARTIE + CONVERT(varchar(1), p.PRT_COPIE_DECISION) + ISNULL(CONVERT(varchar(10), p.PRT_ID_DSRCS), '-'), ' ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => DOIP1- FOIP01500941
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + 'x' + CONVERT(varchar(5), a.ARTUT_QUANTITE), ' ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => 26-IPREQx1 26-14x1 26-15x1 26-16x1
 controle: SELECT a.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026IP00001' AND a.ARTUT_CODE_ARTICLE = '26-IPREQ' => IPE NOUVEAU DEMANDEUR # IPE DOSSIER SA
-controle: SELECT de.DMNED_LIBELLE_DOCUMENT + ' ' + de.DMNED_CODE_ENTITE_SOURCE + ' ' + de.DMNED_PHASE_TRAITEMENT FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => KBis INSTANCE C
+controle: SELECT STRING_AGG(REPLACE(de.DMNED_LIBELLE_DOCUMENT, CONVERT(varchar(10), GETDATE(), 103), 'JOUR') + '|' + de.DMNED_CODE_ENTITE_SOURCE + '|' + CONVERT(varchar(1), de.DMNED_IMPRESSION), ' / ') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' => Code barre : NIP15 du JOUR|EVT_PROC|1 / Placet des injonctions de payer|INSTANCE|1 / Code barre : IPP15 du JOUR|EVT_PROC|1 / KBis|INSTANCE|1 / Ordonnance IP acceptation totale|DECI_JUDICIAIRE|0
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(1), e.EVNPR_SURVENU) + CONVERT(varchar(1), ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)) + '|' + ISNULL(e.EVNPR_NATURE_DOC_GED, '-'), ' / ') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00001' => NIP15|11|IPREQ / IPP15|11|IPPIECES / IPA15|10|-
+controle: SELECT de.DMNED_LIBELLE_SOURCE + '|' + de.DMNED_LES_NUMEROS + '|' + de.DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' AND de.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => IPAT|2026IP00001|Document interne
+controle: SELECT REPLACE(de.DMNED_LIBELLE_SOURCE, CONVERT(varchar(10), GETDATE(), 103), 'JOUR') + '|' + de.DMNED_CODE_MAQUETTE + '|' + de.DMNED_DESIGNATION_DESTINATAIRE + '|' + CASE WHEN CAST(de.DMNED_PARAMETRE_GENERATION AS varchar(200)) LIKE '<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="D%" />' THEN 'sans MODE_ENVOI' ELSE CAST(de.DMNED_PARAMETRE_GENERATION AS varchar(200)) END FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00001' AND de.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre : NIP15%' => NIP15 - JOUR (EP n° 1)|3801_CODE_BARRE|Document interne|sans MODE_ENVOI
 lignes:
 IPE NOUVEAU DEMANDEUR # IPE DOSSIER SA | Rôle 2026IP00001 · saisine du 02/11/2026 | Saisie directe | Validee | [0,1,2,3]
 Demande D2615000107 | demande D2615000107 | Saisie directe | AFaire | []
@@ -221,10 +246,10 @@ valeur: Décision › Date prévue = 2026-11-02
 valeur: Facturation › Client à facturer = IPEAVOCAT
 valeur: Chef de demande › Chefs de demande = IPPRIN = 800
 resultat: fait
-message: Injonction de payer 2026IP00002 enregistrée dans la base du greffe (répertoire général 2026000007) : dupliquée de 2026IP00001 (1 demandeur repris) ; décision préparée IPAT (prévue le 02/11/2026) ; chefs de demande IPPRIN 800,00 € ; facture n°V3-26-000010 de 33,90 € TTC (dont TVA 5,65 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16, 26-IPREQSUP, 26-12, 26-9.
+message: Injonction de payer 2026IP00002 enregistrée dans la base du greffe (répertoire général 2026000007) : dupliquée de 2026IP00001 (1 demandeur repris) ; décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0} ; chefs de demande IPPRIN 800,00 € ; facture n°V3-26-000010 de 33,90 € TTC (dont TVA 5,65 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16, 26-IPREQSUP, 26-12, 26-9 ; ordonnance « Ordonnance IP acceptation totale (non imprimée : le juge signe en démat) » en file d'édition. 3 éditions en file : « Code barre : NIP15 du {J+0} » → Document interne ; « Placet des injonctions de payer » → Document interne ; « Code barre : IPP15 du {J+0} » → Document interne.
 controle: SELECT i.INSTN_CODE_AFFAIRE + i.INSTN_NATURE_AFFAIRE + i.INSTN_CODE_ACTE_PROCE + ' ' + CONVERT(varchar(10), i.INSTN_DATE_ACTE, 23) FROM v2.INSTANCE AS i WHERE i.INSTN_NUM_ROLE = '2026IP00002' => IP15N12R15 2026-11-02
 controle: SELECT STRING_AGG(p.PRT_QUALIF_PARTIE + ' ' + p.PRT_DESIGNATION, ' / ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00002' => DOIP IPE NOUVEAU DEMANDEUR / FOIP IPE SECOND DEFENDEUR
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00002' => 0
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026IP00002' AND de.DMNED_LIBELLE_DOCUMENT IN ('KBis', 'Certificat de Non-Inscription') => 0
 ---
 # 12. Une requete du tribunal digital deja traitee (formalite 1500952 acceptee) : refusee. Jumeau : bloc 14.
 geste: Creer
@@ -285,7 +310,9 @@ valeur: Décision › Type de décision = IPAT
 valeur: Décision › Date prévue = 2026-11-02
 valeur: Facturation › Client à facturer = IPEAVOCAT
 valeur: Instance › Demande Tribunal digital = D2615000104
+valeur: Événements › Pièce numérisée = Non
 resultat: fait
-message: Injonction de payer 2026IP00003 enregistrée dans la base du greffe (répertoire général 2026000008) : requête du tribunal digital D2615000104 acceptée ; décision préparée IPAT (prévue le 02/11/2026) ; sans chef de demande ; facture n°V3-26-000011 de 30,23 € TTC (dont TVA 5,04 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16.
+message: Injonction de payer 2026IP00003 enregistrée dans la base du greffe (répertoire général 2026000008) : requête du tribunal digital D2615000104 acceptée ; décision préparée IPAT (prévue le 02/11/2026) ; événements survenus NIP15 du {J+0}, IPP15 du {J+0} ; sans chef de demande ; facture n°V3-26-000011 de 30,23 € TTC (dont TVA 5,04 €) pour le client IPEAVOCAT, articles 26-IPREQ, 26-14, 26-15, 26-16 ; ordonnance « Ordonnance IP acceptation totale » en file d'édition. 1 édition en file : « Placet des injonctions de payer » → Document interne.
 controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1500104 => IPE_TRIDIGV 2026IP00003
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(1), ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)), ' / ') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) + ' ; codes-barres ' + (SELECT CONVERT(varchar(5), COUNT(*)) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = 1500104 AND x.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre :%') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2026IP00003' => NIP15|0 / IPP15|0 ; codes-barres 0
 controle: SELECT f.DTDCREFO_ETAT_DEMAT + f.DTDCREFO_ETAT_TRAITEMENT_RIG + ' ' + i.INSTN_NUM_ROLE + ' ' + i.INSTN_DEMAT_ORIGINE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.DTDCREFO_ID_INSTN WHERE f.DTDCREFO_ID_DTDCREFO = 1500951 => 2A 2026IP00003 TRIDIG

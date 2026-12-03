@@ -147,6 +147,10 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 // Etape unique (PROC_IPE.Designer.cs:63-72) : la liste des chefs, « code = somme » par ligne (ChefDemande.cs:368-383).
                 Marche("Chef de demande", "Les sommes réclamées, une par ligne : le code chef puis « = » et la somme (« IPPRIN = 1500 », « IPPEN = 200 »). Le texte de la demande est construit du code (« - la somme de 1 500 € en principal »).", false,
                     Champ.Zone("Chefs de demande")),
+                // ETP_EVENEMENT_INSTANCE_SURVENU : les evenements de creation du code affaire sont ecrits d'office ; l'agent en ajoute
+                // (EcrivainInjonctionsDePayer.EvenementsSaisisAsync) ; la piece numerisee et son code-barre (OPE_GESTION_DOC_GED).
+                Marche("Événements", "Les événements de création du code affaire (NIP et IPPIECES pour PDIP) sont enregistrés du jour, d'office. Événements survenus : ceux à ajouter, un par ligne, le code puis « = » et la date (vide : aujourd'hui). Pièce numérisée : Oui (par défaut, selon le code de l'événement) met le code-barre de la pièce à numériser en file d'édition ; Non, ni pièce ni code-barre.", false,
+                    Champ.Zone("Événements survenus"), Champ.Liste("Pièce numérisée", "Oui", "Non")),
                 // ETP_TRIBUNAL_DIGITAL (OPE_TRIBUNAL_DIGITAL.cs:78-96) : la reponse posee pour le flux EDI TRID de RIG v2.
                 Marche("Tribunal digital", "Pour une requête reçue du tribunal digital : Accepter (par défaut) ou Refuser, avec le type et le motif du rejet. La réponse est posée pour le flux Tribunal digital de RIG v2, qui l'envoie.", false,
                     Champ.Liste("Réponse", "Accepter", "Refuser"), "Type de rejet", Champ.Zone("Motif du rejet")),

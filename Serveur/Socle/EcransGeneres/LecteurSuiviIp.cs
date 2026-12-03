@@ -100,6 +100,15 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
     /// d'office quand la facture est possible, :1415-1419 ; « non » le decoche).</summary>
     internal const string ChampFacturer = "Facturer";
 
+    /// <summary>La piece de l'acte saisi (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) : la case « Pièce numérisée »,
+    /// cochee d'office quand le code de la signification ou de l'opposition la demande (:3393-3411), et la piece scannee choisie (le n°
+    /// du document oceriser, DOCOC_ID_DOCOC). Lot 9 du plan-0b5d53ce (03/12/2026) ; les regles : EcrivainSuiviIp.cs.</summary>
+    // fix-ok: pas un correctif -- lot 9 du plan-0b5d53ce : une fonction neuve posee en trois endroits de ce lecteur (ces champs, leur zone
+    // saisissable dans ZonesModifiables, leur section de la fiche), la piece de l'acte de RIG v2 (OPE_IPSUIVI.cs:3378-3463).
+    internal const string SectionPiece = "Pièce de l'acte", ChampAvecPiece = "Pièce numérisée", ChampDocument = "Pièce scannée";
+
+    internal static readonly string[] ChampsPiece = [ChampAvecPiece, ChampDocument];
+
     internal static readonly string[] ChampsFacturation =
         [ChampFacturer, FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode,
          FacturationV2.ChampMontant, FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
@@ -258,6 +267,8 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         if (zones.Contains(ChampCertificat)) zones.UnionWith(ChampsFacturation);
         if (zones.Contains(ChampSignification) && !e.NouvelleLoi && e.MaxiSignification is not null) zones.UnionWith([ChampLrar, ChampLr]);
         if ((e.NouvelleLoi || e.PremierExecutoire) && !e.SecondExecutoire) zones.UnionWith([ChampExecutoire2, ChampLrar]);
+        // La piece de l'acte se saisit avec la signification ou l'opposition (OPE_IPSUIVI.cs:3378-3390).
+        if (zones.Contains(ChampSignification) || zones.Contains(ChampOpposition)) zones.UnionWith(ChampsPiece);
         return zones;
     }
 
@@ -386,6 +397,13 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                 new ChampFiche(ChampCertificat, D("Certificat")) { Modifiable = zones.Contains(ChampCertificat) },
                 // Le desistement (ult_Desistement, OPE_IPSUIVI.cs:978-981) : la date du dernier IPDESIN survenu.
                 new ChampFiche(ChampDesistement, D("Desistement")) { Modifiable = zones.Contains(ChampDesistement) },
+            ]),
+            // La piece de la signification ou de l'opposition : « Pièce numérisée » cochee d'office (OPE_IPSUIVI.cs:3393-3411), sans
+            // document choisi.
+            new SectionFiche(SectionPiece,
+            [
+                new ChampFiche(ChampAvecPiece, zones.Contains(ChampAvecPiece) ? "oui" : "") { Modifiable = zones.Contains(ChampAvecPiece) },
+                new ChampFiche(ChampDocument, "") { Modifiable = zones.Contains(ChampDocument) },
             ]),
             // Les options, a leur valeur de RIG v2 a l'ouverture : « Enrôlement » et « Enrôler une OP » cochees d'office (:3093, :3066),
             // « 2ème exécut. » cochee si un IPEXECU2 est survenu (:876) ; les autres vides.

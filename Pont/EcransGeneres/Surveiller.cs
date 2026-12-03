@@ -731,6 +731,10 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                     Champ.Date("Signification"), Champ.Case("À personne"), Champ.Date("Opposition"), Champ.Date("Réception LRAR"),
                     Champ.Date("Provision"), Champ.Date("Certificat de non-opposition"),
                     Champ.Date("Désistement")), // ult_Desistement (OPE_IPSUIVI.Designer.cs:412)
+                // La piece de la signification ou de l'opposition (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) ; regles :
+                // EcrivainSuiviIp.cs (lot 9 du plan-0b5d53ce).
+                Marche("Pièce de l'acte", "Avec la signification ou l'opposition, quand son événement prend une pièce : « Pièce numérisée » cochée met le code-barre de la pièce à numériser en file d'édition ; « Pièce scannée » (le n° du document océrisé) la rattache à la place, pour l'archivage différé de RIG v2. Décochée : ni pièce ni code-barre.", false,
+                    Champ.Case("Pièce numérisée"), "Pièce scannée"),
                 // Les cases et zones montrees a cote des dates (MetierTitre d'OPE_IPSUIVI.Designer.cs : :516, :455/:309, :289, :400,
                 // :564, :372, :359, :350) ; leurs regles : en tete de LecteurSuiviIp.cs.
                 Marche("Options du traitement", "Dans les délais : garder une provision reçue après sa date prévue. Enrôlement : enrôler l'opposition au fond (sans juridiction extérieure). Enrôler une OP : ouvrir l'opposition de caducité, avec son juge. Envoi en LRAR ou en LR : la lettre de l'événement créé. 2ème exécut. : le second exécutoire.", false,
