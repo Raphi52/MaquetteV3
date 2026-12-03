@@ -238,8 +238,53 @@
   display: flex; align-items: center; gap: var(--rig-esp-2);
   padding: var(--rig-esp-2);
   margin-bottom: var(--rig-esp-2);
+  min-height: 40px;
 }
-.rig-menu__kicker { min-width: 0; overflow: hidden; white-space: nowrap; }
+
+/* ---------- Le LOGO NeoRIG (« Filet fantome », /draft conv-2323, 03/12/2026) ----------
+   Le nom seul, en demi-gras, a la couleur du texte du rail. Dessous, un filet de
+   2 px au degrade de la marque du theme (--rig-grad-marque, celui de
+   .rig-filet-marque), INVISIBLE au repos : il n'apparait et ne court qu'en
+   chargement, tant qu'un appel au C# attend sa reponse (Menu.tsx, pont.ts).
+   --rig-logo-h regle la taille du logo : 36 px, choisis au /draft. */
+.rig-menu__marque {
+  --rig-logo-h: 36px;
+  display: inline-flex; flex-direction: column; align-items: stretch;
+  min-width: 0;
+}
+.rig-menu__nom {
+  color: var(--rig-texte);
+  font: 600 calc(var(--rig-logo-h) * .54)/1.1 var(--rig-font);
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.rig-menu__filet-marque {
+  display: block;
+  height: 2px; margin-top: 5px; border-radius: 1px;
+  /* Un reflet blanc qui court sur le degrade, comme le chargement du /draft. */
+  background:
+    linear-gradient(90deg, transparent 0, transparent 35%, rgba(255, 255, 255, .75) 50%, transparent 65%, transparent 100%),
+    var(--rig-grad-marque);
+  background-size: 300% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+/* Le filet n'apparait qu'apres 200 ms d'attente : un appel rapide (un clic qui
+   repond tout de suite) ne le fait pas clignoter. */
+.rig-menu__marque--charge .rig-menu__filet-marque {
+  opacity: 1;
+  transition-delay: .2s;
+  animation: rig-marque-court 1.2s linear infinite;
+}
+/* Pas de garde « prefers-reduced-motion » : le reflet qui court FAIT partie du
+   choix (« le filet apparait et court ») et le poste de l'utilisateur a ce
+   reglage actif, il ne le verrait jamais (meme choix que les anneaux). */
+@keyframes rig-marque-court {
+  from { background-position: 100% 0, 0 0; }
+  to   { background-position: 0% 0, 0 0; }
+}
+
 .rig-menu__replier {
   margin-left: auto; flex: none;
   width: 24px; height: 24px;
@@ -255,7 +300,13 @@
    le texte n'aurait pas la place d'etre lu, mais rien ne disparait du
    modele — un clic sur une pastille ouvre l'operation. */
 .rig-accueil--menu-reduit .rig-menu { padding-left: 0; padding-right: 0; }
-.rig-accueil--menu-reduit .rig-menu__entete { padding: var(--rig-esp-2) 0; }
+/* Sur le rail, l'en-tete s'empile : le N du logo, puis le bouton ». */
+.rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; }
+.rig-accueil--menu-reduit .rig-menu__marque { width: calc(var(--rig-logo-h) * .8); }
+.rig-accueil--menu-reduit .rig-menu__nom {
+  font-weight: 800; font-size: calc(var(--rig-logo-h) * .6); line-height: 1;
+  text-align: center;
+}
 .rig-accueil--menu-reduit .rig-menu__titre,
 .rig-accueil--menu-reduit .rig-menu__chevron,
 .rig-accueil--menu-reduit .rig-menu__compte,

@@ -9,12 +9,21 @@
 // <nav class="rig-menu"> de Home.razor ; la vue (operations visibles pour le
 // login, favoris) est calculee par SessionAccueil.
 
+import { useSyncExternalStore } from 'react'
+import { chargementEnCours, suivreChargement } from '../pont'
 import type { GesteAccueil, MenuVue } from './types'
 
 export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, geste: GesteAccueil }) {
+  const charge = useSyncExternalStore(suivreChargement, chargementEnCours)
   return (
     <nav className="rig-menu">
       <div className="rig-menu__entete">
+        {/* LE LOGO (« Filet fantome », /draft conv-2323, 03/12/2026) : le nom seul au repos, « N » sur
+            le rail. Son filet n'apparait que pendant un chargement -- un appel au C# en attente. */}
+        <div className={'rig-menu__marque' + (charge ? ' rig-menu__marque--charge' : '')}>
+          <span className="rig-menu__nom">{reduit ? 'N' : 'NéoRIG'}</span>
+          <span className="rig-menu__filet-marque" aria-hidden="true" />
+        </div>
         <button className="rig-menu__replier" onClick={() => geste('menu')}
                 title={reduit ? 'Deployer le menu' : 'Reduire le menu'}>
           {reduit ? '»' : '«'}
