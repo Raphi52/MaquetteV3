@@ -48,17 +48,23 @@ proposition: Filiation › Prénoms de la mère = Anne
 proposition: Casier judiciaire › Registre = Inscrit au RCS
 proposition: Casier judiciaire › État du casier = rejet casier (à corriger)
 ---
-# Le casier 2026CJ01401 corrige : le patronyme saisi, « a envoyer CJN » ; le reste repris du casier (champs vides). Ecrit (ULT 4ECS) :
+# Le casier 2026CJ01401 corrige : le patronyme et l'etat saisis, le reste tel que « Verifier » l'a pose (bloc 4). Ecrit (ULT 4ECS) :
 # le casier, son code INSEE recalcule (0GCOMINSEE : TULLE, 19 -> 19272) ; la demande CJRECT validee, DMND_ID_AUTRE = le casier, son
 # numero en indicatif, son nom « PATRONYME Prenoms » (sans nom d'usage). Le casier sort du rejet : « Corrige », en fin de liste.
 geste: Creer
 ids:
 valeur: Casier › Numéro de casier = 2026CJ01401
+valeur: Identité › Sexe = Masculin
 valeur: Identité › Patronyme = DUPONT
+valeur: Identité › Prénoms de l'état civil = Jean
+valeur: Naissance › Date de naissance = 1980-05-01
+valeur: Naissance › Lieu de naissance = TULLE
+valeur: Naissance › Département de naissance = 19
+valeur: Naissance › Pays de naissance = FRA
+valeur: Casier judiciaire › Registre = Inscrit au RCS
 valeur: Casier judiciaire › État du casier = à envoyer CJN
 resultat: fait
-contient: Casier 2026CJ01401 corrigé (demande
-contient: : état « à envoyer CJN » ; 3 valeurs changées.
+message: Casier 2026CJ01401 corrigé (demande D{QUANTIEME}00013) : état « à envoyer CJN » ; 3 valeurs changées.
 controle: SELECT CSRJD_PATRONYME FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => DUPONT
 controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 19272
 controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 1
@@ -117,8 +123,16 @@ erreur: Courriers › Demande d'acte de naissance à la mairie = La demande d'ac
 geste: Creer
 ids:
 valeur: Casier › Numéro de casier = 2026CJ01406
+valeur: Identité › Sexe = Masculin
+valeur: Identité › Patronyme = LUCIEN
+valeur: Identité › Prénoms de l'état civil = Marc
+valeur: Naissance › Date de naissance = 1970-02-20
+valeur: Naissance › Lieu de naissance = FORT DE FRANCE
+valeur: Naissance › Département de naissance = 972
+valeur: Naissance › Pays de naissance = FRA
+valeur: Casier judiciaire › Registre = Inscrit au RCS
 valeur: Casier judiciaire › État du casier = à envoyer CJN
 resultat: fait
-contient: : état « à envoyer par la poste », la commune de naissance étant traitée par courrier par le casier national ; 2 valeurs changées.
+message: Casier 2026CJ01406 corrigé (demande D{QUANTIEME}00014) : état « à envoyer par la poste », la commune de naissance étant traitée par courrier par le casier national ; 2 valeurs changées.
 controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 0
 controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 97209

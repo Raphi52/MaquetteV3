@@ -47,6 +47,8 @@ erreur: ligne SNONVIS = « SNONVIS » n'est pas une surveillance de la console d
 # Relances de SDBE : la recherche des « Relances bénéficiaires » (LecteurRelancesBeneficiaires.DossierARelancerSql) propose les dossiers
 # de PROC_DBE_RELANCE.sql que ses gestes n'ont pas relances ; EcrivainRelancesBeneficiaires leur ecrit la relance 1 (diligence,
 # relance, demandes, courriers), dans la transaction de la console.
+# Le message se compare par morceaux : le nombre de dossiers proposes depend des jeux des relances beneficiaires, joues avant ; le
+# controle exact est la relance 1 du dossier 1800202.
 geste: Agir Relances
 ids: SDBE
 resultat: fait

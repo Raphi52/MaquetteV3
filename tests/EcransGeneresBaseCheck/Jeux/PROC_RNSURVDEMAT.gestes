@@ -33,6 +33,8 @@ erreur: ligne 2C1400000007:1400427 = Ce recommandé n'est plus à valider : il e
 # sur le pli, pas de date limite. 2C1400000005 (S123-125 recu) : la diligence close regularisee, sa relance facturee. 2C1400000006 (non
 # envoye, « pas a gerer ») : sa demande d'edition remise en file d'emission. Chacun : la date de validation, une demande RNSURVDEMAT
 # validee. Restent le NPAI et l'affaire retiree du role.
+# Le message se compare par morceaux : la date limite est la reception (J-3) plus un mois, qu'aucun jeton de date ne dit ; les
+# controles SQL la verifient exactement (DATEADD(MONTH, 1, ...)).
 geste: Agir
 ids: 2C1400000001:1400421,2C1400000002:1400422,2C1400000005:1400425,2C1400000006:1400426
 resultat: fait
