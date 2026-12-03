@@ -231,6 +231,8 @@ export interface VueCommandesWeb {
   automateEnCours?: boolean
   /** Le tableau coupe au plafond de la lecture, dit en clair (« 500 premières sur 3 322… ») ; absent quand il est entier. */
   plafond?: string | null
+  /** L'interrupteur « Automate : éteint / allumé » : le reglage du greffe ; null ou absent sans base -- pas d'interrupteur. */
+  automateAllume?: boolean | null
 }
 
 const pont: PontDeSession<VueCommandesWeb> = {
@@ -1047,8 +1049,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
         {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} geste={geste} />)}
       </div>
 
-      {/* Les etiquettes de famille filtrent le tableau ; « Lancer l'automate » a droite. */}
-      <Etiquettes etiquettes={vue.etiquettes} enCours={automateEnCours} geste={geste} />
+      {/* Les etiquettes de famille filtrent le tableau ; l'interrupteur « Automate » et « Lancer l'automate » a droite. */}
+      <Etiquettes etiquettes={vue.etiquettes} enCours={automateEnCours} allume={vue.automateAllume ?? null} geste={geste} />
 
       {vue.message && (
         <div className={`rig-tcw__message rig-tcw__message--${vue.message.severite}`} role="status">

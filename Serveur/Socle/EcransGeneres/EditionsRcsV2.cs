@@ -102,7 +102,22 @@ internal static class EditionsRcsV2
         /// recommande de l'edition (DemandeEdition.Sauve, :1316-1321 : LTREC_NUM_RECOMMANDE = DMNED_NUM_LRAR) -- tire a la creation quand
         /// le parametre porte NUMLRAR (<see cref="ParametreLu.NumeroLrar"/>, lot 6), vide sinon. Null : aucune.</summary>
         public IReadOnlyDictionary<string, object?>? LettreRecommandee { get; init; }
+
+        // fix-ok: extension, pas un correctif (lot 13, plan-0b5d53ce, 03/12/2026) -- les editions d'une inscription d'endettement
+        // (PROC_INSCRIPTION_GENERIQUE._CreateDemandeEdition, :538-557) n'ont ni dossier ni demande pour source, et le bordereau de
+        // numerisation y est une ENTITE : deux proprietes facultatives, par defaut la regle d'avant (DCA, DAS, DASBEN inchanges).
+        /// <summary>La source posee par la procedure quand ce n'est ni le dossier ni la demande (DMNED_CODE_ENTITE_SOURCE,
+        /// DMNED_VALEUR_ID_SOURCE) : l'INSCRIPTION d'une inscription d'endettement ; (null, null) : aucune source (sa facture, LOT2_FACTURE
+        /// creee sans inscription, PROC_INSCRIPTION_GENERIQUE.cs:727-732). Null : la regle d'avant (SourceDemande, sinon le dossier).</summary>
+        public SourceEdition? Source { get; init; }
+
+        /// <summary>DMNED_TYPE_DESTINATAIRE pose par la procedure : « ENTITE » pour le bordereau de numerisation d'une inscription (document
+        /// interne, mesure dans RIG_DEV le 03/12/2026 : 1 838 sur 1 838 depuis 2025) ; null : la regle d'avant (LIBRE avec un destinataire).</summary>
+        public string? TypeDestinataire { get; init; }
     }
+
+    /// <summary>La source d'une edition posee par la procedure : l'entite et son identifiant (null, null : aucune).</summary>
+    internal sealed record SourceEdition(string? Entite, string? Valeur);
 
     /// <summary>Ce qu'un parametre d'edition donne a sa demande : le libelle du document, le type de generation, les colonnes reprises.</summary>
     internal sealed record ParametreLu(string Libelle, string TypeGeneration, IReadOnlyDictionary<string, object?> Valeurs)
@@ -278,9 +293,10 @@ internal static class EditionsRcsV2
     /// ECRIT les editions <paramref name="editions"/> du dossier <paramref name="dossier"/> dans la file des editions, dans l'ordre du tableau
     /// des editions (en-tete) : l'INFO_DESTINATAIRE de chaque envoi, puis chaque demande d'edition, avec ce que son parametre lu
     /// (<paramref name="parametres"/>, ParametresAsync) lui donne ; <paramref name="file"/> est la file differee (FileDifferee) des editions
-    /// differees. Rend les editions ecrites.
+    /// differees. Rend les editions ecrites. <paramref name="dossier"/> null : une demande sans dossier (une inscription d'endettement) --
+    /// chaque edition porte alors sa Source et son LibelleSource, et aucun numero (DMNED_LES_NUMEROS vide, comme RIG_DEV).
     /// </summary>
-    internal static async Task<IReadOnlyList<EditionEcrite>> EcrireAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier,
+    internal static async Task<IReadOnlyList<EditionEcrite>> EcrireAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? dossier,
         IReadOnlyList<EditionPrevue> editions, IReadOnlyDictionary<string, ParametreLu> parametres, string file, CancellationToken ct)
     {
         var infos = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
@@ -291,7 +307,7 @@ internal static class EditionsRcsV2
             var e = parametres[p.Parametre];
             var autres = new Dictionary<string, object?>(e.Valeurs, StringComparer.OrdinalIgnoreCase)
             {
-                ["DMNED_LIBELLE_SOURCE"] = p.LibelleSource ?? dossier.Numero, ["DMNED_LES_NUMEROS"] = dossier.Numero,
+                ["DMNED_LIBELLE_SOURCE"] = p.LibelleSource ?? dossier?.Numero, ["DMNED_LES_NUMEROS"] = dossier?.Numero,
                 ["DMNED_TYPE_DOCUMENT"] = p.TypeDocument,
             };
             if (!autres.ContainsKey("DMNED_TYPE_PAPIER")) autres["DMNED_TYPE_PAPIER"] = "NORMAL";
@@ -319,16 +335,20 @@ internal static class EditionsRcsV2
                 }
             }
             else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
+            if (p.TypeDestinataire is { } typeDestinataire) autres["DMNED_TYPE_DESTINATAIRE"] = typeDestinataire;
             var libelle = p.LibelleDocument ?? e.Libelle;
             // Le numero de recommande d'une edition qui emporte sa lettre, tire a sa creation si son parametre porte NUMLRAR (NumeroLrarAsync).
             var numeroLrar = p.LettreRecommandee is not null && e.NumeroLrar ? await NumeroLrarAsync(geste, ct) : null;
             if (numeroLrar is not null) autres["DMNED_NUM_LRAR"] = numeroLrar;
-            // La source : la demande (SourceDemande), le dossier, ou le non-inscrit d'un depot de beneficiaires (PROC_DASBEN._GenererDemandeEdition,
-            // PROC_DASBEN.cs:1363-1370).
+            // La source : celle que la procedure pose (une inscription), la demande (l'edition LRAR_RCS d'un refus DCA en recommande,
+            // _DoAddDemandeEditionLRAR, PROC_DCA.cs:1279-1280), le dossier, ou le non-inscrit d'un depot de beneficiaires
+            // (PROC_DASBEN._GenererDemandeEdition, PROC_DASBEN.cs:1363-1370).
+            var (entite, idSource) = p.Source is { } posee ? (posee.Entite, posee.Valeur)
+                : p.SourceDemande ? ("DEMANDE", p.IdDemande.ToString(CultureInfo.InvariantCulture))
+                : dossier is not null ? (dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT", dossier.Id.ToString(CultureInfo.InvariantCulture))
+                : throw new InvalidOperationException($"L'édition {p.Parametre} d'une demande sans dossier n'a pas de source (EditionPrevue.Source).");
             var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(libelle, e.TypeGeneration), libelle,
-                p.SourceDemande ? "DEMANDE" : dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT",
-                (p.SourceDemande ? p.IdDemande : dossier.Id).ToString(CultureInfo.InvariantCulture),
-                p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
+                entite, idSource, p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
             if (p.LettreRecommandee is { } lettre)
             {
                 var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);

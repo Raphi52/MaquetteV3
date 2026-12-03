@@ -180,14 +180,15 @@ public static class MenuAccueil
                 new("Cloture",                "fermer une affaire terminee",        "PROC_CLOT")
             ])
         ]),
-        // IPE (CINS et CINSM, les inscriptions d'endettement, n'ont pas encore d'ecran).
+        // IPE ; CINS et CINSM, les inscriptions d'endettement (Pont/EcransGeneres/Inscriptions.cs, lot 13 du plan-0b5d53ce).
         new("Injonctions de payer", "jud", "I",
         [
             new("",
             [
                 new("Injonction de payer",    "creer une IP",                       "PROC_IPE"),
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
-                new("Suivi des preventions",  "les IP de prevention",               "PROC_IPSUIVI")
+                new("Suivi des preventions",  "les IP de prevention",               "PROC_IPSUIVI"),
+                new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, REQUETES.
