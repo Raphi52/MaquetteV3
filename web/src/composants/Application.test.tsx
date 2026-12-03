@@ -110,8 +110,8 @@ describe('Application : les gestes du plan de travail', () => {
 
   it('les gestes de l\'accueil passent par le rappel « geste », sans numero', () => {
     const { container, geste, plan } = rendre(vueApplication({ barre: true, accueil: vuePlan() }))
-    fireEvent.click(container.querySelector('.rig-menu__replier')!)
-    expect(geste).toHaveBeenCalledWith({ nom: 'menu', valeur: null })
+    fireEvent.click(container.querySelector('.rig-menu__tete[title="Audiences"]')!)
+    expect(geste).toHaveBeenCalledWith({ nom: 'moment', valeur: 'Audiences' })
     expect(plan).not.toHaveBeenCalled()
   })
 })

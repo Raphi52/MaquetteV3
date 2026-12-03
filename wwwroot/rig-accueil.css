@@ -233,7 +233,8 @@
 /* Sur le rail, la pastille reste : c'est elle qui identifie l'operation. */
 .rig-accueil--menu-reduit .rig-menu__pastille { opacity: 1; }
 
-/* ---------- Repli du menu : le bouton et l'etat de rail ---------- */
+/* ---------- En-tete du menu et etat de rail (son bouton de repli « « » est
+   retire depuis le 03/12/2026, a la demande de l'utilisateur) ---------- */
 .rig-menu__entete {
   display: flex; align-items: center; gap: var(--rig-esp-2);
   padding: var(--rig-esp-2);
@@ -285,22 +286,10 @@
   to   { background-position: 0% 0, 0 0; }
 }
 
-.rig-menu__replier {
-  margin-left: auto; flex: none;
-  width: 24px; height: 24px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: 0; cursor: pointer;
-  color: var(--rig-texte-3);
-  font: 12px var(--rig-font-mono);
-  border-radius: var(--rig-radius-sm);
-}
-.rig-menu__replier:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
-
-/* Sur le rail, il ne reste que le bouton et les pastilles des operations :
+/* Sur le rail, il ne reste que le N du logo et les pastilles des operations :
    le texte n'aurait pas la place d'etre lu, mais rien ne disparait du
    modele — un clic sur une pastille ouvre l'operation. */
 .rig-accueil--menu-reduit .rig-menu { padding-left: 0; padding-right: 0; }
-/* Sur le rail, l'en-tete s'empile : le N du logo, puis le bouton ». */
 .rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; }
 .rig-accueil--menu-reduit .rig-menu__marque { width: calc(var(--rig-logo-h) * .8); }
 .rig-accueil--menu-reduit .rig-menu__nom {
@@ -311,7 +300,6 @@
 .rig-accueil--menu-reduit .rig-menu__chevron,
 .rig-accueil--menu-reduit .rig-menu__compte,
 .rig-accueil--menu-reduit .rig-menu__liste { display: none; }
-.rig-accueil--menu-reduit .rig-menu__replier { margin: 0 auto; }
 .rig-accueil--menu-reduit .rig-menu__tete { justify-content: center; padding: var(--rig-esp-2) 0; }
 /* La pastille est le seul repere du rail : on la laisse a sa taille pleine. */
 

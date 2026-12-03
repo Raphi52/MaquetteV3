@@ -33,15 +33,12 @@ describe('Accueil : la coquille et le menu', () => {
     expect(Array.from(tete.children, (e) => e.className)).toEqual(['rig-entete', 'rig-recherche rig-recherche--fixe'])
     rerender(<Accueil vue={vuePlan({ menuReduit: true })} geste={geste} />)
     expect(container.firstElementChild!.className).toBe('rig-accueil rig-accueil--menu-reduit')
-    expect(container.querySelector('.rig-menu__replier')!.getAttribute('title')).toBe('Deployer le menu')
-    expect(container.querySelector('.rig-menu__replier')!.textContent).toBe('»')
   })
 
-  it('le bouton de repli remonte « menu »', () => {
-    const { container, gestes } = rendre()
-    expect(container.querySelector('.rig-menu__replier')!.getAttribute('title')).toBe('Reduire le menu')
-    fireEvent.click(container.querySelector('.rig-menu__replier')!)
-    expect(gestes()).toEqual([['menu', null]])
+  it('le menu n\'a plus de bouton de repli (retire a la demande de l\'utilisateur, 03/12/2026)', () => {
+    const { container } = rendre()
+    expect(container.querySelector('.rig-menu__replier')).toBeNull()
+    expect(container.querySelector('[title="Reduire le menu"]')).toBeNull()
   })
 
   it('une operation se deplie en accordeon : chevron, pastille, titre, compte ; un clic la deplie ou la replie', () => {

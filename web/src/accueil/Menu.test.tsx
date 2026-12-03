@@ -20,10 +20,11 @@ function marque(conteneur: HTMLElement): Element {
 }
 
 describe('Menu : le logo NeoRIG', () => {
-  it('porte le nom en tete du menu deplie, devant le bouton de repli', () => {
+  it('porte le nom en tete du menu, seul : plus de bouton de repli (retire le 03/12/2026)', () => {
     const { container } = render(<Menu menu={menuVide} reduit={false} geste={() => {}} />)
     expect(marque(container).querySelector('.rig-menu__nom')?.textContent).toBe('NéoRIG')
-    expect(marque(container).nextElementSibling?.classList.contains('rig-menu__replier')).toBe(true)
+    expect(marque(container).nextElementSibling).toBeNull()
+    expect(container.querySelector('.rig-menu__replier')).toBeNull()
   })
 
   it('ne garde que le N sur le rail reduit', () => {

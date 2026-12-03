@@ -24,10 +24,8 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
           <span className="rig-menu__nom">{reduit ? 'N' : 'NéoRIG'}</span>
           <span className="rig-menu__filet-marque" aria-hidden="true" />
         </div>
-        <button className="rig-menu__replier" onClick={() => geste('menu')}
-                title={reduit ? 'Deployer le menu' : 'Reduire le menu'}>
-          {reduit ? '»' : '«'}
-        </button>
+        {/* Plus de bouton « « » de repli : retire a la demande de l'utilisateur (03/12/2026),
+            le menu reste deplie. */}
       </div>
 
       {/* FAVORIS : les ecrans etoiles, en haut du menu. Ce groupe ne vient PAS

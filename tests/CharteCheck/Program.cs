@@ -106,8 +106,10 @@ foreach (var (nom, texte) in feuilles)
            && pont.Contains("new VuePlanAccueil(MenuReduit,"),
         "l'accueil applique la classe de reduction sur .rig-accueil");
 
-    Exiger(Regex.IsMatch(menuTsx, @"className=""rig-menu__replier""\s+onClick=\{\(\) => geste\('menu'\)\}"),
-        "l'accueil expose un bouton de repli/deploiement du menu");
+    // Le bouton « « » de repli a ete retire a la demande de l'utilisateur (03/12/2026) :
+    // le menu de gauche reste deplie.
+    Exiger(!menuTsx.Contains("rig-menu__replier"),
+        "le menu de gauche n'a plus de bouton de repli");
     Exiger(!home.Contains("rig-menu__replier") && !home.Contains("bool MenuReduit"),
         "le plan de travail ne tient pas de copie du menu de gauche");
 }
