@@ -635,7 +635,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
-        Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == bloc.Message)
+        // Le message attendu porte, comme les lignes, les dates relatives au jour du banc ({J-20}) : le tableau recapitulatif du suivi des
+        // IP (EcrivainSuiviIp) cite la date de l'IP, posee relativement au jour par son jeu (lot 9 du plan-0b5d53ce).
+        Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == Dates(bloc.Message))
                && bloc.Contient.All(m => r?.Message?.Contains(m, StringComparison.Ordinal) == true),
             $"{quoi} : {bloc.Resultat} « {bloc.Message ?? string.Join(" … ", bloc.Contient)} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
         if (bloc.Erreurs.Count > 0)

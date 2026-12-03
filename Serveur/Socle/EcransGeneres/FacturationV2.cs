@@ -179,12 +179,13 @@ internal static class FacturationV2
     /// <paramref name="avecFraisRefus"/> : les articles que le processus joint aux frais des refus quand « Ajout frais refus » est coché
     /// (le DCA : un article de dépôt par exercice, PROC_DCA.cs:1927-1936) ; null, aucun.
     /// </summary>
-    // fix-ok: extension, pas un correctif (lot 13, plan-0b5d53ce, 03/12/2026) -- une inscription d'endettement (PROC_CINS) n'a pas de dossier RCS :
-    // son entite est null, sans dernier client, sans siege ni refus non factures d'un dossier (le debiteur n'est pas le client, et ses refus DCA
-    // recevraient sinon le numero de la facture de l'inscription). Regle inchangee pour une entite donnee (bancs PROC_DCA verts).
+    // fix-ok: ajout, pas un correctif (lot 9, plan-0b5d53ce, 03/12/2026) -- la requête et le suivi d'une IP passent par l'étape Facturation
+    // (articles visibles et modifiables, comme un dépôt) : une IP n'a pas d'entité RCS (entite null) ; son client proposé est celui du
+    // processus (clientPropose : PositionnerCombo « DOIP » de RIG v2), lu par ClientsAsync. La facture d'une instance sans étape (ISURV) reste
+    // FacturerInstanceAsync (section 4, lot 5).
     internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
-        IReadOnlyList<ArticleDemande>? avecFraisRefus = null)
+        IReadOnlyList<ArticleDemande>? avecFraisRefus = null, ClientChoisi? clientPropose = null)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -209,7 +210,7 @@ internal static class FacturationV2
         }
 
         // Le client et le client d'expédition.
-        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct);
+        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct, clientPropose);
         if (client is null) return (null, refusClient);
         // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte ; un compte PC a un tiers
         // payeur, que la V3 ne reprend pas (EcritureFactures.FacturerDemandeAsync le refuse aussi).
@@ -225,6 +226,7 @@ internal static class FacturationV2
         // Les refus non facturés du dossier sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-697) ;
         // leurs frais, et les articles que le processus y joint (PROC_DCA.cs:1920-1936 : les refus, puis un article de dépôt par exercice),
         // ne sont facturés que case cochée.
+        // Une entité judiciaire (entite null) n'a ni refus ni réclamation RCS.
         var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
         List<ArticleDemande> frais = fraisRefus ? [.. fraisDesRefus, .. avecFraisRefus ?? []] : [];
         // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (refus DAS D2607700078, facture
@@ -367,7 +369,7 @@ internal static class FacturationV2
     /// plan-0b5d53ce, lot 5, 03/12/2026 -- extrait de PreparerAsync sans changer sa règle).
     /// </summary>
     internal static async Task<(ClientChoisi? Client, ClientChoisi? Expedition, IssueGeste? Refus)> ClientsAsync(GesteEnCours geste,
-        DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct)
+        DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct, ClientChoisi? clientPropose = null)
     {
         ClientChoisi? client, expedition = null;
         if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
@@ -377,8 +379,15 @@ internal static class FacturationV2
             client = lu;
         }
         else if (entite is null)
-            // Sans dossier (une inscription d'endettement) : ni dernier depot facture ni siege a proposer, le client se saisit.
-            return (null, null, Erreur(ChampClient, CreationV2.Obligatoire(ChampClient) + " Saisir l'abrégé du client à facturer."));
+        {
+            // Une IP (lot 9) : le client que le processus propose (OPE_FACTU_GESTCOM.PositionnerCombo, Rig_Etape_Facture\OPE_FACTU_GESTCOM.cs:
+            // 626-770), existant ou client divers à créer de sa désignation et de son adresse (Client.CreateClientInstance, :1209-1213) ; sans
+            // adresse, l'erreur de RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
+            if (clientPropose is null) return (null, null, Erreur(ChampClient, "Aucun client n'est proposé : saisir l'abrégé du client à facturer."));
+            if (clientPropose.Id is null && clientPropose.IdAdresseSiege is null)
+                return (null, null, Erreur(ChampClient, $"Le client à facturer ({clientPropose.Nom}) n'a pas d'adresse."));
+            client = clientPropose;
+        }
         else
         {
             var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);

@@ -514,6 +514,11 @@ Exiger(IdsLus().SequenceEqual(Ids(defaut)) && vue.Etiquettes.Single(e => e.Activ
 Geste("LancerAutomate");
 Exiger(vue.Message is { Texte: SessionCommandesWeb.SansAutomate, Severite: "info" } && IdsLus().SequenceEqual(Ids(defaut)),
     "joue : « Lancer l'automate » sans base le dit, rien ne change");
+// L'interrupteur « Automate » n'existe pas sans base (aucun reglage du greffe a lire) ; son geste, joue quand meme, le dit.
+Exiger(vue.AutomateAllume is null, "joue : sans base, pas d'interrupteur « Automate »");
+Geste("BasculerAutomate", true);
+Exiger(vue.Message is { Texte: SessionCommandesWeb.SansAutomate, Severite: "info" } && vue.AutomateAllume is null && IdsLus().SequenceEqual(Ids(defaut)),
+    "joue : « BasculerAutomate » sans base le dit, rien ne change");
 Geste("FermerMessage");
 // Chaque tuile, CLIQUEE, montre son tableau dans l'ordre de Ordonner ; son nombre est celui du tableau, les statistiques ne sont
 // que dans « À traiter », et les parts des anneaux font le tout.

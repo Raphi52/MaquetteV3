@@ -1,3 +1,4 @@
+using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
 
 namespace RigV3.Serveur.Socle.Greffes;
@@ -29,7 +30,8 @@ public sealed record ReglageV3(string Code, string Libelle, string ParDefaut, st
 public static class ReglagesV3
 {
     /// <summary>L'automate des commandes web (AutomateCommandesWeb) : « 1 » l'allume ; absent, « 0 » ou autre valeur, il est eteint.</summary>
-    public static readonly ReglageV3 AutomateCommandesWeb = new("AUTOMATE_COMMANDES_WEB", "Automate des commandes web", "0",
+    public static readonly ReglageV3 AutomateCommandesWeb = new(RoutesTraitementCommandesWeb.ReglageAutomate, "Automate des commandes web",
+        RoutesTraitementCommandesWeb.AutomateEteint,
         "1 = allumé : l'automate valide seul les commandes web qui passent (à chaque passe et par « Lancer l'automate ») ; 0, absent ou autre valeur = éteint.");
 
     public static IReadOnlyList<ReglageV3> Tous { get; } = [AutomateCommandesWeb];

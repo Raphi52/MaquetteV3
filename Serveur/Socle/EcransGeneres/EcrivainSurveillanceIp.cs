@@ -72,11 +72,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// evenements de creation de l'OP, sur sa demande OPE (Instance.cs:3471-3476) : EditionsEvenement.cs (maquettes CEP_EDITION du
 /// code, une ligne v2.DEMANDE_EDITION par destinataire) ; ce qu'il ne reprend pas est dit dans le message.
 ///
-/// NON REPRIS (nommes, le message du geste le dit) : la reedition de l'ordonnance en TITRE
-/// EXECUTOIRE (TrtTitreExecu, :1029-1051 : fichier PDF de la GED Vidiged, service externe) ; les pieces numerisees
-/// (GererPiecesNum) ; la ligne de rapport general ; les MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-554) ; l'impression
-/// demat du juge signataire (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, :3513-3515). La facture : RIG v2 ne facture pas en SURVIP
-/// (l'avertissement de DoVerifier, :509-511).
+/// LES MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-556) : calcules et enregistres a sa creation, MotsDirecteursV2.cs (socle du lot 5 du
+/// plan-0b5d53ce, 03/12/2026).
+///
+/// L'ORDONNANCE DE L'OP d'un juge qui signe en demat les instances de son type n'est pas imprimee (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES,
+/// Instance.cs:3517-3519 ; lot 9 du plan-0b5d53ce). La facture : RIG v2 ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
+///
+/// LA REEDITION DE L'ORDONNANCE EN TITRE EXECUTOIRE (TrtTitreExecu, :1022-1046, appelee pour une ligne « Titre exécutoire », :684-687) :
+/// RIG v2 ne reedite que l'ordonnance NUMERISEE de la premiere decision de l'IP (djIP.VidigedIndex : la ligne v2.VIDIGED_INDEX de la
+/// decision, VGIDX_ID_DCJDC) ; sans elle, il ne reedite rien et la ligne est traitee -- la V3 fait de meme. Avec elle, RIG v2 lit le PDF
+/// dans VidiGED par son service de fichiers, y appose lui-meme la formule executoire et le sceau (RecupPieceNum, :1048-1115 ; VidigedIndex.
+/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436), le range en GED et l'edite : ce geste va au lot 20
+/// du plan-0b5d53ce (socle, decision du chef du 03/12/2026). D'ici la, la ligne est REFUSEE en rouge avec son nom, rien n'est ecrit pour
+/// elle : son opposition reste attendue et l'IP reste dans la liste de RIG v2, qui fait le traitement entier (expirer l'opposition sans
+/// le titre la ferait sortir des deux listes, et le titre serait perdu).
+/// L'ARRIVEE ET LA LIGNE DE RAPPORT GENERAL de la demande (LIGNE_RAPP_GENE, demandeValidee, :1000-1003) : CreationV2.EnregistrerDemandeAsync
+/// (lot 5), que le lot 18 branche sur toutes les demandes de la V3 (decision du chef) -- pas recopiee ici.
 /// </summary>
 internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 {
@@ -148,6 +159,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         var objets = new List<string>();
         var editions = new List<string>();
         var bilans = new List<EditionsEvenement.Bilan>();
+        var enRouge = new List<ChampEnErreur>();
 
         // 3. Ligne par ligne (PreparationTraitements, :641-861).
         foreach (var id in ids)
@@ -177,12 +189,20 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 if (codeOp is null || juge is null) { erreurs.Add($"Problème à la création de l'OP pour l'instance {e.Role}."); continue; }
             }
 
+            // Le titre executoire d'une ordonnance numerisee (TrtTitreExecu, :1022-1046) : lot 20 ; la ligne est refusee, rien n'est ecrit.
+            if (type == TitreExecutoire && await OrdonnanceNumeriseeAsync(geste, e.IdInstance, ct) is not null)
+            {
+                erreurs.Add(TitreExecutoireLot20(e.Role));
+                enRouge.Add(IssueGeste.Ligne(id, TitreExecutoireLot20(e.Role)));
+                continue;
+            }
+
             // La demande SURVIP de l'IP.
             var (idDemande, numeroDemande, refusDemande) = await DemandeInstanceAsync(geste, "SURVIP", e.IdInstance, e.IdAffaire, e.NomCourant, e.Role, ct);
             if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
 
             // L'OP.
-            (int Id, string Role, string? Ordonnance)? op = null;
+            (int Id, string Role, string? Ordonnance, string? Mots)? op = null;
             if (codeOp is not null)
             {
                 var (creee, refusOp) = await CreerOpAsync(geste, e, codeOp, juge!, idGreffier, datePrevue, bilans, ct);
@@ -231,7 +251,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             }
 
             var quoi = FormeLigne.Joindre($"IP {e.Role} {Libelle(type)}", survenu is null ? null : $"événement {survenu}",
-                                          op is { } o2 ? $"opposition {o2.Role} enrôlée" : null);
+                                          op is { } o2 ? $"opposition {o2.Role} enrôlée{(o2.Mots is null ? "" : ", ses mots directeurs enregistrés")}" : null);
             faits.Add(quoi);
             objets.Add(e.IdEvenement.ToString(CultureInfo.InvariantCulture));
             traces.Add(new TraceGeste("affaire", $"l'injonction de payer {e.Role}", idInstance, "a modifie",
@@ -239,17 +259,16 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 new Dictionary<string, string?>
                 {
                     ["Traitement"] = type, ["Evenement"] = type == CertifNonOpposition ? $"{e.Code} survenu" : $"{e.Code} expiré",
-                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role,
+                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role, ["MotsDirecteurs"] = op?.Mots,
                     ["Envoi"] = codeOp is null && type != CertifNonOpposition ? lrar ? "LRAR" : lr ? "LR" : null : null,
                 }));
         }
 
-        if (faits.Count == 0) return IssueGeste.Refuser(string.Join(Environment.NewLine, erreurs));
+        if (faits.Count == 0) return IssueGeste.Refuser(string.Join(Environment.NewLine, erreurs), enRouge);
         var nb = faits.Count;
         var message = $"Traitements appliqués à {nb} injonction{(nb > 1 ? "s" : "")} de payer : {string.Join(" ; ", faits)}"
                     + (editions.Count == 0 ? "" : $" ; ordonnance{(editions.Count > 1 ? "s" : "")} « {string.Join(" », « ", editions.Distinct())} » en file d'édition")
                     + "." + EditionsEvenement.Message(bilans)
-                    + " Non repris par la V3 : la réédition de l'ordonnance en titre exécutoire (fichier de la GED) et les mots directeurs des oppositions."
                     + (erreurs.Count == 0 ? "" : " Erreurs : " + string.Join(" ; ", erreurs));
         return IssueGeste.Ecrit(message, [.. objets], [.. traces]);
     }
@@ -273,6 +292,28 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         }, ct);
         return (id, numero, null);
     }
+
+    /// <summary>
+    /// L'ordonnance NUMERISEE de l'IP (djIP.VidigedIndex de TrtTitreExecu : la premiere decision de l'instance, sa ligne v2.VIDIGED_INDEX,
+    /// DecisionJudiciaire.LoadVidigedIndex, DecisionJudiciaire.cs:1526-1531 ; VidigedIndex.GetVidigedIndexParDJ, VidigedIndex.cs:200-219), ou
+    /// null : sans elle, RIG v2 ne reedite pas l'ordonnance en titre executoire (OPE_TRAITEMENTS.cs:1027-1029 ; OPE_IPSUIVI.cs:2197-2215).
+    /// </summary>
+    internal static async Task<int?> OrdonnanceNumeriseeAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        if (!await EcransMain.DemandeClotureeV2.TableAsync(geste, "v2.VIDIGED_INDEX", ct)) return null;
+        return await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) v.VGIDX_ID_VGIDX
+            FROM (SELECT TOP (1) d.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i
+                  ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
+            JOIN v2.VIDIGED_INDEX AS v ON v.VGIDX_ID_DCJDC = dj.DCJDC_ID_DCJDC
+            ORDER BY v.VGIDX_ID_VGIDX
+            """, ct, new SqlParameter("@i", idInstance)) is int idVidiged ? idVidiged : null;
+    }
+
+    /// <summary>Le refus du titre executoire d'une ordonnance numerisee, laisse au lot 20 du plan-0b5d53ce (decision du chef, 03/12/2026).</summary>
+    internal static string TitreExecutoireLot20(string role)
+        => $"Titre exécutoire de l'IP {role} : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF " +
+           "VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.";
 
     /// <summary>« , EVNPR_TEXTE = NULL » si la table porte la colonne (le texte se reconstruit a la sauvegarde dans RIG v2).</summary>
     private static string Texte(HashSet<string> colonnes) => colonnes.Contains("EVNPR_TEXTE") ? ", EVNPR_TEXTE = NULL" : "";
@@ -396,7 +437,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 
     /// <summary>CreateInstanceOPSurIP puis ValiderInstancesDemandes (en tete du fichier) : l'OP, ses parties, son dossier judiciaire,
     /// ses evenements, sa decision et son ordonnance, et sa demande OPE validee.</summary>
-    internal static async Task<((int Id, string Role, string? Ordonnance)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
+    internal static async Task<((int Id, string Role, string? Ordonnance, string? Mots)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
         Juge juge, int? idGreffier, DateTime? datePrevue, List<EditionsEvenement.Bilan> bilans, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
@@ -499,6 +540,23 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             var source = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", ct,
                                                       new SqlParameter("@id", idDecision)) as string ?? "";
             ordonnance = await RelancesRsurv.EditionAsync(geste, demande.Id, parametre, " " + ip.Role, "DECI_JUDICIAIRE", source, null, null, ct);
+            // Un juge qui signe en demat les instances de ce type : l'ordonnance n'est pas imprimee (Instance.cs:3517-3519,
+            // JUG_SIGNATURE_DEMAT_TYPE_INSTANCES.Contains(INSTN_TYPE_INSTANCE) : une sous-chaine, comme en C#).
+            if (ordonnance is not null && (await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES"))
+            {
+                var demat = (await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+                                                          new SqlParameter("@j", juge.Id)) as string ?? "").Trim();
+                var typeOp = (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_TYPE_INSTANCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                                                           new SqlParameter("@i", idOp)) as string ?? "").Trim();
+                if (demat.Contains(typeOp, StringComparison.Ordinal))
+                {
+                    await geste.EcrireAsync("""
+                        UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0
+                        WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND DMNED_VALEUR_ID_SOURCE = @s
+                        """, ct, new SqlParameter("@d", demande.Id), new SqlParameter("@s", source));
+                    ordonnance += " (non imprimée : le juge signe en démat)";
+                }
+            }
         }
 
         // La demande OPE validee (MajListeDemande, :969-976).
@@ -506,6 +564,10 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                                         idOp.ToString(CultureInfo.InvariantCulture), ct);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
-        return ((idOp, role, ordonnance), null);
+
+        // Ses mots directeurs (objInsDde.instanceOP.GenererMotDirecteur, OPE_TRAITEMENTS.cs:556 ; insOp.GenererMotDirecteur,
+        // OPE_IPSUIVI.cs:1583) : l'OP complete (parties, decision et son juge), dans la transaction du geste (MotsDirecteursV2.cs).
+        var mots = await MotsDirecteursV2.GenererAsync(geste, idOp, ct);
+        return ((idOp, role, ordonnance, mots), null);
     }
 }
