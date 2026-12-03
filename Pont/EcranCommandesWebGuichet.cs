@@ -247,8 +247,10 @@ public sealed partial class SessionCommandesWeb
             return;
         }
         GarderGuichet();
-        if (!await RelireAsync(serveur, greffe, r.Message)) return;
-        if (int.TryParse(r.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && Toutes.FirstOrDefault(x => x.Id == id) is { } creee)
+        int? creeeId = int.TryParse(r.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+        // Relue avec la commande creee : elle n'est pas dans le tableau montre (« Commandes manuelles » le sera ensuite, relu a son tour).
+        if (!await RelireAsync(serveur, greffe, r.Message, creeeId)) return;
+        if (creeeId is not null && Toutes.FirstOrDefault(x => x.Id == creeeId) is { } creee)
         {
             PoserOnglet(TableauCommandes.Manuelles);
             Rafraichir();
@@ -316,7 +318,7 @@ public sealed partial class SessionCommandesWeb
         Oublier(id);
         var restantes = saisie.Where(x => x.Id != id).ToList();
         var ouvrir = id == affichee.Id ? restantes[Math.Min(rang, restantes.Count - 1)].Id : affichee.Id;
-        if (!await RelireAsync(serveur, greffe, r.Message)) return;
+        if (!await RelireAsync(serveur, greffe, r.Message, ouvrir)) return;
         if (Selection?.Id != ouvrir && Toutes.FirstOrDefault(x => x.Id == ouvrir) is { } suivante) Choisir(suivante);
         Message = null;
     }
@@ -435,11 +437,11 @@ public sealed partial class SessionCommandesWeb
         Message = (r.Message, "succes");
     }
 
-    /// <summary>La liste relue de la base après un geste écrit ; faux (et le message le dit) si elle n'a pas pu l'être.</summary>
-    private async Task<bool> RelireAsync(ClientServeur serveur, string greffe, string fait)
+    /// <summary>La liste relue de la base après un geste écrit, avec la commande ouverte ou <paramref name="ouvrir"/> même hors du tableau
+    /// montré ; faux (et le message le dit) si elle n'a pas pu l'être.</summary>
+    private async Task<bool> RelireAsync(ClientServeur serveur, string greffe, string fait, int? ouvrir = null)
     {
-        var relu = await LectureEcransMain.LireAsync(serveur, greffe, "les commandes web", (s, g) =>
-            s.LireAsync<CommandesWebLues>(RoutesEcransMain.Pour(RoutesCommandesWeb.Commandes, g)));
+        var relu = await EcranCommandesWeb.LireAsync(serveur, greffe, Recherche(ouvrir));
         if (relu.Valeur is not { } v)
         {
             Message = ($"{fait} La liste n'a pas pu être relue : {relu.Message}", "avertissement");

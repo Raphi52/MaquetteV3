@@ -102,6 +102,11 @@ public sealed class DossierOuvert
     public string Origine { get; set; } = string.Empty;
     public string Statut { get; set; } = "action";
 
+    /// <summary>Le code du greffe dont la base a rendu ce dossier RCS (recherche de la palette avec le serveur,
+    /// Metier/AffairesOuvertes.cs, OuvrirDeLaBase) ; vide : un dossier ne de la demonstration. <see cref="Origine"/> est
+    /// la porte d'entree saisie a l'ouverture (guichet unique, greffe), pas la provenance du dossier.</summary>
+    public string Greffe { get; set; } = string.Empty;
+
     /// <summary>Le libelle sous lequel l affaire apparait dans la recherche.</summary>
     public string Objet => "Immatriculation - " + Denomination;
 }
@@ -752,8 +757,23 @@ public sealed class AccueilEtat
             TriClasseur = fichier.TriClasseur;
             Imprimante = fichier.Imprimante;
             AideVue = fichier.AideVue;
+            // Les dossiers ouverts n'appartiennent eux aussi qu'au fichier (MemoriserDossiersOuverts).
+            DossiersOuverts = fichier.DossiersOuverts;
         }
         Ecrire();
+    }
+
+    /// <summary>
+    /// Le registre des dossiers ouverts (Metier/AffairesOuvertes.cs), relu dans le fichier puis ecrit, comme l'agencement.
+    /// fix-ok: une session ecrivait DossiersOuverts tel qu'elle l'avait lu a son demarrage (Enregistrer, appele par
+    /// Consulter a chaque ouverture d'affaire) : le dossier que le registre venait d'ecrire disparaissait du fichier
+    /// (mesure le 03/12/2026, tests/PaletteCheck « relu d'accueil.json » : dossier 2000B00131 retenu, absent a la relecture).
+    /// </summary>
+    public static void MemoriserDossiersOuverts(List<DossierOuvert> dossiers)
+    {
+        var etat = Charger();
+        etat.DossiersOuverts = dossiers;
+        etat.Ecrire();
     }
 
     /// <summary>Ecrit cet etat tel quel : celui qu'un Memoriser* vient de relire et de modifier. Branchee au

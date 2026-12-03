@@ -9,9 +9,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Commandes web » (PROC_COMMANDES_WEB) : les routes des gestes « Mettre en attente » et « Valider » (EcritureCommandesWeb.cs), et
-/// « Rejeter » (RejetCommandesWeb.cs). La
-/// lecture reste RoutesCommandesWeb.Commandes (ModuleEcransMain), la recherche du débiteur RoutesRequisitions.Entreprises. Plan « RIG v3
-/// complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026.
+/// « Rejeter » (RejetCommandesWeb.cs). L'écran lit RoutesCommandesWeb.Tableau (ici, lot 4 du plan « Commandes web : automate de
+/// traitement ») ; la liste brute RoutesCommandesWeb.Commandes reste dans ModuleEcransMain, la recherche du débiteur
+/// RoutesRequisitions.Entreprises. Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026.
 /// </summary>
 internal sealed class ModuleCommandesWeb : IModuleServeur
 {
@@ -24,6 +24,13 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        // Ce que l'écran montre (lot 4 du plan « Commandes web : automate de traitement ») : les comptes de toute la base et les lignes du
+        // tableau de sa tuile (LectureCommandesWeb.LireTableauAsync) ; un tableau inconnu est refusé (400).
+        routes.MapPost(RoutesCommandesWeb.Tableau, (string greffe, RechercheCommandesWeb recherche, CatalogueGreffes c, CancellationToken ct)
+            => LectureCommandesWeb.TableauConnu(recherche.Tableau)
+                ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, ct)))
+                : Task.FromResult(Results.Json(new { motif = $"Tableau inconnu : « {recherche.Tableau} »." }, statusCode: StatusCodes.Status400BadRequest)))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
                               EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),

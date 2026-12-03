@@ -13,10 +13,24 @@ namespace RigV3Desktop;
 //     le SIREN reconnu (9 ou 14 chiffres, trois groupes de 3, NIC ignore) ; casse et accents neutres.
 // Deux ecrans s'en servent : la pilule de la liste (TraitementCommandes.Correspond) et la recherche du dossier d'une commande en base
 // (Pont/EcranCommandesWebBase.cs, RechercherAsync).
+// fix-ok: pas un correctif a l'aveugle -- lot 4 du plan-e1519f1d (03/12/2026) separe la LECTURE de la saisie (Criteres) de son jeu en memoire
+// (Correspond), en trois retouches ; cause mesuree : l'ecran en base ne lisait que les 500 commandes les plus anciennes (RIG_DEV en a 3 490),
+// la pilule jouee sur elles ne pouvait pas atteindre les autres ; le serveur traduit maintenant ces criteres en SQL, comme NéoRIG.
 // =============================================================================
 
 /// <summary>Un terme d'un element : un mot, ou le texte exact pris entre guillemets (SearchTerm).</summary>
 internal sealed record TermeRecherche(string Texte, bool Exact);
+
+/// <summary>
+/// Ce qu'un terme de la loupe exige d'une commande (LectureSaisieCommandesWeb.cs:18-78 de NéoRIG, un critere par terme) :
+/// <see cref="SorteCritere.Siren"/> -- le SIREN egal a <c>Texte</c> (9 chiffres) ; <see cref="SorteCritere.Exact"/> -- le texte exact dans la
+/// denomination, le n° de commande ou le n° de suivi (<c>Texte</c> : le texte entre guillemets) ; <see cref="SorteCritere.Contient"/> -- le mot
+/// contenu dans l'un des trois, et aussi dans le SIREN quand <c>AussiSiren</c> (un mot fait de chiffres). L'ecran en base les envoie au serveur,
+/// qui les traduit en SQL (Serveur/Socle/EcransMain/LectureCommandesWeb.cs) ; la demonstration les joue en memoire (<see cref="RechercheParElements.Correspond"/>).
+/// </summary>
+internal sealed record CritereLoupe(SorteCritere Sorte, string Texte, bool AussiSiren = false);
+
+internal enum SorteCritere { Siren, Exact, Contient }
 
 internal static class RechercheParElements
 {
@@ -68,7 +82,7 @@ internal static class RechercheParElements
             return TraitementCommandes.Normaliser(terme.Texte).Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .All(m => TraitementCommandes.Normaliser(designation).Contains(m, StringComparison.Ordinal));
         // Le texte exact garde ses separateurs : « VICTIMES & PRÉJUDICES » ne repond pas a "victimes prejudices" (trois caracteres entre).
-        var mots = Regex.Split(Plier(terme.Texte), "[^\\p{L}\\p{N}]+").Where(m => m.Length > 0).ToArray();
+        var mots = MotsExacts(terme.Texte);
         if (mots.Length == 0) return true;
         var motif = "(?<![\\p{L}\\p{N}])" + string.Join("[^\\p{L}\\p{N}]", mots.Select(Regex.Escape)) + "(?![\\p{L}\\p{N}])";
         return Regex.IsMatch(Plier(designation), motif);
@@ -85,35 +99,55 @@ internal static class RechercheParElements
     internal static bool Correspond(CommandeRecue x, string? saisie)
     {
         var siren = TraitementCommandes.Chiffres(x.Siren);
+        return Criteres(saisie).All(c => c.Sorte switch
+        {
+            SorteCritere.Siren => siren == c.Texte,
+            SorteCritere.Exact => new TermeRecherche(c.Texte, Exact: true) is var exact
+                                  && (Repond(x.Denomination, exact) || Repond(x.Reference, exact) || Repond(x.NumeroSuivi, exact)),
+            _ => Contient(x.Denomination, c.Texte) || Contient(x.Reference, c.Texte) || Contient(x.NumeroSuivi, c.Texte)
+                 || (c.AussiSiren && siren.Contains(c.Texte, StringComparison.Ordinal)),
+        });
+    }
+
+    /// <summary>
+    /// LA LECTURE DE LA SAISIE (LectureSaisieCommandesWeb.cs:18-78) : un critere par terme, dans l'ordre ; tous sont exiges. Un texte entre
+    /// guillemets de 9 ou 14 chiffres est un SIREN ; tout autre texte entre guillemets est exact ; hors guillemets, un SIREN en tete (avec ou sans
+    /// son NIC) est egal au SIREN ; tout autre mot est contenu (et cherche aussi dans le SIREN s'il n'est fait que de chiffres). Une seule lecture,
+    /// que la demonstration joue en memoire (<see cref="Correspond"/>) et que le serveur traduit en SQL pour l'ecran en base.
+    /// </summary>
+    internal static List<CritereLoupe> Criteres(string? saisie)
+    {
+        var criteres = new List<CritereLoupe>();
         foreach (var termes in Elements(saisie))
         {
             for (var i = 0; i < termes.Count;)
             {
                 var terme = termes[i];
-                bool repond;
                 if (terme.Exact)
                 {
-                    repond = SirenDe(terme.Texte.Replace(" ", "", StringComparison.Ordinal)) is { } exact
-                        ? siren == exact
-                        : Repond(x.Denomination, terme) || Repond(x.Reference, terme) || Repond(x.NumeroSuivi, terme);
+                    criteres.Add(SirenDe(terme.Texte.Replace(" ", "", StringComparison.Ordinal)) is { } exact
+                        ? new(SorteCritere.Siren, exact) : new(SorteCritere.Exact, terme.Texte));
                     i++;
                 }
                 else if (SirenEnTete(termes, i) is var (sirenLu, lus))
                 {
-                    repond = siren == sirenLu;
+                    criteres.Add(new(SorteCritere.Siren, sirenLu));
                     i += lus;
                 }
                 else
                 {
-                    repond = Contient(x.Denomination, terme.Texte) || Contient(x.Reference, terme.Texte) || Contient(x.NumeroSuivi, terme.Texte)
-                             || (terme.Texte.All(char.IsAsciiDigit) && siren.Contains(terme.Texte, StringComparison.Ordinal));
+                    criteres.Add(new(SorteCritere.Contient, terme.Texte, terme.Texte.All(char.IsAsciiDigit)));
                     i++;
                 }
-                if (!repond) return false;
             }
         }
-        return true;
+        return criteres;
     }
+
+    /// <summary>Les mots d'un texte exact, sans casse ni accents : ses suites de lettres et de chiffres, dans l'ordre (un seul caractere qui
+    /// n'est ni lettre ni chiffre doit les separer dans le champ cherche).</summary>
+    internal static string[] MotsExacts(string texte)
+        => [.. Regex.Split(Plier(texte), "[^\\p{L}\\p{N}]+").Where(m => m.Length > 0)];
 
     /// <summary>Le SIREN qui commence au terme <paramref name="i"/> et le nombre de termes qu'il occupe (LectureSaisieCommandesWeb.cs:54-68) ;
     /// un NIC commence presque toujours par 0, un autre nombre de 5 chiffres reste un terme (une référence 60324).</summary>
