@@ -23,7 +23,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      (OPE_RESULTATS.cs:38-41, Utilisateur.IsUserAmitel). La V2 n'a pas de message (l'entree est cachee) : la V3 refuse en
 ///      le disant. Le compte V3 porte le meme drapeau (soc.Compte.EstAmitel, repris de UTILISATEUR par RepriseDroits).
 ///
-/// NON REPRIS (nomme) : la V2 avale toute erreur d'ecriture ligne a ligne (catch vide, l. 141-142) ; la V3 ecrit tout ou rien,
+/// ECART VOULU (nomme, aucun geste manquant -- lot 6 du plan-0b5d53ce) : la V2 avale toute erreur d'ecriture ligne a ligne (catch vide,
+/// l. 141-142) ; la V3 ecrit tout ou rien,
 /// dans la transaction du geste. Rien d'autre n'est ecrit par la V2 (ni demande, ni edition, ni journal).
 /// Traces : famille « dossier », « a modifie », l'etat GEIDE avant et apres.
 /// </summary>

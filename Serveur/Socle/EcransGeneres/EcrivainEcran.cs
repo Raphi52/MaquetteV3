@@ -199,6 +199,11 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public string? Valeur(string section, string libelle)
         => Demande.Valeurs.TryGetValue(GesteEcran.Cle(section, libelle), out var v) ? v : null;
 
+    /// <summary>Le meme geste (base, transaction, agent, instant, numerotation) pour la demande <paramref name="autre"/> : un ecrivain y joue
+    /// le geste d'un AUTRE ecran dans SA transaction, comme RIG v2 ouvre un processus en fenetre modale (l'audience que l'enrolement au
+    /// fond cree : EcrivainSuiviIp -> EcritureAudiences). « Vérifier » passe a la demande deleguee. Lot 9 du plan-0b5d53ce (03/12/2026).</summary>
+    public GesteEnCours Pour(GesteEcran autre) => new(Base, Transaction, autre with { Verifier = Demande.Verifier }, Agent, Maintenant, numeros);
+
     /// <summary>Une lecture (un SELECT seul) dans la transaction du geste.</summary>
     public async Task<SqlDataReader> LireAsync(string sql, CancellationToken ct, params SqlParameter[] parametres)
     {

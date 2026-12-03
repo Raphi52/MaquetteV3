@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -41,7 +42,110 @@ internal static class BodaccV2
 
     /// <summary>Ce que l'annonce reprend de l'evenement et du dossier, lu avant toute ecriture.</summary>
     internal sealed record Annonce(string Type, double? Cout, string? Monnaie, string? Tarif, string Etat, string? Categorie, string StatutRcs,
-                                   string? Denomination, string? Forme, string? Sigle, int? AdresseSiege, string? CodeGreffe);
+                                   string? Denomination, string? Forme, string? Sigle, int? AdresseSiege, string? CodeGreffe)
+    {
+        /// <summary>Les oppositions du detail (« . » d'un DCA ; l'article du code de commerce d'une fusion ou d'un apport : DAS).</summary>
+        public string Oppositions { get; init; } = ".";
+
+        /// <summary>BDCRCX_TYPE_FORMALITE : le code processus du depot d'actes (OPE_BODACC.cs:97) ; null pour un DCA.</summary>
+        public string? TypeFormalite { get; init; }
+
+        /// <summary>Le capital et sa monnaie (InscritPM.Capital, ou NINSC_MONTANT / NINSC_MONNAIE d'un non-inscrit : OPE_BODACC.cs:104-117).</summary>
+        public decimal? Capital { get; init; }
+        public string? MonnaieCapital { get; init; }
+
+        /// <summary>BDCCR_AP_SUR_NI : l'annonce porte sur un non-inscrit (OPE_BODACC.cs:111, :118).</summary>
+        public bool SurNonInscrit { get; init; }
+    }
+
+    /// <summary>Les codes evenement d'un depot d'actes qui generent une annonce (ETP_DEPOT.CodesEvenementsBODACC, ETP_DEPOT.cs:606).</summary>
+    internal static readonly string[] CodesDepotActes = ["PSCIS", "PFUTR", "PFUS", "APAF", "PTRAT"];
+
+    /// <summary>Les oppositions de l'annonce d'un depot d'actes selon son code (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:752-758).</summary>
+    internal static string OppositionsDepotActes(string code) => code switch
+    {
+        "PFUS" or "APAF" or "PTRAT" => "Art. L.236-15 du code de commerce",
+        "PSCIS" => "Art. L.236-21 du code de commerce",
+        "PFUTR" => "Art. L.236-25 et suivants du code de commerce",
+        _ => ".",
+    };
+
+    /// <summary>
+    /// CONTROLE, avant toute ecriture : l'annonce d'un DEPOT D'ACTES (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:726-771 ;
+    /// OPE_BODACC._ChargerDonnees, PROC_DAS\ETP_BODACC\OPE_BODACC.cs:74-138) : type d'annonce C, type BODACC A0107, etat 7 pour un dossier sans
+    /// SIREN sinon 1, les oppositions du code, la categorie VAAUM, le tarif PRECEDENT du type si la date d'arrivee est avant
+    /// BODACC_DATE_APPLICATION_TARIF, sinon le tarif en cours ; le detail du dossier (inscrit PM, capital, siege) ou du non-inscrit
+    /// (denomination, forme, sigle, capital, adresse : AP sur NI). Sans type A0107 dans la base, RIG v2 laisse le type vide : refus nomme.
+    /// </summary>
+    internal static async Task<(Annonce? Annonce, string? Refus)> PreparerDepotActesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
+        string code, DateTime dateArrivee, CancellationToken ct)
+    {
+        var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
+        var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
+        if (types.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
+            return (null, "Le type BODACC « A0107 » n'existe pas dans la base du greffe : RIG v2 ne peut pas poser l'annonce du dépôt, rien n'est enregistré.");
+        var application = await FacturationV2.ReglageAsync(geste, "BODACC_DATE_APPLICATION_TARIF", ct) is { } d
+                          && DateTime.TryParseExact(d, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lue) ? lue : (DateTime?)null;
+        var colonneTarif = application is { } a && dateArrivee < a ? "R_TYPEBODACC_TARIF_PRECEDENTE" : "R_TYPEBODACC_TARIF_EN_COURS";
+        Annonce? annonce = null;
+        await using (var r = await geste.LireAsync($"""
+            SELECT b.R_TYPEBODACC_VALEUR AS Type, {(types.Contains(colonneTarif) && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
+                   {(types.Contains(colonneTarif) && tarifs.Contains("R_CODETARIFB_MONTANT") ? "t.R_CODETARIFB_MONTANT" : "NULL")} AS Montant,
+                   {(types.Contains(colonneTarif) && tarifs.Contains("R_CODETARIFB_MONNAIE") ? "t.R_CODETARIFB_MONNAIE" : "NULL")} AS Monnaie
+            FROM v2.TYPE_BODACC AS b
+            {(types.Contains(colonneTarif) && tarifs.Count > 0 ? $"LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.{colonneTarif}" : "")}
+            WHERE b.R_TYPEBODACC_VALEUR = 'A0107'
+            """, ct))
+            if (await r.ReadAsync(ct))
+                annonce = new Annonce("A0107", r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
+                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", "VAAUM", "", null, null, null, null, null)
+                { Oppositions = OppositionsDepotActes(code), TypeFormalite = "DAS" };
+        if (annonce is null)
+            return (null, "Le type BODACC « A0107 » n'existe pas dans la base du greffe : RIG v2 ne peut pas poser l'annonce du dépôt, rien n'est enregistré.");
+        if (entite.EstDossier)
+        {
+            var (complete, refus) = await CompleterDossierAsync(geste, entite, annonce, ct);
+            if (complete is null) return (null, refus);
+            var capital = await CapitalAsync(geste, entite.Id, ct);
+            return (complete with { Capital = capital.Montant, MonnaieCapital = capital.Monnaie }, null);
+        }
+        var ni = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
+        string N(string nom) => ni.Contains(nom) ? $"n.{nom}" : "NULL";
+        await using (var r = await geste.LireAsync($"""
+            SELECT {N("NINSC_DENOMINATION")} AS Denomination, {N("NINSC_FORME_JURIDIQUE")} AS Forme, {N("NINSC_SIGLE")} AS Sigle,
+                   {N("NINSC_MONTANT")} AS Montant, {N("NINSC_MONNAIE")} AS Monnaie, {N("NINSC_ID_ADRBS")} AS Adresse,
+                   (SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC) AS CodeGreffe
+            FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @n
+            """, ct, new SqlParameter("@n", entite.Id)))
+        {
+            if (!await r.ReadAsync(ct)) return (null, DepotsRcsV2.Introuvable(entite.Numero));
+            var denomination = Opt(r, "Denomination");
+            return (annonce with
+            {
+                Etat = AEnvoyer, StatutRcs = "", Denomination = denomination is { Length: > 200 } ? denomination[..200] : denomination,
+                Forme = Opt(r, "Forme"), Sigle = Opt(r, "Sigle"), AdresseSiege = r["Adresse"] is DBNull ? null : Convert.ToInt32(r["Adresse"], CultureInfo.InvariantCulture),
+                CodeGreffe = Opt(r, "CodeGreffe"), Capital = r["Montant"] is DBNull ? null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture),
+                MonnaieCapital = Opt(r, "Monnaie"), SurNonInscrit = true,
+            }, null);
+        }
+    }
+
+    /// <summary>Le capital de l'inscrit PM du dossier (InscritPM.Capital : v2.CAPITAL de l'inscrit, OPE_BODACC.cs:104-107) ; rien si la base
+    /// n'a pas la table.</summary>
+    private static async Task<(decimal? Montant, string? Monnaie)> CapitalAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        var cptl = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
+        if (!cptl.Contains("CPTL_ID_INSPM") || !cptl.Contains("CPTL_MONTANT") || !await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct))
+            return (null, null);
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) c.CPTL_MONTANT, {(cptl.Contains("CPTL_MONNAIE") ? "c.CPTL_MONNAIE" : "NULL")} AS Monnaie
+            FROM v2.INSCRIT_PM AS pm JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM
+            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL DESC
+            """, ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct)
+            ? (r.IsDBNull(0) ? null : Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture), Opt(r, "Monnaie"))
+            : (null, null);
+    }
 
     /// <summary>
     /// CONTROLE, avant toute ecriture : l'annonce de l'evenement <paramref name="evenement"/> pour le dossier <paramref name="dossier"/> --
@@ -53,9 +157,11 @@ internal static class BodaccV2
     {
         var (annonce, refus) = await EvenementAsync(geste, evenement, ct);
         if (annonce is null) return (null, refus);
-        return await DossierAsync(geste, annonce, dossier, ct);
+        return await CompleterDossierAsync(geste, dossier, annonce, ct);
     }
 
+    // fix-ok: reunion du 04/12/2026 (lot 11) -- main (lot 6) et le lot 11 avaient chacun coupe PreparerAsync en deux ; garde la version de
+    // main (CompleterDossierAsync, une seule copie) et n'y ajoute que EvenementAsync, que l'immatriculation lit avant que son dossier existe.
     /// <summary>
     /// CONTROLE, avant toute ecriture : le type BODACC de personne morale de l'evenement <paramref name="evenement"/>, sa categorie et le tarif
     /// en cours de ce type (ActionRcs.cs:262-275) -- la partie de <see cref="PreparerAsync"/> qui ne lit pas le dossier, seule possible avant
@@ -87,8 +193,8 @@ internal static class BodaccV2
         return annonce is null ? (null, SansType(evenement)) : (annonce, null);
     }
 
-    /// <summary>L'annonce <paramref name="annonce"/> completee du dossier <paramref name="dossier"/> (SIREN, inscrit PM, siege).</summary>
-    private static async Task<(Annonce? Annonce, string? Refus)> DossierAsync(GesteEnCours geste, Annonce annonce, DepotsRcsV2.EntiteRcs dossier,
+    /// <summary>Le detail d'une annonce sur un DOSSIER RCS : SIREN (l'etat), inscrit PM (sinon l'entreprise), siege, lettre du type RCS.</summary>
+    private static async Task<(Annonce? Annonce, string? Refus)> CompleterDossierAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, Annonce annonce,
         CancellationToken ct)
     {
         // Le dossier : SIREN, inscrit PM (sinon l'entreprise), siege, lettre du type RCS (B1..D2 -> B, TYPE_RCS.Lettre).
@@ -145,7 +251,7 @@ internal static class BodaccV2
         {
             ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
             ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
-            ["BDCCR_AP_SUR_NI"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+            ["BDCCR_AP_SUR_NI"] = a.SurNonInscrit, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
         }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
         if (detail.Count > 0)
@@ -153,9 +259,14 @@ internal static class BodaccV2
             {
                 ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
-                ["BDCRCX_DESCRIPTIF"] = descriptif, ["BDCRCX_OPPOSITIONS"] = ".", ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie,
+                ["BDCRCX_DESCRIPTIF"] = descriptif, ["BDCRCX_OPPOSITIONS"] = a.Oppositions, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie,
                 ["BDCRCX_DATE_CLOTURE"] = dateCloture, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_VARIABLE"] = false, ["BDCRCX_RADIATION"] = false,
-            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                ["BDCRCX_TYPE_FORMALITE"] = a.TypeFormalite, ["BDCRCX_MONTANT"] = a.Capital, ["BDCRCX_MONNAIE"] = a.MonnaieCapital,
+            }.Where(v => detail.Contains(v.Key) && (v.Value is not null || v.Key is not ("BDCRCX_TYPE_FORMALITE" or "BDCRCX_MONTANT" or "BDCRCX_MONNAIE")))
+             .ToDictionary(v => v.Key, v => v.Value), ct);
+        // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (APAF D2608301332, action 1549928) :
+        // l'annonce d'un depot d'actes porte A0107, categorie VAAU(M), « Art. L.236-15 du code de commerce », formalite DAS et le capital
+        // 900000 EUR ; ce socle n'ecrivait que l'annonce d'un DCA (« . », sans formalite ni capital). Le DCA garde exactement son ecriture.
         await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;

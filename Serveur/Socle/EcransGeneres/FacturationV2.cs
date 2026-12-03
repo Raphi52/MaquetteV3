@@ -179,9 +179,13 @@ internal static class FacturationV2
     /// <paramref name="avecFraisRefus"/> : les articles que le processus joint aux frais des refus quand « Ajout frais refus » est coché
     /// (le DCA : un article de dépôt par exercice, PROC_DCA.cs:1927-1936) ; null, aucun.
     /// </summary>
-    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
+    // fix-ok: ajout, pas un correctif (lot 9, plan-0b5d53ce, 03/12/2026) -- la requête et le suivi d'une IP passent par l'étape Facturation
+    // (articles visibles et modifiables, comme un dépôt) : une IP n'a pas d'entité RCS (entite null) ; son client proposé est celui du
+    // processus (clientPropose : PositionnerCombo « DOIP » de RIG v2), lu par ClientsAsync. La facture d'une instance sans étape (ISURV) reste
+    // FacturerInstanceAsync (section 4, lot 5).
+    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
-        IReadOnlyList<ArticleDemande>? avecFraisRefus = null)
+        IReadOnlyList<ArticleDemande>? avecFraisRefus = null, ClientChoisi? clientPropose = null)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -206,7 +210,7 @@ internal static class FacturationV2
         }
 
         // Le client et le client d'expédition.
-        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct);
+        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct, clientPropose);
         if (client is null) return (null, refusClient);
         // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte ; un compte PC a un tiers
         // payeur, que la V3 ne reprend pas (EcritureFactures.FacturerDemandeAsync le refuse aussi).
@@ -222,20 +226,33 @@ internal static class FacturationV2
         // Les refus non facturés du dossier sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-697) ;
         // leurs frais, et les articles que le processus y joint (PROC_DCA.cs:1920-1936 : les refus, puis un article de dépôt par exercice),
         // ne sont facturés que case cochée.
-        var (fraisDesRefus, fraisFactures) = await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
+        // Une entité judiciaire (entite null) n'a ni refus ni réclamation RCS.
+        var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
         List<ArticleDemande> frais = fraisRefus ? [.. fraisDesRefus, .. avecFraisRefus ?? []] : [];
+        // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (refus DAS D2607700078, facture
+        // 26-018282) : les frais d'un depot d'actes sont 21-RCDASREJ et 21-RCDASRET, pas ceux du DCA. Le depot d'actes
+        // (PROC_DAS._GetArticlesReclamEtRefusNonFactures, PROC_DAS.cs:964-994) : case cochee sans refus non facture du dossier, RIG v2 facture
+        // les frais d'UN refus ; case « réclamation » cochee, ceux d'UNE reclamation -- 21-RCDASRET ou 21-RCDASREJ au nom du dossier, et la
+        // lettre (ToolsRcs.GetArticlesPostaux, ToolsRcs.cs:157-163 : 806 en recommande -- DAS_REFUS_LRAR, DAS_RECLAM_LRAR --, sinon 801).
+        var das = codeProcessus == "DAS";
+        if (das && fraisRefus && fraisDesRefus.Count == 0)
+            frais.AddRange([new ArticleDemande("21-RCDASRET", 1, entite?.Designation),
+                            new ArticleDemande(await ReglageAsync(geste, "DAS_REFUS_LRAR", ct) == "1" ? "806" : "801", 1)]);
+        if (das && fraisReclamation)
+            frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite?.Designation),
+                            new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
         // PROC_DCA.cs:1940-1950 : « Ajout frais réclamation » facture les réclamations non facturées DE LA DEMANDE (ReclamationsNonFacturees,
         // DossierRCS.cs:1749-1751), sinon les frais d'UNE réclamation (_ArticlesReclamation, PROC_DCA.cs:390-412). La demande que la V3 valide
         // est neuve : aucune réclamation ne lui est rattachée -- celles faites sur un refus non facturé du dossier sont des refus non facturés
         // (RefusNonFactures, :1755-1758), elles entrent avec « Ajout frais refus ». Les frais d'une réclamation, la V3 ne les calcule pas et
         // le dit au champ, jamais en silence : l'agent les saisit dans « Articles », comme au tableau de facturation.
-        if (fraisReclamation)
+        if (!das && fraisReclamation)
             return (null, Erreur(ChampFraisReclamation, "la demande enregistrée ici est neuve : aucune réclamation ne lui est rattachée (celles faites sur un " +
                                                         "refus non facturé du dossier entrent avec « Ajout frais refus »). Les frais d'une réclamation (21-RCDCAREC " +
                                                         "et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et saisissez " +
                                                         "ces articles dans « Articles »."));
         // PROC_DCA.cs:1920-1925 : case cochée SANS refus non facturé, RIG v2 facture les frais d'UN refus (_ArticlesRefus, :334-388).
-        if (fraisRefus && fraisFactures.Count == 0)
+        if (!das && fraisRefus && fraisFactures.Count == 0)
             return (null, Erreur(ChampFraisRefus, "aucun refus non facturé n'est enregistré pour ce dossier : les frais d'un refus (21-RCDCARET, le " +
                                                   "dépôt refusé et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
                                                   "saisissez ces articles dans « Articles »."));
@@ -352,7 +369,7 @@ internal static class FacturationV2
     /// plan-0b5d53ce, lot 5, 03/12/2026 -- extrait de PreparerAsync sans changer sa règle).
     /// </summary>
     internal static async Task<(ClientChoisi? Client, ClientChoisi? Expedition, IssueGeste? Refus)> ClientsAsync(GesteEnCours geste,
-        DepotsRcsV2.EntiteRcs entite, string codeProcessus, CancellationToken ct)
+        DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct, ClientChoisi? clientPropose = null)
     {
         ClientChoisi? client, expedition = null;
         if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
@@ -360,6 +377,16 @@ internal static class FacturationV2
             var (lu, refus) = await ClientSaisiAsync(geste, ChampClient, abrege, ct);
             if (lu is null) return (null, null, refus);
             client = lu;
+        }
+        else if (entite is null)
+        {
+            // Une IP (lot 9) : le client que le processus propose (OPE_FACTU_GESTCOM.PositionnerCombo, Rig_Etape_Facture\OPE_FACTU_GESTCOM.cs:
+            // 626-770), existant ou client divers à créer de sa désignation et de son adresse (Client.CreateClientInstance, :1209-1213) ; sans
+            // adresse, l'erreur de RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
+            if (clientPropose is null) return (null, null, Erreur(ChampClient, "Aucun client n'est proposé : saisir l'abrégé du client à facturer."));
+            if (clientPropose.Id is null && clientPropose.IdAdresseSiege is null)
+                return (null, null, Erreur(ChampClient, $"Le client à facturer ({clientPropose.Nom}) n'a pas d'adresse."));
+            client = clientPropose;
         }
         else
         {
@@ -640,8 +667,10 @@ internal static class FacturationV2
     /// la réclamation, la V3 non plus. Leurs articles (ReclamationRefusAFacturerExtended.Articles, ReclamationRefusAFacturer.cs:145-196),
     /// les réclamations d'abord : 21-RCDCAREC de sa date (« le <date> »), plus en dématérialisé 902 -- ou, si la demande réclamée vient de
     /// l'INPI (Demande.IsInpi), 801 seulement quand DEMAT_EDITER_COURRIER_RECLAMATION vaut 1 -- et en lettre simple 801 ; puis les refus :
-    /// 21-RCDCARET de sa date (« le <date> »), plus 804 en lettre simple ou 809 en recommandé. Rend les articles et les lignes qui recevront le
-    /// numéro de la facture. Lu AVANT toute écriture.
+    /// 21-RCDCARET de sa date (« le <date> »), plus 804 en lettre simple ou 809 en recommandé. Le dépôt d'actes a les siens
+    /// (ReclamationRefusAFacturerExtended.ArticlesDAS, ReclamationRefusAFacturer.cs:231-281 ; PROC_DAS.cs:806-817, lot 6) : 21-RCDASREJ de sa
+    /// date, plus 806 en recommandé, 801 en lettre simple ou en dématérialisé (FDNC 17198) ; 21-RCDASRET de sa date, plus 806 en recommandé,
+    /// 801 en lettre simple, 902 en dématérialisé. Rend les articles et les lignes qui recevront le numéro de la facture. Lu AVANT toute écriture.
     /// </summary>
     internal static async Task<(List<ArticleDemande> Articles, List<int> Lignes)> RefusNonFacturesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
         string codeProcessus, CancellationToken ct)
@@ -663,10 +692,13 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
             while (await r.ReadAsync(ct))
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
+        var das = codeProcessus == "DAS";
         foreach (var l in lues.Where(l => l.Etat == "N"))
         {
-            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "21-RCDCAREC", l.Date, ct) ?? "21-RCDCAREC", 1, $"le {l.Date:dd/MM/yyyy}"));
-            if (l.Mode == "D")
+            var titre = das ? "21-RCDASREJ" : "21-RCDCAREC";
+            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
+            if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode is "LS" or "D") articles.Add(new ArticleDemande("801", 1)); }
+            else if (l.Mode == "D")
             {
                 if (!await DemandeInpiAsync(geste, l.Demande, ct))
                     articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "902", l.Date, ct) ?? "902", 1));
@@ -678,8 +710,10 @@ internal static class FacturationV2
         }
         foreach (var l in lues.Where(l => l.Etat == "O"))
         {
-            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "21-RCDCARET", l.Date, ct) ?? "21-RCDCARET", 1, $"le {l.Date:dd/MM/yyyy}"));
-            if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
+            var titre = das ? "21-RCDASRET" : "21-RCDCARET";
+            articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
+            if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1)); else if (l.Mode == "D") articles.Add(new ArticleDemande("902", 1)); }
+            else if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
             else if (l.Mode == "LRAR") articles.Add(new ArticleDemande("809", 1));
             lignes.Add(l.Id);
         }

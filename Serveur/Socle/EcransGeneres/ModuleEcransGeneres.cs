@@ -22,7 +22,9 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
     public void Inscrire(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(LecteursEcrans.Decouvrir(typeof(ModuleEcransGeneres).Assembly));
-        services.AddSingleton(EcrivainsEcrans.Decouvrir(typeof(ModuleEcransGeneres).Assembly));
+        var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ModuleEcransGeneres).Assembly);
+        foreach (var regle in ecrivains.ParProcedure.Values.OfType<IEcrivainRegle>()) regle.Regler(configuration);
+        services.AddSingleton(ecrivains);
     }
 
     public void Brancher(IEndpointRouteBuilder routes)
@@ -130,4 +132,15 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
         catch (BaseGreffeInjoignable e) { return ReponseGreffeNonOuvert.Pour(e); }
         await using (cn) return await faire(cn);
     }
+}
+
+/// <summary>
+/// Un ecrivain qui lit, HORS de la base du greffe, une base que le serveur regle (la base des echanges de RIG v2,
+/// Recopie:BaseEchanges : le XML d'une commande web) : le module lui donne la configuration du serveur au demarrage, apres
+/// l'avoir trouve (EcrivainsEcrans.Decouvrir le cree sans argument). Un ecrivain non regle (un banc qui le cree lui-meme) dit que
+/// le reglage manque. Lot 6 du plan-0b5d53ce (03/12/2026).
+/// </summary>
+internal interface IEcrivainRegle
+{
+    void Regler(IConfiguration configuration);
 }

@@ -91,14 +91,27 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
 }
 
-/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et « Lancer l'automate » a droite ;
- *  <c>enCours</c> : la passe lancee tourne sur le serveur, le bouton le dit et n'en relance pas une. */
-export function Etiquettes({ etiquettes, enCours, geste }: { etiquettes: EtiquetteCw[]; enCours: boolean; geste: Geste }) {
+/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et a droite l'interrupteur
+ *  « Automate » puis « Lancer l'automate » ; <c>enCours</c> : la passe lancee tourne sur le serveur, le bouton le dit et n'en
+ *  relance pas une ; <c>allume</c> : le reglage du greffe qui allume l'automate, que l'interrupteur ecrit (geste
+ *  « BasculerAutomate », la valeur voulue) -- null sans base : pas d'interrupteur. */
+export function Etiquettes({ etiquettes, enCours, allume = null, geste }:
+  { etiquettes: EtiquetteCw[]; enCours: boolean; allume?: boolean | null; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
     <div className="rig-tcw__etiquettes">
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
                  vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))}>
+        {allume !== null && (
+          <button type="button" role="switch" aria-checked={allume}
+                  className={'rig-bascule' + (allume ? ' rig-bascule--actif' : '')}
+                  title={allume ? "Allumé : l'automate valide seul les commandes qui passent. Cliquez pour l'éteindre."
+                    : "Éteint : l'automate ne traite aucune commande. Cliquez pour l'allumer."}
+                  onClick={() => geste('BasculerAutomate', !allume)}>
+            <span className="rig-bascule__temoin"></span>
+            <span>Automate : {allume ? 'allumé' : 'éteint'}</span>
+          </button>
+        )}
         <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={enCours} aria-busy={enCours}
                 title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
                   : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}

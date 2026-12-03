@@ -107,10 +107,12 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             ],
         },
 
-        // PROC_IPE (lot 5 du plan « RIG v3 100 % fonctionnel », 26/11/2026) : les etapes de PROC_IPE.Designer.cs:26-37, leurs
-        // champs obligatoires lus dans leurs Designer (OPE_INSTANCE, OPE_PARTIE : MetierObligatoire). Creer ecrit l'instance
-        // NUMEROTEE, ses deux parties et sa demande, laissee interrompue : decision, facture et editions restent a RIG v2
-        // (EcrivainInjonctionsDePayer.cs, qui les nomme). LecteurInjonctionsDePayer.cs lit les saisies.
+        // PROC_IPE (lot 5 du plan « RIG v3 100 % fonctionnel », 26/11/2026 ; complété au lot 9 du plan-0b5d53ce, 03/12/2026) : les etapes de
+        // PROC_IPE.Designer.cs:26-37, leurs champs obligatoires lus dans leurs Designer (OPE_INSTANCE, OPE_PARTIE, OPE_PREP_DECISION :
+        // MetierObligatoire). Creer ecrit l'instance NUMEROTEE, ses parties, la decision preparee, les chefs de demande, la facture
+        // IPREQ / IPREQSUP et l'edition du KBis ou du certificat du defendeur, et VALIDE la demande (EcrivainInjonctionsDePayer.cs).
+        // Les IP arrivent par paquets : par lot, une ligne par defendeur et ses chefs, le reste une fois (ChampsParLigne) ; « IP a
+        // dupliquer » reprend la precedente (validation en masse, PROC_IPE.cs:63-80). LecteurInjonctionsDePayer.cs lit les saisies.
         new DescripteurEcran
         {
             Code = "PROC_IPE", Titre = "Injonction de payer", Sujet = "injonctions de payer",
@@ -122,30 +124,40 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Enregistrée"), new EtatEcran("EnAttente", "En attente du tribunal", "en-attente"),
                      new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Saisie directe", "Tribunal digital"],
+            ChampsParLigne = ["Défendeur › Civilité", "Défendeur › Désignation", "Défendeur › N° de Siren", "Chef de demande › Chefs de demande"],
             Marches =
             [
                 // ETP_INSTANCE obligatoire (PROC_IPE.Designer.cs:111-120) ; codes affaire de type IP (OPE_INSTANCE.cs:1663-1664) ;
-                // enrolement = maintenant (PROC_IPE.cs:155).
-                Marche("Instance", "Codes affaire d'injonction de payer (type IP). La date d'enrôlement est celle du jour ; le numéro de rôle et le répertoire général sont attribués à la création. La date de l'acte n'est pas saisie pour une assignation.", true,
+                // enrolement = maintenant (PROC_IPE.cs:155). « IP à dupliquer » : la validation en masse (PROC_IPE.cs:127-149) ;
+                // « Demande Tribunal digital » : la requete recue du tribunal digital, reprise (« ModeTriDig », :82-89).
+                Marche("Instance", "Codes affaire d'injonction de payer (type IP). La date d'enrôlement est celle du jour ; le numéro de rôle et le répertoire général sont attribués à l'enregistrement. La date de l'acte n'est pas saisie pour une assignation. « IP à dupliquer » (son numéro de rôle) reprend l'IP précédente : ce qui n'est pas saisi ici et ses demandeurs, seul le défendeur est neuf. « Demande Tribunal digital » (son numéro de demande) reprend une requête reçue du tribunal digital ; sa réponse se donne à l'étape Tribunal digital.", true,
                     "Code affaire", "Nature affaire", "Nature particulière de l'affaire", "Acte de saisine", Champ.Date("Date de l'acte"),
-                    Champ.Date("Saisine tribunal"), "Note sur l'affaire"),
+                    Champ.Date("Saisine tribunal"), "Note sur l'affaire", "IP à dupliquer", "Demande Tribunal digital"),
                 // ETP_DEMANDEUR / ETP_DEFENDEUR obligatoires (:87-107), un de chaque a la creation (PROC_IPE.cs:158-168).
-                Marche("Demandeur", "Un demandeur à la création ; civilité et désignation obligatoires.", true,
+                // Facultative A L'ECRAN : une IP dupliquee reprend ses demandeurs (PROC_IPE.cs:137-141) ; l'ecrivain l'exige sinon.
+                Marche("Demandeur", "Un demandeur ; civilité et désignation obligatoires, sauf pour une IP dupliquée (ses demandeurs sont repris). Il est le client proposé de la facture.", false,
                     "Civilité", "Désignation", "N° de Siren"),
-                Marche("Défendeur", "Un défendeur à la création ; civilité et désignation obligatoires.", true,
-                    "Civilité", "Désignation", "N° de Siren"),
-                // ETP_PREP_DECISION obligatoire (:77-83) : non ecrite par la V3, la demande reste interrompue.
-                Marche("Décision", "Décision préparée dès la saisie dans RIG v2 (type, avant dire droit, ressort, contradictoire, exécution provisoire). Non reprise par la V3 : la demande reste interrompue, à reprendre dans RIG v2.", true,
-                    Champ.Tableau("Décision préparée")),
-                // Etape unique (PROC_IPE.Designer.cs:63-72).
-                Marche("Chef de demande", "Étape unique : un seul chef de demande.", false,
-                    Champ.Tableau("Chef de demande")),
-                Marche("Événements survenus", "Événements de l'instance.", false,
-                    Champ.Tableau("Événements survenus")),
-                Marche("Facturation", "IPREQ, puis IPREQSUP par partie facturée au-delà de la première. Non reprise par la V3.", false,
-                    Champ.Tableau("Articles IPREQ et IPREQSUP")),
-                Marche("Réclamation ou refus", "IPREQREFUS pour une ordonnance de refus, JRECLAM par réclamation attendue.", false,
-                    Champ.Tableau("IPREQREFUS et JRECLAM")),
+                Marche("Défendeur", "Un défendeur ; civilité et désignation obligatoires. Son SIREN le lie à son dossier RCS (édition du KBis) ou à son non-inscrit (certificat de non-inscription). Copie de la décision : une copie facturée en plus (IPREQSUP).", true,
+                    Champ.Requis("Civilité"), Champ.Requis("Désignation"), "N° de Siren", Champ.Liste("Copie de la décision", "Oui", "Non")),
+                // ETP_PREP_DECISION obligatoire (:77-83) ; ses obligatoires : OPE_PREP_DECISION.Designer.cs:203-261.
+                Marche("Décision", "Décision préparée dès la saisie : le type (parmi ceux du code affaire) est obligatoire ; juge et greffier par leur abrégé ; date prévue (vide : aujourd'hui). Avant dire droit et ressort : vides, ceux du type ; copie exécutoire au demandeur : oui par défaut.", true,
+                    Champ.Requis("Type de décision"), "Juge", "Greffier", Champ.Date("Date prévue"), Champ.Liste("Avant dire droit", "Oui", "Non"),
+                    Champ.Liste("Ressort", "Oui", "Non"), Champ.Liste("Contradictoire", "Oui", "Non"), Champ.Liste("Exécution provisoire", "Oui", "Non"),
+                    Champ.Liste("Copie exécutoire au demandeur", "Oui", "Non")),
+                // Etape unique (PROC_IPE.Designer.cs:63-72) : la liste des chefs, « code = somme » par ligne (ChefDemande.cs:368-383).
+                Marche("Chef de demande", "Les sommes réclamées, une par ligne : le code chef puis « = » et la somme (« IPPRIN = 1500 », « IPPEN = 200 »). Le texte de la demande est construit du code (« - la somme de 1 500 € en principal »).", false,
+                    Champ.Zone("Chefs de demande")),
+                // ETP_EVENEMENT_INSTANCE_SURVENU : les evenements de creation du code affaire sont ecrits d'office ; l'agent en ajoute
+                // (EcrivainInjonctionsDePayer.EvenementsSaisisAsync) ; la piece numerisee et son code-barre (OPE_GESTION_DOC_GED).
+                Marche("Événements", "Les événements de création du code affaire (NIP et IPPIECES pour PDIP) sont enregistrés du jour, d'office. Événements survenus : ceux à ajouter, un par ligne, le code puis « = » et la date (vide : aujourd'hui). Pièce numérisée : Oui (par défaut, selon le code de l'événement) met le code-barre de la pièce à numériser en file d'édition ; Non, ni pièce ni code-barre.", false,
+                    Champ.Zone("Événements survenus"), Champ.Liste("Pièce numérisée", "Oui", "Non")),
+                // ETP_TRIBUNAL_DIGITAL (OPE_TRIBUNAL_DIGITAL.cs:78-96) : la reponse posee pour le flux EDI TRID de RIG v2.
+                Marche("Tribunal digital", "Pour une requête reçue du tribunal digital : Accepter (par défaut) ou Refuser, avec le motif du rejet ; le type de rejet est REFUS_GREFFE, le seul de RIG v2, posé d'office. La réponse est posée pour le flux Tribunal digital de RIG v2, qui l'envoie.", false,
+                    Champ.Liste("Réponse", "Accepter", "Refuser"), "Type de rejet", Champ.Zone("Motif du rejet")),
+                // DoGenererLesArticles (PROC_IPE.cs:261-299) et l'etape de facturation (FacturationV2.cs).
+                Marche("Facturation", "IPREQ, puis IPREQSUP par partie facturée au-delà de la première ; IPREQREFUS pour une requête du tribunal digital refusée. Client à facturer : son abrégé ; vide, le demandeur (son client, sinon un client divers créé de son adresse — sans adresse, le champ est signalé). Articles saisis : ils remplacent ceux de RIG v2. Encaissement : mode, montant (vide : le total), titre, banque, payeur.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
             ],
             Lignes =
             [
@@ -225,6 +237,9 @@ public sealed class DomaineOuvrir : IDomaineEcrans
         // fix-ok: mesure le 26/11/2026 (lot 5) -- les descripteurs des quatre depots n'avaient pas l'etape qui designe le dossier
         // ou la PC, sans laquelle RIG v2 ne valide rien, et DAS inversait ses articles de refus et de reclamation (fiche :224) ;
         // le banc des ecrans controle chaque marche et chaque etat lus contre ce descripteur.
+        // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure : l'ecran n'avait qu'un evenement et un acte, ni
+        // facture, ni refus, ni BODACC, ni editions (« Non repris ») ; EcrivainDepotsActes.cs les ecrit, ces champs sont ceux qu'il lit
+        // (SaisiesLues), au mot pres. L'ordre des marches 0 a 5 est garde : LecteurDepotsActes.cs les lit par rang.
         new DescripteurEcran
         {
             Code = "PROC_DAS", Titre = "Depots d'actes RCS", Sujet = "dépôts d'actes",
@@ -236,20 +251,34 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Groupes = ["Dossier RCS", "Non-inscrit"],
             Marches =
             [
-                Marche("Dossier", "Le dossier RCS par son numéro de gestion, ou le non-inscrit par son numéro : sans lui, rien ne se valide.", true,
-                    "N° de gestion ou de non-inscrit"),
-                Marche("Dépôt", "Date de dépôt obligatoire ; la date d'arrivée est celle du jour si elle est vide. Le numéro de dépôt suit le type RCS du dossier.", true,
-                    Champ.Date("Date de dépôt"), Champ.Date("Date d'arrivée"), Champ.Case("Dépôt gratuit INPI")),
-                Marche("Évènement RCS", "Code de l'évènement obligatoire. Un code qui modifie l'exercice social (NACO, PEEXE, PEXE, EXER) reste à RIG v2.", true,
-                    "Code de l'évènement", Champ.Date("Date d'effet"), "Texte"),
-                Marche("Actes déposés", "Pièce obligatoire et date d'acte obligatoire.", true,
-                    "Pièce", Champ.Date("Date de l'acte"), "Description"),
-                Marche("Comptes annuels", "Selon l'évènement : la case de non-approbation des comptes doit être cochée, ou la date de clôture modifiée. Non repris par la V3.", false,
-                    Champ.Case("Non-approbation des comptes"), Champ.Date("Date de clôture")),
-                Marche("Facturation", "Articles du dépôt ; un refus (21-RCDASRET) ou une réclamation (21-RCDASREJ) non facturés sont repris. Non reprise par la V3 : le dépôt est validé sans facture.", true,
-                    Champ.Tableau("Articles de facturation")),
-                Marche("Refus ou réclamation", "La lettre de refus ou la lettre de réclamation est éditée selon le cas.", false,
-                    "Lettre de refus", "Lettre de réclamation"),
+                Marche("Dossier", "Le dossier RCS par son numéro de gestion, ou le non-inscrit par son numéro : sans lui, rien ne se valide. Seuls les types B1, C1, D1, I1, A1, AC.", true,
+                    Champ.Requis("N° de gestion ou de non-inscrit")),
+                // La demande reprise (PROC_DAS._ChargerDonnees, PROC_DAS.cs:458-496) : celle d'un flux dematerialise (DEMAT_DAS) ou d'un depot en
+                // reclamation, que RIG v2 ouvre depuis la liste des demandes ; « Numérisation manuelle » est la case de OPE_DEPOT en dematerialise.
+                Marche("Dépôt", "Date de dépôt obligatoire, ni après le jour ni à plus d'un an ; la date d'arrivée est celle du jour si elle est vide (celle du flux pour un dépôt dématérialisé). Le numéro de dépôt suit le type RCS du dossier ; un nantissement ou une immatriculation est gratuit côté INPI d'office. « N° de la demande reprise » : la demande d'un dépôt dématérialisé (INPI, Infogreffe, annonceur) ou d'un dépôt en réclamation, sur ce dossier ; « Numérisation manuelle » imprime le bordereau d'un dépôt dématérialisé.", true,
+                    Champ.Date("Date de dépôt").Requis(), Champ.Date("Date d'arrivée"), Champ.Case("Dépôt gratuit INPI"), "N° de la demande reprise",
+                    Champ.Case("Numérisation manuelle")),
+                Marche("Évènement RCS", "Code de l'évènement obligatoire, parmi ceux du type RCS du dossier. Un dépôt porte jusqu'à 99 évènements : les suivants dans « Autres évènements », un par ligne « CODE [jj/mm/aaaa] [texte] ». Jamais deux fois le même code, ni deux codes d'exercice, ni deux codes BODACC. Les bénéficiaires effectifs (BEN, BENH, BENM) se déposent dans « Dépôts bénéficiaires ».", true,
+                    Champ.Requis("Code de l'évènement"), Champ.Date("Date d'effet"), "Texte", Champ.Zone("Autres évènements")),
+                Marche("Actes déposés", "Pièce obligatoire et date d'acte obligatoire (sauf en refus ou réclamation). Un dépôt porte jusqu'à 99 actes : les suivants dans « Autres actes », un par ligne « PIÈCE jj/mm/aaaa [description] ».", true,
+                    Champ.Requis("Pièce"), Champ.Date("Date de l'acte"), "Description", Champ.Zone("Autres actes")),
+                Marche("Comptes annuels", "Pour un code qui modifie l'exercice : l'exercice non déposé se désigne par sa date de clôture (vide : un exercice neuf). NACO : cochez la non-approbation des comptes. PEEXE, PEXE, EXER : saisissez la nouvelle date de clôture (limites d'AGO et de dépôt recalculées, exercice dérogatoire pour PEXE et PEEXE).", false,
+                    Champ.Date("Exercice clos le"), Champ.Date("Nouvelle date de clôture"), Champ.Case("Non-approbation des comptes")),
+                // L'etape de RIG v2 (etpFactuGestcom) ecrite par la V3 : FacturationV2.cs (lot 3 du plan-0b5d53ce), branchee sur DAS au lot 6.
+                Marche("Facturation", "Un dépôt enregistré est toujours facturé : 21-RCDAS, la lettre, l'annonce BODACC et sa lettre, la taxe INPI (822) ou l'EIRL. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse. Articles saisis (un par ligne, « code » ou « code x quantité ») : ils remplacent les calculés. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés (21-RCDASRET, 21-RCDASREJ). Un refus est facturé si le greffe l'a réglé (DAS_GENERE_FACTURE_REFUS), sinon ses frais attendent le prochain dépôt.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                // L'etape partagee des depots (ReclamationRefusV2.cs, lot 5 du plan-0b5d53ce), au mot pres de ses champs.
+                Marche("Réclamation ou refus", "Vide : le dépôt est enregistré. « Réclamer » ou « Refuser » : un motif du référentiel est obligatoire (son texte d'office, modifiable ; un « 9PAY… » exige le montant manquant), un motif ouvert à la réclamation ou au refus d'un dépôt d'actes ; la lettre de refus (et la facture si le greffe facture les refus) ou la lettre de réclamation part au client. Rien n'est numéroté comme dépôt. Réponse à une réclamation (demande reprise en réclamation) : la date de réception est obligatoire pour enregistrer le dépôt.", false,
+                    Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"),
+                    Champ.Date("Date de réception")),
+                Marche("BODACC", "Une fusion, une scission ou un apport (PSCIS, PFUTR, PFUS, APAF, PTRAT) pose l'annonce BODACC du dépôt (type A0107, oppositions selon le code) : la description des modifications est obligatoire.", false,
+                    Champ.Zone("Description des modifications")),
+                // Le tableau des editions de RIG v2 (PROC_DAS et ETP_DEPOT._DoGenererLesEditions), ecrit par EditionsRcsV2.cs.
+                Marche("Éditions", "À l'enregistrement : la lettre d'envoi, la facture, le certificat de dépôt d'actes, le bordereau de numérisation si le greffe l'imprime et le Kbis d'un dossier, dans la file des éditions de RIG v2 ; au refus, la lettre de refus ; à la réclamation, la lettre de réclamation ; et, si le greffe les envoie en recommandé, la lettre recommandée (imprimé LRAR La Poste) au client d'expédition. Cochez « Sans … » pour en retirer une, comme dans le tableau des éditions de RIG v2.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de dépôt"),
+                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis"), Champ.Case("Sans lettre de refus"),
+                    Champ.Case("Sans lettre de réclamation"), Champ.Case("Sans lettre recommandée")),
             ],
             Lignes =
             [
