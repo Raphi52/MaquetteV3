@@ -164,8 +164,10 @@ Exiger(refuse && Directory.GetFiles(Path.Combine(dossierPieces, "004176")).Lengt
     "un fichier refuse n'est jamais ecrit");
 var image = PiecesJointes.Ranger(dossierPieces, "004176", @"C:\scans\Carte d'identite.png",
                                  [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0], DateTime.Today);
-Exiger(image is { Libelle: "Carte d'identite", Extension: "PNG", Pages: 1 } && AccesGed.CodeIcone(image) == "jpg",
-    "une image jointe : son nom sans chemin, une page, l'icone d'image");
+// Son icone : la nature lue dans son nom d'abord (/draft du 03/12/2026, conv-2328), l'image sinon.
+Exiger(image is { Libelle: "Carte d'identite", Extension: "PNG", Pages: 1 } && AccesGed.CodeIcone(image) == "identite"
+       && AccesGed.CodeIcone(image with { Libelle = "Photo du local" }) == "jpg",
+    "une image jointe : son nom sans chemin, une page, la nature lue dans son nom, l'icone d'image sinon");
 
 // « Copier le n° » d'un dossier : le numero que porte son libelle.
 Exiger(AccesGed.NumeroDe("Depot n A2024/038654") == "A2024/038654"

@@ -34,10 +34,12 @@ describe('IconeGed', () => {
     expect(natures.map(dessinGed)).not.toContain(dessinGed('pdf'))
   })
 
-  it('pose la classe demandee (l\'arbre : rig-arbre__icone, la fenetre de creation : rig-nature__icone)', () => {
-    const { container } = render(<IconeGed nature="kbis" classe="rig-arbre__icone" />)
+  // Les listes de pieces posent un emoji (EmojiPiece.tsx, 03/12/2026) : ce dessin
+  // reste celui de la fenetre de creation.
+  it('pose la classe demandee (la fenetre de creation : rig-nature__icone)', () => {
+    const { container } = render(<IconeGed nature="kbis" classe="rig-nature__icone" />)
     const svg = container.querySelector('svg')!
-    expect(svg.getAttribute('class')).toBe('rig-arbre__icone')
+    expect(svg.getAttribute('class')).toBe('rig-nature__icone')
     expect(svg.querySelectorAll('rect, circle, path')).toHaveLength(5)
   })
 

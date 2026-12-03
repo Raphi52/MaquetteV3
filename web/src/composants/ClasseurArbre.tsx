@@ -30,7 +30,7 @@
 import { Fragment, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, DragEvent, MouseEvent } from 'react'
 import { Saisie } from '../session'
-import { IconeGed } from './IconeGed'
+import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
 
 /** Une ligne calculee par Pont/ArbreGedNoeud.cs (LigneArbreVue). */
 export interface LigneArbreVue {
@@ -268,7 +268,7 @@ function Ligne({ ligne, profondeur, p }: { ligne: LigneArbreVue, profondeur: num
   return (
     <div className={'rig-arbre__ligne rig-classeur__piece' + (ligne.actif ? ' rig-arbre__ligne--actif' : '')}
          style={{ '--p': profondeur } as CSSProperties} onClick={() => p.activer(ligne.id)}>
-      <IconeGed nature={ligne.icone} classe="rig-arbre__icone" />
+      <EmojiPiece nature={ligne.icone} />
       <Libelle ligne={ligne} renommer={p.renommer} />
       {ligne.pages > 0 && <span className="rig-classeur__pages">{ligne.pages} p.</span>}
       {ligne.date && <span className="rig-classeur__date">{ligne.date}</span>}
@@ -296,7 +296,7 @@ function Contenu({ lignes, profondeur, p, depot }: { lignes: LigneArbreVue[], pr
                  style={{ '--p': profondeur } as CSSProperties}
                  role="button" aria-expanded={ouvert} onClick={() => p.replier(l.id)} {...depot.zone(l.id)}>
               <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
-              <IconeGed nature="dossier" classe="rig-classeur__it-icone" />
+              <EmojiPiece nature="dossier" />
               <Libelle ligne={l} renommer={p.renommer} />
               {l.compte !== null && <b className="rig-classeur__it-n">{l.compte}</b>}
               <Actions ligne={l} menuContextuel={p.menuContextuel} />
@@ -361,6 +361,7 @@ function Rubrique({ r, p, depot }: { r: LigneArbreVue, p: ProprietesClasseurArbr
              aria-label={r.texte} {...depot.zone(r.id)}>
       <div className={'rig-classeur__tete' + (r.chemin ? ' rig-classeur__tete--chemin' : '')}
            role="button" aria-expanded={r.ouvert} onClick={() => p.rubrique(r.id)}>
+        <Emoji emoji={emojiDeRubrique(r.texte)} />
         <Libelle ligne={r} renommer={p.renommer} />
         <span className="rig-classeur__meta">{meta}</span>
         <span className={'rig-arbre__chevron' + (r.ouvert ? ' rig-arbre__chevron--ouvert' : '')}>&#9656;</span>
@@ -480,7 +481,7 @@ export function ClasseurArbre(p: ProprietesClasseurArbre) {
         /* Un fichier glisse ici va directement sous le domaine. */
         <section className={'rig-classeur__hors' + (survol === affiche.id ? ' rig-classeur__depot' : '')}
                  aria-label={affiche.texte + ' hors rubrique'} {...depot.zone(affiche.id)}>
-          <div className="rig-classeur__hors-titre">{affiche.texte} <span>{piecesHors > 0 ? pieces(piecesHors) + ' hors rubrique' : 'hors rubrique'}</span></div>
+          <div className="rig-classeur__hors-titre"><Emoji emoji={emojiDeRubrique('')} />{affiche.texte} <span>{piecesHors > 0 ? pieces(piecesHors) + ' hors rubrique' : 'hors rubrique'}</span></div>
           <Contenu lignes={hors} profondeur={0} p={p} depot={depot} />
         </section>
       )}

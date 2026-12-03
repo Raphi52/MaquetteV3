@@ -818,14 +818,17 @@
 }
 .rig-arbre__chevron--ouvert { transform: rotate(90deg); }
 .rig-arbre__chevron--vide { visibility: hidden; }
-.rig-arbre__icone {
-  /* Icone au trait (SVG inline), pas un aplat : elle prend la couleur du
-     texte de la ligne, donc elle s'eclaire avec elle au survol. */
-  width: 15px; height: 15px; flex: 0 0 15px;
-  color: var(--rig-texte-3);
+/* L'EMOJI d'une piece, d'un dossier ou d'une rubrique dans les listes de pieces
+   (web/src/composants/EmojiPiece.tsx ; /draft du 03/12/2026, conv-2328,
+   proposition 6 « Emoji + item actif Autowin ») : la police couleur de Windows,
+   comme le menu de gauche d'Autowin (.space-toy-icon : 17 px, saturate 1.15).
+   Il est dessine depuis data-emoji : le texte de la ligne reste son libelle. */
+.rig-emoji {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none;
+  font: 17px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  filter: saturate(1.15);
 }
-.rig-arbre__ligne:hover .rig-arbre__icone,
-.rig-arbre__ligne--actif .rig-arbre__icone { color: var(--rig-accent); }
+.rig-emoji::before { content: attr(data-emoji); }
 .rig-arbre__apercu {
   margin-top: var(--rig-esp-3); padding-top: var(--rig-esp-3);
   border-top: 1px solid var(--rig-bord);
@@ -2231,8 +2234,10 @@ table.rig-editions tbody tr:hover td { background: var(--rig-fond-2); }
   display: flex; align-items: center; gap: 7px; width: 100%; min-height: 26px;
   padding: 3px 6px; border: 0; background: none; text-align: left;
 }
-.rig-detache__piece:hover,
-.rig-detache__piece.rig-arbre__ligne--actif { background: var(--rig-fond-2); color: var(--rig-texte); }
+.rig-detache__piece:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
+/* La piece ouverte : cadre or sur fond rose, comme dans le classeur (regle commune plus bas,
+   « LA PIECE OUVERTE »). */
+.rig-detache__piece.rig-arbre__ligne--actif { color: var(--rig-texte); }
 .rig-detache__piece.rig-arbre__ligne--actif .rig-arbre__texte { font-weight: 700; }
 .rig-detache__piece .rig-arbre__texte {
   flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.3; overflow-wrap: anywhere;
@@ -4595,15 +4600,17 @@ table.rig-editions tbody tr:hover td { background: var(--rig-fond-2); }
 .rig-vged__donnees .rig-infos__filtre { padding: 0 14px; margin-top: 2px; }
 .rig-vged__arbre .rig-arbre__filtre:focus,
 .rig-vged__donnees .rig-infos__filtre:focus { outline: 0; border-color: var(--rig-accent); background: var(--rig-surface); }
-/* LA LIGNE CHOISIE : teinte or et filet or DROIT a gauche, comme dans le
-   draft. L'ombre interieure de la regle de base suivait l'arrondi de la ligne
-   et dessinait une parenthese « ( » (vu en capture agrandie, 19/11/2026) ; le
-   fond la suit aussi, d'ou le coin gauche carre. */
-.rig-vged__arbre .rig-arbre__ligne--actif {
-  box-shadow: none; border-radius: 0 var(--rig-radius-sm) var(--rig-radius-sm) 0;
-  background-image: linear-gradient(var(--rig-or), var(--rig-or));
-  background-repeat: no-repeat; background-size: 2px 100%;
-  background-color: color-mix(in srgb, var(--rig-or) 16%, transparent);
+/* LA PIECE OUVERTE, dans le classeur comme dans la liste de la fenetre detachee :
+   l'onglet actif du menu de gauche d'Autowin (app-shell.css, .nav-item.active :
+   fond rose a 9 %, bord or de 1 px tout autour, coins ronds) — /draft du
+   03/12/2026, conv-2328, proposition 6. Le bord est une ombre interieure : un
+   vrai `border` decalerait le texte d'un pixel. Remplace le filet or a gauche
+   du 19/11/2026. */
+.rig-vged__arbre .rig-arbre__ligne--actif,
+.rig-detache__piece.rig-arbre__ligne--actif {
+  border-radius: 9px;
+  background: rgba(239, 63, 145, .09);
+  box-shadow: inset 0 0 0 1px var(--rig-or, #C8963E);
 }
 .rig-vged__arbre .rig-arbre__ligne--actif .rig-arbre__texte { font-weight: 700; }
 
@@ -4677,7 +4684,10 @@ table.rig-editions tbody tr:hover td { background: var(--rig-fond-2); }
 .rig-classeur__it:hover { background: var(--rig-fond-2); }
 .rig-classeur__it .rig-arbre__chevron { width: 10px; flex: 0 0 10px; font-size: 12px; line-height: 1; text-align: center; color: var(--rig-texte-2); }
 .rig-classeur__it .rig-arbre__texte { flex: 0 1 auto; min-width: 0; }
-.rig-classeur__it-icone { width: 13px; height: 13px; flex: none; color: var(--g, var(--rig-texte-3)); }
+/* Les emojis des titres (rubrique, hors rubrique) et des sous-dossiers, un cran sous celui des pieces. */
+.rig-classeur__tete .rig-emoji,
+.rig-classeur__hors-titre .rig-emoji { width: 18px; height: 18px; font-size: 15px; align-self: center; }
+.rig-classeur__it .rig-emoji { width: 16px; height: 16px; font-size: 13px; }
 .rig-classeur__it-n { font: 700 9.5px var(--rig-font-mono); color: var(--g, var(--rig-texte-3)); }
 .rig-classeur__it--chemin { font-weight: 700; color: var(--rig-texte); }
 .rig-classeur__it .rig-arbre__actions, .rig-classeur__tete .rig-arbre__actions { margin-left: auto; flex: none; }

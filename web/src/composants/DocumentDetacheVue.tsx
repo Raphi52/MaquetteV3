@@ -11,7 +11,7 @@
 // serveur, qui n'a pas de dossier : la fenetre montre alors le document seul).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IconeGed } from './IconeGed'
+import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
 
 /** Une valeur du formulaire portee au document (ValeurDocumentVue). */
 export interface ValeurDocumentVue {
@@ -153,6 +153,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
               <div className="rig-kicker rig-detache__domaine">{g.domaine}</div>
             )}
             <div className="rig-classeur__hors-titre">
+              <Emoji emoji={emojiDeRubrique(g.titre)} />
               {g.titre || 'Hors rubrique'} <span>{nombreDePieces(g.pieces.length)}</span>
             </div>
             {g.pieces.map((p) => {
@@ -162,7 +163,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
                         className={'rig-arbre__ligne rig-detache__piece' + (ouverte ? ' rig-arbre__ligne--actif' : '')}
                         aria-current={ouverte ? 'true' : undefined} title={p.libelle}
                         onClick={() => { if (!ouverte) choisir(p.cle) }}>
-                  <IconeGed nature={p.icone} classe="rig-arbre__icone" />
+                  <EmojiPiece nature={p.icone} />
                   <span className="rig-arbre__texte">{p.libelle}</span>
                   {p.pages > 0 && <span className="rig-classeur__pages">{p.pages} p.</span>}
                   {p.date && <span className="rig-classeur__date">{p.date}</span>}

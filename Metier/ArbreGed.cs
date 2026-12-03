@@ -649,15 +649,71 @@ public static class AccesGed
     }
 
     /// <summary>
-    /// Le dessin a poser devant un noeud de l'arbre. Un noeud cree porte
-    /// deja son code de nature ; ceux du jeu de demonstration portent un
-    /// type large (« piece », « judiciaire »), on retombe alors sur leur
-    /// extension de fichier.
+    /// La nature d'une piece lue dans son NOM, dans cet ordre (le premier qui
+    /// trouve gagne : « Certificat de depot d'actes » est un certificat, pas un
+    /// depot). Les mots sont cherches entiers, sans accent ni casse.
+    /// /draft du 03/12/2026 (conv-2328, proposition 6 « Emoji + item actif
+    /// Autowin ») : presque toutes les pieces sortaient en feuille grise, faute
+    /// de nature autre que leur extension.
+    /// </summary>
+    public static readonly (string Code, string[] Mots)[] NaturesDuLibelle =
+    [
+        ("kbis",        ["kbis"]),
+        ("certificat",  ["certificat"]),
+        ("facture",     ["facture"]),
+        ("identite",    ["identite", "passeport", "titre de sejour"]),
+        ("statuts",     ["statuts", "statut"]),
+        ("pv",          ["proces verbal", "pv"]),
+        ("bail",        ["bail"]),
+        ("bodacc",      ["bodacc", "annonce legale"]),
+        ("guichet",     ["guichet unique"]),
+        ("pj",          ["pieces jointes", "piece jointe"]),
+        ("formulaire",  ["demande d immatriculation", "liasse", "formulaire", "cerfa", "requete"]),
+        ("declaration", ["declaration", "attestation"]),
+        ("liste",       ["liste", "souscripteurs"]),
+        ("courrier",    ["lettre", "courrier"]),
+        ("jugement",    ["jugement", "jug", "decision", "arret"]),
+        ("ordonnance",  ["ordonnance"]),
+        ("assignation", ["assignation", "signification", "citation"]),
+        ("conclusions", ["conclusions"]),
+        ("rapport",     ["rapport", "expert", "expertise"]),
+        ("creances",    ["creances", "creance"]),
+        ("jonction",    ["jonction", "disjonction"]),
+        ("inscription", ["inscriptions", "inscription"]),
+        ("tif",         ["numerise", "numerisation", "scan"]),
+    ];
+
+    /// <summary>Le code de <see cref="NaturesDuLibelle"/> que nomme ce libelle, vide si aucun.</summary>
+    public static string NatureDuLibelle(string libelle)
+    {
+        // « Pièce d'identité » -> « piece d identite » : sans accent, en minuscules, et tout
+        // ce qui n'est ni lettre ni chiffre devient un blanc, pour chercher des mots entiers.
+        var texte = new System.Text.StringBuilder(" ");
+        foreach (var c in libelle.Normalize(System.Text.NormalizationForm.FormD))
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            texte.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
+        }
+        var cherche = System.Text.RegularExpressions.Regex.Replace(texte.Append(' ').ToString(), " +", " ");
+        foreach (var (code, mots) in NaturesDuLibelle)
+            if (mots.Any(m => cherche.Contains(" " + m + " ", StringComparison.Ordinal))) return code;
+        return "";
+    }
+
+    /// <summary>
+    /// La nature a poser devant un noeud de l'arbre (l'ecran en tire son emoji,
+    /// web/src/composants/EmojiPiece.tsx). Un noeud cree avec une nature precise
+    /// (ordonnance, facture...) la garde ; sinon (jeu de demonstration : « piece »,
+    /// « judiciaire » ; ou simple PDF, JPG, TIF) on la lit dans son nom, puis on
+    /// retombe sur son extension de fichier.
     /// </summary>
     public static string CodeIcone(NoeudGed noeud)
     {
         if (noeud.EstFiche) return "note";
         if (!noeud.EstPiece) return "dossier";
+        if (noeud.Icone is not ("pdf" or "jpg" or "tif") && Natures.Any(n => n.Code == noeud.Icone)) return noeud.Icone;
+        var lue = NatureDuLibelle(noeud.Libelle);
+        if (lue.Length > 0) return lue;
         if (Natures.Any(n => n.Code == noeud.Icone)) return noeud.Icone;
         return noeud.Extension.ToUpperInvariant() switch
         {

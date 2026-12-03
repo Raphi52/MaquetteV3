@@ -567,13 +567,36 @@ foreach (var n in RigV3Desktop.AccesGed.Natures)
 Exiger(icones.Contains("stroke=\"currentColor\"") && !icones.Contains("http"),
     "les icones sont tracees au trait, sans image ni ressource externe");
 
-// L'arbre pose la MEME icone que la fenetre de creation, plus de pastille.
-var arbreIcone = tsxArbre;
-Exiger(arbreIcone.Contains("<IconeGed nature={ligne.icone} classe=\"rig-arbre__icone\"")
-       && pontArbre.Contains("AccesGed.CodeIcone(noeud)") && !arbreIcone.Contains("rig-arbre__icone--"),
-    "les lignes de l'arbre portent une icone dessinee, plus une pastille carree");
-Exiger(!Regex.IsMatch(css, @"\.rig-arbre__icone \{[^}]*background"),
-    "l'icone de l'arbre est un trait, pas un aplat de couleur");
+// LES LISTES DE PIECES (le classeur, la liste de la fenetre detachee) posent un EMOJI
+// par nature, comme le menu de gauche d'Autowin (/draft du 03/12/2026, conv-2328,
+// proposition 6 « Emoji + item actif Autowin ») ; la fenetre de creation garde ses
+// dessins au trait (controles ci-dessus).
+var emojis = LireSource("web/src/composants/EmojiPiece.tsx");
+var tsxDetache = LireSource("web/src/composants/DocumentDetacheVue.tsx");
+Exiger(tsxArbre.Contains("<EmojiPiece nature={ligne.icone} />") && tsxDetache.Contains("<EmojiPiece nature={p.icone} />")
+       && pontArbre.Contains("AccesGed.CodeIcone(noeud)") && !tsxArbre.Contains("IconeGed"),
+    "les deux listes de pieces posent l'emoji de la nature que donne le pont");
+foreach (var code in RigV3Desktop.AccesGed.Natures.Select(n => n.Code)
+             .Concat(RigV3Desktop.AccesGed.NaturesDuLibelle.Select(n => n.Code)).Append("dossier").Append("note"))
+    Exiger(Regex.IsMatch(emojis, $@"^\s*'?{Regex.Escape(code)}'?: '", RegexOptions.Multiline),
+        $"la nature « {code} » a son emoji dans EmojiPiece.tsx");
+Exiger(Regex.IsMatch(css, @"\.rig-emoji::before \{ content: attr\(data-emoji\); \}"),
+    "l'emoji est dessine par la feuille de style : le texte d'une ligne reste son libelle");
+Exiger(Regex.IsMatch(css, @"\.rig-detache__piece\.rig-arbre__ligne--actif \{[^}]*rgba\(239, 63, 145, \.09\)[^}]*inset 0 0 0 1px var\(--rig-or"),
+    "la piece ouverte des deux listes : fond rose 9 % et bord or, comme l'onglet actif d'Autowin");
+// La nature LUE dans le nom de la piece : sans elle, presque tout sortait en feuille.
+foreach (var (libelle, attendu) in new[] {
+             ("Kbis a jour", "kbis"), ("Certificat de depot d'actes", "certificat"),
+             ("Pièce d'identité du président", "identite"),
+             ("Extrait de proces-verbal du conseil de surveillance", "pv"),
+             ("Avis BODACC - immatriculation", "bodacc"), ("Liasse greffe - modification B1", "formulaire"),
+             ("Etat des creances declarees", "creances"), ("2022J00114-JUG-GONON-11/07/2023 17:50:58", "jugement"),
+             ("Document numerise", "tif"), ("Bilan 2023", "") })
+    Exiger(RigV3Desktop.AccesGed.NatureDuLibelle(libelle) == attendu,
+        $"« {libelle} » est lu comme « {(attendu.Length > 0 ? attendu : "aucune nature")} »");
+Exiger(RigV3Desktop.AccesGed.CodeIcone(
+        RigV3Desktop.AccesGed.NouvellePiece("Extrait Kbis", "PDF", "10/09/2026")) == "kbis",
+    "une piece PDF nommee « Extrait Kbis » prend la nature lue dans son nom");
 Exiger(RigV3Desktop.AccesGed.CodeIcone(RigV3Desktop.AccesGed.NouveauDossier("X")) == "dossier",
     "un dossier prend le dessin de la chemise");
 Exiger(RigV3Desktop.AccesGed.CodeIcone(
