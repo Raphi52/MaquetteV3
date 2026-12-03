@@ -1,17 +1,79 @@
 // LE MENU DE GAUCHE : les OPERATIONS du terrain (Pont/MenuAccueil.cs).
 //
-// Chaque operation porte la couleur de son monde (le RCS, le JUDICIAIRE, les
-// suivis communs) : on reconnait ou on est avant meme d'avoir lu. Le menu reste
-// TOUJOURS visible : reduit, il laisse un rail ou les pastilles de couleur
-// restent cliquables ; il ne disparait jamais.
+// « PILULE + COMPTEUR » (/draft conv-2352, 03/12/2026) : un menu EPURE, sur le modele de la liste
+// d'amis jointe par l'utilisateur. Plus de gros bloc dore sur l'operation ouverte, plus de capitales
+// espacees ni de carre de couleur : l'ecran montre se marque d'un gris discret. En tete, deux onglets
+// en pilule, « Tout » et « Favoris N », puis la recherche des ecrans. Le menu reste TOUJOURS visible :
+// reduit, il laisse un rail ou les pastilles de couleur restent cliquables ; il ne disparait jamais.
 //
 // Porte en React (lot 1 du plan « finir le passage a React ») depuis le
 // <nav class="rig-menu"> de Home.razor ; la vue (operations visibles pour le
-// login, favoris) est calculee par SessionAccueil.
+// login, favoris, onglet montre) est calculee par SessionAccueil.
 
-import type { GesteAccueil, MenuVue } from './types'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { EntreeVue, GesteAccueil, MenuVue } from './types'
+
+/** Le texte compare par la recherche : sans casse ni accents (« edition » trouve « Édition »). */
+function plat(texte: string): string {
+  return texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Le chevron d'une operation : il pointe a droite et tourne vers le bas quand elle est depliee. */
+function Chevron() {
+  return (
+    <span className="rig-menu__chevron" aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+    </span>
+  )
+}
+
+/** Un ecran : un clic l'ouvre dans SON onglet de la barre du haut. L'etoile est un bouton FRERE du
+ *  lien, jamais imbrique : un bouton dans un bouton declencherait les deux gestes. */
+function Ligne({ ecran, favori, devant, geste }: {
+  ecran: Omit<EntreeVue, 'favori'>, favori: boolean, devant?: ReactNode, geste: GesteAccueil
+}) {
+  return (
+    <li className="rig-menu__ligne">
+      {/* Le code technique n'est JAMAIS affiche : il reste l'identifiant interne, l'agent lit le besoin. */}
+      <button className={'rig-menu__lien rig-menu__lien--metier ' + (ecran.actif ? 'rig-menu__lien--actif' : '')}
+              title={ecran.detail} aria-current={ecran.actif ? 'page' : undefined}
+              onClick={() => geste('ouvrir', ecran.code)}>
+        {devant}
+        <span className="rig-menu__quoi">{ecran.libelle}</span>
+      </button>
+      {' '}
+      <button className={'rig-menu__etoile ' + (favori ? 'rig-menu__etoile--allumee' : '')}
+              title={favori ? 'Retirer des favoris' : 'Mettre en favori'}
+              onClick={() => geste('favori', ecran.code)}>{favori ? '★' : '☆'}</button>
+    </li>
+  )
+}
 
 export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, geste: GesteAccueil }) {
+  const [cherche, setCherche] = useState('')
+  const q = plat(cherche.trim())
+  const surFavoris = menu.favorisOuverts
+  const trouve = (e: { libelle: string, detail: string }, operation: string) =>
+    q === '' || plat(`${e.libelle} ${e.detail} ${operation}`).includes(q)
+  /** L'operation d'un favori (sa lettre, sa teinte) : la premiere ou l'ecran se range. */
+  const operationDe = (code: string) => {
+    const ecran = menu.ecrans.find((e) => e.code === code)
+    return ecran && menu.moments.find((m) => m.titre === ecran.operation)
+  }
+
+  // Ce que montre l'onglet, filtre par la recherche. Une recherche sur « Tout » parcourt TOUS les
+  // ecrans (menu.ecrans), operations repliees comprises, et les montre sous leur operation.
+  const favoris = menu.favoris.filter((f) => trouve(f, operationDe(f.code)?.titre ?? ''))
+  const trouves = q === '' ? [] : menu.moments
+    .map((m) => ({ m, ecrans: menu.ecrans.filter((e) => e.operation === m.titre && trouve(e, m.titre)) }))
+    .filter((g) => g.ecrans.length > 0)
+  const premier = surFavoris ? favoris[0]?.code : trouves[0]?.ecrans[0]?.code
+
+  function touche(ev: KeyboardEvent<HTMLInputElement>) {
+    if (ev.key === 'Escape') setCherche('')
+    else if (ev.key === 'Enter' && q !== '' && premier) geste('ouvrir', premier)
+  }
+
   return (
     <nav className="rig-menu">
       <div className="rig-menu__entete">
@@ -25,81 +87,93 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
             le menu reste deplie. */}
       </div>
 
-      {/* FAVORIS : les ecrans etoiles, en haut du menu. Ce groupe ne vient PAS
-          du catalogue : son contenu est choisi par l'utilisateur et vit dans
-          accueil.json. Tant qu'aucune etoile n'est allumee, il ne prend pas de
-          place. L'etoile est un bouton FRERE du lien, jamais imbrique : un
-          bouton dans un bouton declencherait les deux gestes. */}
-      {menu.favoris.length > 0 && (
-        <div className={'rig-menu__groupe rig-menu__groupe--fav ' + (menu.favorisOuverts ? 'rig-menu__groupe--ouvert' : '')}>
-          <button className="rig-menu__tete" title="Favoris" onClick={() => geste('favorisOuverts')}>
-            <span className="rig-menu__chevron">{'▸'}</span>
-            {' '}
-            <span className="rig-menu__pastille">{'★'}</span>
-            {' '}
-            <span className="rig-menu__titre">Favoris</span>
-            {' '}
-            <span className="rig-menu__compte">{menu.favoris.length}</span>
-          </button>
-          {menu.favorisOuverts && (
-            <ul className="rig-menu__liste">
-              {menu.favoris.map((e) => (
-                <li key={e.code} className="rig-menu__ligne">
-                  <button className={'rig-menu__lien rig-menu__lien--metier ' + (e.actif ? 'rig-menu__lien--actif' : '')}
-                          title={e.detail}
-                          onClick={() => geste('ouvrir', e.code)}>
-                    <span className="rig-menu__quoi">{e.libelle}</span>
-                  </button>
-                  {' '}
-                  <button className="rig-menu__etoile rig-menu__etoile--allumee"
-                          title="Retirer des favoris"
-                          onClick={() => geste('favori', e.code)}>{'★'}</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {/* LES ONGLETS : « Tout » (les operations) et « Favoris » (les ecrans etoiles, leur nombre a cote).
+          L'onglet montre est tenu par la session (`favorisOuverts`, que le geste du meme nom bascule) :
+          il reste le meme au retour sur l'accueil. */}
+      <div className="rig-menu__onglets" role="tablist">
+        <button role="tab" aria-selected={!surFavoris}
+                className={'rig-menu__onglet' + (surFavoris ? '' : ' rig-menu__onglet--actif')}
+                onClick={() => { if (surFavoris) geste('favorisOuverts') }}>
+          <span className="rig-menu__onglet-libelle">Tout</span>
+        </button>
+        <button role="tab" aria-selected={surFavoris}
+                className={'rig-menu__onglet' + (surFavoris ? ' rig-menu__onglet--actif' : '')}
+                onClick={() => { if (!surFavoris) geste('favorisOuverts') }}>
+          <span className="rig-menu__onglet-libelle">
+            Favoris
+            {menu.favoris.length > 0 && <> <span className="rig-menu__onglet-compte">{menu.favoris.length}</span></>}
+          </span>
+        </button>
+      </div>
 
-      {/* Les OPERATIONS du terrain (02/12/2026) : le menu n'a plus qu'elles, sans titre (« Mes opérations »
-          retire le 03/12/2026, juge inutile par l'utilisateur). En ACCORDEON (03/12/2026) : un clic sur
-          l'operation (« DCA ») la deplie sur ses ecrans, un clic sur un ecran l'ouvre dans SON onglet de la
-          barre du haut (Pont/MenuAccueil.cs). Repliee, la tete d'une operation dont un ecran est montre garde
-          sa couleur : on sait ou l'on est sans deplier. */}
-      {menu.moments.map((moment) => (
-        <div key={moment.titre}
-             className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + (moment.ouvert ? ' rig-menu__groupe--ouvert' : '')}>
-          <button className={'rig-menu__tete' + (moment.actif && !moment.ouvert ? ' rig-menu__tete--actif' : '')}
-                  title={moment.titre} aria-expanded={moment.ouvert}
-                  onClick={() => geste('moment', moment.titre)}>
-            <span className="rig-menu__chevron">{'▸'}</span>
-            {' '}
-            <span className="rig-menu__pastille">{moment.signe}</span>
-            {' '}
-            <span className="rig-menu__titre">{moment.titre}</span>
-            {' '}
-            <span className="rig-menu__compte">{moment.compte}</span>
-          </button>
-          {moment.ouvert && (
+      {/* LA RECHERCHE des ecrans de l'onglet montre : Entree ouvre le premier trouve, Echap efface. */}
+      <label className="rig-menu__cherche">
+        <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" />
+        </svg>
+        <input type="text" value={cherche} placeholder="Rechercher un écran" aria-label="Rechercher un écran"
+               onChange={(ev) => setCherche(ev.target.value)} onKeyDown={touche} />
+      </label>
+
+      {surFavoris ? (
+        favoris.length > 0 ? (
+          <ul className="rig-menu__liste rig-menu__liste--favoris">
+            {favoris.map((f) => {
+              const op = operationDe(f.code)
+              // La lettre de l'operation, a sa teinte : celle-ci vient de la classe de groupe du theme.
+              const lettre = (
+                <span className={'rig-menu__lettre' + (op ? ' rig-menu__groupe--' + op.teinte : '')} aria-hidden="true">
+                  {op?.signe}
+                </span>
+              )
+              return <Ligne key={f.code} ecran={f} favori devant={lettre} geste={geste} />
+            })}
+          </ul>
+        ) : (
+          <p className="rig-menu__vide">
+            {menu.favoris.length > 0 ? 'Aucun favori ne correspond.' : 'Aucun favori : l’étoile d’un écran l’ajoute ici.'}
+          </p>
+        )
+      ) : q !== '' ? (
+        trouves.length > 0 ? trouves.map(({ m, ecrans }) => (
+          <div key={m.titre} className={'rig-menu__groupe rig-menu__groupe--' + m.teinte + ' rig-menu__groupe--ouvert'}>
+            <div className="rig-menu__tete">
+              <Chevron />
+              <span className="rig-menu__titre">{m.titre}</span>
+              <span className="rig-menu__compte">{ecrans.length}</span>
+            </div>
             <ul className="rig-menu__liste">
-              {moment.ecrans.map((e) => (
-                <li key={e.code} className="rig-menu__ligne">
-                  {/* Le code technique n'est JAMAIS affiche : il reste l'identifiant interne, l'agent lit le besoin. */}
-                  <button className={'rig-menu__lien rig-menu__lien--metier ' + (e.actif ? 'rig-menu__lien--actif' : '')}
-                          title={e.detail} aria-current={e.actif ? 'page' : undefined}
-                          onClick={() => geste('ouvrir', e.code)}>
-                    <span className="rig-menu__quoi">{e.libelle}</span>
-                  </button>
-                  {' '}
-                  <button className={'rig-menu__etoile ' + (e.favori ? 'rig-menu__etoile--allumee' : '')}
-                          title={e.favori ? 'Retirer des favoris' : 'Mettre en favori'}
-                          onClick={() => geste('favori', e.code)}>{e.favori ? '★' : '☆'}</button>
-                </li>
-              ))}
+              {ecrans.map((e) => <Ligne key={e.code} ecran={e} favori={e.favori} geste={geste} />)}
             </ul>
-          )}
-        </div>
-      ))}
+          </div>
+        )) : <p className="rig-menu__vide">Aucun écran ne correspond.</p>
+      ) : (
+        /* Les OPERATIONS du terrain, en ACCORDEON : un clic sur l'operation (« DCA ») la deplie sur ses
+           ecrans, un clic sur un ecran l'ouvre dans SON onglet de la barre du haut (Pont/MenuAccueil.cs).
+           Repliee, la tete d'une operation dont un ecran est montre l'ecrit en clair : on sait ou l'on
+           est sans deplier. La pastille de couleur ne se voit plus que sur le rail reduit. */
+        menu.moments.map((moment) => (
+          <div key={moment.titre}
+               className={'rig-menu__groupe rig-menu__groupe--' + moment.teinte + (moment.ouvert ? ' rig-menu__groupe--ouvert' : '')}>
+            <button className={'rig-menu__tete' + (moment.actif && !moment.ouvert ? ' rig-menu__tete--actif' : '')}
+                    title={moment.titre} aria-expanded={moment.ouvert}
+                    onClick={() => geste('moment', moment.titre)}>
+              <Chevron />
+              {' '}
+              <span className="rig-menu__pastille">{moment.signe}</span>
+              {' '}
+              <span className="rig-menu__titre">{moment.titre}</span>
+              {' '}
+              <span className="rig-menu__compte">{moment.compte}</span>
+            </button>
+            {moment.ouvert && (
+              <ul className="rig-menu__liste">
+                {moment.ecrans.map((e) => <Ligne key={e.code} ecran={e} favori={e.favori} geste={geste} />)}
+              </ul>
+            )}
+          </div>
+        ))
+      )}
     </nav>
   )
 }

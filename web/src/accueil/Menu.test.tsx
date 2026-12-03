@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { Menu } from './Menu'
 import type { MenuVue } from './types'
 
-const menuVide: MenuVue = { favorisOuverts: false, favoris: [], moments: [] }
+const menuVide: MenuVue = { favorisOuverts: false, favoris: [], moments: [], ecrans: [] }
 const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
 
 function marque(conteneur: HTMLElement): Element {

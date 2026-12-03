@@ -54,6 +54,12 @@
   --rig-fond-2: var(--rig-rail-voile);
   --rig-bord: var(--rig-rail-trait);
   --rig-bord-faible: var(--rig-rail-trait-faible);
+  /* Les gris du menu « Pilule + compteur » (/draft conv-2352), tires du texte du rail : ils
+     suivent un rail clair (« Violet pilules ») comme un rail sombre. */
+  --rig-menu-gris: color-mix(in srgb, var(--rig-texte) 10%, transparent);
+  --rig-menu-champ: color-mix(in srgb, var(--rig-texte) 6%, transparent);
+  --rig-menu-titre: color-mix(in srgb, var(--rig-texte-2) 55%, var(--rig-texte-3));
+  --rig-menu-discret: color-mix(in srgb, var(--rig-texte-3) 80%, transparent);
   color: var(--rig-texte-2);
 }
 .rig-menu__groupe { margin-bottom: var(--rig-esp-1); }
@@ -128,10 +134,6 @@
    (« Violet pilules »), --rig-rail-melange la fonce au lieu de l'eclaircir. */
 .rig-menu .rig-menu__groupe { --teinte-texte: color-mix(in srgb, var(--teinte, #9C9583) 70%, var(--rig-rail-melange)); }
 
-/* Favoris : l'or de l'etoile. Le groupe est en tete du menu, au-dessus
-   d'« Ouvrir » ; il n'apparait que si au moins une etoile est allumee. */
-.rig-menu__groupe--fav    { --teinte: #FACC15; --teinte-faible: rgba(250,204,21,.16); }
-
 /* Une ligne d'ecran = le lien, et l'etoile a sa droite. L'etoile est un
    bouton FRERE du lien : imbriquee, elle declencherait l'ouverture. */
 .rig-menu__ligne { display: flex; align-items: center; }
@@ -171,29 +173,104 @@
 }
 .rig-menu__groupe--ouvert .rig-menu__titre { color: var(--teinte); }
 
-/* VERBE ACTIF (« Ivoire chaud », 2026-11-18) : le verbe OUVERT porte la
-   pastille d'or, dans les deux modes. C'est l'un des deux seuls aplats de la
-   charte. Borne a la NAV : EcranDocDemat reprend .rig-menu__groupe pour ses
-   dossiers de pieces, hors du rail, et garde son rendu. */
-.rig-menu .rig-menu__groupe--ouvert > .rig-menu__tete,
-.rig-menu .rig-menu__groupe--ouvert > .rig-menu__tete:hover {
-  background: linear-gradient(90deg, var(--rig-or-clair), var(--rig-or));
-  color: var(--rig-or-texte);
+/* ---------- LE MENU « PILULE + COMPTEUR » (/draft conv-2352, 03/12/2026) ----------
+   Epure sur le modele de la liste d'amis jointe par l'utilisateur. Partis : le gros bloc
+   d'or sur l'operation ouverte (« Ivoire chaud », 18/11/2026), les capitales espacees, la
+   pastille de couleur des tetes et le liseré teinte des ecrans. L'ecran montre se marque
+   d'un GRIS discret ; la teinte de l'operation ne colore plus que la lettre d'un favori.
+   En tete, deux onglets en pilule (un trait de l'accent sous l'actif), puis la recherche.
+   Borne a la NAV : EcranDocDemat reprend .rig-menu__groupe pour ses dossiers de pieces,
+   hors du rail, et garde son rendu. */
+.rig-menu__onglets {
+  display: flex; gap: 2px;
+  margin: 0 2px var(--rig-esp-2);
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, #000 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rig-bord-faible);
 }
-.rig-menu .rig-menu__groupe--ouvert > .rig-menu__tete .rig-menu__titre,
-.rig-menu .rig-menu__groupe--ouvert > .rig-menu__tete .rig-menu__chevron,
-.rig-menu .rig-menu__groupe--ouvert > .rig-menu__tete .rig-menu__compte { color: var(--rig-or-texte); }
-.rig-menu .rig-menu__groupe--ouvert > .rig-menu__tete .rig-menu__pastille {
-  opacity: 1;
-  box-shadow: 0 0 0 1px rgba(30, 22, 8, .35);
+.rig-menu__onglet {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 5px 0 3px;
+  background: none; border: 0; border-radius: 7px; cursor: pointer;
+  color: var(--rig-texte-3);
+  font: 600 12px/1.4 var(--rig-font);
 }
+.rig-menu__onglet:hover { color: var(--rig-texte); }
+.rig-menu__onglet::after {
+  content: ''; display: block;
+  width: 18px; height: 2px; margin-top: 3px; border-radius: 1px;
+}
+.rig-menu__onglet--actif { background: var(--rig-menu-gris); color: var(--rig-texte); }
+.rig-menu__onglet--actif::after { background: var(--rig-or); }
+.rig-menu__onglet-libelle { white-space: nowrap; }
+.rig-menu__onglet-compte { color: var(--rig-texte-3); }
 
-/* Une OPERATION REPLIEE dont un ecran est montre se marque comme un ecran actif du menu
-   (.rig-menu__lien--actif), a la couleur de son monde : on sait ou l'on est sans la deplier. */
-.rig-menu .rig-menu__tete--actif,
-.rig-menu .rig-menu__tete--actif:hover { background: var(--teinte-faible); color: var(--rig-texte); }
-.rig-menu .rig-menu__tete--actif .rig-menu__titre { color: var(--teinte); }
-.rig-menu .rig-menu__tete--actif .rig-menu__pastille { opacity: 1; box-shadow: 0 0 0 3px var(--teinte-faible); }
+.rig-menu__cherche {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 2px var(--rig-esp-2);
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--rig-menu-champ);
+  color: var(--rig-texte-3);
+  cursor: text;
+}
+.rig-menu__cherche:focus-within { box-shadow: inset 0 0 0 1px var(--rig-bord); }
+.rig-menu__cherche svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.rig-menu__cherche input {
+  flex: 1 1 auto; min-width: 0;
+  padding: 7px 0;
+  border: 0; outline: 0; background: none;
+  color: var(--rig-texte);
+  font: 12px/1.4 var(--rig-font);
+}
+.rig-menu__cherche input::placeholder { color: var(--rig-texte-3); opacity: 1; }
+.rig-menu__vide { margin: var(--rig-esp-2) 10px; color: var(--rig-texte-3); font-size: 12px; }
+
+/* Les tetes : casse normale, titre gris, nombre discret a droite, chevron fin. */
+.rig-menu .rig-menu__groupe { margin-bottom: 0; }
+.rig-menu .rig-menu__tete {
+  gap: 5px;
+  padding: 4px 6px;
+  font: 600 12px/1.4 var(--rig-font);
+  letter-spacing: 0; text-transform: none;
+  color: var(--rig-menu-titre);
+}
+.rig-menu .rig-menu__tete:hover { color: var(--rig-texte); }
+.rig-menu .rig-menu__titre,
+.rig-menu .rig-menu__groupe--ouvert .rig-menu__titre { color: inherit; }
+/* Une OPERATION REPLIEE dont un ecran est montre ecrit son titre en clair : on sait ou l'on est. */
+.rig-menu .rig-menu__tete--actif { color: var(--rig-texte); }
+.rig-menu .rig-menu__compte { font-size: 11px; color: var(--rig-menu-discret); }
+.rig-menu .rig-menu__chevron { display: inline-flex; color: var(--rig-texte-3); }
+.rig-menu .rig-menu__chevron path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Les resultats d'une recherche : des tetes qui ne se replient pas. */
+.rig-menu div.rig-menu__tete { cursor: default; }
+.rig-menu div.rig-menu__tete:hover { background: none; color: var(--rig-menu-titre); }
+/* La pastille ne sert plus qu'au rail reduit, ou elle est le seul repere. */
+.rig-menu .rig-menu__pastille { display: none; }
+.rig-accueil--menu-reduit .rig-menu .rig-menu__pastille { display: inline-flex; }
+
+/* Les ecrans : retrait sous la tete, gris au survol, gris plus franc sur l'ecran montre. */
+.rig-menu .rig-menu__groupe--ouvert .rig-menu__liste { border-left: 0; margin-left: 0; padding-bottom: 4px; }
+.rig-menu .rig-menu__ligne .rig-menu__lien {
+  padding: 4px 10px 4px 23px;
+  border-left: 0;
+  font-size: 12.5px; line-height: 1.5;
+  color: var(--rig-texte-2);
+}
+.rig-menu .rig-menu__ligne .rig-menu__lien:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
+.rig-menu .rig-menu__ligne .rig-menu__lien--actif,
+.rig-menu .rig-menu__ligne .rig-menu__lien--actif:hover { background: var(--rig-menu-gris); color: var(--rig-texte); font-weight: 600; }
+/* Onglet Favoris : a plat, la lettre de l'operation devant, a sa teinte. */
+.rig-menu .rig-menu__liste--favoris .rig-menu__lien { display: flex; align-items: center; gap: 7px; padding-left: 10px; }
+.rig-menu__liste--favoris .rig-menu__quoi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rig-menu__lettre {
+  flex: none; width: 12px;
+  font: 700 10px/1 var(--rig-font-mono);
+  color: color-mix(in srgb, var(--teinte, var(--rig-texte-3)) 70%, var(--rig-rail-melange));
+}
 
 /* Les entrees d'un groupe ouvert se rattachent a sa couleur : un rail discret
    a gauche de la liste, qui s'allume sous le pointeur et sur l'ecran actif. */
@@ -277,6 +354,8 @@
 .rig-accueil--menu-reduit .rig-menu__titre,
 .rig-accueil--menu-reduit .rig-menu__chevron,
 .rig-accueil--menu-reduit .rig-menu__compte,
+.rig-accueil--menu-reduit .rig-menu__onglets,
+.rig-accueil--menu-reduit .rig-menu__cherche,
 .rig-accueil--menu-reduit .rig-menu__liste { display: none; }
 .rig-accueil--menu-reduit .rig-menu__tete { justify-content: center; padding: var(--rig-esp-2) 0; }
 /* La pastille est le seul repere du rail : on la laisse a sa taille pleine. */

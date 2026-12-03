@@ -41,14 +41,16 @@ describe('Accueil : la coquille et le menu', () => {
     expect(container.querySelector('[title="Reduire le menu"]')).toBeNull()
   })
 
-  it('une operation se deplie en accordeon : chevron, pastille, titre, compte ; un clic la deplie ou la replie', () => {
+  it('une operation se deplie en accordeon : chevron, pastille (rail reduit), titre, compte ; un clic la deplie ou la replie', () => {
     const { container, gestes } = rendre()
     const groupes = container.querySelectorAll('.rig-menu__groupe')
     expect([...groupes].map((g) => g.className)).toEqual(
       ['rig-menu__groupe rig-menu__groupe--rcs rig-menu__groupe--ouvert', 'rig-menu__groupe rig-menu__groupe--jud'])
     const [dca, audiences] = [...groupes].map((g) => g.querySelector('.rig-menu__tete')!)
     expect(morceaux(dca!)).toEqual(['<span>', ' ', '<span>', ' ', '<span>', ' ', '<span>'])
-    expect(dca!.textContent).toBe('▸ C DCA 2')
+    // « Pilule + compteur » (/draft conv-2352) : le chevron est un trait fin dessine, plus le glyphe « ▸ ».
+    expect(dca!.querySelector('.rig-menu__chevron svg path')).not.toBeNull()
+    expect(dca!.textContent).toBe(' C DCA 2')
     expect(dca!.getAttribute('aria-expanded')).toBe('true')
     expect(audiences!.getAttribute('aria-expanded')).toBe('false')
     // Repliee, une operation ne montre aucun ecran.
@@ -82,30 +84,116 @@ describe('Accueil : la coquille et le menu', () => {
     expect(container.querySelector('.rig-menu__liste')).toBeNull()
   })
 
-  it('les operations suivent l\'en-tete et les favoris, sans titre « Mes opérations » (retire le 03/12/2026, jugé inutile)', () => {
+  it('les operations suivent l\'en-tete, les onglets et la recherche, sans titre « Mes opérations » ni groupe Favoris', () => {
     const { container, geste, rerender } = rendre()
     const nav = container.querySelector('.rig-menu')!
     const suite = () => [...nav.children].map((e) => e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
-    expect(suite()).toEqual(['rig-menu__entete', 'DCA', 'Audiences'])
+    expect(suite()).toEqual(['rig-menu__entete', 'rig-menu__onglets', 'rig-menu__cherche', 'DCA', 'Audiences'])
     const vue = vuePlan()
     vue.menu.favoris = [{ code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false }]
     rerender(<Accueil vue={vue} geste={geste} />)
-    expect(suite()).toEqual(['rig-menu__entete', 'Favoris', 'DCA', 'Audiences'])
+    // Les favoris ont quitte la liste pour leur onglet (« Pilule + compteur », /draft conv-2352).
+    expect(suite()).toEqual(['rig-menu__entete', 'rig-menu__onglets', 'rig-menu__cherche', 'DCA', 'Audiences'])
     expect(nav.textContent).not.toContain('Mes opérations')
   })
+})
 
-  it('le groupe Favoris n\'existe que s\'il y a une etoile, et se replie', () => {
-    const { container, geste, rerender, gestes } = rendre()
-    expect(container.querySelector('.rig-menu__groupe--fav')).toBeNull()
+describe('Accueil : les onglets Tout · Favoris du menu (« Pilule + compteur », /draft conv-2352)', () => {
+  const favoris = [
+    { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: true },
+    { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false },
+  ]
+  const onglets = (c: HTMLElement) => [...c.querySelectorAll('.rig-menu__onglet')]
+
+  it('le menu s\'ouvre sur « Tout » ; « Favoris » porte le nombre d\'etoiles, et seul l\'autre onglet envoie un geste', () => {
+    const { container, gestes, rerender, geste } = rendre()
+    expect(onglets(container).map((o) => o.textContent)).toEqual(['Tout', 'Favoris'])
+    expect(onglets(container).map((o) => [o.className, o.getAttribute('aria-selected')])).toEqual([
+      ['rig-menu__onglet rig-menu__onglet--actif', 'true'], ['rig-menu__onglet', 'false']])
     const vue = vuePlan()
-    vue.menu.favoris = [{ code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false }]
+    vue.menu.favoris = favoris
     rerender(<Accueil vue={vue} geste={geste} />)
-    const fav = container.querySelector('.rig-menu__groupe--fav')!
-    expect(fav.className).toBe('rig-menu__groupe rig-menu__groupe--fav rig-menu__groupe--ouvert')
-    expect(fav.querySelector('.rig-menu__compte')!.textContent).toBe('1')
-    fireEvent.click(fav.querySelector('.rig-menu__tete')!)
-    fireEvent.click(fav.querySelector('.rig-menu__etoile')!)
-    expect(gestes()).toEqual([['favorisOuverts', null], ['favori', 'CODE_B']])
+    expect(onglets(container)[1]!.textContent).toBe('Favoris 2')
+    expect(onglets(container)[1]!.querySelector('.rig-menu__onglet-compte')!.textContent).toBe('2')
+    fireEvent.click(onglets(container)[0]!)
+    fireEvent.click(onglets(container)[1]!)
+    expect(gestes()).toEqual([['favorisOuverts', null]])
+  })
+
+  it('« Favoris » montre les ecrans etoiles a plat, la lettre de leur operation devant, a sa teinte', () => {
+    const vue = vuePlan()
+    vue.menu.favoris = favoris
+    vue.menu.favorisOuverts = true
+    const { container, gestes } = rendre(vue)
+    expect(container.querySelector('.rig-menu__groupe')).toBeNull()
+    const lignes = [...container.querySelectorAll('.rig-menu__liste--favoris .rig-menu__ligne')]
+    expect(lignes.map((l) => l.querySelector('.rig-menu__quoi')!.textContent)).toEqual(['Relances comptes annuels', 'Ouvrir un dossier'])
+    // CODE_B ne se range sous aucune operation visible : pas de lettre, pas de teinte.
+    expect(lignes.map((l) => [l.querySelector('.rig-menu__lettre')!.className, l.querySelector('.rig-menu__lettre')!.textContent]))
+      .toEqual([['rig-menu__lettre rig-menu__groupe--rcs', 'C'], ['rig-menu__lettre', '']])
+    expect(lignes[0]!.querySelector('.rig-menu__lien')!.getAttribute('aria-current')).toBe('page')
+    expect(lignes.map((l) => l.querySelector('.rig-menu__etoile')!.className)).toEqual(
+      ['rig-menu__etoile rig-menu__etoile--allumee', 'rig-menu__etoile rig-menu__etoile--allumee'])
+    fireEvent.click(lignes[1]!.querySelector('.rig-menu__lien')!)
+    fireEvent.click(lignes[1]!.querySelector('.rig-menu__etoile')!)
+    fireEvent.click(onglets(container)[0]!)
+    expect(gestes()).toEqual([['ouvrir', 'CODE_B'], ['favori', 'CODE_B'], ['favorisOuverts', null]])
+  })
+
+  it('« Favoris » sans etoile dit comment en ajouter', () => {
+    const vue = vuePlan()
+    vue.menu.favorisOuverts = true
+    const { container } = rendre(vue)
+    expect(container.querySelector('.rig-menu__vide')!.textContent).toBe('Aucun favori : l’étoile d’un écran l’ajoute ici.')
+  })
+})
+
+describe('Accueil : la recherche du menu', () => {
+  const champ = (c: HTMLElement) => c.querySelector<HTMLInputElement>('.rig-menu__cherche input')!
+  const taper = (c: HTMLElement, texte: string) => fireEvent.change(champ(c), { target: { value: texte } })
+  const trouves = (c: HTMLElement) => [...c.querySelectorAll('.rig-menu__groupe')].map((g) =>
+    [g.querySelector('.rig-menu__titre')!.textContent, ...[...g.querySelectorAll('.rig-menu__quoi')].map((q) => q.textContent)])
+
+  it('cherche dans TOUS les ecrans, operations repliees comprises, sans casse ni accents', () => {
+    const { container } = rendre()
+    expect(champ(container).placeholder).toBe('Rechercher un écran')
+    taper(container, 'ROLE')
+    expect(trouves(container)).toEqual([['Audiences', 'Rôle d\'audience']])
+    // Une tete de resultat ne se replie pas : ce n'est pas un bouton.
+    expect(container.querySelector('.rig-menu__groupe .rig-menu__tete')!.tagName).toBe('DIV')
+    expect(container.querySelector('.rig-menu__groupe .rig-menu__compte')!.textContent).toBe('1')
+    taper(container, 'retard')
+    expect(trouves(container)).toEqual([['DCA', 'Relances comptes annuels']])
+    taper(container, 'dca')
+    expect(trouves(container)).toEqual([['DCA', 'Comptes annuels', 'Relances comptes annuels']])
+    taper(container, 'zzz')
+    expect(trouves(container)).toEqual([])
+    expect(container.querySelector('.rig-menu__vide')!.textContent).toBe('Aucun écran ne correspond.')
+  })
+
+  it('Entree ouvre le premier ecran trouve, Echap efface la recherche', () => {
+    const { container, gestes } = rendre()
+    fireEvent.keyDown(champ(container), { key: 'Enter' })
+    taper(container, 'renv')
+    fireEvent.keyDown(champ(container), { key: 'Enter' })
+    expect(gestes()).toEqual([['ouvrir', 'CODE_RENVOIS']])
+    fireEvent.keyDown(champ(container), { key: 'Escape' })
+    expect(champ(container).value).toBe('')
+    expect(container.querySelectorAll('button.rig-menu__tete')).toHaveLength(2)
+  })
+
+  it('sur l\'onglet Favoris, elle filtre les favoris', () => {
+    const vue = vuePlan()
+    vue.menu.favorisOuverts = true
+    vue.menu.favoris = [
+      { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false },
+      { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false },
+    ]
+    const { container } = rendre(vue)
+    taper(container, 'dossier')
+    expect([...container.querySelectorAll('.rig-menu__quoi')].map((q) => q.textContent)).toEqual(['Ouvrir un dossier'])
+    taper(container, 'zzz')
+    expect(container.querySelector('.rig-menu__vide')!.textContent).toBe('Aucun favori ne correspond.')
   })
 })
 
