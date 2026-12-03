@@ -38,14 +38,16 @@ public static partial class EcranCommandesWeb
 
     /// <summary>
     /// Un geste de l'ecran sur <paramref name="serveur"/> (null : la demonstration). Commandes lues en base : « Decider » Mettre en
-    /// attente et Valider s'ECRIVENT par le serveur (Serveur/Socle/EcransMain/EcritureCommandesWeb.cs, regles de NéoRIG) puis la liste
-    /// est RELUE de la base ; le rapprochement que demande un geste (choisir une commande, relancer la recherche) est cherche dans la
+    /// attente, Valider et Rejeter s'ECRIVENT par le serveur (Serveur/Socle/EcransMain/EcritureCommandesWeb.cs et RejetCommandesWeb.cs,
+    /// regles de NéoRIG) puis la liste est RELUE de la base ; le rapprochement que demande un geste (choisir une commande, relancer la recherche) est cherche dans la
     /// base (<see cref="RechercherAsync"/>) ; tout autre geste se joue sur la session (Agir), ceux qui ecrivent encore y refusent
     /// (<see cref="SessionCommandesWeb.SansEcriture"/>). Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7.
     /// </summary>
     // fix-ok: pas un correctif -- lot 7 (plan-f4fb097f) ajoute le geste ecrit par le serveur ; mesure de depart : banc
     // ParcoursCompletCheck, PROC_COMMANDES_WEB rouge « geste non prouvé » et v2.COMMANDE_WEB absente de la base du banc (28/11/2026).
     // Refus du chef (main bad949c) : Valider n'etait pas ecrit, le debiteur pas cherche en base (capture commandes-web-3).
+    // fix-ok: pas un correctif -- lot 1 du plan-d8defb72 (03/12/2026) branche Rejeter (RejetEnBase, route, SansEcriture et commentaires
+    // en plusieurs retouches) ; cause de depart mesuree : « Decider Rejeter » en base rendait SansEcriture, rien n'etait envoye.
     public static async Task<VueCommandesWeb> AgirAsync(ClientServeur? serveur, string? greffe, string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
@@ -53,6 +55,7 @@ public static partial class EcranCommandesWeb
         var (route, demande) = !branche ? (null, null)
             : s.MiseEnAttenteEnBase(geste, valeur) is { } attente ? (RoutesTraitementCommandesWeb.MettreEnAttente, attente)
             : s.ValidationEnBase(geste, valeur) is { } validation ? (RoutesTraitementCommandesWeb.Valider, validation)
+            : s.RejetEnBase(geste, valeur) is { } rejet ? (RoutesTraitementCommandesWeb.Rejeter, rejet)
             : ((string?)null, (GesteEcran?)null);
         if (route is not null && demande is not null)
         {
@@ -125,9 +128,10 @@ public static partial class EcranCommandesWeb
 ///
 /// METTRE EN ATTENTE et VALIDER s'ecrivent dans la base (lot 7 du plan « RIG v3 complet », 28/11/2026) : le serveur les ecrit
 /// (EcritureCommandesWeb.cs), la liste est relue. Valider part quand l'escalier est fait (le dossier retenu, le choix, l'edition) ;
-/// sinon la marche qui manque ferme le geste, rien n'est envoye. LES AUTRES GESTES QUI ECRIVENT (<see cref="GestesQuiEcrivent"/>)
-/// REFUSENT et disent pourquoi (<see cref="SansEcriture"/>) : le rejet notifie Infogreffe (INotificationRejetCommandeWeb, un service
-/// externe) ; la saisie au guichet et l'adresse corrigee s'enregistrent par le traitement des clients, que la V3 n'a pas.
+/// sinon la marche qui manque ferme le geste, rien n'est envoye. REJETER aussi (lot 1 du plan « Commandes web : parité complète avec
+/// NéoRIG à jour », 03/12/2026) : le serveur l'ecrit puis previent Infogreffe par courriel (RejetCommandesWeb.cs), son message dit si le
+/// courriel est parti. LES AUTRES GESTES QUI ECRIVENT (<see cref="GestesQuiEcrivent"/>) REFUSENT et disent pourquoi
+/// (<see cref="SansEcriture"/>) : la saisie au guichet et l'adresse corrigee s'enregistrent par le traitement des clients, que la V3 n'a pas.
 /// </summary>
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f), ecrit en plusieurs passes. Causes mesurees sur les captures du
 // lot 7 : commandes-web-8, « Valider 0 / 3 » et « Aucun type d'inscription n'a été reçu » (TypesRecus jamais rempli en base : le flux
@@ -135,7 +139,7 @@ public static partial class EcranCommandesWeb
 public sealed partial class SessionCommandesWeb
 {
     /// <summary>Les gestes qui modifient une commande (Agir) : refuses quand les commandes viennent de la base, sauf Mettre en
-    /// attente et Valider, envoyes au serveur par EcranCommandesWeb.AgirAsync.</summary>
+    /// attente, Valider et Rejeter (« Decider »), envoyes au serveur par EcranCommandesWeb.AgirAsync.</summary>
     internal static readonly IReadOnlySet<string> GestesQuiEcrivent = new HashSet<string>(StringComparer.Ordinal)
     {
         "Decider", "EnvoyerSansAttendre", "NouvelleCommande", "EnregistrerSaisie", "AnnulerSaisie", "EnregistrerAdresse", "RevenirAdresseRecue",
@@ -152,10 +156,10 @@ public sealed partial class SessionCommandesWeb
     private string DateDeTravail
         => (EnBase ? DateOnly.FromDateTime(DateTime.Today) : TraitementCommandes.DateTravail).ToString("dd/MM/yyyy");
 
-    /// <summary>Le refus d'un geste qui ecrit, branche a la base (hors Mettre en attente et Valider).</summary>
+    /// <summary>Le refus d'un geste qui ecrit, branche a la base (hors Mettre en attente, Valider et Rejeter).</summary>
     public const string SansEcriture =
-        "Rien n'est enregistré : dans NéoRIG, rejeter une commande web la notifie à Infogreffe (service externe), et la saisie au guichet "
-        + "passe par le choix des clients. RIG v3 ne les reprend pas encore : seules la mise en attente et la validation s'enregistrent.";
+        "Rien n'est enregistré : dans NéoRIG, la saisie au guichet passe par le choix des clients. RIG v3 ne la reprend pas encore : "
+        + "seuls la mise en attente, la validation et le rejet s'enregistrent.";
 
     /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun
     /// (Inscriptions_Aucune de NeoRIG, Libelles.resx:425-427) : rien a cocher, l'etat d'endettement n'a rien a editer.</summary>
@@ -262,6 +266,29 @@ public sealed partial class SessionCommandesWeb
         => EnBase && Action(geste, valeur) == ActionCommande.MettreEnAttente && Selection is { } c
             ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)],
                              new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampMotif] = MotifSaisi }) { Nom = "Mettre en attente" }
+            : null;
+
+    /// <summary>
+    /// La confirmation de la bande ouverte est-elle fermée ? En démonstration, tant que la décision est refusée (TraitementCommandes.Refus :
+    /// le motif manque pour un rejet). En base, celle du REJET suit le bouton « Rejeter… », comme dans NéoRIG (CommandesWebViewModel.cs:3028
+    /// et :3042, TransitionsCommandeWeb.EstAutorisee : une commande à traiter ou en attente, sans regarder le motif) : sans motif, le serveur
+    /// refuse avec le message de NéoRIG (<see cref="RejetEnBase"/>).
+    /// </summary>
+    private bool ConfirmationFermee(CommandeRecue c, ActionCommande bande)
+        => EnBase && bande == ActionCommande.Rejeter
+            ? c.Etat is not (EtatCommande.ATraiter or EtatCommande.EnAttente)
+            : TraitementCommandes.Refus(c, bande, MotifSaisi) is not null;
+
+    /// <summary>
+    /// Le geste du serveur quand <paramref name="geste"/> REJETTE la commande ouverte d'une session lue en base, avec le motif saisi ;
+    /// null pour tout autre geste. Sans motif, il part aussi, comme l'écran de NéoRIG appelle son service (CommandesWebViewModel.cs:2340-2342) :
+    /// le serveur le refuse avec le message de NéoRIG (RejetCommandesWeb.MotifRejetRequis), rien n'est écrit. Lot 1 du plan « Commandes
+    /// web : parité complète avec NéoRIG à jour ».
+    /// </summary>
+    internal GesteEcran? RejetEnBase(string geste, JsonElement valeur)
+        => EnBase && Action(geste, valeur) == ActionCommande.Rejeter && Selection is { } c
+            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)],
+                             new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampMotif] = MotifSaisi }) { Nom = "Rejeter" }
             : null;
 
     /// <summary>

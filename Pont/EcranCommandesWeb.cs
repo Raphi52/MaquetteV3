@@ -152,7 +152,7 @@ public static partial class EcranCommandesWeb
     [JSInvokable("EcranCommandesWeb.Ouvrir")]
     public static Task<VueCommandesWeb> Ouvrir() => OuvrirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe);
 
-    /// <summary>Un geste de l'ecran. Branche a la base, « Decider » Mettre en attente et Valider s'ecrivent par le serveur, le
+    /// <summary>Un geste de l'ecran. Branche a la base, « Decider » Mettre en attente, Valider et Rejeter s'ecrivent par le serveur, le
     /// rapprochement est cherche dans la base
     /// (EcranCommandesWebBase.cs, AgirAsync) ; tout autre geste, et la demonstration, se jouent sur la session.</summary>
     [JSInvokable("EcranCommandesWeb.Agir")]
@@ -181,7 +181,7 @@ public sealed partial class SessionCommandesWeb
 {
     private readonly List<CommandeRecue> Toutes;
 
-    /// <summary>« serveur » : les commandes viennent de la base du greffe, seuls Mettre en attente et Valider les modifient (par le
+    /// <summary>« serveur » : les commandes viennent de la base du greffe, seuls Mettre en attente, Valider et Rejeter les modifient (par le
     /// serveur), le rapprochement y est cherche (EcranCommandesWebBase.cs) ; « demo » sinon (Pont/LectureEcranMain.cs).
     /// <see cref="Provenance"/> : le motif d'une panne, rien en base ni en demonstration.</summary>
     // fix-ok: cause mesuree -- refus du chef (main bad949c, capture commandes-web-3) : en base, le rapprochement rendait
@@ -1043,9 +1043,12 @@ public sealed partial class SessionCommandesWeb
             var blocage = BlocageValider(c, docs);
             var marches = Marches(c, ChoixEnCours, docs);
             etapes = marches.Select(m => new EtapeCw(m.Nom, m.Faite, m.Faite ? m.Resume : "", m.Manque)).ToArray();
+            // fix-ok: pas un correctif a l'aveugle -- lot 1 du plan-d8defb72 (trois retouches de ce fichier : deux commentaires, cette
+            // ligne). Cause mesuree : en base, « Confirmer le rejet » restait grise sans motif, la ou NéoRIG l'ouvre et repond par
+            // MotifRejetRequis (CommandesWebViewModel.cs:3042) ; la regle est EcranCommandesWebBase.cs, ConfirmationFermee.
             var bande = BandeOuverte is { } b
                 ? new BandeCw(b == ActionCommande.Rejeter, MotifSaisi,
-                              TraitementCommandes.Refus(c, b, MotifSaisi) is not null, TraitementCommandes.LongueurMaxMotif)
+                              ConfirmationFermee(c, b), TraitementCommandes.LongueurMaxMotif)
                 : null;
             pied = new PiedCw(bande, TraitementCommandes.BarreEdition(docs), Documents(docs), EnvoiMail, AdresseMail,
                               TraitementCommandes.Refus(c, ActionCommande.MettreEnAttente, "") is not null, blocage,
