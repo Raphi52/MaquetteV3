@@ -1364,11 +1364,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var suite = RechercheArbre.Suivre(Arbre, e.Chemin);
         if (suite is null) return;
         NoeudsOuverts.Add(Arbre);
+        // La carte de l'element s'ouvre (elle est sur le chemin) ; celles rouvertes avec
+        // l'affaire restent ouvertes a cote (comme l'ouverture depuis l'historique).
         foreach (var n in suite) NoeudsOuverts.Add(n);
         OuvrirApercu(suite[^1]);
-        // La carte de l'element s'ouvre seule dans SON classeur ; celle de l'autre, rouverte
-        // avec l'affaire, reste (comme l'ouverture depuis l'historique).
-        if (suite.FirstOrDefault(GroupesArbre().ContainsKey) is { } rubrique) FermerLesAutresRubriques(rubrique);
     }
 
     // ================= Visionneuse =================
@@ -1638,9 +1637,9 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             ApercuMessage = "";
             GuideVisible = false;
         }
-        // Le classeur s'ouvre sur UNE carte au plus par domaine : celle de l'element choisi,
-        // sinon celle qu'on y avait laissee ouverte.
-        UneRubriqueParDomaine();
+        // Le classeur s'ouvre sur la carte de l'element choisi et celles qu'on y avait
+        // laissees ouvertes ; les autres branches depliees plus haut s'y referment.
+        FermerLesCartesHorsSelection();
         RouvrirLesCartes(cartes);
     }
 

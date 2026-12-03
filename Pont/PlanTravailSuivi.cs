@@ -80,7 +80,9 @@ public sealed partial class SessionPlanTravail
     // ------------------------------------------------------------
     // LE CLASSEUR DE L'ARBRE (/draft du 19/11/2026, proposition 5 « Chronologie »,
     // web/src/composants/ClasseurArbre.tsx) : une bascule par domaine (Dossier RCS,
-    // Judiciaire), une carte par rubrique, UNE SEULE ouverte par domaine.
+    // Judiciaire), une carte par rubrique. PLUSIEURS cartes ouvertes a la fois, avec
+    // « Tout ouvrir · Tout fermer » (demande du 03/12/2026, conv-2328 : les « Onglets
+    // vifs » de la fenetre detachee, aussi dans la vue du dossier) ; avant, une seule.
     // ------------------------------------------------------------
 
     /// <summary>
@@ -112,26 +114,42 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>
-    /// La carte d'une rubrique, cliquee (geste « arbreRubrique ») : fermee, elle s'ouvre
-    /// et referme les autres rubriques de son domaine ; ouverte, elle se ferme. Rien
-    /// n'est choisi ni ferme a cote (document, donnees) : ouvrir une carte, c'est
-    /// parcourir. Une rubrique qui COMMENCE par sa fiche (Formalites) l'ouvre au
-    /// milieu, comme son depliage dans l'arbre (ArbreDemo.FicheADeplier).
+    /// La carte d'une rubrique, cliquee (geste « arbreRubrique ») : fermee, elle s'ouvre,
+    /// ouverte, elle se ferme ; les autres cartes restent comme elles sont. Rien n'est
+    /// choisi ni ferme a cote (document, donnees) : ouvrir une carte, c'est parcourir.
+    /// Une rubrique qui COMMENCE par sa fiche (Formalites) l'ouvre au milieu, comme son
+    /// depliage dans l'arbre (ArbreDemo.FicheADeplier).
     /// </summary>
     private void BasculerRubrique(NoeudGed rubrique)
     {
         if (NoeudsOuverts.Remove(rubrique)) return;
         NoeudsOuverts.Add(rubrique);
-        FermerLesAutresRubriques(rubrique);
         if (ArbreDemo.FicheADeplier(rubrique) is { } fiche) OuvrirApercu(fiche);
     }
 
     /// <summary>
-    /// A l'ouverture d'une affaire, toutes les branches servies sont depliees (l'arbre
-    /// s'ouvrait sur du contenu) : le classeur, lui, garde au plus UNE carte ouverte par
-    /// domaine -- celle qui range l'element choisi ; les autres se ferment.
+    /// « Tout ouvrir » / « Tout fermer » (geste « arbreRubriques ») : toutes les cartes du
+    /// domaine montre. Rien n'est choisi : ouvrir d'un coup ne pose aucune fiche au milieu.
+    /// Un autre noeud qu'un domaine est ignore.
     /// </summary>
-    private void UneRubriqueParDomaine()
+    private void BasculerLesRubriques(NoeudGed domaine, bool ouvrir)
+    {
+        if (!AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre).Any(d => ReferenceEquals(d, domaine)))
+            return;
+        foreach (var rubrique in AccesGed.EnfantsVisibles(domaine, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre))
+        {
+            if (rubrique.EstPiece || rubrique.EstFiche) continue;
+            if (ouvrir) NoeudsOuverts.Add(rubrique);
+            else NoeudsOuverts.Remove(rubrique);
+        }
+    }
+
+    /// <summary>
+    /// A l'ouverture d'une affaire, toutes les branches servies sont depliees (l'arbre
+    /// s'ouvrait sur du contenu) : le classeur, lui, ne garde ouverte que la carte qui
+    /// range l'element choisi ; RouvrirLesCartes y ajoute ensuite celles qu'on avait laissees.
+    /// </summary>
+    private void FermerLesCartesHorsSelection()
     {
         foreach (var domaine in AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre))
             foreach (var rubrique in AccesGed.EnfantsVisibles(domaine, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre))
@@ -219,19 +237,14 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>
-    /// A l'ouverture de l'affaire : ses cartes retenues se rouvrent, sauf dans le classeur
-    /// ou l'element choisi a deja ouvert la sienne (une carte par domaine, et l'element
-    /// ouvert reste visible).
+    /// A l'ouverture de l'affaire : TOUTES ses cartes retenues se rouvrent, a cote de celle
+    /// que l'element choisi a deja ouverte.
     /// </summary>
     private void RouvrirLesCartes(IReadOnlyCollection<NoeudGed> cartes)
     {
         foreach (var domaine in AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre))
-        {
-            var rubriques = AccesGed.EnfantsVisibles(domaine, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre)
-                                    .Where(r => !r.EstPiece && !r.EstFiche).ToList();
-            if (rubriques.Any(NoeudsOuverts.Contains)) continue;
-            if (rubriques.FirstOrDefault(cartes.Contains) is { } carte) NoeudsOuverts.Add(carte);
-        }
+            foreach (var rubrique in AccesGed.EnfantsVisibles(domaine, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre))
+                if (!rubrique.EstPiece && !rubrique.EstFiche && cartes.Contains(rubrique)) NoeudsOuverts.Add(rubrique);
         CartesRetenues.Clear();
         CartesRetenues.UnionWith(cartes);
     }
@@ -240,18 +253,6 @@ public sealed partial class SessionPlanTravail
     private bool Range(NoeudGed dossier, NoeudGed element)
         => dossier.Enfants.Concat(AjoutsArbre.TryGetValue(dossier, out var a) ? a : [])
                   .Any(e => ReferenceEquals(e, element) || Range(e, element));
-
-    /// <summary>Referme les rubriques soeurs de celle-ci, dans son domaine.</summary>
-    private void FermerLesAutresRubriques(NoeudGed rubrique)
-    {
-        foreach (var domaine in AccesGed.EnfantsVisibles(Arbre, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre))
-        {
-            var soeurs = AccesGed.EnfantsVisibles(domaine, Domaines, AjoutsArbre, MasquesArbre, RecetteArbre);
-            if (!soeurs.Any(s => ReferenceEquals(s, rubrique))) continue;
-            foreach (var s in soeurs)
-                if (!ReferenceEquals(s, rubrique) && !s.EstPiece && !s.EstFiche) NoeudsOuverts.Remove(s);
-        }
-    }
 
     /// <summary>
     /// Le chemin de l'element choisi dans l'arbre, montre quand l'arbre est replie :

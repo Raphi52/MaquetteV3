@@ -526,10 +526,9 @@ public sealed partial class SessionPlanTravail
             return false;
         }
         if (!Chercher(Arbre)) return;
+        // Classeur : la rubrique de la piece s'ouvre (chemin = racine, domaine, rubrique,
+        // sous-dossiers...), sans refermer les autres cartes ouvertes.
         foreach (var dossier in chemin) NoeudsOuverts.Add(dossier);
-        // Classeur : la rubrique de la piece s'ouvre seule dans son domaine
-        // (chemin = racine, domaine, rubrique, sous-dossiers...).
-        if (chemin.Count >= 3) FermerLesAutresRubriques(chemin[2]);
         OuvrirApercu(piece);
     }
 
@@ -693,6 +692,8 @@ public sealed partial class SessionPlanTravail
     private sealed record GestePoint(double X, double Y);
     private sealed record GesteDebutGlisse(string Code, double X, double Y, MesureBarre? Mesure);
     private sealed record GesteNoeud(string Id, string? Texte, double ClientX, double ClientY);
+    /// <summary>« Tout ouvrir » / « Tout fermer » du classeur : le domaine montre, et le sens.</summary>
+    private sealed record GesteRubriques(string Domaine, bool Ouvrir);
     /// <param name="Largeur">La largeur rendue de la colonne saisie, mesuree par l'ecran (poignee 3).</param>
     private sealed record GesteRedim(int Colonne, double X, double Largeur = 0);
     private sealed record GesteFiche(string Etape, int Index);
@@ -831,6 +832,12 @@ public sealed partial class SessionPlanTravail
             case "arbreRubrique":
                 if (NoeudDe(Texte(valeur)) is { EstPiece: false, EstFiche: false } rubrique) BasculerRubrique(rubrique);
                 break;
+            case "arbreRubriques":
+            {
+                var g = Lire<GesteRubriques>(valeur);
+                if (NoeudDe(g.Domaine) is { } domaine) BasculerLesRubriques(domaine, g.Ouvrir);
+                break;
+            }
             case "arbreTri": ClasserLeClasseur(Texte(valeur)); break;
             case "arbreReplierDossier":
                 if (NoeudDe(Texte(valeur)) is { } sousDossier) BasculerSousDossier(sousDossier);

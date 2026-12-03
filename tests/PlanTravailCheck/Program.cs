@@ -337,8 +337,9 @@ internal static class Programme
         Exiger(Ligne(d!.Arbre, "Dossier RCS") is { Groupe: 0 } && Ligne(d.Arbre, "Kbis a jour") is { Groupe: 0 }
                && Ligne(d.Arbre, "Judiciaire") is { Groupe: 0 },
             "les domaines et les pieces posees a meme le domaine n'ont pas de lisere");
-        // --- Le CLASSEUR (proposition 5 « Chronologie ») : au plus une carte ouverte par
-        // domaine, qui rend TOUT ce qu'elle range ; la date, les pages, la derniere date.
+        // --- Le CLASSEUR (proposition 5 « Chronologie ») : chaque carte ouverte rend TOUT ce
+        // qu'elle range ; la date, les pages, la derniere date. Plusieurs cartes s'ouvrent a la
+        // fois (demande du 03/12/2026, conv-2328 : les « Onglets vifs » de la fenetre detachee).
         Exiger(Lignes(d.Arbre).Where(l => l.Groupe > 0 && l.Niveau == l.NiveauGroupe).All(l => !l.Ouvert)
                && Ligne(d.Arbre, "Dossier RCS") is { Ouvert: true } && Ligne(d.Arbre, "Judiciaire") is { Ouvert: true },
             "a l'ouverture, les deux domaines sont rendus et aucune carte n'est ouverte (l'element choisi est hors rubrique)");
@@ -357,15 +358,34 @@ internal static class Programme
             "tout ce qu'une rubrique range, a toute profondeur, porte sa teinte et le niveau de sa tete");
         Agir("arbreRubrique", Ligne(d.Arbre, "Pieces jointes")!.Id);
         d = plan.Vue().Dossier;
-        Exiger(Ligne(d!.Arbre, "Pieces jointes") is { Ouvert: true } && Ligne(d.Arbre, "Depots d'actes") is { Ouvert: false }
+        Exiger(Ligne(d!.Arbre, "Pieces jointes") is { Ouvert: true } && Ligne(d.Arbre, "Depots d'actes") is { Ouvert: true }
                && Ligne(d.Arbre, "Instances") is { Ouvert: true },
-            "ouvrir une carte referme les autres de SON domaine, pas celles de l'autre classeur");
+            "ouvrir une carte laisse ouvertes les autres, dans son domaine comme dans l'autre classeur");
         Agir("arbreRubrique", Ligne(d.Arbre, "Pieces jointes")!.Id);
-        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Pieces jointes") is { Ouvert: false },
-            "un second clic referme la carte");
+        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Pieces jointes") is { Ouvert: false }
+               && Ligne(plan.Vue().Dossier!.Arbre, "Depots d'actes") is { Ouvert: true },
+            "un second clic referme la carte, et elle seule");
         Agir("arbreRubrique", Ligne(plan.Vue().Dossier!.Arbre, "Formalites")!.Id);
         Exiger(Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalites",
             "la carte Formalites, qui commence par sa fiche, l'ouvre au milieu (comme son depliage dans l'arbre)");
+        // « Tout ouvrir » / « Tout fermer » (geste « arbreRubriques ») : les cartes du domaine
+        // montre, pas celles de l'autre ; rien n'est choisi a cote.
+        string[] cartesRcs = ["Pieces jointes", "Depots d'actes", "Depots des comptes annuels", "Formalites", "Inscriptions privileges"];
+        bool CartesRcs(bool ouvertes) => cartesRcs.All(c => Ligne(plan.Vue().Dossier!.Arbre, c)?.Ouvert == ouvertes);
+        Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Dossier RCS")!.Id, ouvrir = true });
+        Exiger(CartesRcs(true) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true }
+               && Ligne(plan.Vue().Dossier!.Arbre, "Bail commercial") is not null
+               && Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalites",
+            "« Tout ouvrir » ouvre les 5 cartes du Dossier RCS et rend leurs pieces, sans changer l'element choisi");
+        Agir("ouvrirNumero", "004176");
+        Exiger(CartesRcs(true) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
+            "rouverte, l'affaire retrouve TOUTES les cartes laissees ouvertes, des deux classeurs");
+        Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Dossier RCS")!.Id, ouvrir = false });
+        Exiger(CartesRcs(false) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
+            "« Tout fermer » referme les cartes du Dossier RCS, pas celle du classeur Judiciaire");
+        Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Instances")!.Id, ouvrir = false });
+        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
+            "« Tout fermer » sur autre chose qu'un domaine est ignore");
         // Le CLASSEMENT de la carte ouverte (« Par dossier » / « Par date ») est retenu d'une
         // affaire a l'autre et au redemarrage (demande du 19/11/2026, AccueilEtat.TriClasseur).
         Exiger(plan.Vue().Dossier!.TriClasseur == "date", "la carte ouverte se classe « Par date » tant qu'on n'a rien choisi");

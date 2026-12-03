@@ -9,7 +9,8 @@
 // rubrique, puis une rubrique par intercalaire -- onglet en couleur pleine (celle
 // de sa carte dans le classeur), nombre de pieces en pastille, date de la plus
 // recente a droite, filet de sa couleur. PLUSIEURS rubriques s'ouvrent a la fois,
-// avec « Tout ouvrir · Tout fermer ».
+// avec « Tout ouvrir · Tout fermer ». Le classeur de la vue du dossier a les memes
+// intercalaires (ClasseurArbre.tsx) : classes .rig-int* communes de rig-accueil.css.
 //
 // Porte en React (lot 6 de la migration, 19/11/2026) depuis
 // Components/DocumentDetacheVue.razor : meme balisage, memes classes CSS.
@@ -223,10 +224,10 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
         )}
       </div>
       {domaines.length > 1 && (
-        <div className="rig-detache__onglets" role="tablist" aria-label="Classeurs du dossier">
+        <div className="rig-int-domaines" role="tablist" aria-label="Classeurs du dossier">
           {domaines.map((d) => (
             <button key={d} type="button" role="tab" aria-selected={d === affiche}
-                    className={'rig-detache__domaine' + (d === affiche ? ' rig-detache__domaine--on' : '')}
+                    className={'rig-int-domaine' + (d === affiche ? ' rig-int-domaine--on' : '')}
                     onClick={() => setOnglet({ domaine: d, courante })}>
               {d} <b>{groupes.filter((g) => g.domaine === d).reduce((n, g) => n + g.pieces.length, 0)}</b>
             </button>
@@ -234,7 +235,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
         </div>
       )}
       {rubriques.length > 0 && (
-        <div className="rig-detache__barre">
+        <div className="rig-int-barre">
           <span>{rubriques.length} {rubriques.length > 1 ? 'rubriques' : 'rubrique'} &middot; {nbOuvertes} {nbOuvertes > 1 ? 'ouvertes' : 'ouverte'}</span>
           <span>
             <button type="button" disabled={recherche || nbOuvertes === rubriques.length}
@@ -249,17 +250,17 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
         {duDomaine.map((g) => {
           // L'intercalaire : onglet en couleur pleine (emoji, nom, nombre de pieces en
           // pastille), date a droite sur le filet de sa couleur ; dessous, ses pieces.
-          const pastille = <span className="rig-detache__n" title={nombreDePieces(g.pieces.length)}>{g.pieces.length}</span>
+          const pastille = <span className="rig-int__n" title={nombreDePieces(g.pieces.length)}>{g.pieces.length}</span>
           if (g.titre === '') {
             return (
-              <section key={idRubrique(g)} className="rig-detache__int rig-detache__int--hors" aria-label={g.domaine + ' hors rubrique'}>
-                <div className="rig-detache__tete">
-                  <span className="rig-detache__onglet">
+              <section key={idRubrique(g)} className="rig-int rig-int--hors" aria-label={g.domaine + ' hors rubrique'}>
+                <div className="rig-int__tete">
+                  <span className="rig-int__onglet">
                     <Emoji emoji={emojiDeRubrique('')} /><span className="rig-arbre__texte">{g.domaine}</span>{pastille}
                   </span>
-                  <span className="rig-detache__date">hors rubrique</span>
+                  <span className="rig-int__date">hors rubrique</span>
                 </div>
-                <div className="rig-detache__corps">{g.pieces.map(ligne)}</div>
+                <div className="rig-int__corps">{g.pieces.map(ligne)}</div>
               </section>
             )
           }
@@ -267,17 +268,17 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
           const ouvert = estOuverte(id)
           const date = derniereDate(g.pieces)
           return (
-            <section key={id} className="rig-detache__int"
+            <section key={id} className="rig-int"
                      style={{ '--g': `var(--rig-groupe-${g.teinte})` } as CSSProperties} aria-label={g.titre}>
-              <button type="button" aria-expanded={ouvert} className="rig-detache__tete"
+              <button type="button" aria-expanded={ouvert} className="rig-int__tete"
                       onClick={() => changer([id], !ouvert)}>
-                <span className="rig-detache__onglet">
+                <span className="rig-int__onglet">
                   <Emoji emoji={emojiDeRubrique(g.titre)} /><span className="rig-arbre__texte">{g.titre}</span>{pastille}
                   <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
                 </span>
-                {date && <span className="rig-detache__date">{date}</span>}
+                {date && <span className="rig-int__date">{date}</span>}
               </button>
-              {ouvert && <div className="rig-detache__corps">{g.pieces.map(ligne)}</div>}
+              {ouvert && <div className="rig-int__corps">{g.pieces.map(ligne)}</div>}
             </section>
           )
         })}

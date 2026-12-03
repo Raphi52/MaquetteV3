@@ -2133,74 +2133,18 @@
 /* La fenetre detachee porte a gauche la LISTE DES PIECES du dossier (demande du
    03/12/2026) : un clic y ouvre une autre piece dans cette fenetre. La liste se
    replie (fleche) pour rendre toute la largeur au document. Elle est rangee en
-   INTERCALAIRES (/draft du 03/12/2026, conv-2328, proposition 3 « Onglets vifs » des
-   affinages) : onglets de classeur par domaine, puis un intercalaire par rubrique --
-   onglet en couleur pleine (--g = --rig-groupe-N, la couleur de sa carte dans le
-   classeur), nombre de pieces en pastille, date a droite, filet de 3 px ; plusieurs
-   rubriques ouvertes a la fois. 340 px pour que l'onglet et la date tiennent cote a cote. */
+   INTERCALAIRES, comme le classeur de la vue du dossier (.rig-int*, plus bas avec
+   lui) ; ici sur le fond de la fenetre. 340 px pour que l'onglet et la date tiennent
+   cote a cote. */
 .rig-detache { display: flex; height: 100%; min-height: 0; }
 .rig-detache__document { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rig-detache__pieces {
   flex: 0 0 340px; max-width: 45%; display: flex; flex-direction: column; min-height: 0;
   border-right: 1px solid var(--rig-bord);
+  --rig-int-fond: var(--rig-fond);
 }
-/* Les domaines en onglets de classeur : celui qu'on lit est pose sur la liste, filet or en haut. */
-.rig-detache__onglets { flex: none; display: flex; gap: 2px; margin: 4px 8px 0; box-shadow: inset 0 -1px 0 var(--rig-bord); }
-.rig-detache__domaine {
-  min-width: 0; padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: transparent;
-  font: 12px var(--rig-font); color: var(--rig-texte-3); cursor: pointer;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.rig-detache__domaine b { font: 700 10px var(--rig-font-mono); margin-left: 4px; }
-.rig-detache__domaine:hover { color: var(--rig-texte); }
-.rig-detache__domaine--on {
-  font-weight: 700; color: var(--rig-texte); background: var(--rig-surface);
-  box-shadow: inset 0 0 0 1px var(--rig-bord), inset 0 2px 0 var(--rig-accent);
-}
-.rig-detache__domaine--on b { color: var(--rig-accent); }
-/* « 5 rubriques · 2 ouvertes » et « Tout ouvrir · Tout fermer ». */
-.rig-detache__barre {
-  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 7px 12px 0; font: 10px var(--rig-font-mono); color: var(--rig-texte-3);
-}
-.rig-detache__barre button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--rig-accent); }
-.rig-detache__barre button:hover:not(:disabled) { text-decoration: underline; }
-.rig-detache__barre button:disabled { color: var(--rig-texte-3); cursor: default; }
-/* Un intercalaire. Les pieces hors rubrique ont le leur, gris, toujours ouvert. */
-.rig-detache__int { --g: #8A8A8A; }
-.rig-detache__tete {
-  display: flex; align-items: flex-end; gap: 8px; width: 100%; padding: 0; border: 0;
-  background: transparent; text-align: left; font: inherit; color: inherit;
-  box-shadow: inset 0 -3px 0 var(--g);
-}
-button.rig-detache__tete { cursor: pointer; }
-.rig-detache__onglet {
-  flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 7px;
-  padding: 5px 10px 7px 8px; border-radius: 10px 10px 0 0; color: #fff;
-  background: linear-gradient(color-mix(in srgb, var(--g) 70%, var(--rig-fond)), color-mix(in srgb, var(--g) 52%, var(--rig-fond)));
-}
-button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
-/* Un titre long (« Depots des comptes annuels ») passe sur deux lignes dans son onglet. */
-.rig-detache__onglet .rig-arbre__texte {
-  min-width: 0; font-weight: 700; font-size: 12.5px; line-height: 1.25; color: #fff;
-  white-space: normal; overflow-wrap: anywhere;
-}
-.rig-detache__onglet .rig-emoji { width: 18px; height: 18px; font-size: 15px; }
-.rig-detache__onglet .rig-arbre__chevron { color: #fff; font-size: 11px; }
-/* Le nombre de pieces : une pastille dans l'onglet (comme la 1 des affinages), pas une ligne dessous. */
-.rig-detache__n {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
-  min-width: 18px; height: 17px; padding: 0 5px; border-radius: 9px;
-  background: color-mix(in srgb, var(--g) 45%, var(--rig-fond)); font: 700 10px var(--rig-font-mono); color: #fff;
-}
-.rig-detache__date { flex: none; margin-left: auto; padding: 0 2px 6px; font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
-.rig-detache__corps {
-  padding: 4px 3px 5px; border-radius: 0 0 9px 9px;
-  background: linear-gradient(color-mix(in srgb, var(--g) 12%, var(--rig-fond)), var(--rig-fond));
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--g) 30%, transparent),
-              inset -1px 0 0 color-mix(in srgb, var(--g) 30%, transparent),
-              inset 0 -1px 0 color-mix(in srgb, var(--g) 30%, transparent);
-}
+.rig-detache__pieces > .rig-int-domaines { flex: none; margin: 4px 8px 0; }
+.rig-detache__pieces > .rig-int-barre { flex: none; padding: 7px 12px 0; }
 .rig-detache__pieces-entete {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 8px 4px 12px;
@@ -2219,14 +2163,6 @@ button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
   padding: 3px 6px; border: 0; background: none; text-align: left;
 }
 .rig-detache__piece:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
-/* La piece ouverte : un fond neutre discret et son nom en gras, SANS couleur autour --
-   ni le cadre or et le fond rose du classeur, ni le filet or de l'arbre (retour du
-   03/12/2026 sur la proposition 3 : « j'aime pas la couleur autour de l'element
-   selectionne ») : l'intercalaire porte deja la couleur. */
-.rig-detache__piece.rig-arbre__ligne--actif {
-  color: var(--rig-texte); border-radius: 7px; background: rgba(255, 255, 255, .08); box-shadow: none;
-}
-.rig-detache__piece.rig-arbre__ligne--actif .rig-arbre__texte { font-weight: 700; }
 .rig-detache__piece .rig-arbre__texte {
   flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.3; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -4682,40 +4618,97 @@ button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
 .rig-vged__donnees .rig-infos__filtre { padding: 0 14px; margin-top: 2px; }
 .rig-vged__arbre .rig-arbre__filtre:focus,
 .rig-vged__donnees .rig-infos__filtre:focus { outline: 0; border-color: var(--rig-accent); background: var(--rig-surface); }
-/* LA PIECE OUVERTE dans le classeur : l'onglet actif du menu de gauche d'Autowin
-   (app-shell.css, .nav-item.active : fond rose a 9 %, bord or de 1 px tout autour,
-   coins ronds) — /draft du 03/12/2026, conv-2328, proposition 6. Le bord est une
-   ombre interieure : un vrai `border` decalerait le texte d'un pixel. Remplace le
-   filet or a gauche du 19/11/2026. La fenetre detachee a la sienne, sans couleur
-   (.rig-detache__piece.rig-arbre__ligne--actif, plus haut). */
-.rig-vged__arbre .rig-arbre__ligne--actif {
-  border-radius: 9px;
-  background: rgba(239, 63, 145, .09);
-  box-shadow: inset 0 0 0 1px var(--rig-or, #C8963E);
+/* LA PIECE OUVERTE dans les deux listes de pieces (le classeur, la fenetre detachee,
+   toutes deux en .rig-classeur) : un fond neutre discret et son nom en gras, SANS couleur
+   autour -- ni le cadre or et le fond rose de la proposition 6, ni le filet or de l'arbre
+   (retour du 03/12/2026 sur les « Onglets vifs », conv-2328 : « j'aime pas la couleur autour
+   de l'element selectionne », puis « la meme chose ici » pour le classeur) : l'intercalaire
+   porte deja la couleur. La couleur du texte a 8 % : gris clair en sombre, gris en clair. */
+.rig-classeur .rig-arbre__ligne--actif {
+  color: var(--rig-texte); border-radius: 7px; box-shadow: none;
+  background: color-mix(in srgb, var(--rig-texte) 8%, transparent);
 }
-.rig-vged__arbre .rig-arbre__ligne--actif .rig-arbre__texte { font-weight: 700; }
+.rig-classeur .rig-arbre__ligne--actif .rig-arbre__texte { font-weight: 700; }
+
+/* ---- LES INTERCALAIRES des deux listes de pieces : le classeur de la vue du dossier
+   (ClasseurArbre.tsx) et la liste de la fenetre detachee (DocumentDetacheVue.tsx) ----
+   /draft du 03/12/2026, conv-2328, proposition 3 « Onglets vifs » des affinages, avec
+   deux retouches (le nombre de pieces en pastille DANS l'onglet ; la piece ouverte sans
+   couleur autour, plus haut). Un onglet de classeur par domaine, « Tout ouvrir · Tout
+   fermer », puis un intercalaire par rubrique : onglet en couleur pleine (--g =
+   --rig-groupe-N), titre blanc, pastille, date a droite sur le filet de 3 px ; dessous,
+   ses pieces sur un fond teinte. Exception a la regle « aucun aplat » (rig-charte.css),
+   choisie par l'utilisateur. --rig-int-fond : le fond sous la liste (la carte du
+   classeur ; la fenetre detachee pose le sien). --rig-int-encre : la nuit melee a la
+   couleur de l'onglet, LA MEME dans tous les themes -- melee au fond clair, l'onglet
+   palissait et son titre blanc ne se lisait plus. */
+.rig-vged, .rig-detache { --rig-int-encre: #1E1E1E; }
+/* Les domaines : celui qu'on lit est pose sur la liste, filet or en haut. */
+.rig-int-domaines { display: flex; gap: 2px; box-shadow: inset 0 -1px 0 var(--rig-bord); }
+.rig-int-domaine {
+  min-width: 0; padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: transparent;
+  font: 12px var(--rig-font); color: var(--rig-texte-3); cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rig-int-domaine b { font: 700 10px var(--rig-font-mono); margin-left: 4px; }
+.rig-int-domaine:hover { color: var(--rig-texte); }
+.rig-int-domaine--on {
+  font-weight: 700; color: var(--rig-texte); background: var(--rig-surface);
+  box-shadow: inset 0 0 0 1px var(--rig-bord), inset 0 2px 0 var(--rig-accent);
+}
+.rig-int-domaine--on b { color: var(--rig-accent); }
+/* « 5 rubriques · 2 ouvertes » et « Tout ouvrir · Tout fermer ». */
+.rig-int-barre {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 1px 4px 0; font: 10px var(--rig-font-mono); color: var(--rig-texte-3);
+}
+.rig-int-barre button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--rig-accent); }
+.rig-int-barre button:hover:not(:disabled) { text-decoration: underline; }
+.rig-int-barre button:disabled { color: var(--rig-texte-3); cursor: default; }
+/* Un intercalaire. Les pieces hors rubrique ont le leur, gris, toujours ouvert. */
+.rig-int { --g: #8A8A8A; }
+.rig-int__tete {
+  display: flex; align-items: flex-end; gap: 8px; width: 100%; padding: 0; border: 0;
+  background: transparent; text-align: left; font: inherit; color: inherit;
+  box-shadow: inset 0 -3px 0 var(--g);
+}
+button.rig-int__tete, .rig-int__tete[role="button"] { cursor: pointer; }
+.rig-int__onglet {
+  flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 10px 7px 8px; border-radius: 10px 10px 0 0; color: #fff;
+  background: linear-gradient(color-mix(in srgb, var(--g) 70%, var(--rig-int-encre)), color-mix(in srgb, var(--g) 52%, var(--rig-int-encre)));
+}
+button.rig-int__tete:hover .rig-int__onglet,
+.rig-int__tete[role="button"]:hover .rig-int__onglet { filter: brightness(1.1); }
+/* Un titre long (« Depots des comptes annuels ») passe sur deux lignes dans son onglet. */
+.rig-int__onglet .rig-arbre__texte {
+  min-width: 0; font-weight: 700; font-size: 12.5px; line-height: 1.25; color: #fff;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.rig-int__onglet .rig-emoji { width: 18px; height: 18px; font-size: 15px; }
+.rig-int__onglet .rig-arbre__chevron { color: #fff; font-size: 11px; }
+/* Le nombre de pieces : une pastille dans l'onglet (comme la 1 des affinages), pas une ligne dessous. */
+.rig-int__n {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 18px; height: 17px; padding: 0 5px; border-radius: 9px;
+  background: color-mix(in srgb, var(--g) 45%, var(--rig-int-encre)); font: 700 10px var(--rig-font-mono); color: #fff;
+}
+.rig-int__date { flex: none; margin-left: auto; padding: 0 2px 6px; font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
+.rig-int__corps {
+  padding: 4px 3px 5px; border-radius: 0 0 9px 9px;
+  background: linear-gradient(color-mix(in srgb, var(--g) 12%, var(--rig-int-fond, var(--rig-surface))), var(--rig-int-fond, var(--rig-surface)));
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--g) 30%, transparent),
+              inset -1px 0 0 color-mix(in srgb, var(--g) 30%, transparent),
+              inset 0 -1px 0 color-mix(in srgb, var(--g) 30%, transparent);
+}
 
 /* ---- LE CLASSEUR DE L'ARBRE (/draft du 19/11/2026, proposition 5
    « Chronologie » ; web/src/composants/ClasseurArbre.tsx) ----
-   Une bascule par domaine (Dossier RCS / Judiciaire), le rappel de la piece
-   ouverte de l'autre cote, une carte « hors rubrique », puis une carte par
-   rubrique : filet de sa couleur en haut (--g = --rig-groupe-N), nombre de
-   pieces et date de la plus recente ; ouverte, « Par dossier » (intertitres)
-   ou « Par date » (frise par annee, decisions en or). */
+   En intercalaires (ci-dessus) : un onglet par domaine (Dossier RCS / Judiciaire), le
+   rappel de la piece ouverte de l'autre cote, « Tout ouvrir · Tout fermer », l'intercalaire
+   « hors rubrique », puis un par rubrique, plusieurs ouverts a la fois ; ouvert, « Par
+   dossier » (intertitres) ou « Par date » (frise par annee, decisions en or). */
 .rig-classeur { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; }
-.rig-classeur__bascule { display: flex; padding: 3px; border-radius: 10px; background: var(--rig-fond-2); }
-.rig-classeur__domaine {
-  flex: 1 1 0; min-width: 0; padding: 5px 6px; border: 0; border-radius: 7px; background: transparent;
-  font: 12px var(--rig-font); color: var(--rig-texte-2); cursor: pointer;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.rig-classeur__domaine b { font: 700 10px var(--rig-font-mono); margin-left: 4px; color: var(--rig-texte-3); }
-.rig-classeur__domaine:hover { color: var(--rig-texte); }
-.rig-classeur__domaine--on {
-  background: var(--rig-surface); color: var(--rig-texte); font-weight: 700;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--rig-bord-faible);
-}
-.rig-classeur__domaine--on b { color: var(--rig-accent); }
 
 /* Le rappel : la piece ouverte est dans l'autre classeur ; un clic y ramene. */
 .rig-classeur__rappel {
@@ -4730,14 +4723,6 @@ button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
 .rig-classeur__rappel span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig-classeur__rappel b { color: var(--rig-texte); }
 .rig-classeur__rappel em { font-style: normal; font-weight: 700; color: var(--rig-accent); white-space: nowrap; }
-
-/* Les pieces posees directement sous le domaine (Kbis a jour, Statuts signes...). */
-.rig-classeur__hors { border-radius: 9px; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); padding: 2px 4px 4px; }
-.rig-classeur__hors-titre {
-  display: flex; align-items: baseline; gap: 8px; padding: 6px 8px 2px;
-  font-weight: 600; font-size: 13px; color: var(--rig-texte);
-}
-.rig-classeur__hors-titre span { font: 400 10px var(--rig-font-mono); color: var(--rig-texte-3); }
 
 /* Une piece : icone, nom (deux lignes au plus), pages, date, trois points.
    --p : sa profondeur sous la rubrique (12 px par sous-dossier). */
@@ -4765,13 +4750,14 @@ button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
 .rig-classeur__it:hover { background: var(--rig-fond-2); }
 .rig-classeur__it .rig-arbre__chevron { width: 10px; flex: 0 0 10px; font-size: 12px; line-height: 1; text-align: center; color: var(--rig-texte-2); }
 .rig-classeur__it .rig-arbre__texte { flex: 0 1 auto; min-width: 0; }
-/* Les emojis des titres (rubrique, hors rubrique) et des sous-dossiers, un cran sous celui des pieces. */
-.rig-classeur__tete .rig-emoji,
-.rig-classeur__hors-titre .rig-emoji { width: 18px; height: 18px; font-size: 15px; align-self: center; }
+/* L'emoji des sous-dossiers, un cran sous celui des pieces (celui des onglets : .rig-int__onglet). */
 .rig-classeur__it .rig-emoji { width: 16px; height: 16px; font-size: 13px; }
 .rig-classeur__it-n { font: 700 9.5px var(--rig-font-mono); color: var(--g, var(--rig-texte-3)); }
 .rig-classeur__it--chemin { font-weight: 700; color: var(--rig-texte); }
-.rig-classeur__it .rig-arbre__actions, .rig-classeur__tete .rig-arbre__actions { margin-left: auto; flex: none; }
+.rig-classeur__it .rig-arbre__actions { margin-left: auto; flex: none; }
+/* Dans l'onglet : a droite, au niveau de la date (qui prend deja la marge). */
+.rig-classeur__tete .rig-arbre__actions { margin: 0 0 3px auto; flex: none; }
+.rig-classeur__tete .rig-int__date + .rig-arbre__actions { margin-left: 0; }
 .rig-classeur__it:hover .rig-arbre__actions,
 .rig-classeur__tete:hover .rig-arbre__actions { opacity: 1; }
 .rig-classeur__vide {
@@ -4779,24 +4765,10 @@ button.rig-detache__tete:hover .rig-detache__onglet { filter: brightness(1.1); }
   font-size: 11px; color: var(--rig-texte-3);
 }
 
-/* La carte d'une rubrique. */
-.rig-classeur__carte {
-  border-radius: 9px; overflow: hidden;
-  box-shadow: inset 0 0 0 1px var(--rig-bord-faible), inset 0 3px 0 var(--g);
-}
-.rig-classeur__tete {
-  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 8px 4px 12px;
-  cursor: pointer;
-}
-.rig-classeur__tete:hover { background: var(--rig-fond-2); }
-.rig-classeur__tete .rig-arbre__texte { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 13px; color: var(--rig-texte); }
+/* L'intercalaire d'une rubrique (.rig-int, plus haut) : celle qui range la piece ouverte
+   garde son titre en gras ; ouvert, ses outils, ses pieces et « Joindre un fichier ». */
 .rig-classeur__tete--chemin .rig-arbre__texte { font-weight: 700; }
-.rig-classeur__meta { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); flex: none; }
-.rig-classeur__carte--ouverte .rig-classeur__tete {
-  background: color-mix(in srgb, var(--g) 9%, transparent);
-  box-shadow: inset 0 -1px 0 var(--rig-bord-faible);
-}
-.rig-classeur__corps { padding: 4px 8px 8px 10px; }
+.rig-classeur__corps { padding: 2px 6px 7px; }
 .rig-classeur__outils { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px 2px; }
 .rig-classeur__periode {
   flex: 1; min-width: 0; font: 10px var(--rig-font-mono); color: var(--rig-texte-3);

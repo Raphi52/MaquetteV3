@@ -96,8 +96,8 @@ describe('DocumentDetacheVue', () => {
 
   // Les rubriques (sections a filet de couleur), sans les pieces hors rubrique.
   const intercalaires = (racine: ParentNode) =>
-    [...racine.querySelectorAll<HTMLElement>('section.rig-detache__int:not(.rig-detache__int--hors)')]
-  const barre = (racine: ParentNode) => racine.querySelector('.rig-detache__barre > span')!.textContent
+    [...racine.querySelectorAll<HTMLElement>('section.rig-int:not(.rig-int--hors)')]
+  const barre = (racine: ParentNode) => racine.querySelector('.rig-int-barre > span')!.textContent
 
   it('les intercalaires : un onglet par domaine, les pieces hors rubrique, un intercalaire par rubrique a sa couleur', () => {
     const choix: number[] = []
@@ -110,26 +110,26 @@ describe('DocumentDetacheVue', () => {
     const onglets = screen.getAllByRole('tab')
     expect(onglets.map((o) => o.textContent)).toEqual(['Dossier RCS 5', 'Judiciaire 1'])
     expect(onglets.map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false'])
-    expect(onglets[0]!.className).toContain('rig-detache__domaine--on')
+    expect(onglets[0]!.className).toContain('rig-int-domaine--on')
     // Les pieces hors rubrique, toujours ouvertes : leur nombre en pastille dans l'onglet, pas une ligne dessous.
-    const hors = liste.querySelector('section.rig-detache__int--hors')!
+    const hors = liste.querySelector('section.rig-int--hors')!
     expect(hors.getAttribute('aria-label')).toBe('Dossier RCS hors rubrique')
-    expect(morceaux(hors.querySelector('.rig-detache__tete'))).toEqual(['<span>', '<span>'])
-    expect([...hors.querySelector('.rig-detache__onglet')!.children].map((e) => e.className))
-      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-detache__n'])
-    expect(hors.querySelector('.rig-detache__onglet .rig-arbre__texte')!.textContent).toBe('Dossier RCS')
-    expect(hors.querySelector('.rig-detache__n')!.textContent).toBe('2')
-    expect(hors.querySelector('.rig-detache__n')!.getAttribute('title')).toBe('2 pieces')
-    expect(hors.querySelector('.rig-detache__date')!.textContent).toBe('hors rubrique')
+    expect(morceaux(hors.querySelector('.rig-int__tete'))).toEqual(['<span>', '<span>'])
+    expect([...hors.querySelector('.rig-int__onglet')!.children].map((e) => e.className))
+      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-int__n'])
+    expect(hors.querySelector('.rig-int__onglet .rig-arbre__texte')!.textContent).toBe('Dossier RCS')
+    expect(hors.querySelector('.rig-int__n')!.textContent).toBe('2')
+    expect(hors.querySelector('.rig-int__n')!.getAttribute('title')).toBe('2 pieces')
+    expect(hors.querySelector('.rig-int__date')!.textContent).toBe('hors rubrique')
     // Puis les rubriques, fermees, a la couleur du classeur : nom et pastille dans l'onglet, date a droite.
     const cartes = intercalaires(liste)
     expect(cartes.map((c) => c.getAttribute('aria-label'))).toEqual(['Pieces jointes', "Depots d'actes"])
     expect(cartes.map((c) => c.style.getPropertyValue('--g'))).toEqual(['var(--rig-groupe-1)', 'var(--rig-groupe-2)'])
-    expect([...cartes[0]!.querySelector('.rig-detache__onglet')!.children].map((e) => e.className))
-      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-detache__n', 'rig-arbre__chevron'])
-    expect(textes(liste, 'button.rig-detache__tete .rig-detache__n')).toEqual(['2', '1'])
-    expect(textes(liste, 'button.rig-detache__tete .rig-detache__date')).toEqual(['15/09/2026', '12/03/2024'])
-    expect(cartes.map((c) => c.querySelector('.rig-detache__tete')!.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
+    expect([...cartes[0]!.querySelector('.rig-int__onglet')!.children].map((e) => e.className))
+      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-int__n', 'rig-arbre__chevron'])
+    expect(textes(liste, 'button.rig-int__tete .rig-int__n')).toEqual(['2', '1'])
+    expect(textes(liste, 'button.rig-int__tete .rig-int__date')).toEqual(['15/09/2026', '12/03/2024'])
+    expect(cartes.map((c) => c.querySelector('.rig-int__tete')!.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
     expect(barre(liste)).toBe('2 rubriques · 0 ouverte')
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes'])
     const lignes = [...liste.querySelectorAll('button.rig-detache__piece')]
@@ -144,7 +144,7 @@ describe('DocumentDetacheVue', () => {
     // autres, un second clic la ferme.
     fireEvent.click(tete('Pieces jointes'))
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matiere de difficultes'])
-    expect(cartes[0]!.querySelector('.rig-detache__tete')!.getAttribute('aria-expanded')).toBe('true')
+    expect(cartes[0]!.querySelector('.rig-int__tete')!.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(tete("Depots d'actes"))
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
       'Certificat en matiere de difficultes', 'Bail commercial'])
@@ -170,10 +170,10 @@ describe('DocumentDetacheVue', () => {
     // L'autre onglet : ses rubriques seulement ; une piece sans date ni page n'en montre pas.
     fireEvent.click(onglets[1]!)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
-    expect(liste.querySelector('.rig-detache__int--hors')).toBeNull()
+    expect(liste.querySelector('.rig-int--hors')).toBeNull()
     expect(intercalaires(liste).map((c) => c.getAttribute('aria-label'))).toEqual(['Jugements'])
-    expect(textes(liste, 'button.rig-detache__tete .rig-detache__n')).toEqual(['1'])
-    expect(liste.querySelector('button.rig-detache__tete .rig-detache__date')).toBeNull()
+    expect(textes(liste, 'button.rig-int__tete .rig-int__n')).toEqual(['1'])
+    expect(liste.querySelector('button.rig-int__tete .rig-int__date')).toBeNull()
     expect(barre(liste)).toBe('1 rubrique · 0 ouverte')
     fireEvent.click(tete('Jugements'))
     const jugement = liste.querySelector('button.rig-detache__piece')!

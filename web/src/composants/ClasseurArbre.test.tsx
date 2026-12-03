@@ -63,6 +63,7 @@ function rendre(donnees = affaire(), tri: TriClasseur = 'date') {
     trier: (t) => gestes.push(['trier', t]),
     activer: (id) => gestes.push(['activer', id]),
     rubrique: (id) => gestes.push(['rubrique', id]),
+    toutes: (domaine, ouvrir) => gestes.push(['toutes', [domaine, ouvrir]]),
     replier: (id) => gestes.push(['replier', id]),
     renommer: (r) => gestes.push(['renommer', r]),
     menuContextuel: vi.fn((s) => gestes.push(['menu', s.id])),
@@ -74,70 +75,129 @@ function rendre(donnees = affaire(), tri: TriClasseur = 'date') {
 
 // Les icones (traces SVG en texte) ajoutent des blancs : le texte lu est nettoye.
 const textes = (c: Element, sel: string) => [...c.querySelectorAll(sel)].map((e) => e.textContent!.trim())
+// Les intercalaires des rubriques (pas celui des pieces hors rubrique), et le premier ouvert.
+const cartes = (c: ParentNode) => [...c.querySelectorAll<HTMLElement>('section.rig-int:not(.rig-int--hors)')]
+const carteDe = (c: ParentNode, nom: string) => cartes(c).find((e) => e.getAttribute('aria-label') === nom)!
+const ouverte = (c: ParentNode) => cartes(c).find((e) => e.querySelector('.rig-int__tete')!.getAttribute('aria-expanded') === 'true')!
 
-describe('ClasseurArbre : la bascule et le rappel', () => {
-  it('une bascule par domaine, avec son nombre de pieces ; le classeur de la piece choisie est montre', () => {
+describe('ClasseurArbre : les onglets des domaines et le rappel', () => {
+  it('un onglet par domaine, avec son nombre de pieces ; le classeur de la piece choisie est montre', () => {
     const { container } = rendre()
-    expect(textes(container, '.rig-classeur__domaine')).toEqual(['Dossier RCS 21', 'Judiciaire 23'])
-    expect(container.querySelector('.rig-classeur__domaine--on')!.textContent).toBe('Dossier RCS 21')
-    expect(textes(container, '.rig-classeur__carte .rig-classeur__tete .rig-arbre__texte')).toEqual(["Depots d'actes", 'Pieces jointes'])
+    expect(textes(container, '.rig-int-domaine')).toEqual(['Dossier RCS 21', 'Judiciaire 23'])
+    expect(container.querySelector('.rig-int-domaine--on')!.textContent).toBe('Dossier RCS 21')
+    expect(cartes(container).map((e) => e.querySelector('.rig-int__onglet .rig-arbre__texte')!.textContent)).toEqual(["Depots d'actes", 'Pieces jointes'])
     // La piece ouverte est de ce cote : pas de rappel.
     expect(container.querySelector('.rig-classeur__rappel')).toBeNull()
   })
 
   it('l\'autre classeur, et le rappel or qui ramene a la piece ouverte', () => {
     const { container } = rendre()
-    fireEvent.click(container.querySelectorAll('.rig-classeur__domaine')[1]!)
-    expect(container.querySelector('.rig-classeur__domaine--on')!.textContent).toBe('Judiciaire 23')
+    fireEvent.click(container.querySelectorAll('.rig-int-domaine')[1]!)
+    expect(container.querySelector('.rig-int-domaine--on')!.textContent).toBe('Judiciaire 23')
     expect(textes(container, '.rig-classeur__tete .rig-arbre__texte')).toEqual(['Instances', 'Ordonnances'])
-    // Judiciaire n'a aucune piece hors rubrique : pas de carte « hors rubrique ».
-    expect(container.querySelector('.rig-classeur__hors')).toBeNull()
+    // Judiciaire n'a aucune piece hors rubrique : pas d'intercalaire « hors rubrique ».
+    expect(container.querySelector('.rig-int--hors')).toBeNull()
     const rappel = container.querySelector('.rig-classeur__rappel')!
     expect(rappel.textContent).toBe("Certificat de depot d'actes est ouvertDossier RCS ›")
     fireEvent.click(rappel)
-    expect(container.querySelector('.rig-classeur__domaine--on')!.textContent).toBe('Dossier RCS 21')
+    expect(container.querySelector('.rig-int-domaine--on')!.textContent).toBe('Dossier RCS 21')
     expect(container.querySelector('.rig-classeur__rappel')).toBeNull()
   })
 
   it('choisir une autre piece (historique, palette) montre SON classeur, meme apres une bascule', () => {
     const { container, rerender, p } = rendre()
-    fireEvent.click(container.querySelectorAll('.rig-classeur__domaine')[1]!)
+    fireEvent.click(container.querySelectorAll('.rig-int-domaine')[1]!)
     rerender(<ClasseurArbre {...p} {...affaire({ choisi: 'cert' })} chemin={['004176', 'Dossier RCS', 'Kbis a jour']} />)
-    expect(container.querySelector('.rig-classeur__domaine--on')!.textContent).toBe('Dossier RCS 21')
+    expect(container.querySelector('.rig-int-domaine--on')!.textContent).toBe('Dossier RCS 21')
   })
 
-  it('pendant une recherche, la bascule compte les pieces trouvees', () => {
+  it('pendant une recherche, les onglets comptent les pieces trouvees', () => {
     const { container } = rendre(affaire({ filtre: true }))
     // Dossier RCS rend 4 pieces dans ce jeu (Kbis, Bail, PV, Certificat ; la fiche ne compte pas), Judiciaire 3.
-    expect(textes(container, '.rig-classeur__domaine')).toEqual(['Dossier RCS 4', 'Judiciaire 3'])
+    expect(textes(container, '.rig-int-domaine')).toEqual(['Dossier RCS 4', 'Judiciaire 3'])
   })
 })
 
-describe('ClasseurArbre : les cartes', () => {
-  it('hors rubrique : une carte au nom du domaine ; la fiche ne compte pas comme piece', () => {
+describe('ClasseurArbre : les intercalaires', () => {
+  it('hors rubrique : un intercalaire gris au nom du domaine, toujours ouvert ; la fiche ne compte pas comme piece', () => {
     const { container, gestes } = rendre()
-    const hors = container.querySelector('.rig-classeur__hors')!
-    expect(hors.querySelector('.rig-classeur__hors-titre')!.textContent).toBe('Dossier RCS 1 piece hors rubrique')
+    const hors = container.querySelector('section.rig-int--hors')!
+    expect(hors.querySelector('.rig-int__onglet .rig-arbre__texte')!.textContent).toBe('Dossier RCS')
+    expect(hors.querySelector('.rig-int__n')!.textContent).toBe('1')
+    expect(hors.querySelector('.rig-int__n')!.getAttribute('title')).toBe('1 piece')
+    expect(hors.querySelector('.rig-int__date')!.textContent).toBe('hors rubrique')
+    expect(hors.querySelector('.rig-int__tete')!.getAttribute('role')).toBeNull()
     expect(textes(hors, '.rig-arbre__ligne .rig-arbre__texte')).toEqual(['Kbis a jour', 'Informations du dossier'])
     expect(textes(hors, '.rig-classeur__date')).toEqual(['19/11/2026'])
     fireEvent.click(hors.querySelectorAll('.rig-arbre__ligne')[1]!)
     expect(gestes).toEqual([['activer', 'fiche']])
   })
 
-  it('une carte fermee : filet de sa teinte, nombre de pieces et date de la plus recente ; un clic l\'ouvre', () => {
+  it('un intercalaire ferme : onglet de sa teinte, nombre de pieces en pastille DANS l\'onglet, date de la plus recente a droite ; un clic l\'ouvre', () => {
     const { container, gestes } = rendre()
-    const pj = [...container.querySelectorAll('.rig-classeur__carte')].find((c) => c.getAttribute('aria-label') === 'Pieces jointes')!
-    expect(pj.className).toBe('rig-classeur__carte')
-    expect((pj as HTMLElement).style.getPropertyValue('--g')).toBe('var(--rig-groupe-1)')
-    expect(pj.querySelector('.rig-classeur__meta')!.textContent).toBe('4 pieces · 15/09/2026')
-    expect(pj.querySelector('.rig-classeur__corps')).toBeNull()
-    fireEvent.click(pj.querySelector('.rig-classeur__tete')!)
+    const pj = cartes(container).find((c) => c.getAttribute('aria-label') === 'Pieces jointes')!
+    expect(pj.className).toBe('rig-int')
+    expect(pj.style.getPropertyValue('--g')).toBe('var(--rig-groupe-1)')
+    // Le nombre sur la ligne de l'onglet, pas une ligne dessous (retour du 03/12/2026).
+    expect([...pj.querySelector('.rig-int__onglet')!.children].map((e) => e.className))
+      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-int__n', 'rig-arbre__chevron'])
+    expect(pj.querySelector('.rig-int__n')!.textContent).toBe('4')
+    expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('4 pieces')
+    expect(pj.querySelector('.rig-int__date')!.textContent).toBe('15/09/2026')
+    const tete = pj.querySelector('.rig-int__tete')!
+    expect(tete.getAttribute('aria-expanded')).toBe('false')
+    expect(pj.querySelector('.rig-int__corps')).toBeNull()
+    fireEvent.click(tete)
     expect(gestes).toEqual([['rubrique', 'pj']])
+  })
+
+  it('une rubrique sans date ni piece : pastille 0, pas de date', () => {
+    const d = affaire()
+    d.arbre.enfants[0]!.enfants[3] = { ...d.arbre.enfants[0]!.enfants[3]!, compte: null, derniere: '' }
+    const { container } = rendre(d)
+    const pj = cartes(container).find((c) => c.getAttribute('aria-label') === 'Pieces jointes')!
+    expect(pj.querySelector('.rig-int__n')!.textContent).toBe('0')
+    expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('aucune piece')
+    expect(pj.querySelector('.rig-int__date')).toBeNull()
+  })
+
+  it('« 2 rubriques · 1 ouverte » ; « Tout ouvrir » / « Tout fermer » demandent au pont de basculer celles du domaine montre', () => {
+    const { container, gestes } = rendre()
+    const barre = container.querySelector('.rig-int-barre')!
+    expect(barre.querySelector('span')!.textContent).toBe('2 rubriques · 1 ouverte')
+    const [ouvrir, fermer] = [...barre.querySelectorAll('button')]
+    expect([ouvrir!.textContent, fermer!.textContent]).toEqual(['Tout ouvrir', 'Tout fermer'])
+    fireEvent.click(ouvrir!)
+    fireEvent.click(fermer!)
+    expect(gestes).toEqual([['toutes', ['rcs', true]], ['toutes', ['rcs', false]]])
+    // L'ecran suit la vue du pont : il n'ouvre rien seul.
+    expect(cartes(container).map((e) => e.querySelector('.rig-int__tete')!.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+    // Sur l'autre onglet, les boutons visent l'autre domaine.
+    fireEvent.click(container.querySelectorAll('.rig-int-domaine')[1]!)
+    fireEvent.click(container.querySelector('.rig-int-barre button')!)
+    expect(gestes.at(-1)).toEqual(['toutes', ['jud', true]])
+  })
+
+  it('PLUSIEURS intercalaires ouverts a la fois : chacun rend ses pieces ; « Tout ouvrir » est grise quand tous le sont', () => {
+    const d = affaire()
+    const pj = d.arbre.enfants[0]!.enfants[3]!
+    d.arbre.enfants[0]!.enfants[3] = { ...pj, ouvert: true, enfants: [l('att', 'Attestation URSSAF', { groupe: 1, niveauGroupe: 2, niveau: 3, date: '15/09/2026' })] }
+    const { container } = rendre(d)
+    expect(cartes(container).map((e) => e.querySelector('.rig-int__corps') !== null)).toEqual([true, true])
+    expect(textes(carteDe(container, 'Pieces jointes'), '.rig-classeur__ev .rig-arbre__texte')).toEqual(['Attestation URSSAF'])
+    expect(container.querySelector('.rig-int-barre span')!.textContent).toBe('2 rubriques · 2 ouvertes')
+    const [ouvrir, fermer] = [...container.querySelectorAll<HTMLButtonElement>('.rig-int-barre button')]
+    expect([ouvrir!.disabled, fermer!.disabled]).toEqual([true, false])
+  })
+
+  it('pendant une recherche, le pont ouvre ce qui garde une piece : « Tout ouvrir » et « Tout fermer » sont grises', () => {
+    const { container } = rendre(affaire({ filtre: true }))
+    expect([...container.querySelectorAll<HTMLButtonElement>('.rig-int-barre button')].map((b) => b.disabled)).toEqual([true, true])
   })
 
   it('les trois points ouvrent le menu sans ouvrir la carte', () => {
     const { container, gestes } = rendre()
-    fireEvent.click(container.querySelector('.rig-classeur__carte .rig-classeur__tete .rig-arbre__actions')!)
+    fireEvent.click(cartes(container)[0]!.querySelector('.rig-classeur__tete .rig-arbre__actions')!)
     expect(gestes).toEqual([['menu', 'da']])
   })
 })
@@ -145,7 +205,7 @@ describe('ClasseurArbre : les cartes', () => {
 describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
   it('« Par date » d\'office : la frise par annee, la plus recente en tete, la fiche a la fin ; la periode reste dans l\'ordre du calendrier', () => {
     const { container } = rendre()
-    const carte = container.querySelector('.rig-classeur__carte--ouverte')!
+    const carte = ouverte(container)
     expect(carte.querySelector('.rig-classeur__periode')!.textContent).toBe('du 12/03/2024 au 15/10/2024')
     expect(carte.querySelector('.rig-classeur__tri--on')!.textContent).toBe('Par date')
     const frise = carte.querySelector('.rig-classeur__frise')!
@@ -161,12 +221,12 @@ describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
 
   it('les DECISIONS (rangees sous « Decisions judiciaires ») passent en or ; les annees vont de la plus recente a la plus ancienne', () => {
     const { container } = rendre(affaire({ choisi: 'rapport' }))
-    const ev = [...container.querySelectorAll('.rig-classeur__carte--ouverte .rig-classeur__ev')]
+    const ev = [...ouverte(container).querySelectorAll('.rig-classeur__ev')]
     expect(ev.map((e) => e.querySelector('.rig-arbre__texte')!.textContent))
       .toEqual(['2022J00114-JUG-GONON-11/07/2023 17:50:58', 'Rapport d expertise', 'Assignation en paiement'])
     expect(ev.map((e) => e.className.includes('rig-classeur__ev--decision'))).toEqual([true, false, false])
-    expect(textes(container, '.rig-classeur__carte--ouverte .rig-classeur__an')).toEqual(['2023', '2022'])
-    expect(container.querySelector('.rig-classeur__carte--ouverte .rig-classeur__periode')!.textContent).toBe('du 14/02/2022 au 11/07/2023')
+    expect(textes(ouverte(container), '.rig-classeur__an')).toEqual(['2023', '2022'])
+    expect(ouverte(container).querySelector('.rig-classeur__periode')!.textContent).toBe('du 14/02/2022 au 11/07/2023')
   })
 
   it('le classement vient du pont : un clic sur l\'autre le lui demande, l\'ecran ne bascule pas seul', () => {
@@ -187,7 +247,7 @@ describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
 
   it('« Par dossier » : chaque sous-dossier en intertitre, avec ce qu\'il range un cran plus loin', () => {
     const { container, gestes } = rendre(affaire(), 'dossier')
-    const corps = container.querySelector('.rig-classeur__carte--ouverte .rig-classeur__corps')!
+    const corps = ouverte(container).querySelector('.rig-classeur__corps')!
     expect([...corps.querySelectorAll('.rig-classeur__it')].map((e) =>
       ['.rig-arbre__chevron', '.rig-arbre__texte', '.rig-classeur__it-n'].map((s) => e.querySelector(s)!.textContent).join(' ')))
       .toEqual(['▸ Depot n 2024/0141 1', '▸ Depot n A2024/038654 2', '▸ Documents generes lors de la formalite 1'])
@@ -204,7 +264,7 @@ describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
     const d = affaire()
     d.arbre.enfants[0]!.enfants[0] = { ...d.arbre.enfants[0]!.enfants[0]!, renomme: true }
     const { container, gestes } = rendre(d)
-    const saisie = container.querySelector('.rig-classeur__hors .rig-arbre__saisie') as HTMLInputElement
+    const saisie = container.querySelector('.rig-int--hors .rig-arbre__saisie') as HTMLInputElement
     expect(saisie.value).toBe('Kbis a jour')
     fireEvent.keyDown(saisie, { key: 'Escape' })
     expect(gestes).toEqual([['renommer', { id: 'kbis', texte: '' }]])
@@ -212,7 +272,7 @@ describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
 })
 
 describe('ClasseurArbre : replier un sous-dossier en « Par dossier »', () => {
-  const corps = (c: Element) => c.querySelector('.rig-classeur__carte--ouverte .rig-classeur__corps')!
+  const corps = (c: Element) => ouverte(c).querySelector('.rig-classeur__corps')!
   const intertitre = (c: Element, debut: string) =>
     [...corps(c).querySelectorAll('.rig-classeur__it')].find((e) => e.querySelector('.rig-arbre__texte')!.textContent!.startsWith(debut))!
   const pieces = (c: Element) => textes(corps(c), '.rig-arbre__ligne .rig-arbre__texte')
@@ -260,8 +320,7 @@ describe('ClasseurArbre : joindre un fichier (glisse depuis l\'explorateur ou ch
   const pdf = (nom = 'Attestation URSSAF.pdf', texte = '%PDF-1.4 deux pages') => new File([texte], nom, { type: 'application/pdf' })
   // Ce que le navigateur passe a un glisser de FICHIERS depuis l'explorateur.
   const glisse = (fichiers: File[]) => ({ dataTransfer: { types: ['Files'], files: fichiers, dropEffect: 'none' } })
-  const carte = (c: Element, nom: string) =>
-    [...c.querySelectorAll('.rig-classeur__carte')].find((e) => e.getAttribute('aria-label') === nom)!
+  const carte = (c: Element, nom: string) => cartes(c).find((e) => e.getAttribute('aria-label') === nom)!
 
   it('un PDF glisse sur la carte FERMEE « Pieces jointes » : elle s\'eclaire, puis le pont recoit son nom et son contenu en base64', async () => {
     const { container, gestes } = rendre()
@@ -296,9 +355,9 @@ describe('ClasseurArbre : joindre un fichier (glisse depuis l\'explorateur ou ch
     await waitFor(() => expect(gestes.map(([g, f]) => [g, (f as { id: string }).id])).toEqual([['joindre', 'd2']]))
   })
 
-  it('sur la carte « hors rubrique », le fichier va sous le domaine', async () => {
+  it('sur l\'intercalaire « hors rubrique », le fichier va sous le domaine', async () => {
     const { container, gestes } = rendre()
-    fireEvent.drop(container.querySelector('.rig-classeur__hors')!, glisse([pdf()]))
+    fireEvent.drop(container.querySelector('.rig-int--hors')!, glisse([pdf()]))
     await waitFor(() => expect(gestes.map(([g, f]) => [g, (f as { id: string }).id])).toEqual([['joindre', 'rcs']]))
   })
 
@@ -331,7 +390,7 @@ describe('ClasseurArbre : joindre un fichier (glisse depuis l\'explorateur ou ch
     const selecteur = container.querySelector('input[type="file"]') as HTMLInputElement
     expect(selecteur.accept).toBe('.pdf,.jpg,.jpeg,.png')
     const ouvrir = vi.spyOn(selecteur, 'click')
-    const bouton = container.querySelector('.rig-classeur__carte--ouverte .rig-classeur__joindre')!
+    const bouton = ouverte(container).querySelector('.rig-classeur__joindre')!
     expect(bouton.textContent).toBe('Joindre un fichier')
     fireEvent.click(bouton)
     expect(ouvrir).toHaveBeenCalledTimes(1)
