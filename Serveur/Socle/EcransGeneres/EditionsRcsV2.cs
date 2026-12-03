@@ -77,16 +77,16 @@ internal static class EditionsRcsV2
         /// <summary>L'envoi dont l'edition reprend l'INFO_DESTINATAIRE (_infoDestinataireLettreEnvoi) ; null : le sien propre.</summary>
         public string? Partage { get; init; }
 
-        // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- le refus DCA d'une demande INPI genere sa lettre sans
-        // l'imprimer et le certificat simplifie ou consolide change de libelle (PROC_DCA.cs:943-948, :1091-1106) : EditionPrevue ne portait
-        // ni l'un ni l'autre ; deux proprietes facultatives, par defaut la regle d'avant (le banc PROC_DCA du lot 4 reste vert).
-        /// <summary>Faux : generee sans etre imprimee (DMNED_IMPRESSION a 0 : la lettre de refus d'une demande de l'INPI sans le reglage
-        /// DCA_COURRIER_REFUS_INPI, PROC_DCA.cs:943-948, 966-967) ; vrai : l'impression du parametre. Lot 5 du plan-0b5d53ce.</summary>
-        public bool Imprimer { get; init; } = true;
-
-        /// <summary>Le libelle du document quand la procedure le change (DMNED_LIBELLE_DOCUMENT : « Certificat de dépôt des comptes
-        /// simplifié », PROC_DCA.cs:1091-1093) ; null : celui du parametre. Lot 5 du plan-0b5d53ce.</summary>
+        /// <summary>DMNED_LIBELLE_DOCUMENT pose par la procedure a la place de celui du parametre (le certificat du DASBEN,
+        /// « Certificat bénéficiaire effectif », PROC_DASBEN.cs:1508 ; le certificat simplifie ou consolide du DCA, PROC_DCA.cs:1091-1106) ; null : celui du parametre.</summary>
         public string? LibelleDocument { get; init; }
+
+        /// <summary>DMNED_IMPRESSION pose par la procedure (« Imprimer par défaut », PROC_DASBEN.cs:1510, :1600 ; faux pour la
+        /// lettre de refus d'une demande de l'INPI sans DCA_COURRIER_REFUS_INPI, PROC_DCA.cs:943-948) ; null : celle du parametre.</summary>
+        public bool? Imprimer { get; init; }
+
+        /// <summary>DMNED_AFF_AVANT_IMPRESSION pose par la procedure (faux pour un depot dematerialise, PROC_DASBEN.cs:1384) ; null : le parametre.</summary>
+        public bool? AvantImpression { get; init; }
 
         // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- le refus DCA par lettre recommandee (DCA_LRAR_REFUS,
         // _DoAddDemandeEditionLRAR, PROC_DCA.cs:1240-1290) pose une edition LRAR_RCS de source DEMANDE et sa LETTRE_RECOMMANDEE : deux
@@ -253,8 +253,9 @@ internal static class EditionsRcsV2
                 ["DMNED_TYPE_DOCUMENT"] = p.TypeDocument,
             };
             if (!autres.ContainsKey("DMNED_TYPE_PAPIER")) autres["DMNED_TYPE_PAPIER"] = "NORMAL";
+            if (p.Imprimer is { } impression) autres["DMNED_IMPRESSION"] = impression;
+            if (p.AvantImpression is { } avant) autres["DMNED_AFF_AVANT_IMPRESSION"] = avant;
             if (p.Type == TypeEdition.Aucune) { autres["DMNED_IMPRESSION"] = false; autres["DMNED_AFF_AVANT_IMPRESSION"] = false; }
-            else if (!p.Imprimer) autres["DMNED_IMPRESSION"] = false;
             if (p.Destinataire is { } d)
             {
                 autres["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
@@ -277,9 +278,11 @@ internal static class EditionsRcsV2
             }
             else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
             var libelle = p.LibelleDocument ?? e.Libelle;
-            var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(e.Libelle, e.TypeGeneration), libelle,
-                p.SourceDemande ? "DEMANDE" : "DOSSIER_RCS", (p.SourceDemande ? p.IdDemande : dossier.Id).ToString(CultureInfo.InvariantCulture),
-                p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
+            // La source : la demande (l'edition LRAR_RCS d'un refus DCA en recommande, _DoAddDemandeEditionLRAR, PROC_DCA.cs:1279-1280), le
+            // dossier, ou le non-inscrit d'un depot de beneficiaires (PROC_DASBEN._GenererDemandeEdition, PROC_DASBEN.cs:1363-1370).
+            var (entite, idSource) = p.SourceDemande ? ("DEMANDE", p.IdDemande) : (dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT", dossier.Id);
+            var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(libelle, e.TypeGeneration), libelle,
+                entite, idSource.ToString(CultureInfo.InvariantCulture), p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
             if (p.LettreRecommandee is { } lettre)
             {
                 var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);

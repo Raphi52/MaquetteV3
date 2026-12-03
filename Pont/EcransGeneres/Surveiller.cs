@@ -485,13 +485,16 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Rang = 5,
             Etats = EtatsEcran.Trois("À relancer", "En cours", "Relancée"),
             Groupes = ["DBE non déposée"],
+            // Lot 7 du plan-0b5d53ce (03/12/2026) : « Écarter sans courrier » est la ligne DÉCOCHÉE de la recherche de RIG v2 (diligence close
+            // « 8 », sans courrier, PROC_RSURV.cs:159-166) -- EcrivainRelancesBeneficiaires.cs (Generer, Ecarter), au mot près.
+            Gestes = ["Générer les courriers de relance", "Écarter sans courrier"],
             Sections =
             [
                 Marche("Entreprise", "Le dossier RCS se retrouve par son numéro de gestion ou son SIREN.", true,
                     "Numéro de gestion", "SIREN"),
                 Marche("Déclaration", "Entreprise sans dépôt ni formalité de bénéficiaires effectifs (requête de relance SDBE de RIG v2).", true,
                     "Déclaration DBE", "Date limite"),
-                Marche("Courrier", "Le courrier de la relance part en file d'édition quand son paramètre d'édition existe dans la base du greffe.", true,
+                Marche("Courrier", "Le courrier de la relance part en file d'édition quand son paramètre d'édition existe dans la base du greffe, adressé à l'établissement de référence du dossier (avec son premier dirigeant s'il y est domicilié), avec la liste des dossiers relancés. « Écarter sans courrier » trace la relance sans l'envoyer (diligence close), comme une ligne décochée dans RIG v2.", true,
                     "Courrier de relance"),
                 Marche("Suivi", "Si la relance reste sans effet, l'injonction DBE prend la suite.", false,
                     "Réponse", "Injonction DBE"),
@@ -689,9 +692,15 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // DbenHelper.SkipVersionRabillon = true, DbenHelper.cs:3) : aucun geste d'écriture, la ligne du banc du parcours reste rouge.
             Etats = EtatsEcran.Trois("Ouverte", "En cours", "Traitée"),
             Groupes = ["Dossiers actifs", "Dossiers radiés"],
+            // Lot 7 du plan-0b5d53ce (03/12/2026) : le traitement que « Visualiser » ouvrait dans RIG v2 -- « Terminer » du signalement
+            // (PROC_SIGNALEMENT\Terminer\ETP_TERMINER.cs:62-75, motif d'OPE_STATUS.cs:104-109), la version Rabillon de PROC_DBEN étant
+            // coupée (DbenHelper.cs:3) -- joué sur les lignes cochées : EcrivainDivergencesBen.cs, au mot près du geste et des saisies.
+            Gestes = ["Terminer le signalement"],
+            Parametres = ["Motif", "Commentaire"],
+            Confirmations = new Dictionary<string, string> { ["Terminer le signalement"] = "Terminer le signalement de divergences : {lignes} ?" },
             Sections =
             [
-                Marche("Signalement", "Visualiser le signalement ouvre la divergence dans l'écran de dépôt des bénéficiaires effectifs. Ce tableau de bord ne modifie rien : il est en lecture seule.", true,
+                Marche("Signalement", "« Terminer le signalement » clôt les divergences cochées, comme l'écran de traitement de RIG v2 : motif « Terminé » (par défaut), « Absence déjà portée » ou « Doublon », et un commentaire. Elles quittent la liste. Un signalement dématérialisé ne se termine pas ici : il se clôt par sa réponse au portail.", true,
                     "Numéro de gestion", "Demandeur", "Détail des divergences"),
             ],
             Lignes =

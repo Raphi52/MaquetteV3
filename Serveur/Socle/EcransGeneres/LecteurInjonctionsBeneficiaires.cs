@@ -17,8 +17,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       (Outils\DLL\RigMetier\Surveillances\NatureDiligence.parametre.cs:784-797 : DLGRC_ETAT_DILIGENCE = 1,
 ///       DLGRC_ETAT_RELANCE = 2, RLCRC_NUM_ORDRE = 1, RLCRC_DATE_LIMITE avant le jour, compare a la date seule : DBDate),
 ///       dossier non radie (DSSRC_DATE_RADIATION IS NULL, requete NATURE_DILIGENCE_PARAM SDBE / ISURV / 1). Le reglage
-///       IgnorerExistenceRelance (« 1 » pour SDBE sur RIG_DEV) laisse la V2 enjoindre sans relance prealable : non repris,
-///       le descripteur exige une relance restee sans effet. Les exclusions de cette requete (societe cotee, forme juridique,
+///       IgnorerExistenceRelance (« 1 » pour SDBE sur RIG_DEV) laisse la V2 enjoindre sans relance prealable : quand il vaut 1,
+///       les dossiers sans diligence SDBE en cours s'ajoutent (« dossier:<id> », SansDiligenceSdbe plus bas), et l'ecrivain leur cree
+///       la relance avant l'injonction (EcrivainInjonctionsBeneficiaires.cs, lot 7 du plan-0b5d53ce). Les exclusions de cette requete (societe cotee, forme juridique,
 ///       siege dans l'UE, depot ou formalite BEN, demandes DAS... en cours, injonction OPINJRBE) : ExclusionsIsurv (lot 8,
 ///       27/11/2026). Non reprise : l'enveloppe du moteur (criteres par defaut de la nature, NatureDiligence.parametre.cs:615-934),
 ///       que la relance 1 a deja passee pour creer la diligence ;
@@ -89,6 +90,28 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                 AND {ExclusionsIsurv}
         """;
 
+    /// <summary>Le dossier s n'a aucune diligence SDBE en cours (la condition que IgnorerExistenceRelance leve, NatureDiligence.parametre.cs:784).</summary>
+    internal const string SansDiligenceSdbe = """
+        NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS AS gx JOIN rec.ActionRegistre AS ax ON ax.Id = gx.DLGRC_ID_ACTRC
+                    WHERE ax.IdDossier = s.Id AND gx.DLGRC_NATURE_DILIGENCE = 'SDBE' AND gx.DLGRC_ETAT_DILIGENCE = '1')
+        """;
+
+    // Lot 7 du plan-0b5d53ce : les dossiers SANS relance que la recherche d'injonction de RIG v2 propose quand le reglage
+    // IgnorerExistenceRelance (SDBE / ISURV) vaut 1 -- Id « dossier:<id> », l'ecrivain leur cree la relance avant l'injonction.
+    private const string SansRelance = $"""
+        SELECT TOP (@plafond) CAST(0 AS bit) AS Injonction, CAST(NULL AS int) AS DLGRC_ID_DLGRC, CAST(NULL AS varchar(1)) AS DLGRC_ETAT_DILIGENCE,
+               CAST(NULL AS datetime) AS DLGRC_DATE_REGULARISATION, rb.Rappel AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
+               s.NumeroGestion, s.Siren, e.Denomination, s.Id AS IdDossier, COUNT(*) OVER () AS Total
+        FROM rec.DossierRcs AS s
+        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        OUTER APPLY (SELECT MAX(dr.DMND_DATE_VALIDATION) AS Rappel FROM v2.DEMANDE AS dr
+                     WHERE dr.DMND_ID_DSRCS = s.Id AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
+        WHERE EXISTS (SELECT 1 FROM v2.NATURE_DILIGENCE_PARAM AS np WHERE np.NADIP_NATURE_DILIGENCE = 'SDBE' AND np.NADIP_CODE_PROCESSUS = 'ISURV'
+                      AND np.NADIP_NUM_ORDRE IS NULL AND np.NADIP_CODE_PARAM = 'IgnorerExistenceRelance' AND LTRIM(RTRIM(np.NADIP_VALEUR_PARAM)) = '1')
+              AND s.DateRadiation IS NULL AND {SansDiligenceSdbe} AND {ExclusionsIsurv}
+        ORDER BY rb.Rappel DESC, s.NumeroGestion
+        """;
+
     private const string Requete = $"""
         SELECT TOP (@plafond) CAST(CASE WHEN j.RLCRC_DATE_RELANCE IS NULL THEN 0 ELSE 1 END AS bit) AS Injonction,
                g.DLGRC_ID_DLGRC, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_DATE_REGULARISATION,
@@ -107,9 +130,30 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                  DateRelance DESC, g.DLGRC_ID_DLGRC DESC
         """;
 
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct,
+    public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var relances = await LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct,
             new SqlParameter("@plafond", plafond), new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = aujourdhui });
+        // Les dossiers sans relance (IgnorerExistenceRelance), apres les diligences, dans la place qui reste sous le plafond.
+        if (relances.Lignes.Count >= plafond || !await NatureParamAsync(baseGreffe, ct)) return relances;
+        var sans = await LectureEcran.LireAsync(baseGreffe, SansRelance, LigneSansRelance, ct, new SqlParameter("@plafond", plafond - relances.Lignes.Count));
+        return relances with { Lignes = [.. relances.Lignes, .. sans.Lignes], Total = relances.Total + sans.Total };
+    }
+
+    private static async Task<bool> NatureParamAsync(SqlConnection baseGreffe, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM') IS NULL THEN 0 ELSE 1 END", baseGreffe);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 1;
+    }
+
+    private static LigneLue LigneSansRelance(SqlDataReader r)
+    {
+        var rappel = FormeLigne.DateDe(r, "DateRelance");
+        var precisions = rappel is null ? "Sans relance enregistrée : la relance est créée avec l'injonction"
+                                        : $"Rappel RBE du {FormeLigne.Date(rappel)} (ancien traitement) · sans relance enregistrée";
+        return new LigneLue(FormeRelance.NomDossier(r), precisions, SansEffet, "AFaire", [])
+            { Id = LecteurRelancesBeneficiaires.PrefixeDossier + Convert.ToString(r["IdDossier"], System.Globalization.CultureInfo.InvariantCulture) };
+    }
 
     private static LigneLue Ligne(SqlDataReader r)
     {

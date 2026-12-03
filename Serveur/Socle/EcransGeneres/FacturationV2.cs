@@ -79,7 +79,14 @@ internal static class FacturationV2
 
     /// <summary>Un ArticleData de RIG v2 : le code (avant correspondance), la quantité, le commentaire, la demande facturée (null : celle
     /// du dépôt).</summary>
-    internal sealed record ArticleDemande(string Code, int Quantite, string? Commentaire = null, string? NumDemande = null);
+    internal sealed record ArticleDemande(string Code, int Quantite, string? Commentaire = null, string? NumDemande = null)
+    {
+        /// <summary>ArticleData.TraiterCodeTitre (RigMetier Facture\ArticleData.cs:17, vrai par defaut, :46-70) : un TITRE (TI) calcule par la
+        /// procedure est facture AVEC sa composition (Facture.ConvertArticleDataToArticleUtilise, Facture.cs:718-728 : chaque article de la
+        /// composition, quantite x quantite de composition, sans commentaire) -- le DASBEN : 18-BENMOD = 18-84-2 + 801 (lot 7 du plan-0b5d53ce).
+        /// Faux pour les articles saisis a la main (leur composition n'est pas reprise : en-tete, NON REPRIS).</summary>
+        public bool TraiterCodeTitre { get; init; } = true;
+    }
 
     /// <summary>Le client retenu : existant (Id), ou le siège à créer en client divers (IdAdresse du siège).</summary>
     internal sealed record ClientChoisi(int? Id, string Abrege, string Type, string Civilite, string Nom, string? Prenom, int? IdAdresseSiege,
@@ -159,7 +166,7 @@ internal static class FacturationV2
                 if (morceaux[0].Length == 0 || morceaux[0].Contains(' ')
                     || (morceaux.Length == 2 && !int.TryParse(morceaux[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
                     return (null, Erreur(ChampArticles, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."));
-                saisis.Add(new ArticleDemande(morceaux[0], quantite));
+                saisis.Add(new ArticleDemande(morceaux[0], quantite) { TraiterCodeTitre = false });
             }
         }
 
@@ -200,6 +207,14 @@ internal static class FacturationV2
             // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
             if (boiteAuGreffe && code.StartsWith("80", StringComparison.Ordinal) && code is not ("806" or "807" or "808" or "809")) continue;
             lignes.Add(await TarifierAsync(geste, a, code, article, ct));
+            // Le titre calcule et sa composition (Facture.cs:718-728) ; les frais postaux d'une boite au greffe sautes de meme.
+            if (article.Type == "TI" && a.TraiterCodeTitre)
+                foreach (var (fils, quantite) in await CompositionAsync(geste, article.Id, ct))
+                {
+                    if (await EcrivainBornes.ArticleAsync(geste, fils, ct) is not { } compose) { ignores.Add(fils); continue; }
+                    if (boiteAuGreffe && fils.StartsWith("80", StringComparison.Ordinal) && fils is not ("806" or "807" or "808" or "809")) continue;
+                    lignes.Add(await TarifierAsync(geste, new ArticleDemande(fils, a.Quantite * quantite, null, a.NumDemande), fils, compose, ct));
+                }
         }
         if (lignes.Count == 0)
             return (null, Erreur(ChampArticles, "Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe " +
@@ -287,6 +302,20 @@ internal static class FacturationV2
         await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", cree), new SqlParameter("@id", idClient));
         await CreationPcV2.AjouterAdresseClientAsync(geste, idClient, client.IdAdresseSiege!.Value, ct);
         return (idClient, cree);
+    }
+
+    /// <summary>La composition de l'article <paramref name="idArticle"/> (Article.LitComposition) : le code de chaque article et sa quantite.</summary>
+    private static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idArticle, CancellationToken ct)
+    {
+        var composition = new List<(string, int)>();
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return composition;
+        await using var r = await geste.LireAsync("""
+            SELECT RTRIM(f.ARTCL_CODE_ARTICLE_RIG), ISNULL(c.X_ARTCP_QUANTITE, 1)
+            FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
+            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id ORDER BY f.ARTCL_ID_ARTCL
+            """, ct, new SqlParameter("@id", idArticle));
+        while (await r.ReadAsync(ct)) composition.Add((r.GetString(0), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
+        return composition;
     }
 
     /// <summary>Un client saisi par son abrégé : existant, actif, avec une adresse.</summary>

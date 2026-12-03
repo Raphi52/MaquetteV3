@@ -595,8 +595,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, string numeroDemande, EditionsRcsV2.Destinataire? clientFacture,
                                                           EditionsRcsV2.Destinataire? expedition)
         {
-            yield return new(SansLettreDecision, lettre, idDemande, type, cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), expedition) { Imprimer = imprimer };
-            if (facturerRefus) yield return new(SansFacture, factureEdition, idDemande, type, null, clientFacture) { Imprimer = imprimer };
+            yield return new(SansLettreDecision, lettre, idDemande, type, cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), expedition) { Imprimer = imprimer ? null : false };
+            if (facturerRefus) yield return new(SansFacture, factureEdition, idDemande, type, null, clientFacture) { Imprimer = imprimer ? null : false };
             // _DoAddDemandeEditionLRAR (PROC_DCA.cs:1240-1290) : l'edition LRAR_RCS (CreateDemandeEditionByParametreGeneration, sans file), de
             // source la demande, libellee de la designation du dossier, au client d'expedition ; sa lettre recommandee avec accuse de reception.
             if (recommandee is { } lr)

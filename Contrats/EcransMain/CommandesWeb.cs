@@ -35,6 +35,13 @@ public static class RoutesTraitementCommandesWeb
     /// </summary>
     public const string Rejeter = "/ecrans-main/{greffe}/commandes-web/rejeter";
 
+    /// <summary>
+    /// POST, sans corps : « Lancer l'automate », une passe de l'automate des commandes web sur ce greffe, tout de suite
+    /// (Serveur/Socle/EcransMain/AutomateCommandesWeb.cs) ; rend un <c>ResultatGeste</c> dont le message en fait le bilan (422 :
+    /// l'automate est éteint pour ce greffe, rien n'est fait). Lot 1 du plan « Commandes web : automate de traitement » (03/12/2026).
+    /// </summary>
+    public const string LancerAutomate = "/ecrans-main/{greffe}/commandes-web/lancer-automate";
+
     /// <summary>La clé du motif dans les Valeurs du geste.</summary>
     public const string ChampMotif = "Motif";
 

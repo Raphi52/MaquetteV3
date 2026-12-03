@@ -725,6 +725,25 @@ Exiger(TraitementCommandes.Correspond(accent, "societe gen") && TraitementComman
        && TraitementCommandes.Correspond(accent, "ig-910") && !TraitementCommandes.Correspond(accent, "X-55212")
        && TraitementCommandes.Correspond(accent, "  "),
     "pilule : « societe gen » trouve SOCIÉTÉ GÉNÉRALE, « 552 120 » son SIREN, et « X-55212 » ne le cherche pas dans le SIREN");
+// f) La syntaxe de la loupe de NéoRIG (PR 1951 : LectureSaisieCommandesWeb.cs, commandes-web-loupe-saisie-unique.md ; lot 3 du
+//    plan-d8defb72) : chaque terme exigé dans n'importe quel ordre, « + » sépare des éléments, "mots exacts" entiers et dans l'ordre,
+//    le SIREN reconnu (groupes de 3, NIC ignoré, entre guillemets), le n° de suivi cherché ; « + "" » seul ne filtre rien.
+var loupe = new CommandeRecue { Denomination = "JEAN-PAUL MARTIN BOULANGERIE", Reference = "UZSHT", NumeroSuivi = "14390194", Siren = "384087284" };
+Exiger(TraitementCommandes.Correspond(loupe, "boulangerie + martin") && TraitementCommandes.Correspond(loupe, "martin jean")
+       && TraitementCommandes.Correspond(loupe, "\"jean paul\"") && !TraitementCommandes.Correspond(loupe, "\"paul jean\"")
+       && !TraitementCommandes.Correspond(loupe, "boulangerie + pizza") && TraitementCommandes.Correspond(loupe, "14390194")
+       && TraitementCommandes.Correspond(loupe, "uzs") && TraitementCommandes.Correspond(loupe, "384 087 284 00012")
+       && !TraitementCommandes.Correspond(loupe, "384087285") && TraitementCommandes.Correspond(loupe, "\"384 087 284\"")
+       && TraitementCommandes.Correspond(loupe, " + \"\" "),
+    "pilule, la syntaxe de NéoRIG : « boulangerie + martin » et « martin jean » (tous exigés, ordre libre), « \"jean paul\" » trouve JEAN-PAUL "
+    + "mais pas « \"paul jean\" », le n° de suivi, le SIREN en groupes avec son NIC ou entre guillemets ; « + \"\" » ne filtre rien");
+var deuxMots = neuf.First(c => c.Etat == EtatCommande.ATraiter && TraitementCommandes.Normaliser(c.Denomination).Split(' ').Length >= 2);
+var motsDeux = TraitementCommandes.Normaliser(deuxMots.Denomination).Split(' ');
+var aRebours = $"{motsDeux[^1].ToLowerInvariant()} + {motsDeux[0].ToLowerInvariant()}";
+Geste("FiltrerRapide", aRebours);
+Exiger(IdsLus().SequenceEqual(IdsNeufs(defaut with { Texte = aRebours })) && IdsLus().Contains(deuxMots.Id),
+    $"pilule, par l'écran : « {aRebours} » trouve {deuxMots.Denomination} (les éléments à rebours) (lu : {string.Join(",", IdsLus())})");
+Geste("FiltrerRapide", "");
 
 var gesteInconnu = false;
 try { Geste("GesteQuiNExistePas"); }
@@ -742,6 +761,12 @@ await BancRejet.JouerAsync(Exiger, racine);
 
 // ============================================================ 7. LES DOCUMENTS DE LA VALIDATION EN BASE (BaseDocuments.cs, lot 2 du plan-d8defb72)
 await BancDocuments.JouerAsync(Exiger, racine);
+
+// ============================================================ 8. L'AUTOMATE DES COMMANDES WEB EN BASE (BaseAutomate.cs, lot 1 du plan-e1519f1d)
+await BancAutomate.JouerAsync(Exiger, racine);
+
+// ============================================================ 9. LA SAISIE AU GUICHET EN BASE (BaseGuichet.cs, lot 3 du plan-d8defb72)
+await BancGuichet.JouerAsync(Exiger, racine);
 
 Console.WriteLine();
 if (echecs.Count == 0)

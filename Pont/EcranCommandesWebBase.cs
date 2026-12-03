@@ -49,12 +49,17 @@ public static partial class EcranCommandesWeb
     // Refus du chef (main bad949c) : Valider n'etait pas ecrit, le debiteur pas cherche en base (capture commandes-web-3).
     // fix-ok: pas un correctif -- lot 1 du plan-d8defb72 (03/12/2026) branche Rejeter (RejetEnBase, route, SansEcriture et commentaires
     // en plusieurs retouches) ; cause de depart mesuree : « Decider Rejeter » en base rendait SansEcriture, rien n'etait envoye.
+    // fix-ok: pas un correctif -- lot 3 du plan-d8defb72 (03/12/2026) branche la saisie au guichet (GuichetAsync, SuivreGuichet, Charger,
+    // Recue) et la recherche par elements (RechercheParElements) en plusieurs retouches ; cause de depart mesuree : NouvelleCommande,
+    // EnregistrerSaisie et AnnulerSaisie rendaient SansEcriture en base, et la raison sociale etait cherchee d'un bloc (LIKE '%texte%').
     public static async Task<VueCommandesWeb> AgirAsync(ClientServeur? serveur, string? greffe, string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
         if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
-        var (route, demande) = !branche ? (null, null)
+        // La saisie au guichet (lot 3 du plan-d8defb72) : ses gestes passent par le serveur (EcranCommandesWebGuichet.cs).
+        var guichet = branche && await s.GuichetAsync(serveur!, greffe!, geste, valeur);
+        var (route, demande) = !branche || guichet ? (null, null)
             : s.MiseEnAttenteEnBase(geste, valeur) is { } attente ? (RoutesTraitementCommandesWeb.MettreEnAttente, attente)
             : s.ValidationEnBase(geste, valeur) is { } validation ? (RoutesTraitementCommandesWeb.Valider, validation)
             : s.RejetEnBase(geste, valeur) is { } rejet ? (RoutesTraitementCommandesWeb.Rejeter, rejet)
@@ -65,9 +70,10 @@ public static partial class EcranCommandesWeb
             var relu = r.Fait ? await LireAsync(serveur, greffe) : null;
             s.ApresGeste(r, relu?.Valeur, relu?.Message);
         }
-        else s.Agir(geste, valeur);
+        else if (!guichet) s.Agir(geste, valeur);
         if (branche && s.PrendreRechercheDemandee() is { } cherche)
             s.PoserRapprochement(await RechercherAsync(serveur!, greffe!, cherche.Siren, cherche.Raison));
+        s.SuivreGuichet();
         return s.Vue(session);
     }
 
@@ -78,10 +84,15 @@ public static partial class EcranCommandesWeb
     /// dénomination »). L'ordre et les messages sont ceux de l'ecran (TraitementCommandes.Rechercher, Rapprochement_* de NéoRIG) : le
     /// SIREN d'abord, puis la raison sociale ; les dossiers radies sont montres (marques), comme NéoRIG (EstRadie). NON REPRIS, nommes
     /// par LectureEntreprisesRequi.cs : les non-inscrits, les etablissements secondaires, la phonetique et les mots directeurs.
+    /// LA RECHERCHE PAR ELEMENTS (lot 3 du plan-d8defb72 ; PR 1951 de NéoRIG, US 2571 : SearchSyntax.cs, ElementsCase.cs) : dans la raison
+    /// sociale, « + » separe des elements tous exiges, dans n'importe quel ordre ; dans un element, chaque mot est exige (contenu, casse et
+    /// accents neutres), et un texte entre guillemets est exige EXACT -- ses mots entiers, dans l'ordre, cote a cote (un seul caractere qui
+    /// n'est ni lettre ni chiffre entre deux). Le SIREN, un identifiant, ne se decoupe pas : ses guillemets et ses « + » sont retires
+    /// (SearchSyntax.AsData), comme des donnees recues. <see cref="RechercheParElements"/>.
     /// </summary>
     internal static async Task<ResultatRapprochement> RechercherAsync(ClientServeur serveur, string greffe, string siren, string raison)
     {
-        var brut = siren.Trim();
+        var brut = RechercheParElements.SansSyntaxe(siren);
         var chiffres = TraitementCommandes.Chiffres(brut);
         string? message = null;
         if (brut.Length > 0 && (chiffres.Length != brut.Replace(" ", "").Length || chiffres.Length > 9))
@@ -93,17 +104,36 @@ public static partial class EcranCommandesWeb
             if (parSiren.Length > 0) return new(parSiren, null);
             message = $"Aucun dossier pour le SIREN {TraitementCommandes.FormaterSiren(chiffres)} : recherche par raison sociale.";
         }
-        if (string.IsNullOrWhiteSpace(raison))
+        var elements = RechercheParElements.Elements(raison);
+        if (elements.Count == 0)
             return new([], message ?? "Saisissez un SIREN, une raison sociale ou une adresse (voie ou ville), puis lancez la recherche.");
-        var (parNom, panneNom) = await LireEntreprisesAsync(serveur, greffe, raison.Trim(), "");
-        if (panneNom is not null) return new([], panneNom);
+        // Tous les elements portent sur la meme case (la raison sociale) : la base est lue UNE fois, par le mot le plus long de la saisie
+        // (le plus selectif), puis chaque terme de chaque element filtre la liste. Lire chaque element a part et croiser les listes
+        // perdait les dossiers coupes par la limite d'un mot frequent (« + sarl » : mesure sur la copie de dev le 03/12/2026, SARL ALPINS
+        // PRIMEURS absente des 50 premieres « SARL »). LIMITE CONNUE : cette lecture reste plafonnee a LimiteElements (500) ; un mot long
+        // mais frequent peut encore couper la liste avant le filtre des autres termes.
+        var termes = elements.SelectMany(e => e).ToList();
+        var cherche = termes.SelectMany(t => TraitementCommandes.Normaliser(t.Texte).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                            .OrderByDescending(m => m.Length).FirstOrDefault() ?? "";
+        var simple = termes is [{ Exact: false } seul] && !seul.Texte.Contains(' ');
+        EntiteRapprochee[] lus = [];
+        if (cherche.Length > 0)
+        {
+            var (lu, panneNom) = await LireEntreprisesAsync(serveur, greffe, cherche, "", simple ? SessionCommandesWeb.LimiteRapprochement : LimiteElements);
+            if (panneNom is not null) return new([], panneNom);
+            lus = lu;
+        }
+        EntiteRapprochee[] parNom = [.. lus.Where(e => termes.All(t => RechercheParElements.Repond(e.Designation, t))).Take(SessionCommandesWeb.LimiteRapprochement)];
         return new(parNom, parNom.Length == 0 ? "Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2." : message);
     }
 
+    /// <summary>La limite d'une recherche filtree ensuite par d'autres termes : le plafond de OPE_REQUI_RECHERCHE (LectureEntreprisesRequi.LimiteMax).</summary>
+    private const int LimiteElements = 500;
+
     private static async Task<(EntiteRapprochee[] Entites, string? Panne)> LireEntreprisesAsync(ClientServeur serveur, string greffe, string raison,
-                                                                                               string siren)
+                                                                                               string siren, int limite = SessionCommandesWeb.LimiteRapprochement)
     {
-        var recherche = new RechercheEntreprises(raison, siren, "", "", "", "", InclureRadies: true, Limite: SessionCommandesWeb.LimiteRapprochement);
+        var recherche = new RechercheEntreprises(raison, siren, "", "", "", "", InclureRadies: true, Limite: limite);
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "le débiteur", (s, g) =>
             s.EnvoyerAsync<RechercheEntreprises, EntreprisesLues>(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, g), recherche));
         return lu.Valeur is { } v ? ([.. v.Lignes.Select(SessionCommandesWeb.Entite)], null)
@@ -133,8 +163,9 @@ public static partial class EcranCommandesWeb
 /// (EcritureCommandesWeb.cs), la liste est relue. Valider part quand l'escalier est fait (le dossier retenu, le choix, l'edition) ;
 /// sinon la marche qui manque ferme le geste, rien n'est envoye. REJETER aussi (lot 1 du plan « Commandes web : parité complète avec
 /// NéoRIG à jour », 03/12/2026) : le serveur l'ecrit puis previent Infogreffe par courriel (RejetCommandesWeb.cs), son message dit si le
-/// courriel est parti. LES AUTRES GESTES QUI ECRIVENT (<see cref="GestesQuiEcrivent"/>) REFUSENT et disent pourquoi
-/// (<see cref="SansEcriture"/>) : la saisie au guichet et l'adresse corrigee s'enregistrent par le traitement des clients, que la V3 n'a pas.
+/// courriel est parti. LA SAISIE AU GUICHET aussi (lot 3 du meme plan, EcranCommandesWebGuichet.cs) : creee, annulee, validee avec ses
+/// clients et sa facture par le serveur (GuichetCommandesWeb.cs). LES AUTRES GESTES QUI ECRIVENT (<see cref="GestesQuiEcrivent"/>) REFUSENT
+/// et disent pourquoi (<see cref="SansEcriture"/>) : l'adresse corrigee et l'envoi sans attendre.
 /// </summary>
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f), ecrit en plusieurs passes. Causes mesurees sur les captures du
 // lot 7 : commandes-web-8, « Valider 0 / 3 » et « Aucun type d'inscription n'a été reçu » (TypesRecus jamais rempli en base : le flux
@@ -146,6 +177,10 @@ public sealed partial class SessionCommandesWeb
     internal static readonly IReadOnlySet<string> GestesQuiEcrivent = new HashSet<string>(StringComparer.Ordinal)
     {
         "Decider", "EnvoyerSansAttendre", "NouvelleCommande", "EnregistrerSaisie", "AnnulerSaisie", "EnregistrerAdresse", "RevenirAdresseRecue",
+        // La saisie au guichet en base (lot 3 du plan-d8defb72) : envoyes au serveur AVANT la session (GuichetAsync) ; arrives ici, sans
+        // serveur, ils refusent comme les autres. « Enregistrer la saisie » n'existe plus en base : la validation ecrit les informations saisies.
+        "AjouterCommande", "OuvrirChoixClient", "ChercherClient", "RetenirInteresse", "RetenirDirigeant", "CreerClient",
+        "ConfirmerAnnulerSaisie", "RetirerCommande",
     };
 
     /// <summary>La limite de dossiers d'une recherche du rapprochement : le plancher de OPE_REQUI_RECHERCHE
@@ -159,39 +194,22 @@ public sealed partial class SessionCommandesWeb
     private string DateDeTravail
         => (EnBase ? DateOnly.FromDateTime(DateTime.Today) : TraitementCommandes.DateTravail).ToString("dd/MM/yyyy");
 
-    /// <summary>Le refus d'un geste qui ecrit, branche a la base (hors Mettre en attente, Valider et Rejeter).</summary>
+    /// <summary>Le refus d'un geste qui ecrit, branche a la base, que le serveur n'ecrit pas (l'adresse corrigee, l'envoi de l'enveloppe
+    /// sans attendre), ou qui arrive a la session sans serveur.</summary>
     public const string SansEcriture =
-        "Rien n'est enregistré : dans NéoRIG, la saisie au guichet passe par le choix des clients. RIG v3 ne la reprend pas encore : "
-        + "seuls la mise en attente, la validation et le rejet s'enregistrent.";
+        "Rien n'est enregistré : RIG v3 n'écrit pas encore ce geste dans la base (l'adresse du destinataire corrigée, l'envoi sans attendre) ; "
+        + "la mise en attente, la validation, le rejet et la saisie au guichet s'enregistrent par le serveur.";
 
-    /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun
-    /// (Inscriptions_Aucune de NeoRIG, Libelles.resx:425-427) : rien a cocher, l'etat d'endettement n'a rien a editer.</summary>
-    public const string SansTypesRecus =
-        "Aucun type d'inscription n'a été reçu avec cette commande : il n'y a rien à cocher, l'état d'endettement ne se valide pas.";
+    /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun (la regle commune a
+    /// l'ecran et a l'automate du serveur : Metier/EscalierCommande.cs).</summary>
+    public const string SansTypesRecus = EscalierCommande.SansTypesRecus;
 
     /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande est mal forme.</summary>
-    public const string FluxIllisible =
-        "Le flux XML reçu avec cette commande est illisible : ses types d'inscription n'ont pas pu être lus, l'état d'endettement ne se "
-        + "valide pas.";
+    public const string FluxIllisible = EscalierCommande.FluxIllisible;
 
-    /// <summary>
-    /// Les cases du panneau et les codes RIG (TYPE_INSCRIPTION) que chacune couvre, dans l'ordre de CasesTypeInscription.Toutes de
-    /// NeoRIG (src\RIG.Domain\Rcs\CommandesWeb\CasesTypeInscription.cs:34-68), regroupements a plat : les cases de
-    /// <see cref="TraitementCommandes.CasesTypes"/>, avec les codes RIG que la maquette ne porte pas.
-    /// </summary>
-    private static readonly (string Case, string[] CodesRig)[] CodesRigDesCases =
-    [
-        ("PE/CN", ["P", "E"]), ("D", ["D"]), ("F", ["F"]), ("W", ["W"]), ("WA", ["WA"]), ("IN", ["I"]), ("U", ["U"]), ("SP", ["SP"]),
-        ("X", ["X"]), ("G/PNOM/K", ["G", "O", "K"]), ("SS", ["S"]), ("PT", ["T"]), ("PV", ["V"]), ("PN/NJ/FA/PNAG", ["N", "J", "A", "B"]),
-        ("NP", ["NP", "Y"]), ("Z", ["Z"]), ("CB", ["C"]), ("L/R", ["L", "R"]), ("HF", ["H"]), ("JF", ["JF"]), ("SF", ["SF"]), ("Q", ["Q"]),
-        ("SM", ["SM"]),
-    ];
-
-    /// <summary>CasesTypeInscription.CasePour (CasesTypeInscription.cs:71-72) : la case simple qui couvre le code RIG recu (compare a
-    /// son code de case ou a ses codes RIG) ; null sans case.</summary>
-    internal static string? CasePour(string code)
-        => CodesRigDesCases.FirstOrDefault(k => string.Equals(k.Case, code, StringComparison.OrdinalIgnoreCase)
-                                                || k.CodesRig.Contains(code, StringComparer.OrdinalIgnoreCase)).Case;
+    /// <summary>CasesTypeInscription.CasePour : la case simple qui couvre le code RIG recu ; null sans case (Metier/EscalierCommande.cs,
+    /// commune a l'automate du serveur).</summary>
+    internal static string? CasePour(string code) => EscalierCommande.CasePour(code);
 
     /// <summary>Les types lus dans le flux de chaque commande en base (son identifiant) : leurs codes RIG font la valeur « Types » de
     /// Valider (CasesTypeInscription.TypesEdites : les types recus dont la case est restee cochee).</summary>
@@ -239,6 +257,8 @@ public sealed partial class SessionCommandesWeb
         TypesLus.Clear();
         TypesSansCase.Clear();
         FluxIllisibles.Clear();
+        // Une commande au guichet garde le dossier retenu a l'ecran jusqu'a sa validation (EcranCommandesWebGuichet.cs).
+        foreach (var c in Toutes.Where(c => CiblesGuichet.ContainsKey(c.Id))) c.CibleRetenue = CiblesGuichet[c.Id];
         foreach (var c in lues.Lignes)
         {
             Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande);
@@ -370,14 +390,11 @@ public sealed partial class SessionCommandesWeb
             ? $"Rattachée au dossier {r.Dossier} · demande n° {r.Demande}" : null;
 
     /// <summary>L'etape « Type de certificat de non-opposition » et le cadre du controle, tant qu'aucun type n'est coche.</summary>
-    public const string SansTypeCoche = "Cochez un type de certificat pour lancer le contrôle de délivrance.";
+    public const string SansTypeCoche = EscalierCommande.SansTypeCoche;
 
-    /// <summary>L'etape « Type de certificat de non-opposition » en base : le controle de delivrance (NeoRIG,
-    /// DelivranceNonOpposition.Evaluer) lit la date de la derniere formalite du dossier ; joue sur la demonstration, il rejetait a
-    /// tort. Il n'est pas joue, et l'etape le dit (le serveur refuse aussi : EcritureCommandesWeb.SansControleDelivrance).</summary>
-    public const string SansControleDelivrance =
-        "Contrôle de délivrance non joué : il lit la date de la dernière formalité du dossier, que RIG v3 ne reprend pas encore. "
-        + "Le certificat de non-opposition ne se valide pas ici.";
+    /// <summary>L'etape « Type de certificat de non-opposition » en base : le controle de delivrance n'est pas joue, et l'etape le dit
+    /// (Metier/EscalierCommande.cs ; le serveur refuse aussi : EcritureCommandesWeb.SansControleDelivrance).</summary>
+    public const string SansControleDelivrance = EscalierCommande.SansControleDelivrance;
 
     /// <summary>Une commande de la base, en CommandeRecue (les regles de l'ecran) : ses types recus en cases, ses editions de la file
     /// en documents envoyes.</summary>
@@ -403,6 +420,7 @@ public sealed partial class SessionCommandesWeb
     {
         Id = c.Id,
         Reference = c.Reference,
+        NumeroSuivi = c.NumeroSuivi,
         Date = c.DateCommande ?? DateTime.MinValue,
         Famille = c.Famille switch
         {
@@ -425,8 +443,10 @@ public sealed partial class SessionCommandesWeb
         Siren = c.Siren,
         Requerant = c.Requerant,
         Motif = c.Motif,
-        // Les cases des types recus, une fois chacune, dans l'ordre du flux.
-        TypesRecus = [.. (c.Types ?? []).SelectMany(t => t.CodesRig).Select(CasePour).OfType<string>().Distinct(StringComparer.Ordinal)],
+        // Les cases des types recus, une fois chacune, dans l'ordre du flux ; au guichet, rien n'est recu : toutes les cases s'offrent
+        // (le panneau du REQUI, CasesTypeInscription.Toutes), aucune cochee (EcranCommandesWebGuichet.cs, ChoixInitial).
+        TypesRecus = c.Origine == "MAN" ? EscalierCommande.Cases()
+            : [.. (c.Types ?? []).SelectMany(t => t.CodesRig).Select(CasePour).OfType<string>().Distinct(StringComparer.Ordinal)],
         AdresseLivraison = c.Livraison ?? [],
         ReferenceClient = c.ReferenceClient,
         NumeroGestion = c.NumeroGestion,
