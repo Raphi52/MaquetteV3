@@ -480,22 +480,31 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Valider = "Enregistrer le dépôt",
             Etats = EtatsEcran.Trois("À saisir", "En cours", "Enregistré"),
             Groupes = ["Dossier RCS", "Non-inscrit"],
+            // Lot 7 du plan-0b5d53ce (03/12/2026) : seules les saisies que lit EcrivainDepotsBeneficiaires.cs (SaisiesLues) -- la fiche de
+            // l'entreprise et le numéro du dépôt de RIG v2 s'affichent sans se saisir ; les montants « Précédents refus / réclamations »
+            // d'OPE_ACTES (lecture seule, OPE_ACTES.Designer.cs:98-105) passent par les cases « Ajout frais » de la facturation.
             Marches =
             [
-                Marche("Entreprise", "Recherche de l'entreprise : elle doit être éligible (dossier RCS ou non-inscrit). Sa fiche s'affiche ensuite en lecture seule.", true,
-                    "Entreprise", "Mode"),
-                Marche("Fiche entreprise", "Identité et adresse, en lecture seule.", false,
-                    "Identité", "Adresse"),
-                // Lot 5 (26/11/2026) : obligatoires de OPE_ACTES.Designer.cs:80, :91, :135 et OPE_ACTE_DEPOSE.Designer.cs:69, :78 ;
-                // codes selon l'historique BEN (OPE_ACTES.cs:33-55). Creer : EcrivainDepotsBeneficiaires.cs.
-                Marche("Actes", "Dates, code événement et montants. Les codes proposés vont avec l'historique BEN du dossier : BENM si un BEN est déjà déposé, sinon BENH (immatriculé avant le 01/08/2017) ou BEN. Le montant va à la facture, non reprise par la V3.", true,
-                    Champ.Date("Date d'arrivée"), Champ.Date("Date de dépôt"), "Code événement", Champ.Montant("Montant")),
-                Marche("Acte déposé", "L'acte et sa date.", true,
-                    "Acte", Champ.Date("Date de l'acte")),
-                Marche("Pièces", "Pièces dématérialisées, rattachées au dépôt.", false,
-                    "Pièces"),
-                Marche("Numérotation", "Numéro attribué à la validation ; la saisie repart ensuite pour un autre dépôt.", false,
-                    "Numéro"),
+                // Exigés : les six obligatoires que EcrivainDepotsBeneficiaires refuse vides -- rouges avant l'envoi (EcransGeneresCheck 9b).
+                Marche("Entreprise", "Le dossier RCS par son numéro de gestion, ou le non-inscrit par son numéro.", true,
+                    Champ.Requis("Entreprise")),
+                // Obligatoires de OPE_ACTES.Designer.cs:80, :91, :135 et OPE_ACTE_DEPOSE.Designer.cs:69, :78 ; codes selon l'historique BEN
+                // (OPE_ACTES.cs:33-55) ; dates contrôlées par OPE_ACTES.DoVerifier (:150-171).
+                Marche("Actes", "Les dates et le code événement. Les codes proposés vont avec l'historique BEN du dossier : BENM si un BEN est déjà déposé, sinon BENH (immatriculé avant le 01/08/2017) ou BEN. Les dates d'arrivée et de dépôt ne dépassent pas le jour ; le dépôt date d'un an au plus ; une arrivée de plus de six mois est signalée.", true,
+                    Champ.Date("Date d'arrivée").Requis(), Champ.Date("Date de dépôt").Requis(), Champ.Requis("Code événement")),
+                Marche("Acte déposé", "L'acte (abrégé de pièce) et sa date.", true,
+                    Champ.Requis("Acte"), Champ.Date("Date de l'acte").Requis()),
+                // OPE_DEMAT et la reprise d'une demande venue du flux ACIS (PROC_DASBEN.cs:607-646) : EcrivainDepotsBeneficiaires.cs.
+                Marche("Pièces", "Dépôt dématérialisé : le numéro de la demande arrivée par le flux (Infogreffe). Le dépôt valide alors CETTE demande, sur l'entreprise du flux, pour la réponse au portail ; la date d'arrivée reste à saisir (celle du flux) ; le traitement de la pièce (902) est facturé. « Numérisation manuelle » imprime le bordereau de numérisation.", false,
+                    "Demande dématérialisée", Champ.Case("Numérisation manuelle")),
+                // L'étape de RIG v2 (etP_FACTU_GESTCOM_DCA) écrite par FacturationV2.cs (lot 3), au mot près de ses champs.
+                Marche("Facturation", "Un dépôt enregistré est facturé : BEN (18-BENIMM), BENH (18-BENHISTO et 822), BENM (18-BENMOD et 822), à la date d'arrivée. Client à facturer : son abrégé ; vide, celui du dernier dépôt de bénéficiaires facturé, sinon le siège. Articles : vides, ceux de RIG v2 ; saisis, un par ligne, ils les remplacent. Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés du dossier. Une erreur met son champ en rouge, rien n'est enregistré.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                // Le tableau des éditions de RIG v2 (PROC_DASBEN._DoGenererLesEditions), écrit par EditionsRcsV2.cs (lot 4).
+                Marche("Éditions", "À l'enregistrement, le dépôt met dans la file des éditions de RIG v2 : la lettre d'envoi, la facture, le certificat bénéficiaire effectif, le bordereau de numérisation si le greffe l'imprime, et le Kbis d'un dossier. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une. Après l'enregistrement, la saisie repart vide pour un autre dépôt.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat"),
+                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis")),
             ],
             Lignes =
             [

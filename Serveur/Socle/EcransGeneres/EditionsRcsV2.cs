@@ -75,6 +75,16 @@ internal static class EditionsRcsV2
 
         /// <summary>L'envoi dont l'edition reprend l'INFO_DESTINATAIRE (_infoDestinataireLettreEnvoi) ; null : le sien propre.</summary>
         public string? Partage { get; init; }
+
+        /// <summary>DMNED_LIBELLE_DOCUMENT pose par la procedure a la place de celui du parametre (le certificat du DASBEN,
+        /// « Certificat bénéficiaire effectif », PROC_DASBEN.cs:1508) ; null : celui du parametre.</summary>
+        public string? LibelleDocument { get; init; }
+
+        /// <summary>DMNED_IMPRESSION pose par la procedure (« Imprimer par défaut », PROC_DASBEN.cs:1510, :1600) ; null : celle du parametre.</summary>
+        public bool? Imprimer { get; init; }
+
+        /// <summary>DMNED_AFF_AVANT_IMPRESSION pose par la procedure (faux pour un depot dematerialise, PROC_DASBEN.cs:1384) ; null : le parametre.</summary>
+        public bool? AvantImpression { get; init; }
     }
 
     /// <summary>Ce qu'un parametre d'edition donne a sa demande : le libelle du document, le type de generation, les colonnes reprises.</summary>
@@ -228,6 +238,8 @@ internal static class EditionsRcsV2
                 ["DMNED_TYPE_DOCUMENT"] = p.TypeDocument,
             };
             if (!autres.ContainsKey("DMNED_TYPE_PAPIER")) autres["DMNED_TYPE_PAPIER"] = "NORMAL";
+            if (p.Imprimer is { } impression) autres["DMNED_IMPRESSION"] = impression;
+            if (p.AvantImpression is { } avant) autres["DMNED_AFF_AVANT_IMPRESSION"] = avant;
             if (p.Type == TypeEdition.Aucune) { autres["DMNED_IMPRESSION"] = false; autres["DMNED_AFF_AVANT_IMPRESSION"] = false; }
             if (p.Destinataire is { } d)
             {
@@ -250,10 +262,12 @@ internal static class EditionsRcsV2
                 }
             }
             else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
-            var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(e.Libelle, e.TypeGeneration), e.Libelle,
-                "DOSSIER_RCS", dossier.Id.ToString(CultureInfo.InvariantCulture), p.Type == TypeEdition.Differe && file.Length > 0 ? file : null,
-                null, ct, autres);
-            ecrites.Add(new EditionEcrite(id, e.Libelle, p.Destinataire?.Designation ?? DocumentInterne));
+            var libelle = p.LibelleDocument ?? e.Libelle;
+            // La source : le dossier, ou le non-inscrit d'un depot de beneficiaires (PROC_DASBEN._GenererDemandeEdition, PROC_DASBEN.cs:1363-1370).
+            var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(libelle, e.TypeGeneration), libelle,
+                dossier.EstDossier ? "DOSSIER_RCS" : "NON_INSCRIT", dossier.Id.ToString(CultureInfo.InvariantCulture),
+                p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
+            ecrites.Add(new EditionEcrite(id, libelle, p.Destinataire?.Designation ?? DocumentInterne));
         }
         return ecrites;
     }

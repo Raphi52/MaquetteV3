@@ -31,7 +31,7 @@ ids: 1314102
 valeur: Identité › Nom d'usage = MARTIN-DURAND
 valeur: Identité › Département de naissance = 69
 resultat: fait
-message: Bénéficiaire MARTIN Anne du dossier 2027 B 14001 enregistré dans la base du greffe : « Nom d'usage », « Département de naissance ».
+message: Bénéficiaire MARTIN Anne du dossier 2027 B 14001 enregistré dans la base du greffe : « Nom d'usage », « Département de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
 lignes:
 ROSSI Luca (15/06/1990) | Dossier RCS 2027 B 14002 · BE PLACEMENT SICAV | Placement collectif | AFaire | []
 DUPONT Jean Marc (01/02/1980) | Dossier RCS 2027 B 14001 · BE ALPHA SAS | Déclaration standard | AFaire | []
@@ -51,7 +51,7 @@ valeur: Identité › Pays de naissance = FRA
 valeur: Identité › Département de naissance = 06
 valeur: Identité › Date de naissance = 1990-06-16
 resultat: fait
-message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Date de naissance », « Département de naissance », « Pays de naissance ».
+message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Date de naissance », « Département de naissance », « Pays de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
 fiche: 1314103
 Identité › Date de naissance = 1990-06-16
 Identité › Pays de naissance = FRA
@@ -100,7 +100,7 @@ geste: Enregistrer
 ids: 1314101
 valeur: Identité › Lieu de naissance = Nice
 resultat: fait
-message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance ».
+message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
 fiche: 1314101
 Identité › Département de naissance = 06
 Identité › Lieu de naissance = NICE
@@ -113,7 +113,7 @@ ids: 1314101
 valeur: Identité › Lieu de naissance = Saint-Denis
 valeur: Identité › Département de naissance = 974
 resultat: fait
-message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance ».
+message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
 controle: SELECT BENEF_DEPARTEMENT_NAISS + '/' + BENEF_LIEU_NAISSANCE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1314101 => 974/SAINT DENIS
 ---
 # 13. Ne a l'etranger : le lieu est un texte libre, sans recherche de commune (ultLieuNaissanceEtranger, OPE_IDENTITE.cs:126-128).
@@ -123,7 +123,7 @@ valeur: Identité › Pays de naissance = ITA
 valeur: Identité › Département de naissance =
 valeur: Identité › Lieu de naissance = Turin
 resultat: fait
-message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Département de naissance », « Pays de naissance », « Lieu de naissance ».
+message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Département de naissance », « Pays de naissance », « Lieu de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
 fiche: 1314103
 Identité › Pays de naissance = ITA
 Identité › Lieu de naissance = Turin
@@ -142,7 +142,7 @@ geste: Enregistrer
 ids: 1314101
 valeur: Identité › Nationalité = ITA
 resultat: fait
-message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Nationalité ».
+message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Nationalité » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
 fiche: 1314101
 Identité › Nationalité = ITA
 Identité › Adresse = 12 rue du Banc · 75001 PARIS
@@ -155,3 +155,42 @@ ids: 1314101
 valeur: Identité › Adresse = 1 rue Autre
 resultat: refuse
 message: L'adresse d'un bénéficiaire se choisit dans la recherche d'adresse de RIG v2, que la V3 n'a pas encore : elle ne se modifie pas dans la fiche.
+---
+# 17. « Ajouter un bénéficiaire » (mode AddBe, OPE_BE.cs:150-157) au dossier du beneficiaire ouvert : l'identite part VIDE, chaque
+#     obligatoire manquant passe en rouge (OPE_IDENTITE.Designer.cs:89, :107, :125). Jumeau accepte : bloc 18.
+geste: Enregistrer Ajouter un bénéficiaire
+ids: 1314101
+valeur: Identité › Patronyme = LEBLANC
+resultat: refuse
+erreur: Identité › Prénoms (état civil) = « Prénoms (état civil) » est obligatoire.
+erreur: Identité › Date de naissance = « Date de naissance » est obligatoire.
+erreur: Identité › Lieu de naissance = « Lieu de naissance » est obligatoire.
+---
+# 18. Ajoute LEBLANC Marie, nee a Rome, au dossier 2027 B 14001 : type de modification « N », non supprime ; la demande BE
+#     « Ajout bénéficiaire effectif BE ALPHA SAS » validee (PROC_BE.cs:186-189). Identifiant : le plus grand des jeux + 1 (1600115).
+geste: Enregistrer Ajouter un bénéficiaire
+ids: 1314101
+valeur: Identité › Patronyme = LEBLANC
+valeur: Identité › Prénoms (état civil) = Marie
+valeur: Identité › Date de naissance = 1985-04-12
+valeur: Identité › Pays de naissance = ITA
+valeur: Identité › Lieu de naissance = Rome
+resultat: fait
+message: Bénéficiaire LEBLANC Marie ajouté au dossier 2027 B 14001 dans la base du greffe, à l'adresse de DUPONT Jean Marc ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+controle: SELECT CONCAT(BENEF_ID_BENEF, '|', BENEF_ID_DSRCS, '|', CONVERT(int, BENEF_SUPPRIME), '|', BENEF_PAYS, '|', BENEF_LIEU_NAISSANCE) FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_PATRONYME = 'LEBLANC' => 1600115|1314001|0|ITA|Rome
+controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS) FROM v2.DEMANDE WHERE DMND_NOM = 'Ajout bénéficiaire effectif BE ALPHA SAS' => BEV|2027B14001|1314001
+---
+# 19. « Supprimer le bénéficiaire » (ListBe, OPE_BE.cs:158-160) : MARTIN Anne est citee par une divergence (DIVERGENCE_DETAIL 1600141,
+#     cle etrangere NO ACTION de RIG_DEV) : refuse, rien d'ecrit. Jumeau accepte : bloc 20.
+geste: Enregistrer Supprimer le bénéficiaire
+ids: 1314102
+resultat: refuse
+erreur: Identité › Patronyme = Le bénéficiaire MARTIN Anne ne peut pas être supprimé : il est cité par un signalement de divergence (la base de RIG v2 le refuse). Traitez d'abord la divergence, ou laissez-le partir par une formalité.
+---
+# 20. Supprime LEBLANC Marie, ajoutee au bloc 18 : la ligne quitte BENEFICIAIRE_EFFECTIF ; la demande BE « Bénéficiaires effectifs ... ».
+geste: Enregistrer Supprimer le bénéficiaire
+ids: 1600115
+resultat: fait
+message: Bénéficiaire LEBLANC Marie supprimé du dossier 2027 B 14001 dans la base du greffe ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+controle: SELECT COUNT(*) FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1600115 => 0
+controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE) FROM v2.DEMANDE WHERE DMND_NOM = 'Bénéficiaires effectifs BE ALPHA SAS' => BEV

@@ -1,0 +1,118 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransMain;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// LE DESTINATAIRE D'UN COURRIER ADRESSE A UN DOSSIER RCS, COMME RIG v2 (lot 7 du plan-0b5d53ce, 03/12/2026) : la designation et le bloc
+/// adresse que les relances (PROC_RSURV.GenererLesEditionsRelance, SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs:383-404) et les rappels RBE
+/// (PROC_SRBE_RAPPEL.cs:175-176) posent sur leur demande d'edition (DMNED_DESIGNATION_DESTINATAIRE, DMNED_BLOC_ADRESSE_DESTINATAIRE).
+/// SOURCE (RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier) :
+///   - L'ETABLISSEMENT REFERENT (DossierRCS._LoadEtablissementReferent, _Dossier\DossierRCS.cs:874-893) : dossier AC, personne
+///     physique, dossier de type 2 ou siege etranger -> le premier etablissement du ressort ; personne morale de type 1 -> le siege
+///     (ETABLISSEMENT SPM ou HRM non supprime, :907-918). Premier etablissement du ressort (:934-950) : EPP, EPM, ESM, APA, puis EC, puis
+///     SPM, non supprime, du greffe (ETBLS_CODE_GREFFE vide ou celui de INFO_GREFFE.CODE_GREFFE_POURADRESSE), par numero d'ordre ;
+///     siege etranger : son adresse hors de France (pays renseigne autre que la France) ;
+///   - LE BLOC ADRESSE (AdresseBase.AdresseMultiLignesPourEdition) : EditionsEvenement.BlocAdresseAsync ;
+///   - LE PREMIER DIRIGEANT (DossierRCS.GetDirigeantsRepresentantLegauxVivants, premier par numero d'ordre) : une personne morale dont
+///     le premier dirigeant est une personne physique domiciliee a l'adresse de l'etablissement referent recoit le courrier « designation
+///     <retour> civilite nom prenom du dirigeant » (PROC_RSURV.cs:387-396) ; le reglage DestinataireRelance « D » adresse le courrier AU
+///     premier dirigeant, a son adresse (:398-405).
+/// </summary>
+internal static class DestinataireDossierV2
+{
+    /// <summary>La designation et le bloc adresse du courrier ; un bloc vide quand le dossier n'a pas d'etablissement referent adresse
+    /// (« signalé à l'écran mais reste éditable », FT 15679, PROC_RSURV.cs:384-385).</summary>
+    internal sealed record Destinataire(string Designation, string Bloc);
+
+    /// <summary>L'adresse (rec.Adresse) de l'etablissement referent du dossier <paramref name="idDossier"/> ; null sans etablissement adresse.</summary>
+    internal static async Task<int?> AdresseReferentAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ETABLISSEMENT", ct)) return null;
+        string typeRcs;
+        bool pm;
+        await using (var r = await geste.LireAsync("""
+            SELECT s.TypeRcs, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END AS Pm
+            FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            """, ct, new SqlParameter("@d", idDossier)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            typeRcs = FormeLigne.Texte(r, "TypeRcs");
+            pm = Convert.ToInt32(r["Pm"], CultureInfo.InvariantCulture) == 1;
+        }
+        if (typeRcs != "AC" && pm && typeRcs.EndsWith('1') && await SiegeAsync(geste, idDossier, ct) is { } siege && !siege.Etranger) return siege.IdAdresse;
+        var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_GREFFE", "CODE_GREFFE_POURADRESSE", ct)
+            ? "(et.ETBLS_CODE_GREFFE IS NULL OR et.ETBLS_CODE_GREFFE = (SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE))" : "1 = 1";
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et
+            WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_SUPPRIME = 0 AND et.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND {greffe}
+            ORDER BY CASE WHEN et.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN et.ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, et.ETBLS_NUM_ORDRE
+            """, ct, new SqlParameter("@d", idDossier)))
+            return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
+    }
+
+    private static async Task<(int IdAdresse, bool Etranger)?> SiegeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        var pays = await DemandeClotureeV2.ColonneAsync(geste, "rec.Adresse", "Pays", ct);
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) et.ETBLS_ID_ADRBS, {(pays ? "ISNULL(a.Pays, '')" : "''")} AS Pays FROM v2.ETABLISSEMENT AS et
+            LEFT JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
+            WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND et.ETBLS_SUPPRIME = 0 ORDER BY et.ETBLS_ID_ETBLS
+            """, ct, new SqlParameter("@d", idDossier));
+        if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
+        var p = FormeLigne.Texte(r, "Pays").ToUpperInvariant();
+        return (Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), p.Length > 0 && p is not ("FRA" or "FR" or "FRANCE"));
+    }
+
+    /// <summary>
+    /// Le destinataire du courrier au dossier <paramref name="idDossier"/> de designation <paramref name="designation"/>
+    /// (DesignationShortAvecCivilite) : l'etablissement referent et, pour une personne morale, son premier dirigeant personne physique
+    /// domicilie a la meme adresse ; <paramref name="auPremierDirigeant"/> (reglage DestinataireRelance « D ») : au premier dirigeant.
+    /// </summary>
+    internal static async Task<Destinataire> DestinataireAsync(GesteEnCours geste, int idDossier, string designation, bool auPremierDirigeant,
+        CancellationToken ct)
+    {
+        var referent = await AdresseReferentAsync(geste, idDossier, ct);
+        var bloc = referent is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
+        bool pm;
+        await using (var r = await geste.LireAsync("""
+            SELECT CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            """, ct, new SqlParameter("@d", idDossier)))
+            pm = await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
+        var premier = await PremierDirigeantAsync(geste, idDossier, ct);
+        if (pm && premier is { Pp: true } d && referent is not null && d.IdAdresse is { } adresseDirigeant
+            && (adresseDirigeant == referent || await EditionsEvenement.BlocAdresseAsync(geste, adresseDirigeant, ct) == bloc))
+            designation += "\r\n" + d.AvecCivilite;
+        if (auPremierDirigeant && premier is { IdAdresse: { } adresse } p)
+            return new Destinataire(p.SansCivilite, await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct));
+        return new Destinataire(designation, bloc);
+    }
+
+    private sealed record Dirigeant(bool Pp, string AvecCivilite, string SansCivilite, int? IdAdresse);
+
+    /// <summary>Le premier dirigeant representant legal vivant (FONCTION_DIRIGEANT.R_FONCTIONDI_REP_LEGAL, non supprime, par numero
+    /// d'ordre) : DesignationShortAvecCivilite / SansCivilite (Dirigeant.cs:159) et son adresse ; null sans dirigeant.</summary>
+    private static async Task<Dirigeant?> PremierDirigeantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct))
+            return null;
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PATRONYME, pp.DRGPP_PRENOM_USAGE,
+                   pp.DRGPP_PRENOMS_ETAT_CIVIL, pm.DRGPM_DENOMINATION_USAGE, pm.DRGPM_DENOMINATION_STATUT
+            FROM v2.DIRIGEANT AS dg
+            JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
+            LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
+            LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
+            WHERE dg.DRGNT_ID_DSRCS = @d AND dg.DRGNT_SUPPRIME = 0
+            ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
+            """, ct, new SqlParameter("@d", idDossier));
+        if (!await r.ReadAsync(ct)) return null;
+        string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
+        var pp = r["DRGPP_ID_DRGPP"] is not DBNull;
+        var sans = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOM_USAGE") ?? Opt("DRGPP_PRENOMS_ETAT_CIVIL")}".Trim()
+                      : Opt("DRGPM_DENOMINATION_USAGE") ?? Opt("DRGPM_DENOMINATION_STATUT") ?? "";
+        var avec = pp && Opt("DRGPP_CIVILITE") is { } civilite ? $"{civilite} {sans}" : sans;
+        return new Dirigeant(pp, avec, sans, r["DRGNT_ID_ADRBS"] is DBNull ? null : Convert.ToInt32(r["DRGNT_ID_ADRBS"], CultureInfo.InvariantCulture));
+    }
+}
