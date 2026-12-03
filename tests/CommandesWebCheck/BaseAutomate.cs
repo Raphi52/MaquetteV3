@@ -401,6 +401,27 @@ internal static class BancAutomate
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 
+        // --- G. L'HISTORIQUE D'UN GREFFE : 500 commandes deja validees, puis une NOUVELLE commande a traiter (3190410, la plus recente).
+        //     La lecture de l'ecran s'arrete aux 500 plus anciennes, tous etats confondus : l'automate lit, lui, toutes les commandes A.
+        await Sql("""
+            WITH n AS (SELECT TOP (500) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS i FROM sys.all_objects AS a CROSS JOIN sys.all_objects AS b)
+            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
+            SELECT 3195000 + i, 'IG', CONCAT('IG-HISTO-', i), CONCAT('IG-HISTO-', i), '20261001', 2, 'ET-CP', 'V', '20261001' FROM n;
+            """);
+        await Sql("""
+            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
+            VALUES (3190410, 'IG', 'IG-61203-AUTO10', 'IG-61203-AUTO10', '20261101 09:00', 2, 'ET-CP', '419000001', 'ALPHA AUTOMATE SARL',
+                    CONVERT(varbinary(max), @flux), 'A', '20261101')
+            """, ("@flux", Flux("IG-61203-AUTO10", "419000001")));
+        var (s3, r3) = await Lancer();
+        Exiger(s3 == HttpStatusCode.OK && r3 is { Fait: true }
+               && r3.Message == "Automate des commandes web : 6 commande(s) à traiter examinée(s), 1 validée(s), 5 laissée(s) à traiter "
+                                + "(dont 5 pour la même raison qu'au passage précédent)."
+               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190410") == "V",
+            $"apres 500 commandes en historique, la nouvelle commande a traiter est vue et validee ({(int)s3} « {r3?.Message} »)");
+
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));
         var automate = File.ReadAllText(Path.Combine(racine, "Serveur", "Socle", "EcransMain", "AutomateCommandesWeb.cs"));

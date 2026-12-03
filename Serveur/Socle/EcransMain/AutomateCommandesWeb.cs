@@ -104,7 +104,9 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                                           Func<DateTime> maintenant, Action<int, Exception> signaler, CancellationToken ct)
     {
         if (!await AllumeAsync(baseGreffe, ct)) return new BilanAutomate(greffe, false, [], 0, Eteint);
-        var aTraiter = (await LectureCommandesWeb.LireAsync(baseGreffe, ct)).Lignes
+        // Toutes les commandes à traiter, sans le plafond de l'écran : il lit les plus anciennes, tous états confondus, et un greffe qui
+        // en a plus en historique n'y montrerait jamais les nouvelles.
+        var aTraiter = (await LectureCommandesWeb.LireAsync(baseGreffe, ct, int.MaxValue, etat: "A")).Lignes
             .Where(c => c.Etat == "A" && c.Origine is ("IG" or "SL")).ToArray();
         if (aTraiter.Length == 0) return new BilanAutomate(greffe, true, [], 0, "Automate des commandes web : aucune commande à traiter.");
 

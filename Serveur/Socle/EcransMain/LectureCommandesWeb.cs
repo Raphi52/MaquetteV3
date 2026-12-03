@@ -59,7 +59,7 @@ public static class LectureCommandesWeb
                c.CMDWB_ID_DMND, {(flux ? "c.CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")}, COUNT(*) OVER () AS Total
         FROM v2.COMMANDE_WEB AS c
         LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND
-        WHERE c.CMDWB_FAMILLE IN {Familles}
+        WHERE c.CMDWB_FAMILLE IN {Familles} AND (@etat IS NULL OR c.CMDWB_ETAT = @etat)
         ORDER BY c.CMDWB_DATE_COMMANDE, c.CMDWB_ID_CMDWB
         """;
 
@@ -86,8 +86,9 @@ public static class LectureCommandesWeb
             """;
     }
 
-    /// <summary>Les commandes reçues, au plus <paramref name="plafond"/>.</summary>
-    public static async Task<CommandesWebLues> LireAsync(SqlConnection baseGreffe, CancellationToken ct, int plafond = Plafond)
+    /// <summary>Les commandes reçues, au plus <paramref name="plafond"/> ; <paramref name="etat"/> : celles de cet état seulement (l'automate
+    /// lit toutes les commandes à traiter, « A », quel que soit l'historique du greffe).</summary>
+    public static async Task<CommandesWebLues> LireAsync(SqlConnection baseGreffe, CancellationToken ct, int plafond = Plafond, string? etat = null)
     {
         bool avecFlux, avecTypes;
         await using (var s = await LectureV2.LireAsync(baseGreffe, Sonde, ct))
@@ -99,7 +100,8 @@ public static class LectureCommandesWeb
         var lues = new List<(CommandeWebLue Ligne, FluxCommandeWeb Flux, int? Demande)>();
         var total = 0;
         await using (var r = await LectureV2.LireAsync(baseGreffe, Requete(avecFlux), ct,
-                         new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond }))
+                         new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
+                         new SqlParameter("@etat", SqlDbType.Char, 1) { Value = (object?)etat ?? DBNull.Value }))
         {
             while (await r.ReadAsync(ct))
             {
