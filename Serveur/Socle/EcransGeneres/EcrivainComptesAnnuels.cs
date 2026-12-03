@@ -57,9 +57,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     - la diligence de l'exercice, s'il en a une, close regularisee : date de regularisation, etat « 9 » (ETP_EXERCICES.cs:563-567) ;
 ///     - LA FACTURE DU DEPOT (etpFactuGestcom et le tableau de facturation : FacturationV2.cs, lot 3 du plan-0b5d53ce, 03/12/2026) : les
 ///       articles du DCA (ArticlesAsync : PROC_DCA._ArticlesDepotDeComptes, PROC_DCA.cs:1393-1470) et les relances facturees de
-///       l'exercice (RelancesAFacturerAsync : ETP_EXERCICES.cs:526-544, marquees facturees :481-515), tarifes a la date d'arrivee ; le
-///       client (saisi, celui du dernier DCA facture, sinon le siege), le client d'expedition, l'encaissement, la facture ; ses controles
-///       refusent AVANT toute ecriture (controle 5, erreurs du champ de l'etape « Facturation »).
+///       l'exercice (RelancesAFacturerAsync : ETP_EXERCICES.cs:526-544, marquees facturees :481-515), tarifes a la date d'arrivee ;
+///       « Ajout frais refus » coche, les refus non factures du dossier suivis de l'article de depot 26-50 ou 26-51 (PROC_DCA.cs:
+///       1920-1936) ; ces refus portent le numero de la facture, case cochee ou non (ETP_EXERCICES.cs:684-697) ; le client (saisi,
+///       celui du dernier DCA facture, sinon le siege), le client d'expedition, l'encaissement, la facture ; ses controles refusent AVANT
+///       toute ecriture (controle 5, erreurs du champ de l'etape « Facturation »).
 ///     - LES EDITIONS du depot (EditionsRcsV2.cs, lot 4 du plan-0b5d53ce, 03/12/2026 ; PROC_DCA._DoGenererLesEditions, PROC_DCA.cs:1050-1165 :
 ///       Editions) dans la file des editions que le service d'edition de RIG v2 relit : lettre d'envoi, facture, certificat de depot, lettre
 ///       d'avertissement d'une cloture hors date statutaire, bordereaux de numerisation et du mandataire (reglage DCA_IMP_BNUM), KBis ; au
@@ -200,7 +202,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var articles = await ArticlesAsync(geste, dossier, cloture, bilanConfidentiel || resultatConfidentiel, arrivee.Date, inpiDemande: false, ct);
         var relances = cible?.IdDiligence is { } diligenceRelancee ? await RelancesAFacturerAsync(geste, diligenceRelancee, ct) : [];
         articles.AddRange(relances.Select(r => new FacturationV2.ArticleDemande($"21-RCSDCA{r.Ordre}", 1, $"le {r.Date:dd/MM/yyyy}")));
-        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, CodeProcessus, articles, arrivee.Date, inpi: false, ct);
+        // « Ajout frais refus » coché : RIG v2 joint aux frais des refus un article de dépôt par exercice, 26-51 si le bilan ou le resultat
+        // est confidentiel, sinon 26-50 (PROC_DCA.cs:1927-1936 ; son 26-51-1 de la presentation simplifiee n'a pas lieu : elle n'est pas
+        // reprise, voir NON REPRIS).
+        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, CodeProcessus, articles, arrivee.Date, inpi: false, ct,
+            avecFraisRefus: [new FacturationV2.ArticleDemande(bilanConfidentiel || resultatConfidentiel ? "26-51" : "26-50", 1)]);
         if (facturation is null) return refusFacturation!;
 
         // 6. Les editions et l'annonce BODACC (lot 4 du plan-0b5d53ce : EditionsRcsV2.cs, BodaccV2.cs), lues avant toute ecriture : la lettre

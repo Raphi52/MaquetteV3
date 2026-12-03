@@ -130,6 +130,14 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// <summary>Le fichier que le geste produit pour le POSTE, comme RIG v2 l'ecrit dans un dossier choisi (un export) ; l'ecran
     /// l'enregistre (web/src/ecrans/formes/commun.tsx, useGeste). Null : aucun fichier. Lot 16 du plan-f4fb097f (28/11/2026).</summary>
     public FichierGeste? Fichier { get; init; }
+
+    /// <summary>Ce que RIG v2 PRE-REMPLIT a l'ecran pour cette saisie, par cle « Section › Libelle » (<see cref="GesteEcran.Cle"/>) : la date
+    /// d'arrivee, l'exercice non depose qu'il coche d'office..., au format de saisie de l'ecran (« 2026-12-03 » pour une date). L'ecran en
+    /// remplit les champs restes vides, sans toucher a ce que l'agent a saisi (web/src/ecrans/formes/FormeSaisie.tsx). Vide : rien a
+    /// proposer. Lot 5 du plan-0b5d53ce (03/12/2026) : RIG v2 pre-remplit sa fiche, la V3 laissait l'agent tout ressaisir.
+    /// Lot 3 du meme plan : un « Vérifier » dont les controles passent rend aussi ce que l'ecrivain a CALCULE avant d'ecrire
+    /// (GesteEnCours.Proposer) -- les articles du tableau de facturation de RIG v2, que l'agent voit et modifie avant « Créer ».</summary>
+    public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>Ce qu'un controle de RIG v2 demande de corriger : un champ saisi, ou une ligne cochee.</summary>

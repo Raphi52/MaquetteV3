@@ -317,6 +317,9 @@ public static class PreparationDonneesDev
             new("EMAIL_ENVOI_TRACE", ["EMTRC_ID_LGEDT"], "LIGNE_EDITION", ["LGEDT_ID_LGEDT"]),
             // La demande d'un article (aucune cle etrangere dans RIG_DEV) : la facture d'une demande tarifee se lit et s'emet par elle.
             new("ARTICLE_UTILISE", ["ARTUT_NUM_DEMANDE"], "DEMANDE", ["DMND_NUM_DEMANDE"]),
+            // L'adresse de base d'une adresse de client (CLIAD_ID_ADRBS, sans cle dans CLIENT_ADRESSE.sql) : avec l'enfant CLIENT_ADRESSE
+            // ci-dessous.
+            new("CLIENT_ADRESSE", ["CLIAD_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
         ],
         Enfants =
         [
@@ -333,6 +336,14 @@ public static class PreparationDonneesDev
             // Le dossier d'une annonce BODACC (rec.ActionRegistre.IdAnnonceBodacc) : sans lui, « Modifier l'annonce » de la Surveillance
             // BODACC est refuse (« Sans dossier RCS »).
             new("ACTION_RCS", ["ACTRC_ID_BDCRC"], "BODACC", ["BDCCR_ID_BDCRC"]),
+            // Les adresses d'un client copie (une facture, une ventilation l'amenent comme parent, sans elles) : sans elles, la facture d'un
+            // depot ne reconnait pas le client divers du siege et en cree un second (FacturationV2.SiegeAsync, Client.Sauve de RIG v2 :
+            // GetClientTypeClientAutreQueC lit CLIENT_ADRESSE) -- mesure le 03/12/2026, lot 3 du plan-0b5d53ce : DI00571350 (NVO RH)
+            // copie sans son adresse 864223, un DCA valide sur la copie a cree DI00578736.
+            // fix-ok: cause mesuree par l'ecran Factures (GET /ecrans-main/3801/factures/2023B01379, qui lit rec.ClientAdresse) : copie du
+            // 03/12 06:37 sans cette regle, DI00571350 « adresse: "" » ; copie du 03/12 11:10 avec elle, « 10 Rue du Louvasset 38500 VOIRON »,
+            // et le DCA de NVO RH y facture DI00571350, le client de la facture RIG v2 26-022773.
+            new("CLIENT_ADRESSE", ["CLIAD_ID_CLIEN"], "CLIENT", ["CLIEN_ID_CLIEN"]),
         ],
         Cas =
         [

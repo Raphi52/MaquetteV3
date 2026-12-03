@@ -337,3 +337,164 @@ FROM (VALUES
     (''BDX_MANDA_DCA'', ''Bordereau du mandataire DCA'', ''Bordereau du mandataire'', ''BORDEREAU'', ''CDCA_2_IMP'', ''CDCA_LOT2'', 1, 0, NULL, NULL, NULL)
 ) AS v (c, l, d, t, m, p, i, rv, pa, s, n)
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS x WHERE x.PRMED_CODE = v.c);';
+
+-- ============================================================ LA FACTURE DU DEPOT, CONTROLE FINAL DU LOT 3 (plan-0b5d53ce, 03/12/2026)
+-- Identifiants 2 606 xxx (les 2 601 008 a 2 601 013 sont pris par les jeux d'autres lots en cours). Tarifs de RIG_DEV (lus le 03/12/2026) :
+-- les relances 26-RCSDCA1 et 26-RCSDCA2 et le refus 26-RCDCARET sont des titres a 0 sans composition ; 804 (lettre simple 100 a 250 g)
+-- 5,15 HT depuis le 07/01/2021 ; correspondances 21 -> 24 -> 26 de leurs regroupements R-RCSDCA1, R-RCSDCA2, R-RCDCARET (periodes 5, 6).
+--   THETA 2606001 : exercice du 31/12/2025 non depose, diligence SDCA 2606201 relancee deux fois (ordres 1 et 2, lettres simples, non
+--     facturees) ; le greffe facture les relances (SDCA_FACTURER_RELANCE = 1, ETP_EXERCICES.cs:526-544) ; un refus de DCA non facture
+--     (RECLAMATION_REFUS_A_FACTURER, etat O, lettre simple). La diligence garde son etat de relance 1 et n'a pas d'action : hors des ecrans
+--     des relances et des injonctions, comme celles du jeu ci-dessus.
+--   IOTA 2606002 : siege 2606502 « 9 rue Iota 38000 GRENOBLE » ; un client divers EN SOMMEIL « dca26 iota s.a.r.l. », adresse « 9, RUE
+--     IOTA 38000 Grenoble » sur une AUTRE adresse de base (2606512) : pas de rapprochement exact (GetClientTypeClientAutreQueC), le repli
+--     normalise de RIG v2 le reprend (GetClientDiversNormalise, Client.cs:494-502) et le remet en activite (:505-506).
+--   KAPPA 2606003 : siege 2606503 ; le seul client de memes civilite, nom et adresse est le compte d'attente 99999999 : RIG v2 l'exclut
+--     (Client.cs:236), un client divers est cree.
+IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_FACTURE') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_FACTURE bit NULL;
+IF OBJECT_ID(N'v2.RECLAMATION_REFUS_A_FACTURER') IS NULL
+    CREATE TABLE v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA int IDENTITY (1, 1) NOT NULL PRIMARY KEY, RRAFA_DATE_CREATION datetime NOT NULL,
+        RRAFA_ID_DSRCS int NULL, RRAFA_ID_DMND int NOT NULL, RRAFA_ID_EXRCC int NULL, RRAFA_CODE_PROSS varchar(40) NULL, RRAFA_CODE_ETAT varchar(1) NULL,
+        RRAFA_NUMERO_FACTURE varchar(25) NULL, RRAFA_ID_NINSC int NULL, RRAFA_MODE_ENVOI varchar(4) NOT NULL);
+INSERT INTO soc.Reglage (Code, Libelle, Valeur)
+SELECT 'SDCA_FACTURER_RELANCE', 'Banc EcransGeneresBase lot 3 (plan-0b5d53ce)', '1'
+WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = 'SDCA_FACTURER_RELANCE');
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
+    (2606501, '1', NULL, NULL, 'rue Theta', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
+    (2606502, '9', NULL, NULL, 'rue Iota', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
+    (2606503, '3', NULL, NULL, 'rue Kappa', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
+    (2606512, '9', NULL, NULL, 'RUE IOTA', '38000', 'Grenoble', 'FRA', 'C', NULL, NULL);
+SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
+    (2606001, '526066001', '', N'DCA26 THETA SARL', 'C', 0, 2606501), (2606002, '526066002', '', N'DCA26 IOTA SARL', 'C', 0, 2606502),
+    (2606003, '526066003', '', N'DCA26 KAPPA SARL', 'C', 0, 2606503);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
+FROM (VALUES (2606001, '2001B26601', '526066001'), (2606002, '2001B26602', '526066002'), (2606003, '2001B26603', '526066003')) AS v (Id, Numero, Siren);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rec.Client ON;
+INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+    (2606602, 'DI02606602', '41100100', 'dca26 iota s.a.r.l.', NULL, 'D', 'PM', 'S', 'CH', 1, 0, 0, 0),
+    (2606603, 'ATTENTE26', '99999999', 'DCA26 KAPPA SARL', NULL, 'D', 'PM', 'A', 'CH', 1, 0, 0, 0);
+SET IDENTITY_INSERT rec.Client OFF;
+SET IDENTITY_INSERT rec.ClientAdresse ON;
+INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+    (2606702, 2606602, '9, RUE IOTA', NULL, '38000', 'Grenoble', 1, 'P', 'FRA', 2606512),
+    (2606703, 2606603, '3 rue Kappa', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2606503);
+SET IDENTITY_INSERT rec.ClientAdresse OFF;
+SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
+INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
+    RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES
+    (2606301, '20260601', 2606001, 2606901, NULL, 'DCA', 'O', NULL, NULL, 'LS');
+SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;
+EXEC sp_executesql N'
+INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES
+    (2606201, NULL, ''SDCA'', ''1'', ''1'');
+INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE, RLCRC_FACTURE) VALUES
+    (2606251, 2606201, 1, ''20260415'', NULL, ''S'', 0), (2606252, 2606201, 2, ''20260515'', NULL, ''S'', 0);
+INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
+    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
+    (2606101, ''20251231'', 2606001, 1, ''2'', 0, ''00'', ''1'', 2606201, NULL);
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (2606121, ''26-RCSDCA1'', ''Relance n° 1 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCSDCA1'', 2300191),
+    (2606122, ''26-RCSDCA2'', ''Relance n° 2 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCSDCA2'', 2300191),
+    (2606123, ''26-RCDCARET'', ''Refus d''''un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCDCARET'', 2300191),
+    (2606124, ''804'', ''Lettre simple 100g < x < 250g'', 5.15, ''PR'', ''20210107'', ''A'', ''804'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (2606401, ''21-RCSDCA1'', ''24-RCSDCA1'', ''20240501'', ''R-RCSDCA1'', 5), (2606402, ''24-RCSDCA1'', ''26-RCSDCA1'', ''20260302'', ''R-RCSDCA1'', 6),
+    (2606403, ''21-RCSDCA2'', ''24-RCSDCA2'', ''20240501'', ''R-RCSDCA2'', 5), (2606404, ''24-RCSDCA2'', ''26-RCSDCA2'', ''20260302'', ''R-RCSDCA2'', 6),
+    (2606405, ''21-RCDCARET'', ''24-RCDCARET'', ''20240501'', ''R-RCDCARET'', 5), (2606406, ''24-RCDCARET'', ''26-RCDCARET'', ''20260302'', ''R-RCDCARET'', 6);';
+
+-- ============================================================ LECTURE DU TABLEAU ET REFUS NON FACTURES (2e controle final du lot 3, 03/12/2026)
+--   LAMBDA 2606004 : le meme cas que THETA (exercice du 31/12/2025, diligence SDCA 2606204 relancee deux fois, un refus de DCA non
+--     facture en lettre simple) : « Vérifier » puis « Créer » avec les lignes que « Vérifier » a posees (blocs 28 et 29).
+--   MU 2606005 : les refus non factures du dossier ET les reclamations faites sur eux (DossierRCS.RefusNonFactures, DossierRCS.cs:1755-1758) :
+--     refus 2606320 (lettre simple) et sa reclamation 2606321 (lettre simple) sur la demande 2606920 ; refus 2606322 (dematerialise) et
+--     sa reclamation 2606323 (dematerialisee) sur la demande 2606922, venue de l'INPI (DEMAT_DCA, emetteur INPI : DematDCA.IsInpi) ; ECARTES
+--     (jumeaux) : le refus 2606324 deja facture (26-000099) et la reclamation 2606325 sur sa demande 2606924.
+--   Tarifs de RIG_DEV (SQL-DEV\DEV, lus le 03/12/2026) : 26-RCDCAREC (ARTCL_ID 7675, titre a 0, regroupement R-RCDCAREC 21 -> 24 -> 26,
+--     periodes 5 et 6) ; 26-REFX (7700) et 26-REF4 (7699, « Prov; sur ordonnance de référé 4 parties ») -- un X dans le code, un « ; »
+--     dans le libelle (blocs 30 et 31).
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
+    (2606504, '4', NULL, NULL, 'rue Lambda', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
+    (2606505, '5', NULL, NULL, 'rue Mu', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
+SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
+    (2606004, '526066004', '', N'DCA26 LAMBDA SARL', 'C', 0, 2606504), (2606005, '526066005', '', N'DCA26 MU SARL', 'C', 0, 2606505);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
+FROM (VALUES (2606004, '2001B26604', '526066004'), (2606005, '2001B26605', '526066005')) AS v (Id, Numero, Siren);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
+INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
+    RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES
+    (2606310, '20260601', 2606004, 2606910, NULL, 'DCA', 'O', NULL, NULL, 'LS'),
+    (2606320, '20260601', 2606005, 2606920, NULL, 'DCA', 'O', NULL, NULL, 'LS'),
+    (2606321, '20260610', 2606005, 2606920, NULL, 'DCA', 'N', NULL, NULL, 'LS'),
+    (2606322, '20260701', 2606005, 2606922, NULL, 'DCA', 'O', NULL, NULL, 'D'),
+    (2606323, '20260705', 2606005, 2606922, NULL, 'DCA', 'N', NULL, NULL, 'D'),
+    (2606324, '20260301', 2606005, 2606924, NULL, 'DCA', 'O', '26-000099', NULL, 'LS'),
+    (2606325, '20260305', 2606005, 2606924, NULL, 'DCA', 'N', NULL, NULL, 'LS');
+SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;
+IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_DEPOT_EMETTEUR') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_DEPOT_EMETTEUR varchar(8) NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_DEPOT_EMETTEUR) VALUES (2606951, 2606922, ''INPI_DCA'', ''INPI'');
+INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES
+    (2606204, NULL, ''SDCA'', ''1'', ''1'');
+INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE, RLCRC_FACTURE) VALUES
+    (2606253, 2606204, 1, ''20260415'', NULL, ''S'', 0), (2606254, 2606204, 2, ''20260515'', NULL, ''S'', 0);
+INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
+    EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
+    (2606104, ''20251231'', 2606004, 1, ''2'', 0, ''00'', ''1'', 2606204, NULL);
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (2606125, ''26-RCDCAREC'', ''Réclamation sur un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCDCAREC'', 2300191),
+    (2606126, ''26-REFX'', ''Partie supplémentaire ordonnance de référé'', 0, ''TI'', ''20250101'', ''A'', ''26-REFX'', 2300191),
+    (2606127, ''26-REF4'', ''Prov; sur ordonnance de référé 4 parties'', 0, ''TI'', ''20250101'', ''A'', ''26-REF4'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (2606407, ''21-RCDCAREC'', ''24-RCDCAREC'', ''20240501'', ''R-RCDCAREC'', 5), (2606408, ''24-RCDCAREC'', ''26-RCDCAREC'', ''20260302'', ''R-RCDCAREC'', 6);';
+
+-- ============================================================ LES REFUS NON FACTURES COMME RIG v2 (3e controle final du lot 3, 03/12/2026)
+--   NU 2606006 : un refus de DCA non facture (2606330, lettre simple) et la reclamation faite sur lui (2606331), sur la demande 2606930 ;
+--     ECARTE (jumeau) : le refus 2606332 d'un autre processus (DAS), non facture -- RefusNonFactures ne prend que les refus du meme
+--     processus (DossierRCS.cs:1757). Le DCA est valide case « Ajout frais refus » DECOCHEE : RIG v2 donne quand meme le numero de la
+--     facture au refus et a sa reclamation (ETP_EXERCICES.cs:684-697), sans facturer leurs frais (bloc 33).
+--   XI 2606007 : un refus de DCA non facture, dematerialise (2606340 : 26-RCDCARET seul) ; DCA a resultat confidentiel, case cochee :
+--     l'article de depot joint aux frais des refus est 26-51 (PROC_DCA.cs:1927-1936, bloc 34).
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
+    (2606506, '6', NULL, NULL, 'rue Nu', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
+    (2606507, '7', NULL, NULL, 'rue Xi', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
+SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
+    (2606006, '526066006', '', N'DCA26 NU SARL', 'C', 0, 2606506), (2606007, '526066007', '', N'DCA26 XI SARL', 'C', 0, 2606507);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
+FROM (VALUES (2606006, '2001B26606', '526066006'), (2606007, '2001B26607', '526066007')) AS v (Id, Numero, Siren);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
+INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
+    RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES
+    (2606330, '20260601', 2606006, 2606930, NULL, 'DCA', 'O', NULL, NULL, 'LS'),
+    (2606331, '20260610', 2606006, 2606930, NULL, 'DCA', 'N', NULL, NULL, 'LS'),
+    (2606332, '20260615', 2606006, 2606932, NULL, 'DAS', 'O', NULL, NULL, 'LS'),
+    (2606340, '20260701', 2606007, 2606940, NULL, 'DCA', 'O', NULL, NULL, 'D');
+SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;

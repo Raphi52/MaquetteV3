@@ -245,7 +245,8 @@ valeur: Dossier RCS › Numéro de gestion = 2001B26006
 valeur: Exercices › Date de clôture = 2025-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Facturation › Client à facturer = L3CPT
-valeur: Facturation › Articles = 21-DCA;26-50 x deux
+valeur: Facturation › Articles = 21-DCA
+valeur: Facturation › Articles = 26-50 x deux
 resultat: refuse
 message: « Facturation › Articles » : la ligne « 26-50 x deux » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).
 erreur: Facturation › Articles = la ligne « 26-50 x deux » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).
@@ -284,7 +285,9 @@ valeur: Dossier RCS › Numéro de gestion = 2001B26006
 valeur: Exercices › Date de clôture = 2025-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Facturation › Client à facturer = L3CPT
-valeur: Facturation › Articles = 21-DCA;26-50;801 x 2
+valeur: Facturation › Articles = 21-DCA
+valeur: Facturation › Articles = 26-50
+valeur: Facturation › Articles = 801 x 2
 valeur: Facturation › Mode de paiement = L12ESP
 resultat: fait
 message: Dépôt des comptes annuels 2026C000004 enregistré dans la base du greffe pour DCA26 ZETA SARL (2001 B 26006), exercice clos le 31/12/2025, arrivée 2026000010 ; facture n°V3-26-000006 de 8,58 € TTC (dont TVA 1,43 €) pour le client L3CPT, articles 26-DCA, 26-50, 801 x 2, encaissement de 8,58 € (L12ESP) ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
@@ -293,8 +296,9 @@ controle: SELECT CONCAT(e.ENCMT_MODE_PAIEMENT, '|', CAST(e.ENCMT_MONTANT AS deci
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Comptes annuels' AND Famille = 'encaissement' AND Verbe = 'a cree' => 1
 ---
 # 21. « Ajout frais réclamation » coché : RIG v2 facture alors les frais d'une réclamation (PROC_DCA.cs:1940-1950 : les réclamations non
-#     facturées de la demande, sinon 21-RCDCAREC et sa lettre) ; la V3 ne les calcule pas et le dit au champ, rien n'est écrit (ZETA, une
-#     autre date de clôture que celle du bloc 20, pour passer le contrôle des exercices déjà déposés). Jumeau : bloc 20, la case non cochée.
+#     facturées de la demande, sinon 21-RCDCAREC et sa lettre) ; la demande de la V3 est neuve, sans réclamation à elle : la V3 ne calcule
+#     pas ces frais et le dit au champ, rien n'est écrit (ZETA, une autre date de clôture que celle du bloc 20, pour passer le
+#     contrôle des exercices déjà déposés). Jumeau : bloc 20, la case non cochée.
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B26006
 valeur: Exercices › Date de clôture = 2024-12-31
@@ -302,8 +306,8 @@ valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Ajout frais réclamation = oui
 resultat: refuse
-message: « Facturation › Ajout frais réclamation » : aucune réclamation non facturée n'est enregistrée pour cette demande : les frais d'une réclamation (21-RCDCAREC et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et saisissez ces articles dans « Articles ».
-erreur: Facturation › Ajout frais réclamation = aucune réclamation non facturée n'est enregistrée pour cette demande : les frais d'une réclamation (21-RCDCAREC et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et saisissez ces articles dans « Articles ».
+message: « Facturation › Ajout frais réclamation » : la demande enregistrée ici est neuve : aucune réclamation ne lui est rattachée (celles faites sur un refus non facturé du dossier entrent avec « Ajout frais refus »). Les frais d'une réclamation (21-RCDCAREC et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et saisissez ces articles dans « Articles ».
+erreur: Facturation › Ajout frais réclamation = la demande enregistrée ici est neuve : aucune réclamation ne lui est rattachée (celles faites sur un refus non facturé du dossier entrent avec « Ajout frais refus »). Les frais d'une réclamation (21-RCDCAREC et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et saisissez ces articles dans « Articles ».
 controle: SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = 2601006 AND EXRCC_DATE_CLOTURE = '20241231' => 0
 ---
 # 22. Accepte : ETA, SARL a DCA obligatoire, cloture statutaire 31/12, exercice du 30/06/2025 de type 2 sans derogation : la date de
@@ -340,3 +344,228 @@ resultat: fait
 message: Dépôt des comptes annuels 2026C000006 enregistré dans la base du greffe pour DCA26 ZETA SARL (2001 B 26006), exercice clos le 31/12/2024, arrivée 2026000012 ; facture n°V3-26-000008 de 43,84 € TTC (dont TVA 2,23 €) pour le client L3CPT, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801 ; éditions mises dans la file : Facture, Certificat de dépôt des comptes ; annonce BODACC C0331 à envoyer.
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_LIBELLE_DOCUMENT, ':', e.DMNED_LIBELLE_SOURCE, ':', ISNULL(e.DMNED_LOT, '-'), ':', ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-'), ':', e.DMNED_DESIGNATION_DESTINATAIRE, ':', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-')), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026C000006' => FACT_3_IMP:Facture:2001B26006:AMIDCA:LIBRE:CABINET DU BANC LOT3:4 place du Compte|38000 GRENOBLE ; LOT2_CDCA_CERTIF_DEP:Certificat de dépôt des comptes:31/12/2024:AMIDCA:LIBRE:CABINET DU BANC LOT3:4 place du Compte|38000 GRENOBLE
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', CAST(b.BDCCR_COUT_BODACC AS decimal(9,2)), '|', b.BDCCR_MONNAIE, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', ISNULL(x.BDCRCX_FORME_JURIDIQUE_UTI, '-'), '|', ISNULL(x.BDCRCX_SIGLE, '-'), '|', ISNULL(CONVERT(varchar(10), x.BDCRCX_ID_ADRBS_SP), '-'), '|', x.BDCRCX_OPPOSITIONS, '|', x.BDCRCX_BODACC_CATEGORIE, '|', CONVERT(varchar(8), x.BDCRCX_DATE_CLOTURE, 112), '|', ISNULL(x.BDCRCX_DESCRIPTIF, '-')) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE p.DPTRC_NUM_DEPOT = '2026C000006' => C0331|25.00|EUR|6|1|C|B|DCA26 ZETA SARL|-|-|-|.|DCA|20241231|-
+---
+# 24. « Vérifier » THETA (controle final du lot 3, 03/12/2026) : les controles passent, rien n'est ecrit, et l'ecran recoit ce que le
+#     tableau de facturation de RIG v2 montre avant l'emission -- les articles tarifes, un par ligne avec leur commentaire (la colonne
+#     Commentaire du tableau, après « · commentaire : »), la composition d'un titre en lignes « ↳ », dans « Facturation › Articles » (ResultatGeste.Propositions), le total et le client dans le message. Les articles : ceux du
+#     DCA, les deux relances non facturees de l'exercice (SDCA_FACTURER_RELANCE = 1 : 21-RCSDCA1 et 2 -> 26-RCSDCA1 et 2 a l'arrivee,
+#     ETP_EXERCICES.cs:526-544), le refus non facture du dossier (case cochee : 21-RCDCARET -> 26-RCDCARET et sa lettre simple 804,
+#     PROC_DCA.cs:1914-1938) suivi de l'article de depot 26-50 que RIG v2 y joint (PROC_DCA.cs:1927-1936). Aucun client propose : le siege n'a pas encore de client divers. Jumeau : bloc 25, le meme geste « Créer ».
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26601
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Ajout frais refus = oui
+verifier: oui
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 12 articles, 56,08 € TTC dont 4,27 € de TVA, pour le nouveau client divers PM DCA26 THETA SARL (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+# Les lignes que l'ecran pose dans « Facturation › Articles » : HT x (1 + TVA) arrondi au centime, plus les taxes (821 : INPI 5,45 ;
+# 835 : BODACC 25,00) ; le total 56,08 = HT 21,36 + TVA 4,27 (20 % du HT total, Facture.cs:786) + taxes 30,45 -- la facture 26-022773 de
+# RIG_DEV (43,84 dont 2,23) plus la lettre 804 (5,15 HT) et le depot 26-50 joint aux frais du refus (5,05 HT). Aucun « Client à facturer » propose : le client divers du siege n'existe pas encore.
+proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 THETA SARL - 31/12/2025
+proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
+proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
+proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
+proposition: Facturation › Articles = 26-RCSDCA1 · Relance n° 1 pour non dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 15/04/2026
+proposition: Facturation › Articles = 26-RCSDCA2 · Relance n° 2 pour non dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 15/05/2026
+proposition: Facturation › Articles = 26-RCDCARET · Refus d'un dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 01/06/2026
+proposition: Facturation › Articles = 804 · Lettre simple 100g < x < 250g · 5,15 € HT · TVA 20 % · 6,18 € TTC
+proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+controle: SELECT CONCAT(COUNT(*), '|', (SELECT CONVERT(int, RLCRC_FACTURE) FROM v2.RELANCE_RCS WHERE RLCRC_ID_RLCRC = 2606251), '|', (SELECT ISNULL(RRAFA_NUMERO_FACTURE, 'non facture') FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_RRAFA = 2606301)) FROM v2.ARTICLE_UTILISE WHERE ARTUT_CODE_ARTICLE = '26-RCSDCA1' => 0|0|non facture
+---
+# 25. Accepte, le jumeau du bloc 24 : THETA facture ses relances et son refus. Les relances sont marquees facturees (RLCRC_FACTURE,
+#     ETP_EXERCICES.cs:481-515), le refus porte le numero de la facture (RRAFA_NUMERO_FACTURE, ReclamationRefusAFacturer), la diligence
+#     est close regularisee ; chaque article suit le titre qui le precede (ARTUT_ID_TITRE_LIE : 804 suit 26-RCDCARET).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26601
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Ajout frais refus = oui
+resultat: fait
+message: Dépôt des comptes annuels 2026C000007 enregistré dans la base du greffe pour DCA26 THETA SARL (2001 B 26601), exercice clos le 31/12/2025, arrivée 2026000013 ; facture n°V3-26-000009 de 56,08 € TTC (dont TVA 4,27 €) pour le nouveau client divers PM DCA26 THETA SARL, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801, 26-RCSDCA1, 26-RCSDCA2, 26-RCDCARET, 804, 26-50 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+# Les articles ecrits : code, quantite, HT, TVA, TTC, le titre auquel chacun est lie, le commentaire (« le <date> » de la relance et du
+# refus, ETP_EXERCICES.cs:526-544, ReclamationRefusAFacturer.cs:145-196 ; le titre du DCA : « designation - cloture »).
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000009' => 26-DCA:1:0.00:0:0.00:titre:DCA26 THETA SARL - 31/12/2025,26-50:1:5.05:20:6.06:26-DCA:-,26-2:1:1.03:20:1.24:26-DCA:-,26-141:1:4.03:20:4.84:26-DCA:-,821:1:0.00:0:5.45:26-DCA:-,835:1:0.00:0:25.00:26-DCA:-,801:1:1.05:20:1.26:26-DCA:-,26-RCSDCA1:1:0.00:0:0.00:titre:le 15/04/2026,26-RCSDCA2:1:0.00:0:0.00:titre:le 15/05/2026,26-RCDCARET:1:0.00:0:0.00:titre:le 01/06/2026,804:1:5.15:20:6.18:26-RCDCARET:-,26-50:1:5.05:20:6.06:26-RCDCARET:-
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000009' => 56.08|4.27
+controle: SELECT STRING_AGG(CONCAT(RLCRC_ID_RLCRC, ':', CONVERT(int, RLCRC_FACTURE)), ',') WITHIN GROUP (ORDER BY RLCRC_ID_RLCRC) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = 2606201 => 2606251:1,2606252:1
+controle: SELECT RRAFA_NUMERO_FACTURE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_RRAFA = 2606301 => V3-26-000009
+controle: SELECT CONCAT(DLGRC_ETAT_DILIGENCE, '|', CASE WHEN DLGRC_DATE_REGULARISATION IS NULL THEN 'non' ELSE 'oui' END) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 2606201 => 9|oui
+---
+# 26. Accepte : IOTA, les articles SAISIS tels que « Vérifier » les propose (« code · libellé · ... », la ligne « ↳ » ignoree) : le titre
+#     L6TI01 de PROC_TARIFS.sql est suivi de sa composition, 2 x L6PR01 et 1 x L6PR02 (ArticleData.TraiterCodeTitre, Facture.cs:721-731),
+#     lies au titre. Le client : le client divers EN SOMMEIL du siege, reconnu par le repli normalise de RIG v2 (« dca26 iota s.a.r.l. »,
+#     « 9, RUE IOTA » « Grenoble » sur une autre adresse de base), remis en activite. L'ENTREE QUI FAIT ECHOUER une regle fausse : sans le
+#     repli, un second client divers est cree ; sans la reactivation, DI02606602 reste en sommeil. Jumeau du repli : bloc 12 (GAMMA, aucun
+#     client de ce nom : il est cree).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26602
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Articles = L6TI01 · Inscription banc · 0,00 € HT · TVA 0 % · 0,00 € TTC
+valeur: Facturation › Articles = ↳ L6PR01 x 2 · Principal un · 10,00 € HT
+valeur: Facturation › Articles = 801 · Lettre simple < 20g
+resultat: fait
+message: Dépôt des comptes annuels 2026C000008 enregistré dans la base du greffe pour DCA26 IOTA SARL (2001 B 26602), exercice clos le 31/12/2025, arrivée 2026000014 ; facture n°V3-26-000010 de 26,76 € TTC (dont TVA 0,21 €) pour le client DI02606602, articles L6TI01, L6PR01 x 2, L6PR02, 801 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+# L6PR01 et L6PR02 n'ont pas de groupe de TVA (PROC_TARIFS.sql) : taux 0 ; 801 a 20 % : TVA 0,21 ; TTC 20,00 + 5,50 + 1,26.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000010' => L6TI01:1:0.00:0:0.00:titre:-,L6PR01:2:10.00:0:20.00:L6TI01:-,L6PR02:1:5.50:0:5.50:L6TI01:-,801:1:1.05:20:1.26:L6TI01:-
+controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', c.Statut, '|', (SELECT COUNT(*) FROM rec.Client AS x WHERE x.Nom LIKE '%iota%')) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000010' => 2606602|A|1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Comptes annuels' AND Famille = 'client' AND Objet = 'le client DI02606602' AND Verbe = 'a modifie' => 1
+---
+# 27. Accepte : KAPPA, dont le seul client de memes civilite, nom et adresse est le compte d'attente (99999999) : RIG v2 ne le reprend
+#     jamais (GetClientTypeClientAutreQueC, Client.cs:236), un client divers est cree. L'ENTREE QUI FAIT ECHOUER une regle fausse : le
+#     compte d'attente ATTENTE26 (sans l'exclusion, la facture lui irait). Jumeau : bloc 11, ALPHA, son client divers repris.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26603
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+resultat: fait
+message: Dépôt des comptes annuels 2026C000009 enregistré dans la base du greffe pour DCA26 KAPPA SARL (2001 B 26603), exercice clos le 31/12/2025, arrivée 2026000015 ; facture n°V3-26-000011 de 43,84 € TTC (dont TVA 2,23 €) pour le nouveau client divers PM DCA26 KAPPA SARL, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+controle: SELECT CONCAT(c.Type, '|', CASE WHEN c.Abrege = 'DI' + RIGHT('00000000' + CAST(c.Id AS varchar(10)), 8) THEN 'DI+id' ELSE c.Abrege END, '|', c.NumeroCompte, '|', (SELECT COUNT(*) FROM v2.FACTURE AS x WHERE x.FACTU_ID_CLIEN = 2606603)) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000011' => D|DI+id|41100100|0
+---
+# 28. « Vérifier » LAMBDA (2e controle final du lot 3, 03/12/2026), le meme cas que THETA (bloc 24) : l'ecran recoit les 12 articles,
+#     chacun avec son commentaire. Le bloc 29 renvoie ces lignes telles quelles a « Créer », comme l'ecran le fait (PropositionsSaisie.test.tsx,
+#     « Créer envoie ce qu'il voit »).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26604
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Ajout frais refus = oui
+verifier: oui
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 12 articles, 56,08 € TTC dont 4,27 € de TVA, pour le nouveau client divers PM DCA26 LAMBDA SARL (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 LAMBDA SARL - 31/12/2025
+proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
+proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
+proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
+proposition: Facturation › Articles = 26-RCSDCA1 · Relance n° 1 pour non dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 15/04/2026
+proposition: Facturation › Articles = 26-RCSDCA2 · Relance n° 2 pour non dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 15/05/2026
+proposition: Facturation › Articles = 26-RCDCARET · Refus d'un dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 01/06/2026
+proposition: Facturation › Articles = 804 · Lettre simple 100g < x < 250g · 5,15 € HT · TVA 20 % · 6,18 € TTC
+proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+---
+# 29. Accepte : « Créer » LAMBDA avec, dans « Facturation › Articles », les 12 lignes que « Vérifier » y a posees (bloc 28) et la case
+#     « Ajout frais refus » toujours cochee -- le chemin normal de l'ecran. Le tableau REMPLACE les articles calcules, frais du refus compris
+#     (le tableau de facturation de RIG v2 est ce qui est facture) : 12 articles, pas 15 ; le commentaire de chaque ligne est relu
+#     (« · commentaire : », ArticleData.Commentaire). Memes articles, montants et commentaires que « Créer » sans tableau (bloc 25, THETA) ;
+#     le refus porte le numero de la facture, les relances sont marquees facturees. L'ENTREE QUI FAIT ECHOUER une regle fausse : la case
+#     cochee AVEC le tableau rempli (frais ajoutes une seconde fois : 26-RCDCARET, 804 et 26-50 en double, 68,32 €) ; les commentaires des lignes
+#     (non relus : « - » au titre, aux relances et au refus).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26604
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Ajout frais refus = oui
+valeur: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 LAMBDA SARL - 31/12/2025
+valeur: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+valeur: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
+valeur: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+valeur: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
+valeur: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
+valeur: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
+valeur: Facturation › Articles = 26-RCSDCA1 · Relance n° 1 pour non dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 15/04/2026
+valeur: Facturation › Articles = 26-RCSDCA2 · Relance n° 2 pour non dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 15/05/2026
+valeur: Facturation › Articles = 26-RCDCARET · Refus d'un dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le 01/06/2026
+valeur: Facturation › Articles = 804 · Lettre simple 100g < x < 250g · 5,15 € HT · TVA 20 % · 6,18 € TTC
+valeur: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
+resultat: fait
+message: Dépôt des comptes annuels 2026C000010 enregistré dans la base du greffe pour DCA26 LAMBDA SARL (2001 B 26604), exercice clos le 31/12/2025, arrivée 2026000016 ; facture n°V3-26-000012 de 56,08 € TTC (dont TVA 4,27 €) pour le nouveau client divers PM DCA26 LAMBDA SARL, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801, 26-RCSDCA1, 26-RCSDCA2, 26-RCDCARET, 804, 26-50 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000012' => 26-DCA:1:0.00:0:0.00:titre:DCA26 LAMBDA SARL - 31/12/2025,26-50:1:5.05:20:6.06:26-DCA:-,26-2:1:1.03:20:1.24:26-DCA:-,26-141:1:4.03:20:4.84:26-DCA:-,821:1:0.00:0:5.45:26-DCA:-,835:1:0.00:0:25.00:26-DCA:-,801:1:1.05:20:1.26:26-DCA:-,26-RCSDCA1:1:0.00:0:0.00:titre:le 15/04/2026,26-RCSDCA2:1:0.00:0:0.00:titre:le 15/05/2026,26-RCDCARET:1:0.00:0:0.00:titre:le 01/06/2026,804:1:5.15:20:6.18:26-RCDCARET:-,26-50:1:5.05:20:6.06:26-RCDCARET:-
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000012' => 56.08|4.27
+controle: SELECT STRING_AGG(CONCAT(RLCRC_ID_RLCRC, ':', CONVERT(int, RLCRC_FACTURE)), ',') WITHIN GROUP (ORDER BY RLCRC_ID_RLCRC) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = 2606204 => 2606253:1,2606254:1
+controle: SELECT ISNULL(RRAFA_NUMERO_FACTURE, 'non facture') FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_RRAFA = 2606310 => V3-26-000012
+---
+# 30. Accepte : MU, « Ajout frais refus » coche, tableau vide : les refus non factures du dossier ET les reclamations faites sur eux
+#     (DossierRCS.RefusNonFactures, DossierRCS.cs:1755-1758), les reclamations d'abord (ReclamationRefusAFacturer.cs:145-196) -- 2606321
+#     (lettre simple : 26-RCDCAREC « le 10/06/2026 » et 801), 2606323 (dematerialisee, sa demande 2606922 vient de l'INPI : DEMAT_DCA emis
+#     par l'INPI, DEMAT_EDITER_COURRIER_RECLAMATION absent : 26-RCDCAREC « le 05/07/2026 » seul, ni 902 ni 801) --, puis les refus 2606320
+#     (26-RCDCARET « le 01/06/2026 » et 804) et 2606322 (dematerialise : 26-RCDCARET « le 01/07/2026 » seul), suivis de l'article de depot
+#     26-50 (PROC_DCA.cs:1927-1936). Les quatre portent le numero de la facture. ECARTES (jumeaux) : le refus 2606324 deja facture (26-000099) et la reclamation 2606325 faite sur lui. TVA 20 % de
+#     22,41 HT (11,16 + 801 1,05 + 804 5,15 + 26-50 5,05) = 4,48 ; TTC 22,41 + 4,48 + 30,45 de taxes = 57,34. L'ENTREE QUI FAIT ECHOUER une regle fausse :
+#     les reclamations 2606321 et 2606323 (non lues : ni 26-RCDCAREC ni numero de facture) ; 2606325 (une regle « toutes les reclamations »
+#     la facturerait) ; la demande INPI 2606922 (sinon un 902, absent des tarifs du banc, nomme « non facturé »).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26605
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Ajout frais refus = oui
+resultat: fait
+message: Dépôt des comptes annuels 2026C000011 enregistré dans la base du greffe pour DCA26 MU SARL (2001 B 26605), exercice clos le 31/12/2025, arrivée 2026000017 ; facture n°V3-26-000013 de 57,34 € TTC (dont TVA 4,48 €) pour le nouveau client divers PM DCA26 MU SARL, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801, 26-RCDCAREC, 801, 26-RCDCAREC, 26-RCDCARET, 804, 26-RCDCARET, 26-50 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000013' => 26-DCA:1:0.00:0:0.00:titre:DCA26 MU SARL - 31/12/2025,26-50:1:5.05:20:6.06:26-DCA:-,26-2:1:1.03:20:1.24:26-DCA:-,26-141:1:4.03:20:4.84:26-DCA:-,821:1:0.00:0:5.45:26-DCA:-,835:1:0.00:0:25.00:26-DCA:-,801:1:1.05:20:1.26:26-DCA:-,26-RCDCAREC:1:0.00:0:0.00:titre:le 10/06/2026,801:1:1.05:20:1.26:26-RCDCAREC:-,26-RCDCAREC:1:0.00:0:0.00:titre:le 05/07/2026,26-RCDCARET:1:0.00:0:0.00:titre:le 01/06/2026,804:1:5.15:20:6.18:26-RCDCARET:-,26-RCDCARET:1:0.00:0:0.00:titre:le 01/07/2026,26-50:1:5.05:20:6.06:26-RCDCARET:-
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000013' => 57.34|4.48
+controle: SELECT STRING_AGG(CONCAT(RRAFA_ID_RRAFA, ':', ISNULL(RRAFA_NUMERO_FACTURE, 'non facture')), ',') WITHIN GROUP (ORDER BY RRAFA_ID_RRAFA) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DSRCS = 2606005 => 2606320:V3-26-000013,2606321:V3-26-000013,2606322:V3-26-000013,2606323:V3-26-000013,2606324:26-000099,2606325:non facture
+---
+# 31. « Vérifier » KAPPA (une autre cloture que celle du bloc 27), client L3CPT, des articles TAPES : un code qui porte un X (26-REFX de
+#     RIG_DEV, ou 61 codes actifs en ont un) suivi de « x 2 », un titre dont le libelle porte un « ; » (26-REF4 « Prov; sur ordonnance de
+#     référé 4 parties ») et une lettre avec un commentaire. Ils reviennent, lus et tarifes, dans « Facturation › Articles » ; le bloc 32 les
+#     renvoie tels quels a « Créer ». Aucun « Client à facturer » propose : il est saisi.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26603
+valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 26-REFX x 2
+valeur: Facturation › Articles = 26-REF4
+valeur: Facturation › Articles = 801 · commentaire : envoi au cabinet
+verifier: oui
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 3 articles, 1,26 € TTC dont 0,21 € de TVA, pour le client L3CPT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+proposition: Facturation › Articles = 26-REFX x 2 · Partie supplémentaire ordonnance de référé · 0,00 € HT · TVA 0 % · 0,00 € TTC
+proposition: Facturation › Articles = 26-REF4 · Prov; sur ordonnance de référé 4 parties · 0,00 € HT · TVA 0 % · 0,00 € TTC
+proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC · commentaire : envoi au cabinet
+---
+# 32. Accepte : « Créer » KAPPA avec les 3 lignes que « Vérifier » a posees (bloc 31). L'ENTREE QUI FAIT ECHOUER une regle fausse : le X
+#     de 26-REFX (pris pour la quantite : « 26-REF » et « X x 2 », ligne illisible) ; le « ; » du libelle de 26-REF4 (pris pour une fin de
+#     ligne : « sur ordonnance de référé 4 parties », ligne illisible) ; le commentaire tape de la lettre 801 (perdu : « - »).
+#     801 suit le titre 26-REF4 (ARTUT_ID_TITRE_LIE) ; TVA 20 % de 1,05 = 0,21 ; TTC 1,26.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26603
+valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 26-REFX x 2 · Partie supplémentaire ordonnance de référé · 0,00 € HT · TVA 0 % · 0,00 € TTC
+valeur: Facturation › Articles = 26-REF4 · Prov; sur ordonnance de référé 4 parties · 0,00 € HT · TVA 0 % · 0,00 € TTC
+valeur: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC · commentaire : envoi au cabinet
+resultat: fait
+message: Dépôt des comptes annuels 2026C000012 enregistré dans la base du greffe pour DCA26 KAPPA SARL (2001 B 26603), exercice clos le 31/12/2024, arrivée 2026000018 ; facture n°V3-26-000014 de 1,26 € TTC (dont TVA 0,21 €) pour le client L3CPT, articles 26-REFX x 2, 26-REF4, 801 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000014' => 26-REFX:2:0.00:0:0.00:titre:-,26-REF4:1:0.00:0:0.00:titre:-,801:1:1.05:20:1.26:26-REF4:envoi au cabinet
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000014' => 1.26|0.21
+---
+# 33. Accepte : NU, « Ajout frais refus » DECOCHEE (3e controle final du lot 3, 03/12/2026). La facture ne porte que les articles du DCA
+#     (43,84 € dont 2,23 €, comme 26-022773), mais RIG v2 donne son numero au refus non facture du dossier et a la reclamation faite sur
+#     lui (PROC_DCA.DoAfterSauveBeforeOperation, ETP_EXERCICES.cs:684-697 : « l'utilisateur a voulu ignorer les précédents frais [...] il
+#     ne faut plus les reproposer ») : 2606330 et 2606331 portent V3-26-000015. ECARTE (jumeau) : le refus 2606332 d'un autre processus
+#     (DAS), que RefusNonFactures ne prend pas (DossierRCS.cs:1757). L'ENTREE QUI FAIT ECHOUER une regle fausse : la case decochee (une
+#     regle « marquer seulement case cochee » laisse 2606330 et 2606331 non factures) ; le refus DAS (une regle « tous les refus du
+#     dossier » le marquerait). Jumeau de la case : bloc 30, MU, case cochee, frais factures.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26606
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+resultat: fait
+message: Dépôt des comptes annuels 2026C000013 enregistré dans la base du greffe pour DCA26 NU SARL (2001 B 26606), exercice clos le 31/12/2025, arrivée 2026000019 ; facture n°V3-26-000015 de 43,84 € TTC (dont TVA 2,23 €) pour le nouveau client divers PM DCA26 NU SARL, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE AND a.ARTUT_CODE_ARTICLE IN ('26-RCDCARET', '26-RCDCAREC', '804'))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000015' => 43.84|2.23|0
+controle: SELECT STRING_AGG(CONCAT(RRAFA_ID_RRAFA, ':', ISNULL(RRAFA_NUMERO_FACTURE, 'non facture')), ',') WITHIN GROUP (ORDER BY RRAFA_ID_RRAFA) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DSRCS = 2606006 => 2606330:V3-26-000015,2606331:V3-26-000015,2606332:non facture
+---
+# 34. Accepte : XI, resultat confidentiel, « Ajout frais refus » cochee : l'article de depot que RIG v2 joint aux frais des refus est
+#     26-51 quand le bilan ou le resultat est confidentiel (PROC_DCA.cs:1929-1930), comme l'article du depot lui-meme (21-51 -> 26-51,
+#     PROC_DCA.cs:1403-1404) ; le refus dematerialise 2606340 n'a pas de lettre (26-RCDCARET « le 01/07/2026 » seul). L'ENTREE QUI FAIT
+#     ECHOUER une regle fausse : le resultat confidentiel (une regle « toujours 26-50 » le facturerait). Jumeau : bloc 25, THETA, non
+#     confidentiel, 26-50. TVA 20 % de 16,21 HT (26-51 5,05 + 26-2 1,03 + 26-141 4,03 + 801 1,05 + 26-51 5,05) = 3,24 ; TTC 16,21 + 3,24
+#     + 30,45 de taxes = 49,90.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26607
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Exercices › Résultat confidentiel = true
+valeur: Facturation › Ajout frais refus = oui
+resultat: fait
+message: Dépôt des comptes annuels 2026C000014 enregistré dans la base du greffe pour DCA26 XI SARL (2001 B 26607), exercice clos le 31/12/2025, arrivée 2026000020 ; facture n°V3-26-000016 de 49,90 € TTC (dont TVA 3,24 €) pour le nouveau client divers PM DCA26 XI SARL, articles 26-DCA, 26-51, 26-2, 26-141, 821, 835, 801, 26-RCDCARET, 26-51 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000016' => 26-DCA:1:0.00:0:0.00:titre:DCA26 XI SARL - 31/12/2025,26-51:1:5.05:20:6.06:26-DCA:-,26-2:1:1.03:20:1.24:26-DCA:-,26-141:1:4.03:20:4.84:26-DCA:-,821:1:0.00:0:5.45:26-DCA:-,835:1:0.00:0:25.00:26-DCA:-,801:1:1.05:20:1.26:26-DCA:-,26-RCDCARET:1:0.00:0:0.00:titre:le 01/07/2026,26-51:1:5.05:20:6.06:26-RCDCARET:-
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000016' => 49.90|3.24
+controle: SELECT ISNULL(RRAFA_NUMERO_FACTURE, 'non facture') FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_RRAFA = 2606340 => V3-26-000016

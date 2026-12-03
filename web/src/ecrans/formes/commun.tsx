@@ -80,6 +80,8 @@ export interface ResultatGesteVue {
   erreurs?: ChampEnErreurVue[]
   /** Un « Vérifier » dont tous les controles passent : rien n'est ecrit (Contrats ResultatGeste.ControlesPasses). */
   controlesPasses?: boolean
+  /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
+  propositions?: Record<string, string>
 }
 
 /** Un champ en erreur (Contrats/EcransGeneres/GesteEcran.cs, ChampEnErreur) : la cle du champ (« Section › Libelle », ou le libelle d'un
@@ -584,7 +586,9 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
   let controle: ReactNode
   switch (champ.type) {
     case 'Zone':
-      controle = <textarea {...commun} rows={compact ? 1 : 3} value={valeur} onChange={(e) => changer(e.target.value)} />
+      // Assez de lignes pour lire ce qui y est pose (les articles proposes d'une facture : une ligne par article), douze au plus.
+      controle = <textarea {...commun} rows={compact ? 1 : Math.min(12, Math.max(3, valeur.split('\n').length))} value={valeur}
+                           onChange={(e) => changer(e.target.value)} />
       break
     case 'Date':
       controle = <input {...commun} type="date" value={valeur} onChange={(e) => changer(e.target.value)} />

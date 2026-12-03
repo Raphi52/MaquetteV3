@@ -78,17 +78,25 @@
        (mesure : 14 paquets sur 77) et le serveur Vite casse sous l'utilisateur.
        On s'arrete donc AVANT d'effacer, en nommant les processus. Le chemin
        passe par l'environnement : sur la ligne de commande, le PowerShell de
-       la garde se trouverait lui-meme. -->
+       la garde se trouverait lui-meme.
+       LIEN (03/12/2026, conv-2351) : une copie de travail dont web/node_modules
+       est une jonction vers celui du depot principal echappait a la garde (elle
+       cherche le chemin de la COPIE, le serveur Vite tient celui du depot) :
+       npm ci a vide les paquets du depot principal sous le Vite de l'utilisateur
+       (15 dossiers restants sur 78). Mesure sur un dossier leurre : son temoin
+       efface a travers le lien. On refuse donc tout node_modules qui est un lien. -->
   <Target Name="InstallerWeb" DependsOnTargets="VerifierNodeWeb"
           Condition="'$(DesignTimeBuild)' != 'true'"
           Inputs="@(_EntreesInstallWeb)" Outputs="web/node_modules/.rig-install-ok">
-    <Exec Command="powershell -NoProfile -NonInteractive -Command &quot;$d = $env:RIG_WEB_MODULES.ToLower().Replace('/','\'); $p = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and (('' + $_.CommandLine + ' ' + $_.ExecutablePath).ToLower().Replace('/','\')).Contains($d) }; foreach ($x in $p) { Write-Host ('  pid ' + $x.ProcessId + ' ' + $x.Name) }; if ($p) { exit 3 }&quot;"
+    <Exec Command="powershell -NoProfile -NonInteractive -Command &quot;$m = Get-Item -LiteralPath $env:RIG_WEB_MODULES.TrimEnd('\') -Force -ErrorAction SilentlyContinue; if ($m -and $m.LinkType) { Write-Host ('  web\node_modules est un lien (' + $m.LinkType + ') vers ' + $m.Target); exit 4 }; $d = $env:RIG_WEB_MODULES.ToLower().Replace('/','\'); $p = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and (('' + $_.CommandLine + ' ' + $_.ExecutablePath).ToLower().Replace('/','\')).Contains($d) }; foreach ($x in $p) { Write-Host ('  pid ' + $x.ProcessId + ' ' + $x.Name) }; if ($p) { exit 3 }&quot;"
           EnvironmentVariables="RIG_WEB_MODULES=$(MSBuildProjectDirectory)\web\node_modules\"
           IgnoreExitCode="true" EchoOff="true">
       <Output TaskParameter="ExitCode" PropertyName="_CodeWebEnUsage" />
     </Exec>
     <Error Condition="'$(_CodeWebEnUsage)' == '3'"
            Text="Paquets npm a mettre a jour (web/package.json ou package-lock.json plus recent que la derniere installation), mais web/node_modules est tenu par les processus ci-dessus (serveur Vite de dev.ps1, vitest...) : npm ci les effacerait sous eux. Une fois ces processus termines, relancer : dev.ps1 met les paquets a jour AVANT de demarrer Vite." />
+    <Error Condition="'$(_CodeWebEnUsage)' == '4'"
+           Text="Paquets npm a mettre a jour, mais web/node_modules est un lien (ci-dessus) : npm ci viderait le dossier qu'il vise, souvent les paquets du depot principal. Retirer le lien (pas sa cible), puis relancer : la copie installe ses propres paquets." />
     <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)/web" />
     <Touch Files="web/node_modules/.rig-install-ok" AlwaysCreate="true" />
   </Target>
