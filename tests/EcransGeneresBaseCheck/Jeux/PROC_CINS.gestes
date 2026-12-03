@@ -1,0 +1,263 @@
+# Les gestes de EcrivainInscriptionsEndettement (« Inscriptions d'endettement », PROC_CINS), joues dans l'ordre par la route POST, sur les lignes de
+# PROC_CINS.sql. Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit rien ; chaque refus a son jumeau
+# accepte (meme borne, autre cote) : le bloc 4. Les inscriptions sont datees de 2025 (series ELM et EAR 2025 de PROC_CINS.sql).
+
+# 1. Créer sans rien : le debiteur, le type et, pour valider, le creancier sont obligatoires -- EN ROUGE ensemble (lot 1 du plan). Jumeaux
+#    acceptes : bloc 4 ; blocs 6 et 10, une reclamation et un refus SANS creancier (RIG v2 ne controle pas son etape : Etape.Moteur.cs:665-671).
+geste: Creer
+resultat: refuse
+erreur: Débiteur › Numéro de gestion = « Numéro de gestion » est obligatoire. Ou saisir le SIREN du débiteur.
+erreur: Inscription › Type d'inscription = « Type d'inscription » est obligatoire.
+erreur: Créancier › Nom du créancier = « Nom du créancier » est obligatoire pour valider l'inscription (une réclamation ou un refus s'en passe).
+---
+# 2. Une hypotheque fluviale (H) : inscription sur bateau, non reprise par la V3 (le bateau, sa copropriete, Inscription.cs:1691-1708). Jumeau
+#    accepte : bloc 4, une location.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = H · Hypothèque fluviale
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Inscription › Type d'inscription = Une inscription sur bateau (H) n'est pas reprise par la V3 : le bateau, sa copropriété et la transmission des hypothèques maritimes restent dans RIG v2.
+---
+# 3. Un dossier inconnu, un nantissement (N) sans montant (montant exige : colonne d'origine R_TYPEINSCRI_MONTANT_OBLIGATOIRE) et un creancier
+#    sans adresse (IsObliCreancierAdresse du defaut) : trois champs en rouge a la fois. Jumeau accepte : bloc 4 (dossier connu, location sans
+#    montant exige, adresse saisie).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B99999
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Débiteur › Numéro de gestion = Aucun dossier RCS ne porte le numéro de gestion 2013B99999.
+erreur: Créancier › Adresse du créancier = « Adresse du créancier » est obligatoire pour le type N (paramètre du greffe IsObliCreancierAdresse).
+erreur: Créance › Montant total = « Montant total » est obligatoire pour le type N (Nantissement fonds de commerce).
+---
+# 4. Une location de LOCATAIRE DU BANC au profit de PEAC (FRANCE) : la creance, l'inscription (ELM 2025, registre EAR 2025, peremption a 5 ans,
+#    renouvelable), le creancier et son domicile elu, le bien, le debiteur repris du dossier, la formalite, la demande CINS validee nommee
+#    « debiteurs (INS_LM) » et sa facture au client en compte L3CPT : l'article du type (16-PNLM -> 24-PNLM en 2025, titre, commentaire
+#    « | : debiteurs ») et sa composition 24-121-1 ; pas de frais postaux (FacturerFraisPostaux du type L a 0). C'est le bloc que rejoue le parcours.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Forme juridique = SA
+valeur: Créancier › SIREN du créancier = 448397042
+valeur: Créancier › Ville du RCS = 7501
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créancier › Domicile élu = PEAC (FRANCE)
+valeur: Créance › Montant total = 72512,78
+valeur: Créance › Date d'expiration = 2030-03-31
+valeur: Bien concerné › Désignation du bien = CHARGEUSE CATERPILLAR TYPE 966K
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Inscription 2025L000001 (Location) du 12/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE) (registre 25e0000001, péremption le 12/06/2030)
+controle: SELECT COUNT(*) FROM rec.Inscription AS i JOIN rec.Creance AS c ON c.Id = i.IdCreance WHERE i.NumeroInscription = '2025L000001' AND i.TypeInscription = 'L' AND i.DateInscription = '20250612' AND i.DateEffet = '20250612' AND i.DatePeremption = '20300612' AND i.DateDiffusion = '20250612' AND i.Renouvelable = 1 AND i.EtatInfo = '1' AND i.EtatVax = '0101' AND i.NumeroRegistre = '25e0000001' AND i.ParTransfert = 0 AND c.MontantTotal = 72512.78 AND c.Monnaie = 'EUR' AND c.LiquideEvaluee = 1 AND c.DateExpiration = '20300331' => 1
+controle: SELECT COUNT(*) FROM v2.CREANCIER AS cr JOIN rec.Inscription AS i ON i.Id = cr.CREND_ID_INSCR JOIN v2.DOMICILE_ELU AS de ON de.DMCEL_ID_DMCEL = cr.CREND_ID_DMCEL JOIN rec.Adresse AS a ON a.Id = cr.CREND_ID_ADRBS WHERE i.NumeroInscription = '2025L000001' AND cr.CREND_NOM = 'PEAC (FRANCE)' AND cr.CREND_CIVILITE = 'PM' AND cr.CREND_NUM_ORDRE = 1 AND cr.CREND_SUBROGE = 0 AND cr.CREND_RESOLUTION = 0 AND cr.CREND_FORME_JURIDIQUE_UTI = 'SA' AND cr.CREND_NUM_SIREN = '448397042' AND cr.CREND_RCS_VILLE = '7501' AND de.DMCEL_TEXTE = 'PEAC (FRANCE)' AND de.DMCEL_CODE_POSTAL = '75002' AND de.DMCEL_LOCALITE_POSTALE = 'PARIS' AND de.DMCEL_ID_ADRBS = a.Id AND a.NomVoie = '29 rue du Louvre' AND a.Localite = 'PARIS' => 1
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR WHERE i.NumeroInscription = '2025L000001' AND d.DBEND_ID_RPRTR = 1313301 AND d.DBEND_ID_ADRBS = 1313501 AND d.DBEND_NUM_ORDRE = 1 AND d.DBEND_CIVILITE = 'PM' AND d.DBEND_DENOMINATION = 'LOCATAIRE DU BANC' AND d.DBEND_FORME_JURIDIQUE_UTI = 'SARL' AND d.DBEND_NUM_SIREN = '513133010' AND d.DBEND_DATE_NAISS_FORCEE = 0 => 1
+controle: SELECT COUNT(*) FROM v2.BIEN_CONCERNE AS b JOIN rec.Inscription AS i ON i.Id = b.BNCNC_ID_INSCR WHERE i.NumeroInscription = '2025L000001' AND b.BNCNC_DESCRIPTION = 'CHARGEUSE CATERPILLAR TYPE 966K' AND b.BNCNC_NUM_ORDRE = 1 AND b.BNCNC_SAISIE_PARTIELLE = 0 => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR AND i.Id = f.FMEDT_ID_INSCR WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NUM_INDICATIF = '2025L000001' AND d.DMND_LES_NUMEROS = '25e0000001' AND f.FMEDT_NUM_REGISTRE = '25e0000001' AND f.FMEDT_DATE_FORMALITE = '20250612' AND d.DMND_DATE_VALIDATION IS NOT NULL => 1
+controle: SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_NUM_INDICATIF = '2025L000001' => LOCATAIRE DU BANC (513133010) (INS_LM)
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025L000001' => 24-PNLM:| : LOCATAIRE DU BANC (513133010):titre / 24-121-1::lie
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025L000001' AND f.FACTU_ID_CLIEN = 2603602 => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Inscriptions d''endettement' AND Famille = 'dossier' AND Verbe = 'a cree' => 2
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_LES_NUMEROS, '-'), '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(CONVERT(varchar(10), e.DMNED_ID_INFDS), 'sans info'), '|', e.DMNED_PHASE_TRAITEMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2025L000001' => lettre d'envoi des endettements|INSCRIPTION|-1|Inscriptions|-|LIBRE|CABINET DU BANC LOT3|sans info|C / Récépissé d'inscription|INSCRIPTION|-1|Inscriptions|-|LIBRE|CABINET DU BANC LOT3|sans info|C / Facture|-|-|Inscriptions|-|LIBRE|CABINET DU BANC LOT3|sans info|C / Bordereau de numérisation|INSCRIPTION|-1|Inscriptions|-|ENTITE|Document interne|sans info|C
+---
+# 5. « Réclamer » sans code du motif : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif (ETP_RECLAM_REFUS.cs:443) -- EN ROUGE sur
+#    le code. Jumeau accepte : bloc 6, le motif saisi.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+resultat: refuse
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 6. La RECLAMATION d'une location de LOCATAIRE DU BANC (comme D2608200652 de RIG_DEV) : la demande CINS reclamee, plus en cours, nommee
+#    « Inscription de type L (INS_LM) en date du ... a l'encontre de <debiteur> <SIREN> », son indicatif le SIREN, sans inscription ;
+#    l'evenement attendu EIMQPIE, son detail N et le motif 9LIB ; aucune facture ; la lettre de reclamation au client L3CPT, source
+#    INSCRIPTION « -1 », « Inscriptions », sans INFO_DESTINATAIRE.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+resultat: fait
+contient: Réclamation de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
+contient: motif 9LIB : Veuillez joindre le contrat de location ; non facturée ; éditions mises dans la file : Lettre de réclam - inscriptions.
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'datee' END, '|', d.DMND_NOM) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513133010' => N|0|sans inscription|datee|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de LOCATAIRE DU BANC 513133010
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', CONVERT(int, e.EVNAT_ETAT), ':', CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)), ':', dt.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(20), dt.EVATDT_DATE_RECEPTION, 112), 'sans reception'), ':', m.MTFEV_CODE_MOTIF, ':', m.MTFEV_NUM_ORDRE, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU), ':', m.MTFEV_TEXTE_MOTIF), ',') FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513133010' => EIMQPIE:1:0.00:N:sans reception:9LIB:1:0:Veuillez joindre le contrat de location
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513133010' => 0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(CONVERT(varchar(10), e.DMNED_ID_INFDS), 'sans info')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513133010' => Lettre de réclam - inscriptions|INSCRIPTION|-1|Inscriptions|LIBRE|CABINET DU BANC LOT3|sans info
+---
+# 7. La reponse a la reclamation datee du futur : EN ROUGE sur la date de reception. Jumeau accepte : bloc 8, la meme reponse datee du passe.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 5000
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Date de réception = 2099-01-01
+resultat: refuse
+erreur: Réclamation ou refus › Date de réception = « 2099-01-01 » n'est pas une date de réception antérieure ou égale à la date du jour.
+---
+# 8. La REPONSE A LA RECLAMATION du bloc 6 (comme les 149 demandes CINS de RIG_DEV validees apres une lettre de reclamation) : la demande
+#    reclamee du debiteur est REPRISE -- validee, l'inscription 2025L000002 enregistree sur elle, la date de reception sur son detail N et son
+#    motif survenu ; sa facture (24-PNLM, palier sans) et ses editions : la lettre d'envoi, le recepisse, la facture, le bordereau.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 5000
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Date de réception = 2025-06-20
+resultat: fait
+contient: Inscription 2025L000002 (Location) du 13/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE) (registre 25e0000002, péremption le 13/06/2030)
+contient: validée, réponse à la réclamation reçue le 20/06/2025
+controle: SELECT CONCAT(COUNT(*), '|', MIN(d.DMND_ETAT_DEMANDE), '|', MIN(d.DMND_NOM), '|', MIN(d.DMND_LES_NUMEROS)) FROM v2.DEMANDE AS d JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '2025L000002' AND EXISTS (SELECT 1 FROM v2.EVENEMENT_ATTENDU AS e WHERE e.EVNAT_ID_DMND = d.DMND_ID_DMND AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE') => 1|V|LOCATAIRE DU BANC (513133010) (INS_LM)|25e0000002
+controle: SELECT STRING_AGG(CONCAT(dt.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(20), dt.EVATDT_DATE_RECEPTION, 112), 'sans reception'), ':', m.MTFEV_CODE_MOTIF, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ',') FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_NUM_INDICATIF = '2025L000002' => N:20250620:9LIB:1
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS' AND DMND_ETAT_DEMANDE = 'N' AND DMND_NUM_INDICATIF = '513133010' => 0
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025L000002' => 24-PNLM:| : LOCATAIRE DU BANC (513133010):titre / 24-121-1::lie
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_TYPE_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2025L000002' => Lettre de réclam - inscriptions|INSCRIPTION|-1|Inscriptions|LIBRE / lettre d'envoi des endettements|INSCRIPTION|-1|Inscriptions|LIBRE / Récépissé d'inscription|INSCRIPTION|-1|Inscriptions|LIBRE / Facture|-|-|Inscriptions|LIBRE / Bordereau de numérisation|INSCRIPTION|-1|Inscriptions|ENTITE
+---
+# 9. « Envoi en recommande » avec « Reclamer » : le recommande ne part qu'avec un refus d'inscription (PROC_CINS.cs:357-367) -- EN ROUGE sur
+#    la case. Jumeau accepte : bloc 10, le refus en recommande.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-14
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Envoi en recommandé = true
+resultat: refuse
+erreur: Réclamation ou refus › Envoi en recommandé = Le recommandé ne part qu'avec un refus d'inscription (PROC_CINS.cs:357-367) : choisissez « Refuser » ou décochez la case.
+---
+# 10. Le REFUS EN RECOMMANDE d'une location (comme D2607200492 de RIG_DEV) : une demande neuve (aucune reclamation en cours) refusee, son
+#     evenement EIMQPIE (detail O, motif 9LIB) et son evenement RETOURNER ; la facture du refus recommande (24-PNRET « |N°  : debiteur »,
+#     a la date de travail) ; la lettre de refus, l'imprime LRAR_RCS (source la demande) et sa LETTRE_RECOMMANDEE, la facture.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-14
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Le contrat n'est pas signé
+valeur: Réclamation ou refus › Envoi en recommandé = true
+resultat: fait
+contient: Refus de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistré, demande
+contient: motif 9LIB : Le contrat n'est pas signé
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NOM) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_NUM_INDICATIF = '513133010' => O|0|sans inscription|Inscription de type L (INS_LM) en date du 14/06/2025 à l'encontre de LOCATAIRE DU BANC 513133010
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', CONVERT(int, e.EVNAT_ETAT), ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', CASE WHEN e.EVNAT_FRAIS_REFUS IS NULL THEN 'sans frais de refus' ELSE 'frais' END), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_NUM_INDICATIF = '513133010' => EIMQPIE:1:O:9LIB:sans frais de refus,RETOURNER:1:-:-:sans frais de refus
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_NUM_INDICATIF = '513133010' => 24-PNRET:|N°  : LOCATAIRE DU BANC (513133010):titre / 24-9::lie
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(CONVERT(varchar(10), e.DMNED_ID_INFDS), 'sans info')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_NUM_INDICATIF = '513133010' => Lettre de refus des inscriptions|INSCRIPTION|-1|Inscriptions|LIBRE|sans info / Lettre recommandée avec AR|DEMANDE|la demande|CABINET DU BANC LOT3|LIBRE|sans info / Facture|-|-|Inscriptions|LIBRE|sans info
+controle: SELECT CONCAT(l.LTREC_DENOMINATION, '|', ISNULL(l.LTREC_REFERENCES_1, 'vide'), '|', CASE WHEN l.LTREC_REFERENCES_3 = d.DMND_NUM_DEMANDE THEN 'la demande' ELSE l.LTREC_REFERENCES_3 END, '|', CONVERT(int, l.LTREC_AVEC_ACCUSE_RECEPTION), '|', l.LTREC_TAUX_RECOMMANDATION, '|', CONVERT(int, l.LTREC_LETTRE), '|', CASE WHEN l.LTREC_DATE = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM v2.LETTRE_RECOMMANDEE AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = l.LTREC_ID_DMNED JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_NUM_INDICATIF = '513133010' => CABINET DU BANC LOT3|vide|la demande|1|R1|1|du jour
+---
+# 11. Une LOCATION qui designe une inscription a renouveler : seule une inscription du Tresor (T) en renouvelle une autre (la grille des
+#     inscriptions a renouveler n'existe qu'a ce type, OPEG_DEBITEUR.cs:400-411) -- EN ROUGE sur le numero. Jumeau accepte : bloc 14 (type T).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Inscription › N° de l'inscription renouvelée = 2023T000101
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Inscription › N° de l'inscription renouvelée = Seule une inscription du Trésor (T) en renouvelle une autre : RIG v2 ne propose les inscriptions à renouveler qu'à ce type (OPEG_DEBITEUR.cs:400-411).
+---
+# 12. Un numero qu'aucune inscription ne porte -- EN ROUGE. Jumeau accepte : bloc 14, le numero d'une inscription du Tresor du debiteur.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Inscription › N° de l'inscription renouvelée = 2025T999999
+valeur: Créancier › Nom du créancier = POLE DE RECOUVREMENT SPECIALISE DE L'ISERE
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Inscription › N° de l'inscription renouvelée = Aucune inscription ne porte le numéro 2025T999999.
+---
+# 13. Une inscription du Tresor qui designe la LOCATION 2026L000101 du meme debiteur : seules les inscriptions du Tresor se renouvellent ici
+#     (GetInscriptionsDuTresorARenouveler, INEDT_TYPE_INSCRIPTION = 'T', Inscription.cs:1372) -- EN ROUGE. Jumeau accepte : bloc 14.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Inscription › N° de l'inscription renouvelée = 2026L000101
+valeur: Créancier › Nom du créancier = POLE DE RECOUVREMENT SPECIALISE DE L'ISERE
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2026L000101 est de type L : seules les inscriptions du Trésor (T) se renouvellent ici.
+---
+# 14. Le RENOUVELLEMENT d'une inscription du Tresor (comme D2501401439 de RIG_DEV : 2025T000001 renouvelle 2024T000016) : la nouvelle
+#     2025T000001 (EPT 2025, registre 25e0000003, peremption a 4 ans) liee a l'ancienne, sa mention REN2 ; l'ancienne 2023T000101 non
+#     renouvelable, mise a jour du jour, radiee a la date de l'inscription sous SON registre 23e0000101, sa mention REN1 ; les deux mentions
+#     au registre EAR 2025 (25e0000004, 25e0000005), cochees « ne pas editer dans le certificat », sans formalite ; la demande « (INS_PT) » ;
+#     la facture de l'article de renouvellement 24-PNPTRE et sa composition 24-86 ; les frais postaux au poids du Tresor nommes, non calcules.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Inscription › N° de l'inscription renouvelée = 2023T000101
+valeur: Créancier › Nom du créancier = POLE DE RECOUVREMENT SPECIALISE DE L'ISERE
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Créance › Montant total = 1234,56
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Inscription 2025T000001 (Privilège du trésor) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de POLE DE RECOUVREMENT SPECIALISE DE L'ISERE (registre 25e0000003, péremption le 16/06/2029)
+contient: elle renouvelle l'inscription 2023T000101, radiée le 16/06/2025 et devenue non renouvelable, une mention en marge sur chacune
+contient: Frais postaux au poids du type T non calculés par la V3.
+controle: SELECT CONCAT(n.TypeInscription, '|', n.NumeroRegistre, '|', CONVERT(varchar(8), n.DatePeremption, 112), '|', CONVERT(int, n.Renouvelable), '|', CASE WHEN n.IdInscriptionPrecedente = 1313104 THEN 'renouvelle 1313104' ELSE 'sans lien' END) FROM rec.Inscription AS n WHERE n.NumeroInscription = '2025T000001' => T|25e0000003|20290616|1|renouvelle 1313104
+controle: SELECT CONCAT(CONVERT(int, o.Renouvelable), '|', CASE WHEN o.DateMaj = CAST(GETDATE() AS date) THEN 'maj du jour' ELSE 'pas mise a jour' END) FROM rec.Inscription AS o WHERE o.Id = 1313104 => 0|maj du jour
+controle: SELECT STRING_AGG(CONCAT(r.RDTTL_ID_INSCR, '|', CONVERT(varchar(8), r.RDTTL_DATE_RADIATION, 112), '|', r.RDTTL_NUM_REGISTRE, '|', ISNULL(r.RDTTL_TEXTE_RADIATION, 'sans texte')), ' / ') FROM v2.RADIATION_TOTALE AS r WHERE r.RDTTL_ID_INSCR = 1313104 => 1313104|20250616|23e0000101|sans texte
+controle: SELECT STRING_AGG(CONCAT(m.MNMRG_TYPE_MMA, '|', CASE m.MNMRG_ID_INSCR WHEN 1313104 THEN 'ancienne' ELSE 'nouvelle' END, '|', CONVERT(varchar(8), m.MNMRG_DATE, 112), '|', m.MNMRG_NUM_REGISTRE, '|', CONVERT(int, m.MNMRG_ETAT_EDIT_C), '|', m.MNMRG_TEXTE_MENTION), ' / ') WITHIN GROUP (ORDER BY m.MNMRG_ID_MNMRG) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_TYPE_MMA IN ('REN1', 'REN2') => REN2|nouvelle|20250616|25e0000004|1|Cette inscription renouvelle celle prise le 15/01/2023 sous le numéro 2023T000101 / REN1|ancienne|20250616|25e0000005|1|Cette inscription est renouvelée par celle prise le 16/06/2025 sous le numéro 2025T000001
+controle: SELECT COUNT(*) FROM v2.FORMALITE_ENDETTEMENT AS f JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE m.MNMRG_TYPE_MMA IN ('REN1', 'REN2') => 0
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_LES_NUMEROS) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '2025T000001' => V|LOCATAIRE DU BANC (513133010) (INS_PT)|25e0000003
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025T000001' => 24-PNPTRE:| : LOCATAIRE DU BANC (513133010):titre / 24-86::lie
+---
+# 15. Le meme renouvellement rejoue : l'inscription 2023T000101 vient d'etre radiee par le bloc 14 -- EN ROUGE (la grille de RIG v2 ne la
+#     propose plus : RDTTL_ID_INSCR is null, Inscription.cs:1374). Jumeau accepte : bloc 14, la meme inscription avant sa radiation.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-17
+valeur: Inscription › N° de l'inscription renouvelée = 2023T000101
+valeur: Créancier › Nom du créancier = POLE DE RECOUVREMENT SPECIALISE DE L'ISERE
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2023T000101 est radiée.

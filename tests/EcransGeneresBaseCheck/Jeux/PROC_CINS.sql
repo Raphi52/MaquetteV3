@@ -1,0 +1,223 @@
+-- Jeu de LecteurInscriptionsEndettement et EcrivainInscriptionsEndettement (« Inscriptions d'endettement », PROC_CINS), lot 13 du plan-0b5d53ce
+-- (03/12/2026). Identifiants 1 313 xxx. Tables aux colonnes de RIG_DEV (SQL-DEV\DEV, lues le 03/12/2026), creees si absentes, completees
+-- sinon ; lignes par sp_executesql. L'inscription et sa creance sont les fiches reprises rec.Inscription et rec.Creance (migrations,
+-- Serveur/Recopie/FichesV3.cs:175, :196). DEBITEUR_END, BIEN_CONCERNE et FORMALITE_ENDETTEMENT sont aussi creees par PROC_MMA.sql et
+-- PROC_VDOSSIER.sql, joues APRES ce jeu (ordre des noms) et qui ne les completent pas toutes : ce jeu les cree avec LEURS colonnes (le piege
+-- de DEBITEUR_END, PROC_MMA.sql:60-62), puis ajoute les siennes. Les inscriptions des gestes sont datees de 2025 : leurs series (ELM, EAR
+-- 2025) ne decalent pas le registre « 26e0000001 » que PROC_MMA.gestes attend pour 2026.
+IF OBJECT_ID(N'v2.DEBITEUR_END') IS NULL
+    CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_ORDRE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_ORDRE smallint NOT NULL DEFAULT 1;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DESIGNATION') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DESIGNATION varchar(128) NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DENOMINATION') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DENOMINATION varchar(max) NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_SIREN') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_SIREN varchar(10) NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_CIVILITE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_CIVILITE varchar(7) NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_ID_ADRBS') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_ID_ADRBS int NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DATE_NAISS_FORCEE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DATE_NAISS_FORCEE bit NOT NULL DEFAULT 0;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_FORME_JURIDIQUE_UTI varchar(5) NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_PATRONYME') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_PATRONYME varchar(255) NULL;
+IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_PRENOMS') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_PRENOMS varchar(255) NULL;
+IF OBJECT_ID(N'v2.BIEN_CONCERNE') IS NULL
+    CREATE TABLE v2.BIEN_CONCERNE (BNCNC_ID_BNCNC int NOT NULL PRIMARY KEY, BNCNC_ID_INSCR int NULL, BNCNC_NUM_ORDRE smallint NULL,
+        BNCNC_TYPE_BIEN varchar(3) NULL, BNCNC_TYPE_CATEGORIE_BIEN varchar(5) NULL, BNCNC_DESCRIPTION varchar(max) NULL,
+        BNCNC_NOMBRE varchar(10) NULL, BNCNC_VALEUR money NULL);
+IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_SAISIE_PARTIELLE') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_SAISIE_PARTIELLE bit NOT NULL DEFAULT 0;
+IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_DEPLACEMENT') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_DEPLACEMENT bit NOT NULL DEFAULT 0;
+IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_FACT_ANNEXEE') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_FACT_ANNEXEE bit NOT NULL DEFAULT 0;
+IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_DIMINUTION_PART_STOCKS') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_DIMINUTION_PART_STOCKS bit NOT NULL DEFAULT 0;
+IF OBJECT_ID(N'v2.FORMALITE_ENDETTEMENT') IS NULL
+    CREATE TABLE v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT int NOT NULL PRIMARY KEY, FMEDT_ID_INSCR int NULL, FMEDT_ID_MNMRG int NULL,
+        FMEDT_DATE_FORMALITE datetime NOT NULL, FMEDT_NUM_REGISTRE varchar(10) NULL, FMEDT_TRAITEMENT_SURV bit NOT NULL DEFAULT 0,
+        FMEDT_IS_DEMAT bit NOT NULL DEFAULT 0, FMEDT_VIDI_ARCHIVAGE_ETAT varchar(2) NOT NULL DEFAULT 0);
+IF OBJECT_ID(N'v2.CREANCIER') IS NULL
+    CREATE TABLE v2.CREANCIER (CREND_ID_CREND int NOT NULL PRIMARY KEY, CREND_ID_CRRPR int NULL, CREND_ID_INSCR int NULL, CREND_ID_DMCEL int NULL,
+        CREND_ID_ADRBS int NULL, CREND_NUM_ORDRE smallint NOT NULL, CREND_SUBROGE bit NOT NULL, CREND_CIVILITE varchar(7) NULL,
+        CREND_NOM varchar(255) NULL, CREND_RESOLUTION bit NOT NULL, CREND_FORME_JURIDIQUE_UTI varchar(5) NULL, CREND_NUM_SIREN varchar(9) NULL,
+        CREND_RCS_VILLE varchar(4) NULL);
+IF OBJECT_ID(N'v2.DOMICILE_ELU') IS NULL
+    CREATE TABLE v2.DOMICILE_ELU (DMCEL_ID_DMCEL int NOT NULL PRIMARY KEY, DMCEL_TEXTE varchar(255) NULL, DMCEL_LIGNE_ADRESSE_1 varchar(255) NULL,
+        DMCEL_LIGNE_ADRESSE_2 varchar(255) NULL, DMCEL_CODE_POSTAL varchar(10) NULL, DMCEL_LOCALITE_POSTALE varchar(70) NULL, DMCEL_ID_ADRBS int NULL);
+IF OBJECT_ID(N'v2.TYPE_INSCRIPTION') IS NULL
+    CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
+        R_TYPEINSCRI_FILE_NUMERO varchar(5) NULL, R_TYPEINSCRI_VALIDITE_ANNEES smallint NULL, R_TYPEINSCRI_RENOUVELABLE bit NULL,
+        R_TYPEINSCRI_MONTANT_OBLIGATOIRE bit NULL, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER varchar(32) NULL, R_TYPEINSCRI_ARTICLE_INS_PALIER1 varchar(32) NULL,
+        R_TYPEINSCRI_ARTICLE_INS_PALIER2 varchar(32) NULL, R_TYPEINSCRI_ARTICLE_INS_PALIER3 varchar(32) NULL, R_TYPEINSCRI_ARTICLE_INS_PALIER4 varchar(32) NULL,
+        R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER varchar(32) NULL);
+-- La colonne que la sonde des commandes web du parcours complet lit et remplit (tests/ParcoursCompletCheck/Sondes/CommandesWeb.cs:79-86) :
+-- elle ne cree TYPE_INSCRIPTION que si elle manque. fix-ok: mesure le 03/12/2026 (ParcoursCompletCheck) -- « Invalid column name
+-- 'R_TYPEINSCRI_PARIS' » quand ce jeu creait la table sans elle.
+IF COL_LENGTH('v2.TYPE_INSCRIPTION', 'R_TYPEINSCRI_PARIS') IS NULL ALTER TABLE v2.TYPE_INSCRIPTION ADD R_TYPEINSCRI_PARIS varchar(16) NULL;
+IF OBJECT_ID(N'v2.INSCRIPTION_PARAMETRE') IS NULL
+    CREATE TABLE v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP int NOT NULL PRIMARY KEY, INEDTP_TYPE_INSCRIPTION varchar(5) NULL,
+        INEDTP_PARAM_NOM varchar(50) NOT NULL, INEDTP_PARAM_VALEUR varchar(max) NULL, INEDTP_PARAM_DATE_ACTIVATION datetime NOT NULL);
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_INSCR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_INSCR int NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_FMEDT') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_FMEDT int NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_LES_NUMEROS varchar(128) NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_DMND_MERE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_DMND_MERE int NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(128) NULL;
+-- ARTICLE_CORRESP a la definition de PROC_DCA.sql (joue apres, qui ne la cree que s'il la trouve absente), pour les correspondances de
+-- l'article de la location ; ARTICLE et ARTICLE_COMPOSITION sont de Retires/PROC_ARTICLE.sql (joue avant), les periodes de PROC_DCA.sql.
+IF OBJECT_ID(N'v2.ARTICLE_CORRESP') IS NULL
+    CREATE TABLE v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO int NOT NULL PRIMARY KEY, ARTCO_CODE_ARTICLE_BASE varchar(18) NULL,
+        ARTCO_CODE_ARTICLE_CORRESP varchar(18) NULL, ARTCO_DATE_DEBUT date NOT NULL, ARTCO_REGROUPEMENT varchar(512) NULL);
+IF COL_LENGTH('v2.ARTICLE_CORRESP', 'ARTCO_ID_ARCOP') IS NULL ALTER TABLE v2.ARTICLE_CORRESP ADD ARTCO_ID_ARCOP int NULL;
+-- PARAMETRE_EDITION : la definition de Retires/PROC_BORDLR.sql (joue avant) si elle manque, et le libelle du document de PROC_DASBEN.sql
+-- (joue apres, qui ne l'ajoute que s'il le trouve absent). Les tables de la reclamation et du refus (EVENEMENT_ATTENDU, son detail,
+-- MOTIF_EVENEMENT, CODE_MOTIF et son motif 9LIB, LETTRE_RECOMMANDEE) sont celles de PROC_DCA.sql, joue avant les gestes.
+IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
+    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
+        PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
+        PRMED_LISTE varchar(4000) NOT NULL DEFAULT '', PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
+        PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_NOMBRE_EXEMPLAIRES int NOT NULL DEFAULT 1,
+        PRMED_READ_ONLY bit NOT NULL DEFAULT 0, PRMED_NUM_GROUPE_IMPRESSION varchar(30) NULL, PRMED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL);
+IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(255) NULL;
+-- Le renouvellement d'une inscription du Tresor (blocs 11 a 15 des gestes) : ses mentions en marge et la radiation de l'ancienne, aux
+-- colonnes de RIG_DEV. MENTION_MARGINALE est aussi creee par PROC_MMA.sql (joue apres, qui la complete) ; RADIATION_TOTALE par la sonde
+-- des requisitions du parcours complet (tests/ParcoursCompletCheck/Sondes/Requisitions.cs:34-36, si elle manque), avec la meme cle IDENTITY.
+IF OBJECT_ID(N'v2.MENTION_MARGINALE') IS NULL
+    CREATE TABLE v2.MENTION_MARGINALE (MNMRG_ID_MNMRG int NOT NULL PRIMARY KEY, MNMRG_ID_INSCR int NULL, MNMRG_DATE datetime NULL,
+        MNMRG_TEXTE_MENTION varchar(max) NULL, MNMRG_TYPE_MMA varchar(5) NULL, MNMRG_NUM_REGISTRE varchar(10) NULL, MNMRG_ETAT_EDIT_C bit NOT NULL DEFAULT 0);
+IF OBJECT_ID(N'v2.RADIATION_TOTALE') IS NULL
+    CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_INSCR int NOT NULL, RDTTL_DATE_RADIATION datetime NOT NULL, RDTTL_TEXTE_RADIATION varchar(max) NULL,
+        RDTTL_NUM_REGISTRE varchar(10) NULL, RDTTL_ID_RDTTL int IDENTITY(1313901, 1) NOT NULL PRIMARY KEY);
+IF COL_LENGTH('v2.RADIATION_TOTALE', 'RDTTL_TEXTE_RADIATION') IS NULL ALTER TABLE v2.RADIATION_TOTALE ADD RDTTL_TEXTE_RADIATION varchar(max) NULL;
+IF COL_LENGTH('v2.RADIATION_TOTALE', 'RDTTL_NUM_REGISTRE') IS NULL ALTER TABLE v2.RADIATION_TOTALE ADD RDTTL_NUM_REGISTRE varchar(10) NULL;
+
+EXEC sp_executesql N'
+-- Les parametres d''edition des inscriptions, aux colonnes de RIG_DEV (PARAMETRE_EDITION lue le 03/12/2026) ; LRAR_RCS est de PROC_DCA.sql.
+INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+    PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
+    (''LETTRE_ENVOI_ENDETTE'', ''lettre d''''envoi des endettements'', ''lettre d''''envoi des endettements'', ''LETTRE_ENVOI_ENDETTE'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', 1, 0, ''INSCRIPTION''),
+    (''LOT1_BORDACTE_1_IMP'', ''bordereau de numérisation des inscriptions pour impression en mode LOT2'', ''Bordereau de numérisation'', ''BORDACTE_1_IMP'', ''RIG_LOT_UN'', ''BORDACTE'', 0, 0, NULL),
+    (''LOT2_RECEPISSE_INS'', ''Récépissé d''''inscription'', ''Récépissé d''''inscription'', ''LOT2_RECEPISSE_INS'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', 1, 0, ''INSCRIPTION''),
+    (''LOT2_FACTURE'', ''Facture pour impression en mode LOT2'', ''Facture'', ''FACT_3_IMP'', ''RIG_LOT_UN'', ''FACT'', 0, 0, NULL),
+    (''LOT2_RECLAM_INS'', ''Lettre de réclam - inscriptions'', ''Lettre de réclam - inscriptions'', ''LOT2_RECLAM_INS'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', 1, 1, ''INSCRIPTION''),
+    (''LOT2_REFUS_INS'', ''Lettre de refus des inscriptions'', ''Lettre de refus des inscriptions'', ''LOT2_REFUS_INS'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', 1, 1, ''INSCRIPTION'');
+-- Les reglages des inscriptions de RIG_DEV (PARAMETRAGE lu le 03/12/2026) : le bordereau de numerisation imprime, le nom de l''agent sur le
+-- recommande (pas ses initiales).
+INSERT INTO soc.Reglage (Code, Libelle, Valeur)
+SELECT r.c, r.l, r.v FROM (VALUES (''INS_IMPRIMER_BORDEREAU_NUM'', ''Edition des bordereaux de numérisation dans les inscriptions'', ''1''),
+                                  (''INITIALES_LRAR_INSCRIPTIONS'', ''1 : seulement les initiales de l''''utilisateur dans le LRAR des inscriptions'', ''0'')) AS r (c, l, v)
+WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
+-- Le refus en recommande (RIG_DEV, facture 26-016942 de D2607200492 : 26-PNRET titre, 26-1, 26-9, 807) : 24-PNRET (DoGetArticlesRefus) passe
+-- a 26-PNRET le 02/03/2026 ; leur composition reduite ici a l''avis 9 de la periode.
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (1313703, ''24-PNRET'', ''Refus de formalité sur le registre des sûretés mobilières'', 0, ''TI'', ''20240501'', ''A'', ''24-PNRET'', 2300191),
+    (1313704, ''24-9'', ''Convocation ou avis.'', 1.08, ''PR'', ''20240501'', ''A'', ''24-9'', 2300191),
+    (1313705, ''26-PNRET'', ''Refus de formalité sur le registre des sûretés mobilières'', 0, ''TI'', ''20260302'', ''A'', ''26-PNRET'', 2300191),
+    (1313706, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20260302'', ''A'', ''26-9'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313703, 1313704, 1), (1313705, 1313706, 1);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (1313714, ''24-PNRET'', ''26-PNRET'', ''20260302'', ''R-PNRET'', 6);
+
+-- Les types d''inscription et leurs articles, aux valeurs de RIG_DEV (TYPE_INSCRIPTION lue le 03/12/2026) ; H, maritime, est refuse par la V3.
+INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
+    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_INS_PALIER1,
+    R_TYPEINSCRI_ARTICLE_INS_PALIER2, R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
+SELECT v.* FROM (VALUES
+    (''L'', ''Location'', ''ELM'', 5, 1, 0, ''16-PNLM'', NULL, NULL, NULL, NULL, NULL),
+    (''N'', ''Nantissement fonds de commerce'', ''EFC'', 10, 1, 1, NULL, ''16-PNFC1'', ''16-PNFC1'', ''16-PNFC2'', ''16-PNFC3'', NULL),
+    (''H'', ''Hypothèque fluviale'', ''EHF'', 10, 1, 1, NULL, ''16-PNHF1'', ''16-PNHF1'', ''16-PNHF2'', ''16-PNHF2'', NULL))
+    AS v (a, b, c, d, e, f, g, h, i, j, k, l)
+WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = v.a);
+
+-- Les parametres d''inscription de RIG_DEV (INSCRIPTION_PARAMETRE lue le 03/12/2026) : le defaut et la location ; le nantissement n''a pas de
+-- ligne pour IsObliCreEndMontant ici, qui se lit donc dans la colonne d''origine R_TYPEINSCRI_MONTANT_OBLIGATOIRE (montant exige).
+INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
+    (1313801, NULL, ''TypeNumeroMetier'', ''EFA'', ''18000101''), (1313802, ''L'', ''TypeNumeroMetier'', ''ELM'', ''18000101''),
+    (1313803, NULL, ''NbAnneeDeValidite'', ''5'', ''18000101''), (1313804, NULL, ''NbMoisDeValidite'', '''', ''18000101''),
+    (1313805, ''L'', ''NbMoisDeValidite'', ''0'', ''18000101''), (1313806, NULL, ''NbMoisAvantDiffusion'', ''0'', ''18000101''),
+    (1313807, NULL, ''NbJoursAvantDiffusion'', ''0'', ''18000101''), (1313808, NULL, ''IsRenouvelable'', ''1'', ''18000101''),
+    (1313809, NULL, ''FacturerFraisPostaux'', ''1'', ''18000101''), (1313810, ''L'', ''FacturerFraisPostaux'', ''0'', ''18000101''),
+    (1313811, ''L'', ''IsObliCreEndMontant'', ''0'', ''18000101''), (1313812, NULL, ''IsObliCreancierAdresse'', ''1'', ''18000101'');
+
+-- Le debiteur : PEAC LOCATAIRE, dossier 2013B13301 ; son entreprise, son adresse.
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (1313501, ''6 avenue du Banc'', ''38000'', ''GRENOBLE'', ''FRA'', ''1'');
+SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire)
+    VALUES (1313301, ''513133010'', ''PM'', ''LOCATAIRE DU BANC'', ''SARL'', 1313501, ''C'', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
+    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+    VALUES (1313301, 1313301, ''B1'', ''2013B13301'', ''513133010'', ''20130101'', ''C'', 0, 0, ''20130101'', ''A'', ''C'', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+
+-- Trois inscriptions deja saisies (lues par la liste) : 1313101 location validee seule, 1313102 credit-bail d''une saisie en masse (demande
+-- mere 1313200), 1313103 nantissement en reclamation (sans inscription encore).
+SET IDENTITY_INSERT rec.Creance ON;
+INSERT INTO rec.Creance (Id, LiquideEvaluee, Monnaie, MontantTotal, SaufMemoire, Article244, DispositionsParticulieres, AlienableChosesFongibles,
+    AlienablePartsSociales, ActionResolutoire, PacteCommissoire, MarqueBrevetDessinModele) VALUES
+    (1313151, 1, ''EUR'', 72512.78, 0, 0, 0, 0, 0, 0, 0, 0), (1313152, 1, ''EUR'', 15000.00, 0, 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.Creance OFF;
+SET IDENTITY_INSERT rec.Inscription ON;
+INSERT INTO rec.Inscription (Id, IdCreance, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
+    (1313101, 1313151, ''2026L000101'', ''L'', 0, ''20260323'', ''20310323'', 1, ''1'', ''20260323''),
+    (1313102, 1313152, ''2026C000201'', ''C'', 0, ''20260320'', ''20310320'', 1, ''1'', ''20260320'');
+SET IDENTITY_INSERT rec.Inscription OFF;
+INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_CIVILITE, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
+    (1313161, 1313301, 1313101, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010''),
+    (1313162, NULL, 1313102, 1, ''PM'', ''CREDIT PRENEUR'', ''513133020'');
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION,
+    DMND_DATE_VALIDATION, DMND_ID_DMND_MERE) VALUES
+    (1313201, ''D2601313201'', ''V'', ''CINS'', 0, 1313101, ''LOCATAIRE DU BANC (513133010) (INS_LM)'', ''20260323'', ''20260323'', NULL),
+    (1313200, ''D2601313200'', ''V'', ''CINSM'', 0, NULL, NULL, ''20260320'', ''20260320'', NULL),
+    (1313202, ''D2601313202'', ''V'', ''CINS'', 0, 1313102, ''CREDIT PRENEUR (513133020) (INS_CB)'', ''20260320'', ''20260320'', 1313200),
+    (1313203, ''D2601313203'', ''N'', ''CINS'', 0, NULL, ''Réclamée à l''''encontre de FONDS DU BANC'', ''20260318'', ''20260319'', NULL);
+
+-- Le tarif de la location en 2025 (RIG_DEV, facture 26-018767 de D2608200613 : 26-PNLM titre, 26-121-1 a 16,91 TTC) : le code de
+-- TYPE_INSCRIPTION (16-PNLM) passe par ses correspondances jusqu''a la periode 5 (2024 -> 02/03/2026) : 24-PNLM, sa composition 24-121-1.
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (1313701, ''24-PNLM'', ''Inscription d''''un contrat de location'', 0, ''TI'', ''20240501'', ''A'', ''24-PNLM'', 2300191),
+    (1313702, ''24-121-1'', ''Inscription des contrats de location'', 14.09, ''PR'', ''20240501'', ''A'', ''24-121-1'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313701, 1313702, 1);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (1313711, ''16-PNLM'', ''21-PNLM'', ''20210101'', ''R-PNLM'', 4), (1313712, ''21-PNLM'', ''24-PNLM'', ''20240501'', ''R-PNLM'', 5),
+    (1313713, ''24-PNLM'', ''26-PNLM'', ''20260302'', ''R-PNLM'', 6);
+
+-- Les series des inscriptions de 2025 : la location (ELM, « 2025L000001 ») et le registre (EAR, « 25e0000001 »), aux structures de RIG_DEV.
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ELM'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''ELM'', 2025, ''ALC'', 4, ''L'', 6, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EAR'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EAR'', 2025, ''ALC'', 2, ''e'', 7, 1);
+
+-- Le privilege du Tresor (T), aux valeurs de RIG_DEV (TYPE_INSCRIPTION et INSCRIPTION_PARAMETRE lus le 03/12/2026) : serie EPT (« 2025T000001 »,
+-- comme 2025T000001 de RIG_DEV), 4 ans, montant facultatif ; son article de renouvellement 16-PNPTRE -> 24-PNPTRE en 2025 (titre) et sa
+-- composition 24-86 a 2,13 HT (« Inscription suivante, le renouvellement d''une inscription ou la subrogation »).
+INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
+    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
+SELECT ''T'', ''Privilège du trésor'', ''EPT'', 4, 1, 0, ''16-PNPT'', ''16-PNPTRE'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_VALEUR = ''T'');
+INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
+    (1313813, ''T'', ''TypeNumeroMetier'', ''EPT'', ''18000101''), (1313814, ''T'', ''NbAnneeDeValidite'', ''4'', ''18000101''),
+    (1313815, ''T'', ''NbMoisDeValidite'', ''0'', ''18000101''), (1313816, ''T'', ''IsObliCreEndMontant'', ''0'', ''18000101'');
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EPT'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EPT'', 2025, ''ALC'', 4, ''T'', 6, 1);
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (1313707, ''24-PNPTRE'', ''Renouvellement d''''inscription du privilège de trésor public'', 0, ''TI'', ''20240501'', ''A'', ''24-PNPTRE'', 2300191),
+    (1313708, ''24-86'', ''Inscription suivante, le renouvellement d''''une inscription ou la subrogation'', 2.13, ''PR'', ''20240501'', ''A'', ''24-86'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313707, 1313708, 1);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (1313715, ''16-PNPTRE'', ''21-PNPTRE'', ''20210101'', ''R-PNPTRE'', 4), (1313716, ''21-PNPTRE'', ''24-PNPTRE'', ''20240501'', ''R-PNPTRE'', 5),
+    (1313717, ''24-PNPTRE'', ''26-PNPTRE'', ''20260302'', ''R-PNPTRE'', 6);
+
+-- L''inscription du Tresor a renouveler (comme 2024T000016 de RIG_DEV, renouvelee par D2501401439) : prise contre LOCATAIRE DU BANC,
+-- renouvelable, perimee le 15/01/2027, non radiee ; son registre 23e0000101 sera celui de sa radiation.
+SET IDENTITY_INSERT rec.Creance ON;
+INSERT INTO rec.Creance (Id, LiquideEvaluee, Monnaie, MontantTotal, SaufMemoire, Article244, DispositionsParticulieres, AlienableChosesFongibles,
+    AlienablePartsSociales, ActionResolutoire, PacteCommissoire, MarqueBrevetDessinModele) VALUES (1313153, 1, ''EUR'', 1234.56, 0, 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.Creance OFF;
+SET IDENTITY_INSERT rec.Inscription ON;
+INSERT INTO rec.Inscription (Id, IdCreance, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo,
+    DateDiffusion, NumeroRegistre, DateMaj) VALUES (1313104, 1313153, ''2023T000101'', ''T'', 0, ''20230115'', ''20270115'', 1, ''1'', ''20230115'', ''23e0000101'', ''20230115'');
+SET IDENTITY_INSERT rec.Inscription OFF;
+INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_CIVILITE, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
+    (1313163, 1313301, 1313104, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010'');';

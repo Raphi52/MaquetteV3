@@ -179,7 +179,10 @@ internal static class FacturationV2
     /// <paramref name="avecFraisRefus"/> : les articles que le processus joint aux frais des refus quand « Ajout frais refus » est coché
     /// (le DCA : un article de dépôt par exercice, PROC_DCA.cs:1927-1936) ; null, aucun.
     /// </summary>
-    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
+    // fix-ok: extension, pas un correctif (lot 13, plan-0b5d53ce, 03/12/2026) -- une inscription d'endettement (PROC_CINS) n'a pas de dossier RCS :
+    // son entite est null, sans dernier client, sans siege ni refus non factures d'un dossier (le debiteur n'est pas le client, et ses refus DCA
+    // recevraient sinon le numero de la facture de l'inscription). Regle inchangee pour une entite donnee (bancs PROC_DCA verts).
+    internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
         IReadOnlyList<ArticleDemande>? avecFraisRefus = null)
     {
@@ -222,7 +225,7 @@ internal static class FacturationV2
         // Les refus non facturés du dossier sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-697) ;
         // leurs frais, et les articles que le processus y joint (PROC_DCA.cs:1920-1936 : les refus, puis un article de dépôt par exercice),
         // ne sont facturés que case cochée.
-        var (fraisDesRefus, fraisFactures) = await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
+        var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
         List<ArticleDemande> frais = fraisRefus ? [.. fraisDesRefus, .. avecFraisRefus ?? []] : [];
         // PROC_DCA.cs:1940-1950 : « Ajout frais réclamation » facture les réclamations non facturées DE LA DEMANDE (ReclamationsNonFacturees,
         // DossierRCS.cs:1749-1751), sinon les frais d'UNE réclamation (_ArticlesReclamation, PROC_DCA.cs:390-412). La demande que la V3 valide
@@ -352,7 +355,7 @@ internal static class FacturationV2
     /// plan-0b5d53ce, lot 5, 03/12/2026 -- extrait de PreparerAsync sans changer sa règle).
     /// </summary>
     internal static async Task<(ClientChoisi? Client, ClientChoisi? Expedition, IssueGeste? Refus)> ClientsAsync(GesteEnCours geste,
-        DepotsRcsV2.EntiteRcs entite, string codeProcessus, CancellationToken ct)
+        DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct)
     {
         ClientChoisi? client, expedition = null;
         if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
@@ -361,6 +364,9 @@ internal static class FacturationV2
             if (lu is null) return (null, null, refus);
             client = lu;
         }
+        else if (entite is null)
+            // Sans dossier (une inscription d'endettement) : ni dernier depot facture ni siege a proposer, le client se saisit.
+            return (null, null, Erreur(ChampClient, CreationV2.Obligatoire(ChampClient) + " Saisir l'abrégé du client à facturer."));
         else
         {
             var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
