@@ -136,6 +136,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                      new EtatEcran("EnAttente", "En attente", "en-attente"),
                      new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Inscriptions maritimes", "Autres inscriptions"],
+            // « Nouvelle mention sur l'inscription » (lot 12 du plan-0b5d53ce, 04/12/2026) : ouvrir PROC_MMA sur l'inscription de la ligne, comme
+            // depuis le menu de RIG v2 -- sa demande nait (PROC_MMA.cs:18, :55-58), a valider, reclamer, mettre en attente ou refuser ensuite.
+            Gestes = ["Nouvelle mention sur l'inscription"],
             // Lot 6 du plan « RIG v3 complet » (28/11/2026) : la mention se saisit (LecteurMentionsEnMarge.cs, EcrivainMentionsEnMarge.cs) --
             // « Type de mention » et le texte sont obligatoires (OPE_MENTION_MARGINALE.Designer.cs:85, :97), la date vide prend la date de
             // travail des inscriptions (Inscription.cs:1838-1839) ; la derniere mention de l'inscription se lit a cote.

@@ -99,6 +99,16 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>Le code processus des demandes de cet ecran.</summary>
     private const string CodeProcessus = "MMA";
 
+    /// <summary>
+    /// Le geste nomme du descripteur (ModifierAffaire.cs) : OUVRIR PROC_MMA sur l'inscription de la ligne, comme depuis le menu de RIG v2 (MMA y est
+    /// visible : PROCF_VISIBLE_DANS_MENU 1, RIG_DEV lu le 04/12/2026). PROC_MMA est un processus AVEC DEMANDE (base(param, true), PROC_MMA.cs:18) :
+    /// sa demande nait a l'ouverture, nommee « MMA sur l'inscription &lt;numero&gt; », rattachee a l'inscription (DMND_ID_INSCR), a l'indicatif son
+    /// numero (ChargerDonnees, PROC_MMA.cs:55-58), avec son arrivee, sa categorie et sa ligne du rapport (CreationV2.EnregistrerDemandeAsync).
+    /// Elle est gardee « arrivee saisie » (DMND_ARRIVEE_SAISIE) et laissee « Arrivée » : elle se valide, se reclame, se met en attente ou se refuse
+    /// ensuite, sur sa ligne. Une inscription maritime est refusee comme sa validation (controle 6).
+    /// </summary>
+    internal const string NouvelleMention = "Nouvelle mention sur l'inscription";
+
     private sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription, bool Maritime);
 
     private static bool Coche(string? valeur) => valeur?.Trim() is "true" or "1" or "oui" or "Oui";
@@ -109,6 +119,10 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
             || await LireDemandeAsync(geste, n, ct) is not { } d)
             return IssueGeste.Refuser($"Demande de mention en marge introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+
+        // 1 bis. « Nouvelle mention sur l'inscription » (lot 12 du plan-0b5d53ce, 04/12/2026) : une autre mention de l'inscription de la ligne.
+        if (geste.Demande.Nom == NouvelleMention) return await NouvelleMentionAsync(geste, d, ct);
+        if (geste.Demande.Nom is { Length: > 0 } autreGeste) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {autreGeste}.");
 
         // 2. Close : RIG v2 la rouvre en consultation.
         if (d.Etat is "V" or "T" or "O")
@@ -333,6 +347,28 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e", ct,
             new SqlParameter("@e", evenement));
         return await r.ReadAsync(ct);
+    }
+
+    /// <summary>« Nouvelle mention sur l'inscription » (voir <see cref="NouvelleMention"/>) : la demande MMA neuve de l'inscription de <paramref name="d"/>.</summary>
+    private static async Task<IssueGeste> NouvelleMentionAsync(GesteEnCours geste, Demande d, CancellationToken ct)
+    {
+        if (d.Maritime)
+            return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} est maritime : sa mention suit l'état de transmission blockchain des hypothèques maritimes, que la V3 ne reprend pas.");
+        var (creee, refus) = await CreationV2.CreerDemandeAsync(geste, CodeProcessus, "A", ct);
+        if (creee is null) return IssueGeste.Refuser(refus!);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_ID_INSCR = @inscription, DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_EN_COURS = 0
+                   {(colonnes.Contains("DMND_ARRIVEE_SAISIE") ? ", DMND_ARRIVEE_SAISIE = 1" : "")}
+            WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@nom", $"MMA sur l'inscription {d.NumeroInscription}"), new SqlParameter("@inscription", d.IdInscription),
+            new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", creee.Id));
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, creee.Id, CodeProcessus, "A", ct);
+        if (refusArrivee is not null) return IssueGeste.Refuser(refusArrivee);
+        return IssueGeste.Ecrit($"Demande {creee.Numero} « MMA sur l'inscription {d.NumeroInscription} » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.",
+            [creee.Id.ToString(CultureInfo.InvariantCulture)],
+            new TraceGeste("dossier", $"la demande de mention en marge de l'inscription {d.NumeroInscription}", creee.Id.ToString(CultureInfo.InvariantCulture), "a cree",
+                null, new { Demande = creee.Numero, Inscription = d.NumeroInscription, Processus = CodeProcessus }));
     }
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)

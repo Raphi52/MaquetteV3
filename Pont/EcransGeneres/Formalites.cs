@@ -17,6 +17,19 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // fix-ok: lu le 03/12/2026 (3e reprise du lot 11) -- par lot, une ligne INPI ne partait pas : SaisieParLot.tsx (controlerCommunes,
 // controlerRang) exigeait les champs obligatoires communs que le flux INPI a deja poses dans la demande (3 577 des 3 582 B1_C recues
 // depuis 2025 dans RIG_DEV) ; RepriseParLigne nomme le champ qui porte la demande, l'ecrivain prend le reste de sa saisie.
+//
+// NON REPRIS (lot 12 du plan-0b5d53ce, 04/12/2026 ; repartition du chef conv-2314, msg-f64814b3) : les autres formalites RCS du moteur VB6
+// de RIG v2 n'ont pas encore d'ecran ; chacune est aussi grosse que l'immatriculation B1_C. Mesure dans RIG_DEV (demandes creees depuis le
+// 01/01/2025, validees entre parentheses) :
+//   - MB1 « Modification société commerciale principale » : 13 318 (10 873), 12 795 venues du guichet unique ; 44 etapes, une soixantaine
+//     de codes d'evenement (DSTE 3 826, MSTA 1 761, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251, CAPI 1 040, MBE 856...) -> lot 32 ;
+//   - D1 « Immatriculation principale société civile » : 1 625 (1 496) -> lot 29, sur le modele de B1_C ;
+//   - REPRIPM « RBE reprise d'historique » (le flux RBE_HISTO et ULT_RBEHISTO.cs ; l'alerte 223 « REPRIPM a valider ») : 3 250 (3 238) ;
+//     B2 « Immatriculation secondaire société commerciale » : 427 (371) ; MB2B1 « Transformation d'un B2 en B1 » : 45 (35) -> lots a ajouter ;
+//   - RB1 « Radiation d'un dossier RCS de type B1 » : 1 410 (1 230) et RD1 : 548 (499) -- pas des codes releves au terrain
+//     (docs/reconstruction/operations-terrain.md), laisses de cote.
+// Un premier jet de RB1, MB1, MB2B1 et REPRIPM (moteur commun FormaliteDossierV2.cs, compile, gestes non verifies au banc) est garde sur la
+// branche lot12-brouillon-formalites-dossier (1ad51a15) pour les lots qui les reprendront.
 public sealed class DomaineFormalites : IDomaineEcrans
 {
     public IEnumerable<DescripteurEcran> Ecrans() =>

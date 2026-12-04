@@ -275,3 +275,12 @@ resultat: fait
 message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000003, du 21/03/2026) ; demande 26017000009 validée (réponse reçue le 21/03/2026). La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
 controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317109 => EIMQPIE:N:2026-03-21:9LIB:1
 controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317109 => V
+---
+# 20. « Nouvelle mention sur l'inscription » sur la demande validée 1317101 (inscription 2026-13701) : la demande MMA qui naît à l'ouverture de
+#     PROC_MMA dans RIG v2 (PROC_MMA.cs:18, :55-58), arrivée, rattachée à l'inscription, à l'indicatif son numéro ; elle se décide ensuite.
+#     Jumeau du refus : la demande d'une inscription maritime (contrôle 6), refusée comme sa validation.
+geste: Enregistrer Nouvelle mention sur l'inscription
+ids: 1317101
+resultat: fait
+contient: « MMA sur l'inscription 2026-13701 » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.
+controle: SELECT TOP (1) DMND_ETAT_DEMANDE + '|' + DMND_CODE_PROSS + '|' + DMND_NOM + '|' + DMND_NUM_INDICATIF + '|' + CONVERT(varchar(12), DMND_ID_INSCR) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MMA' AND DMND_ID_INSCR = 1317001 ORDER BY DMND_ID_DMND DESC => A|MMA|MMA sur l'inscription 2026-13701|2026-13701|1317001
