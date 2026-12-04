@@ -1744,6 +1744,23 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
             (4100301, 4100031, 'C',  'Piège démonstration', 'DESTINATAIRE DEMO', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0);
         INSERT INTO v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID) VALUES (4100901, 4100101, '130000001', NULL);
         """, ("@j", jour));
+    // Les imprimantes que le tableau des editions de RIG v2 accepte (LecteurEditionsAttente.ImprimantesAsync) : PostScript ACTIVES, puis
+    // d'edition ; une imprimante d'edition qui reprend, casse a part, une PostScript (imp-ps-ea-01) ne s'y lit qu'une fois. Tables aux
+    // types de RIG_DEV, creees si absentes comme Jeux/Retires/PROC_IMP_WIN.sql:7-14 ; les jeux d'ecran en ont deja pose d'autres
+    // (« Banc lot 6 ... », « Imprimante Amitel ») : le controle porte sur l'ordre relatif des siennes, pas sur la liste entiere.
+    await Sql("""
+        IF OBJECT_ID(N'v2.IMPRIMANTE_PS') IS NULL
+            CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_IMPRIMANTE_LIBELLE_ECRAN varchar(50) NULL,
+                R_IMPRIMANTE_SYNONYME varchar(50) NULL, R_IMPRIMANTE_ETAT varchar(1) NOT NULL, R_IMPRIMANTE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 0,
+                R_IMPRIMANTE_CONFIG_TYPE bit NOT NULL DEFAULT 0, R_IMPRIMANTE_EMPLACEMENT_IMP varchar(100) NULL DEFAULT '',
+                R_IMPRIMANTE_DIFFEREE bit NOT NULL DEFAULT 0, R_IMPRIMANTE_ACTIVATION bit NOT NULL DEFAULT 0);
+        IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
+            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL,
+                IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
+        INSERT INTO v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ETAT, R_IMPRIMANTE_ACTIVATION) VALUES
+            ('IMP-PS-EA-01', '0', 1), ('IMP-PS-EA-02', '0', 1), ('IMP-PS-EA-INACTIVE', '0', 0);
+        INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0);
+        """);
 
     async Task<(HttpStatusCode Code, EditionsAttenteLues? Lues)> EditionsAttente(string numero, string siren, HttpClient? par = null)
     {
@@ -1788,6 +1805,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var ids = affaire?.Lignes.Select(e => e.Id).ToHashSet() ?? [];
     Exiger(!ids.Contains(4100105) && !ids.Contains(4100106), "editions en attente : refus des emises E et EZ de la meme demande (jumelles de la GT et de l'IZ)");
     Exiger(!ids.Contains(4100201) && !ids.Contains(4100301), "editions en attente : refus de l'edition d'une autre affaire et du piege de demonstration");
+    var imprimantesLues = affaire?.Imprimantes ?? [];
+    int Place(string imprimante) => Array.IndexOf(imprimantesLues, imprimante);
+    Exiger(Place("IMP-PS-EA-01") >= 0 && Place("IMP-PS-EA-01") < Place("IMP-PS-EA-02") && Place("IMP-PS-EA-02") < Place("IMP-EDITION-EA")
+           && !imprimantesLues.Contains("IMP-PS-EA-INACTIVE")
+           && imprimantesLues.Length == imprimantesLues.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+        $"editions en attente : les imprimantes du greffe, PostScript actives puis d'edition, sans l'inactive ni le doublon de casse ({string.Join(", ", imprimantesLues)})");
 
     // L'AUTRE affaire : la sienne seule (le jumeau accepte de 4100201, refusee plus haut).
     var (_, autre) = await EditionsAttente("2001B88002", "488000002");
@@ -1797,7 +1820,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // UN NUMERO DE DEMONSTRATION (004151, SIREN de TRANSNORD SA dans FondsDemo) : rattache a rien, malgre la demande 4100031 qui porte
     // ce numero en indicatif avec une edition en attente. Et le jumeau du SIREN : le bon numero, un autre SIREN (celui d'AMIENS BILLARDS).
     var (codeDemo, affaireDemo) = await EditionsAttente("004151", "318 552 007");
-    Exiger(codeDemo == HttpStatusCode.OK && affaireDemo is { Rattachee: false, Total: 0, Lignes.Length: 0, Motif: not null },
+    Exiger(codeDemo == HttpStatusCode.OK && affaireDemo is { Rattachee: false, Total: 0, Lignes.Length: 0, Motif: not null, Imprimantes: null },
         $"editions en attente : le numero de demonstration 004151 n'est rattache a rien ({(int)codeDemo}, « {affaireDemo?.Motif} »)");
     var (_, mauvaisSiren) = await EditionsAttente("2001B88001", "109 678 235");
     Exiger(mauvaisSiren is { Rattachee: false, Lignes.Length: 0 }, "editions en attente : le bon numero avec un autre SIREN n'est rattache a rien");

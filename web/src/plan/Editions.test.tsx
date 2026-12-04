@@ -245,6 +245,33 @@ describe('Panneau des editions : deplie', () => {
     expect(container.querySelector('.rig-editions__intitule')!.textContent).toBe('Éditions')
   })
 
+  // LES SUGGESTIONS (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'éditions ») : chaque champ
+  // d'un canal ouvre la liste de son canal, que le C# remplit ; le navigateur la filtre par ce qu'on tape.
+  const suggestions = { imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'],
+                        mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [] }
+  const options = (saisie: HTMLInputElement) =>
+    [...(saisie.list?.querySelectorAll('option') ?? [])].map((o) => o.value)
+
+  it("chaque champ suggère les valeurs de son canal, les mêmes sur chaque ligne, sans l'historique du navigateur", () => {
+    const { container } = rendre(editions, false, 360, { suggestions })
+    const [procureur, sivera] = rangs(container)
+    const saisies = (r: Element) => champs(r).map((c) => c.querySelector('.rig-editions__saisie') as HTMLInputElement)
+    expect(saisies(procureur!).map(options)).toEqual([suggestions.imp, suggestions.cof, suggestions.mel, []])
+    expect(saisies(sivera!).map((s) => s.getAttribute('list'))).toEqual(saisies(procureur!).map((s) => s.getAttribute('list')))
+    // Les historiques de saisie du navigateur ne s'y melent pas ; les exemplaires n'ont pas de liste.
+    expect(saisies(procureur!).map((s) => s.getAttribute('autocomplete'))).toEqual(['off', 'off', 'off', 'off'])
+    expect((procureur!.querySelector('.rig-editions__ex-saisie') as HTMLInputElement).list).toBeNull()
+  })
+
+  it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas", () => {
+    const figees = [{ ligne: 2, canal: 'cof', cibleSeule: false, motif: 'Non modifiable dans la phase « 4 - Impression ».' }]
+    const { container, gestes } = rendre(editions, false, 360, { suggestions, figees })
+    const [procureur, sivera] = rangs(container)
+    expect((champs(procureur!)[1]!.querySelector('.rig-editions__saisie') as HTMLInputElement).list).toBeNull()
+    fireEvent.input(champs(sivera!)[1]!.querySelector('.rig-editions__saisie')!, { target: { value: '3801_PARQUET' } })
+    expect(gestes()).toEqual([['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_PARQUET' }]])
+  })
+
   // LA FILE DES EDITIONS DE LA BASE (plan-8b84ee34, lot 3) : le C# dit ce que montre un tableau vide
   // et quelles cases sont figees ; le panneau les rend.
   it("sans édition en attente : le tableau dit ce que le C# lui donne", () => {
