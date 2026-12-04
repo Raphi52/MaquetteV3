@@ -13,8 +13,10 @@ message: « Type de mention » est obligatoire.
 erreur: Mention en marge › Type de mention = « Type de mention » est obligatoire.
 # La fiche de la demande (lot 17) : les debiteurs de l'inscription 2026-13701 (DEBITEUR_END, Inscription.cs:521, par identifiant) et ses
 # biens concernes par numero d'ordre (BIEN_CONCERNE, Inscription.cs:752 : 3600152, ordre 1, devant 3600151) ; pas de bateau (etape
-# masquee par la V2, PROC_MMA.cs:72-78 : une sous-liste vide).
+# masquee par la V2, PROC_MMA.cs:72-78 : une sous-liste vide) ; sa creance 1317051 en euros (lot 12 du plan-0b5d53ce : le montant qui fixe le
+# palier de l'article de la mention, Inscription.cs:1209-1218 ; la maritime 2026-13702 n'en a pas, fiche 1317104).
 fiche: 1317103
+Créance et facturation › Créance ou endettement = 72 512,78 EUR
 Bateau › Données du bateau =
 Débiteurs et biens › Débiteurs › 1 = SARL | ALPHA BANC | Alpha Banc SARL | 123456789
 Débiteurs et biens › Biens concernés › 1 = FDC | FC | Fonds de commerce du banc | 1 | 150000.50
@@ -32,7 +34,7 @@ valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du
 valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
 resultat: refuse
-erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type V, la dernière sur la demande 26017000001, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Montant total de la créance, qui fixe le palier : 72 512,78 EUR. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type V, la dernière sur la demande 26017000001, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
 proposition: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courri… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
 proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
 proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
@@ -106,6 +108,7 @@ message: L'inscription 2026-13702 est maritime : sa mention suit l'état de tran
 # La fiche de la demande (lot 17) : le bateau de l'inscription maritime 2026-13702 (rec.Bateau 1317901), aux champs d'OPEG_BATEAU et
 # dans leur ordre (OPEG_BATEAU.cs:150-166) ; ni debiteur ni bien (des sous-listes vides).
 fiche: 1317104
+Créance et facturation › Créance ou endettement =
 Bateau › Données du bateau › 1 = Abrégé | L17BAT
 Bateau › Données du bateau › 2 = N° d'enregistrement | 137901
 Bateau › Données du bateau › 3 = Nom du bateau | L17 MOUETTE
@@ -336,7 +339,7 @@ valeur: Mention en marge › Type de mention = CONS
 valeur: Mention en marge › Mention marginale = Contestation de la créance du banc
 valeur: Décision › Décision = Valider
 resultat: refuse
-erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention CO sur une inscription de type V : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû.
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention CO sur une inscription de type V : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû. Montant total de la créance, qui fixe le palier : 72 512,78 EUR.
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 3
 ---
 # 22. Jumeau du bloc 21 : l'article de la mention saisi par l'agent -- facture tel quel (le tableau saisi remplace les articles calcules,
@@ -361,7 +364,7 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Transfert du siège O
 valeur: Décision › Décision = Valider
 resultat: refuse
-erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type O, la dernière sur la demande 26017000011, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Montant total de la créance : 1 000,00 USD, hors de la monnaie du greffe (EUR) : RIG v2 compte le premier palier. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type O, la dernière sur la demande 26017000011, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
 proposition: Facturation › Articles = 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC · commentaire : |N° 2026-13703 : Omega Banc SAS (9876
 proposition: Facturation › Articles = 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
 proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
@@ -388,7 +391,7 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Nantissement des parts du banc
 valeur: Décision › Décision = Valider
 resultat: refuse
-erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention MM sur une inscription de type G (meuble incorporel) : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû.
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention MM sur une inscription de type G (meuble incorporel) : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû. Aucun montant de créance sur l'inscription : RIG v2 compte le premier palier.
 ---
 # 26. Jumeau du bloc 25 : un gage G sur un bien CORPOREL (categorie 1) -- la facture du G corporel 1317114 proposee (24-PNGDMMC, sa
 #     composition refaite d'apres le titre, puis le 21-98 du type G).
@@ -398,7 +401,7 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Gage du cheptel du banc
 valeur: Décision › Décision = Valider
 resultat: refuse
-erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type G (meuble corporel), la dernière sur la demande 26017000014, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Aucun montant de créance sur l'inscription : RIG v2 compte le premier palier. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type G (meuble corporel), la dernière sur la demande 26017000014, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
 proposition: Facturation › Articles = 24-PNGDMMC · Mention en marge de gage sans dépossession par courrier · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13705 : Delta Banc SAS (9876
 proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
 proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC

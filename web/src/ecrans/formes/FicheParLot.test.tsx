@@ -110,6 +110,68 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')).toHaveLength(0)
   })
 
+  // Ce que l'ecrivain PROPOSE pour une ligne (les articles d'une mention validee, EcrivainMentionsEnMarge) : montre sur SA ligne, et renvoye
+  // pour elle seule au lot suivant joue avec les memes champs communs -- chaque ligne garde ses articles et leur commentaire.
+  const facturee = () => mma({ sections: [...mma().sections,
+    { titre: 'Facturation', consigne: '', obligatoire: false, champs: [champ('Client à facturer'), champ('Articles', 'Zone')] }] })
+  const proposes: Record<string, string> = {
+    '7079910': '26-PNGDMMC · Mention en marge de gage · 9,63 € HT · TVA 20 % · 11,56 € TTC · commentaire : |N° 2024G000001 : Alpha\n21-98 · Certificat · 3,19 € HT',
+    '7079911': '26-PNFCMMC · Mention en marge de nantissement · 9,63 € HT · TVA 20 % · 11,56 € TTC · commentaire : |N° 2025N000286 : Beta\n21-98 · Certificat · 3,19 € HT',
+  }
+  const motif = 'Articles proposés : ceux que le greffe a facturés. Vérifiez-les, puis enregistrez.'
+  function monterValidation() {
+    return installerFauxPont({
+      'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Geste': (_c: unknown, _g: unknown, _t: unknown, _n: unknown, ids: unknown, valeurs: unknown) => {
+        const id = (ids as string[])[0]!
+        return (valeurs as Record<string, string>)['Facturation › Articles'] === proposes[id]
+          ? { fait: true, message: 'Mention en marge enregistrée.', sansEcrivain: false, ids: [id] }
+          : { fait: false, message: motif, sansEcrivain: false, ids: [], erreurs: [{ champ: 'Facturation › Articles', message: motif }],
+              propositions: { 'Facturation › Articles': proposes[id] } }
+      },
+    })
+  }
+
+  it('validation par lot : les articles proposes s’affichent sur chaque ligne et repartent, chacun avec les siens, au lot suivant', async () => {
+    const pont = monterValidation()
+    const { container } = render(<EcranGenere descripteur={facturee()} />)
+    await parLot(container)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    cocher(container, 'MMA sur l’inscription 2025N000286')
+    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Valider' } })
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toContain('2 lignes refusées'))
+    // Chaque ligne montre SES articles ; le champ commun n'est pas rouge : il n'y a rien a y taper.
+    const messages = [...container.querySelectorAll('.rig-eg-ligne__erreur')].map((e) => e.textContent ?? '')
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toContain('26-PNGDMMC · Mention en marge de gage')
+    expect(messages[0]).toContain('|N° 2024G000001 : Alpha')
+    expect(messages[1]).toContain('26-PNFCMMC · Mention en marge de nantissement')
+    expect(saisieDe(container, 'Articles')!.getAttribute('aria-invalid')).not.toBe('true')
+    // Le lot rejoue tel quel : chaque ligne part avec ses articles, les deux sont ecrites.
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toBe('« Enregistrer le lot » : 2 lignes traitées.'))
+    const seconds = pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste').slice(2)
+    expect(seconds.map((x) => [x[5], (x[6] as Record<string, string>)['Facturation › Articles']]))
+      .toEqual([[['7079910'], proposes['7079910']], [['7079911'], proposes['7079911']]])
+    for (const x of seconds) expect((x[6] as Record<string, string>)['Décision › Décision']).toBe('Valider')
+  })
+
+  it('jumeau : un champ commun change entre deux envois, les articles proposes ne repartent pas', async () => {
+    const pont = monterValidation()
+    const { container } = render(<EcranGenere descripteur={facturee()} />)
+    await parLot(container)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Valider' } })
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toContain('1 ligne refusée'))
+    // L'agent passe au refus : des articles proposes pour une validation ne se facturent pas a un refus.
+    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Refuser' } })
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')).toHaveLength(2))
+    expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')[1]![6]).toEqual({ 'Décision › Décision': 'Refuser' })
+  })
+
   it('un descripteur qui exclut le lot n’offre pas le choix', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': () => base() })
     const { container } = render(<EcranGenere descripteur={mma({ parLot: false })} />)

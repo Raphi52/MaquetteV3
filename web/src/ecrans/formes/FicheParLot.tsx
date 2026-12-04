@@ -29,6 +29,13 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
   const [occupe, poserOccupe] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()
+  // Ce que l'ecrivain a PROPOSE pour une ligne refusee (ResultatGeste.Propositions : les articles d'une mention en marge a valider,
+  // EcrivainMentionsEnMarge), par cleLigne, avec le geste et les champs communs qui l'ont obtenu. Montre sur SA ligne, il repart pour elle
+  // seule au lot suivant joue avec les MEMES champs communs (comme le second « Enregistrer » de la fiche, FormeFiche.montrer) ; un champ
+  // commun change le perime : des articles proposes pour une validation ne se facturent pas a un refus.
+  // fix-ok: mesure (lot 12 du plan-0b5d53ce, 04/12/2026, controle final) -- le lot ignorait r.propositions : chaque mention validee par lot
+  // etait refusee « Vérifiez-les » sans que ses articles soient montres ni renvoyables (FicheParLot.test, rouge puis vert).
+  const [proposees, poserProposees] = useState<Record<string, { pour: string; valeurs: Saisies }>>({})
 
   // Ce qui se saisit une fois pour le lot : les champs de la fiche, sans les tableaux (ils se lisent dans chaque fiche).
   const sections = d.sections.filter(saisissable).map((s) => ({ ...s, champs: s.champs.filter((c) => c.type !== 'Tableau') }))
@@ -63,19 +70,38 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
 
     const rougesLot: Record<string, string> = {}
     let faites = 0, enRouge = 0
+    // Le geste et les champs communs de cet envoi : les propositions d'un envoi ne repartent qu'avec les memes.
+    const pour = JSON.stringify([nom ?? '', Object.entries(valeurs).sort(([a], [b]) => a.localeCompare(b))])
+    const gardees = { ...proposees }
     poserOccupe(true)
     try {
       for (const l of aEnvoyer) {
-        const r = await envoyerGeste(d, { type: 'Enregistrer', nom, groupe: l.groupe, ids: [l.id], valeurs, verifier })
-        if (r !== null && !r.sansEcrivain && (r.fait || r.controlesPasses)) { faites++; continue }
+        const cle = cleLigne(l)
+        const reprises = gardees[cle]?.pour === pour ? gardees[cle].valeurs : {}
+        delete gardees[cle]
+        const r = await envoyerGeste(d, { type: 'Enregistrer', nom, groupe: l.groupe, ids: [l.id], valeurs: { ...reprises, ...valeurs }, verifier })
+        if (r !== null && !r.sansEcrivain && (r.fait || r.controlesPasses)) {
+          // Verifiee avec ses propositions : « Enregistrer le lot » les renverra.
+          if (verifier && Object.keys(reprises).length > 0) gardees[cle] = { pour, valeurs: reprises }
+          faites++
+          continue
+        }
         enRouge++
-        rougesLot[cleLigne(l)] = r === null ? 'Le pont n’a pas répondu : rien n’est enregistré pour cette ligne.'
-          : (r.erreurs ?? []).map((e) => e.message).join(' ') || r.message
-        if (r !== null) Object.assign(rougesLot, erreursDeChamps(r))
+        // Une proposition pour un champ que le lot laisse vide : montree sur la ligne, gardee pour elle ; le champ commun ne passe pas en
+        // rouge pour elle (il n'y a rien a y taper).
+        const proposes = Object.entries(r?.propositions ?? {}).filter(([c, v]) => v.trim() !== '' && !(c in valeurs))
+        if (proposes.length > 0 || Object.keys(reprises).length > 0)
+          gardees[cle] = { pour, valeurs: { ...reprises, ...Object.fromEntries(proposes) } }
+        rougesLot[cle] = (r === null ? 'Le pont n’a pas répondu : rien n’est enregistré pour cette ligne.'
+          : (r.erreurs ?? []).map((e) => e.message).join(' ') || r.message)
+          + (proposes.length === 0 ? '' : ` Proposé pour cette ligne — ${proposes.map(([c, v]) => `${c} : ${v.replace(/\n/g, ' ; ')}`).join(' — ')}.`
+            + ' Rejouez le lot sans changer les champs communs pour les enregistrer, ou ouvrez sa fiche pour les corriger.')
+        if (r !== null) Object.assign(rougesLot, Object.fromEntries(Object.entries(erreursDeChamps(r)).filter(([c]) => !proposes.some(([p]) => p === c))))
       }
     } finally {
       poserOccupe(false)
     }
+    poserProposees(gardees)
     rouges.poser(rougesLot as Erreurs)
     const exemples = choisies.length - aEnvoyer.length
     const compte = `« ${libelle} » : ${verifier ? pluriel(faites, 'ligne vérifiée, rien n’est écrit', 'lignes vérifiées, rien n’est écrit') : pluriel(faites, 'ligne traitée', 'lignes traitées')}`

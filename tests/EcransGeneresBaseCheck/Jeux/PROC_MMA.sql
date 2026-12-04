@@ -20,11 +20,20 @@ SELECT v.Valeur, v.Libelle FROM (VALUES (''A'', ''Arrivée''), (''Q'', ''Qualifi
                                        (''O'', ''Refus''), (''W'', ''En attente''), (''T'', ''Terminée'')) AS v (Valeur, Libelle)
 WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMANDE AS e WHERE e.R_ETATDEMAND_VALEUR = v.Valeur);
 
+-- Les creances (rec.Creance, CREANCE_END ; lot 12 du plan-0b5d53ce, 04/12/2026) : le montant qui fixe le palier de l''article d''une
+-- mention (Inscription.cs:1209-1218), lu par la fiche et dit par la proposition d''articles -- 1317051 en euros (2026-13701), 1317053 en
+-- dollars (2026-13703 : hors de la monnaie du greffe, premier palier) ; les autres inscriptions n''en ont pas.
+SET IDENTITY_INSERT rec.Creance ON;
+INSERT INTO rec.Creance (Id, LiquideEvaluee, Monnaie, MontantTotal, SaufMemoire, Article244, DispositionsParticulieres, AlienableChosesFongibles,
+    AlienablePartsSociales, ActionResolutoire, PacteCommissoire, MarqueBrevetDessinModele) VALUES
+    (1317051, 1, ''EUR'', 72512.78, 0, 0, 0, 0, 0, 0, 0, 0), (1317053, 1, ''USD'', 1000.00, 0, 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.Creance OFF;
+
 -- Les inscriptions : 1317001 sans bateau, 1317002 maritime (IdBateau, l''INEDT_ID_BTEAU de la V2).
 SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
-    (1317001, NULL, ''2026-13701'', ''V'', 0, ''20260101'', 0, ''C'', ''20260101''),
-    (1317002, 1317901, ''2026-13702'', ''N'', 0, ''20260101'', 0, ''C'', ''20260101'');
+INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion, IdCreance) VALUES
+    (1317001, NULL, ''2026-13701'', ''V'', 0, ''20260101'', 0, ''C'', ''20260101'', 1317051),
+    (1317002, 1317901, ''2026-13702'', ''N'', 0, ''20260101'', 0, ''C'', ''20260101'', NULL);
 SET IDENTITY_INSERT rec.Inscription OFF;
 
 -- Les demandes. MMA validee (V), refusee (O), en reclamation (N), arrivee (A), en cours de saisie (Q, en cours). Ecartees :
@@ -267,10 +276,10 @@ SELECT v.Valeur, v.Libelle, v.Abrege FROM (VALUES (''1'', ''Animaux'', ''ANM''),
 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_CATEGORIE_BIEN AS c WHERE c.R_TYPECATEGO_VALEUR = v.Valeur);
 
 SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
-    (1317003, NULL, ''2026-13703'', ''O'', 0, ''20260101'', 0, ''C'', ''20260101''),
-    (1317004, NULL, ''2026-13704'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101''),
-    (1317005, NULL, ''2026-13705'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101'');
+INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion, IdCreance) VALUES
+    (1317003, NULL, ''2026-13703'', ''O'', 0, ''20260101'', 0, ''C'', ''20260101'', 1317053),
+    (1317004, NULL, ''2026-13704'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101'', NULL),
+    (1317005, NULL, ''2026-13705'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101'', NULL);
 SET IDENTITY_INSERT rec.Inscription OFF;
 INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
     (3600111, 1317003, 1, ''OMEGA BANC'', ''Omega Banc SAS'', ''987654321''), (3600112, 1317004, 1, ''GAMMA BANC'', ''Gamma Banc SAS'', ''987654322''),

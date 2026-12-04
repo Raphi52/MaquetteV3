@@ -61,7 +61,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     la copie pas, la base du greffe ne l'a pas) et l'agent ne peut pas la lire (COMMUN_RIG refusee, 04/12/2026) : ni l'article, ni le
 ///     palier ne se CALCULENT. La V3 ne devine donc pas : sans articles saisis, elle PROPOSE les lignes que le greffe a le plus souvent
 ///     facturees aux validations de meme type, formalite et meuble (hors composition et hors 98 ; le palier n'est pas connu), tarifees comme
-///     « Vérifier », DANS le champ « Facturation › Articles » en rouge avec leur base (combien de fois, la derniere demande), et refuse : la
+///     « Vérifier », DANS le champ « Facturation › Articles » en rouge avec leur base (combien de fois, la derniere demande) et le montant
+///     de la creance qui fixe le palier (montre aussi dans la fiche, « Créance ou endettement » ; LecteurMentionsEnMarge), et refuse : la
 ///     validation suivante facture ce que l'agent a vu et confirme. Sans facture de meme cle : le champ en rouge, rien de propose. Mesure
 ///     dans RIG_DEV le 04/12/2026 sur les 396 MMA validees depuis 2023 : la meme cle porte des factures differentes que seul l'agent tranche
 ///     (N, MM : 99 fois 26-PNFCMMC, 7 fois PNFCRS2C, 4 sans facture ; C, MM : 117 ou PNCBMMC ; O, MM : « 24-98, 24-101, 802 » sans article
@@ -96,7 +97,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// de nouveau ou se refuse (D2602800410 : N puis O), avec la date de reception de la reponse.
 ///
 /// PAR LOT (exigence 2 du plan) : la forme Fiche coche plusieurs demandes et joue la meme decision sur chacune, seule, dans sa transaction
-/// (web/src/ecrans/formes/FicheParLot.tsx) ; cet ecrivain ne lit que SON geste.
+/// (web/src/ecrans/formes/FicheParLot.tsx) ; cet ecrivain ne lit que SON geste. Une validation par lot : les articles proposes pour chaque
+/// mention s'affichent sur SA ligne, avec son commentaire, et repartent pour elle seule quand l'agent rejoue le lot sans changer les champs
+/// communs.
 ///
 /// NON REPRIS (nommes ; le message le dit) : la date de peremption d'un nantissement judiciaire (mention NJD, PROC_MMA.cs:148-160) ; le verrou
 /// d'une demande en cours de saisie sur un autre poste (la V3 ne sait pas qui la tient) ; les frais postaux de la case « Facturer les frais
@@ -343,26 +346,38 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                  WHEN {Categorie("")} OR RTRIM(i.TypeInscription) = 'G' THEN 'Corporel'
                  ELSE NULL END
             """;
-        string typeInscription = "", formalite = "MM";
+        string typeInscription = "", formalite = "MM", monnaie = "";
         string? cle = null;
+        decimal? montant = null;
         await using (var r = await geste.LireAsync($"""
             SELECT ISNULL(RTRIM(i.TypeInscription), '') AS TypeInscription, {meuble} AS Meuble,
-                   (SELECT {Formalite} FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = @mention) AS Formalite
-            FROM rec.Inscription AS i WHERE i.Id = @i
+                   (SELECT {Formalite} FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = @mention) AS Formalite,
+                   c.MontantTotal AS MontantCreance, ISNULL(RTRIM(c.Monnaie), '') AS MonnaieCreance
+            FROM rec.Inscription AS i LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance WHERE i.Id = @i
             """, ct, new SqlParameter("@i", d.IdInscription), new SqlParameter("@mention", typeMention)))
             if (await r.ReadAsync(ct))
             {
                 typeInscription = FormeLigne.Texte(r, "TypeInscription");
                 cle = r.IsDBNull(r.GetOrdinal("Meuble")) ? null : FormeLigne.Texte(r, "Meuble");
                 if (FormeLigne.Texte(r, "Formalite") is { Length: > 0 } f) formalite = f;
+                if (r["MontantCreance"] is decimal montantLu) montant = montantLu;
+                monnaie = FormeLigne.Texte(r, "MonnaieCreance");
             }
+        // Le montant qui fixe le palier (Inscription.GetCodeArticle, Inscription.cs:1209-1218) : le montant total de la creance s'il est
+        // dans la monnaie du greffe (EUR, XPF a Papeete : DeviseParDefaut, :1202-1205) ; sinon RIG v2 compte le premier palier. Dit a
+        // l'agent qui confirme l'article (controle final du lot 12 : la fiche ne montrait pas ce montant).
+        var monnaieGreffe = await FacturationV2.PapeeteAsync(geste, ct) ? "XPF" : "EUR";
+        var palier = montant is null ? "Aucun montant de créance sur l'inscription : RIG v2 compte le premier palier."
+            : monnaie == monnaieGreffe ? $"Montant total de la créance, qui fixe le palier : {Creance(montant, monnaie)}."
+            : $"Montant total de la créance : {Creance(montant, monnaie)}, {(monnaie.Length == 0 ? "sans monnaie" : "hors de la monnaie du greffe")} " +
+              $"({monnaieGreffe}) : RIG v2 compte le premier palier.";
         var nature = $"une mention {formalite} sur une inscription de type {typeInscription}" +
                      (cle is { Length: > 0 } m ? $" (meuble {(m == "Incorporel" ? "incorporel" : "corporel")})" : "");
         const string Source = "RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du " +
                               "montant de la créance), que la V3 ne reprend pas";
         if (cle is null)
             return new(null, $"{Source}, et RIG v2 ne rend aucun article pour une inscription {typeInscription} qui n'a pas un seul bien concerné de " +
-                             "catégorie connue : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article).");
+                             $"catégorie connue : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article). {palier}");
 
         // Les factures du greffe pour la meme cle : la ligne de la mention et ses voisines, hors composition d'un titre (ARTUT_ID_TITRE_LIE)
         // et hors 98 (DoGetArticles l'ajoute selon le type), le code sans son prefixe d'annee (« 24- ») pour comparer les periodes ; la plus
@@ -398,7 +413,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             }
         if (lignes is not { Length: > 0 })
             return new(null, $"{Source}, et le greffe n'a encore facturé aucune validation d'{nature} : saisissez les articles de la validation " +
-                             "(« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû.");
+                             $"(« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû. {palier}");
 
         var commentaire = $"|N° {d.NumeroInscription} : {(debiteurs.Length > TailleDebiteursFacture ? debiteurs[..TailleDebiteursFacture] : debiteurs)}";
         List<FacturationV2.ArticleDemande> articles = [];
@@ -409,7 +424,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         }
         var certificat = TypesAvecCertificat.Contains(typeInscription);
         if (certificat) articles.Add(new("21-98", 1));
-        return new(articles, $"{Source}. Articles proposés : ceux que le greffe a facturés à {fois} des {total} validations d'{nature}, la dernière " +
+        return new(articles, $"{Source}. {palier} Articles proposés : ceux que le greffe a facturés à {fois} des {total} validations d'{nature}, la dernière " +
                              $"sur la demande {exemple}{(certificat ? ", puis le certificat 21-98 du type" : "")}. Vérifiez-les, corrigez-les s'il le " +
                              "faut, puis enregistrez : rien n'est facturé sans votre accord.");
     }
