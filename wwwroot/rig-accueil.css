@@ -4102,8 +4102,9 @@
 }
 .rig-editions__poignee:hover { background-size: 40% 2px; }
 /* LA BARRE, TOUJOURS EN BAS du panneau, replie comme deplie (demande du 03/12/2026) : le tableau
-   s'ouvre au-dessus d'elle, ses boutons restent au meme endroit. A gauche la bascule (le chevron,
-   « Editions », leur nombre), a droite l'avis de Valider, les erreurs, Annuler et Valider. */
+   s'ouvre au-dessus d'elle, son bouton reste au meme endroit. A gauche la bascule (le chevron,
+   « Editions », leur nombre), a droite l'avis d'Envoyer, les erreurs et Envoyer (« Annuler » retire,
+   « Valider » renomme « Envoyer », demande du 04/12/2026). */
 .rig-editions__barre {
   flex: none; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;
   font: 600 12px var(--rig-font); color: var(--rig-texte-2);
@@ -4123,8 +4124,6 @@
 .rig-editions__erreurs { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--rig-erreur); }
 .rig-editions__actions { flex: none; display: inline-flex; gap: 6px; }
 .rig-editions__bouton { height: 26px; padding: 0 14px; border-radius: 999px; font: 600 12px var(--rig-font); cursor: pointer; }
-.rig-editions__annuler { border: 1px solid var(--rig-bord); background: transparent; color: var(--rig-texte-2); }
-.rig-editions__annuler:hover:not(:disabled) { color: var(--rig-texte); border-color: var(--rig-texte-3); }
 .rig-editions__valider { border: 1px solid var(--rig-or); background: var(--rig-or); color: var(--rig-or-texte); }
 .rig-editions__valider:hover:not(:disabled) { filter: brightness(1.06); }
 .rig-editions__bouton:disabled { opacity: .45; cursor: not-allowed; }
@@ -4217,6 +4216,12 @@
 }
 .rig-editions__inter[aria-checked="true"] .rig-editions__inter-bouton { transform: translateX(12px); }
 .rig-editions__inter:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 2px; }
+/* Une case FIGEE (edition lue dans la file que RIG v2 ne laisse plus changer, plan-8b84ee34 lot 3) : pale,
+   interrupteur et champ inertes, le motif en infobulle. Une cible seule figee (imprimante d'une edition
+   groupee) garde son allure : son champ est en lecture seule. */
+.rig-editions__champ--fige { opacity: .6; box-shadow: none; }
+.rig-editions__inter:disabled { cursor: not-allowed; }
+.rig-editions__saisie:read-only, .rig-editions__ex-saisie:read-only { cursor: default; }
 
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }

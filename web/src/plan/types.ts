@@ -302,12 +302,22 @@ export interface DossierVue {
   editionsReplie: boolean
   /** La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee. */
   editionsHauteur: number
-  /** Les erreurs du tableau des editions qui bloquent « Valider » (regles de RIG v2). */
+  /** Les erreurs du tableau des editions qui bloquent « Envoyer » (regles de RIG v2). */
   editionsErreurs: EditionErreur[]
-  /** Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » a de quoi faire. */
-  editionsChangees: boolean
-  /** Ce que la barre des editions dit apres « Valider » ; null sinon. */
+  /** Les cases que la chaine d'edition de RIG v2 ne laisse plus changer (editions lues dans la file de la base). */
+  editionsFigees: EditionFigee[]
+  /** Ce que le tableau dit sans edition (« Aucune édition en attente », la lecture en cours, le motif du serveur). */
+  editionsVide: string
+  /** Ce que la barre des editions dit apres « Envoyer » ; null sinon. */
   editionsAvis: string | null
+}
+/** Une case du tableau des editions qu'on ne peut plus changer (Pont/PlanTravailEditions.cs, EditionFigee) : la ligne,
+ *  le canal, `cibleSeule` quand seule sa cible l'est (l'imprimante d'une edition groupee), et pourquoi. */
+export interface EditionFigee {
+  ligne: number
+  canal: string
+  cibleSeule: boolean
+  motif: string
 }
 /** Une erreur du tableau des editions (Pont/PlanTravailEditions.cs) : la ligne (sa place dans le tableau,
  *  groupes compris), le canal en faute et le message de RIG v2. */

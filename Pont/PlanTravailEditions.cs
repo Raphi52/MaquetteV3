@@ -1,3 +1,7 @@
+using System.Text.Json;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
+
 namespace RigV3Desktop.Pont;
 
 // ============================================================
@@ -15,10 +19,26 @@ namespace RigV3Desktop.Pont;
 // une colonne par canal (impression, coffre-fort, courriel, Tribunal digital), et dans chaque
 // case un CHAMP qui porte son interrupteur. Taper une valeur allume le canal, vider le champ
 // l'eteint ; l'interrupteur bascule seul. Les changements tiennent pour l'affaire pendant la
-// session (EditionsModifiees) ; ils ne sont PAS ecrits en base : les lignes sont encore celles
-// de la demonstration (ArbreDemo.Editions), et la lecture de la file des editions de la base
-// comme la validation de RIG v2 (groupe d'impression, numeros LR/LRAR, historique) ne sont pas
-// branchees.
+// session (EditionsModifiees).
+//
+// LA FILE DES EDITIONS DE LA BASE (plan-8b84ee34, lot 3, 04/12/2026). Avec le serveur, pour une
+// affaire OUVERTE DEPUIS LA BASE (DossiersRcsRetenus, Pont/PlanTravailPalette.cs : son numero de
+// gestion et son SIREN reels), les lignes sont ses editions EN ATTENTE, lues dans la file
+// (GET RoutesEditionsAttente.Editions, lot 1, Contrats/Socle/EditionsAttente.cs) : une ligne par
+// edition, dans l'ordre de la lecture. Une case que la chaine d'edition de RIG v2 ne laisse plus
+// changer est FIGEE (EditionFigee : edition en cours de traitement, imprimante et lot d'une
+// edition deja groupee, Tribunal digital toujours -- decision du lot 2). « Envoyer » poste les
+// changements (POST RoutesEditionsAttente.Enregistrer, lot 2 : mise a jour des editions lues,
+// jamais de nouvelle), dit dans la barre le message du serveur -- les editions enregistrees, ou
+// son refus mot pour mot -- et relit la file apres un enregistrement. Une affaire sans edition en
+// attente le dit (VideAttente).
+// Sans serveur, ou pour une affaire de la demonstration (FondsDemo de Pont/PlanTravail.cs...,
+// jamais rapprochee d'un numero reel), RIEN NE CHANGE : lignes de ArbreDemo.Editions, et Envoyer
+// dit qu'il n'envoie rien (AvisEnvoiNonBranche).
+// La barre n'a plus « Annuler », et « Valider » s'appelle « Envoyer » (demande de l'utilisateur du
+// 04/12/2026, decision du plan-8b84ee34) ; les noms internes (editionsValider) restent.
+// fix-ok: fonction ecrite en plusieurs pas, pas un correctif ; la reponse de la file se pose sur AffaireChargee et non
+// DossierOuvert, nul quand l'agent est sur un autre onglet (SuivreOngletActif reprend AffaireChargee sans EditionsDe).
 // ============================================================
 public sealed partial class SessionPlanTravail
 {
@@ -49,38 +69,214 @@ public sealed partial class SessionPlanTravail
     private void RegleHauteurEditions(double hauteur)
         => HauteurEditions = Math.Clamp(hauteur, HauteurEditionsMin, HauteurEditionsMax);
 
-    /// <summary>Les editions d'une affaire a son ouverture : celles qu'on y a changees pendant la
-    /// session, sinon celles de la demonstration.</summary>
+    // ================= La file des editions de la base (plan-8b84ee34, lot 3) =================
+
+    /// <summary>Les editions en attente lues dans la file de la base, par numero d'affaire : la lecture qui a pose les
+    /// lignes du tableau, dans le meme ordre (une ligne par edition, sans groupe). Elle donne l'identifiant de chaque
+    /// edition, ses cases figees, et le point de depart de ce qu'Envoyer poste.</summary>
+    private readonly Dictionary<string, EditionAttenteLue[]> EditionsLues = new(StringComparer.Ordinal);
+
+    /// <summary>Les lignes de l'affaire ouverte viennent de la file de la base (et non de la demonstration).</summary>
+    private bool EditionsDeLaBase;
+
+    /// <summary>Ce que le tableau dit quand il n'a aucune edition.</summary>
+    private string VideEditions = VideDemonstration;
+    internal const string VideDemonstration = "Aucune édition sur ce dossier.";
+    internal const string VideLecture = "Lecture des éditions en attente…";
+    internal const string VideAttente = "Aucune édition en attente";
+
+    /// <summary>L'affaire dont l'envoi est parti et dont la reponse (puis la relecture) n'est pas arrivee : son tableau
+    /// ne bouge plus jusque-la ; null sinon.</summary>
+    private string? EnvoiEditions;
+    internal const string AvisEnvoi = "Envoi des éditions…";
+
+    /// <summary>La derniere lecture ou le dernier envoi parti vers la file : un banc l'attend avant de relire la vue.</summary>
+    public Task EchangeEditions { get; private set; } = Task.CompletedTask;
+
+    /// <summary>L'affaire <paramref name="d"/> vue de la file de la base : le serveur et le greffe de la session, et
+    /// l'affaire telle que la base l'a rendue (numero de gestion et SIREN reels). Null sans serveur, sans greffe, ou
+    /// pour une affaire qui n'a pas ete ouverte depuis la base -- la demonstration, jamais rapprochee d'un numero reel.</summary>
+    private (ClientServeur Serveur, string Greffe, Dossier Affaire)? FileDe(Dossier d)
+        => Base() is (var serveur, var greffe) && DossiersRcsRetenus().FirstOrDefault(a => a.Numero == d.Numero) is { } affaire
+            ? (serveur, greffe, affaire)
+            : null;
+
+    /// <summary>Les editions d'une affaire a son ouverture : celles qu'on y a changees pendant la session ; sinon, pour
+    /// une affaire de la base, la lecture de la file (le tableau dit qu'il lit, puis montre ce qu'elle rend) ; sinon
+    /// celles de la demonstration.</summary>
     private LigneEdition[] EditionsDe(Dossier d)
     {
         AvisEditions = null;
-        return EditionsModifiees.TryGetValue(d.Numero, out var lignes) ? lignes : ArbreDemo.Editions(d.Numero, d.Objet);
+        var file = FileDe(d);
+        EditionsDeLaBase = file is not null;
+        if (file is null)
+        {
+            VideEditions = VideDemonstration;
+            return EditionsModifiees.TryGetValue(d.Numero, out var demo) ? demo : ArbreDemo.Editions(d.Numero, d.Objet);
+        }
+        VideEditions = VideAttente;
+        if (EditionsLues.ContainsKey(d.Numero) && EditionsModifiees.TryGetValue(d.Numero, out var lignes)) return lignes;
+        Editions = [];
+        VideEditions = VideLecture;
+        LireFile(file.Value);
+        // Une reponse deja la (un banc, un serveur en memoire) a pose les lignes : elles sont rendues telles quelles.
+        return Editions;
     }
 
-    // ================= Valider / Annuler (barre du panneau, demande du 03/12/2026) =================
-    // RIG v2 : la barre d'outils du tableau a « Valider » et « Annuler » (PROC_TABLEAU_LOT3.cs,
-    // ButtonMoteurClick) ; Valider verifie le tableau (OPE_TAB_LOT3._VerifierLot2, :609-705) puis
-    // ecrit les editions dans la file. ICI : la verification est reprise ; l'ECRITURE dans la file
-    // (v2.DEMANDE_EDITION) n'est PAS branchee -- les lignes du panneau sont celles de la
-    // demonstration, sans parametre d'edition, et la file declenche la chaine d'edition de RIG v2
-    // (impressions, courriels). Valider le dit dans la barre au lieu de faire semblant.
+    private void LireFile((ClientServeur Serveur, string Greffe, Dossier Affaire) file)
+        => EchangeEditions = LireFileAsync(file.Serveur, file.Greffe, file.Affaire);
 
-    /// <summary>Ce que la barre dit apres Valider ; efface par un changement, Annuler ou une autre affaire.</summary>
+    /// <summary>Lit les editions en attente de <paramref name="affaire"/>, puis pose la reponse sur le fil de la page.</summary>
+    private async Task LireFileAsync(ClientServeur serveur, string greffe, Dossier affaire)
+    {
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les éditions en attente",
+            (s, g) => s.LireAsync<EditionsAttenteLues>(RoutesEditionsAttente.Pour(g, affaire.Numero, affaire.Siren)));
+        Planifier(() => PoserLecture(affaire.Numero, lu));
+    }
+
+    /// <summary>La lecture de la file arrive : ses editions remplacent les lignes de l'affaire (les changements non
+    /// envoyes sont oublies) ; une affaire non rattachee, ou un serveur qui ne repond pas, laisse le tableau vide avec
+    /// le motif du serveur.</summary>
+    private void PoserLecture(string numero, LectureEcranMain<EditionsAttenteLues> lu)
+    {
+        EditionsModifiees.Remove(numero);
+        LigneEdition[] lignes = [];
+        string vide;
+        if (lu.DuServeur && lu.Valeur is { Rattachee: true } file)
+        {
+            EditionsLues[numero] = file.Lignes;
+            lignes = [.. file.Lignes.Select(LigneDeLaFile)];
+            vide = VideAttente;
+        }
+        else
+        {
+            EditionsLues.Remove(numero);
+            vide = lu.Valeur?.Motif ?? lu.Message ?? VideAttente;
+        }
+        // L'affaire dont la vue est chargee : ouverte, ou quittee pour un autre onglet d'ou on la reprendra telle quelle.
+        if (AffaireChargee?.Numero != numero || !EditionsDeLaBase) return;
+        Editions = lignes;
+        VideEditions = vide;
+    }
+
+    /// <summary>Une edition en attente vue comme une ligne du tableau : le destinataire et le document que porte la
+    /// demande d'edition, ses quatre canaux, l'imprimante qui servira et le lot (file differee).</summary>
+    private static LigneEdition LigneDeLaFile(EditionAttenteLue e)
+        => new(e.Destinataire.Designation, e.Document, false, e.CoffreFort.Coche, e.TribunalDigital.Coche, e.Courriel.Coche,
+               e.Impression.Exemplaires ?? 0, e.Impression.Coche, e.Impression.Imprimante, "", false, false, e.Lot, false,
+               2, false,
+               new DetailEdition(e.Destinataire.Designation, "", e.Destinataire.BlocAdresse, e.Destinataire.TypePapier, "", "",
+                                 e.CoffreFort.Nature, e.CoffreFort.Cible, e.TribunalDigital.Nature, e.TribunalDigital.Cible, "",
+                                 e.Courriel.Cible, false, ""));
+
+    /// <summary>Les cases du tableau qu'on ne peut plus changer (editions lues dans la file) ; aucune sur la demonstration.</summary>
+    private EditionFigee[] FigeesEditions()
+    {
+        if (!EditionsDeLaBase || DossierOuvert is not { } d || !EditionsLues.TryGetValue(d.Numero, out var lues)) return [];
+        return [.. lues.Take(Editions.Length).SelectMany(Figees)];
+    }
+
+    /// <summary>Ce que la chaine d'edition de RIG v2 ne laisse plus changer sur l'edition de la ligne <paramref name="ligne"/>
+    /// (tableau phases x canaux de Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs, refus de EcrivainEditionsAttente.cs).</summary>
+    private static IEnumerable<EditionFigee> Figees(EditionAttenteLue e, int ligne)
+    {
+        if (!e.Impression.Modifiable)
+        {
+            var motif = e.EnCours
+                ? $"En cours de traitement par la chaîne d'édition de RIG v2 (phase « {e.LibellePhase} ») : rien n'y est modifiable."
+                : $"Plus en attente (phase « {e.LibellePhase} ») : rien n'y est modifiable.";
+            foreach (var canal in new[] { "imp", "cof", "mel", "trib" }) yield return new(ligne, canal, false, motif);
+            yield break;
+        }
+        if (!e.Impression.ImprimanteModifiable)
+            yield return new(ligne, "imp", true,
+                $"Déjà dans le groupe d'impression {e.Groupe} : elle s'imprime sur l'imprimante et dans le lot du groupe, qui ne se changent plus.");
+        var phase = $"Non modifiable dans la phase « {e.LibellePhase} ».";
+        if (!e.CoffreFort.Modifiable) yield return new(ligne, "cof", false, phase);
+        if (!e.Courriel.Modifiable) yield return new(ligne, "mel", false, phase);
+        // Lot 2 : le Tribunal digital ne change jamais sur une edition deja en file (RIG v2 le pose a sa creation).
+        yield return new(ligne, "trib", false,
+            $"Le Tribunal digital ne se {(e.TribunalDigital.Coche ? "décoche" : "coche")} pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition.");
+    }
+
+    /// <summary>Ce qui a change sur chaque edition lue depuis sa lecture : une entree par edition changee, null pour ce
+    /// qui n'a pas bouge (ChangementEditionAttente). Le Tribunal digital et le lot ne se changent pas ici.</summary>
+    private ChangementEditionAttente[] ChangementsEditions(EditionAttenteLue[] lues)
+    {
+        static string T(string? s) => (s ?? "").Trim();
+        static bool? Coche(bool avant, bool apres) => avant == apres ? null : apres;
+        static string? Cible(string avant, string? apres) => T(avant) == T(apres) ? null : T(apres);
+        var changements = new List<ChangementEditionAttente>();
+        for (var i = 0; i < Math.Min(lues.Length, Editions.Length); i++)
+        {
+            var (lue, e) = (lues[i], Editions[i]);
+            var c = new ChangementEditionAttente(lue.Id,
+                Impression: Coche(lue.Impression.Coche, e.Imprimer),
+                Exemplaires: e.Exemplaires == (lue.Impression.Exemplaires ?? 0) ? null : e.Exemplaires,
+                Imprimante: Cible(lue.Impression.Imprimante, e.Imprimante),
+                CoffreFort: Coche(lue.CoffreFort.Coche, e.CoffreFort),
+                NomCoffreFort: Cible(lue.CoffreFort.Cible, e.Detail?.CoffreFort),
+                Courriel: Coche(lue.Courriel.Coche, e.EnvoiParMail),
+                AdresseCourriel: Cible(lue.Courriel.Cible, e.Detail?.Courriel));
+            if (c != new ChangementEditionAttente(lue.Id)) changements.Add(c);
+        }
+        return [.. changements];
+    }
+
+    /// <summary>Poste les changements, dit le message du serveur dans la barre et, s'ils sont enregistres, relit la file.
+    /// Un refus garde les changements de l'agent, a corriger.</summary>
+    private async Task EnvoyerEditionsAsync(ClientServeur serveur, string greffe, Dossier affaire, ChangementsEditionsAttente demande)
+    {
+        var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'enregistrement des éditions", async (s, g) =>
+        {
+            try
+            {
+                return await s.EnvoyerAsync<ChangementsEditionsAttente, ResultatGeste>(RoutesEditionsAttente.EnregistrerPour(g), demande);
+            }
+            catch (ErreurServeur e) when (e.CodeHttp == 422 && RefusDuServeur(e.Corps) is { } refus)
+            {
+                return refus;
+            }
+        });
+        var resultat = envoi.Valeur ?? new ResultatGeste(false, $"Rien n'est enregistré : {envoi.Message}");
+        Planifier(() =>
+        {
+            if (AffaireChargee?.Numero == affaire.Numero) AvisEditions = resultat.Message;
+            if (!resultat.Fait) EnvoiEditions = null;
+        });
+        if (!resultat.Fait) return;
+        try { await LireFileAsync(serveur, greffe, affaire); }
+        finally { Planifier(() => EnvoiEditions = null); }
+    }
+
+    /// <summary>Le refus de RIG v2 (422) : le ResultatGeste du corps ; null s'il est illisible.</summary>
+    private static ResultatGeste? RefusDuServeur(string? corps)
+    {
+        if (string.IsNullOrWhiteSpace(corps)) return null;
+        try { return JsonSerializer.Deserialize<ResultatGeste>(corps, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+        catch (JsonException) { return null; }
+    }
+
+    // ================= Envoyer (barre du panneau, demandes du 03 et du 04/12/2026) =================
+    // RIG v2 : la barre d'outils du tableau a « Valider » (PROC_TABLEAU_LOT3.cs, ButtonMoteurClick),
+    // qui verifie le tableau (OPE_TAB_LOT3._VerifierLot2, :609-705) puis ecrit les editions dans la
+    // file. ICI : la verification est reprise ; l'ecriture est celle du lot 2 pour une affaire de la
+    // base (ci-dessus). Sur la demonstration, rien n'est envoye -- Envoyer le dit dans la barre au
+    // lieu de faire semblant.
+
+    /// <summary>Ce que la barre dit apres Envoyer ; efface par un changement ou une autre affaire.</summary>
     private string? AvisEditions;
 
-    /// <summary>Le message de Valider tant que la file des editions de la base n'est pas branchee.</summary>
+    /// <summary>Le message d'Envoyer sur les editions de la demonstration.</summary>
     internal const string AvisEnvoiNonBranche =
         "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
-
-    /// <summary>Des editions de l'affaire ouverte ont ete changees depuis son ouverture (Annuler a de quoi faire).</summary>
-    private bool EditionsChangees => DossierOuvert is { } d && EditionsModifiees.ContainsKey(d.Numero);
 
     /// <summary>Une adresse de courriel, comme RegEx.Email de RIG v2 : plusieurs separees par « ; ».</summary>
     private static readonly System.Text.RegularExpressions.Regex Courriel =
         new(@"^[^@\s;]+@[^@\s;]+\.[^@\s;]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Les erreurs qui bloquent Valider, edition par edition, reprises d'OPE_TAB_LOT3._VerifierLot2 (RIG v2) :
+    /// Les erreurs qui bloquent Envoyer, edition par edition, reprises d'OPE_TAB_LOT3._VerifierLot2 (RIG v2) :
     /// un courriel coche sans adresse, ou avec une adresse incorrecte (:645-663) ; une impression cochee sans
     /// imprimante ni file differee (:680-683). En plus, le Tribunal digital coche d'un destinataire dont la fiche
     /// porte une erreur Tribunal digital (OPE_DESTINATAIRE, « Tribunal digital : erreur »).
@@ -109,23 +305,26 @@ public sealed partial class SessionPlanTravail
         return [.. erreurs];
     }
 
-    /// <summary>Annuler : l'affaire retrouve ses editions d'ouverture (les changements de la session sont oublies).</summary>
-    private void AnnulerEditions()
-    {
-        if (DossierOuvert is not { } d) return;
-        EditionsModifiees.Remove(d.Numero);
-        Editions = ArbreDemo.Editions(d.Numero, d.Objet);
-        AvisEditions = null;
-    }
-
-    /// <summary>Valider : refuse tant qu'une erreur reste (le bouton est deja desactive) ; sinon dit que l'envoi
-    /// n'est pas branche.</summary>
+    /// <summary>Envoyer : refuse tant qu'une erreur reste (le bouton est deja desactive) ; pour une affaire de la base,
+    /// poste les changements (EnvoyerEditionsAsync) ; sur la demonstration, dit que rien n'est envoye.</summary>
     private void ValiderEditions()
     {
         var erreurs = ErreursEditions();
-        AvisEditions = erreurs.Length > 0
-            ? $"{erreurs.Length} erreur{(erreurs.Length > 1 ? "s" : "")} à corriger avant de valider."
-            : AvisEnvoiNonBranche;
+        if (erreurs.Length > 0)
+        {
+            AvisEditions = $"{erreurs.Length} erreur{(erreurs.Length > 1 ? "s" : "")} à corriger avant d'envoyer.";
+            return;
+        }
+        if (!EditionsDeLaBase || DossierOuvert is not { } d || FileDe(d) is not { } file)
+        {
+            AvisEditions = AvisEnvoiNonBranche;
+            return;
+        }
+        if (EnvoiEditions is not null || !EditionsLues.TryGetValue(d.Numero, out var lues)) return;
+        EnvoiEditions = d.Numero;
+        AvisEditions = AvisEnvoi;
+        EchangeEditions = EnvoyerEditionsAsync(file.Serveur, file.Greffe, file.Affaire,
+            new ChangementsEditionsAttente(file.Affaire.Numero, file.Affaire.Siren, ChangementsEditions(lues)));
     }
 
     /// <summary>Un changement dans une case du tableau (geste « editionModifier ») : la ligne, par sa
@@ -137,6 +336,10 @@ public sealed partial class SessionPlanTravail
     private void ModifierEdition(GesteEdition g)
     {
         if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false } e) return;
+        // Une edition de la file en cours d'envoi, ou une case figee, ne bouge pas (l'ecran les montre deja inertes).
+        if (EnvoiEditions is not null && EnvoiEditions == DossierOuvert?.Numero) return;
+        if (FigeesEditions().FirstOrDefault(f => f.Ligne == g.Ligne && f.Canal == g.Canal) is { } figee
+            && (!figee.CibleSeule || g.Valeur is not null)) return;
         // Une valeur saisie decide de l'interrupteur quand il n'est pas donne : une valeur allume
         // le canal, un champ vide l'eteint (la regle de la proposition retenue).
         var coche = g.Coche ?? (g.Valeur is { } v ? v.Trim().Length > 0 : null);
@@ -160,6 +363,11 @@ public sealed partial class SessionPlanTravail
     }
 }
 
-/// <summary>Une erreur du tableau des editions qui bloque Valider : la ligne (sa place dans le tableau, groupes
+/// <summary>Une erreur du tableau des editions qui bloque Envoyer : la ligne (sa place dans le tableau, groupes
 /// compris), le canal en faute (« imp », « cof », « mel », « trib ») et le message de RIG v2.</summary>
 public sealed record EditionErreur(int Ligne, string Canal, string Message);
+
+/// <summary>Une case du tableau qu'on ne peut plus changer, sur une edition lue dans la file de la base : la ligne, le
+/// canal (« imp », « cof », « mel », « trib »), <paramref name="CibleSeule"/> quand seule sa cible est figee (l'imprimante
+/// d'une edition deja groupee : la case et les exemplaires restent libres), et pourquoi.</summary>
+public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, string Motif);
