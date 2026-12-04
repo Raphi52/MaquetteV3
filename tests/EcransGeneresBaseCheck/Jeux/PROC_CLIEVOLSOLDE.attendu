@@ -1,0 +1,2 @@
+# Evolution du CA (LecteurEvolutionSoldeClients) : rien a l'ouverture (« Imprimer » fait le calcul, frmClientEvolSolde.frm:171) : aucune ligne.
+# Les lignes se lisent par la recherche : PROC_CLIEVOLSOLDE.recherches (texte « EVO », les clients du jeu PROC_CLIEVOLSOLDE.sql).

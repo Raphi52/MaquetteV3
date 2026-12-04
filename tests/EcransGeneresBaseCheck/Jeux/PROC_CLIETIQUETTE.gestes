@@ -1,0 +1,26 @@
+# Etiquettes des clients (PROC_CLIETIQUETTE, EcrivainEtiquettesClients.cs) : « Visualiser » pose les etiquettes des clients coches dans la file des
+# editions (processus CLIETIQUETTE). Format : en tete de tests/EcransGeneresBaseCheck/Program.cs. Chaque refus a son jumeau (le bloc 1).
+
+# 1. Visualiser trois clients en compte (deux etiquettes par ligne) : une demande d'edition posee. Jumeau accepte des refus ci-dessous.
+geste: Agir Visualiser
+ids: 2131001,2131002,2131003
+resultat: fait
+contient: dans la file des éditions
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLIETIQUETTE' => 1
+---
+# 2. Un compte PC coche : il n'est pas un client en compte listable ; en rouge sur sa ligne, rien n'est pose. Jumeau : le bloc 1 (un client en compte).
+geste: Agir Visualiser
+ids: 2131001,2131004
+resultat: refuse
+erreur: ligne 2131004 = Ce client ne figure pas parmi les clients en compte : il ne s'imprime pas d'étiquette.
+---
+# 3. Un client bloque coche : meme refus, en rouge sur sa ligne. Jumeau : le bloc 1 (statut actif).
+geste: Agir Visualiser
+ids: 2131005
+resultat: refuse
+erreur: ligne 2131005 = Ce client ne figure pas parmi les clients en compte : il ne s'imprime pas d'étiquette.
+---
+# 4. Aucun client coche : « Aucun élément trouvé » (RigCrystalReport.NbLignes == 0), rien n'est pose. Jumeau : le bloc 1.
+geste: Agir Visualiser
+resultat: refuse
+message: Aucun élément trouvé

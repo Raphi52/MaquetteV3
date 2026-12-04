@@ -1,0 +1,12 @@
+# Etiquettes des clients (PROC_CLIETIQUETTE, frmClientEtiquettes.frm) : la recherche par texte et par le filtre « Abrégé » (ajout V3, non VB6).
+# Le client PC (ETQ04) et le client bloque (ETQ05) du jeu PROC_CLIETIQUETTE.sql restent hors de la liste dans les deux cas.
+texte: ETQ
+lignes:
+M ETIQ ALPHA Jean | compte EQ01 · abrégé ETQ01 · adresse par défaut | Clients en compte | Validee | []
+ETIQ BETA | compte EQ02 · abrégé ETQ02 · adresse par défaut | Clients en compte | Validee | []
+Mme ETIQ GAMMA Anne | compte EQ03 · abrégé ETQ03 · sans adresse par défaut | Clients en compte | AFaire | []
+---
+# Le filtre « Abrégé » seul : le client ETQ02 (son adresse par defaut est la deuxieme, BBB) ; ETQ01 et ETQ03 sortent.
+critere: Abrégé = ETQ02
+lignes:
+ETIQ BETA | compte EQ02 · abrégé ETQ02 · adresse par défaut | Clients en compte | Validee | []

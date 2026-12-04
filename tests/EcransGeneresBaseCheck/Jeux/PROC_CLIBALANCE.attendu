@@ -1,0 +1,2 @@
+# « Balance des clients » (LecteurBalanceClients) : rien a l'ouverture (« Rien n'est calcule avant Rechercher ») : aucune ligne.
+# Les lignes se lisent par la recherche (PROC_CLIBALANCE.recherches) : clients BAL.. du jeu PROC_CLIBALANCE.sql seulement.

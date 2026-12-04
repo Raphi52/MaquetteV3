@@ -122,7 +122,6 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
 //   - ligne (lvwListeClients :944-954) : l'intitulé, puis le compte, l'abrégé et le type de compte (LectureClients.TypeClient, comme
 //     DgvRow.GetTypeClient). La suppression des lignes cochées : EcrivainClientsExpresso.cs (cmdSupprimer_Click :566-699).
 //     Tri par abrégé (:970-972).
-//     encaissements (cmdSupprimer_Click :598-620). Tri par abrégé (:970-972).
 // Etats : Actif -> Validee, En sommeil -> EnCours, Bloqué -> AFaire. Une valeur de statut ou de type hors liste ne trouve aucune ligne.
 // fix-ok: cause mesurée le 04/12/2026 : la fiche lue (LireFicheAsync, TableAsync, LibelleStatut) n'avait plus d'écran une fois la liste
 // passée en File (une File n'ouvre pas de fiche par ligne) ; code retiré, aucun défaut de lecture corrigé. Le using EcransMain sert

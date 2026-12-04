@@ -1,0 +1,28 @@
+# Evolution du CA des clients (PROC_CLIEVOLSOLDE, frmClientEvolSolde.frm), sur PROC_CLIEVOLSOLDE.sql : texte « EVO » (les clients du banc).
+# Une ligne « valeurs » : ABREGE ; MOIS ; TOTAL TTC. Population standard par defaut ; periode janvier-fevrier 2026.
+texte: EVO
+critere: Période = 2026-01-01|2026-02-28
+critere: Population = Comptes standard
+lignes:
+EVO ALPHA | abrégé EVO01 · mois 01/2026 · TTC 150,00 € | Comptes standard | Validee | [] | valeurs: EVO01 ; 01/2026 ; 150.00
+EVO TROIS | abrégé EVO03 · mois 02/2026 · TTC 45,00 € | Comptes standard | Validee | [] | valeurs: EVO03 ; 02/2026 ; 45.00
+---
+# Population « Comptes PC » : EVO02 (compte PC) en janvier, 300 ; ses articles entrent sans filtre sur le code.
+texte: EVO
+critere: Période = 2026-01-01|2026-02-28
+critere: Population = Comptes PC
+lignes:
+EVO DEUX | abrégé EVO02 · mois 01/2026 · TTC 300,00 € | Comptes PC | Validee | [] | valeurs: EVO02 ; 01/2026 ; 300.00
+---
+# Population « Comptes WEB » : les articles WEB, sans filtre sur le client : EVO01 (200) et EVO03 (80), en fevrier.
+texte: EVO
+critere: Période = 2026-01-01|2026-02-28
+critere: Population = Comptes WEB
+lignes:
+EVO ALPHA | abrégé EVO01 · mois 02/2026 · TTC 200,00 € | Comptes WEB | Validee | [] | valeurs: EVO01 ; 02/2026 ; 200.00
+EVO TROIS | abrégé EVO03 · mois 02/2026 · TTC 80,00 € | Comptes WEB | Validee | [] | valeurs: EVO03 ; 02/2026 ; 80.00
+---
+# Une periode qui finit avant de commencer : aucune ligne (le geste la refuse, en rouge sur « Période »). Jumeau : le bloc 1.
+texte: EVO
+critere: Période = 2026-03-01|2026-02-01
+lignes:

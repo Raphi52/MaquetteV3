@@ -241,7 +241,10 @@ public static class MenuAccueil
                 new("Liste des clients",      "les clients en compte et leur statut","PROC_GCLIENT"),
                 new("Fiche client",           "le detail d'un client",              "PROC_FCLIENT"),
                 new("Relevé de compte",       "le compte d'un client",              "PROC_RELCLI"),
-                new("Tiers payeurs",          "qui regle a la place du client",     "PROC_GESTTIERSPAYEURS")
+                new("Tiers payeurs",          "qui regle a la place du client",     "PROC_GESTTIERSPAYEURS"),
+                new("Balance des clients",    "les soldes de la période",           "PROC_CLIBALANCE"),
+                new("Étiquettes clients",     "les étiquettes d'adresse",           "PROC_CLIETIQUETTE"),
+                new("Évolution du CA des clients", "le chiffre d'affaires par mois", "PROC_CLIEVOLSOLDE")
             ])
         ])
     ];

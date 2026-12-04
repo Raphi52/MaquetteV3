@@ -1,0 +1,98 @@
+# Balance des clients (PROC_CLIBALANCE, frmBalanceClients.frm), sur PROC_CLIBALANCE.sql : fevrier 2026, texte « BAL » (les clients du banc).
+# Le defaut VB6 (sans critere) : population standard, non soldees uniquement, PV inclus, sans compte d'attente ni sommeil.
+# Montants : debit = TTC - provision (si positif), credit = provision - TTC ; solde fin = solde precedent + provision - TTC ; debiteur si negatif.
+# Une ligne « valeurs » : PRIX HT ; BODACC ; INPI ; AUTRES ; TVA ; TOTAL TTC ; PROVISION ; DEBIT ; CREDIT ; PREC ; FIN DEBIT ; FIN CREDIT.
+# Solde precedent BAL01 : -100 au 31/01/2026 (le -5 de 2025 ne compte pas), puis mouvements entre le 31/01 et le 01/02 (nuls) : -100.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+lignes:
+BAL01 | débiteur 450,00 € · TTC 600,00 € · provision 250,00 € | Comptes standard | AFaire | [] | valeurs: BAL01 ; 500.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 600.00 ; 250.00 ; 350.00 ; 0.00 ; -100.00 ; 450.00 ; 0.00
+BAL02 | créditeur 50,00 € · TTC 0,00 € | Comptes standard | EnCours | [] | valeurs: BAL02 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00
+BAL05 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL05 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+BAL12 | créditeur 70,00 € · TTC 0,00 € · provision 70,00 € | Comptes standard | EnCours | [] | valeurs: BAL12 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 70.00 ; 0.00 ; 70.00 ; 0.00 ; 0.00 ; 70.00
+---
+# Population « Comptes PC » : BAL07 entre, avec son solde de janvier recalcule (-300 = 300 de factures de janvier) ; sa ligne de solde de 999 est ignoree.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Population = Comptes PC
+lignes:
+BAL07 | débiteur 600,00 € · TTC 400,00 € · provision 100,00 € | Comptes PC | AFaire | [] | valeurs: BAL07 ; 400.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 400.00 ; 100.00 ; 300.00 ; 0.00 ; -300.00 ; 600.00 ; 0.00
+---
+# Population « Comptes greffes » : BAL09 (groupe GR, code greffe), sans mouvement : son solde de -40 seul.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Population = Comptes greffes
+lignes:
+BAL09 | débiteur 40,00 € · TTC 0,00 € | Comptes greffes | AFaire | [] | valeurs: BAL09 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -40.00 ; 40.00 ; 0.00
+---
+# Population « Comptes WEB » : BAL08, sans mouvement : son solde de 5 seul.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Population = Comptes WEB
+lignes:
+BAL08 | créditeur 5,00 € · TTC 0,00 € | Comptes WEB | EnCours | [] | valeurs: BAL08 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 5.00 ; 0.00 ; 5.00
+---
+# Population « Clients divers » : BAL10 (type D), sans phase sans mouvement ; sa facture de fevrier, sans solde de janvier.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Population = Clients divers
+lignes:
+BAL10 | débiteur 120,00 € · TTC 120,00 € | Clients divers | AFaire | [] | valeurs: BAL10 ; 100.00 ; 0.00 ; 0.00 ; 0.00 ; 20.00 ; 120.00 ; 0.00 ; 120.00 ; 0.00 ; 0.00 ; 120.00 ; 0.00
+---
+# « Compte d'attente inclus » : BAL06 (compte 99999999) entre, avec sa provision de 40 et son solde de -10 : credit de 30.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Compte d'attente inclus = oui
+lignes:
+BAL01 | débiteur 450,00 € · TTC 600,00 € · provision 250,00 € | Comptes standard | AFaire | [] | valeurs: BAL01 ; 500.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 600.00 ; 250.00 ; 350.00 ; 0.00 ; -100.00 ; 450.00 ; 0.00
+BAL02 | créditeur 50,00 € · TTC 0,00 € | Comptes standard | EnCours | [] | valeurs: BAL02 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00
+BAL05 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL05 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+BAL06 | créditeur 30,00 € · TTC 0,00 € · provision 40,00 € | Comptes standard | EnCours | [] | valeurs: BAL06 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 40.00 ; 0.00 ; 40.00 ; -10.00 ; 0.00 ; 30.00
+BAL12 | créditeur 70,00 € · TTC 0,00 € · provision 70,00 € | Comptes standard | EnCours | [] | valeurs: BAL12 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 70.00 ; 0.00 ; 70.00 ; 0.00 ; 0.00 ; 70.00
+---
+# « En sommeil inclus » : BAL04 (modifie en 2025, avant le debut) entre avec son solde de -30 ; BAL05 reste.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: En sommeil inclus = oui
+lignes:
+BAL01 | débiteur 450,00 € · TTC 600,00 € · provision 250,00 € | Comptes standard | AFaire | [] | valeurs: BAL01 ; 500.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 600.00 ; 250.00 ; 350.00 ; 0.00 ; -100.00 ; 450.00 ; 0.00
+BAL02 | créditeur 50,00 € · TTC 0,00 € | Comptes standard | EnCours | [] | valeurs: BAL02 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00
+BAL04 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL04 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+BAL05 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL05 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+BAL12 | créditeur 70,00 € · TTC 0,00 € · provision 70,00 € | Comptes standard | EnCours | [] | valeurs: BAL12 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 70.00 ; 0.00 ; 70.00 ; 0.00 ; 0.00 ; 70.00
+---
+# « PV exclus » : BAL12 (paiement PV, 70) sort : sans provision ni mouvement, son solde est nul, et les soldes nuls ne se listent pas.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Encaissements PV = PV exclus
+lignes:
+BAL01 | débiteur 450,00 € · TTC 600,00 € · provision 250,00 € | Comptes standard | AFaire | [] | valeurs: BAL01 ; 500.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 600.00 ; 250.00 ; 350.00 ; 0.00 ; -100.00 ; 450.00 ; 0.00
+BAL02 | créditeur 50,00 € · TTC 0,00 € | Comptes standard | EnCours | [] | valeurs: BAL02 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00
+BAL05 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL05 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+---
+# « Tous les soldes » : BAL03 (solde nul a la fin, avec des mouvements de fevrier) entre.
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Soldes = Tous les soldes
+lignes:
+BAL01 | débiteur 450,00 € · TTC 600,00 € · provision 250,00 € | Comptes standard | AFaire | [] | valeurs: BAL01 ; 500.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 600.00 ; 250.00 ; 350.00 ; 0.00 ; -100.00 ; 450.00 ; 0.00
+BAL02 | créditeur 50,00 € · TTC 0,00 € | Comptes standard | EnCours | [] | valeurs: BAL02 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00
+BAL03 | soldé · TTC 100,00 € · provision 100,00 € | Comptes standard | Validee | [] | valeurs: BAL03 ; 100.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 100.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00
+BAL05 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL05 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+BAL12 | créditeur 70,00 € · TTC 0,00 € · provision 70,00 € | Comptes standard | EnCours | [] | valeurs: BAL12 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 70.00 ; 0.00 ; 70.00 ; 0.00 ; 0.00 ; 70.00
+---
+# « Non soldees ou soldees durant la periode » : BAL03 (mouvements de fevrier) entre, comme avec « Tous les soldes ».
+texte: BAL
+critere: Période = 2026-02-01|2026-02-28
+critere: Soldes = Non soldées ou soldées durant la période
+lignes:
+BAL01 | débiteur 450,00 € · TTC 600,00 € · provision 250,00 € | Comptes standard | AFaire | [] | valeurs: BAL01 ; 500.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 600.00 ; 250.00 ; 350.00 ; 0.00 ; -100.00 ; 450.00 ; 0.00
+BAL02 | créditeur 50,00 € · TTC 0,00 € | Comptes standard | EnCours | [] | valeurs: BAL02 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00
+BAL03 | soldé · TTC 100,00 € · provision 100,00 € | Comptes standard | Validee | [] | valeurs: BAL03 ; 100.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 100.00 ; 100.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00
+BAL05 | débiteur 30,00 € · TTC 0,00 € | Comptes standard | AFaire | [] | valeurs: BAL05 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -30.00 ; 30.00 ; 0.00
+BAL12 | créditeur 70,00 € · TTC 0,00 € · provision 70,00 € | Comptes standard | EnCours | [] | valeurs: BAL12 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 70.00 ; 0.00 ; 70.00 ; 0.00 ; 0.00 ; 70.00
+---
+# Une periode qui finit avant de commencer : aucune ligne (le geste la refuse, en rouge sur « Période »).
+texte: BAL
+critere: Période = 2026-03-01|2026-02-01
+lignes:
