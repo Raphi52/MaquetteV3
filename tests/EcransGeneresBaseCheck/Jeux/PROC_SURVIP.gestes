@@ -105,13 +105,13 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x JOIN v2.EVENEMENT_PROCEDU
 ---
 # 9. Refus (lot 9 du plan-0b5d53ce) : le titre executoire de 1801410, dont l'ordonnance est NUMERISEE (VIDIGED_INDEX 1801998 de sa
 #    decision, PROC_SURVIP.sql) -- RIG v2 la reedite en titre executoire (TrtTitreExecu, OPE_TRAITEMENTS.cs:1022-1046 : formule et sceau
-#    sur le PDF VidiGED), ce qui va au lot 20 : la ligne passe en rouge, rien n'est ecrit, l'opposition reste attendue et la ligne reste
+#    sur le PDF VidiGED), que RIG v3 ne peut pas lire (lot 20 : service de fichiers en .NET Remoting) : la ligne passe en rouge, rien n'est ecrit, l'opposition reste attendue et la ligne reste
 #    dans la liste. Jumeau accepte : bloc 5 (1801401, ordonnance non numerisee : RIG v2 ne reedite rien, la V3 traite la ligne).
 geste: Agir Appliquer les traitements
 ids: 1801482
 valeur: Juge = JIP18
 resultat: refuse
-message: Titre exécutoire de l'IP 2026IP81410 : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
-erreur: ligne 1801482 = Titre exécutoire de l'IP 2026IP81410 : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
+message: Titre exécutoire de l'IP 2026IP81410 : son ordonnance est numérisée ; RIG v2 lit son PDF dans VidiGED par son service de fichiers, en .NET Remoting, que RIG v3 ne peut pas appeler, pour y apposer la formule et le sceau (VidigedIndex.cs:324-436). Traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
+erreur: ligne 1801482 = Titre exécutoire de l'IP 2026IP81410 : son ordonnance est numérisée ; RIG v2 lit son PDF dans VidiGED par son service de fichiers, en .NET Remoting, que RIG v3 ne peut pas appeler, pour y apposer la formule et le sceau (VidigedIndex.cs:324-436). Traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
 controle: SELECT CAST(CAST(EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + CAST(CAST(EVNPR_SURVENU AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1801482 => 00
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' WHERE d.DMND_CODE_PROSS = 'SURVIP' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801410' => 0

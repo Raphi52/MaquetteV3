@@ -82,8 +82,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// RIG v2 ne reedite que l'ordonnance NUMERISEE de la premiere decision de l'IP (djIP.VidigedIndex : la ligne v2.VIDIGED_INDEX de la
 /// decision, VGIDX_ID_DCJDC) ; sans elle, il ne reedite rien et la ligne est traitee -- la V3 fait de meme. Avec elle, RIG v2 lit le PDF
 /// dans VidiGED par son service de fichiers, y appose lui-meme la formule executoire et le sceau (RecupPieceNum, :1048-1115 ; VidigedIndex.
-/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436), le range en GED et l'edite : ce geste va au lot 20
-/// du plan-0b5d53ce (socle, decision du chef du 03/12/2026). D'ici la, la ligne est REFUSEE en rouge avec son nom, rien n'est ecrit pour
+/// CreateDemandeEditionTitreExecutoireIP, RigMetier\JUDICIAIRE\VidigedIndex.cs:324-436), le range en GED et l'edite : RIG v3 ne peut pas
+/// lire ce PDF (TitreExecutoireVidiged : le service de fichiers de RIG v2 est en .NET Remoting ; lot 20 du plan-0b5d53ce, 04/12/2026). La
+/// ligne est donc REFUSEE en rouge avec cette cause, rien n'est ecrit pour
 /// elle : son opposition reste attendue et l'IP reste dans la liste de RIG v2, qui fait le traitement entier (expirer l'opposition sans
 /// le titre la ferait sortir des deux listes, et le titre serait perdu).
 /// L'ARRIVEE ET LA LIGNE DE RAPPORT GENERAL de la demande (LIGNE_RAPP_GENE, demandeValidee, :1000-1003) : CreationV2.EnregistrerDemandeAsync
@@ -189,11 +190,12 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 if (codeOp is null || juge is null) { erreurs.Add($"Problème à la création de l'OP pour l'instance {e.Role}."); continue; }
             }
 
-            // Le titre executoire d'une ordonnance numerisee (TrtTitreExecu, :1022-1046) : lot 20 ; la ligne est refusee, rien n'est ecrit.
+            // Le titre executoire d'une ordonnance numerisee (TrtTitreExecu, :1022-1046) : son PDF VidiGED est illisible depuis la V3 ; la
+            // ligne est refusee, rien n'est ecrit.
             if (type == TitreExecutoire && await OrdonnanceNumeriseeAsync(geste, e.IdInstance, ct) is not null)
             {
-                erreurs.Add(TitreExecutoireLot20(e.Role));
-                enRouge.Add(IssueGeste.Ligne(id, TitreExecutoireLot20(e.Role)));
+                erreurs.Add(TitreExecutoireVidiged(e.Role));
+                enRouge.Add(IssueGeste.Ligne(id, TitreExecutoireVidiged(e.Role)));
                 continue;
             }
 
@@ -310,10 +312,18 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             """, ct, new SqlParameter("@i", idInstance)) is int idVidiged ? idVidiged : null;
     }
 
-    /// <summary>Le refus du titre executoire d'une ordonnance numerisee, laisse au lot 20 du plan-0b5d53ce (decision du chef, 03/12/2026).</summary>
-    internal static string TitreExecutoireLot20(string role)
-        => $"Titre exécutoire de l'IP {role} : son ordonnance est numérisée ; sa réédition en titre exécutoire (formule et sceau apposés sur le PDF " +
-           "VidiGED, VidigedIndex.cs:324-436) arrive au lot 20 du plan. D'ici là, traitez cette IP dans RIG v2 : rien n'est écrit pour elle.";
+    /// <summary>Le refus du titre executoire d'une ordonnance numerisee : le PDF est dans VidiGED, que RIG v2 lit par son service de fichiers
+    /// en .NET Remoting (FichierVidiged.GetFichier -> RigFichier\ClientRPC -> AmiDLL\AmiSystem\RPC\CallRPC.cs:4, :34, :47 : TcpChannel,
+    /// Activator.GetObject), absent de .NET 6 et suivants (learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable : « .NET
+    /// Remoting isn't supported on .NET 6+ ») -- RIG v3 est en .NET 10 ; le chemin du service lui-meme (RigVidiged._ExtraireRapide,
+    /// RigTools\TOOLS\RigVidiged.cs:379-430 : base SQL VidiGED du catalogue COMMON.VIDIGED_BASE et fichier .bin sur un partage) n'est pas
+    /// joignable depuis la V3. Lot 20 du plan-0b5d53ce, 04/12/2026 (compte rendu au chef, msg-468b5778).</summary>
+    // fix-ok: cause mesuree le 04/12/2026 (lot 20) -- le refus disait « arrive au lot 20 » ; le lot 20 a mesure que la lecture du PDF
+    // est impossible depuis la V3 (CallRPC.cs:4 System.Runtime.Remoting ; Test-Path \\SRV-GED\VIDIGED15$ = False) : le message dit la cause.
+    internal static string TitreExecutoireVidiged(string role)
+        => $"Titre exécutoire de l'IP {role} : son ordonnance est numérisée ; RIG v2 lit son PDF dans VidiGED par son service de fichiers, en " +
+           ".NET Remoting, que RIG v3 ne peut pas appeler, pour y apposer la formule et le sceau (VidigedIndex.cs:324-436). Traitez cette IP " +
+           "dans RIG v2 : rien n'est écrit pour elle.";
 
     /// <summary>« , EVNPR_TEXTE = NULL » si la table porte la colonne (le texte se reconstruit a la sauvegarde dans RIG v2).</summary>
     private static string Texte(HashSet<string> colonnes) => colonnes.Contains("EVNPR_TEXTE") ? ", EVNPR_TEXTE = NULL" : "";

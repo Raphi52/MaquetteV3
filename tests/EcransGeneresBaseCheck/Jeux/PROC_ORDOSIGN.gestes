@@ -54,14 +54,6 @@ ids: 2000106
 resultat: refuse
 message: L'événement OSPCX20 de la procédure collective liée au rôle 2026OS20106 n'est pas repris par RIG v3 : rien n'est enregistré, faire la signature dans RIG v2.
 ---
-# Refus : la maquette OS20LR de l'evenement OSLR20 (type de 2000114) va au demandeur par LRAR (« D,LRAR ») : EditionsEvenementV2 ne la
-# reprend pas, la signature est refusee APRES l'ecriture de l'evenement, que l'annulation du geste defait (lignes et journal inchanges).
-# Jumeau accepte : bloc 12, la maquette OS20NOTIF au document interne.
-geste: Agir Signer la sélection
-ids: 2000114
-resultat: refuse
-message: Le destinataire « D » de l'édition OS20LR n'est pas repris par RIG v3 : rien n'est enregistré, faire la signature dans RIG v2.
----
 # Refus : l'affaire de 2000115 a une demande facturee (D2620011500) : RIG v2 reediterait sa facture (LOT2_FACTURE, :2773-2841). Jumeau
 # accepte : bloc 12, 2000101 sans affaire.
 geste: Agir Signer la sélection
@@ -144,6 +136,21 @@ controle: SELECT m.MSINS_TYPE_MESURE + ' / ' + CASE WHEN m.MSINS_NUM_MESURE LIKE
 controle: SELECT CASE WHEN d.DMND_LES_NUMEROS = '2026OS20101 ' + j.DCJDC_NUM_REPERTOIRE + ' ' + m.MSINS_NUM_MESURE THEN 'rôle, minute, mesure' ELSE d.DMND_LES_NUMEROS END + ' / ' + d.DMND_NOM + ' / ' + mere.DMND_NOM FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000101' JOIN v2.DEMANDE AS mere ON mere.DMND_ID_DMND = d.DMND_ID_DMND_MERE JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_DCJDC = 2000101 JOIN v2.MESURE AS m ON m.MSINS_ID_DCJDC = 2000101 WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => rôle, minute, mesure / ORDO A / Décision rendue
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN (2000103, 2000106, 2000107, 2000111, 2000114, 2000115, 2000117, 2000118) AND DCJDC_DATE IS NOT NULL => 0
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (2000106, 2000114) => 0
+---
+# Le calcul unique des editions (lot 20 du plan-0b5d53ce, 04/12/2026 ; EditionsEvenementV2) : 2000114 (OSLR20, PROC_ORDOSIGN.sql, fin)
+# pose les editions de ses PARTIES et d'un destinataire INSTITUTIONNEL, une ligne par destinataire, DANS L'ORDRE de RIG v2
+# (OPE_LISTE_ORDONNANCES.cs:2911-3060 : le demandeur -- sa LRAR, puis l'imprime JLRAR --, le defendeur dont la notification est retiree
+# faute de copie de la decision, l'intervenant, puis le reste : le coffre), aux LOTS de RIG v2 (le lot Amitel AMIJUD20 actif : force pour la
+# LRAR et son imprime, a l'edition du coffre adressee ; la notification de l'intervenant, sans adresse, n'a pas de lot), comme RIG_DEV les
+# montre pour la demande D2627700031 (DEMANDE_EDITION 4436486 a 4436493 : « - LRAR », « Imprimé LRAR La Poste - Imprimé LR La Poste »,
+# « - Coffre », NUM_ORDRE_GROUPE 1 a 8, MODE_ENVOI dans les parametres de generation sauf pour l'imprime). Avant le lot 20, refuse :
+# « Le destinataire « D » de l'édition OS20LR n'est pas repris par RIG v3 ». Jumeau refuse : le bloc 2000106 (evenement de la PC liee).
+geste: Agir Signer la sélection
+ids: 2000114
+resultat: fait
+contient: ; 4 éditions dans la file des éditions.
+controle: SELECT STRING_AGG(CONVERT(varchar(3), e.DMNED_NUM_ORDRE_GROUPE) + ' ' + e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') + ' ' + e.DMNED_DESIGNATION_DESTINATAIRE + ' | ' + ISNULL(e.DMNED_TYPE_DOCUMENT, '-') + ' | imp ' + CONVERT(varchar(1), e.DMNED_IMPRESSION) + ' coffre ' + CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE) + ' | lot ' + ISNULL(e.DMNED_LOT, 'null') + ' | ' + REPLACE(e.DMNED_PARAMETRE_GENERATION, d.DMND_NUM_DEMANDE, 'N'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000114' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => 1 Lettre au demandeur du banc 10 - LRAR -> PART_D OS20-D1 SARL DEMANDEUR OS20 | - | imp 1 coffre 0 | lot AMIJUD20 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LRAR" NUM_DEMANDE="N" /> ; 2 Imprimé LRAR La Poste - Imprimé LR La Poste -> PART_D OS20-D1 SARL DEMANDEUR OS20 | - | imp 1 coffre 0 | lot AMIJUD20 | <PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="N" /> ; 3 Notification de l'ordonnance du banc 10 -> PART_I OS20-I1 INTERVENANT OS20 | NOTIF | imp 1 coffre 0 | lot null | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="N" /> ; 4 Notification de l'ordonnance du banc 10 - Coffre -> INST_OS20T OS20TC TRESOR DU BANC OS20 | NOTIF | imp 1 coffre 1 | lot AMIJUD20 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="COFFRE" NUM_DEMANDE="N" />
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000114' WHERE e.DMNED_VALEUR_ID_DESTINATAIRE = 'OS20-F1' OR CONVERT(int, e.DMNED_GROUPAGE_AUTOMATIQUE) = 1 OR e.DMNED_PHASE_TRAITEMENT <> 'C' => 0
 ---
 # Refus de la case « Décision rendue » (_DoVerifierReportAssembleeGenerale, :1234-1261) : OP dont le code affaire depose un DPR, decision
 # acceptee, sans chef de demande PROAG. La ligne en rouge. Jumeau accepte : 2000123 passe ce controle (bloc suivant + 1, refuse plus loin).
@@ -274,3 +281,23 @@ controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + ' / ' + CONVERT(varchar(1), e.EVNR
 controle: SELECT c.ACTDP_ABREGE_PIECE + ' ' + CONVERT(varchar(3), c.ACTDP_NUM_ORDRE) + ' / ' + CASE WHEN c.ACTDP_DESCRIPTION = N'Ordonnance du Président du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'description de RIG v2' ELSE ISNULL(c.ACTDP_DESCRIPTION, 'sans description') END FROM rec.ActionRegistre AS a JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000129 => ORDP 1 / description de RIG v2
 controle: SELECT ISNULL(e.EVNRC_TEXTE_EVENEMENT, 'sans texte') + ' / ' + ISNULL(c.ACTDP_DESCRIPTION, 'sans description') FROM rec.ActionRegistre AS a JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = a.IdDepot WHERE a.IdInstance = 2000125 => sans texte / sans description
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, ''), ' ; ') FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'DAS' AND d.DMND_NOM LIKE '% suite à OPE n° 2026OS20129' => Certificat de dépôt -> PART_AVD ORDO-BANC-2000130
+---
+# LA COMPARAISON A RIG_DEV (lot 20 du plan-0b5d53ce, 04/12/2026) : « Rééditer la sélection » sur 2000144, la replique de l'ordonnance
+# 2025OP08173 de RIG_DEV (PROC_ORDOSIGN.sql, fin). RIG v2 a ecrit, dans l'ordre (NUM_ORDRE_GROUPE 217 a 225 de la selection du 17/03/2026) :
+# 217 « lettre liquid.astr. bilans » -> PART_F la SARL QWARK (G38DCALETASTREINT) ; 218 « avis PREF ord.liqu.astreinte » -> INST_PREFI ZH
+# (NOTIF, G38DCALETASTRPREF) ; [219 sa piece numerisee, 220 la facture] ; 221 « PV non dépôt ctes annuels » -> Document interne
+# (G38DCAPVNONDEP) ; [222, 223 : absents de RIG_DEV] ; 224 « G38 NOTIF ORD LIQ ASTR COFFRE - Coffre » -> INST_H H_LAPORTE (NOTIF,
+# G38DCALETASTREINTC) ; [225 sa piece numerisee]. La V3 pose les memes lignes, dans le meme ordre -- la defenderesse d'abord
+# (OPE_LISTE_ORDONNANCES.cs:2966-2995), puis le reste dans l'ordre des maquettes -- avec les memes maquettes, types de document, recto verso
+# et adresses, numerotees de 1 en 1 sur la selection. Les ecarts, nommes : la piece numerisee de l'ordonnance et la facture que RIG v2
+# intercale (219, 220, 225) supposent une ordonnance numerisee et une facture -- la signature les refuse (NonReprisAsync) ; la lettre simple
+# a H_ROM (sans coffre) et le coffre de H_MEZ, que la configuration de RIG_DEV produit (« H,CFEC ») et que RIG_DEV n'a pas : retires au
+# tableau des editions par l'agent (hypothese : 222 et 223 manquent) ; IMPRESSION, AFF_AVANT_IMPRESSION et NOMBRE_EXEMPLAIRE de RIG_DEV sont
+# ceux d'apres l'emission (phase E), la V3 pose ceux du reglage.
+geste: Agir Rééditer la sélection
+ids: 2000144
+resultat: fait
+contient: ; 6 éditions dans la file des éditions.
+controle: SELECT STRING_AGG(CONVERT(varchar(3), e.DMNED_NUM_ORDRE_GROUPE) + ' ' + e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') + ' ' + e.DMNED_DESIGNATION_DESTINATAIRE + ' | ' + ISNULL(e.DMNED_TYPE_DOCUMENT, '-') + ' | ' + ISNULL(e.DMNED_CODE_MAQUETTE, '-') + ' | rv ' + CONVERT(varchar(1), e.DMNED_RECTO_VERSO) + ' coffre ' + CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE) + ' | ' + REPLACE(e.DMNED_PARAMETRE_GENERATION, d.DMND_NUM_DEMANDE, 'N') + ' | ' + REPLACE(e.DMNED_LIBELLE_SOURCE, CONVERT(varchar(10), GETDATE(), 103), 'jour'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000144' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' => 1 lettre liquid.astr. bilans -> PART_F 8C576FCA-45D5-46CB-B80A-D5E90E846F02 la SARL QWARK | - | G38DCALETASTREINT | rv 1 coffre 0 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="N" /> | OSAST20 - jour (EP n° 1) ; 2 avis PREF ord.liqu.astreinte -> INST_PREFB20 ZH Préfecture de l'Isère | NOTIF | G38DCALETASTRPREF | rv 1 coffre 0 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="N" /> | OSAST20 - jour (EP n° 1) ; 3 PV non dépôt ctes annuels -> interne  Document interne | - | G38DCAPVNONDEP | rv 1 coffre 0 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="N" /> | OSAST20 - jour (EP n° 1) ; 4 G38 NOTIF ORD LIQ ASTR COFFRE -> INST_HB20 H_ROM SCP Catherine ROMERO | NOTIF | G38DCALETASTREINTC | rv 1 coffre 0 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="N" /> | OSAST20 - jour (EP n° 1) ; 5 G38 NOTIF ORD LIQ ASTR COFFRE - Coffre -> INST_HB20 H_LAPORTE ORTE DELACOUR THIBOUT BAUTHIER | NOTIF | G38DCALETASTREINTC | rv 1 coffre 1 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="COFFRE" NUM_DEMANDE="N" /> | OSAST20 - jour (EP n° 1) ; 6 G38 NOTIF ORD LIQ ASTR COFFRE - Coffre -> INST_HB20 H_MEZ SCP ROBERT - MEZAGHRANI | NOTIF | G38DCALETASTREINTC | rv 1 coffre 1 | <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="COFFRE" NUM_DEMANDE="N" /> | OSAST20 - jour (EP n° 1)
+controle: SELECT STRING_AGG(ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-') + ' / ' + ISNULL(e.DMNED_NOM_COFFRE_FORT, '-'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000144' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_ENTITE_DESTINATAIRE LIKE 'INST%' => Service accueil des entreprises|BP 1046|38021 GRENOBLE CEDEX / - ; Huissier de Justice|BP 5020|38821 GRENOBLE CEDEX 2 / - ; 8 Place Paul Mistral|38000 GRENOBLE / 3801_GRENOBLE_CJLAPORTE ; Huissier de Justice|16 rue Jean-Jacques Rousseau|38000 GRENOBLE / 3801_GRENOBLE_CJMEZAGHRANI
+---

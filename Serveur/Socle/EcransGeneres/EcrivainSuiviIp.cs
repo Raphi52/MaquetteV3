@@ -113,8 +113,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// LE TITRE EXECUTOIRE du 2e executoire (TrtTitreExecu, :2139-2141, :2192-2230) : sans ordonnance numerisee, RIG v2 previent (« L'ordonnance
 /// n'a pas été numérisée. Le titre exécutoire ne pourra pas être édité. », :2215) et cree l'evenement -- la V3 de meme. Avec elle, la
-/// reedition (formule et sceau sur le PDF VidiGED, VidigedIndex.cs:324-436) va au lot 20 du plan-0b5d53ce (decision du chef, 03/12/2026) :
-/// « 2ème exécut. » est refuse en rouge avec ce nom, rien n'est ecrit (EcrivainSurveillanceIp.OrdonnanceNumeriseeAsync). Ce que les editions
+/// reedition (formule et sceau sur le PDF VidiGED, VidigedIndex.cs:324-436) lit ce PDF par le service de fichiers de RIG v2, en .NET
+/// Remoting, que RIG v3 ne peut pas appeler (EcrivainSurveillanceIp.TitreExecutoireVidiged ; lot 20 du plan-0b5d53ce, 04/12/2026) :
+/// « 2ème exécut. » est refuse en rouge avec cette cause, rien n'est ecrit (EcrivainSurveillanceIp.OrdonnanceNumeriseeAsync). Ce que les editions
 /// ne reprennent pas est dit par EditionsEvenement.
 /// </summary>
 internal sealed class EcrivainSuiviIp : IEcrivainEcran
@@ -291,10 +292,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (executoire2 && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
                                                          new SqlParameter("@c", codeExecutoire2)) is null or DBNull)
             return IssueGeste.Refuser($"L'événement « {codeExecutoire2} » est absent des codes d'événement de la base du greffe : RIG v2 le crée pour le 2e exécutoire (OPE_IPSUIVI.cs:2101-2108). Rien n'est enregistré.");
-        // Le titre executoire du 2e executoire (TrtTitreExecu, :2139-2141) : une ordonnance NUMERISEE se reedite au lot 20 (le champ en
-        // rouge, rien d'ecrit) ; sans elle, RIG v2 previent et cree l'evenement (:2214-2215), comme la V3.
+        // Le titre executoire du 2e executoire (TrtTitreExecu, :2139-2141) : une ordonnance NUMERISEE se reedite sur son PDF VidiGED, que
+        // RIG v3 ne peut pas lire (le champ en rouge, rien d'ecrit) ; sans elle, RIG v2 previent et cree l'evenement (:2214-2215), comme la V3.
         var ordonnanceNumerisee = executoire2 ? await EcrivainSurveillanceIp.OrdonnanceNumeriseeAsync(geste, n, ct) : null;
-        if (ordonnanceNumerisee is not null) return Rouge(SectionOptions, ChampExecutoire2, EcrivainSurveillanceIp.TitreExecutoireLot20(etat.Role));
+        if (ordonnanceNumerisee is not null) return Rouge(SectionOptions, ChampExecutoire2, EcrivainSurveillanceIp.TitreExecutoireVidiged(etat.Role));
 
         // 4b. La piece de l'acte (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) : celle de l'opposition ou de la signification
         // saisie, quand le code de son evenement la demande (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) ; « Pièce numérisée » cochee d'office.
