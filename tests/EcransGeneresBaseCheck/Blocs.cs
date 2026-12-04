@@ -16,6 +16,11 @@ sealed class Bloc
     /// <summary>« contient: » (lot 10 du plan-0b5d53ce) : des morceaux que le message doit porter, quand le message entier ne se fige pas
     /// (un numero de demande date du jour).</summary>
     public List<string> Contient { get; } = [];
+    // fix-ok: extension, pas un correctif (lot 18, plan-0b5d53ce, 04/12/2026) -- cause mesuree : le recapitulatif SDBE est un fichier rendu au poste
+    // dont le NOM porte l'horodatage ; « fichier: » (nom exact) ne peut pas le prouver, et le banc n'avait aucune clé pour son contenu.
+    /// <summary>« fichier-contient: » (lot 18 du plan-0b5d53ce) : un morceau que le fichier rendu au poste porte (son contenu, RTF compris), le nom
+    /// commence par « Injonctions traitées le » -- un nom date du jour ne se fige pas. Repetable.</summary>
+    public List<string> FichierContient { get; } = [];
     public List<string>? Lignes { get; set; }
     public string? Fiche { get; set; }
     public List<(string Cle, string Valeur)> ValeursFiche { get; } = [];
@@ -44,7 +49,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "fichier-contient:", "ouvre:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -98,6 +103,7 @@ static class Blocs
                 case "resultat:": b.Resultat = v; break;
                 case "message:": b.Message = v; break;
                 case "contient:": b.Contient.Add(v); break;
+                case "fichier-contient:": b.FichierContient.Add(v); break;
                 case "lignes:": b.Lignes = []; suite = "lignes"; break;
                 case "fiche:": b.Fiche = v; suite = "fiche"; break;
                 case "fichier:": b.Fichier = v; suite = "fichier"; break;

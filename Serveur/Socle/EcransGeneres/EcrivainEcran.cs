@@ -116,6 +116,11 @@ public abstract record IssueGeste
         /// <summary>L'ecran que l'ecran ouvre apres le geste, comme RIG v2 ouvre un autre processus depuis une ligne (ResultatGeste.Ouvrir ;
         /// <see cref="OuvrirEcran"/>). Lot 19 du plan-0b5d53ce.</summary>
         public OuvertureEcran? Ouvrir { get; init; }
+
+        /// <summary>Les lignes cochees que le geste N'A PAS ecrites, chacune en rouge avec son message (ResultatGeste.Erreurs, par Id), alors
+        /// que les autres sont ecrites dans la meme transaction : une ligne refusee n'empeche plus les autres (File « Agir », lot 18 du
+        /// plan-0b5d53ce, comme la route /lots). Vide : toutes les lignes sont ecrites, ou le geste n'a pas de ligne refusee.</summary>
+        public ChampEnErreur[] Erreurs { get; init; } = [];
     }
 
     /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
@@ -475,7 +480,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir };
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };

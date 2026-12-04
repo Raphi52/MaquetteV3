@@ -56,26 +56,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     les cles etrangeres de RIG_DEV (NO ACTION, lues le 03/12/2026) refusent la suppression d'un beneficiaire cite par une divergence
 ///     (DIVERGENCE_DETAIL) ou par son historique (BENEFICIAIRE_EFFECTIF_HISTO) : la V3 le refuse avant d'ecrire, au champ, sans rien
 ///     ecrire -- RIG v2 y echouait sur la contrainte.
-/// NON REPRIS (nomme, et repete par le message de chaque geste) : LA MISE A JOUR DU KBIS XML.
-/// fix-ok: l'etiquette NON REPRIS avait ete retiree au lot 7 alors que la recomposition du Kbis XML n'est pas faite (grep « NON REPRIS » = 0
-/// sur ce fichier, constate par le controle final le 03/12/2026) ; elle est remise, le geste n'a pas change.
-/// LE KBIS XML (ETP_LIST_BE.DoAfterSauveAfterOperation -> _MajKbisXml, ETP_LIST_BE.cs:57-63 -> DossierRCS.MiseAjourKBisXml(), sans
-/// demande ni forcage, RigMetier _Dossier\DossierRCS.cs:2649-2658) : RIG v2 recompose TOUT le Kbis XML du dossier (GetKbisXmlDossier) et
-/// l'enregistre (KBIS_XML). La V3 ne compose pas ce Kbis (elle compose ses extraits a la demande : EcritureActes.cs:23-24).
-/// RIG v2 A UNE FILE pour le faire recomposer par un service : DossierRCS.GenererKBisXml (DossierRCS.cs:2748-2761) envoie le message
-/// batch « Regeneration KBIS de <id> » au programme KBisXML2PDF (parametres CodeGreffe, IdDossier, [NumDemande], travail=KBIS, [FORCE=1] ;
-/// priorite PrioriteIdleLong), range dans COMMUN_RIG.dbo.AMIMESSAGE (BatchMessage.cs:201-212, RigMessageBatch.CreateRigMessageBatch) ;
-/// KBisXML2PDF le reprend et appelle MiseAjourKBisXml (KBisXML2PDF.cs:211-212, :474-480). PROC_RSURV.cs:187 et PROC_ROFSURV.cs:319 s'en
-/// servent. La V3 ne PEUT PAS encore poser ce message -- manque du socle, note au plan (lot 7), le meme que EcrivainGroupesImpression.cs:28 :
-///   1. aucune base V3 n'a la table AMIMESSAGE (aucune migration de Base\migrations ne la cree ; SOC-011_supervision.sql:6 ne la cite
-///      qu'en commentaire) ; la base COMMUNE de la V3 est une autre base, hors de la transaction du geste ;
-///   2. un geste n'ecrit que v2.*, rec.* et commun.* de la base du greffe (garde du socle, EcrivainEcran.cs:285-299) ; le schema commun
-///      porte exactement les tables reprises des bases communes, ni plus ni moins (tests\RepriseCommuneCheck\Program.cs:90-93) : y
-///      ajouter AMIMESSAGE ferait reprendre ses 18 millions de lignes (SOC-011_supervision.sql:6) ;
-///   3. la recopie V3 -> V2 ne porte que les tables v2.* vers la base du greffe (rec.FileRecopie.TableV3, REC-002_recopie.sql:28-29),
-///      jamais vers COMMUN_RIG : un message pose dans la base V3 n'atteindrait pas KBisXML2PDF.
-/// Ce qu'il faut au socle : une place pour les messages batch de RIG v2 (table aux colonnes AMIMS_* de RigTools\SQL\COMMON\AMIMESSAGE.cs)
-/// et leur transport vers COMMUN_RIG. Le message de chaque geste le dit.
+/// LE KBIS XML (lot 18 du plan-0b5d53ce, 04/12/2026) : seuls l'AJOUT et la SUPPRESSION d'un beneficiaire le recomposent dans RIG v2, par la
+/// LISTE (ETP_LIST_BE.cs:57-63 : DossierRCS.MiseAjourKBisXml(), sans demande ni forcage, _Dossier\DossierRCS.cs:2649-2658). La modification
+/// (OPE_BE) ne le touche pas : son message ne le mentionne pas. La V3 ne compose pas ce Kbis (elle compose ses extraits a la demande :
+/// EcritureActes.cs:23-24) : elle pose le message batch « Regeneration KBIS de <id> » que RIG v2 pose pour cette recomposition
+/// (DossierRCS.GenererKBisXml, DossierRCS.cs:2838-2852 ; KBisXML2PDF le reprend et appelle MiseAjourKBisXml, KBisXML2PDF.cs:211-212, :474-480),
+/// dans la file du greffe (rec.FileMessageBatch, REC-014) et dans la transaction du geste ; MessagesBatchV2.AcheminerAsync le range dans
+/// COMMUN_RIG.dbo.AMIMESSAGE, que le service de RIG v2 relit.
+/// L'ARRIVEE ET LA LIGNE DE RAPPORT de la demande BE (Demande.CreateDemande, Demande.cs:479-517) : CreationV2.EnregistrerDemandeAsync (lot 18).
 /// RIG v2 a une AUTRE VOIE, non verifiee : EdiKbisXmlRegenEdiSortant (Edi\DLL\EdiMetier\EdiKbisXml\EdiKbisXmlRegenEdiSortant.cs:24,
 /// :92-103) recompose le Kbis XML des dossiers que rend une requete rangee dans son parametrage (EDISOR_SQL_DATARIG_EXTRAIRE), absente
 /// du code source et rangee dans la base EDI, que ce lot n'a pas pu lire (refusee comme base de production). Si cette requete retient
@@ -105,9 +93,9 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
     /// <summary>Les gestes nommes de la fiche (le descripteur PROC_BE, ModifierAffaire.cs), au mot pres.</summary>
     internal const string Ajouter = "Ajouter un bénéficiaire", Supprimer = "Supprimer le bénéficiaire";
 
-    /// <summary>Ce que le message de chaque geste dit du Kbis XML (en-tete).</summary>
-    internal const string KbisNonRegenere =
-        "le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose";
+    /// <summary>Ce que le message d'un AJOUT ou d'une SUPPRESSION dit du Kbis XML : la recomposition est demandee a RIG v2 (lot 18).</summary>
+    internal static string KbisDemande(int numeroMessage) =>
+        $"le Kbis XML du dossier est demandé à RIG v2 (message batch n° {numeroMessage.ToString(CultureInfo.InvariantCulture)}, recomposition par KBisXML2PDF)";
 
     /// <summary>Les champs ecrits : leur colonne de v2.BENEFICIAIRE_EFFECTIF, sa taille dans RIG_DEV, et s'il est obligatoire.</summary>
     private static readonly (string Champ, string Colonne, int Taille, bool Obligatoire)[] Colonnes =
@@ -207,7 +195,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
         return IssueGeste.Ecrit($"Bénéficiaire {nomBe} du dossier {b.Dossier} enregistré dans la base du greffe : " +
                                 $"{string.Join(", ", Colonnes.Where(c => changes.ContainsKey(c.Champ)).Select(c => $"« {c.Champ} »"))} ; " +
-                                $"demande BE validée ; {KbisNonRegenere}.",
+                                "demande BE validée.",
             [id], new TraceGeste("dossier", $"le bénéficiaire effectif {nomBe} du dossier {b.Dossier}", id, "a modifie",
                 changes.Keys.ToDictionary(c => c, c => b.Valeurs[c]), changes), demande.Trace);
     }
@@ -250,8 +238,14 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         var nom = Titre(valeurs[ChampPatronyme], valeurs[ChampPrenoms], null);
         var demande = await DemandeBeAsync(geste, ouvert, "Ajout bénéficiaire effectif", ct);
         if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
+        // fix-ok: lot 18 (04/12/2026), cause mesuree : ETP_LIST_BE.cs:57-63 recompose le Kbis XML a chaque ajout ou suppression, et ce geste ne
+        // posait aucun message (aucune file dans la base V3 : garde EcrivainEcran.cs:285-299, pas de table AMIMESSAGE) -- le Kbis restait perime
+        // dans RIG v2. Corrige par la file rec.FileMessageBatch (REC-014) et MessagesBatchV2.EnfilerKbisAsync.
+        // Un ajout (la LISTE, ETP_LIST_BE.cs:57-63) recompose le Kbis XML du dossier : le message part dans la file du greffe (lot 18).
+        var kbis = await MessagesBatchV2.EnfilerKbisAsync(geste, idDossier, ct);
+        if (kbis.Refus is not null) return IssueGeste.Refuser(kbis.Refus);
         var texte = id.ToString(CultureInfo.InvariantCulture);
-        return IssueGeste.Ecrit($"Bénéficiaire {nom} ajouté au dossier {ouvert.Dossier} dans la base du greffe{(adresse is null ? "" : $", à l'adresse de {ouvert.Nom}")} ; demande BE validée ; {KbisNonRegenere}.",
+        return IssueGeste.Ecrit($"Bénéficiaire {nom} ajouté au dossier {ouvert.Dossier} dans la base du greffe{(adresse is null ? "" : $", à l'adresse de {ouvert.Nom}")} ; demande BE validée ; {KbisDemande(kbis.Id!.Value)}.",
             [texte], new TraceGeste("dossier", $"le bénéficiaire effectif {nom} du dossier {ouvert.Dossier}", texte, "a cree", null, changes), demande.Trace);
     }
 
@@ -273,14 +267,25 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
                 return IssueGeste.Refuser(Rouge(ChampPatronyme, $"Le bénéficiaire {b.Nom} ne peut pas être supprimé : {motif} (la base de RIG v2 le refuse). " +
                                                                 "Traitez d'abord la divergence, ou laissez-le partir par une formalité."));
         }
+        // Le dossier du beneficiaire, lu AVANT sa suppression : le Kbis XML de ce dossier se recompose (lot 18).
+        int idDossier;
+        await using (var lu = await geste.LireAsync("SELECT BENEF_ID_DSRCS FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct,
+                         new SqlParameter("@id", b.Id)))
+        {
+            await lu.ReadAsync(ct);
+            idDossier = Convert.ToInt32(lu.GetValue(0), CultureInfo.InvariantCulture);
+        }
         if (await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct))
             await geste.EcrireAsync("DELETE FROM v2.BEN_EFFEC_MODAL_CTRL WHERE BENMC_ID_BENEF = @id", ct, new SqlParameter("@id", b.Id));
         var supprimees = await geste.EcrireAsync("DELETE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = @id", ct, new SqlParameter("@id", b.Id));
         if (supprimees != 1) throw new InvalidOperationException($"Beneficiaire {b.Id} : {supprimees} ligne(s) supprimee(s) au lieu d'une.");
         var demande = await DemandeBeAsync(geste, b, "Bénéficiaires effectifs", ct);
         if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
+        // La liste recompose le Kbis XML du dossier (ETP_LIST_BE.cs:57-63) : le message part dans la file du greffe, le dossier lu avant la suppression.
+        var kbis = await MessagesBatchV2.EnfilerKbisAsync(geste, idDossier, ct);
+        if (kbis.Refus is not null) return IssueGeste.Refuser(kbis.Refus);
         var texte = b.Id.ToString(CultureInfo.InvariantCulture);
-        return IssueGeste.Ecrit($"Bénéficiaire {b.Nom} supprimé du dossier {b.Dossier} dans la base du greffe ; demande BE validée ; {KbisNonRegenere}.",
+        return IssueGeste.Ecrit($"Bénéficiaire {b.Nom} supprimé du dossier {b.Dossier} dans la base du greffe ; demande BE validée ; {KbisDemande(kbis.Id!.Value)}.",
             [texte], new TraceGeste("dossier", $"le bénéficiaire effectif {b.Nom} du dossier {b.Dossier}", texte, "a supprime",
                 b.Valeurs.Where(v => v.Value.Length > 0).ToDictionary(v => v.Key, v => v.Value), null), demande.Trace);
     }
@@ -313,6 +318,9 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_DSRCS = @dossier WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", $"{prefixe} {designation}"), new SqlParameter("@numero", numero), new SqlParameter("@dossier", idDossier),
             new SqlParameter("@id", demande.Id));
+        // L'arrivee et la ligne du rapport general de la demande (Demande.CreateDemande, Demande.cs:479-517) : lot 18 du plan-0b5d53ce.
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, "BE", "V", ct);
+        if (refusArrivee is not null) return (null, null, refusArrivee);
         return (demande.Numero, new TraceGeste("demande", $"la demande {demande.Numero} « {prefixe} {designation} »", EditionsV2.Texte(demande.Id),
             "a cree", null, new { Demande = demande.Numero, Processus = "BE", Etat = "V" }), null);
     }

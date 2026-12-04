@@ -761,6 +761,11 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         else
             Exiger(journalApres == journalAvant && apres.Select(Texte).SequenceEqual(avant),
                 $"{quoi} : {bloc.Resultat}, RIEN d'ecrit (lignes relues identiques, journal des gestes inchange : {journalAvant} -> {journalApres})");
+        // Le recapitulatif rendu au poste (lot 18) : son nom commence par « Injonctions traitées le », son contenu RTF porte les morceaux attendus.
+        foreach (var morceau in bloc.FichierContient)
+            Exiger(r?.Fichier is { } fichierRendu && fichierRendu.Nom.StartsWith("Injonctions traitées le ", StringComparison.Ordinal)
+                   && fichierRendu.Contenu.Contains(morceau, StringComparison.Ordinal),
+                $"{quoi} : le fichier rendu au poste (« {r?.Fichier?.Nom ?? "aucun"} ») porte « {morceau} »");
         if (bloc.Fiche is { } ficheId)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -781,6 +786,73 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
+}
+
+// fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : aucun banc ne prouvait l'acheminement vers COMMUN_RIG ;
+// la recopie ne va que vers la base V2 du greffe (Base\migrations\REC-002_recopie.sql:28-29), jamais vers COMMUN_RIG, et la file n'existait pas.
+// LA FILE DES MESSAGES BATCH ACHEMINEE VERS COMMUN_RIG (lot 18 du plan-0b5d53ce, MessagesBatchV2.cs ; REC-014) : les deux messages « Regeneration
+// KBIS de 1314001 » que PROC_BE.gestes (blocs 18 et 20) a poses dans la file du greffe partent dans dbo.AMIMESSAGE d'une COMMUN_RIG jetable, avec
+// les colonnes AMIMS_* de RIG v2 (RigTools\SQL\COMMON\AMIMESSAGE.cs). Un message que la base commune refuse (« REFUSE banc », une contrainte) compte
+// un essai ; au troisieme il est mis de cote et le message suivant part. Un passage refait ne double rien (la marque AMIMS_PROGRAMME_APPELANT).
+{
+    await using var communRig = await BaseJetable.CreerAsync("EcrGenCommunRig");
+    await Executer(communRig.Connexion, """
+        CREATE TABLE dbo.AMIMESSAGE (AMIMS_ID_AMIMS bigint IDENTITY(1,1) NOT NULL PRIMARY KEY, AMIMS_CODEGREFFE varchar(20) NOT NULL,
+            AMIMS_TYPE varchar(40) NOT NULL, AMIMS_ETAT varchar(40) NOT NULL, AMIMS_LIBELLE varchar(200) NULL, AMIMS_PROGRAMME_EXEC varchar(100) NULL,
+            AMIMS_PARAMETRES varchar(1000) NULL, AMIMS_PROGRAMME_APPELANT varchar(100) NULL, AMIMS_DATE_CREATION datetime NULL,
+            AMIMS_DATE_SOUHAITEE datetime NULL, AMIMS_SERVEUR_TRAITEMENT varchar(100) NULL, AMIMS_SERVEUR_SOURCE varchar(100) NULL,
+            AMIMS_PRIORITE int NOT NULL, AMIMS_FICHIER_ATTENDRE varchar(200) NULL, AMIMS_GROUPE_ATTENDRE varchar(200) NULL,
+            AMIMS_GROUPE_BLOQUER varchar(200) NULL, AMIMS_TIMEOUT int NULL, AMIMS_UTILISATEUR varchar(200) NULL,
+            AMIMS_CODE_DERNIERE_ERREUR int NOT NULL, AMIMS_TEXTE_DERNIERE_ERREUR varchar(1000) NULL, AMIMS_PID int NULL, AMIMS_RAM int NULL,
+            AMIMS_CPU int NULL, AMIMS_DATE_DEBUT datetime NULL, AMIMS_DATE_DUREE time NULL, AMIMS_FULLTEXT varchar(max) NULL, AMIMS_PROCESSUS varchar(40) NULL);
+        ALTER TABLE dbo.AMIMESSAGE ADD CONSTRAINT CK_AMIMESSAGE_banc CHECK (AMIMS_LIBELLE <> 'REFUSE banc');
+        """);
+    async Task<string?> ValeurDe(string connexion, string sql)
+    {
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, cn);
+        return (await cmd.ExecuteScalarAsync())?.ToString();
+    }
+    const string Kbis = "Regeneration KBIS de 1314001";
+    await Sql("""
+        INSERT INTO rec.FileMessageBatch (CodeGreffe, Libelle, Programme, Parametres, Priorite, TimeOut, Auteur)
+        VALUES ('9201', 'REFUSE banc', 'KBisXML2PDF', 'travail=KBIS', 1, 600, 'banc.ecrans'),
+               ('9201', 'Regeneration KBIS de 1314002', 'KBisXML2PDF', 'CodeGreffe=9201;IdDossier=1314002;travail=KBIS', 1, 600, 'banc.ecrans');
+        """);
+    var passe1 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe1.Envoyes == 2 && passe1.MisesDeCote == 0 && passe1.Erreur is not null,
+        $"acheminement, 1er passage : les 2 messages du Kbis de 1314001 partent, la base commune refuse « REFUSE banc » (envoyes {passe1.Envoyes}, mises de cote {passe1.MisesDeCote}, erreur {(passe1.Erreur is null ? "aucune" : "refus")})");
+    var ligne = await ValeurDe(communRig.Connexion, $"SELECT CONCAT(AMIMS_CODEGREFFE, '|', AMIMS_TYPE, '|', AMIMS_ETAT, '|', AMIMS_LIBELLE, '|', AMIMS_PROGRAMME_EXEC, '|', AMIMS_PARAMETRES, '|', AMIMS_PRIORITE, '|', AMIMS_TIMEOUT, '|', AMIMS_UTILISATEUR, '|', AMIMS_SERVEUR_SOURCE, '|', AMIMS_CODE_DERNIERE_ERREUR, '|', CASE WHEN AMIMS_PROGRAMME_APPELANT LIKE 'RigV3:9201:%' THEN 'marque' ELSE 'sans marque' END) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}' ORDER BY AMIMS_ID_AMIMS");
+    Exiger(ligne == "9201|BATCH|NonTraite|Regeneration KBIS de 1314001|KBisXML2PDF|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|1|600|banc.ecrans|RIG v3|0|marque",
+        $"acheminement : le message du Kbis est dans COMMUN_RIG.dbo.AMIMESSAGE comme RIG v2 le pose (type BATCH, NonTraite, KBisXML2PDF, parametres, priorite 1, timeout 600, agent, marque) : « {ligne} »");
+    Exiger(await ValeurDe(communRig.Connexion, $"SELECT CAST(COUNT(*) AS varchar(3)) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}'") == "2",
+        "acheminement : les 2 messages du Kbis de 1314001 (ajout et suppression) sont recopies, un seul par geste");
+    Exiger(await Valeur("SELECT CAST(COUNT(*) AS varchar(3)) FROM rec.FileMessageBatch WHERE Etat = 'envoye' AND IdCommun IS NOT NULL") == "2",
+        "acheminement : les deux messages envoyes portent l'identifiant de leur ligne dans COMMUN_RIG (IdCommun)");
+    // La base commune refuse « REFUSE banc » : 1 essai au 1er passage (ci-dessus), 2 au 2e (il reste en tete, rien ne le depasse), le 3e le met
+    // de cote et le message suivant part.
+    var passe2 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe2.Envoyes == 0 && passe2.Erreur is not null && passe2.MisesDeCote == 0
+           && await Valeur("SELECT CAST(Essais AS varchar(3)) FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "2"
+           && await Valeur("SELECT Etat FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "en attente",
+        "acheminement, 2e passage : « REFUSE banc » a 2 essais, toujours en tete de file, le message suivant attend derriere lui");
+    var passe3 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe3.Envoyes == 1 && passe3.MisesDeCote == 1 && passe3.Erreur is null
+           && await Valeur("SELECT Etat FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "mise de cote"
+           && await Valeur("SELECT Etat FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 1314002'") == "envoye",
+        $"acheminement, 3e passage : « REFUSE banc » est mis de cote au troisieme essai, et le message suivant part (envoyes {passe3.Envoyes}, mises {passe3.MisesDeCote})");
+    // Un passage refait apres un arret : la ligne de l'ajout repasse « en attente » ; sa marque la retrouve dans COMMUN_RIG, elle est seulement
+    // rendue envoyee, rien n'est ajoute, et la ligne mise de cote ne repart pas (ni n'essaie plus).
+    await Sql($"UPDATE rec.FileMessageBatch SET Etat = 'en attente' WHERE Libelle = '{Kbis}' AND Id = (SELECT MIN(Id) FROM rec.FileMessageBatch WHERE Libelle = '{Kbis}')");
+    var refait = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(refait.Envoyes == 1 && refait.MisesDeCote == 0 && refait.Erreur is null
+           && await ValeurDe(communRig.Connexion, $"SELECT CAST(COUNT(*) AS varchar(3)) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}'") == "2"
+           && await Valeur("SELECT CAST(Essais AS varchar(3)) FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "3",
+        $"acheminement refait : la marque retrouve le message deja pose (rendu envoye), rien n'est ajoute a COMMUN_RIG, la ligne mise de cote n'essaie plus (envoyes {refait.Envoyes})");
+    var passe4 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe4.Envoyes == 0 && passe4.MisesDeCote == 0 && passe4.Erreur is null,
+        "acheminement, file vide : rien ne reste en attente, une ligne mise de cote ne repart pas");
 }
 
 // « Actes web non transmis », « Afficher le détail de la commande » (EcrivainActesWebNonTransmis.cs, controle 3 ; lot 6 du plan-0b5d53ce) :

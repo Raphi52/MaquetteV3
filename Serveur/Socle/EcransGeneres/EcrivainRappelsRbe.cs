@@ -33,8 +33,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// lignes cochees (un dossier coche deux fois recoit un courrier).
 /// LE BLOC ADRESSE du destinataire (EtablissementReferent.Adresse.AdresseMultiLignesPourEdition, :176) : l'adresse de l'etablissement referent
 /// du dossier (DestinataireDossierV2.AdresseReferentAsync, lot 7 du plan-0b5d53ce, 03/12/2026) ; vide sans etablissement adresse.
-/// NON REPRIS (nomme ; manque du socle, NON REPRIS aussi dans EditionsV2.DemandeEditionWordAsync) : le fichier de donnees XML de la
-/// fusion Word de la liste.
+/// NON REPRIS (nomme, lot 18 du plan-0b5d53ce) : le fichier de donnees XML de la fusion Word de cette liste. Le socle sait le ranger
+/// (EditionsV2.DemandeEditionWordAsync, parametre xmlFlux, EditionsV2.FluxAsync) ; ce qui manque, c'est le XML SRBE lui-meme : son titre
+/// (« Surveillance des dépôts relatifs au bénéficiaire effectif », PROC_SRBE_RAPPEL.cs:229-233) porte le texte « Criteres » de
+/// etP_RECHERCHE_CRITERES, dont la V3 n'a pas d'equivalent verifie, et chaque ligne sa colonne « Courrier » (typeLettre, :188-192) : un
+/// XML sans ces deux textes serait un document faux pour le greffe. Reste a faire : leur equivalent V3, puis ce parametre.
 /// Traces : famille « demande », chaque demande SRBE creee (et la liste), « a cree ».
 /// </summary>
 internal sealed class EcrivainRappelsRbe : IEcrivainEcran

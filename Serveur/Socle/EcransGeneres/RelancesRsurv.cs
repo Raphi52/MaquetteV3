@@ -259,9 +259,14 @@ internal static class RelancesRsurv
 
     /// <summary>Une ligne de la liste des dossiers relances (DossierRcsAspose, Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs) : un
     /// exercice relance -- numero de gestion, denomination (InscritPM.Denomination), cloture et limite de depot.</summary>
-    internal sealed record LigneListe(string NumGestion, string Denomination, DateTime Cloture, DateTime? Limite);
+    // fix-ok: extension, pas un correctif (lot 18, plan-0b5d53ce, 04/12/2026) -- cause mesuree : le constructeur de la liste n'ecrivait que
+    // DateCloture, donc aucun dossier SANS exercice (liste SDBE) ne pouvait sortir comme RIG v2 le fait (PROC_RSURV.cs:611-620, branche sans
+    // exercice : DateImmat seule) ; le XML et le flux sont desormais la meme chose pour les deux natures.
+    /// <summary>Une ligne de la liste : un exercice (<paramref name="Cloture"/> et sa limite de depot), ou un dossier SANS exercice (la relance
+    /// des beneficiaires, sa date d'immatriculation : RIG v2 _AjouterLigneListeEditee, PROC_RSURV.cs:616-620, DossierRcsAspose.DateImmat).</summary>
+    internal sealed record LigneListe(string NumGestion, string Denomination, DateTime? Cloture, DateTime? Limite, DateTime? Immatriculation = null);
 
-    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la liste des dossiers relances etait NON REPRISE
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la liste des dossiers relances etait absente de la V3
     // (EcrivainRelancesComptesAnnuels, « un document produit sur le poste ») : RIG v2 la pose en DEMANDE_EDITION a fusionner par son
     // service, ses donnees dans la GED (mesure sur RIG_DEV, demandes d'edition 4448594 et 4427164) ; la V3 pose la meme.
     /// <summary>
@@ -324,30 +329,20 @@ internal static class RelancesRsurv
             xml.Append($"<item key=\"{cle}\" value=\"{Encode(valeur)}\" />\r\n");
         xml.Append("</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"DossierRcsAspose\">\r\n");
         foreach (var l in lignes)
-            xml.Append($"<DossierRcsAspose NumGestion=\"{Encode(l.NumGestion)}\" Denomination=\"{Encode(l.Denomination)}\" DateCloture=\"{FormeLigne.Date(l.Cloture)}\"")
-               .Append(l.Limite is { } limite ? $" DateLimite=\"{FormeLigne.Date(limite)}\"" : "").Append(" />");
+        {
+            // Les attributs dans l'ordre des proprietes de DossierRcsAspose (NumGestion, Denomination, DateImmat, ..., DateCloture, DateLimite) :
+            // une ligne sans exercice porte sa date d'immatriculation (vide si elle n'en a pas), une ligne d'exercice sa cloture et sa limite.
+            xml.Append($"<DossierRcsAspose NumGestion=\"{Encode(l.NumGestion)}\" Denomination=\"{Encode(l.Denomination)}\"");
+            if (l.Cloture is { } cloture)
+                xml.Append($" DateCloture=\"{FormeLigne.Date(cloture)}\"").Append(l.Limite is { } limite ? $" DateLimite=\"{FormeLigne.Date(limite)}\"" : "");
+            else
+                xml.Append($" DateImmat=\"{(l.Immatriculation is { } immat ? FormeLigne.Date(immat) : "")}\"");
+            xml.Append(" />");
+        }
         xml.Append("</items>\r\n</ChampsTableaux>\r\n</DemandeEditionAspose>\r\n");
 
-        // Le flux dans la GED (GedRig.CreateGedRig, ZipFile) : le XML zippe sous un nom de fichier temporaire, comme RIG v2.
-        var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
-        var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
-        byte[] archive;
-        using (var memoire = new MemoryStream())
-        {
-            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
-            using (var flux = zip.CreateEntry(nomFichier).Open())
-            {
-                var octets = System.Text.Encoding.Latin1.GetBytes(xml.ToString());
-                flux.Write(octets);
-            }
-            archive = memoire.ToArray();
-        }
-        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
-        {
-            ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
-            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
-            ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
-        }, ct);
+        // Le flux dans la GED (GedRig.CreateGedRig, ZipFile), comme RIG v2 : EditionsV2.FluxAsync.
+        var numeroFlux = await EditionsV2.FluxAsync(geste, xml.ToString(), ct);
 
         var valeurs = ValeursEdition(geste, idDemandeLot);
         valeurs["DMNED_TYPE_GENERATION"] = "FUSION_ASPOSE";
@@ -373,7 +368,9 @@ internal static class RelancesRsurv
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-        return $"« {libelle} » ({lignes.Count} exercice{(lignes.Count > 1 ? "s" : "")})";
+        // Une ligne d'exercice se compte en exercices (SDCA), une ligne de dossier sans exercice en dossiers (SDBE).
+        var unite = lignes.All(x => x.Cloture is null) ? "dossier" : "exercice";
+        return $"« {libelle} » ({lignes.Count} {unite}{(lignes.Count > 1 ? "s" : "")})";
 
         // HttpUtility.HtmlEncode de RIG v2 : < > " & ' et les caracteres 160 a 255 en entites ; au-dela de 255, l'entite numerique aussi.
         static string Encode(string texte)

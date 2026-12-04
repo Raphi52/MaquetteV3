@@ -168,17 +168,46 @@ internal static class EditionsV2
     internal static ParametreEdition SansParametre(string libelle, string typeGeneration) => new("", libelle, typeGeneration, null, null);
 
     /// <summary>
+    /// LE FICHIER DE DONNEES XML d'une fusion Word (AsposeHelper.ToXML, SetFichierFlux, AmiAspose\AsposeHelper.cs:69-135 ; RIG v2 le range dans
+    /// la GED, GedRig.CreateGedRig, puis le zippe) : le fichier est zippe sous un nom temporaire, range dans v2.GED_RIG (reference
+    /// DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX), et rend son numero, qui va dans DMNED_NUM_DOCUMENT_FLUX de la demande d'edition. Le service
+    /// d'edition de RIG v2 relit ce flux pour fusionner la maquette. Le XML est en ISO-8859-1, comme son en-tete le declare.
+    /// Lot 18 du plan-0b5d53ce (04/12/2026) : extrait de RelancesRsurv.ListeDossiersAsync, qui le faisait seul pour les listes SDCA.
+    /// </summary>
+    internal static async Task<string> FluxAsync(GesteEnCours geste, string xml, CancellationToken ct)
+    {
+        var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
+        var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            using (var flux = zip.CreateEntry(nomFichier).Open())
+                flux.Write(System.Text.Encoding.Latin1.GetBytes(xml));
+            archive = memoire.ToArray();
+        }
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+            ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+        return numeroFlux;
+    }
+
+    /// <summary>
     /// DemandeEdition.CreateDemandeEditionForDocWord (Edition\DemandeEdition.cs:728-761) : la demande d'edition d'un document Word du
     /// parametre <paramref name="code"/>, sur la demande <paramref name="idDemande"/>. Le parametre doit exister et porter une maquette, sinon
     /// RIG v2 leve -- ses deux messages, au mot pres (:730, :738), sont rendus en refus. La demande reprend le parametre
     /// (CreateDemandeEditionWithParametreEdition, :682-717 : libelle, lot, affichage avant impression, agrafage, entite source, maquette,
     /// processus, groupage, impression, imprimante, nature, exemplaires, non supprimable, lecture seule, recto verso, papier, nature
     /// Tribunal digital ; « USER » du lot remplace par le compte de l'agent, :689), puis FUSION_ASPOSE, sans courriel, phase C (:756-758).
-    /// NON REPRIS (nomme) : le fichier de donnees XML de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), que le service d'edition
-    /// lit -- RIG v3 n'ecrit aucun fichier sur le partage des editions ; il reste a ecrire quand la V3 aura sa fusion de documents.
+    /// <paramref name="xmlFlux"/> : le fichier de donnees XML de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), que
+    /// <see cref="FluxAsync"/> range dans la GED ; l'appelant le compose avec les lignes de SA liste. Null : la demande part sans flux, et
+    /// le service ne fusionne rien de donnees -- l'appelant le nomme dans son en-tete.
     /// </summary>
     internal static async Task<(int Id, string? Refus)> DemandeEditionWordAsync(GesteEnCours geste, int? idDemande, string code, CancellationToken ct,
-        IReadOnlyDictionary<string, object?>? autres = null)
+        IReadOnlyDictionary<string, object?>? autres = null, string? xmlFlux = null)
     {
         var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
@@ -212,6 +241,7 @@ internal static class EditionsV2
         if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
             valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
         valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
+        if (xmlFlux is not null) valeurs["DMNED_NUM_DOCUMENT_FLUX"] = await FluxAsync(geste, xmlFlux, ct);
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
             valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
