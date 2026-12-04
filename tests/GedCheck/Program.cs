@@ -118,8 +118,8 @@ Exiger(!vue.Contains("Nb pages")
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
 // --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse.
-Exiger(editions.Contains("export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], changees = false, avis = null, plan }")
-       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} erreurs=\{d\.editionsErreurs\} changees=\{d\.editionsChangees\}\s+avis=\{d\.editionsAvis\} plan=\{plan\} />")
+Exiger(Regex.IsMatch(editions, @"export function EditionsDossier\(\{ editions, replie = false, hauteur = 360, erreurs = \[\], figees = \[\],\s+vide = 'Aucune édition sur ce dossier\.', avis = null, plan \}")
+       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} erreurs=\{d\.editionsErreurs\} figees=\{d\.editionsFigees\}\s+vide=\{d\.editionsVide\} avis=\{d\.editionsAvis\} plan=\{plan\} />")
        && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
        && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
     "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");

@@ -103,9 +103,12 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// <param name="EditionsReplie">Le panneau des editions est replie en bas : une barre le remplace, et sa
 /// poignee disparait avec lui.</param>
 /// <param name="EditionsHauteur">La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee.</param>
-/// <param name="EditionsErreurs">Les erreurs du tableau des editions qui bloquent « Valider » (regles de RIG v2).</param>
-/// <param name="EditionsChangees">Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » a de quoi faire.</param>
-/// <param name="EditionsAvis">Ce que la barre des editions dit apres « Valider » ; null sinon.</param>
+/// <param name="EditionsErreurs">Les erreurs du tableau des editions qui bloquent « Envoyer » (regles de RIG v2).</param>
+/// <param name="EditionsFigees">Les cases que la chaine d'edition de RIG v2 ne laisse plus changer, sur les editions lues
+/// dans la file de la base ; aucune sur la demonstration.</param>
+/// <param name="EditionsVide">Ce que le tableau dit sans edition : la demonstration, la lecture de la file en cours,
+/// « Aucune édition en attente », ou le motif du serveur.</param>
+/// <param name="EditionsAvis">Ce que la barre des editions dit apres « Envoyer » ; null sinon.</param>
 public sealed record DossierVue(string Numero, string Objet, string Siren, string Type, string Statut,
                                 bool BoutonDocument, SommaireVue Sommaire, BandeauDefautsVue? Bandeau,
                                 string StyleCorps, TacheVue? Tache, string Filtre, LigneArbreVue Arbre,
@@ -115,7 +118,8 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 bool SuiviReplie, string TriClasseur, bool Sortie,
                                 VerbeActionsVue[] Actions, EnCoursDossierVue EnCours,
                                 LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur,
-                                EditionErreur[] EditionsErreurs, bool EditionsChangees, string? EditionsAvis);
+                                EditionErreur[] EditionsErreurs, EditionFigee[] EditionsFigees, string EditionsVide,
+                                string? EditionsAvis);
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
 public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, string? Principale);
@@ -477,7 +481,7 @@ public sealed partial class SessionPlanTravail
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
             VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
-            ErreursEditions(), EditionsChangees, AvisEditions);
+            ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions);
     }
 
     /// <summary>
@@ -850,7 +854,6 @@ public sealed partial class SessionPlanTravail
             case "editionsHauteur": RegleHauteurEditions(valeur.GetDouble()); break;
             case "editionModifier": ModifierEdition(Lire<GesteEdition>(valeur)); break;
             case "editionsValider": ValiderEditions(); break;
-            case "editionsAnnuler": AnnulerEditions(); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;
             case "ouvrirNouveau": OuvrirNouveau(); break;

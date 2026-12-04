@@ -92,31 +92,31 @@ describe('Panneau des editions : deplie', () => {
     expect(gestes()).toEqual([['editionsReplier', null]])
   })
 
-  // LA BARRE : Annuler et Valider, au meme endroit replie comme deplie (demande du 03/12/2026).
+  // LA BARRE : le seul bouton « Envoyer », au meme endroit replie comme deplie (demandes du 03 et du
+  // 04/12/2026 : « Annuler » retire, « Valider » renomme « Envoyer »).
   const boutons = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__barre > .rig-editions__actions > button')] as HTMLButtonElement[]
 
-  it.each([true, false])('replie=%s : la barre, derniere du panneau, porte Annuler puis Valider', (replie) => {
+  it.each([true, false])('replie=%s : la barre, derniere du panneau, porte le seul bouton Envoyer', (replie) => {
     const { container } = rendre(editions, replie)
     const panneau = container.querySelector('section')!
     expect(panneau.lastElementChild!.className).toBe('rig-editions__barre')
-    expect(boutons(container).map((b) => [b.textContent, b.disabled])).toEqual([['Annuler', true], ['Valider', false]])
+    expect(boutons(container).map((b) => [b.textContent, b.disabled, b.getAttribute('title')]))
+      .toEqual([['Envoyer', false, 'Envoyer les éditions']])
+    expect(container.querySelector('.rig-editions__annuler')).toBeNull()
   })
 
-  it('Valider remonte « editionsValider » ; Annuler, actif quand des editions ont change, « editionsAnnuler »', () => {
-    const { container, gestes } = rendre(editions, true, 360, { changees: true })
-    const [annuler, valider] = boutons(container)
-    expect(annuler!.disabled).toBe(false)
-    fireEvent.click(valider!)
-    fireEvent.click(annuler!)
-    expect(gestes()).toEqual([['editionsValider', null], ['editionsAnnuler', null]])
+  it('Envoyer remonte « editionsValider »', () => {
+    const { container, gestes } = rendre(editions, true)
+    fireEvent.click(boutons(container)[0]!)
+    expect(gestes()).toEqual([['editionsValider', null]])
   })
 
-  it('une erreur bloque Valider, se compte dans la barre et se montre sur SON champ', () => {
+  it('une erreur bloque Envoyer, se compte dans la barre et se montre sur SON champ', () => {
     const erreurs = [{ ligne: 2, canal: 'mel', message: 'Le courriel (x) n\'est pas correct.' }]
     const { container } = rendre(editions, false, 360, { erreurs })
-    const [, valider] = boutons(container)
-    expect(valider!.disabled).toBe(true)
-    expect(valider!.getAttribute('title')).toBe('Corrigez les erreurs avant de valider')
+    const [envoyer] = boutons(container)
+    expect(envoyer!.disabled).toBe(true)
+    expect(envoyer!.getAttribute('title')).toBe("Corrigez les erreurs avant d'envoyer")
     const compte = container.querySelector('.rig-editions__erreurs')!
     expect([compte.textContent, compte.getAttribute('title')]).toEqual(['1 erreur', 'Le courriel (x) n\'est pas correct.'])
     const enFaute = [...container.querySelectorAll('.rig-editions__champ--erreur')]
@@ -125,10 +125,10 @@ describe('Panneau des editions : deplie', () => {
     expect(enFaute[0]!.getAttribute('title')).toBe('Le courriel (x) n\'est pas correct.')
   })
 
-  it("l'avis de Valider s'affiche dans la barre ; sans édition, Valider est éteint", () => {
+  it("l'avis d'Envoyer s'affiche dans la barre ; sans édition, Envoyer est éteint", () => {
     const { container } = rendre([groupe('Processus : MPC', 0)], true, 360, { avis: 'Non envoyé : test' })
     expect(container.querySelector('.rig-editions__avis[role="status"]')!.textContent).toBe('Non envoyé : test')
-    expect(boutons(container)[1]!.disabled).toBe(true)
+    expect(boutons(container)[0]!.disabled).toBe(true)
   })
 
   it('la poignee : glisser vers le HAUT agrandit, depuis la hauteur RENDUE ; lachee, elle ne suit plus', () => {
@@ -243,5 +243,43 @@ describe('Panneau des editions : deplie', () => {
     expect(container.querySelector('.rig-editions__tableau .rig-suivi__vide')!.textContent).toBe('Aucune édition sur ce dossier.')
     expect(container.querySelector('.rig-editions__rang--tete')).toBeNull()
     expect(container.querySelector('.rig-editions__intitule')!.textContent).toBe('Éditions')
+  })
+
+  // LA FILE DES EDITIONS DE LA BASE (plan-8b84ee34, lot 3) : le C# dit ce que montre un tableau vide
+  // et quelles cases sont figees ; le panneau les rend.
+  it("sans édition en attente : le tableau dit ce que le C# lui donne", () => {
+    const { container } = rendre([], false, 360, { vide: 'Aucune édition en attente' })
+    expect(container.querySelector('.rig-editions__tableau .rig-suivi__vide')!.textContent).toBe('Aucune édition en attente')
+  })
+
+  it("une case figée : interrupteur et champs inertes, le motif en infobulle ; une cible seule figée garde son interrupteur", () => {
+    const figees = [
+      { ligne: 2, canal: 'trib', cibleSeule: false, motif: 'Le Tribunal digital ne se coche pas sur une édition déjà en file.' },
+      { ligne: 2, canal: 'imp', cibleSeule: true, motif: "Déjà dans le groupe d'impression 12." },
+    ]
+    const { container, gestes } = rendre(editions, false, 360, { figees })
+    const [procureur, sivera] = rangs(container)
+    const [imp, , mel, trib] = champs(procureur!)
+    // Le Tribunal digital, fige en entier : pale, interrupteur eteint au clic, champ en lecture seule.
+    expect(trib!.classList.contains('rig-editions__champ--fige')).toBe(true)
+    expect(trib!.getAttribute('title')).toBe('Le Tribunal digital ne se coche pas sur une édition déjà en file.')
+    const interTrib = trib!.querySelector('[role="switch"]') as HTMLButtonElement
+    expect([interTrib.disabled, (trib!.querySelector('.rig-editions__saisie') as HTMLInputElement).readOnly]).toEqual([true, true])
+    fireEvent.click(interTrib)
+    // L'imprimante seule figee : la case garde son allure et son interrupteur, les exemplaires restent libres.
+    expect(imp!.classList.contains('rig-editions__champ--fige')).toBe(false)
+    expect(imp!.getAttribute('title')!.split('\n')[0]).toBe("Déjà dans le groupe d'impression 12.")
+    expect([(imp!.querySelector('[role="switch"]') as HTMLButtonElement).disabled,
+            (imp!.querySelector('.rig-editions__saisie') as HTMLInputElement).readOnly,
+            (imp!.querySelector('.rig-editions__ex-saisie') as HTMLInputElement).readOnly]).toEqual([false, true, false])
+    fireEvent.click(imp!.querySelector('[role="switch"]')!)
+    // Jumeaux : une case non figee de la meme ligne, et la meme case d'une autre ligne, restent libres.
+    fireEvent.click(mel!.querySelector('[role="switch"]')!)
+    fireEvent.click(champs(sivera!)[3]!.querySelector('[role="switch"]')!)
+    expect(gestes()).toEqual([
+      ['editionModifier', { ligne: 2, canal: 'imp', coche: false }],
+      ['editionModifier', { ligne: 2, canal: 'mel', coche: false }],
+      ['editionModifier', { ligne: 3, canal: 'trib', coche: true }],
+    ])
   })
 })
