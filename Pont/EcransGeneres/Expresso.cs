@@ -215,6 +215,37 @@ public sealed class DomaineExpresso : IDomaineEcrans
             ],
         },
 
+        // PROC_ARTCAT, « Catégories d'articles » (outil ARTCAT d'Expresso, frmArticleCatGestion.frm) : les categories que la fiche d'un article
+        // propose (« Catégorie et paramètres divers »). Lecteur et ecrivain : LecteurCategoriesArticles.cs, EcrivainCategoriesArticles.cs. Un
+        // libelle unique, mis en forme comme la V2 (premiere lettre en majuscule) ; une categorie qu'un article porte ne se supprime pas.
+        new DescripteurEcran
+        {
+            Code = "PROC_ARTCAT", Titre = "Catégories d'articles", Sujet = "catégories d'articles",
+            Forme = FormeEcran.Referentiel,
+            Colonnes = ["Libellé", Champ.Nombre("Articles")],
+            Recherche = "Rechercher une catégorie…",
+            Criteres = ["Libellé"], // la liste de la V2 n'a pas de recherche : le libelle filtre la grille a l'ecran
+            Valider = "Créer", // cmdAction(0) : « Créer » sur la ligne neuve, « Modifier » sur une categorie (m_Presentation)
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À compléter", "Sans article", "Utilisée"),
+            Groupes = ["Catégories"],
+            Sections =
+            [
+                Marche("Catégorie", "Le libellé est obligatoire et unique (sans tenir compte des majuscules) ; il s'écrit avec une majuscule en tête, comme RIG v2. Une catégorie qu'un article porte ne se supprime pas.", true,
+                    "Libellé", Champ.Nombre("Articles")),
+            ],
+            Lignes =
+            [
+                new LigneEcran("Rcs", "catégorie 1 · 1 090 articles", "Catégories", "Validee", []) { Valeurs = ["Rcs", "1090"] },
+                new LigneEcran("Nantissement", "catégorie 2 · 974 articles", "Catégories", "Validee", []) { Valeurs = ["Nantissement", "974"] },
+                new LigneEcran("Judiciaire", "catégorie 6 · 621 articles", "Catégories", "Validee", []) { Valeurs = ["Judiciaire", "621"] },
+                new LigneEcran("Procédures collectives", "catégorie 5 · 625 articles", "Catégories", "Validee", []) { Valeurs = ["Procédures collectives", "625"] },
+                new LigneEcran("Frais postaux", "catégorie 13 · 110 articles", "Catégories", "Validee", []) { Valeurs = ["Frais postaux", "110"] },
+                new LigneEcran("Numérotation spéciale", "catégorie 14 · 12 articles", "Catégories", "Validee", []) { Valeurs = ["Numérotation spéciale", "12"] },
+                new LigneEcran("Ventes publiques", "catégorie 28 · aucun article", "Catégories", "EnCours", []) { Valeurs = ["Ventes publiques", "0"] },
+            ],
+        },
+
         // PROC_ARTGESTION2, « Charges » (outil ARTGESTION2 d'Expresso, « Liste des charges » : frmListeCharges.frm et frmCharges.frm) : les
         // BODACC, INPI et debours que les articles portent. Lecteur et ecrivain : LecteurCharges.cs, EcrivainCharges.cs. Une charge se cree
         // avec son groupe (ARTICLE_GROUPE hors articles principaux, qui donne son type) ; la modifier en cree une VERSION datee, que les

@@ -343,8 +343,8 @@ ids: 2315102
 valeur: Catégorie et paramètres divers › Catégorie = Inconnue
 valeur: Catégorie et paramètres divers › Service = XYZ
 resultat: refuse
-message: « Inconnue » n'est pas une catégorie du greffe : L6 RCS, L15 RCS, L15 Nantissement, ou « Aucune catégorie » ; « XYZ » n'est pas une valeur de « Service » du greffe (RIG v2 propose celles que ses articles portent : JUDICIAIRE, RCS) ; videz le champ pour n'en mettre aucune.
-erreur: Catégorie et paramètres divers › Catégorie = « Inconnue » n'est pas une catégorie du greffe : L6 RCS, L15 RCS, L15 Nantissement, ou « Aucune catégorie ».
+message: « Inconnue » n'est pas une catégorie du greffe : L6 RCS, L15 RCS, L15 Nantissement, Renommée banc, ou « Aucune catégorie » ; « XYZ » n'est pas une valeur de « Service » du greffe (RIG v2 propose celles que ses articles portent : JUDICIAIRE, RCS) ; videz le champ pour n'en mettre aucune.
+erreur: Catégorie et paramètres divers › Catégorie = « Inconnue » n'est pas une catégorie du greffe : L6 RCS, L15 RCS, L15 Nantissement, Renommée banc, ou « Aucune catégorie ».
 erreur: Catégorie et paramètres divers › Service = « XYZ » n'est pas une valeur de « Service » du greffe (RIG v2 propose celles que ses articles portent : JUDICIAIRE, RCS) ; videz le champ pour n'en mettre aucune.
 ---
 # Refus : la periode d'une version liee (elle est fixee par ses liens). Jumeau accepte : la periode d'un article seul, bloc L15SOLO plus bas.

@@ -213,6 +213,7 @@ public static class MenuAccueil
             new("",
             [
                 new("Articles tarifaires",    "prix et TVA de chaque article",      "PROC_ARTICLE"),
+                new("Catégories d'articles",  "les categories des articles",        "PROC_ARTCAT"),
                 new("Charges",                "BODACC, INPI et debours",            "PROC_ARTGESTION2"),
                 new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA"),
                 new("Modes de paiement",      "codes, types et banques",            "PROC_GESTMODEPAIEMENT"),
