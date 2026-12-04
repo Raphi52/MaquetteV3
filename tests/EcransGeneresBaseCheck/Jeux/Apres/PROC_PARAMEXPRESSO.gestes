@@ -1,0 +1,101 @@
+# Joue APRES tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres ; decision du chef, plan-0b5d53ce) : ces gestes ecrivent
+# chacun une DEMANDE close de RIG v2 (lot 15, 04/12/2026), qui decalerait les numeros de demande que les jeux suivants attendent. Les refus,
+# qui n'ecrivent rien, sont au premier niveau : Jeux/PROC_PARAMEXPRESSO.gestes.
+# 3b. Une autre banque : le lien est modifie et la demande close « Modification de liaison à la banque pour mode de paiement L15CH » du
+#     processus PARAMEXPRESSO est ecrite (SaveAll :93-100 ; code passe par DoValider, PROC_PARAMEXPRESSO.cs:44).
+geste: Enregistrer
+ids: MODE:L15CH
+valeur: Banque du mode › Banque = L15CIC
+resultat: fait
+message: Mode L15CH associé à la banque L15CIC.
+controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500102
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Modification de liaison à la banque pour mode de paiement L15CH' => PARAMEXPRESSO|V|0|Ecrans BANC
+---
+# 3c. « Aucune » : la banque nulle de la V2 (MetierBanques.cs:40-41) -- le lien supprime, « Suppression de liaison … » (:88-92).
+geste: Enregistrer
+ids: MODE:L15CH
+valeur: Banque du mode › Banque = Aucune
+resultat: fait
+message: Mode L15CH associé à aucune banque.
+controle: SELECT COUNT(*) FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 0
+---
+# 3d. La banque d'origine remise : le lien recree, « Ajout d'une liaison … » (:101-106) ; le jeu rend la base comme il l'a trouvee.
+geste: Enregistrer
+ids: MODE:L15CH
+valeur: Banque du mode › Banque = L15LCL
+resultat: fait
+message: Mode L15CH associé à la banque L15LCL.
+controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500101
+controle: SELECT STRING_AGG(DMND_NOM, ' / ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' => Modification de liaison à la banque pour mode de paiement L15CH / Suppression de liaison à la banque pour mode de paiement L15CH / Ajout d'une liaison à la banque pour mode de paiement L15CH
+---
+# 3e. La meme banque : rien ne change, rien n'est ecrit (ni lien, ni demande). Jumeau : bloc 3d.
+geste: Enregistrer
+ids: MODE:L15CH
+valeur: Banque du mode › Banque = L15LCL
+resultat: refuse
+message: Rien à enregistrer : le mode L15CH est déjà associé à la banque L15LCL.
+---
+# 4. Le montant de relance : saisi « 20.5 », ecrit comme la V2 (« 20,50 », decimal du controle en culture francaise), auteur et
+#    date poses par l'ecriture partagee ; la demande close « Modification du paramétrage en base » (MetierParametrage.cs:52-55).
+geste: Enregistrer
+ids: EXPRESSO_RELANCE
+valeur: Paramètre › Valeur = 20.5
+resultat: fait
+message: Paramètre EXPRESSO_RELANCE enregistré : « 20,50 » (avant : « 15,00 »).
+fiche: EXPRESSO_RELANCE
+Paramètre › Valeur = 20,50
+Paramètre › Source = réglage
+controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => 20,50
+controle: SELECT CASE WHEN AuteurModif IS NOT NULL AND DateModif IS NOT NULL THEN 'auteur et date' ELSE 'manque' END FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => auteur et date
+controle: SELECT CONCAT(COUNT(*), '|', MIN(DMND_ETAT_DEMANDE), '|', MAX(CAST(DMND_EN_COURS AS int))) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => 1|V|0
+# Son arrivee AUT et sa ligne 1 du rapport general close a V (Demande.CreateDemande puis Cloturer) ; aucune categorie : PARAMEXPRESSO n'a pas
+# de type de demande dans ce banc (jumeau de GPAIEMENT, Jeux/Apres/PROC_GESTMODEPAIEMENT.gestes).
+controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_CTGR), 'sans categorie'), '|', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'PARAMEXPRESSO' AND d.DMND_NOM = 'Modification du paramétrage en base' => AUT|sans categorie|1V|close
+controle: SELECT CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' WHEN DMND_DATE_VALIDATION = DMND_DATE_CREATION THEN 'validee a la creation' ELSE 'autre date' END FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => validee a la creation
+---
+# 5. La meme valeur, saisie autrement : rien ne change, rien n'est ecrit. Jumeau : bloc 4 (une autre valeur).
+geste: Enregistrer
+ids: EXPRESSO_RELANCE
+valeur: Paramètre › Valeur = 20,50
+resultat: refuse
+message: Rien à enregistrer : EXPRESSO_RELANCE vaut déjà « 20,50 ».
+---
+# 6. La valeur d'origine remise (le jeu rend la base comme il l'a trouvee).
+geste: Enregistrer
+ids: EXPRESSO_RELANCE
+valeur: Paramètre › Valeur = 15
+resultat: fait
+message: Paramètre EXPRESSO_RELANCE enregistré : « 15,00 » (avant : « 20,50 »).
+controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => 15,00
+---
+# 9. Le mode de profit : un mode du greffe (OPE_ASSOCIATION_BANQUES.cs:35-38).
+geste: Enregistrer
+ids: EXPRESSO_MODE_PAIEMENT_PROFIT
+valeur: Paramètre › Valeur = L15CH
+resultat: fait
+message: Paramètre EXPRESSO_MODE_PAIEMENT_PROFIT enregistré : « L15CH » (avant : vide).
+controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_MODE_PAIEMENT_PROFIT' => L15CH
+---
+# 10. Une case : « oui » s'ecrit « 1 », comme la V2 (OPE_FACTURATION.cs:102). Jumeau du refus : bloc 11.
+geste: Enregistrer
+ids: EXPRESSO_EDITIONS_SYNTHETIQUES
+valeur: Paramètre › Valeur = oui
+resultat: fait
+message: Paramètre EXPRESSO_EDITIONS_SYNTHETIQUES enregistré : « 1 » (avant : « 0 »).
+controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_EDITIONS_SYNTHETIQUES' => 1
+---
+# 13. 1 000 caracteres tout juste : ecrits, et relus ENTIERS.
+geste: Enregistrer
+ids: EXPRESSO_RELEVE_MAIL_COPIE
+valeur: Paramètre › Valeur = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+resultat: fait
+controle: SELECT LEN(Valeur) FROM soc.Reglage WHERE Code = 'EXPRESSO_RELEVE_MAIL_COPIE' => 1000
+---
+# 14. La valeur d'origine remise (vide, PROC_PARAMEXPRESSO.sql).
+geste: Enregistrer
+ids: EXPRESSO_RELEVE_MAIL_COPIE
+valeur: Paramètre › Valeur =
+resultat: fait
+controle: SELECT LEN(Valeur) FROM soc.Reglage WHERE Code = 'EXPRESSO_RELEVE_MAIL_COPIE' => 0
+# Une demande close par valeur changee (blocs 4, 6, 9, 10, 13, 14) ; aucune pour un refus ni pour « rien à enregistrer ».
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => 6

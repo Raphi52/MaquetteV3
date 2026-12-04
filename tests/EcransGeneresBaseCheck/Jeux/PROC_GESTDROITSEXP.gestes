@@ -1,0 +1,112 @@
+# « Droits Expresso » (EcrivainDroitsExpresso) : Valider les menus d'un compte depuis sa fiche (cmdValider_Click de frmDroitsGestion.frm), ou
+# les copier d'un autre compte (Command2_Click). Les regles de la V3 sur les droits (SOC-005) EN ROUGE. Lignes du jeu : PROC_GESTDROITSEXP.sql.
+
+# Refus : l'agent du banc (hors Amitel) ne change pas les droits d'un compte administrateur -- la ligne du compte en rouge. Jumeau accepte :
+# bloc 2, le meme geste par un agent d'Amitel.
+geste: Enregistrer
+ids: 1500105
+valeur: Gestion commerciale › Gestion commerciale = oui
+resultat: refuse
+message: Le compte l15.admin est un compte administrateur : Seul un agent d'Amitel change les droits d'un compte Amitel ou administrateur.
+erreur: ligne 1500105 = Le compte l15.admin est un compte administrateur : Seul un agent d'Amitel change les droits d'un compte Amitel ou administrateur.
+---
+geste: Enregistrer
+agent: l15.amitel
+ids: 1500105
+valeur: Gestion commerciale › Gestion commerciale = oui
+resultat: fait
+message: Droits Expresso du compte l15.admin enregistrés : donnés : GESTCOMM.
+controle: SELECT STRING_AGG(CONCAT(Fonction, '/', Detail), ' ; ') FROM soc.CompteFonction WHERE IdCompte = 1500105 AND Origine = 'comptabilite' => GESTCOMM/menu GESTCOMM
+---
+# ENREGISTRE : deux menus donnes a un compte sans droit. Le droit direct (soc.CompteFonction, origine comptabilite, « menu X » comme la reprise),
+# une ligne du journal des droits par menu, l'evenement 130 (les deux fonctions touchent la comptabilite : PROCF_DOMAINE & 16).
+geste: Enregistrer
+ids: 1500102
+valeur: Gestion commerciale › Gestion commerciale = oui
+valeur: Trait. journaliers › Journal de caisse = oui
+resultat: fait
+message: Droits Expresso du compte l15.nouveau enregistrés : donnés : GESTCOMM, JCAISSE.
+controle: SELECT STRING_AGG(CONCAT(Fonction, '/', Detail), ' ; ') WITHIN GROUP (ORDER BY Fonction) FROM soc.CompteFonction WHERE IdCompte = 1500102 AND Origine = 'comptabilite' => GESTCOMM/menu GESTCOMM ; JCAISSE/menu JCAISSE
+controle: SELECT STRING_AGG(CONCAT(Role, '/', Sens, '/', Ecran), ' ; ') WITHIN GROUP (ORDER BY Id) FROM soc.JournalDroits WHERE IdCompteVise = 1500102 => menu GESTCOMM/ajout/Droits Expresso ; menu JCAISSE/ajout/Droits Expresso
+controle: SELECT TOP (1) CONCAT(Code, ' ', Detail) FROM soc.EvenementTechnique ORDER BY Id DESC => 130 Menus de comptabilité du compte l15.nouveau changés par Ecrans BANC ; ajout : GESTCOMM, JCAISSE
+fiche: 1500102
+Gestion commerciale › Gestion commerciale = oui
+Trait. journaliers › Journal de caisse = oui
+Trait. journaliers › Journal de vente =
+---
+# Refus : un menu dont la fonction est reservee a Amitel (PROCF_ONLYAMITEL) n'est pas attribuable par l'agent du banc (Appelant.Voit, comme un
+# role : ServiceComptes.RoleAsync) -- sa case en rouge. Jumeau accepte : bloc 5, le meme menu par un agent d'Amitel ; et bloc 6, un menu libre.
+geste: Enregistrer
+ids: 1500102
+valeur: Gestion Clients › Gestion des comptes = oui
+resultat: refuse
+message: Le menu « Gestion des comptes » n'est pas attribuable par ce compte.
+erreur: Gestion Clients › Gestion des comptes = Le menu « Gestion des comptes » n'est pas attribuable par ce compte.
+---
+# ENREGISTRE, par un agent d'Amitel, sur un compte DESACTIVE (la V2 le permet : cboStatut « Inactifs »).
+geste: Enregistrer
+agent: l15.amitel
+ids: 1500103
+valeur: Gestion Clients › Gestion des comptes = oui
+resultat: fait
+message: Droits Expresso du compte l15.parti enregistrés : donnés : CLIGESTION.
+---
+# ENREGISTRE : un menu donne, un menu retire (le DELETE de cmdValider_Click) -- son journal « retrait ».
+geste: Enregistrer
+ids: 1500102
+valeur: Gestion Clients › Relevé clients en compte = oui
+valeur: Trait. journaliers › Journal de caisse =
+resultat: fait
+message: Droits Expresso du compte l15.nouveau enregistrés : donnés : CLIRELEVE ; retirés : JCAISSE.
+controle: SELECT STRING_AGG(Fonction, ' ; ') WITHIN GROUP (ORDER BY Fonction) FROM soc.CompteFonction WHERE IdCompte = 1500102 AND Origine = 'comptabilite' => CLIRELEVE ; GESTCOMM
+controle: SELECT TOP (1) CONCAT(Role, '/', Sens) FROM soc.JournalDroits WHERE IdCompteVise = 1500102 AND Sens = 'retrait' ORDER BY Id DESC => menu JCAISSE/retrait
+---
+# Refus, trois cases en rouge : un menu sans fonction dans RIG v2 (ENCAISSRECH : aucune ligne PROCESSUS_ET_FONCTIONALITE), un menu dont la
+# fonction est de l'ancien systeme (LIBEREAFFAIRE, type OLD dans ce jeu), et une case qui n'est ni « oui » ni vide. Jumeaux : les blocs 3 et 6.
+geste: Enregistrer
+ids: 1500102
+valeur: Trait. journaliers › Recherche d'encaissements = oui
+valeur: Administration › Libération d'affaire = oui
+valeur: Gestion Tarifs › Taux de TVA = peut-être
+resultat: refuse
+message: Le menu « Recherche d'encaissements » (ENCAISSRECH) n'a aucune fonction dans RIG v2 (PROCESSUS_ET_FONCTIONALITE) : la V3 ne tient pas ce droit ; Taux de TVA est une case : « oui » ou vide, pas « peut-être » ; Le menu « Libération d'affaire » (LIBEREAFFAIRE) donne une fonction de l'ancien système : il ne se donne pas par Expresso.
+erreur: Trait. journaliers › Recherche d'encaissements = Le menu « Recherche d'encaissements » (ENCAISSRECH) n'a aucune fonction dans RIG v2 (PROCESSUS_ET_FONCTIONALITE) : la V3 ne tient pas ce droit.
+erreur: Gestion Tarifs › Taux de TVA = Taux de TVA est une case : « oui » ou vide, pas « peut-être ».
+erreur: Administration › Libération d'affaire = Le menu « Libération d'affaire » (LIBEREAFFAIRE) donne une fonction de l'ancien système : il ne se donne pas par Expresso.
+---
+# Refus : la copie d'un compte inconnu, puis la copie du compte sur lui-meme -- le champ de la copie en rouge. Jumeau accepte : bloc 10.
+geste: Enregistrer
+ids: 1500102
+valeur: Copie › Copier les droits du compte = l15.inconnu
+resultat: refuse
+message: Aucun compte « l15.inconnu » dans ce greffe.
+erreur: Copie › Copier les droits du compte = Aucun compte « l15.inconnu » dans ce greffe.
+---
+geste: Enregistrer
+ids: 1500102
+valeur: Copie › Copier les droits du compte = l15.nouveau
+resultat: refuse
+message: Le compte l15.nouveau ne copie pas ses propres droits : choisissez un autre compte.
+erreur: Copie › Copier les droits du compte = Le compte l15.nouveau ne copie pas ses propres droits : choisissez un autre compte.
+---
+# ENREGISTRE : la copie de profil (Command2_Click) -- les menus de l15.caisse remplacent ceux de l15.nouveau, dont deux sous leur ANCIEN nom
+# (DROITS -> GESTDROITSEXP, BORDEREAU -> REMISBQ : le detail le dit, comme la reprise) ; CLIRELEVE, que l15.caisse n'a pas, est retire.
+geste: Enregistrer
+ids: 1500102
+valeur: Copie › Copier les droits du compte = l15.caisse
+resultat: fait
+message: Droits Expresso du compte l15.nouveau enregistrés, copiés du compte l15.caisse : donnés : JCAISSE, BORDEREAU, DROITS ; retirés : CLIRELEVE.
+controle: SELECT STRING_AGG(CONCAT(Fonction, '/', Detail), ' ; ') WITHIN GROUP (ORDER BY Fonction) FROM soc.CompteFonction WHERE IdCompte = 1500102 AND Origine = 'comptabilite' => GESTCOMM/menu GESTCOMM ; GESTDROITSEXP/menu DROITS (ancien nom) ; JCAISSE/menu JCAISSE ; REMISBQ/menu BORDEREAU (ancien nom)
+fiche: 1500102
+Administration › Gestion des droits = oui
+Trait. journaliers › Remise en banque générale = oui
+Gestion Clients › Relevé clients en compte =
+Trait. journaliers › Recherche d'encaissements =
+Compte › Compte Windows = l15.nouveau
+---
+# Refus : rien ne change (la case deja cochee). Jumeau : le bloc precedent.
+geste: Enregistrer
+ids: 1500102
+valeur: Gestion commerciale › Gestion commerciale = oui
+resultat: refuse
+message: Rien à enregistrer : les droits Expresso du compte l15.nouveau ne changent pas.

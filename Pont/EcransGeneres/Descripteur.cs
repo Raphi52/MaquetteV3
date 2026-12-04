@@ -223,7 +223,10 @@ public sealed record DescripteurEcran
     /// RoutesEcransGeneres.Lots). Faux : un dossier a la fois. Une <see cref="FormeEcran.Fiche"/> aussi (lot 12 du plan, 04/12/2026) : ses
     /// lignes cochees, ce qui leur est commun saisi une fois, le geste unitaire joue sur chacune (web/src/ecrans/formes/FicheParLot.tsx) ;
     /// faux : un objet a la fois. Une <see cref="FormeEcran.Operation"/> sur UN objet (<see cref="ObjetUnique"/>, PROC_XEX) aussi : plusieurs
-    /// numeros colles, l'operation jouee sur chacun (web/src/ecrans/formes/ObjetUniqueParLot.tsx). Sans effet hors de ces formes. Lot 2 du
+    /// numeros colles, l'operation jouee sur chacun (web/src/ecrans/formes/ObjetUniqueParLot.tsx). Une <see cref="FormeEcran.Audience"/>
+    /// aussi (lot 16 du plan, 04/12/2026) : plusieurs affaires cochees partent une par ligne, chacune dans sa transaction, apres les controles
+    /// de la selection entiere (web/src/ecrans/formes/FormeAudience.tsx) ; faux : la selection en un seul geste. Sans effet hors de ces
+    /// formes. Lot 2 du
     /// plan-0b5d53ce (03/12/2026).</summary>
     public bool ParLot { get; init; } = true;
 

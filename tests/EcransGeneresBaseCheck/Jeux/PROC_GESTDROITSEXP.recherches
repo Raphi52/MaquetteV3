@@ -1,0 +1,23 @@
+# « Droits Expresso » : les jumeaux des refus de la liste par defaut (cboStatut et chkGreffe / chkAmitel de frmDroitsGestion.frm).
+# Statut « Inactifs » : le compte desactive, « Désactivé » meme avec un menu (jumeau de la liste, ou il n'est pas).
+texte: l15.
+critere: Statut = Inactifs
+lignes:
+Chloé PARTI | l15.parti · 1 menu Expresso · désactivé | Comptes du greffe | EnCours | []
+---
+# Comptes « Amitel » : le compte Amitel, dans son groupe (jumeau de la liste, ou il n'est pas).
+texte: l15.
+critere: Comptes = Amitel
+lignes:
+David AMITEL | l15.amitel · 1 menu Expresso · rôles BANC | Comptes Amitel | Validee | []
+---
+# Tous les comptes « l15. » (texte cherche dans le login, le nom ou le prenom ; banc.amitel.l15, d'un autre jeu, ecarte).
+texte: l15.
+critere: Statut = Tous
+critere: Comptes = Tous
+lignes:
+Eva ADMIN | l15.admin · aucun menu Expresso · administrateur | Comptes du greffe | AFaire | []
+David AMITEL | l15.amitel · 1 menu Expresso · rôles BANC | Comptes Amitel | Validee | []
+Alice CAISSE | l15.caisse · 4 menus Expresso | Comptes du greffe | Validee | []
+Bruno NOUVEAU | l15.nouveau · aucun menu Expresso | Comptes du greffe | AFaire | []
+Chloé PARTI | l15.parti · 1 menu Expresso · désactivé | Comptes du greffe | EnCours | []

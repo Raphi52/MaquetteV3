@@ -245,6 +245,113 @@ describe('Panneau des editions : deplie', () => {
     expect(container.querySelector('.rig-editions__intitule')!.textContent).toBe('Éditions')
   })
 
+  // LES SUGGESTIONS (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'éditions ») : chaque champ
+  // d'un canal ouvre la liste de son canal, que le C# remplit. Plus de <datalist> natif (« cet autocomplete est
+  // super moche », 04/12/2026) : la liste de ChampSuggere, filtrée par la frappe, au clavier comme à la souris.
+  const suggestions = { imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'],
+                        mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [] }
+  const liste = () => document.querySelector('[role="listbox"]')
+  const options = () => [...(liste()?.querySelectorAll('[role="option"]') ?? [])]
+  const valeurs = () => options().map((o) => o.textContent)
+  const saisies = (r: Element) => champs(r).map((c) => c.querySelector('.rig-editions__saisie') as HTMLInputElement)
+
+  it("chaque champ ouvre au clic les valeurs de son canal, les mêmes sur chaque ligne, sans l'historique du navigateur", () => {
+    const { container } = rendre(editions, false, 360, { suggestions })
+    const [procureur, sivera] = rangs(container)
+    expect(container.querySelector('datalist')).toBeNull()
+    // Un canal sans valeur a proposer (le Tribunal digital) reste un champ ordinaire ; aucun n'a l'historique du navigateur.
+    expect(saisies(procureur!).map((s) => [s.getAttribute('role'), s.getAttribute('autocomplete'), s.getAttribute('list')]))
+      .toEqual([['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null], [null, 'off', null]])
+    const ouvrir = (s: HTMLInputElement) => {
+      fireEvent.click(s)
+      const vues = liste() ? valeurs() : null
+      fireEvent.blur(s)
+      return vues
+    }
+    expect(saisies(procureur!).map(ouvrir)).toEqual([suggestions.imp, suggestions.cof, suggestions.mel, null])
+    expect(saisies(sivera!).map(ouvrir)).toEqual([suggestions.imp, suggestions.cof, suggestions.mel, null])
+    // Les exemplaires n'ont pas de liste.
+    expect((procureur!.querySelector('.rig-editions__ex-saisie') as HTMLInputElement).getAttribute('role')).toBeNull()
+  })
+
+  it('au clic, la valeur du champ est cochée et choisie dans la liste', () => {
+    const { container } = rendre(editions, false, 360, { suggestions })
+    const mel = saisies(rangs(container)[0]!)[2]!
+    fireEvent.click(mel)
+    const [sivera, parquet] = options()
+    expect([mel.getAttribute('aria-expanded'), mel.getAttribute('aria-activedescendant')]).toEqual(['true', parquet!.id])
+    expect([sivera!.getAttribute('aria-selected'), parquet!.getAttribute('aria-selected')]).toEqual(['false', 'true'])
+    expect(parquet!.classList.contains('rig-suggestions__option--courante')).toBe(true)
+    expect(parquet!.querySelector('.rig-suggestions__coche')).not.toBeNull()
+    expect(sivera!.querySelector('.rig-suggestions__coche')).toBeNull()
+    // Un second clic referme la liste.
+    fireEvent.click(mel)
+    expect([liste(), mel.getAttribute('aria-expanded')]).toEqual([null, 'false'])
+  })
+
+  it('la frappe filtre la liste, la partie tapée en gras ; Entrée ou un clic remonte la valeur, comme une frappe', () => {
+    const { container, gestes } = rendre(editions, false, 360, { suggestions })
+    const mel = saisies(rangs(container)[1]!)[2]!
+    fireEvent.focus(mel)
+    fireEvent.input(mel, { target: { value: 'PARQ' } })
+    expect(valeurs()).toEqual(['parquet@justice.fr'])
+    expect(liste()!.querySelector('b')!.textContent).toBe('parq')
+    // Rien n'est choisi pendant la frappe : Entree garde ce qu'on a tape.
+    expect(mel.getAttribute('aria-activedescendant')).toBeNull()
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
+    expect(mel.getAttribute('aria-activedescendant')).toBe(options()[0]!.id)
+    expect(fireEvent.keyDown(mel, { key: 'Enter' })).toBe(false)
+    expect([liste(), mel.value]).toEqual([null, 'parquet@justice.fr'])
+    // Au clic dans le champ, toutes les valeurs ; un clic sur l'une la prend.
+    fireEvent.click(mel)
+    expect(valeurs()).toEqual(suggestions.mel)
+    fireEvent.click(options()[0]!)
+    expect([liste(), mel.value]).toEqual([null, 'b.sivera@greffe.fr'])
+    expect(gestes()).toEqual([
+      ['editionModifier', { ligne: 3, canal: 'mel', valeur: 'PARQ' }],
+      ['editionModifier', { ligne: 3, canal: 'mel', valeur: 'parquet@justice.fr' }],
+      ['editionModifier', { ligne: 3, canal: 'mel', valeur: 'b.sivera@greffe.fr' }],
+    ])
+  })
+
+  it("les flèches parcourent la liste en boucle ; Échap la ferme sans fermer l'affaire, Tab sans rien prendre", () => {
+    const { container, gestes } = rendre(editions, false, 360, { suggestions })
+    const imp = saisies(rangs(container)[0]!)[0]!
+    fireEvent.focus(imp)
+    // Fleche bas ouvre la liste sur la valeur du champ (la premiere), puis descend et revient en haut.
+    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    const choisie = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true')
+    expect([valeurs(), choisie()]).toEqual([suggestions.imp, 0])
+    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    expect(choisie()).toBe(1)
+    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    expect(choisie()).toBe(0)
+    fireEvent.keyDown(imp, { key: 'ArrowUp' })
+    expect(choisie()).toBe(1)
+    // Echap est traitee (ecouterEchap la laisse alors passer) ; liste fermee, Echap repart vers l'affaire.
+    expect(fireEvent.keyDown(imp, { key: 'Escape' })).toBe(false)
+    expect(liste()).toBeNull()
+    expect(fireEvent.keyDown(imp, { key: 'Escape' })).toBe(true)
+    fireEvent.keyDown(imp, { key: 'ArrowUp' })
+    expect(liste()).not.toBeNull()
+    fireEvent.keyDown(imp, { key: 'Tab' })
+    expect(liste()).toBeNull()
+    expect(gestes()).toEqual([])
+  })
+
+  it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas", () => {
+    const figees = [{ ligne: 2, canal: 'cof', cibleSeule: false, motif: 'Non modifiable dans la phase « 4 - Impression ».' }]
+    const { container, gestes } = rendre(editions, false, 360, { suggestions, figees })
+    const [procureur, sivera] = rangs(container)
+    const fige = saisies(procureur!)[1]!
+    expect(fige.getAttribute('role')).toBeNull()
+    fireEvent.click(fige)
+    fireEvent.keyDown(fige, { key: 'ArrowDown' })
+    expect(liste()).toBeNull()
+    fireEvent.input(saisies(sivera!)[1]!, { target: { value: '3801_PARQUET' } })
+    expect(gestes()).toEqual([['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_PARQUET' }]])
+  })
+
   // LA FILE DES EDITIONS DE LA BASE (plan-8b84ee34, lot 3) : le C# dit ce que montre un tableau vide
   // et quelles cases sont figees ; le panneau les rend.
   it("sans édition en attente : le tableau dit ce que le C# lui donne", () => {

@@ -16,14 +16,18 @@
 // objet) sur SA fiche lue, en lecture (FicheLue, useFiche). fix-ok: mesure par le controle final du lot 2 (26/11/2026) --
 // les deux operations filtraient seulement les lignes deja lues (passeCriteres/texteLigne a l'ecran, jamais chercher) et
 // montraient leurs sections sans valeurs : aucun appel a EcranGenere.Chercher ni EcranGenere.Fiche ne partait.
+// LES CHAMPS ROUGES (lot 16 du plan-0b5d53ce, 04/12/2026, mecanisme du lot 1) : un refus de l'ecrivain met en rouge le champ qu'il nomme
+// (ResultatGesteVue.erreurs sans id : « Retour › Date de réception » d'un AR d'opposition) -- l'ecran revient aux CONSEQUENCES, ou le
+// champ se corrige -- et chaque objet coche qu'il refuse (avec son id : un pli de surveillance), l'ecran revenant au CHOIX ; la
+// synthese compte « À corriger : N ». Un champ corrige perd son rouge.
 
 import { useEffect, useMemo, useState } from 'react'
 import { EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, DEMONSTRATION, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections,
-  TableLignes, cleChamp, etatDe, figee, gestesDe, manquantes, refus, useAnnonce, useFiche, useGeste, useLignes,
-  useRecherche, type Saisies,
+  TableLignes, cleChamp, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, manquantes, refus, useAnnonce, useErreurs, useFiche,
+  useGeste, useLignes, useRecherche, type Saisies,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
 import { ObjetUniqueParLot } from './ObjetUniqueParLot'
@@ -45,6 +49,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
+  // En rouge : les champs des sections (par cle « Section › Libelle ») et les objets refuses (par cleLigne).
+  const rouges = useErreurs()
 
   const { visibles, enBase } = useRecherche(lues, texte, criteres)
   const choisies = lignes.filter((l) => cochees.has(l.i))
@@ -67,21 +73,32 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     // qui porte sur toute la liste recherchee (les listes BODACC, OPE_LST_LISTE_REJ.cs:73-94) les lit ; les champs des
     // sections ont la cle « Section › Libelle », sans collision.
     const remplies = Object.fromEntries([...Object.entries(criteres), ...Object.entries(saisies)].filter(([, v]) => v.trim() !== ''))
-    void jouer({ type: 'Confirmer', nom: geste, groupe: choisies[0]?.groupe ?? d.titre, ids: choisies.map((l) => l.id), valeurs: remplies },
+    const groupe = choisies[0]?.groupe ?? d.titre
+    void jouer({ type: 'Confirmer', nom: geste, groupe, ids: choisies.map((l) => l.id), valeurs: remplies },
       refus(geste, `sur ${choisies.length} objet${choisies.length > 1 ? 's' : ''} : rien n’est modifié dans la base`),
       () => { poserCochees(new Set()); poserSaisies({}); poserTemps(0); relire() })
+      .then((r) => {
+        if (r === null || r.fait || r.controlesPasses) { rouges.poser({}); return }
+        const champs = erreursDeChamps(r)
+        const objets = erreursDeLignes([{ groupe, resultat: r }])
+        // Le temps ou se corrige ce qui est en rouge : un champ aux consequences, un objet au choix.
+        if (Object.keys(champs).length > 0) poserTemps(1)
+        else if (Object.keys(objets).length > 0) poserTemps(0)
+        rouges.poser({ ...champs, ...objets })
+      })
   }
   const remplis = d.sections.flatMap((s) => s.champs.map((c) => ({ c, v: saisies[cleChamp(s.titre, c.libelle)] ?? '' })))
     .filter(({ v }) => v.trim() !== '')
 
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Operation">
+    <div className="rig-proc__corps rig-eg" data-forme="Operation" ref={rouges.racine}>
       {temps === 0 && (
         <PanneauCriteres d={d} criteres={criteres} changer={(c, v) => poserCriteres((avant) => ({ ...avant, [c]: v }))}
                          effacer={() => poserCriteres({})} />
       )}
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<><b>{choisies.length}</b> choisi{choisies.length > 1 ? 's' : ''}</>}
+        <EnteteListe titre={d.titre} synthese={<><b>{choisies.length}</b> choisi{choisies.length > 1 ? 's' : ''}
+                       {Object.keys(rouges.erreurs).length > 0 && <> · À corriger : {Object.keys(rouges.erreurs).length}</>}</>}
                      filtre={temps === 0 ? { valeur: texte, changer: poserTexte, indication: d.recherche } : undefined} />
         <ol className="rig-frise rig-frise--h rig-eg-temps" aria-label="Temps de l’opération">
           {Temps.map((t, k) => (
@@ -98,7 +115,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           <>
             {vue && <Provenance vue={vue} />}
             <NoteRecherche enBase={enBase} />
-            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
+            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                          detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                          cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher
                            ? new Set(visibles.filter((l) => !figee(l.etat) && (!choisies[0] || l.groupe === choisies[0].groupe)).map((l) => l.i))
@@ -106,7 +123,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           </>
         )}
         {temps === 1 && (
-          <Sections sections={d.sections} saisies={saisies} changer={(cle, v) => poserSaisies((avant) => ({ ...avant, [cle]: v }))} />
+          <Sections sections={d.sections} saisies={saisies} erreurs={rouges.erreurs}
+                    changer={(cle, v) => { poserSaisies((avant) => ({ ...avant, [cle]: v })); rouges.retirer(cle) }} />
         )}
         {temps === 2 && (
           <div className="rig-eg-recap">

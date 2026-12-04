@@ -1,0 +1,63 @@
+# Les gestes de EcrivainFacturationExpresso (« Facturation Expresso », PROC_PARAMEXPRESSO), joues dans l'ordre par la route POST,
+# sur les reglages de PROC_PARAMEXPRESSO.sql. Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus
+# n'ecrit rien ; chaque refus a son jumeau accepte (meme borne, autre cote). L'ecriture : l'ecriture partagee des reglages
+# (EcritureReglage.cs, lot 14), comme Parametrage.UpdateValeurParametrage (MetierParametrage.cs:42-47). Tous les blocs sont joues par
+# l'agent du banc, ni Amitel ni administrateur : la V2 ne controle aucun droit dans PROC_PARAMEXPRESSO (grep droit/habilit/admin : rien),
+# le geste suit la regle de tous les gestes, agent admis (EcrivainEcran.cs, « Le droit » ; refus du chef du 27/11/2026, lot 14).
+
+# 1. Un montant illisible : le controle montant de la V2 ne le laisserait pas saisir (OPE_FACTURATION.cs:37-40). Jumeau : bloc 4.
+geste: Enregistrer
+ids: EXPRESSO_RELANCE
+valeur: Paramètre › Valeur = quinze
+resultat: refuse
+message: EXPRESSO_RELANCE est un montant (contrôle montant de RIG v2) : « quinze » n'en est pas un. Rien n'est enregistré.
+---
+# 2. Une colonne de GREFFE_PARAMETRE : elle s'enregistre dans « Paramètres du greffe » (PROC_PARAM.gestes, lot 15 du plan-0b5d53ce).
+#    Jumeau : bloc 4 (une cle PARAMETRAGE).
+geste: Enregistrer
+ids: GRPAR_ROMPU
+valeur: Paramètre › Valeur = 2.00
+resultat: refuse
+message: GRPAR_ROMPU est une colonne de GREFFE_PARAMETRE (paramètre du greffe) : elle s'enregistre dans « Paramètres du greffe ». Rien n'est enregistré ici.
+erreur: Paramètre › Valeur = GRPAR_ROMPU est une colonne de GREFFE_PARAMETRE (paramètre du greffe) : elle s'enregistre dans « Paramètres du greffe ». Rien n'est enregistré ici.
+---
+# 3. La banque d'un mode (OPE_ASSOCIATION_BANQUES, MetierBanques.SetValue / SaveAll :59-106 ; lot 15 du plan-0b5d53ce) : une banque que le
+#    greffe n'a pas, refusee EN ROUGE sur le champ. Jumeau accepte : bloc 3b. L15CH est associe a L15LCL (PROC_GESTMODEPAIEMENT.sql).
+geste: Enregistrer
+ids: MODE:L15CH
+valeur: Banque du mode › Banque = INCONNUE
+resultat: refuse
+message: « Banque » : la banque INCONNUE n'existe pas dans la base du greffe (le code d'une banque, ou « Aucune »).
+erreur: Banque du mode › Banque = « Banque » : la banque INCONNUE n'existe pas dans la base du greffe (le code d'une banque, ou « Aucune »).
+---
+# 7. Un reglage absent de la base : la V3 ne cree pas de reglage (ni INSERT : EcritureReglage.cs, decision du chef). Le mode L15CH
+#    existe : seul le reglage manque. Jumeau : bloc 9 (EXPRESSO_MODE_PAIEMENT_PROFIT, present).
+geste: Enregistrer
+ids: EXPRESSO_MODE_PAIEMENT_PERTE
+valeur: Paramètre › Valeur = L15CH
+resultat: refuse
+message: Le réglage EXPRESSO_MODE_PAIEMENT_PERTE n'existe pas dans la base du greffe : la V3 ne crée pas de réglage. Rien n'est enregistré.
+---
+# 8. Un mode de paiement que le greffe n'a pas : la liste des modes de la V2 ne le propose pas (ComboBoxModePaiement). Jumeau : bloc 9.
+geste: Enregistrer
+ids: EXPRESSO_MODE_PAIEMENT_PROFIT
+valeur: Paramètre › Valeur = ZZZ15
+resultat: refuse
+message: EXPRESSO_MODE_PAIEMENT_PROFIT est un mode de paiement du greffe : « ZZZ15 » n'en est pas un. Rien n'est enregistré.
+---
+# 11. Une case qui n'en est pas une. Jumeau : bloc 10.
+geste: Enregistrer
+ids: EXPRESSO_EDITIONS_SYNTHETIQUES
+valeur: Paramètre › Valeur = peut-être
+resultat: refuse
+message: EXPRESSO_EDITIONS_SYNTHETIQUES est une case (« 1 » ou « 0 » dans RIG v2) : « peut-être » n'en est pas une. Rien n'est enregistré.
+---
+# 12. Une valeur de 1 001 caracteres, sur un texte (la copie du releve par courriel, OPE_FACTURATION.cs:76-78 : la V2 l'ecrit tel quel) :
+#     l'ecriture partagee la REFUSE, ni coupee ni ecrite, au message de la V2 -- PARAMETRAGE.Verifier (PARAMETRAGE.cs:242, PARAM_VALEUR
+#     varchar(1000)) leve TROPGRAND, « PARAMETRAGE.PARAM_VALEUR est limité à 1000 caractères » (DBObject.cs:993-994). Lot 14, refus du
+#     chef du 27/11/2026 ; avant, le parametre varchar(1000) coupait la valeur et le geste passait. Jumeau : bloc 13.
+geste: Enregistrer
+ids: EXPRESSO_RELEVE_MAIL_COPIE
+valeur: Paramètre › Valeur = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+resultat: refuse
+message: PARAMETRAGE.PARAM_VALEUR est limité à 1000 caractères

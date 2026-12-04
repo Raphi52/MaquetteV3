@@ -174,7 +174,37 @@ internal static class LecteurEditionsAttente
                 lignes.Add(Ligne(r));
             }
         }
-        return new EditionsAttenteLues(n, true, [.. lignes], total, null);
+        return new EditionsAttenteLues(n, true, [.. lignes], total, null, await ImprimantesAsync(baseGreffe, ct));
+    }
+
+    /// <summary>
+    /// Les imprimantes du greffe que le tableau des editions de RIG v2 propose et accepte, suggerees par le panneau pendant la saisie :
+    /// TableauEditionLot3Parametre._ChargerImprimantes (RIG\DLL\RigAutomate\TABLEAU_parametres\TableauEditionLot3Parametre.cs:93-102),
+    /// la liste que relit le controle _IsImprimanteExists (OPE_TAB_LOT3.cs:740-747) -- les imprimantes PostScript ACTIVES (IMPRIMANTE_PS,
+    /// R_IMPRIMANTE_VALEUR : ImprimanteLot1.cs:32-35), puis toutes les imprimantes d'edition (IMPRIMANTE_EDITION, IMPED_NOM_LOGIQUE :
+    /// ImprimanteLot2.cs:172-175). Sans doublon, la casse ignoree comme le controle (ToUpper). Une base sans ces tables (un banc) n'en a
+    /// aucune : chacune se cherche avant d'etre lue (un SELECT qui nomme une table absente echoue).
+    /// </summary>
+    internal static async Task<string[]> ImprimantesAsync(SqlConnection baseGreffe, CancellationToken ct)
+    {
+        var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID('v2') AND o.type IN ('U', 'V', 'SN')
+              AND o.name IN ('IMPRIMANTE_PS', 'IMPRIMANTE_EDITION')
+            """, ct))
+            while (await r.ReadAsync(ct)) tables.Add(r.GetString(0));
+        var imprimantes = new List<string>();
+        async Task LireAsync(string table, string requete)
+        {
+            if (!tables.Contains(table)) return;
+            await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct);
+            while (await r.ReadAsync(ct))
+                if (FormeLigne.Texte(r, "Nom") is { Length: > 0 } nom && !imprimantes.Contains(nom, StringComparer.OrdinalIgnoreCase))
+                    imprimantes.Add(nom);
+        }
+        await LireAsync("IMPRIMANTE_PS", "SELECT R_IMPRIMANTE_VALEUR AS Nom FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_ACTIVATION = 1 ORDER BY R_IMPRIMANTE_VALEUR");
+        await LireAsync("IMPRIMANTE_EDITION", "SELECT IMPED_NOM_LOGIQUE AS Nom FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE");
+        return [.. imprimantes];
     }
 
     /// <summary>Pourquoi l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/> (ses chiffres) n'est rattachee a rien : le

@@ -33,10 +33,12 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Sections =
             [
                 // OPE_CORRECT_INSTANCE.cs:33-43, titres et obligatoires de son Designer (:91-185). Code affaire, natures et acte se
-                // lisent : leur revalidation contre le code affaire (:46-93) n'est pas reprise par la V3.
-                Marche("Corriger l'instance", "Date d'enrôlement et date de saisine du tribunal obligatoires. Le code affaire, les natures et l'acte de saisine se lisent : RIG v2 les revalide contre les listes du code affaire, règle que la V3 ne reprend pas encore.", true,
-                    "Numéro de rôle", "Code affaire", "Nature de l'affaire", "Nature particulière de l'affaire", "Acte de saisine",
-                    Champ.Date("Date d'enrôlement"), Champ.Date("Date saisine tribunal"), Champ.Date("Date première audience"), "Nom courant",
+                // corrigent par leur code, revalides contre les listes du code affaire (:46-93) : EcrivainNouvelleInstance (lot 16 du plan-0b5d53ce).
+                Marche("Corriger l'instance", "Code affaire, dates d'enrôlement et de saisine, natures et acte de saisine obligatoires. Un code se saisit par son code (« CT14 ») : changer le code affaire revalide la nature et l'acte de saisine contre ses listes, comme RIG v2.", true,
+                    // Exiges : les MetierObligatoire du Designer (:91, :102, :112, :166, :175, :184), en rouge avant l'envoi (lot 16).
+                    "Numéro de rôle", Champ.Requis("Code affaire"), Champ.Requis("Nature de l'affaire"), Champ.Requis("Nature particulière de l'affaire"),
+                    Champ.Requis("Acte de saisine"), Champ.Date("Date d'enrôlement").Requis(), Champ.Date("Date saisine tribunal").Requis(),
+                    Champ.Date("Date première audience"), "Nom courant",
                     Champ.Date("Date acte introductif"), "Délivrance de l'acte", Champ.Zone("Texte sur l'acte introductif")),
                 // Les sous-listes que SetPhase charge (PROC_XAFF.cs:76-155) ; pas d'intervenant pour une IP (:97-103).
                 Marche("Parties", "Demandeurs, défendeurs et intervenants de l'instance (pas d'intervenant pour une injonction de payer).", false,
@@ -203,11 +205,11 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             [
                 // Les champs de l'etape « Mesure » (ETP_MESURE) : OPE_MESURE.cs:45-63, titres de OPE_MESURE.Designer.cs:92-208.
                 // N° de mesure et Ouverture en lecture seule (:91, :112) ; Type de mesure obligatoire (:100), liste des types
-                // du greffe (TYPE_MESURE). Les quatre dates de rapport et de diligences ajoutent un evenement de procedure dans
-                // RIG v2 (OPE_MESURE.cs:95-142) : en lecture dans la V3, qui ne reprend pas encore cette regle.
+                // du greffe (TYPE_MESURE). Les quatre dates de rapport et de diligences ajoutent ou avancent un evenement de
+                // procedure de la mesure, comme RIG v2 (OPE_MESURE.cs:95-212 : EcrivainMesuresProvisoires.cs, lot 16 du plan-0b5d53ce).
                 // Verrou a l'ouverture ; s'il echoue, la mesure reste en lecture seule (proc_mesin.md:225, :228).
-                Marche("Mesure", "Verrouillée à l'ouverture : tenue par un autre utilisateur, elle reste en lecture seule. N° de mesure et date d'ouverture ne se modifient pas ; le type de mesure est obligatoire. Les dates de rapport et de diligences se lisent : dans RIG v2 elles ajoutent un événement de procédure, règle que la V3 ne reprend pas encore.", true,
-                    "N° de mesure", "Type de mesure", Champ.Date("Ouverture"), Champ.Date("Classement sans suite"), Champ.Date("Caducité"),
+                Marche("Mesure", "Verrouillée à l'ouverture : tenue par un autre utilisateur, elle reste en lecture seule. N° de mesure et date d'ouverture ne se modifient pas ; le type de mesure est obligatoire. Une limite de dépôt (rapport, diligences) pose l'événement à venir de la mesure, ou avance sa date ; la limite du rapport déjà posée qui change ajoute une prorogation du jour. Un dépôt fait survenir l'événement à sa date. Chaque enregistrement crée la demande MESIN validée.", true,
+                    "N° de mesure", Champ.Requis("Type de mesure"), Champ.Date("Ouverture"), Champ.Date("Classement sans suite"), Champ.Date("Caducité"),
                     Champ.Date("Limite de dépôt du rapport"), Champ.Date("Dépôt du rapport"), Champ.Date("Prévision de dépôt du rapport"),
                     Champ.Montant("Coût prévu de l'expertise"),
                     Champ.Date("Limite de dépôt de l'état des diligences"), Champ.Date("Dépôt de l'état des diligences"),
@@ -225,9 +227,17 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                     Champ.Tableau("Événements survenus")),
                 Marche("Événements futurs et expirés", "Événements à venir, et ceux dont le délai est dépassé, dans la même liste.", false,
                     Champ.Tableau("Événements futurs et expirés")),
-                // Le type de facturation MESIN, fixe dans le code (proc_mesin.md:248) : non lu par la V3.
-                Marche("Facturation", "Les articles des mesures provisoires (type de facturation MESIN). Non repris par la V3.", false,
-                    Champ.Tableau("Articles MESIN")),
+                // fix-ok: extension, pas un correctif (lot 16, plan-0b5d53ce, 04/12/2026) -- mesure : la Facturation et les quatre dates
+                // etaient « non repris » ; EcrivainMesuresProvisoires.cs les ecrit (RIG_DEV : 2 947 demandes MESIN facturees, EXORD) et le
+                // type de mesure, MetierObligatoire dans RIG v2 (OPE_MESURE.Designer.cs:100), est exige a l'ecran comme son refus l'exige.
+                // Le type de facturation MESIN (PROC_MESIN.cs:143), ecrit par FacturationV2.cs (lot 16 du plan-0b5d53ce) : la mesure ne
+                // calcule aucun article, l'agent les saisit (RIG_DEV : EXORD et sa composition) ; les champs de LecteurMesuresProvisoires.
+                // Le mode Facturer ou Tarifer du tableau de facturation (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.Designer.cs:157), vide :
+                // le reglage MESIN du type de client ; « R » (RIG_DEV), RIG v2 exige le choix (DoVerifier, OPE_FACTU_GESTCOM.cs:947-957).
+                Marche("Facturation", "Rien n'est facturé si l'étape reste vide. Pour facturer, saisissez les articles, un par ligne (« EXORD », l'ordonnance juge aux expertises, suivie de sa composition ; « code x quantité »), tarifés à la saisine de l'instance, et choisissez « Facturer » ou « Tarifer » (les frais sans facture, facturés plus tard) ; vide, le réglage MESIN du greffe décide, et s'il vaut « ne rien faire », le choix est exigé. Client à facturer : son abrégé ; vide, un demandeur de l'instance (son avocat d'abord). Encaissement : mode, montant (vide : le total), titre, banque, payeur. La facture porte le n° de la mesure en références.", false,
+                    Champ.Liste("Mode de facturation", "Facturer", "Tarifer"),
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
             ],
             Lignes =
             [

@@ -21,12 +21,18 @@
 // (« Annuler » retire et « Valider » renomme « Envoyer », demande du 04/12/2026). Envoyer est
 // bloque tant qu'une erreur (regles de RIG v2, calculees par le C#) reste ; ce qu'il a fait --
 // les editions enregistrees, le refus du serveur, ou rien sur la demonstration -- se lit dans la barre.
+// LES SUGGESTIONS (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'editions ») : le champ de chaque canal
+// ouvre, pendant la frappe, la liste de son canal que le C# remplit (SuggestionsDesEditions : imprimantes du greffe,
+// valeurs des editions lues), filtree par ce qu'on tape ; choisir une valeur la remonte comme une frappe. La liste est
+// celle de ChampSuggere, calee sous le cadre de la case (« cet autocomplete est super moche », 04/12/2026 : le
+// <datalist> natif s'ouvrait en bulle noire). L'historique de saisie du navigateur n'y entre pas (autocomplete off).
 // fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
 
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
+import { ChampSuggere } from '../composants/ChampSuggere'
 import { Saisie } from '../session'
-import type { DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition } from './types'
+import type { DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -42,8 +48,12 @@ export interface ProprietesEditions {
   vide?: string
   /** Ce que la barre dit apres « Envoyer ». */
   avis?: string | null
+  /** Ce que le champ de chaque canal suggere pendant la saisie. */
+  suggestions?: SuggestionsEditions
   plan: GestePlan
 }
+
+const SANS_SUGGESTION: SuggestionsEditions = { imp: [], cof: [], mel: [], trib: [] }
 
 /** Un canal d'envoi : son code pour le C#, son nom de colonne, le mot gris d'un champ vide. */
 type CodeCanal = 'imp' | 'cof' | 'mel' | 'trib'
@@ -89,7 +99,7 @@ function nombreEditions(n: number): string {
 }
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
-  vide = 'Aucune édition sur ce dossier.', avis = null, plan }: ProprietesEditions) {
+  vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, plan }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -175,7 +185,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                     </div>
                     {CANAUX.map((c) => (
                       <div key={c.code} className="rig-editions__case" role="cell">
-                        <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan}
+                        <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
                                     erreur={erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
                                     figee={figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
                       </div>
@@ -193,9 +203,12 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
 
 /** Le champ d'un canal, qui porte son interrupteur. `ligne` : la place de l'edition dans le tableau
  *  du C#, groupes compris. Fige (`figee`), il ne change plus : interrupteur et champs inertes, ou le
- *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). */
-function ChampCanal({ edition: e, ligne, canal: c, plan, erreur, figee }:
-  { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, erreur: string | undefined, figee: EditionFigee | undefined }) {
+ *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). `suggestions` : les valeurs
+ *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. */
+function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, erreur, figee }:
+  { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
+    erreur: string | undefined, figee: EditionFigee | undefined }) {
+  const cadre = useRef<HTMLDivElement>(null)
   const { coche, valeur } = etatCanal(e, c.code)
   // allume : le canal part ; eteint : une valeur connue, canal coupe ; vide : ni l'un ni l'autre.
   const etat = coche ? 'allume' : valeur.trim().length > 0 ? 'eteint' : 'vide'
@@ -203,7 +216,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, erreur, figee }:
   // Une erreur s'affiche sur son champ (bord rouge) ; son message ouvre l'infobulle, comme le motif d'une case figee.
   const infobulle = [erreur, figee?.motif, c.code === 'imp' ? infobulleImpression(e) : undefined].filter(Boolean).join(SAUT)
   return (
-    <div className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')
+    <div ref={cadre} className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')
                     + (toutFige ? ' rig-editions__champ--fige' : '')}
          title={infobulle || undefined}>
       <button type="button" role="switch" aria-checked={coche} className="rig-editions__inter"
@@ -224,9 +237,10 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, erreur, figee }:
           <span aria-hidden="true">·</span>
         </span>
       )}
-      <Saisie className="rig-editions__saisie" valeur={valeur} placeholder={c.mot} spellCheck={false}
-              aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
-              changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
+      <ChampSuggere className="rig-editions__saisie" valeur={valeur} placeholder={c.mot} spellCheck={false}
+                    suggestions={figee === undefined ? suggestions : []} ancre={cadre}
+                    aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
+                    changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
     </div>
   )
 }

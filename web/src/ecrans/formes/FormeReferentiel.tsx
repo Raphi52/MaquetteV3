@@ -28,6 +28,10 @@
 // (descripteur.groupesModificationSeule : le type de depot AJMJ, OPE_AFFICHE_REF_CFEC_AJMJ_TYPE_DEPOT.cs:31-33) n'offrent ni
 // Ajouter, ni Supprimer, ni Dupliquer. fix-ok: controle final du lot 14 (27/11/2026, 2e reprise) -- la fiche d'une zone montrait les sections des deux
 // autres tables « Non lu », Modifier d'une zone n'envoyait que le libelle et la case, et un type AJMJ se supprimait.
+// EN ROUGE SOUS LA LIGNE (lot 15 du plan-0b5d53ce, decision du chef : le lot qui se sert d'une forme y ajoute les champs rouges) : un champ
+// de section que l'ecrivain refuse (cle « Section › Libelle ») est rouge avec son message, sous une ligne modifiee comme sous une ligne neuve.
+// fix-ok: mesure le 04/12/2026 -- les deux <Sections> de cette grille ne recevaient pas rouges.erreurs (Sections l'accepte, commun.tsx:761-766) :
+// un refus d'EcrivainArticles sur « Historisation › Ajouter les versions » ne rougissait rien, seul le message du bas le disait.
 
 import { Fragment, useEffect, useState } from 'react'
 import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
@@ -228,8 +232,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             {fiche.lectureSeule && fiche.motif
               ? <p className="rig-eg-note" role="note">Ligne en lecture seule : {fiche.motif}.</p>
               : <p className="rig-eg-note" role="note">Fiche lue dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''} : seul{saisitSections(l) ? 's les champs' : 'es les colonnes'} qui s’enregistrent se saisissent.</p>}
-            <Sections sections={sectionsDe(l)} saisies={edition.saisies ?? {}}
-                      changer={(k, v) => poserEdition((e) => e && { ...e, saisies: { ...e.saisies, [k]: v } })}
+            <Sections sections={sectionsDe(l)} saisies={edition.saisies ?? {}} erreurs={rouges.erreurs}
+                      changer={(k, v) => { poserEdition((e) => e && { ...e, saisies: { ...e.saisies, [k]: v } }); rouges.retirer(k) }}
                       lecture={!saisitSections(l) || fiche.lectureSeule} fiche={ficheSousLigne} />
           </td>
         </tr>
@@ -240,8 +244,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             {edition.source && (
               <p className="rig-eg-note" role="note">Copie de « {edition.source.nom} » : ce qui n’est pas saisi ici est repris de la ligne copiée.</p>
             )}
-            <Sections sections={sectionsNeuves(edition)} saisies={edition.saisies ?? {}}
-                      changer={(k, v) => poserEdition((e) => e && { ...e, saisies: { ...e.saisies, [k]: v } })} />
+            <Sections sections={sectionsNeuves(edition)} saisies={edition.saisies ?? {}} erreurs={rouges.erreurs}
+                      changer={(k, v) => { poserEdition((e) => e && { ...e, saisies: { ...e.saisies, [k]: v } }); rouges.retirer(k) }} />
           </td>
         </tr>
       )}

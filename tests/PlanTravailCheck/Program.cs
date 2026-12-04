@@ -588,6 +588,17 @@ internal static class Programme
         Agir("ouvrirNumero", "004176");
         Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
             "les changements tiennent quand on quitte l'affaire et qu'on y revient");
+        // LES SUGGESTIONS des champs (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'editions ») : sur la
+        // demonstration, les imprimantes d'ArbreDemo en tete, puis par canal les valeurs des editions TELLES QUE LUES -- une adresse
+        // par courriel, jamais « Pas de tribunal » -- ; pas la saisie de la session (greffe@justice.fr, TC GRENOBLE ci-dessus).
+        var suggestions = plan.Vue().Dossier!.EditionsSuggestions;
+        Exiger(suggestions.Imp.SequenceEqual(ArbreDemo.Imprimantes),
+            $"l'impression suggere les imprimantes de la demonstration ({string.Join(", ", suggestions.Imp)})");
+        Exiger(suggestions.Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_MANDATAIRE", "3801_PARQUET"]),
+            $"le coffre-fort suggere les coffres des editions, tries ({string.Join(", ", suggestions.Cof)})");
+        Exiger(suggestions.Mel.SequenceEqual(["annonces@affiches.fr", "b.sivera@greffe.fr", "compta@amitel.fr", "parquet@justice.fr", "serrano@mandataire.fr"]),
+            $"le courriel suggere les adresses des editions lues, pas celle tapee ({string.Join(", ", suggestions.Mel)})");
+        Exiger(suggestions.Trib.Length == 0, $"le Tribunal digital ne suggere ni « Pas de tribunal » ni le tribunal tape ({string.Join(", ", suggestions.Trib)})");
         // ENVOYER (barre du panneau, 03/12/2026 ; « Valider » renomme « Envoyer » et « Annuler » retire le
         // 04/12/2026) : les erreurs de RIG v2 bloquent Envoyer ; sur la demonstration, il dit que rien n'est envoye.
         Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0, EditionsFigees.Length: 0, EditionsAvis: null, EditionsVide: "Aucune édition sur ce dossier." },
@@ -1082,6 +1093,12 @@ internal static class Programme
         Exiger(D().EditionsFigees[2].Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
                && D().EditionsFigees[0].Motif.StartsWith("Déjà dans le groupe d'impression G12", StringComparison.Ordinal),
             "chaque case figee dit pourquoi (phase en cours, groupe d'impression)");
+        // Les suggestions des champs : les imprimantes du greffe que rend la lecture, en tete, puis celles des editions qui n'y sont
+        // pas (IMP2) ; par canal, les cibles des editions lues.
+        var suggestions = D().EditionsSuggestions;
+        Exiger(suggestions.Imp.SequenceEqual([@"\\srv-print\IMP1", "IMP-GREFFE-02", @"\\srv-print\IMP2"]) && suggestions.Cof.SequenceEqual(["3801_MANDATAIRE"])
+               && suggestions.Mel.SequenceEqual(["jc@greffe.fr"]) && suggestions.Trib.SequenceEqual(["429460983"]),
+            $"les champs suggerent les imprimantes du greffe et les cibles des editions lues ({JsonSerializer.Serialize(suggestions)})");
 
         // --- C. Une case figee ne bouge pas ; ses jumelles libres, si.
         var avant = D().Editions;
@@ -1227,7 +1244,8 @@ internal static class Programme
             }
             return question switch
             {
-                "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null)),
+                "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null,
+                                                                                         [@"\\srv-print\IMP1", "IMP-GREFFE-02"])),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),

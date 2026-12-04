@@ -12,12 +12,14 @@ ids: 1706013-1706413-1706613-
 valeur: Huissier = 1706901
 resultat: refuse
 message: La LRAR de l'instance 2026J17603 est revenue (NPAI) : sa ligne est grisée, elle ne se cite pas.
+erreur: ligne 1706013-1706413-1706613- = La LRAR de l'instance 2026J17603 est revenue (NPAI) : sa ligne est grisée, elle ne se cite pas.
 ---
 # 2. Sans huissier (Verifier, OPE_CITATIONS.cs:270-272). Jumeau : bloc 5.
 geste: Decider Citer par huissier
 ids: 1706011-1706411-1706611-
 resultat: refuse
 message: La saisie de l'huissier est obligatoire pour l'instance 2026J17601
+erreur: Huissier = La saisie de l'huissier est obligatoire pour l'instance 2026J17601
 ---
 # 3. Une instance cochée deux fois (doublons de numéro de rôle, :307-320). Jumeau : bloc 5 (chaque instance une fois).
 geste: Decider Citer par huissier
@@ -25,6 +27,9 @@ ids: 1706011-1706411-1706611-,1706011-1706411-1706611-
 valeur: Huissier = 1706901
 resultat: refuse
 message: L'instance suivante 2026J17601 a été cochée plusieurs fois.
+# Lot 16 du plan-0b5d53ce : chaque ligne de l'instance en rouge -- le controle de la selection entiere que l'ecran joue avant le lot.
+erreur: ligne 1706011-1706411-1706611- = L'instance suivante 2026J17601 a été cochée plusieurs fois.
+erreur: ligne 1706011-1706411-1706611- = L'instance suivante 2026J17601 a été cochée plusieurs fois.
 ---
 # 4. Un huissier absent de la base : la liste de RIG v2 ne le proposerait pas. Jumeau : bloc 5 (l'intervenant 1706901).
 geste: Decider Citer par huissier
@@ -55,7 +60,7 @@ geste: Decider Citer par huissier
 ids: 1706011-1706411-1706611-,1706014-1706414-1706614-
 valeur: Huissier = 1706901
 resultat: fait
-message: 2 citations par huissier enregistrées (HUISSIER BANC). 4 éditions placées dans la file des éditions. La copie conforme de l'ordonnance et la facture ne sont pas produites : RIG v2 tire la copie de la GED et facture les articles de la citation par son moteur de facturation, que RIG v3 ne reprend pas.
+message: 2 citations par huissier enregistrées (HUISSIER BANC). 4 éditions placées dans la file des éditions. La copie conforme de l'ordonnance n'est pas produite : RIG v2 la tire de la GED, que RIG v3 ne reprend pas.
 controle: SELECT STRING_AGG(CONCAT(EVNPR_ID_INSTN, ':', EVNPR_NUM_ORDRE, ':', CAST(EVNPR_SURVENU AS int), ':', EVNPR_TYPE_EVE_PRO, ':', CASE WHEN EVNPR_DATE = CAST(GETDATE() AS date) THEN 'jour' ELSE CONVERT(varchar(10), EVNPR_DATE, 23) END), ',') WITHIN GROUP (ORDER BY EVNPR_ID_INSTN) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_ID_INSTN IN (1706011, 1706014) => 1706011:2:1:S:jour,1706014:2:1:S:jour
 controle: SELECT STRING_AGG(CONCAT(DMND_NOM, ':', DMND_CODE_PROSS, ':', DMND_ETAT_DEMANDE, ':', DMND_NUM_INDICATIF, ':', ISNULL(CAST(DMND_ID_DSRCS AS varchar(10)), '-'), ':', ISNULL(CAST(DMND_ID_AFFRE AS varchar(10)), '-')), ',') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_NOM LIKE 'GCONV instance 2026J176%' => GCONV instance 2026J17601:GCONV:V:2026J17601:-:-,GCONV instance 2026J17604:GCONV:V:2026J17604:1706731:-
 controle: SELECT STRING_AGG(CONCAT(d.DMND_NUM_INDICATIF, '|', de.DMNED_LIBELLE_DOCUMENT, '|', CAST(de.DMNED_ENVOI_AU_COFFRE AS int), CAST(de.DMNED_IMPRESSION AS int), '|', de.DMNED_PHASE_TRAITEMENT, '|', de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = c.EVNPR_NUMERO_SOURCE THEN 'citation' ELSE de.DMNED_VALEUR_ID_SOURCE END, '|', de.DMNED_CODE_MAQUETTE, '|', de.DMNED_TYPE_GENERATION, '|', ISNULL(de.DMNED_TYPE_DOCUMENT, '-'), '|', de.DMNED_NOMBRE_EXEMPLAIRE, '|', REPLACE(de.DMNED_LIBELLE_SOURCE, CONVERT(varchar(10), GETDATE(), 103), 'jour')), ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND OUTER APPLY (SELECT TOP (1) e.EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE e.EVNPR_CODE_EVE_PRO = 'CITATION' AND i.INSTN_NUM_ROLE = d.DMND_NUM_INDICATIF ORDER BY e.EVNPR_ID_EVNPR DESC) AS c WHERE d.DMND_NOM LIKE 'GCONV instance 2026J176%' => 2026J17601|LETTRE HUISS 17B|01|C|EVT_PROC|citation|CIT17B|FUSION_RIG|NOTIF|1|CITATION - jour (EP sans n° ordre),2026J17601|LETTRE HUISS 17B - Coffre|11|C|EVT_PROC|citation|CIT17B|FUSION_RIG|NOTIF|1|CITATION - jour (EP sans n° ordre),2026J17604|LETTRE HUISS 17A|01|C|EVT_PROC|citation|CIT17A|FUSION_RIG|-|2|CITATION - jour (EP sans n° ordre),2026J17604|LETTRE HUISS 17A - Coffre|11|C|EVT_PROC|citation|CIT17A|FUSION_RIG|-|2|CITATION - jour (EP sans n° ordre)
@@ -83,7 +88,7 @@ ids: 1706014-1706414-1706614-
 valeur: Huissier = H17COF
 valeur: Éditer le Kbis = oui
 resultat: fait
-message: 1 citation par huissier enregistrée (H17COF). 4 éditions placées dans la file des éditions. La copie conforme de l'ordonnance et la facture ne sont pas produites : RIG v2 tire la copie de la GED et facture les articles de la citation par son moteur de facturation, que RIG v3 ne reprend pas.
+message: 1 citation par huissier enregistrée (H17COF). 4 éditions placées dans la file des éditions. La copie conforme de l'ordonnance n'est pas produite : RIG v2 la tire de la GED, que RIG v3 ne reprend pas.
 controle: SELECT STRING_AGG(CONCAT(de.DMNED_LIBELLE_DOCUMENT, '|', CAST(de.DMNED_ENVOI_AU_COFFRE AS int), CAST(de.DMNED_IMPRESSION AS int), '|', de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = c.EVNPR_NUMERO_SOURCE THEN 'citation' ELSE de.DMNED_VALEUR_ID_SOURCE END, '|', de.DMNED_TYPE_GENERATION, '|', CASE WHEN de.DMNED_PARAMETRE_GENERATION LIKE '%PAR_DEFAUT=&quot;1&quot; CODE=&quot;INST_H&quot; VALEUR=&quot;H17COF&quot;%' THEN 'H17COF' ELSE '-' END, CASE WHEN de.DMNED_PARAMETRE_GENERATION LIKE '%PAR_DEFAUT=&quot;1&quot; CODE=&quot;INST_H&quot; VALEUR=&quot;H17SIM%' OR de.DMNED_PARAMETRE_GENERATION LIKE '%PAR_DEFAUT=&quot;1&quot; CODE=&quot;INST_H&quot; VALEUR=&quot;H17FUT%' THEN '+autre' ELSE '' END), ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de OUTER APPLY (SELECT TOP (1) e.EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_CODE_EVE_PRO = 'CITATION' AND e.EVNPR_ID_INSTN = 1706014 ORDER BY e.EVNPR_ID_EVNPR DESC) AS c WHERE de.DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_NOM = 'GCONV instance 2026J17604') => LETTRE HUISS 17A|10|EVT_PROC|citation|FUSION_RIG|-,KBIS|10|DOSSIER_RCS|1706731|RIG_LOT_UN|-,LETTRE HUISS 17A - Coffre|10|EVT_PROC|citation|FUSION_RIG|H17COF,KBIS|10|DOSSIER_RCS|1706731|RIG_LOT_UN|H17COF
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_ID_INSTN = 1706014 => 2
 # Relu dans la fiche de 1706014 : les deux KBIS de ce bloc dans la file (source DOSSIER_RCS, demandes « GCONV instance 2026J17604 »).

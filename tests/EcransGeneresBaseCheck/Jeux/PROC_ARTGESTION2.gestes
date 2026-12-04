@@ -1,0 +1,98 @@
+# « Charges » (EcrivainCharges), en grille : « Ajouter » (cmdValider_Click puis ValideNewCharge de frmCharges.frm) et « Modifier »
+# (cmdValider_Click sur une charge lue : nouvelle version, ou statut). Messages de la V2 au mot pres ; chaque refus met sa cellule en rouge,
+# tous les controles joues avant de refuser. Lignes du jeu : PROC_ARTGESTION2.sql.
+
+# Refus : rien de saisi -- code, libelle, prix et groupe obligatoires (ValideNewCharge). Jumeau accepte : bloc 3.
+geste: Ajouter
+resultat: refuse
+message: La saisie d'un code charge est obligatoire ; La saisie d'un libellé charge est obligatoire ; La saisie d'un prix de vente est obligatoire ; La sélection d'un groupe de charge est obligatoire.
+erreur: Code de la charge = La saisie d'un code charge est obligatoire.
+erreur: Libellé = La saisie d'un libellé charge est obligatoire.
+erreur: Prix HT = La saisie d'un prix de vente est obligatoire.
+erreur: Groupe de charge = La sélection d'un groupe de charge est obligatoire.
+---
+# Refus cumule : un code deja porte (ChargementSQL), un prix qui n'est pas en chiffres, un groupe d'articles principaux (Form_Load ne
+# propose que les groupes non PR), une date passee. Jumeau accepte : bloc 3.
+geste: Ajouter
+valeur: Code de la charge = L15DE01
+valeur: Libellé = Lettre banc bis
+valeur: Prix HT = abc
+valeur: Groupe de charge = Emoluments banc
+valeur: Date d'application = 01/01/2020
+resultat: refuse
+message: Une charge avec le même code charge existe dans la base ; Le prix de vente se saisit en chiffres (RIG v2 refuse toute autre touche) : « abc » ; « Emoluments banc » n'est pas un groupe de charge du greffe (ARTICLE_GROUPE hors articles principaux) : La sélection d'un groupe de charge est obligatoire ; La date d'application choisie est antérieure à la date du jour.
+erreur: Code de la charge = Une charge avec le même code charge existe dans la base.
+erreur: Prix HT = Le prix de vente se saisit en chiffres (RIG v2 refuse toute autre touche) : « abc ».
+erreur: Groupe de charge = « Emoluments banc » n'est pas un groupe de charge du greffe (ARTICLE_GROUPE hors articles principaux) : La sélection d'un groupe de charge est obligatoire.
+erreur: Date d'application = La date d'application choisie est antérieure à la date du jour.
+---
+# CREEE PUIS RELUE : le groupe donne le type (DE), statut A, applicable du jour (date par defaut), code greffe = code RIG (ARTICLE.Insertion).
+geste: Ajouter
+valeur: Code de la charge = L15DE09
+valeur: Libellé = Recommandé banc
+valeur: Prix HT = 5,26
+valeur: Groupe de charge = Débours banc
+resultat: fait
+message: Charge L15DE09 créée : Recommandé banc, 5,26 € HT (Débours banc), applicable depuis le {J+0}.
+controle: SELECT CONCAT(ARTCL_TYPE_ARTICLE, '/', ARTCL_STATUT, '/', ARTCL_ID_ARTGR, '/', ARTCL_CODE_ARTICLE_GREFFE, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', CASE WHEN CAST(ARTCL_DATE_APPLICATION AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15DE09' => DE/A/1500291/L15DE09/5.26/du jour
+---
+# Refus : une charge en sommeil ne se modifie pas sans changer son statut (m_blnAutorisationModif). Jumeau accepte : bloc 5.
+geste: Modifier
+ids: 1500204
+valeur: Libellé = Forfait banc modifié
+resultat: refuse
+message: Vous n'avez pas modifié le statut de la Charge.
+erreur: Active = Vous n'avez pas modifié le statut de la Charge.
+---
+# MODIFIEE : la case « Active » cochee reactive la charge (ValideStatut puis ChangeStatut : toutes les versions du code passent A).
+geste: Modifier
+ids: 1500204
+valeur: Active = oui
+resultat: fait
+message: Charge L15DS01 réactivée (toutes ses versions).
+controle: SELECT ARTCL_STATUT FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 1500204 => A
+---
+# Refus : le prix change mais pas la date -- une version du meme jour existe deja, son ecrasement n'est pas repris. Jumeau : bloc 9.
+geste: Modifier
+ids: 1500202
+valeur: Prix HT = 1,35
+resultat: refuse
+message: Il existe déjà une version de cette charge avec la même date d'application. Choisissez une autre date d'application : l'écrasement de la version n'est pas repris par RIG v3.
+erreur: Date d'application = Il existe déjà une version de cette charge avec la même date d'application. Choisissez une autre date d'application : l'écrasement de la version n'est pas repris par RIG v3.
+---
+# Refus : seule la date d'application change (cmdValider_Click). Jumeau accepte : bloc 9 (le prix change aussi).
+geste: Modifier
+ids: 1500202
+valeur: Date d'application = 01/01/2031
+resultat: refuse
+message: Mise à part la date d'application vous n'avez modifié aucune autres données concernant cette charge.
+erreur: Date d'application = Mise à part la date d'application vous n'avez modifié aucune autres données concernant cette charge.
+---
+# Refus : une nouvelle version a une date passee. Jumeau accepte : bloc 9 (2031).
+geste: Modifier
+ids: 1500202
+valeur: Prix HT = 1,35
+valeur: Date d'application = 01/01/2020
+resultat: refuse
+message: La date d'application de la charge est < à la date du jour.
+erreur: Date d'application = La date d'application de la charge est < à la date du jour.
+---
+# NOUVELLE VERSION : 1,35 HT au 01/01/2031 (ARTICLE.MiseAJour), et l'article L15PR50 qui portait la version 2025 porte aussi la nouvelle
+# (m_RepercuterChargeModif).
+geste: Modifier
+ids: 1500202
+valeur: Prix HT = 1,35
+valeur: Date d'application = 01/01/2031
+resultat: fait
+message: Charge L15DE01 : nouvelle version applicable depuis le 01/01/2031, Lettre banc, 1,35 € HT ; l'article de la version précédente la porte aussi.
+controle: SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15DE01' => 3
+controle: SELECT COUNT(*) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = 1500250 AND f.ARTCL_CODE_ARTICLE_RIG = 'L15DE01' => 2
+---
+# MODIFIEE : la case « Active » decochee met la charge en sommeil ; le libelle saisi en meme temps est ignore (MajStatut).
+geste: Modifier
+ids: 1500203
+valeur: Active = 
+valeur: Libellé = Annonce banc modifiée
+resultat: fait
+message: Charge L15BO01 mise en sommeil (toutes ses versions). Vous avez changé le statut de la charge, toutes les autres modifications seront ignorées.
+controle: SELECT CONCAT(ARTCL_STATUT, '/', ARTCL_LIBELLE) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 1500203 => S/Annonce banc

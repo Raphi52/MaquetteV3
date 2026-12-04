@@ -102,7 +102,8 @@ public static partial class EcranGenere
         ResultatLot Toutes(IEnumerable<LigneLot> lignes, ResultatGeste r) => new([.. lignes.Select(l => new ResultatLigneLot(l.Cle, r))]);
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return Toutes(lot.Lignes, new ResultatGeste(false, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true });
-        if (!p.ParLot || p.Forme != FormeEcran.Saisie)
+        // Une Saisie (lot 2) et une Audience : ses affaires cochees, une par ligne (FormeAudience.tsx, lot 16 du plan-0b5d53ce).
+        if (!p.ParLot || p.Forme is not (FormeEcran.Saisie or FormeEcran.Audience))
             return Toutes(lot.Lignes, new ResultatGeste(false, $"« {p.Titre} » ne se traite pas par lot : rien n'est enregistré."));
 
         var rendues = new List<ResultatLigneLot>(lot.Lignes.Length);

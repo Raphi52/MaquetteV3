@@ -1,0 +1,20 @@
+# « Droits Expresso » (LecteurDroitsExpresso) : les comptes ACTIFS du GREFFE, par login (frmDroitsGestion.frm : Form_Load, cboStatut
+# « Actifs », chkGreffe coche, chkAmitel non ; ChargerListeUtilisateurs « ORDER BY UTLST_LOGIN »). Cet ecran montre TOUS les comptes du
+# greffe : l'agent du banc et les comptes que d'autres jeux creent (banc.l13.*, banc.l3/l4/l5.*, banc.lib.*) en sont, sans menu Expresso
+# (leurs fonctions de comptabilite leur viennent d'un ROLE, BANC ou BANC_L4, que la V2 ne range pas dans EXPRESSO_DROITS). Un jeu qui ajoute un
+# compte actif du greffe l'ajoute ici. Refus : l15.parti (desactive) et l15.amitel, banc.amitel.* (Amitel) -- jumeaux dans le .recherches.
+# Regle d'etat : au moins un menu direct -> « Avec droits Expresso » (l15.caisse, quatre menus dont deux sous leur ancien nom) ; aucun ->
+# « Sans droit Expresso » (l15.nouveau, son jumeau).
+Ecrans BANC | banc.ecrans · aucun menu Expresso · rôles BANC | Comptes du greffe | AFaire | []
+Alice CAISSE | banc.l13.caisse1 · aucun menu Expresso | Comptes du greffe | AFaire | []
+Bruno GUICHET | banc.l13.caisse2 · aucun menu Expresso | Comptes du greffe | AFaire | []
+Carla VENDEUR | banc.l13.vente1 · aucun menu Expresso | Comptes du greffe | AFaire | []
+Banc SANSDROIT | banc.l3.sansdroit · aucun menu Expresso · rôles BANC_L3 | Comptes du greffe | AFaire | []
+Banc SANSDROIT | banc.l4.sansdroit · aucun menu Expresso · rôles BANC_L4 | Comptes du greffe | AFaire | []
+Banc PIVOT | banc.l5.pdf · aucun menu Expresso · rôles BANC | Comptes du greffe | AFaire | []
+Banc SANSV2 | banc.l5.sansv2 · aucun menu Expresso · rôles BANC | Comptes du greffe | AFaire | []
+Lib ALPHA | banc.lib.alpha · aucun menu Expresso | Comptes du greffe | AFaire | []
+Lise BETA | banc.lib.beta · aucun menu Expresso | Comptes du greffe | AFaire | []
+Eva ADMIN | l15.admin · aucun menu Expresso · administrateur | Comptes du greffe | AFaire | []
+Alice CAISSE | l15.caisse · 4 menus Expresso | Comptes du greffe | Validee | []
+Bruno NOUVEAU | l15.nouveau · aucun menu Expresso | Comptes du greffe | AFaire | []

@@ -1,0 +1,39 @@
+# « Articles tarifaires » (EcrivainArticles), en grille (Referentiel) : « Modifier » le libelle ou le prix de la derniere version d'un
+# article, « Ajouter » un article principal (DoSauveAfterEtape de PROC_ARTICLE, PROC_ARTICLE.cs:322-430). Les cellules sont envoyees par
+# libelle de colonne. Lignes du jeu : PROC_ARTICLE.sql et .attendu.
+
+# Refus : un article qu'aucune ligne ne porte. Jumeau accepte : bloc 6.
+geste: Modifier
+ids: 999
+valeur: Libellé = Inconnu
+resultat: refuse
+message: Article introuvable dans la base du greffe (999).
+---
+# Refus : le libelle vide (OPE_DONNEES_SPECIFIQUES.cs:94-96). Jumeau accepte : bloc 6 (un libelle saisi).
+geste: Modifier
+ids: 2300102
+valeur: Libellé =
+resultat: refuse
+message: Le libellé principal d'un article ne doit pas être vide
+---
+# Refus : le code d'un article existant (lecture seule hors creation). Jumeau accepte : bloc 6 (le code inchange).
+geste: Modifier
+ids: 2300102
+valeur: Code de l'article = L13AUTRE
+resultat: refuse
+message: Le code d'un article existant ne se modifie pas : « L13PR01 » est en lecture seule hors création (RIG v2).
+---
+# Refus : le prix d'un titre, qui n'en a pas de propre (somme de ses composants). Jumeau accepte : bloc 6 (le prix d'un principal).
+geste: Modifier
+ids: 1600801
+valeur: Prix HT = 30
+resultat: refuse
+message: Un titre composé n'a pas de prix propre : son prix est la somme de ses composants.
+---
+# Refus : rien ne change. Jumeau accepte : bloc 6.
+geste: Modifier
+ids: 2300102
+valeur: Libellé = Copie banc
+valeur: Prix HT = 2.25
+resultat: refuse
+message: Rien à enregistrer : la fenêtre de l'article garde les valeurs de la base.

@@ -68,3 +68,14 @@ INSERT INTO v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT, MODBQ_ID_BANQU) VALUES
 -- banc ou leurs periodes de 2024 et 2025)
 INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_MODE_PAIEMENT) VALUES (2500201, 15, ''20190115'', ''L15CH'');
 ';
+-- La categorie « GPAIEMENT » (rec.TypeDemande par sa Reference, Metier.CategorieId, Divers\Metier.cs:116-140) : les demandes d'un mode de
+-- paiement la recoivent (Demande.CreateDemande, Demande.cs:491) ; « ARTICLE » et « PARAMEXPRESSO » n'ont pas de type ici : leurs demandes
+-- restent sans categorie, comme RIG v2 sans CATEGORIE de ce code (jumeau, Jeux/Apres/PROC_ARTICLE.gestes).
+SET IDENTITY_INSERT rec.TypeDemande ON;
+INSERT INTO rec.TypeDemande (Id, Reference, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution,
+    PrioriteGroupe, RegistreArrivee)
+SELECT 2500901, 'GPAIEMENT', 3, 'Modes de paiement banc lot 15', 0, 0, 0, 0, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM rec.TypeDemande WHERE Reference = 'GPAIEMENT');
+SET IDENTITY_INSERT rec.TypeDemande OFF;
+-- L'utilisateur RIG v2 d'une demande (DMND_ID_UTLST int NULL de RIG_DEV, que Demande.MajUtilisateur pose, Demande.cs:594-609) : la table des
+-- demandes du banc ne l'a pas ; ajoutee ici (nullable : les autres jeux inserent sans elle).
+IF OBJECT_ID(N'v2.DEMANDE') IS NOT NULL AND COL_LENGTH('v2.DEMANDE', 'DMND_ID_UTLST') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_UTLST int NULL;

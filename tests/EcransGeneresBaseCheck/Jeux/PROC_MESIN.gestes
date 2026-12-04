@@ -1,6 +1,7 @@
 # Les gestes de EcrivainMesuresProvisoires (« Mesure provisoire », PROC_MESIN), joues par la route POST sur les mesures de
 # PROC_MESIN.sql. Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit rien ; chaque refus a
-# son jumeau accepte : le bloc 6, sur 1500901 (libre).
+# son jumeau accepte : le bloc 6, sur 1500901 (libre) ; les blocs 7 a 12 (lot 16 du plan-0b5d53ce) : les evenements des dates, la
+# demande MESIN et la facture, sur 1616901 (expertise, instance saisie le 05/03/2026) et 1500904 (sans instance).
 
 # 1. 1500902 tenue par une demande EN COURS sur le sequenceur 2F (Mesure.Sequenceur, Mesure.cs:941) : refusee, au message de RIG v2.
 geste: Enregistrer
@@ -9,13 +10,13 @@ valeur: Mesure › Caducité = 2026-09-30
 resultat: refuse
 message: Mesure bloquée (D2615000941), demande "En cours" : MESIN par M. AUTRE MESIN
 ---
-# 2. La date de depot du rapport : dans RIG v2 elle ajoute un evenement de procedure (OPE_MESURE.cs:118-126), non repris -- en
-#    lecture dans la V3. Jumeau : bloc 6, des champs que la V3 enregistre.
+# 2. Une date de depot du rapport illisible : la date en rouge, rien n'est ecrit. Jumeau : bloc 8, une date lisible.
 geste: Enregistrer
 ids: 1500901
-valeur: Mesure › Dépôt du rapport = 2026-05-15
+valeur: Mesure › Dépôt du rapport = 2026-13-45
 resultat: refuse
-message: « Mesure › Dépôt du rapport » ne se modifie pas sur la mesure 2026M15901 dans la V3.
+message: « Dépôt du rapport » : date illisible (2026-13-45).
+erreur: Mesure › Dépôt du rapport = « Dépôt du rapport » : date illisible (2026-13-45).
 ---
 # 3. Le type de mesure vide : obligatoire (ultComboTypeMesure.MetierObligatoire, OPE_MESURE.Designer.cs:100). Jumeau : bloc 6.
 geste: Enregistrer
@@ -23,6 +24,7 @@ ids: 1500901
 valeur: Mesure › Type de mesure =
 resultat: refuse
 message: « Type de mesure » est obligatoire.
+erreur: Mesure › Type de mesure = « Type de mesure » est obligatoire.
 ---
 # 4. Un type absent de TYPE_MESURE (la liste de ultComboTypeMesure). Jumeau : bloc 6, EXP15.
 geste: Enregistrer
@@ -30,6 +32,7 @@ ids: 1500901
 valeur: Mesure › Type de mesure = ZZZ
 resultat: refuse
 message: « Type de mesure » : « ZZZ » n'est pas un type de mesure de la table TYPE_MESURE.
+erreur: Mesure › Type de mesure = « Type de mesure » : « ZZZ » n'est pas un type de mesure de la table TYPE_MESURE.
 ---
 # 5. Un cout qui n'est pas un entier (MSINS_COUT_PREV_EXPERTISE int, MESURE.cs:280). Jumeau : bloc 6, 1500.
 geste: Enregistrer
@@ -37,9 +40,12 @@ ids: 1500901
 valeur: Mesure › Coût prévu de l'expertise = mille
 resultat: refuse
 message: « Coût prévu de l'expertise » : montant illisible (mille).
+erreur: Mesure › Coût prévu de l'expertise = « Coût prévu de l'expertise » : montant illisible (mille).
 ---
 # 6. Modifiee : le type (EXP15 : la mesure passe au groupe Expertise), la caducite, le cout et les informations ; la fiche relit les
-#    valeurs, la liste la relit « Modifiée » (geste au journal) ; MSINS_NUMERO_SOURCE est pose.
+#    valeurs, la liste la relit « Modifiée » ; MSINS_NUMERO_SOURCE est pose. La demande MESIN validee (Mesure.Lock, PROC_MESIN.cs:72-76) :
+#    numero indicatif = la mesure, numeros « mesure role », dossier 2F, et 2J (l'instance) ; son instance n'a pas d'affaire : une affaire
+#    neuve la porte.
 geste: Enregistrer
 ids: 1500901
 valeur: Mesure › Type de mesure = EXP15
@@ -47,10 +53,11 @@ valeur: Mesure › Caducité = 2026-09-30
 valeur: Mesure › Coût prévu de l'expertise = 1500
 valeur: Mesure › Informations = Mesure du banc, lot 5
 resultat: fait
-message: Mesure 2026M15901 modifiée dans la base du greffe : « Type de mesure », « Caducité », « Coût prévu de l'expertise », « Informations ».
+message: Mesure 2026M15901 modifiée dans la base du greffe : « Type de mesure », « Caducité », « Coût prévu de l'expertise », « Informations » ; demande D{QUANTIEME}00125 validée.
 lignes:
 # IMPLEG A : sa mesure n'a ni numero ni date d'ouverture -- « Impression légale » (retire de la V3 le 03/12/2026) les lui donnait.
 IMPLEG A | instance 2026IL20701 | Autre mesure | AFaire | []
+MESIN EPSILON | Mesure 2026M16901 · Expertise du banc lot 5 · ouverte le 05/03/2026 · instance 2026IP15914 | Expertise | AFaire | []
 Mesure n° 2026M15904 | Mesure 2026M15904 · Autre mesure du banc lot 5 | Autre mesure | AFaire | []
 MESIN DELTA | Mesure 2026M15903 · Expertise du banc lot 5 · ouverte le 04/03/2026 · instance 2026IP15913 | Expertise | Validee | []
 MESIN GAMMA | Mesure 2026M15902 · Expertise du banc lot 5 · ouverte le 03/03/2026 · instance 2026IP15912 · bloquée par la demande D2615000941 | Expertise | EnAttente | []
@@ -65,3 +72,104 @@ Mesure › Informations = Mesure du banc, lot 5
 Mesure › Limite de dépôt du rapport = 2026-06-01
 Mesure › Ouverture = 2026-03-02
 controle: SELECT COUNT(*) FROM v2.MESURE WHERE MSINS_ID_MSINS = 1500901 AND MSINS_NUMERO_SOURCE IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'MESIN' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_EN_COURS = 0 AND d.DMND_NUM_INDICATIF = '2026M15901' AND d.DMND_LES_NUMEROS = '2026M15901 2026IP15911' AND d.DMND_NOM = 'MESIN ALPHA # MESIN BETA' AND d.DMND_ID_AFFRE IS NOT NULL AND s.DSSDM_CODE_SEQUENCEUR = '2F' AND s.DSSDM_VALEUR_SEQUENCEUR = '1500901' => 1
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026M15901' AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '1500911' => 1
+---
+# 7. La limite de depot du rapport deja posee qui change (OPE_MESURE.cs:95-108 ; AddEvePro, :164-212) : le futur EXDEPOTRAP de la mesure
+#    (code de TYPE_OPERATION : le type EXP15 commence par EXP) passe a la date maxi du 30/09/2026, son texte suit ; la date maxi a change :
+#    une prorogation EXPROROMIS survenue du jour, rang 2, type E, sans instance (RIG_DEV : mesure 2432). Demande MESIN sur l'affaire de
+#    l'instance (1616921), numeros « mesure role repertoire ».
+geste: Enregistrer
+ids: 1616901
+valeur: Mesure › Limite de dépôt du rapport = 2026-09-30
+resultat: fait
+message: Mesure 2026M16901 modifiée dans la base du greffe : « Limite de dépôt du rapport » ; événements EXDEPOTRAP au plus tard le 30/09/2026, EXPROROMIS survenu le {J+0} ; demande D{QUANTIEME}00126 validée.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1616931 AND EVNPR_SURVENU = 0 AND EVNPR_DATE IS NULL AND EVNPR_DATE_MAXI = '20260930' AND EVNPR_TEXTE = 'Au plus tard le 30/09/2026, dépot du rapport de l''expert' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_ID_INSTN IS NULL AND EVNPR_CODE_EVE_PRO = 'EXPROROMIS' AND EVNPR_SURVENU = 1 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_NUM_ORDRE = 2 AND EVNPR_TYPE_EVE_PRO = 'E' AND EVNPR_DATE_MAXI IS NULL AND EVNPR_NUMERO_SOURCE IS NOT NULL AND EVNPR_TEXTE LIKE 'Le __/__/20__, prorogation du délai de mission' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MESIN' AND DMND_NUM_INDICATIF = '2026M16901' AND DMND_ID_AFFRE = 1616921 AND DMND_LES_NUMEROS = '2026M16901 2026IP15914 2026015914' AND DMND_FACTURE = 0 => 1
+---
+# 8. Le depot du rapport et la limite des diligences : le futur EXDEPOTRAP passe en survenu au 15/09/2026, ses dates s'effacent, son
+#    texte devient « Le 15/09/2026, ... » (RIG_DEV : mesure 2373) ; aucun futur EXDEPOTDIL : un neuf, rang 3, a la date maxi du 31/10/2026.
+#    Pas de prorogation : la limite des diligences n'en porte pas (OPE_MESURE.cs:118-126).
+geste: Enregistrer
+ids: 1616901
+valeur: Mesure › Dépôt du rapport = 2026-09-15
+valeur: Mesure › Limite de dépôt de l'état des diligences = 2026-10-31
+resultat: fait
+message: Mesure 2026M16901 modifiée dans la base du greffe : « Dépôt du rapport », « Limite de dépôt de l'état des diligences » ; événements EXDEPOTRAP survenu le 15/09/2026, EXDEPOTDIL au plus tard le 31/10/2026 ; demande D{QUANTIEME}00127 validée.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1616931 AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20260915' AND EVNPR_DATE_MAXI IS NULL AND EVNPR_TEXTE = 'Le 15/09/2026, dépot du rapport de l''expert' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_CODE_EVE_PRO = 'EXDEPOTDIL' AND EVNPR_SURVENU = 0 AND EVNPR_NUM_ORDRE = 3 AND EVNPR_DATE IS NULL AND EVNPR_DATE_MAXI = '20261031' AND EVNPR_TEXTE = 'Au plus tard le 31/10/2026, dépot de l''état des diligences' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_CODE_EVE_PRO = 'EXPROROMIS' => 1
+---
+# 9. Facturer sans article : la mesure n'en calcule aucun (pas de DoGenererLesArticles ; RIG_DEV : l'agent ajoute EXORD) -- les articles
+#    en rouge. Jumeau : bloc 11.
+geste: Enregistrer
+ids: 1616901
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+message: « Facturation › Articles » : une mesure ne calcule aucun article : saisissez ceux à facturer, un par ligne (« EXORD », l'ordonnance juge aux expertises, ou « code x quantité »).
+erreur: Facturation › Articles = une mesure ne calcule aucun article : saisissez ceux à facturer, un par ligne (« EXORD », l'ordonnance juge aux expertises, ou « code x quantité »).
+---
+# 10. Facturer sans client : RIG v2 propose un demandeur de l'instance, son avocat d'abord (PositionnerCombo « D ») ; le seul demandeur de
+#     1500914 n'a pas d'adresse -- le client a facturer en rouge. Jumeau : bloc 11, L3CPT.
+geste: Enregistrer
+ids: 1616901
+valeur: Facturation › Articles = EXORD
+resultat: refuse
+message: « Facturation › Client à facturer » : Aucun client n'est proposé : saisir l'abrégé du client à facturer.
+erreur: Facturation › Client à facturer = Aucun client n'est proposé : saisir l'abrégé du client à facturer.
+---
+# 10b. Un mode de facturation hors de la liste du tableau (Facturer, Tarifer : OPE_FACTU_GESTCOM.Designer.cs:157) : en rouge, rien n'est
+#      ecrit. Jumeau : bloc 11 (Facturer) et Apres\PROC_MESIN.gestes bloc 1 (Tarifer).
+geste: Enregistrer
+ids: 1616901
+valeur: Facturation › Mode de facturation = Payer
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+resultat: refuse
+message: « Facturation › Mode de facturation » : « Payer » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+erreur: Facturation › Mode de facturation = « Payer » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+---
+# 10c. Le mode vide et le reglage MESIN du client en compte L3CPT a « R », comme RIG_DEV (PROC_MESIN.sql) : RIG v2 refuse la validation
+#      (DoVerifier, OPE_FACTU_GESTCOM.cs:947-957), le mode en rouge, rien n'est ecrit. Jumeaux : bloc 11 (le mode choisi) et
+#      Apres\PROC_MESIN.gestes blocs 2 et 3 (le reglage a « T », puis a « F »).
+geste: Enregistrer
+ids: 1616901
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+resultat: refuse
+message: « Facturation › Mode de facturation » : Le mode de facturation doit être sélectionné (« Facturer » ou « Tarifer »), ou l'étape laissée vide pour ne rien facturer : le réglage MESIN_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « R » (« F » ou « T » le choisit).
+erreur: Facturation › Mode de facturation = Le mode de facturation doit être sélectionné (« Facturer » ou « Tarifer »), ou l'étape laissée vide pour ne rien facturer : le réglage MESIN_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « R » (« F » ou « T » le choisit).
+---
+# 11. Facturee : EXORD a la saisine de l'instance (05/03/2026) devient 26-EXORD (R-EXORD), titre suivi de sa composition 26-1, 26-23, 26-9
+#     liee au titre, au client L3CPT, le commentaire sur le titre ; la facture porte le numero de la mesure en references client
+#     (OPE_FACTU_GESTCOM.cs:1049-1050 : 26-011951 de RIG_DEV, « 2025E00012 ») ; la demande MESIN est marquee facturee.
+geste: Enregistrer
+ids: 1616901
+valeur: Facturation › Mode de facturation = Facturer
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD · commentaire : 26E16901 ordonnance de taxe
+resultat: fait
+message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00128 validée ; facture n°V3-26-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND a.ARTUT_ID_AFFRE = 1616921 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND ((a.ARTUT_CODE_ARTICLE = '26-EXORD' AND a.ARTUT_ID_TITRE_LIE IS NULL AND a.ARTUT_COMMENTAIRE = '26E16901 ordonnance de taxe') OR (a.ARTUT_CODE_ARTICLE IN ('26-1', '26-23', '26-9') AND a.ARTUT_ID_TITRE_LIE IS NOT NULL)) => 4
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_REFERENCES_CLIENT = '2026M16901' AND f.FACTU_NUMERO_FACTURE IN (SELECT a.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_CODE_ARTICLE = '26-EXORD') => 1
+---
+# 12. Une mesure sans instance (1500904, MSINS_ID_INSTN 0), type AUT15 : le code des diligences vient de TYPE_OPERATION_MESURE (DILIG15 :
+#     la branche « type hors EXP* » de GetCodeEvePro, OPE_MESURE.cs:146-153) ; sa demande n'a que le dossier 2F, sur une affaire neuve.
+#     Rang 4 : la mesure porte deja les 3 evenements BANC9EX* de Jeux\Retires\PROC_SURVMES.sql (meme EVNPR_ID_MSINS), comptes comme RIG v2.
+geste: Enregistrer
+ids: 1500904
+valeur: Mesure › Limite de dépôt de l'état des diligences = 2026-11-30
+resultat: fait
+message: Mesure 2026M15904 modifiée dans la base du greffe : « Limite de dépôt de l'état des diligences » ; événement DILIG15 au plus tard le 30/11/2026 ; demande D{QUANTIEME}00129 validée.
+lignes:
+IMPLEG A | instance 2026IL20701 | Autre mesure | AFaire | []
+MESIN EPSILON | Mesure 2026M16901 · Expertise du banc lot 5 · ouverte le 05/03/2026 · instance 2026IP15914 | Expertise | Validee | []
+Mesure n° 2026M15904 | Mesure 2026M15904 · Autre mesure du banc lot 5 | Autre mesure | Validee | []
+MESIN DELTA | Mesure 2026M15903 · Expertise du banc lot 5 · ouverte le 04/03/2026 · instance 2026IP15913 | Expertise | Validee | []
+MESIN GAMMA | Mesure 2026M15902 · Expertise du banc lot 5 · ouverte le 03/03/2026 · instance 2026IP15912 · bloquée par la demande D2615000941 | Expertise | EnAttente | []
+MESIN ALPHA # MESIN BETA | Mesure 2026M15901 · Expertise du banc lot 5 · ouverte le 02/03/2026 · instance 2026IP15911 | Expertise | Validee | []
+XXAFF ETA | Mesure M14397 · instance 2026M14357 | Autre mesure | AFaire | []
+XXAFF ALPHA | Mesure M14366 · instance 2026M14351 | Autre mesure | AFaire | []
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1500904 AND EVNPR_CODE_EVE_PRO = 'DILIG15' AND EVNPR_SURVENU = 0 AND EVNPR_DATE_MAXI = '20261130' AND EVNPR_NUM_ORDRE = 4 AND EVNPR_TEXTE = 'Au plus tard le 30/11/2026, diligences de la mesure' => 1
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026M15904' AND d.DMND_ID_AFFRE IS NOT NULL AND d.DMND_LES_NUMEROS = '2026M15904' => 1

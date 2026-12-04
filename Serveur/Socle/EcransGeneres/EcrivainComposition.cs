@@ -80,32 +80,32 @@ internal sealed class EcrivainComposition : IEcrivainEcran
 
         // LES JUGES (ETP_COMPO_AUDIENCE.cs:100-126, :240-241).
         var abreges = Liste(d.Valeurs.TryGetValue(ParametreJuges, out var j) ? j : null);
-        if (abreges.Count == 0) return IssueGeste.Refuser("Un juge est requis au minimum");
-        if (abreges.Count > 99) return IssueGeste.Refuser("Une composition compte 99 juges au plus.");
+        if (abreges.Count == 0) return IssueGeste.Refuser(new ChampEnErreur(ParametreJuges, "Un juge est requis au minimum"));
+        if (abreges.Count > 99) return IssueGeste.Refuser(new ChampEnErreur(ParametreJuges, "Une composition compte 99 juges au plus."));
         var juges = new List<Personne>();
         foreach (var abrege in abreges)
         {
             if (await PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", abrege, ct) is not { } juge)
-                return IssueGeste.Refuser($"Le juge « {abrege} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
-            if (juges.Any(x => x.Id == juge.Id)) return IssueGeste.Refuser("Un juge a été sélectionné 2 fois pour une composition");
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreJuges, $"Le juge « {abrege} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
+            if (juges.Any(x => x.Id == juge.Id)) return IssueGeste.Refuser(new ChampEnErreur(ParametreJuges, "Un juge a été sélectionné 2 fois pour une composition"));
             juges.Add(juge);
         }
 
         // LE GREFFIER (ETP_COMPO_AUDIENCE.cs:130-141, :249-250).
         var saisiGreffier = d.Valeurs.TryGetValue(ParametreGreffier, out var g) ? g.Trim() : "";
-        if (saisiGreffier.Length == 0) return IssueGeste.Refuser("Le greffier est obligatoire");
-        if (Liste(saisiGreffier).Count > 1) return IssueGeste.Refuser("Une composition n'a qu'un greffier.");
+        if (saisiGreffier.Length == 0) return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, "Le greffier est obligatoire"));
+        if (Liste(saisiGreffier).Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, "Une composition n'a qu'un greffier."));
         if (await PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", saisiGreffier, ct) is not { } greffier)
-            return IssueGeste.Refuser($"Le greffier « {saisiGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
+            return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, $"Le greffier « {saisiGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
 
         // LE PARQUETIER, facultatif (:256-257).
         var saisiParquetier = d.Valeurs.TryGetValue(ParametreParquetier, out var p) ? p.Trim() : "";
         Personne? parquetier = null;
         if (saisiParquetier.Length > 0)
         {
-            if (Liste(saisiParquetier).Count > 1) return IssueGeste.Refuser("Une composition a zéro ou un parquetier.");
+            if (Liste(saisiParquetier).Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreParquetier, "Une composition a zéro ou un parquetier."));
             parquetier = await PersonneAsync(geste, "v2.PARQUETIER", "PRQTR_ID_PRQTR", "PRQTR_ABREGE", "PRQTR_ACTIF", saisiParquetier, ct);
-            if (parquetier is null) return IssueGeste.Refuser($"Le parquetier « {saisiParquetier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
+            if (parquetier is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreParquetier, $"Le parquetier « {saisiParquetier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
         }
 
         // LA COMPOSITION de l'audience : la creer (PROC_COMPO.cs:216-217, numero 1 : AudienceCabinet.cs:1338-1350) ou reprendre la seule.

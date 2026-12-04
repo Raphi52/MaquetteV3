@@ -32,7 +32,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     « a modifie » de cet ecran au journal des gestes ;
 ///   - « À corriger » (AFaire) : toute autre.
 ///
-/// FICHE (IFicheEcran) : « Corriger l'instance » (les onze champs que OPE_CORRECT_INSTANCE relie, OPE_CORRECT_INSTANCE.cs:33-43,
+/// FICHE (IFicheEcran) : « Corriger l'instance » (les onze champs que OPE_CORRECT_INSTANCE relie, OPE_CORRECT_INSTANCE.cs:33-43 ; un code
+/// se lit « code · libellé », il se corrige par son code seul),
 /// aux titres de son Designer), puis les sous-listes que PROC_XAFF.SetPhase charge (PROC_XAFF.cs:76-155) : parties, appels,
 /// decisions, evenements survenus, futurs ET expires ensemble (:152-153). Non lus : le calendrier de procedure et le chef de
 /// demande.
@@ -131,9 +132,12 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     // ------------------------------------------------------------------ LA FICHE
 
     /// <summary>L'instance telle que OPE_CORRECT_INSTANCE la relie (OPE_CORRECT_INSTANCE.cs:33-43).</summary>
+    /// <param name="CodeAffaireBrut">Les codes tels que v2.INSTANCE les porte (INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE) :
+    /// la fiche les montre avec leur libelle, l'ecrivain les compare et les revalide (EcrivainNouvelleInstance, lot 16 du plan-0b5d53ce).</param>
     internal sealed record InstanceXaff(int Id, string Role, string TypeInstance, string CodeAffaire, string Nature, string NatureParticuliere,
                                         string Acte, DateTime? Enrolement, DateTime? Saisine, DateTime? PremiereAudience, string NomCourant,
-                                        DateTime? DateActe, string Delivrance, string TexteActe)
+                                        DateTime? DateActe, string Delivrance, string TexteActe, string CodeAffaireBrut, string NatureBrute,
+                                        string ActeBrut)
     {
         /// <summary>Les valeurs de la fiche, par champ (format des champs de l'ecran).</summary>
         public IReadOnlyDictionary<string, string> Valeurs => new Dictionary<string, string>(StringComparer.Ordinal)
@@ -146,14 +150,14 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     }
 
     /// <summary>
-    /// Les champs que la V3 enregistre (EcrivainNouvelleInstance) : ceux de OPE_CORRECT_INSTANCE SAUF code affaire, nature, nature
-    /// particuliere et acte de saisine -- RIG v2 revalide nature et acte contre les listes du code affaire
-    /// (ComboCodeAffaire_ChangementValeur, OPE_CORRECT_INSTANCE.cs:46-93 ; CODE_AFFAIRE.GetLstNaturesAffairesPossible et
-    /// GetLstCodesActesProcePossible, CODE_AFFAIRE.cs:89-160, expressions R_CODEAFFAIR_NATURE_AFF_OUI / NON), regle que la V3 ne
-    /// reprend pas encore : ces quatre champs restent en lecture.
+    /// Les champs que la V3 enregistre (EcrivainNouvelleInstance) : les onze de OPE_CORRECT_INSTANCE (OPE_CORRECT_INSTANCE.cs:33-43), le
+    /// numero de role excepte (il nomme l'instance). Code affaire, nature, nature particuliere et acte de saisine se corrigent depuis le
+    /// lot 16 du plan-0b5d53ce (04/12/2026), revalides comme RIG v2 contre les listes du code affaire (ComboCodeAffaire_ChangementValeur,
+    /// OPE_CORRECT_INSTANCE.cs:46-93 ; CODE_AFFAIRE.GetLstNaturesAffairesPossible et GetLstCodesActesProcePossible, TableRef    /// CODE_AFFAIRE.cs:89-157).
     /// </summary>
     internal static readonly IReadOnlySet<string> Modifiables = new HashSet<string>(StringComparer.Ordinal)
     {
+        ChampCodeAffaire, ChampNature, ChampNatureParticuliere, ChampActe,
         ChampEnrolement, ChampSaisine, ChampPremiereAudience, ChampNomCourant, ChampDateActe, ChampDelivrance, ChampTexteActe,
     };
 
@@ -184,7 +188,8 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
             FormeLigne.Joindre(FormeLigne.Texte(r, "INSTN_CODE_ACTE_PROCE"), FormeLigne.Texte(r, "R_CODEACTEPR_LIBELLE_ECRAN")),
             FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"), FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"),
             FormeLigne.DateDe(r, "INSTN_PREMIERE_AUDIENCE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.DateDe(r, "INSTN_DATE_ACTE"),
-            FormeLigne.Texte(r, "INSTN_DELIVRANCE"), FormeLigne.Texte(r, "INSTN_TEXTE_ACTE"));
+            FormeLigne.Texte(r, "INSTN_DELIVRANCE"), FormeLigne.Texte(r, "INSTN_TEXTE_ACTE"), FormeLigne.Texte(r, "INSTN_CODE_AFFAIRE"),
+            FormeLigne.Texte(r, "INSTN_NATURE_AFFAIRE"), FormeLigne.Texte(r, "INSTN_CODE_ACTE_PROCE"));
     }
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
