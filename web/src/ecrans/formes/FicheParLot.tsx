@@ -106,10 +106,17 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
         </p>
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
-                     cases={{ cochees, basculer, cochable,
-                              toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }} />
-        <Sections sections={sections} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />
+        {/* Le conteneur du lot de SaisieParLot (rig-eg-parlot) : la liste a cocher garde sa hauteur au-dessus des champs communs. Sans lui,
+            le cadre de la table (flex 1, hauteur minimale 0) cedait toute la place aux sections : capture du bureau cache, 04/12/2026. */}
+        <div className="rig-eg-parlot">
+          <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
+                       cases={{ cochees, basculer, cochable,
+                                toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }} />
+          <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
+            <h3 className="rig-eg-parlot__titre">Saisis une fois pour toutes les lignes cochées</h3>
+            <Sections sections={sections} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />
+          </section>
+        </div>
         <Annonce texte={annonce} />
         <PiedListe aide="Cochez des lignes, saisissez ce qui leur est commun, puis choisissez le geste.">
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={desactive} onClick={() => void jouer(undefined, false)}>Enregistrer le lot</button>
