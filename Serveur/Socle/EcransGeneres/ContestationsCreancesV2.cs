@@ -20,7 +20,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la décision du défaut de réponse (:326-377, :404-410) : type = ETCREA_TYPE_DECISION_REJET_TOTAL_DEFAUT_REPONSE si l'état de la
 ///     créance est « 3 », sinon ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE ; date prévue, juge, greffier ;
 ///   - les événements survenus (:416-465) : 2CONCECDEB (ETCREA_CODE_EVE_PRO_CONTEST_DEBITEUR) pour une contestation, puis les événements
-///     de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA, 2CONCEC) ; un défaut de réponse : ceux de son code affaire ;
+///     de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA, 2CONCEC) ; un défaut de réponse : ceux de son code affaire ; leur texte
+///     (« Le jj/mm/aaaa, » suivi du développé du code, EvenementProcedure.cs:1332-1347) et leur convocation (:2226-2233) : TextesEvenementAsync ;
 ///   - les contrôles (OPE_CREANCES_CONTESTATION.cs:429-476) : la date d'acte introductif, le cabinet, l'heure, le type de classement, le
 ///     lieu ; une contestation n'a pas de défaut de réponse ;
 ///   - la facture d'une contestation (OPE_CREANCES_CONTESTATION.cs:550-584) : les articles des événements de la créance, au client de la PC ;
@@ -32,31 +33,39 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// du geste, comme un refus n'écrit rien. Une créance sans événement de création (RIG v2 : CRTRA_NATURE_ERREUR) reste une erreur de la
 /// créance, sans écriture pour elle.
 ///
-/// NON REPRIS (nommé, et répété au message du geste) :
+/// NON REPRIS (nommé ici ; ce qui se rencontre à l'exécution, texte d'évènement ou convocation non posé, est dit dans le message du geste) :
 ///   - les qualifications de l'instance (INSTN_QUALIF_JURIDICTION, INSTN_QUALIF_PROCEDURE) : la V3 ne porte pas les colonnes
 ///     R_CODEAFFAIR_QUALIF_* du code affaire ; ce sont les valeurs de repli de RIG v2 (ParametrageCreance.cs:386-420 : K et 7 pour une
 ///     contestation, CJC et PS pour un défaut) ;
-///   - le défendeur : son adresse et son représentant (PRT_ID_ADRBS, PRT_ID_RPRTR) de l'entreprise RIG v2 ne sont pas lus ; sa désignation
-///     est le nom d'affaire de la PC ; sa civilité « PM » (personne morale) ou « PP » est une hypothèse à faire valider par le greffe ;
+///   - le nom courant de l'instance : la V3 écrit « demandeur # défendeur », RIG_DEV (instance 497611) porte « LOCAM » : règle à trancher ;
+///   - la civilité du défendeur (« PM » ou « PP ») n'est prise que si l'entreprise débitrice n'en porte pas : hypothèse à faire valider par le greffe ;
 ///   - le cabinet et l'heure saisis ne sont pas gardés sur la créance transitoire (CRTRA_ID_CAB, CRTRA_TYPE_CLASSEMENT ne sont pas
 ///     portées par la V3) : ils sont tracés sur l'appel d'affaire et sur l'instance ;
-///   - le cabinet à créer (« Type du cabinet à créer », PROC_CABINET) : la créance refuse un cabinet absent de sa date.
+///   - le cabinet à créer (« Type du cabinet à créer », PROC_CABINET) : la créance refuse un cabinet absent de sa date ;
+///   - l'édition « Ordo JC adm. créance défaut rep » que RIG_DEV porte sur une seconde demande de l'affaire (catégorie 2306, relevé du
+///     chef) : non posée, à décider avec le greffe.
 /// </summary>
 internal static class ContestationsCreancesV2
 {
     /// <summary>Le lieu de l'audience de la contestation (ETCREA_LIEU_CONTEST, lieu par défaut, à défaut de cette saisie).</summary>
     internal const string ParametreLieu = "Lieu de l'audience";
 
-    /// <summary>Le débiteur de la PC : l'entreprise qu'elle porte (PRCLL_ID_RPRTR), sa civilité et sa désignation (IntegrationCreances.cs:286-291).
-    /// Une PC sans entreprise lisible rend (null, null) : le geste se refuse.</summary>
-    private static async Task<(string? Civilite, string? Designation)> DebiteurDeLaPcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+    /// <summary>Le débiteur de la PC : l'entreprise qu'elle porte (PRCLL_ID_RPRTR), avec son identifiant, sa civilité, sa désignation et son
+    /// adresse. Le défendeur de la contestation en reprend l'identifiant (PRT_ID_RPRTR) et l'adresse (PRT_ID_ADRBS), comme l'entreprise de
+    /// RIG v2 (ENTRP_ID_RPRTR, ENTRP_ID_ADRBS : IntegrationCreances.cs:293-299 ; FichesV3.cs:52, :103). Null sans entreprise lisible.</summary>
+    internal sealed record DebiteurPc(int IdEntreprise, string? Civilite, string? Designation, int? IdAdresse);
+
+    private static async Task<DebiteurPc?> DebiteurDeLaPcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT e.Civilite, e.Denomination
+            SELECT e.Id, e.Civilite, e.Denomination, e.IdAdresse
             FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Entreprise AS e ON e.Id = p.PRCLL_ID_RPRTR
             WHERE p.PRCLL_ID_PRCLL = @pc
             """, ct, new SqlParameter("@pc", idPc));
-        return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination")) : (null, null);
+        return await r.ReadAsync(ct)
+            ? new DebiteurPc(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"),
+                             r["IdAdresse"] is int adresse ? adresse : null)
+            : null;
     }
 
     /// <summary>Le cabinet choisi pour une contestation : l'audience du cabinet (APPAF_ID_ADNC), son libellé, l'heure de convocation,
@@ -185,6 +194,13 @@ internal static class ContestationsCreancesV2
         if (contestation && t.DateActe is null)
             return (null, IssueGeste.Refuser($"La date d'acte introductif de « {t.Nom} » n'est pas renseignée : une contestation ne s'intègre pas sans elle " +
                                              "(OPE_CREANCES_CONTESTATION.cs:431-437). Rien n'est intégré."), null);
+        // Le défendeur est le DÉBITEUR de la PC, désigné comme son entreprise (IntegrationCreances.cs:286-291 : ENTRP_DESIGNATION, ENTRP_CIVILITE),
+        // jamais le nom de l'affaire de la PC. fix-ok: cause mesurée -- la V3 posait depot.Nom (PRCLL_NOM_AFFAIRE) : sur la copie de dev, la PC
+        // 2026EX0009 (entreprise LIONISA) portait « LOT27 PC DE TEST CONTESTATION » à la place de « LIONISA » ; le banc le voit aussi (contrôle F).
+        // Lu ICI, avant la première écriture : une PC sans débiteur refuse le geste sans rien écrire.
+        var debiteur = await DebiteurDeLaPcAsync(geste, pc.Id, ct);
+        if (debiteur is null || string.IsNullOrEmpty(debiteur.Designation))
+            return (null, IssueGeste.Refuser("Le débiteur de la PC est introuvable (son entreprise) : la partie défenderesse ne peut pas être posée. Rien n'est intégré."), null);
 
         var (cleCode, cleNature, cleActe) = contestation
             ? ("ETCREA_CODE_AFFAIRE_CONTEST", "ETCREA_NATURE_AFFAIRE_CONTEST", "ETCREA_CODE_ACTE_CONTEST")
@@ -227,13 +243,7 @@ internal static class ContestationsCreancesV2
         var saisie = new CreationV2.InstanceSaisie(codeAffaire, nature, "", acte, dateActe, jour, jour, null);
         var demandeur = new CreationV2.PartieSaisie(t.Civilite ?? "", t.Nom, t.Siren ?? "");
         var ctx = await DepotsPcV2.ContexteAsync(geste, depot, ct);
-        // Le défendeur est le DÉBITEUR de la PC, désigné comme son entreprise (IntegrationCreances.cs:286-291 : ENTRP_DESIGNATION, ENTRP_CIVILITE),
-        // jamais le nom de l'affaire de la PC. fix-ok: cause mesurée -- la V3 posait depot.Nom (PRCLL_NOM_AFFAIRE) : sur la copie de dev, la PC
-        // 2026EX0009 (entreprise LIONISA) portait « LOT27 PC DE TEST CONTESTATION » a la place de « LIONISA » ; le banc le voit aussi (contrôle F).
-        var (civiliteDebiteur, designationDebiteur) = await DebiteurDeLaPcAsync(geste, pc.Id, ct);
-        if (string.IsNullOrEmpty(designationDebiteur))
-            return (null, IssueGeste.Refuser("Le débiteur de la PC est introuvable (son entreprise) : la partie défenderesse ne peut pas être posée."), null);
-        var defendeur = new CreationV2.PartieSaisie(string.IsNullOrEmpty(civiliteDebiteur) ? (ctx.Pm ? "PM" : "PP") : civiliteDebiteur, designationDebiteur, "");
+        var defendeur = new CreationV2.PartieSaisie(string.IsNullOrEmpty(debiteur.Civilite) ? (ctx.Pm ? "PM" : "PP") : debiteur.Civilite, debiteur.Designation ?? "", "");
         var (instance, refusInstance) = await CreationV2.CreerInstanceAsync(geste, code, saisie, demande.IdAffaire, demandeur, "D", defendeur, "F", ct);
         if (instance is null) return (null, IssueGeste.Refuser(refusInstance!), null);
 
@@ -251,6 +261,11 @@ internal static class ContestationsCreancesV2
                 ["PRT_ID_MNDTR_POS"] = idMandataire, ["PRT_ID_ADRBS"] = idAdresse, ["PRT_MODE_PRESENTATION"] = idMandataire is null ? "A" : "R",
                 ["PRT_REFERENCES"] = t.References, ["PRT_REFERENCES_MANDATAIRE"] = t.Lignes.RefMand,
             }, ct);
+        // Le défendeur porte l'entreprise débitrice et son adresse (IntegrationCreances.cs:293-299 : PRT_ID_RPRTR = ENTRP_ID_RPRTR, PRT_ID_ADRBS =
+        // ENTRP_ID_ADRBS). fix-ok: cause mesurée -- la partie F de la contestation ne portait ni PRT_ID_RPRTR ni PRT_ID_ADRBS ; RIG_DEV, instance
+        // 497611, porte l'entreprise 185912 et l'adresse 691807 sur sa partie F (relevé du chef, 04/12/2026).
+        await MajAsync(geste, "v2.PARTIE", "PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q", [new SqlParameter("@i", instance.Id), new SqlParameter("@q", "F")],
+            new Dictionary<string, object?> { ["PRT_ID_RPRTR"] = debiteur.IdEntreprise, ["PRT_ID_ADRBS"] = debiteur.IdAdresse }, ct);
 
         var traces = new List<TraceGeste>
         {
@@ -281,6 +296,9 @@ internal static class ContestationsCreancesV2
             traces.Add(new TraceGeste("affaire", $"l'évènement {eve} de l'instance {instance.NumRole}", ecrits.IdSurvenu.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Evenement = eve, Date = jour }));
         }
+        // Le texte de chaque évènement et sa convocation (EvenementProcedure.cs:1332-1347 et :2226-2233) : ce que la base ne permet pas de poser est nommé.
+        for (var i = 0; i < survenus.Count; i++)
+            nonRepris.AddRange(await TextesEvenementAsync(geste, survenus[i].IdSurvenu, codesEvenements[i], jour, ct));
 
         // Le défaut de réponse ajoute sa décision (IntegrationCreances.cs:326-377, :404-410) : type réglé, date prévue, juge, greffier.
         if (!contestation)
@@ -333,6 +351,42 @@ internal static class ContestationsCreancesV2
         // La créance est intégrée : sa date d'insertion et les fiches qu'elle a reçues (CreancesPcV2.MarquerIntegreeAsync).
         await CreancesPcV2.MarquerIntegreeAsync(geste, t, idMandataire, idAdresse, idAdresseMand, ct);
         return (new Integree(t.Nom, demande, instance.NumRole, pc.Numero, traces, nonRepris), null, null);
+    }
+
+    /// <summary>Le texte d'un évènement survenu et sa convocation, comme RIG v2 : « Le jj/mm/aaaa, » suivi du développé pour édition du code
+    /// (EvenementProcedure.ConstructionTexte, :1332-1347 ; DepotsPcV2.TexteSurvenu) ; la convocation du code si le code porte « avec convocation »,
+    /// sinon vide (EvenementProcedure.Sauve, :2226-2233). Ce qui ne peut pas se poser est RENDU, nommé : un développé vide dans la base est un
+    /// paramétrage du code (CODE_EVE_PRO), jamais un texte inventé ; une colonne absente de la base se dit comme telle.</summary>
+    private static async Task<List<string>> TextesEvenementAsync(GesteEnCours geste, int idEvenement, string codeEve, DateTime jour, CancellationToken ct)
+    {
+        var nonPoses = new List<string>();
+        var valeurs = new Dictionary<string, object?>();
+        var colonnesEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colonnesCode = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
+
+        var developpe = (await DepotsPcV2.CodeAsync(geste, codeEve, ct, avecDepot: false))?.Developpe ?? "";
+        if (!colonnesEve.Contains("EVNPR_TEXTE"))
+            nonPoses.Add($"texte de l'évènement {codeEve} non posé : la colonne EVNPR_TEXTE n'existe pas dans cette base");
+        else if (developpe.Trim().Length == 0)
+            nonPoses.Add($"texte de l'évènement {codeEve} non composé : son développé pour édition est vide dans la base (paramétrage du code)");
+        else
+            valeurs["EVNPR_TEXTE"] = DepotsPcV2.TexteSurvenu(jour, developpe);
+
+        if (!colonnesCode.Contains("R_CODEEVEPRO_AVEC_CONVOC") || !colonnesCode.Contains("R_CODEEVEPRO_TEXTE_CONVOC"))
+            nonPoses.Add($"convocation de l'évènement {codeEve} non posée : la base ne porte pas R_CODEEVEPRO_AVEC_CONVOC ni R_CODEEVEPRO_TEXTE_CONVOC");
+        else
+        {
+            await using var r = await geste.LireAsync("SELECT R_CODEEVEPRO_AVEC_CONVOC, R_CODEEVEPRO_TEXTE_CONVOC FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c",
+                ct, new SqlParameter("@c", codeEve));
+            var avecConvoc = await r.ReadAsync(ct) && r["R_CODEEVEPRO_AVEC_CONVOC"] is true;
+            if (avecConvoc && !colonnesEve.Contains("EVNPR_TEXTE_CONVOC"))
+                nonPoses.Add($"convocation de l'évènement {codeEve} non posée : la colonne EVNPR_TEXTE_CONVOC n'existe pas dans cette base");
+            else
+                valeurs["EVNPR_TEXTE_CONVOC"] = avecConvoc ? (r["R_CODEEVEPRO_TEXTE_CONVOC"] as string ?? "") : "";
+        }
+
+        await MajAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR = @e", [new SqlParameter("@e", idEvenement)], valeurs, ct);
+        return nonPoses;
     }
 
     /// <summary>Les événements de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA, codes séparés par « ; ») ; aucun sans la colonne.</summary>

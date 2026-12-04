@@ -107,6 +107,23 @@ IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '2CONCE
     INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('2CONCEC', 'Contest. créance');
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '2DEFREP')
     INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('2DEFREP', 'Défaut réponse créance');
+-- Lot 27, revue du juge (04/12/2026, 4e) : le TEXTE des évènements (EvenementProcedure.ConstructionTexte, :1332-1347 : « Le jj/mm/aaaa, » suivi du
+-- développé pour édition du code ; Sauve, :2226-2233 : la convocation du code, seulement si le code porte « avec convocation »). Colonnes de RIG v2 que
+-- le banc ne porte pas, ajoutées comme les autres fixtures (PROC_DEP.sql:151). Textes : 2CONCECDEB et 2CONCEC reprennent ceux de RIG_DEV (instance
+-- 497611, relevé du chef) ; 2DEFREP, sans convocation, un texte de test. Les UPDATE passent par sp_executesql : ce lot compilerait l'ALTER après.
+IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_DEVELOPPE_EDIT varchar(1000) NULL;
+IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_CONVOC') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_AVEC_CONVOC bit NULL;
+IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_TEXTE_CONVOC') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_TEXTE_CONVOC varchar(max) NULL;
+IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_TEXTE') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_TEXTE varchar(max) NULL;
+IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_TEXTE_CONVOC') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_TEXTE_CONVOC varchar(max) NULL;
+EXEC sp_executesql N'UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_DEVELOPPE_EDIT = @d, R_CODEEVEPRO_AVEC_CONVOC = @a, R_CODEEVEPRO_TEXTE_CONVOC = @t WHERE R_CODEEVEPRO_VALEUR = @c;',
+    N'@c varchar(10), @d varchar(1000), @a bit, @t varchar(max)', @c = '2CONCECDEB', @d = N'convocation du débiteur devant le Juge Commissaire pour contestation de créances', @a = 1,
+    @t = N'Je vous précise à toutes fins utiles, qu''en cas d''absence de votre part, le Juge-commissaire statuera sur votre déclaration de créance en fonction des seuls éléments que lui fourniront les parties présentes. La séance se déroulera dans la salle';
+EXEC sp_executesql N'UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_DEVELOPPE_EDIT = @d, R_CODEEVEPRO_AVEC_CONVOC = @a, R_CODEEVEPRO_TEXTE_CONVOC = @t WHERE R_CODEEVEPRO_VALEUR = @c;',
+    N'@c varchar(10), @d varchar(1000), @a bit, @t varchar(max)', @c = '2CONCEC', @d = N'convocation devant le Juge Commissaire pour admission de créances', @a = 1,
+    @t = N'Je vous précise à toutes fins utiles, qu''en cas d''absence de votre part, le Juge-commissaire statuera sur votre déclaration de créance en fonction des seuls éléments que lui fourniront les parties présentes. La séance se déroulera dans la salle';
+EXEC sp_executesql N'UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_DEVELOPPE_EDIT = @d WHERE R_CODEEVEPRO_VALEUR = @c;',
+    N'@c varchar(10), @d varchar(1000)', @c = '2DEFREP', @d = N'défaut de réponse à la déclaration de créance';
 IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_ID_CEPAR = 2701001)
     INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
     VALUES (2701001, '2CONCECDEB', 'I', '26-2', '1', NULL, 1), (2701002, '2CONCEC', 'I', '26-2', '1', NULL, 1);
@@ -164,6 +181,15 @@ BEGIN
     INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (2702101, '270210101', 'PM', N'BANC LOT27 DEBITEUR SAS', 'C', 0);
     SET IDENTITY_INSERT rec.Entreprise OFF;
 END;
+-- Lot 27, revue du juge (04/12/2026, 4e) : l'entreprise débitrice a une ADRESSE (rec.Entreprise.IdAdresse = ENTRP_ID_ADRBS) que le défendeur reprend
+-- (IntegrationCreances.cs:293-299 : PRT_ID_ADRBS = ENTRP_ID_ADRBS). Adresse 2702102 posée comme PROC_CINS.sql:141-146 (IDENTITY_INSERT).
+IF NOT EXISTS (SELECT 1 FROM rec.Adresse WHERE Id = 2702102)
+BEGIN
+    SET IDENTITY_INSERT rec.Adresse ON;
+    INSERT INTO rec.Adresse (Id, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (2702102, N'1 RUE DU BANC LOT27', '38000', 'GRENOBLE', 'FRA', '1');
+    SET IDENTITY_INSERT rec.Adresse OFF;
+END;
+UPDATE rec.Entreprise SET IdAdresse = 2702102 WHERE Id = 2702101 AND IdAdresse IS NULL;
 -- Le banc ne porte pas encore cette colonne (son schema de PROCEDURE_COLLECTIVE est celui des fixtures) : ajoutee comme les autres colonnes de PC ici.
 IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
 EXEC sp_executesql N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_RPRTR = 2702101 WHERE PRCLL_NUM_PC = ''L12PC0001'' AND PRCLL_ID_RPRTR IS NULL;';
