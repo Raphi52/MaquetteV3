@@ -1455,6 +1455,9 @@ await Sql("UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_
 // ============================================================ 20. LOT 20 : recherche BODACC, Cloture, Archivage, Coffre-fort, Commandes web (Lot20.cs)
 await new BancLot20((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent, jour).JouerAsync();
 
+// ============================================================ 25. LOT 25 : Clôture, « Convocations à imprimer » (mode 3 de RIG v2, Lot25.cs)
+await new BancLot25((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent, jour).JouerAsync();
+
 // Les sections 21 et 22 (lot 12) viennent APRES celles des lots 13 et 20 : la Comptabilisation (section 13) lit TOUS les encaissements
 // non comptabilises de la base, les lignes du lot 12 la fausseraient ; leurs ajouts de colonnes sont donc conditionnels.
 // ============================================================ 21. DONNEES DE L'ANCIENNE SECTION « GESTION DES BANQUES »

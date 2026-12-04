@@ -123,6 +123,24 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         GesteEcran.Cle(FacturationV2.Etape, DepotsPcV2.ChampSansFacture), .. FacturationV2.Saisies,
     ];
 
+    // fix-ok: ajout, pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : le refus « nom obligatoire » ne proposait aucun nom
+    // (aucun appel de NomAvecFormeJuridiqueAsync dans la création de CreationPcV2, mesuré par grep) ; l'ancien RIG le pose, ProcedureCollective.cs:3621.
+    // fix-ok: cause mesurée sur HEAD (git grep NomAvecFormeJuridiqueAsync) : aucun appel dans la création de PC ; le seul appel est InjonctionsIsurv.cs:397.
+    /// <summary>
+    /// LE NOM D'AFFAIRE LAISSE VIDE (lot 25 du plan-0b5d53ce) : RIG v2 le pose au choix du débiteur (ProcedureCollective.cs:3621, Prevention.cs:821,
+    /// CreationPcV2.NomProposeAsync). La V3 le PROPOSE dans le refus, dans le champ vide (ResultatGeste.Propositions) ; le champ reste obligatoire :
+    /// rien n'est enregistré tant que l'agent ne l'a pas validé. Sans débiteur reconnu (ou personne physique), le refus est le même qu'avant.
+    /// </summary>
+    private static async Task<IssueGeste> NomVideAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        var motif = Obligatoire($"{EtapeProcedure} › {ChampNom}");
+        var debiteur = numero.Length > 0 ? await CreationPcV2.DebiteurAsync(geste, numero.Replace(" ", "", StringComparison.Ordinal), ct) : null;
+        var nom = debiteur is null ? null : await CreationPcV2.NomProposeAsync(geste, debiteur, ct);
+        if (nom is null) return IssueGeste.Refuser(motif, [IssueGeste.Champ(EtapeProcedure, ChampNom, motif)]);
+        return (IssueGeste.Refus)IssueGeste.Refuser(motif, [IssueGeste.Champ(EtapeProcedure, ChampNom, motif)])
+            with { Propositions = new Dictionary<string, string> { [GesteEcran.Cle(EtapeProcedure, ChampNom)] = nom } };
+    }
+
     public string Procedure => "PROC_NPC";
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
@@ -166,7 +184,9 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
 
         // 1-3. La procedure.
         foreach (var champ in new[] { ChampDebiteur, ChampNom, ChampJuridiction })
-            if (S(EtapeProcedure, champ).Length == 0) return Rouge(EtapeProcedure, champ, Obligatoire($"{EtapeProcedure} › {champ}"));
+            if (S(EtapeProcedure, champ).Length == 0)
+                return champ == ChampNom ? await NomVideAsync(geste, S(EtapeProcedure, ChampDebiteur), ct)
+                                         : Rouge(EtapeProcedure, champ, Obligatoire($"{EtapeProcedure} › {champ}"));
         var dateSaisie = S(EtapeProcedure, ChampDate);
         var date = dateSaisie.Length > 0 ? Date(dateSaisie) : null;
         if (dateSaisie.Length > 0 && date is null)
@@ -478,7 +498,9 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
                     "Une prévention ne se facture pas à sa création (PROC_NPC.cs:136 : MetierFacture = false) : laisser la facturation vide.");
 
         foreach (var champ in new[] { ChampDebiteur, ChampNom })
-            if (S(EtapeProcedure, champ).Length == 0) return Rouge(EtapeProcedure, champ, Obligatoire($"{EtapeProcedure} › {champ}"));
+            if (S(EtapeProcedure, champ).Length == 0)
+                return champ == ChampNom ? await NomVideAsync(geste, S(EtapeProcedure, ChampDebiteur), ct)
+                                         : Rouge(EtapeProcedure, champ, Obligatoire($"{EtapeProcedure} › {champ}"));
         if (S(EtapePrevention, ChampTypePrevention).Length == 0)
             // Exige pour une prevention seulement (la case NPR cochee) : un champ toujours exige a l'ecran bloquerait la creation d'une PC.
             return Rouge(EtapePrevention, ChampTypePrevention, "Le type de prévention est obligatoire pour créer une prévention " +
