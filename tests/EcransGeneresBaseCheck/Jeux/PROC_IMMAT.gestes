@@ -313,7 +313,7 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 50 ; 50
 valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 2 ; 50 ; 50
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01101 de IMMAT11 ALPHA CONSEIL (SIREN 111 001 004), demande D2611001001 validée, arrivée 2026000031, inscription F26/000001, dépôt 2026000006, 2 dirigeants (casier judiciaire à interroger : 2026CJ00001, 2026CJ00002), 2 bénéficiaires effectifs (arrivée 2026000032, inscription F26/000002) ; facture n°V3-26-000040 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01101 de IMMAT11 ALPHA CONSEIL (SIREN 111 001 004), demande D2611001001 validée, arrivée 2026000031, inscription F26/000001, dépôt 2026000006, 2 dirigeants (casier judiciaire à interroger : 2026CJ00001, 2026CJ00002), 2 bénéficiaires effectifs (arrivée 2026000032, inscription F26/000002) ; facture n°V3-26-000040 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
 # Ce que RIG v2 écrit pour A PLUS DANS LE BUS (dossier 214692), relu ici : le dossier B1 motif C, état 1, VAX 0101 ; l'entreprise PM état 3.
 controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', d.EtatInfo, '|', d.EtatVax, '|', CONVERT(int, d.Eirl), '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf, '|', e.EtatInfo, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE d.Siren = '111001004' => B1|2026B01101|111001004|C|1|1|0101|0|PM|IMMAT11 ALPHA CONSEIL|SAS|7022Z|3|de la République|38360|SASSENAGE
 # La demande validée : son dossier, son action, son numéro de gestion, ses numéros « chrono-dépôt » (« F26/009854-A2026/004017 » dans RIG_DEV).
@@ -463,7 +463,7 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 40
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01102 de IMMAT11 DELTA VOYAGES (SIREN 111 001 012), demande D2611001002 validée, arrivée 2026000033, inscription F26/000003, dépôt 2026000007, 1 dirigeant (casier judiciaire à interroger : 2026CJ00003), 2 bénéficiaires effectifs (arrivée 2026000034, inscription F26/000004) ; facture n°V3-26-000041 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01102 de IMMAT11 DELTA VOYAGES (SIREN 111 001 012), demande D2611001002 validée, arrivée 2026000033, inscription F26/000003, dépôt 2026000007, 1 dirigeant (casier judiciaire à interroger : 2026CJ00003), 2 bénéficiaires effectifs (arrivée 2026000034, inscription F26/000004) ; facture n°V3-26-000041 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
 # Le dépôt d'une demande du guichet unique : gratuit et transmis à l'INPI ; la demande garde son nom (avec le numéro de liaison).
 controle: SELECT CONCAT(CONVERT(int, p.DPTRC_GRATUIT), CONVERT(int, p.DPTRC_ENVOI_INPI), '|', dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NOM, '|', dm.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ac.IdDepot WHERE dm.DMND_NUM_DEMANDE = 'D2611001002' => 11|V|IMMAT11 DELTA VOYAGES J00261100002|2026B01102
 # Ce que l'INPI a posé, écrit : l'entreprise et son siège (l'adresse 1103504 de rec.Adresse, reprise), le capital, l'activité, le dirigeant (son domicile lu dans ses lignes).
@@ -619,7 +619,7 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Réclamation ou refus › Date de réception = 2026-12-01
 resultat: fait
-message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE (SIREN 111 001 053), demande D2611001010 validée, arrivée 2026000910, inscription F26/000005, dépôt 2026000008, 1 dirigeant (casier judiciaire à interroger : 2026CJ00004), 1 bénéficiaire effectif (arrivée 2026000036, inscription F26/000006) ; facture n°V3-26-000042 de 54,40 € TTC (dont TVA 9,07 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1, 26-RCREJ, 26-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE (SIREN 111 001 053), demande D2611001010 validée, arrivée 2026000910, inscription F26/000005, dépôt 2026000008, 1 dirigeant (casier judiciaire à interroger : 2026CJ00004), 1 bénéficiaire effectif (arrivée 2026000036, inscription F26/000006) ; facture n°V3-26-000042 de 54,40 € TTC (dont TVA 9,07 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1, 26-RCREJ, 26-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
 controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', ac.Id, '|', ac.NumeroArrivee, '|', CASE WHEN ac.IdDossier = d.Id THEN 'dossier' ELSE '?' END, '|', d.NumeroGestion, '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE IdDossier = d.Id)) FROM v2.DEMANDE AS dm JOIN rec.DossierRcs AS d ON d.Id = dm.DMND_ID_DSRCS JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001010' => V|1101010|2026000910|dossier|2026B01103|2
 controle: SELECT CONCAT(CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)), '|', d.EVATDT_ETAT_DEMANDE, '|', CONVERT(char(10), d.EVATDT_DATE_RECEPTION, 23), '|', CAST(d.EVATDT_FRAIS_RECLAMATION AS decimal(9,2)), '|', CONVERT(int, m.MTFEV_ETAT_SURVENU)) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 1101010 => 1.24|N|2026-12-01|1.24|1
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001010' => 26-RCIPM:1:0.00,26-42:1:22.14,26-52:1:6.05,26-BEIMM:1:0.00,26-84-1:1:16.11,26-RCREJ:1:0.00,26-1:1:1.03
@@ -738,3 +738,69 @@ controle: SELECT STRING_AGG(CONCAT(dm.DMND_NUM_DEMANDE, ':', CASE WHEN a2.IdDoss
 # arrivée (ARRIVEE) : son arrivée est celle du guichet ou du flux.
 controle: SELECT STRING_AGG(CONCAT(RIGHT(dm.DMND_NUM_DEMANDE, 2), ':', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN '?' ELSE '' END), ',') WITHIN GROUP (ORDER BY dm.DMND_NUM_DEMANDE, l.LRPGN_NUM_LIGNE) FROM v2.LIGNE_RAPP_GENE AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LRPGN_ID_DMND WHERE dm.DMND_ID_DMND BETWEEN 1101001 AND 1101013 => 01:1V,02:1V,09:1O,10:1N,10:2V,11:1N,11:2O,12:1W,13:1Q,13:2V
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND BETWEEN 1101001 AND 1101013 AND DMND_ID_ARRV IS NOT NULL => 0
+---
+# 32. Une société au dirigeant personne morale (lot 29, dirigeants personnes morales de RDPM_1C : DIRIGEANT_PM, ULT_EDIND.cls:207-233) : « Vérifier »
+# accepte la ligne « fonction ; dénomination ; SIREN ; forme ; sigle ; voie ; code postal ; commune » (SIREN 552120222, clé de Luhn juste ; sigle vide).
+# Rien n'est écrit. Jumeau : le bloc 33, le même SIREN à la clé fausse.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; HOLDING BETA ; 552120222 ; SAS ; ; 2 rue Haute ; 38000 ; Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+---
+# 33. Le jumeau refusé : le SIREN du dirigeant personne morale (552120223) n'a pas la bonne clé ; le champ « Dirigeants personnes morales » passe en rouge,
+# rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; HOLDING BETA ; 552120223 ; SAS ; ; 2 rue Haute ; 38000 ; Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : Le numéro de Siren est non valide
+erreur: Dirigeants › Dirigeants personnes morales = Ligne 1 : Le numéro de Siren est non valide

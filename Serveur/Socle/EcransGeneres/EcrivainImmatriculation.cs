@@ -56,6 +56,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     BANQ, LSOU « <piece> du <date> », commandables) ; la mention CCREB (v2.MENTION_OBSERVATION, numero = le chronologique) ;
 ///   - le premier exercice (v2.EXERCICE : type 1, limite d'AGO cloture + 6 mois, limite de depot + 8 mois, au dernier jour du mois, non depose,
 ///     precedent ressort, etat DCA 00) ;
+///   - chaque dirigeant personne morale, a la suite des personnes physiques (v2.DIRIGEANT, personne physique non ; v2.DIRIGEANT_PM : denomination,
+///     sigle, SIREN, forme ; ULT_EDIND.cls:207-233), siege = son adresse saisie ;
 ///   - chaque dirigeant (v2.DIRIGEANT : fonction, personne physique, nouveau « N », ordre ; v2.DIRIGEANT_PP : identite) et sa demande au
 ///     casier judiciaire national (v2.CASIER_JUDICIAIRE : etat 1 « à envoyer », motif IRC, que le service CJN de RIG v2 reprend) ;
 ///   - la DEMANDE validee (V, dossier, action, numero indicatif = le numero de gestion, numeros « chrono-depot », date de validation) ; sa
@@ -118,7 +120,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
 /// une validation ou une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE,
-/// etapes RM0) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; les beneficiaires personnes morales et les
+/// etapes RM0) ; les numeros de piece d'identite ; la phrase BODACC d'un dirigeant personne morale ; les beneficiaires personnes morales et les
 /// detentions indirectes, en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete) ; au
 /// refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
 /// </summary>
@@ -151,7 +153,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                           ChampFonction = "Fonction", ChampCivilite = "Civilité", ChampNom = "Nom", ChampPrenoms = "Prénoms", ChampNomUsage = "Nom d'usage",
                           ChampNaissance = "Date de naissance", ChampLieu = "Lieu de naissance", ChampDepartement = "Département de naissance",
                           ChampPays = "Pays de naissance", ChampNationalite = "Nationalité", ChampDomVoie = "Domicile — voie",
-                          ChampDomCp = "Domicile — code postal", ChampDomCommune = "Domicile — commune", ChampAutres = "Autres dirigeants",
+                          ChampDomCp = "Domicile — code postal", ChampDomCommune = "Domicile — commune", ChampAutres = "Autres dirigeants", ChampAutresPm = "Dirigeants personnes morales", // fix-ok: lot 29, dirigeants personnes morales de B1_C (VB6 ULT_EDIND.cls:207-233, DIRIGEANT_PM) : une zone et deux boucles, cause nommee
                           ChampStatuts = "Date des statuts", ChampFonds = "Date de l'attestation de dépôt des fonds",
                           ChampSouscripteurs = "Date de la liste des souscripteurs", ChampCloture = "Date de clôture";
 
@@ -174,7 +176,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             .Select(c => GesteEcran.Cle(EtapeSiege, c)),
         .. new[] { ChampActivite, ChampNaf }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
         .. new[] { ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays,
-                   ChampNationalite, ChampDomVoie, ChampDomCp, ChampDomCommune, ChampAutres }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)),
+                   ChampNationalite, ChampDomVoie, ChampDomCp, ChampDomCommune, ChampAutres, ChampAutresPm }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)),
         .. new[] { ChampStatuts, ChampFonds, ChampSouscripteurs }.Select(c => GesteEcran.Cle(EtapeActes, c)),
         GesteEcran.Cle(EtapeExercice, ChampCloture),
         .. new[] { ChampDateEffet, ChampBeneficiaires }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
@@ -191,7 +193,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
     internal const string NonRepris = "Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), " +
-                                      "les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales " +
+                                      "la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales " +
                                       "et les détentions indirectes, en indivision ou en nue-propriété.";
 
     public string Procedure => "PROC_IMMAT";
@@ -199,6 +201,11 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
 
     private static bool Coche(string valeur) => valeur is "true" or "1" or "oui" or "Oui";
+
+    /// <summary>Un dirigeant personne morale saisi (RDPM_1C : DIRIGEANT_PM, ULT_EDIND.cls:207-233) : sa fonction, sa denomination, son SIREN, sa forme
+    /// (FORME_JURIDIQUE_UTI), son sigle facultatif et son siege (ADRESSE_BASE, comme le domicile d'une personne physique).</summary>
+    private sealed record DirigeantPm(string Fonction, string Denomination, string Siren, string Forme, string? Sigle, string Voie, string CodePostal,
+        string Commune);
 
     /// <summary>Un dirigeant personne physique saisi (RDIR_1S, RDPP_1C, RCJU_1C).</summary>
     private sealed record Dirigeant(string Fonction, string Civilite, string Nom, string Prenoms, string? NomUsage, DateTime Naissance, string Lieu,
@@ -371,6 +378,42 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             if (ne >= jour) { Rouge(EtapeDirigeants, ChampAutres, $"Ligne {ligneAutre} : la date de naissance doit être inférieure à la date du jour."); continue; }
             dirigeants.Add(new Dirigeant(x[0].ToUpperInvariant(), x[1].ToUpperInvariant(), x[2].ToUpperInvariant(), x[3], null, ne!.Value, x[5],
                 NulSiVide(x[6]), "FRA", x[7].Length > 0 ? x[7].ToUpperInvariant() : "FRA", x[8], x[9], x[10]));
+        }
+        // 5 ter. Les dirigeants personnes morales (RDPM_1C, DIRIGEANT_PM : ULT_EDIND.cls:207-233) : « fonction ; dénomination ; SIREN ; forme
+        //        juridique ; sigle ; voie ; code postal ; commune », un par ligne (sigle facultatif). Le SIREN suit ControleSiren, la forme
+        //        FORME_JURIDIQUE_UTI, la fonction FONCTION_DIRIGEANT : les contrôles de la société elle-même.
+        var dirigeantsPm = new List<DirigeantPm>();
+        var ligneMorale = 0;
+        foreach (var ligne in S(EtapeDirigeants, ChampAutresPm).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            ligneMorale++;
+            var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
+            if (x.Length != 8 || x[0].Length == 0 || x[1].Length == 0 || x[2].Length == 0 || x[3].Length == 0 || x[5].Length == 0 || x[6].Length == 0 || x[7].Length == 0)
+            {
+                Rouge(EtapeDirigeants, ChampAutresPm, $"Ligne {ligneMorale} illisible : « fonction ; dénomination ; SIREN ; forme juridique ; sigle ; voie ; code postal ; commune », huit parties, toutes sauf le sigle obligatoires.");
+                continue;
+            }
+            if (await FonctionAsync(geste, x[0].ToUpperInvariant(), ct) is null)
+            {
+                Rouge(EtapeDirigeants, ChampAutresPm, $"Ligne {ligneMorale} : la fonction « {x[0]} » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT).");
+                continue;
+            }
+            if (ControleSiren(x[2]) is { } refusSirenPm)
+            {
+                Rouge(EtapeDirigeants, ChampAutresPm, $"Ligne {ligneMorale} : {refusSirenPm}");
+                continue;
+            }
+            if (await FormeAsync(geste, x[3].ToUpperInvariant(), ct) is not { })
+            {
+                Rouge(EtapeDirigeants, ChampAutresPm, $"Ligne {ligneMorale} : la forme juridique « {x[3]} » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI).");
+                continue;
+            }
+            if (!CodePostalFrancais(x[6]))
+            {
+                Rouge(EtapeDirigeants, ChampAutresPm, $"Ligne {ligneMorale} : le code postal « {x[6]} » doit compter cinq chiffres.");
+                continue;
+            }
+            dirigeantsPm.Add(new DirigeantPm(x[0].ToUpperInvariant(), x[1], x[2], x[3].ToUpperInvariant(), NulSiVide(x[4]), x[5], x[6], x[7]));
         }
         foreach (var d in dirigeants)
             if (Age(d.Naissance, jour) is var age && (age >= 90 || age < 18))
@@ -661,6 +704,30 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 }), ct);
             }
             administration.Add(BodaccV2.PhraseDirigeant(await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction, d.Nom, d.Prenoms, d.NomUsage ?? d.Nom));
+        }
+
+        // Les dirigeants personnes morales, numerotes a la suite des personnes physiques : v2.DIRIGEANT (personne physique non) et v2.DIRIGEANT_PM
+        // (denomination, sigle, SIREN, forme). Leur siege est l'adresse saisie (ADRESSE_BASE). Pas de casier judiciaire ni de phrase BODACC (NON REPRIS).
+        var colPm = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct);
+        for (var j = 0; j < dirigeantsPm.Count; j++)
+        {
+            // fix-ok: cause mesurée par compiler.ps1 (CS0136, sortie du 2e passage) : 'm' (motif ligne 326) et 'siege' portaient déjà un nom dans la méthode ; renommées dirPm, adressePm.
+            var dirPm = dirigeantsPm[j];
+            var adressePm = await AdresseAsync(geste, "", "", dirPm.Voie, "", dirPm.CodePostal, dirPm.Commune, ct);
+            var ordrePm = dirigeants.Count + j + 1;
+            var idDirigeantPm = await InsererAsync(geste, "v2.DIRIGEANT", "DRGNT_ID_DRGNT", Present(colDir, new Dictionary<string, object?>
+            {
+                ["DRGNT_ID_ADRBS"] = adressePm, ["DRGNT_ID_DSRCS"] = idDossier, ["DRGNT_ID_ACTRC"] = idAction, ["DRGNT_NUM_ORDRE"] = ordrePm,
+                ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = dirPm.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = false,
+                ["DRGNT_ASSOCIE_ISR"] = false, ["DRGNT_DIRECTION_ADMINI"] = false, ["DRGNT_SURVEILLANCE"] = false, ["DRGNT_CONTROLE_EXTERNE"] = false,
+                ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1", ["DRGNT_ENG_SEUL_STE_OUI"] = false,
+                ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = "N", ["DRGNT_NUM_INFOGREFFE"] = ordrePm, ["DRGNT_ADRESSE_OCCULTEE"] = false,
+            }), ct);
+            await InsererAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_ID_DRGPM", Present(colPm, new Dictionary<string, object?>
+            {
+                ["DRGPM_ID_DRGNT"] = idDirigeantPm, ["DRGPM_DENOMINATION_USAGE"] = dirPm.Denomination, ["DRGPM_SIGLE"] = dirPm.Sigle,
+                ["DRGPM_NUM_SIREN"] = dirPm.Siren, ["DRGPM_FORME_JURIDIQUE_UTI"] = dirPm.Forme,
+            }), ct);
         }
 
         // Les beneficiaires effectifs (FORMALBE « Traitement formalité BE ») : la deuxieme action B1_C (sans depot), son inscription de type B,
