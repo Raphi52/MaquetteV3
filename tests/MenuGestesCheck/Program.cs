@@ -229,6 +229,10 @@ var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // DEMAT_SURVEILLANCES=1, PROCF_EXE_ARGUMENT de RIG_DEV) et PROC_CJRECT (processus VB6, MODELE_PROCESSUS 1000 de RIG_DEV) ont des sources
 // mais pas de fiche : lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs.
 sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
+// PROC_ARTTVA (« Taux de TVA »), PROC_ARTGESTION2 (« Charges ») et PROC_PARAM (« Paramètres du greffe ») sont des outils du programme VB6
+// Expresso (PROCESSUS_ET_FONCTIONALITE de RIG_DEV : PROCF_EXE = Rig_Factu_Expresso.exe ; Source\VB6\Exe\Rig\RIG_Factu_Expresso, frmTauxTva,
+// frmListeCharges, FrmGreffeParametre) : des sources, pas de fiche. Lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs.
+sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM"];
 
 if (Directory.Exists(fiches))
 {

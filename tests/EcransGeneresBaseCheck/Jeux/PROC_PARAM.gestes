@@ -1,0 +1,76 @@
+# « Paramètres du greffe » (EcrivainParametresGreffe) : Enregistrer les parametres d'un onglet depuis sa fiche (cmdValider_Click de
+# FrmGreffeParametre.frm). Messages de la V2 au mot pres, EN ROUGE sur leur champ. Lignes du jeu : PROC_PARAM.sql.
+
+# Refus : un taux de base qui n'est pas en chiffres, et le taux de base de transmission vide (IsNumeric de cmdValider_Click). Jumeau
+# accepte : bloc 2.
+geste: Enregistrer
+ids: Taux de base
+valeur: Taux de base › Taux de base = abc
+valeur: Taux de base › Taux de base de transmission = 
+resultat: refuse
+message: Taux de base se saisit en chiffres (RIG v2 : IsNumeric) : « abc » ; Vous devez saisir un taux de base de transmission valide.
+erreur: Taux de base › Taux de base = Taux de base se saisit en chiffres (RIG v2 : IsNumeric) : « abc ».
+erreur: Taux de base › Taux de base de transmission = Vous devez saisir un taux de base de transmission valide
+---
+# ENREGISTRE : le taux de base renseigne (money), la case decochee (bit 0) ; la ligne passe « Enregistré ».
+geste: Enregistrer
+ids: Taux de base
+valeur: Taux de base › Taux de base = 1,30
+valeur: Taux de base › Utiliser le taux de base = 
+resultat: fait
+message: Paramètres du greffe « Taux de base » enregistrés : Utiliser le taux de base = vide, Taux de base = 1,30.
+controle: SELECT CONCAT(CAST(Valeur AS money), '/', CAST(SQL_VARIANT_PROPERTY(Valeur, 'BaseType') AS varchar(30))) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_TX_BASE' => 1.30/money
+controle: SELECT CONCAT(CAST(Valeur AS int), '/', CAST(SQL_VARIANT_PROPERTY(Valeur, 'BaseType') AS varchar(30)), '/', CASE WHEN AuteurModif IS NULL THEN 'sans auteur' ELSE 'auteur' END) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_USE_TX_BASE' => 0/bit/auteur
+---
+# Refus : le RIB est indissociable -- le code banque seul rempli, les trois autres en rouge. Jumeau accepte : bloc 4 (les quatre).
+geste: Enregistrer
+ids: RIB du Trésor
+valeur: RIB du Trésor › Code banque = 30001
+resultat: refuse
+message: Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis) ; Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis) ; Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis).
+erreur: RIB du Trésor › Code guichet = Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis)
+erreur: RIB du Trésor › N° de compte = Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis)
+erreur: RIB du Trésor › Clé RIB = Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis)
+---
+# ENREGISTRE : les quatre zones du RIB ensemble.
+geste: Enregistrer
+ids: RIB du Trésor
+valeur: RIB du Trésor › Code banque = 30001
+valeur: RIB du Trésor › Code guichet = 00064
+valeur: RIB du Trésor › N° de compte = 00000012345
+valeur: RIB du Trésor › Clé RIB = 76
+resultat: fait
+message: Paramètres du greffe « RIB du Trésor » enregistrés : Code banque = 30001, Code guichet = 00064, N° de compte = 00000012345, Clé RIB = 76.
+controle: SELECT STRING_AGG(CAST(Valeur AS varchar(20)), '/') WITHIN GROUP (ORDER BY Colonne) FROM soc.ParametreGreffe WHERE Colonne IN ('GRPAR_TPG_CODE_BANQUE', 'GRPAR_TPG_CODE_GUICHET', 'GRPAR_TPG_NUM_COMPT', 'GRPAR_TPG_CLE_RIB') => 76/30001/00064/00000012345
+---
+# Refus : la centralisation cochee sans compte (cmdValider_Click), et un compte de 9 caracteres (GRPAR_CENTRALISATION_COMPTE varchar(8)).
+geste: Enregistrer
+ids: Comptabilité
+valeur: Comptabilité › Centralisation des comptes avocats = oui
+resultat: refuse
+message: Vous devez saisir un compte de centralisation avocat valide
+erreur: Comptabilité › Compte de centralisation avocat = Vous devez saisir un compte de centralisation avocat valide
+---
+geste: Enregistrer
+ids: Comptabilité
+valeur: Comptabilité › Centralisation des comptes avocats = oui
+valeur: Comptabilité › Compte de centralisation avocat = 411000001
+resultat: refuse
+message: Compte de centralisation avocat a 8 caractères au plus (colonne GRPAR_CENTRALISATION_COMPTE de RIG v2) : la saisie en a 9.
+erreur: Comptabilité › Compte de centralisation avocat = Compte de centralisation avocat a 8 caractères au plus (colonne GRPAR_CENTRALISATION_COMPTE de RIG v2) : la saisie en a 9.
+---
+# ENREGISTRE : la centralisation et son compte (jumeau des deux refus precedents).
+geste: Enregistrer
+ids: Comptabilité
+valeur: Comptabilité › Centralisation des comptes avocats = oui
+valeur: Comptabilité › Compte de centralisation avocat = 41100000
+resultat: fait
+message: Paramètres du greffe « Comptabilité » enregistrés : Centralisation des comptes avocats = oui, Compte de centralisation avocat = 41100000.
+---
+# Refus : un compte comptable de la fenetre se lit seulement ici (comptabilite d'Expresso, lot 23).
+geste: Enregistrer
+ids: Comptes
+valeur: Comptes › Type de comptabilité = BNC
+resultat: refuse
+message: Type de comptabilité se règle dans la comptabilité d'Expresso, pas ici : il est lu seulement.
+erreur: Comptes › Type de comptabilité = Type de comptabilité se règle dans la comptabilité d'Expresso, pas ici : il est lu seulement.

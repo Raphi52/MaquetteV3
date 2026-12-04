@@ -1,0 +1,13 @@
+# « Taux de TVA » (LecteurTauxTva) : TOUS les taux de la base (Form_Load de frmTauxTva.frm lit SELECT * FROM ARTICLE_TVA), par date
+# d'application puis identifiant -- ceux de PROC_ARTICLE.sql (L13T19, L13T20, L13T21, sans libelle ni compte : nommes par leur code)
+# et ceux de PROC_ARTTVA.sql. L15T00 porte 5 groupes : 1500190 (ce jeu) et les quatre de PROC_ARTGESTION2.sql. Groupe = l'usage du compte (4457 Vente, 4456 Achat, sinon Mixte). Etat : a venir (date future), a
+# completer (sans compte de TVA), sinon applicable. « taux normal des factures » : L13T20 seul -- DL15D20 est plus recent mais « D… »
+# (jumeau ecarte), L15T22 et L13T21 ne sont pas encore appliques, L15T00 est nul.
+TVA à 0 banc | Code L15T00 · 0,00 % · depuis le 01/01/2000 · compte 44571500 · émoluments 70600005 · 5 groupes d'articles · applicable | Vente | Validee | [] | valeurs: L15T00 ; TVA à 0 banc ; 0.00 ; 01/01/2000 ; 44571500 ; 70600005
+L13T19 | Code L13T19 · 19,60 % · depuis le 01/01/2000 · 1 groupe d'articles · compte de TVA à renseigner | Mixte | AFaire | []
+TVA sans compte banc | Code L15SANS · 10,00 % · depuis le 01/01/2005 · compte de TVA à renseigner | Mixte | AFaire | []
+TVA à 5.5 banc | Code L15T55 · 5,50 % · depuis le 01/01/2010 · compte 44571400 · applicable | Vente | Validee | []
+L13T20 | Code L13T20 · 20,00 % · depuis le 01/01/2014 · 1 groupe d'articles · taux normal des factures · compte de TVA à renseigner | Mixte | AFaire | []
+TVA déductible banc | Code DL15D20 · 20,00 % · depuis le 17/01/2014 · compte 44566000 · applicable | Achat | Validee | []
+TVA à 22 banc | Code L15T22 · 22,00 % · depuis le {A+1} · compte 44571400 · à venir | Vente | EnCours | []
+L13T21 | Code L13T21 · 21,00 % · depuis le 01/01/2030 · 1 groupe d'articles · à venir | Mixte | EnCours | []

@@ -205,6 +205,20 @@ public static class MenuAccueil
                 new("Coffre-fort",            "les pieces mises a l'abri",          "PROC_COFFRE_FORT"),
                 new("Requetes metier",        "executer une requete preparee",      "PROC_REQUETES")
             ])
+        ]),
+        // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les
+        // clients, l'encaissement, la banque et la comptabilite d'Expresso suivent (lots 21 a 26).
+        new("Expresso", "compta", "E",
+        [
+            new("",
+            [
+                new("Articles tarifaires",    "prix et TVA de chaque article",      "PROC_ARTICLE"),
+                new("Charges",                "BODACC, INPI et debours",            "PROC_ARTGESTION2"),
+                new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA"),
+                new("Modes de paiement",      "codes, types et banques",            "PROC_GESTMODEPAIEMENT"),
+                new("Paramètres du greffe",   "rompus, Trésor, RIB, lettres-chèques","PROC_PARAM"),
+                new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO")
+            ])
         ])
     ];
 
@@ -290,7 +304,6 @@ public static class MenuAccueil
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
         "PROC_RELCLI", // Releve de compte
-        "PROC_ARTICLE", // Articles tarifaires
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -328,9 +341,7 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTMODEPAIEMENT", // Modes de paiement
         "PROC_GESTTIERSPAYEURS", // Tiers payeurs
-        "PROC_PARAMEXPRESSO", // Facturation Expresso
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

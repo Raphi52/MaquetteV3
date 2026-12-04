@@ -1,0 +1,267 @@
+# « Articles tarifaires » (EcrivainArticles), en grille (Referentiel) : « Modifier » le libelle ou le prix de la derniere version d'un
+# article, « Ajouter » un article principal (DoSauveAfterEtape de PROC_ARTICLE, PROC_ARTICLE.cs:322-430). Les cellules sont envoyees par
+# libelle de colonne. Lignes du jeu : PROC_ARTICLE.sql et .attendu.
+
+# Refus : un article qu'aucune ligne ne porte. Jumeau accepte : bloc 6.
+geste: Modifier
+ids: 999
+valeur: Libellé = Inconnu
+resultat: refuse
+message: Article introuvable dans la base du greffe (999).
+---
+# Refus : le libelle vide (OPE_DONNEES_SPECIFIQUES.cs:94-96). Jumeau accepte : bloc 6 (un libelle saisi).
+geste: Modifier
+ids: 2300102
+valeur: Libellé =
+resultat: refuse
+message: Le libellé principal d'un article ne doit pas être vide
+---
+# Refus : le code d'un article existant (lecture seule hors creation). Jumeau accepte : bloc 6 (le code inchange).
+geste: Modifier
+ids: 2300102
+valeur: Code de l'article = L13AUTRE
+resultat: refuse
+message: Le code d'un article existant ne se modifie pas : « L13PR01 » est en lecture seule hors création (RIG v2).
+---
+# Refus : le prix d'un titre, qui n'en a pas de propre (somme de ses composants). Jumeau accepte : bloc 6 (le prix d'un principal).
+geste: Modifier
+ids: 1600801
+valeur: Prix HT = 30
+resultat: refuse
+message: Un titre composé n'a pas de prix propre : son prix est la somme de ses composants.
+---
+# Refus : rien ne change. Jumeau accepte : bloc 6.
+geste: Modifier
+ids: 2300102
+valeur: Libellé = Copie banc
+valeur: Prix HT = 2.25
+resultat: refuse
+message: Rien à enregistrer : ni le libellé, ni le prix, ni les charges liées ne changent.
+---
+# Le libelle et le prix de la derniere version (2300102) ; la version de 2024 (2300101) ne change pas. Le prix s'arrondit au centime ;
+# la date d'ecriture et l'auteur sont reecrits (ARTCL_DATE_CREATION = maintenant, ARTCL_ID_UTLST = l'utilisateur RIG v2 de l'agent,
+# :361-362 ; soc.Compte.IdV2 de l'agent du banc, pose par un autre jeu).
+geste: Modifier
+ids: 2300102
+valeur: Libellé = Copie banc 2026
+valeur: Prix HT = 2,60
+resultat: fait
+message: Article L13PR01 enregistré : Copie banc 2026, 2,60 € HT.
+lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Inscription des contrats de location | Article 24-121-1 · Article principal · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Inscription suivante, le renouvellement d'une inscription ou la subrogation | Article 24-86 · Article principal · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 24-9 · Article principal · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Inscription d'un contrat de location | Article 24-PNLM · Titre composé · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Subrogation d'une inscription de trésor | Article 24-PNPTRS · Titre composé · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 24-PNRET · Titre composé · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Acte de greffe. | Article 26-1 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Copie certifiée conforme d'une ordonnance | Article 26-12 · Article principal · 2,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ordonnance d'injonction de payer. | Article 26-14 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Forfait de transmission des ordonnances d'injonction de payer. | Article 26-15 · Article principal · 7,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Diligences relatives à l'ordonnance, y compris l'extrait d'immatriculation (K bis ou L bis) ou un certificat de non-inscription, réception et conservation de la requête. | Article 26-16 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Certificat. | Article 26-2 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Immatriculation principale par création de société | Article 26-42 · Article principal · 22,14 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels. | Article 26-50 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels assortis d'une déclaration de confidentialité | Article 26-51 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | [] | valeurs: Dépôt des comptes annuels assortis d'une déclaration de confidentialité ; 26-51 ; Article principal ; depuis le 01/01/2025 ;  ; 5.05
+Dépôt d'actes ou de pièces pour la publicité des sociétés | Article 26-52 · Article principal · 6,05 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration relative au bénéficiaire effectif lors de la demande d'immatriculation | Article 26-84-1 · Article principal · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l'article L. 561-46 du code monétaire et financier | Article 26-84-2 · Article principal · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 26-9 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3 | Article 26-902 · Article principal · 1,52 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BEIMM · Titre composé · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BENIMM · Titre composé · 16,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif | Article 26-BENMOD · Titre composé · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête | Article 26-IPREQ · Titre composé · 25,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête refusée | Article 26-IPREQREFUS · Titre composé · 2,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Avis communication ou notification supplémentaire de l'injonction | Article 26-IPREQSUP · Titre composé · 3,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Frais de réclamation | Article 26-JRECLAM · Titre composé · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 26-PNRET · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Réclamation sur un dépôt des comptes annuels | Article 26-RCDCAREC · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Refus d'un dépôt des comptes annuels | Article 26-RCDCARET · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Immatriculation d'une personne morale | Article 26-RCIPM · Titre composé · 0,00 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) | Article 26-RCREJ · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Décision de refus d'inscription (R 123-97 al 3) + courrier demande | Article 26-RCRET · Titre composé · 8,88 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Relance n° 1 pour non dépôt des comptes annuels | Article 26-RCSDCA1 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Relance n° 2 pour non dépôt des comptes annuels | Article 26-RCSDCA2 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Prov; sur ordonnance de référé 4 parties | Article 26-REF4 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Partie supplémentaire ordonnance de référé | Article 26-REFX · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Lettre simple 100g < x < 250g | Article 804 · Article principal · 5,15 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
+LRAR < 20g | Article 806 · Article principal · 6,82 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges I035 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Dépôt Modifications) | Article 822 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges IN38 · en vigueur | Articles principaux | Validee | []
+TAXES BODACC (Dépôt des Comptes Annuels) | Article 835 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges B132 · en vigueur | Articles principaux | Validee | []
+Renvoi facture du banc | Article ART17B · Article principal · 10,00 € HT · depuis le 01/01/2000 · en vigueur | Articles principaux | Validee | []
+Copie banc 2026 | Article L13PR01 · Article principal · 2,60 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Extrait banc futur | Article L13PR03 · Article principal · 3,10 € HT · depuis le {A+1} · à venir | Articles principaux | EnCours | []
+Article lié banc | Article L15PR50 · Article principal · 10,00 € HT · depuis le 01/01/2025 · charges L15DE01 · en vigueur | Articles principaux | Validee | []
+Principal un | Article L6PR01 · Article principal · 10,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Principal deux | Article L6PR02 · Article principal · 5,50 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Inscription banc | Article L6TI01 · Titre composé · 25,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Inscription derivee | Article L6TI04 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+controle: SELECT CAST(ARTCL_PRIX_UHT AS decimal(9, 2)) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => 2.60
+controle: SELECT ARTCL_LIBELLE + ' / ' + CAST(CAST(ARTCL_PRIX_UHT AS decimal(9, 2)) AS varchar(12)) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300101 => Copie banc 2024 / 1.50
+controle: SELECT CASE WHEN ARTCL_DATE_CREATION > DATEADD(DAY, -1, SYSDATETIME()) THEN 'reecrite' ELSE 'ancienne' END FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => reecrite
+controle: SELECT CASE WHEN ARTCL_ID_UTLST = (SELECT IdV2 FROM soc.Compte WHERE CompteWindows = 'banc.ecrans') THEN 'agent' ELSE 'autre' END FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => agent
+---
+# Refus : sans type (le formulaire de RIG v2 ne s'ouvre qu'apres le choix du type). Jumeau accepte : bloc 13.
+geste: Ajouter
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+resultat: refuse
+message: « Type d'article » est obligatoire : Article principal (PR).
+---
+# Refus : un titre (sa composition n'est pas reprise). Jumeau accepte : bloc 13 (un principal).
+geste: Ajouter
+valeur: Type d'article = Titre composé
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+resultat: refuse
+message: Un titre composé se crée avec sa composition, que RIG v3 ne reprend pas : créez un article principal.
+---
+# Refus : le code vide (OPE_DONNEES_SPECIFIQUES.cs:98-100). Jumeau accepte : bloc 13.
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Libellé = Article neuf banc
+resultat: refuse
+message: Le code article ne doit pas être vide
+---
+# Refus : un code deja porte (DoVerifyUniqueness, ProcArticleExtensions.cs:15-21). Jumeau accepte : bloc 13 (un code neuf).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13PR01
+valeur: Libellé = Doublon banc
+resultat: refuse
+message: Le code article L13PR01 existe déjà : RIG v2 le refuse (un code est unique).
+---
+# Refus : le libelle vide. Jumeau accepte : bloc 13.
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13NEW
+resultat: refuse
+message: Le libellé principal d'un article ne doit pas être vide
+---
+# Refus : une date d'application passee (OPE_DONNEES_SPECIFIQUES.cs:91-92). Jumeau accepte : bloc 13 (le 01/01/2030).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+valeur: Période de validité = 2020-01-01
+resultat: refuse
+message: Interdit de saisir une valeur d'application passée
+---
+# Un article principal, applicable le 01/01/2030 (« À venir ») ; son groupe de TVA est le groupe PR du taux le plus recent (2300191,
+# PROC_ARTICLE.cs:115-117, pas le groupe TI 2300193) ; son code greffe est son code ; statut A.
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+valeur: Période de validité = 2030-01-01
+valeur: Prix HT = 12,40
+resultat: fait
+message: Article L13NEW créé : Article neuf banc, 12,40 € HT, applicable depuis le 01/01/2030.
+lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Inscription des contrats de location | Article 24-121-1 · Article principal · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Inscription suivante, le renouvellement d'une inscription ou la subrogation | Article 24-86 · Article principal · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 24-9 · Article principal · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Inscription d'un contrat de location | Article 24-PNLM · Titre composé · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Subrogation d'une inscription de trésor | Article 24-PNPTRS · Titre composé · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 24-PNRET · Titre composé · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Acte de greffe. | Article 26-1 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Copie certifiée conforme d'une ordonnance | Article 26-12 · Article principal · 2,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ordonnance d'injonction de payer. | Article 26-14 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Forfait de transmission des ordonnances d'injonction de payer. | Article 26-15 · Article principal · 7,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Diligences relatives à l'ordonnance, y compris l'extrait d'immatriculation (K bis ou L bis) ou un certificat de non-inscription, réception et conservation de la requête. | Article 26-16 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Certificat. | Article 26-2 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Immatriculation principale par création de société | Article 26-42 · Article principal · 22,14 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels. | Article 26-50 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels assortis d'une déclaration de confidentialité | Article 26-51 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | [] | valeurs: Dépôt des comptes annuels assortis d'une déclaration de confidentialité ; 26-51 ; Article principal ; depuis le 01/01/2025 ;  ; 5.05
+Dépôt d'actes ou de pièces pour la publicité des sociétés | Article 26-52 · Article principal · 6,05 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration relative au bénéficiaire effectif lors de la demande d'immatriculation | Article 26-84-1 · Article principal · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l'article L. 561-46 du code monétaire et financier | Article 26-84-2 · Article principal · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 26-9 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3 | Article 26-902 · Article principal · 1,52 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BEIMM · Titre composé · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BENIMM · Titre composé · 16,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif | Article 26-BENMOD · Titre composé · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête | Article 26-IPREQ · Titre composé · 25,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête refusée | Article 26-IPREQREFUS · Titre composé · 2,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Avis communication ou notification supplémentaire de l'injonction | Article 26-IPREQSUP · Titre composé · 3,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Frais de réclamation | Article 26-JRECLAM · Titre composé · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 26-PNRET · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Réclamation sur un dépôt des comptes annuels | Article 26-RCDCAREC · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Refus d'un dépôt des comptes annuels | Article 26-RCDCARET · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Immatriculation d'une personne morale | Article 26-RCIPM · Titre composé · 0,00 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) | Article 26-RCREJ · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Décision de refus d'inscription (R 123-97 al 3) + courrier demande | Article 26-RCRET · Titre composé · 8,88 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Relance n° 1 pour non dépôt des comptes annuels | Article 26-RCSDCA1 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Relance n° 2 pour non dépôt des comptes annuels | Article 26-RCSDCA2 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Prov; sur ordonnance de référé 4 parties | Article 26-REF4 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Partie supplémentaire ordonnance de référé | Article 26-REFX · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Lettre simple 100g < x < 250g | Article 804 · Article principal · 5,15 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
+LRAR < 20g | Article 806 · Article principal · 6,82 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges I035 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Dépôt Modifications) | Article 822 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges IN38 · en vigueur | Articles principaux | Validee | []
+TAXES BODACC (Dépôt des Comptes Annuels) | Article 835 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges B132 · en vigueur | Articles principaux | Validee | []
+Renvoi facture du banc | Article ART17B · Article principal · 10,00 € HT · depuis le 01/01/2000 · en vigueur | Articles principaux | Validee | []
+Article neuf banc | Article L13NEW · Article principal · 12,40 € HT · depuis le 01/01/2030 · à venir | Articles principaux | EnCours | []
+Copie banc 2026 | Article L13PR01 · Article principal · 2,60 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Extrait banc futur | Article L13PR03 · Article principal · 3,10 € HT · depuis le {A+1} · à venir | Articles principaux | EnCours | []
+Article lié banc | Article L15PR50 · Article principal · 10,00 € HT · depuis le 01/01/2025 · charges L15DE01 · en vigueur | Articles principaux | Validee | []
+Principal un | Article L6PR01 · Article principal · 10,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Principal deux | Article L6PR02 · Article principal · 5,50 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Inscription banc | Article L6TI01 · Titre composé · 25,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Inscription derivee | Article L6TI04 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+controle: SELECT CONCAT(ARTCL_CODE_ARTICLE_GREFFE, ' / ', ARTCL_TYPE_ARTICLE, ' / ', ARTCL_STATUT, ' / ', ARTCL_ID_ARTGR) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L13NEW' => L13NEW / PR / A / 2300191
+---
+# CHARGES LIEES (lot 15 du plan-0b5d53ce) : la grille des charges liees de PROC_ARTICLE (OPE_DONNEES_COMMUNES_CHARGES_LIEES). Refus : une
+# charge en sommeil (L15BO01, mise en sommeil par PROC_ARTGESTION2.gestes, joue avant) et un code inconnu, en rouge sur la colonne, avec le
+# code deja porte. Jumeau accepte : bloc suivant (L15DE01 et L15DE09, actives).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13PR01
+valeur: Libellé = Article chargé banc
+valeur: Prix HT = 4,00
+valeur: Charges liées = L15DE01, L15BO01, XX
+resultat: refuse
+message: Le code article L13PR01 existe déjà : RIG v2 le refuse (un code est unique) ; L15BO01, XX : ces codes ne sont pas des charges actives du greffe (BODACC, INPI ou débours, « Charges »).
+erreur: Code de l'article = Le code article L13PR01 existe déjà : RIG v2 le refuse (un code est unique).
+erreur: Charges liées = L15BO01, XX : ces codes ne sont pas des charges actives du greffe (BODACC, INPI ou débours, « Charges »).
+---
+# CREE AVEC SES CHARGES : un lien par charge, quantite 1, rang dans l'ordre (ChargesAppliquees_CollectionChanged) vers la derniere version
+# de chaque code (ChargesDispo, PROC_ARTICLE.cs:159).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L15PR60
+valeur: Libellé = Article chargé banc
+valeur: Prix HT = 4,00
+valeur: Charges liées = L15DE09, L15DE01
+resultat: fait
+message: Article L15PR60 créé : Article chargé banc, 4,00 € HT, applicable depuis le {J+0}, charges liées : L15DE01, L15DE09.
+controle: SELECT STRING_AGG(CONCAT(f.ARTCL_CODE_ARTICLE_RIG, ':', c.X_ARTCP_QUANTITE, ':', c.X_ARTCP_CLASSEMENT), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_CLASSEMENT) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE p.ARTCL_CODE_ARTICLE_RIG = 'L15PR60' => L15DE01:1:1 L15DE09:1:2
+---
+# MODIFIE : les charges liees d'un article existant remplacees (DoSauveAfterEtape : liens initiaux vers des charges supprimes, liens choisis
+# reinseres) -- L15PR50 portait L15DE01 (deux versions), il ne porte plus que L15DE09.
+geste: Modifier
+ids: 1500250
+valeur: Charges liées = L15DE09
+resultat: fait
+message: Article L15PR50 enregistré : Article lié banc, 10,00 € HT, charges liées : L15DE09.
+controle: SELECT STRING_AGG(f.ARTCL_CODE_ARTICLE_RIG, ' ') FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = 1500250 => L15DE09
+---
+# Refus : un titre n'a pas de charges propres (la V2 ne montre la grille des charges que pour un principal). Jumeau : le bloc precedent.
+geste: Modifier
+ids: 1600801
+valeur: Charges liées = L15DE09
+resultat: refuse
+message: Un titre composé n'a pas de charges liées : elles sont portées par ses articles principaux (RIG v2).
+erreur: Charges liées = Un titre composé n'a pas de charges liées : elles sont portées par ses articles principaux (RIG v2).

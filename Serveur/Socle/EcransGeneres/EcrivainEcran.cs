@@ -322,6 +322,49 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         return await EcritureReglage.ModifierAsync(Base, Transaction, await AuteurReglage.DeLAgentAsync(Base, Transaction, Agent, ct), code, valeur, ct);
     }
 
+    /// <summary>
+    /// Modifier la VALEUR du parametre <paramref name="colonne"/> du greffe (soc.ParametreGreffe, la reprise de la ligne GREFFE_PARAMETRE de
+    /// RIG v2, SOC-003), comme l'outil PARAM d'Expresso l'ecrit (FrmGreffeParametre.frm, cmdValider_Click : « UPDATE GREFFE_PARAMETRE
+    /// SET … »). La seconde porte d'un geste vers soc.*, sur le modele de <see cref="ModifierReglageAsync"/> : un parametre EXISTANT (ni
+    /// creation ni suppression), dans la transaction du geste, auteur (le nom de l'agent) et date poses ; la valeur, deja convertie par
+    /// l'ecrivain au type de sa colonne V2 (TypeV2). Rend null si la colonne n'est pas dans la base du greffe ; sinon la valeur d'avant et
+    /// la ligne du journal (famille « reglage », « a modifie ») que l'ecrivain rend a son socle.
+    /// </summary>
+    // fix-ok: pas un correctif -- lot 15 du plan-0b5d53ce (04/12/2026, conv-2364) : « Paramètres du greffe » (PROC_PARAM) ecrit
+    // soc.ParametreGreffe, que la V3 lit deja (EcrivainDepotsBeneficiaires, DemandeClotureeV2, GuichetCommandesWeb) ; ExigerEcritureV2 refuse
+    // toujours soc.* (banc EcransGeneresBaseCheck, section 3c) : cette entree typee est la seule ouverte.
+    public async Task<(object? Avant, TraceGeste Trace)?> ModifierParametreGreffeAsync(string colonne, object? valeur, CancellationToken ct)
+    {
+        ArreterSiVerification();
+        object? avant;
+        string typeV2;
+        await using (var lire = new SqlCommand("SELECT Valeur, TypeV2 FROM soc.ParametreGreffe WITH (UPDLOCK) WHERE Colonne = @c", Base, Transaction))
+        {
+            lire.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 128) { Value = colonne });
+            await using var r = await lire.ExecuteReaderAsync(ct);
+            if (!await r.ReadAsync(ct)) return null;
+            avant = r.IsDBNull(0) ? null : r.GetValue(0);
+            typeV2 = r.GetString(1).Trim().ToLowerInvariant();
+        }
+        // La valeur garde le type de sa colonne V2 dans le sql_variant (celui que la reprise a pose, RepriseReglages.cs) : une liste fermee.
+        var type = typeV2 switch
+        {
+            "varchar" or "char" or "text" => "varchar(8000)", "nvarchar" or "nchar" or "ntext" => "nvarchar(4000)",
+            "money" or "smallmoney" or "bit" or "int" or "smallint" or "tinyint" or "bigint" or "datetime" or "float" or "real" => typeV2,
+            "decimal" or "numeric" => "decimal(19, 4)", _ => null,
+        };
+        var auteur = await AuteurReglage.DeLAgentAsync(Base, Transaction, Agent, ct);
+        await using (var ecrire = new SqlCommand($"UPDATE soc.ParametreGreffe SET Valeur = {(type is null ? "@v" : $"CAST(@v AS {type})")}, AuteurModif = @a, DateModif = @d WHERE Colonne = @c", Base, Transaction))
+        {
+            ecrire.Parameters.Add(new SqlParameter("@v", System.Data.SqlDbType.Variant) { Value = valeur ?? DBNull.Value });
+            ecrire.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.VarChar, 50) { Value = auteur.Length > 50 ? auteur[..50] : auteur });
+            ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.DateTime) { Value = Maintenant });
+            ecrire.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 128) { Value = colonne });
+            await ecrire.ExecuteNonQueryAsync(ct);
+        }
+        return (avant, new TraceGeste("reglage", $"le paramètre du greffe {colonne}", colonne, "a modifie", new { Valeur = avant }, new { Valeur = valeur }));
+    }
+
     /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans v2.*, rec.* ou commun.*, ou change la structure de la base.</summary>
     // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
     // « Supprimer » (PROC_SUIVI_IMPRESSION) ecrivent commun.PAPERCUT et commun.TRAVAIL_IMPRESSION, que cette garde refusait (mesure :

@@ -1,0 +1,287 @@
+using System.Globalization;
+
+namespace RigV3Desktop.Pont.EcransGeneres;
+
+// EXPRESSO, LE PARAMETRAGE DE LA FACTURATION (lot 15 du plan-0b5d53ce, 04/12/2026, conv-2364) : l'operation « Expresso » du menu
+// (Pont/MenuAccueil.cs), relevee au terrain sous les codes EXPRESSO et GESTCOMM (docs/reconstruction/operations-terrain.md). EXPRESSO
+// est le programme VB6 de comptabilite et de gestion commerciale de RIG v2 (Source\VB6\Exe\Rig\RIG_Factu_Expresso, lance par
+// FORM_ACCUEIL.cs:1502-1530 avec « frm » = l'outil ouvert ; ses outils : frmLeft.frm:445-740, LancementOutil). Decision du chef
+// (« Expresso EN ENTIER », 03/12/2026) : ce lot porte le PARAMETRAGE -- articles, charges, TVA, modes de paiement, parametres du
+// greffe, droits, PROC_PARAMEXPRESSO ; les clients, l'encaissement et la gestion commerciale d'une demande (GESTCOMM,
+// FrmGestionGene.frm), la banque, la comptabilite, les PC et l'expertise vont aux lots 21 a 26.
+// Les ecrans RESTAURES du menage du 03/12/2026 (4beff5fb, conv-2336) : PROC_ARTICLE, PROC_GESTMODEPAIEMENT, PROC_PARAMEXPRESSO, tels
+// que les lots 13 et 15 du plan « RIG v3 100 % fonctionnel » les avaient branches (leur lecteur et leur ecrivain sont cites dans
+// chaque descripteur). Les lignes sont une demonstration ANONYME. Rang 6 = la teinte de la facturation.
+public sealed class DomaineExpresso : IDomaineEcrans
+{
+    public IEnumerable<DescripteurEcran> Ecrans() =>
+    [
+        new DescripteurEcran
+        {
+            Code = "PROC_ARTICLE", Titre = "Articles tarifaires", Sujet = "articles tarifaires",
+            Forme = FormeEcran.Referentiel,
+            // La grille : la dernière version de chaque article (LecteurArticles.cs, lot 13) ; Ajouter un article principal et
+            // Modifier son libellé, son prix ou ses charges liées écrivent v2.ARTICLE et ARTICLE_COMPOSITION (EcrivainArticles.cs,
+            // DoSauveAfterEtape de RIG v2 ; charges liées : lot 15 du plan-0b5d53ce). Son taux de TVA est celui de son groupe, remplacé par le
+            // taux normal en vigueur (« Taux de TVA »).
+            // « Période de validité » se devine en deux dates (Champ.Deviner) : la grille ouvrait deux champs date vides pour
+            // « depuis le 01/01/2000 » (bureau caché, lot 13) ; c'est le texte de la date d'application, saisi « depuis le jj/mm/aaaa ».
+            Colonnes = ["Libellé", "Code de l'article", Champ.Liste("Type d'article", "Article principal", "Titre composé"), Champ.Texte("Période de validité"), Champ.Texte("Charges liées"),
+                        Champ.Montant("Prix HT")],
+            Recherche = "Rechercher un article : code ou libellé…",
+            // Critères que la base cherche : le type et le statut (le paramètre inclureSommeil de RIG v2, PROC_ARTICLE.cs:100).
+            Criteres = ["Type d'article", "Statut"],
+            // Action citée par la fiche (proc_article.md) : « la transaction de sauvegarde ».
+            Valider = "Sauvegarder",
+            Rang = 6,
+            // États : le statut et la date d'application de la version (ARTCL_STATUT, ARTCL_DATE_APPLICATION) -- règle du lecteur.
+            Etats = EtatsEcran.Trois("En sommeil", "À venir", "En vigueur"),
+            Groupes = ["Articles principaux", "Titres composés"],
+            Sections =
+            [
+                Marche("Identification", "Le type, principal ou titre, verrouille le reste du formulaire. Le code de l'article est unique : un code orphelin est repris, il n'est pas recréé.", true,
+                    "Type d'article", "Code de l'article", "Libellé"),
+                Marche("Versions et périodes", "Un article est une suite de versions datées, chacune avec son prix HT. Une version peut être clonée ou supprimée.", true,
+                    "Période de validité", "Prix HT", "Versions"),
+                Marche("Charges liées", "Les codes des charges de la version (BODACC, INPI, débours), séparés par des virgules : chacune doit être une charge active de « Charges ». Un titre n'a pas de charges propres.", false,
+                    "Charges liées"),
+                Marche("Composition du titre", "Un titre est composé d'autres articles : son prix est la somme de ses composants.", false,
+                    "Composants", "Quantité"),
+            ],
+            Lignes =
+            [
+                Ligne("Extrait Kbis, tarif 2026", $"Article principal · prix HT {Euros(2_500)}", "Articles principaux", "Validee", 0, 1, 2),
+                Ligne("Copie d'acte, tarif 2026", $"Article principal · prix HT {Euros(1_250)}", "Articles principaux", "EnCours", 0),
+                Ligne("Pack création de société", $"Titre composé de 3 articles · {Euros(14_800)} HT", "Titres composés", "Validee", 0, 1, 3),
+                Ligne("Dépôt des comptes", $"Article principal · prix HT {Euros(4_000)}", "Articles principaux", "AFaire"),
+                Ligne("Radiation d'office", $"Article principal · prix HT {Euros(6_000)}", "Articles principaux", "EnCours", 0, 1),
+                Ligne("Pack reprise de fonds", $"Titre composé de 2 articles · {Euros(21_000)} HT", "Titres composés", "AFaire"),
+                Ligne("Frais de signification", $"Article principal · prix HT {Euros(8_500)}", "Articles principaux", "AFaire"),
+            ],
+        },
+
+        // Le corps de la fiche contient des colonnes et du SQL que la fiche elle-même dit inventés :
+
+
+        new DescripteurEcran
+        {
+            Code = "PROC_GESTMODEPAIEMENT", Titre = "Modes de paiement", Sujet = "modes de paiement",
+            Forme = FormeEcran.Referentiel,
+            // Colonnes : la grille de la V2 (Code, Libelle, Actif : ModePaiementRigDataGridView.cs:15-40) et le detail qu'elle ouvre
+            // (Type, Banque, edition du remis, groupe comptable : OPE_MODEPAIEMENTDETAIL.cs:65-82), modifiables en ligne. Le type est
+            // un code de la combo de la V2 (ULT_COMBO_TYPE_MODE_PAIEMENT.cs:19-25). Lot 15 (27/11/2026) : realigne sur le code V2 que
+            // lisent LecteurModesPaiement.cs et EcrivainModesPaiement.cs -- les groupes « Espèces et chèque » / « Virement et carte »
+            // n'avaient pas de source ; la V2 a une liste unique, dont la colonne « Actif » fait ici les deux groupes.
+            Colonnes = ["Code", "Libellé", Champ.Liste("Type", "CB", "CH", "DIV", "ES", "RBT", "REG", "VI"), "Banque", Champ.Case("Actif"),
+                        Champ.Case("Édition du remis visible"), Champ.Case("Groupé pour le transfert en comptabilité")],
+            Recherche = "Rechercher un mode de paiement, un code, un libellé…",
+            Criteres = ["Code", "Libellé", "Type"],
+            // La V2 masque VALIDER (FORM_GESTMODEPAIEMENT.cs:16-17) : chaque ligne s'enregistre par la barre de son detail.
+            Valider = "Valider",
+            Rang = 7,
+            Etats = EtatsEcran.Trois("À compléter", "Banque à associer", "Enregistré"),
+            Groupes = ["Actifs", "Inactifs"],
+            Sections =
+            [
+                new MarcheEcran("Code", "Obligatoire, 5 caractères au plus et unique. C'est l'identité du mode : il ne se change pas une fois enregistré.", true,
+                    ["Code"]),
+                new MarcheEcran("Libellé", "Obligatoire, six caractères au moins, et porté par aucun autre mode.", true,
+                    ["Libellé"]),
+                new MarcheEcran("Type et banque", "Le type est obligatoire ; il ne change plus dès qu'un encaissement porte le code, ni pour PV. La banque (ou « Aucune ») est demandée, sauf pour le code REG et le mode PV de type DIV.", true,
+                    ["Type", "Banque"]),
+                new MarcheEcran("Options", "Actif : utilisable en saisie (coché pour un nouveau mode). « Groupé » : décoché d'office pour un remboursement ou un virement.", false,
+                    ["Actif", "Édition du remis visible", "Groupé pour le transfert en comptabilité"]),
+                new MarcheEcran("Utilisation", "Un mode qu'un encaissement porte ne se supprime pas.", false,
+                    ["Encaissements"]),
+            ],
+            // Les cellules, dans l'ordre des colonnes : des modes de RIG_DEV (code, libelle, type, banque, actif), anonymes.
+            Lignes =
+            [
+                new LigneEcran("Carte bancaire", "code CB · type CB · banque LCL", "Actifs", "Validee", []) { Valeurs = ["CB", "Carte bancaire", "CB", "LCL", "oui", "oui", "oui"] },
+                new LigneEcran("Chèque", "code CH · type CH · banque LCL", "Actifs", "Validee", []) { Valeurs = ["CH", "Chèque", "CH", "LCL", "oui", "oui", "oui"] },
+                new LigneEcran("Chèque postal", "code CP · type CH · banque CIC · inactif", "Inactifs", "Validee", []) { Valeurs = ["CP", "Chèque postal", "CH", "CIC", "", "oui", "oui"] },
+                new LigneEcran("Encaissement repris", "code PV · type DIV · sans banque", "Actifs", "Validee", []) { Valeurs = ["PV", "Encaissement repris", "DIV", "", "oui", "", "oui"] },
+                new LigneEcran("Virement LCL", "code VI · type VI · banque LCL", "Actifs", "Validee", []) { Valeurs = ["VI", "Virement LCL", "VI", "LCL", "oui", "oui", ""] },
+                new LigneEcran("Mandat", "code MA · type DIV · banque à associer", "Actifs", "EnCours", []) { Valeurs = ["MA", "Mandat", "DIV", "", "oui", "oui", "oui"] },
+                new LigneEcran("Espèc", "code ES · type ES · banque ESPECE · libellé trop court", "Actifs", "AFaire", []) { Valeurs = ["ES", "Espèc", "ES", "ESPECE", "oui", "oui", "oui"] },
+            ],
+        },
+
+        new DescripteurEcran
+        {
+            Code = "PROC_PARAMEXPRESSO", Titre = "Facturation Expresso", Sujet = "paramètres de facturation",
+            Forme = FormeEcran.Fiche,
+            // Lot 15 (27/11/2026) : un parametre par ligne, lu « PARAMETRAGE d'abord, sinon GREFFE_PARAMETRE » (MetierParametrage.cs:71-92,
+            // repris dans soc.Reglage et soc.ParametreGreffe) -- les 38 cles que lisent les operations de la V2, un groupe par operation --,
+            // puis la banque de chaque mode actif (MetierBanques.cs:38-57) : LecteurFacturationExpresso.cs. La fiche d'un parametre ecrit
+            // sa valeur (EcrivainFacturationExpresso.cs, MetierParametrage.cs:42-47) pour les seules cles PARAMETRAGE que la V2 ecrit, par
+            // l'ecriture partagee d'un reglage (decision du chef, 27/11 ; lot 14, 5e8d50d). Les GRPAR_* (GREFFE_PARAMETRE) se lisent
+            // seulement ; l'association mode / banque s'ecrit par « Modes de paiement ».
+            Recherche = "Rechercher un paramètre de facturation…",
+            Criteres = ["Paramètre", "Banque", "Mode de paiement"],
+            // Bouton final cite par la fiche v2 : DoValider (PROC_PARAMEXPRESSO.cs:39-54), VERIFIER masque (FORM_PARAMEXPRESSO.cs:10)
+            Valider = "Valider",
+            Rang = 7,
+            Etats = EtatsEcran.Trois("À renseigner", "En cours", "Enregistré"),
+            // Une operation de la V2 par groupe (OPE_FACTURATION, OPE_CORPS_FACTURE, OPE_PIED_PAGE, OPE_LETTRES_CHEQUES,
+            // OPE_SPECIFICITE_JUDICIAIRE, OPE_COMPTABILITE_PARAMETRES_GENERAUX, OPE_ASSOCIATION_BANQUES).
+            Groupes = ["Paramètres généraux", "Corps de facture", "Pied de page", "Lettres chèques", "Spécificités judiciaires", "Comptabilité", "Banques et modes"],
+            // La fiche d'une ligne (LecteurFacturationExpresso.LireFicheAsync) : un parametre, ou la banque d'un mode.
+            Sections =
+            [
+                new MarcheEcran("Paramètre", "La clé, sa valeur et d'où elle vient : un réglage (PARAMETRAGE), que la valeur s'enregistre, ou un paramètre du greffe (GREFFE_PARAMETRE), lu seulement.", true,
+                    ["Paramètre", "Valeur", "Source"]),
+                new MarcheEcran("Banque du mode", "Chaque mode de paiement actif est associé à sa banque, ou à aucune ; l'association s'enregistre dans « Modes de paiement ».", false,
+                    ["Mode de paiement", "Banque"]),
+                new MarcheEcran("Enregistrement", "Enregistrer écrit la valeur modifiée, avec l'auteur et la date, et laisse une trace.", true,
+                    []),
+            ],
+            // Des cles de la V2, aux valeurs anonymes.
+            Lignes =
+            [
+                new LigneEcran("GRPAR_ROMPU", "0.50 · paramètre du greffe", "Paramètres généraux", "Validee", []),
+                new LigneEcran("EXPRESSO_RELANCE", "15.00 · réglage", "Paramètres généraux", "Validee", []),
+                new LigneEcran("EXPRESSO_RELEVE_MAIL_ENVOI", "non renseigné", "Paramètres généraux", "AFaire", []),
+                new LigneEcran("Mode CH", "banque du mode Chèque · banque LCL", "Banques et modes", "Validee", []),
+                new LigneEcran("Mode REG", "banque du mode Régularisation · aucune banque", "Banques et modes", "AFaire", []),
+                new LigneEcran("EXPRESSO_TYPE_PIED_PAGE", "CODE_GREFFE · réglage", "Pied de page", "Validee", []),
+                new LigneEcran("GRPAR_COMPTA_TYPE_COMPTA", "BNC · paramètre du greffe", "Comptabilité", "Validee", []),
+            ],
+        },
+
+        // PROC_ARTTVA, « Taux de TVA » (outil ARTTVA d'Expresso, frmTauxTva.frm) : la liste des taux et le formulaire de la V2 en une grille.
+        // Lecteur et ecrivain : LecteurTauxTva.cs, EcrivainTauxTva.cs. Un taux se cree avec sa date d'application (jamais passee) : le plus
+        // recent deja applique, hors codes « D… », non nul, devient le taux des factures (ArticlesTarifaires.TauxTvaAsync). Son code, son taux
+        // et sa date ne changent plus (Presentation : Enabled = False) ; la section « Comptabilité » porte la question de la V2 sur un compte
+        // absent du plan comptable.
+        new DescripteurEcran
+        {
+            Code = "PROC_ARTTVA", Titre = "Taux de TVA", Sujet = "taux de TVA",
+            Forme = FormeEcran.Referentiel,
+            Colonnes = ["Code", "Libellé", Champ.Montant("Taux de TVA"), Champ.Date("Date d'application"), "Compte de TVA", "Compte d'émoluments"],
+            Recherche = "Rechercher un taux : code, libellé ou compte…",
+            Criteres = ["Usage"],
+            Valider = "Créer", // cmdAction(0) : « Créer » sur la ligne neuve, « Modifier » sur un taux (Presentation)
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À compléter", "À venir", "Applicable"),
+            Groupes = ["Vente", "Achat", "Mixte"], // la colonne d'usage de la V2 (4457 Vente, 4456 Achat, sinon Mixte)
+            Sections =
+            [
+                Marche("Taux", "Le code (10 caractères, unique) et le taux sont obligatoires ; le taux s'écrit en chiffres, 100 % au plus (un taux plus fort est ramené à 100, comme RIG v2). La date d'application est celle du jour par défaut, jamais passée. Code, taux et date ne changent plus une fois le taux créé : un nouveau taux se crée.", true,
+                    "Code", "Libellé", Champ.Montant("Taux de TVA"), Champ.Date("Date d'application")),
+                Marche("Comptabilité", "Le compte de TVA commence par 445, le compte d'émoluments par 7 ; 8 chiffres (complétés par des zéros) ; 44551000 et 44567000 sont réservés.", false,
+                    "Compte de TVA", "Compte d'émoluments"),
+                Marche("Création des comptes", "Un compte absent du plan comptable se crée si vous cochez la case, comme RIG v2 le demande (« Confirmez-vous sa création ? »).", false,
+                    Champ.Case("Créer les comptes absents")),
+                Marche("Utilisation", "Un taux qu'un groupe d'articles porte ne se supprime pas.", false,
+                    "Groupes d'articles"),
+            ],
+            SectionsAjout = new Dictionary<string, string[]> { ["Vente"] = ["Création des comptes"], ["Achat"] = ["Création des comptes"], ["Mixte"] = ["Création des comptes"] },
+            Lignes =
+            [
+                new LigneEcran("TVA à 20", "Code 2000 · 20,00 % · depuis le 01/01/2014 · compte 44571300 · taux normal des factures", "Vente", "Validee", [0, 1]) { Valeurs = ["2000", "TVA à 20", "20.00", "01/01/2014", "44571300", "70600003"] },
+                new LigneEcran("TVA à 19.6", "Code 1960 · 19,60 % · depuis le 01/04/2000 · compte 44571000", "Vente", "Validee", [0, 1]) { Valeurs = ["1960", "TVA à 19.6", "19.60", "01/04/2000", "44571000", "70600000"] },
+                new LigneEcran("TVA à 8.5%", "Code 0850 · 8,50 % · depuis le 01/01/2000 · compte 44571400", "Vente", "Validee", [0, 1]) { Valeurs = ["0850", "TVA à 8.5%", "8.50", "01/01/2000", "44571400", "70600004"] },
+                new LigneEcran("TVA à 0.00", "Code OOOO · 0,00 % · 6 groupes d'articles", "Vente", "Validee", [0, 1, 2]) { Valeurs = ["OOOO", "TVA à 0.00", "0.00", "01/01/2000", "44571500", "70600005"] },
+                new LigneEcran("TVA déductible à 20%", "Code D20 · 20,00 % · compte 44566000", "Achat", "Validee", [0, 1]) { Valeurs = ["D20", "TVA déductible à 20%", "20.00", "17/01/2014", "44566000", ""] },
+                new LigneEcran("TVA à 21", "Code 2100 · 21,00 % · depuis le 01/01/2030 · à venir", "Vente", "EnCours", [0]) { Valeurs = ["2100", "TVA à 21", "21.00", "01/01/2030", "44571600", ""] },
+                new LigneEcran("TVA sans compte", "Code 1000 · 10,00 % · compte de TVA à renseigner", "Mixte", "AFaire", [0]) { Valeurs = ["1000", "TVA sans compte", "10.00", "01/01/2005", "", ""] },
+            ],
+        },
+
+        // PROC_ARTGESTION2, « Charges » (outil ARTGESTION2 d'Expresso, « Liste des charges » : frmListeCharges.frm et frmCharges.frm) : les
+        // BODACC, INPI et debours que les articles portent. Lecteur et ecrivain : LecteurCharges.cs, EcrivainCharges.cs. Une charge se cree
+        // avec son groupe (ARTICLE_GROUPE hors articles principaux, qui donne son type) ; la modifier en cree une VERSION datee, que les
+        // articles de la version precedente portent aussitot (m_RepercuterChargeModif) ; la case « Active » met toutes ses versions en
+        // sommeil ou les reactive (ChangeStatut). Les charges d'un article se choisissent dans « Articles tarifaires » (colonne « Charges liées »).
+        new DescripteurEcran
+        {
+            Code = "PROC_ARTGESTION2", Titre = "Charges", Sujet = "charges",
+            Forme = FormeEcran.Referentiel,
+            Colonnes = ["Code de la charge", "Libellé", "Groupe de charge", Champ.Montant("Prix HT"), Champ.Date("Date d'application"), Champ.Case("Active")],
+            Recherche = "Rechercher une charge : code ou libellé…",
+            Criteres = ["Statut", "Type"], // ChargeList : actives, en sommeil ou toutes ; le type de la charge (BO, IN, DE, DS)
+            Valider = "Valider", // cmdValider de frmCharges.frm
+            Rang = 6,
+            Etats = EtatsEcran.Trois("En sommeil", "À venir", "En vigueur"),
+            Groupes = ["BODACC", "INPI", "Débours", "Débours soumis à TVA", "Autres charges"],
+            Suppression = false, // frmCharges.frm n'a pas de suppression : une charge se met en sommeil
+            Sections =
+            [
+                Marche("Charge", "Code, libellé, prix de vente et groupe sont obligatoires ; le code est unique. Le groupe (BODACC, INPI, débours…) donne le type de la charge.", true,
+                    "Code de la charge", "Libellé", "Groupe de charge", Champ.Montant("Prix HT")),
+                Marche("Version", "Une charge modifiée crée une nouvelle version, applicable à partir de sa date (jamais passée, différente de celle de la version en cours) ; les articles qui portaient la version précédente portent aussi la nouvelle.", true,
+                    Champ.Date("Date d'application")),
+                Marche("Statut", "Décocher « Active » met toutes les versions de la charge en sommeil (la recocher les réactive) ; les autres changements du même enregistrement sont alors ignorés, comme RIG v2. Une charge en sommeil ne se modifie pas.", false,
+                    Champ.Case("Active")),
+            ],
+            Lignes =
+            [
+                new LigneEcran("Annonce BODACC", "Charge 835 · type BO · groupe BODACC · 6,00 € HT · depuis le 01/01/2025 · liée à 12 articles · en vigueur", "BODACC", "Validee", [0, 1]) { Valeurs = ["835", "Annonce BODACC", "BODACC", "6.00", "01/01/2025", "oui"] },
+                new LigneEcran("Taxe INPI dépôt des comptes", "Charge 821 · type IN · groupe INPI · 1,10 € HT · depuis le 01/01/2025 · en vigueur", "INPI", "Validee", [0, 1]) { Valeurs = ["821", "Taxe INPI dépôt des comptes", "INPI", "1.10", "01/01/2025", "oui"] },
+                new LigneEcran("Lettre simple < 20g", "Charge 801 · type DE · groupe Débours Affranchissements HT · 1,29 € HT · depuis le 01/01/2026 · en vigueur", "Débours", "Validee", [0, 1]) { Valeurs = ["801", "Lettre simple < 20g", "Débours Affranchissements HT", "1.29", "01/01/2026", "oui"] },
+                new LigneEcran("Lettre recommandée", "Charge 802 · type DE · 5,26 € HT · depuis le 01/01/2027 · à venir", "Débours", "EnCours", [0]) { Valeurs = ["802", "Lettre recommandée", "Débours Affranchissements HT", "5.26", "01/01/2027", "oui"] },
+                new LigneEcran("Forfait affranchissements", "Charge DS01 · type DS · groupe Forfait Affranchissements · 2,00 € HT · en vigueur", "Débours soumis à TVA", "Validee", [0, 1]) { Valeurs = ["DS01", "Forfait affranchissements", "Forfait Affranchissements", "2.00", "01/01/2024", "oui"] },
+                new LigneEcran("Ancien débours", "Charge 899 · type DE · en sommeil", "Débours", "AFaire", []) { Valeurs = ["899", "Ancien débours", "Débours Collectés HT", "0.50", "01/01/2015", ""] },
+            ],
+        },
+
+        // PROC_PARAM, « Paramètres du greffe » (outil PARAM d'Expresso, « Paramètres globaux » : FrmGreffeParametre.frm) : une ligne par onglet
+        // de la fenetre de la V2, sa fiche porte ses parametres (soc.ParametreGreffe, la reprise de GREFFE_PARAMETRE). Lecteur et ecrivain :
+        // LecteurParametresGreffe.cs, EcrivainParametresGreffe.cs ; l'ecriture passe par la porte du socle ModifierParametreGreffeAsync.
+        new DescripteurEcran
+        {
+            Code = "PROC_PARAM", Titre = "Paramètres du greffe", Sujet = "paramètres du greffe",
+            Forme = FormeEcran.Fiche,
+            Recherche = "Rechercher un onglet des paramètres du greffe…",
+            Criteres = ["Onglet"],
+            Valider = "Valider", // cmdValider de FrmGreffeParametre.frm
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À renseigner", "En cours", "Enregistré"),
+            Groupes = ["Facturation", "Taux de base", "Relevés et publicité", "Lettres-chèques", "Trésor public", "RIB du Trésor", "Comptabilité", "Comptes"],
+            Sections =
+            [
+                Marche("Facturation", "Les rompus sont obligatoires, en chiffres. L'adresse du pied de facture, la demande de provision et le n° de TVA intracommunautaire figurent sur les factures du greffe.", true,
+                    Champ.Montant("Rompus"), "Adresse du greffe en pied de facture", Champ.Case("Adresse principale du client"), Champ.Case("Facturer les M au rôle"), Champ.Montant("Montant de la demande de provision"), "N° de TVA intracommunautaire"),
+                Marche("Taux de base", "Le taux de base et le taux de base de transmission sont obligatoires, en chiffres.", true,
+                    Champ.Case("Utiliser le taux de base"), Champ.Montant("Taux de base"), Champ.Montant("Taux de base de transmission")),
+                Marche("Relevés et publicité", "Les relevés des clients et leurs lignes de publicité.", false,
+                    Champ.Case("Relevé client en solde"), Champ.Case("Commentaire des clients en compte"), Champ.Case("Commentaire des clients divers"), Champ.Case("Commentaire des comptes PC"), Champ.Case("Éditer la facture d'un compte PC"), "Publicité des clients en compte, ligne 1", "Publicité des clients en compte, ligne 2", "Publicité des clients divers, ligne 1", "Publicité des clients divers, ligne 2"),
+                Marche("Lettres-chèques", "Les lettres-chèques de remboursement.", false,
+                    Champ.Case("Duplicata des lettres-chèques"), Champ.Case("Lettre-chèque des trop-perçus"), Champ.Case("Lettre-chèque si paiement de la TVA")),
+                Marche("Trésor public", "La fonction du signataire de l'ordonnance au Trésor est obligatoire.", true,
+                    "Fonction du signataire de l'ordonnance", "Nom du signataire de l'ordonnance", "Nom du greffier", Champ.Case("Signature du juge-commissaire"), Champ.Case("Générer les ordonnances au Trésor"), Champ.Case("Gestion simplifiée des tiers payeurs")),
+                Marche("RIB du Trésor", "Code banque, code guichet, n° de compte et clé RIB vont ensemble : tous vides ou tous remplis.", false,
+                    "Domiciliation bancaire", "Titulaire du compte", "Adresse bancaire", "Code banque", "Code guichet", "N° de compte", "Clé RIB"),
+                Marche("Comptabilité", "Avec la centralisation des comptes avocats, le compte de centralisation est obligatoire, en chiffres.", false,
+                    Champ.Case("Centralisation des comptes avocats"), "Compte de centralisation avocat", Champ.Case("Trésorerie tenue dans Expresso"), Champ.Case("Blocage automatique des écritures"), "Lieu de contestation des créances"),
+                Marche("Comptes", "Les comptes comptables de la facturation se lisent ici ; ils se règlent dans la comptabilité d'Expresso.", false,
+                    "Type de comptabilité", "Mode de comptabilisation", "Compte collectif client", "Journal des écritures automatiques de TVA", "Compte de TVA en attente", "Compte des émoluments à 20 %", "Compte de TVA à 20 %", "Compte des débours BODACC", "Compte des débours INPI", "Compte des autres débours", "Payeur par défaut"),
+            ],
+            Lignes =
+            [
+                Ligne("Facturation", "6 paramètres · 6 renseignés", "Facturation", "Validee", 0),
+                Ligne("Taux de base", "3 paramètres · 1 renseigné · à renseigner", "Taux de base", "AFaire"),
+                Ligne("Relevés et publicité", "9 paramètres · 5 renseignés", "Relevés et publicité", "Validee", 2),
+                Ligne("Trésor public", "6 paramètres · 4 renseignés", "Trésor public", "Validee", 4),
+                Ligne("RIB du Trésor", "7 paramètres · 7 renseignés", "RIB du Trésor", "Validee", 5),
+                Ligne("Comptes", "11 paramètres · 9 renseignés · lus seulement (comptabilité Expresso)", "Comptes", "Validee", 7),
+            ],
+        },
+    ];
+
+    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
+        new(titre, consigne, obligatoire, champs);
+
+    private static LigneEcran Ligne(string nom, string precisions, string groupe, string etat, params int[] faites) =>
+        new(nom, precisions, groupe, etat, faites);
+
+    /// Un montant tenu en centimes entiers (125000 = 1 250,00 €), affiché comme web/src/format.ts
+    /// (euros, deux décimales, séparateur de milliers fin).
+    private static string Euros(long centimes)
+    {
+        var signe = centimes < 0 ? "-" : "";
+        var entiers = (Math.Abs(centimes) / 100).ToString("N0", CultureInfo.InvariantCulture).Replace(',', ' ');
+        return $"{signe}{entiers},{Math.Abs(centimes) % 100:00} €";
+    }
+}
