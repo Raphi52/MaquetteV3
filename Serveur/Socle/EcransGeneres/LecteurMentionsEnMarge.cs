@@ -113,11 +113,24 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         _ => "AFaire",
     };
 
-    /// <summary>L'issue de la demande dans la liste « Décision » du descripteur ; vide tant qu'aucune n'est prise.</summary>
+    /// <summary>L'issue d'une demande CLOSE dans la liste « Décision » du descripteur (V, T, O) ; vide pour une demande ouverte -- une demande
+    /// reclamee ou en attente attend sa nouvelle decision (lot 12 du plan-0b5d53ce : la valider, la reclamer de nouveau, la refuser).</summary>
     private static string Decision(string etatDemande) => etatDemande switch
     {
-        "V" or "T" => "Valider", "N" => "Réclamer", "O" => "Refuser", "W" => "Attendre", _ => "",
+        "V" or "T" => "Valider", "O" => "Refuser", _ => "",
     };
+
+    /// <summary>Le dernier motif de l'evenement attendu de la demande (EIMQPIE, ReclamationRefusV2) : son code et son texte, vides sans motif.</summary>
+    private static async Task<(string Code, string Texte)> DernierMotifAsync(SqlConnection baseGreffe, int idDemande, CancellationToken ct)
+    {
+        if (await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.MOTIF_EVENEMENT')", ct) is null
+            || await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.EVENEMENT_ATTENDU')", ct) is null) return ("", "");
+        await using var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT TOP (1) m.MTFEV_CODE_MOTIF, m.MTFEV_TEXTE_MOTIF FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT
+            WHERE e.EVNAT_ID_DMND = @d AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' ORDER BY m.MTFEV_ID_MTFEV DESC
+            """, ct, new SqlParameter("@d", idDemande));
+        return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "MTFEV_CODE_MOTIF"), FormeLigne.Texte(r, "MTFEV_TEXTE_MOTIF")) : ("", "");
+    }
 
     private static LigneLue Ligne(SqlDataReader r)
     {
@@ -180,6 +193,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
             ]);
         }
         var ouverte = etat is not ("V" or "T" or "O");
+        var motif = await DernierMotifAsync(baseGreffe, n, ct);
         return new FicheEcran(Procedure, id, nom,
         [
             mention,
@@ -198,7 +212,14 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
                               b["BNCNC_VALEUR"] is decimal v ? v.ToString("0.00", CultureInfo.InvariantCulture) : ""],
                         ct, new SqlParameter("@i", inscription))),
             ]),
-            new SectionFiche(SectionDecision, [M(ChampDecision, Decision(etat), ouverte)]),
+            // La decision et son motif (lot 12) : saisis sur une demande ouverte ; le dernier motif se relit sur une demande close.
+            new SectionFiche(SectionDecision,
+            [
+                M(ChampDecision, Decision(etat), ouverte), M(ReclamationRefusV2.ChampCodeMotif, ouverte ? "" : motif.Code, ouverte),
+                M(ReclamationRefusV2.ChampMotif, ouverte ? "" : motif.Texte, ouverte), M(ReclamationRefusV2.ChampDateReception, "", ouverte),
+                M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte),
+            ]),
+            new SectionFiche(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte)]),
         ]);
     }
 

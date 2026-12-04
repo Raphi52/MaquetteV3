@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurMentionsEnMarge;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -18,11 +19,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   1. la demande est une demande MMA rattachee a son inscription (PROC_MMA.cs:56-58) ;
 ///   2. elle n'est pas close : validee, terminee ou refusee, RIG v2 la rouvre en consultation (rien ne s'y enregistre) ;
 ///   3. une decision est choisie (les boutons Valider, Réclamer, Refuser, Attendre de la V2, etpReclamRefus, PROC_MMA.cs:25-27) ;
-///   4. Réclamer, Refuser et Attendre : NON REPRIS, refuses en le disant -- RIG v2 y saisit les motifs de l'evenement attendu
-///      (ETP_RECLAM_REFUS : EVENEMENT_ATTENDU, EVENEMENT_ATTENDU_DETAIL, MOTIF_EVENEMENT ; un motif non survenu est exige pour degriser
-///      ces boutons, ETP_RECLAM_REFUS.cs:291, :442-443) et edite la lettre de reclamation, de refus (et sa LRAR, sa facture) ou de mise
-///      en attente (LOT2_RECLAM_INS, LOT2_REFUS_INS, LOT2_ATTENTE_INS : PROC_INSCRIPTION_GENERIQUE.cs:632-650, PROC_MMA.cs:197-226),
-///      que la V3 ne reprend pas ;
+///   4. Réclamer, Refuser, Mettre en attente (lot 12 du plan-0b5d53ce, 04/12/2026 ; ETP_RECLAM_REFUS de PROC_INSCRIPTION_GENERIQUE) :
+///      le motif de l'evenement attendu est obligatoire (OPE_MOTIF_EVT, ETP_RECLAM_REFUS.cs:443 ; ReclamationRefusV2.MotifAsync, les motifs
+///      du greffe ouverts aux inscriptions R_CODEMOTIF_INS, ULT_COMBO_CODE_MOTIF.cs:21) ; l'envoi en recommande ne part qu'avec un refus
+///      (chkLRAR, OPE_MOTIF_EVT.cs:33-38) ; un refus se facture : son client est obligatoire ; une reclamation ou une attente ne se facture
+///      pas (aucune facture sur les 2 MMA reclamees de RIG_DEV), son client recoit la lettre ;
+///   4 bis. la DATE DE RECEPTION (OPE_EVT_ATTENDU_DETAIL.cs:72-79) : obligatoire quand la demande a deja un detail d'evenement attendu (une
+///      reclamation, une attente) et qu'elle est validee ou reclamee de nouveau ; sans detail, elle est refusee (elle ne sert qu'a la
+///      reponse) ; jamais apres le jour ;
 ///   5. Valider : la mention est obligatoire (SetMetierObligatoireOpeMentionMarginale(true), PROC_MMA.cs:37 ; proc_mma.md « on ne
 ///      peut pas valider un MMA sans saisir une mention ») -- son type et son texte (ultTypeMention et ultTexte MetierObligatoire,
 ///      OPE_MENTION_MARGINALE.Designer.cs:85, :97) ; le type est un code de TYPE_MMA (la combo, TYPE_MMA.GetTYPE_MMA,
@@ -30,7 +34,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : les controles 3 a 5 refusent CHAMP PAR CHAMP (IssueGeste.Champ) et tous a
 ///      la fois -- une decision et une mention vides mettent « Décision », « Type de mention » et « Mention marginale » en rouge ensemble.
 ///      La mention est exigee quelle que soit la decision : RIG v2 la rend obligatoire des la phase de saisie (PROC_MMA.cs:34-40) ;
-///   6. une inscription MARITIME (un bateau) est refusee : sa validation suit l'etat de transmission blockchain des hypotheques
+///   6. Valider seulement : une inscription MARITIME (un bateau) est refusee : sa validation suit l'etat de transmission blockchain des hypotheques
 ///      maritimes (Inscription.IsInscriptionBlockchain, Inscription.cs:876-879 ; PROC_MMA.cs:122-131), que la V3 ne reprend pas.
 ///
 /// CE QUI S'ECRIT (Valider, DoSauveAfterEtape PROC_MMA.cs:114-139 et Inscription.Sauve, Inscription.cs:1829-1846) :
@@ -45,10 +49,28 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ses numeros = le SIREN du premier debiteur ; DMND_ID_FMEDT = la formalite de la derniere mention (PROC_MMA.cs:118-119, :134-138).
 /// TRACE : famille « dossier », « a modifie », la demande et la mention ecrite.
 ///
-/// NON REPRIS (nommes ; le message le dit) : la FACTURE -- l'article de l'inscription (Inscription.GetCodeArticle) et le certificat
-/// « 21-98 » pour les types V, N, G, O, K, NP (DoGetArticles, PROC_MMA.cs:229-270) : la demande est validee sans facture, comme les
-/// depots d'actes du lot 5 (EcrivainDepotsActes.cs) ; les EDITIONS de la validation (LETTRE_ENVOI_ENDETTE, LOT2_CMMA_1_IMP, bordereau de
-/// numerisation, PROC_MMA.cs:172-196) ; le client de facturation cherche par le premier creancier (PROC_MMA.cs:90-97) ; la date de
+/// UNE RECLAMATION, UNE MISE EN ATTENTE, UN REFUS (PROC_INSCRIPTION_GENERIQUE et PROC_MMA.DoGenererLesDemandesEditions, PROC_MMA.cs:197-226) ;
+/// mesure dans RIG_DEV le 04/12/2026 sur les 22 MMA reclamees ou refusees (refus D2632400112, refus en recommande D2602800410 apres sa
+/// reclamation, reclamation D2606500543) :
+///   - la DEMANDE MMA : etat N (reclamee), W (en attente : Demande.eEtatDemande.EnAttente) ou O (refusee), plus en cours, son affaire ; son
+///     nom et son numero indicatif (le numero d'inscription, ChargerDonnees PROC_MMA.cs:56-58) inchanges, SANS date de validation (vide sur
+///     les 22) -- DepotsRcsV2.ReprendreDemandeAsync ;
+///   - l'EVENEMENT ATTENDU « EIMQPIE » (TypeEvenementDefault, PROC_MMA.cs:25), son detail N, W ou O et le motif (ReclamationRefusV2.EcrireAsync,
+///     la date de reception sur le detail precedent) ; un refus a aussi son evenement « RETOURNER » (ReclamationRefusV2.RetournerAsync) ;
+///   - un REFUS est facture (18 refus sur 18) : en recommande, l'article 24-PNRET « |N° <inscription> : <debiteurs> » et sa composition
+///     (DoGetArticlesRefus, PROC_INSCRIPTION_GENERIQUE.cs:841-865 ; facture 26-013638 de D2602800410), sinon les frais que l'agent saisit
+///     (26-1 « test » de D2632400112) ; date de reference : la date de travail (:866-875) ;
+///   - les LETTRES, immediates, source l'INSCRIPTION (son id, son numero en libelle : 257522 « 2025L000456 ») : de reclamation
+///     LOT2_RECLAM_INS, de refus LOT2_REFUS_INS, de mise en attente LOT2_ATTENTE_INS (PROC_INSCRIPTION_GENERIQUE.cs:632-651) ; au refus en
+///     recommande l'imprime LRAR_RCS (source la demande) et sa LETTRE_RECOMMANDEE (references : le numero d'inscription, l'agent ou ses
+///     initiales, la demande ; avec accuse de reception, taux R1) ; au refus la facture LOT2_FACTURE (FACT_3_IMP, sans source).
+/// LA REPONSE : une demande reclamee ou en attente se valide (ses motifs passent survenus, ReclamationRefusV2.ReceptionAsync), se reclame
+/// de nouveau ou se refuse (D2602800410 : N puis O), avec la date de reception de la reponse.
+///
+/// NON REPRIS (nommes ; le message le dit) : a la VALIDATION, la FACTURE -- l'article de l'inscription (Inscription.GetCodeArticle) et le
+/// certificat « 21-98 » pour les types V, N, G, O, K, NP (DoGetArticles, PROC_MMA.cs:229-270) : la demande est validee sans facture,
+/// comme les depots d'actes du lot 5 (EcrivainDepotsActes.cs) ; les EDITIONS de la validation (LETTRE_ENVOI_ENDETTE, LOT2_CMMA_1_IMP,
+/// bordereau de numerisation, PROC_MMA.cs:172-196) ; le client de facturation cherche par le premier creancier (PROC_MMA.cs:90-97) ; la date de
 /// peremption d'un nantissement judiciaire (mention NJD, PROC_MMA.cs:148-160) ; le verrou d'une demande en cours de saisie sur un autre
 /// poste (la V3 ne sait pas qui la tient).
 /// </summary>
@@ -58,8 +80,12 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     public string Ecran => "Mentions en marge";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
-    /// <summary>Les decisions du descripteur (ModifierAffaire.cs), au mot pres.</summary>
-    internal const string Valider = "Valider", Reclamer = "Réclamer", Refuser = "Refuser", Attendre = "Attendre";
+    /// <summary>Les decisions du descripteur (ModifierAffaire.cs), au mot pres : celles du socle des reclamations et refus.</summary>
+    internal const string Valider = "Valider", Reclamer = ReclamationRefusV2.Reclamer, Refuser = ReclamationRefusV2.Refuser,
+                          Attendre = ReclamationRefusV2.Attendre;
+
+    /// <summary>La case de la section « Décision » qui envoie le refus en recommande (chkLRAR, OPE_MOTIF_EVT.cs:33-38).</summary>
+    internal const string ChampRecommande = EcrivainInscriptionsEndettement.ChampRecommande;
 
     /// <summary>La date de travail des inscriptions (DateTravail.GetDateTravailByCodeDateTravail(« WINS »), Inscription.cs:1839).</summary>
     internal const string DateTravailInscriptions = "WINS";
@@ -68,9 +94,14 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     internal const string SerieRegistre = "EAR";
 
     internal const string NonRepris = "la facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, " +
-                                      "bordereau de numérisation) ne sont pas reprises par la V3.";
+                                      "bordereau de numérisation) de la validation ne sont pas reprises par la V3.";
+
+    /// <summary>Le code processus des demandes de cet ecran.</summary>
+    private const string CodeProcessus = "MMA";
 
     private sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription, bool Maritime);
+
+    private static bool Coche(string? valeur) => valeur?.Trim() is "true" or "1" or "oui" or "Oui";
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -85,18 +116,45 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
         // fix-ok: pas un correctif -- lot 1 du plan-0b5d53ce (03/12/2026), lu avant : chaque controle rendait IssueGeste.Refuser(phrase) au
         // premier champ vide, aucun champ ne pouvait passer en rouge ; ils rendent maintenant leurs champs, tous a la fois (PROC_MMA.gestes).
-        // 3. et 4. La decision. Réclamer, Refuser, Attendre : refuses aussitot (la mention n'y change rien).
+        // 3. La decision : Valider, Réclamer, Refuser, Mettre en attente (lot 12 : les trois dernieres ne sont plus refusees).
         var erreurs = new List<ChampEnErreur>();
         var decision = geste.Valeur(SectionDecision, ChampDecision)?.Trim() ?? "";
+        var decide = decision is Reclamer or Refuser or Attendre;
         if (decision.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision, CreationV2.Obligatoire(ChampDecision)));
-        else if (decision is Reclamer or Refuser or Attendre)
-            return IssueGeste.Refuser(IssueGeste.Champ(SectionDecision, ChampDecision,
-                $"« {decision} » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre " +
-                $"de {(decision == Reclamer ? "réclamation" : decision == Refuser ? "refus" : "mise en attente")}. " +
-                $"{(decision == Refuser ? "Le refus est facturé. " : "")}Traiter cette demande dans RIG v2."));
-        else if (decision != Valider)
+        else if (decision != Valider && !decide)
             erreurs.Add(IssueGeste.Champ(SectionDecision, ChampDecision,
                 $"« {ChampDecision} » : {decision} n'est pas une décision de l'écran ({Valider}, {Reclamer}, {Refuser}, {Attendre})."));
+        // 4. Le motif d'une reclamation, d'une attente ou d'un refus (OPE_MOTIF_EVT) ; le recommande, au refus seulement.
+        ReclamationRefusV2.MotifSaisi? motif = null;
+        if (decide)
+        {
+            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, EcrivainInscriptionsEndettement.ColonneMotif,
+                EcrivainInscriptionsEndettement.ColonneMotif, ct, attenteAdmise: true, etape: SectionDecision);
+            erreurs.AddRange(erreursMotif);
+            motif = lu;
+        }
+        var recommande = Coche(geste.Valeur(SectionDecision, ChampRecommande));
+        if (recommande && decision != Refuser)
+            erreurs.Add(IssueGeste.Champ(SectionDecision, ChampRecommande,
+                $"Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « {Refuser} » ou décochez la case."));
+        // 4 bis. La date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL.cs:72-79) : la demande a-t-elle deja un detail d'evenement attendu ?
+        var evenement = await ReclamationRefusV2.EvenementAsync(geste, d.Id, EcrivainInscriptionsEndettement.TypeEvenement, ct);
+        var avecDetail = evenement is { } ev && await DetailAsync(geste, ev, ct);
+        var texteReception = geste.Valeur(SectionDecision, ReclamationRefusV2.ChampDateReception)?.Trim() ?? "";
+        DateTime? reception = null;
+        if (texteReception.Length > 0)
+        {
+            if (CreationV2.Date(texteReception) is { } lue && lue.Date <= geste.Maintenant.Date) reception = lue.Date;
+            else erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
+                $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+            if (!avecDetail)
+                erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
+                    $"La demande {d.Numero} n'est ni réclamée ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+        }
+        else if (avecDetail && decision is Valider or Reclamer)
+            erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
+                $"La demande {d.Numero} est {(d.Etat == "W" ? "en attente" : "réclamée")} : la date de réception de la réponse est obligatoire pour la " +
+                $"{(decision == Valider ? "valider" : "réclamer de nouveau")} (OPE_EVT_ATTENDU_DETAIL.cs:76-79)."));
 
         // 5. La mention, obligatoire : type et texte ; le type est un code de TYPE_MMA ; la date saisie est une date. Tous ensemble.
         var type = geste.Valeur(SectionMention, ChampType)?.Trim() ?? "";
@@ -119,6 +177,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             if (date is null) erreurs.Add(IssueGeste.Champ(SectionMention, ChampDate, $"« {ChampDate} » : date illisible ({dateSaisie})."));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+        if (decide) return await DeciderAsync(geste, d, decision, motif!, recommande, reception, ct);
 
         // 6. Une hypotheque maritime suit la blockchain des inscriptions maritimes.
         if (d.Maritime)
@@ -140,6 +199,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             ["FMEDT_ID_MNMRG"] = idMention, ["FMEDT_DATE_FORMALITE"] = travail, ["FMEDT_NUM_REGISTRE"] = registre,
             ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
         }, ct);
+        // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
+        if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
         var (debiteurs, siren) = await DebiteursAsync(geste, d.IdInscription, ct);
         var nom = (d.Nom.Length > 0 ? d.Nom : $"MMA sur l'inscription {d.NumeroInscription}") + " - " + debiteurs;
         if (nom.Length > 255) nom = nom[..255];
@@ -153,11 +214,125 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit(
             $"Mention en marge « {libelleType} » enregistrée sur l'inscription {d.NumeroInscription} (registre {registre}, du {FormeLigne.Date(dateMention)}) ; " +
-            $"demande {d.Numero} validée. {char.ToUpperInvariant(NonRepris[0])}{NonRepris[1..]}",
+            $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")}. {char.ToUpperInvariant(NonRepris[0])}{NonRepris[1..]}",
             [idTexte],
             new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat, Nom = d.Nom },
                 new { Etat = "Validée", Nom = nom, Mention = new { Type = type, Texte = texte, Date = FormeLigne.Date(dateMention), Registre = registre }, Formalite = idFormalite }));
+    }
+
+    /// <summary>LA RECLAMATION, LA MISE EN ATTENTE, LE REFUS (en-tete) : les controles sont passes ; ce qui se lit encore (facture, client,
+    /// parametres d'edition) se lit avant toute ecriture.</summary>
+    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, Demande d, string decision, ReclamationRefusV2.MotifSaisi motif,
+        bool recommande, DateTime? reception, CancellationToken ct)
+    {
+        var refus = decision == Refuser;
+        var etat = refus ? "O" : decision == Attendre ? "W" : "N";
+        var dateTravail = await DateTravailAsync(geste, ct);
+        var (debiteurs, _) = await DebiteursAsync(geste, d.IdInscription, ct);
+
+        // Un refus est facture (24-PNRET en recommande, sinon les frais saisis) ; une reclamation ou une attente ne l'est pas.
+        FacturationV2.Preparation? facturation = null;
+        FacturationV2.ClientChoisi? client = null;
+        if (refus)
+        {
+            List<FacturationV2.ArticleDemande> articles = recommande ? [new("24-PNRET", 1, $"|N° {d.NumeroInscription} : {debiteurs}")] : [];
+            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateTravail, false, ct);
+            if (preparee is null) return refusFacture!;
+            facturation = preparee;
+        }
+        else
+        {
+            if (EcrivainInscriptionsEndettement.SaisiesFacture.FirstOrDefault(c => CreationV2.Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
+                return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
+                    $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} de mention en marge n'est pas facturée (RIG v2 : aucune facture sur ses " +
+                    "réclamations) : seul le client à facturer sert, sa lettre lui est adressée."));
+            var (lu, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, CodeProcessus, ct);
+            if (lu is null) return refusClient!;
+            client = lu;
+        }
+
+        // Les editions et leurs parametres, lus avant toute ecriture.
+        if (recommande && !await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
+            return IssueGeste.Refuser(IssueGeste.Champ(SectionDecision, ChampRecommande,
+                "La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : décochez la case pour refuser sans recommandé."));
+        var initiales = await FacturationV2.ReglageAsync(geste, "INITIALES_LRAR_INSCRIPTIONS", ct) == "1";
+        var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.IdInscription.ToString(CultureInfo.InvariantCulture));
+        IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? destinataire)
+        {
+            const EditionsRcsV2.TypeEdition immediat = EditionsRcsV2.TypeEdition.Immediat;
+            var lettre = refus ? "LOT2_REFUS_INS" : decision == Attendre ? "LOT2_ATTENTE_INS" : "LOT2_RECLAM_INS";
+            yield return new(EcrivainInscriptionsEndettement.SansLettreDecision, lettre, idDemande, immediat, d.NumeroInscription, destinataire) { Source = source };
+            if (refus && recommande)
+            {
+                var deno = destinataire?.Designation is { } x ? (x.Length > 70 ? x[..70] : x) : "";
+                yield return new(EcrivainInscriptionsEndettement.SansLettreRecommandee, "LRAR_RCS", idDemande, immediat, deno, destinataire)
+                {
+                    SourceDemande = true,
+                    LettreRecommandee = new Dictionary<string, object?>
+                    {
+                        ["LTREC_DATE"] = geste.Maintenant.Date, ["LTREC_DENOMINATION"] = deno, ["LTREC_REFERENCES_1"] = d.NumeroInscription,
+                        ["LTREC_REFERENCES_2"] = EcrivainInscriptionsEndettement.ReferenceAgent(geste, initiales),
+                        ["LTREC_REFERENCES_3"] = d.Numero.Length > 15 ? d.Numero[..15] : d.Numero,
+                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
+                    },
+                };
+            }
+            if (refus)
+                yield return new(EcrivainInscriptionsEndettement.SansFacture, "LOT2_FACTURE", idDemande, immediat, EcrivainInscriptionsEndettement.Inscriptions,
+                    destinataire) { Source = EcrivainInscriptionsEndettement.AucuneSource };
+        }
+        var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, null)), ct);
+        if (parametres is null) return refusEdition!;
+
+        // ---------------------------------------------------------------- Ecritures (aucun controle apres).
+        var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, etat, ct);
+        if (demande is null) return IssueGeste.Refuser(refusDemande!);
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF = LEFT(@numero, 14) WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", d.Id));
+        var ecrite = await ReclamationRefusV2.EcrireAsync(geste, d.Id, EcrivainInscriptionsEndettement.TypeEvenement, etat, motif, reception, ct);
+        var retourner = refus ? await ReclamationRefusV2.RetournerAsync(geste, d.Id, dateTravail, ct) : null;
+
+        FacturationV2.Facturation? facture = null;
+        int? idClientCree = null;
+        int idClient;
+        if (facturation is not null)
+        {
+            var (ecrite2, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
+            if (ecrite2 is null) return IssueGeste.Refuser(refusFacture!);
+            (facture, idClientCree, idClient) = (ecrite2, cree, ecrite2.Facture.Client);
+        }
+        else
+        {
+            (idClient, var abregeCree) = await FacturationV2.ClientAsync(geste, client!, ct);
+            if (abregeCree is not null) idClientCree = idClient;
+        }
+        var editions = await EditionsRcsV2.EcrireAsync(geste, null,
+            [.. EditionsRcsV2.Retenues(geste, Prevues(d.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, idClient, ct)))], parametres, "", ct);
+
+        var quoi = refus ? "Refus" : decision == Attendre ? "Mise en attente" : "Réclamation";
+        var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
+        var message = $"{quoi} de la mention en marge sur l'inscription {d.NumeroInscription} {(refus ? "enregistré" : "enregistrée")}, demande {d.Numero}, " +
+                      $"motif {motif.Code} : {motif.Texte}" + (reception is null ? "" : $" ; réponse reçue le {FormeLigne.Date(reception.Value)}") +
+                      (facture is null ? " ; non facturée" : $" ; {facture.Message()}") + $" ; {EditionsRcsV2.Message(editions)}.";
+        return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(message,
+            [new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
+                new { Etat = d.LibelleEtat },
+                new { Etat = refus ? "Refusée" : decision == Attendre ? "En attente" : "Réclamée", Motif = $"{motif.Code} : {motif.Texte}",
+                      Evenement = EcrivainInscriptionsEndettement.TypeEvenement, Detail = ecrite.IdDetail, Retourner = retourner,
+                      Recommande = recommande ? "oui" : "non" }),
+             .. (facture?.Traces(idClientCree) ?? []),
+             .. EditionsRcsV2.Traces(editions)],
+            [idTexte]));
+    }
+
+    /// <summary>L'evenement attendu <paramref name="evenement"/> a-t-il deja un detail (une reclamation ou une attente precedente) ?</summary>
+    private static async Task<bool> DetailAsync(GesteEnCours geste, int evenement, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e", ct,
+            new SqlParameter("@e", evenement));
+        return await r.ReadAsync(ct);
     }
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)

@@ -37,7 +37,12 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
     (1317104, ''26017000004'', ''A'', ''MMA'', 0, 1317002, NULL, ''20260307''),
     (1317105, ''26017000005'', ''Q'', ''MMA'', 1, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260306''),
     (1317106, ''26017000006'', ''V'', ''MJUD'', 0, 1317001, ''Hors MMA'', ''20260305''),
-    (1317107, ''26017000007'', ''V'', ''MMA'', 0, NULL, ''MMA sans inscription'', ''20260304'');
+    (1317107, ''26017000007'', ''V'', ''MMA'', 0, NULL, ''MMA sans inscription'', ''20260304''),
+    -- Lot 12 du plan-0b5d53ce (04/12/2026) : la demande que les gestes reclament, puis refusent en recommande (PROC_MMA.gestes, blocs 13
+    -- a 16), sur l''inscription 2026-13701 et ses deux debiteurs (le commentaire du 24-PNRET les nomme).
+    (1317108, ''26017000008'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260305''),
+    -- et celle qu''ils reclament puis valident avec la date de reception de la reponse (blocs 17 a 19).
+    (1317109, ''26017000009'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260303'');
 
 -- Les mentions de 1317001 : la plus recente est celle que la fiche lit.
 INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION) VALUES
@@ -179,3 +184,11 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JGAFF'' AND Annee = 202
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES (''JGAFF'', 2022, ''AC'', 4, 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JGAFF'' AND Annee = 2026)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES (''JGAFF'', 2026, ''AC'', 4, 6, 1);';
+-- La lettre de mise en attente d''une inscription (LOT2_ATTENTE_INS, PROC_INSCRIPTION_GENERIQUE.cs:646-651), aux colonnes de RIG_DEV
+-- (PARAMETRE_EDITION lue le 04/12/2026) ; les lettres de reclamation, de refus et la facture sont de PROC_CINS.sql, LRAR_RCS de PROC_DCA.sql.
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_ATTENTE_INS'')
+    INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+        PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
+        (''LOT2_ATTENTE_INS'', ''Lettre de mise en attente - inscriptions'', ''Lettre de mise en attente - inscriptions'', ''LOT2_ATTENTE_INS'', ''FUSION_RIG'',
+         ''ALL_INSCRIPTIONS_LOT2'', 1, 1, ''INSCRIPTION'');';

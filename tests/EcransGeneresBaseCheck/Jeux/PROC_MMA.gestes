@@ -29,7 +29,7 @@ valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du
 valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) ne sont pas reprises par la V3.
+message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
 fiche: 1317103
 Mention en marge › Type de mention = ADR
 Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
@@ -82,14 +82,18 @@ Bateau › Données du bateau › 11 = Port | LR
 Débiteurs et biens › Débiteurs =
 Débiteurs et biens › Biens concernés =
 ---
-# 6. Réclamer : non repris -- les motifs de l'evenement attendu (ETP_RECLAM_REFUS) et la lettre de reclamation (LOT2_RECLAM_INS).
-#    Jumeau accepte : bloc 2, Valider.
+# 6. Réclamer sans code du motif, l'envoi en recommandé coché : RIG v2 n'active « Réclamer » qu'avec un motif (ETP_RECLAM_REFUS.cs:443) et
+#    le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) -- EN ROUGE, les deux ensemble (lot 12 du plan-0b5d53ce : la
+#    réclamation n'est plus refusée comme non reprise). Jumeaux acceptés : bloc 12 (un motif, sans recommandé), bloc 16 (refus en recommandé).
 geste: Enregistrer
 ids: 1317104
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation du banc
 valeur: Décision › Décision = Réclamer
+valeur: Décision › Envoi en recommandé = true
 resultat: refuse
-message: « Réclamer » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre de réclamation. Traiter cette demande dans RIG v2.
-erreur: Décision › Décision = « Réclamer » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre de réclamation. Traiter cette demande dans RIG v2.
+erreur: Décision › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Décision › Envoi en recommandé = Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « Refuser » ou décochez la case.
 ---
 # 7. Une demande validee : RIG v2 la rouvre en consultation. Jumeau accepte : bloc 2, une demande ouverte.
 geste: Enregistrer
@@ -144,5 +148,130 @@ valeur: Mention en marge › Mention marginale = Radiation de l'inscription du b
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) ne sont pas reprises par la V3.
+message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 2
+---
+# 12. METTRE EN ATTENTE (lot 12 du plan-0b5d53ce ; le bouton « Attendre » d'etpReclamRefus, PROC_MMA.cs:27) la demande de l'inscription
+#     maritime 2026-13702 -- la blockchain ne concerne que la validation (PROC_MMA.cs:122-131) : la demande en attente (W), plus en cours,
+#     son numero indicatif le numero d'inscription (ChargerDonnees, PROC_MMA.cs:58), SANS date de validation ni changement de nom (les 22 MMA
+#     reclamees ou refusees de RIG_DEV) ; l'evenement attendu EIMQPIE (PROC_MMA.cs:25), son detail W et le motif ; la lettre de mise en
+#     attente LOT2_ATTENTE_INS (source l'inscription, PROC_INSCRIPTION_GENERIQUE.cs:646-651) au client choisi ; aucune facture.
+geste: Enregistrer
+ids: 1317104
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation du banc
+valeur: Décision › Décision = Mettre en attente
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Dans l'attente du jugement du banc
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Mise en attente de la mention en marge sur l'inscription 2026-13702 enregistrée, demande 26017000004, motif 9LIB : Dans l'attente du jugement du banc ; non facturée ;
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CONVERT(int, DMND_EN_COURS), '|', DMND_NUM_INDICATIF, '|', DMND_NOM, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' ELSE 'validée le jour' END, '|', CASE WHEN DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317104 => W|0|2026-13702||sans date de validation|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317104 => EIMQPIE:W:sans date:9LIB:0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317104 => Lettre de mise en attente - inscriptions|INSCRIPTION|1317002|2026-13702|CABINET DU BANC LOT3
+controle: SELECT ISNULL(STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT), 'aucun article') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000004' => aucun article
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317104' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
+---
+# 13. RECLAMER la demande 1317108 de l'inscription 2026-13701 (comme D2606500543 de RIG_DEV) : reclamee (N), son evenement EIMQPIE, son
+#     detail N et son motif ; la lettre de reclamation LOT2_RECLAM_INS (source l'inscription) ; une reclamation ne se facture pas.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Veuillez compléter les bordereaux de mention en marge
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Réclamation de la mention en marge sur l'inscription 2026-13701 enregistrée, demande 26017000008, motif 9LIB : Veuillez compléter les bordereaux de mention en marge ; non facturée ;
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CONVERT(int, DMND_EN_COURS), '|', DMND_NUM_INDICATIF, '|', DMND_NOM, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' ELSE 'validée le jour' END, '|', CASE WHEN DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317108 => N|0|2026-13701|MMA sur l'inscription 2026-13701|sans date de validation|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317108 => Lettre de réclam - inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3
+---
+# 14. RECLAMER DE NOUVEAU sans la date de reception de la reponse : obligatoire quand la demande a deja un detail et qu'elle est reclamee
+#     ou validee (OPE_EVT_ATTENDU_DETAIL.cs:72-79) -- EN ROUGE. Jumeau accepte : bloc 15, la date saisie.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Décision › Date de réception = La demande 26017000008 est réclamée : la date de réception de la réponse est obligatoire pour la réclamer de nouveau (OPE_EVT_ATTENDU_DETAIL.cs:76-79).
+---
+# 15. Jumeau du bloc 14 : la reclamation de nouveau, la reponse recue le 18/03/2026 -- la date se pose sur le detail precedent
+#     (ReclamationRefusV2.EcrireAsync, comme ETP_RECLAM_REFUS.cs:290-303), un nouveau detail N et son motif.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Les bordereaux ne sont pas signés
+valeur: Décision › Date de réception = 2026-03-18
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Réclamation de la mention en marge sur l'inscription 2026-13701 enregistrée, demande 26017000008, motif 9LIB : Les bordereaux ne sont pas signés ; réponse reçue le 18/03/2026 ; non facturée ;
+---
+# 16. REFUSER EN RECOMMANDE apres les deux reclamations (comme D2602800410 de RIG_DEV : reclamee puis refusee, en recommande) : refusee (O),
+#     un detail O apres les deux N, l'evenement RETOURNER ; la facture du refus en recommande, 24-PNRET « |N° <inscription> : <debiteurs> »
+#     et sa composition (DoGetArticlesRefus, PROC_INSCRIPTION_GENERIQUE.cs:841-865 ; facture 26-013638 de RIG_DEV) ; la lettre de refus
+#     LOT2_REFUS_INS (source l'inscription), l'imprime LRAR_RCS (source la demande) et sa LETTRE_RECOMMANDEE (references : le numero
+#     d'inscription, l'agent, la demande ; avec accuse de reception, taux R1), la facture LOT2_FACTURE.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Refuser
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Les bordereaux ne sont toujours pas signés
+valeur: Décision › Date de réception = 2026-03-20
+valeur: Décision › Envoi en recommandé = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Refus de la mention en marge sur l'inscription 2026-13701 enregistré, demande 26017000008, motif 9LIB : Les bordereaux ne sont toujours pas signés ; réponse reçue le 20/03/2026 ;
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CONVERT(int, DMND_EN_COURS), '|', DMND_NUM_INDICATIF, '|', DMND_NOM, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' ELSE 'validée le jour' END, '|', CASE WHEN DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317108 => O|0|2026-13701|MMA sur l'inscription 2026-13701|sans date de validation|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317108 => EIMQPIE:N:2026-03-18:9LIB:0,EIMQPIE:N:2026-03-20:9LIB:0,EIMQPIE:O:sans date:9LIB:0,RETOURNER:-:sans date:-:-
+controle: SELECT ISNULL(STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT), 'aucun article') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000008' => 24-PNRET:|N° 2026-13701 : Alpha Banc SARL (123456789) / Paul MARTIN:titre / 24-9::lie
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317108 => Lettre de réclam - inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3 / Lettre de réclam - inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3 / Lettre de refus des inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3 / Lettre recommandée avec AR|DEMANDE|la demande|CABINET DU BANC LOT3|CABINET DU BANC LOT3 / Facture|-|-|Inscriptions|CABINET DU BANC LOT3
+controle: SELECT CONCAT(l.LTREC_DENOMINATION, '|', l.LTREC_REFERENCES_1, '|', CASE WHEN l.LTREC_REFERENCES_3 = d.DMND_NUM_DEMANDE THEN 'la demande' ELSE l.LTREC_REFERENCES_3 END, '|', CONVERT(int, l.LTREC_AVEC_ACCUSE_RECEPTION), '|', l.LTREC_TAUX_RECOMMANDATION, '|', CONVERT(int, l.LTREC_LETTRE)) FROM v2.LETTRE_RECOMMANDEE AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = l.LTREC_ID_DMNED JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317108 => CABINET DU BANC LOT3|2026-13701|la demande|1|R1|1
+fiche: 1317108
+Décision › Décision = Refuser
+Décision › Code du motif = 9LIB
+Décision › Motif = Les bordereaux ne sont toujours pas signés
+---
+# 17. RECLAMER la demande 1317109 (meme inscription), avant sa validation avec la reponse.
+geste: Enregistrer
+ids: 1317109
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Veuillez joindre l'acte
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Réclamation de la mention en marge sur l'inscription 2026-13701 enregistrée, demande 26017000009, motif 9LIB : Veuillez joindre l'acte ;
+---
+# 18. VALIDER la demande reclamee sans la date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL.cs:76-79) -- EN ROUGE. Jumeau accepte : bloc 19.
+geste: Enregistrer
+ids: 1317109
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
+valeur: Mention en marge › Date de la mention = 2026-03-21
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Décision › Date de réception = La demande 26017000009 est réclamée : la date de réception de la réponse est obligatoire pour la valider (OPE_EVT_ATTENDU_DETAIL.cs:76-79).
+---
+# 19. Jumeau du bloc 18 : la validation avec la reponse recue le 21/03/2026 -- la date sur le detail, le motif SURVENU
+#     (ReclamationRefusV2.ReceptionAsync, ETP_RECLAM_REFUS.cs:290-303), la mention (registre suivant : 26e0000003) et la demande validee.
+geste: Enregistrer
+ids: 1317109
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
+valeur: Mention en marge › Date de la mention = 2026-03-21
+valeur: Décision › Décision = Valider
+valeur: Décision › Date de réception = 2026-03-21
+resultat: fait
+message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000003, du 21/03/2026) ; demande 26017000009 validée (réponse reçue le 21/03/2026). La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317109 => EIMQPIE:N:2026-03-21:9LIB:1
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317109 => V
