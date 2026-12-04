@@ -3,6 +3,9 @@ using RigV3Desktop.Pont;
 namespace ParcoursCompletCheck;
 
 /// <summary>
+/// fix-ok: cause mesurée au parcours complet le 04/12/2026 : la sonde ne prouvait que la MODIFICATION (« Valider la fiche client fait », avant
+/// ce passage) ; le critère du lot 21 (« fiche d'un client créée puis modifiée ») n'avait pas de preuve. Ajout de la CREATION : « Créer puis valider
+/// la fiche client fait » (PROC_FCLIENT, création « Client S12NEW créé », nom, compte, 1 solde initial, 1 demande close), banc vert pour cette fiche.
 /// « Fiche client » (PROC_FCLIENT, Pont/EcranFicheClientBase.cs). Ses DONNÉES visent un client (FicheAsync(id)) : le banc n'en devine aucun
 /// (« Client 0 introuvable », 28/11/2026) -- la sonde ouvre la fiche du client de son Jeu et la compare à la base. Son GESTE : « Valider »
 /// la fiche modifiée (PROC_FCLIENT.DoSauveBeforeEtape de RIG v2 ; écriture : Serveur/Socle/EcransMain/EcritureClients.cs), joué par le
@@ -60,9 +63,21 @@ public sealed class SondeFicheClient : ISondeEcran
         var demande = await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM = 'Modification du client S12FICHE'");
         var preuve = $"fiche relue par le pont : « {relue.Fiche?.Nom} », tél. {relue.Fiche?.TelPrincipal}, provision {relue.Fiche?.Provision} centimes ; SELECT : nom « {nom} », " +
                      $"provision {seuil} centimes, compte {compte}, {demande} demande « Modification du client S12FICHE » ; changer le compte refusé « {jumeau.Message} »";
+        // LA CREATION (EcritureClients : « Nouveau » de la fiche, id nul) : un client en compte neuf, sa ligne, sa demande close « Création de client »
+        // et son premier solde (CLIENT_SOLDE, FACTURE/EcritureClients.cs:145-156), relus par SELECT.
+        var cree = await EcranFicheClient.EnregistrerAsync(client, c.Greffe, null,
+            new ClientSaisi(Abrege: "S12NEW", Nom: "CLIENT CREE PAR LA SONDE", Compte: "41142077", EtatCompte: "A", Groupe: "ST", TelPrincipal: "0322000077", Provision: 10000));
+        var nouveau = await c.Valeur("SELECT CAST(Id AS varchar(12)) FROM rec.Client WHERE Abrege = 'S12NEW'");
+        var creeNom = await c.Valeur("SELECT Nom FROM rec.Client WHERE Abrege = 'S12NEW'");
+        var creeCompte = await c.Valeur("SELECT NumeroCompte FROM rec.Client WHERE Abrege = 'S12NEW'");
+        var creeSoldes = await c.Valeur($"SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = {nouveau ?? "0"}");
+        var creeDemande = await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM = 'Création de client S12NEW'");
+        var preuveCree = $"création « {cree.Message} » : SELECT nom « {creeNom} », compte {creeCompte}, {creeSoldes} solde initial, {creeDemande} demande « Création de client S12NEW »";
+        var creeOk = cree.Fait && creeNom == "CLIENT CREE PAR LA SONDE" && creeCompte == "41142077" && creeSoldes == "1" && creeDemande == "1";
+
         return relue is { Mode: "serveur", Fiche: { Nom: "CABINET RENOMME PAR LA SONDE Sonde", TelPrincipal: "0322999912", Provision: 25000, Compte: "41142002" } }
-               && nom == "CABINET RENOMME PAR LA SONDE" && seuil == "25000" && compte == "41142002" && demande == "1" && !jumeau.Fait
-            ? new(true, true, $"Valider la fiche client fait (« {r.Message} ») : {preuve}")
-            : new(true, false, $"Valider la fiche client rendu fait, mais relu faux : {preuve}");
+               && nom == "CABINET RENOMME PAR LA SONDE" && seuil == "25000" && compte == "41142002" && demande == "1" && !jumeau.Fait && creeOk
+            ? new(true, true, $"Créer puis valider la fiche client fait : {preuveCree} ; {preuve}")
+            : new(true, false, $"Valider la fiche client rendu fait, mais relu faux : {preuve} ; {preuveCree}");
     }
 }
