@@ -13,6 +13,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 // récapitulatif de RIG v2 (OPE_SELECT_PC.cs:1689-1726, :1841, :1926-1962, :2323-2349) ; retouches d'un même ajout.
 // fix-ok: pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : AJOUT du mode 4 (ListePreparatoireAsync, OPE_SELECT_PC.cs:2099-2170) et de
 // l'aide PcSelectionneesAsync, EXTRAITE de JouerAsync sans changer sa lecture des PC ni son verrou (courrier : banc inchangé) ; aucun défaut corrigé.
+// fix-ok: cause mesurée (lot 25, 04/12/2026, avant ce passage) : EnrolerAsync REFUSAIT une PC à d'autres débiteurs (DEBITEUR_AUTRE) et ne lisait que
+// le premier huissier de la PC ; RIG v2 pose une partie défenderesse par débiteur (Instance.cs:1465-1489) et ne remplace les « HUI » que par un
+// huissier répertorié (OPE_SELECT_PC.cs:1951-1984). Corrigé dans EnrolerAsync : parties des autres débiteurs, huissier résolu comme RIG v2.
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, écran fait main web/src/ecrans/EcranCloture.tsx) : les gestes de l'« Examen des clôtures » de RIG v2 sur les
@@ -51,8 +54,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <see cref="ConvoquerRequetesAsync"/> (OPE_RESULTATS.cs:546-700, banc EcransMainBaseCheck/Lot25.cs). Le mode 4 « Liste préparatoire » est
 /// fait : <see cref="ListePreparatoireAsync"/> (OPE_SELECT_PC.cs:2099-2170, banc Lot25.cs section 7) ; le contenu de la liste dans le document
 /// et le courriel au liquidateur restent NON REPRIS (fusion Word du socle, lot 18 ; envoi vers l'extérieur, décision de l'utilisateur).
-/// Restent NON REPRIS dans l'enrôlement : les autres débiteurs de la PC (PRCLL_NOM_DEBITEUR_PRINCIPAL, DEBITEUR_PC_AUTRE : refusés) et une PC à
-/// plusieurs huissiers (RIG v2 adresse la convocation à chacun ; la V3 la pose au premier) -- lot 25, pas encore faits.
+/// FAIT dans l'enrôlement (lot 25, parcours PROC_CLOT, étapes 2 bis, 5 et 6 de Sondes/Cloture.cs) : les AUTRES DÉBITEURS de la PC (DEBITEUR_AUTRE :
+/// une partie défenderesse par débiteur, Instance.cs:1465-1489, au lieu du refus) et une PC à DEUX HUISSIERS hors répertoire (la convocation va à
+/// chacun, OPE_SELECT_PC.cs:1951-1984 : un huissier répertorié seul remplace les « HUI » ; un « NON_REPERTORIE » ne remplace rien).
+/// Reste NON REPRIS, lot 25 (facture de l'enrôlement, JAL et dirigeants au dépôt PC, mode 2 « Enrôlement sur requête ») : voir EnrolerAsync.
 /// TRACE : famille « affaire », « a cree », une par PC.
 /// </summary>
 public static class EcritureCloture
@@ -368,6 +373,12 @@ public static class EcritureCloture
                                      int? NonInscrit, int? Repertoire, string Liquidateur, int Liquidateurs, string? Huissier,
                                      int? HuissierRepertorie, string? SourceHuissier, int? AdresseHuissier);
 
+    /// <summary>Un autre débiteur de la PC (DEBITEUR_AUTRE) : son nom, son adresse, son dossier RCS, son non-inscrit et son répertoire.</summary>
+    private sealed record DebiteurAutre(string Nom, int? Adresse, int? Dossier, int? NonInscrit, int? Repertoire);
+
+    /// <summary>Une colonne entière lue, ou null quand elle est vide.</summary>
+    private static int? EntierOuNul(SqlDataReader r, string colonne) => r[colonne] is DBNull ? null : Convert.ToInt32(r[colonne], CultureInfo.InvariantCulture);
+
     /// <summary>
     /// L'ENRÔLEMENT SUR SAISINE D'OFFICE des PC <c>Ids</c> du geste : le mode 1 de RIG v2, celui qu'il présélectionne quand l'examen
     /// des clôtures s'ouvre depuis l'alerte (OPE_EXAMEN_CLOT.cs:57-59). SOURCE : 1-4-5 Selection PC\OPE_SELECT_PC.cs.
@@ -399,7 +410,8 @@ public static class EcritureCloture
     ///     demande (:2466) ; son nom courant « demandeur # défendeur » (MAJNomInstance, :1826) ;
     ///   - les PARTIES (:1816-1824) : le demandeur du réglage (« D », ordre 1) ; le défendeur « F » = la PC (Instance.GetPartiesPossiblesFromPC,
     ///     Instance.cs:1437-1463) -- la désignation PRCLL_NOM_AFFAIRE (PRCLL_NOM_DEBITEUR_PRINCIPAL s'il y a d'autres débiteurs) sans sa
-    ///     civilité en tête, l'adresse, le dossier, le non-inscrit et le répertoire de la PC ;
+    ///     civilité en tête, l'adresse, le dossier, le non-inscrit et le répertoire de la PC, puis un « F » par autre débiteur (DEBITEUR_AUTRE,
+    ///     Instance.cs:1465-1489, ordre 2, 3...) avec ses propres adresse, dossier, non-inscrit et répertoire ;
     ///   - la DEMANDE validée « EF » : créée « Enrôl sur SO : … » (:1832) puis, à la sauvegarde, nommée du nom de l'instance, indicatif le rôle,
     ///     numéros « rôle répertoire » (:2471-2477 ; RIG_DEV, demande 7028286 : « SERRANO # La SAS SOMANE », « 2026F00671 2026003953 ») ;
     ///     ses liens 2J (instance), 2P (PC), 2V (convocation) ;
@@ -414,13 +426,14 @@ public static class EcritureCloture
     /// puis, une fois pour le geste, le RÉCAPITULATIF des enrôlements (RecapitulatifSaisine, :2323-2349) dans la file des éditions.
     /// NON REPRIS (nommés) : la création d'audience (un autre écran, PROC_AUDIENCE : refusé, l'audience doit exister) ; le dépôt d'un
     /// évènement « avec dépôt » (:1873-1878 : refusé) ; la civilité et le SIREN de l'entreprise de la PC (ENTREPRISE, que la base V3 ne lit
-    /// pas : civilité PM, la valeur de RIG v2 sans entreprise, :1443-1445) ; les autres débiteurs de la PC (refusé) ; une PC à plusieurs
-    /// huissiers hors répertoire (RIG v2 adresse la convocation à chacun ; la V3 au premier, celui que la grille montre, :644) ; le
-    /// courriel de l'huissier dans les destinataires (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
+    /// pas : civilité PM, la valeur de RIG v2 sans entreprise, :1443-1445) ; le courriel de l'huissier dans les destinataires
+    /// (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
     /// récapitulatif (son en-tête « Résumé des N enrôlements… » et son pied, :2328-2331 : EditionsV2.DemandeEditionWordAsync ne l'écrit
     /// pas) ; la facture de l'enrôlement (les articles d'INSTANCE, CEP_ARTICLE type I, au client des parties : la facture JUDICIAIRE, déjà
     /// dans le socle FacturationV2 par le lot 5 -- msg-8caca654 -- et que le lot 25 branche ici avec les manques de l'enrôlement,
-    /// msg-707bfd8e : refusée bouton enfoncé d'ici là). Ces manques de l'enrôlement sont tous au lot 25.
+    /// msg-707bfd8e : refusée bouton enfoncé d'ici là) : NON REPRIS, le refus est posé AVANT la boucle d'écriture (lecture du code), donc rien
+    /// n'est écrit. Piste lue : RIG v2 facture au COMPTE PC (GenererFacture, OPE_SELECT_PC.cs:2379-2412 : client de la PC, référence = son n°),
+    /// pas au client des parties ; le modèle V3 est le dépôt PC (DepotsPcV2.PreparerFactureAsync, lot 8). Non encore écrit ni prouvé.
     /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync) ; famille « demande », le récapitulatif.
     /// </summary>
     public static async Task<IssueGeste> EnrolerAsync(GesteEnCours geste, CancellationToken ct)
@@ -525,16 +538,31 @@ public static class EcritureCloture
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a {pc.Liquidateurs} liquidateurs : RIG v2 l'enrôle sans appel à l'audience (sa ligne « [{pc.Liquidateurs}] " +
                                           $"{pc.Liquidateur.Split('/')[0]} » ne rejoint aucun liquidateur de la grille d'enrôlement, OPE_SELECT_PC.cs:1841). Non repris par " +
                                           "RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
-            if (autresDebiteurs && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
-                                                                 new SqlParameter("@pc", id)) is int n && n > 0)
-                return IssueGeste.Refuser($"La PC n°{pc.Numero} a d'autres débiteurs : une partie défenderesse par débiteur (Instance.cs:1465-1489) n'est pas " +
-                                          "reprise par RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
             if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
                                                  EditionsV2.Texte(id), ct) is { } verrou)
                 decochees.Add($"La PC n°{pc.Numero} a été décochée car verrouillée : {verrou}");
             else aEnroler.Add(pc);
         }
         if (aEnroler.Count == 0) return IssueGeste.Refuser(string.Join(" ", [.. decochees, AucuneSelection]));
+        // LES AUTRES DÉBITEURS DE CHAQUE PC (DEBITEUR_AUTRE, Instance.cs:1465-1489) : une partie défenderesse par débiteur, dans leur ordre
+        // (DBTAT_NUM_ORDRE si la base le porte, puis DBTAT_ID_DBTAT, comme ListePcAsync). Une base sans la table : aucun autre débiteur.
+        var debiteursAutres = new Dictionary<int, List<DebiteurAutre>>();
+        if (autresDebiteurs)
+        {
+            var ordre = (await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_NUM_ORDRE") ? "d.DBTAT_NUM_ORDRE, " : "";
+            foreach (var pc in aEnroler)
+            {
+                var liste = new List<DebiteurAutre>();
+                await using (var r = await geste.LireAsync($"""
+                    SELECT d.DBTAT_NOM_DEBITEUR, d.DBTAT_ID_ADRBS, d.DBTAT_ID_DSRCS, d.DBTAT_ID_NINSC, d.DBTAT_ID_RPRTR
+                    FROM v2.DEBITEUR_AUTRE AS d WHERE d.DBTAT_ID_PRCLL = @pc ORDER BY {ordre}d.DBTAT_ID_DBTAT
+                    """, ct, new SqlParameter("@pc", pc.Id)))
+                    while (await r.ReadAsync(ct))
+                        liste.Add(new DebiteurAutre(FormeLigne.Texte(r, "DBTAT_NOM_DEBITEUR").Trim(), EntierOuNul(r, "DBTAT_ID_ADRBS"),
+                                                    EntierOuNul(r, "DBTAT_ID_DSRCS"), EntierOuNul(r, "DBTAT_ID_NINSC"), EntierOuNul(r, "DBTAT_ID_RPRTR")));
+                debiteursAutres[pc.Id] = liste;
+            }
+        }
         // Le répertoire des huissiers (la liste de colHuissier, :407 : INTERVENANT_PC_REPER de profession « HUI »), en mode huissier.
         var repertoireHuissiers = new Dictionary<int, (string Nom, int? Adresse)>();
         if (parHuissier && LectureCloture.RepertoireLisible(colonnes))
@@ -638,7 +666,9 @@ public static class EcritureCloture
             if (role is null) return IssueGeste.Refuser($"{refusRole} Rien n'est enregistré.");
             var (repertoire, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", geste.Maintenant.Year, ct);
             if (repertoire is null) return IssueGeste.Refuser($"{refusRep} Rien n'est enregistré.");
-            var defendeur = pc.DebiteurPrincipal ?? pc.Nom;
+            // La désignation du défendeur PC (Instance.cs:1437-1463) : le nom du débiteur principal s'il y a d'autres débiteurs, sinon le nom de l'affaire.
+            var autres = debiteursAutres.GetValueOrDefault(pc.Id) ?? [];
+            var defendeur = autres.Count > 0 ? pc.DebiteurPrincipal ?? pc.Nom : pc.Nom;
             foreach (var c in civilites)
                 if (defendeur.StartsWith(c, StringComparison.Ordinal)) defendeur = defendeur[c.Length..].Trim();
             var nom = CreationV2.NomCourant(demandeur, defendeur);
@@ -652,17 +682,27 @@ public static class EcritureCloture
                 ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom,
                 ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }, ct);
-            foreach (var (civilite, designation, qualif, liens) in new[]
-                     {
-                         (civiliteDemandeur, demandeur, "D", (Adresse: (int?)null, Dossier: (int?)null, NonInscrit: (int?)null, Repertoire: (int?)null)),
-                         ("PM", defendeur, "F", (pc.Adresse, pc.Dossier, pc.NonInscrit, pc.Repertoire)),
-                     })
+            // Les parties (Instance.cs:1437-1489) : le demandeur ; le défendeur PC (ordre 1) ; un défendeur par autre débiteur (ordre 2, 3...),
+            // avec son adresse, son dossier, son non-inscrit et son répertoire (RIG v2 : une partie par débiteur, LiaisonEntiteOrigine = le débiteur).
+            var parties = new List<(string Civilite, string Designation, string Qualif, short Ordre, int? Adresse, int? Dossier, int? NonInscrit, int? Repertoire)>
+            {
+                (civiliteDemandeur, demandeur, "D", 1, null, null, null, null),
+                ("PM", defendeur, "F", 1, pc.Adresse, pc.Dossier, pc.NonInscrit, pc.Repertoire),
+            };
+            for (var i = 0; i < autres.Count; i++)
+            {
+                var nomAutre = autres[i].Nom;
+                foreach (var civ in civilites)
+                    if (nomAutre.StartsWith(civ, StringComparison.Ordinal)) nomAutre = nomAutre[civ.Length..].Trim();
+                parties.Add(("PM", nomAutre, "F", (short)(i + 2), autres[i].Adresse, autres[i].Dossier, autres[i].NonInscrit, autres[i].Repertoire));
+            }
+            foreach (var (civilite, designation, qualif, ordre, adresseP, dossierP, nonInscritP, repertoireP) in parties)
                 await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
                 {
-                    ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
+                    ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = ordre, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
                     ["PRT_NOM"] = designation, ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                    ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_ID_ADRBS"] = liens.Adresse, ["PRT_ID_DSRCS"] = liens.Dossier,
-                    ["PRT_ID_NINSC"] = liens.NonInscrit, ["PRT_ID_RPRTR"] = liens.Repertoire,
+                    ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_ID_ADRBS"] = adresseP, ["PRT_ID_DSRCS"] = dossierP,
+                    ["PRT_ID_NINSC"] = nonInscritP, ["PRT_ID_RPRTR"] = repertoireP,
                 }, ct);
 
             var idInstance = instance.ToString(CultureInfo.InvariantCulture);
@@ -684,12 +724,13 @@ public static class EcritureCloture
                 {
                     ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
                 }, ct);
-            // « Remplaçement de l'Huissier dans les destinataires » (:1924-1962), en mode huissier : l'huissier de la PC s'il est du
-            // répertoire (sa fiche), sinon celui de la PC tel quel (« NON_REPERTORIE » : RIG v2 garde l'entité HUI de la PC, :1937 ;
-            // DestinatairesEditionsLot2.cs:1769-1790) ; une PC sans huissier prend celui de la ligne de son liquidateur (:1930-1934).
+            // « Remplaçement de l'Huissier dans les destinataires » (OPE_SELECT_PC.cs:1951-1984), en mode huissier. L'huissier de la PC, répertorié,
+            // REMPLACE tous les « HUI » de sa liste (sa fiche ; DestinatairesEditionsLot2.cs:1244-1250 : RemoveAll par code puis ajout). Un huissier
+            // NON répertorié ne remplace rien (OPE_SELECT_PC.cs:1955, « NON_REPERTORIE ») : la convocation va alors à CHAQUE « HUI » de la PC
+            // (ListePcAsync). Une PC sans huissier prend celui de la ligne de son liquidateur (:1930-1934, grille).
             EditionsEvenement.Remplacant? huissier = !parHuissier ? null
                 : pc.HuissierRepertorie is { } idPc && repertoireHuissiers.TryGetValue(idPc, out var fiche) ? new("HUI", "", fiche.Nom, fiche.Adresse)
-                : pc.Huissier is { } nomPc ? new("HUI", pc.SourceHuissier ?? "", nomPc, pc.AdresseHuissier)
+                : pc.Huissier is not null ? null
                 : ligne.Huissier is { } idLigne ? new("HUI", "", repertoireHuissiers[idLigne].Nom, repertoireHuissiers[idLigne].Adresse)
                 : null;
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct, huissier is null ? null : [huissier]));
