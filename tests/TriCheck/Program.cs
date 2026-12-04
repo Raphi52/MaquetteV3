@@ -37,7 +37,7 @@ internal static class Programme
             .Where(f => !f.EndsWith(".test.tsx") && File.ReadAllText(f).Contains("from '../composants/EnteteTriable'"))
             .ToList();
         Exiger(File.Exists(cheminEntete) && File.ReadAllText(cheminEntete).Contains("export function EnteteTriable(")
-               && importeurs.Count >= 2,
+               && importeurs.Count >= 1,   // 2 avant le retrait de « Mes affaires » (03/12/2026, conv-2336)
             $"le composant d'en-tete triable partage existe, et les ecrans qui trient s'en servent ({importeurs.Count})");
 
         // Les objets de grille exposent tantot des proprietes, tantot des champs
@@ -104,28 +104,6 @@ internal static class Programme
             }
         }
 
-        // EcranRechAffaires est PORTE EN REACT (lot 3, 19/11/2026) : la grille est
-        // triee par Pont/EcranRechAffaires.cs (ordre des chaines .NET), l'ecran
-        // React ne lui passe que la colonne et le sens. Meme mesure, sur le pont :
-        // un clic range la grille, un second clic sur la meme colonne l'inverse.
-        {
-            var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
-            var tsxRech = File.ReadAllText(Path.Combine(racine, "web/src/ecrans/EcranRechAffaires.tsx"));
-            Exiger(System.Text.RegularExpressions.Regex.IsMatch(tsxRech,
-                       @"function basculerTri\(cle: string\) \{\s*if \(cleTri === cle\) setTriAscendant\(!triAscendant\)\s*else \{ setCleTri\(cle\); setTriAscendant\(true\) \}")
-                   && tsxRech.Contains("<EnteteTriable "),
-                "EcranRechAffaires : les en-tetes partages basculent le tri (basculerTri)");
-            var sansCritere = new RigV3Desktop.Pont.CriteresAffaires("", "", "", "", "", "", "", "", "", null, null);
-            List<IComparable> Noms(bool ascendant) => RigV3Desktop.Pont.EcranRechAffaires
-                .Trouver(sansCritere, "Nom", ascendant, null).Lignes.Select(l => (IComparable)l.Nom).ToList();
-            var croissant = Noms(true);
-            var decroissant = Noms(false);
-            Exiger(croissant.Count > 2, $"EcranRechAffaires : la grille a des lignes ({croissant.Count})");
-            Exiger(croissant.SequenceEqual(croissant.OrderBy(x => x)),
-                "EcranRechAffaires : un clic sur « Nom » range la grille dans l'ordre");
-            Exiger(decroissant.SequenceEqual(croissant.AsEnumerable().Reverse()),
-                "EcranRechAffaires : un second clic inverse l'ordre");
-        }
         Verifier("EcranRequisitions", "CommandesWebVisibles", "Recue", o => Membre(o, "Recue"));
 
         Console.WriteLine();

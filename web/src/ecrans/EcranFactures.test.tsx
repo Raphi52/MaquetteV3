@@ -9,27 +9,52 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 
 // Les montants attendus sont ceux de la capture de l'ecran Blazor (18/11/2026) :
 // Total TTC 458,63 EUR, reste a encaisser 258,63 EUR pour 200 encaisses.
+// Sans serveur, le pont rend null pour l'accueil (Pont/EcranFactures.cs, DemandeDeAsync) : la demonstration reste.
 function ouvrir() {
-  installerFauxPont({ 'EcranFactures.DateDuJour': () => '2026-09-09' })
+  installerFauxPont({ 'EcranFactures.DateDuJour': () => '2026-09-09', 'EcranFactures.DemandeDe': () => null })
   return render(<EcranFactures />)
 }
 
-const compte = (c: HTMLElement) => c.querySelector('.rig-resultats-proc__compte')!.textContent
-const solde = (c: HTMLElement) => c.querySelector('section > .rig-criteres__bloc > .rig-etat')!
+// La synthese de la tete de liste (socle des listes modernes, lot 4) : le compte et les totaux.
+const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
+const solde = (c: HTMLElement) => c.querySelector<HTMLElement>('section > .rig-criteres__bloc > .rig-etat')!
+/** Les cellules de chaque ligne d'article affichee (hors lignes depliees) ; la cellule d'identite en « libelle · code ». */
+const lignes = (c: HTMLElement) =>
+  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td')].map((td) =>
+    [...td.querySelectorAll('.rig-lm-identite > *')].map((e) => e.textContent).join(' · ') || td.textContent))
+/** Le code de chaque article affiche (en gris dans sa cellule) ; la ligne « Aucun article… » n'est pas un article. */
+const codes = (c: HTMLElement) =>
+  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].filter((tr) => !tr.querySelector('.rig-table__vide'))
+    .map((tr) => tr.querySelector('.rig-lm-identite__objet')!.textContent)
 
 describe('EcranFactures', () => {
   it('affiche le total et le reste comme l\'ecran Blazor', async () => {
     const { container } = ouvrir()
-    expect(compte(container)).toBe('Total TTC 458,63 EUR — reste a encaisser 258,63 EUR')
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
     expect(solde(container).textContent).toBe('Solde restant 258,63 EUR')
     expect(solde(container).className).toBe('rig-etat rig-etat--attente')
+    // Dans la colonne flex du bloc d'encaissement, la pastille garde sa largeur (elle courait sur toute la carte).
+    expect(solde(container).style.alignSelf).toBe('flex-start')
     expect(await screen.findByDisplayValue('2026-09-09')).toBeTruthy()
   })
 
-  it('ecrit les colonnes de la grille a la francaise', () => {
+  it('ecrit les colonnes de la grille a la francaise ; les secondaires sont dans la ligne depliee', () => {
     const { container } = ouvrir()
-    const cellules = [...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')].map((td) => td.textContent)
-    expect(cellules).toEqual(['IMM01', 'Immatriculation societe', '1', '37,45', '20,0 %', '105,90', '0,00', '0,00', '194,85', ''])
+    // Chevron, Article (libelle et code reunis), Quantite, Etat, Montant TTC, Commentaire, menu.
+    expect([...container.querySelectorAll('thead th')].map((th) => th.textContent))
+      .toEqual(['', 'Article', 'Quantite', 'Etat', 'Montant TTC', 'Commentaire', ''])
+    expect(lignes(container)[0]).toEqual(['', 'Immatriculation societe · IMM01', '1', 'Retenu', '194,85 €', '', ''])
+    // Un article n'est ni un client ni un dossier : la cellule d'identite du socle SANS avatar (lot 8), libelle en
+    // gras, code en gris, le tout entier au survol.
+    expect(container.querySelector('tbody .rig-lm-avatar')).toBeNull()
+    const article = container.querySelector('tbody tr')!.querySelectorAll('td')[1]!
+    expect(article.querySelector('.rig-lm-identite__nom')!.textContent).toBe('Immatriculation societe')
+    expect(article.querySelector('.rig-lm-identite__objet')!.textContent).toBe('IMM01')
+    expect(article.getAttribute('title')).toBe('Immatriculation societe · IMM01')
+    expect(lignes(container)[1]![5]).toBe('Changement de gerant')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
+      .toEqual(['Prix UHT37,45', 'Taux TVA20,0 %', 'BODACC105,90', 'INPI0,00', 'Autre0,00'])
   })
 
   it('un clic sur un article le retire du total, un second l\'y remet', () => {
@@ -37,10 +62,47 @@ describe('EcranFactures', () => {
     const ligne = screen.getByText('IMM01').closest('tr')!
     fireEvent.click(ligne)
     expect(ligne.className).toBe('rig-table__ligne--inerte')
-    expect(compte(container)).toBe('Total TTC 263,78 EUR — reste a encaisser 63,78 EUR')
+    expect(ligne.textContent).toContain('Retire')
+    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 263,78 € · reste a encaisser 63,78 €')
     fireEvent.click(ligne)
     expect(ligne.hasAttribute('class')).toBe(false)
-    expect(compte(container)).toBe('Total TTC 458,63 EUR — reste a encaisser 258,63 EUR')
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+  })
+
+  it('le chevron deplie la ligne sans retirer l\'article ; le menu « … » le retire', () => {
+    const { container } = ouvrir()
+    const ligne = screen.getByText('IMM01').closest('tr')!
+    fireEvent.click(ligne.querySelector('.rig-lm-chevron')!)
+    expect(ligne.className).toBe('rig-lm-ouverte')
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+    fireEvent.click(screen.getByRole('button', { name: 'Actions de l\'article IMM01' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Retirer du total' }))
+    expect(ligne.className).toBe('rig-table__ligne--inerte rig-lm-ouverte')
+    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 263,78 € · reste a encaisser 63,78 €')
+    // Le bouton de la ligne depliee fait le meme geste, dans l'autre sens.
+    fireEvent.click(screen.getByRole('button', { name: 'Remettre dans le total' }))
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+  })
+
+  it('les cartes chiffrent la facture ; un clic sur une repartition filtre les articles, un second les remet', () => {
+    const { container } = ouvrir()
+    const cartes = () => [...container.querySelectorAll('.rig-lm-carte')].map((c) => c.querySelector('.rig-lm-carte__valeur')!.textContent)
+    expect(cartes()).toEqual(['458,63 €', '200,00 € sur 458,63 €', '236,60 €'])
+    // BODACC : IMM01 et MOD02 seulement (105,90 + 108,00).
+    fireEvent.click(screen.getByRole('button', { name: 'BODACC 213,90 €', pressed: false }))
+    expect(codes(container)).toEqual(['IMM01', 'MOD02'])
+    expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('2 articles affiches')
+    // Le total ne bouge pas : le filtre montre, il ne retire rien.
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+    fireEvent.click(screen.getByRole('button', { name: 'BODACC 213,90 €', pressed: true }))
+    expect(lignes(container)).toHaveLength(5)
+
+    // Retires : l'article retire, seul ; la carte « Total TTC » enleve le filtre.
+    fireEvent.click(screen.getByText('DIV05').closest('tr')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Retires 14,64 €', pressed: false }))
+    expect(codes(container)).toEqual(['DIV05'])
+    fireEvent.click(screen.getByRole('button', { name: /^Total TTC/ }))
+    expect(lignes(container)).toHaveLength(5)
   })
 
   it('une facture couverte est soldee (calcul exact, pas en virgule flottante)', () => {
@@ -53,7 +115,7 @@ describe('EcranFactures', () => {
   it('une saisie illisible garde le dernier montant lisible, comme le @bind d\'un decimal', () => {
     const { container } = ouvrir()
     fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '' } })
-    expect(compte(container)).toBe('Total TTC 458,63 EUR — reste a encaisser 258,63 EUR')
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
   })
 
   it('« Changer de client » fait defiler les fiches et met la fiche a jour', () => {
@@ -92,6 +154,17 @@ describe('EcranFactures', () => {
     const actions = container.querySelector('.rig-criteres__actions')!
     expect(actions.childNodes[1]?.textContent).toBe(' ')
   })
+
+  // La regle du plan (« sans serveur : lignes d'exemple etiquetees ») : la facture de demonstration le dit, des l'ouverture.
+  it('la facture de demonstration est marquee « exemple »', async () => {
+    const { container } = ouvrir()
+    const note = screen.getByRole('note')
+    expect(note.querySelector('.rig-tcw__exemple')!.textContent).toBe('exemple')
+    expect(note.textContent).toContain('Lignes de facture de démonstration')
+    // Le pont a repondu « pas de serveur » (null) : la mention reste, la demonstration aussi.
+    await waitFor(() => expect(screen.getByRole('note')).toBeTruthy())
+    expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+  })
 })
 
 // Ouvert depuis la page d'une affaire : la facture est pour elle, deja choisie
@@ -117,11 +190,12 @@ function ouvrirPour(dossier: ContexteDossierVue | null) {
   return { pont, ...render(<EcranFactures dossier={dossier} />) }
 }
 
-/** Les cellules de chaque ligne d'article affichee. */
-const lignes = (c: HTMLElement) =>
-  [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
 
 const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+/** La valeur (et son complement) de la carte chiffree de titre `titre`. */
+const carte = (c: HTMLElement, titre: string) =>
+  [...c.querySelectorAll('.rig-lm-carte')].find((e) => e.querySelector('.rig-lm-carte__titre')?.textContent === titre)
+    ?.querySelector('.rig-lm-carte__valeur')?.textContent
 
 // Rien de la facture de demonstration (client LEROY de Reims, demande D2026-04118,
 // « Changement de gerant ») ne doit etre emprunte par une facture d'affaire.
@@ -137,6 +211,8 @@ function sansRienDeLaDemo(c: HTMLElement) {
 function sansFactureNiEncaissement(c: HTMLElement) {
   expect(compte(c)).toBe('Aucun article')
   expect(c.textContent).not.toMatch(/Total TTC|Facture soldee|une facture numerotee sera emise/)
+  expect(c.querySelector('.rig-lm-cartes')).toBeNull()
+  expect(c.querySelector('.rig-lm-pied')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Facturer' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Tarifer' })).toBeNull()
   expect(screen.getByText('Aucune facture ne sera emise.')).toBeTruthy()
@@ -166,7 +242,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
   it('004182, une immatriculation : l\'article d\'immatriculation du tarif, sa demande, son client', async () => {
     const { container, pont } = ouvrirPour(AmiensBillards)
     expect(lignes(container)).toEqual([
-      ['IMM01', 'Immatriculation societe', '1', '37,45', '20,0 %', '105,90', '0,00', '0,00', '194,85', ''],
+      ['', 'Immatriculation societe · IMM01', '1', 'Retenu', '194,85 €', '', ''],
     ])
     await waitFor(() => expect(valeur('N de demande')).toBe('004182'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', '004182')
@@ -178,7 +254,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     expect(valeur('Adresse')).toBe('')
     expect(screen.queryByText(/Solde client/)).toBeNull()
     // Rien n'est encaisse sur cette facture : tout reste a encaisser.
-    expect(compte(container)).toBe('Total TTC 194,85 EUR — reste a encaisser 194,85 EUR')
+    expect(compte(container)).toBe('1 article · total TTC 194,85 € · reste a encaisser 194,85 €')
     expect(valeur('Montant encaisse')).toBe('')
     expect(solde(container).textContent).toBe('Solde restant 194,85 EUR')
     // Le jumeau de 004151 : une facture qui a un article s'emet, comme depuis l'accueil.
@@ -210,8 +286,11 @@ describe('EcranFactures ouvert depuis une affaire', () => {
   it('une modification : l\'article de modification, sans le commentaire de la demo', async () => {
     const { container } = ouvrirPour(contexteDossier())
     expect(lignes(container)).toEqual([
-      ['MOD02', 'Modification statutaire', '1', '45,60', '20,0 %', '108,00', '0,00', '0,00', '162,72', ''],
+      ['', 'Modification statutaire · MOD02', '1', 'Retenu', '162,72 €', '', ''],
     ])
+    fireEvent.click(screen.getByRole('button', { name: 'Deplier la ligne' }))
+    expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
+      .toEqual(['Prix UHT45,60', 'Taux TVA20,0 %', 'BODACC108,00', 'INPI0,00', 'Autre0,00'])
     await waitFor(() => expect(valeur('N de demande')).toBe('004176'))
     sansRienDeLaDemo(container)
   })
@@ -254,8 +333,255 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     expect(screen.getByText(/Solde client/).textContent).toBe('Solde client 812,40 EUR')
   })
 
-  it('depuis l\'accueil, le pont n\'est pas interroge sur une affaire', () => {
+  // Depuis l'accueil, le pont est interroge SANS affaire (null) : il dit seulement si l'ecran est sur la base.
+  it('depuis l\'accueil, le pont n\'est pas interroge sur une affaire', async () => {
     const { pont } = ouvrirPour(null)
-    expect(pont.appels.mock.calls.map(([nom]) => nom)).toEqual(['EcranFactures.DateDuJour'])
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', null))
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranFactures.DemandeDe')).toEqual([['EcranFactures.DemandeDe', null]])
+  })
+
+  it('une facture d\'affaire tiree du tarif d\'exemple est marquee « exemple »', () => {
+    ouvrirPour(AmiensBillards)
+    expect(screen.getByRole('note').querySelector('.rig-tcw__exemple')).toBeTruthy()
+  })
+})
+
+// La demande et le client d'une affaire lus dans la base (plan « RIG v3 100 % fonctionnel », lot 12, Pont/EcranFactures.cs) : la fiche
+// du client de sa facture seule (aucune fiche de demonstration a cote) ; en panne, le motif et aucun client.
+describe('EcranFactures : demande du dossier lue dans la base', () => {
+  it('branche : numero de demande, client, adresse et solde du de la base ; Changer de client ne propose pas la demonstration', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC001', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '2 rue du Banc 80000 AMIENS',
+                                          solde: 42.5, mode: 'serveur', message: null }),
+    })
+    render(<EcranFactures dossier={contexteDossier({ numero: 'L12DOS01', nom: 'CLIENT FACTURE BANC' })} />)
+    await waitFor(() => expect(screen.getByDisplayValue('D12FAC001')).toBeTruthy())
+    expect(screen.getByDisplayValue('2 rue du Banc 80000 AMIENS')).toBeTruthy()
+    expect(screen.getByText('Solde client', { exact: false }).textContent).toContain('42,50')
+    expect(screen.queryByText('SELARL LEROY & ASSOCIES')).toBeNull()
+  })
+
+  it('en panne, le motif, et ni demande ni client de demonstration', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: '', client: '', mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.' }),
+    })
+    render(<EcranFactures dossier={contexteDossier({ numero: 'L12DOS01', nom: 'CLIENT FACTURE BANC' })} />)
+    expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
+    expect(screen.queryByText('SELARL LEROY & ASSOCIES')).toBeNull()
+  })
+
+  // Les articles de la facture lus dans v2.ARTICLE_UTILISE (LectureFactures.cs) : la grille les montre tels quels (montants de la
+  // LIGNE, prix UHT d'une unite), aucun article du tarif d'exemple. Deux articles LIBRE : chacun se retire seul (cle = ARTUT).
+  const ArticlesLus = [
+    { id: 2201601, code: 'IMM01', libelle: 'Immatriculation lue', quantite: 1, prixUht: 37.45, tauxTva: 20, bodacc: 105.9, inpi: 0, autre: 0, ttc: 150.84, commentaire: '' },
+    { id: 2201602, code: 'LIBRE', libelle: 'Article libre', quantite: 2, prixUht: 10, tauxTva: 20, bodacc: 0, inpi: 0, autre: 1.1, ttc: 25.1, commentaire: 'Copie' },
+    { id: 2201603, code: 'LIBRE', libelle: 'Article libre', quantite: 1, prixUht: 5, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6, commentaire: 'Second' },
+  ]
+
+  it('branche : les articles de la facture viennent de la base, sans mention « exemple » ni tarif d\'exemple', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC001', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0, mode: 'serveur',
+                                          message: null, facture: 'F12FAC01', articles: ArticlesLus }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('3 articles · total TTC 181,94 € · reste a encaisser 181,94 €'))
+    expect(screen.getByText('Articles de la facture F12FAC01')).toBeTruthy()
+    expect(lignes(container)).toEqual([
+      ['', 'Immatriculation lue · IMM01', '1', 'Retenu', '150,84 €', '', ''],
+      ['', 'Article libre · LIBRE', '2', 'Retenu', '25,10 €', 'Copie', ''],
+      ['', 'Article libre · LIBRE', '1', 'Retenu', '6,00 €', 'Second', ''],
+    ])
+    expect(container.textContent).not.toMatch(/194,85|Immatriculation societe|exemple|démonstration/)
+    expect(screen.queryByRole('note')).toBeNull()
+    fireEvent.click(screen.getByText('Second').closest('tr')!)
+    expect(compte(container)).toBe('3 articles · 1 retire · total TTC 175,94 € · reste a encaisser 175,94 €')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[1]!)
+    expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
+      .toEqual(['Prix UHT10,00', 'Taux TVA20,0 %', 'BODACC0,00', 'INPI0,00', 'Autre1,10'])
+    sansRienDeLaDemo(container)
+  })
+
+  // Le TTC de la facture est celui que RIG v2 montre (ArticlesDataGridView.cs:787-805) et que « Valider la facture » écrit
+  // (EcritureFactures.cs) : HT + débours + TVA arrondie au centime sur le TOTAL, au pair -- pas la somme des TTC de ligne, arrondis
+  // chacun. Entrées qui feraient échouer ce test si le total était faux : la facture 26-022834 de la copie de dev (lignes 13,40 ;
+  // facturée et encaissée 13,39) et la facture du banc du parcours (Sondes/Factures.cs : lignes 171,38 ; TVA 20,125 arrondie au pair,
+  // 171,37 -- un arrondi « au-dessus » donne 171,38). fix-ok: rouge mesuré le 01/12/2026 avant le correctif, l'écran montrait 13,40 et
+  // 171,38 (somme des TTC de ligne).
+  const factureLue = (facture: string, articles: typeof ArticlesLus) => installerFauxPont({
+    'EcranFactures.DateDuJour': () => '2026-12-01',
+    'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC002', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0,
+                                        mode: 'serveur', message: null, facture, articles }),
+  })
+
+  it('branche : le total TTC est celui de la facture de RIG v2, pas la somme des lignes arrondies (copie de dev)', async () => {
+    factureLue('26-022834', [
+      { id: 7401995, code: '26-DCADEMAT', libelle: 'Dépôt des comptes annuels dématérialisé', quantite: 1, prixUht: 0, tauxTva: 0, bodacc: 0, inpi: 0, autre: 0, ttc: 0, commentaire: '' },
+      { id: 7401996, code: '26-50', libelle: 'Dépôt des comptes annuels.', quantite: 1, prixUht: 5.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6.06, commentaire: '' },
+      { id: 7401997, code: '26-2', libelle: 'Certificat.', quantite: 1, prixUht: 1.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.24, commentaire: '' },
+      { id: 7401998, code: '26-141', libelle: 'Rédaction des avis d\'insertion', quantite: 1, prixUht: 4.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 4.84, commentaire: '' },
+      { id: 7401999, code: '801', libelle: 'Lettre simple < 20g', quantite: 1, prixUht: 1.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.26, commentaire: 'Lettre' },
+    ])
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('5 articles · total TTC 13,39 € · reste a encaisser 13,39 €'))
+    // Retiré, la lettre (1,05 HT) sort du total comme dans la grille de RIG v2 : 10,11 HT + TVA 2,02 = 12,13 (les lignes : 12,14).
+    fireEvent.click(screen.getByText('Lettre').closest('tr')!)
+    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 12,13 € · reste a encaisser 12,13 €')
+  })
+
+  // Une facture émise et PAYÉE : RIG v2 l'ouvre sur sa synthèse (PROC_FACTURE.cs:383-386, OPE_ENCAISSEMENT_SYNTHESE.LoadSynthesis :
+  // « Débit : 13,39 € | Crédit : 13,39 € | Solde : 0,00 € ») et l'étape Encaissement dit « Total encaissements 13,39 € »
+  // (OPE_ENCAISS_GLOBAL.RefreshMontantEncaissement) : ce qui est déjà ventilé sur l'affaire pour le client de la facture. fix-ok: mesuré
+  // le 01/12/2026 sur la copie de dev (capture lot7\118), 26-022834 réglée par chèque de 13,39 € le 29/11 : l'écran disait « Encaissé
+  // 0,00 € » et « reste à encaisser 13,39 € » (seul le montant tapé comptait). Entrée qui ferait échouer ce test si le correctif était
+  // faux : encaisse 13,39 lu par le pont, aucune saisie -- un écran qui l'ignore montre encore 13,39 de reste.
+  it('branche : une facture déjà encaissée est soldée, comme la synthèse de RIG v2 (copie de dev, 26-022834)', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-12-01',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC002', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0,
+                                          mode: 'serveur', message: null, facture: '26-022834', encaisse: 13.39, autresFactures: 0,
+                                          articles: [
+        { id: 7401996, code: '26-50', libelle: 'Dépôt des comptes annuels.', quantite: 1, prixUht: 5.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6.06, commentaire: '' },
+        { id: 7401997, code: '26-2', libelle: 'Certificat.', quantite: 1, prixUht: 1.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.24, commentaire: '' },
+        { id: 7401998, code: '26-141', libelle: 'Rédaction des avis d\'insertion', quantite: 1, prixUht: 4.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 4.84, commentaire: '' },
+        { id: 7401999, code: '801', libelle: 'Lettre simple < 20g', quantite: 1, prixUht: 1.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.26, commentaire: 'Lettre' },
+      ] }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste a encaisser 0,00 €'))
+    expect(carte(container, 'Encaisse')).toBe('13,39 € sur 13,39 €')
+    expect(solde(container).textContent).toBe('Facture soldee')
+    // Le champ « Montant encaisse » reste celui d'un NOUVEL encaissement : vide, il n'efface pas ce qui est déjà ventilé.
+    expect(valeur('Montant encaisse')).toBe('')
+  })
+
+  // Le jumeau : un règlement PARTIEL, et une autre facture du même client sur l'affaire (la synthèse de RIG v2 la compte au débit,
+  // Facture.GetSynthesisTab, Facture.cs:1129-1148). Débit 13,39 + 10,00, crédit 7,50 : il reste 15,89 ; un nouvel encaissement tapé
+  // (5,89) s'ajoute à ce qui est déjà encaissé.
+  it('branche : un règlement partiel et une autre facture du client laissent le solde de RIG v2 (débit - crédit)', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-12-01',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC002', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0,
+                                          mode: 'serveur', message: null, facture: '26-022834', encaisse: 7.5, autresFactures: 10,
+                                          articles: [
+        { id: 7401996, code: '26-50', libelle: 'Dépôt des comptes annuels.', quantite: 1, prixUht: 5.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 6.06, commentaire: '' },
+        { id: 7401997, code: '26-2', libelle: 'Certificat.', quantite: 1, prixUht: 1.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.24, commentaire: '' },
+        { id: 7401998, code: '26-141', libelle: 'Rédaction des avis d\'insertion', quantite: 1, prixUht: 4.03, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 4.84, commentaire: '' },
+        { id: 7401999, code: '801', libelle: 'Lettre simple < 20g', quantite: 1, prixUht: 1.05, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 1.26, commentaire: 'Lettre' },
+      ] }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste a encaisser 15,89 €'))
+    expect(solde(container).textContent).toBe('Solde restant 15,89 EUR')
+    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '5.89' } })
+    expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste a encaisser 10,00 €')
+    expect(carte(container, 'Encaisse')).toBe('13,39 € sur 23,39 €')
+  })
+
+  it('branche : la TVA de la facture s\'arrondit au pair sur le total, comme Facture.Sauve (banc du parcours)', async () => {
+    factureLue('', [
+      { id: 4200101, code: 'S12EMOL', libelle: 'Emolument de la sonde 12', quantite: 1, prixUht: 100, tauxTva: 20, bodacc: 0, inpi: 0, autre: 0, ttc: 120, commentaire: '' },
+      { id: 4200102, code: 'S12BODACC', libelle: 'Débours BODACC de la sonde 12', quantite: 1, prixUht: 0, tauxTva: 0, bodacc: 50, inpi: 0, autre: 0, ttc: 50, commentaire: '' },
+      { id: 4200103, code: 'S12FORM', libelle: 'Formalité de la sonde 12', quantite: 1, prixUht: 1.25, tauxTva: 10, bodacc: 0, inpi: 0, autre: 0, ttc: 1.38, commentaire: '' },
+    ])
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(compte(container)).toBe('3 articles · total TTC 171,37 € · reste a encaisser 171,37 €'))
+  })
+
+  // Réception du lot 12 (29/11/2026) : la facture ne se validait que par le banc, aucun bouton n'appelait EcranFactures.Facturer.
+  // Le refus de RIG v2 s'affiche (badge « Refus ») et rien n'est relu ; fait, la demande est relue et porte SA facture. Entrée qui
+  // ferait échouer ce test si le bouton était faux : le numéro de demande D12FAC001 attendu par Facturer, et une SECONDE lecture de
+  // DemandeDe après le succès seulement.
+  it('branche : « Valider la facture » écrit par le pont, refus affiché, relu après succès', async () => {
+    let facture = ''
+    let refuser = true
+    const pont = installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-29',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC001', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0, mode: 'serveur',
+                                          message: null, facture, articles: ArticlesLus }),
+      'EcranFactures.Facturer': () => {
+        if (refuser) return { fait: false, message: 'Le client L12FAC est un compte de procédure collective : rien n’est facturé.' }
+        facture = 'V3-26-000001'
+        return { fait: true, message: 'Facture n°V3-26-000001 de 181,94 € TTC enregistrée.', ids: ['V3-26-000001'] }
+      },
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    const bouton = await screen.findByRole('button', { name: 'Valider la facture' })
+    fireEvent.click(bouton)
+    const refus = await screen.findByRole('alert')
+    expect(refus.textContent).toBe('Refus Le client L12FAC est un compte de procédure collective : rien n’est facturé.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.Facturer', 'D12FAC001')
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranFactures.DemandeDe')).toHaveLength(1)
+
+    refuser = false
+    fireEvent.click(screen.getByRole('button', { name: 'Valider la facture' }))
+    expect((await screen.findByRole('status')).textContent).toBe('Facture n°V3-26-000001 de 181,94 € TTC enregistrée.')
+    expect(await screen.findByText('Articles de la facture V3-26-000001')).toBeTruthy()
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranFactures.DemandeDe')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
+    expect(compte(container)).toBe('3 articles · total TTC 181,94 € · reste a encaisser 181,94 €')
+  })
+
+  // Le serveur facture TOUS les articles tarifés de la demande : un article retiré du total éteint le bouton (jumeau accepté : rien
+  // de retiré, le bouton est actif). Sans serveur (démonstration), aucun bouton : rien ne s'écrirait.
+  it('« Valider la facture » éteint quand un article est retiré, absent en démonstration', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-29',
+      'EcranFactures.DemandeDe': () => ({ numero: 'D12FAC001', client: 'L12FAC', nom: 'CLIENT FACTURE BANC', adresse: '', solde: 0, mode: 'serveur',
+                                          message: null, facture: '', articles: ArticlesLus }),
+    })
+    render(<EcranFactures dossier={AmiensBillards} />)
+    const bouton = await screen.findByRole<HTMLButtonElement>('button', { name: 'Valider la facture' })
+    expect(bouton.disabled).toBe(false)
+    fireEvent.click(screen.getByText('Second').closest('tr')!)
+    expect(bouton.disabled).toBe(true)
+    cleanup(); retirerFauxPont()
+    ouvrir()
+    expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
+  })
+
+  // Le jumeau de la demonstration de 004182 (IMM01 du tarif d'exemple) : sur la base, un dossier sans demande n'a rien a facturer.
+  it('branche, dossier sans demande dans la base : aucun article, pas le tarif d\'exemple', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: '', client: '', mode: 'serveur', message: null, articles: [] }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await waitFor(() => expect(lignes(container)).toEqual([['Aucune demande pour ce dossier dans la base du greffe : rien a facturer.']]))
+    sansFactureNiEncaissement(container)
+    expect(screen.queryByRole('note')).toBeNull()
+    sansRienDeLaDemo(container)
+  })
+
+  // Objection du juge (lot 12) : en panne, les articles du tarif d'exemple restaient affiches.
+  it('en panne, aucun article du tarif d\'exemple ne reste', async () => {
+    installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: '', client: '', mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.', articles: [] }),
+    })
+    const { container } = render(<EcranFactures dossier={AmiensBillards} />)
+    await screen.findByRole('alert')
+    expect(lignes(container)).toEqual([['Aucun article : la base du greffe n\'a pas ete lue (motif ci-dessus).']])
+    expect(container.textContent).not.toMatch(/IMM01|194,85/)
+    sansFactureNiEncaissement(container)
+  })
+
+  // Objection du juge (lot 12) : depuis l'accueil, avec le serveur, la facture de demonstration s'affichait sans mention.
+  it('depuis l\'accueil avec un serveur : la facture vide de RIG v2, rien de la demonstration', async () => {
+    const pont = installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: '', client: '', mode: 'serveur', message: null, articles: [] }),
+    })
+    const { container } = render(<EcranFactures />)
+    await waitFor(() => expect(compte(container)).toBe('Aucun article'))
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', null)
+    expect(lignes(container)).toEqual([['Facture vide : ouverte hors d\'un dossier, elle ne reprend aucune demande (RIG v2 l\'ouvre vide).']])
+    expect(valeur('N de demande')).toBe('')
+    expect(valeur('Abrege')).toBe('')
+    expect(screen.queryByRole('note')).toBeNull()
+    sansFactureNiEncaissement(container)
+    sansRienDeLaDemo(container)
   })
 })

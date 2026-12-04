@@ -18,6 +18,7 @@
 // du dossier, 20/11/2026) montre la puce « ← Dossier 004176 SCI DU PARC », qui
 // y ramene (geste « retourDossier ») ; fermer son onglet y ramene aussi (C#).
 
+import { memo } from 'react'
 import { AideTouchesEcran } from '../ecrans/EcranCorrespondances'
 import { Aiguillage } from './Aiguillage'
 import type { GestePlan, ProcVue } from './types'
@@ -29,7 +30,10 @@ export interface ProprietesProcedure {
   cachee?: boolean
 }
 
-export function Procedure({ proc, plan, cachee = false }: ProprietesProcedure) {
+// memo : un onglet cache garde la meme vue (Application.tsx, garderEcrans) et le
+// meme rappel `plan` (useCallback stable) ; il ne se recalcule donc plus a chaque
+// vue neuve de l'ecran montre. On ne paie que l'onglet ouvert.
+export const Procedure = memo(function Procedure({ proc, plan, cachee = false }: ProprietesProcedure) {
   return (
     // display:none en ligne : .rig-proc pose display:flex, qui l'emporterait sur l'attribut hidden.
     <div className="rig-proc" {...(cachee ? { style: { display: 'none' }, 'aria-hidden': true } : {})}>
@@ -49,4 +53,4 @@ export function Procedure({ proc, plan, cachee = false }: ProprietesProcedure) {
       <AideTouchesEcran code={proc.code} actif={!cachee} />
     </div>
   )
-}
+})

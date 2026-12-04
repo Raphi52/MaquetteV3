@@ -99,8 +99,10 @@ try
         // fix-ok: le plan de travail intercale PublierDocument() entre l ecriture et Etat.Enregistrer() ; on verifie le corps de Ecrire, pas l adjacence
         "la methode qui ecrit un champ enregistre dans la foulee");
 
-    // --- 4b. Formulaire du milieu (demande du 15/09/2026) : bouton Actions
-    // (liste XACTION lue en base) et bouton Historique (qui a change quoi).
+    // --- 4b. Formulaire du milieu (demande du 15/09/2026) : la trace (qui a
+    // change quoi) et la liste XACTION lue en base. Les boutons Actions et
+    // Historique de la fiche sont retires depuis le 04/12/2026 : le panneau de
+    // droite les porte (son Fil reprend cette trace).
     var h = new AccueilEtat();
     h.NoterModification("0000", new ModificationChamp(DateTime.Now, "jean.dupont",
         "Informations des Formalites > Annonce Bodacc", "N° parution", "BODACC.NUM_PARUTION", "12", "13"));
@@ -111,7 +113,7 @@ try
         "une modification est ecrite sur disque avec auteur, avant et apres ; une valeur inchangee n est pas notee");
     Exiger(ActionsXaction.Liste.Length == 20 && ActionsXaction.Liste[0].Code == "1GDMNX"
            && ActionsXaction.Liste[^1].Code == "XVERIF",
-        "le menu Actions porte les 20 actions (nature A) du processus XACTION lues en base");
+        "la liste XACTION porte les 20 actions (nature A) du processus lues en base");
     // PORTE EN REACT (lot 6, 19/11/2026) : Components/FicheInformationsDossier.razor
     // n'est plus qu'une coquille. Le champ se dessine dans
     // web/src/composants/FicheInformationsDossier.tsx et remonte sa valeur a la
@@ -127,8 +129,6 @@ try
            && Regex.IsMatch(fiche, @"void Saisir[\s\S]{0,200}?if \(!Verrou\) \{ Modifier\(bloc, c, cle, apres\)")
            && Regex.IsMatch(fiche, @"(void|async Task) Modifier[\s\S]{0,500}?Etat\?\.NoterModification\("),
         "chaque saisie du formulaire passe par l historique");
-    Exiger(Regex.IsMatch(tsxFiche, @"\{vue\.historique \? \([\s\S]{0,2000}?rig-histo__avant[\s\S]{0,1500}?\) : \("),
-        "le bouton Historique remplace le formulaire par le journal");
 
     // La session de la fiche, EXECUTEE comme la coquille et React la jouent.
     // Son etat ecrit dans un fichier jetable (RIGV3_ETAT), jamais dans celui
@@ -170,10 +170,15 @@ try
                && hf.Modifications["0000"].Count == ecritures && Montre(envoi, "Actif"),
             "une demande en attente n est PAS une modification : la trace et le KBIS restent ceux en vigueur (execute)");
 
-        var histo = RigV3Desktop.Pont.FicheInformationsDossier.Agir(libre, "historique", J(null));
-        Exiger(histo.Historique && histo.Entrees.Length == ecritures && histo.Entrees[0].Apres == "Actif"
-               && histo.Entrees[0].Avant == "(vide)",
-            "le bouton Historique montre le journal, le plus recent en tete (execute)");
+        // Historique et Actions ne sont plus des gestes de la fiche (04/12/2026) :
+        // le panneau de droite les porte. Un geste inconnu est refuse, jamais ignore.
+        bool Refuse(string geste)
+        {
+            try { RigV3Desktop.Pont.FicheInformationsDossier.Agir(libre, geste, J(null)); return false; }
+            catch (InvalidOperationException e) { return e.Message == $"Geste inconnu de la fiche : {geste}."; }
+        }
+        Exiger(Refuse("historique") && Refuse("menuActions") && Refuse("choisir"),
+            "la fiche n a plus ni Historique ni Actions : ces gestes sont refuses (execute)");
         RigV3Desktop.Pont.FicheInformationsDossier.Fermer(libre);
         RigV3Desktop.Pont.FicheInformationsDossier.Fermer(verrou);
     }
@@ -236,21 +241,21 @@ var tsxActes = LireDepot("web/src/ecrans/EcranActes.tsx");
 RigV3Desktop.Pont.CriteresDemandes CritDemandes(string[] etats, bool enCours = false)
     => new("", "", "", null, null, etats, false, enCours, 500);
 var demandeEnCours = JeuDemo.Demandes.First(d => d.EnCours);
-var grilleValide = RigV3Desktop.Pont.EcranDemandes.Trouver(CritDemandes([]), [demandeEnCours.Dossier]);
+var grilleValide = RigV3Desktop.Pont.EcranDemandes.Exemple(CritDemandes([]), [demandeEnCours.Dossier]);
 
 Exiger(Regex.IsMatch(pontDemandes, @"valide \? ""Validee""")
        && grilleValide.Lignes.Where(l => l.Dossier == demandeEnCours.Dossier).All(l => l.Etat == "Validee" && l.Statut == "ok"),
     "la grille de resultats affiche Validee pour un dossier valide");
 Exiger(Regex.IsMatch(pontDemandes, @"!valide && dem\.EnCours")
        && grilleValide.Lignes.Where(l => l.Dossier == demandeEnCours.Dossier).All(l => !l.EnCours)
-       && RigV3Desktop.Pont.EcranDemandes.Trouver(CritDemandes([], enCours: true), [demandeEnCours.Dossier])
+       && RigV3Desktop.Pont.EcranDemandes.Exemple(CritDemandes([], enCours: true), [demandeEnCours.Dossier])
               .Lignes.All(l => l.Dossier != demandeEnCours.Dossier),
     "un dossier valide n est plus compte en cours dans la grille");
 // La tuile « Ma file » a ete RETIREE de l accueil le 17/09/2026 a la demande de
 // l utilisateur : l assertion qui gardait son appel a EstValide n a plus d objet.
 // Le meme invariant reste garde ci-dessus sur la grille de resultats.
 Exiger(pontDemandes.Contains("CritEtats.Contains(EtatReel(d))")
-       && RigV3Desktop.Pont.EcranDemandes.Trouver(CritDemandes(["Validee"]), [demandeEnCours.Dossier])
+       && RigV3Desktop.Pont.EcranDemandes.Exemple(CritDemandes(["Validee"]), [demandeEnCours.Dossier])
               .Lignes.Any(l => l.Dossier == demandeEnCours.Dossier),
     "le filtre par etat suit la validation, sinon il raterait les dossiers valides");
 
@@ -267,7 +272,7 @@ foreach (var mode in new[] { "Accueil", "e-Mail", "Edi", "Fax", "Poste", "Recomm
     Exiger(sources.Contains(mode), $"le mode d arrivee « {mode} » est celui de dbo.MODE_ARRIVEE");
 }
 // --- 7. Une arrivee mene a SA demande, sauf quand il n y en a pas
-var courrierSaisie = RigV3Desktop.Pont.EcranArrivee.Trouver(
+var courrierSaisie = RigV3Desktop.Pont.EcranArrivee.Exemple(
     new("", "", "", "", "", null, null, false, false, 500)).Lignes;
 Exiger(tsxArrivee.Contains("ouvrirDossier(a.numDemande)")
        && aiguillage.Contains("<EcranArrivee ouvrirDossier={ouvrirParNumero} />")
@@ -344,8 +349,12 @@ var codesMenu = Regex.Matches(blocMenu, @"new\(""(?<code>[A-Z][A-Z_]{3,})"",\s*"
     .Select(m => m.Groups["code"].Value).Distinct().ToArray();
 Exiger(codesMenu.Length >= 20, $"le menu expose bien ses procedures ({codesMenu.Length} lues)");
 
-// Codes SANS ecran assume : la raison doit etre ecrite dans le code.
-var sansEcran = new[] { "PROC_CREANCE" };
+// Codes SANS ecran assume : la raison doit etre ecrite dans le code. Liste vide depuis le
+// 24/11/2026 : PROC_CREANCE, coquille vide de RIG v2, a quitte ce catalogue pour devenir
+// l'ecran qui REUNIT les procedures des creances (Pont/MenuAccueil.cs, tests/EcransGeneresCheck).
+var sansEcran = Array.Empty<string>();
+Exiger(!codesMenu.Contains("PROC_CREANCE"),
+    "PROC_CREANCE n est plus un ecran porte sans ecran : il reunit les creances au menu");
 foreach (var code in codesMenu)
 {
     var porte = aiguillage.Contains($"case '{code}':");
@@ -369,10 +378,11 @@ foreach (var code in codesMenu)
 // d aucune procedure, il NOMME celle qui n a pas d ecran (porte au lot 5, 18/11/2026).
 // Une procedure v2 du menu n a pas toujours de classe PROC_ : celles de type PROCVB6
 // de PROCESSUS_ET_FONCTIONALITE (XNUMERO, LNUMCM...) se citent par leur code, sous la
-// forme « Procedure RIG v2 : XNUMERO » (EcranCompteurs.tsx, 21/11/2026) ; un PROC_
+// forme « Procedure RIG v2 : XNUMERO » ; un PROC_
 // invente pour passer la regle aurait fait croire a une classe v2 qui n existe pas.
 var ecransPortes = fichiersTsx.Where(f => Regex.IsMatch(Path.GetFileName(f), @"^Ecran\w*\.tsx$")).ToArray();
-Exiger(ecransPortes.Length >= 37, $"les ecrans React sont tous lus ({ecransPortes.Length})");
+// 37 avant le 03/12/2026, puis 18 ecrans faits main retires de la V3 (seule la recherche les ouvrait, conv-2336).
+Exiger(ecransPortes.Length >= 30, $"les ecrans React sont tous lus ({ecransPortes.Length})");
 foreach (var fichier in ecransPortes)
 {
     var nom = Path.GetFileName(fichier);

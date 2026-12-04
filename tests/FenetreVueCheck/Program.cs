@@ -53,8 +53,9 @@ internal static class Programme
             Exiger(champ is Microsoft.Web.WebView2.Wpf.WebView2,
                 $"fenetre {rang} : la vue WebView2 declaree en XAML est presente");
             var racine = fenetre.Racine;
-            Exiger(racine.Composant == "DocumentDetacheVue" && racine.Rappels.Length == 0 && !racine.Bords,
-                $"fenetre {rang} : la racine monte bien la vue du document");
+            // Un seul geste remonte : « choisir », le clic dans la liste des pieces (03/12/2026).
+            Exiger(racine.Composant == "DocumentDetacheVue" && racine.Rappels.SequenceEqual(["choisir"]) && !racine.Bords,
+                $"fenetre {rang} : la racine monte bien la vue du document et sa liste des pieces");
             Exiger(racine.Rang == rang,
                 $"fenetre {rang} : le rang {rang} est bien transmis a la racine");
             fenetre.Close();

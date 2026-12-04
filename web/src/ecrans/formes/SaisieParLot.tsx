@@ -1,0 +1,429 @@
+// LE MODE « PAR LOT » D'UNE SAISIE (lot 2 du plan-0b5d53ce, 03/12/2026). Les agents des greffes veulent tout faire par lot ; une Saisie
+// (depot DCA, DAS, DBE, PC, IP, creations) ne traitait qu'un dossier a la fois. Par lot, l'ecran devient une GRILLE : une ligne par objet,
+// ses champs PROPRES en colonnes (DescripteurEcran.ChampsParLigne, sinon la premiere etape : « Dossier RCS › Numéro de gestion »), et
+// les champs COMMUNS (date d'arrivee, exercice...) saisis UNE fois en tete. Les lignes viennent d'une liste COLLEE (un numero par
+// ligne ; plusieurs champs par ligne : separes par une tabulation, comme un copier d'Excel, ou par « ; ») ou des lignes COCHEES de la
+// liste du greffe : ce que la ligne APPORTE a la saisie (LigneLue.Saisies, lu par son lecteur : le numero de gestion, le SIREN et l'origine
+// d'un depot DCA -- lot 19 du plan-0b5d53ce), sinon le numero de gestion ou le SIREN que la ligne montre.
+// « Vérifier » et « Valider le lot » jouent d'abord, sur les champs communs puis sur CHAQUE ligne, les controles de la saisie unitaire
+// (controleChamp, etapes obligatoires : lot 1) ; une ligne fautive reste en rouge et ne part pas, les autres partent. Le pont
+// (EcranGenere.Lot) joue alors l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune dans sa transaction (route RoutesEcransGeneres.
+// Lots) : aucune regle metier n'est recopiee ici. Chaque ligne rend son resultat : ecrite (verrouillee, son message), ou refusee en
+// rouge -- ses champs en rouge quand l'ecrivain les nomme, sinon la ligne avec son message. Les lignes refusees restent dans la grille :
+// corrigees, « Valider le lot » ne renvoie qu'elles (une ligne ecrite ne repart jamais).
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { appeler } from '../../pont'
+import { EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
+import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import {
+  Annonce, ChampSaisie, Provenance, Sections, TableLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion, estSiren,
+  manquantes, obligatoire, partiesDe, refus, saisissable, useAnnonce, useErreurs, versLaBase,
+  type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
+} from './commun'
+
+/** Le resultat d'une ligne du lot (Contrats ResultatLigneLot) : celui de son geste unitaire. */
+export interface ResultatLigneLotVue { cle: string; resultat: ResultatGesteVue }
+/** Ce que le pont rend pour un lot (Contrats ResultatLot) : chaque ligne, dans l'ordre. */
+export interface ResultatLotVue { lignes: ResultatLigneLotVue[] }
+
+/** Un champ propre a chaque ligne : son etape, le champ, sa cle « Etape › Libelle ». */
+export interface ChampLigne { etape: MarcheEcranVue; champ: ChampEcranVue; cle: string }
+
+/** Les champs propres a chaque ligne : ceux que le descripteur nomme (champsParLigne), sinon ceux de la premiere etape. */
+export function champsParLigne(d: DescripteurEcranVue): ChampLigne[] {
+  const etapes = partiesDe(d)
+  const tous = etapes.flatMap((e) => e.champs.filter((c) => c.type !== 'Tableau').map((c) => ({ etape: e, champ: c, cle: cleChamp(e.titre, c.libelle) })))
+  const voulues = d.champsParLigne?.length ? d.champsParLigne : tous.filter((x) => x.etape === etapes[0]).map((x) => x.cle)
+  return tous.filter((x) => voulues.includes(x.cle))
+}
+
+/** Les etapes communes : chaque etape sans ses champs par ligne ; une etape qui n'a plus rien a saisir disparait. */
+function etapesCommunes(d: DescripteurEcranVue, parLigne: ChampLigne[]): MarcheEcranVue[] {
+  const cles = new Set(parLigne.map((x) => x.cle))
+  return partiesDe(d)
+    .map((e) => ({ ...e, champs: e.champs.filter((c) => !cles.has(cleChamp(e.titre, c.libelle))) }))
+    .filter(saisissable)
+}
+
+/** Une valeur collee, telle qu'un champ la tient : une date jj/mm/aaaa en aaaa-mm-jj (le champ date), une case en « oui » ou vide. */
+function versSaisie(c: ChampEcranVue, brut: string): string {
+  const v = brut.trim()
+  if (c.type === 'Date') {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v)
+    return m ? `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}` : v
+  }
+  if (c.type === 'Case') return /^(oui|o|x|1|true|vrai)$/i.test(v) ? 'oui' : ''
+  return v
+}
+
+/** Les lignes d'une liste collee, cellule par cellule. Un seul champ par ligne : une valeur par ligne, ou separees par « , » « ; » ou
+ *  une tabulation ; plusieurs : une ligne par objet, ses cellules separees par une tabulation (copier d'Excel) ou par « ; ». */
+export function lireCollage(texte: string, colonnes: number): string[][] {
+  const lignes = texte.split(/\r?\n/).filter((l) => l.trim() !== '')
+  if (colonnes <= 1) return lignes.flatMap((l) => l.split(/[\t,;]/)).map((v) => v.trim()).filter((v) => v !== '').map((v) => [v])
+  return lignes.map((l) => l.split(/\t|;/).map((v) => v.trim()))
+}
+
+/** Ce qu'une ligne cochee donne au champ par ligne x : ce qu'elle apporte a la saisie (LigneLue.Saisies, lot 19 du plan-0b5d53ce) -- et
+ *  rien d'autre : son lecteur a choisi (le numero de gestion d'un depot DCA, pas le SIREN qu'elle montre, qui designe le DERNIER dossier de ce
+ *  SIREN) --, sinon le numero de gestion (« 2001B26001 ») ou le SIREN qu'elle MONTRE (nom, precisions, cellules) ; '' sinon. */
+const NUMERO_MONTRE = /\b\d{1,4}[A-Za-z]{1,2}\d{1,5}\b/
+const SIREN_MONTRE = /\b\d{3} ?\d{3} ?\d{3}\b/
+// fix-ok: cause mesuree par vitest (OuvrirEtPreremplir.test.tsx, 04/12/2026) -- une ligne DCA qui apportait son numero de gestion recevait AUSSI
+// le SIREN qu'elle montre (repli par champ) : deux valeurs qui peuvent designer deux dossiers ; ce qu'elle apporte vaut seul.
+function valeurMontree(x: ChampLigne, l: LigneEcranVue): string {
+  if (l.saisies && Object.keys(l.saisies).length > 0) return l.saisies[x.cle]?.trim() ?? ''
+  const texte = [l.nom, l.precisions, ...(l.valeurs ?? [])].join(' · ')
+  const motif = estNumeroGestion(x.champ.libelle) ? NUMERO_MONTRE : estSiren(x.champ.libelle) ? SIREN_MONTRE : null
+  return motif?.exec(texte)?.[0] ?? ''
+}
+
+/** Ou en est une ligne du lot. */
+type EtatRang = 'a-valider' | 'verifiee' | 'ecrite' | 'refusee' | 'demonstration'
+const ETATS: Record<EtatRang, { libelle: string; teinte: Teinte }> = {
+  'a-valider': { libelle: 'À valider', teinte: 'gris' },
+  verifiee: { libelle: 'Contrôles passés', teinte: 'bleu' },
+  ecrite: { libelle: 'Écrite', teinte: 'vert' },
+  refusee: { libelle: 'À corriger', teinte: 'rouge' },
+  demonstration: { libelle: 'Démonstration', teinte: 'orange' },
+}
+
+/** Une ligne de la grille : son repere (rendu avec son resultat), ses valeurs propres, la ligne cochee d'ou elle vient. erreurs : par cle de
+ *  champ par ligne, et '' pour la ligne entiere. */
+interface Rang { cle: string; valeurs: Saisies; repere?: string; etat: EtatRang; message?: string; erreurs: Erreurs }
+
+const remplies = (s: Saisies) => Object.fromEntries(Object.entries(s).filter(([, v]) => v.trim() !== ''))
+const pluriel = (n: number, un: string, des: string) => `${n} ${n > 1 ? des : un}`
+/** Le premier element en erreur de la grille ou des champs communs (comme useErreurs). */
+const PREMIERE_ERREUR = '[aria-invalid="true"], .rig-eg-section--erreur :is(input, select, textarea), tr.rig-eg-ligne--erreur'
+
+/** Le choix du mode d'une Saisie : un dossier, ou par lot. */
+export function ChoixMode({ parLot, basculer }: { parLot: boolean; basculer: (parLot: boolean) => void }) {
+  return (
+    <div className="rig-eg-mode" role="group" aria-label="Mode de saisie">
+      <button type="button" className="rig-lm-outil" aria-pressed={!parLot} onClick={() => basculer(false)}>Un dossier</button>
+      <button type="button" className="rig-lm-outil" aria-pressed={parLot} onClick={() => basculer(true)}>Par lot</button>
+    </div>
+  )
+}
+
+export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: LignesTenues; mode: ReactNode }) {
+  const { vue, lignes, relire } = lues
+  const etapes = partiesDe(d)
+  const parLigne = useMemo(() => champsParLigne(d), [d])
+  const communesEtapes = useMemo(() => etapesCommunes(d, parLigne), [d, parLigne])
+  const groupe = d.groupes[0] ?? d.titre
+  const [communes, poserCommunes] = useState<Saisies>({})
+  const [rangs, poserRangs] = useState<Rang[]>([])
+  const [collage, poserCollage] = useState('')
+  const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
+  const [occupe, poserOccupe] = useState(false)
+  const [facultativesOuvertes, poserFacultativesOuvertes] = useState(false)
+  const [annonce, annoncer] = useAnnonce()
+  const rouges = useErreurs()
+  const suivant = useRef(0)
+  // Apres un envoi qui laisse des lignes en rouge : l'agent sur la premiere (useErreurs ne suit que les champs communs).
+  const [tour, poserTour] = useState(0)
+  useEffect(() => {
+    if (tour === 0) return
+    const cible = rouges.racine.current?.querySelector<HTMLElement>(PREMIERE_ERREUR)
+    cible?.focus()
+    cible?.scrollIntoView?.({ block: 'center' })
+  }, [tour, rouges.racine])
+
+  const neuf = (valeurs: Saisies, repere?: string): Rang =>
+    ({ cle: `L${++suivant.current}`, valeurs, ...(repere ? { repere } : {}), etat: 'a-valider', erreurs: {} })
+  const memesValeurs = (a: Saisies, b: Saisies) => parLigne.every((x) => (a[x.cle] ?? '').trim() === (b[x.cle] ?? '').trim())
+  // Ajoute des lignes au lot ; une ligne identique a une ligne deja la (memes champs par ligne) n'est pas ajoutee deux fois.
+  const ajouter = (neuves: Rang[]): number => {
+    const gardees: Rang[] = []
+    for (const r of neuves)
+      if (![...rangs, ...gardees].some((x) => memesValeurs(x.valeurs, r.valeurs) && (x.repere ?? '') === (r.repere ?? ''))) gardees.push(r)
+    poserRangs((avant) => [...avant, ...gardees])
+    return neuves.length - gardees.length
+  }
+
+  const ajouterCollage = () => {
+    const lus = lireCollage(collage, parLigne.length)
+    if (lus.length === 0) { annoncer({ refus: 'Rien à ajouter : collez une valeur par ligne.' }); return }
+    const doublons = ajouter(lus.map((cellules) =>
+      neuf(Object.fromEntries(parLigne.map((x, k) => [x.cle, versSaisie(x.champ, cellules[k] ?? '')]).filter(([, v]) => v !== '')))))
+    poserCollage('')
+    annoncer(`${pluriel(lus.length - doublons, 'ligne ajoutée', 'lignes ajoutées')} au lot${doublons > 0 ? ` ; ${pluriel(doublons, 'doublon ignoré', 'doublons ignorés')}` : ''}.`)
+  }
+  const ajouterCochees = () => {
+    const choisies = lignes.filter((l) => cochees.has(l.i))
+    const doublons = ajouter(choisies.map((l) =>
+      neuf(Object.fromEntries(parLigne.map((x) => [x.cle, valeurMontree(x, l)]).filter(([, v]) => v !== '')),
+        l.precisions ? `${l.nom} · ${l.precisions}` : l.nom)))
+    poserCochees(new Set())
+    annoncer(`${pluriel(choisies.length - doublons, 'ligne cochée ajoutée', 'lignes cochées ajoutées')} au lot${doublons > 0 ? ` ; ${pluriel(doublons, 'doublon ignoré', 'doublons ignorés')}` : ''}.`)
+  }
+  // Corriger une ligne efface son rouge (le champ, et le refus de la ligne entiere) : elle repart au prochain envoi.
+  const changerRang = (cle: string, champ: string, v: string) => poserRangs((avant) => avant.map((r) => r.cle !== cle ? r : {
+    ...r, valeurs: { ...r.valeurs, [champ]: v }, etat: 'a-valider',
+    erreurs: Object.fromEntries(Object.entries(r.erreurs).filter(([k]) => k !== champ && k !== '')),
+  }))
+  const changerCommun = (cle: string, v: string) => {
+    poserCommunes((avant) => ({ ...avant, [cle]: v }))
+    rouges.retirer(cle, cle.split(' › ')[0]!)
+  }
+
+  // LES CONTROLES AVANT L'ENVOI, ceux de la saisie unitaire (FormeSaisie.tsx) : les champs communs, puis chaque ligne -- ses champs, et
+  // une etape obligatoire sans aucun champ rempli (communs et siens reunis). Une etape toute commune se controle sur les champs communs.
+  const avecLigne = (e: MarcheEcranVue) => parLigne.some((x) => x.etape.titre === e.titre)
+  // UNE DECISION N'EST PAS UNE VALIDATION (FormeSaisie.tsx, lot 11 du plan-0b5d53ce) : une Décision commune (réclamer, refuser, mettre
+  // en attente plusieurs demandes d'un coup) n'exige pas les champs de la validation, ni communs ni par ligne ; les formats se controlent,
+  // et chaque ligne garde son premier champ a saisir (la demande visee). L'ecrivain met en rouge ce qui lui manque, ligne par ligne.
+  const decision = (communes[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== ''
+  // fix-ok: lu le 03/12/2026 (lot 11, 3e reprise) -- une ligne INPI ne partait jamais par lot : controlerCommunes et controlerRang exigeaient
+  // la vingtaine de champs obligatoires que le flux INPI a deja poses dans la demande (route /lots : RepriseAsync les prend, bloc du banc).
+  // UNE LIGNE QUI PORTE SON OBJET REPRIS (d.repriseParLigne, lot 11 : la demande recue de l'INPI, deja saisie par le flux du guichet
+  // unique) part sans les champs obligatoires, ni siens ni communs (les formats se controlent) : l'ecrivain prend ceux de l'objet et met en
+  // rouge, sur la ligne, ce qu'il ne porte pas. Les champs communs ne s'allegent que si TOUTES les lignes a envoyer portent leur objet.
+  const reprise = d.repriseParLigne ?? null
+  const reprend = (r: Rang) => reprise !== null && (r.valeurs[reprise] ?? '').trim() !== ''
+  const controlerCommunes = (allegees: boolean): Erreurs => {
+    const e: Record<string, string> = {
+      ...controlerSections(communesEtapes, (s, c) => ({ valeur: communes[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !allegees),
+    }
+    if (!allegees)
+      for (const titre of manquantes(etapes.filter((x) => !avecLigne(x)), communes))
+        if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[titre] = obligatoire(titre)
+    return e
+  }
+  const vide = (r: Rang) => !r.repere && parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '')
+  const controlerRang = (r: Rang): Erreurs => {
+    const e: Record<string, string> = {}
+    const allegee = decision || reprend(r)
+    for (const x of parLigne) {
+      const m = controleChamp(allegee ? { ...x.champ, obligatoire: false } : x.champ, r.valeurs[x.cle] ?? '')
+      if (m) e[x.cle] = m
+    }
+    // Une ligne venue d'une ligne cochee sans valeur lisible : son premier champ est a saisir.
+    if (parLigne.every((x) => (r.valeurs[x.cle] ?? '').trim() === '') && parLigne[0]) e[parLigne[0].cle] ??= obligatoire(parLigne[0].champ.libelle)
+    if (!allegee)
+      for (const titre of manquantes(etapes.filter(avecLigne), { ...communes, ...r.valeurs }))
+        if (!Object.keys(e).some((k) => k.startsWith(`${titre} › `))) e[''] = obligatoire(titre)
+    return e
+  }
+
+  /** Ce qu'un refus de l'ecrivain met en rouge sur la ligne : ses champs par ligne, sinon la ligne (un champ commun y est cite). */
+  const clesParLigne = new Set(parLigne.map((x) => x.cle))
+  const repartir = (r: ResultatGesteVue): { ligne: Erreurs; communes: Erreurs } => {
+    const ligne: Record<string, string> = {}
+    const communesFautives: Record<string, string> = {}
+    const joindre = (o: Record<string, string>, k: string, m: string) => { o[k] = o[k] ? `${o[k]} ${m}` : m }
+    for (const x of r.erreurs ?? []) {
+      if (!x.id && clesParLigne.has(x.champ)) joindre(ligne, x.champ, x.message)
+      else {
+        joindre(ligne, '', x.champ ? `« ${x.champ} » : ${x.message}` : x.message)
+        if (!x.id && x.champ) communesFautives[x.champ] = x.message
+      }
+    }
+    if (Object.keys(ligne).length === 0) ligne[''] = r.message
+    return { ligne, communes: communesFautives }
+  }
+
+  const envoyer = async (verifier: boolean) => {
+    const geste = verifier ? 'Vérifier' : 'Valider le lot'
+    const aJouer = rangs.filter((r) => r.etat !== 'ecrite' && !vide(r))
+    if (aJouer.length === 0) {
+      annoncer({ refus: `${geste} : aucune ligne à envoyer — collez des numéros, ajoutez une ligne ou cochez des lignes de la liste.` })
+      return
+    }
+    const fautesCommunes = controlerCommunes(decision || aJouer.every(reprend))
+    rouges.poser(fautesCommunes)
+    if (Object.keys(fautesCommunes).length > 0) {
+      annoncer({ refus: `${geste} : ${pluriel(Object.keys(fautesCommunes).length, 'champ commun', 'champs communs')} à corriger, en rouge : rien n’est envoyé.` })
+      return
+    }
+    const fautives = new Map<string, Erreurs>()
+    for (const r of aJouer) {
+      const e = controlerRang(r)
+      if (Object.keys(e).length > 0) fautives.set(r.cle, e)
+    }
+    const parties = aJouer.filter((r) => !fautives.has(r.cle))
+    poserRangs((avant) => avant.map((r) => fautives.has(r.cle) ? { ...r, etat: 'refusee', erreurs: fautives.get(r.cle)!, message: 'À corriger avant l’envoi.' } : r))
+    const nonParties = fautives.size > 0 ? ` ; ${pluriel(fautives.size, 'ligne à corriger', 'lignes à corriger')}, en rouge, non ${fautives.size > 1 ? 'envoyées' : 'envoyée'}` : ''
+    if (parties.length === 0) {
+      annoncer({ refus: `${geste} : ${pluriel(fautives.size, 'ligne à corriger', 'lignes à corriger')}, en rouge : rien n’est envoyé.` })
+      poserTour((t) => t + 1)
+      return
+    }
+    if (!versLaBase(vue, { type: 'Creer', groupe, ids: [], valeurs: {} })) {
+      annoncer(refus(geste, ': rien n’est enregistré dans la base, le lot reste à l’écran'))
+      return
+    }
+    poserOccupe(true)
+    let lot: ResultatLotVue | null
+    try {
+      lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Creer', null, remplies(communes),
+        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier)
+    } catch {
+      lot = null
+    } finally {
+      poserOccupe(false)
+    }
+    if (lot === null) { annoncer(refus(geste, ': le pont n’a pas répondu, rien n’est enregistré')); return }
+
+    const parCle = new Map(lot.lignes.map((x) => [x.cle, x.resultat]))
+    const communesFautives: Record<string, string> = {}
+    let ecrites = 0, verifiees = 0, refusees = 0, demonstrations = 0
+    const apres = (r: Rang): Rang => {
+      const res = parCle.get(r.cle)
+      if (!res) return r
+      if (res.sansEcrivain) { demonstrations++; return { ...r, etat: 'demonstration', message: res.message, erreurs: {} } }
+      if (res.fait) { ecrites++; return { ...r, etat: 'ecrite', message: res.message, erreurs: {} } }
+      if (res.controlesPasses) { verifiees++; return { ...r, etat: 'verifiee', message: res.message, erreurs: {} } }
+      refusees++
+      const { ligne, communes: c } = repartir(res)
+      Object.assign(communesFautives, c)
+      return { ...r, etat: 'refusee', message: res.message, erreurs: ligne }
+    }
+    // Compte sur les lignes envoyees (le meme calcul que la grille, fait une fois).
+    const misesAJour = new Map(parties.map((r) => [r.cle, apres(r)]))
+    poserRangs((avant) => avant.map((r) => misesAJour.get(r.cle) ?? r))
+    if (Object.keys(communesFautives).length > 0) rouges.poser(Object.fromEntries(
+      Object.entries(communesFautives).filter(([cle]) => communesEtapes.some((e) => cle.startsWith(`${e.titre} › `)))))
+    const faits = verifier
+      ? `${pluriel(verifiees, 'ligne passe', 'lignes passent')} les contrôles`
+      : `${pluriel(ecrites, 'ligne écrite', 'lignes écrites')}`
+    const refusDuLot = refusees > 0 ? ` ; ${pluriel(refusees, 'ligne refusée', 'lignes refusées')}, en rouge` : ''
+    const demo = demonstrations > 0 ? ` ; ${pluriel(demonstrations, 'ligne', 'lignes')} en démonstration, rien d’enregistré` : ''
+    const texte = `${geste} : ${faits}${refusDuLot}${nonParties}${demo}.${verifier ? ' Rien n’est écrit.' : ''}`
+    annoncer(refusees + fautives.size + demonstrations > 0 ? { refus: texte } : texte)
+    if (refusees + fautives.size > 0) poserTour((t) => t + 1)
+    if (ecrites > 0) relire()
+  }
+
+  const retirer = (cle: string) => poserRangs((avant) => avant.filter((r) => r.cle !== cle))
+  // Les etapes communes FACULTATIVES (Pieces jointes, Facturation... de PROC_DCA) se replient. fix-ok: mesure sur le bureau cache le
+  // 03/12/2026 (fenetre 1500 x 1000, PROC_DCA par lot) : depliees, elles mettaient la liste a coller a y = 1 370 px (arbre
+  // d'accessibilite, « Liste à coller » hors ecran) et la grille plus bas encore, rien du lot a la vue. Elles s'ouvrent d'elles-memes quand l'une a un champ rempli ou en
+  // rouge : ce qui part avec le lot, et ce que l'agent doit corriger, restent a la vue.
+  const requises = communesEtapes.filter((e) => e.obligatoire)
+  const facultatives = communesEtapes.filter((e) => !e.obligatoire)
+  const facultativeAMontrer = facultatives.some((e) => [...Object.keys(rouges.erreurs), ...Object.keys(remplies(communes))]
+    .some((k) => k === e.titre || k.startsWith(`${e.titre} › `)))
+  const ecrites = rangs.filter((r) => r.etat === 'ecrite').length
+  const aCorrigerN = rangs.filter((r) => r.etat === 'refusee').length
+  const avecRepere = rangs.some((r) => r.repere)
+  const nbColonnes = 3 + (avecRepere ? 1 : 0) + parLigne.length
+  const libelles = parLigne.map((x) => x.champ.libelle)
+
+  const rangee = (r: Rang, k: number) => {
+    const ecrite = r.etat === 'ecrite'
+    const erreurLigne = r.erreurs[''] ?? null
+    const enRouge = r.etat === 'refusee'
+    return [
+      <tr key={r.cle} className={`${enRouge ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-parlot__ecrite' : ''}`.trim() || undefined}
+          data-etat={r.etat} tabIndex={enRouge && erreurLigne ? -1 : undefined} aria-label={`Ligne ${k + 1}`}>
+        <td className="rig-eg-parlot__rang">{k + 1}</td>
+        {avecRepere && <td className="rig-eg-parlot__repere" title={r.repere}>{r.repere ?? ''}</td>}
+        {parLigne.map((x) => (
+          <td key={x.cle} className={r.erreurs[x.cle] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
+            <ChampSaisie compact champ={{ ...x.champ, libelle: `${x.champ.libelle}, ligne ${k + 1}` }} valeur={r.valeurs[x.cle] ?? ''}
+                         lecture={ecrite || occupe} erreur={r.erreurs[x.cle]} changer={(v) => changerRang(r.cle, x.cle, v)} />
+            {r.erreurs[x.cle] && <span className="rig-saisie-champ__erreur">{r.erreurs[x.cle]}</span>}
+          </td>
+        ))}
+        <td><PointEtat teinte={ETATS[r.etat].teinte}>{ETATS[r.etat].libelle}</PointEtat></td>
+        <td className="rig-lm-cellule-menu">
+          {!ecrite && <button type="button" className="rig-lm-outil" aria-label={`Retirer la ligne ${k + 1}`} title="Retirer du lot"
+                              disabled={occupe} onClick={() => retirer(r.cle)}>✕</button>}
+        </td>
+      </tr>,
+      enRouge && erreurLigne
+        ? <tr key={`${r.cle}-erreur`} className="rig-eg-ligne-erreur"><td colSpan={nbColonnes}><span className="rig-eg-ligne__erreur">{erreurLigne}</span></td></tr>
+        : null,
+      (ecrite || r.etat === 'verifiee' || r.etat === 'demonstration') && r.message
+        ? <tr key={`${r.cle}-message`} className="rig-eg-parlot__message"><td colSpan={nbColonnes}>{r.message}</td></tr>
+        : null,
+    ]
+  }
+
+  return (
+    <div className="rig-proc__corps rig-eg" data-forme="Saisie" data-mode="lot" ref={rouges.racine}>
+      <ListeModerne etiquette={`${d.titre} — par lot`}>
+        <EnteteListe titre={d.titre}
+                     synthese={<>Par lot · <b>{rangs.length}</b> {rangs.length > 1 ? 'lignes' : 'ligne'}{ecrites > 0 && <> · {ecrites} écrite{ecrites > 1 ? 's' : ''}</>}
+                       {aCorrigerN > 0 && <> · À corriger : {aCorrigerN}</>}</>} />
+        {mode}
+        <div className="rig-eg-parlot">
+          <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
+            <h3 className="rig-eg-parlot__titre">Saisis une fois pour tout le lot</h3>
+            <Sections sections={requises} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+            {facultatives.length > 0 && (
+              <details className="rig-eg-parlot__facultatives" open={facultativesOuvertes || facultativeAMontrer}
+                       onToggle={(e) => poserFacultativesOuvertes(e.currentTarget.open)}>
+                <summary>Champs communs facultatifs : {facultatives.map((e) => e.titre).join(', ')}</summary>
+                <Sections sections={facultatives} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+              </details>
+            )}
+          </section>
+          <section className="rig-eg-parlot__coller" aria-label="Ajouter des lignes au lot">
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">Coller {parLigne.length === 1 ? `des « ${libelles[0]} »` : 'des lignes'}</span>
+              <textarea className="rig-saisie-champ__saisie" aria-label="Liste à coller" rows={3} value={collage}
+                        placeholder={parLigne.length === 1 ? 'Une valeur par ligne' : `Une ligne par dossier : ${libelles.join(' ; ')} (séparés par une tabulation ou « ; »)`}
+                        onChange={(e) => poserCollage(e.target.value)} />
+            </label>
+            <button type="button" className="rig-lm-outil" disabled={collage.trim() === ''} onClick={ajouterCollage}>Ajouter au lot</button>
+          </section>
+          <div className="rig-table-cadre">
+            <table className="rig-table rig-lm-table rig-eg-table rig-eg-parlot__grille" aria-label="Lignes du lot">
+              <thead>
+                <tr>
+                  <th className="rig-eg-parlot__rang">#</th>
+                  {avecRepere && <th>Ligne cochée</th>}
+                  {parLigne.map((x) => <th key={x.cle}>{x.champ.libelle}</th>)}
+                  <th>Résultat</th>
+                  <th aria-label="Retirer" />
+                </tr>
+              </thead>
+              <tbody>
+                {rangs.flatMap(rangee)}
+                {rangs.length === 0 && (
+                  <tr><td colSpan={nbColonnes} className="rig-table__vide">Aucune ligne : collez une liste, ajoutez une ligne, ou cochez des lignes de la liste du greffe.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Annonce texte={annonce} />
+          <PiedListe>
+            <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => poserRangs((avant) => [...avant, neuf({})])}>Ajouter une ligne</button>
+            {ecrites > 0 && (
+              <button type="button" className="rig-lm-outil" disabled={occupe}
+                      onClick={() => poserRangs((avant) => avant.filter((r) => r.etat !== 'ecrite'))}>Retirer les lignes écrites</button>
+            )}
+            <span className="rig-eg-espace" />
+            <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => void envoyer(true)}
+                    title="Joue les contrôles de RIG v2 sur chaque ligne, sans rien écrire">Vérifier</button>
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe} onClick={() => void envoyer(false)}
+                    title={`Dans RIG v2 : « ${d.valider} », pour chaque ligne`}>{occupe ? 'Envoi…' : 'Valider le lot'}</button>
+          </PiedListe>
+        </div>
+      </ListeModerne>
+
+      <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
+        <EnteteListe titre="Saisies du greffe" synthese={<><b>{lignes.length}</b> {d.sujet}{cochees.size > 0 && <> · {cochees.size} cochée{cochees.size > 1 ? 's' : ''}</>}</>} />
+        {vue && <Provenance vue={vue} />}
+        {/* Ici une ligne cochee n'est pas la cible d'un geste : elle APPORTE son dossier au lot (valeurMontree). Toute ligne se coche donc, deposee,
+            en reclamation ou refusee comprise -- un autre exercice du meme dossier, la reponse a une reclamation : l'ecrivain controle chaque
+            ligne. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_DCA, copie de dev 3801) -- les 829 demandes DCA etaient toutes figees
+            (reclamation, depose, refuse) : aucune ne se cochait, le pre-remplissage ne servait jamais. */}
+        <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
+                     cases={{
+                       cochees, cochable: () => true,
+                       basculer: (i) => poserCochees((avant) => { const s = new Set(avant); if (!s.delete(i)) s.add(i); return s }),
+                       toutes: (cocher) => poserCochees(cocher ? new Set(lignes.map((l) => l.i)) : new Set()),
+                     }} />
+        <PiedListe>
+          <button type="button" className="rig-lm-outil" disabled={cochees.size === 0} onClick={ajouterCochees}>Ajouter les lignes cochées au lot</button>
+        </PiedListe>
+      </ListeModerne>
+    </div>
+  )
+}

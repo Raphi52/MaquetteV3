@@ -1,0 +1,125 @@
+# « Rédaction en masse » (EcrivainRedactionEnMasse) : « Valider au greffe » (la case « Validation greffe » de la grille, OPE_LISTE_DJ_REDA_MASSE ;
+# DocumentREDA.ValidationGreffe -> _AttribuerNumeroMinute) et « Enregistrer délibéré et prononcé » (les colonnes boutons de la grille).
+# Lignes : PROC_REDA_MASSE.sql ; l'audience du 18/07/1990 est hors de la liste sans recherche (PROC_REDA_MASSE.attendu) : ses decisions se
+# controlent dans la base. Les demandes ecrites (serie DMD) se controlent par SELECT, leur numero n'est pas dans les messages.
+
+# Refus : aucune decision cochee. Jumeau accepte : bloc 7.
+geste: Decider Valider au greffe
+ids:
+resultat: refuse
+message: Aucune décision cochée : rien n'est validé.
+---
+# Refus : 2000803 est « à créer » (etat 0) : RIG v2 genere d'abord le document (CanCheckValidation, :873-875), ce que la V3 ne reprend pas.
+# La ligne en rouge. Jumeau accepte : bloc 7, 2000801 (brouillon, etat 1).
+geste: Decider Valider au greffe
+ids: 2000803
+resultat: refuse
+message: La décision du rôle 2026RM20803 n'est pas encore générée : la génération du document (modèle REDA, Word) n'est pas reprise par la V3, la générer dans RIG v2.
+erreur: ligne 2000803 = La décision du rôle 2026RM20803 n'est pas encore générée : la génération du document (modèle REDA, Word) n'est pas reprise par la V3, la générer dans RIG v2.
+---
+# Refus : 2000804 a deja sa minute (etat 3, « révisé à rendre »). Jumeau accepte : bloc 7, 2000801 (etat 1).
+geste: Decider Valider au greffe
+ids: 2000804
+resultat: refuse
+message: La décision du rôle 2026RM20804 a déjà sa minute validée (9019900001).
+erreur: ligne 2000804 = La décision du rôle 2026RM20804 a déjà sa minute validée (9019900001).
+---
+# Refus : 2000802 n'a pas de document REDA, donc pas de modele (VerifierSaisie, :1231-1268) ; sa ligne en rouge. Jumeau accepte : bloc 7,
+# 2000801 et son modele.
+geste: Decider Valider au greffe
+ids: 2000802
+resultat: refuse
+message: Veuillez saisir un Modèle de Document pour la(les) décision(s) suivante(s): 2026RM20802
+erreur: ligne 2000802 = Veuillez saisir un Modèle de Document pour la(les) décision(s) suivante(s): 2026RM20802
+---
+# Refus : 2000808 n'a pas d'appel du delibere (VerifierSaisie). Jumeau accepte : bloc 7, 2000801 (delibere a l'appel 9) ; et bloc 13, 2000808
+# une fois son delibere enregistre.
+geste: Decider Valider au greffe
+ids: 2000808
+resultat: refuse
+message: Veuillez saisir un appel affaire de délibéré et/ou de prononcé pour la(les) décision(s) suivante(s): 2026RM20808
+erreur: ligne 2000808 = Veuillez saisir un appel affaire de délibéré et/ou de prononcé pour la(les) décision(s) suivante(s): 2026RM20808
+---
+# Refus : le type de 2000809 n'a pas de serie de minute (_AttribuerNumeroMinute, :1678-1681). Jumeau accepte : bloc 7, le type a serie JGRMX.
+geste: Decider Valider au greffe
+ids: 2000809
+resultat: refuse
+message: Rôle 2026RM20809 : Le type de numérotation métier n'a pu être déterminé
+erreur: ligne 2000809 = Rôle 2026RM20809 : Le type de numérotation métier n'a pu être déterminé
+---
+# « Valider au greffe » 2000801 : date et date prevue = l'audience du prononce (18/07/1990), minute JGRMX 1990 du quantieme 199
+# (« 90 » + « 199 » + « 00001 »), etat 3, diffusion 1, stabilite 2 ; son type n'a pas d'evenement de procedure. La demande de l'instance,
+# validee, fille de la demande du processus REDA_MASSE (PROC_REDA_MASSE.cs:68-87, :140-149). La liste sans recherche ne change pas.
+geste: Decider Valider au greffe
+ids: 2000801
+resultat: fait
+message: Minute 9019900001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+lignes:
+REDA J | Rôle 2026RM20810 · Jugement rédigé du banc · brouillon · Audience du {J-9} à 09:30 · appel 1 | Jugements | EnCours | []
+# IMPLEG F reste « à rendre » : « Impression légale » (retire de la V3 le 03/12/2026) la passait « Impression légale effectuée ».
+IMPLEG F | Rôle 2026IL20706 · Jugement du banc lot 10 · projet révisé à rendre · minute 9016400001 · Audience du {J-1} à 11:00 | Jugements | Validee | []
+controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) + ' / ' + CONVERT(varchar(10), DCJDC_DATE_PREVUE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000801 => 9019900001 / 312 / 18/07/1990 / 18/07/1990
+controle: SELECT d.DMND_CODE_PROSS + ' ' + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NOM + ' ' + d.DMND_NUM_INDICATIF + ' ' + ISNULL(d.DMND_LES_NUMEROS, 'sans numéros') + ' / mère ' + m.DMND_CODE_PROSS + ' ' + m.DMND_ETAT_DEMANDE + ' ' + ISNULL(m.DMND_NOM, 'sans nom') FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '2000801' JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'REDA_MASSE' => REDA_MASSE V REDA A 2026RM20801 sans numéros / mère REDA_MASSE V REDA en masse
+---
+# Refus : « Enregistrer délibéré et prononcé » sans aucune date : les deux champs en rouge. Jumeau accepte : bloc 12.
+geste: Decider Enregistrer délibéré et prononcé
+ids: 2000808
+resultat: refuse
+message: Saisissez la date de délibéré ou de prononcé à enregistrer.
+erreur: Date de délibéré = Saisissez la date de délibéré ou de prononcé à enregistrer.
+erreur: Date de prononcé = Saisissez la date de délibéré ou de prononcé à enregistrer.
+---
+# Refus : une date illisible, en rouge sur son champ. Jumeau accepte : bloc 12 (18/07/1990).
+geste: Decider Enregistrer délibéré et prononcé
+ids: 2000808
+valeur: Date de délibéré = 32/07/1990
+resultat: refuse
+message: « 32/07/1990 » n'est pas une date (jj/mm/aaaa).
+erreur: Date de délibéré = « 32/07/1990 » n'est pas une date (jj/mm/aaaa).
+---
+# Refus : l'instance de 2000808 n'est appelee a aucune audience du 19/07/1990 (FormAppelAffaire n'offre que ses appels). Jumeau accepte :
+# bloc 12, son appel du 18/07/1990.
+geste: Decider Enregistrer délibéré et prononcé
+ids: 2000808
+valeur: Date de délibéré = 1990-07-19
+resultat: refuse
+message: Le rôle 2026RM20808 n'est appelé à aucune audience du 19/07/1990.
+erreur: Date de délibéré = Le rôle 2026RM20808 n'est appelé à aucune audience du 19/07/1990.
+---
+# « Enregistrer délibéré et prononcé » : le delibere de 2000808 = son appel du 18/07/1990 (2000808) ; la decision est sauvee
+# (PROC_REDA_MASSE.cs:221-227), rien d'autre ne change (etat 2, sans minute). Les demandes (_CloturerDemande, :144-153 ; 3e passage du
+# lot 10, 03/12/2026) : l'instance, chargee mais sans generation, validation ni impression, a sa demande SUPPRIMEE (« X », sans mere ni
+# date de validation) ; la demande du processus « REDA en masse » est validee. Jumeau : bloc 7 (2000801 validee : sa demande validee, fille).
+geste: Decider Enregistrer délibéré et prononcé
+ids: 2000808
+valeur: Date de délibéré = 1990-07-18
+resultat: fait
+message: Délibéré et prononcé enregistrés pour la décision du rôle 2026RM20808. Demande « REDA en masse » validée ; la demande de l'instance est supprimée : rien n'y est généré, validé ni imprimé.
+controle: SELECT d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NOM + ' ' + d.DMND_NUM_INDICATIF + ' / mère ' + ISNULL(CONVERT(varchar(10), d.DMND_ID_DMND_MERE), 'aucune') + ' / validée ' + ISNULL(CONVERT(varchar(10), d.DMND_DATE_VALIDATION, 103), 'jamais') + ' / en cours ' + CONVERT(varchar(1), d.DMND_EN_COURS) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '2000808' WHERE d.DMND_CODE_PROSS = 'REDA_MASSE' => X REDA H 2026RM20808 / mère aucune / validée jamais / en cours 0
+controle: SELECT CONVERT(varchar(10), DCJDC_ID_APPAF_DELIBERER) + ' / ' + CONVERT(varchar(10), DCJDC_ID_APPAF_PRONONCER) + ' / ' + DCJDC_ETAT_REDACTION + ' / ' + ISNULL(DCJDC_NUM_REPERTOIRE, 'aucune') FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000808 => 2000808 / 2000808 / 2 / aucune
+---
+# Refus : le meme delibere une seconde fois -- RIG v2 ne marque la ligne a sauver que si l'appel change (:601). Jumeau accepte : bloc 12.
+geste: Decider Enregistrer délibéré et prononcé
+ids: 2000808
+valeur: Date de délibéré = 18/07/1990
+resultat: refuse
+message: La décision du rôle 2026RM20808 a déjà ce délibéré et ce prononcé : rien n'est enregistré.
+---
+# « Valider au greffe » 2000808 (le jumeau du bloc 5), son delibere enregistre : minute 9019900002, la suivante du 18/07/1990.
+geste: Decider Valider au greffe
+ids: 2000808
+resultat: fait
+message: Minute 9019900002 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000808 => 9019900002 / 3
+---
+# « Valider au greffe » 2000812, qui porte deja la minute 9019800001 du 17/07/1990 : RIG v2 la LIBERE d'abord (_RestituerMinutes) --
+# l'evenement RMEP20 du 17/07/1990 supprime, le numero rendu (num.NumeroRendu : redonnable si sa serie gere les rendus, sinon le trou
+# est journalise), minute et date effacees -- puis attribue 9019900003 au 18/07/1990 et cree l'evenement RMEP20 de ce jour, texte
+# « Le 18/07/1990, D » (:1720-1736).
+geste: Decider Valider au greffe
+ids: 2000812
+resultat: fait
+message: Minute 9019900003 validée au greffe : révisé à rendre. Minute 9019800001 libérée. 1 événement de procédure. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000812 => 9019900003 / 3 / 18/07/1990
+controle: SELECT CONVERT(varchar(10), COUNT(*)) + ' / ' + MAX(CONVERT(varchar(10), EVNPR_DATE, 103)) + ' / ' + MAX(EVNPR_TEXTE) + ' / ' + MAX(EVNPR_TYPE_EVE_PRO) + ' / survenu ' + MAX(CONVERT(varchar(1), EVNPR_SURVENU)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2000812 AND EVNPR_CODE_EVE_PRO = 'RMEP20' => 1 / 18/07/1990 / Le 18/07/1990, D / D / survenu 1
+controle: SELECT CONVERT(varchar(10), COUNT(*)) FROM num.Journal WHERE Serie = 'JGRMX' AND Numero = '9019800001' AND Code = 0 AND Explication = 'Annulation REDA' => 1

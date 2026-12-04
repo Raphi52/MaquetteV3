@@ -1,14 +1,19 @@
 // LE CLASSEUR DE L'ARBRE du dossier (/draft du 19/11/2026, conv-2009 : « Classeur »
 // > « Deux classeurs » > « Cote Judiciaire » > proposition 5 « Chronologie »,
-// choisie). Il remplace l'arbre en retrait (ArbreGedNoeud.tsx, retire) :
-//   - une BASCULE par domaine (« Dossier RCS 21 | Judiciaire 23 ») : un seul
+// choisie). Il remplace l'arbre en retrait (ArbreGedNoeud.tsx, retire). Range en
+// INTERCALAIRES comme la liste de la fenetre detachee (demande du 03/12/2026, conv-2328 :
+// « la meme chose ici » ; dessin : /draft du meme jour, proposition 3 « Onglets vifs »
+// des affinages, classes .rig-int* de wwwroot/rig-accueil.css) :
+//   - un ONGLET de classeur par domaine (« Dossier RCS 21 | Judiciaire 23 ») : un seul
 //     classeur a la fois, celui de la piece ouverte par defaut ;
 //   - un RAPPEL or quand la piece ouverte est dans l'autre classeur ;
-//   - une carte pour les pieces posees directement sous le domaine (hors rubrique) ;
-//   - une CARTE par rubrique (filet de sa couleur en haut, nombre de pieces et date
-//     de la plus recente) ; une seule ouverte par domaine (geste « arbreRubrique »,
-//     regle dans Pont/PlanTravailSuivi.cs, BasculerRubrique) ;
-//   - dans la carte ouverte, « Par dossier » (les sous-dossiers en intertitres,
+//   - « 5 rubriques · 2 ouvertes » et « Tout ouvrir · Tout fermer » (geste « arbreRubriques ») ;
+//   - un intercalaire gris pour les pieces posees directement sous le domaine (hors rubrique) ;
+//   - un INTERCALAIRE par rubrique : onglet en couleur pleine, nombre de pieces en
+//     pastille, date de la plus recente a droite sur le filet de sa couleur. Plusieurs
+//     s'ouvrent a la fois (geste « arbreRubrique », regle dans Pont/PlanTravailSuivi.cs,
+//     BasculerRubrique) ;
+//   - dans un intercalaire ouvert, « Par dossier » (les sous-dossiers en intertitres,
 //     recursion de Contenu, chacun se replie d'un clic) ou « Par date » (une frise
 //     par annee, la plus recente en tete, les decisions en or). Le classement est
 //     retenu par le pont, d'une affaire a l'autre et au redemarrage (geste
@@ -30,7 +35,7 @@
 import { Fragment, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, DragEvent, MouseEvent } from 'react'
 import { Saisie } from '../session'
-import { IconeGed } from './IconeGed'
+import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
 
 /** Une ligne calculee par Pont/ArbreGedNoeud.cs (LigneArbreVue). */
 export interface LigneArbreVue {
@@ -95,8 +100,10 @@ export interface ProprietesClasseurArbre {
   trier: (tri: TriClasseur) => void
   /** Clic sur une piece ou une fiche : la coquille la choisit et l'ouvre. */
   activer: (id: string) => void
-  /** Clic sur la carte d'une rubrique : elle s'ouvre (et ferme les autres) ou se ferme. */
+  /** Clic sur l'intercalaire d'une rubrique : il s'ouvre ou se ferme, les autres restent comme ils sont. */
   rubrique: (id: string) => void
+  /** « Tout ouvrir » / « Tout fermer » : toutes les rubriques de ce domaine. */
+  toutes: (domaine: string, ouvrir: boolean) => void
   /** Clic sur l'intertitre d'un sous-dossier : il se replie ou se rouvre, et le pont le retient. */
   replier: (id: string) => void
   /** Renommage valide (texte vide = renommage abandonne). */
@@ -268,7 +275,7 @@ function Ligne({ ligne, profondeur, p }: { ligne: LigneArbreVue, profondeur: num
   return (
     <div className={'rig-arbre__ligne rig-classeur__piece' + (ligne.actif ? ' rig-arbre__ligne--actif' : '')}
          style={{ '--p': profondeur } as CSSProperties} onClick={() => p.activer(ligne.id)}>
-      <IconeGed nature={ligne.icone} classe="rig-arbre__icone" />
+      <EmojiPiece nature={ligne.icone} />
       <Libelle ligne={ligne} renommer={p.renommer} />
       {ligne.pages > 0 && <span className="rig-classeur__pages">{ligne.pages} p.</span>}
       {ligne.date && <span className="rig-classeur__date">{ligne.date}</span>}
@@ -296,7 +303,7 @@ function Contenu({ lignes, profondeur, p, depot }: { lignes: LigneArbreVue[], pr
                  style={{ '--p': profondeur } as CSSProperties}
                  role="button" aria-expanded={ouvert} onClick={() => p.replier(l.id)} {...depot.zone(l.id)}>
               <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
-              <IconeGed nature="dossier" classe="rig-classeur__it-icone" />
+              <EmojiPiece nature="dossier" />
               <Libelle ligne={l} renommer={p.renommer} />
               {l.compte !== null && <b className="rig-classeur__it-n">{l.compte}</b>}
               <Actions ligne={l} menuContextuel={p.menuContextuel} />
@@ -351,23 +358,32 @@ function periode(rubrique: LigneArbreVue): string {
   return premiere === derniere ? 'le ' + premiere : 'du ' + premiere + ' au ' + derniere
 }
 
+/** Le nombre de pieces, en pastille dans l'onglet (le texte entier en infobulle). */
+function Pastille({ n }: { n: number }) {
+  return <span className="rig-int__n" title={n === 0 ? 'aucune piece' : pieces(n)}>{n}</span>
+}
+
 function Rubrique({ r, p, depot }: { r: LigneArbreVue, p: ProprietesClasseurArbre, depot: Depot }) {
   const { tri, trier } = p
-  const meta = r.compte !== null ? pieces(r.compte) + (r.derniere ? ' · ' + r.derniere : '') : 'aucune piece'
   return (
-    /* Un fichier glisse sur la carte, ouverte ou fermee, va dans la rubrique. */
-    <section className={'rig-classeur__carte' + (r.ouvert ? ' rig-classeur__carte--ouverte' : '')
-                        + (depot.survol === r.id ? ' rig-classeur__depot' : '')} style={teinte(r.groupe)}
+    /* Un fichier glisse sur l'intercalaire, ouvert ou ferme, va dans la rubrique. */
+    <section className={'rig-int' + (depot.survol === r.id ? ' rig-classeur__depot' : '')} style={teinte(r.groupe)}
              aria-label={r.texte} {...depot.zone(r.id)}>
-      <div className={'rig-classeur__tete' + (r.chemin ? ' rig-classeur__tete--chemin' : '')}
+      {/* L'onglet : emoji, nom, pastille du nombre de pieces, chevron ; la date de la plus
+          recente a droite, sur le filet de sa couleur ; les trois points au survol. */}
+      <div className={'rig-int__tete rig-classeur__tete' + (r.chemin ? ' rig-classeur__tete--chemin' : '')}
            role="button" aria-expanded={r.ouvert} onClick={() => p.rubrique(r.id)}>
-        <Libelle ligne={r} renommer={p.renommer} />
-        <span className="rig-classeur__meta">{meta}</span>
-        <span className={'rig-arbre__chevron' + (r.ouvert ? ' rig-arbre__chevron--ouvert' : '')}>&#9656;</span>
+        <span className="rig-int__onglet">
+          <Emoji emoji={emojiDeRubrique(r.texte)} />
+          <Libelle ligne={r} renommer={p.renommer} />
+          <Pastille n={r.compte ?? 0} />
+          <span className={'rig-arbre__chevron' + (r.ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
+        </span>
+        {r.derniere && <span className="rig-int__date">{r.derniere}</span>}
         <Actions ligne={r} menuContextuel={p.menuContextuel} />
       </div>
       {r.ouvert && (
-        <div className="rig-classeur__corps">
+        <div className="rig-int__corps rig-classeur__corps">
           <div className="rig-classeur__outils">
             <span className="rig-classeur__periode">{periode(r)}</span>
             <span className="rig-classeur__tri" role="group" aria-label="Classer les pieces">
@@ -403,6 +419,8 @@ export function ClasseurArbre(p: ProprietesClasseurArbre) {
   const ailleurs = deLaSelection && deLaSelection.id !== affiche.id && chemin.length >= 3 ? deLaSelection : null
   const hors = affiche.enfants.filter((e) => !estRubrique(e))
   const piecesHors = hors.filter((e) => !estDossier(e) && e.icone !== 'note').length
+  const rubriques = affiche.enfants.filter(estRubrique)
+  const nbOuvertes = rubriques.filter((r) => r.ouvert).length
 
   // JOINDRE : le dossier survole par un fichier, les refus du dernier depot, le selecteur.
   const [survol, setSurvol] = useState<string | null>(null)
@@ -458,10 +476,10 @@ export function ClasseurArbre(p: ProprietesClasseurArbre) {
         </div>
       )}
       {domaines.length > 1 && (
-        <div className="rig-classeur__bascule" role="tablist" aria-label="Classeurs du dossier">
+        <div className="rig-int-domaines" role="tablist" aria-label="Classeurs du dossier">
           {domaines.map((d) => (
             <button key={d.id} type="button" role="tab" aria-selected={d.id === affiche.id}
-                    className={'rig-classeur__domaine' + (d.id === affiche.id ? ' rig-classeur__domaine--on' : '')}
+                    className={'rig-int-domaine' + (d.id === affiche.id ? ' rig-int-domaine--on' : '')}
                     onClick={() => choisir(d.id)}>
               {d.texte} <b>{recherche ? compterPieces(d) : d.compte ?? 0}</b>
             </button>
@@ -476,15 +494,34 @@ export function ClasseurArbre(p: ProprietesClasseurArbre) {
           <em>{ailleurs.texte} &#8250;</em>
         </button>
       )}
+      {rubriques.length > 0 && (
+        <div className="rig-int-barre">
+          <span>{rubriques.length} {rubriques.length > 1 ? 'rubriques' : 'rubrique'} &middot; {nbOuvertes} {nbOuvertes > 1 ? 'ouvertes' : 'ouverte'}</span>
+          {/* Pendant une recherche, le pont ouvre toute rubrique qui garde une piece : rien a basculer. */}
+          <span>
+            <button type="button" disabled={recherche || nbOuvertes === rubriques.length}
+                    onClick={() => p.toutes(affiche.id, true)}>Tout ouvrir</button>
+            {' · '}
+            <button type="button" disabled={recherche || nbOuvertes === 0}
+                    onClick={() => p.toutes(affiche.id, false)}>Tout fermer</button>
+          </span>
+        </div>
+      )}
       {hors.length > 0 && (
-        /* Un fichier glisse ici va directement sous le domaine. */
-        <section className={'rig-classeur__hors' + (survol === affiche.id ? ' rig-classeur__depot' : '')}
+        /* L'intercalaire gris des pieces posees a meme le domaine, toujours ouvert ;
+           un fichier glisse ici va directement sous le domaine. */
+        <section className={'rig-int rig-int--hors' + (survol === affiche.id ? ' rig-classeur__depot' : '')}
                  aria-label={affiche.texte + ' hors rubrique'} {...depot.zone(affiche.id)}>
-          <div className="rig-classeur__hors-titre">{affiche.texte} <span>{piecesHors > 0 ? pieces(piecesHors) + ' hors rubrique' : 'hors rubrique'}</span></div>
-          <Contenu lignes={hors} profondeur={0} p={p} depot={depot} />
+          <div className="rig-int__tete">
+            <span className="rig-int__onglet">
+              <Emoji emoji={emojiDeRubrique('')} /><span className="rig-arbre__texte">{affiche.texte}</span><Pastille n={piecesHors} />
+            </span>
+            <span className="rig-int__date">hors rubrique</span>
+          </div>
+          <div className="rig-int__corps"><Contenu lignes={hors} profondeur={0} p={p} depot={depot} /></div>
         </section>
       )}
-      {affiche.enfants.filter(estRubrique).map((r) => <Rubrique key={r.id} r={r} p={p} depot={depot} />)}
+      {rubriques.map((r) => <Rubrique key={r.id} r={r} p={p} depot={depot} />)}
       {affiche.enfants.length === 0 && <div className="rig-classeur__vide">aucune piece</div>}
     </div>
   )

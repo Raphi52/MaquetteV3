@@ -19,11 +19,54 @@
 // compare la limite d'examen, vient de Pont/EcranCloture.cs ; les affaires de
 // demonstration etaient declarees dans l'ecran et l'ont suivi. La coquille
 // .razor recoit ouvrirDossier.
+//
+// LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 4) : la liste prend les briques de
+// composants/ListeModerne.tsx. Les deux etapes restent deux onglets (ce sont deux jeux de colonnes, pas des
+// criteres). Tete (compte, a facturer, total des forfaits, « Aller a une affaire… » Ctrl K, Entree ouvre le dossier
+// reste seul ; ce champ EST le critere « Affaire » de gauche -- nom ou n de role, meme etat, il pose aussi les vues
+// et se remplit depuis une affaire : un seul champ pour un seul filtre), trois cartes qui POSENT les criteres
+// existants (Forfaits par classement, A facturer, Limite d'examen depassee), des vues = jeux de criteres
+// dont « + Nouvelle vue » pour la session. « Selection PC » : une ligne par affaire (avatar, nom, N PC · chambre ;
+// classement en pastille ; limite en point rouge si depassee ; forfait avec sa mini-barre), heures, courrier,
+// dirigeants, liquidateurs, huissier et ville dans la ligne depliee. « Enrolement / requete » : 6 colonnes, N Role
+// et N PC sous le defendeur. Criteres, clic qui ouvre le dossier et ligne en alerte ne changent pas.
+//
+// BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026) : les affaires viennent du pont
+// (Pont/EcranClotureBase.cs) -- en base, les procedures dont l'examen de cloture approche (la grille « Selection PC » de
+// RIG v2, Serveur/Socle/EcransMain/LectureCloture.cs), les dates Du / Au portant, comme dans RIG v2, sur la LIMITE
+// d'examen (le serveur les applique) ; sans serveur, les affaires d'exemple ci-dessous, marquees ; en panne, le motif et
+// aucune ligne. Ce que la base ne porte pas (chambre, audience, classement, huissier : les choix de l'enrolement) reste
+// vide ; « Forfait » est alors la case de RIG v2 (au forfait : jamais facture), pas un montant.
+//
+// LES GESTES (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 11, 28/11/2026), écrits par
+// Serveur/Socle/EcransMain/EcritureCloture.cs sur les PC affichées :
+//   - le PRINCIPAL, « Enrôler sur saisine d'office » (mode 1 de RIG v2, celui qu'il présélectionne depuis l'alerte : OPE_EXAMEN_CLOT.cs:
+//     57-59 ; OPE_SELECT_PC.cs:1776-1899) : l'audience se choisit par sa date et son heure, comme la grille d'enrôlement de RIG v2
+//     (colDateAudience / colHeureAudience, :1180-1300), avec le type de classement (vide : le réglage CLOT_SO_TYPECLA) et l'heure d'appel ;
+//     fait, l'onglet « Enrolement / requete » relit en base les instances de clôture (EcranCloture.Enrolements : rôle, PC, parties,
+//     acte, audience, convocation, 4CLO survenu) ;
+//   - le second, « Courrier aux débiteurs » (mode 5, OPE_SELECT_PC.cs:1761-1775) ; « Dernier courrier envoyé » (ligne dépliée) se relit.
+// fix-ok: pas un correctif -- retouches d'un même ajout (bouton, annonce, relecture), mesuré au 28/11 : PROC_CLOT sans geste, puis refus du
+// chef du 28/11 (le courrier est secondaire) : le bloc et le bouton de l'enrôlement, l'onglet relu en base.
+//
+// LA GRILLE D'ENRÔLEMENT (lot 22 du plan, 28/11/2026) : comme RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409), sous la liste « Selection
+// PC », UNE LIGNE PAR LIQUIDATEUR des PC affichées (« Nombre d'affaires » n/m, Liquidateurs, Date d'audience, Heure de début, Type de
+// classement, Heure d'appel, « Huissier utilisé si vide ci-dessus » : les huissiers du répertoire) ; chaque PC est appelée à l'audience de
+// la ligne de SON liquidateur, et une PC sans huissier prend celui de sa ligne. Le serveur refuse comme RIG v2 (:1689-1726). L'onglet
+// « Enrolement / requete » relit aussi l'huissier de la convocation.
+// fix-ok: pas un correctif -- lot 22 du plan-f4fb097f : écart mesuré, une seule audience pour toutes les PC et aucun huissier à choisir
+// (en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync) ; retouches d'un même ajout (grille, envoi, relecture).
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
+import {
+  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre, Pastille,
+  PiedListe, PointEtat, VuesListe, montant, useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
+} from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 interface LigneClot {
   role: string
@@ -51,6 +94,94 @@ interface LigneClot {
   /** aaaa-mm-jj */
   depot: string
   facturation: string
+  /** Lue en base : la PC est au forfait (PRCLL_FORFAIT_FACTURE) ; absent ou null en demonstration (le forfait est un montant). */
+  auForfait?: boolean | null
+  /** Lue en base : l'identifiant de la PC, que le courrier aux debiteurs envoie ; absent en demonstration. */
+  id?: number | null
+}
+
+/** Une instance de clôture enrôlée, lue en base (Pont/EcranClotureBase.cs, LigneEnrolementCloture) ; dates aaaa-mm-jj, vide = non lu. */
+interface LigneEnrol {
+  idInstance: number
+  role: string
+  repertoire: string
+  idPc: number
+  numPc: string
+  demandeur: string
+  defendeur: string
+  acteSaisine: string
+  enrolement: string
+  audience: string
+  heureAudience: string
+  chambre: string
+  classement: string
+  heureAppel: string
+  convocation: string
+  dateConvocation: string
+  examenSurvenu: string
+  /** L'huissier à qui une édition de la convocation est adressée (destinataire « HUI ») ; vide ou absent sinon. */
+  huissierConvocation?: string
+}
+
+/** Un huissier du répertoire du greffe (Contrats/EcransMain/LectureCloture.cs, HuissierRepertorie). */
+interface HuissierRepertorie {
+  id: number
+  nom: string
+}
+
+/** Ce que l'agent saisit sur la ligne d'un liquidateur de la grille d'enrôlement (OPE_SELECT_PC.cs:345-407). */
+interface ChampsGrille {
+  dateAudience: string
+  heureAudience: string
+  classement: string
+  heureAppel: string
+  /** L'identifiant d'un huissier du répertoire, en texte ; vide : aucun. */
+  huissier: string
+}
+
+const GrilleVide: ChampsGrille = { dateAudience: '', heureAudience: '', classement: '', heureAppel: '', huissier: '' }
+
+/** Ligne de la grille d'enrôlement (ultDGVEnrolement) : un liquidateur, ses PC affichées sur ses PC de la liste, et celles sans huissier. */
+interface LigneGrilleEnrolement {
+  liquidateur: string
+  affichees: number
+  total: number
+  sansHuissier: number
+}
+
+/** Les liquidateurs d'une PC, tels que la grille les nomme (« A/B » s'il y en a plusieurs) ; aucun pour « Pas de liquidateur… ». */
+const liquidateursDe = (l: LigneClot): string[] =>
+  l.liquidateurs.startsWith('Pas de liquidateur') ? [] : l.liquidateurs.split('/').map((n) => n.trim()).filter((n) => n !== '')
+
+/** La grille d'enrôlement de RIG v2 (LoadDGVEnrolement, OPE_SELECT_PC.cs:760-858) : une ligne par liquidateur des PC affichées, par nom ;
+ *  « Nombre d'affaires » = ses PC affichées / ses PC de la liste. */
+function grilleEnrolement(affichees: LigneClot[], toutes: LigneClot[]): LigneGrilleEnrolement[] {
+  return distinctsTries(affichees.flatMap(liquidateursDe)).map((liquidateur) => {
+    const siennes = affichees.filter((l) => liquidateursDe(l).includes(liquidateur))
+    return { liquidateur, affichees: siennes.length, total: toutes.filter((l) => liquidateursDe(l).includes(liquidateur)).length,
+             sansHuissier: siennes.filter((l) => l.huissier === '').length }
+  })
+}
+
+/** Les instances de clôture enrôlées (Pont/EcranClotureBase.cs, VueEnrolementsCloture). */
+export interface VueEnrolements {
+  mode: ModeLecture
+  message: string | null
+  lignes: LigneEnrol[]
+  total: number
+}
+
+/** Ce que rend le pont (Pont/EcranClotureBase.cs, VueCloture). */
+export interface VueCloture {
+  mode: ModeLecture
+  message: string | null
+  /** Les affaires de la base (mode « serveur ») ; vide sinon. */
+  lignes: LigneClot[]
+  total: number
+  /** aaaa-mm-jj : la date qui dit si une limite d'examen est depassee. */
+  aujourdhui: string
+  /** Les huissiers du répertoire (la liste du champ « Huissier » de la grille d'enrôlement) ; absent ou vide sans serveur. */
+  huissiers?: HuissierRepertorie[]
 }
 
 const Classements = ['Insuffisance d\'actif', 'Extinction du passif', 'Conversion en liquidation', 'Report']
@@ -63,7 +194,69 @@ const Lignes: LigneClot[] = [
   { role: '2022/00876', affaire: 'SARL PLOMBERIE NORD', demandeur: 'Me BLANC', defendeur: 'SARL PLOMBERIE NORD', chambre: '2e', audience: '2026-10-06', heureAppel: '14:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-30', aFacturer: true, dernierCourrier: '19/07/2026', dossier: '2022B00876', numPc: 'PC-2022-0876', heureDebut: '13:30', dirigeants: 'NOEL Patrick', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: 'SCP HUISSIERS NORD', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2022-09-08', facturation: 'Facturee' },
 ]
 
-const Chambres = distinctsTries(Lignes.map((l) => l.chambre))
+const TeinteClassement: Record<string, Teinte> = {
+  'Insuffisance d\'actif': 'orange', 'Extinction du passif': 'vert', 'Conversion en liquidation': 'rouge', Report: 'ardoise',
+}
+const TeinteSaisine: Record<string, Teinte> = { Assignation: 'orange', Requete: 'bleu' }
+const TeinteFacturation: Record<string, Teinte> = { Facturee: 'vert', 'A facturer': 'orange' }
+
+/** Le forfait en euros (« 450,00 » -> 450). */
+const forfaitDe = (l: LigneClot): number => Number(l.forfait.replace(/\s/g, '').replace(',', '.')) || 0
+
+/** Les criteres de gauche, tels que saisis. Une vue en est un jeu complet. */
+export interface CriteresCloture {
+  critAffaire: string
+  critChambre: string
+  critDu: string
+  critAu: string
+  critAFacturer: boolean
+  critExamenDepasse: boolean
+  critTypes: ReadonlySet<string>
+}
+
+const SansCritere: CriteresCloture = {
+  critAffaire: '', critChambre: '', critDu: '', critAu: '', critAFacturer: false, critExamenDepasse: false, critTypes: new Set(),
+}
+
+/** La limite d'examen est-elle depassee ? Jamais tant que la date du jour n'est pas connue. */
+const enRetardLe = (aujourdhui: string | null) => (l: LigneClot) => aujourdhui !== null && l.limiteExamen < aujourdhui
+
+/**
+ * Les affaires de <lignes> qui repondent aux criteres (le filtre de l'ecran, inchange). En base (<enBase>), Du / Au ont deja
+ * ete appliques par le serveur, sur la limite d'examen : ils ne filtrent pas une seconde fois sur l'audience (vide en base).
+ */
+function filtrer(c: CriteresCloture, aujourdhui: string | null, lignes: LigneClot[] = Lignes, enBase = false): LigneClot[] {
+  let trouvees = lignes
+  if (!estBlanc(c.critAffaire)) {
+    const t = c.critAffaire.trim()
+    trouvees = trouvees.filter((l) => contientSansCasse(l.affaire, t) || contientSansCasse(l.role, t))
+  }
+  if (!estBlanc(c.critChambre)) trouvees = trouvees.filter((l) => l.chambre === c.critChambre)
+  if (!enBase && c.critDu !== '') trouvees = trouvees.filter((l) => l.audience >= c.critDu)
+  if (!enBase && c.critAu !== '') trouvees = trouvees.filter((l) => l.audience <= c.critAu)
+  if (c.critTypes.size > 0) trouvees = trouvees.filter((l) => c.critTypes.has(l.classement))
+  if (c.critAFacturer) trouvees = trouvees.filter((l) => l.aFacturer)
+  if (c.critExamenDepasse) trouvees = trouvees.filter(enRetardLe(aujourdhui))
+  return trouvees
+}
+
+const memeEnsemble = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((v) => b.has(v))
+const memesCriteres = (a: CriteresCloture, b: CriteresCloture) =>
+  a.critAffaire === b.critAffaire && a.critChambre === b.critChambre && a.critDu === b.critDu && a.critAu === b.critAu
+  && a.critAFacturer === b.critAFacturer && a.critExamenDepasse === b.critExamenDepasse && memeEnsemble(a.critTypes, b.critTypes)
+
+/** Les vues toujours la : les criteres de facturation, d'examen et de classement de l'ecran. */
+export const VuesPrereglees: VueEnregistree<CriteresCloture>[] = [
+  { cle: 'toutes', libelle: 'Toutes', criteres: SansCritere },
+  { cle: 'a-facturer', libelle: 'A facturer', criteres: { ...SansCritere, critAFacturer: true } },
+  { cle: 'examen-depasse', libelle: 'Limite d\'examen depassee', criteres: { ...SansCritere, critExamenDepasse: true } },
+  { cle: 'insuffisance', libelle: 'Insuffisance d\'actif', criteres: { ...SansCritere, critTypes: new Set(['Insuffisance d\'actif']) } },
+]
+
+/** Colonnes de « Selection PC » : chevron, Affaire, Audience, Classement, Limite, A facturer, Forfait, menu. */
+const NbColonnesSelection = 8
+/** Colonnes de « Enrolement / requete » : Defendeur, Demandeur, Acte de saisine, Audience, Depot, Facturation. */
+const NbColonnesEnrolement = 6
 
 export interface ProprietesEcranCloture {
   /** Remonte le dossier a ouvrir dans la visionneuse. */
@@ -85,17 +278,83 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const [critAFacturer, setCritAFacturer] = useState(false)
   const [critExamenDepasse, setCritExamenDepasse] = useState(false)
   const [critTypes, setCritTypes] = useState<ReadonlySet<string>>(new Set())
-  // JeuDemo.Aujourdhui : null tant que le pont n'a pas repondu (aucune ligne
-  // n'est alors marquee en retard).
-  const [aujourdhui, setAujourdhui] = useState<string | null>(null)
+  // La vue du pont : null tant qu'il n'a pas repondu (aucune ligne, aucune n'est en retard).
+  const [vue, setVue] = useState<VueCloture | null>(null)
+  // La ligne depliee par son chevron (etape « Selection PC »).
+  const [ouverte, setOuverte] = useState<string | null>(null)
+  // Ce que le courrier aux debiteurs a repondu ; un geste fait relit les procedures (leur dernier courrier).
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [relecture, setRelecture] = useState(0)
+  const [envoi, setEnvoi] = useState(false)
+  // Les lignes de la grille d'enrôlement de RIG v2 (OPE_SELECT_PC.cs:345-407), par liquidateur : l'audience par sa date et son heure,
+  // le type de classement (vide : CLOT_SO_TYPECLA), l'heure d'appel, l'huissier pris pour ses PC sans huissier.
+  const [grille, setGrille] = useState<Record<string, ChampsGrille>>({})
+  const champsDe = (liquidateur: string): ChampsGrille => grille[liquidateur] ?? GrilleVide
+  const changerChamp = (liquidateur: string, champ: keyof ChampsGrille, valeur: string) =>
+    setGrille((avant) => ({ ...avant, [liquidateur]: { ...(avant[liquidateur] ?? GrilleVide), [champ]: valeur } }))
+  // Les instances de clôture enrôlées, lues quand l'onglet « Enrolement / requete » s'ouvre en base.
+  const [enrolements, setEnrolements] = useState<VueEnrolements | null>(null)
 
+  // Du / Au sont les dates de la recherche de RIG v2 : en base, chaque changement relit les procedures.
   useEffect(() => {
     let perime = false
-    void appeler<string>('EcranCloture.DateDuJour').then((d) => { if (!perime) setAujourdhui(d) })
+    void appeler<VueCloture>('EcranCloture.Affaires', critDu, critAu).then((v) => { if (!perime) setVue(v) })
     return () => { perime = true }
-  }, [])
+  }, [critDu, critAu, relecture])
+  const aujourdhui = vue?.aujourdhui ?? null
+  const enBase = vue?.mode === 'serveur'
+  const ongletEnrolementsEnBase = enBase && !etapeSelection
+  useEffect(() => {
+    if (!ongletEnrolementsEnBase) return
+    let perime = false
+    void appeler<VueEnrolements>('EcranCloture.Enrolements', '', '').then((v) => { if (!perime) setEnrolements(v) },
+      () => { if (!perime) setEnrolements({ mode: 'erreur', message: "Le pont n'a pas rendu les enrôlements.", lignes: [], total: 0 }) })
+    return () => { perime = true }
+  }, [ongletEnrolementsEnBase, relecture])
+  const lignesEnrol = ongletEnrolementsEnBase ? enrolements?.lignes ?? [] : []
+  // « Aller a une affaire… » cherche aussi parmi les instances relues : défendeur, n° de rôle ou n° de PC.
+  const instancesAffichees = estBlanc(critAffaire) ? lignesEnrol : lignesEnrol.filter((e) =>
+    contientSansCasse(e.defendeur, critAffaire.trim()) || contientSansCasse(e.role, critAffaire.trim()) || contientSansCasse(e.numPc, critAffaire.trim()))
+  // La base en mode « serveur », les exemples en demonstration ; rien quand la base n'a pas repondu.
+  const lignes: LigneClot[] = vue === null ? [] : enBase ? vue.lignes : vue.mode === 'demo' ? Lignes : []
+  const Chambres = distinctsTries(lignes.map((l) => l.chambre).filter((c) => c !== ''))
 
-  const enRetard = (l: LigneClot) => aujourdhui !== null && l.limiteExamen < aujourdhui
+  const enRetard = enRetardLe(aujourdhui)
+  const criteres: CriteresCloture = { critAffaire, critChambre, critDu, critAu, critAFacturer, critExamenDepasse, critTypes }
+
+  /** « Enrôler sur saisine d'office » (mode de clôture 1 de RIG v2) des PC affichées, selon la grille d'enrôlement (une ligne par
+   *  liquidateur) : écrit par le serveur ; fait, les procédures sont relues (une PC enrôlée quitte la sélection) et l'onglet
+   *  « Enrolement / requete » montre les instances. */
+  async function enroler() {
+    setEnvoi(true)
+    try {
+      const ids = trouvees.map((l) => l.id).filter((id): id is number => typeof id === 'number')
+      const lignesGrille = lignesEnrolement.map((g) => ({ liquidateur: g.liquidateur, ...champsDe(g.liquidateur) }))
+      const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurSaisineOffice', ids, lignesGrille, false)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) { setRelecture((n) => n + 1); setEtapeSelection(false) }
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  /** « Courrier aux débiteurs » (mode de clôture 5 de RIG v2, cases cochées par défaut : les PC affichées) : écrit par le serveur ;
+   *  fait, les procédures sont relues (leur dernier courrier). */
+  async function courrierDebiteurs() {
+    setEnvoi(true)
+    try {
+      const ids = trouvees.map((l) => l.id).filter((id): id is number => typeof id === 'number')
+      const r = await appeler<ResultatGesteVue>('EcranCloture.CourrierDebiteurs', ids, false)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   function basculer(t: string) {
     setCritTypes((avant) => {
@@ -105,36 +364,41 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
     })
   }
 
-  function effacer() {
-    setCritAffaire(''); setCritChambre('')
-    setCritDu(''); setCritAu('')
-    setCritAFacturer(false); setCritExamenDepasse(false)
-    setCritTypes(new Set())
+  /** Pose un jeu complet de criteres : une vue choisie, ou « Effacer ». */
+  function poserCriteres(c: CriteresCloture) {
+    setCritAffaire(c.critAffaire); setCritChambre(c.critChambre)
+    setCritDu(c.critDu); setCritAu(c.critAu)
+    setCritAFacturer(c.critAFacturer); setCritExamenDepasse(c.critExamenDepasse)
+    setCritTypes(new Set(c.critTypes))
   }
 
-  let trouvees = Lignes
-  if (!estBlanc(critAffaire)) {
-    const t = critAffaire.trim()
-    trouvees = trouvees.filter((l) => contientSansCasse(l.affaire, t) || contientSansCasse(l.role, t))
+  function effacer() {
+    poserCriteres(SansCritere)
   }
-  if (!estBlanc(critChambre)) trouvees = trouvees.filter((l) => l.chambre === critChambre)
-  if (critDu !== '') trouvees = trouvees.filter((l) => l.audience >= critDu)
-  if (critAu !== '') trouvees = trouvees.filter((l) => l.audience <= critAu)
-  if (critTypes.size > 0) trouvees = trouvees.filter((l) => critTypes.has(l.classement))
-  if (critAFacturer) trouvees = trouvees.filter((l) => l.aFacturer)
-  if (critExamenDepasse) trouvees = trouvees.filter(enRetard)
+
+  const trouvees = filtrer(criteres, aujourdhui, lignes, enBase)
+  // La grille d'enrôlement des PC affichées (en base seulement : le geste est écrit par le serveur).
+  const lignesEnrolement = enBase ? grilleEnrolement(trouvees, lignes) : []
+  const huissiers = vue?.huissiers ?? []
+
+  const { vues, active: vueActive, enregistrer: enregistrerVue } = useVuesDeSession('Cloture', VuesPrereglees, criteres, memesCriteres)
+
+  // Les chiffres de la tete, des cartes et du pied : sur la liste affichee.
+  const forfaits = trouvees.reduce((s, l) => s + forfaitDe(l), 0)
+  const forfaitMax = trouvees.reduce((m, l) => Math.max(m, forfaitDe(l)), 0)
+  // En base, aucun montant de forfait : la seule donnee est la case « Forfait » de RIG v2 (PRCLL_FORFAIT_FACTURE,
+  // Pont/EcranClotureBase.cs). La tete, la carte et le pied la COMPTENT, au lieu d'un « 0,00 € » qui serait faux.
+  const auForfait = trouvees.filter((l) => l.auForfait === true).length
+  const aFacturer = trouvees.filter((l) => l.aFacturer).length
+  const depassees = trouvees.filter(enRetard).length
+  const parClassement = (c: string) => trouvees.filter((l) => l.classement === c)
+  const nbColonnes = etapeSelection ? NbColonnesSelection : NbColonnesEnrolement
 
   return (
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres d'examen</div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Affaire</span>
-          <input className="rig-saisie-champ__saisie" placeholder="nom ou n de role"
-                 value={critAffaire} onChange={(e) => setCritAffaire(e.target.value)} />
-        </label>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Chambre</span>
@@ -145,7 +409,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date d'audience</div>
+          <div className="rig-kicker">{enBase ? "Limite d'examen" : "Date d'audience"}</div>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -184,53 +448,109 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
 
         <div className="rig-criteres__actions">
           <button className="rig-bouton" onClick={effacer}>Effacer</button>
+          {enBase && (
+            <button className="rig-bouton rig-bouton--fort" disabled={envoi || trouvees.length === 0}
+                    title="Mode de clôture « Enrôlement sur saisine d'office » de RIG v2 : une instance de clôture par PC affichée, appelée à l'audience de la ligne de son liquidateur (grille d'enrôlement), sa convocation, l'examen de clôture survenu, le récapitulatif"
+                    onClick={() => void enroler()}>Enrôler sur saisine d'office</button>
+          )}
+          {enBase && (
+            <button className="rig-bouton" disabled={envoi || trouvees.length === 0}
+                    title="Mode de clôture « Courrier aux débiteurs » de RIG v2 : l'évènement, la demande et le courrier de chaque PC affichée"
+                    onClick={() => void courrierDebiteurs()}>Courrier aux débiteurs</button>
+          )}
         </div>
+        <Annonce texte={annonce} />
       </aside>
 
-      <section className="rig-resultats-proc">
-        <div className="rig-onglets" style={{ margin: 'var(--rig-esp-2) var(--rig-esp-3) 0' }}>
+      <ListeModerne etiquette="Procedures collectives a cloturer">
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Affaires" />
+        <div className="rig-onglets" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4) 0' }}>
           <button className={`rig-onglet${etapeSelection ? ' rig-onglet--actif' : ''}`}
                   onClick={() => setEtapeSelection(true)}>Selection PC</button>
           <button className={`rig-onglet${etapeSelection ? '' : ' rig-onglet--actif'}`}
                   onClick={() => setEtapeSelection(false)}>Enrolement / requete</button>
         </div>
 
-        <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">{etapeSelection ? 'Selection des procedures collectives' : 'Enrolement et requete'}</div>
-          <span className="rig-resultats-proc__compte">
-            {trouvees.length} affichee(s) sur {Lignes.length}
-          </span>
-        </div>
+        <EnteteListe titre={etapeSelection ? 'Selection des procedures collectives' : 'Enrolement et requete'}
+                     synthese={ongletEnrolementsEnBase
+                       ? <>{instancesAffichees.length}{instancesAffichees.length > 1 ? ' instances de cloture enrolees' : ' instance de cloture enrolee'}
+                           {` sur ${enrolements?.total ?? 0}, les plus recentes d'abord`}</>
+                       : <>{trouvees.length}{trouvees.length > 1 ? ' affaires' : ' affaire'}{` sur ${enBase ? vue.total : lignes.length} · `}
+                       <b>{aFacturer}</b>{' a facturer · '}
+                       {enBase ? <><b>{auForfait}</b>{' au forfait'}</> : <>{'forfaits '}<b>{montant(forfaits)}</b></>}</>}
+                     filtre={{ valeur: critAffaire, changer: setCritAffaire, indication: 'Aller a une affaire…',
+                               // Une instance relue ne porte pas son dossier : Entrée n'ouvre rien dans cet onglet.
+                               valider: () => { if (!ongletEnrolementsEnBase && trouvees.length === 1) ouvrirDossier(trouvees[0]!.dossier) } }} />
+
+        {/* Les cartes et les vues chiffrent la sélection de PC : absentes de l'onglet des instances relues en base. */}
+        {!ongletEnrolementsEnBase && <CartesChiffrees cartes={[
+          enBase ? { cle: 'au-forfait', titre: 'Au forfait', valeur: auForfait, complement: `sur ${trouvees.length}`,
+                     anneau: { part: auForfait, total: trouvees.length, teinte: 'ardoise' } } :
+          { cle: 'forfaits', titre: 'Forfaits', valeur: montant(forfaits), legende: true,
+            ...(critTypes.size > 0 ? { choisir: () => setCritTypes(new Set()), indication: 'Tous les classements' } : {}),
+            segments: Classements.map((c) => {
+              const somme = parClassement(c).reduce((s, l) => s + forfaitDe(l), 0)
+              return { cle: c, libelle: c, valeur: somme, texte: montant(somme), teinte: TeinteClassement[c] ?? 'gris',
+                       actif: critTypes.has(c), choisir: () => basculer(c) }
+            }) },
+          { cle: 'a-facturer', titre: 'A facturer', valeur: aFacturer, complement: `sur ${trouvees.length}`,
+            anneau: { part: aFacturer, total: trouvees.length, teinte: 'orange' },
+            actif: critAFacturer, choisir: () => setCritAFacturer(!critAFacturer),
+            indication: critAFacturer ? 'Toutes les affaires' : 'Seulement les affaires a facturer' },
+          { cle: 'examen', titre: 'Limite d\'examen depassee', valeur: depassees, complement: `sur ${trouvees.length}`,
+            anneau: { part: depassees, total: trouvees.length, teinte: 'rouge' },
+            actif: critExamenDepasse, choisir: () => setCritExamenDepasse(!critExamenDepasse),
+            indication: critExamenDepasse ? 'Toutes les affaires' : 'Seulement les limites depassees' },
+        ]} />}
+
+        {!ongletEnrolementsEnBase && (
+          <VuesListe vues={vues.map((v) => ({ cle: v.cle, libelle: v.libelle, compte: filtrer(v.criteres, aujourdhui, lignes, enBase).length }))}
+                     active={vueActive} enregistrer={enregistrerVue}
+                     choisir={(cle) => { const v = vues.find((x) => x.cle === cle); if (v) poserCriteres(v.criteres) }} />
+        )}
 
         <div className="rig-table-cadre">
-          <table className="rig-table">
+          <table className="rig-table rig-lm-table">
+            {etapeSelection ? (
+              <colgroup>
+                <col style={{ width: 30 }} /><col /><col style={{ width: '15%' }} /><col style={{ width: '19%' }} />
+                <col style={{ width: '13%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: 34 }} />
+              </colgroup>
+            ) : (
+              <colgroup>
+                <col /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} /><col style={{ width: '14%' }} />
+              </colgroup>
+            )}
             <thead>
               {etapeSelection ? (
-                // Colonnes de « 1-4-5 Selection PC » (RIG v2).
+                // Colonnes de « 1-4-5 Selection PC » (RIG v2) : les secondaires sont dans la ligne depliee.
                 <tr>
-                  <th>N PC</th>
+                  <th aria-label="Deplier"></th>
                   <th>Nom de l'Affaire</th>
-                  <th>Chambre</th>
                   <th>Date d'audience</th>
-                  <th>Heure d'appel</th>
-                  <th>Heure de debut</th>
                   <th>Type de classement</th>
-                  <th className="rig-table__centre">A facturer</th>
                   <th>Limite Examen</th>
-                  <th>Dernier courrier envoye</th>
-                  <th>Dirigeants</th>
-                  <th>Liquidateurs</th>
-                  <th>Forfait</th>
-                  <th>Huissier</th>
-                  <th>Code Postal - Ville</th>
+                  <th>A facturer</th>
+                  <th className="rig-lm-droite">Forfait</th>
+                  <th aria-label="Actions"></th>
+                </tr>
+              ) : ongletEnrolementsEnBase ? (
+                // En base, les instances de clôture enrôlées (étape « Résultats » de RIG v2, OPE_RESULTATS.cs:267-299) : N Role et N PC
+                // sous le défendeur, puis ce que l'enrôlement a posé (appel, convocation, 4CLO de la PC survenu).
+                <tr>
+                  <th>Defendeur</th>
+                  <th>Demandeur</th>
+                  <th>Acte de saisine</th>
+                  <th>Audience</th>
+                  <th>Convocation</th>
+                  <th>Examen survenu</th>
                 </tr>
               ) : (
-                // Colonnes de « 2-3 Enrolement Requete » (RIG v2).
+                // Colonnes de « 2-3 Enrolement Requete » (RIG v2) : N Role et N PC sous le defendeur.
                 <tr>
-                  <th>N Role</th>
-                  <th>N PC</th>
-                  <th>Demandeur</th>
                   <th>Defendeur</th>
+                  <th>Demandeur</th>
                   <th>Acte de saisine</th>
                   <th>Audience</th>
                   <th>Depot</th>
@@ -239,48 +559,175 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               )}
             </thead>
             <tbody>
-              {trouvees.map((ligne) => (
-                <tr key={ligne.role} className={enRetard(ligne) ? 'rig-table__ligne--alerte' : ''}
-                    onClick={() => ouvrirDossier(ligne.dossier)}>
-                  {etapeSelection ? (
-                    <>
-                      <td className="rig-table__mono">{ligne.numPc}</td>
-                      <td>{ligne.affaire}</td>
-                      <td className="rig-table__mono">{ligne.chambre}</td>
-                      <td className="rig-table__mono">{dateCourte(ligne.audience)}</td>
-                      <td className="rig-table__mono">{ligne.heureAppel}</td>
-                      <td className="rig-table__mono">{ligne.heureDebut}</td>
-                      <td>{ligne.classement}</td>
-                      <td className="rig-table__centre">{ligne.aFacturer ? 'oui' : ''}</td>
-                      <td className="rig-table__mono">{dateCourte(ligne.limiteExamen)}</td>
-                      <td className="rig-table__mono">{ligne.dernierCourrier}</td>
-                      <td>{ligne.dirigeants}</td>
-                      <td>{ligne.liquidateurs}</td>
-                      <td className="rig-table__mono">{ligne.forfait}</td>
-                      <td>{ligne.huissier}</td>
-                      <td>{ligne.codePostalVille}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="rig-table__mono">{ligne.role}</td>
-                      <td className="rig-table__mono">{ligne.numPc}</td>
-                      <td>{ligne.demandeur}</td>
-                      <td>{ligne.defendeur}</td>
-                      <td>{ligne.acteSaisine}</td>
-                      <td className="rig-table__mono">{dateCourte(ligne.audience)}</td>
-                      <td className="rig-table__mono">{dateCourte(ligne.depot)}</td>
-                      <td>{ligne.facturation}</td>
-                    </>
-                  )}
+              {ongletEnrolementsEnBase && instancesAffichees.map((e) => (
+                <tr key={e.idInstance}>
+                  <CelluleIdentite nom={e.defendeur} objet={`${e.role} · ${e.numPc}`}
+                                   titre={`${e.defendeur} — role ${e.role} (repertoire ${e.repertoire}) · ${e.numPc}`} />
+                  <td title={e.demandeur}>{e.demandeur}</td>
+                  <td title={e.acteSaisine}>{e.acteSaisine}</td>
+                  <td className="rig-table__mono" title={[e.chambre && `chambre ${e.chambre}`, e.classement && `classement ${e.classement}`,
+                                                          e.heureAppel && `appel a ${e.heureAppel}`].filter(Boolean).join(' · ')}>
+                    {dateCourte(e.audience)} {e.heureAudience}
+                  </td>
+                  <td className="rig-table__mono" title={e.huissierConvocation ? `convocation adressee a l'huissier ${e.huissierConvocation}` : undefined}>
+                    {e.convocation} {dateCourte(e.dateConvocation)}
+                    {e.huissierConvocation ? <div className="rig-lm-identite__objet">huissier {e.huissierConvocation}</div> : null}
+                  </td>
+                  <td>{e.examenSurvenu !== '' && <PointEtat teinte="vert">{dateCourte(e.examenSurvenu)}</PointEtat>}</td>
                 </tr>
               ))}
-              {trouvees.length === 0 && (
-                <tr><td colSpan={etapeSelection ? 15 : 8} className="rig-table__vide">Aucune affaire ne repond a ces criteres.</td></tr>
+              {ongletEnrolementsEnBase && instancesAffichees.length === 0 && (
+                <tr><td colSpan={NbColonnesEnrolement} className="rig-table__vide">
+                  {lignesEnrol.length > 0 ? 'Aucune instance ne repond a ce critere.'
+                                          : enrolements?.message ?? 'Aucune instance de clôture enrôlée.'}
+                </td></tr>
+              )}
+              {!ongletEnrolementsEnBase && trouvees.map((ligne) => {
+                const retard = enRetard(ligne)
+                const estOuverte = etapeSelection && ouverte === ligne.role
+                const ouvrir: ActionLigne = { libelle: 'Ouvrir le dossier', agir: () => ouvrirDossier(ligne.dossier) }
+                const classes = [retard ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
+                return (
+                  <Fragment key={ligne.role}>
+                  <tr className={classes} onClick={() => ouvrirDossier(ligne.dossier)}>
+                    {etapeSelection ? (
+                      <>
+                        <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : ligne.role)} />
+                        <CelluleIdentite nom={ligne.affaire} objet={[ligne.numPc, ligne.chambre].filter((t) => t !== '').join(' · ')}
+                                         titre={`${ligne.affaire} — ${ligne.numPc} · chambre ${ligne.chambre}`} />
+                        <td className="rig-table__mono">{dateCourte(ligne.audience)} {ligne.heureAppel}</td>
+                        <td title={ligne.classement}><Pastille teinte={TeinteClassement[ligne.classement] ?? 'gris'}>{ligne.classement}</Pastille></td>
+                        <td>
+                          <PointEtat teinte={aujourdhui === null ? 'gris' : retard ? 'rouge' : 'vert'}>{dateCourte(ligne.limiteExamen)}</PointEtat>
+                        </td>
+                        <td>{ligne.aFacturer && <PointEtat teinte="orange">oui</PointEtat>}</td>
+                        {ligne.auForfait === undefined || ligne.auForfait === null ? (
+                          <td className="rig-lm-droite" title={`${ligne.forfait} €`}>
+                            <MontantBarre valeur={forfaitDe(ligne)} max={forfaitMax} texte={montant(forfaitDe(ligne))} />
+                          </td>
+                        ) : (
+                          <td className="rig-lm-droite" title="Case « Forfait » de RIG v2 (PRCLL_FORFAIT_FACTURE)">
+                            {ligne.auForfait && <PointEtat teinte="ardoise">au forfait</PointEtat>}
+                          </td>
+                        )}
+                        <td className="rig-lm-cellule-menu">
+                          <MenuLigne libelle={`Actions de l'affaire ${ligne.numPc}`} actions={[
+                            ouvrir,
+                            { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : ligne.role) },
+                          ]} />
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <CelluleIdentite nom={ligne.defendeur} objet={`${ligne.role} · ${ligne.numPc}`}
+                                         titre={`${ligne.defendeur} — role ${ligne.role} · ${ligne.numPc}`} />
+                        <td title={ligne.demandeur}>{ligne.demandeur}</td>
+                        <td title={ligne.acteSaisine}><Pastille teinte={TeinteSaisine[ligne.acteSaisine] ?? 'gris'}>{ligne.acteSaisine}</Pastille></td>
+                        <td className="rig-table__mono">{dateCourte(ligne.audience)}</td>
+                        <td className="rig-table__mono">{dateCourte(ligne.depot)}</td>
+                        <td><PointEtat teinte={TeinteFacturation[ligne.facturation] ?? 'gris'}>{ligne.facturation}</PointEtat></td>
+                      </>
+                    )}
+                  </tr>
+                  {estOuverte && (
+                    <LigneDetail colonnes={NbColonnesSelection} actions={[{ ...ouvrir, fort: true }]} champs={[
+                      { libelle: 'Heure de debut', valeur: ligne.heureDebut },
+                      { libelle: 'Dernier courrier envoye', valeur: ligne.dernierCourrier },
+                      { libelle: 'Dirigeants', valeur: ligne.dirigeants },
+                      { libelle: 'Liquidateurs', valeur: ligne.liquidateurs },
+                      { libelle: 'Huissier', valeur: ligne.huissier },
+                      { libelle: 'Code Postal - Ville', valeur: ligne.codePostalVille },
+                    ]} />
+                  )}
+                  </Fragment>
+                )
+              })}
+              {!ongletEnrolementsEnBase && trouvees.length === 0 && (
+                <tr><td colSpan={nbColonnes} className="rig-table__vide">Aucune affaire ne repond a ces criteres.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+
+        {ongletEnrolementsEnBase ? (
+          // Les instances affichées et, parmi elles, celles dont le 4CLO de la PC est survenu ; une instance relue n'ouvre pas de dossier.
+          <PiedListe>
+            <span><b>{instancesAffichees.length}</b>{instancesAffichees.length > 1 ? ' instances affichees' : ' instance affichee'}</span>
+            <span>Examen survenu <b>{instancesAffichees.filter((e) => e.examenSurvenu !== '').length}</b></span>
+          </PiedListe>
+        ) : (
+          <PiedListe aide="Clic sur une ligne pour ouvrir le dossier.">
+            <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' affaires affichees' : ' affaire affichee'}</span>
+            {enBase ? <span>Au forfait <b>{auForfait}</b></span> : <span>Forfaits <b>{montant(forfaits)}</b></span>}
+            <span>A facturer <b>{aFacturer}</b></span>
+            <span>Limite depassee <b>{depassees}</b></span>
+          </PiedListe>
+        )}
+
+        {etapeSelection && lignesEnrolement.length > 0 && (
+          // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.
+          <section aria-label="Grille d'enrolement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
+            <div className="rig-kicker">Enrolement sur saisine d'office : une ligne par liquidateur</div>
+            <table className="rig-table">
+              <thead>
+                <tr>
+                  <th>Nombre d'affaires</th>
+                  <th>Liquidateurs</th>
+                  <th>Date d'audience</th>
+                  <th>Heure de début</th>
+                  <th>Type de classement</th>
+                  <th>Heure d'appel</th>
+                  <th>Huissier utilisé si vide ci-dessus</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lignesEnrolement.map((g) => {
+                  const c = champsDe(g.liquidateur)
+                  return (
+                    <tr key={g.liquidateur}>
+                      <td className="rig-table__mono">{g.affichees}/{g.total}</td>
+                      <td title={g.liquidateur}>{g.liquidateur}</td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" type="date" aria-label={`Date d'audience — ${g.liquidateur}`} value={c.dateAudience}
+                               onChange={(e) => changerChamp(g.liquidateur, 'dateAudience', e.target.value)} />
+                      </td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" aria-label={`Heure de début — ${g.liquidateur}`} value={c.heureAudience}
+                               placeholder="09:30" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAudience', e.target.value)} />
+                      </td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" aria-label={`Type de classement — ${g.liquidateur}`} value={c.classement}
+                               placeholder="par défaut" maxLength={5} size={8} onChange={(e) => changerChamp(g.liquidateur, 'classement', e.target.value)} />
+                      </td>
+                      <td>
+                        <input className="rig-saisie-champ__saisie" aria-label={`Heure d'appel — ${g.liquidateur}`} value={c.heureAppel}
+                               placeholder="09:45" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAppel', e.target.value)} />
+                      </td>
+                      <td>
+                        {/* Le choix et, dessous, les PC du liquidateur sans huissier : une liste à toute la largeur cachait la note (capture
+                            00-ouverture du lot 22, « … »). */}
+                        <select className="rig-saisie-champ__saisie" style={{ width: 'auto', maxWidth: '100%' }}
+                                aria-label={`Huissier utilisé si vide ci-dessus — ${g.liquidateur}`} value={c.huissier}
+                                onChange={(e) => changerChamp(g.liquidateur, 'huissier', e.target.value)}>
+                          <option value="">(aucun)</option>
+                          {huissiers.map((h) => <option key={h.id} value={String(h.id)}>{h.nom}</option>)}
+                        </select>
+                        {g.sansHuissier > 0 && (
+                          <div>
+                            <PointEtat teinte={c.huissier === '' ? 'orange' : 'vert'}>
+                              {g.sansHuissier}{g.sansHuissier > 1 ? ' affaires sans huissier' : ' affaire sans huissier'}
+                            </PointEtat>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </section>
+        )}
+      </ListeModerne>
     </div>
   )
 }

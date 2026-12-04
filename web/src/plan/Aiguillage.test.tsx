@@ -7,13 +7,11 @@ import type { GestePlan } from './types'
 import { EcranActes } from '../ecrans/EcranActes'
 import { EcranArrivee } from '../ecrans/EcranArrivee'
 import { EcranBodacc } from '../ecrans/EcranBodacc'
-import { EcranClients } from '../ecrans/EcranClients'
 import { EcranCommandesWeb } from '../ecrans/EcranCommandesWeb'
 import { EcranDemandes } from '../ecrans/EcranDemandes'
 import { EcranGenere } from '../ecrans/EcranGenere'
 import { EcranNonMaquette } from '../ecrans/EcranNonMaquette'
 import { EcranOuvertureDossier } from '../ecrans/EcranOuvertureDossier'
-import { EcranRechAffaires } from '../ecrans/EcranRechAffaires'
 import { EcranRecherche } from '../ecrans/EcranRecherche'
 import { EcranRequisitions } from '../ecrans/EcranRequisitions'
 import { EcranTachesLot } from '../ecrans/EcranTachesLot'
@@ -33,15 +31,15 @@ describe('Aiguillage des ecrans de procedure', () => {
   it.each([
     ['PROC_ACTES_NUM', EcranActes], ['PROC_ARRIVEE', EcranArrivee], ['BODACC', EcranBodacc],
     ['PROC_REQUI', EcranRequisitions], ['PROC_COMMANDES_WEB', EcranCommandesWeb], ['PROC_VERROUS', EcranVerrous],
-    ['PROC_GCLIENT', EcranClients],
   ])('%s monte son ecran', (code, ecran) => {
     expect(aiguiller(code).el!.type).toBe(ecran)
   })
 
   // Un ecran generique (Pont/EcransGeneres/) : la procedure sans ecran a part porte son descripteur.
   it('une procedure dont le descripteur est porte monte EcranGenere ; sans descripteur, elle reste a venir', () => {
-    const descripteur = { code: 'ECRAN_TEST', titre: 'Ecran test', sujet: 'dossiers', recherche: '', criteres: [],
-      valider: 'Valider', rang: 1, etats: [], groupes: [], marches: [], lignes: [] }
+    const descripteur = { code: 'ECRAN_TEST', titre: 'Ecran test', forme: 'File' as const, sujet: 'dossiers', recherche: '', criteres: [],
+      valider: 'Valider', rang: 1, etats: [], groupes: [], marches: [], sections: [], colonnes: [], parametres: [], gestes: [],
+      lignes: [], }
     expect(aiguiller('ECRAN_TEST', { ...proc().ecran, descripteur }).el!.type).toBe(EcranGenere)
     expect(aiguiller('ECRAN_TEST').el!.type).toBe(EcranNonMaquette)
   })
@@ -52,14 +50,6 @@ describe('Aiguillage des ecrans de procedure', () => {
       ;(el!.props.ouvrirDossier as (n: string) => void)('004176')
       expect(plan).toHaveBeenCalledWith('ouvrirNumero', '004176')
     }
-  })
-
-  it('la recherche d\'affaires : ouvrir une affaire, ou un dossier pour le SIREN cherche', () => {
-    const { el, plan } = aiguiller('PROC_RECHAFF')
-    expect(el!.type).toBe(EcranRechAffaires)
-    ;(el!.props.ouvrir as (n: string) => void)('2026B01067')
-    ;(el!.props.ouvrirUnDossier as (s: string) => void)('903118776')
-    expect(plan.mock.calls).toEqual([['ouvrirNumero', '2026B01067'], ['ouvrirUnDossier', '903118776']])
   })
 
   it('les demandes recoivent les dossiers valides ; l\'ouverture, son SIREN et sa cle', () => {
@@ -103,9 +93,7 @@ describe('Aiguillage des ecrans de procedure', () => {
       expect(sans.key, code).toBeNull()
     }
     // Ceux-ci ne peuvent rien faire d'une affaire (aucun critere ni liste a son nom) : rien ne leur est passe.
-    // PROC_COURRIER_DIVERS est le CATALOGUE des modeles (parametrage) : son bloc « Pour le dossier » ne
-    // servait a rien (constat du chef, 004182, 20/11/2026) ; on ecrit depuis l'affaire par « Ecrire » (lot 9).
-    for (const code of ['PROC_ARCHIRAD', 'PROC_REDA', 'PROC_AUDIENCE', 'PROC_COURRIER_DIVERS']) {
+    for (const code of ['PROC_ARCHIRAD', 'PROC_REDA', 'PROC_AUDIENCE']) {
       const el = aiguiller(code, pourLAffaire).el!
       expect(el.props.dossier, code).toBeUndefined()
       expect(el.key, code).toBeNull()

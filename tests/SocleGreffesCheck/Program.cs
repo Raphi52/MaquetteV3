@@ -14,7 +14,6 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
-using RigV3Desktop.Pont;
 
 // Banc du LOT 4 du plan de reconstruction (2026-11-20) : SOC-003, SOC-007, SOC-008.
 //
@@ -40,6 +39,7 @@ using RigV3Desktop.Pont;
 // Lot 9 (raccord aux droits du lot 3) : modifier exige le droit de modifier le greffe (regle V2 OPE_EDITER_GREFFE.cs:30-38)
 // et ecrit le geste au journal dans la transaction ; les routes des reglages jugent l'agent dans la base du greffe.
 // fix-ok: banc.socle n'etait qu'un agent admis ; la V2 ne laisse modifier un greffe qu'a un administrateur (OPE_EDITER_GREFFE.cs:37), il le devient, et banc.agent garde le role d'agent sans ce droit.
+// fix-ok: lot 5 du plan des commandes web -- AUTOMATE_COMMANDES_WEB n'existait dans aucune base, la route PUT rendait 404 sur ce code absent (EcritureReglage.cs) et la reprise effacait soc.Reglage entier ; le banc controle ReglagesV3 (lu absent, cree, modifie, garde par la reprise) et la liste des reglages lus compte desormais ceux de la V3.
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var migrations = Path.Combine(racine, "Base", "migrations");
 // Les comptes du banc, inscrits dans soc.Compte (lot 2) : la politique AgentAdmis les juge.
@@ -589,6 +589,25 @@ try
     // CA07 : modifier un reglage garde qui et quand, COMME LA V2 : l'auteur est le NOM de
     // l'agent (UTLST_NOM, Parametrage.cs:104-108), pas son compte Windows.
     var adresse = RoutesGreffes.Pour(RoutesGreffes.Reglage, "T001", "NUMERISE_LIASSE1");
+    // Lot 14 du plan « RIG v3 100 % fonctionnel » (27/11/2026, refus du chef) : une valeur de PLUS de 1 000 caracteres est REFUSEE,
+    // pas coupee. La V2 : PARAMETRAGE.Verifier (PARAMETRAGE.cs:242, PARAM_VALEUR varchar(1000)) leve TROPGRAND, « PARAMETRAGE.PARAM_VALEUR
+    // est limité à 1000 caractères » (DBObject.cs:993-994). Avant : le parametre varchar(1000) coupait la valeur sans rien dire (200).
+    // Jumeau accepte : 1 000 caracteres tout juste, relus ENTIERS. L'entree qui ferait tomber une borne fausse : 1 001 (« > 1000 »
+    // oublie : coupee et acceptee) ; 1 000 (« >= 1000 » : refusee a tort). Joue AVANT la mesure CA07, qui compte le journal, et la
+    // valeur d'origine remise.
+    var valeurOrigine = (await Lire<ReglageGreffe>(adresse)).Valeur;
+    var journalAvantTropLong = await Journaux("reglage");
+    var tropLong = await Envoyer(HttpMethod.Put, adresse, new SaisieReglage(new string('7', 1001), "Reglages du greffe"));
+    var motifTropLong = (await tropLong.Content.ReadFromJsonAsync<RefusGreffe>())?.Motif;
+    var apresTropLong = await Lire<ReglageGreffe>(adresse);
+    Exiger(tropLong.StatusCode == HttpStatusCode.BadRequest && motifTropLong == "PARAMETRAGE.PARAM_VALEUR est limité à 1000 caractères"
+           && apresTropLong.Valeur == valeurOrigine && await Journaux("reglage") == journalAvantTropLong,
+        $"Lot 14 : une valeur de 1 001 caracteres est refusee (400, message de la V2), ni coupee ni ecrite, journal inchange ({(int)tropLong.StatusCode} « {motifTropLong} », valeur {apresTropLong.Valeur?.Length} car.)");
+    var pile1000 = await Envoyer(HttpMethod.Put, adresse, new SaisieReglage(new string('7', 1000), "Reglages du greffe"));
+    var relu1000 = (await Lire<ReglageGreffe>(adresse)).Valeur;
+    Exiger(pile1000.StatusCode == HttpStatusCode.OK && relu1000 == new string('7', 1000),
+        $"Lot 14 (jumeau) : une valeur de 1 000 caracteres tout juste est ecrite et relue entiere ({(int)pile1000.StatusCode}, {relu1000?.Length} car.)");
+    await Envoyer(HttpMethod.Put, adresse, new SaisieReglage(valeurOrigine, "Reglages du greffe"));
     var maintenantSql = (DateTime)(await Scalaire(v3a, "SELECT GETDATE();"))!;
     var nomAgent = (string)(await Scalaire(v3a, "SELECT Nom FROM soc.Compte WHERE CompteWindows = 'banc.socle';"))!;
     var valeurAvant = (string?)await Scalaire(v3a, "SELECT Valeur FROM soc.Reglage WHERE Code = 'NUMERISE_LIASSE1';");
@@ -630,6 +649,77 @@ try
     Exiger(sqlSansAuteur is SqlException { Number: 51731 },
         "SOC-003 CA07 : meme une requete SQL ecrite a la main ne change pas une valeur sans auteur ni date");
 
+    // Lot 5 du plan des commandes web (03/12/2026, decision du chef) : un reglage PROPRE A LA V3 (ReglagesV3), que la V2 n'a pas, se
+    // lit meme sans ligne, a sa valeur par defaut ; sa premiere modification par la route CREE la ligne (auteur, date, geste au journal
+    // comme une modification) ; la reprise V2 -> V3 le garde et sa comparaison ne le compte pas. Tout autre code absent reste 404.
+    var automate = ReglagesV3.AutomateCommandesWeb;
+    var adresseAutomate = RoutesGreffes.Pour(RoutesGreffes.Reglage, "T001", automate.Code);
+    async Task<int> LignesAutomate() => Convert.ToInt32(await Scalaire(v3a, $"SELECT COUNT(*) FROM soc.Reglage WHERE Code = '{automate.Code}';"));
+    async Task<string?> DernierGesteReglage() => (string?)await Scalaire(v3a, """
+        SELECT TOP 1 CONCAT(Agent, '|', Ecran, '|', Objet, '|', Verbe, '|', JSON_VALUE(Avant, '$.valeur'), '|', JSON_VALUE(Apres, '$.valeur'))
+        FROM soc.Journal WHERE Famille = 'reglage' ORDER BY Id DESC;
+        """);
+    var dansLaV2 = Convert.ToInt32(await LectureV2.ValeurAsync(cnV2, $"SELECT COUNT(*) FROM dbo.PARAMETRAGE WHERE PARAM_CODE = '{automate.Code}'", default));
+    Exiger(dansLaV2 == 0 && await LignesAutomate() == 0,
+        $"Lot 5 : {automate.Code} est propre a la V3 : {dansLaV2} ligne dans {sourceV2.InitialCatalog}, aucune dans la base V3 de T001 apres la reprise");
+    var luAbsent = await Envoyer(HttpMethod.Get, adresseAutomate);
+    var unAbsent = await luAbsent.Content.ReadFromJsonAsync<ReglageGreffe>();
+    var dansLaListe = (await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"))).Where(r => r.Code == automate.Code).ToArray();
+    Exiger(luAbsent.StatusCode == HttpStatusCode.OK && unAbsent == automate.Absent && dansLaListe.SequenceEqual([automate.Absent])
+           && unAbsent is { Valeur: "0", Libelle: "Automate des commandes web", AuteurModif: null, DateModif: null } && await LignesAutomate() == 0,
+        $"Lot 5 : sans ligne, la route montre « {unAbsent?.Libelle} » a sa valeur par defaut « {unAbsent?.Valeur} », sans auteur ni date, seul et dans la liste, sans rien ecrire ({(int)luAbsent.StatusCode})");
+
+    string EtatAutomateSql = $"""
+        SELECT CONCAT(Valeur, '|', Libelle, '|', AuteurCreation, '|', AuteurModif, '|', CASE WHEN IdV2 IS NULL THEN 'ne en V3' ELSE 'repris' END, '|',
+                      CONVERT(varchar(23), DateCreation, 121), '|', CONVERT(varchar(23), DateModif, 121))
+        FROM soc.Reglage WHERE Code = '{automate.Code}';
+        """;
+    var journalAvantCreation = await Journaux("reglage");
+    var creation = await Envoyer(HttpMethod.Put, adresseAutomate, new SaisieReglage("1", "Reglages du greffe"));
+    var cree = await creation.Content.ReadFromJsonAsync<ReglageGreffe>();
+    var ligneCreee = ((string?)await Scalaire(v3a, EtatAutomateSql))?.Split('|') ?? [];
+    var dateCreation = ligneCreee.Length == 7 ? DateTime.Parse(ligneCreee[5], System.Globalization.CultureInfo.InvariantCulture) : DateTime.MinValue;
+    Exiger(creation.StatusCode == HttpStatusCode.OK && cree is { Valeur: "1", AuteurModif: var auteurCree } && auteurCree == nomAgent
+           && ligneCreee.Length == 7 && string.Join("|", ligneCreee[..5]) == $"1|Automate des commandes web|{nomAgent}|{nomAgent}|ne en V3"
+           && ligneCreee[5] == ligneCreee[6] && Math.Abs((dateCreation - maintenantSql).TotalSeconds) < 120 && await LignesAutomate() == 1
+           && await Journaux("reglage") == (journalAvantCreation.A + 1, journalAvantCreation.B, journalAvantCreation.Commune)
+           && await DernierGesteReglage() == $"Socle BANC|Reglages du greffe|le reglage {automate.Code}|a modifie|0|1",
+        $"Lot 5 : la premiere modification CREE la ligne, auteur et date poses, ne en V3 (IdV2 vide), geste au journal comme une modification ({(int)creation.StatusCode} ; {string.Join("|", ligneCreee)} ; « {await DernierGesteReglage()} »)");
+    var modification = await Envoyer(HttpMethod.Put, adresseAutomate, new SaisieReglage("0", "Reglages du greffe"));
+    var ligneModifiee = ((string?)await Scalaire(v3a, EtatAutomateSql))?.Split('|') ?? [];
+    Exiger(modification.StatusCode == HttpStatusCode.OK && (await Lire<ReglageGreffe>(adresseAutomate)).Valeur == "0" && await LignesAutomate() == 1
+           && ligneModifiee.Length == 7 && ligneModifiee[0] == "0" && ligneModifiee[2] == nomAgent && ligneModifiee[5] == ligneCreee[5]
+           && await Journaux("reglage") == (journalAvantCreation.A + 2, journalAvantCreation.B, journalAvantCreation.Commune)
+           && await DernierGesteReglage() == $"Socle BANC|Reglages du greffe|le reglage {automate.Code}|a modifie|1|0",
+        $"Lot 5 (jumeau) : la ligne creee, une seconde modification la MODIFIE -- une seule ligne, sa creation intacte, geste « 1 -> 0 » ({(int)modification.StatusCode} ; {string.Join("|", ligneModifiee)})");
+    var inconnuLu = await Envoyer(HttpMethod.Get, RoutesGreffes.Pour(RoutesGreffes.Reglage, "T001", "BANC_INEXISTANT"));
+    var inconnuEcrit = await Envoyer(HttpMethod.Put, RoutesGreffes.Pour(RoutesGreffes.Reglage, "T001", "BANC_INEXISTANT"), new SaisieReglage("1", "Reglages du greffe"));
+    Exiger(inconnuLu.StatusCode == HttpStatusCode.NotFound && inconnuEcrit.StatusCode == HttpStatusCode.NotFound
+           && Convert.ToInt32(await Scalaire(v3a, "SELECT COUNT(*) FROM soc.Reglage WHERE Code = 'BANC_INEXISTANT';")) == 0
+           && await Journaux("reglage") == (journalAvantCreation.A + 2, journalAvantCreation.B, journalAvantCreation.Commune),
+        $"Lot 5 (jumeau) : un code ni de la V2 ni propre a la V3 reste 404 en lecture ({(int)inconnuLu.StatusCode}) et en modification ({(int)inconnuEcrit.StatusCode}) : aucune ligne, aucun geste");
+
+    // La reprise rejouee garde le reglage de la V3 tel quel (valeur non par defaut, auteur, dates) ; ses comptes et sa comparaison
+    // l'ignorent. Jumeau : la meme reprise remet un reglage de la V2 change en V3, et compte une ligne en trop qui n'est pas de la V3.
+    await Envoyer(HttpMethod.Put, adresseAutomate, new SaisieReglage("1", "Reglages du greffe"));
+    var avantReprise = (string?)await Scalaire(v3a, EtatAutomateSql);
+    var valeurV2 = (string?)await Scalaire(v3a, $"SELECT Valeur FROM soc.Reglage WHERE Code = '{unCode.Replace("'", "''")}';");
+    await Executer(v3a, $"UPDATE soc.Reglage SET Valeur = ISNULL(Valeur, '') + ' banc', AuteurModif = 'banc', DateModif = GETDATE() WHERE Code = '{unCode.Replace("'", "''")}';");
+    var bilan3 = await RepriseReglages.ReprendreAsync(cnV2, cnA);
+    var apresReprise = (string?)await Scalaire(v3a, EtatAutomateSql);
+    var ecartsApresReprise = await RepriseReglages.ComparerAsync(cnV2, cnA);
+    Exiger(avantReprise is { } a3 && a3.StartsWith("1|Automate des commandes web|", StringComparison.Ordinal) && apresReprise == avantReprise
+           && (await Lire<ReglageGreffe>(adresseAutomate)).Valeur == "1" && bilan3 == bilan && ecartsApresReprise.Count == 0,
+        $"Lot 5 : la reprise rejouee garde {automate.Code} -- valeur, auteur, dates ({apresReprise}) ; elle compte {bilan3.Reglages} reglages copies de la V2 comme la premiere, et la comparaison trouve {ecartsApresReprise.Count} ecart");
+    var valeurApres = (string?)await Scalaire(v3a, $"SELECT Valeur FROM soc.Reglage WHERE Code = '{unCode.Replace("'", "''")}';");
+    await Executer(v3a, "INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('BANC_EN_TROP', 'banc', '1');");
+    var ecartEnTrop = await RepriseReglages.ComparerAsync(cnV2, cnA);
+    await Executer(v3a, "DELETE FROM soc.Reglage WHERE Code = 'BANC_EN_TROP';");
+    Exiger(valeurApres == valeurV2 && ecartEnTrop is [{ Cle: "BANC_EN_TROP", ValeurV2: "(absente en V2)" }],
+        $"Lot 5 (jumeau) : la meme reprise remet {unCode} a la valeur de la V2 (« {valeurApres} »), et une ligne en trop qui n'est pas propre a la V3 reste un ecart ({string.Join(" ; ", ecartEnTrop)})");
+    // Eteint pour la suite : le serveur du banc fait tourner l'automate, et la base de T001 n'a pas de commandes web.
+    await Envoyer(HttpMethod.Put, adresseAutomate, new SaisieReglage("0", "Reglages du greffe"));
+
     // =====================================================================================
     // SOC-007 (suite) — la base d'un greffe vient du catalogue ; passage ; historique
     // =====================================================================================
@@ -638,7 +728,8 @@ try
     var etat = await Envoyer(HttpMethod.Get, RoutesGreffes.Pour(RoutesGreffes.Base, "T001"));
     var etatA = await etat.Content.ReadFromJsonAsync<EtatBaseGreffe>();
     var nbReglagesRoute = (await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"))).Length;
-    Exiger(etat.StatusCode == HttpStatusCode.OK && etatA!.Joignable && etatA.Base == v3a && nbReglagesRoute == nbV2,
+    // La route montre aussi les reglages propres a la V3 (lot 5 du plan des commandes web) : ceux de la V2, plus les siens.
+    Exiger(etat.StatusCode == HttpStatusCode.OK && etatA!.Joignable && etatA.Base == v3a && nbReglagesRoute == nbV2 + ReglagesV3.Tous.Count,
         $"SOC-007 CA04 : le serveur trouve la base du greffe par le catalogue ({etatA?.Base}, {nbReglagesRoute} reglages lus)");
     var partage = await Lever(() => Executer(commune.Nom,
         $"UPDATE soc.Greffe SET BaseV3 = N'{v3b}', ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = 'T001';"));
@@ -648,7 +739,7 @@ try
     await Executer(commune.Nom, $"UPDATE soc.Greffe SET BaseV3 = N'{compat.Nom}', ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = 'T001';");
     var nbAilleurs = (await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"))).Length;
     await Executer(commune.Nom, $"UPDATE soc.Greffe SET BaseV3 = N'{v3a}', ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = 'T001';");
-    Exiger(nbAilleurs == 0 && (await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"))).Length == nbV2,
+    Exiger(nbAilleurs == ReglagesV3.Tous.Count && (await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"))).Length == nbV2 + ReglagesV3.Tous.Count,
         "SOC-007 CA04 : la base lue est celle que le catalogue nomme, et nulle autre (fiche changee -> base changee)");
     var injoignable = $"rigv3_banc_inexistante_{jeton}";
     await Executer(commune.Nom,
@@ -772,12 +863,14 @@ try
         $"Raccord (2) : le motif du 403 nomme toute la regle de la V2, administrateur d'Amitel ou l'un des trois comptes nommes ({refus403.FirstOrDefault().Motif})");
     Exiger(lectureSansDroit.StatusCode == HttpStatusCode.OK,
         "Raccord (2) (jumeau) : le meme agent lit toujours le reglage (la V2 lui laisse la lecture : MetierReadOnly)");
-    // Jumeau : un compte que la V2 nomme (sans etre administrateur) modifie, et son geste est journalise.
+    // Jumeau : un compte que la V2 nomme (sans etre administrateur) modifie, et son geste est journalise. Le journal des reglages est
+    // relu juste avant : les controles du lot 5, plus haut, y ont ecrit leurs propres modifications.
+    var reglagesAvantNomme = await Journaux("reglage");
     var parNomme = await Envoyer(HttpMethod.Put, RoutesGreffes.Pour(RoutesGreffes.Fuseau, "T002"), new SaisieFuseau("Romance Standard Time"), compte: NommeV2);
     var reglageNomme = await Envoyer(HttpMethod.Put, reglageT001Lot9, new SaisieReglage("1"), compte: NommeV2);
     Exiger(parNomme.StatusCode == HttpStatusCode.OK && reglageNomme.StatusCode == HttpStatusCode.OK
            && (await Lire<ModificationGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Historique, "T002")))[0] is { ModifiePar: NommeV2, Fuseau: "Romance Standard Time" }
-           && await Journaux("greffe") == (0, 0, 4) && (await Journaux("reglage")).A == reglagesApres.A + 1,
+           && await Journaux("greffe") == (0, 0, 4) && (await Journaux("reglage")).A == reglagesAvantNomme.A + 1,
         $"Raccord (2) (jumeau) : un compte nomme par la V2 (OPE_EDITER_GREFFE.cs:31-35) modifie le fuseau et un reglage, et chaque geste est journalise ({(int)parNomme.StatusCode}, {(int)reglageNomme.StatusCode})");
 
     // LA MEME TRANSACTION : journal en panne -> la modification est annulee avec lui (tout ou rien).
@@ -804,42 +897,6 @@ try
     var apresRetour = await Envoyer(HttpMethod.Put, RoutesGreffes.Pour(RoutesGreffes.Fuseau, "T002"), new SaisieFuseau("SA Western Standard Time"));
     Exiger(apresRetour.StatusCode == HttpStatusCode.OK && await Journaux("greffe") == (0, 0, 5),
         "Raccord (2) (jumeau) : le journal revenu, la meme modification passe et s'y ecrit");
-
-    // =====================================================================================
-    // L'ecran « Réglages du greffe » (Pont/EcranReglages.cs, SOC-003 T03 et CA07) sur le vrai serveur,
-    // par le meme client que l'app (ClientServeur, compte pose par RIGV3_COMPTE a sa construction).
-    // =====================================================================================
-    Console.WriteLine("--- Ecran des reglages");
-    ClientServeur ClientEcran(string compte)
-    {
-        Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
-        try { return new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
-        finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
-    }
-    const string ReglageEcran = "NUMERISE_LIASSE1";
-    var lusParRoute = await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"));
-    var valeurAvantEcran = lusParRoute.Single(r => r.Code == ReglageEcran).Valeur;
-    var vueEcran = await EcranReglages.OuvrirAsync(ClientEcran(Agent), "T001");
-    Exiger(vueEcran is { Mode: "serveur", Greffe: "T001" } && vueEcran.Reglages.Length == lusParRoute.Length && vueEcran.Reglages.Any(r => r.Code == ReglageEcran),
-        $"Ecran SOC-003 T03 : l'ecran lit les reglages du greffe T001 par la route ({vueEcran.Mode}, {vueEcran.Reglages.Length} reglages, route : {lusParRoute.Length})");
-    var refusEcranReglage = await EcranReglages.ModifierAsync(ClientEcran(SansDroit), "T001", ReglageEcran, "valeur interdite");
-    var apresRefusEcran = (await Lire<ReglageGreffe[]>(RoutesGreffes.Pour(RoutesGreffes.Reglages, "T001"))).Single(r => r.Code == ReglageEcran).Valeur;
-    Exiger(refusEcranReglage is { Echec: true } && refusEcranReglage.Message!.Contains("n'a pas le droit de modifier le greffe")
-           && !refusEcranReglage.Message.Contains("{") && apresRefusEcran == valeurAvantEcran,
-        $"Ecran : sans le droit, le motif du serveur s'affiche tel quel (« {refusEcranReglage.Message} ») et le reglage ne bouge pas ({apresRefusEcran})");
-    var modifEcran = await EcranReglages.ModifierAsync(ClientEcran(Agent), "T001", ReglageEcran, "valeur ecran");
-    var modifie = modifEcran.Reglages.SingleOrDefault(r => r.Code == ReglageEcran);
-    Exiger(modifEcran is { Echec: false, Selection: ReglageEcran } && modifie is { Valeur: "valeur ecran", DateModif: not null }
-           && modifie.AuteurModif is { Length: > 0 } && modifEcran.Message!.Contains("modifié"),
-        $"Ecran SOC-003 CA07 : modifie depuis l'ecran, le reglage montre sa valeur, son auteur et sa date ({modifie?.Valeur}, {modifie?.AuteurModif}, {modifie?.DateModif:s}) -- « {modifEcran.Message} »");
-    await EcranReglages.ModifierAsync(ClientEcran(Agent), "T001", ReglageEcran, valeurAvantEcran);   // remis comme avant
-    var absentEcran = await EcranReglages.ModifierAsync(ClientEcran(Agent), "T001", "BANC_INEXISTANT", "1");
-    Exiger(absentEcran is { Echec: true } && absentEcran.Message!.Contains("n'existe pas"),
-        $"Ecran : un reglage absent est refuse avec le motif du serveur (« {absentEcran.Message} »)");
-    var sansGreffeEcran = await EcranReglages.OuvrirAsync(ClientEcran(Agent), null);
-    var demoReglages = await EcranReglages.OuvrirAsync(null, null);
-    Exiger(sansGreffeEcran is { Mode: "sans-greffe", Reglages.Length: 0 } && demoReglages is { Mode: "demo" } && demoReglages.Reglages.Length > 0,
-        $"Ecran : branche sans greffe ouvert, il le dit ({sansGreffeEcran.Mode}) ; sans serveur, {demoReglages.Reglages.Length} reglages de demonstration");
 
     // =====================================================================================
     // Acces — decision du plan (lot 2) : une route de donnees pose PolitiquesSocle.AgentAdmis

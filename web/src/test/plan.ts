@@ -43,7 +43,7 @@ export function page(code: string, titre: string, partiel: Partial<PageEtapeVue>
 
 export function etapes(partiel: Partial<EtapesVue> = {}): EtapesVue {
   return {
-    courante: 1, total: 6, titre: 'Statuts signes', oeil: false,
+    courante: 1, total: 6, oeil: false,
     pas: [
       { etat: 'complet', courant: false, pastille: 'OK', titre: 'Demande', fiches: 0, unite: 'fiche', refuses: 0, manquants: 0, remplis: 5, total: 5 },
       { etat: 'refuse', courant: true, pastille: '!', titre: 'Identite', fiches: 0, unite: 'fiche', refuses: 1, manquants: 0, remplis: 11, total: 14 },
@@ -131,12 +131,14 @@ export function dossier(partiel: Partial<DossierVue> = {}): DossierVue {
     arbreReplie: false, chemin: ['004176', 'Dossier RCS', 'Statuts signes'], pieces: 42,
     fil: [], suiviReplie: false, triClasseur: 'date', sortie: false, actions: [],
     enCours: { travail: [], horsDelai: 0, activite: [] },
+    editions: [], editionsReplie: true, editionsHauteur: 280, editionsErreurs: [], editionsFigees: [],
+    editionsVide: 'Aucune édition sur ce dossier.', editionsAvis: null,
     ...partiel,
   }
 }
 
 /** Une action de la barre du dossier (Pont/PlanTravailActions.cs : VueActions). */
-function action(code: string, libelle: string, touche: string, ecran: boolean, copie: string | null = null): ActionDossierVue {
+function action(code: string, libelle: string, touche: string | null, ecran: boolean, copie: string | null = null): ActionDossierVue {
   return { code, libelle, touche, detail: libelle + ' (infobulle)', ecran, copie }
 }
 
@@ -153,7 +155,7 @@ export function actionsRcs(): VerbeActionsVue[] {
       action('demandes', 'Demandes', 'D', true), action('bodacc', 'BODACC', 'B', true),
       action('cloture', 'Cloture', 'O', true), action('archivage', 'Archivage / radiation', 'A', true),
     ] },
-    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', 'E', true)] },
+    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     // Aucun courrier divers : ils sont judiciaires, et aucune lettre type RCS n'existe (Metier/CourriersDivers.cs).
     { verbe: 'Ecrire', principale: 'envoyerDossier', actions: [action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false)] },
     { verbe: 'Suivre', principale: null, actions: [
@@ -169,7 +171,7 @@ export function actionsJud(): VerbeActionsVue[] {
   return [
     { verbe: 'Delivrer', principale: 'imprimerArborescence', actions: [action('imprimerArborescence', "Imprimer l'arborescence", 'P', false)] },
     { verbe: 'Enregistrer', principale: null, actions: [action('depotsJudiciaires', 'Depots judiciaires', 'D', true), action('bodacc', 'BODACC', 'B', true)] },
-    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', 'E', true)] },
+    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     { verbe: 'Ecrire', principale: 'courrier:CD_NOTIF', actions: [
       action('courrier:CD_NOTIF', 'Notification au mandataire', 'C', false), action('redaction', "Redaction d'une decision", 'R', true),
       action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false),

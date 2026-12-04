@@ -66,8 +66,8 @@ export interface ActionPaletteVue {
   /** Son groupe dans la barre (« Facturer »). */
   verbe: string
   libelle: string
-  /** Sa lettre : hors de la palette, elle la joue aussi. */
-  touche: string
+  /** Sa lettre : hors de la palette, elle la joue aussi ; null si elle n'en a pas. */
+  touche: string | null
   detail: string
   /** Elle ouvre un ecran dans un onglet « pour ce dossier ». */
   ecran: boolean
@@ -143,7 +143,14 @@ export interface EcranProcVue {
   dossier: ContexteDossierVue | null
   /** Le descripteur d'un ecran generique (Pont/EcransGeneres/), monte par EcranGenere ; null : ecran « a venir ». */
   descripteur: DescripteurEcranVue | null
+  /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
+   *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
+  ouverture?: OuvertureEcranVue | null
 }
+/** Une fiche a ouvrir aussitot dans un ecran genere (Contrats OuvertureEcran) : le groupe et l'identifiant d'une ligne de son lecteur, son nom. */
+export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }
+/** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la fiche a ouvrir, et son numero. */
+export interface OuvertureEcranVue extends FicheAOuvrirVue { numero: number }
 /** Le contexte d'une affaire transmis a l'ecran ouvert pour elle (Pont/PlanTravailActions.cs). */
 export interface ContexteDossierVue {
   numero: string
@@ -158,6 +165,8 @@ export interface ContexteDossierVue {
 export interface DescripteurEcranVue {
   code: string
   titre: string
+  /** La forme d'interface (Pont/EcransGeneres/Descripteur.cs, FormeEcran) : le composant de web/src/ecrans/formes/. */
+  forme: FormeEcranVue
   sujet: string
   recherche: string
   criteres: string[]
@@ -166,13 +175,87 @@ export interface DescripteurEcranVue {
   rang: number
   etats: EtatEcranVue[]
   groupes: string[]
+  /** Les ETAPES, dans l'ordre : la forme Saisie seule. */
   marches: MarcheEcranVue[]
+  /** Les SECTIONS : les parties de l'objet, sans ordre a franchir (toutes les autres formes). */
+  sections: MarcheEcranVue[]
+  /** La grille d'un Referentiel, le tableau de resultats d'un Etat. */
+  colonnes: ChampEcranVue[]
+  /** La periode d'un Etat, la date et la chambre d'une Audience. */
+  parametres: ChampEcranVue[]
+  /** Les gestes nommes par la fiche RIG v2 (File, Audience, Etat, Document, Consultation ; boutons de confirmation d'une
+   * Operation ; menu de ligne d'un Referentiel, en plus de Modifier et Supprimer) ; vide : le bouton « valider » seul. */
+  gestes: string[]
+  /** Une File : par geste, les etats des lignes qu'il vise quand RIG v2 l'offre hors « a faire » et « en cours » (« Désactiver »
+   * une demande FNIG envoyee). Geste absent : les lignes a faire et en cours, les autres sont figees. */
+  etatsGestes?: Record<string, string[]>
+  /** Une File : par geste, la question que RIG v2 pose avant de le jouer (« Etes-vous sûr de vouloir annuler les travaux sélectionnés ? ») ;
+   * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
+  confirmations?: Record<string, string>
+  /** Une File : le geste qui AJOUTE a la file sans ligne cochee, avec les saisies de l'action (« Importer un nouveau fichier » de
+   * PROC_INTEGCREANCE) ; joue en type Ajouter, sans identifiant. Absent : aucun. */
+  gesteAjout?: string | null
   lignes: LigneEcranVue[]
+  /** Une Operation qui vise UN seul objet, que la fiche RIG v2 RECOIT d'un autre ecran : aucune liste, il se designe par
+   * son numero dans le seul critere. */
+  objetUnique?: boolean
+  /** Un Referentiel dont la fiche RIG v2 n'ajoute pas de ligne (faux) : pas de bouton « Ajouter ». Absent = vrai. */
+  ajout?: boolean
+  /** Un Referentiel dont la fiche RIG v2 ne supprime pas de ligne (faux) : pas de « Supprimer » au menu de ligne. Absent = vrai. */
+  suppression?: boolean
+  /** Un Referentiel dont la fiche RIG v2 DUPLIQUE une ligne : « Dupliquer » au menu de ligne ouvre une ligne neuve pre-remplie,
+   * sa premiere cellule (la cle) vide ; Enregistrer l'envoie en Ajouter, ids = [la ligne copiee]. Absent = faux. */
+  duplication?: boolean
+  /** Un Referentiel : par groupe, les titres des sections dont les champs se saisissent sous une ligne neuve de ce groupe
+   * (Ajouter dans son onglet, Dupliquer une de ses lignes), envoyes en « Section › Libelle ». Absent : les colonnes seules. */
+  sectionsAjout?: Record<string, string[]>
+  /** Un Referentiel dont les lignes ont chacune le formulaire de leur groupe : par groupe, les sections montrees sous une ligne
+   * ouverte en modification (les champs que la fiche dit modifiables, hors colonnes, s'y saisissent). Groupe absent : toutes. */
+  sectionsParGroupe?: Record<string, string[]>
+  /** Un Referentiel : les groupes ou RIG v2 ne fait que modifier -- ni Ajouter dans leur onglet, ni Supprimer ni Dupliquer. */
+  groupesModificationSeule?: string[]
+  /** Le RESULTAT d'une operation sur un objet unique : montre apres le geste, et des l'ouverture d'un objet deja traite. */
+  resultat?: MarcheEcranVue[]
+  /** Le titre de la section dessinee en EXTRAIT KBIS (composants/ApercuKbis.tsx) au lieu de ses champs ; PROC_XEX seul. */
+  apercuKbis?: string | null
+  /** Une Saisie ou une Fiche qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx,
+   *  formes/FicheParLot.tsx). Absent = vrai. */
+  parLot?: boolean
+  /** Par lot : les champs propres a chaque ligne, cle « Etape › Libelle » ; vide ou absent : ceux de la premiere etape. */
+  champsParLigne?: string[]
+  /** Par lot : le champ par ligne qui designe un objet dont l'ecrivain reprend la saisie (la demande recue de l'INPI) : une ligne qui le
+   *  porte part sans les champs obligatoires, l'ecrivain met en rouge ce que l'objet ne porte pas (DescripteurEcran.RepriseParLigne). */
+  repriseParLigne?: string | null
+  /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce). */
+  parametresCherchent?: boolean
+}
+/** Les formes d'ecran, aux noms de FormeEcran (C#). */
+export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
+/** Les types de champ, aux noms de TypeChamp (C#). */
+export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier'
+/** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
+/** visibleSi : le champ ne se montre que quand cette case de sa section est cochee (decochee, il se vide) ; bloqueSi : cette
+ * case cochee, il se montre sans se saisir -- les regles d'affichage de la fiche RIG v2 (ChampEcran.VisibleSi / BloqueSi).
+ * fix-ok: controle final du lot 14 (27/11/2026, 4e reprise) -- sans elles, « Résolution du plan », « Code clôture » et « À sauver »
+ * d'un etat de PC s'affichaient et se saisissaient toujours ; ReferentielParGroupe.test.tsx rouge (3 tests) sans la regle. */
+/** exclut : une case qui, cochee, decoche ces cases de sa section (ChampEcran.Exclut ; OPE_AFFICHE_SQLBASE_PC_ETAT.cs:89-108). */
+/** obligatoire : la fiche RIG v2 exige le champ (ChampEcran.Obligatoire) -- vide, il passe en rouge avant l'envoi (formes/commun.tsx). */
+export interface ChampEcranVue {
+  libelle: string; type: TypeChampVue; options: string[]; visibleSi?: string | null; bloqueSi?: string | null; exclut?: string[] | null
+  obligatoire?: boolean
 }
 /** Une tuile : son code (AFaire, EnCours, Validee, EnAttente, Rejetee) et son icone de l'accueil. */
 export interface EtatEcranVue { code: string; libelle: string; icone: string }
-export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: string[] }
-export interface LigneEcranVue { nom: string; precisions: string; groupe: string; etat: string; faites: number[] }
+/** Une etape (Saisie) ou une section (les autres formes). */
+export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: ChampEcranVue[] }
+/** Une ligne ; valeurs : ses cellules dans l'ordre des colonnes (Referentiel, Etat), vide si le descripteur n'en donne pas. */
+/** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
+/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies). */
+export interface LigneEcranVue {
+  nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
+  erreur?: string | null
+  saisies?: Record<string, string>
+}
 
 // ---- La visionneuse d'affaire ----
 export interface DossierVue {
@@ -214,6 +297,74 @@ export interface DossierVue {
   actions: VerbeActionsVue[]
   /** Ce qui est en cours sur l'affaire, en tete de l'onglet Suivi (Pont/PlanTravailSuivi.cs). */
   enCours: EnCoursDossierVue
+  /** Le tableau des editions de l'affaire, montre par le panneau des editions (Pont/PlanTravailEditions.cs). */
+  editions: LigneEdition[]
+  /** Le panneau des editions est replie en bas : sa barre le remplace, sa poignee disparait. */
+  editionsReplie: boolean
+  /** La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee. */
+  editionsHauteur: number
+  /** Les erreurs du tableau des editions qui bloquent « Envoyer » (regles de RIG v2). */
+  editionsErreurs: EditionErreur[]
+  /** Les cases que la chaine d'edition de RIG v2 ne laisse plus changer (editions lues dans la file de la base). */
+  editionsFigees: EditionFigee[]
+  /** Ce que le tableau dit sans edition (« Aucune édition en attente », la lecture en cours, le motif du serveur). */
+  editionsVide: string
+  /** Ce que la barre des editions dit apres « Envoyer » ; null sinon. */
+  editionsAvis: string | null
+}
+/** Une case du tableau des editions qu'on ne peut plus changer (Pont/PlanTravailEditions.cs, EditionFigee) : la ligne,
+ *  le canal, `cibleSeule` quand seule sa cible l'est (l'imprimante d'une edition groupee), et pourquoi. */
+export interface EditionFigee {
+  ligne: number
+  canal: string
+  cibleSeule: boolean
+  motif: string
+}
+/** Une erreur du tableau des editions (Pont/PlanTravailEditions.cs) : la ligne (sa place dans le tableau,
+ *  groupes compris), le canal en faute et le message de RIG v2. */
+export interface EditionErreur {
+  ligne: number
+  canal: string
+  message: string
+}
+/** Une ligne du tableau des editions (Metier/ArbreGed.cs, LigneEdition) : un groupe (processus,
+ *  dossier d'edition) ou un destinataire et son document. Colonnes de RIG v2 :
+ *  PROC_TABLEAU_LOT3\Processus\TreeviewEditions.cs. */
+export interface LigneEdition {
+  destinataire: string
+  nomDocument: string
+  agrafage: boolean
+  coffreFort: boolean
+  tribunalDigital: boolean
+  envoiParMail: boolean
+  exemplaires: number
+  imprimer: boolean
+  imprimante: string
+  fileImprimante: string
+  affAvantImpression: boolean
+  rectoVerso: boolean
+  fileDifferee: string
+  impressionSupplementaire: boolean
+  niveau: number
+  estGroupe: boolean
+  detail: DetailEdition | null
+}
+/** Le destinataire d'une edition (Metier/ArbreGed.cs, DetailEdition) : champs d'OPE_DESTINATAIRE (RIG v2). */
+export interface DetailEdition {
+  designation: string
+  attentionDe: string
+  adressePostale: string
+  typePapier: string
+  telephone: string
+  siren: string
+  natureCoffreFort: string
+  coffreFort: string
+  natureTribunalDigital: string
+  tribunalDigital: string
+  erreurTribunalDigital: string
+  courriel: string
+  conserverPjOrigine: boolean
+  observation: string
 }
 /** Le travail en cours sur l'affaire et les derniers gestes poses dessus. */
 export interface EnCoursDossierVue {
@@ -254,8 +405,8 @@ export interface ActionDossierVue {
   /** Ce que remonte le geste « actionDossier ». */
   code: string
   libelle: string
-  /** Sa lettre au clavier, menu du verbe ouvert. */
-  touche: string
+  /** Sa lettre au clavier, menu du verbe ouvert ; null si elle n'en a pas (Encaissements). */
+  touche: string | null
   detail: string
   /** Elle ouvre un ecran dans un onglet (sinon elle agit dans la page). */
   ecran: boolean
@@ -340,7 +491,6 @@ export interface EtapesVue {
   courante: number
   /** Le nombre d'etapes de la liste : le controle n'en fait plus partie. */
   total: number
-  titre: string
   oeil: boolean
   pas: PasEtapeVue[]
   pages: PageEtapeVue[]

@@ -284,7 +284,7 @@ var d1 = await SurV3((cn, tx) => chaines.SignerDuplicataAsync(cn, tx, new PieceD
 Exiger(d1.Seq == 1 && await Compter("SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code = 155 AND Chaine = 'JP'") == 1,
     "SOC-018 T02 : le duplicata d'une facture se signe dans sa chaine et ecrit l'evenement 155 (journal purgeable)");
 var controle1 = await Controler();
-Exiger(controle1 is { Integre: true, ValeurProbante: true, EvenementsEcrits.Length: 0 }
+Exiger(controle1 is { Integre: true, EvenementsEcrits.Length: 0 }
        && controle1.Chaines.Single(c => c.Code == ChainesSignees.Factures).Valides == 3
        && controle1.Chaines.Single(c => c.Code == ChainesSignees.Encaissements).Valides == 10
        && controle1.Chaines.All(c => c.Valides == c.Maillons),
@@ -435,29 +435,6 @@ var controle3 = await Controler();
 Exiger(controle3.Integre && controle3.EvenementsEcrits.Length == 0,
     $"SOC-018 CA07 : apres la purge, le controle ne voit ni trou ni defaut : l'exercice purge reste prouve par son archive ({Bilan(controle3)})");
 
-// --- L'ecran « Certification NF525 » (Pont/EcranChaines.cs) par le vrai ClientServeur ----------------------------------
-ClientServeur ClientEcran(string compte)
-{
-    Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
-    try { return new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
-    finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
-}
-var ecran = ClientEcran(Comptable);
-var tout = new FiltreJournal(null, null, null, null);
-var vue = await EcranChaines.OuvrirAsync(ecran, Greffe, tout);
-Exiger(vue is { Mode: "serveur", Etat.Ouverte: true } && vue.Journal.Length > 5 && vue.Totaux.Length == 8 && vue.Codes.Length == 59,
-    $"Ecran SOC-018 CA07 : l'ecran lit l'etat, le journal ({vue.Journal.Length}), les 8 grands totaux et les 59 codes du greffe {Greffe}");
-var vueCode = await EcranChaines.OuvrirAsync(ecran, Greffe, new FiltreJournal("np", 260, null, null));
-var vuePurge = await EcranChaines.PurgerAsync(ecran, Greffe, new DemandePurge(DateTime.Now.Year));
-var vueControle = await EcranChaines.ControlerAsync(ecran, Greffe, tout);
-var vueAgent = await EcranChaines.OuvrirAsync(ClientEcran(Agent), Greffe, tout);
-var vueDemo = await EcranChaines.OuvrirAsync(null, null, tout);
-Exiger(vueCode.Journal is [{ Code: 260 }] && vuePurge is { Echec: true } && vuePurge.Message!.Contains("archive fiscale")
-       && vueControle is { Echec: false } && vueControle.Message!.StartsWith("Intégrité vérifiée", StringComparison.Ordinal)
-       && vueAgent is { Mode: "refuse", Journal.Length: 0 } && vueAgent.Message!.Contains("facturation") && vueDemo.Mode == "demo",
-    $"Ecran SOC-018 CA07 : filtre par code (260 seul), purge refusee sans archive en phrase lisible, controle (« {vueControle.Message} »), " +
-    $"agent sans facturation refuse, demonstration sans serveur");
-
 // =====================================================================================================================
 // CA04 : une ligne signee modifiee directement en base est detectee (90) ; un trou dans la sequence aussi (95)
 // =====================================================================================================================
@@ -496,21 +473,6 @@ await Executer(v3.Connexion, """
 var controle6 = await Controler();
 Exiger(controle6.Archives.Any(x => x.Contains("exercice 2025") && x.Contains("empreinte")),
     $"SOC-018 CA04 : une archive fiscale modifiee en base est detectee (evenement 90, « defaut d'integrite ... dans une archive fiscale ») : {string.Join(" | ", controle6.Archives)}");
-
-// =====================================================================================================================
-// Copie anonymisee (SOC-021, lot 6) : un controle qui la voit ne vaut pas preuve ; la repetition du passage (SOC-025)
-// s'y joue, la signature y reste donc possible
-// =====================================================================================================================
-var alertesAvantCopie = await Compter("SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code IN (90, 95)");
-await Executer(v3.Connexion, "EXEC sys.sp_addextendedproperty @name = N'RIGV3_ANONYMISATION', @value = N'copie du banc SocleChainesCheck';");
-var controleCopie = await Controler();
-var signeeCopie = await SurV3((cn, tx) => chaines.SignerFactureAsync(cn, tx, f3 with { Numero = "V3-26-COPIE" }));
-Exiger(controleCopie is { ValeurProbante: false, EvenementsEcrits.Length: 0 } && controleCopie.Reserve!.Contains("copie anonymisée")
-       && controleCopie.Chaines.Any(c => c.Defauts.Length + c.Ruptures.Length > 0)
-       && await Compter("SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code IN (90, 95)") == alertesAvantCopie,
-    "SOC-021 (decision du lot 6) : sur une copie anonymisee, le controle trouve des defauts mais se dit sans valeur probante et n'ecrit ni 90 ni 95");
-Exiger(signeeCopie.Seq == 4,
-    $"SOC-025 (jumeau) : sur la copie, la signature reste possible pour repeter le passage (facture signee au maillon {signeeCopie.Seq})");
 
 // =====================================================================================================================
 // CA02 : aucune ligne signee de la V2 n'est copiee, modifiee ni signee de nouveau
@@ -557,11 +519,9 @@ Console.WriteLine("--- SOC-018 CA05 T02 : clotures automatiques (traitement de f
 static DateTime Z(int jour, int heure, int minute) => new(2025, 12, jour, heure, minute, 0, DateTimeKind.Utc);
 const string Panne = "9201";      // le greffe dont la base ne repond pas au moment de clore : code le plus petit, donc traite AVANT l'autre
 const string Bon = "9202";
-const string Copie = "9203";      // la copie anonymisee
 const string Absent = "9204";     // dans le catalogue, base introuvable
 await using var baseNuitPanne = await BaseJetable.CreerAsync("SocleChainesNuitP");
 await using var baseNuitBon = await BaseJetable.CreerAsync("SocleChainesNuitB");
-await using var baseNuitCopie = await BaseJetable.CreerAsync("SocleChainesNuitC");
 
 async Task OuvrirNuit(string code, BaseJetable b)
 {
@@ -705,20 +665,6 @@ async Task<bool> IntegreAsync(BaseJetable b)
     return (await ControleIntegrite.ControlerAsync(chaines, cn, "banc", null)).Integre;
 }
 
-// --- Une copie anonymisee n'est pas close automatiquement ---------------------------------------------------------------
-await OuvrirNuit(Copie, baseNuitCopie);
-await Executer(baseNuitCopie.Connexion, "EXEC sys.sp_addextendedproperty @name = N'RIGV3_ANONYMISATION', @value = N'banc';");
-var bilanCopie = await planificateur.PasserAsync(Z(31, 21, 30));
-// Meme un element depose avant que la copie soit marquee n'est pas fait.
-await moteur.DeposerAsync(ClotureNocturne.NomTraitement, Copie, System.Text.Json.JsonSerializer.Serialize(new[] { new DemandeCloture("jour", "2025-12-29") }));
-await moteur.PasserAsync(ClotureNocturne.NomTraitement);
-Exiger(Pour(bilanCopie, Copie).Single(d => d.Traitement == ClotureNocturne.NomTraitement).Deposes == 0 && (await Clos(baseNuitCopie)).Count == 0,
-    "SOC-018 CA05 T02 : une copie anonymisee (RIGV3_ANONYMISATION) n'est pas close automatiquement : rien n'est du, et un element deja en file n'y ecrit rien");
-await Executer(baseNuitCopie.Connexion, "EXEC sys.sp_dropextendedproperty @name = N'RIGV3_ANONYMISATION';");
-var bilanVrai = await planificateur.PasserAsync(Z(31, 21, 30));
-await moteur.PasserAsync(ClotureNocturne.NomTraitement);
-Exiger(Pour(bilanVrai, Copie).Single(d => d.Traitement == ClotureNocturne.NomTraitement).Deposes == 1 && (await Clos(baseNuitCopie)).Count == 5,
-    "SOC-018 CA05 T02 (jumeau) : la meme base sans la marque de copie est close comme les autres");
 Exiger(app.Services.GetServices<ITachePlanifiee>().Any(t => t.Traitement == ClotureNocturne.NomTraitement)
        && moteur.Connait(ClotureNocturne.NomTraitement)
        && app.Services.GetServices<PlanificateurNocturne>().Count() == 1,

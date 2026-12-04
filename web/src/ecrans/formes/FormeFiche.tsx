@@ -1,0 +1,177 @@
+// FORME « FICHE » : corriger un objet existant (une affaire, un dossier, une creance). On le RETROUVE (criteres et
+// resultats), puis on le corrige dans un formulaire par sections aux vrais champs (texte, date, liste, case), et on
+// Enregistre ou on Annule. Un champ laisse vide garde la valeur de la base : une section obligatoire ne manque donc
+// jamais ici. La regle de la creation (Saisie, « au moins un champ rempli ») n'y vaut pas : appliquee a une fiche, elle
+// redemandait l'objet deja ouvert (« Corriger une affaire » : « Instance est obligatoire », controle final du lot 1,
+// 25/11/2026). Une ligne figee (verrouillee par un autre utilisateur...) s'ouvre en lecture seule.
+//
+// BRANCHEE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 2, 26/11/2026) : une ligne de la base ouvre SA fiche lue
+// (useFiche) -- chaque champ porte sa valeur, seuls ceux que l'ecrivain sait enregistrer se saisissent ; un objet que RIG
+// v2 tient verrouille s'ouvre en lecture seule avec le message de RIG v2. Enregistrer n'envoie que les champs CHANGES
+// (useGeste) ; ecrit, la fiche et la liste sont relues dans la base ; refuse par un controle de RIG v2, son message, et
+// la saisie reste a l'ecran. Une ligne d'exemple garde la demonstration.
+// LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : Enregistrer controle d'abord (controlerSections : un champ exige vide, un
+// format faux) et met chaque champ fautif en rouge, son message dessous, l'agent amene au premier -- rien ne part ; refuse par
+// l'ecrivain, ses champs passent en rouge de meme (ResultatGesteVue.erreurs). « Vérifier » joue les memes controles, puis ceux de
+// l'ecrivain, sans rien ecrire (EcranGenere.Verifier). Corriger un champ retire son rouge.
+// LES GESTES NOMMES D'UNE FICHE (descripteur Gestes ; lot 7 du plan-0b5d53ce, 03/12/2026 : « Ajouter un bénéficiaire » et « Supprimer le
+// bénéficiaire » de PROC_BE, les modes AddBe et ListBe de RIG v2) : un bouton par geste, envoye sous son nom sur l'objet ouvert avec ce
+// que la fiche AFFICHE dans ses champs modifiables (la saisie, sinon la valeur lue ; non vide) ; l'ecrivain dit ce qu'il en fait. Fait :
+// la fiche se ferme et la liste est relue (l'objet a pu disparaitre, ou un autre apparaitre) ; refuse : ses champs en rouge, la saisie
+// reste. fix-ok: mesure sur le bureau cache (03/12/2026, capture c10 du lot 7) -- envoyer la seule saisie faisait refuser « Ajouter un
+// bénéficiaire » sur des champs AFFICHES remplis (MORICE, 27/04/1940...) : l'ecrivain partait d'une identite vide, l'ecran montrait la lue.
+// PAR LOT (lot 12 du plan-0b5d53ce, 04/12/2026) : une Fiche que son descripteur n'en exclut pas (d.parLot) offre « Un dossier | Par lot »
+// au-dessus de sa liste ; par lot, FicheParLot.tsx coche plusieurs lignes et joue le MEME geste unitaire sur chacune. fix-ok: ajout,
+// pas un correctif a l'aveugle -- lu le 04/12/2026 : le mode par lot du lot 2 ne valait que pour une Saisie (Pont/EcransGeneres/
+// Descripteur.cs, ParLot : « Sans effet hors d'une Saisie ») ; une Fiche (PROC_MMA, PROC_MDIL) ne traitait qu'un objet a la fois.
+
+import { useState } from 'react'
+import { EnteteListe, ListeModerne, PiedListe, PointEtat } from '../../composants/ListeModerne'
+import type { DescripteurEcranVue } from '../../plan/types'
+import { FicheParLot } from './FicheParLot'
+import { Resultats } from './Resultats'
+import { ChoixMode } from './SaisieParLot'
+import {
+  Annonce, Sections, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
+  useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type ResultatGesteVue, type Saisies,
+} from './commun'
+
+export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
+  const lignesLues = useLignes(d)
+  const { vue, lignes, relire } = lignesLues
+  const [ouverte, poserOuverte] = useState<number | null>(null)
+  const [saisies, poserSaisies] = useState<Saisies>({})
+  const [annonce, annoncer] = useAnnonce()
+  const jouer = useGeste(d, vue, annoncer)
+  const rouges = useErreurs()
+  const [parLot, poserParLot] = useState(false)
+  // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son
+  // id -- deux registres peuvent porter le meme id.
+  const [objet, poserObjet] = useState<{ groupe: string; id: string } | null>(null)
+  // La fiche qu'un geste a fait ouvrir dans cet ecran (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce), sinon la ligne choisie.
+  const [ouverteParGeste, fermerOuverteParGeste] = useFicheOuverte()
+  const sel = ouverteParGeste ?? (ouverte === null ? undefined
+    : (objet !== null ? lignes.find((l) => l.groupe === objet.groupe && l.id === objet.id) : undefined) ?? lignes.find((l) => l.i === ouverte))
+  const { fiche: vueFiche, relire: relireFiche } = useFiche(d, sel, vue)
+  const fiche = vueFiche?.fiche ?? null
+
+  if (!sel) {
+    const lotOffert = d.parLot !== false
+    if (lotOffert && parLot) return <FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} />
+    return <Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour ouvrir sa fiche."
+                      outils={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined}
+                      ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null); rouges.poser({}) }} />
+  }
+
+  const etat = etatDe(d, sel)
+  // fix-ok: mesure sur le bureau cache (26/11/2026, instance 2026OP01662 de la base de dev) -- apres un Enregistrer, la
+  // ligne relue passe « Modifiée » (Validee), que figee() fige : la fiche se rouvrait en lecture seule, alors que RIG v2
+  // remodifie une instance autant de fois qu'il faut (une demande MJUD par fois). Fiche LUE : la base decide (verrou de
+  // RIG v2 = LectureSeule) ; sans fiche (ligne d'exemple), l'etat de la ligne fige comme avant.
+  const lecture = fiche ? fiche.lectureSeule : figee(sel.etat)
+  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
+  // Les champs CHANGES : une saisie qui differe de la valeur lue (sans fiche lue : tout champ rempli).
+  const changes = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
+    const cle = cleChamp(s.titre, c.libelle)
+    const v = saisies[cle]
+    if (v === undefined) return null
+    if (fiche) return champLu(fiche, s.titre, c.libelle)?.modifiable && v !== champLu(fiche, s.titre, c.libelle)!.valeur ? [cle, v] as const : null
+    return v.trim() !== '' && c.type !== 'Tableau' ? [cle, v] as const : null
+  }).filter((x): x is readonly [string, string] => x !== null)))
+  // Les controles avant l'envoi : un champ que l'ecrivain enregistre, exige et vide (sa valeur courante : saisie, sinon lue) ; un format
+  // faux sur ce que l'agent a SAISI. Sans fiche lue (ligne d'exemple), les formats seuls : un champ vide y garde la valeur de la base.
+  const controler = (): Erreurs => controlerSections(d.sections, (s, c) => {
+    if (lecture) return null
+    const saisie = saisies[cleChamp(s.titre, c.libelle)]
+    if (!fiche) return saisie === undefined ? null : { valeur: saisie, saisie: true }
+    const lu = champLu(fiche, s.titre, c.libelle)
+    if (!lu?.modifiable) return null
+    return { valeur: saisie ?? lu.valeur, saisie: saisie !== undefined && saisie !== lu.valeur }
+  }, fiche !== null)
+  // Rien ne part tant qu'un champ est rouge : l'agent est amene au premier.
+  const bloque = (prefixe = ''): boolean => {
+    const e = controler()
+    rouges.poser(e)
+    const n = Object.keys(e).length
+    if (n > 0) annoncer({ refus: `${prefixe}${aCorriger(n)}` })
+    return n > 0
+  }
+  const enregistrer = () => {
+    if (bloque()) return
+    // Sans fiche lue, « change » = rempli : la meme regle que sectionFaite (la demonstration d'avant le lot 2).
+    if (Object.keys(changes).length === 0) {
+      annoncer(fiche
+        ? `Aucun champ n’est modifié : « ${sel.nom} » garde les valeurs de la base.`
+        : refus('Enregistrer', `: aucun champ n’est modifié, « ${sel.nom} » garde les valeurs de la base`))
+      return
+    }
+    void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes },
+      refus('Enregistrer', `: « ${sel.nom} » n’est pas modifiée dans la base, la fiche reste ouverte`),
+      () => { poserSaisies({}); relireFiche(); relire() }).then(montrer)
+  }
+  // « Vérifier » : les controles de l'ecran, puis ceux de l'ecrivain sur les champs changes ; rien n'est ecrit, la saisie reste.
+  const verifier = () => {
+    if (bloque('Vérification : ')) return
+    void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes, verifier: true },
+      refus('Vérifier', `: « ${sel.nom} » n’est pas vérifiée dans la base`)).then(montrer)
+  }
+  // Ce que l'ecrivain rend : ses champs en rouge, et ce qu'il PROPOSE (ResultatGeste.Propositions -- les articles d'une mention en marge,
+  // EcrivainMentionsEnMarge) pose dans les champs modifiables restes vides, comme la Saisie ; le rouge reste, son message dit quoi verifier.
+  // fix-ok: ajout mesure (lot 12 du plan-0b5d53ce, 04/12/2026) -- la Fiche ignorait les propositions (seule FormeSaisie les posait) : un
+  // refus qui propose les articles a confirmer laissait le champ vide.
+  const montrer = (r: ResultatGesteVue | null) => {
+    rouges.poser(erreursDeChamps(r))
+    const p = r?.propositions ?? {}
+    const affiche = (cle: string) => {
+      const [section = '', libelle = ''] = cle.split(' › ')
+      const lu = fiche ? champLu(fiche, section, libelle) : undefined
+      return fiche && !lu?.modifiable ? null : saisies[cle] ?? lu?.valeur ?? ''
+    }
+    const cles = Object.keys(p).filter((c) => affiche(c)?.trim() === '')
+    if (cles.length > 0) poserSaisies((avant) => ({ ...avant, ...Object.fromEntries(cles.map((c) => [c, p[c]!])) }))
+  }
+  // Un geste nomme part avec ce que l'agent VOIT : un champ rouge « obligatoire » ne peut pas etre un champ affiche rempli.
+  const affiches = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
+    const cle = cleChamp(s.titre, c.libelle)
+    const lu = fiche ? champLu(fiche, s.titre, c.libelle) : undefined
+    if (fiche ? !lu?.modifiable : c.type === 'Tableau') return null
+    const v = saisies[cle] ?? lu?.valeur ?? ''
+    return v.trim() !== '' ? [cle, v] as const : null
+  }).filter((x): x is readonly [string, string] => x !== null)))
+  const agir = (geste: string) => {
+    void jouer({ type: 'Enregistrer', nom: geste, groupe: sel.groupe, ids: [sel.id], valeurs: affiches },
+      refus(geste, `: « ${sel.nom} » n’est pas modifiée dans la base`),
+      () => { fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+  }
+  const changer = (cle: string, v: string) => {
+    poserSaisies((avant) => ({ ...avant, [cle]: v }))
+    rouges.retirer(cle, cle.split(' › ')[0]!)
+  }
+  return (
+    <div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
+      <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
+        <EnteteListe titre={sel.nom} synthese={<>{sel.precisions}</>} />
+        <div className="rig-lm-outils">
+          <button type="button" className="rig-lm-outil" onClick={fermer}>← Résultats</button>
+          <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>
+        </div>
+        {fiche?.lectureSeule && fiche.motif
+          ? <p className="rig-eg-note" role="note">Fiche en lecture seule : {fiche.motif}.</p>
+          : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
+        {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
+        {fiche && <p className="rig-eg-note" role="note">Fiche lue dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''}.</p>}
+        <Sections sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={rouges.erreurs} changer={changer} />
+        <Annonce texte={annonce} />
+        <PiedListe aide={lecture ? undefined : fiche ? 'Seuls les champs modifiés sont enregistrés.' : 'Les champs vides gardent la valeur de la base.'}>
+          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={lecture} onClick={enregistrer}>Enregistrer</button>
+          <button type="button" className="rig-lm-outil" disabled={lecture} onClick={verifier}
+                  title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
+          {d.gestes.map((g) => (
+            <button key={g} type="button" className="rig-lm-outil" disabled={lecture} onClick={() => agir(g)}>{g}</button>
+          ))}
+          <button type="button" className="rig-lm-outil" onClick={fermer}>Annuler</button>
+        </PiedListe>
+      </ListeModerne>
+    </div>
+  )
+}

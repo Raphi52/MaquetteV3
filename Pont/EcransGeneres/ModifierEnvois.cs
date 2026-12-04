@@ -24,579 +24,274 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_REDA_MASSE", Titre = "Redaction en masse", Sujet = "décisions judiciaires",
+            // Forme Audience (lot 10, plan-676a4b19) : RIG v2 lance la rédaction en masse depuis le retour d'UNE audience, avec ses
+            // décisions (OPE_INFORMATIONS_AUDIENCE.GetDJForRedaMasse, PROC_RETAUD, :586-608 ; proc_reda_masse.md, Détail OPE). Lecteur et
+            // geste : Serveur/Socle/EcransGeneres/LecteurRedactionEnMasse.cs, EcrivainRedactionEnMasse.cs (la validation greffe : la
+            // minute, sa libération, l'événement de procédure ; le délibéré et le prononcé) ; la génération Word, l'impression de la
+            // minute et les dépens (moteur REDA, un message batch de RIG v2) ne sont pas repris.
+            // Les dates de délibéré et de prononcé : les colonnes boutons de la grille (FormAppelAffaire, :585-639), saisies ici pour les
+            // décisions cochées (lot 10 du plan-0b5d53ce) ; la recherche ne lit que la date de l'audience et la chambre.
+            Forme = FormeEcran.Audience,
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Date("Date de délibéré"), Champ.Date("Date de prononcé")],
             Recherche = "Rechercher une décision, un numéro de rôle, une partie…",
-            Criteres = ["Numéro de rôle", "Type de décision", "État de rédaction"],
-            Valider = "Valider le lot",
+            Criteres = ["Date de l'audience", "Chambre"],
+            Valider = "Valider au greffe",
+            // La case « Validation greffe » de la grille (OPE_LISTE_DJ_REDA_MASSE.cs:120-123) ; une ligne dont seuls les appels changent
+            // (« ToSave », GetDecisionsATraiter :1188-1196).
+            Gestes = ["Valider au greffe", "Enregistrer délibéré et prononcé"],
             Rang = 2,
-            Etats = EtatsEcran.Trois("À traiter", "En cours", "Minute imprimée"),
+            Etats = EtatsEcran.Trois("À générer", "Brouillon ou révision", "Minute validée"), // États de rédaction 0, 1-2, 3 (:853-875).
             Groupes = ["Jugements", "Ordonnances"],
-            Marches =
+            Sections =
             [
-                Marche("Dates d'audience", "Délibéré et prononcé renseignés : sans les deux, la décision ne se traite pas. Une date peut être calculée d'après les prochaines audiences ; l'annulation du calcul restaure la date d'origine.", true,
+                Marche("Dates d'audience", "Délibéré et prononcé renseignés : sans les deux, la décision ne se valide pas. La date de la décision devient celle de l'audience du prononcé.", true,
                     "Date de délibéré", "Date de prononcé"),
-                Marche("Modèle", "Le modèle de document est obligatoire pour générer la décision.", true,
+                Marche("Modèle", "Le modèle du document de la décision est obligatoire pour la valider.", true,
                     "Modèle de document"),
-                Marche("Génération", "Génère le document Word ou RTF à partir du modèle. Une décision déjà générée (brouillon d'état 0 seulement) ne se régénère pas.", true,
+                Marche("Génération", "Génère le document à partir du modèle, pour une décision encore à générer. Une décision déjà générée ne se régénère pas. La génération se fait dans RIG v2.", true,
                     "Génération de la décision"),
-                Marche("Validation greffe", "Attribue le numéro de minute. Un échec est signalé dans le compte rendu du lot ; les autres décisions continuent.", true,
+                Marche("Validation greffe", "Attribue le numéro de minute d'une décision en brouillon ou en révision, puis la passe « projet révisé à rendre ». Un échec est signalé ; les autres décisions continuent.", true,
                     "Numéro de minute"),
-                Marche("Impression de la minute", "Impression regroupée par instance. Sans case d'impression, la décision sort du lot d'impression.", true,
+                Marche("Impression de la minute", "Impression regroupée par instance, faite par RIG v2.", true,
                     "Impression de la minute"),
                 Marche("Dépens", "Génération des dépens, possible seulement une fois la minute imprimée.", false,
                     "Génération des dépens"),
             ],
             Lignes =
             [
-                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026F00101 · délibéré et prononcé le 04/03/2026", "Jugements", "AFaire"),
-                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026F00102 · date de prononcé à saisir", "Jugements", "EnCours", 0),
-                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026F00103 · générée, minute à valider", "Jugements", "EnCours", 0, 1, 2),
-                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Rôle 2026F00104 · minute imprimée", "Jugements", "Validee", 0, 1, 2, 3, 4),
-                Ligne("Iota Études SARL c/ Kappa Négoce SAS", "Rôle 2026F00105 · minute imprimée, dépens générés", "Ordonnances", "Validee", 0, 1, 2, 3, 4, 5),
-                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Rôle 2026F00106 · ordonnance du 09/03/2026", "Ordonnances", "AFaire"),
-                Ligne("Nu Paiement SAS c/ Xi Entrepôts SARL", "Rôle 2026F00107 · modèle choisi, dates à saisir", "Ordonnances", "EnCours", 1),
-                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Rôle 2026F00108 · révision demandée", "Ordonnances", "EnCours", 0, 1),
+                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026F00101 · jugement · à créer", "Jugements", "AFaire"),
+                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026F00102 · jugement · brouillon", "Jugements", "EnCours"),
+                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026F00103 · jugement · projet en révision", "Jugements", "EnCours"),
+                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Rôle 2026F00104 · projet révisé à rendre · minute 2606600001", "Jugements", "Validee"),
+                Ligne("Iota Études SARL c/ Kappa Négoce SAS", "Rôle 2026F00105 · ordonnance · projet révisé à rendre · minute 2606600002", "Ordonnances", "Validee"),
+                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Rôle 2026F00106 · ordonnance · à créer", "Ordonnances", "AFaire"),
+                Ligne("Nu Paiement SAS c/ Xi Entrepôts SARL", "Rôle 2026F00107 · ordonnance · brouillon", "Ordonnances", "EnCours"),
+                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Rôle 2026F00108 · ordonnance · projet en révision", "Ordonnances", "EnCours"),
             ],
         },
 
         new DescripteurEcran
         {
             Code = "PROC_DEST_REDA", Titre = "Destinataires", Sujet = "destinataires",
-            Recherche = "Rechercher un destinataire, une partie, un mandataire…",
-            Criteres = ["Partie", "Mandataire", "Destinataire divers"],
+            // Forme Referentiel (lot 10) : RIG v2 tient les destinataires d'une décision rédigée dans une GRILLE (RedaDestinatairesDataGridView)
+            // dont l'édition se change ligne par ligne, avec « Ajouter » et « Supprimer » (OPE_DEST_REDA.cs:103-109 ; proc_dest_reda.md,
+            // Détail OPE). Une ligne par destinataire (partie, mandataire, destinataire divers) ; la date de délivrance des grosses et les
+            // suppléments sont ceux du document de la décision. Lecteur et gestes : LecteurDestinatairesRedaction.cs,
+            // EcrivainDestinatairesRedaction.cs (lot 10).
+            Forme = FormeEcran.Referentiel,
+            Colonnes = ["Destinataire", "Numéro de rôle", "Qualité", "Adresse", "Édition", Champ.Date("Date de délivrance des grosses"),
+                        Champ.Nombre("Grosses supplémentaires"), Champ.Nombre("Copies supplémentaires"), Champ.Nombre("Expéditions supplémentaires")],
+            Recherche = "Rechercher un destinataire, un numéro de rôle, une affaire…",
+            Criteres = ["Numéro de rôle"],
             Valider = "Enregistrer les destinataires",
             Rang = 2,
-            Etats = EtatsEcran.Trois("À compléter", "En cours", "Enregistré"),
+            Etats = EtatsEcran.Trois("Date de délivrance à saisir", "Délivrance datée", "Enregistré"),
             Groupes = ["Parties", "Mandataires", "Destinataires divers"],
-            Marches =
+            Sections =
             [
-                Marche("Édition du jugement", "Chaque destinataire reçoit une édition : grosse (G), copie (C), expédition (E) ou lettre de notification (L). Sans aucune, la ligne est notée X.", true,
-                    "Édition", "Grosse", "Copie", "Expédition", "Lettre de notification"),
-                Marche("Date de délivrance des grosses", "Obligatoire pour continuer : sans elle, l'enregistrement avertit, et les autres opérations du processus restent verrouillées.", true,
-                    "Date de délivrance des grosses"),
-                Marche("Suppléments", "Nombre de grosses, de copies et d'expéditions en plus, saisi à la main.", false,
-                    "Grosses supplémentaires", "Copies supplémentaires", "Expéditions supplémentaires"),
-                Marche("Destinataire divers", "Ajout manuel d'un destinataire. Seuls les destinataires divers se suppriment ; ceux de l'instance restent en lecture seule.", false,
-                    "Destinataire divers", "Désignation"),
+                Marche("Destinataire", "Les parties de l'instance (demandeur, défendeur, intervenant), leurs mandataires et les destinataires divers de la décision. « Ajouter » saisit un destinataire divers : son libellé, son adresse et le rôle de la décision ; seul un destinataire divers se supprime.", true,
+                    "Destinataire", "Numéro de rôle", "Qualité", "Type de décision", "Adresse"),
+                Marche("Édition du jugement", "Chaque destinataire reçoit une édition : grosse (G), copie (C), expédition (E) ou lettre de notification (L), dans cet ordre. Sans aucune, X ; D : l'édition par défaut de RIG v2.", true,
+                    "Édition"),
+                Marche("Date de délivrance des grosses", "Obligatoire pour continuer : sans elle, l'enregistrement avertit, et les autres opérations du processus restent verrouillées. Elle vaut pour toute la décision.", true,
+                    Champ.Date("Date de délivrance des grosses")),
+                Marche("Suppléments", "Nombre de grosses, de copies et d'expéditions en plus, saisi à la main, pour toute la décision.", false,
+                    Champ.Nombre("Grosses supplémentaires"), Champ.Nombre("Copies supplémentaires"), Champ.Nombre("Expéditions supplémentaires")),
             ],
             Lignes =
             [
-                Ligne("Alpha Services SARL", "Demandeur · aucune édition", "Parties", "AFaire"),
-                Ligne("Bêta Industrie SAS", "Défendeur · grosse et copie · date à saisir", "Parties", "EnCours", 0),
-                Ligne("Gamma Conseil SARL", "Défendeur · expédition · grosses délivrées le 06/03/2026", "Parties", "Validee", 0, 1),
-                Ligne("Cabinet Delta Avocats", "Mandataire postulant · lettre de notification", "Mandataires", "EnCours", 0),
-                Ligne("Cabinet Epsilon Avocats", "Mandataire plaidant · grosse et copie · délivrance le 09/03/2026", "Mandataires", "Validee", 0, 1, 2),
-                Ligne("Zêta Commerce SAS", "Destinataire divers · expédition", "Destinataires divers", "Validee", 0, 1, 3),
-                Ligne("Thêta Import SAS", "Destinataire divers · aucune édition", "Destinataires divers", "AFaire"),
-                Ligne("Iota Études SARL", "Partie · grosse · suppléments saisis", "Parties", "EnCours", 0, 2),
+                Ligne("Alpha Services SARL", "Rôle 2026F00101 · partie · aucune édition · date de délivrance à saisir", "Parties", "AFaire"),
+                Ligne("Bêta Industrie SAS", "Rôle 2026F00101 · partie · grosse + copie · date de délivrance à saisir", "Parties", "AFaire"),
+                Ligne("Gamma Conseil SARL", "Rôle 2026F00102 · partie · expédition · grosses délivrées le 06/03/2026", "Parties", "EnCours"),
+                Ligne("Cabinet Delta Avocats", "Rôle 2026F00102 · mandataire postulant · lettre de notification · grosses délivrées le 06/03/2026", "Mandataires", "EnCours"),
+                Ligne("Cabinet Epsilon Avocats", "Rôle 2026F00103 · mandataire plaidant · grosse + copie · grosses délivrées le 09/03/2026", "Mandataires", "EnCours"),
+                Ligne("Zêta Commerce SAS", "Rôle 2026F00103 · destinataire divers · expédition · grosses délivrées le 09/03/2026", "Destinataires divers", "EnCours"),
+                Ligne("Thêta Import SAS", "Rôle 2026F00104 · destinataire divers · aucune édition · date de délivrance à saisir", "Destinataires divers", "AFaire"),
+                Ligne("Iota Études SARL", "Rôle 2026F00104 · partie · édition par défaut · date de délivrance à saisir", "Parties", "AFaire"),
             ],
         },
 
         new DescripteurEcran
         {
             Code = "PROC_SIGNJUD", Titre = "Signature electronique", Sujet = "décisions à signer",
+            // Les deux onglets de RIG v2 (juge, greffier) en deux groupes, aux états Oodrive (proc_signjud.md, Détail OPE). Lecteur et
+            // gestes : LecteurSignatureElectronique.cs, EcrivainSignatureElectronique.cs (lot 10) -- Oodrive et CertSign ne sont jamais
+            // appelés : leur partie est simulée et le dit, l'état de RIG v2 est écrit.
+            Forme = FormeEcran.File,
             Recherche = "Rechercher une décision, un numéro de rôle, un juge…",
-            Criteres = ["Juge", "Greffier", "État de signature"],
-            Valider = "Lancer la signature",
+            // Les criteres de RIG v2 (SignJudRechercheParam, OPE_RECHERCHE_SIGNJUD.cs:67-78), saisis dans la file (lot 10, 5e passage).
+            // fix-ok: mesure par le controle final du lot 10 -- la forme File ne saisissait aucun critere (FormeFile.tsx, SANS_CRITERE) ;
+            // elle montre maintenant ceux que le lecteur cherche (LignesEcran.CriteresCherches), qui doivent etre declares ici.
+            Criteres = ["Juge", "Greffier", "État de signature", "Date du", "Date au", "Type de date", "Audience du", "Chambre de l'audience",
+                        "Types de numéro de rôle", "Juges avec signature électronique", "N° rôle"],
+            Valider = "Envoyer au juge",
+            Gestes = ["Envoyer au juge", "Signer les décisions", "Corriger"], // OPE_RESULTAT_SIGNJUD.cs:64-73 ; le menu « Corriger » (:292-349).
             Rang = 2,
-            Etats = [.. EtatsEcran.Trois("À envoyer", "Envoyée au juge", "Signée"), new EtatEcran("EnAttente", "À corriger", "en-attente"), new EtatEcran("Rejetee", "En erreur", "rejetee")],
+            Etats =
+            [
+                new EtatEcran("AFaire", "À traiter", "a-traiter"), new EtatEcran("EnCours", "À corriger", "saisie-manuelle"),
+                new EtatEcran("Validee", "Signée", "validee"), new EtatEcran("EnAttente", "Chez le juge", "en-attente"),
+                new EtatEcran("Rejetee", "En erreur", "rejetee"),
+            ],
             Groupes = ["Pour le juge", "Pour le greffier"],
-            Marches =
+            Sections =
             [
                 Marche("Contrôle de la décision", "Juge, greffier, une seule édition et date prévue renseignés, sans erreur bloquante. Une décision en erreur ne se coche pas.", true,
                     "Juge", "Greffier", "Édition", "Date prévue"),
-                Marche("Envoi au juge", "Seules les décisions sans erreur se cochent. Le lot part au juge pour signature.", true,
+                Marche("Envoi au juge", "Seules les décisions à envoyer ou à corriger partent au juge, par le parapheur Oodrive (simulé par la V3 : rien n'est envoyé).", true,
                     "Décision cochée", "Envoi au juge"),
-                Marche("Signature du juge", "Le juge signe en premier, puis le greffier contresigne. Si le juge demande des corrections, la décision revient « À corriger ».", true,
+                Marche("Signature du juge", "Le juge signe en premier dans Oodrive ; s'il demande des corrections, la décision revient « À corriger ».", true,
                     "Signature du juge"),
-                Marche("Contresignature du greffier", "Le greffier contresigne les décisions signées par le juge. Chaque décision est mise en GED séparément : un échec n'arrête pas les autres.", true,
+                Marche("Contresignature du greffier", "Le greffier signataire contresigne les décisions signées par le juge (CertSign, simulé par la V3 : rien n'est signé ni mis en GED).", true,
                     "Contresignature", "Mise en GED"),
-                Marche("Correction", "Le menu « Corriger » renvoie une décision au juge, après confirmation. Tant que le juge n'a pas signé, tout le lot du même dossier repasse à corriger.", false,
+                Marche("Correction", "« Corriger » renvoie une décision au juge. Tant que le juge n'a pas signé, tout le lot du même dossier repasse à corriger.", false,
                     "Passage à corriger"),
             ],
             Lignes =
             [
-                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Juge 1 · greffier 1 · à envoyer", "Pour le juge", "AFaire"),
-                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Juge 1 · envoyée au juge le 05/03/2026", "Pour le juge", "EnCours", 0, 1),
-                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Juge 2 · corrections demandées", "Pour le juge", "EnAttente", 0, 1),
-                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Juge 2 · signée, à contresigner", "Pour le greffier", "EnCours", 0, 1, 2),
-                Ligne("Iota Études SARL c/ Kappa Négoce SAS", "Greffier 1 · contresignée, en GED", "Pour le greffier", "Validee", 0, 1, 2, 3),
-                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Juge 1 · erreur de signature", "Pour le juge", "Rejetee", 0),
-                Ligne("Nu Paiement SAS c/ Xi Entrepôts SARL", "Juge 2 · à envoyer", "Pour le juge", "AFaire"),
-                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Greffier 2 · contresignée, en GED", "Pour le greffier", "Validee", 0, 1, 2, 3),
+                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026F00101 · juge 1 · greffier 1 · à envoyer au juge", "Pour le juge", "AFaire"),
+                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026F00102 · juge 1 · Attente de signature", "Pour le juge", "EnAttente"),
+                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026F00103 · juge 2 · Le document doit être corrigée", "Pour le juge", "EnCours"),
+                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Rôle 2026F00104 · juge 2 · Signé par le juge", "Pour le greffier", "AFaire"),
+                Ligne("Iota Études SARL c/ Kappa Négoce SAS", "Rôle 2026F00105 · greffier 1 · Signé par le greffier", "Pour le greffier", "Validee"),
+                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Rôle 2026F00106 · juge 1 · Erreur de signature juge", "Pour le juge", "Rejetee"),
+                Ligne("Nu Paiement SAS c/ Xi Entrepôts SARL", "Rôle 2026F00107 · juge 2 · à envoyer au juge", "Pour le juge", "AFaire"),
+                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Rôle 2026F00108 · greffier 2 · Signé par le juge", "Pour le greffier", "AFaire"),
             ],
         },
 
         new DescripteurEcran
         {
             Code = "PROC_ORDOSIGN", Titre = "Ordonnances a signer", Sujet = "ordonnances à signer",
+            // Les cases de la recherche de RIG v2 (OPE_RECHERCHE.Designer.cs, MetierTitre), une par groupe ; « Signer la sélection »
+            // rend les décisions cochées à la date du jour et attribue leur minute (OPE_LISTE_ORDONNANCES.cs, proc_ordosign.md Détail
+            // OPE). Lecteur et geste : LecteurOrdonnancesASigner.cs, EcrivainOrdonnancesASigner.cs (lot 10) ; les éditions et courriels de
+            // la signature ne sont pas produits.
+            Forme = FormeEcran.File,
             Recherche = "Rechercher une instance, un numéro de rôle, une affaire…",
-            Criteres = ["Type de recherche", "Date de décision", "Copies à imprimer"],
+            Criteres = ["Type ordonnance", "N° rôle d'une ordonnance à rééditer"],
+            // La colonne LRAR de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1608-1611, :2692-2696 ; lot 10 du plan-0b5d53ce) : cochée, la signature
+            // prend l'événement « <code>LR » du type ; elle ne vaut que pour les affaires IPCADSO, IPCAD, IPNAVSO des cases OP.
+            Parametres = [Champ.Case("LRAR")],
             Valider = "Signer la sélection",
+            // « Rééditer la sélection » (2e passage du lot 10) : les ordonnances signées que le critère « N° rôle d'une ordonnance à
+            // rééditer » liste (_ChargerInstanceDejaSigne, OPE_LISTE_ORDONNANCES.cs:807-860), rejouées sans changer date ni minute.
+            Gestes = ["Signer la sélection", "Rééditer la sélection"],
+            // La réédition vise les lignes « Signée » (Validee) : sans cela leur case resterait figée (commun.tsx, gesteVaut).
+            EtatsGestes = new Dictionary<string, string[]> { ["Rééditer la sélection"] = ["Validee"] },
             Rang = 2,
-            Etats = EtatsEcran.Trois("À dater", "En cours", "Signée"),
-            Groupes = ["Opposition", "Injonctions", "Juge commis"],
-            Marches =
+            Etats = [.. EtatsEcran.Trois("À signer", "En cours", "Signée"), new EtatEcran("EnAttente", "Demande en cours", "en-attente")],
+            Groupes = ["OP", "OP (liée à une PC)", "OP (changement de juge)", "Prévention", "IP", "JC", "Juge RCS", "Injonction DCA", "Injonction RBE", "Injonctions juge commis"],
+            Sections =
             [
-                Marche("Décision rendue", "Cocher la décision rendue : une décision non rendue reste dans la liste à signer.", true,
+                Marche("Décision rendue", "Cocher la décision rendue : une décision non rendue reste dans la liste à signer. Une instance tenue par une demande en cours ne se coche pas.", true,
                     "Décision rendue"),
-                Marche("Date de la décision", "Date entre la date de saisine du greffe et aujourd'hui, au format jj/mm/aaaa. Elle se valide en quittant la cellule.", true,
+                Marche("Date de la décision", "La date du jour, entre la date de saisine du greffe et aujourd'hui. Une minute déjà attribuée impose le jour qu'elle porte.", true,
                     "Date de la décision"),
-                Marche("Changement de juge commissaire", "Un seul changement en attente à la fois. Le juge à remplacer doit être présent avec la bonne fonction, et le nouveau juge absent de la procédure.", false,
+                Marche("Changement de juge commissaire", "Un seul changement en attente à la fois, traité dans RIG v2.", false,
                     "Juge sortant", "Nouveau juge"),
-                Marche("Copies", "Nombre de copies par destinataire, réglé dans le paramétrage des copies.", false,
+                Marche("Copies", "Nombre de copies par destinataire, réglé dans le paramétrage des copies de RIG v2.", false,
                     "Destinataires des copies", "Format d'impression"),
-                Marche("Numéro de minute", "Attribué à la signature. Un numéro déjà attribué n'est pas recalculé.", true,
+                Marche("Numéro de minute", "Attribué à la signature, dans la série du type de décision. Un numéro déjà attribué n'est pas recalculé.", true,
                     "Numéro de minute"),
             ],
             Lignes =
             [
-                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026F00201 · opposition · à dater", "Opposition", "AFaire"),
-                Ligne("Gamma Conseil SARL", "Rôle 2026F00202 · décision cochée, date saisie", "Opposition", "EnCours", 0, 1),
-                Ligne("Delta Transports SAS", "Rôle 2026F00203 · signée, minute attribuée", "Opposition", "Validee", 0, 1, 4),
-                Ligne("Epsilon Habitat SARL", "Injonction de dépôt des comptes · à dater", "Injonctions", "AFaire"),
-                Ligne("Zêta Commerce SAS", "Injonction de dépôt des comptes · décision cochée", "Injonctions", "EnCours", 0),
-                Ligne("Êta Boulangerie SARL", "Injonction RBE · signée, minute attribuée", "Injonctions", "Validee", 0, 1, 4),
-                Ligne("Thêta Import SAS", "Juge commis · changement de juge en attente", "Juge commis", "EnCours", 0, 2),
-                Ligne("Iota Études SARL", "Juge commis · à dater", "Juge commis", "AFaire"),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_DJ_OCCULTATIONS", Titre = "Occultations", Sujet = "décisions",
-            Recherche = "Rechercher une décision, un numéro de rôle…",
-            Criteres = ["Catégories d'occultation", "Mots à masquer", "Mots à conserver"],
-            Valider = "Enregistrer les occultations",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À occulter", "En cours", "Validées"),
-            Groupes = ["Jugements", "Ordonnances"],
-            Marches =
-            [
-                Marche("Décision", "La décision est chargée. Sans décision, l'écran affiche seulement un message : rien à saisir.", true,
-                    "Numéro de rôle", "Type de décision"),
-                Marche("Catégories", "Les cases d'occultation sont pré-cochées selon le paramétrage du greffe ; chaque case s'ajuste à la main.", true,
-                    "Catégories d'occultation (12 cases)"),
-                Marche("Mots à masquer", "Un mot ajouté est masqué. Unicité globale, sans tenir compte de la casse : un mot ne peut pas être à la fois à masquer et à conserver.", false,
-                    "Mot à masquer"),
-                Marche("Mots à conserver", "Un mot à conserver est gardé tel quel. Un mot retiré est barré et disparaît à l'enregistrement.", false,
-                    "Mot à conserver"),
-                Marche("Enregistrement", "Enregistre les occultations, la décision et la centralisation de l'instance. Un mot saisi sans clic sur Ajouter reste un avertissement, sans bloquer.", true,
-                    "Enregistrement"),
-            ],
-            Lignes =
-            [
-                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026F00301 · jugement du 04/03/2026 · occultations non saisies", "Jugements", "AFaire"),
-                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026F00302 · cases pré-cochées, mots à saisir", "Jugements", "EnCours", 0, 1),
-                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026F00303 · mots à masquer ajoutés", "Jugements", "EnCours", 0, 1, 2),
-                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Rôle 2026F00304 · occultations enregistrées", "Jugements", "Validee", 0, 1, 4),
-                Ligne("Iota Études SARL c/ Kappa Négoce SAS", "Rôle 2026F00305 · ordonnance du 05/03/2026", "Ordonnances", "AFaire"),
-                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Rôle 2026F00306 · mots à conserver saisis", "Ordonnances", "EnCours", 0, 3),
-                Ligne("Nu Paiement SAS c/ Xi Entrepôts SARL", "Rôle 2026F00307 · mots à masquer et à conserver", "Ordonnances", "Validee", 0, 1, 2, 3, 4),
-                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Rôle 2026F00308 · ordonnance du 06/03/2026", "Ordonnances", "AFaire"),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_IMPLEG", Titre = "Impression legale", Sujet = "décisions d'une audience",
-            Recherche = "Rechercher une décision, un numéro de rôle, un nom…",
-            Criteres = ["Audience de cabinet", "Type de décision", "Numéro de minute"],
-            Valider = "Imprimer la sélection",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À numéroter", "Numérotée", "Imprimée"),
-            Groupes = ["Jugements d'expulsion", "Autres décisions"],
-            Marches =
-            [
-                Marche("Numéro de minute", "Une décision sans numéro ne s'imprime pas : le bouton Générer les numéros attribue ceux qui manquent, dans la série des jugements d'expulsion.", true,
-                    "Numéro de minute", "Numéro de répertoire"),
-                Marche("Impression", "Une demande d'édition par décision, envoyée en lot à l'éditeur. L'utilisateur reçoit un retour sur les éditions générées. Tout sélectionner ou désélectionner d'un clic.", true,
-                    "Imprimée"),
-                Marche("Dépens", "Calcul des dépens en tâche de fond : les colonnes de dépens peuvent apparaître après un court délai.", false,
-                    "Dépens"),
-                Marche("Récapitulatif", "Liste des décisions numérotées de la séance. Sans aucune décision numérotée, le processus se ferme.", false,
-                    "Récapitulatif des minutes"),
-            ],
-            Lignes =
-            [
-                Ligne("Alpha Services SARL", "Rôle 2026F00401 · sans numéro de minute", "Jugements d'expulsion", "AFaire"),
-                Ligne("Bêta Industrie SAS", "Rôle 2026F00402 · numéro attribué, pas encore imprimée", "Jugements d'expulsion", "EnCours", 0),
-                Ligne("Gamma Conseil SARL", "Rôle 2026F00403 · imprimée, dépens calculés", "Jugements d'expulsion", "Validee", 0, 1, 2),
-                Ligne("Delta Transports SAS", "Rôle 2026F00404 · imprimée", "Jugements d'expulsion", "Validee", 0, 1),
-                Ligne("Epsilon Habitat SARL", "Rôle 2026F00405 · sans numéro de minute", "Autres décisions", "AFaire"),
-                Ligne("Zêta Commerce SAS", "Rôle 2026F00406 · numérotée, à imprimer", "Autres décisions", "EnCours", 0),
-                Ligne("Êta Boulangerie SARL", "Rôle 2026F00407 · imprimée", "Autres décisions", "Validee", 0, 1),
-                Ligne("Thêta Import SAS", "Rôle 2026F00408 · sans numéro de minute", "Autres décisions", "AFaire"),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_COURRIERM", Titre = "Courriers en masse", Sujet = "instances, procédures et mesures",
-            Recherche = "Rechercher une instance, une procédure, un numéro…",
-            Criteres = ["Instance", "Procédure", "Prévention", "Mesure"],
-            Valider = "Générer les courriers",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À courrier", "En cours", "Générés"),
-            Groupes = ["Instances", "Procédures", "Préventions", "Mesures"],
-            Marches =
-            [
-                Marche("Volet", "Un seul volet à la fois : instance, procédure, prévention ou mesure. Le volet change la recherche et le résultat.", true,
-                    "Volet"),
-                Marche("Fiche", "Case « fiche » : édition principale de l'entité, au code fixe.", true,
-                    "Fiche"),
-                Marche("Deuxième édition", "Case « seconde édition » : code choisi dans la liste, hors fiche.", false,
-                    "Seconde édition"),
-                Marche("Génération", "Au moins une case cochée est exigée. Une demande par entité et une édition par case cochée, vers l'imprimante ou la file différée. Une entité déjà présente dans la liste n'est pas ajoutée deux fois.", true,
-                    "Imprimante ou file différée"),
-            ],
-            Lignes =
-            [
-                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026F00501 · aucune case cochée", "Instances", "AFaire"),
-                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026F00502 · fiche cochée", "Instances", "EnCours", 0, 1),
-                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026F00503 · fiche et seconde édition générées", "Instances", "Validee", 0, 1, 2, 3),
-                Ligne("Êta Boulangerie SARL", "Procédure PC 2026P00601 · fiche cochée", "Procédures", "EnCours", 0, 1),
-                Ligne("Thêta Import SAS", "Procédure PC 2026P00602 · générée", "Procédures", "Validee", 0, 1, 3),
-                Ligne("Iota Études SARL", "Prévention PRV 2026R00701 · aucune case cochée", "Préventions", "AFaire"),
-                Ligne("Kappa Négoce SAS", "Prévention PRV 2026R00702 · générée", "Préventions", "Validee", 0, 1, 3),
-                Ligne("Lambda Pêche SARL", "Mesure 2026M00801 · édition à générer", "Mesures", "EnCours", 0),
+                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026OP00201 · ordonnance · prévue le 04/03/2026", "OP", "AFaire"),
+                Ligne("Gamma Conseil SARL", "Rôle 2026OP00202 · ordonnance · signée le 05/03/2026 · minute 2606400001", "OP", "Validee"),
+                Ligne("Delta Transports SAS", "Rôle 2026OP00203 · Instance bloquée, demande \"En cours\"", "OP", "EnAttente"),
+                Ligne("Epsilon Habitat SARL", "Rôle 2026OP00204 · procédure collective · prévue le 06/03/2026", "OP (liée à une PC)", "AFaire"),
+                Ligne("Zêta Commerce SAS", "Rôle 2026OP00205 · injonction de dépôt des comptes · prévue le 06/03/2026", "Injonction DCA", "AFaire"),
+                Ligne("Êta Boulangerie SARL", "Rôle 2026OP00206 · injonction RBE · signée le 06/03/2026", "Injonction RBE", "Validee"),
+                Ligne("Thêta Import SAS", "Rôle 2026IP00207 · injonction de payer · prévue le 09/03/2026", "IP", "AFaire"),
+                Ligne("Iota Études SARL", "Rôle 2026JC00208 · juge commis · prévue le 09/03/2026", "JC", "AFaire"),
             ],
         },
 
         new DescripteurEcran
         {
             Code = "PROC_EDT_DIFF", Titre = "Editions differees", Sujet = "lots d'éditions",
-            Recherche = "Rechercher un document, un destinataire, un utilisateur…",
+            // fix-ok: constate par le chef du plan sur 8bc0a99 (27/11/2026) -- les descripteurs du lot 10 omettaient des fonctions de RIG v2 :
+            // le detail d'un lot ici, les volets Préventions et Mesures des courriers, l'ajout et la suppression d'un destinataire divers.
+            // Une ligne par lot d'éditions différées ouvert (MetierEdtDiff.GetLotEdtActifs, :19-24) et, dans « Documents des lots », le
+            // détail de chaque lot document par document avec sa case « Ne pas imprimer » (OPE_LISTE_LOT, DataGridViewListeLot ;
+            // proc_edt_diff.md, Détail OPE). Lecteur et gestes : LecteurEditionsDifferees.cs, EcrivainEditionsDifferees.cs (lot 10).
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un lot, un document, un destinataire…",
             Criteres = ["Date d'ouverture du lot", "Imprimante", "Nombre de documents"],
+            // La liste « Imprimante » de la synthèse du lot (ultCOMBO_IMPRIMANTE, OPE_EDT_DIFF_LOT.cs:43 ; lot 10 du plan-0b5d53ce) : une
+            // saisie de l'action, écrite par « Choisir l'imprimante » ou à la clôture ; en rouge si le lot n'en a pas.
+            Parametres = ["Imprimante"],
             Valider = "Clôturer le lot",
+            // Le bouton VALIDER relibellé « Clôturer » (OPE_EDT_DIFF_LOT.cs:26-27) ; la case « Ne pas imprimer » de la grille, cochée ou
+            // décochée puis TRAITER (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) ; la liste des imprimantes de la synthèse.
+            Gestes = ["Clôturer le lot", "Ne pas imprimer", "Remettre à l'impression", "Choisir l'imprimante"],
             Rang = 2,
-            Etats = EtatsEcran.Trois("À clôturer", "En préparation", "Clôturé"),
-            Groupes = ["Agent A", "Agent B"],
-            Marches =
+            // Un document barré reste dans son lot ouvert et se rétablit (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) : « Ne pas
+            // imprimer » est donc EnCours, cochable, et non un état figé (commun.tsx:78) qui ôterait sa case à l'écran.
+            Etats =
             [
-                Marche("Imprimante", "Imprimante obligatoire pour clôturer : sans elle, le lot ne se ferme pas. Une imprimante interne de test est signalée, sans blocage.", true,
+                .. EtatsEcran.Trois("À clôturer", "Ne pas imprimer", "Clôturé"), new EtatEcran("EnAttente", "Imprimante à choisir", "en-attente"),
+            ],
+            Groupes = ["Lots ouverts", "Documents des lots"],
+            Sections =
+            [
+                Marche("Imprimante", "Imprimante obligatoire pour clôturer : sans elle, le lot ne se ferme pas. Une imprimante interne d'Amitel est signalée, sans blocage.", true,
                     "Imprimante"),
-                Marche("Documents du lot", "Cocher « Ne pas imprimer » retire le document du lot : il reste listé, barré. Le nombre d'exemplaires est affiché.", false,
+                Marche("Documents du lot", "Chaque document du lot, avec son destinataire, ses exemplaires, son dossier et sa maquette. « Ne pas imprimer » le barre ; « Remettre à l'impression » le rétablit.", false,
                     "Ne pas imprimer", "Exemplaires"),
-                Marche("Clôture", "Enregistre chaque document et ferme le lot : il disparaît de la liste d'attente, et une trace de clôture est créée.", true,
+                Marche("Clôture", "Se joue sur la ligne du lot : les documents barrés quittent le lot, qui passe prêt à imprimer et disparaît de la liste d'attente.", true,
                     "Date de clôture"),
             ],
             Lignes =
             [
-                Ligne("Notification — Alpha Services SARL", "Destinataire : demandeur · 2 exemplaires · créée le 04/03/2026", "Agent A", "AFaire"),
-                Ligne("Notification — Bêta Industrie SAS", "Destinataire : défendeur · 1 exemplaire · créée le 04/03/2026", "Agent A", "EnCours", 1),
-                Ligne("Copie — Gamma Conseil SARL", "Destinataire : mandataire · barrée, ne pas imprimer", "Agent A", "EnCours", 1),
-                Ligne("Notification — Delta Transports SAS", "Destinataire : défendeur · 1 exemplaire · créée le 05/03/2026", "Agent A", "Validee", 0, 1, 2),
-                Ligne("Notification — Epsilon Habitat SARL", "Destinataire : partie · 2 exemplaires · créée le 05/03/2026", "Agent B", "AFaire"),
-                Ligne("Copie — Zêta Commerce SAS", "Destinataire : partie · 1 exemplaire · créée le 06/03/2026", "Agent B", "EnCours", 0, 1),
-                Ligne("Notification — Êta Boulangerie SARL", "Destinataire : mandataire · 1 exemplaire · créée le 06/03/2026", "Agent B", "Validee", 0, 1, 2),
-                Ligne("Notification — Thêta Import SAS", "Destinataire : partie · 2 exemplaires · créée le 09/03/2026", "Agent B", "AFaire"),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_PDF_WRITER", Titre = "Pivoter des pages", Sujet = "pages",
-            Recherche = "Rechercher une page, une plage (ex. 1-3, 5)…",
-            Criteres = ["Pages cochées", "Plage de pages", "Sens de rotation"],
-            Valider = "Enregistrer le PDF",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À pivoter", "Pivotée", "Enregistrée"),
-            Groupes = ["Pages 1 à 4", "Pages 5 à 8"],
-            Marches =
-            [
-                Marche("Fichier source", "Le fichier PDF source doit exister. Absent, l'écran reste ouvert mais inutilisable.", true,
-                    "Fichier source"),
-                Marche("Sélection", "Cocher des pages ou saisir une plage (ex. 1-3,5). La plage prime sur les cases cochées.", true,
-                    "Pages cochées", "Plage de pages"),
-                Marche("Rotation", "90° horaire, 90° anti-horaire ou 180°. Les rotations s'accumulent page par page ; le PDF n'est pas touché avant l'enregistrement.", true,
-                    "Rotation"),
-                Marche("Enregistrement", "Applique les rotations en une passe vers le fichier de sortie. Quitter sans enregistrer demande confirmation.", true,
-                    "Fichier de sortie"),
-            ],
-            Lignes =
-            [
-                Ligne("Page 1", "Aucune rotation", "Pages 1 à 4", "AFaire"),
-                Ligne("Page 2", "Rotation de 90° horaire, non enregistrée", "Pages 1 à 4", "EnCours", 0, 1, 2),
-                Ligne("Page 3", "Rotation de 180°, non enregistrée", "Pages 1 à 4", "EnCours", 0, 1, 2),
-                Ligne("Page 4", "Rotation de 90° anti-horaire, non enregistrée", "Pages 1 à 4", "EnCours", 0, 1, 2),
-                Ligne("Page 5", "Aucune rotation", "Pages 5 à 8", "AFaire"),
-                Ligne("Page 6", "Rotation de 90° horaire, enregistrée", "Pages 5 à 8", "Validee", 0, 1, 2, 3),
-                Ligne("Page 7", "Aucune rotation, enregistrée", "Pages 5 à 8", "Validee", 0, 1, 2, 3),
-                Ligne("Page 8", "Rotation de 180°, enregistrée", "Pages 5 à 8", "Validee", 0, 1, 2, 3),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_NUM", Titre = "Documents ocerises", Sujet = "documents océrisés",
-            Recherche = "Rechercher un document, un titre, une date…",
-            Criteres = ["Format (PDF ou TIF)", "Titre", "Nombre de pages"],
-            Valider = "Enregistrer une copie",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À vérifier", "En cours", "Enregistré"),
-            Groupes = ["PDF", "TIF"],
-            Marches =
-            [
-                Marche("Document", "Le document est ouvert ; son format, PDF ou TIF, décide de l'éditeur utilisé.", true,
-                    "Format", "Nombre de pages"),
-                Marche("Pages blanches", "Supprime les pages blanches du document, en une passe.", false,
-                    "Pages blanches supprimées"),
-                Marche("Modification", "PDF : éditeur de pages. TIF : éditeur natif, ou éditeur PDF si le paramètre du greffe le prévoit.", false,
-                    "Éditeur"),
-                Marche("Paramétrage", "Titre, type de document, confidentialité et métadonnées OCR.", true,
-                    "Titre", "Type de document", "Confidentialité", "Métadonnées OCR"),
-                Marche("Réservation pour fusion", "Réserve le document à votre compte pour une fusion, avant d'ouvrir la sélection des documents à fusionner.", false,
-                    "Réservé pour fusion"),
-                Marche("Enregistrement", "Copie le document vers un fichier PDF ou TIF choisi.", true,
-                    "Fichier de sortie"),
-            ],
-            Lignes =
-            [
-                Ligne("Scan 2026-0301", "PDF · 12 pages · à vérifier", "PDF", "AFaire"),
-                Ligne("Scan 2026-0302", "PDF · 4 pages · pages blanches supprimées", "PDF", "EnCours", 0, 1),
-                Ligne("Scan 2026-0303", "PDF · 9 pages · titre saisi", "PDF", "EnCours", 0, 3),
-                Ligne("Scan 2026-0304", "PDF · 6 pages · enregistré", "PDF", "Validee", 0, 3, 5),
-                Ligne("Scan 2026-0305", "PDF · 2 pages · réservé pour fusion", "PDF", "EnCours", 0, 4),
-                Ligne("Scan 2026-0306", "TIF · 3 pages · à vérifier", "TIF", "AFaire"),
-                Ligne("Scan 2026-0307", "TIF · 5 pages · modifié, paramétrage à faire", "TIF", "EnCours", 0, 2),
-                Ligne("Scan 2026-0308", "TIF · 1 page · enregistré", "TIF", "Validee", 0, 3, 5),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_TRANSDOC", Titre = "Transmission", Sujet = "documents dématérialisés",
-            Recherche = "Rechercher un document, un numéro de rôle, un SIREN…",
-            Criteres = ["Tribunal digital", "Coffre-fort numérique", "Numéro d'affaire"],
-            Valider = "Enregistrer les modifications",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À transmettre", "Numéro saisi", "Enregistré"),
-            Groupes = ["Tribunal digital", "Coffre-fort numérique"],
-            Marches =
-            [
-                Marche("Numéro d'affaire", "Saisi dans la colonne éditable. Actualiser enregistre les modifications avant de recharger la liste.", true,
-                    "Numéro d'affaire"),
-                Marche("Visualisation", "Voir le document. Une fois ouvert, il est marqué consulté.", false,
-                    "Document ouvert"),
-                Marche("Visualisation judiciaire", "Lance la visualisation judiciaire de l'instance ou de la procédure du document. Inactive si le document n'est rattaché à aucune entité.", false,
-                    "Instance ou procédure"),
-                Marche("Enregistrement", "Enregistre les numéros d'affaire. Quitter avec des numéros modifiés non enregistrés demande confirmation.", true,
-                    "Enregistrement"),
-            ],
-            Lignes =
-            [
-                Ligne("Document DOC-2026-0101", "Dépôt du 02/03/2026 · KBIS · rôle 2026F00901 · SIREN 900 100 001", "Tribunal digital", "AFaire"),
-                Ligne("Document DOC-2026-0102", "Dépôt du 03/03/2026 · acte · rôle 2026F00902", "Tribunal digital", "EnCours", 0),
-                Ligne("Document DOC-2026-0103", "Dépôt du 03/03/2026 · acte · enregistré", "Tribunal digital", "Validee", 0, 3),
-                Ligne("Document DOC-2026-0104", "Dépôt du 04/03/2026 · KBIS · consulté", "Tribunal digital", "EnCours", 1),
-                Ligne("Document DOC-2026-0105", "Dépôt du 05/03/2026 · pièce · à transmettre", "Coffre-fort numérique", "AFaire"),
-                Ligne("Document DOC-2026-0106", "Dépôt du 06/03/2026 · pièce · numéro saisi", "Coffre-fort numérique", "EnCours", 0),
-                Ligne("Document DOC-2026-0107", "Dépôt du 09/03/2026 · pièce · enregistré", "Coffre-fort numérique", "Validee", 0, 3),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_BORDLR", Titre = "Bordereaux LR", Sujet = "lettres recommandées",
-            Recherche = "Rechercher un bordereau, un utilisateur, une période…",
-            Criteres = ["Période (dates et heures)", "Utilisateur", "Avec ou sans AR"],
-            Valider = "Éditer le bordereau",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À préparer", "En cours", "Édité"),
-            Groupes = ["Avec accusé de réception", "Sans accusé de réception"],
-            Marches =
-            [
-                Marche("Période", "Date et heure de début, date et heure de fin. Sans heure, la plage couvre les journées entières. La date de début doit précéder la date de fin.", true,
-                    "Date de début", "Heure de début", "Date de fin", "Heure de fin"),
-                Marche("Utilisateur", "Tous les utilisateurs ayant émis, un utilisateur choisi, ou « mes recommandés » : la case fige le choix sur votre compte.", false,
-                    "Utilisateur", "Mes recommandés"),
-                Marche("Bordereau avec AR", "Lettres avec accusé de réception (LRAR) : la case AR est cochée et les coordonnées de retour du greffe sont imprimées. Un pli avec AR ne se mélange jamais avec un pli sans AR.", false,
-                    "Case AR", "Coordonnées de retour"),
-                Marche("Bordereau sans AR", "Lettres sans accusé de réception (LR) : bordereau simplifié. Une fois la numérotation LRN démarrée, ce bordereau passe en consultation.", false,
-                    "Bordereau simplifié"),
-                Marche("Édition", "Édition par le module d'impression. Aucun pli : « Validation inutile, vous n'avez rien à éditer. » À partir de 1 000 plis, l'édition est refusée : scinder le lot.", true,
-                    "Nombre de plis", "Bordereau"),
-            ],
-            Lignes =
-            [
-                Ligne("Bordereau LRAR-1", "02/03/2026 · 14 plis · utilisateur 1", "Avec accusé de réception", "AFaire"),
-                Ligne("Bordereau LRAR-2", "03/03/2026 · 9 plis · mes recommandés", "Avec accusé de réception", "EnCours", 0, 1),
-                Ligne("Bordereau LRAR-3", "04/03/2026 · 22 plis · édité", "Avec accusé de réception", "Validee", 0, 2, 4),
-                Ligne("Bordereau LRAR-4", "05/03/2026 · 6 plis · utilisateur 2", "Avec accusé de réception", "EnCours", 0, 2),
-                Ligne("Bordereau LR-1", "02/03/2026 · 31 plis · utilisateur 1", "Sans accusé de réception", "AFaire"),
-                Ligne("Bordereau LR-2", "03/03/2026 · 12 plis · utilisateur 3", "Sans accusé de réception", "EnCours", 0, 3),
-                Ligne("Bordereau LR-3", "04/03/2026 · 18 plis · édité", "Sans accusé de réception", "Validee", 0, 3, 4),
-                Ligne("Bordereau LR-4", "09/03/2026 · 1 002 plis · édition refusée", "Sans accusé de réception", "EnCours", 0, 3),
+                Ligne("Lot COURRIERS", "12 documents · ouvert le 04/03/2026 · imprimante « Imprimante du 1er étage » · groupe 2026-0101", "Lots ouverts", "AFaire"),
+                Ligne("Lot NOTIFICATIONS", "5 documents · 1 à ne pas imprimer · ouvert le 04/03/2026 · imprimante « Imprimante du 2e étage » · groupe 2026-0102", "Lots ouverts", "AFaire"),
+                Ligne("Lot RELANCES", "3 documents · ouvert le 05/03/2026 · aucune imprimante choisie · groupe 2026-0103", "Lots ouverts", "EnAttente"),
+                Ligne("Lot CONVOCATIONS", "8 documents · ouvert le 05/03/2026 · imprimante « Imprimante de l'accueil » · groupe 2026-0104", "Lots ouverts", "AFaire"),
+                Ligne("Lot COPIES", "2 documents · ouvert le 06/03/2026 · aucune imprimante choisie · groupe 2026-0105", "Lots ouverts", "EnAttente"),
+                Ligne("Lot GROSSES", "4 documents · ouvert le 06/03/2026 · imprimante « Imprimante du 1er étage » · groupe 2026-0106", "Lots ouverts", "AFaire"),
+                Ligne("Notification de jugement", "Lot NOTIFICATIONS · Alpha Services SARL · créé le 04/03/2026 · 1 exemplaire · dossier 2026F00101 · ne pas imprimer", "Documents des lots", "EnCours"),
+                Ligne("Convocation à l'audience", "Lot CONVOCATIONS · Bêta Industrie SAS · créé le 05/03/2026 · 2 exemplaires · dossier 2026F00102", "Documents des lots", "AFaire"),
             ],
         },
 
         new DescripteurEcran
         {
             Code = "PROC_RETOURLRAR", Titre = "Retours LRAR", Sujet = "retours de recommandés",
+            // Forme Opération, pas File (lot 11) : l'écran V2 n'a pas de liste, on scanne UN pli, on choisit sa modalité et sa date,
+            // puis l'écran les écrit (ETP_RETOURLRAR_RECEPTION\OPE_RETOURLRAR_RECEPTION.cs, recept :105-157, Reception :705-748).
+            // Choisir (le pli, cherché par son code-barre dans la base), Conséquences (la modalité et la date), Confirmer.
+            // Lecteur et geste : LecteurRetoursLrar.cs, EcrivainRetoursLrar.cs (lot 11).
+            Forme = FormeEcran.Operation,
             Recherche = "Scanner ou saisir le code-barre d'un pli…",
-            Criteres = ["Code-barre du pli", "Numéro LRAR", "Date de réception"],
+            Criteres = ["Code-barre du pli"],
             Valider = "Enregistrer le retour",
             Rang = 2,
-            Etats = EtatsEcran.Trois("À saisir", "En cours", "Retour enregistré"),
-            Groupes = ["Reçus", "NPAI, refusés ou incomplets", "Non réclamés", "Non envoyés"],
-            Marches =
+            Etats = EtatsEcran.Trois("À saisir", "Date à saisir", "Retour enregistré"),
+            Groupes = ["Reçus", "NPAI, refusés ou incomplets", "Non réclamés", "Non envoyés", "Sans retour"],
+            Sections =
             [
-                Marche("Pli scanné", "Le code-barre retrouve l'événement et la demande d'origine. L'arborescence entité, événement, recommandé s'affiche.", true,
-                    "Code-barre", "Numéro LRAR"),
-                Marche("Modalité de retour", "Reçu, NPAI, non réclamé, refusé, incomplet ou non envoyé. C'est la modalité qui est enregistrée.", true,
-                    "Modalité de retour"),
-                Marche("Date de réception", "Date du retour. Modifiable ensuite : le changement demande confirmation, et peut prévenir le service judiciaire.", true,
-                    "Date de réception"),
-                Marche("Remise en émission", "Si la modalité n'est pas à gérer, les demandes d'édition liées repartent en file d'émission.", false,
-                    "Demandes remises en file"),
-                Marche("Événement lié", "Un événement futur lié passe en survenu. L'instance reste verrouillée pendant l'opération.", false,
-                    "Événement futur"),
+                // Les boutons radio de la V2, à leurs libellés (eTypeReceptionLrar, Description), « Réception » par défaut (:56).
+                Marche("Retour", "La modalité et la date du retour. Sans date, cocher « Date non renseignée » : la V2 refuse sinon.", true,
+                    Champ.Liste("Modalité de retour", "Réception", "NPAI", "Non réclamé", "Pli non envoyé", "Refusé", "Incomplet"),
+                    Champ.Date("Date de réception"), Champ.Case("Date non renseignée")),
+                Marche("Retour déjà saisi", "Un pli dont le retour est saisi sans date se corrige ici ; la V2 demande alors de confirmer l'écrasement des anciennes données.", false),
+                Marche("Remise en émission", "Si la modalité n'est pas à gérer (« Non envoyé »), les demandes d'édition du pli repartent en file d'émission.", false),
             ],
             Lignes =
             [
-                Ligne("Pli 2026-LRAR-0101", "Demande 2026D0101 · aucune modalité saisie", "Reçus", "AFaire"),
-                Ligne("Pli 2026-LRAR-0102", "Demande 2026D0102 · scanné, date à saisir", "Reçus", "EnCours", 0, 1),
-                Ligne("Pli 2026-LRAR-0103", "Demande 2026D0103 · reçu le 04/03/2026", "Reçus", "Validee", 0, 1, 2),
-                Ligne("Pli 2026-LRAR-0104", "Demande 2026D0104 · NPAI le 05/03/2026", "NPAI, refusés ou incomplets", "Validee", 0, 1, 2),
-                Ligne("Pli 2026-LRAR-0105", "Demande 2026D0105 · refusé, remise en émission", "NPAI, refusés ou incomplets", "EnCours", 0, 1, 3),
-                Ligne("Pli 2026-LRAR-0106", "Demande 2026D0106 · non réclamé", "Non réclamés", "EnCours", 0, 1),
-                Ligne("Pli 2026-LRAR-0107", "Demande 2026D0107 · non envoyé", "Non envoyés", "AFaire"),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_ENV_JAL", Titre = "Envoi JAL / BODACC", Sujet = "annonces légales",
-            Recherche = "Rechercher une annonce, un bordereau, une facture…",
-            Criteres = ["Période d'envoi", "Destinataire (JAL)", "Numéro de bordereau"],
-            Valider = "Générer le bordereau",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("À envoyer", "Bordereau généré", "Envoyée"),
-            Groupes = ["Procédures collectives", "Préventions"],
-            Marches =
-            [
-                Marche("Période", "Dates pré-remplies d'après le paramétrage du greffe (JAL ou BODACC). Une recherche par numéro de bordereau ou de facture remplace les dates.", true,
-                    "Date de début", "Date de fin"),
-                Marche("Sélection", "Les annonces à envoyer, filtrées par procédure collective ou par prévention. L'ordre d'affichage suit le paramétrage du greffe.", true,
-                    "Annonces cochées"),
-                Marche("Génération", "Génère le bordereau et le fichier d'envoi. Annuler la génération est refusé si le bordereau a déjà été transmis.", true,
-                    "Bordereau"),
-                Marche("Envoi électronique", "Envoi EDI ou BODACC après génération. Une fois transmis, le bordereau ne s'annule plus.", false,
-                    "Transmission"),
-            ],
-            Lignes =
-            [
-                Ligne("Alpha Services SARL", "Procédure PC 2026P00301 · publicité du 02/03/2026", "Procédures collectives", "AFaire"),
-                Ligne("Bêta Industrie SAS", "Procédure PC 2026P00302 · publicité sélectionnée", "Procédures collectives", "EnCours", 1),
-                Ligne("Gamma Conseil SARL", "Procédure PC 2026P00303 · bordereau 2026-BDX-01 généré", "Procédures collectives", "EnCours", 0, 1, 2),
-                Ligne("Delta Transports SAS", "Procédure PC 2026P00304 · envoyée le 04/03/2026", "Procédures collectives", "Validee", 0, 1, 2, 3),
-                Ligne("Epsilon Habitat SARL", "Prévention PRV 2026R00401 · publicité à envoyer", "Préventions", "AFaire"),
-                Ligne("Zêta Commerce SAS", "Prévention PRV 2026R00402 · sélectionnée", "Préventions", "EnCours", 1),
-                Ligne("Êta Boulangerie SARL", "Prévention PRV 2026R00403 · envoyée le 06/03/2026", "Préventions", "Validee", 0, 1, 2),
-                Ligne("Thêta Import SAS", "Prévention PRV 2026R00404 · à envoyer", "Préventions", "AFaire"),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_GESTBOD", Titre = "Publications BODACC", Sujet = "annonces BODACC",
-            Recherche = "Rechercher une annonce, un numéro de parution, une date…",
-            Criteres = ["Date d'EP", "Date de parution", "Numéro de parution"],
-            Valider = "Valider la sélection",
-            Rang = 2,
-            Etats = [.. EtatsEcran.Trois("À traiter", "Vérifiée", "Certifiée"), new EtatEcran("EnAttente", "À renvoyer", "en-attente")],
-            Groupes = ["Certificats de parution", "Rejets", "Contrôles non conformes"],
-            Marches =
-            [
-                Marche("Mode et critère", "Mode : certificats, rejets, mise à jour des rejets ou contrôles non conformes. Critère de date : date d'EP, de parution ou d'envoi, ou numéro de parution. La date de fin ne peut pas précéder la date de début.", true,
-                    "Mode", "Critère", "Date du", "Date au"),
-                Marche("Vérification", "Cocher « vérifier » passe l'annonce à l'état vérifié. Une validation sans aucune ligne cochée est refusée.", true,
-                    "Vérifier"),
-                Marche("Édition", "Édition de la liste ou du certificat. Pour un certificat, l'annonce cochée passe à l'état certifié.", true,
-                    "Édition"),
-                Marche("Renvoi des rejets", "Pour la mise à jour des rejets : cocher « renvoyer » place l'annonce à renvoyer, et Valider enregistre ces renvois.", false,
-                    "Renvoyer"),
-            ],
-            Lignes =
-            [
-                Ligne("Alpha Services SARL", "Parution n° 2026-041 · EP du 02/03/2026", "Certificats de parution", "AFaire"),
-                Ligne("Bêta Industrie SAS", "Parution n° 2026-041 · vérifiée", "Certificats de parution", "EnCours", 0, 1),
-                Ligne("Gamma Conseil SARL", "Parution n° 2026-042 · certifiée", "Certificats de parution", "Validee", 0, 1, 2),
-                Ligne("Delta Transports SAS", "Parution n° 2026-042 · certifiée", "Certificats de parution", "Validee", 0, 1, 2),
-                Ligne("Epsilon Habitat SARL", "Rejet du 05/03/2026 · à traiter", "Rejets", "AFaire"),
-                Ligne("Zêta Commerce SAS", "Rejet du 06/03/2026 · renvoi coché", "Rejets", "EnAttente", 0, 3),
-                Ligne("Êta Boulangerie SARL", "Contrôle de qualité · à traiter", "Contrôles non conformes", "AFaire"),
-                Ligne("Thêta Import SAS", "Contrôle de qualité · vérifié", "Contrôles non conformes", "EnCours", 0, 1),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_PAPERCUT", Titre = "File d'impression", Sujet = "travaux d'impression",
-            Recherche = "Rechercher une imprimante…",
-            Criteres = ["Imprimante", "Utilisateur", "Nombre de feuilles"],
-            Valider = "Imprimer la file",
-            Rang = 2,
-            Etats = EtatsEcran.Trois("En attente", "En cours", "Imprimée"),
-            Groupes = ["Greffe", "Accueil"],
-            Marches =
-            [
-                Marche("Imprimante", "Une imprimante par ligne. Sans nom d'imprimante ou d'utilisateur, l'action est refusée.", true,
-                    "Imprimante", "Utilisateur"),
-                Marche("Impression", "Envoie les travaux au service d'impression. Un document déjà imprimé est redemandé : une confirmation est demandée avant.", true,
-                    "Travaux envoyés"),
-                Marche("Vidage", "Vider supprime les travaux en attente de l'imprimante sans les imprimer, puis rafraîchit la liste. Le nom « * » vide toutes les imprimantes de l'utilisateur.", false,
-                    "Travaux supprimés"),
-            ],
-            Lignes =
-            [
-                Ligne("Imprimante Greffe 1", "3 travaux · 14 feuilles · utilisateur 1", "Greffe", "AFaire"),
-                Ligne("Imprimante Greffe 2", "1 travail · 2 feuilles · utilisateur 1", "Greffe", "EnCours", 0),
-                Ligne("Imprimante Greffe 3", "5 travaux · 30 feuilles · en impression", "Greffe", "EnCours", 0, 1),
-                Ligne("Imprimante Accueil", "2 travaux · 6 feuilles · imprimée", "Accueil", "Validee", 0, 1),
-                Ligne("Imprimante Salle A", "4 travaux · 22 feuilles · utilisateur 2", "Accueil", "AFaire"),
-                Ligne("Imprimante Salle B", "1 travail · 1 feuille · imprimée", "Accueil", "Validee", 0, 1),
-                Ligne("Imprimante Salle C", "8 travaux · 40 feuilles · à vider", "Accueil", "EnCours", 0),
-            ],
-        },
-
-        new DescripteurEcran
-        {
-            Code = "PROC_LISTEEXCEL", Titre = "Export Excel", Sujet = "listes d'instances",
-            Recherche = "Rechercher un type de liste…",
-            Criteres = ["Type de liste", "Période", "Colonnes à exporter"],
-            Valider = "Lancer l'export Excel",
-            Rang = 2,
-            Etats = [.. EtatsEcran.Trois("À compter", "Comptée", "Exportée"), new EtatEcran("EnAttente", "Bloquée : trop de lignes", "en-attente")],
-            Groupes = ["Instances", "Groupements", "Affaires et citations"],
-            Marches =
-            [
-                Marche("Type de liste", "Le type fixe les critères proposés : instances enrôlées, avec ou sans décision, avec événement passé ou futur, groupements, affaires sans décision définitive, citations signifiées.", true,
-                    "Type de liste"),
-                Marche("Critères", "Période et critères du type choisi. Un groupement se règle par code d'acte et nature d'affaire.", true,
-                    "Période", "Code d'acte", "Nature d'affaire"),
-                Marche("Comptage", "Le nombre de résultats est compté avant l'export. Au-delà de 65 536 lignes, l'export est bloqué : réduire la période ou affiner les critères.", true,
-                    "Nombre de lignes"),
-                Marche("Colonnes", "Colonnes incluses et leur ordre, à glisser-déposer. Enregistré pour l'utilisateur ou pour le greffe.", false,
-                    "Colonnes incluses"),
-                Marche("Export", "Le classeur est généré par l'utilitaire d'export. Le bouton reste inactif pendant l'opération.", true,
-                    "Classeur"),
-            ],
-            Lignes =
-            [
-                Ligne("Instances enrôlées", "Mars 2026 · 1 423 lignes comptées", "Instances", "AFaire"),
-                Ligne("Instances avec décision judiciaire", "Mars 2026 · 812 lignes · critères à régler", "Instances", "EnCours", 0),
-                Ligne("Instances avec événement futur", "Mars 2026 · 390 lignes · comptées", "Instances", "EnCours", 0, 1, 2),
-                Ligne("Instances avec événement passé", "Mars 2026 · 2 210 lignes · colonnes réglées", "Instances", "EnCours", 0, 1, 2, 3),
-                Ligne("Instances sans décision judiciaire", "Mars 2026 · 97 lignes · exportée", "Instances", "Validee", 0, 1, 2, 4),
-                Ligne("Groupements d'instances", "Code d'acte et nature d'affaire réglés", "Groupements", "EnCours", 0, 1),
-                Ligne("Affaires sans décision définitive", "71 204 lignes : au-delà de 65 536, export bloqué", "Affaires et citations", "EnAttente", 0, 1, 2),
-                Ligne("Citations signifiées", "Mars 2026 · 58 lignes · exportée", "Affaires et citations", "Validee", 0, 1, 2, 4),
+                Ligne("Pli 2026-LRAR-0101", "Convocation · émis le 02/03/2026 · aucun retour saisi", "Sans retour", "AFaire"),
+                Ligne("Pli 2026-LRAR-0102", "Incomplet reçu · date non précisée sur l'imprimé", "NPAI, refusés ou incomplets", "EnCours"),
+                Ligne("Pli 2026-LRAR-0103", "Reçu le 04/03/2026", "Reçus", "Validee"),
+                Ligne("Pli 2026-LRAR-0104", "NPAI reçu le 05/03/2026", "NPAI, refusés ou incomplets", "Validee"),
+                Ligne("Pli 2026-LRAR-0106", "Non réclamé reçu le 06/03/2026", "Non réclamés", "Validee"),
+                Ligne("Pli 2026-LRAR-0107", "Non envoyé le 06/03/2026 · demandes d'édition remises en file d'émission", "Non envoyés", "Validee"),
             ],
         },
     ];
 
-    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params string[] champs) =>
+    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
         new(titre, consigne, obligatoire, champs);
 
     private static LigneEcran Ligne(string nom, string precisions, string groupe, string etat, params int[] faites) =>

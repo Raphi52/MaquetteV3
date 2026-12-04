@@ -904,8 +904,8 @@ Exiger(bSurB.Codes.All(c => c == 200) && comptesCommune == 0,
     $"Raccord (3) (jumeau) : {AgentB} est servi sur SON greffe ({Codes(bSurB.Codes)}) ; la base commune n'a aucun compte d'agent " +
     $"({comptesCommune}) : chaque admission vient de la base du greffe de l'adresse");
 
-// --- L'ecran « Compteurs de numéros » (Pont/EcranCompteurs.cs, NUM-004 CA10) sur le vrai serveur : -------
-// --- le meme client que l'app (ClientServeur, en-tete RIGV3_COMPTE pose a sa construction). ----------------
+// --- Le client de l'app (ClientServeur, en-tete RIGV3_COMPTE pose a sa construction), sur le vrai serveur. Les ecrans « Compteurs de
+// numéros » et « Numéros manquants » sont retires de la V3 le 03/12/2026 (conv-2336) : leurs routes restent, jouees ici par ce client.
 ClientServeur ClientEcran(string compte)
 {
     Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
@@ -913,33 +913,7 @@ ClientServeur ClientEcran(string compte)
     finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
 }
 var ecranA = ClientEcran(AgentA);
-var ecranLus = await http.GetFromJsonAsync<CompteurNumeros[]>(compteursA, json) ?? [];
-var vueA = await EcranCompteurs.OuvrirAsync(ecranA, GreffeA);
-Exiger(vueA is { Mode: "serveur", Greffe: GreffeA } && vueA.Compteurs.Length == ecranLus.Length && vueA.Compteurs.Length > 0,
-    $"Ecran NUM-001 CA01 : l'ecran lit les compteurs du greffe {GreffeA} par la route ({vueA.Mode}, {vueA.Compteurs.Length} compteurs, route : {ecranLus.Length})");
-var sansGreffe = await EcranCompteurs.OuvrirAsync(ecranA, null);
-Exiger(sansGreffe is { Mode: "sans-greffe", Echec: true, Compteurs.Length: 0 },
-    $"Ecran : branche au serveur sans greffe ouvert, il le dit et ne devine aucun greffe ({sansGreffe.Mode} : {sansGreffe.Message})");
-var ecranDonne = await V3("JPC", 2026);
-var jpcAvant = vueA.Compteurs.Where(c => c.Type == "JPC" && c.Annee == 2026).Sum(c => c.NumerosRendus);
-var apresRendu = await EcranCompteurs.RendreAsync(ecranA, GreffeA, new DemandeRestitution("JPC", ecranDonne.Numero!, "acte annulé (écran des compteurs)"));
-var jpcApres = apresRendu.Compteurs.Where(c => c.Type == "JPC" && c.Annee == 2026).Sum(c => c.NumerosRendus);
-Exiger(apresRendu is { Mode: "serveur", Echec: false } && apresRendu.Message!.Contains(ecranDonne.Numero!) && apresRendu.Message.Contains("sera redonné") && jpcApres == jpcAvant + 1,
-    $"Ecran NUM-004 CA10 : {ecranDonne.Numero} rendu depuis l'ecran -> « {apresRendu.Message} », numeros rendus JPC 2026 {jpcAvant} -> {jpcApres}");
-var ecranRedonneApres = await V3("JPC", 2026);
-Exiger(ecranRedonneApres.Numero == ecranDonne.Numero,
-    $"Ecran NUM-004 CA10 : memes regles qu'un programme -- le numero rendu par l'ecran est redonne au prochain acte ({ecranRedonneApres.Numero})");
-var ecranJamais = ecranDonne.Numero![..^4] + ((ecranDonne.Chrono ?? 0) + 500).ToString("D4");
-var refusEcran = await EcranCompteurs.RendreAsync(ecranA, GreffeA, new DemandeRestitution("JPC", ecranJamais, "essai"));
-Exiger(refusEcran is { Echec: true } && refusEcran.Message!.Contains("refusée") && !refusEcran.Message.Contains("{"),
-    $"Ecran NUM-004 CA09 : {ecranJamais}, jamais donne, est refuse et l'ecran le montre en refus (« {refusEcran.Message} »)");
-var vueBSurA = await EcranCompteurs.OuvrirAsync(ClientEcran(AgentB), GreffeA);
-Exiger(vueBSurA is { Mode: "refuse", Compteurs.Length: 0 },
-    $"Ecran : l'agent du greffe B sur le greffe A recoit le refus, sans compteur ({vueBSurA.Mode} : {vueBSurA.Message})");
-var ecranAbsent = await EcranCompteurs.OuvrirAsync(ecranA, GreffeAbsent);
-var ecranMuet = await EcranCompteurs.OuvrirAsync(ecranA, GreffeMuet);
-Exiger(ecranAbsent is { Mode: "erreur" } && ecranAbsent.Message!.Contains("pas au catalogue") && ecranMuet is { Mode: "erreur" } && ecranMuet.Message!.Contains("ne répond pas") && !ecranMuet.Message.Contains("{"),
-    $"Ecran : greffe absent du catalogue -> « {ecranAbsent.Message} » ; base muette -> « {ecranMuet.Message} »");
+
 // NUM-004 T08 : la reattribution avec un agent sans XNUMERO -- 403, et rien ne bouge (compteurs, rendus, journal).
 var etatAvantSansDroit = await Etat();
 var jpcDonnePourRefus = await V3("JPC", 2026);
@@ -954,47 +928,36 @@ using (var r = await Appeler(HttpMethod.Post, restitutionsA, new DemandeRestitut
 using (var r = await Appeler(HttpMethod.Get, compteursA, null, SansXnumeroA))
     Exiger(r.StatusCode == HttpStatusCode.OK,
         $"NUM-004 T08 (jumeau) : le meme agent lit les compteurs ({(int)r.StatusCode}) : seule la reattribution est reservee");
-var refusDroitEcran = await EcranCompteurs.RendreAsync(ClientEcran(SansXnumeroA), GreffeA,
-    new DemandeRestitution("JPC", jpcDonnePourRefus.Numero!, "essai sans le droit (ecran)"));
-Exiger(refusDroitEcran is { Mode: "serveur", Echec: true } && refusDroitEcran.Message!.Contains("XNUMERO") && !refusDroitEcran.Message.Contains("{")
-       && await Etat() == etatApresTirage,
-    $"Ecran NUM-004 T08 : sans XNUMERO, l'ecran dit pourquoi (« {refusDroitEcran.Message} ») et rien n'est rendu");
-var renduParResponsable = await EcranCompteurs.RendreAsync(ecranA, GreffeA, new DemandeRestitution("JPC", jpcDonnePourRefus.Numero!, "rendu par le responsable"));
-Exiger(renduParResponsable is { Echec: false } && etatAvantSansDroit != etatApresTirage,
-    $"Ecran NUM-004 T08 (jumeau) : le meme numero, rendu par {AgentA} qui a XNUMERO, passe (« {renduParResponsable.Message} »)");
+using (var r = await Appeler(HttpMethod.Post, restitutionsA, new DemandeRestitution("JPC", jpcDonnePourRefus.Numero!, "rendu par le responsable"), AgentA))
+    Exiger(r.IsSuccessStatusCode && etatAvantSansDroit != etatApresTirage,
+        $"NUM-004 T08 (jumeau) : le meme numero, rendu par {AgentA} qui a XNUMERO, passe ({(int)r.StatusCode})");
 
-// NUM-013 T04 : la liste des numeros manquants, par l'ecran « Numéros manquants » (Pont/EcranManquants.cs).
+// NUM-013 T04 : la liste des numeros manquants, par sa route (RoutesCompteur.Manquants).
 var rc1Manquant = await V3("RC1", 2026);
 await ExecuterSur(b.Connexion, "EXEC num.DeclarerManquant @Type = 'RC1', @Numero = @n, @Motif = N'inscription abandonnée (banc)', @Logiciel = 'V3', @Compte = 'banc';",
     ("@n", rc1Manquant.Numero!));
-var listeManquants = await EcranManquants.OuvrirAsync(ecranA, GreffeA);
-var declare = listeManquants.Manquants.SingleOrDefault(m => m.Numero == rc1Manquant.Numero);
-Exiger(listeManquants is { Mode: "serveur", Greffe: GreffeA } && declare is { Serie: "RC1", Logiciel: "V3", Motif: "inscription abandonnée (banc)" }
-       && declare.Chrono == rc1Manquant.Chrono,
-    $"Ecran NUM-013 T04, CA03 : {rc1Manquant.Numero}, donne puis declare manquant dans la V3, est dans la liste avec son motif « {declare?.Motif} » ({listeManquants.Manquants.Length} manquant(s))");
+var listeManquants = await ecranA.LireAsync<NumeroManquant[]>(RoutesCompteur.Pour(RoutesCompteur.Manquants, GreffeA));
+var declare = listeManquants.SingleOrDefault(m => m.Numero == rc1Manquant.Numero);
+Exiger(declare is { Serie: "RC1", Logiciel: "V3", Motif: "inscription abandonnée (banc)" } && declare.Chrono == rc1Manquant.Chrono,
+    $"NUM-013 T04, CA03 : {rc1Manquant.Numero}, donne puis declare manquant dans la V3, est dans la liste avec son motif « {declare?.Motif} » ({listeManquants.Length} manquant(s))");
 var avecFiltre = await ecranA.LireAsync<NumeroManquant[]>(RoutesCompteur.Pour(RoutesCompteur.Manquants, GreffeA) + "?serie=RGB");
 Exiger(avecFiltre.All(m => m.Serie == "RGB") && !avecFiltre.Any(m => m.Numero == rc1Manquant.Numero),
-    $"Ecran NUM-013 CA04 (route) : ?serie=RGB ne rend que des RGB ({avecFiltre.Length}), sans {rc1Manquant.Numero}");
-var manquantsSansDroit = await EcranManquants.OuvrirAsync(ClientEcran(SansXnumeroA), GreffeA);
-Exiger(manquantsSansDroit is { Mode: "refuse", Manquants.Length: 0 } && manquantsSansDroit.Message!.Contains("LNUMCM") && !manquantsSansDroit.Message.Contains("{"),
-    $"Ecran NUM-013 : sans la fonction LNUMCM (procedure V2), la liste est refusee et l'ecran dit pourquoi (« {manquantsSansDroit.Message} »)");
-var manquantsDemo = await EcranManquants.OuvrirAsync(null, null);
-Exiger(manquantsDemo is { Mode: "demo" } && manquantsDemo.Manquants.Length == 7 && manquantsDemo.Manquants.All(m => m.Motif == "manquant constaté par la V2, motif inconnu"),
-    $"Ecran NUM-013 : sans serveur, les 7 numeros de RIG_DEV.NUMERO_CHRONO_MANQUANT avec le motif de la reprise (CA02)");
+    $"NUM-013 CA04 (route) : ?serie=RGB ne rend que des RGB ({avecFiltre.Length}), sans {rc1Manquant.Numero}");
+using (var r = await Appeler(HttpMethod.Get, RoutesCompteur.Pour(RoutesCompteur.Manquants, GreffeA), null, SansXnumeroA))
+{
+    var corps = await r.Content.ReadAsStringAsync();
+    Exiger(r.StatusCode == HttpStatusCode.Forbidden && corps.Contains(RoutesCompteur.FonctionNumerosManquants),
+        $"NUM-013 : sans la fonction LNUMCM (procedure V2), la liste est refusee ({(int)r.StatusCode})");
+}
 
-var ecranDemo = await EcranCompteurs.OuvrirAsync(null, null);
-var ecranDemoRendu = await EcranCompteurs.RendreAsync(null, null, new DemandeRestitution("JPC", "2026RJ0012", "essai"));
-Exiger(ecranDemo is { Mode: "demo", Greffe: null } && ecranDemo.Compteurs.Length > 0 && ecranDemoRendu is { Mode: "demo", Echec: true },
-    $"Ecran : sans RIGV3_SERVEUR, des compteurs de demonstration ({ecranDemo.Compteurs.Length}) en lecture seule (« {ecranDemoRendu.Message} »)");
-
-// CA07 : copie anonymisee d'une vraie base de greffe, resultats archives avec le rapport de la beta.
+// CA07 : copie d'une vraie base de greffe, resultats archives avec le rapport de la beta.
 var cheminRapport = Path.Combine(AppContext.BaseDirectory, "numerotation-charge.json");
 rapport["base"] = b.Nom;
 rapport["le"] = DateTime.Now.ToString("s");
 await File.WriteAllTextAsync(cheminRapport, JsonSerializer.Serialize(rapport, new JsonSerializerOptions { WriteIndented = true }));
 Exiger(File.Exists(cheminRapport), $"NUM-008 CA07 (releve) : les resultats de la charge sont ecrits dans {cheminRapport}");
-Reste("NUM-008 CA07 : rejouer cette charge sur une copie anonymisee d'une base de greffe et l'archiver avec le rapport de la beta (SOC-022) -- " +
-      "aucune copie anonymisee n'existe sur ce poste");
+Reste("NUM-008 CA07 : rejouer cette charge sur la copie d'une base de greffe et l'archiver avec le rapport de la beta (SOC-022) -- " +
+      "aucune copie d'une base de greffe n'existe sur ce poste");
 
 // Le serveur du banc s'arrete avant d'etre detruit (decision du lot 1 de la phase 2, controle « Arret » de
 // tests/SocleCourrielsCheck) : detruit sans StopAsync, l'hote annule ses services de fond sans s'etre arrete et le

@@ -1232,7 +1232,7 @@ finally
     if (appC is not null) { await appC.StopAsync(); await appC.DisposeAsync(); }
 }
 
-Reste("REC-003 T01 : le cout du suivi des changements se mesure ici sur une base jetable ; la mesure sur la copie anonymisee de la plus grosse base attend REC-008 (lot 8)");
+Reste("REC-003 T01 : le cout du suivi des changements se mesure ici sur une base jetable ; la mesure sur la copie de la plus grosse base attend REC-008 (lot 8)");
 return Bilan();
 
 int Bilan()

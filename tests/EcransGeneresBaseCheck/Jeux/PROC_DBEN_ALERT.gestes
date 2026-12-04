@@ -1,0 +1,35 @@
+# Les gestes de EcrivainDivergencesBen (« Divergences BEN », PROC_DBEN_ALERT), lot 7 du plan-0b5d53ce, sur PROC_DBEN_ALERT.sql.
+# « Terminer le signalement » = ETP_TERMINER._DoSauve de PROC_SIGNALEMENT (Terminer\ETP_TERMINER.cs:62-75) : statut 2, date de
+# modification, motif d'OPE_STATUS (:104-109) et commentaire ; la demande DBEN du signalement, terminee. Un refus n'ecrit rien.
+
+# 1. Aucune ligne cochee : refus de RIG v2 (_RemoveDivergence / _treatDivergence, OPE_RABILLON_DETAIL_DIVERGENCE.cs:312). Jumeau : bloc 4.
+geste: Agir Terminer le signalement
+ids:
+resultat: refuse
+message: Aucune divergence n'est selectionnée.
+---
+# 2. Un motif hors des trois cases d'OPE_STATUS : la saisie en rouge. Jumeau accepte : bloc 4, « Doublon ».
+geste: Agir Terminer le signalement
+ids: 1801311
+valeur: Motif = Inconnu
+resultat: refuse
+erreur: Motif = « Inconnu » n'est pas un motif de RIG v2 : Terminé, Absence déjà portée, Doublon.
+---
+# 3. Le signalement dematerialise 1801312 : RIG v2 ne le termine pas (_AllowTerminer) ; sa ligne en rouge. Jumeau : bloc 4, 1801311.
+geste: Agir Terminer le signalement
+ids: 1801312
+resultat: refuse
+erreur: ligne 1801312 = La divergence du dossier 2026 B 81302 est un signalement dématérialisé : RIG v2 ne le termine pas ici, il se clôt par sa réponse au portail.
+---
+# 4. Termine 1801311 (motif Doublon, DPDOUBLON) : elle quitte la liste ; la demande DBEN « Divergence sur le dossier ... » terminee.
+geste: Agir Terminer le signalement
+ids: 1801311
+valeur: Motif = Doublon
+valeur: Commentaire = Déjà signalée par le greffe
+resultat: fait
+message: Signalement de divergence terminé (Doublon) : il quitte la liste des divergences ouvertes.
+lignes:
+BE ALPHA SAS · 2027 B 14001 | Divergence du 01/11/2026 · demandeur Banque Banc | Dossiers actifs | AFaire | []
+DIVERGENCES BETA SAS · 2026 B 81302 | Divergence du {J-5} · demandeur INPI · DIV18B (Date de naissance différente) · radié le {J-30} | Dossiers radiés | AFaire | []
+controle: SELECT CONCAT(DIVER_STATUS, '|', DIVER_CODE_MOTIF, '|', DIVER_COMMENTAIRES_MOTIF, '|', CASE WHEN DIVER_DATE_MODIFICATION IS NULL THEN 'sans date' ELSE 'date' END) FROM v2.DIVERGENCE WHERE DIVER_ID_DIVER = 1801311 => 2|DPDOUBLON|Déjà signalée par le greffe|date
+controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS) FROM v2.DEMANDE WHERE DMND_NOM = 'Divergence sur le dossier 2026B81301 déclarer par GREFFE DE TEST' => DBENT|2026B81301|1801301

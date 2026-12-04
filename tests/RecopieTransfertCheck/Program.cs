@@ -364,8 +364,8 @@ Exiger(dureeA > 0 && msTables > 0 && msTables <= dureeA && tq.All(r => Convert.T
     $"{octetsTables / 1048576.0 / Math.Max(0.001, msTables / 1000.0):0.0} Mo/s, {lignesTables / Math.Max(0.001, msTables / 1000.0):0} lignes/s, controle de fin compris) ; " +
     $"extrapole a RIG_DEV ({octetsRigDev / 1073741824.0:0.0} Go, {lignesRigDev / 1e6:0.0} millions de lignes, {tablesRigDev} tables) : " +
     $"{TimeSpan.FromMilliseconds(parOctets):h\\:mm} au volume, {TimeSpan.FromMilliseconds(parLignes):h\\:mm} aux lignes, dans la fenetre de {fenetre.TotalHours:0} h (20 h - 6 h)");
-Reste("REC-001 CA02 sur la copie anonymisee de la PLUS GROSSE des 40 bases, sur un serveur de la taille de la production : ni l'une ni l'autre ne sont sur ce poste " +
-      "(les bases des greffes ne se lisent pas d'ici sans accord ; la copie anonymisee attend la nouvelle reception du lot 6) -> repetition REC-008 (lot 8)");
+Reste("REC-001 CA02 sur la copie de la PLUS GROSSE des 40 bases, sur un serveur de la taille de la production : ni l'une ni l'autre ne sont sur ce poste " +
+      "(les bases des greffes ne se lisent pas d'ici sans accord) -> repetition REC-008 (lot 8)");
 
 // Le rapport de fin de nuit (T04) et l'evenement 210.
 var evenement210 = await Nombre(v3A.Connexion, $"SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code = 210 AND Detail LIKE N'Transfert initial de la base V2 {v2.Nom} (transfert {idA})%'");

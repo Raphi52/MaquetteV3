@@ -95,12 +95,18 @@ Exiger(ReferenceEquals(deno.PourEffet("notif-secondaire"), deno),
     "F : un effet sans piece ne change rien au filtre");
 Exiger(vue.Contains("EffetCible"), "F : la vue porte l'effet choisi comme filtre de l'arbre");
 
-// --- D. Les effets passent EN PIED : l'arbre ne descend plus
-var posEffets = visionneuseTsx.IndexOf("<ChecklistsTache", StringComparison.Ordinal);
-var posArbre = visionneuseTsx.IndexOf("<div className=\"rig-arbre\">", StringComparison.Ordinal);
-Exiger(posArbre > 0 && posEffets > posArbre && tacheTsx.Contains("className=\"rig-tache__effets rig-tache__effets--pied\""),
-    "D : le bloc des effets est rendu APRES l'arbre (il ne le pousse plus vers le bas)");
-Exiger(css.Contains("rig-tache__effets"), "D : le bloc des effets a son ancrage en pied de colonne");
+// --- D. La tache n'est plus dans la colonne de l'arbre : l'arbre ne bouge plus d'un pixel.
+// 17/09/2026 : les effets passaient en pied de colonne. 04/12/2026 (conv-2369, « les taches je
+// veux plus les voir dans le treeview ») : la tache entiere se deroule sous la pastille de
+// l'entete, AVANT la colonne de l'arbre dans le balisage.
+var posTache = visionneuseTsx.IndexOf("<TacheDossier", StringComparison.Ordinal);
+var posArbre = visionneuseTsx.IndexOf("<div className=\"rig-vged__arbre\"", StringComparison.Ordinal);
+Exiger(posTache > 0 && posArbre > posTache
+       && visionneuseTsx.IndexOf("rig-vged__defauts-liste", StringComparison.Ordinal) is var posListe
+       && posListe > 0 && posListe < posTache,
+    "D : la tache est rendue dans la liste deroulee de la pastille, pas dans la colonne de l'arbre");
+Exiger(tacheTsx.Contains("className=\"rig-tache__effets\"") && css.Contains(".rig-vged__defauts-liste .rig-tache"),
+    "D : les effets de la tache sont dans sa section deroulee, qui a son style");
 
 // --- B. Chemin or : le noeud courant et ses parents
 // Dans le classeur, un parent est un intertitre (sous-dossier) ou l'en-tete d'une carte (rubrique).
@@ -127,12 +133,13 @@ Exiger(!Lignes(vueTache).Any(l => l.Texte.Contains("Piece d'identite du presiden
                                                     new Dictionary<string, NoeudGed>()))
               .Any(l => l.Texte.Contains("Piece d'identite du president", StringComparison.OrdinalIgnoreCase)),
     "A : l'arbre RENDU par le pont replie la piece non nommee, et la rend sans recette (execute)");
-// Le classeur marque le chemin en GRAS (intertitre, en-tete de carte) ; la piece
-// choisie garde son filet or (.rig-arbre__ligne--actif).
+// Le classeur marque le chemin en GRAS (intertitre, onglet de l'intercalaire) ; la piece
+// choisie est en gras sur un fond neutre (.rig-classeur .rig-arbre__ligne--actif, sans or
+// depuis le 03/12/2026, conv-2328 : la couleur est celle de l'intercalaire).
 Exiger(Regex.IsMatch(css, @"\.rig-classeur__it--chemin \{[^}]*font-weight: 700")
        && Regex.IsMatch(css, @"\.rig-classeur__tete--chemin \.rig-arbre__texte \{[^}]*font-weight: 700")
-       && Regex.IsMatch(css, @"\.rig-arbre__ligne--actif \{[^}]*var\(--rig-or"),
-    "B : la marque du chemin existe dans la charte (parents en gras, piece choisie en or)");
+       && Regex.IsMatch(css, @"\.rig-classeur \.rig-arbre__ligne--actif \.rig-arbre__texte \{[^}]*font-weight: 700"),
+    "B : la marque du chemin existe dans la charte (parents en gras, piece choisie en gras)");
 
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0

@@ -154,7 +154,7 @@ internal static class Programme
         Agir("fermerMenu");
 
         // --- 4. Les gestes existants tiennent sur une piece jointe : renommer, supprimer.
-        // Une carte ouverte par domaine : « Depots d'actes » a referme « Pieces jointes ».
+        // « Pieces jointes » s'ouvre si elle est fermee (l'affaire rouverte a pu la laisser ainsi).
         if (Ligne(Arbre(), "Pieces jointes") is { Ouvert: false }) Agir("arbreRubrique", Id("Pieces jointes"));
         Menu("Attestation URSSAF");
         Agir("menuRenommer");

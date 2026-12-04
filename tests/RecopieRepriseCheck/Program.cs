@@ -33,8 +33,8 @@ using OutilTransfert = RigV3.Transfert.LigneDeCommande;
 //     90 jours, la lecture d'un etat fige pendant des ecritures d'agents.
 //  D. Le serveur : REC-005 CA05 (alerte d'un incident de plus de 5 minutes, pas a 4), REC-006 CA04 (alerte d'un rapport
 //     avec ecart, fermee au controle propre) et T04 (le controle de nuit planifie et joue par le planificateur).
-//  E. REC-008 : une repetition complete sur une copie anonymisee (CA01, CA02, CA05), son rapport, le feu vert (CA03,
-//     CA04) et le refus d'une copie en clair (CA05).
+//  E. REC-008 : une repetition complete sur une copie de la base (CA02, CA05), son rapport, le feu vert (CA03, CA04),
+//     une copie reduite fermee sur ses cles, faite telle quelle.
 //  F. REC-007 CA07 (l'outil) : RigV3.Repetition supprimer, lance comme un processus, n'efface qu'une base gardee
 //     (rigv3_rep_...) ; une base de banc et un nom hors lettres, chiffres et _ sont refuses (code 2), rien n'est efface.
 //  G. Les donnees de developpement (DonneesDev.cs) : l'agent choisi passe les controles de SOC-001 et voit tout.
@@ -523,7 +523,7 @@ Exiger(dejaFait.Count == 0 && avantHeure.Count == 0 && apresOuverture.Count == 0
 await app.StopAsync();
 
 // ====================================================================================================
-// E. REC-008 : la repetition sur une copie anonymisee, son rapport et le feu vert
+// E. REC-008 : la repetition sur une copie de la base, son rapport et le feu vert
 // ====================================================================================================
 async Task<string> EmpreinteV2()
 {
@@ -543,9 +543,7 @@ var rep = await Repetition.RepeterAsync(new OptionsRepetition
     Sources = [v2.Connexion],
     DossierRapport = dossierRep,
     DossierMigrations = migrations,
-    Echantillon = 1000,
     TailleLot = 5000,
-    Graine = "banc-rec008",
 });
 var dureeRep = chronoRep.ElapsedMilliseconds;
 var b0 = rep.Bases.Single();
@@ -554,28 +552,19 @@ var md = Directory.GetFiles(dossierRep, "repetition-*.md").SingleOrDefault();
 var relu = json is null ? null : JsonSerializer.Deserialize<RapportRepetition>(await File.ReadAllTextAsync(json), RapportRepetition.Json);
 var basesRestees = await Nombre(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE name LIKE 'rigv3[_]rep[_]%' AND (name = '" + (b0.Copie ?? "") + "' OR name = '" + (b0.BaseV3 ?? "") + "')");
 Info($"repetition : {dureeRep} ms ; " + string.Join(" | ", rep.Journal));
-Exiger(b0.Etat == "fini" && b0.CopieAnonymisee && b0.ControleCopie!.StartsWith("vert") && b0.ControleCopie.Contains("retrouves dans la copie : aucun")
-       && b0.ControleCopie.Contains("cles et numeros gardes changes : aucun") && b0.ControleCopie.Contains("volumes differents : aucun"),
-    $"REC-008 CA01 et T05 : la copie anonymisee de la base est controlee avant de servir : {b0.ControleCopie}");
-Exiger(b0.EtatTransfert == "fini" && b0.DureeTransfertMs > 0 && b0.Lignes > 0 && b0.Rejets is not null && b0.RetardRecopie.StartsWith("non mesure")
-       && b0.Ecarts == 0 && b0.Orphelins == 0 && b0.SansCorrespondance == 0 && b0.LignesComparees > 0 && b0.Provisoires == 3 && b0.Tables == extrait.Lignes.Count + 1 + 2
+Exiger(b0.Etat == "fini" && b0.EtatTransfert == "fini" && b0.DureeCopieMs > 0 && b0.DureeTransfertMs > 0 && b0.Lignes > 0 && b0.Rejets is not null && b0.RetardRecopie.StartsWith("non mesure")
+       && b0.Ecarts == 0 && b0.Orphelins == 0 && b0.SansCorrespondance == 0 && b0.LignesComparees > 0 && b0.Provisoires == 1 && b0.Tables == extrait.Lignes.Count + 1
        && relu is not null && relu.Bases.Single().DureeTransfertMs == b0.DureeTransfertMs && md is not null && (await File.ReadAllTextAsync(md)).Contains("Journal de préparation"),
-    $"REC-008 CA02 et T06 : une repetition complete (anonymisation, transfert, controle, mesures) sur la copie anonymisee, en {dureeRep / 1000.0:0.0} s : son rapport " +
+    $"REC-008 CA02 et T06 : une repetition complete (copie, transfert, controle, mesures) sur la copie de la base, en {dureeRep / 1000.0:0.0} s : son rapport " +
     $"({Path.GetFileName(json)} et .md) donne pour la base la duree du transfert ({b0.DureeTransfertMs} ms, {b0.Lignes} lignes, {b0.Tables} tables dont {b0.Provisoires} par une regle " +
-    $"PROVISOIRE — la marque de l'anonymisation et une table sans cle primaire), les rejets par table et motif ({b0.Rejets.Count} groupe(s)), le retard de recopie (« {b0.RetardRecopie[..11]} ») et les ecarts du " +
+    $"PROVISOIRE — une table sans cle primaire), les rejets par table et motif ({b0.Rejets.Count} groupe(s)), le retard de recopie (« {b0.RetardRecopie[..11]} ») et les ecarts du " +
     $"controle ({b0.Ecarts} ecart, {b0.Orphelins} orphelin, {b0.SansCorrespondance} sans correspondance sur {b0.LignesComparees} lignes)");
 Reste("REC-008 CA02 (retard maximal de recopie) : la recopie continue (lot 9) et le simulateur d'une journee d'ecritures (REC-008 T04) manquent ; le rapport l'ecrit « non mesure » " +
       "et le feu vert le refuse");
-Exiger(rep.Journal.Any(l => l.Contains("lue en lecture seule") && l.Contains("DEJA anonymisee") && l.Contains("aucune copie en clair n'est ecrite ni deplacee"))
-       && rep.Journal.Any(l => l.Contains("marquee anonymisee")) && rep.Journal.Any(l => l.Contains("3 par une regle PROVISOIRE"))
+Exiger(rep.Journal.Any(l => l.Contains("lue en lecture seule") && l.Contains("la copie s'ecrit telle quelle")) && rep.Journal.Any(l => l.Contains("1 par une regle PROVISOIRE"))
        && await EmpreinteV2() == empreinteSource && basesRestees == 0,
-    $"REC-008 CA05 et T09 : le journal de preparation dit que la source a ete LUE et la copie ecrite deja anonymisee, puis marquee avant de servir ; la base source est identique " +
+    $"REC-008 CA05 et T09 : le journal de preparation dit que la source a ete LUE et ou la copie a ete ecrite ; la base source est identique " +
     $"avant et apres (empreinte de ses {extrait.Lignes.Count} tables) ; la copie et la base V3 de la repetition sont supprimees a la fin");
-// CA05 : une copie en clair donnee comme jeu de repetition est refusee avant toute lecture.
-var refus = await Repetition.RepeterAsync(new OptionsRepetition { Copies = [v2.Connexion], DossierRapport = dossierRep, DossierMigrations = migrations });
-var r0 = refus.Bases.Single();
-Exiger(r0.Etat == "copie non anonymisee" && !r0.CopieAnonymisee && r0.BaseV3 is null && r0.IdTransfert is null && refus.Journal.Any(l => l.Contains("REFUS") && l.Contains("marque d'anonymisation")),
-    $"REC-008 CA05 (contre-epreuve) : une copie NON anonymisee donnee comme jeu de repetition est refusee avant toute lecture, et le journal le dit : « {refus.Journal.FirstOrDefault(l => l.Contains("REFUS"))} »");
 
 // CA03 : le feu vert. Sur le rapport reel : rouge (1 base sur 40, regles provisoires, recopie non mesuree).
 var feuReel = Feu.Juger(rep, [], new OptionsFeu());
@@ -607,26 +596,38 @@ var (j29, j31) = (Feu.Juger(il29, [], new OptionsFeu(JourJ: jourJ)), Feu.Juger(p
 Exiger(j29.Vert && !j31.Vert && j31.Rouges.Any(r => r.Contains("derniere repetition complete le") && r.Contains("31 jours avant (30 au plus)")),
     $"REC-008 CA04 et T08 : jour J le {jourJ:yyyy-MM-dd} : derniere repetition complete 29 jours avant, VERT ; 31 jours avant (et une plus recente incomplete, 39 bases), " +
     $"ROUGE : « {j31.Rouges.FirstOrDefault(r => r.StartsWith("jour J"))} »");
-// Une base ENTIERE en tables mais reduite en lignes (--max-lignes) : le controle de la copie se juge sur la reduction, et le feu
-// la refuse (sa duree n'est pas celle de la base).
+// Une base ENTIERE en tables mais reduite en lignes (--max-lignes) : le feu la refuse (sa duree n'est pas celle de la base).
+// La copie est faite TELLE QUELLE (Outils\Copie) : les noms de la source passent sans changement (CLIENT.CLIEN_NOM), mesures sur la
+// copie avant le transfert (AvantTransfert) -- la repetition la supprime ensuite elle-meme.
+long nomsCopies = -1, nomsInconnus = -1;
 var repReduite = await Repetition.RepeterAsync(new OptionsRepetition
 {
-    Sources = [v2.Connexion], DossierRapport = dossierRep, DossierMigrations = migrations, MaxLignes = 100, Echantillon = 200, TailleLot = 5000, Graine = "banc-rec008",
+    Sources = [v2.Connexion], DossierRapport = dossierRep, DossierMigrations = migrations, MaxLignes = 100, TailleLot = 5000,
+    AvantTransfert = async (copie, _) =>
+    {
+        nomsCopies = await Nombre(copie, "SELECT COUNT(*) FROM dbo.CLIENT WHERE CLIEN_NOM IS NOT NULL");
+        nomsInconnus = await Nombre(copie, "SELECT COUNT(*) FROM dbo.CLIENT c WHERE c.CLIEN_NOM IS NOT NULL " +
+                                           $"AND NOT EXISTS (SELECT 1 FROM [{v2.Nom}].dbo.CLIENT s WHERE s.CLIEN_NOM = c.CLIEN_NOM)");
+        return "banc : noms de la copie mesures";
+    },
 });
 var br = repReduite.Bases.Single();
 var feuReduit = Feu.Juger(quarante with { Bases = [.. quarante.Bases.Select(b => b with { MaxLignes = 100 })] }, [], new OptionsFeu());
-Exiger(br.MaxLignes == 100 && br.CopieAnonymisee && br.ControleCopie!.StartsWith("vert") && br.ControleCopie.Contains("copie REDUITE a 100 lignes par table")
-       && !br.ControleCopie.Contains("HORS REDUCTION") && !feuReduit.Vert && feuReduit.Rouges.Single().StartsWith("copie(s) REDUITE(S)"),
-    $"REC-008 (copie reduite, --max-lignes 100) : le controle de la copie se juge sur la reduction (« {br.ControleCopie?[..Math.Min(170, br.ControleCopie.Length)]}… ») ; " +
-    $"40 bases parfaites mais reduites : feu ROUGE (« {feuReduit.Rouges.FirstOrDefault()} »)");
-// Depuis le lot 18, une copie reduite est FERMEE sur ses cles etrangeres (Outils\Anonymisation\Fermeture.cs) : la repetition d'une
+Exiger(br.MaxLignes == 100 && !feuReduit.Vert && feuReduit.Rouges.Single().StartsWith("copie(s) REDUITE(S)"),
+    $"REC-008 (copie reduite, --max-lignes 100) : 40 bases parfaites mais reduites : feu ROUGE (« {feuReduit.Rouges.FirstOrDefault()} »)");
+// Depuis le lot 18, une copie reduite est FERMEE sur ses cles etrangeres (Outils\Copie\Fermeture.cs) : la repetition d'une
 // base reduite va au bout (au lot 8, la reduction non fermee s'arretait dans la reprise des comptes et droits, SOC-002). Mesure sur
 // RIG_DEV entier : docs\reconstruction\recopie.md.
-Exiger(br.Etat == "fini" && br.ControleCopie?.Contains("par la fermeture sur les cles") == true,
+Exiger(br.Etat == "fini" && repReduite.Journal.Any(l => l.Contains("copie reduite FERMEE sur ses cles")),
     $"REC-008 (lot 18) : base entiere en copie reduite FERMEE sur ses cles : la repetition va au bout (etat {br.Etat}" +
     $"{(br.Motif is null ? "" : ", « " + br.Motif[..Math.Min(140, br.Motif.Length)] + " »")})");
-Reste("REC-008 sur les 40 bases des greffes : leur lecture demande l'accord pour chaque base (regle d'acces SQL des agents) et se fait chez Amitel, l'anonymisation sur le " +
-      "serveur du greffe ; RigV3.Repetition repeter --sources <liste> --accord <BASE> le fait ; ce banc le prouve sur une base du poste");
+var rapportCopie = Directory.GetFiles(dossierRep, "*-copie.md").SingleOrDefault();
+Exiger(nomsCopies > 0 && nomsInconnus == 0 && rapportCopie is not null && (await File.ReadAllTextAsync(rapportCopie)).Contains("Copie en clair")
+       && repReduite.Journal.Any(l => l.Contains("la copie s'ecrit telle quelle")),
+    $"REC-008 : la copie est faite telle quelle -- {nomsCopies} noms de CLIENT copies, {nomsInconnus} absent(s) de la source (0 attendu) ; " +
+    $"son rapport ({Path.GetFileName(rapportCopie)}) et le journal le disent");
+Reste("REC-008 sur les 40 bases des greffes : leur lecture demande l'accord pour chaque base (regle d'acces SQL des agents) et se fait chez Amitel ; " +
+      "RigV3.Repetition repeter --sources <liste> --accord <BASE> le fait ; ce banc le prouve sur une base du poste");
 try { Directory.Delete(dossierRep, recursive: true); } catch (IOException) { }
 
 // ====================================================================================================
@@ -699,7 +700,7 @@ await using (var baseAgents = await BaseJetable.CreerAsync("RecopieRepriseAgentD
     {
         await Migrateur.AppliquerAsync(communeDev.Connexion, migrations);
         string? arret = null;
-        try { await PreparationDonneesDev.InscrireDansLaCommuneAsync(communeDev.Connexion, "3801", "Banc anonymisee", "RIG_BANC_COPIE", baseAgents.Nom, gere.Id, CancellationToken.None); }
+        try { await PreparationDonneesDev.InscrireDansLaCommuneAsync(communeDev.Connexion, "3801", "Banc copie", "RIG_BANC_COPIE", baseAgents.Nom, gere.Id, CancellationToken.None); }
         catch (SqlException e) { arret = e.Message; }
         var greffe = await LireLignes(communeDev.Connexion, "SELECT CodeGreffe, BaseV3, BaseV2 FROM soc.Greffe;");
         var roles = await LireLignes(communeDev.Connexion,
@@ -719,6 +720,38 @@ await using (var baseAgents = await BaseJetable.CreerAsync("RecopieRepriseAgentD
         $"Donnees de dev (SOC-001) : l'agent choisi est actif, administrateur d'Amitel, avec un service et un role, et gere les droits " +
         $"s'il le peut ({gere.Compte} « {gere.Nom} ») ; sinon le premier admis ({sansGestion.Compte}) ; jamais un compte hors Amitel, Amitel non " +
         $"administrateur, desactive, sans role ou sans service ; aucun : la preparation s'arrete et le dit (« {aucun} »)");
+
+    // G2. Les modeles de courriel de la copie (DonneesDev.ReprendreCourrielsAsync, lot 20 du plan « RIG v3 complet », 28/11/2026) : repris
+    // dans la base V3, un modele cree dans la V3 garde ; un jeu deja repris n'est jamais recopie ; une copie sans EMAIL_MODEL ne touche a rien.
+    // Contre-epreuve mesuree : avec une table temporaire creee par une commande parametree, la remise levait « Invalid object name
+    // '#ModelesV3' » apres la reprise, et le modele de la V3 etait perdu (base de dev, 28/11/2026).
+    await using (var copieDev = await BaseJetable.CreerAsync("RecopieRepriseCourrielsDev"))
+    await using (var sansModele = await BaseJetable.CreerAsync("RecopieRepriseSansCourriel"))
+    {
+        await Executer(copieDev.Connexion, """
+            CREATE TABLE dbo.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_SUJET varchar(200) NOT NULL,
+                EMAILMOD_CORPS varchar(4000) NOT NULL, EMAILMOD_CORPS_HTML bit NOT NULL);
+            INSERT INTO dbo.EMAIL_MODEL VALUES ('V2_UN', 'Sujet un', 'Corps un', 0), ('V2_DEUX', 'Sujet deux', 'Corps deux', 1);
+            """);
+        await Executer(baseAgents.Connexion, "INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur) VALUES ('V3_PROPRE', 'Sujet V3', 'Corps V3', 0, 'v3@banc.fr');");
+        string Modeles() => "SELECT Type + ':' + Sujet + ':' + ISNULL(Expediteur, '-') FROM soc.ModeleMessage ORDER BY Type;";
+
+        var aucunModele = await PreparationDonneesDev.ReprendreCourrielsAsync(sansModele.Connexion, baseAgents.Connexion, seulementSiAbsents: true, CancellationToken.None);
+        var avant = await LireLignes(baseAgents.Connexion, Modeles());
+        var bilan = await PreparationDonneesDev.ReprendreCourrielsAsync(copieDev.Connexion, baseAgents.Connexion, seulementSiAbsents: true, CancellationToken.None);
+        var repris = await LireLignes(baseAgents.Connexion, Modeles());
+        Exiger(aucunModele is null && avant.SequenceEqual(["V3_PROPRE:Sujet V3:v3@banc.fr"]) && bilan is { Modeles: 2 }
+               && repris.SequenceEqual(["V2_DEUX:Sujet deux:-", "V2_UN:Sujet un:-", "V3_PROPRE:Sujet V3:v3@banc.fr"]),
+            $"Donnees de dev : les modeles de courriel de la copie repris dans la base V3 ({bilan?.Modeles} repris), le modele cree dans la V3 garde " +
+            $"tel quel ; une copie sans EMAIL_MODEL ne touche a rien ({string.Join(", ", repris)})");
+
+        await Executer(baseAgents.Connexion, "UPDATE soc.ModeleMessage SET Sujet = 'Change en V3' WHERE Type = 'V2_UN';");
+        var deja = await PreparationDonneesDev.ReprendreCourrielsAsync(copieDev.Connexion, baseAgents.Connexion, seulementSiAbsents: true, CancellationToken.None);
+        var apres = await LireLignes(baseAgents.Connexion, Modeles());
+        Exiger(deja is null && apres.Contains("V2_UN:Change en V3:-"),
+            $"Donnees de dev : un jeu deja repris (un modele de la copie dans la base V3) n'est pas recopie, un modele change dans la V3 le reste " +
+            $"({string.Join(", ", apres)})");
+    }
 }
 }
 finally

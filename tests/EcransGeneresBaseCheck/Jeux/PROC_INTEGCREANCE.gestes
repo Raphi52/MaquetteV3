@@ -1,0 +1,163 @@
+# Les gestes de EcrivainIntegrationCreances (« Intégrer des créances », PROC_INTEGCREANCE), sur les lignes de PROC_ADDCREANCE.sql
+# (Jeux/Retires : l'ecran « Ajouter une créance » est retire de la V3 le 03/12/2026 ; la PC 2202001 a une creance PC). Chaque refus a son jumeau accepte : bloc 3.
+# 1. Rien de coche.
+geste: Agir Intégrer les créances sélectionnées
+resultat: refuse
+message: Aucune créance cochée : rien n'est intégré.
+---
+# 2. Une contestation seule : sautee (une instance dans RIG v2), rien d'integre ni d'erreur ecrite -> refus, rien d'ecrit.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202104
+resultat: refuse
+message: Aucune créance intégrée : CREANCIER CONTESTE D : Une contestation de créance : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+---
+# 3. Quatre creances, dans l'ordre des identifiants (IntegrationCreances.cs:107) : 2202102 s'integre (creance n° 2 de la PC, creance PC
+# 2202203 -- n° 3 et 2202204 tant que « Ajouter une créance », retire de la V3 le 03/12/2026, ajoutait avant elle la creance n° 2) ; 2202103 et 2202107 echouent « PC absente en base », erreur ECRITE sur la transitoire (la V2 continue,
+# :111-516) ; 2202104 (contestation) est sautee et nommee. Des creances en erreur : le bilan part aussi en courriel a la hotline
+# judiciaire dans RIG v2 (« Echec intégration INTCREA », OPE_CREANCES_BASE.cs:341-357), nomme et non envoye. Les AVIS D'ADMISSION
+# (CreancesPcV2.AvisAsync, lot 8 du plan-0b5d53ce) : la demande du processus « Admissions de 1 créances pour PC CREANCES ALPHA », validee,
+# ses numeros = la PC ; l'avis a l'ADJ d'abord (sans coffre : file AMICREANCES), puis au creancier (CREAN, -1, file AMICREANCES), puis au
+# representant des creanciers LIQ a coffre-fort (CFEC AVIS_ADM_CREANCE, sans impression, ni file), le MDJ en fin de mission ignore ; enfin
+# le bordereau au document interne (libelle source = la PC) -- l'ordre et les colonnes des demandes 6985490 et 7022482 de RIG_DEV.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202104,2202102,2202103,2202107
+resultat: fait
+# Le numero de la demande d'avis porte l'annee et le jour du banc (D + aa + jjj + rang) : le jeton {QUANTIEME} (Blocs.Dates)
+# les pose au jour du banc, le message reste compare en entier (decision du chef, plan-0b5d53ce) ; rang decale de +2 par les 2 demandes CJRECT de PROC_CJRECT.gestes (lot 14), jouees avant.
+message: 1 créance intégrée dans la base du greffe : CREANCIER ATTENTE B (créance n° 2 de la PC L12PC0001) ; 2 créances en erreur : CREANCIER ERREUR C : PC absente en base, la créance transitoire n° 2202107 : PC absente en base. Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur. Avis d'admission de la PC L12PC0001 : 3 avis et le bordereau dans la file des éditions (demande D{QUANTIEME}00102, « Admissions de 1 créances pour PC CREANCES ALPHA »). Non intégrées par la V3 : CREANCIER CONTESTE D : Une contestation de créance : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+lignes:
+CREANCIER CONTESTE D | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-1} · à intégrer | Contestations | AFaire | []
+CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · saisie le {J-2} · erreur : PC absente en base | Admissions | EnCours | []
+CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
+Créance transitoire n° 2202107 | sans PC · aucun montant admis · saisie le {J-4} · erreur : PC absente en base | Admissions | EnCours | []
+CREANCIER EN LIGNES F | PC L12PC0001 · admis 42,00 € · saisie le {J-5} · à intégrer | Admissions | AFaire | []
+controle: SELECT CAST(CRNPC_ADMIS_CHIRO_ECHU AS decimal(19,2)) FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = 2202203 AND CRNPC_ID_PRCLL = 2202001 AND CRNPC_NUM_ORDRE = 2 AND CRNPC_NATURE_CREANCE_ADM = 'Prêt' => 250.75
+controle: SELECT CRTRA_NATURE_ERREUR FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202107 => PC absente en base
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202102 AND CRTRA_DATE_INSERTION_RIG IS NOT NULL => 1
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', CASE WHEN d.DMND_ID_ARRV IS NULL THEN 'sans arrivee' ELSE 'arrivee' END, '|', (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND) => V|L12PC0001|L12PC0001|arrivee|0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-'), '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_REFERENCE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_NOM_COFFRE_FORT, '-'), '|', ISNULL(e.DMNED_LOT, '-'), '|', CONVERT(int, e.DMNED_ENVOI_AU_COFFRE), '|', ISNULL(e.DMNED_CODE_CFECP, '-'), '|', CONVERT(int, e.DMNED_IMPRESSION), '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_PHASE_TRAITEMENT), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND) => Avis à l'administrateur judiciaire|ADJ|1516372|Me ADMINISTRATEUR NPC|-|-|-|-|AMICREANCES|0|-|1|CREANCIER ATTENTE B|FUSION_CRYSTAL|C ; Avis au créancier / mandataire|CREAN|-1|CREANCIER ATTENTE B|-|-|-|-|AMICREANCES|0|-|1|CREANCIER ATTENTE B|FUSION_CRYSTAL|C ; Avis au représentant des créanciers|LIQ|1400551|Me MANDAUN Selarl|Toque n° 42|Résidence du Banc|12 bis avenue des Essais & Mesures|BP 7|38000 GRENOBLE CEDEX 1|mandaun@banc.test|LIQ-2202|COFFRE-MANDAUN|-|1|AVIS_ADM_CREANCE|0|CREANCIER ATTENTE B|FUSION_CRYSTAL|C ; Bordereau d'admission de créances|-|-|Document interne|-|-|-|-|-|0|-|1|L12PC0001|FUSION_CRYSTAL|C
+controle: SELECT STRING_AGG(e.DMNED_PARAMETRE_GENERATION, ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT IN ('Avis au créancier / mandataire', 'Bordereau d''admission de créances') AND e.DMNED_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND) => <PARAMETRES AdrDesti="" Destinataire="CREANCIER ATTENTE B" NOMRPT="ETCREA_Avis.rpt" REQUETE="SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC = 2202203" TitreEtat="Avis au créancier / mandataire" /> ; <PARAMETRES AdrDesti="" Destinataire="Document interne" NOMRPT="ETCREA_Bord.rpt" REQUETE="SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC IN (2202203) ORDER BY c.CRNPC_NUM_ORDRE" TitreEtat="Bordereau d'admission de créances" />
+---
+# 4. L'admission sur la PC de 2005 : sautee (une instance dans RIG v2) -> refus, rien d'ecrit. Jumeau accepte : bloc 3.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202106
+resultat: refuse
+message: Aucune créance intégrée : CREANCIER ANCIEN E : Une admission sur la PC L12PC0002, ouverte avant le 15/02/2009 (sans avis d'admission) : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+---
+# 5. Lot 8 du plan-0b5d53ce : IMPORTER un fichier (geste Ajouter, sans ligne cochee ; OPE_INTEGRER_INTEGCREANCE.cs:79-91). Sans fichier :
+# le champ « Fichier de créances » en rouge. Jumeau accepte : bloc 7.
+geste: Ajouter Importer un nouveau fichier
+resultat: refuse
+message: « Fichier de créances » est obligatoire.
+erreur: Fichier de créances = « Fichier de créances » est obligatoire.
+---
+# 6. Un fichier dont la 1re ligne n'est d'aucun format (IdentifierTypeFichier, IntegrationFichierCreances.cs:72-100) : l'avertissement de
+# RIG v2, rien d'ecrit. Jumeau accepte : bloc 7.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = inconnu-banc.txt|VU4gRklDSElFUiBRVUVMQ09OUVVFDQo=
+resultat: refuse
+message: Format de fichier non reconnu.
+erreur: Fichier de créances = Format de fichier non reconnu.
+---
+# 7. Walzack (32 elements) : 2 creances sur la PC « L12 PC0001 » (espace retire, :117). A : admise (etat 1), privilegie 1000 (nature
+# PRIVILEGE GENERAL) + chirographaire 500,50, total declare 1500,50 ; son adresse creee (38000 GRENOBLE, pays FRA par defaut) ; le
+# mandataire NOUVEAU cree avec son adresse (ville « GRENOBLE France » -> GRENOBLE, pays FRA, :343-349). B : article L 624-2 + conteste 300
+# -> contestation (etat 2, :150-170) ; meme mandataire, meme adresse : REPRIS, aucun second ; sans code postal ni ville, pas d'adresse
+# du creancier. Le message porte les statistiques du fichier (la date du jour : controlees en base ci-dessous).
+# Reglages du greffe (PROC_INTEGCREANCE.sql) : civilite par defaut du CREANCIER « PM » (ETCREA_CR_CIVILITE_CREANCIER), lieu de contestation
+# (ETCREA_LIEU_CONTEST) sur la contestation ; aucun pour le mandataire : le neuf garde une civilite vide (''). Auteur : « NOM Prénom ».
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = walzack-banc.txt|PE5VTV9HUkVGRkU+PENIQU1QMT48Q0hBTVAyPjxDSEFNUDM+PENIQU1QND48Q0hBTVA1PjxDSEFNUDY+PENIQU1QNz48Q0hBTVA4PjxDSEFNUDk+PENIQU1QMTA+PENIQU1QMTE+PENIQU1QMTI+PENIQU1QMTM+PENIQU1QMTQ+PENIQU1QMTU+PENIQU1QMTY+PENIQU1QMTc+PENIQU1QMTg+PENIQU1QMTk+PENIQU1QMjA+PENIQU1QMjE+PENIQU1QMjI+PENIQU1QMjM+PENIQU1QMjQ+PENIQU1QMjU+PENIQU1QMjY+PENIQU1QMjc+PENIQU1QMjg+PENIQU1QMjk+PENIQU1QMzA+PENIQU1QMzE+DQo8TDEyIFBDMDAwMT48U09DSUVURSBCQU5DPjw+PEJBTlFVRSBEVSBCQU5DPjwxIFJVRSBEVSBQT1JUPjw+PDM4MDAwPjxHUkVOT0JMRT48UkVGLUE+PD48TUUgTUFOREFUQUlSRSBJTVBPUlQ+PDIgUExBQ0UgVkVSRFVOPjw+PDM4MDAwPjxHUkVOT0JMRSBGcmFuY2U+PE0tMT48PjwxNTAwLDUwPjwxMDAwPjxQUklWSUxFR0UgR0VORVJBTD48NTAwLDUwPjxDSElST0dSQVBIQUlSRT48Pjw+PD48Pjw+PD48Pjw+PD48Pg0KPEwxMlBDMDAwMT48U09DSUVURSBCQU5DPjw+PENSRUFOQ0lFUiBDT05URVNURSBJTVBPUlQ+PD48Pjw+PD48PjxDT05URVNUQVRJT04gRFUgTU9OVEFOVD48TUUgTUFOREFUQUlSRSBJTVBPUlQ+PDIgUExBQ0UgVkVSRFVOPjw+PDM4MDAwPjxHUkVOT0JMRSBGcmFuY2U+PE0tMj48Pjw4MDA+PD48Pjw1MDA+PENISVJPR1JBUEhBSVJFPjw+PD48Pjw+PDMwMD48Q09OVEVTVEVFPjw+PEwgNjI0LTI+PDE1LzAxLzIwMjc+PDE0SDAwPg0K
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND CRTRA_TYPE_FICHIER = 'Walzack' AND CRTRA_NUM_PC = 'L12PC0001' AND CRTRA_DATE_INSERTION_RIG IS NULL AND CRTRA_AUTEUR_IMPORT = 'BANC Ecrans' AND CRTRA_INTEG_APRES = 0 => 2
+controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CAST(CRTRA_ADMIS_PRIVI_ECHU AS decimal(19,2)), '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', CAST(CRTRA_TOTAL_DECLARE AS decimal(19,2)), '|', ISNULL(CAST(CRTRA_REJETE AS varchar(20)), 'NULL'), '|', CRTRA_NATURE_CREANCE_ADM, '|', CAST(CRTRA_CREANCE_IS_CONTESTE AS int), CAST(CRTRA_DEFAUT_REPONSE AS int), '|', ISNULL(CRTRA_CIVILITE_CR, 'NULL'), '|', CRTRA_VILLE_MAND, '|', CRTRA_PAYS_MAND, '|', CRTRA_REFERENCES_CR) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND CRTRA_NOM_CR = 'BANQUE DU BANC' => 1|1000.00|500.50|1500.50|NULL|PRIVILEGE GENERAL|00|PM|GRENOBLE|FRA|REF-A
+controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', CAST(CRTRA_REJETE AS decimal(19,2)), '|', CRTRA_ARTICLE, '|', CAST(CRTRA_CREANCE_IS_CONTESTE AS int), '|', CONVERT(varchar(10), CRTRA_DATE_CONVOCATION, 103), '|', CRTRA_HEURE_CONVOC, '|', CRTRA_OBSERVATIONS, '|', ISNULL(CAST(CRTRA_ID_ADRBS_CR AS varchar(10)), 'NULL')) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND CRTRA_NOM_CR = 'CREANCIER CONTESTE IMPORT' => 2|500.00|300.00|L 624-2|1|15/01/2027|14H00|CONTESTATION DU MONTANT |NULL
+controle: SELECT COUNT(*) FROM v2.MANDATAIRE m JOIN rec.Adresse a ON a.Id = m.MNDTR_ID_ADRBS WHERE m.MNDTR_NOM = 'ME MANDATAIRE IMPORT' AND m.MNDTR_ACTIF = 1 AND m.MNDTR_NUMERO_SOURCE IS NOT NULL AND a.NomVoie = '2 PLACE VERDUN' AND a.CodePostal = '38000' AND a.Localite = 'GRENOBLE' AND a.Pays = 'FRA' AND a.EtatInfo = '1' => 1
+controle: SELECT CONCAT(CRTRA_CIVILITE_CR, '|', ISNULL(CRTRA_LIEU_CONTEST_CREANCE, 'NULL')) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND CRTRA_NOM_CR = 'CREANCIER CONTESTE IMPORT' => PM|la salle d’audience du banc
+controle: SELECT CASE WHEN MNDTR_CIVILITE = '' THEN 'vide' WHEN MNDTR_CIVILITE IS NULL THEN 'NULL' ELSE MNDTR_CIVILITE END FROM v2.MANDATAIRE WHERE MNDTR_NOM = 'ME MANDATAIRE IMPORT' => vide
+controle: SELECT COUNT(DISTINCT CONCAT(t.CRTRA_ID_MNDTR, '/', t.CRTRA_ID_ADRBS_MAND)) FROM v2.CREANCE_TRANSITOIRE t JOIN v2.MANDATAIRE m ON m.MNDTR_ID_MNDTR = t.CRTRA_ID_MNDTR AND m.MNDTR_ID_ADRBS = t.CRTRA_ID_ADRBS_MAND WHERE t.CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND t.CRTRA_NOM_MAND = 'ME MANDATAIRE IMPORT' AND t.CRTRA_CIVILITE_MAND IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE t JOIN rec.Adresse a ON a.Id = t.CRTRA_ID_ADRBS_CR WHERE t.CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND a.NomVoie = '1 RUE DU PORT' AND a.CodePostal = '38000' AND a.Localite = 'GRENOBLE' AND a.Pays = 'FRA' AND t.CRTRA_PAYS_CR IS NULL => 1
+---
+# 8. Le meme nom de fichier une 2e fois (FichierDejaIntegre, CreanceTransitoireStat.cs:139-144) : refuse, rien d'ecrit. Jumeau : bloc 7.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = walzack-banc.txt|PE5VTV9HUkVGRkU+PENIQU1QMT48Q0hBTVAyPjxDSEFNUDM+PENIQU1QND48Q0hBTVA1PjxDSEFNUDY+PENIQU1QNz48Q0hBTVA4PjxDSEFNUDk+PENIQU1QMTA+PENIQU1QMTE+PENIQU1QMTI+PENIQU1QMTM+PENIQU1QMTQ+PENIQU1QMTU+PENIQU1QMTY+PENIQU1QMTc+PENIQU1QMTg+PENIQU1QMTk+PENIQU1QMjA+PENIQU1QMjE+PENIQU1QMjI+PENIQU1QMjM+PENIQU1QMjQ+PENIQU1QMjU+PENIQU1QMjY+PENIQU1QMjc+PENIQU1QMjg+PENIQU1QMjk+PENIQU1QMzA+PENIQU1QMzE+DQo8TDEyIFBDMDAwMT48U09DSUVURSBCQU5DPjw+PEJBTlFVRSBEVSBCQU5DPjwxIFJVRSBEVSBQT1JUPjw+PDM4MDAwPjxHUkVOT0JMRT48UkVGLUE+PD48TUUgTUFOREFUQUlSRSBJTVBPUlQ+PDIgUExBQ0UgVkVSRFVOPjw+PDM4MDAwPjxHUkVOT0JMRSBGcmFuY2U+PE0tMT48PjwxNTAwLDUwPjwxMDAwPjxQUklWSUxFR0UgR0VORVJBTD48NTAwLDUwPjxDSElST0dSQVBIQUlSRT48Pjw+PD48Pjw+PD48Pjw+PD48Pg0KPEwxMlBDMDAwMT48U09DSUVURSBCQU5DPjw+PENSRUFOQ0lFUiBDT05URVNURSBJTVBPUlQ+PD48Pjw+PD48PjxDT05URVNUQVRJT04gRFUgTU9OVEFOVD48TUUgTUFOREFUQUlSRSBJTVBPUlQ+PDIgUExBQ0UgVkVSRFVOPjw+PDM4MDAwPjxHUkVOT0JMRSBGcmFuY2U+PE0tMj48Pjw4MDA+PD48Pjw1MDA+PENISVJPR1JBUEhBSVJFPjw+PD48Pjw+PDMwMD48Q09OVEVTVEVFPjw+PEwgNjI0LTI+PDE1LzAxLzIwMjc+PDE0SDAwPg0K
+resultat: refuse
+message: Un fichier ayant le même nom a déjà été intégré.
+erreur: Fichier de créances = Un fichier ayant le même nom a déjà été intégré.
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-banc.txt' => 2
+---
+# 9. Un en-tete Walzack qui n'a pas 32, 34 ou 35 elements (:122-135) : l'Exception de RIG v2, tout le fichier annule, et le courriel a
+# la hotline judiciaire (OPE_INTEGRER_INTEGCREANCE.cs:248-252) rendu dans le refus, sans envoi. Jumeau accepte : bloc 7.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = walzack-faux-banc.txt|PE5VTV9HUkVGRkU+PEMxPjxDMj48QzM+PEM0PjxDNT48QzY+PEM3PjxDOD48Qzk+PEMxMD48QzExPjxDMTI+PEMxMz48QzE0PjxDMTU+PEMxNj48QzE3PjxDMTg+PEMxOT48QzIwPjxDMjE+PEMyMj48QzIzPjxDMjQ+PEMyNT48QzI2PjxDMjc+PEMyOD48QzI5PjxDMzA+PA0K
+resultat: refuse
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-faux-banc.txt' => 0
+---
+# 10. OGMI (37 colonnes entre guillemets, :226-293) : article C3 + conteste -> DEFAUT DE REPONSE ; chirographaire 150, rejete 50 -> etat 2 ;
+# les observations des colonnes 34 a 37 (FillFromOGMI). Sans mandataire : civilite du mandataire vide, aucun mandataire.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = ogmi-banc.txt|Ik5VTV9HUkVGRkUiLCJERUJJVEVVUiINCiIyMDI2Uko3IiwiU09DSUVURSBCQU5DIiwiIiwiQ1JFQU5DSUVSIE9HTUkiLCIiLCIiLCI2OTAwMSIsIkxZT04iLCIiLCIiLCIiLCIiLCIiLCIiLCIiLCIiLCIiLCIyMDAiLCIiLCIiLCIxNTAiLCJDSElST0dSQVBIQUlSRSIsIiIsIiIsIiIsIiIsIjUwIiwiIiwiIiwiQzMiLCIiLCIiLCIiLCJPQlMiLCJPR01JIiwiIiwiIg0K
+resultat: fait
+controle: SELECT CONCAT(CRTRA_NUM_PC, '|', CRTRA_TYPE_FICHIER, '|', CRTRA_ETAT_CREANCE, '|', CAST(CRTRA_DEFAUT_REPONSE AS int), CAST(CRTRA_CREANCE_IS_CONTESTE AS int), '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', CAST(CRTRA_REJETE AS decimal(19,2)), '|', CRTRA_OBSERVATIONS, '|', ISNULL(CAST(CRTRA_ID_MNDTR AS varchar(10)), 'NULL'), '|', CRTRA_CP_CR) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'ogmi-banc.txt' => 2026RJ0007|OGMI|2|10|150.00|50.00|OBS OGMI|NULL|69001
+---
+# 11. Billioud (en-tete de 8 lignes, « @ » et 23 lignes, :295-418) : privilegie et chiro VERIFIES ; nature 11 = « Hypothèque » (:597-644) ;
+# code postal sur la 2e ligne d'adresse (:200-210) ; total declare 700 + 300 = 1000, privilegie admis 700, chiro admis 300 ; etat 1.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = billioud-banc.txt|Rk9STUFUIEJJTExJT1VELVZJRU5ORQ0KUFJJVklMRUdJRSBWRVJJRklFIDogT1VJDQpDSElSTyBWRVJJRklFIDogT1VJDQpTT0NJRVRFIEJBTkMNCkFEUjENCkFEUjINCkFEUjMNCkwxMlBDMDAwMQ0KQA0KQ1JFQU5DSUVSIEJJTExJT1VEDQozIEFWRU5VRSBBTFNBQ0UNCjM4MTAwIEdSRU5PQkxFDQpSRUYtQkkNCk1FIEJJTExJT1VEDQo0IFJVRSBNQU5EQVQNCjM4MTAwIEdSRU5PQkxFDQpSRUYtTQ0KNzAwDQoNCjExDQozMDANCg0KNzAwDQoNCjExDQozMDANCg0KT0JTRVJWQVRJT04NCg0KDQoNCjANCg==
+resultat: fait
+controle: SELECT CONCAT(CRTRA_TYPE_FICHIER, '|', CRTRA_NUM_PC, '|', CRTRA_NOM_DEBITEUR, '|', CRTRA_NATURE_CREANCE_ADM, '|', CRTRA_CP_CR, ' ', CRTRA_VILLE_CR, '|', CRTRA_REFERENCES_CR, '|', CAST(CRTRA_TOTAL_DECLARE AS decimal(19,2)), '|', CAST(CRTRA_ADMIS_PRIVI_ECHU AS decimal(19,2)), '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', CRTRA_ETAT_CREANCE, '|', CRTRA_OBSERVATIONS) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'billioud-banc.txt' => Billioud|L12PC0001|SOCIETE BANC|Hypothèque|38100 GRENOBLE|REF-BI|1000.00|700.00|300.00|1|OBSERVATION
+---
+# 12. Realisme (729 caracteres, :420-474) : PC sur 8 caracteres, privilegie echu 400, chiro echu 250 ; les declares ignores (FillFromRealisme) ;
+# rien de rejete -> etat 1 ; la nature admise et les observations des zones fixes.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = realisme-banc.txt|UkVBTElTTUUNCkwxMlBDMDAwU09DSUVURSBCQU5DICAgICAgICAgICAgICAgICAgQ1JFQU5DSUVSIEZJWEUgICAgICAgICAgICAgICAgNSBSVUUgRklYRSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgNzUwMDFQQVJJUyAgICAgICAgICAgICAgICAgICAgICAgICBSRUYtUiAgICAgICAgICAgICAgICAgICAgICAgICBNRSBGSVhFICAgICAgICAgICAgICAgICAgICAgICA2IFJVRSBGSVhFICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA3NTAwMlBBUklTICAgICAgICAgICAgICAgICAgICAgICAgIFJFRi1STSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgOTAwICAgICAgICAgNDAwICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAxMDAgICAgICAgICAyNTAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIE9CU0VSVkFUSU9OIEZJWEUgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIE5BVFVSRSBGSVhFICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIE4gIA0K
+resultat: fait
+controle: SELECT CONCAT(CRTRA_TYPE_FICHIER, '|', CRTRA_NUM_PC, '|', CAST(CRTRA_ADMIS_PRIVI_ECHU AS decimal(19,2)), '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', ISNULL(CAST(CRTRA_TOTAL_DECLARE AS varchar(20)), 'NULL'), '|', CRTRA_ETAT_CREANCE, '|', CRTRA_NATURE_CREANCE_ADM, '|', CRTRA_OBSERVATIONS, '|', CRTRA_NOM_MAND) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'realisme-banc.txt' => Realisme|L12PC000|400.00|250.00|NULL|1|NATURE FIXE|OBSERVATION FIXE|ME FIXE
+---
+# 13. Cip (:476-520, CalculMontantsTypeCip :800-845) : la PC de la ligne « CIP » ; des CENTIMES : 12345 -> 123,45, 6789 -> 67,89, rejete
+# 1000 -> 10,00 ; de l'admis et du rejete -> etat 1.
+geste: Ajouter Importer un nouveau fichier
+valeur: Fichier de créances = cip-banc.txt|Q0lQICAgICAgICAgICAgICAgICBMMTJQQzAwMCAgDQogICAgICAgIFNPQ0lFVEUgQkFOQyAgICAgICAgICAgICAgICAgIENSRUFOQ0lFUiBGSVhFICAgICAgICAgICAgICAgIDUgUlVFIEZJWEUgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIDc1MDAxUEFSSVMgICAgICAgICAgICAgICAgICAgICAgICAgUkVGLVIgICAgICAgICAgICAgICAgICAgICAgICAgTUUgRklYRSAgICAgICAgICAgICAgICAgICAgICAgNiBSVUUgRklYRSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgNzUwMDJQQVJJUyAgICAgICAgICAgICAgICAgICAgICAgICBSRUYtUk0gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIDEyMzQ1ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgNjc4OSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAxMDAwICAgICAgICAgICAgICBPQlNFUlZBVElPTiBGSVhFICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBOQVRVUkUgRklYRSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBOICANCg==
+resultat: fait
+controle: SELECT CONCAT(CRTRA_TYPE_FICHIER, '|', CRTRA_NUM_PC, '|', CAST(CRTRA_ADMIS_PRIVI_ECHU AS decimal(19,2)), '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', CAST(CRTRA_REJETE AS decimal(19,2)), '|', CRTRA_ETAT_CREANCE) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'cip-banc.txt' => Cip|L12PC000|123.45|67.89|10.00|1
+---
+# 14. « Supprimer le fichier » sans ligne cochee : refuse, rien d'ecrit. Jumeau accepte : bloc 16.
+geste: Agir Supprimer le fichier
+resultat: refuse
+message: Aucune créance cochée : aucun fichier n'est supprimé.
+---
+# 15. « Supprimer le fichier » sur une creance deja integree (2202102, bloc 3) : elle n'attend plus, aucun fichier n'est vise ; refuse,
+# rien d'ecrit. Jumeau accepte : bloc 16.
+geste: Agir Supprimer le fichier
+ids: 2202102
+resultat: refuse
+message: Aucune créance cochée n'attend son intégration : aucun fichier n'est supprimé.
+---
+# fix-ok: mesure au banc le 03/12/2026 -- 2202109 puis 2400913 n'existaient pas (controle « lu : » vide) : la derniere creance transitoire
+# des jeux est 2400901 (PROC_RAPPACTEUR.sql:54), les suivantes prennent MAX + 1 (GesteEnCours.InsererAsync).
+# 16. « Supprimer le fichier » sur une creance du fichier Walzack (bloc 7 ; 2400903 : apres 2400901, la derniere transitoire de PROC_RAPPACTEUR.sql, et celle de PROC_ADDCREANCE.gestes) : TOUTES les creances en attente de ce fichier (meme nom, meme
+# PC, meme jour) sont ignorees (Refusee : « Créance ignorée le … à …h… par <compte> », CRTRA_DATE_INSERTION_RIG posee ;
+# OPE_INTEGRER_INTEGCREANCE.cs:398-424) ; celles des autres fichiers restent en attente.
+geste: Agir Supprimer le fichier
+ids: 2400903
+resultat: fait
+controle: SELECT CRTRA_NOM_FICHIER FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2400903 => walzack-banc.txt
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'walzack-banc.txt' AND CRTRA_DATE_INSERTION_RIG IS NOT NULL AND CRTRA_NATURE_ERREUR LIKE 'Créance ignorée le __/__/____ à %h__ par banc.ecrans' => 2
+controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER IN ('ogmi-banc.txt', 'billioud-banc.txt', 'realisme-banc.txt', 'cip-banc.txt') AND CRTRA_DATE_INSERTION_RIG IS NULL AND CRTRA_NATURE_ERREUR IS NULL => 4
+---
+# Lot 8 (suite, 03/12/2026). La transitoire 2202110 n'a que les LIGNES de son mandataire et de l'adresse du creancier : l'integration cree
+# le mandataire (civilite ME, son adresse, ville « GRENOBLE France » -> GRENOBLE, FRA) et l'adresse du creancier, les pose sur la transitoire
+# et sur le creancier PC (presente par un mandataire : RA), avec la reference du mandataire (CREPC_REFERENCES_MAND, IntegrationCreances.cs:182).
+# La demande « Admission créance » : categorie INTCREA (rec.TypeDemande 2202901), ligne du rapport general OUVERTE (ni heure de fin ni etat
+# de sortie), sans arrivee, validee a la fin (_CloturerDemandes) -- comme les demandes 7024785 et 7024786 de RIG_DEV. Son avis d'admission va
+# a son MANDATAIRE (CREAN_MDJ, le MANDATAIRE cree), avec son adresse ; le libelle source reste le creancier (demande 6985490 de RIG_DEV).
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202110
+resultat: fait
+# Le numero de la demande d'avis porte l'annee et le jour du banc (D + aa + jjj + rang) : le jeton {QUANTIEME} (Blocs.Dates)
+# les pose au jour du banc, le message reste compare en entier (decision du chef, plan-0b5d53ce).
+message: 1 créance intégrée dans la base du greffe : CREANCIER EN LIGNES F (créance n° 3 de la PC L12PC0001) ; 0 créance en erreur. Avis d'admission de la PC L12PC0001 : 3 avis et le bordereau dans la file des éditions (demande D{QUANTIEME}00104, « Admissions de 1 créances pour PC CREANCES ALPHA »).
+controle: SELECT CONCAT(m.MNDTR_CIVILITE, '|', m.MNDTR_NOM, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', CASE WHEN t.CRTRA_ID_ADRBS_MAND = m.MNDTR_ID_ADRBS THEN 'adresse posee' ELSE 'autre' END, '|', CASE WHEN t.CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END) FROM v2.CREANCE_TRANSITOIRE AS t JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = t.CRTRA_ID_MNDTR JOIN rec.Adresse AS a ON a.Id = m.MNDTR_ID_ADRBS WHERE t.CRTRA_ID_CRTRA = 2202110 => ME|WAGNER LIGNES|5 rue des Lignes|38100|GRENOBLE|FRA|adresse posee|integree
+controle: SELECT CONCAT(c.CREPC_MODE_PRESENTATION, '|', c.CREPC_REFERENCES_MAND, '|', CASE WHEN c.CREPC_ID_MNDTR = t.CRTRA_ID_MNDTR THEN 'son mandataire' ELSE 'autre' END, '|', CASE WHEN c.CREPC_ID_ADRBS = t.CRTRA_ID_ADRBS_CR THEN 'son adresse' ELSE 'autre' END, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER_PC AS c JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = 2202110 JOIN rec.Adresse AS a ON a.Id = c.CREPC_ID_ADRBS WHERE c.CREPC_NOM = 'CREANCIER EN LIGNES F' => RA|REF-M110|son mandataire|son adresse|7 rue du Creancier|38000|GRENOBLE
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_CTGR, '|', ISNULL(CONVERT(varchar(10), d.DMND_ID_ARRV), '-'), '|', l.LRPGN_NUM_LIGNE, '|', ISNULL(CONVERT(varchar(20), l.LRPGN_HEURE_FIN), '-'), '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', LEFT(l.LRPGN_SERVEUR_APPLI, 6), '|', CASE WHEN CONVERT(date, l.LRPGN_DATE_EFFECTIVE) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Admission créance CREANCIER EN LIGNES F' => V|2202901|-|1|-||RIG v3|jour
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), c.CREPC_ID_MNDTR) THEN 'son mandataire' ELSE 'autre' END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_LOT, '-')) FROM v2.DEMANDE_EDITION AS e JOIN v2.CREANCIER_PC AS c ON c.CREPC_NOM = 'CREANCIER EN LIGNES F' WHERE e.DMNED_LIBELLE_DOCUMENT = 'Avis au créancier / mandataire' AND e.DMNED_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND DESC) => CREAN_MDJ|son mandataire|Me WAGNER LIGNES|5 rue des Lignes|38100 GRENOBLE|CREANCIER EN LIGNES F|AMICREANCES

@@ -1,0 +1,19 @@
+# « Éditions différées » (PROC_EDT_DIFF) : les lots ouverts (MetierEdtDiff.cs:19-24) sur les lignes que PROC_SIGNJUD.sql pose (voir
+# PROC_EDT_DIFF.sql). Retenus : le groupe BANC10-G01 (sans imprimante : « Imprimante à choisir » ; son edition est « ne pas imprimer ») et
+# BANC9-G07 (PROC_RELANCELOT.sql, imprimante « Imprimante Amitel »), du lot AMI_BANC9 rendu visible. Ecartes : BANC10-G02, sans edition
+# (« having count(DMNED_ID_DMNED) > 0 ») ; jumeau BANC9-G07. Les groupes des lots BANC9_* de PROC_RELANCELOT.sql, dont aucun lot n'est
+# visible des editions differees (LOT_VISIBLE_EDTDIFF = 0, PROC_GESTLOT.sql) ; jumeau : AMI_BANC9, rendu visible. Tri : lot, puis groupe.
+Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
+Lot AMI_BANC9 | 1 document · ouvert le {J-1} · imprimante « Imprimante Amitel » · groupe BANC9-G07 | Lots ouverts | AFaire | []
+# Le detail des lots ouverts, document par document (GroupeImpression._loadDemandeEdition, :102-107 ; DataGridViewListeLot._FillRow,
+# :119-140), dans l'ordre des lots puis des groupes : 2000304 (DMNED_IMPRESSION = 0 : barre, « Ne pas imprimer », :132-139) dans le groupe
+# sans imprimante ; 1900404 dans BANC9-G07, a imprimer (« À clôturer », l'imprimante de son lot). Ecartes : les editions des groupes BANC9_*
+# des lots invisibles (PROC_RELANCELOT.sql : 1900401, 1900403...) ; jumeau : 1900404, du lot visible. Ni destinataire, ni date, ni demande
+# dans ces jeux : les precisions n'en disent rien.
+# ETAT D'UN DOCUMENT : jamais fige. RIG v2 barre et retablit un document de tout lot ouvert, sans regarder l'imprimante
+# (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) ; or la forme File ne donne pas de case a une ligne ni AFaire ni EnCours
+# (web/src/ecrans/formes/commun.tsx:78, figee). Donc : barre = EnCours « Ne pas imprimer » (2000304, lot SANS imprimante : ce document
+# rendait « Rejetee », sans case : « Remettre à l'impression » etait injouable a l'ecran, constate le 27/11/2026) ; a imprimer = AFaire,
+# meme dans un lot sans imprimante (seule la cloture l'exige, ligne du lot).
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · ne pas imprimer | Documents des lots | EnCours | []
+Courrier Amitel du banc 9 | Lot AMI_BANC9 | Documents des lots | AFaire | []

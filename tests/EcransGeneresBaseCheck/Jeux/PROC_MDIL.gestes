@@ -1,0 +1,132 @@
+# Les gestes de EcrivainDiligencesRcs (« Diligences RCS », PROC_MDIL), joues dans l'ordre par la route POST, sur les lignes de
+# PROC_MDIL.sql. Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit rien ; chaque
+# refus a son jumeau accepte (meme borne, autre cote).
+
+# 1. La nature videe : obligatoire (ultComboNatureDiligence.MetierObligatoire, OPE_DILIGENCE_RCS.Designer.cs:96).
+#    Jumeau accepte : bloc 4, une nature saisie.
+geste: Enregistrer
+ids: 1313101
+valeur: Diligence › Nature de la diligence =
+resultat: refuse
+message: « Nature de la diligence » est obligatoire.
+---
+# 2. Un motif de 6 caracteres : la colonne en tient 5 (DLGRC_MOTIF_DILIGENCE). Jumeau accepte : bloc 4, 5 caracteres.
+geste: Enregistrer
+ids: 1313101
+valeur: Diligence › Motif de la diligence = ABCDEF
+resultat: refuse
+message: « Motif de la diligence » : 5 caractères au plus (6 saisis).
+---
+# 3. Une date de regularisation qui n'existe pas.
+geste: Enregistrer
+ids: 1313101
+valeur: Régularisation › Date de régularisation = 2026-02-31
+resultat: refuse
+message: « Date de régularisation » : date illisible (2026-02-31).
+---
+# 4. Enregistree : nature, motif (5 caracteres), date et valeur attendue. Les listes acceptent une valeur hors referentiel
+#    (MetierValeurInexistanteErreur = false) : « ABCDE » n'est pas un motif de MOTIF_DILIGENCE.
+geste: Enregistrer
+ids: 1313101
+valeur: Diligence › Nature de la diligence = RIMBS
+valeur: Diligence › Motif de la diligence = ABCDE
+valeur: Régularisation › Date de régularisation = 2026-03-31
+valeur: Régularisation › Valeur attendue = Deux extraits Kbis
+resultat: fait
+message: Diligence RIMBS du dossier 2027 B 13001 enregistrée dans la base du greffe : « Nature de la diligence », « Motif de la diligence », « Date de régularisation », « Valeur attendue ».
+fiche: 1313101
+Diligence › Nature de la diligence = RIMBS
+Diligence › Motif de la diligence = ABCDE
+Diligence › Origine de l'information = GRF
+Régularisation › Date de régularisation = 2026-03-31
+Régularisation › Valeur attendue = Deux extraits Kbis
+controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313101 AND DLGRC_NATURE_DILIGENCE = 'RIMBS' AND DLGRC_DATE_REGULARISATION = '20260331' => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Diligences RCS' AND IdObjet = '1313101' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
+---
+# 5. Les etats et l'origine, puis la date videe (une date n'est pas obligatoire).
+geste: Enregistrer
+ids: 1313102
+valeur: État › État de la diligence = 9
+valeur: Diligence › Origine de l'information = TRB
+valeur: Régularisation › Date de régularisation =
+resultat: fait
+message: Diligence JMOAP du dossier 2027 B 13002 enregistrée dans la base du greffe : « Origine de l'information », « État de la diligence », « Date de régularisation ».
+fiche: 1313102
+État › État de la diligence = 9
+Régularisation › Date de régularisation =
+controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313102 AND DLGRC_DATE_REGULARISATION IS NULL AND DLGRC_ORIGINE_INFO = 'TRB' => 1
+---
+# 6. Les relances sont une sous-liste en lecture.
+geste: Enregistrer
+ids: 1313101
+valeur: Relances › Relances de la diligence = 3
+resultat: refuse
+message: « Relances › Relances de la diligence » ne se modifie pas dans une diligence de RIG v2.
+---
+# 7. Les memes valeurs que la base : rien a enregistrer.
+geste: Enregistrer
+ids: 1313101
+valeur: Diligence › Nature de la diligence = RIMBS
+resultat: refuse
+message: Aucun champ n'est modifié : la diligence RIMBS du dossier 2027 B 13001 garde ses valeurs.
+---
+# 8. Une diligence sans dossier est hors de l'ecran. Jumeau accepte : bloc 4 (1313101, son action a un dossier).
+geste: Enregistrer
+ids: 1313103
+valeur: Diligence › Nature de la diligence = RIMBS
+resultat: refuse
+message: Diligence introuvable dans la base du greffe (1313103).
+---
+# 9. L'ACTION RCS de la diligence (OPE_ACTION_RCS, lot 12 du plan-0b5d53ce) : le code processus vide est obligatoire, l'etat tient en un
+#    caractere (ACTRC_ETAT_ACTION) -- EN ROUGE, les deux ensemble. Jumeau accepte : bloc 11.
+geste: Enregistrer
+ids: 1313101
+valeur: Action RCS › Code processus =
+valeur: Action RCS › État de l'action = 12
+resultat: refuse
+erreur: Action RCS › Code processus = « Code processus » est obligatoire.
+erreur: Action RCS › État de l'action = « État de l'action » : 1 caractère au plus (2 saisis).
+---
+# 10. Une diligence sans action RCS (1313102, rattachee par son exercice) : rien a modifier -- EN ROUGE. Jumeau accepte : bloc 11 (1313101 a son action).
+geste: Enregistrer
+ids: 1313102
+valeur: Action RCS › Code processus = SDCA
+resultat: refuse
+erreur: Action RCS › Code processus = La diligence JMOAP du dossier 2027 B 13002 n'a pas d'action RCS : « Code processus » ne se saisit pas.
+---
+# 11. L'action RCS modifiee : son code processus et son etat (ETP_DILIGENCE_RCS.cs:54-56, ActionRcs.Sauve).
+geste: Enregistrer
+ids: 1313101
+valeur: Action RCS › Code processus = SDCA
+valeur: Action RCS › État de l'action = 2
+resultat: fait
+message: Diligence RIMBS du dossier 2027 B 13001 enregistrée dans la base du greffe : « Code processus », « État de l'action ».
+fiche: 1313101
+Action RCS › Code processus = SDCA
+Action RCS › État de l'action = 2
+controle: SELECT CONCAT(CodeProcessus, '|', EtatAction) FROM rec.ActionRegistre WHERE Id = 1313001 => SDCA|2
+---
+# 12. « Supprimer la diligence » avec une modification : la suppression ne s'accompagne de rien. Jumeau accepte : bloc 13.
+geste: Enregistrer Supprimer la diligence
+ids: 1313102
+valeur: Diligence › Motif de la diligence = M2
+resultat: refuse
+message: « Supprimer la diligence » ne s'accompagne d'aucune modification : enregistrez-les à part, ou supprimez la diligence sans rien changer.
+---
+# 13. SUPPRIMER une diligence sans action (DiligenceRcs.Delete, DiligenceRcs.cs:352-376) : son exercice revient a la surveillance des depots
+#     (EXRCC_DATE_RELANCE vide, EXRCC_ETAT_DCA « 00 », EXRCC_ID_DLGRC vide), la diligence quitte DILIGENCE_RCS.
+geste: Enregistrer Supprimer la diligence
+ids: 1313102
+resultat: fait
+message: Diligence JMOAP du dossier 2027 B 13002 supprimée de la base du greffe, avec 0 relance ; ses exercices reviennent à la surveillance des dépôts.
+controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313102 => 0
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(10), EXRCC_ID_DLGRC), 'sans'), '|', EXRCC_ETAT_DCA, '|', ISNULL(CONVERT(varchar(10), EXRCC_DATE_RELANCE, 23), 'sans')) FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = 1313401 => sans|00|sans
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Diligences RCS' AND IdObjet = '1313102' AND Famille = 'dossier' AND Verbe = 'a supprime' => 1
+---
+# 14. SUPPRIMER la diligence 1313101 et tout ce qui la suit : ses deux relances, ses parametres (apres elle : DLGRC_ID_DLGPA est sa cle
+#     etrangere dans RIG_DEV), puis son action RCS (ActionRcs.Delete, ActionRcs.cs:798-836).
+geste: Enregistrer Supprimer la diligence
+ids: 1313101
+resultat: fait
+message: Diligence RIMBS du dossier 2027 B 13001 supprimée de la base du greffe, avec 2 relances, ses paramètres et son action RCS ; ses exercices reviennent à la surveillance des dépôts.
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313101), '|', (SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = 1313101), '|', (SELECT COUNT(*) FROM v2.DILIGENCE_RCS_PARAMETRE WHERE DLGPA_ID_DLGPA = 1313301), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313001)) => 0|0|0|0

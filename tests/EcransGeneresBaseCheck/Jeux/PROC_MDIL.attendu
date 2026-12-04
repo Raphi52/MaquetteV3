@@ -1,0 +1,112 @@
+# « Diligences RCS » (PROC_MDIL) : toutes les diligences rattachees a un dossier, par son action ou par un exercice
+# (DiligenceRcs.GetDiligencesRcsByDossier, DiligenceRcs.cs:220-241), par numero de gestion decroissant puis diligence.
+# Ecartee : 1313103 (son action n'a pas de dossier, aucun exercice) -- jumeau retenu : 1313101.
+# Groupes : « Avec relance » (RELANCE_RCS de la diligence) / « Sans relance ». Etat « À modifier » (AFaire) tant que cet ecran
+# n'a pas enregistre la diligence.
+MDIL BETA SAS · SIREN 513 130 002 | Dossier RCS 2027 B 13002 · Injonction modification A principal · En cours du banc lot 3 · non relancée | Sans relance | AFaire | []
+MDIL ALPHA SARL · SIREN 513 130 001 | Dossier RCS 2027 B 13001 · Alerte immatriculation A principale · En cours du banc lot 3 · 2 relances | Avec relance | AFaire | []
+INJ MU SA · SIREN 518 006 612 | Dossier RCS 2026 B 18612 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ LAMBDA SAS · SIREN 518 006 611 | Dossier RCS 2026 B 18611 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ KAPPA SA · SIREN 518 006 610 | Dossier RCS 2026 B 18610 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ IOTA SA · SIREN 518 006 609 | Dossier RCS 2026 B 18609 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ THETA SAS · SIREN 518 006 608 | Dossier RCS 2026 B 18608 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ ZETA SA · SIREN 518 006 606 | Dossier RCS 2026 B 18606 · SDCA · 1 relance | Avec relance | AFaire | []
+# Les 77 lignes suivantes sont les diligences des autres jeux, que MDIL lit aussi (aucun filtre de nature ni d'etat dans la V2) :
+# PROC_DCA_RELANCE (RELANCE ..., dont les 4 jumeaux du lot 8 : RELANCE SIGMA a OMICRON), PROC_DCA_INJ (INJONCTION ...), PROC_DBE_RELANCE (BENEF ...), PROC_DBE_INJ (ENJOINDRE ...),
+# PROC_GCONV (CONVOC SANS RETOUR SA, la diligence 1706702 du KBIS de la citation, lot 7), PROC_DCA (DCA26 ..., lot 16) et
+# Program.cs (BANC ROF ..., radiations d'office). Un jeu qui ajoute des diligences ajoute ses lignes ici. Lot 8 (injonctions) :
+# les diligences SDCA des dossiers a enjoindre (INJ ALPHA a DELTA, PROC_DCA_RELANCE.sql) et la diligence SDBE de ENJOINDRE SANS
+# GERANT (PROC_DBE_INJ.sql).
+# Lot 8 (relance 1 des comptes annuels, PROC_DCA_RELANCE.sql) : deux diligences SDCA sans action, lues par leur exercice.
+INJ EPSILON SAS · SIREN 518 006 605 | Dossier RCS 2026 B 18605 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ DELTA SAS · SIREN 518 006 604 | Dossier RCS 2026 B 18604 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ GAMMA SAS · SIREN 518 006 603 | Dossier RCS 2026 B 18603 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ BETA SAS · SIREN 518 006 602 | Dossier RCS 2026 B 18602 · SDCA · 1 relance | Avec relance | AFaire | []
+INJ ALPHA SAS · SIREN 518 006 601 | Dossier RCS 2026 B 18601 · SDCA · 1 relance | Avec relance | AFaire | []
+R1 KAPPA SAS · SIREN 518 005 510 | Dossier RCS 2026 B 18510 · SDCA · non relancée | Sans relance | AFaire | []
+R1 BETA SNC · SIREN 518 005 502 | Dossier RCS 2026 B 18502 · SDCA · non relancée | Sans relance | AFaire | []
+RELANCE TAU SAS · SIREN 518 004 405 | Dossier RCS 2026 B 18405 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE SIGMA SARL · SIREN 518 004 404 | Dossier RCS 2026 B 18404 · SDCA · 2 relances | Avec relance | AFaire | []
+RELANCE RHO SAS · SIREN 518 004 403 | Dossier RCS 2026 B 18403 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE PI SARL · SIREN 518 004 402 | Dossier RCS 2026 B 18402 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE OMICRON SAS · SIREN 518 004 401 | Dossier RCS 2026 B 18401 · SDCA · 1 relance | Avec relance | AFaire | []
+# Les deux diligences SDBE de PROC_DBE_RELANCE.sql (lot 8 : jumeaux de la recherche des dossiers a relancer).
+RBE QUATORZE SAS · SIREN 518 002 214 | Dossier RCS 2026 B 18214 · SDBE · non relancée | Sans relance | AFaire | []
+RBE TREIZE SAS · SIREN 518 002 213 | Dossier RCS 2026 B 18213 · SDBE · non relancée | Sans relance | AFaire | []
+INJETA Paul · SIREN 518 006 607 | Dossier RCS 2026 A 18607 · SDCA · 1 relance | Avec relance | AFaire | []
+# Lot 8 (27/11/2026) : les diligences SDBE de 1800102 et 1800103 (PROC_DBE_INJ.sql, jumeaux ecartes de l'injonction).
+# Lot 8 (27/11) : les diligences SDBE 1800104-08 de PROC_DBE_INJ.sql (exclusions de l'injonction ; PROC_MDIL lit toutes les diligences).
+ENJOINDRE DEJA OPINJRBE · SIREN 518 000 108 | Dossier RCS 2018 B 80108 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE DEMANDE MB1 · SIREN 518 000 107 | Dossier RCS 2018 B 80107 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE FORMALITE BEN · SIREN 518 000 106 | Dossier RCS 2018 B 80106 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE DEPOT BEN · SIREN 518 000 105 | Dossier RCS 2018 B 80105 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE SIEGE UE · SIREN 518 000 104 | Dossier RCS 2018 B 80104 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE SANS BEN · SIREN 518 000 103 | Dossier RCS 2018 B 80103 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE COTEE SA · SIREN 518 000 102 | Dossier RCS 2018 B 80102 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE SANS GERANT SAS · SIREN 518 000 101 | Dossier RCS 2018 B 80101 · SDBE · 1 relance | Avec relance | AFaire | []
+RELANCE XI SAS · SIREN 511 000 414 | Dossier RCS 2018 B 00414 · SDCA · non relancée | Sans relance | AFaire | []
+RELANCE NU SARL · SIREN 511 000 413 | Dossier RCS 2018 B 00413 · SASSOSCI · non relancée | Sans relance | AFaire | []
+RELANCE MU SAS · SIREN 511 000 412 | Dossier RCS 2018 B 00412 · SDCA · 2 relances | Avec relance | AFaire | []
+RELANCE LAMBDA SARL · SIREN 511 000 411 | Dossier RCS 2018 B 00411 · SDCA · 2 relances | Avec relance | AFaire | []
+RELANCE KAPPA SAS · 2018 B 00410 | Dossier RCS 2018 B 00410 · SDCA · non relancée | Sans relance | AFaire | []
+RELANCE IOTA SARL · SIREN 511 000 409 | Dossier RCS 2018 B 00409 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE THETA SAS · SIREN 511 000 408 | Dossier RCS 2018 B 00408 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE ETA SARL · SIREN 511 000 407 | Dossier RCS 2018 B 00407 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE ZETA SAS · SIREN 511 000 406 | Dossier RCS 2018 B 00406 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE EPSILON SARL · SIREN 511 000 405 | Dossier RCS 2018 B 00405 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE DELTA SAS · SIREN 511 000 404 | Dossier RCS 2018 B 00404 · SDCA · 2 relances | Avec relance | AFaire | []
+RELANCE GAMMA SARL · SIREN 511 000 403 | Dossier RCS 2018 B 00403 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE BETA SAS · SIREN 511 000 402 | Dossier RCS 2018 B 00402 · SDCA · 1 relance | Avec relance | AFaire | []
+RELANCE ALPHA SARL · SIREN 511 000 401 | Dossier RCS 2018 B 00401 · SDCA · non relancée | Sans relance | AFaire | []
+INJONCTION KAPPA SAS · SIREN 511 000 310 | Dossier RCS 2018 B 00310 · SASSOSCI · 2 relances | Avec relance | AFaire | []
+INJONCTION ETA SARL · SIREN 511 000 307 | Dossier RCS 2018 B 00307 · SDCA · 2 relances | Avec relance | AFaire | []
+INJONCTION ZETA SAS · SIREN 511 000 306 | Dossier RCS 2018 B 00306 · SDCA · 2 relances | Avec relance | AFaire | []
+INJONCTION EPSILON SARL · SIREN 511 000 305 | Dossier RCS 2018 B 00305 · SDCA · 2 relances | Avec relance | AFaire | []
+INJONCTION DELTA SAS · SIREN 511 000 304 | Dossier RCS 2018 B 00304 · SDCA · 2 relances | Avec relance | AFaire | []
+INJONCTION GAMMA SARL · SIREN 511 000 303 | Dossier RCS 2018 B 00303 · SDCA · 2 relances | Avec relance | AFaire | []
+INJONCTION BETA SAS · SIREN 511 000 302 | Dossier RCS 2018 B 00302 · SDCA · 2 relances | Avec relance | AFaire | []
+INJONCTION ALPHA SARL · SIREN 511 000 301 | Dossier RCS 2018 B 00301 · SDCA · 2 relances | Avec relance | AFaire | []
+BENEF KAPPA SAS · SIREN 511 000 210 | Dossier RCS 2018 B 00210 · SDBE · non relancée | Sans relance | AFaire | []
+BENEF IOTA SARL · SIREN 511 000 209 | Dossier RCS 2018 B 00209 · SASSOSCI · non relancée | Sans relance | AFaire | []
+BENEF THETA SAS · SIREN 511 000 208 | Dossier RCS 2018 B 00208 · SDBE · 2 relances | Avec relance | AFaire | []
+BENEF ETA SARL · SIREN 511 000 207 | Dossier RCS 2018 B 00207 · SDBE · 1 relance | Avec relance | AFaire | []
+BENEF ZETA SAS · SIREN 511 000 206 | Dossier RCS 2018 B 00206 · SDBE · 1 relance | Avec relance | AFaire | []
+BENEF EPSILON SARL · SIREN 511 000 205 | Dossier RCS 2018 B 00205 · SDBE · 1 relance | Avec relance | AFaire | []
+BENEF DELTA SAS · SIREN 511 000 204 | Dossier RCS 2018 B 00204 · SDBE · 1 relance | Avec relance | AFaire | []
+BENEF GAMMA SARL · SIREN 511 000 203 | Dossier RCS 2018 B 00203 · SDBE · non relancée | Sans relance | AFaire | []
+BENEF BETA SAS · SIREN 511 000 202 | Dossier RCS 2018 B 00202 · SDBE · 1 relance | Avec relance | AFaire | []
+BENEF ALPHA SARL · SIREN 511 000 201 | Dossier RCS 2018 B 00201 · SDBE · non relancée | Sans relance | AFaire | []
+ENJOINDRE ETA SARL · SIREN 511 000 107 | Dossier RCS 2018 B 00107 · SASSOSCI · 1 relance | Avec relance | AFaire | []
+ENJOINDRE ZETA SAS · SIREN 511 000 106 | Dossier RCS 2018 B 00106 · SDBE · 2 relances | Avec relance | AFaire | []
+ENJOINDRE EPSILON SARL · SIREN 511 000 105 | Dossier RCS 2018 B 00105 · SDBE · 2 relances | Avec relance | AFaire | []
+ENJOINDRE DELTA SAS · SIREN 511 000 104 | Dossier RCS 2018 B 00104 · SDBE · 2 relances | Avec relance | AFaire | []
+ENJOINDRE GAMMA SARL · SIREN 511 000 103 | Dossier RCS 2018 B 00103 · SDBE · 2 relances | Avec relance | AFaire | []
+ENJOINDRE BETA SAS · SIREN 511 000 102 | Dossier RCS 2018 B 00102 · SDBE · 1 relance | Avec relance | AFaire | []
+ENJOINDRE ALPHA SARL · SIREN 511 000 101 | Dossier RCS 2018 B 00101 · SDBE · 1 relance | Avec relance | AFaire | []
+# Lot 3, 2e controle final (plan-0b5d53ce, 03/12/2026) : la diligence SDCA de LAMBDA (PROC_DCA.sql), relancee deux fois, en cours.
+DCA26 LAMBDA SARL · SIREN 526 066 004 | Dossier RCS 2001 B 26604 · SDCA · 2 relances | Avec relance | AFaire | []
+# Lot 3 (plan-0b5d53ce, controle final, 03/12/2026) : la diligence SDCA de THETA (PROC_DCA.sql), relancee deux fois, en cours.
+DCA26 THETA SARL · SIREN 526 066 001 | Dossier RCS 2001 B 26601 · SDCA · 2 relances | Avec relance | AFaire | []
+# Lot 16 (PROC_DCA.sql, « Comptes annuels ») : les diligences SDCA de DCA26 DELTA (sous injonction) et DCA26 ALPHA ; lot 5 du plan-0b5d53ce
+# (4e passage) : celles de DCA26 OMICRON, PI et RHO, sous injonction avec instance (le depot qui regularise, PROC_DCA.gestes blocs 54 a 56).
+DCA26 RHO SAS · SIREN 526 010 016 | Dossier RCS 2001 B 26016 · SDCA · 1 relance | Avec relance | AFaire | []
+DCA26 PI SAS · SIREN 526 010 015 | Dossier RCS 2001 B 26015 · SDCA · 1 relance | Avec relance | AFaire | []
+DCA26 OMICRON SAS · SIREN 526 010 014 | Dossier RCS 2001 B 26014 · SDCA · 1 relance | Avec relance | AFaire | []
+DCA26 DELTA SARL · SIREN 526 010 004 | Dossier RCS 2001 B 26004 · SDCA · 1 relance | Avec relance | AFaire | []
+DCA26 ALPHA SARL · SIREN 526 010 001 | Dossier RCS 2001 B 26001 · SDCA · non relancée | Sans relance | AFaire | []
+CONVOC SANS RETOUR SA · SIREN 517 067 310 | Dossier RCS 2001 B 17631 · CONVOC17 · 1 relance | Avec relance | AFaire | []
+BANC ROF 45 · 2001 B 00045 | Dossier RCS 2001 B 00045 · SSAC2A · 1 relance | Avec relance | AFaire | []
+BANC ROF 44 · 2001 B 00044 | Dossier RCS 2001 B 00044 · SSAC2A · 1 relance | Avec relance | AFaire | []
+BANC ROF 43 · 2001 B 00043 | Dossier RCS 2001 B 00043 · SSAC2A · 1 relance | Avec relance | AFaire | []
+BANC ROF 42 · 2001 B 00042 | Dossier RCS 2001 B 00042 · SSAC2A · 1 relance | Avec relance | AFaire | []
+BANC ROF 41 · 2001 B 00041 | Dossier RCS 2001 B 00041 · SSAC2A · 1 relance | Avec relance | AFaire | []
+BANC ROF 35 · 2001 B 00035 | Dossier RCS 2001 B 00035 · S123-131 · 1 relance | Avec relance | AFaire | []
+BANC ROF 32 · 2001 B 00032 | Dossier RCS 2001 B 00032 · S123-131 · 1 relance | Avec relance | AFaire | []
+# Lot 14 du plan-0b5d53ce : les diligences des retours de notification demat (PROC_RNSURVDEMAT.sql, dossiers 1999B004xx), par leur
+# action ; 1400426 n'a ni action ni exercice : absente.
+SURV ETA SARL · SIREN 514 004 007 | Dossier RCS 1999 B 00407 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV EPSILON SARL · SIREN 514 004 005 | Dossier RCS 1999 B 00405 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
+SURV DELTA SAS · SIREN 514 004 004 | Dossier RCS 1999 B 00404 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV GAMMA SARL · SIREN 514 004 003 | Dossier RCS 1999 B 00403 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV BETA SAS · SIREN 514 004 002 | Dossier RCS 1999 B 00402 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV ALPHA SARL · SIREN 514 004 001 | Dossier RCS 1999 B 00401 · Activité réglementée · 1 relance | Avec relance | AFaire | []

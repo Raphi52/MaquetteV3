@@ -1,4 +1,7 @@
-﻿using System.Text.Json;
+﻿using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using RigV3.Contrats.EcransGeneres;
 
 namespace RigV3Desktop.Pont;
 
@@ -38,10 +41,10 @@ public sealed record PaletteVue(string Texte, string Filtre, FiltrePaletteVue[] 
                                 ActionPaletteVue[] Actions);
 /// <summary>Une action de la barre du dossier, proposee par la palette (Metier/ActionsDossier.cs).</summary>
 /// <param name="Verbe">Son groupe dans la barre (« Facturer »).</param>
-/// <param name="Touche">Sa lettre : hors de la palette, elle la joue aussi.</param>
+/// <param name="Touche">Sa lettre : hors de la palette, elle la joue aussi ; nulle si elle n'en a pas.</param>
 /// <param name="Ecran">Elle ouvre un ecran dans un onglet « pour ce dossier ».</param>
 /// <param name="Copie">Le texte qu'elle copie, joue par la page ; nul sinon.</param>
-public sealed record ActionPaletteVue(string Code, string Verbe, string Libelle, string Touche, string Detail,
+public sealed record ActionPaletteVue(string Code, string Verbe, string Libelle, string? Touche, string Detail,
                                       bool Ecran, string? Copie);
 /// <summary>Un depot de l'arbre (« Depot n 2024/0141 ») et les pieces qu'il contient deja.</summary>
 public sealed record DepotPaletteVue(string Libelle, string[] Chemin, string Lieu, string[] Pieces, bool Choisi);
@@ -112,6 +115,7 @@ public sealed partial class SessionPlanTravail
         PaletteOuverte = !ModeFenetreVue;
         PaletteTexte = texte;
         PaletteAncree = ancree;
+        ChercherDossierRcs(texte);
     }
 
     /// <summary>Echap ferme d'abord la palette, la couche la plus haute.</summary>
@@ -133,14 +137,18 @@ public sealed partial class SessionPlanTravail
             // comme un clic dans la barre ; par-dessus un ecran, elle flotte.
             case "paletteOuvrir": OuvrirPalette(ancree: !AccueilRecouvert); break;
             case "paletteFermer": PaletteOuverte = false; break;
-            case "paletteTexte": PaletteTexte = Texte(valeur); break;
+            case "paletteTexte": PaletteTexte = Texte(valeur); ChercherDossierRcs(PaletteTexte); break;
             // « Ouvrir en page » : la meme recherche, dans un onglet, avec la liseuse.
             case "paletteEnPage":
                 PageRechercheTexte = PaletteTexte;
                 PaletteOuverte = false;
                 OuvrirPageRecherche();
                 break;
-            case "rechercheTexte": PageRechercheTexte = Texte(valeur); AvisPageRecherche = null; break;
+            case "rechercheTexte":
+                PageRechercheTexte = Texte(valeur);
+                AvisPageRecherche = null;
+                ChercherDossierRcs(PageRechercheTexte);
+                break;
             case "rechercheJoindre":
             {
                 var g = Lire<GesteJoindre>(valeur);
@@ -171,7 +179,12 @@ public sealed partial class SessionPlanTravail
                 {
                     case "ecran": OuvrirCode(g.Cle); break;
                     case "siren": OuvrirUnDossierPour(g.Cle); break;
-                    default: OuvrirParNumero(g.Cle); break;
+                    default:
+                        // Un dossier RCS rendu par la base est d'abord retenu : il rejoint alors le fonds, ou
+                        // OuvrirParNumero le trouve avec son SIREN et sa denomination.
+                        if (g.Nature == "aff") RetenirDossierRcs(g.Cle);
+                        OuvrirParNumero(g.Cle);
+                        break;
                 }
                 break;
             }
@@ -218,7 +231,8 @@ public sealed partial class SessionPlanTravail
         var texte = texteTape.Trim();
 
         var trouve = RecherchePalette.Travail(texte,
-            Fonds.Select(d => new AffairePalette(d.Numero, d.Objet, d.Siren, d.Type, d.Statut)), EstValide);
+            Fonds.Select(d => new AffairePalette(d.Numero, d.Objet, d.Siren, d.Type, d.Statut)).Concat(DossiersRcsTrouves(texte)),
+            EstValide);
         var filtres = RecherchePalette.Filtres
             .Select(f => new FiltrePaletteVue(f.Code, f.Libelle, RecherchePalette.Filtrer(trouve, f.Code, moi).Count()))
             .ToArray();
@@ -288,7 +302,8 @@ public sealed partial class SessionPlanTravail
             affaire.Numero,
             horsGreffe,
             bilan,
-            siren is not null && trouve.Length == 0 ? siren : null,
+            // Tant que la base n'a pas repondu, ce SIREN n'est pas encore inconnu.
+            siren is not null && trouve.Length == 0 && !DossierRcsEnAttente(texte) ? siren : null,
             [.. ecrans.Select(p => new EcranPaletteVue(p.Code, p.Libelle))],
             [.. elements.Select(e => new ElementPaletteVue(e.Chemin[^1], e.Chemin, RecherchePalette.Lieu(e.Chemin),
                                                            e.Suite![^1].EstPiece))],
@@ -297,7 +312,7 @@ public sealed partial class SessionPlanTravail
             page ? AvisPageRecherche : null,
             page || DossierOuvert is not { } ouvert ? []
                 : [.. RecherchePalette.Actions(texte, ActionsDisponibles(ouvert))
-                      .Select(a => new ActionPaletteVue(a.Code, a.Verbe, a.Libelle, a.Touche.ToString(), a.Detail,
+                      .Select(a => new ActionPaletteVue(a.Code, a.Verbe, a.Libelle, a.Touche?.ToString(), a.Detail,
                                                         !a.EstLocale, TexteACopier(a, ouvert)))]);
     }
 
@@ -415,4 +430,149 @@ public sealed partial class SessionPlanTravail
     private static AgentPaletteVue Agent(string signature)
         => new(signature, RecherchePalette.Initiales(signature),
                JeuDemo.Comptes.FirstOrDefault(c => c.Signature == signature)?.Nom ?? signature);
+
+    // ================= Un dossier RCS de la base du greffe (plan-8b84ee34, lot 4, 03/12/2026) =================
+    //
+    // Avec le serveur, taper dans la palette (ou la page « Recherche ») un NUMERO DE GESTION complet (« 2000B00131 »,
+    // « 2000 B 00131 ») ou un SIREN (neuf chiffres) cherche le dossier RCS dans la base du greffe de la session, par la
+    // recherche que le serveur sert deja pour l'ecran « Dossier RCS » (PROC_VDOSSIER, Serveur/Socle/EcransGeneres/
+    // LecteurDossierRcs.cs) : son critere « Numéro » (numero de gestion, SIREN ou depot), puis la fiche de chaque dossier
+    // trouve (section « Identité ») pour sa denomination, son numero de gestion et son SIREN. Lecture seule.
+    // Le dossier trouve s'ajoute aux affaires de la palette ; l'ouvrir le retient (Metier/AffairesOuvertes.cs,
+    // OuvrirDeLaBase) et l'ouvre dans la vue, onglet a sa denomination, avec son numero de gestion et son SIREN reels --
+    // les deux cles de ses editions en attente (Contrats/Socle/EditionsAttente.cs).
+    // Le reste de la vue (arbre, fiche sommaire, saisie, editions) reste celui de toute affaire ouverte aujourd'hui : la
+    // demonstration, a ce numero.
+    // Sans serveur ou sans greffe ouvert, rien n'est cherche ni retenu : la palette et le fonds sont ceux d'avant. Un numero
+    // de la demonstration (FondsDemo, demandes du jeu, dossiers nes de « Ouvrir un dossier », affaires de
+    // Pont/EcranRechAffaires.cs) n'est jamais rapproche d'un dossier reel : un dossier de la base qui le porterait n'est ni
+    // propose ni ouvert.
+    // fix-ok: fonction ajoutee en plusieurs pas (saisie, ouverture, calcul de la palette, cette section), pas un correctif.
+
+    /// <summary>Le serveur et le greffe ou chercher un dossier RCS : ceux de la session (ClientServeur.Actif,
+    /// SessionAgent.CodeGreffe), relus a chaque usage. Un banc y pose son faux serveur.</summary>
+    public Func<(ClientServeur? Serveur, string? Greffe)> BaseDuGreffe { get; set; }
+        = () => (ClientServeur.Actif, SessionAgent.CodeGreffe);
+
+    /// <summary>La derniere recherche partie vers la base : un banc l'attend avant de relire la vue.</summary>
+    public Task RechercheDossierRcs { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Un dossier RCS lu dans la base : son numero de gestion tel que la base l'ecrit, son SIREN en chiffres, sa
+    /// denomination.</summary>
+    private sealed record DossierRcsLu(string Numero, string Siren, string Denomination);
+
+    /// <summary>Ce que la base a rendu pour chaque numero cherche (cle : greffe et numero plie) ; null tant que sa reponse
+    /// n'est pas arrivee.</summary>
+    private readonly Dictionary<string, DossierRcsLu[]?> DossiersRcsCherches = new(StringComparer.Ordinal);
+
+    /// <summary>L'ecran « Dossier RCS », son critere de recherche par numero, son groupe de dossiers et ses champs
+    /// d'identite : les libelles de son descripteur (Pont/EcransGeneres/Trouver.cs), que son lecteur reprend au mot pres.</summary>
+    private const string ProcDossierRcs = "PROC_VDOSSIER", CritereNumeroDossier = "Numéro", GroupeDossierRcs = "Dossier RCS",
+                         SectionIdentite = "Identité", ChampDenomination = "Dénomination", ChampGestion = "Numéro de gestion",
+                         ChampSiren = "SIREN";
+
+    /// <summary>Au plus ce nombre de dossiers lus pour un numero (un SIREN peut en porter plusieurs).</summary>
+    private const int MaxDossiersRcs = 5;
+
+    /// <summary>Le numero tape EN ENTIER, plie : un SIREN (neuf chiffres) ou un numero de gestion (annee, lettre du registre,
+    /// cinq chiffres : « 2000B00131 ») ; null pour tout autre texte, qui ne part pas vers la base.</summary>
+    private static string? NumeroDeDossier(string texte)
+    {
+        var plie = RecherchePalette.Plier(texte);
+        return Regex.IsMatch(plie, @"^(\d{9}|\d{4}[A-Z]\d{5})$") ? plie : null;
+    }
+
+    /// <summary>Le greffe de la base, si un serveur est branche et un greffe ouvert ; null sinon (la demonstration).</summary>
+    private (ClientServeur Serveur, string Greffe)? Base()
+        => BaseDuGreffe() is ({ } serveur, { Length: > 0 } greffe) ? (serveur, greffe) : null;
+
+    /// <summary>Un numero de la demonstration : une affaire du fonds de demonstration, d'une demande du jeu, d'un dossier ne
+    /// de « Ouvrir un dossier » ou de la recherche d'affaires. Jamais rapproche d'un dossier de la base.</summary>
+    private static bool NumeroDeDemonstration(string numero)
+        => FondsDemo.Any(f => f.Numero == numero) || JeuDemo.Demandes.Any(d => d.Dossier == numero)
+           || EcranRechAffaires.NatureDe(numero) is not null;
+
+    /// <summary>Lance la recherche en base de ce qui est tape, s'il s'agit d'un numero de dossier pas encore cherche.</summary>
+    private void ChercherDossierRcs(string texte)
+    {
+        if (Base() is not (var serveur, var greffe) || NumeroDeDossier(texte) is not { } numero) return;
+        var cle = greffe + "|" + numero;
+        if (DossiersRcsCherches.ContainsKey(cle)) return;
+        DossiersRcsCherches[cle] = null;
+        RechercheDossierRcs = LireDossiersRcsAsync(serveur, greffe, numero, cle);
+    }
+
+    /// <summary>Lit la base, puis rejoue la reponse sur le fil de la page, qui redessine la palette. Sans reponse (serveur
+    /// muet, refus), le numero est oublie : le retaper relance la recherche, et la palette reste celle de la demonstration.</summary>
+    private async Task LireDossiersRcsAsync(ClientServeur serveur, string greffe, string numero, string cle)
+    {
+        DossierRcsLu[]? lus;
+        try { lus = await DossiersRcsAsync(serveur, greffe, numero); }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { lus = null; }
+        Planifier(() =>
+        {
+            if (lus is null) DossiersRcsCherches.Remove(cle);
+            else DossiersRcsCherches[cle] = lus;
+        });
+    }
+
+    /// <summary>Les dossiers RCS que porte <paramref name="numero"/> dans la base du greffe <paramref name="greffe"/> : la
+    /// recherche de l'ecran « Dossier RCS » par son critere « Numéro », puis la fiche de chaque dossier trouve.</summary>
+    private static async Task<DossierRcsLu[]> DossiersRcsAsync(ClientServeur serveur, string greffe, string numero)
+    {
+        var recherche = new RechercheEcran(null, new Dictionary<string, string> { [CritereNumeroDossier] = numero });
+        var lignes = await serveur.LireAsync<LignesEcran>(RoutesEcransGeneres.Pour(greffe, ProcDossierRcs, recherche));
+        var lus = new List<DossierRcsLu>();
+        foreach (var id in lignes.Lignes.Where(l => l.Groupe == GroupeDossierRcs).Select(l => l.Id).OfType<string>().Take(MaxDossiersRcs))
+        {
+            var fiche = await serveur.LireAsync<FicheEcran>(RoutesEcransGeneres.FichePour(greffe, ProcDossierRcs, id));
+            var identite = fiche.Sections.FirstOrDefault(s => s.Titre == SectionIdentite)?.Champs ?? [];
+            string Champ(string libelle) => identite.FirstOrDefault(c => c.Libelle == libelle)?.Valeur.Trim() ?? "";
+            var gestion = GestionDeLaBase(Champ(ChampGestion));
+            if (gestion.Length == 0) continue;
+            lus.Add(new DossierRcsLu(gestion, AffairesOuvertes.SirenNormalise(Champ(ChampSiren)),
+                                     Champ(ChampDenomination) is { Length: > 0 } nom ? nom : fiche.Nom));
+        }
+        return [.. lus];
+    }
+
+    /// <summary>Le numero de gestion tel que la base l'ecrit : la fiche l'espace comme le registre (« 2000 B 00131 », regle
+    /// FormeLigne.NumeroGestion du serveur), la base et la route des editions en attente le comparent colle (« 2000B00131 »).</summary>
+    private static string GestionDeLaBase(string affiche)
+        => Regex.IsMatch(affiche, @"^\d{4} [A-Z] \d{5}$") ? affiche.Replace(" ", "", StringComparison.Ordinal) : affiche;
+
+    /// <summary>Vrai tant que la base n'a pas repondu pour ce qui est tape.</summary>
+    private bool DossierRcsEnAttente(string texte)
+        => Base() is (_, var greffe) && NumeroDeDossier(texte) is { } numero
+           && DossiersRcsCherches.TryGetValue(greffe + "|" + numero, out var lus) && lus is null;
+
+    /// <summary>Les dossiers RCS que la base a rendus pour ce qui est tape, vus comme des affaires de la palette ; ni ceux
+    /// deja dans le fonds (deja ouverts), ni ceux qui porteraient un numero de la demonstration.</summary>
+    private IEnumerable<AffairePalette> DossiersRcsTrouves(string texte)
+    {
+        if (Base() is not (_, var greffe) || NumeroDeDossier(texte) is not { } numero
+            || DossiersRcsCherches.GetValueOrDefault(greffe + "|" + numero) is not { } lus) return [];
+        var fonds = Fonds.Select(f => f.Numero).ToHashSet(StringComparer.Ordinal);
+        return lus.Where(d => !fonds.Contains(d.Numero) && !NumeroDeDemonstration(d.Numero))
+                  .Select(d => new AffairePalette(d.Numero, d.Denomination, d.Siren, "RCS", "action"));
+    }
+
+    /// <summary>Ouvrir une affaire de la palette que la base a rendue : elle est retenue (AffairesOuvertes.OuvrirDeLaBase),
+    /// donc dans le fonds, ou OuvrirParNumero la trouve. Une affaire de la demonstration n'est jamais retenue.</summary>
+    private void RetenirDossierRcs(string numero)
+    {
+        if (Base() is not (_, var greffe) || NumeroDeDemonstration(numero)) return;
+        var lu = DossiersRcsCherches.Where(c => c.Key.StartsWith(greffe + "|", StringComparison.Ordinal))
+                                    .SelectMany(c => c.Value ?? []).FirstOrDefault(d => d.Numero == numero);
+        if (lu is not null) AffairesOuvertes.OuvrirDeLaBase(greffe, lu.Numero, lu.Siren, lu.Denomination);
+    }
+
+    /// <summary>Les dossiers RCS de la base deja ouverts, pour le greffe de la session (le fonds, Pont/PlanTravail.cs) ;
+    /// aucun sans serveur. Un numero de la demonstration n'en sort jamais.</summary>
+    private IEnumerable<Dossier> DossiersRcsRetenus()
+        => Base() is (_, var greffe)
+            ? AffairesOuvertes.DeLaBase(greffe).Where(a => !NumeroDeDemonstration(a.Numero))
+                              .Select(a => new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut))
+            : [];
+
 }

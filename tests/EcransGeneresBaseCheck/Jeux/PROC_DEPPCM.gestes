@@ -1,0 +1,88 @@
+# Les gestes de EcrivainDepotsPcEnMasse (« Dépôts PC en masse », PROC_DEPPCM), joues dans l'ordre par la route POST, APRES ceux
+# de PROC_DEP.gestes (ordre des noms) : le premier numero JD15S est le leur, d'ou DP1500002 ici. Un refus n'ecrit rien ;
+# chaque refus a son jumeau accepte : le bloc 4, qui cree.
+
+# 1. Sans numero de PC : « PC manquante » (_VerifierNumPcNull, PROC_DEPPCM.cs:110-123), pour l'etape unique. Jumeau : bloc 4.
+geste: Creer
+valeur: Événement › Code événement = D15SAI
+valeur: Événement › Date = 2026-11-04
+resultat: refuse
+message: PC manquante : Veuillez saisir un numéro de PC pour l'étape 1/1.
+---
+# 2. Une PC que la base ne porte pas. Jumeau : bloc 4, 1990P14102.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P99999
+valeur: Événement › Code événement = D15SAI
+valeur: Événement › Date = 2026-11-04
+resultat: refuse
+message: Aucune procédure collective ne porte le numéro « 1990P99999 » dans la base du greffe.
+---
+# 3. Un code sans depot PC (MetierDepotPcObligatoire, ETP_DEPPCM.cs:49 ; ULT_COMBO_CODE_EVE_PRO.cs:79). Jumeau : bloc 4, D15SAI.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14102
+valeur: Événement › Code événement = D15SANS
+valeur: Événement › Date = 2026-11-04
+resultat: refuse
+message: Le code « D15SANS » n'est pas un événement avec dépôt PC dans la base du greffe (seuls ces codes sont proposés, le dépôt étant obligatoire).
+---
+# 4. Cree sur CHM BETA : la demande du lot (DEPPCM validee), sa fille sur la PC (2P, DMND_ID_DMND_MERE = le lot, validee :
+#    CloturerDemande, OPE_ENTITE_JUD_RECHERCHE_DEPPCM.cs:379-386), l'evenement survenu et le depot numerote. La liste relit la
+#    fille en tete ; le lot, sans PC, n'est pas une ligne.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14102
+valeur: Événement › Code événement = D15SAI
+valeur: Événement › Date = 2026-11-04
+resultat: fait
+message: Dépôt DP1500002 créé dans la base du greffe pour la PC 1990P14102 (D15SAI du 04/11/2026) ; procédure au forfait, sans facture ; certificat de dépôt PC - DP1500002 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
+lignes:
+CHM BETA | PC 1990P14102 | Comptes annuels | Validee | [0,1,3]
+CHM DELTA | PC 1990P14104 · qualifiée | Comptes annuels | EnCours | [0]
+CHM BETA | PC 1990P14102 | Comptes annuels | Validee | [0,1,3]
+controle: SELECT m.DMND_CODE_PROSS + m.DMND_ETAT_DEMANDE + '|' + f.DMND_CODE_PROSS + f.DMND_ETAT_DEMANDE + '|' + f.DMND_NUM_INDICATIF FROM v2.DEMANDE AS f JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = f.DMND_ID_DMND_MERE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = f.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1400102' AND f.DMND_ID_DMND > 1510423 => DEPPCMV|DEPPCMV|1990P14102
+controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(8), e.EVNPR_DATE, 112) + '|' + CONVERT(varchar(10), e.EVNPR_ID_PRCLL) + '|' + p.DPTPC_CATEGORIE_DEPOT FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DP1500002' => D15SAI|20261104|1400102|S15
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', d.DMND_CODE_PROSS, '|', CASE WHEN d.DMND_ID_DMND_MERE IS NULL THEN 'lot' ELSE 'fille' END) FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE p.DPTPC_NUM_DEPOT = 'DP1500002' => Certificat de dépôt PC - DP1500002|DEPOT_PC|DEPPCM|fille
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_TYPE_GENERATION, '|', m.DMND_CODE_PROSS, '|', CASE WHEN m.DMND_ID_DMND_MERE IS NULL THEN 'lot' ELSE 'fille' END) FROM v2.DEMANDE AS f JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = f.DMND_ID_DMND_MERE JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = m.DMND_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = f.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1400102' AND f.DMND_ID_DMND > 1510423 => Liste des dépôts PC crées|1990P14102|FUSION_CRYSTAL|DEPPCM|lot
+---
+# 5. Lot 8 (plan-0b5d53ce) : CHM ALPHA, hors forfait : la facture de la PC (OPE_FACTU_MASSE.FactureArticles) sur la demande fille, au compte PC
+#    CHMCPT, avec le MEME tiers payeur « DEBITEUR » que le depot du bloc 8 de PROC_DEP.gestes (Payeur.GetPayeurByIdClient : il n'est pas
+#    recree) ; le certificat d'office (S5C) sur la fille ; la liste LDEPPCM sur le lot ; l'evenement a venir D15FUT.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14101
+valeur: Événement › Code événement = D15FAC
+valeur: Événement › Date = 2026-11-07
+resultat: fait
+message: Dépôt DC1500003 créé dans la base du greffe pour la PC 1990P14101 (D15FAC du 07/11/2026), événement à venir D15FUT créé ; facture n°V3-26-000039 de 3,76 € TTC (dont TVA 0,63 €) pour le client CHMCPT, articles 26-2, 801 x 2 ; certificat de dépôt PC - DC1500003 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
+controle: SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT f.FACTU_ID_PYEUR), '|', SUM(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)))) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = 1400601 AND d.DMND_CODE_PROSS IN ('DEPPC', 'DEPPCM') => 2|1|7.52
+controle: SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601 => 1
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', CASE WHEN d.DMND_ID_DMND_MERE IS NULL THEN 'lot' ELSE 'fille' END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = 1400601 AND d.DMND_CODE_PROSS = 'DEPPCM' => DEPPCM|fille
+---
+# 6. Lot 8 : le meme depot une seconde fois (meme PC, meme code, meme date) : RIG v2 l'AVERTIT (PROC_DEPPCM.cs:144-150, Warning) et
+#    valide ; la V3 aussi, l'avertissement au message. « Sans facture » : la case « Facturer » decochee.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14101
+valeur: Événement › Code événement = D15FAC
+valeur: Événement › Date = 2026-11-07
+valeur: Facturation › Sans facture = true
+resultat: fait
+message: Dépôt DC1500004 créé dans la base du greffe pour la PC 1990P14101 (D15FAC du 07/11/2026), événement à venir D15FUT créé ; sans facture (« Sans facture » coché) ; certificat de dépôt PC - DC1500004 et liste des dépôts PC créés sur la demande du lot dans la file des éditions. Attention : La PC 1990P14101 avec le même code évènement et la même date a déja été saisie.
+---
+# 7. Lot 8 : D15BOD en masse sur CHM DELTA : l'annonce BODACC de l'événement, envoi le jour et état 1 posés par OPE_BODACC pour DEPPCM
+#    (:186-190), le texte calculé de l'événement ; sans facture (pas d'article), sans certificat (catégorie S5B).
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14104
+valeur: Événement › Code événement = D15BOD
+valeur: Événement › Date = 2026-11-09
+resultat: fait
+message: Dépôt DB1500002 créé dans la base du greffe pour la PC 1990P14104 (D15BOD du 09/11/2026) ; sans facture (l'événement D15BOD n'a pas d'article à facturer) ; sans certificat de dépôt et liste des dépôts PC créés sur la demande du lot dans la file des éditions. Annonce BODACC PB015 à envoyer.
+controle: SELECT CONCAT(e.EVNPR_TEXTE, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ETAT_BODACC, '|', CASE WHEN CONVERT(date, b.BDCCR_DATE_ENVOI) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500002' => Le 09/11/2026, dépôt de l'état du banc|PB015|1|jour
+---
+# 8. Lot 8 : le deposant de la piece numerisee en masse (OPE_ENTITE_JUD_RECHERCHE_DEPPCM.cs:359-365 ; 5 591 des 5 676 certificats des depots en
+#    masse de RIG_DEV depuis 2025 vont a l'organe deposant) : MDJ, MANDAUN en mission sur 1990P14101 ; le certificat lui est adresse.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14101
+valeur: Événement › Code événement = D15GED
+valeur: Événement › Date = 2026-11-18
+valeur: Événement › Déposant de la pièce numérisée = MDJ
+resultat: fait
+message: Dépôt DG1500003 créé dans la base du greffe pour la PC 1990P14101 (D15GED du 18/11/2026) ; sans facture (l'événement D15GED n'a pas d'article à facturer) ; certificat de dépôt PC - DG1500003 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
+controle: SELECT CONCAT(CONVERT(int, e.EVNPR_AVEC_PIECE_NUMERISE), '|', e.EVNPR_TYPE_DEPOSANT_GED, '|', e.EVNPR_ID_DEPOSANT_GED, '|', d.DMNED_CODE_ENTITE_DESTINATAIRE, '|', d.DMNED_VALEUR_ID_DESTINATAIRE, '|', d.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.DEPOT_PC AS p ON p.DPTPC_ID_EVNPR = e.EVNPR_ID_EVNPR JOIN v2.DEMANDE_EDITION AS d ON d.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE e.EVNPR_ID_PRCLL = 1400101 AND e.EVNPR_CODE_EVE_PRO = 'D15GED' AND CONVERT(date, e.EVNPR_DATE) = '20261118' => 1|MANDATAIRE_PC|1400551|MDJ|1400551|Me MANDAUN Selarl

@@ -34,15 +34,19 @@
     <Compile Include="../../Pont/SessionAgent.cs" Link="Pont/SessionAgent.cs" />
     <Compile Include="../../Pont/PreferencesServeur.cs" Link="Pont/PreferencesServeur.cs" />
     <Compile Include="../../Pont/DocumentsRecus.cs" Link="Pont/DocumentsRecus.cs" />
-    <Compile Include="../../Pont/EcranSupervision.cs" Link="Pont/EcranSupervision.cs" />
+    <Compile Include="../../Pont/SignalementErreurs.cs" Link="Pont/SignalementErreurs.cs" />
     <Compile Include="../../Pont/EcranSignalement.cs" Link="Pont/EcranSignalement.cs" />
-    <Compile Include="../../Pont/EcranCertificat.cs" Link="Pont/EcranCertificat.cs" />
     <Compile Include="../../Pont/EcranAide.cs" Link="Pont/EcranAide.cs" />
     <!-- La fiche des touches (la touche du signalement y est), son inventaire de la V2 et le menu de la maquette. -->
     <Compile Include="../../Pont/EcranCorrespondances.cs" Link="Pont/EcranCorrespondances.cs" />
     <Compile Include="../../Pont/InventaireTouchesV2.cs" Link="Pont/InventaireTouchesV2.cs" />
     <Compile Include="../../Pont/MenuAccueil.cs" Link="Pont/MenuAccueil.cs" />
+    <!-- Le menu filtre l'ecran d'une operation par le metier de l'agent (MenuAccueil.Visible, 02/12/2026). -->
+    <Compile Include="../../Metier/PerimetreProfil.cs" Link="Metier/PerimetreProfil.cs" />
     <Compile Include="../../Pont/CatalogueEcrans.cs" Link="Pont/CatalogueEcrans.cs" />
+    <!-- Les ecrans generes : une procedure reunie EN ONGLETS par ses formes s'essaie dans son onglet
+         (EcranCorrespondances.EcranV3De -> CatalogueGenere.EnOnglets). Ils ne dependent que du menu. -->
+    <Compile Include="../../Pont/EcransGeneres/*.cs" LinkBase="Pont/EcransGeneres" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Outils/Passage/RigV3.Passage.csproj" />

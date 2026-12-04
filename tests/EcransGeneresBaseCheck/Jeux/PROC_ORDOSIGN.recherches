@@ -1,0 +1,26 @@
+# Les recherches de LecteurOrdonnancesASigner (IRechercheEcran, 2e passage du lot 10 du plan-0b5d53ce, 03/12/2026) : le critere
+# « N° rôle d'une ordonnance à rééditer » de RIG v2 (_ChargerInstanceDejaSigne, OPE_LISTE_ORDONNANCES.cs:807-860 : « INSTN_NUM_ROLE =
+# <role> AND NOT DCJDC_DATE IS NULL »), sur PROC_ORDOSIGN.sql. Jumeau : la liste sans recherche (PROC_ORDOSIGN.attendu), ou 2000104 n'est
+# pas (rendue l'an dernier).
+
+# 1. 2000104, rendue l'an dernier : hors de la liste a signer, retrouvee par son role, « Signée ».
+critere: N° rôle d'une ordonnance à rééditer = 2026OS20104
+lignes:
+ORDO D | Rôle 2026OS20104 · Ordonnance sans minute du banc · signée le {A-1} · non numérisée | OP | Validee | []
+---
+# 2. Jumeau refuse : 2000117 n'est pas rendue -- la reedition ne la liste pas (RIG v2 : « L'instance ... n'est pas signée. », :856-857).
+critere: N° rôle d'une ordonnance à rééditer = 2026OS20117
+lignes:
+---
+# 3. « Type ordonnance » (5e passage du lot 10) : les groupes dont le nom le contient, comme les cases de types de RIG v2 -- « injonction » :
+# DCA, RBE et juge commis ; jumeaux : les OP, la prevention, JC et Juge RCS de la liste sans recherche (PROC_ORDOSIGN.attendu).
+critere: Type ordonnance = injonction
+lignes:
+ORDO N | Rôle 2026OS20114 · Ordonnance sans minute du banc · prévue le {J+14} · non numérisée | Injonction DCA | AFaire | []
+ORDO O | Rôle 2026OS20115 · Ordonnance sans minute du banc · prévue le {J+15} · non numérisée | Injonction RBE | AFaire | []
+ORDO P | Rôle 2026OS20116 · Ordonnance sans minute du banc · prévue le {J+16} · non numérisée | Injonctions juge commis | AFaire | []
+---
+# 4. Le type ET le role a rééditer : 2000104 (OP), retrouvee par son role, n'est pas une « Prévention » -- rien.
+critere: Type ordonnance = Prévention
+critere: N° rôle d'une ordonnance à rééditer = 2026OS20104
+lignes:

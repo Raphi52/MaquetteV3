@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
 
 namespace RigV3Desktop.Pont;
 
@@ -48,7 +50,8 @@ public sealed record VueRequisitions(string Session,
                                      CriteresRequi Criteres, bool RaisonSocialeInvalide,
                                      string Volet, int NbPanier, string Compteur, string Message,
                                      LigneEntrepriseRequi[] Trouvees, bool ARecherche, bool Interrompue,
-                                     int LimiteRetenue, LignePanierRequi[] Panier, ArticlesRequi? Articles);
+                                     int LimiteRetenue, LignePanierRequi[] Panier, ArticlesRequi? Articles,
+                                     string ModeResultats = "demo", string? MessageResultats = null, bool ZoneCommandesWeb = true);
 
 /// <summary>
 /// Pont de l'ecran PROC_REQUI (web/src/ecrans/EcranRequisitions.tsx) : requisitions
@@ -66,13 +69,48 @@ public static class EcranRequisitions
     internal static readonly SessionsEcran<SessionRequisitions> Sessions = new();
 
     [JSInvokable("EcranRequisitions.Ouvrir")]
-    public static VueRequisitions Ouvrir()
+    public static VueRequisitions Ouvrir() => Ouvrir(ClientServeur.Actif, SessionAgent.CodeGreffe);
+
+    /// <summary>Ouvre l'ecran avec le serveur et le greffe donnes : branchee a la base, sans la zone des commandes web de la
+    /// demonstration (EcranRequisitionsBase.cs) ; sans serveur, toute la demonstration (tests/RequiCheck).</summary>
+    public static VueRequisitions Ouvrir(ClientServeur? serveur, string? greffe)
     {
-        var session = new SessionRequisitions();
+        var session = new SessionRequisitions { ZoneCommandesWeb = serveur is null || string.IsNullOrWhiteSpace(greffe) };
         return session.Vue(Sessions.Ouvrir(session));
     }
 
+    /// <summary>Un geste de l'ecran. « Rechercher » lit d'abord les entreprises dans la base du greffe quand un serveur est
+    /// branche (EcranRequisitionsBase.cs, lot 6 du plan « RIG v3 100 % fonctionnel ») ; sans serveur, la demonstration.</summary>
     [JSInvokable("EcranRequisitions.Agir")]
+    public static Task<VueRequisitions> AgirAsync(string session, string geste, JsonElement valeur)
+        => AgirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, session, geste, valeur);
+
+    /// <summary>Le geste avec le serveur et le greffe donnes (null serveur : la demonstration) : tests/EcransMainBaseCheck.</summary>
+    public static async Task<VueRequisitions> AgirAsync(ClientServeur? serveur, string? greffe, string session, string geste, JsonElement valeur)
+    {
+        var s = Sessions.Lire(session);
+        if (geste == "Rechercher") await s.ChargerDeLaBaseAsync(serveur, greffe);
+        // « Terminer » un panier lu en base : le serveur ecrit la commande (EcritureRequisitions.cs), le pont la relit (lot 7 du plan
+        // « RIG v3 complet », 28/11/2026). Un panier de la demonstration garde l'apercu de Terminer().
+        // fix-ok: cause mesuree au banc ParcoursCompletCheck du 28/11/2026 -- PROC_REQUI rouge sur son geste : Terminer() n'ecrivait
+        // rien en base (apercu seul, TODO #275) ; ce branchement envoie le geste au serveur et relit la commande ecrite.
+        if (geste == "Terminer" && serveur is not null && !string.IsNullOrWhiteSpace(greffe) && s.TerminerEnBase() is { } demande)
+        {
+            var r = await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesTerminerRequisitions.Terminer, greffe), demande);
+            var relue = r.Fait && r.Ids is [var numero, ..] ? await LireCommandeAsync(serveur, greffe, numero) : null;
+            s.ApresTerminer(r, relue);
+        }
+        else s.Agir(geste, valeur);
+        return s.Vue(session);
+    }
+
+    /// <summary>La commande terminee <paramref name="numeroDemande"/> (numero de sa demande REQUI), relue dans la base du greffe.</summary>
+    public static Task<LectureEcranMain<CommandeRequiLue>> LireCommandeAsync(ClientServeur? serveur, string? greffe, string numeroDemande)
+        => LectureEcransMain.LireAsync(serveur, greffe, "la commande terminée", (s, g) =>
+            s.EnvoyerAsync<CommandeRequiDemandee, CommandeRequiLue>(RoutesEcransMain.Pour(RoutesTerminerRequisitions.Commande, g),
+                                                                   new CommandeRequiDemandee(numeroDemande)));
+
+    /// <summary>Le geste sur la demonstration seule (sans lecture en base) : tests/RequiCheck le joue directement.</summary>
     public static VueRequisitions Agir(string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
@@ -91,7 +129,7 @@ public static class EcranRequisitions
 /// (un geste de l'ecran = l'appel de la methode que le .razor branchait) et
 /// <see cref="Vue"/> (ce que le balisage lisait, mis a plat pour React).
 /// </summary>
-public sealed class SessionRequisitions
+public sealed partial class SessionRequisitions
 {
     // ---- Criteres (OPE_REQUI_RECHERCHE : proprietes d acces aux criteres) ----
     private string CritRaisonSociale = string.Empty;
@@ -219,20 +257,24 @@ public sealed class SessionRequisitions
             return;
         }
 
-        IEnumerable<EntrepriseRequi> q = JeuDemo.EntreprisesRequi;
+        // Lues en base (EcranRequisitionsBase.cs) : la base a deja applique les criteres qu'elle cherche.
+        IEnumerable<EntrepriseRequi> q = FondsBase ?? JeuDemo.EntreprisesRequi;
 
-        if (Filtre(CritRaisonSociale)) q = q.Where(s => Contient(s.Designation, CritRaisonSociale));
-        if (Filtre(CritSiren))
+        if (FondsBase is null)
         {
-            var t = CritSiren.Replace(" ", string.Empty);
-            q = q.Where(s => s.Siren.Replace(" ", string.Empty).Contains(t, StringComparison.OrdinalIgnoreCase));
+            if (Filtre(CritRaisonSociale)) q = q.Where(s => Contient(s.Designation, CritRaisonSociale));
+            if (Filtre(CritSiren))
+            {
+                var t = CritSiren.Replace(" ", string.Empty);
+                q = q.Where(s => s.Siren.Replace(" ", string.Empty).Contains(t, StringComparison.OrdinalIgnoreCase));
+            }
+            if (Filtre(CritDirigeant)) q = q.Where(s => Contient(s.Dirigeant, CritDirigeant));
+            if (Filtre(CritActivite)) q = q.Where(s => Contient(s.Activite, CritActivite));
+            if (Filtre(CritNumVoie)) q = q.Where(s => Contient(s.Adresse, CritNumVoie));
+            if (Filtre(CritAdresse)) q = q.Where(s => Contient(s.Adresse, CritAdresse));
+            if (Filtre(CritCodePostal)) q = q.Where(s => Contient(s.CodePostal, CritCodePostal));
+            if (Filtre(CritVille)) q = q.Where(s => Contient(s.Ville, CritVille));
         }
-        if (Filtre(CritDirigeant)) q = q.Where(s => Contient(s.Dirigeant, CritDirigeant));
-        if (Filtre(CritActivite)) q = q.Where(s => Contient(s.Activite, CritActivite));
-        if (Filtre(CritNumVoie)) q = q.Where(s => Contient(s.Adresse, CritNumVoie));
-        if (Filtre(CritAdresse)) q = q.Where(s => Contient(s.Adresse, CritAdresse));
-        if (Filtre(CritCodePostal)) q = q.Where(s => Contient(s.CodePostal, CritCodePostal));
-        if (Filtre(CritVille)) q = q.Where(s => Contient(s.Ville, CritVille));
 
         // « Tous les etablissements » decoche : seul le siege remonte.
         if (!CritTousEtb) q = q.Where(s => s.TypeAdresse != "Etablissement");
@@ -242,7 +284,7 @@ public sealed class SessionRequisitions
         LimiteRetenue = Limite;
         var toutes = q.ToArray();
         Trouvees = toutes.Take(LimiteRetenue).ToArray();
-        Interrompue = toutes.Length > LimiteRetenue;
+        Interrompue = (FondsBase is null ? toutes.Length : TotalBase) > LimiteRetenue;
         ARecherche = true;
         Volet = "resultats";
     }
@@ -640,7 +682,7 @@ public sealed class SessionRequisitions
     /// <summary>Ce que le balisage du .razor lisait, mis a plat pour React.</summary>
     internal VueRequisitions Vue(string session)
     {
-        var commandesWeb = CommandesWebVisibles.Select(web => new LigneCommandeWebRequi(
+        var commandesWeb = !ZoneCommandesWeb ? [] : CommandesWebVisibles.Select(web => new LigneCommandeWebRequi(
             Array.IndexOf(CommandesWeb, web),
             web == CommandeWebEnCours ? "rig-table__ligne--alerte" : (web.Etat == "Traitee" ? "rig-table__ligne--inerte" : ""),
             web.Origine, web.Numero, web.Recue.ToString("dd/MM/yyyy HH:mm"), web.Demandeur, web.Famille,
@@ -673,11 +715,73 @@ public sealed class SessionRequisitions
         }
 
         return new VueRequisitions(session,
-            NbATraiter, MasquerTraitees, CleTri, TriAscendant, commandesWeb, CommandeWebEnCours is not null,
+            ZoneCommandesWeb ? NbATraiter : 0, MasquerTraitees, CleTri, TriAscendant, commandesWeb, CommandeWebEnCours is not null,
             new CriteresRequi(CritRaisonSociale, CritSiren, CritDirigeant, CritActivite, CritNumVoie, CritAdresse,
                               CritCodePostal, CritVille, CritPhonetique, CritEtendre, CritTousEtb, CritSupprCompris,
                               CritGuichet, CritLimiteDossiers),
             RaisonSocialeInvalide, Volet, Panier.Count, Compteur, Message,
-            trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles);
+            trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles, ModeResultats, MessageResultats, ZoneCommandesWeb);
+    }
+}
+
+/// <summary>
+/// « Terminer » un panier LU EN BASE (lot 7 du plan « RIG v3 complet, mesuré par le banc du parcours complet », 28/11/2026) : le
+/// serveur ecrit la commande de RIG v2 sur sa branche sans facture remise au guichet (Serveur/Socle/EcransMain/EcritureRequisitions.cs,
+/// ses sources et ce qu'il ne reprend pas), le pont la relit (LireCommandeAsync). La V3 ne facture pas : la case « Non facturable » de
+/// la fenetre d'impression de RIG v2 (frmGestionImprimante.cs:398-400, ouverte a toute commande) vaut d'office ; la case « Guichet »
+/// est celle des criteres. Les commandes de la demonstration gardent l'apercu de Terminer().
+/// </summary>
+public sealed partial class SessionRequisitions
+{
+    /// <summary>Le geste du serveur pour le panier, quand ses commandes viennent de la base ; null sinon (Terminer() de la session).</summary>
+    internal GesteEcran? TerminerEnBase()
+    {
+        if (ModeResultats != "serveur" || Panier.Count == 0
+            || Panier.Any(c => !int.TryParse(c.Societe.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)))
+            return null;
+        static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+        var valeurs = new Dictionary<string, string> { [RoutesTerminerRequisitions.ChampGuichet] = CritGuichet ? "1" : "0" };
+        foreach (var c in Panier)
+        {
+            void Poser(string champ, string valeur) => valeurs[RoutesTerminerRequisitions.Cle(c.NumCommande, champ)] = valeur;
+            Poser(RoutesTerminerRequisitions.Dossier, c.Societe.Id);
+            Poser(RoutesTerminerRequisitions.Kbis, N(c.NbKBis));
+            Poser(RoutesTerminerRequisitions.Historique, N(c.NbHistorique));
+            Poser(RoutesTerminerRequisitions.Das, N(c.NbDAS));
+            Poser(RoutesTerminerRequisitions.CertifNonFaillite, N(c.NbCertifNonFaillite));
+            Poser(RoutesTerminerRequisitions.DateCertifNonFaillite, c.DateCnf.ToString(FormatDate, CultureInfo.InvariantCulture));
+            Poser(RoutesTerminerRequisitions.CertifNonRcs, N(c.NbCertifNonRcs));
+            Poser(RoutesTerminerRequisitions.CertifNonRsac, N(c.NbCertifNonRsac));
+            Poser(RoutesTerminerRequisitions.DateCertifNonRsac, c.DateCnRsac.ToString(FormatDate, CultureInfo.InvariantCulture));
+            Poser(RoutesTerminerRequisitions.Inscriptions, N(c.Inscriptions.Count > 0 ? c.NbInscr : 0));
+            Poser(RoutesTerminerRequisitions.AutresDocuments,
+                  N(c.NbCertifNonOppo + c.NbDjCopie + c.NbDjExpedition + c.NbNavire + c.NbBeInterne + c.NbBeExterne));
+        }
+        return new GesteEcran(TypeGeste.Creer, [], valeurs) { Nom = "Terminer" };
+    }
+
+    /// <summary>
+    /// Apres « Terminer » par le serveur : refuse, son message (le panier reste) ; fait, la commande RELUE en base est dite, et l'ecran
+    /// repart sur une commande neuve, comme la reponse « Oui » de RIG v2 a « Souhaitez-vous faire une autre commande ? » (RAZ,
+    /// frmREQUI.cs:2393-2399).
+    /// </summary>
+    internal void ApresTerminer(ResultatGeste r, LectureEcranMain<CommandeRequiLue>? relue)
+    {
+        Volet = "panier";
+        if (!r.Fait)
+        {
+            Message = r.Message;
+            return;
+        }
+        Panier.Clear();
+        CommandeEnCours = null;
+        ForcerNouvelleCommande = false;
+        Effacer();
+        Message = r.Message + " " + (relue?.Valeur is { Requi: { } requi } c
+            ? $"Relue en base : demande {requi.Numero} « {requi.Nom} » {(requi.Etat == "V" ? "validée" : $"à l'état {requi.Etat}")}, "
+              + $"commande {string.Join(", ", c.Lignes.Select(l => $"{l.Type} x{l.Quantite}"))}"
+              + string.Concat(c.Demandes.Select(d => $" ; {d.Numero} « {d.Nom} » : {string.Join(", ", d.Editions.Select(e => $"{e.Modele} x{e.Nombre}"))}"))
+              + "."
+            : $"La commande n'a pas pu être relue : {relue?.Message ?? "aucun numéro de demande rendu"}.");
     }
 }

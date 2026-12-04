@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- L'OUTIL DE COPIE D'UNE BASE V2 : il copie une base V2 de greffe, TELLE QUELLE, dans le SQL Server LOCAL
+       (docker-compose.yml), la source etant lue par un SELECT seul. Il sert aux repetitions du transfert (REC-008) et aux
+       donnees de developpement (Outils/Repetition). Ligne de commande : en tete de Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RigV3.Outils.Copie</RootNamespace>
+    <AssemblyName>RigV3.Copie</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BaseJetable.ExigerServeurLocal : la copie ne s'ecrit que sur ce poste. -->
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- La seule porte de la V3 vers une base V2 (un SELECT seul) : la meme que la reprise,
+         liee et non recopiee, pour qu'un durcissement du garde-fou vaille pour les deux. -->
+    <Compile Include="../../Serveur/Socle/Greffes/LectureV2.cs" Link="LectureV2.cs" />
+  </ItemGroup>
+
+</Project>

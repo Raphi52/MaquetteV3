@@ -1,11 +1,13 @@
 ﻿using System.Text.RegularExpressions;
 
-// Garde-fou du MENU PAR GESTES.
+// Garde-fou du MENU DES OPERATIONS.
 //
 // Le menu de gauche ne range plus les ecrans par MODULE de RIG v2 (RCS,
-// Judiciaire, Documents...) mais par GESTE : ce qu'on vient faire. Chaque
-// geste se coupe en VERBES, et chaque verbe porte les ecrans qui le servent.
-// 154 procedures de RIG v2 y sont rangees.
+// Judiciaire, Documents...) ni par GESTE (« Ouvrir », « Modifier », retire le
+// 02/12/2026) mais par OPERATION du terrain (« DCA », « Audiences ») : une liste
+// chacune, les ecrans qui la servent. Les ecrans portes qu'aucune operation ne
+// range sont listes a part (MenuAccueil.HorsOperations) : hors du menu, la
+// recherche les trouve. Les deux listes couvrent les procedures de RIG v2.
 //
 // Deux choses se perdent toutes seules quand on ajoute une entree a la main,
 // et ce banc les retient :
@@ -16,14 +18,14 @@
 //     et des procedures explicitement obsoletes (PROC_VGED, remplacee par
 //     PROC_VDOSSIER ; PROC_MJUDS). Aucune n'a sa place devant un greffier.
 //
-//  2. LA TAILLE DES VERBES. Un verbe est fait pour se lire d'un coup d'oeil.
-//     En dessous de trois ecrans il ne merite pas son titre (autant remonter
-//     les lignes d'un cran) ; au-dela de huit, l'oeil balaye au lieu de lire
-//     et on retombe sur la liste a rallonge d'avant.
+//  2. LA TAILLE DES OPERATIONS. Une operation se lit d'un coup d'oeil, ses
+//     ecrans sont les onglets de sa vue : en dessous de trois elle ne merite pas
+//     son menu ; au-dela de huit, l'oeil balaye au lieu de lire et on retombe
+//     sur la liste a rallonge d'avant.
 //
-// Trois controles de coherence viennent avec : la teinte de chaque geste
-// existe bien dans le CSS, un code n'apparait pas deux fois dans le meme
-// verbe, et chaque code est atteste par les sources de RIG v2 quand celles-ci
+// Trois controles de coherence viennent avec : la teinte de chaque operation
+// existe bien dans le CSS, un code n'apparait pas deux fois dans la meme
+// operation, et chaque code est atteste par les sources de RIG v2 quand celles-ci
 // sont accessibles depuis ce poste (sinon ce controle-la est simplement
 // annonce comme non joue -- il ne doit pas rendre le banc rouge sur une
 // machine qui n'a pas le depot v2).
@@ -58,7 +60,7 @@ var texte = File.ReadAllText(catalogue);
 // plan de travail (Home.razor, motif d'un ecran a venir) lisent le meme tableau.
 Exiger(File.ReadAllText(home).Contains("Moments = Pont.MenuAccueil.Moments;"),
     "le plan de travail relit le catalogue du menu, sans en tenir une copie");
-Exiger(System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(session), @"MenuAccueil\.Moments").Count >= 3,
+Exiger(System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(session), @"MenuAccueil\.Moments").Count >= 1,
     "la session de l'accueil construit le menu depuis ce catalogue");
 Exiger(!File.ReadAllText(home).Contains("private readonly Moment[] Moments ="),
     "le plan de travail ne declare pas son propre tableau des gestes");
@@ -74,9 +76,9 @@ if (fin <= debut) { Bilan(); return 1; }
 
 var bloc = texte[debut..fin];
 
-// Le tableau est ecrit a indentation fixe : un geste a 8 espaces, un verbe
-// 12, une entree 16. On lit ligne a ligne plutot que par expression unique :
-// le message d'echec peut alors nommer le verbe fautif.
+// Le tableau est ecrit a indentation fixe : une operation a 8 espaces, sa liste
+// 12, un ecran 16. On lit ligne a ligne plutot que par expression unique :
+// le message d'echec peut alors nommer l'operation fautive.
 var gestes = new List<(string Titre, string Teinte, List<(string Verbe, List<(string Libelle, string Code)> Entrees)> Verbes)>();
 
 var reGeste = new Regex(@"^        new\(""([^""]+)"", ""([a-z]+)"", ""[^""]*"",\s*$");
@@ -106,12 +108,42 @@ foreach (var ligne in bloc.Split('\n'))
         gestes[^1].Verbes[^1].Entrees.Add((e.Groups[1].Value, e.Groups[2].Value));
 }
 
-Exiger(gestes.Count >= 7, $"le menu porte au moins 7 gestes (lu : {gestes.Count})");
+Exiger(gestes.Count >= 10, $"le menu porte les operations du terrain (lu : {gestes.Count})");
+
+// ---- Les ecrans hors operation : une entree par ligne, a 8 espaces ------
+var debutHors = texte.IndexOf("public static readonly EntreeMenu[] HorsOperations =", StringComparison.Ordinal);
+Exiger(debutHors >= 0, "la liste des ecrans hors operation est trouvee dans Pont/MenuAccueil.cs");
+var finHors = debutHors < 0 ? -1 : texte.IndexOf("\n    ];", debutHors, StringComparison.Ordinal);
+var reHors = new Regex(@"^        new\(""([^""]+)"",\s*""[^""]*"",\s*""(PROC_[A-Z0-9_]+)""\),?\s*$");
+var horsOperations = finHors < 0 ? new List<(string Libelle, string Code)>()
+    : texte[debutHors..finHors].Split('\n')
+        .Select(x => reHors.Match(x.TrimEnd('\r'))).Where(m => m.Success)
+        .Select(m => (Libelle: m.Groups[1].Value, Code: m.Groups[2].Value)).ToList();
+
+// ---- Les ecrans RETIRES de la V3 (03/12/2026) : un code par ligne, a 8 espaces ------
+var debutRetires = texte.IndexOf("public static readonly IReadOnlySet<string> Retires =", StringComparison.Ordinal);
+Exiger(debutRetires >= 0, "la liste des ecrans retires est trouvee dans Pont/MenuAccueil.cs");
+var finRetires = debutRetires < 0 ? -1 : texte.IndexOf("\n    };", debutRetires, StringComparison.Ordinal);
+var retires = finRetires < 0 ? new HashSet<string>()
+    : Regex.Matches(texte[debutRetires..finRetires], @"^        ""(PROC_[A-Z0-9_]+)"",", RegexOptions.Multiline)
+        .Select(m => m.Groups[1].Value).ToHashSet();
 
 var toutesEntrees = gestes.SelectMany(g => g.Verbes).SelectMany(v => v.Entrees).ToList();
-Exiger(toutesEntrees.Count >= 100,
-    $"le menu couvre largement le catalogue v2 (lu : {toutesEntrees.Count} entrees, "
-    + $"{toutesEntrees.Select(x => x.Code).Distinct().Count()} procedures distinctes)");
+var toutesProcedures = toutesEntrees.Concat(horsOperations).ToList();
+// Le catalogue v2 est couvert par les operations, les ecrans hors operation ET les ecrans retires de la V3 : un ecran de la V2
+// est servi, ou ecarte par une decision ecrite (Pont/MenuAccueil.cs, Retires), jamais oublie.
+var couverts = toutesProcedures.Select(x => x.Code).Concat(retires).Distinct().Count();
+Exiger(couverts >= 150,
+    $"le menu, la liste hors operation et les ecrans retires couvrent largement le catalogue v2 (lu : {toutesEntrees.Count} ecrans "
+    + $"d'operation, {horsOperations.Count} hors operation, {retires.Count} retires, {couverts} procedures distinctes)");
+var retiresEncoreOuverts = toutesProcedures.Where(x => retires.Contains(x.Code)).Select(x => x.Code).Distinct().ToList();
+Exiger(retiresEncoreOuverts.Count == 0,
+    "un ecran retire n'est ni au menu ni hors operation"
+    + (retiresEncoreOuverts.Count == 0 ? "" : $" ({string.Join(", ", retiresEncoreOuverts)})"));
+var horsEtDedans = horsOperations.Where(h => toutesEntrees.Any(e => e.Code == h.Code)).Select(h => h.Code).ToList();
+Exiger(horsEtDedans.Count == 0,
+    "un ecran range dans une operation n'est pas aussi liste hors operation"
+    + (horsEtDedans.Count == 0 ? "" : $" ({string.Join(", ", horsEtDedans)})"));
 
 // ---- 1. Aucun code technique ni obsolete --------------------------------
 // Chaque motif dit POURQUOI le code n'a rien a faire dans le menu : le
@@ -135,17 +167,17 @@ var interdits = new (string Motif, string Pourquoi)[]
     (@"^PROC_EXPLOIT$",        "outil d'exploitation, hors poste greffier"),
 };
 
-foreach (var (libelle, code) in toutesEntrees.DistinctBy(x => x.Code))
+foreach (var (libelle, code) in toutesProcedures.DistinctBy(x => x.Code))
     foreach (var (motif, pourquoi) in interdits)
         if (Regex.IsMatch(code, motif))
             Exiger(false, $"« {libelle} » ({code}) n'entre pas dans le menu : {pourquoi}");
 
 Exiger(true, "aucun code technique ni obsolete dans le menu");
 
-// ---- 2. Chaque verbe garde entre 3 et 8 ecrans --------------------------
+// ---- 2. Chaque operation garde entre 3 et 8 ecrans -----------------------
 foreach (var geste in gestes)
 {
-    Exiger(geste.Verbes.Count > 0, $"le geste « {geste.Titre} » porte au moins un verbe");
+    Exiger(geste.Verbes.Count > 0, $"l'operation « {geste.Titre} » porte une liste d'ecrans");
 
     foreach (var (verbe, entrees) in geste.Verbes)
     {
@@ -164,9 +196,9 @@ foreach (var geste in gestes)
 var feuille = File.ReadAllText(css);
 foreach (var teinte in gestes.Select(g => g.Teinte).Distinct())
     Exiger(feuille.Contains($".rig-menu__groupe--{teinte}", StringComparison.Ordinal),
-        $"la couleur du geste « {teinte} » est definie dans rig-accueil.css");
+        $"la couleur de l'operation « {teinte} » est definie dans rig-accueil.css");
 
-foreach (var (libelle, code) in toutesEntrees)
+foreach (var (libelle, code) in toutesProcedures)
     Exiger(!libelle.Contains("PROC_", StringComparison.Ordinal),
         $"le libelle de {code} ne montre pas le code interne");
 
@@ -181,47 +213,32 @@ foreach (var (libelle, code) in toutesEntrees)
 // PROC_COMMANDES_WEB est NEUVE aussi : c'est l'ecran « Traitement des
 // commandes » de NeoRIG (D:\RIG-V3, CommandesWebViewModel) ; la V2 traitait
 // les commandes web depuis PROC_REQUI, sans procedure a elles.
-// PROC_UTILISATEUR (« Comptes des agents », lot 3 de la reconstruction) n'a pas
-// de fiche mais un dossier de sources : Source\Outils\Exe\Processus\PROC_UTILISATEUR
-// (FORM_UTILISATEUR, OPE_EDITION_UTILISATEUR, processus GUTILI de MODELE_PROCESSUS).
-// PROC_MAIL_LOT1 (« Courriels envoyes », SOC-006) n'a pas de fiche dans ce dossier mais
-// un dossier de sources : Source\RIG\DLL\Processus\PROC_MAIL_LOT1 (OPE_LISTE_MAILS_LOT1,
-// fonction MAIL_LOT1 « Mails envoyés en Lot 1 » de PROCESSUS_ET_FONCTIONALITE).
-// PROC_COMPTEURS_NUM (« Compteurs de numeros ») est l'ecran de reattribution
-// d'un numero de NUM-004 T04. Il reprend XNUMERO de la V2 (« Reattribution de
-// numero metier », procedure VB6 du menu), qui n'a ni fiche ni source ici.
-// PROC_REGLAGES_GREFFE (« Reglages du greffe », SOC-003 T03) est NEUVE : la V2
-// n'a pas d'ecran generique de sa table PARAMETRAGE (chaque ecran ecrit les siens).
-// PROC_NUMEROS_MANQUANTS (« Numeros manquants », NUM-013 T04) reprend LNUMCM de
-// la V2, procedure VB6 du menu sans fiche ni source ici, comme XNUMERO.
 // PROC_TOUCHES (« Ancienne touche, nouvelle touche », SOC-027) est NEUVE : la fiche
 // qui fait correspondre les raccourcis de la V2 a ceux de la V3 n'existe pas dans la V2.
-// PROC_SUPERVISION (« Supervision », SOC-011 T04 et SOC-017 T04) est NEUVE : la V2
-// n'a pas d'ecran ; l'exploitation lit COMMUN_RIG (ETAT_SERVICE, LOG_RIG_ERREUR) a
-// la main et relance par l'outil MaintenanceServices, hors de RIG.
-// PROC_PREMIERS_PAS (« Premiers pas », SOC-026 CA06) et PROC_CERTIFICAT (« Certificat NF525 de la V3 », SOC-019 CA04) sont
-// NEUVES (lot 17 de la reconstruction) : la V2 n'a ni aide a la premiere ouverture ni ecran du certificat (il circule en
-// piece jointe, un greffe le demande a l'assistance).
-// PROC_CERTIF (« Certification NF525 », SOC-018 T03) n'a pas de fiche mais un dossier de sources, dans la branche
-// origin/Development de la V2 seulement : Source\RIG\DLL\Processus\PROC_CERTIF (FORM_CERTIF, journaux JET_NP et JET_P,
-// grands totaux des factures et des encaissements).
-var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_SUIVI_IMPRESSION", "PROC_REQUI",
-                        "PROC_ACTUALITES", "PROC_COMMANDES_WEB", "PROC_UTILISATEUR", "PROC_MAIL_LOT1",
-                        "PROC_COMPTEURS_NUM", "PROC_REGLAGES_GREFFE",
-                        "PROC_NUMEROS_MANQUANTS", "PROC_TOUCHES", "PROC_SUPERVISION", "PROC_CERTIF",
-                        "PROC_FICHES_CONFLIT", "PROC_HISTORIQUE_ANCIEN_RIG", "PROC_PREMIERS_PAS", "PROC_CERTIFICAT" };
+// PROC_PREMIERS_PAS (« Premiers pas », SOC-026 CA06) est NEUVE (lot 17 de la reconstruction) : la V2 n'a pas d'aide a la
+// premiere ouverture. PROC_FICHES_CONFLIT (REC-004) est NEUVE : l'ancien logiciel n'a pas de recopie.
+// PROC_IMMAT (« Immatriculation d'une société », plan-0b5d53ce lot 11) saisit le processus B1_C, une formalite du MOTEUR VB6 de RIG v2
+// (PROCESSUS_ET_FONCTIONALITE.PROCF_TYPE = PROCVB6) : ni dossier PROC_* ni fiche proc_*.md, son modele est MODELE_PROCESSUS (Pont/EcransGeneres/Formalites.cs).
+// PROC_CINS (« Inscriptions d'endettement », plan-0b5d53ce lot 13) existe dans RIG v2 sans fiche : ses sources sont
+// D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_CINS (et PROC_CINSM pour la saisie en masse, meme ecran).
+var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
+// PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
+// DEMAT_SURVEILLANCES=1, PROCF_EXE_ARGUMENT de RIG_DEV) et PROC_CJRECT (processus VB6, MODELE_PROCESSUS 1000 de RIG_DEV) ont des sources
+// mais pas de fiche : lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs.
+sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 
 if (Directory.Exists(fiches))
 {
     var connus = Directory.GetFiles(fiches, "*.md")
         .Select(f => Path.GetFileNameWithoutExtension(f).ToUpperInvariant())
         .ToHashSet();
+    bool Atteste(string code) => connus.Contains(code) || sansFiche.Contains(code);
 
-    foreach (var (libelle, code) in toutesEntrees.DistinctBy(x => x.Code))
-        Exiger(connus.Contains(code) || sansFiche.Contains(code),
-            $"« {libelle} » ({code}) existe bien dans RIG v2");
+    foreach (var (libelle, code) in toutesProcedures.DistinctBy(x => x.Code))
+        Exiger(Atteste(code), $"« {libelle} » ({code}) existe bien dans RIG v2");
 }
 else
 {
@@ -236,7 +253,7 @@ int Bilan()
     Console.WriteLine();
     if (echecs.Count == 0)
     {
-        Console.WriteLine("VERT : le menu par gestes tient ses regles.");
+        Console.WriteLine("VERT : le menu des operations tient ses regles.");
         return 0;
     }
     Console.WriteLine($"ROUGE : {echecs.Count} regle(s) du menu ne sont pas tenues.");

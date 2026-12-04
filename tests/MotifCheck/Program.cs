@@ -65,7 +65,21 @@ internal static class Programme
             }
         }
 
-        Exiger(codes.Count > 100, $"le menu de gauche est bien parcouru ({codes.Count} entrees)");
+        // « Bien parcouru » = le parcours par reflexion retrouve TOUS les ecrans que le menu
+        // affiche, compte tenu par le menu lui-meme (MomentMenu.Ecrans). Le seuil fixe
+        // « > 100 » d'avant cassait des que le menu reunit des procedures dans un ecran de
+        // synthese (99 ecrans le 24/11/2026, b44f2e4) : il mesurait la taille du menu, pas le
+        // parcours. Le plancher de 50 garde l'alerte d'un menu vide ou d'un champ mal lu.
+        var affiches = RigV3Desktop.Pont.MenuAccueil.Moments.Sum(m => m.Ecrans.Length);
+        Exiger(codes.Count == affiches && codes.Count > 50,
+            $"le menu de gauche est bien parcouru ({codes.Count} entrees lues, {affiches} affichees)");
+
+        // Les ecrans hors operation (02/12/2026, le catalogue par gestes retire) ne sont plus au menu, mais
+        // un autre chemin les ouvre (alerte, affaire, autre ecran) : un ecran encore a porter y dit lui aussi son motif.
+        // Ceux que seule la recherche ouvrait sont retires de la V3 le 03/12/2026 (MenuAccueil.Retires).
+        var hors = RigV3Desktop.Pont.MenuAccueil.HorsOperations;
+        Exiger(hors.Length > 0, $"les ecrans hors operation sont lus ({hors.Length})");
+        codes.AddRange(hors.Select(e => (e.Code, e.Libelle)));
 
         var muettes = new List<string>();
         foreach (var (code, libelle) in codes.DistinctBy(c => c.Code))
@@ -78,7 +92,7 @@ internal static class Programme
         }
 
         Exiger(muettes.Count == 0,
-            "aucune entree de menu ne tombe sur un ecran d'attente muet"
+            "aucune entree de menu ni ecran hors operation ne tombe sur un ecran d'attente muet"
             + (muettes.Count == 0 ? "" : $" -- {muettes.Count} muettes : "
                + string.Join(", ", muettes.Take(8)) + (muettes.Count > 8 ? ", ..." : "")));
 

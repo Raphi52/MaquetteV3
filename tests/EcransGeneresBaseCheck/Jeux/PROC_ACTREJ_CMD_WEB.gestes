@@ -1,0 +1,105 @@
+# « Actes web non transmis » (EcrivainActesWebNonTransmis) : « Annuler » la commande web d'UN acte, comme _tsmiAnnuler_Click de la V2
+# (OPE_RESULTATS.cs:84-117) : ACTDP_CMDWEB_FLUX_ID = NULL. Le flux EDI (base EDI du greffe, hors V3) n'est pas annulé : le message le
+# dit. Lignes du jeu : PROC_ACTREJ_CMD_WEB.sql et .attendu -- 200111 et 200112 attendent leur commande ; 200113 est déjà dans la GED.
+
+# Refus : rien de coché (la V2 exige une seule ligne, l. 85). Jumeau accepté : bloc 4.
+geste: Agir Annuler
+resultat: refuse
+message: « Annuler » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).
+---
+# Refus : deux actes cochés ; aucun n'est annulé. Jumeau accepté : bloc 4 (un seul acte).
+geste: Agir Annuler
+ids: 200111,200112
+resultat: refuse
+message: « Annuler » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).
+controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN (200111, 200112) AND ACTDP_CMDWEB_FLUX_ID IS NOT NULL => 2
+---
+# Refus : 200113 est déjà rangé dans la GED (GUID posé) : il n'est pas dans la liste. Jumeau accepté : bloc 4 (200112, même dépôt,
+# hors GED).
+geste: Agir Annuler
+ids: 200113
+resultat: refuse
+message: L'acte 200113 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# Accepté : la commande de 200112 est annulée (flux NULL) ; l'acte quitte la liste relue, 200111 reste.
+geste: Agir Annuler
+ids: 200112
+resultat: fait
+message: Commande web de l'acte du dépôt W200122 annulée : l'acte quitte la liste. Le flux EDI n° 5002 (base EDI du greffe, hors de la V3) n'est pas annulé d'ici.
+lignes:
+ACTES WEB ALPHA SARL · 2020 B 10101 | Dépôt W200121 · Statuts mis à jour · SIREN 512 000 101 · commande du {J+0} | Commandes du jour | AFaire | []
+controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 200112 AND ACTDP_CMDWEB_FLUX_ID IS NULL => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Actes web non transmis' AND Famille = 'dossier' AND Objet = 'l''acte déposé 200112 du dépôt W200122 (2020 B 10102)' AND Verbe = 'a modifie' => 1
+---
+# Refus : 200112 vient d'être annulé : il n'attend plus de commande. Jumeau accepté : bloc 4, le même acte avant l'annulation.
+geste: Agir Annuler
+ids: 200112
+resultat: refuse
+message: L'acte 200112 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# « Afficher le détail de la commande » (_DisplayInfosCommande, OPE_RESULTATS.cs:200-246) : LECTURE SEULE de la commande du flux 5001 dans
+# la base des échanges du banc (Program.cs, Recopie:BaseEchanges) : référence, client, e-mail, adresse de livraison aux libellés de la V2 ;
+# la ligne d'adresse vide est sautée. Rien d'écrit hors du journal (« a ouvert ») : la commande de l'acte reste posée. Refus jumeaux : les
+# blocs suivants, et, dans Program.cs après les gestes, XML illisible, XML qui n'est pas une commande, base des échanges non réglée.
+geste: Agir Afficher le détail de la commande
+ids: 200111
+resultat: fait
+message: Détails de la commande (flux n° 5001) — Référence commande web : CMD-BANC-5001 ; Identification client : CLIENT-BANC-42 ; E-mail : commande@exemple.fr ; Adresse livraison : Société Acheteuse, 12 rue des Dépôts, 75001 PARIS FR.
+lignes:
+ACTES WEB ALPHA SARL · 2020 B 10101 | Dépôt W200121 · Statuts mis à jour · SIREN 512 000 101 · commande du {J+0} | Commandes du jour | AFaire | []
+controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 200111 AND ACTDP_CMDWEB_FLUX_ID = 5001 => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Actes web non transmis' AND Famille = 'dossier' AND Objet = 'la commande web de l''acte déposé 200111 du dépôt W200121 (2020 B 10101)' AND Verbe = 'a ouvert' => 1
+---
+# Refus : deux actes cochés (la V2 n'ouvre pas son menu sur plusieurs lignes, l. 57-58). Jumeau accepté : le bloc précédent (un seul acte).
+geste: Agir Afficher le détail de la commande
+ids: 200111,200115
+resultat: refuse
+message: « Afficher le détail de la commande » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).
+---
+# Refus : 200113 est déjà rangé dans la GED : il n'attend plus de commande. Jumeau accepté : 200111, hors GED.
+geste: Agir Afficher le détail de la commande
+ids: 200113
+resultat: refuse
+message: L'acte 200113 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# Refus : le flux 5005 de 200115 n'est pas dans la base des échanges (le message de la V2 pour un flux absent, l. 94). Jumeau accepté : le
+# flux 5001 de 200111, présent.
+geste: Agir Afficher le détail de la commande
+ids: 200115
+resultat: refuse
+message: Le flux entrant 5005 n'existe pas dans la base des échanges : la commande de l'acte du dépôt W200125 ne se lit pas.
+---
+# « Envoyer au VGED » (_tsmiSendToVged_Click, OPE_RESULTATS.cs:62-80 ; lot 19 du plan-0b5d53ce) : la V2 ouvre le processus VGED sur le dépôt de
+# l'acte ; la V3 ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER) sur la fiche du dossier du dépôt (D-200101, son action 200131), lue sans
+# recherche. Rien d'écrit hors du journal (« a ouvert ») : la commande de l'acte reste posée. Refus jumeaux : les trois blocs suivants.
+geste: Agir Envoyer au VGED
+ids: 200111
+resultat: fait
+message: GED du dépôt W200121 ouverte dans l'onglet « Dossier RCS », sur le dossier 2020 B 10101 : rangez-y l'acte.
+ouvre: PROC_VDOSSIER = Dossier RCS › D-200101 › Dossier 2020 B 10101
+lignes:
+ACTES WEB ALPHA SARL · 2020 B 10101 | Dépôt W200121 · Statuts mis à jour · SIREN 512 000 101 · commande du {J+0} | Commandes du jour | AFaire | []
+controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 200111 AND ACTDP_CMDWEB_FLUX_ID = 5001 => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Actes web non transmis' AND Famille = 'dossier' AND Objet = 'la GED de l''acte déposé 200111 du dépôt W200121 (2020 B 10101)' AND Verbe = 'a ouvert' => 1
+---
+# Refus : deux actes cochés (la V2 n'ouvre son menu que sur une ligne, l. 57-58 ; une seule ligne choisie, l. 63). Rien n'est ouvert.
+# Jumeau accepté : le bloc précédent (un seul acte).
+geste: Agir Envoyer au VGED
+ids: 200111,200115
+resultat: refuse
+message: « Envoyer au VGED » n'ouvre la GED que d'un acte à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).
+---
+# Refus : 200113 est déjà rangé dans la GED (GUID posé) : il n'est plus dans la liste de la V2. Rien n'est ouvert. Jumeau accepté : 200111.
+geste: Agir Envoyer au VGED
+ids: 200113
+resultat: refuse
+message: L'acte 200113 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# Refus : 200115 attend sa commande web, mais son dépôt W200125 n'a aucune action, donc aucun dossier : la grille de la V2 ne le montre pas
+# (_SqlBase, JOIN ACTION_RCS JOIN DOSSIER_RCS ; le lecteur l'écarte de même, PROC_ACTREJ_CMD_WEB.attendu). Sa ligne passe en rouge, rien n'est
+# ouvert ni écrit. Jumeau accepté : 200111 (dépôt W200121, dossier 200101).
+geste: Agir Envoyer au VGED
+ids: 200115
+resultat: refuse
+message: Le dépôt W200125 de l'acte 200115 n'est rattaché à aucun dossier RCS : RIG v2 ne le montre pas dans cette liste, aucune GED n'est ouverte.
+erreur: ligne 200115 = Le dépôt W200125 de l'acte 200115 n'est rattaché à aucun dossier RCS : RIG v2 ne le montre pas dans cette liste, aucune GED n'est ouverte.

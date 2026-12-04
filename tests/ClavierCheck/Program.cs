@@ -91,12 +91,12 @@ foreach (var f in recherchesTsx)
 }
 Exiger(recherchesTsx.Count >= 2,
     $"les ecrans de recherche restent trouves ({recherchesTsx.Count})");
-// Plus strict que l'ancien seuil (>= 2 sur les seuls .razor) : les TROIS ecrans
-// de recherche connus le 19/11/2026 sont nommes, et chacun doit etre trouve
+// Plus strict que l'ancien seuil (>= 2 sur les seuls .razor) : les ecrans de
+// recherche connus sont nommes (EcranRechAffaires, retire de la V3 le 03/12/2026, n'en est plus), et chacun doit etre trouve
 // parmi les ecrans React -- un ecran qui perdrait son bouton Rechercher
 // en passant en React ne sortirait plus du controle sans bruit.
 var nomsRecherche = recherchesTsx.Select(Path.GetFileNameWithoutExtension).ToHashSet();
-Exiger(new[] { "EcranRechAffaires", "EcranRequisitions", "EcranCommandesWeb" }.All(nomsRecherche.Contains),
+Exiger(new[] { "EcranRequisitions", "EcranCommandesWeb" }.All(nomsRecherche.Contains),
     $"les ecrans de recherche sont trouves ({string.Join(", ", nomsRecherche.Order())})");
 
 // --- 4. Les raccourcis de la page du dossier (plan « Vue du dossier = coeur des actions »,

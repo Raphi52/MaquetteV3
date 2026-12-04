@@ -66,7 +66,17 @@ public sealed record ProcVue(string Code, string Libelle, EcranProcVue Ecran);
 /// portait aucun (mesure : un seul constructeur, VueProc), donc EcranGenere ne pouvait pas etre monte.</param>
 public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string CleOuverture,
                                   SessionEcranVue? Lot, string? Motif, PaletteVue? Recherche,
-                                  ContexteDossierVue? Dossier, DescripteurEcran? Descripteur);
+                                  ContexteDossierVue? Dossier, DescripteurEcran? Descripteur)
+{
+    /// <summary>La fiche sur laquelle un GESTE a ouvert cet ecran genere (ResultatGeste.Ouvrir : « Envoyer au VGED » ouvre « Dossier RCS » sur
+    /// le dossier du depot ; lot 19 du plan-0b5d53ce) ; null pour un ecran ouvert d'ailleurs.</summary>
+    public OuvertureEcranVue? Ouverture { get; init; }
+}
+
+/// <summary>Une ouverture d'ecran par un geste : la fiche a ouvrir aussitot (le groupe et l'identifiant d'une ligne du lecteur de l'ecran, son
+/// nom ; Contrats OuvertureEcran), et son numero -- chaque ouverture remonte l'ecran a neuf (web/src/plan/Aiguillage.tsx), meme sur la meme
+/// fiche.</summary>
+public sealed record OuvertureEcranVue(string Groupe, string Id, string Nom, int Numero);
 
 /// <summary>Le contexte d'une affaire transmis a l'ecran ouvert pour elle.</summary>
 /// <param name="Nom">La denomination (fiche sommaire), sinon l'objet de l'affaire.</param>
@@ -75,11 +85,11 @@ public sealed record ContexteDossierVue(string Numero, string Siren, string Obje
 public sealed record SessionEcranVue(string Session, int Version);
 
 // ---- La visionneuse d'affaire (div.rig-vged) ----
-/// <param name="ArbreReplie">L'arbre est replie : sa colonne disparait, le chemin de la piece
-/// choisie le remplace au-dessus des donnees (proposition 3 du /draft du 19/11/2026).</param>
+/// <param name="ArbreReplie">L'arbre est replie (au depart) : sa colonne devient un rail etroit a gauche, qui le rouvre
+/// (proposition 3 « Colonne de numeros » du /draft du 03/12/2026, conv-2344).</param>
 /// <param name="Chemin">Les libelles du numero de l'affaire jusqu'a l'element choisi dans l'arbre.</param>
 /// <param name="Pieces">Le nombre de pieces que l'arbre montre a ce login.</param>
-/// <param name="Fil">Le fil de l'affaire, du plus ancien au plus recent (onglet « Fil » de la colonne de suivi).</param>
+/// <param name="Fil">Le fil de l'affaire, du plus ancien au plus recent (en tete de la colonne de droite, au-dessus de l'historique).</param>
 /// <param name="SuiviReplie">La colonne de suivi est repliee a droite : un rail la remplace, et sa
 /// poignee (la troisieme, qui regle sa largeur) disparait avec elle (demande du 19/11/2026).</param>
 /// <param name="TriClasseur">Le classement de la carte ouverte du classeur : « date » ou « dossier »
@@ -88,6 +98,17 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// il n'y a pas d'accueil derriere elle, la fleche « Retour a l'accueil » disparait.</param>
 /// <param name="Actions">La barre d'actions de l'entete, un groupe par verbe (Metier/ActionsDossier.cs,
 /// Pont/PlanTravailActions.cs) ; dans la fenetre d'un onglet sorti, sans les ecrans.</param>
+/// <param name="Editions">Le tableau des editions de l'affaire, montre par le panneau des editions
+/// (Pont/PlanTravailEditions.cs) : une ligne par groupe ou par destinataire, dans l'ordre de RIG v2.</param>
+/// <param name="EditionsReplie">Le panneau des editions est replie en bas : une barre le remplace, et sa
+/// poignee disparait avec lui.</param>
+/// <param name="EditionsHauteur">La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee.</param>
+/// <param name="EditionsErreurs">Les erreurs du tableau des editions qui bloquent « Envoyer » (regles de RIG v2).</param>
+/// <param name="EditionsFigees">Les cases que la chaine d'edition de RIG v2 ne laisse plus changer, sur les editions lues
+/// dans la file de la base ; aucune sur la demonstration.</param>
+/// <param name="EditionsVide">Ce que le tableau dit sans edition : la demonstration, la lecture de la file en cours,
+/// « Aucune édition en attente », ou le motif du serveur.</param>
+/// <param name="EditionsAvis">Ce que la barre des editions dit apres « Envoyer » ; null sinon.</param>
 public sealed record DossierVue(string Numero, string Objet, string Siren, string Type, string Statut,
                                 bool BoutonDocument, SommaireVue Sommaire, BandeauDefautsVue? Bandeau,
                                 string StyleCorps, TacheVue? Tache, string Filtre, LigneArbreVue Arbre,
@@ -95,17 +116,20 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 ApercuColonneVue? Apercu, bool Voile, PieceHistoriqueVue[] Historique,
                                 bool ArbreReplie, string[] Chemin, int Pieces, MessageFilVue[] Fil,
                                 bool SuiviReplie, string TriClasseur, bool Sortie,
-                                VerbeActionsVue[] Actions, EnCoursDossierVue EnCours);
+                                VerbeActionsVue[] Actions, EnCoursDossierVue EnCours,
+                                LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur,
+                                EditionErreur[] EditionsErreurs, EditionFigee[] EditionsFigees, string EditionsVide,
+                                string? EditionsAvis);
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
 public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, string? Principale);
 
 /// <summary>Une action de la barre du dossier.</summary>
 /// <param name="Code">Ce que la page remonte par le geste « actionDossier ».</param>
-/// <param name="Touche">Sa lettre au clavier, menu du verbe ouvert.</param>
+/// <param name="Touche">Sa lettre au clavier, menu du verbe ouvert ; nulle si elle n'en a pas.</param>
 /// <param name="Ecran">Elle ouvre un ecran dans un onglet (sinon elle agit dans la page).</param>
 /// <param name="Copie">Le texte qu'elle met dans le presse-papiers, joue par la page ; nul sinon.</param>
-public sealed record ActionDossierVue(string Code, string Libelle, string Touche, string Detail,
+public sealed record ActionDossierVue(string Code, string Libelle, string? Touche, string Detail,
                                       bool Ecran, string? Copie);
 
 /// <summary>
@@ -178,12 +202,13 @@ public sealed record FicheColonneVue(string Branche, string Session, int Version
 /// <summary>La saisie guidee en ACCORDEON : une ligne par etape, qui se deplie
 /// (proposition 6 « En-tete en bas » du /draft du 19/11/2026, conv-2022).</summary>
 /// <param name="Total">Le nombre d'etapes de la LISTE : le controle n'en fait plus partie.</param>
-/// <param name="Recap">Le controle du dossier, calcule a chaque rendu : il vit dans
-/// le PIED du panneau, avec le titre.</param>
+/// <param name="Recap">Le controle du dossier, calcule a chaque rendu : son bilan se
+/// deroule sous la pastille des points a corriger de l'entete (proposition 3 du /draft
+/// du 03/12/2026, conv-2344).</param>
 /// <param name="Controle">Les champs visibles de l'etape CONTROLE (etat du dossier,
 /// mention), poses dans le pied a cote de « Valider le dossier » : l'etape n'est plus
 /// une ligne de l'accordeon (19/11/2026, conv-2022).</param>
-public sealed record EtapesVue(int Courante, int Total, string Titre, bool Oeil, PasEtapeVue[] Pas,
+public sealed record EtapesVue(int Courante, int Total, bool Oeil, PasEtapeVue[] Pas,
                                PageEtapeVue[] Pages, RecapVue Recap, ChampSaisieVue[] Controle);
 /// <param name="Fiches">« 3 dirigeants » : le nombre, ou 0 quand il ne s'affiche pas.</param>
 public sealed record PasEtapeVue(string Etat, bool Courant, string Pastille, string Titre, int Fiches,
@@ -310,7 +335,7 @@ public sealed partial class SessionPlanTravail
                 MotifNonMaquette(p.Code),
                 p.Code == CodePageRecherche ? VuePageRecherche() : null,
                 ContexteDeLEcran(p.Code),
-                CatalogueGenere.Descripteur(p.Code)));
+                CatalogueGenere.Descripteur(p.Code)) { Ouverture = OuverturesDesEcrans.GetValueOrDefault(p.Code) });
     }
 
     // ---- Taches en lot : la session que Components/Ecrans/EcranTachesLot.razor ouvrait ----
@@ -455,7 +480,8 @@ public sealed partial class SessionPlanTravail
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
-            VueActions(d), VueEnCours(d));
+            VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
+            ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions);
     }
 
     /// <summary>
@@ -519,10 +545,9 @@ public sealed partial class SessionPlanTravail
             return false;
         }
         if (!Chercher(Arbre)) return;
+        // Classeur : la rubrique de la piece s'ouvre (chemin = racine, domaine, rubrique,
+        // sous-dossiers...), sans refermer les autres cartes ouvertes.
         foreach (var dossier in chemin) NoeudsOuverts.Add(dossier);
-        // Classeur : la rubrique de la piece s'ouvre seule dans son domaine
-        // (chemin = racine, domaine, rubrique, sous-dossiers...).
-        if (chemin.Count >= 3) FermerLesAutresRubriques(chemin[2]);
         OuvrirApercu(piece);
     }
 
@@ -620,7 +645,7 @@ public sealed partial class SessionPlanTravail
                 ChampsVue(courante));
         }
 
-        return new EtapesVue(EtapeCourante, nombre, ApercuNoeud?.Libelle ?? d.Numero, !GuideVisible && DocumentAReafficher is not null,
+        return new EtapesVue(EtapeCourante, nombre, !GuideVisible && DocumentAReafficher is not null,
                              pas, pages, VueRecap(), ChampsVue(Etapes[IndexControle]));
     }
 
@@ -686,9 +711,29 @@ public sealed partial class SessionPlanTravail
     private sealed record GestePoint(double X, double Y);
     private sealed record GesteDebutGlisse(string Code, double X, double Y, MesureBarre? Mesure);
     private sealed record GesteNoeud(string Id, string? Texte, double ClientX, double ClientY);
+    /// <summary>« Tout ouvrir » / « Tout fermer » du classeur : le domaine montre, et le sens.</summary>
+    private sealed record GesteRubriques(string Domaine, bool Ouvrir);
     /// <param name="Largeur">La largeur rendue de la colonne saisie, mesuree par l'ecran (poignee 3).</param>
     private sealed record GesteRedim(int Colonne, double X, double Largeur = 0);
     private sealed record GesteFiche(string Etape, int Index);
+    private sealed record GesteOuvrirEcran(string Code, string Groupe, string Id, string Nom);
+
+    /// <summary>Les ecrans generes ouverts par un geste (ResultatGeste.Ouvrir), avec la fiche a ouvrir, par code (lot 19 du plan-0b5d53ce).</summary>
+    private readonly Dictionary<string, OuvertureEcranVue> OuverturesDesEcrans = new(StringComparer.Ordinal);
+    private int NumeroOuverture;
+
+    /// <summary>Un geste d'un ecran genere ouvre l'ecran <paramref name="g"/> dans SON onglet, sur la fiche qu'il nomme, comme RIG v2 ouvre un
+    /// autre processus sur l'objet de la ligne (Processus.Executer(eCodeProcessus.VGED, depot), OPE_RESULTATS.cs:62-80). Un code sans
+    /// descripteur, ou une fiche sans identifiant, n'ouvre rien.</summary>
+    // fix-ok: lot 19 (plan-0b5d53ce), cause mesuree le 04/12/2026 par mon serveur sur la copie de dev : l'ouverture par RECHERCHE du depot dans
+    // « Dossier RCS » rendait 500 apres 120 s (delai SQL, erreur -2) quand la fiche « D-100 » se lit en 0,09 s -- l'onglet montrait les exemples ;
+    // l'ouverture porte donc la fiche (groupe, id, nom), plus une recherche.
+    private void OuvrirEcranSurFiche(GesteOuvrirEcran g)
+    {
+        if (CatalogueGenere.Descripteur(g.Code) is null || string.IsNullOrWhiteSpace(g.Id)) return;
+        OuverturesDesEcrans[g.Code] = new OuvertureEcranVue(g.Groupe, g.Id, g.Nom, ++NumeroOuverture);
+        OuvrirCode(g.Code);
+    }
     private sealed record GesteDefaut(int Etape, int Fiche);
     private sealed record GesteSaisie(string Etape, string Colonne, string? Valeur);
 
@@ -760,7 +805,7 @@ public sealed partial class SessionPlanTravail
             // ---- Ecran de procedure et ouvertures demandees par les ecrans ----
             case "ouvrirCode": OuvrirCode(Texte(valeur)); break;
             case "ouvrirNumero": OuvrirParNumero(Texte(valeur)); break;
-            case "ouvrirUnDossier": OuvrirUnDossierPour(Texte(valeur)); break;
+            case "ouvrirEcran": OuvrirEcranSurFiche(Lire<GesteOuvrirEcran>(valeur)); break;
 
             // ---- La palette Ctrl K (PlanTravailPalette.cs) ----
             case "paletteOuvrir":
@@ -803,6 +848,12 @@ public sealed partial class SessionPlanTravail
             case "arbreDeplier": ArbreReplie = false; break;
             case "suiviReplier": SuiviReplie = true; break;
             case "suiviDeplier": SuiviReplie = false; break;
+            // Le panneau des editions (PlanTravailEditions.cs), en bas de la vue.
+            case "editionsReplier": EditionsReplie = true; break;
+            case "editionsDeplier": EditionsReplie = false; break;
+            case "editionsHauteur": RegleHauteurEditions(valeur.GetDouble()); break;
+            case "editionModifier": ModifierEdition(Lire<GesteEdition>(valeur)); break;
+            case "editionsValider": ValiderEditions(); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;
             case "ouvrirNouveau": OuvrirNouveau(); break;
@@ -820,6 +871,12 @@ public sealed partial class SessionPlanTravail
             case "arbreRubrique":
                 if (NoeudDe(Texte(valeur)) is { EstPiece: false, EstFiche: false } rubrique) BasculerRubrique(rubrique);
                 break;
+            case "arbreRubriques":
+            {
+                var g = Lire<GesteRubriques>(valeur);
+                if (NoeudDe(g.Domaine) is { } domaine) BasculerLesRubriques(domaine, g.Ouvrir);
+                break;
+            }
             case "arbreTri": ClasserLeClasseur(Texte(valeur)); break;
             case "arbreReplierDossier":
                 if (NoeudDe(Texte(valeur)) is { } sousDossier) BasculerSousDossier(sousDossier);

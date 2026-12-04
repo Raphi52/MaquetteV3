@@ -606,33 +606,14 @@ try
     Exiger(!source.Contains("BaseRig b,") && !source.Contains(".OuvrirAsync(") && source.Contains("OuvrirBaseV3Async"),
         "Acces : le module n'ouvre la base du greffe que par le catalogue (OuvrirBaseV3Async), jamais la base unique");
 
-    // =====================================================================================================
-    // L'ecran « Courriels envoyés » (Pont/EcranCourriels.cs) sur le vrai serveur, par le meme client que l'app
-    // =====================================================================================================
-    Console.WriteLine("--- Ecran « Courriels envoyés »");
+    // Le client de l'app (ClientServeur), sur le vrai serveur : la Messagerie le prend ci-dessous. L'ecran « Courriels envoyés »
+    // (Pont/EcranCourriels.cs) qu'il jouait d'abord est retire de la V3 le 03/12/2026 (conv-2336).
     ClientServeur ClientEcran(string compte)
     {
         Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
         try { return new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
         finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
     }
-    var vueEcran = await EcranCourriels.OuvrirAsync(ClientEcran(Agent), GreffeA, null);
-    Exiger(vueEcran.Mode == "serveur" && vueEcran.Envois.Length == envois.Length && vueEcran.Filtre.Du == aujourdhui.ToString("yyyy-MM-dd"),
-        $"Ecran SOC-006 : a l'ouverture, les courriels du jour du greffe, comme l'ecran V2 ({vueEcran.Mode}, {vueEcran.Envois.Length})");
-    var vueEchecs = await EcranCourriels.OuvrirAsync(ClientEcran(Agent), GreffeA, new FiltreCourriels(null, null, null, null, EtatsCourriel.Echec));
-    var detailEcran = await EcranCourriels.DetailAsync(ClientEcran(Agent), GreffeA, refuse.Suivi.ToString());
-    Exiger(vueEchecs.Envois.Length == echecsSeuls.Length && detailEcran.Detail is { } de
-           && de.Etapes.Any(e => e.Etape == EtapesCourriel.EnvoiErreur && (e.ErreurMessage ?? "").Contains("5.1.1")),
-        "Ecran SOC-006 CA03 : filtre sur les echecs ; le detail d'un refus montre l'etape et la cause");
-    var refusEcran = await EcranCourriels.OuvrirAsync(ClientEcran(SansDroit), GreffeA, null);
-    Exiger(refusEcran.Mode == "refuse" && (refusEcran.Message ?? "").Contains("MAIL_LOT1") && refusEcran.Envois.Length == 0,
-        $"Ecran : sans MAIL_LOT1, l'ecran dit pourquoi (« {refusEcran.Message} »)");
-    var demo = await EcranCourriels.OuvrirAsync(null, null, null);
-    var demoDetail = await EcranCourriels.DetailAsync(null, null, demo.Envois[0].Suivi.ToString());
-    var sansGreffe = await EcranCourriels.OuvrirAsync(ClientEcran(Agent), null, null);
-    Exiger(demo.Mode == "demo" && demo.Envois.Select(e => e.Etat).Order().SequenceEqual([EtatsCourriel.Echec, EtatsCourriel.Envoye, EtatsCourriel.Ignore])
-           && demoDetail.Detail is not null && sansGreffe.Mode == "sans-greffe",
-        "Ecran : sans RIGV3_SERVEUR, trois envois de demonstration (un par issue) ; branche sans greffe ouvert, il le dit");
 
     // =====================================================================================================
     // L'ecran « Messagerie » (Pont/EcranMessagerie.cs, SOC-006 T04) sur le vrai serveur : CA05 cote ecran

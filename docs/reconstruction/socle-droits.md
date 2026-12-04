@@ -146,7 +146,7 @@ n'est pas au catalogue, 503 si sa base ne répond pas, sans repli.
 | Tâche | Raison | Qui / quand |
 |---|---|---|
 | ~~**SOC-002 CA07, SOC-004 CA06 et la moitié V2 de SOC-004 CA03** : la V2 applique un droit, un compte, une désactivation faits dans la V3~~ | **Fait en phase 2** : le compte et sa désactivation au lot 10 (`tests\RecopieFichesCheck`, REC-017 CA01 et CA02), ses rôles et ses droits au lot 19 (`tests\RecopieDroitsCheck`, section « Recopie V3 → V2 des droits » plus bas). Le banc de ce lot n'a plus ces trois REPORTÉ : il renvoie à ces preuves. | — |
-| **SOC-002 CA01 « sur les 40 bases »** et la reprise base par base (T04) | Seule RIG_DEV est lisible depuis ce poste. Le banc se rejoue tel quel sur une autre base V2 : `$env:RIGV3_V2 = "<chaîne de la copie anonymisée>"; .\tests.ps1 SocleDroits`. | Copies anonymisées des 40 greffes (REC-008) |
+| **SOC-002 CA01 « sur les 40 bases »** et la reprise base par base (T04) | Seule RIG_DEV est lisible depuis ce poste. Le banc se rejoue tel quel sur une autre base V2 : `$env:RIGV3_V2 = "<chaîne de la copie de la base>"; .\tests.ps1 SocleDroits`. | Copies des bases des 40 greffes (REC-008) |
 | **SOC-016 CA01-CA02 pour les familles des domaines** (dossier, demande, facture, encaissement…) | Ces domaines n'existent pas encore dans la V3. Le journal est prêt : `JournalGestes.EcrireAsync(cn, tx, appelant, écran, famille, objet, id, verbe, avant, après)` dans la transaction du geste ; les quatre familles de la V2 sont déclarées. | Lots des domaines |
 | **SOC-016 T03, la tuile d'activité de l'accueil** (`web\src\accueil\Tuiles.tsx`) | Hors des fichiers de ce lot ; l'écran « Comptes des agents » porte déjà le journal (onglet « Journal des gestes »). La tuile lira `GET /socle/{greffe}/journal`. | Lot de l'accueil |
 | ~~**Le greffe de l'écran choisi à l'ouverture**~~ | **Fait au lot 10** : `Pont\EcranComptes.cs` prend le greffe ouvert par la session (`SessionAgent.CodeGreffe`, choisi comme la V2, `docs\reconstruction\socle-identite.md`) ; la variable `RIGV3_GREFFE` n'existe plus. | — |
@@ -240,7 +240,7 @@ V3**. Mesuré par le banc (exception au premier lancement), vert après la corre
 | Tâche | Raison | Qui / quand |
 |---|---|---|
 | Ouvrir **le vrai RIG V2** (`RigClientAccueil`) sous le compte recopié, sur un RDS | Pas de RDS ni de session Windows de greffe ici. Le banc rejoue `CheckUser` (`RIG\EXE\Accueil\RigClientAccueil\RigConsoleAccueil.cs:117-131`) et `ALaFonctionnalite` (oracle `OracleDroitsV2`), pas la DLL. | Recette sur RDS, greffe bêta |
-| Les 40 bases | RIG_DEV seule est lisible : `$env:RIGV3_RIG_DEV = "<copie anonymisée>"; .\tests.ps1 RecopieDroits`. | Répétition REC-008 |
+| Les 40 bases | RIG_DEV seule est lisible : `$env:RIGV3_RIG_DEV = "<copie de la base>"; .\tests.ps1 RecopieDroits`. | Répétition REC-008 |
 
 Preuve : `.\tests.ps1 RecopieDroits` → **code 0**, 22 contrôles (dont la contre-épreuve : déclencheur des rôles coupé → 142
 fonctions différentes vues par l'oracle), puis chaque compte actif de la V2 (97) comparé à la V3 sur chaque fonction (84 972

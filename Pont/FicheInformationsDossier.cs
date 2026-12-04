@@ -2,13 +2,6 @@ using System.Text.Json;
 
 namespace RigV3Desktop.Pont;
 
-/// <summary>Une action du processus v2 XACTION (menu « Actions »).</summary>
-public sealed record ActionFicheVue(string Code, string Libelle);
-
-/// <summary>Une entree du journal des modifications (bouton « Historique »), deja mise en forme.</summary>
-public sealed record EntreeHistoVue(string Initiales, string Auteur, string Champ, string Element,
-                                    string Avant, string Apres, string Quand, string Colonne);
-
 /// <summary>Le bandeau du MODE TACHE.</summary>
 /// <param name="Caches">Les champs que la tache masque (523 - les siens).</param>
 public sealed record TacheFicheVue(string Code, string Titre, bool TousChamps, int Caches);
@@ -52,9 +45,7 @@ public sealed record SectionFicheVue(int S, string Titre, string Table, ChampFic
 /// <summary>Ce que la fiche affiche.</summary>
 /// <param name="Rappels">Les rappels que le DERNIER geste leve (toutAffiche, champModifie) ; vide hors geste.</param>
 public sealed record VueFiche(string Session, string Domaine, int Champs, int Etapes, int Blocs, string Titre,
-                              string Numero, string Sources, bool MenuActions, ActionFicheVue[] Actions,
-                              bool Historique, ActionFicheVue? DerniereAction, EntreeHistoVue[] Entrees,
-                              TacheFicheVue? Tache, VerrouFicheVue? Verrou, string Filtre,
+                              string Numero, string Sources, TacheFicheVue? Tache, VerrouFicheVue? Verrou, string Filtre,
                               FriseFicheVue? Frise, RemplissageVue? Remplissage, GuideVue? Guide,
                               bool LectureSeule, SectionFicheVue[] Sections, string[] Rappels);
 
@@ -68,7 +59,7 @@ public sealed record ParametresFiche(string Numero, string Domaine, string Titre
 ///
 /// Ecran A SESSION, ouverte par la COQUILLE (Components/FicheInformationsDossier.razor) :
 /// la fiche ecrit dans l'etat VIVANT de l'accueil (AccueilEtat : trace des
-/// modifications, journal), un objet qui ne traverse pas vers JavaScript. La
+/// modifications), un objet qui ne traverse pas vers JavaScript. La
 /// coquille ouvre la session avec ses parametres (<see cref="Ouvrir"/>), les lui
 /// repasse a chaque rendu (<see cref="Parametrer"/>), et la ferme quand la fiche
 /// quitte l'ecran. React lit la vue et remonte chaque geste par les deux methodes
@@ -130,7 +121,7 @@ public sealed class SessionFicheInformationsDossier
     /// <summary>La ligne saisie quand la tache en compte plusieurs (dirigeant 1, 2, 3...).</summary>
     private int LigneCourante = 1;
 
-    /// <summary>Etat persistant : porte l'historique des modifications et le journal.</summary>
+    /// <summary>Etat persistant : porte l'historique des modifications.</summary>
     private AccueilEtat? Etat;
 
     /// <summary>Verrou KBIS : actif pour « Informations du dossier » seulement.</summary>
@@ -200,28 +191,6 @@ public sealed class SessionFicheInformationsDossier
             : $"{bloc.Table}.{c.Colonne}";
     }
 
-    private bool MenuActions;
-    private bool Historique;
-    private ActionXaction? DerniereAction;
-
-    private void BasculerHistorique()
-    {
-        Historique = !Historique;
-        MenuActions = false;
-    }
-
-    private ModificationChamp[] Entrees()
-        => Etat is not null && Etat.Modifications.TryGetValue(Numero, out var l)
-            ? l.AsEnumerable().Reverse().ToArray()
-            : Array.Empty<ModificationChamp>();
-
-    private void Choisir(ActionXaction a)
-    {
-        MenuActions = false;
-        DerniereAction = a;
-        Etat?.Journaliser(Numero, $"Action {ActionsXaction.Processus} demandee : {a.Libelle} ({a.Code})");
-    }
-
     /// <summary>
     /// Ce que le champ AFFICHE. Le dictionnaire local ne connait que ce qui a
     /// ete tape dans CETTE vue : a la reouverture d'une affaire, ou quand une
@@ -275,10 +244,6 @@ public sealed class SessionFicheInformationsDossier
         Brouillon.Clear();
         EnEdition = false;
     }
-
-    private static string Initiales(string auteur)
-        => new string(auteur.Split('.', ' ', '_').Where(x => x.Length > 0)
-                            .Take(2).Select(x => char.ToUpperInvariant(x[0])).ToArray());
 
     private string Filtre = "";
     private readonly Dictionary<string, string> Valeurs = new();
@@ -461,12 +426,6 @@ public sealed class SessionFicheInformationsDossier
     {
         Servie = Empreindre();
         var r = Calculer();
-        var historique = Historique
-            ? Entrees().Select(m => new EntreeHistoVue(Initiales(m.Auteur), m.Auteur, m.Champ, m.Element,
-                                                       m.Avant.Length == 0 ? "(vide)" : m.Avant,
-                                                       m.Apres.Length == 0 ? "(vide)" : m.Apres,
-                                                       m.Quand.ToString("dd/MM/yyyy HH:mm"), m.Colonne)).ToArray()
-            : [];
 
         // MODE TACHE : la recette declare les champs a modifier ; la fiche ne
         // montre qu'eux. Le bouton rouvre les 523 champs SANS fermer la tache.
@@ -551,10 +510,7 @@ public sealed class SessionFicheInformationsDossier
 
         return new VueFiche(
             session, Domaine, Sections.Sum(s => s.Champs.Length), NombreEtapes, Sections.Length, Titre,
-            Numero, string.Join(", ", Sources), MenuActions,
-            MenuActions ? ActionsXaction.Liste.Select(a => new ActionFicheVue(a.Code, a.Libelle)).ToArray() : [],
-            Historique, DerniereAction is null ? null : new ActionFicheVue(DerniereAction.Code, DerniereAction.Libelle),
-            historique, tache, verrou, Filtre, frise, remplissage, guide,
+            Numero, string.Join(", ", Sources), tache, verrou, Filtre, frise, remplissage, guide,
             Verrou && !EnEdition, sections, rappels);
     }
 
@@ -570,13 +526,6 @@ public sealed class SessionFicheInformationsDossier
         Rappels.Clear();
         switch (geste)
         {
-            case "menuActions": MenuActions = !MenuActions; break;
-            case "choisir":
-                var code = valeur.GetString();
-                Choisir(ActionsXaction.Liste.FirstOrDefault(a => a.Code == code)
-                        ?? throw new InvalidOperationException($"Action XACTION inconnue : {code}."));
-                break;
-            case "historique": BasculerHistorique(); break;
             case "tousChamps": BasculerTousChamps(); break;
             case "demanderModification": EnEdition = true; break;
             case "annulerEdition": AnnulerEdition(); break;

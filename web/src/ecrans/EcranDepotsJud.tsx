@@ -15,11 +15,38 @@
 // memes classes CSS. La date du jour (valeur de depart de l'evenement) vient
 // de Pont/EcranDepotsJud.cs ; le reste etait declare dans l'ecran et l'a suivi.
 // La coquille .razor monte cet ecran et recoit ouvrirDossier.
+//
+// LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 2) : la colonne des resultats prend
+// les briques de composants/ListeModerne.tsx. Tete (le titre reste celui de l'etape, synthese, « Aller a une
+// instance… » Ctrl K, Entree ouvre le dossier de l'instance restee seule), tableau a une ligne par instance
+// (Instance, Nature, Enrolement, Dernier evenement, Etat) ; chambre, « A facturer » et dossier sont dans la
+// ligne depliee, avec « Ouvrir le dossier ». Ni vues ni cartes : l'ecran n'a pas de critere d'etat (les etapes
+// sont l'enchainement de la v2, pas un filtre d'etat).
+// « Aller a une instance… » EST l'ancien critere « N d'instance » (meme etat, numero d'instance cherche) : la
+// liste est filtree ici, sans pont, deux champs auraient fait le meme filtre (decision du plan, lot 7).
+// « Denomination » reste un critere a part, comme en v2. Etapes, evenement et clic qui ouvre le dossier : inchanges.
+//
+// LA BASE DU GREFFE (plan « RIG v3 100 % fonctionnel », lot 5, 26/11/2026, marche du lot 17) : les instances viennent du
+// pont (Pont/EcranDepotsJudBase.cs → Serveur/Socle/EcransMain/LectureDepotsJud.cs) : la serie JROP de la recherche de
+// PROC_DEPOTJUD, date d'enrolement, dernier evenement survenu, « A facturer » quand aucun client (PROC_DEPOTJUD.cs:58-64),
+// « En cours » quand une demande la tient. Sans serveur, les quatre instances de demonstration du pont, marquees
+// « exemple » (ProvenanceEcran) ; en panne, le motif et aucune ligne. La mise en page ne change pas.
+//
+// LE GESTE (lot 8 du plan « parcours complet », 28/11/2026) : a l'etape « Nouvel evenement survenu », l'instance depliee
+// recoit l'evenement et son depot numerote (Pont/EcranDepotsJudBase.cs, Deposer → Serveur/Socle/EcransMain/
+// EcritureDepotsJud.cs). Ses codes sont ceux de RIG v2 (avec depot, compatibles avec le type de l'instance), lus dans la base ;
+// aucun code : le motif est dit sous la liste. La date proposee est celle du jour.
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
+import {
+  CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe, PointEtat,
+  teinteStatut, type ActionLigne, type Teinte,
+} from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
 
 interface Etape {
   code: string
@@ -50,12 +77,19 @@ const Etapes: Etape[] = [
   { code: 'ETP_POST_VAL_INSTANCE', libelle: 'Recapitulatif instance' },
 ]
 
-const Lignes: Instance[] = [
-  { numero: '2026J00121', denomination: 'SARL BOULANGERIE DUVAL', nature: 'Redressement judiciaire', chambre: '1re', ouverture: '2026-03-04', dernierEvenement: 'Jugement d\'ouverture', etat: 'En cours', statut: 'action', aFacturer: true, dossier: '2024B00318' },
-  { numero: '2026J00134', denomination: 'SAS TRANSPORTS MARNE', nature: 'Liquidation judiciaire', chambre: '2e', ouverture: '2026-05-19', dernierEvenement: 'Designation d\'expert', etat: 'En cours', statut: 'attente', aFacturer: false, dossier: '2024B00407' },
-  { numero: '2025J00088', denomination: 'EURL COIFFURE MARIE', nature: 'Sauvegarde', chambre: '1re', ouverture: '2025-11-02', dernierEvenement: 'Ordonnance', etat: 'Suspendue', statut: 'alerte', aFacturer: true, dossier: '2023B01120' },
-  { numero: '2024J00507', denomination: 'SCI DU MOULIN', nature: 'Redressement judiciaire', chambre: '3e', ouverture: '2024-06-12', dernierEvenement: 'Cloture', etat: 'Close', statut: 'ok', aFacturer: false, dossier: '2025B00044' },
-]
+/** Ce que le pont rend (Pont/EcranDepotsJud.cs, VueDepotsJud). */
+interface VueDepotsJud {
+  lignes: Instance[]
+  mode?: ModeLecture
+  message?: string | null
+  total: number
+}
+
+/** Le point d'etat suit le statut de l'instance (teinteStatut du socle) ; la pastille, la nature de la procedure. */
+const TeinteNature: Record<string, Teinte> = { 'Redressement judiciaire': 'orange', 'Liquidation judiciaire': 'rouge', Sauvegarde: 'vert' }
+
+/** Les colonnes du tableau a une ligne : chevron, Instance, Nature, Date d'ouverture, Dernier evenement, Etat, menu. */
+const NbColonnes = 7
 
 export interface ProprietesEcranDepotsJud {
   /** Remonte le NUMERO de dossier de l'instance cliquee : l'ecran ne connait pas la visionneuse. */
@@ -66,12 +100,66 @@ export interface ProprietesEcranDepotsJud {
 
 export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcranDepotsJud) {
   const [etapeCourante, setEtapeCourante] = useState('ETP_INSTANCE_RECHERCHE')
-  // Ouvert depuis une affaire : son instance, cherchee par son numero (« N d'instance »).
+  // « Aller a une instance… » de la tete (l'ancien critere « N d'instance ») : ouvert depuis une affaire, son
+  // instance y est cherchee par son numero.
   const [numInstance, setNumInstance] = useState(dossier?.numero ?? '')
   const [denomination, setDenomination] = useState('')
-  const [evenement, setEvenement] = useState('JUG')
+  // Le code de l'evenement survenu : la liste de l'instance depliee (Pont/EcranDepotsJudBase.cs, Codes ; lot 8 du plan « parcours
+  // complet ») -- les codes avec depot compatibles avec son type, lus dans la base ; sans serveur, ceux de la demonstration.
+  const [evenement, setEvenement] = useState('')
+  const [codes, setCodes] = useState<{ code: string; libelle: string }[]>([])
+  // Le motif d'une liste vide (aucun code compatible avec le type de l'instance), dit sous la liste.
+  const [motifCodes, setMotifCodes] = useState<string | null>(null)
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
   // null tant que le pont n'a pas repondu (ou une fois la date effacee).
   const [dateEvenement, setDateEvenement] = useState<string | null>(null)
+  // La case « Editer un certificat de dépôt » de l'operation du depot (OPE_DEPOT.Designer.cs:109), decochee par defaut
+  // (OPE_EVENEMENT.Designer.cs:571) : cochee, le serveur pose le certificat dans la file des editions (lot 16 du plan-f4fb097f).
+  // fix-ok: pas un correctif a l'aveugle -- ecart mesure a la reception du lot 8 (capture lot8\depotjud-banc-2-depose-relu.png : « le
+  // certificat de dépôt et les éditions ne sont pas repris ») ; l'ecran n'avait pas la case de RIG v2, ajoutee ici (vitest rouge puis vert).
+  const [certificat, setCertificat] = useState(false)
+  // La ligne depliee par son chevron (une a la fois).
+  const [ouverte, setOuverte] = useState<string | null>(null)
+  // null tant que le pont n'a pas repondu : aucune ligne, jamais la demonstration a la place de la base.
+  const [vue, setVue] = useState<VueDepotsJud | null>(null)
+
+  useEffect(() => {
+    let perime = false
+    void appeler<VueDepotsJud>('EcranDepotsJud.Vue').then((v) => { if (!perime) setVue(v) })
+    return () => { perime = true }
+  }, [relecture])
+
+  // Les codes proposes pour l'instance depliee : relus a chaque instance choisie.
+  useEffect(() => {
+    if (ouverte === null) { setCodes([]); setMotifCodes(null); return }
+    let perime = false
+    void appeler<{ codes: { code: string; libelle: string }[]; message?: string | null }>('EcranDepotsJud.Codes', ouverte)
+      .then((v) => {
+        if (perime) return
+        const liste = v?.codes ?? []
+        setCodes(liste)
+        setMotifCodes(v?.message ?? null)
+        setEvenement((avant) => liste.some((c) => c.code === avant) ? avant : (liste[0]?.code ?? ''))
+      })
+      .catch(() => { if (!perime) { setCodes([]); setMotifCodes(null) } })
+    return () => { perime = true }
+  }, [ouverte])
+
+  /** « Nouvel événement survenu » et son dépôt sur l'instance dépliée : écrits par le serveur, la liste se relit. */
+  async function deposer(role: string) {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranDepotsJud.Deposer', role, evenement, dateEvenement ?? '', certificat)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   useEffect(() => {
     let perime = false
@@ -80,11 +168,15 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
     return () => { perime = true }
   }, [])
 
-  let q = Lignes
+  let q = vue?.lignes ?? []
   if (!estBlanc(numInstance)) q = q.filter((l) => contientSansCasse(l.numero, numInstance.trim()))
   if (!estBlanc(denomination)) q = q.filter((l) => contientSansCasse(l.denomination, denomination.trim()))
   if (etapeCourante === 'ETP_FACTU_GESTCOM') q = q.filter((l) => l.aFacturer)
   const trouvees = q
+
+  // Les chiffres de la tete et du pied : sur la liste affichee.
+  const enCours = trouvees.filter((l) => l.etat === 'En cours').length
+  const aFacturer = trouvees.filter((l) => l.aFacturer).length
 
   return (
     <div className="rig-proc__corps">
@@ -103,31 +195,29 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Instance</div>
           <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">N d'instance</span>
-            <input className="rig-saisie-champ__saisie" value={numInstance} onChange={(e) => setNumInstance(e.target.value)} />
-          </label>
-          <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Denomination</span>
             <input className="rig-saisie-champ__saisie" value={denomination} onChange={(e) => setDenomination(e.target.value)} />
           </label>
         </div>
       </aside>
 
-      <section className="rig-resultats-proc">
-        <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">{Etapes.find((e) => e.code === etapeCourante)!.libelle}</div>
-          <span className="rig-resultats-proc__compte">{trouvees.length} instance(s)</span>
-        </div>
+      <ListeModerne etiquette="Instances">
+        <EnteteListe titre={Etapes.find((e) => e.code === etapeCourante)!.libelle}
+                     synthese={<>{trouvees.length}{trouvees.length > 1 ? ' instances · ' : ' instance · '}<b>{enCours}</b>
+                       {' en cours · '}<b>{aFacturer}</b>{' a facturer'}</>}
+                     filtre={{ valeur: numInstance, changer: setNumInstance, indication: 'Aller a une instance…',
+                               valider: () => { if (trouvees.length === 1) ouvrirDossier(trouvees[0]!.dossier) } }} />
+
+        {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Instances" />}
 
         {etapeCourante === 'ETP_EVENEMENT_SURVENU' && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Evenement survenu</span>
-              <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setEvenement(e.target.value)}>
-                <option value="JUG">Jugement</option>
-                <option value="ORD">Ordonnance</option>
-                <option value="EXP">Designation d'expert</option>
-                <option value="CLO">Cloture</option>
+              <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setEvenement(e.target.value)}
+                      disabled={ouverte === null}>
+                {ouverte === null && <option value="">Depliez une instance de la liste</option>}
+                {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
               </select>
             </label>
             <label className="rig-saisie-champ">
@@ -135,43 +225,81 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
               <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement ?? ''}
                      onChange={(e) => setDateEvenement(e.target.value || null)} />
             </label>
+            <label className="rig-tcw__case">
+              <input type="checkbox" checked={certificat} onChange={(e) => setCertificat(e.currentTarget.checked)} />
+              <span>Editer un certificat de dépôt</span>
+            </label>
+            {ouverte !== null && motifCodes !== null && <p className="rig-eg-note" role="note">{motifCodes}</p>}
+            {ouverte !== null && (
+              <div className="rig-criteres__actions">
+                <button className="rig-bouton rig-bouton--fort" disabled={envoi || evenement === ''} onClick={() => void deposer(ouverte)}>
+                  Enregistrer le depot sur {ouverte}</button>
+              </div>
+            )}
+            <Annonce texte={annonce} />
           </div>
         )}
 
         <div className="rig-table-cadre">
-          <table className="rig-table">
+          <table className="rig-table rig-lm-table">
+            <colgroup>
+              <col style={{ width: 30 }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '13%' }} />
+              <col style={{ width: '18%' }} /><col style={{ width: '12%' }} /><col style={{ width: 34 }} />
+            </colgroup>
             <thead>
               <tr>
-                <th>N Instance</th>
-                <th>Denomination</th>
+                <th aria-label="Deplier"></th>
+                <th>Instance</th>
                 <th>Nature</th>
-                <th>Chambre</th>
-                <th>Date d'ouverture</th>
+                <th>Enrolement</th>
                 <th>Dernier evenement</th>
                 <th>Etat</th>
-                <th className="rig-table__centre">A facturer</th>
+                <th aria-label="Actions"></th>
               </tr>
             </thead>
             <tbody>
-              {trouvees.map((inst) => (
-                <tr key={inst.numero} onClick={() => ouvrirDossier(inst.dossier)}>
-                  <td className="rig-table__mono">{inst.numero}</td>
-                  <td>{inst.denomination}</td>
-                  <td>{inst.nature}</td>
-                  <td className="rig-table__mono">{inst.chambre}</td>
-                  <td className="rig-table__mono">{dateCourte(inst.ouverture)}</td>
-                  <td>{inst.dernierEvenement}</td>
-                  <td><span className={`rig-etat rig-etat--${inst.statut}`}>{inst.etat}</span></td>
-                  <td className="rig-table__centre">{inst.aFacturer ? 'oui' : ''}</td>
-                </tr>
-              ))}
+              {trouvees.map((inst) => {
+                const estOuverte = ouverte === inst.numero
+                const actions: ActionLigne[] = [{ libelle: 'Ouvrir le dossier', fort: true, agir: () => ouvrirDossier(inst.dossier) }]
+                return (
+                  <Fragment key={inst.numero}>
+                  <tr className={estOuverte ? 'rig-lm-ouverte' : undefined} onClick={() => ouvrirDossier(inst.dossier)}>
+                    <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : inst.numero)} />
+                    <CelluleIdentite nom={inst.denomination} objet={inst.numero} titre={`${inst.denomination} · ${inst.numero}`} />
+                    <td title={inst.nature}><Pastille teinte={TeinteNature[inst.nature] ?? 'gris'}>{inst.nature}</Pastille></td>
+                    <td className="rig-table__mono">{dateCourte(inst.ouverture)}</td>
+                    <td title={inst.dernierEvenement}>{inst.dernierEvenement}</td>
+                    <td title={inst.etat}><PointEtat teinte={teinteStatut(inst.statut)}>{inst.etat}</PointEtat></td>
+                    <td className="rig-lm-cellule-menu">
+                      <MenuLigne libelle={`Actions de l'instance ${inst.numero}`} actions={[
+                        ...actions,
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : inst.numero) },
+                      ]} />
+                    </td>
+                  </tr>
+                  {estOuverte && (
+                    <LigneDetail colonnes={NbColonnes} actions={actions} champs={[
+                      { libelle: 'Chambre', valeur: inst.chambre },
+                      { libelle: 'A facturer', valeur: inst.aFacturer ? 'oui' : '' },
+                      { libelle: 'Dossier', valeur: inst.dossier },
+                    ]} />
+                  )}
+                  </Fragment>
+                )
+              })}
               {trouvees.length === 0 && (
-                <tr><td colSpan={8} className="rig-table__vide">Aucune instance ne repond a cette recherche.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune instance ne repond a cette recherche.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+
+        <PiedListe>
+          <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' instances affichees' : ' instance affichee'}</span>
+          <span>En cours <b>{enCours}</b></span>
+          <span>A facturer <b>{aFacturer}</b></span>
+        </PiedListe>
+      </ListeModerne>
     </div>
   )
 }

@@ -48,7 +48,7 @@ public static class StatutsCorrespondance
 
 /// <summary>
 /// Pont de l'ecran « Ancienne touche, nouvelle touche » (web/src/ecrans/EcranCorrespondances.tsx), SOC-027 : ecran NEUF,
-/// « a maquetter » (Configurer › Mon poste). Il donne, pour chaque raccourci clavier de la V2, la touche ou le geste qui
+/// « a maquetter » (Configurer › Prendre en main la V3). Il donne, pour chaque raccourci clavier de la V2, la touche ou le geste qui
 /// le remplace dans la V3, ecran par ecran ; il se cherche et s'imprime. Sur un ecran de la V3, « ? » montre les lignes
 /// de cet ecran avec l'ancienne touche a cote (CA03, web/src/ecrans/EcranCorrespondances.tsx, AideTouchesEcran).
 ///
@@ -86,7 +86,7 @@ public static class EcranCorrespondances
     /// </summary>
     public static readonly IReadOnlySet<string> EntreeLanceLaRecherche = new HashSet<string>
     {
-        "PROC_RECHAFF", "PROC_REQUI", "PROC_COMMANDES_WEB", "PROC_CERTIF", "PROC_HISTORIQUE_ANCIEN_RIG",
+        "PROC_REQUI", "PROC_COMMANDES_WEB",
     };
 
     /// <summary>
@@ -96,7 +96,7 @@ public static class EcranCorrespondances
     /// </summary>
     public static readonly IReadOnlySet<string> RechercheAuFilDeLaSaisie = new HashSet<string>
     {
-        "PROC_ACTES_NUM", "PROC_DEMANDE", "PROC_GEDJUD", "PROC_COFFRE_FORT", "PROC_GCLIENT", "PROC_UTILISATEUR",
+        "PROC_ACTES_NUM", "PROC_DEMANDE", "PROC_GEDJUD", "PROC_COFFRE_FORT",
     };
 
     /// <summary>
@@ -137,7 +137,32 @@ public static class EcranCorrespondances
         ["PROC_RECHERCHE_PROCEDURECOLLECTIVE"] = PageRecherche,
         ["PROC_RECHRECHE_JUGE"] = PageRecherche,
         ["PROC_RECHRECHE_MANDATAIRE_PC"] = PageRecherche,
+        // Releve du 24/11/2026 (conv-2142) : les ecrans de la V2 qui sortaient « pas encore au menu » alors que la V3 sert
+        // deja leur fonction sous un autre code.
+        ["PROC_RAPPRO_ACTEURS"] = "PROC_RAPPACTEUR",           // meme rapprochement des juges et des mandataires
+        ["PROC_ENV_BOD"] = "BODACC",                           // web/src/ecrans/EcranBodacc.tsx en cite la source
+        ["PROC_RSURV"] = "PROC_DCA_RELANCE",                   // surveillance des relances DCA / DBE
+        ["PROC_ISURV"] = "PROC_DCA_INJ",                       // surveillance des injonctions DCA / DBE
+        ["PROC_ROFSURV"] = "PROC_ROFSURVEILLANCES",            // radiations d'office
+        ["PROC_IMPRIMANTEWINDOWS"] = "PROC_IMP_WIN",           // pilotes et imprimantes du serveur
+        ["PROC_TABLEAU_LOT_2"] = PageDossier,                  // le tableau des editions s'ouvre depuis l'affaire
+        ["PROC_CORRESP_ORACLE"] = "PROC_HISTORIQUE_ANCIEN_RIG", // anciens numeros (Serveur/Recopie/AnciensNumeros.cs)
+        ["PROC_CORRESP_MIGRATION"] = "PROC_HISTORIQUE_ANCIEN_RIG",
+        ["PROC_GCOM"] = "PROC_RECHAFF",                        // recherche d'affaires et leur arbre (demandes, factures, encaissements)
     };
+
+    /// <summary>Les fenetres de la V2 que la V3 n'a pas a reprendre, et pourquoi (releve du 24/11/2026, conv-2142).
+    /// Leurs touches sont « supprimees », avec cette raison, au lieu de rester « a venir » sans fin.</summary>
+    public static readonly IReadOnlyDictionary<string, string> EcransRetires = new Dictionary<string, string>
+    {
+        ["PROC_GESTIONMENU"] = "Le menu de la V3 est le même pour tout le greffe : chacun n'y voit que les écrans de son métier. Il ne se compose plus à la main.",
+        ["PROC_PARAM_VIDIGED"] = "Outil d'exploitation d'Amitel (paramétrage des bases VidiGED des greffes) : il n'est pas sur le poste du greffe.",
+        // tests/MenuGestesCheck le tient hors du menu : « traitement de fond, sans écran ».
+        ["PROC_BATCH"] = "Les traitements de fond ne se suivent plus depuis le poste du greffe : Amitel les surveille et prévient le greffe.",
+    };
+
+    /// <summary>Pourquoi les touches d'un ecran retire de la V3 le 03/12/2026 (<see cref="MenuAccueil.Retires"/>) ne sont pas reprises.</summary>
+    public const string RaisonRetire = "Écran retiré de la V3 : il n'était plus au menu et seule la recherche l'ouvrait encore.";
 
     /// <summary>
     /// Ou en est la fiche avant la formation des 37 autres greffes (CA05) : « avant-beta » (elle n'est pas encore passee
@@ -182,8 +207,9 @@ public static class EcranCorrespondances
     /// <summary>Le code de l'ecran de la V3 ou essayer une touche d'une procedure de la V2 ; null si la V3 n'en a pas.</summary>
     public static string? EcranV3De(string procedureV2)
     {
-        if (EcransRemplaces.TryGetValue(procedureV2, out var remplace)) return remplace;
-        return CatalogueEcrans.Nom(procedureV2).Length > 0 ? procedureV2 : null;
+        // Une procedure rangee dans une operation garde son ecran : son code l'ouvre dans son propre onglet.
+        return EcransRemplaces.TryGetValue(procedureV2, out var remplace) ? remplace
+             : CatalogueEcrans.Nom(procedureV2).Length > 0 ? procedureV2 : null;
     }
 
     /// <summary>L'ecran existe-t-il deja dans la V3 (maquette) ? Les pages (accueil, dossier, recherche) toujours.</summary>
@@ -325,13 +351,19 @@ public static class EcranCorrespondances
         foreach (var t in InventaireTouchesV2.Lignes.OrderBy(t => t.EcranV2, StringComparer.CurrentCulture).ThenBy(t => t.Touche).ThenBy(t => t.Action))
         {
             var ecranV3 = EcranV3De(t.Procedure);
+            // Un ecran retire de la V3 (le sien, ou celui qui le remplacait) : ses touches ne sont pas reprises.
+            var retire = MenuAccueil.Retires.Contains(ecranV3 ?? t.Procedure);
+            if (retire) ecranV3 = null;
             string? nouvelle;
             string statut, explication;
             if (ecranV3 is null)
             {
                 (nouvelle, statut, explication) = t.Action is "sans-effet" or "essai-developpeur"
                     ? Regle(t.Touche, t.Action, "", false)
-                    : (null, StatutsCorrespondance.AVenir, "Cet écran de l'ancien RIG n'a pas encore sa place dans le menu de la V3 (à décider avec le référent).");
+                    : retire ? (null, StatutsCorrespondance.Supprimee, RaisonRetire)
+                    : EcransRetires.TryGetValue(t.Procedure, out var raison)
+                        ? (null, StatutsCorrespondance.Supprimee, raison)
+                        : (null, StatutsCorrespondance.AVenir, "Cet écran de l'ancien RIG n'a pas encore sa place dans le menu de la V3 (à décider avec le référent).");
             }
             else (nouvelle, statut, explication) = Regle(t.Touche, t.Action, ecranV3, EstConstruit(ecranV3));
             // Un ecran supprime n'a pas d'ecran ou l'essayer.

@@ -29,10 +29,19 @@ export interface ProfilVue {
 }
 
 export interface FavoriVue { code: string, libelle: string, detail: string, actif: boolean }
+/** Un ecran d'une operation depliee. `actif` : c'est l'onglet montre. */
 export interface EntreeVue { code: string, libelle: string, detail: string, actif: boolean, favori: boolean }
-export interface SousVue { titre: string, ouvert: boolean, compte: number, entrees: EntreeVue[] }
-export interface MomentVue { titre: string, teinte: string, signe: string, compte: number, ouvert: boolean, sous: SousVue[] }
-export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[] }
+/** Une operation du terrain (« DCA ») au menu, en accordeon : un clic la deplie (`ouvert`), un clic sur un de ses
+ *  `ecrans` (vides tant qu'elle est repliee) l'ouvre dans son onglet. `compte` : ses ecrans que le login voit.
+ *  `actif` : l'ecran montre est l'un des siens. */
+export interface MomentVue {
+  titre: string, teinte: string, signe: string, compte: number, ouvert: boolean, actif: boolean, ecrans: EntreeVue[]
+}
+/** Un ecran du menu, a plat, avec le titre de son operation (« DCA »), depliee ou non : la recherche du menu
+ *  les filtre tous, l'onglet Favoris y lit l'operation de chaque favori. */
+export interface EcranMenuVue extends EntreeVue { operation: string }
+/** `favorisOuverts` : l'onglet « Favoris » est montre, au lieu de « Tout ». */
+export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[], ecrans: EcranMenuVue[] }
 
 export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, arrivees: number, traites: string | null }
 export interface DispositionVue { id: string, titre: string, aide: string, actif: boolean }

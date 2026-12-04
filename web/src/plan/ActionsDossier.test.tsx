@@ -27,12 +27,13 @@ function rendre(verbes: VerbeActionsVue[]) {
   return { ...r, plan, copier, gestes: () => plan.mock.calls.map(([nom, valeur]) => [nom, valeur ?? null]) }
 }
 
-/** Les menus de la barre : le verbe, et pour chaque action « libelle [lettre] (ecran) ». */
+/** Les menus de la barre : le verbe, et pour chaque action « libelle [lettre] (ecran) » (sans lettre, sans crochets). */
 function lire(barre: Element): [string, string[]][] {
   return [...barre.querySelectorAll(':scope > details')].map((d) => [
     d.querySelector('summary')!.textContent!,
     [...d.querySelectorAll('[role="menuitem"]')].map((b) =>
-      b.querySelector('.rig-vged__agir-libelle')!.textContent! + ' [' + b.querySelector('kbd')!.textContent + ']'
+      b.querySelector('.rig-vged__agir-libelle')!.textContent!
+      + (b.querySelector('kbd') ? ' [' + b.querySelector('kbd')!.textContent + ']' : '')
       + (b.classList.contains('rig-vged__agir-action--ecran') ? ' (ecran)' : '')),
   ])
 }
@@ -51,7 +52,7 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
       ['Delivrer', ['Kbis a jour [K]', 'Imprimer le Kbis [I]', "Imprimer l'arborescence [P]",
         'Requisitions - commande de documents [R] (ecran)', 'Commandes web [W] (ecran)']],
       ['Enregistrer', ['Demandes [D] (ecran)', 'BODACC [B] (ecran)', 'Cloture [O] (ecran)', 'Archivage / radiation [A] (ecran)']],
-      ['Facturer', ['Factures [F] (ecran)', 'Encaissements [E] (ecran)']],
+      ['Facturer', ['Factures [F] (ecran)', 'Encaissements (ecran)']],
       ['Ecrire', ['Envoyer le dossier par mail [M]']],
       ['Suivre', ['Copier le n° [N]', 'Copier le SIREN [S]', 'Dossiers verrouilles [V] (ecran)', 'Teletransmissions (EDI) [T] (ecran)']],
     ])
@@ -266,7 +267,9 @@ describe('ActionsDossier : des boutons groupes par verbe, un menu seulement si l
     expect(screen.getByRole('button', { name: 'Factures' }).getAttribute('title'))
       .toBe('Factures (infobulle) — touche F')
     const boutons = [...container.querySelectorAll<HTMLButtonElement>('.rig-vged__agir > .rig-vged__agir-groupe > button')]
-    expect(boutons.map((b) => / — touche ([A-Z])$/.exec(b.title)?.[1]).join('')).toBe('KIPRWDBOAFEMNSVT')
+    expect(boutons.map((b) => / — touche ([A-Z])$/.exec(b.title)?.[1]).join('')).toBe('KIPRWDBOAFMNSVT')
+    // Sans lettre (Encaissements, 04/12/2026), l'infobulle n'en annonce aucune.
+    expect(screen.getByRole('button', { name: 'Encaissements' }).getAttribute('title')).toBe('Encaissements (infobulle)')
     redimensionner(300)
     expect(screen.getByRole('menuitem', { name: /^Factures/ }).getAttribute('title')).toBe('Factures (infobulle) — touche F')
     expect(container.querySelector('.rig-vged__agir > details summary')!.getAttribute('title'))

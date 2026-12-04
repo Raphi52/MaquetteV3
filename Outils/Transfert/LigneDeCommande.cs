@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using RigV3.Base;
 using RigV3.Serveur.Recopie;
 
@@ -51,6 +52,38 @@ public static class LigneDeCommande
                 sortie.WriteLine(RapportDuMatin.Texte(etats));
                 return etats.All(e => e.Etat == "termine") ? 0 : 1;
             }
+            case "commun" when Option("v3") is { } v3 && Option("greffe") is { Length: > 0 } greffe:
+            {
+                // La reprise des bases communes de la V2 (Serveur/Recopie/RepriseCommune.cs) : les bases sources sont celles des
+                // REGLAGES (variables d'environnement RepriseCommune__CommunV2, __ImpressionV2, __WikiV2), pas de la ligne de commande.
+                var sources = SourcesCommunes.DepuisReglages(new ConfigurationBuilder().AddEnvironmentVariables().Build());
+                if (sources.Commun is null)
+                {
+                    sortie.WriteLine($"Refuse : aucune base commune V2 reglee ({SourcesCommunes.ReglageCommun} : variable d'environnement " +
+                                     "RepriseCommune__CommunV2). Rien n'est ecrit.");
+                    return 2;
+                }
+                if (!options.ContainsKey("exploitation")
+                    && new[] { v3, sources.Commun, sources.Impression, sources.Wiki }.OfType<string>().FirstOrDefault(c => !BaseJetable.EstServeurLocal(c)) is { } loin)
+                {
+                    sortie.WriteLine($"Refuse : {new SqlConnectionStringBuilder(loin).DataSource} n'est pas le serveur de ce poste. " +
+                                     "La reprise commune d'une base de greffe se lance chez Amitel, avec --exploitation.");
+                    return 3;
+                }
+                await using var cn = new SqlConnection(v3);
+                await cn.OpenAsync(ct);
+                await using (var cmd = new SqlCommand("SELECT OBJECT_ID(N'commun.Reprise');", cn))
+                    if (await cmd.ExecuteScalarAsync(ct) is null or DBNull)
+                    {
+                        sortie.WriteLine("Refuse : la base V3 n'a pas la migration REC-001_base-commune : lancer Base\\RigV3.Migrations sur elle d'abord.");
+                        return 2;
+                    }
+                var bilan = await RepriseCommune.ReprendreAsync(sources, cn, greffe, "RigV3.Transfert commun", ct);
+                sortie.WriteLine($"Reprise commune de {cn.Database} (greffe {greffe}) : {(bilan.SansEcart ? "SANS ECART" : "ECART")}");
+                foreach (var t in bilan.Tables)
+                    sortie.WriteLine($"  {t.Table,-28} {t.Issue,-13} {t.Lues,8} {t.Ecrites,8}  {t.Detail}");
+                return bilan.SansEcart ? 0 : 1;
+            }
             case "inventaire" when Option("v2") is { } v2:
             {
                 var tables = Option("tables") is { } t
@@ -69,6 +102,7 @@ public static class LigneDeCommande
             default:
                 sortie.WriteLine("Usage : RigV3.Transfert transferer --v2 <chaine> --v3 <chaine> [--lot 50000] [--provisoires] [--exploitation]");
                 sortie.WriteLine("        RigV3.Transfert rapport --v3 <chaine> | --liste <fichier> [--exploitation]");
+                sortie.WriteLine("        RigV3.Transfert commun --v3 <chaine> --greffe <code> [--exploitation]   (sources : RepriseCommune__CommunV2...)");
                 sortie.WriteLine("        RigV3.Transfert inventaire --v2 <chaine> [--tables A,B]");
                 return 3;
         }

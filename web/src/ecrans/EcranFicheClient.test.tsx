@@ -1,45 +1,166 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { EcranFicheClient } from './EcranFicheClient'
+import { EcranFicheClient, type VueClients, type VueFicheClient } from './EcranFicheClient'
+import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); retirerFauxPont() })
+
+// Sans serveur, la liste des clients rend le mode « demo » : l'ecran montre ses fiches d'exemple, marquees (Pont/EcranFicheClientBase.cs).
+const Demo: VueClients = { mode: 'demo', message: null, clients: [], total: 0 }
+async function ouvrir(liste: VueClients = Demo, fiche?: (id: unknown) => VueFicheClient) {
+  const pont = installerFauxPont({ 'EcranFicheClient.Clients': () => liste, ...(fiche ? { 'EcranFicheClient.Fiche': fiche } : {}) })
+  const r = render(<EcranFicheClient />)
+  await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Clients'))
+  await vi.waitFor(() => expect(r.container.querySelector('.rig-lm-synthese, .rig-eg-note[role=alert], .rig-eg-note[role=note]')).not.toBeNull())
+  return { ...r, pont }
+}
 
 // Valeurs attendues : celles de l'ecran Blazor (EcranFicheClient.razor), fiche LEROY au depart.
+// Milliers : montant() (ListeModerne.tsx) les separe par l'espace insecable U+00A0.
 const lignes = (c: HTMLElement) =>
   [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
 const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
+// Les onglets de la fiche, en puces comptees.
+const puce = (nom: RegExp) => screen.getByRole('button', { name: nom })
 
 describe('EcranFicheClient', () => {
-  it('affiche la fiche LEROY, son compte et son solde', () => {
-    const { container } = render(<EcranFicheClient />)
+  it('affiche la fiche LEROY, son compte et son solde', async () => {
+    const { container } = await ouvrir()
     expect(valeur('Raison sociale')).toBe('SELARL LEROY & ASSOCIES')
     expect(valeur('Adresse')).toBe('12 rue du Palais\n51100 Reims')
     // ToString("N2") en fr-FR : milliers separes par U+202F, comme .NET.
     expect(valeur('Montant de provision')).toBe('1 500,00')
     expect(valeur('Nb factures')).toBe('412')
     expect(screen.getByText('Releve de facture actif').className).toBe('rig-etat rig-etat--ok')
-    expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('Solde actuel 812,40 EUR')
+    expect(synthese(container)).toBe('3 mouvements · solde actuel 812,40 €')
+    // Debit, credit et solde avec leur mini-barre ; un montant nul reste une cellule vide.
     expect(lignes(container)).toEqual([
-      ['04/07/2026', 'Facture FA-44120', '194,85', '', '194,85'],
-      ['28/07/2026', 'Encaissement CH-4471', '', '194,85', '0,00'],
-      ['19/08/2026', 'Facture FA-45120', '812,40', '', '812,40'],
+      ['04/07/2026', 'Facture FA-44120', '194,85 €', '', '194,85 €'],
+      ['28/07/2026', 'Encaissement CH-4471', '', '194,85 €', '0,00 €'],
+      ['19/08/2026', 'Facture FA-45120', '812,40 €', '', '812,40 €'],
     ])
+    expect(container.querySelectorAll('tbody tr')[0]!.querySelectorAll('.rig-lm-montant')).toHaveLength(2)
+    expect([...container.querySelectorAll('.rig-lm-carte__valeur')].map((v) => v.textContent))
+      .toEqual(['812,40 €', '1\u00a0007,25 € 2 mouvement(s)', '194,85 € 1 mouvement(s)'])
+    expect(container.querySelector('.rig-lm-pied')!.textContent)
+      .toBe('3 mouvements affichesDebit 1\u00a0007,25 €Credit 194,85 €Solde 812,40 €')
   })
 
-  it('changer de client change la fiche ; l\'onglet Contacts liste ses contacts', () => {
-    const { container } = render(<EcranFicheClient />)
+  it('changer de client change la fiche ; la puce Contacts liste ses contacts', async () => {
+    const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: 'DUPONT' } })
     expect(valeur('Etat du compte')).toBe('Bloque')
     expect(valeur('Montant de provision')).toBe('0,00')
     expect(screen.getByText('Pas de releve de facture').className).toBe('rig-etat rig-etat--attente')
-    expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('Solde actuel 145,00 EUR')
+    expect(synthese(container)).toBe('1 mouvement · solde actuel 145,00 €')
 
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: 'LEROY' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Contacts' }))
-    expect(screen.getByRole('button', { name: 'Contacts' }).className).toBe('rig-onglet rig-onglet--actif')
+    expect(puce(/^Contacts/).textContent).toBe('Contacts 2')
+    fireEvent.click(puce(/^Contacts/))
+    expect(puce(/^Contacts/).getAttribute('aria-pressed')).toBe('true')
+    expect(puce(/^Compte/).getAttribute('aria-pressed')).toBe('false')
+    expect(synthese(container)).toBe('2 contacts · 1 principal')
+    // Avatar d'initiales, nom puis fonction ; principal en point vert.
     expect(lignes(container)).toEqual([
-      ['Antoine LEROY', 'Mandataire', '03 26 40 11 22', 'a.leroy@exemple.fr', 'oui'],
-      ['Sarah HUET', 'Assistante', '03 26 40 11 25', 's.huet@exemple.fr', ''],
+      ['ALAntoine LEROYMandataire', '03 26 40 11 22', 'a.leroy@exemple.fr', 'oui'],
+      ['SHSarah HUETAssistante', '03 26 40 11 25', 's.huet@exemple.fr', ''],
     ])
+    expect(container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
+  })
+
+  it('les cartes Debits et Credits filtrent les mouvements sans changer le solde ; « Aller a un mouvement… » aussi', async () => {
+    const { container } = await ouvrir()
+    const [, debits, credits] = [...container.querySelectorAll<HTMLElement>('.rig-lm-carte')]
+    fireEvent.click(credits!)
+    expect(lignes(container).map((l) => l[1])).toEqual(['Encaissement CH-4471'])
+    expect(synthese(container)).toBe('3 mouvements · solde actuel 812,40 €')
+    fireEvent.click(debits!)
+    expect(lignes(container).map((l) => l[1])).toEqual(['Facture FA-44120', 'Facture FA-45120'])
+    fireEvent.click(debits!)
+    expect(lignes(container)).toHaveLength(3)
+
+    fireEvent.change(screen.getByLabelText('Aller a un mouvement…'), { target: { value: 'fa-45' } })
+    expect(lignes(container).map((l) => l[1])).toEqual(['Facture FA-45120'])
+    fireEvent.change(screen.getByLabelText('Aller a un mouvement…'), { target: { value: 'zzz' } })
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun mouvement ne repond a ce filtre.')
+  })
+
+  // Branche sur la base (lot 14) : le choix vient de la liste des clients, la fiche du pont, par le NUMERO du client choisi.
+  it('en base, le premier client est choisi, sa fiche lue par son numero ; changer de client relit la fiche', async () => {
+    const liste: VueClients = { mode: 'serveur', message: null, total: 2, clients: [
+      { id: 7, compte: 'C7', abrege: 'CLA', nom: 'CLA SARL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' },
+      { id: 8, compte: 'C8', abrege: 'CLB', nom: 'CLB SAS', groupe: 'Avocats', statut: 'Bloque', type: 'En compte' }] }
+    const fiche = (id: unknown): VueFicheClient => ({ mode: 'serveur', message: null, mouvements: [], contacts: [],
+      fiche: { abrege: id === 7 ? 'CLA' : 'CLB', nom: id === 7 ? 'CLA SARL' : 'CLB SAS', compte: 'C' + String(id), siren: '', adresse: '', type: 'En compte',
+        etatCompte: id === 7 ? 'Actif' : 'Bloque', groupe: 'Avocats', naissance: '', numPc: '', mail: '', telPrincipal: '', telPortable: '', modePaiement: 'CH',
+        provision: 0, releveFacture: true, factuPremiere: '', factuDerniere: '', encaissPremier: '', encaissDernier: '', nbFactures: 0, nbEncaissements: 0,
+        derniereModif: '', synchroInfogreffe: 'Non transmis', notes: '' } })
+    const { pont } = await ouvrir(liste, fiche)
+    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA SARL'))
+    expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 7)
+    expect(screen.queryByText(/LEROY/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: '8' } })
+    await vi.waitFor(() => expect((screen.getByLabelText('Etat du compte') as HTMLInputElement).value).toBe('Bloque'))
+    expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 8)
+  })
+
+  // Réception du lot 12 (29/11/2026) : aucun bouton n'appelait EcranFicheClient.Enregistrer, la fiche ne se modifiait que par le banc.
+  // En base, la raison sociale et le courriel se saisissent ; « Valider la fiche » n'envoie que les champs CHANGÉS ; refus affiché, la
+  // saisie reste, rien de relu ; fait, la fiche est relue. Entrée qui ferait échouer ce test si le bouton était faux : le client 7 et
+  // la saisie { nom: 'cla renommee', mail: 'cla@exemple.fr' } (sans les champs non touchés) envoyés au pont, et la valeur de la base
+  // (« CLA RENOMMEE », mise en majuscules par le faux serveur) affichée après le succès seulement -- seule une relecture la montre.
+  it('en base, « Valider la fiche » : champs changés écrits par le pont, refus affiché, relu après succès', async () => {
+    const liste: VueClients = { mode: 'serveur', message: null, total: 1, clients: [
+      { id: 7, compte: 'C7', abrege: 'CLA', nom: 'CLA SARL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' }] }
+    let nom = 'CLA SARL'
+    let mail = ''
+    let refuser = true
+    const fiche = (): VueFicheClient => ({ mode: 'serveur', message: null, mouvements: [], contacts: [],
+      fiche: { abrege: 'CLA', nom, compte: 'C7', siren: '', adresse: '', type: 'En compte', etatCompte: 'Actif', groupe: 'Avocats', naissance: '',
+        numPc: '', mail, telPrincipal: '', telPortable: '', modePaiement: 'CH', provision: 0, releveFacture: true, factuPremiere: '',
+        factuDerniere: '', encaissPremier: '', encaissDernier: '', nbFactures: 0, nbEncaissements: 0, derniereModif: '',
+        synchroInfogreffe: 'Non transmis', notes: '' } })
+    const pont = installerFauxPont({
+      'EcranFicheClient.Clients': () => liste,
+      'EcranFicheClient.Fiche': fiche,
+      'EcranFicheClient.Enregistrer': (_id: unknown, saisie: unknown) => {
+        if (refuser) return { fait: false, message: 'L\'abrégé d\'un client transmis à Infogreffe ne se modifie pas.' }
+        // Le « serveur » écrit le nom en majuscules : relu, l'écran montre la valeur de la base, pas la saisie.
+        ;({ nom, mail } = saisie as { nom: string; mail: string })
+        nom = nom.toUpperCase()
+        return { fait: true, message: 'Client CLA modifié (demande n°D2633300071).', ids: ['7'] }
+      },
+    })
+    render(<EcranFicheClient />)
+    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA SARL'))
+    const valider = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Valider la fiche' })
+    expect(valider().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Raison sociale'), { target: { value: 'cla renommee' } })
+    fireEvent.change(screen.getByLabelText('E-mail du client'), { target: { value: 'cla@exemple.fr' } })
+    expect(valider().disabled).toBe(false)
+    fireEvent.click(valider())
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus L\'abrégé d\'un client transmis à Infogreffe ne se modifie pas.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Enregistrer', 7, { nom: 'cla renommee', mail: 'cla@exemple.fr' })
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(1)
+    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('cla renommee')
+
+    refuser = false
+    fireEvent.click(valider())
+    expect((await screen.findByRole('status')).textContent).toBe('Client CLA modifié (demande n°D2633300071).')
+    // La valeur de la BASE (en majuscules) ne peut venir que de la relecture : la saisie est en minuscules.
+    // fix-ok: mesuré le 29/11/2026 (tests.ps1 Vitest, 1 rouge à la ligne « valider().disabled ») -- l'attente portait sur des valeurs
+    // que la SAISIE affichait déjà : elle passait avant le retour de la relecture, le bouton encore actif. Le test attend la valeur relue.
+    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA RENOMMEE'))
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(2)
+    expect((screen.getByLabelText('E-mail du client') as HTMLInputElement).value).toBe('cla@exemple.fr')
+    expect(valider().disabled).toBe(true)
+  })
+
+  // Sans serveur (démonstration), la fiche reste en lecture et aucun bouton ne s'offre : rien ne s'écrirait (jumeau du précédent).
+  it('en démonstration, la fiche reste en lecture, sans « Valider la fiche »', async () => {
+    await ouvrir()
+    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).readOnly).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Valider la fiche' })).toBeNull()
   })
 })

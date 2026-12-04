@@ -17,8 +17,8 @@ using RigV3Desktop.Pont;
 //
 // Sur le vrai serveur (Kestrel sur 127.0.0.1, en developpement pour jouer plusieurs comptes), une base
 // commune jetable dont le catalogue porte deux greffes jetables A et B, un greffe muet et un code absent,
-// et le vrai client de l'ecran : Pont/SessionAgent.cs, puis un ecran de greffe (Pont/EcranCompteurs.cs)
-// appele comme l'application l'appelle (ClientServeur.Actif). Il lui faut « docker compose up -d ».
+// et le vrai client de l'ecran : Pont/SessionAgent.cs, puis les comptes du greffe ouvert lus comme l'application
+// les lit (ClientServeur.Actif). Il lui faut « docker compose up -d ».
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var migrations = Path.Combine(racine, "Base", "migrations");
@@ -258,25 +258,19 @@ await using (var baseB = await BaseJetable.CreerAsync("OuvertureGreffeB"))
             : [];
     await SessionAgent.OuvrirAsync(ClientServeur.Actif!, appli.AChoisir.Single(g => g.Code == GreffeB));
     var comptesB = await ComptesDeLaSession();
-    var compteursB = await EcranCompteurs.Ouvrir();
     await SessionAgent.OuvrirAsync(ClientServeur.Actif!, appli.AChoisir.Single(g => g.Code == GreffeA));
     var comptesA = await ComptesDeLaSession();
-    var compteursA = await EcranCompteurs.Ouvrir();
     Exiger(actif is not null && comptesB.Contains("COLLEGUE.B") && !comptesB.Contains("COLLEGUE.A")
            && comptesA.Contains("COLLEGUE.A") && !comptesA.Contains("COLLEGUE.B"),
-        $"Lot 10 (3) : « Comptes des agents » (Pont/EcranComptes.cs lit SessionAgent.CodeGreffe) liste les comptes du greffe ouvert -- " +
+        $"Lot 10 (3) : les comptes lus a l'adresse du greffe de la session (SessionAgent.CodeGreffe) sont ceux du greffe ouvert -- " +
         $"B : {string.Join(", ", comptesB)} ; A : {string.Join(", ", comptesA)}");
-    Exiger(compteursB is { Mode: "serveur", Greffe: GreffeB } && compteursA is { Mode: "serveur", Greffe: GreffeA },
-        $"Lot 10 (3) : l'ecran « Compteurs de numéros », appele comme par la page (EcranCompteurs.Ouvrir), lit les compteurs du greffe de la " +
-        $"session ({compteursB.Mode} {compteursB.Greffe}, puis {compteursA.Mode} {compteursA.Greffe} ; {compteursB.Message ?? "sans message"})");
     Environment.SetEnvironmentVariable(ClientServeur.Variable, null);
     await app.StopAsync();
 }
 
 // --- (4) Sans RIGV3_SERVEUR, rien ne change ; un serveur muet est un refus qui dit la cause -------------------
 var demo = await SessionAgent.PreparerAsync(() => null, ["/g" + GreffeA], GreffeA);
-var compteursDemo = await EcranCompteurs.OuvrirAsync(null, SessionAgent.CodeGreffe);
-Exiger(demo is { Demonstration: true, Identite: null } && SessionAgent.Greffe is null && SessionAgent.NomAgent is null && compteursDemo.Mode == "demo",
+Exiger(demo is { Demonstration: true, Identite: null } && SessionAgent.Greffe is null && SessionAgent.NomAgent is null,
     "Lot 10 (4) : sans RIGV3_SERVEUR, rien n'est demande, aucun greffe n'est ouvert, meme avec un greffe au lancement : la demonstration est inchangee");
 var panne = await SessionAgent.PreparerAsync(() => new ClientServeur(new Uri("http://127.0.0.1:1/")), [], GreffeA);
 Exiger(panne.Identite is { Admis: false, Statut: SessionAgent.StatutServeurInjoignable } && panne.Identite.Message!.Contains("127.0.0.1:1")

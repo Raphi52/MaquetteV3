@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranArrivee, type LigneArrivee, type VueArrivee } from './EcranArrivee'
+import { oublierVuesDeSession } from '../composants/ListeModerne'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
-afterEach(() => { cleanup(); retirerFauxPont() })
+afterEach(() => { cleanup(); retirerFauxPont(); oublierVuesDeSession() })
 
 // Le filtre vit dans Pont/EcranArrivee.cs (execute par tests/SaisieCheck et
 // SimuEdiCheck). Ici : une arrivee mene a SA demande, une arrivee sans demande
@@ -18,6 +19,8 @@ const vue = (): VueArrivee => ({
   lignes: [ligne('A1', '004176', true), ligne('A2', '', false)], total: 9, aNumeriser: 1,
 })
 
+const rangees = (c: HTMLElement) => [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')]
+
 describe('EcranArrivee', () => {
   it('une arrivee rattachee ouvre sa demande, une arrivee sans demande reste inerte', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': vue })
@@ -27,7 +30,7 @@ describe('EcranArrivee', () => {
     fireEvent.click(await screen.findByText('A1'))
     expect(ouvrirDossier).toHaveBeenCalledWith('004176')
 
-    const sans = container.querySelectorAll('tbody tr')[1]!
+    const sans = rangees(container)[1]!
     expect(sans.className).toBe('rig-table__ligne--alerte rig-table__ligne--inerte')
     expect(sans.getAttribute('title')).toBe('Aucune demande rattachee a cette arrivee')
     expect(sans.querySelector('.rig-table__sans')!.textContent).toBe('non rattachee')
@@ -41,5 +44,167 @@ describe('EcranArrivee', () => {
     await screen.findByText('A1')
     fireEvent.change(screen.getByLabelText(/Mode d/), { target: { value: 'EDI' } })
     await waitFor(() => expect((pont.appels.mock.lastCall![1] as { critMode: string }).critMode).toBe('EDI'))
+  })
+})
+
+describe('EcranArrivee en liste moderne', () => {
+  it('une ligne par arrivee : expediteur, mode en pastille, numerisation en point ; la tete en fait la synthese', async () => {
+    installerFauxPont({ 'EcranArrivee.Trouver': vue })
+    const { container } = render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A1')
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('2 affichee(s) sur 9 · 1 a numeriser · 2 avec paiement')
+    const [rattachee, sans] = rangees(container)
+    expect(rattachee!.querySelector('.rig-lm-identite__nom')!.textContent).toBe('SCI DU PARC')
+    expect(rattachee!.querySelector('.rig-lm-identite__objet')!.textContent).toBe('IMMAT · A1')
+    expect(rattachee!.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
+    // Une pastille coupee se lit entiere au survol (capture orange du 25/11 : « Recoi », « Taxi-(… »).
+    // Faux si : la cellule du mode n'a pas d'infobulle, ou porte autre chose que le libelle affiche.
+    expect(rattachee!.querySelector('.rig-lm-pastille')!.closest('td')!.getAttribute('title')).toBe('Poste')
+    expect(rattachee!.querySelector('.rig-lm-etat')!.textContent).toBe('faite')
+    expect(sans!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
+    expect(sans!.querySelector('.rig-lm-etat')!.textContent).toBe('a faire')
+    expect(container.querySelector('.rig-lm-pied')!.textContent)
+      .toBe('2 arrivees afficheesA numeriser 1Paiement joint 2Clic sur une arrivee pour ouvrir sa demande.')
+  })
+
+  it('le chevron deplie la ligne sans l\'ouvrir ; « Ouvrir la demande » est grise pour une arrivee sans demande', async () => {
+    installerFauxPont({ 'EcranArrivee.Trouver': vue })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranArrivee ouvrirDossier={ouvrirDossier} />)
+    await screen.findByText('A1')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[1]!)
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    expect([...container.querySelectorAll('tr.rig-lm-detail .rig-lm-champ')].map((c) => c.textContent)).toEqual([
+      'N ArriveeA2', 'ReferencesREF', 'Case12', 'Paiement jointoui', 'Type de demandeIMMAT', 'Utilisateur designeR. VILAIN', 'Attestationnon'])
+    expect((screen.getByRole('button', { name: 'Ouvrir la demande' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la demande' }))
+    expect(ouvrirDossier).toHaveBeenCalledWith('004176')
+  })
+
+  it('« Aller a une arrivee… » filtre la liste affichee ; Entree ouvre la demande de la seule restante', async () => {
+    const pont = installerFauxPont({ 'EcranArrivee.Trouver': vue })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranArrivee ouvrirDossier={ouvrirDossier} />)
+    await screen.findByText('A1')
+    const appelsAvant = pont.appels.mock.calls.length
+    const champ = screen.getByRole('textbox', { name: 'Aller a une arrivee…' })
+    fireEvent.change(champ, { target: { value: '004176' } })
+    expect(rangees(container)).toHaveLength(1)
+    expect(pont.appels.mock.calls.length).toBe(appelsAvant)
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(ouvrirDossier).toHaveBeenCalledWith('004176')
+    // Sans accents, comme l'ecran modele : « réf » trouve les references « REF ».
+    fireEvent.change(champ, { target: { value: 'réf' } })
+    expect(rangees(container)).toHaveLength(2)
+    fireEvent.change(champ, { target: { value: 'zzz' } })
+    expect(screen.getByText('Aucune des 2 arrivees ne contient « zzz ».')).toBeTruthy()
+  })
+
+  it('les vues et les cartes posent les criteres existants (mode, reste a numeriser, paiement)', async () => {
+    const pont = installerFauxPont({ 'EcranArrivee.Trouver': vue })
+    const { container } = render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A1')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Toutes 2' }).getAttribute('aria-pressed')).toBe('true'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Teletransmises 2' }))
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'EDI', critNonNumerise: false }))
+    expect((screen.getByLabelText(/Mode d/) as HTMLSelectElement).value).toBe('EDI')
+
+    const carte = (titre: string) => [...container.querySelectorAll('.rig-lm-carte')]
+      .find((c) => c.querySelector('.rig-lm-carte__titre')!.textContent === titre) as HTMLElement
+    fireEvent.click(carte('Reste a numeriser'))
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'EDI', critNonNumerise: true }))
+    expect(screen.getByRole('button', { name: 'Reste a numeriser' }).className).toBe('rig-bascule rig-bascule--actif')
+    // La carte des modes, filtree sur EDI, se vide d'un clic.
+    fireEvent.click(carte('Modes d arrivee'))
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: '' }))
+    fireEvent.click(carte('Modes d arrivee').querySelector('.rig-lm-legende__entree')!)
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'POSTE' }))
+    fireEvent.click(carte('Paiement joint'))
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critPaiement: true }))
+  })
+
+  it('chaque mode courant de dbo.MODE_ARRIVEE a sa propre teinte de pastille ; « Autre » reste gris', async () => {
+    // Libelles lus dans dbo.MODE_ARRIVEE (Metier/JeuDemo.cs, ModesArrivee), tels que le pont les rend
+    // en modeLisible. Faux si : deux modes partagent une teinte (« Recommande » vert comme « Accueil »),
+    // ou un libelle n'est plus reconnu et tombe au gris (« e-Mail » ecrit « E-mail »).
+    const courants = ['Accueil', 'Poste', 'Recommande', 'Edi', 'e-Mail']
+    installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({
+      modes: [], total: courants.length + 1, aNumeriser: 0,
+      lignes: [...courants, 'Autre'].map((m, i) => ({ ...ligne(`A${i}`, '', true), modeLisible: m })),
+    }) })
+    const { container } = render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A5')
+    const teintes = rangees(container).map((r) => r.querySelector('.rig-lm-pastille')!.className)
+    const [autre] = teintes.splice(courants.length)
+    expect(teintes).not.toContain('rig-lm-pastille rig-lm-t-gris')
+    expect(new Set(teintes).size).toBe(courants.length)
+    expect(autre).toBe('rig-lm-pastille rig-lm-t-gris')
+  })
+})
+
+// D'ou vient le courrier (plan « RIG v3 100 % fonctionnel », lot 17) : la base du greffe sans mention, la demonstration
+// marquee « exemple », une panne dite sans aucune ligne (Pont/LectureEcranMain.cs).
+describe('EcranArrivee et la base du greffe', () => {
+  const exemple = (c: HTMLElement) => c.querySelector('.rig-tcw__exemple')
+
+  it('un courrier lu en base : aucune mention « exemple »', async () => {
+    installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({ ...vue(), mode: 'serveur', message: null }) })
+    const { container } = render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await waitFor(() => expect(rangees(container)).toHaveLength(2))
+    expect(exemple(container)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('la demonstration (sans serveur) porte la mention « exemple »', async () => {
+    installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({ ...vue(), mode: 'demo', message: null }) })
+    const { container } = render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await waitFor(() => expect(exemple(container)?.textContent).toBe('exemple'))
+  })
+
+  // « Enregistrer une arrivee » (OPE_ARRIVEE de RIG v2, ecrite par le serveur : EcritureArrivee.cs). Faux si : le mode ou la date
+  // choisis ne vont pas au pont, la liste n'est pas RELUE sur le numero donne, ou un refus ferme la saisie sans le dire.
+  it('Enregistrer une arrivee : mode et date au pont, puis la liste est relue sur le numero donne', async () => {
+    const pont = installerFauxPont({
+      'EcranArrivee.Trouver': vue,
+      'EcranArrivee.Enregistrer': () => ({ fait: true, message: 'Arrivée n°A2633200009 enregistrée (Edi, 20/11/2026).', sansEcrivain: false,
+                                           ids: ['A2633200009'] }),
+    })
+    render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A1')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer une arrivée' }))
+    fireEvent.change(screen.getByLabelText('Mode de la nouvelle arrivée'), { target: { value: 'EDI' } })
+    fireEvent.change(screen.getByLabelText('Date de la nouvelle arrivée'), { target: { value: '2026-11-20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect((await screen.findByRole('status')).textContent).toBe('Arrivée n°A2633200009 enregistrée (Edi, 20/11/2026).')
+    expect(pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.Enregistrer')!.slice(1)).toEqual(['EDI', '2026-11-20'])
+    await waitFor(() => expect((pont.appels.mock.lastCall![1] as { critNumArrivee: string }).critNumArrivee).toBe('A2633200009'))
+    expect(screen.queryByLabelText('Mode de la nouvelle arrivée')).toBeNull()
+  })
+
+  it('Enregistrer une arrivee refusee : le motif en refus, la saisie reste ouverte ; sans PTT dans la liste, le mode propose est le premier', async () => {
+    const pont = installerFauxPont({
+      'EcranArrivee.Trouver': vue,
+      'EcranArrivee.Enregistrer': () => ({ fait: false, message: 'Le mode d’arrivée « POSTE » n’est pas utilisable en saisie.', sansEcrivain: false, ids: [] }),
+    })
+    render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A1')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer une arrivée' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus Le mode d’arrivée « POSTE » n’est pas utilisable en saisie.')
+    expect(pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.Enregistrer')!.slice(1)).toEqual(['POSTE', ''])
+    expect(screen.getByLabelText('Mode de la nouvelle arrivée')).toBeTruthy()
+  })
+
+  it('une base qui ne repond pas : son motif, et aucune arrivee', async () => {
+    installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({
+      modes: [], lignes: [], total: 0, aNumeriser: 0, mode: 'erreur',
+      message: 'La base du greffe 3801 ne répond pas.' }) })
+    const { container } = render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('Base injoignable La base du greffe 3801 ne répond pas.')
+    expect(container.querySelectorAll('tbody tr .rig-lm-identite')).toHaveLength(0)
+    expect(exemple(container)).toBeNull()
   })
 })

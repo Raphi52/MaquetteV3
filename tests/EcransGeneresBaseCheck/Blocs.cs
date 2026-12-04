@@ -1,0 +1,143 @@
+using System.Text.RegularExpressions;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransGeneres;
+
+// La lecture des jeux .gestes et .recherches de tests/EcransGeneresBaseCheck/Jeux/ (format : en-tete de Program.cs, 6).
+// Fichier PARTAGE (28/11/2026) : EcransGeneresBaseCheck joue tous les blocs, tests/ParcoursCompletCheck rejoue le premier
+// geste fait de chaque ecran du menu par le pont. Un seul analyseur, pour que les deux bancs lisent les memes jeux de la
+// meme facon (il vivait au bas de Program.cs).
+
+/// <summary>Un bloc d'un jeu .gestes ou .recherches (format : en-tete de Program.cs, 6).</summary>
+sealed class Bloc
+{
+    public GesteEcran? Geste { get; set; }
+    public string? Resultat { get; set; }
+    public string? Message { get; set; }
+    /// <summary>« contient: » (lot 10 du plan-0b5d53ce) : des morceaux que le message doit porter, quand le message entier ne se fige pas
+    /// (un numero de demande date du jour).</summary>
+    public List<string> Contient { get; } = [];
+    public List<string>? Lignes { get; set; }
+    public string? Fiche { get; set; }
+    public List<(string Cle, string Valeur)> ValeursFiche { get; } = [];
+    public List<(string Sql, string Attendu)> Controles { get; } = [];
+    /// <summary>« fichier: » : le nom du fichier que le geste rend, et ses lignes attendues (non vides, sans blancs de fin).</summary>
+    public string? Fichier { get; set; }
+    public List<string> LignesFichier { get; } = [];
+    public string? Agent { get; set; }
+    /// <summary>« reglage: CODE = valeur » (lot 5 du plan-0b5d53ce) : un reglage du greffe (soc.Reglage) pose AVANT le geste, et garde
+    /// pour les blocs suivants -- un geste qui depend d'un reglage (le refus DCA en recommande, DCA_LRAR_REFUS) et son jumeau.</summary>
+    public List<(string Code, string Valeur)> Reglages { get; } = [];
+    /// <summary>« erreur: » (lot 1 du plan-0b5d53ce) : les champs ou lignes que le refus met en rouge (ResultatGeste.Erreurs), dans l'ordre ;
+    /// Id null pour un champ. Aucune ligne « erreur: » : les erreurs ne sont pas comparees.</summary>
+    public List<(string Champ, string? Id, string Message)> Erreurs { get; } = [];
+    /// <summary>« proposition: » (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans les champs (ResultatGeste.Propositions), une ligne
+    /// de valeur par entree, dans l'ordre ; aucune entree : les propositions ne sont pas comparees.</summary>
+    public List<(string Cle, string Ligne)> Propositions { get; } = [];
+    /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
+    /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
+    public (string Code, string Fiche)? Ouvre { get; set; }
+    public string? Texte { get; set; }
+    public Dictionary<string, string> Criteres { get; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>La lecture des jeux .gestes et .recherches : des blocs separes par « --- », des lignes « cle: valeur ».</summary>
+static class Blocs
+{
+    private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
+                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "ouvre:"];
+
+    /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
+    private static (string, string) Paire(string texte)
+    {
+        var i = texte.IndexOf(" =", StringComparison.Ordinal);
+        return i < 0 ? (texte.Trim(), "") : (texte[..i].Trim(), texte[(i + 2)..].Trim());
+    }
+
+    public static List<Bloc> Lire(string[] lignes)
+    {
+        var blocs = new List<Bloc>();
+        var b = new Bloc();
+        string? suite = null;   // « lignes », « fiche » ou « fichier » : les lignes qui suivent leur appartiennent
+        TypeGeste type = default;
+        string? nom = null;
+        var verifier = false;
+        var ids = new List<string>();
+        var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Clore()
+        {
+            if (b.Resultat is not null) b.Geste = new GesteEcran(type, [.. ids], new Dictionary<string, string>(valeurs)) { Nom = nom, Verifier = verifier };
+            if (b.Resultat is not null || b.Lignes is not null || b.Texte is not null || b.Criteres.Count > 0) blocs.Add(b);
+            b = new Bloc(); suite = null; nom = null; verifier = false; ids.Clear(); valeurs.Clear();
+        }
+        foreach (var brute in lignes)
+        {
+            var l = brute.Trim();
+            if (l.Length == 0 || l.StartsWith('#')) continue;
+            if (l == "---") { Clore(); continue; }
+            var cle = Cles.FirstOrDefault(c => l.StartsWith(c, StringComparison.Ordinal));
+            if (cle is null)
+            {
+                if (suite == "lignes") b.Lignes!.Add(l);
+                else if (suite == "fiche") b.ValeursFiche.Add(Paire(l));
+                else if (suite == "fichier") b.LignesFichier.Add(l);
+                else throw new InvalidOperationException($"Ligne hors bloc : « {l} »");
+                continue;
+            }
+            var v = l[cle.Length..].Trim();
+            suite = null;
+            switch (cle)
+            {
+                case "geste:":
+                    var mots = v.Split(' ', 2);
+                    type = Enum.Parse<TypeGeste>(mots[0]);
+                    nom = mots.Length > 1 ? mots[1] : null;
+                    break;
+                case "ids:": ids.AddRange(v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
+                // Une cle repetee : une valeur de plusieurs lignes (une zone de texte, « Facturation › Articles »), jointes par « \n ».
+                case "valeur:": var (k, x) = Paire(v); valeurs[k] = valeurs.TryGetValue(k, out var avant) ? avant + "\n" + x : x; break;
+                case "resultat:": b.Resultat = v; break;
+                case "message:": b.Message = v; break;
+                case "contient:": b.Contient.Add(v); break;
+                case "lignes:": b.Lignes = []; suite = "lignes"; break;
+                case "fiche:": b.Fiche = v; suite = "fiche"; break;
+                case "fichier:": b.Fichier = v; suite = "fichier"; break;
+                case "controle:":
+                    var i = v.LastIndexOf(" => ", StringComparison.Ordinal);
+                    b.Controles.Add((v[..i].Trim(), v[(i + 4)..].Trim()));
+                    break;
+                case "agent:": b.Agent = v; break;
+                case "reglage:": var (rc, rv) = Paire(v); b.Reglages.Add((rc, rv)); break;
+                case "texte:": b.Texte = v; break;
+                case "critere:": var (c, y) = Paire(v); b.Criteres[c] = y; break;
+                case "verifier:": verifier = v == "oui"; break;
+                case "proposition:": b.Propositions.Add(Paire(v)); break;
+                case "ouvre:": b.Ouvre = Paire(v); break;
+                case "erreur:":
+                    var (champ, message) = Paire(v);
+                    b.Erreurs.Add(champ.StartsWith("ligne ", StringComparison.Ordinal) ? ("", champ["ligne ".Length..].Trim(), message) : (champ, null, message));
+                    break;
+            }
+        }
+        Clore();
+        return blocs;
+    }
+
+    /// <summary>Une ligne au format des .attendu et des blocs « lignes: » : « Nom | Precisions | Groupe | Etat | [faites] ».</summary>
+    public static string Texte(string nom, string precisions, string groupe, string etat, IEnumerable<int> faites)
+        => $"{nom} | {precisions} | {groupe} | {etat} | [{string.Join(",", faites)}]";
+
+    /// <summary>Une date relative au jour du banc dans une ligne attendue : {J-5}, {M-16}, {A+1} (jours, mois, annees), le premier
+    /// ou le dernier jour d'un mois {D-1}, {F-1} (lot 9 : « le mois precedent complet » de PROC_STATCA, OPE_RECHERCHE.cs:37-58).
+    /// {QUANTIEME} : l'annee sur deux chiffres et le jour de l'annee sur trois, comme dans les numeros de demande « D26338xxxxx »
+    /// (plan-0b5d53ce, 04/12/2026 : ecrits en dur au 337, ces numeros rendaient le banc rouge des minuit).</summary>
+    public static string Dates(string ligne, DateTime jour) => Regex.Replace(
+        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADF])([+-]\d+)\}", m =>
+    {
+        var n = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var mois = new DateTime(jour.Year, jour.Month, 1).AddMonths(n);
+        return FormeLigne.Date(m.Groups[1].Value switch
+        {
+            "J" => jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1), _ => jour.AddYears(n),
+        });
+    });
+}

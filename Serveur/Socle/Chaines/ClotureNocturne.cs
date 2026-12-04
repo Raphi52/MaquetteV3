@@ -26,8 +26,7 @@ namespace RigV3.Serveur.Socle.Chaines;
 ///     refuse avant. Clore l'exercice ecrit aussi l'ARCHIVE FISCALE scellee (V3 seulement, la V2 la fait a part) : elle
 ///     reste dans le meme geste ; la PURGE du journal reste un geste humain.
 /// Un jour oublie (serveur arrete) est du tant qu'il n'est pas clos : il est rattrape au passage suivant, avant les
-/// suivants ; on ne clot jamais deux fois (une periode close n'est plus du, et la route refuse la seconde). Une copie
-/// anonymisee n'est pas close (ses chaines sont cassees par l'anonymisation).
+/// suivants ; on ne clot jamais deux fois (une periode close n'est plus du, et la route refuse la seconde).
 ///
 /// Une erreur dans un greffe arrete SES clotures (le jour oublie reste du et passe avant les suivants) et va au journal
 /// technique avec son code ; les autres greffes ne s'en apercoivent pas, et le traitement ne passe pas « en erreur ».
@@ -64,7 +63,6 @@ public sealed class ClotureNocturne(ServiceChaines chaines, CatalogueGreffes cat
     public async Task<IReadOnlyList<string>> ChargesDuesAsync(FicheGreffe greffe, DateTime maintenantUtc, CancellationToken ct)
     {
         await using var cn = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
-        if (await ServiceChaines.CopieAnonymiseeAsync(cn, null, ct) is not null) return [];
         var dues = await ClotureesDuesAsync(cn, maintenantUtc, ct);
         return dues.Count == 0 ? [] : [JsonSerializer.Serialize(dues)];
     }
@@ -126,8 +124,6 @@ public sealed class ClotureNocturne(ServiceChaines chaines, CatalogueGreffes cat
             var demandes = JsonSerializer.Deserialize<List<DemandeCloture>>(element.Charge)
                            ?? throw new InvalidOperationException("Charge de clôture illisible.");
             await using var cn = await catalogue.OuvrirBaseV3Async(greffe, ct);
-            // Une copie anonymisee ne se clot pas, meme si l'element a ete depose avant qu'elle soit marquee.
-            if (await ServiceChaines.CopieAnonymiseeAsync(cn, null, ct) is not null) return;
             foreach (var demande in demandes)
             {
                 if (await EstCloseAsync(cn, demande, ct)) continue;   // deja close par une personne ou un autre serveur

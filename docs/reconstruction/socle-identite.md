@@ -92,7 +92,7 @@ story).
 |---|---|---|
 | **T04 reprise** : recopier les comptes des 40 bases V2 (même compte, même état, même service), sans `UTLST_PASSWORD` | Les comptes sont partagés avec la V2 (Q7) : leur recopie suit le thème Recopie V2-V3 (phase 2). Les colonnes `IdV2` de `soc.Compte` et `soc.Service` sont prêtes pour elle. Règle de reprise de la story : la colonne de mot de passe n'est ni lue, ni copiée, ni journalisée. | Phase 2, thème REC |
 | **T05 exploitation** : vérifier, sur chaque serveur RDS (outre-mer compris), que le serveur V3 reconnaît les comptes Windows de tous les greffes servis (domaines, approbations) | Hors poste de développement : pas d'accès aux RDS ni aux domaines des greffes. À noter pour ce contrôle : le serveur garde le compte **sans son domaine**, comme la V2 ; deux domaines qui portent le même nom de compte désigneraient le même agent. | Exploitation, avant la 1re répétition générale |
-| **T06, seconde moitié** : rejouer les tests sur les copies anonymisées des 3 greffes bêta | Les copies anonymisées n'existent pas encore. Le banc les jouera tel quel : il crée sa base, y inscrit ses comptes et ne lit rien d'autre. | Quand les copies seront livrées |
+| **T06, seconde moitié** : rejouer les tests sur les copies des bases des 3 greffes bêta | Ces copies ne sont pas encore sur ce poste. Le banc les jouera tel quel : il crée sa base, y inscrit ses comptes et ne lit rien d'autre. | Quand les copies seront livrées |
 | **HTTPS** entre les RDS et le serveur | Comme au lot 1 : au déploiement, avec le certificat d'Amitel. Negotiate fonctionne en HTTP sur `127.0.0.1` pour le développement. | Déploiement |
 
 ## Raccord fait (lot 8, 2026-11-21) : le compte se cherche dans la base du greffe

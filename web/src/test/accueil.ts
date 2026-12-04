@@ -33,18 +33,24 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
   return {
     menuReduit: false,
     menu: {
-      favorisOuverts: true,
+      favorisOuverts: false,
       favoris: [],
-      moments: [{
-        titre: 'Ouvrir', teinte: 'rcs', signe: '+', compte: 3, ouvert: true,
-        sous: [{
-          titre: 'Creer une affaire', ouvert: true, compte: 2,
-          entrees: [
-            { code: 'CODE_A', libelle: 'Nouvelle instance', detail: 'saisir une affaire', actif: false, favori: false },
-            { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: true, favori: true },
+      moments: [
+        {
+          titre: 'DCA', teinte: 'rcs', signe: 'C', compte: 2, ouvert: true, actif: true, ecrans: [
+            { code: 'CODE_COMPTES', libelle: 'Comptes annuels', detail: 'deposer les comptes de l\'exercice', actif: true, favori: false },
+            { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false, favori: true },
           ],
-        }, { titre: 'Recevoir', ouvert: false, compte: 1, entrees: [] }],
-      }, { titre: 'Trouver', teinte: 'jud', signe: '?', compte: 7, ouvert: false, sous: [] }],
+        },
+        { titre: 'Audiences', teinte: 'jud', signe: 'R', compte: 2, ouvert: false, actif: false, ecrans: [] },
+      ],
+      // Tous les ecrans, a plat, operations repliees comprises (la recherche du menu, la lettre des favoris).
+      ecrans: [
+        { operation: 'DCA', code: 'CODE_COMPTES', libelle: 'Comptes annuels', detail: 'deposer les comptes de l\'exercice', actif: true, favori: false },
+        { operation: 'DCA', code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false, favori: true },
+        { operation: 'Audiences', code: 'CODE_ROLE', libelle: 'Rôle d\'audience', detail: 'preparer l\'audience', actif: false, favori: false },
+        { operation: 'Audiences', code: 'CODE_RENVOIS', libelle: 'Renvois', detail: 'affaires renvoyees', actif: false, favori: false },
+      ],
     },
     entete: {
       date: 'jeudi 19 novembre', utilisateur: 'Raphael',

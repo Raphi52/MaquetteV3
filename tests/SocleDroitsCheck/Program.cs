@@ -705,7 +705,7 @@ if (oracle is not null)
     }
     Exiger(servicesV2.Count > 0 && servicesV2.SequenceEqual(servicesV3) && rattachementsV2.Count == bilan.Comptes && differents == 0,
         $"SOC-004 CA08 : {nomV2} -- {servicesV3.Count} services repris a l'identique (abrege, nom, direction, distribution, heure) et {rattachementsV2.Count} comptes rattaches au meme service ({differents} different)");
-    Reporter("SOC-002 CA01, « sur les 40 bases » : seule RIG_DEV est lisible d'ici ; le meme banc se rejoue base par base (RIGV3_V2) sur les copies anonymisees des 40 greffes (REC-008)");
+    Reporter("SOC-002 CA01, « sur les 40 bases » : seule RIG_DEV est lisible d'ici ; le meme banc se rejoue base par base (RIGV3_V2) sur les copies des bases des 40 greffes (REC-008)");
 }
 
 foreach (var nom in noms)

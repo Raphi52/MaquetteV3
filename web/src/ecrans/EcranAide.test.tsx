@@ -11,14 +11,14 @@ function vue(partiel: Partial<VueEcranAide> = {}): VueEcranAide {
   return {
     premiereFois: true,
     gestes: [
-      { titre: 'Trouver un écran : le menu, geste › verbe', touche: null, comment: 'À gauche, les gestes du greffe.' },
+      { titre: 'Trouver un écran : le menu des opérations', touche: null, comment: 'À gauche, vos opérations.' },
       { titre: 'Rechercher partout', touche: 'Ctrl K', comment: 'De n\'importe quel écran.' },
       { titre: 'Lancer une recherche', touche: 'Entrée, F5 ou F7', comment: 'Dans un critère.' },
       { titre: 'Ouvrir une pièce dans sa propre fenêtre', touche: null, comment: '« Détacher ».' },
       { titre: 'Signaler un défaut', touche: 'Ctrl Maj D', comment: 'Ou le bouton de l\'accueil.' },
     ],
     ecranTouches: 'PROC_TOUCHES', nomEcranTouches: 'Ancienne touche, nouvelle touche',
-    cheminMenu: 'Configurer › Prendre en main la V3 › Premiers pas', ...partiel,
+    rouvrir: 'par la recherche (Ctrl K), « Premiers pas »', ...partiel,
   }
 }
 
@@ -30,7 +30,7 @@ describe('EcranAide', () => {
     const lignes = [...screen.getByRole('table', { name: 'Les gestes principaux' }).querySelectorAll('tbody tr')]
     expect(lignes.map((l) => l.querySelectorAll('td')[1]!.textContent)).toEqual(['Souris', 'Ctrl K', 'Entrée, F5 ou F7', 'Souris', 'Ctrl Maj D'])
     expect(screen.getByText(/Elle ne s'ouvrira plus d'elle-même/)).toBeTruthy()
-    expect(screen.getByText(/Configurer › Prendre en main la V3 › Premiers pas/)).toBeTruthy()
+    expect(screen.getByText(/se rouvre par la recherche \(Ctrl K\), « Premiers pas »/)).toBeTruthy()
     expect(pont.appels).toHaveBeenCalledWith('EcranAide.Ouvrir')
   })
 

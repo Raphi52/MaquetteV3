@@ -30,12 +30,36 @@
 // fix-ok: constate sur 004151 le 20/11 (chef, exe bf90a8a) -- une facture SANS article
 // gardait le mode « Facturer » (facture numerotee a 0 EUR), le total 0,00 et l'encaissement
 // « Facture soldee » : l'ecran supposait qu'il y a toujours quelque chose a facturer.
+//
+// BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026 ; marche du lot 17). Le pont dit d'ou vient la facture
+// (Pont/EcranFactures.cs, DemandeDe ; Serveur/Socle/EcransMain/LectureFactures.cs) :
+//   - « serveur », ouverte pour une affaire : la demande, le client de sa facture (nom, abrege, adresse, solde du) et SES articles,
+//     lus dans v2.ARTICLE_UTILISE comme la grille de RIG v2 les charge (ceux de la facture, sinon ceux de la tarification) ; le tarif
+//     de l'ecran n'y entre plus, « Changer de client » ne propose plus les fiches de demonstration ;
+//   - « serveur », ouverte depuis l'accueil : la facture VIDE de RIG v2 (nouvelle demande, PROC_FACTURE.cs:400-424), rien de la demo ;
+//   - « demo » (sans serveur, ou tant que le pont n'a pas repondu) : la demonstration ci-dessous, marquee « exemple » ;
+//   - une panne : le motif, et ni client ni article (le tarif d'exemple ne la remplace pas).
+//
+// LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 4) : les articles prennent les
+// briques de composants/ListeModerne.tsx. Tete (nombre d'articles, total TTC, reste a encaisser), trois cartes :
+// Total TTC (retenus / retires, le clic filtre), Encaisse (deja ventile sur l'affaire + saisi, anneau sur le du), BODACC · INPI · Autre (le clic
+// montre les articles qui portent ces frais). Une ligne par article (Article, Quantite, Etat, Montant TTC avec sa
+// mini-barre, Commentaire) ; prix UHT, TVA, BODACC, INPI et Autre sont dans la ligne depliee par le chevron.
+// Un article n'est ni un client, ni une entreprise, ni un dossier : sa cellule est la CelluleIdentite du socle SANS
+// avatar (lot 8), le libelle en gras et le code en gris -- les anciennes colonnes Code et Libelle, reunies.
+// Le clic sur un article le retire du total ou l'y remet, comme avant ; l'encaissement ne change pas.
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { centimes, euros, nombre } from '../format'
+import {
+  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre, PiedListe, PointEtat,
+  montant, type ActionLigne,
+} from '../composants/ListeModerne'
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
+import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -60,8 +84,10 @@ interface LigneFacture {
 }
 
 /** Une ligne telle que la grille la montre : les montants de la ligne (unite x quantite),
- *  sauf le prix UHT, qui reste celui d'une unite. */
+ *  sauf le prix UHT, qui reste celui d'une unite. `cle` la distingue : le code d'un article du tarif
+ *  (une fois par facture de demonstration), l'identifiant ARTUT d'un article lu (un code peut revenir). */
 interface ArticleFacture {
+  cle: string
   code: string
   libelle: string
   quantite: number
@@ -145,7 +171,7 @@ function article(ligne: LigneFacture): ArticleFacture {
   if (!t) throw new Error(`Article ${ligne.code} absent du tarif`)
   const fois = (montant: number) => centimes(montant) * ligne.quantite / 100
   return {
-    code: t.code, libelle: t.libelle, quantite: ligne.quantite, prixUht: t.prixUht, tauxTva: t.tauxTva,
+    cle: t.code, code: t.code, libelle: t.libelle, quantite: ligne.quantite, prixUht: t.prixUht, tauxTva: t.tauxTva,
     bodacc: fois(t.bodacc), inpi: fois(t.inpi), autre: fois(t.autre), ttc: fois(t.ttc), commentaire: ligne.commentaire,
   }
 }
@@ -154,11 +180,82 @@ const Payeurs: readonly string[] = ['', 'Debiteur', 'Tiers payeur principal', 'A
 
 const FicheVide: FicheClient = { nom: '', abrege: '', typeClient: '', adresse: '', solde: null }
 
+/** Les filtres des cartes : articles retenus ou retires, articles qui portent un frais. */
+type FiltreArticles = 'retenus' | 'retires' | 'bodacc' | 'inpi' | 'autre'
+
+/** Les colonnes du tableau : chevron, Article (libelle et code), Quantite, Etat, Montant TTC, Commentaire, menu. */
+const NbColonnes = 7
+
+/** Un article lu dans la base (Contrats/EcransMain/LectureFactures.cs, ArticleDeFacture) : les montants de la LIGNE, sauf le prix
+ *  UHT (une unite), comme la grille de RIG v2 (ArticlesDataGridView.cs:597-622). */
+interface ArticleLu {
+  id: number
+  code: string
+  libelle: string
+  quantite: number
+  prixUht: number
+  tauxTva: number
+  bodacc: number
+  inpi: number
+  autre: number
+  ttc: number
+  commentaire: string
+}
+
+const articleLu = (a: ArticleLu): ArticleFacture => ({
+  cle: String(a.id), code: a.code, libelle: a.libelle, quantite: a.quantite, prixUht: a.prixUht, tauxTva: a.tauxTva,
+  bodacc: a.bodacc, inpi: a.inpi, autre: a.autre, ttc: a.ttc, commentaire: a.commentaire,
+})
+
+/** Le TTC, en centimes, d'une facture faite d'articles lus dans la base, tel que RIG v2 le montre (ArticlesDataGridView.cs:787-805)
+ *  et que « Valider la facture » l'écrit (Facture.Sauve, Facture.cs:776-788 ; Serveur/Socle/EcransMain/EcritureFactures.cs) :
+ *  HT + débours + la TVA arrondie au centime sur le TOTAL, au pair (Math.Round). Pas la somme des TTC de ligne, arrondis chacun :
+ *  fix-ok: mesuré le 01/12/2026 sur la copie de dev, facture 26-022834 (11,16 HT à 20 %) facturée et encaissée 13,39 €, montrée
+ *  13,40 € par l'écran (6,06 + 1,24 + 4,84 + 1,26). Calcul en entiers : prix en centimes x quantité x taux en centièmes de point. */
+function ttcFactureV2(articles: readonly ArticleFacture[]): number {
+  let ht = 0
+  let debours = 0
+  let tvaDixMilliemes = 0
+  for (const a of articles) {
+    const htLigne = centimes(a.prixUht) * a.quantite
+    ht += htLigne
+    debours += centimes(a.bodacc) + centimes(a.inpi) + centimes(a.autre)
+    tvaDixMilliemes += htLigne * Math.round(a.tauxTva * 100)
+  }
+  return ht + debours + Math.sign(tvaDixMilliemes) * arrondiAuPair(Math.abs(tvaDixMilliemes), 10000)
+}
+
+/** valeur / pas arrondi à l'entier, une moitié tombant sur l'entier pair (MidpointRounding.ToEven) ; valeur positive. */
+function arrondiAuPair(valeur: number, pas: number): number {
+  const entier = Math.floor(valeur / pas)
+  const reste = valeur - entier * pas
+  if (reste * 2 > pas) return entier + 1
+  if (reste * 2 < pas) return entier
+  return entier % 2 === 0 ? entier : entier + 1
+}
+
+/** Le numero de la demande de la facture de demonstration. */
+const DemandeDemo = 'D2026-04118'
+
 /** La demande d'une affaire, telle que Pont/EcranFactures.cs (DemandeDe) la rend. */
 interface DemandeFacturee {
   numero: string
   /** L'abrege du client de la demande, vide si elle n'en nomme pas. */
   client: string
+  /** Lue dans la base (lot 12) : le nom, l'adresse et le solde du du client de sa facture, et d'ou vient la demande. */
+  nom?: string | null
+  adresse?: string | null
+  solde?: number | null
+  mode?: ModeLecture
+  message?: string | null
+  /** Lus dans la base : le numero de sa facture (vide si elle n'est que tarifee) et ses articles. */
+  facture?: string
+  articles?: readonly ArticleLu[] | null
+  /** Lus dans la base, la synthese de l'affaire de RIG v2 pour le client de la facture (Facture.GetSynthesisTab) : ce qui est DEJA
+   *  encaisse (le credit, ventilations de l'affaire pour ce client ou le client d'attente) et le TTC de ses AUTRES factures sur
+   *  l'affaire (au debit avec celle-ci). Absents : rien (demonstration, panne). */
+  encaisse?: number | null
+  autresFactures?: number | null
 }
 
 export interface ProprietesEcranFactures {
@@ -171,10 +268,12 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   // Ouvert pour une affaire, la facture part d'elle seule : son client et sa demande
   // arrivent du pont (DemandeDe) ; d'ici la, et si elle n'en a pas, ils restent vides.
   const [client, setClient] = useState(dossier ? FicheVide.nom : (Fiches[0] ?? FicheVide).nom)
-  const [numDemande, setNumDemande] = useState(dossier ? '' : 'D2026-04118')
+  const [numDemande, setNumDemande] = useState(dossier ? '' : DemandeDemo)
   const [demande, setDemande] = useState<DemandeFacturee | null>(null)
-  // Une affaire est montee avec sa cle (Aiguillage.tsx) : sa facture est lue une fois.
-  const [lignes] = useState<readonly LigneFacture[]>(() => dossier ? factureDe(dossier) : FactureDemo)
+  // D'ou vient la facture : la demonstration tant que le pont n'a rien dit (ou sans serveur), la base, ou une panne.
+  const provenance: ModeLecture = demande?.mode ?? 'demo'
+  const demonstration = provenance === 'demo'
+  const enBase = provenance === 'serveur'
 
   // v2 : ult_Facturer_Tarifer, "F" par defaut.
   const [tarifer, setTarifer] = useState(false)
@@ -182,7 +281,7 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   const [payeur, setPayeur] = useState('')
   const [references, setReferences] = useState('')
   const [attention, setAttention] = useState('')
-  const ventilationId = dossier ? '' : 'V-2026-8801'
+  const ventilationId = dossier || !demonstration ? '' : 'V-2026-8801'
   const [mode, setMode] = useState('Compte')
   const [banque, setBanque] = useState('')
   const [numTitre, setNumTitre] = useState('')
@@ -194,6 +293,14 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   const [encaisse, setEncaisse] = useState(dossier ? 0 : 200)
   const [dateEncaissement, setDateEncaissement] = useState<string | null>(null)
   const [retires, setRetires] = useState<ReadonlySet<string>>(new Set())
+  // La ligne depliee par son chevron, et le filtre pose par une carte.
+  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [filtre, setFiltre] = useState<FiltreArticles | null>(null)
+  // « Valider la facture » (le geste de RIG v2, écrit par le serveur : Pont/EcranFactures.cs, Facturer) : son compte rendu, et la
+  // relecture de la demande qu'il déclenche (elle porte alors SA facture).
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [relecture, setRelecture] = useState(0)
 
   useEffect(() => {
     let perime = false
@@ -205,25 +312,39 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
   const numeroAffaire = dossier?.numero
   const nomAffaire = dossier?.nom ?? ''
   useEffect(() => {
-    if (numeroAffaire === undefined) return
     let perime = false
-    void appeler<DemandeFacturee | null>('EcranFactures.DemandeDe', numeroAffaire).then((d) => {
+    // Depuis l'accueil aussi (null) : avec un serveur, la facture vide de RIG v2 remplace la demonstration.
+    appeler<DemandeFacturee | null>('EcranFactures.DemandeDe', numeroAffaire ?? null).then((d) => {
       if (perime || !d) return
       setDemande(d)
+      if (numeroAffaire === undefined) {
+        if (d.mode === undefined || d.mode === 'demo') return
+        // Le numero, le client et l'encaissement d'exemple s'en vont ; ce que l'agent a deja saisi reste.
+        setNumDemande((avant) => avant === DemandeDemo ? '' : avant)
+        setClient('')
+        setEncaisseTexte((avant) => avant === '200' ? '' : avant)
+        setEncaisse((avant) => avant === 200 ? 0 : avant)
+        return
+      }
       // Ce que l'agent a deja saisi ou choisi entre-temps n'est pas ecrase.
       setNumDemande((avant) => avant || d.numero)
       if (d.client) setClient((avant) => avant || nomAffaire)
-    })
+    }).catch(() => { /* pas de pont (page hors WebView2) : la demonstration reste, marquee « exemple » */ })
     return () => { perime = true }
-  }, [numeroAffaire, nomAffaire])
+  }, [numeroAffaire, nomAffaire, relecture])
 
   // Le client nomme par l'affaire : l'abrege de sa demande, la societe de l'affaire
   // (toutes les demandes du jeu de demonstration abregent la denomination de leur
   // dossier). Ni type, ni adresse, ni solde : l'affaire ne les dit pas.
+  // Lue dans la base : la fiche du client de sa facture, seule (les fiches de demonstration ne sont pas des clients du greffe).
+  // Hors demonstration (base ou panne), aucune fiche d'exemple n'est proposee.
   const ficheAffaire: FicheClient | null = dossier
-    ? (demande?.client ? { ...FicheVide, nom: nomAffaire, abrege: demande.client } : FicheVide)
+    ? (enBase && demande?.client
+        ? { ...FicheVide, nom: demande.nom || nomAffaire, abrege: demande.client, adresse: demande.adresse ?? '', solde: demande.solde ?? null }
+        : demande?.client ? { ...FicheVide, nom: nomAffaire, abrege: demande.client } : FicheVide)
     : null
-  const fiches: readonly FicheClient[] = ficheAffaire ? [ficheAffaire, ...Fiches] : Fiches
+  const fiches: readonly FicheClient[] = !demonstration ? [ficheAffaire ?? FicheVide]
+    : ficheAffaire ? [ficheAffaire, ...Fiches] : Fiches
   const fiche = fiches.find((f) => f.nom === client) ?? fiches[0] ?? FicheVide
 
   // v2 : btn_Changer_client fait defiler les clients rattachables a la facture.
@@ -232,10 +353,10 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
     setClient((fiches[(i + 1) % fiches.length] ?? FicheVide).nom)
   }
 
-  function basculer(code: string) {
+  function basculer(cle: string) {
     setRetires((avant) => {
       const apres = new Set(avant)
-      if (!apres.delete(code)) apres.add(code)
+      if (!apres.delete(cle)) apres.add(cle)
       return apres
     })
   }
@@ -246,16 +367,70 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
     if (Number.isFinite(valeur)) setEncaisse(valeur)
   }
 
-  const articles = lignes.map(article)
-  const total = articles.filter((a) => !retires.has(a.code)).reduce((s, a) => s + centimes(a.ttc), 0)
-  const reste = Math.max(0, total - centimes(encaisse))
+  /** « Valider la facture » de la demande tarifée : numérotée et écrite par le serveur ; faite, la demande est relue (sa facture, ses
+   *  articles rattachés) ; refusée, le motif de RIG v2 s'affiche et rien n'est écrit. */
+  async function validerFacture() {
+    if (!demande?.numero) return
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranFactures.Facturer', demande.numero)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  // La demonstration : la facture de l'accueil, ou celle d'une affaire tiree du tarif d'exemple. La base : les articles lus, seuls.
+  // Une panne : aucun article.
+  const articles: readonly ArticleFacture[] = demonstration
+    ? (dossier ? factureDe(dossier) : FactureDemo).map(article)
+    : (demande?.articles ?? []).map(articleLu)
+  // En base, le TTC de la facture de RIG v2 ; la démonstration additionne les TTC de son tarif d'exemple.
+  const ttcDe = (liste: readonly ArticleFacture[]) => demonstration ? liste.reduce((s, a) => s + centimes(a.ttc), 0) : ttcFactureV2(liste)
+  const total = ttcDe(articles.filter((a) => !retires.has(a.cle)))
+  // Ce que RIG v2 montre d'une facture émise (synthèse, OPE_ENCAISSEMENT_SYNTHESE.LoadSynthesis ; « Total encaissements »,
+  // OPE_ENCAISS_GLOBAL.RefreshMontantEncaissement) : l'encaissé est ce qui est DÉJÀ ventilé sur l'affaire plus le nouvel encaissement
+  // tapé, et le reste le solde débit (cette facture + les autres du client sur l'affaire) - crédit. Le champ « Montant encaisse »
+  // reste celui d'un NOUVEL encaissement : seul, il laissait une facture payée « à encaisser ».
+  // fix-ok: mesuré le 01/12/2026 (26-022834, copie de dev, chèque de 13,39 € ventilé) -- l'écran ne lisait aucune ventilation, son
+  // « Encaisse » était le seul champ tapé (0 au départ) : test rouge « reste a encaisser 13,39 € » avant ce correctif.
+  const dejaEncaisse = enBase ? centimes(demande?.encaisse ?? 0) : 0
+  const du = total + (enBase ? centimes(demande?.autresFactures ?? 0) : 0)
+  const encaisseTotal = dejaEncaisse + centimes(encaisse)
+  const reste = Math.max(0, du - encaisseTotal)
   // Une facture d'affaire SANS article n'est ni a emettre (une facture numerotee a 0 EUR)
   // ni a encaisser, et n'est pas « soldee » : l'ecran dit pourquoi il n'y a rien.
   const nature = dossier ? natureDe(dossier) : ''
   const sansArticle = articles.length === 0
-  const pourquoiRien = NaturesGratuites.includes(nature)
-    ? `Rien a facturer : ${nature}, depot gratuit au greffe.`
-    : `Aucun article du tarif pour cette affaire${nature ? ` (${nature})` : ''}.`
+  const pourquoiRien = !demonstration && !enBase
+    ? 'Aucun article : la base du greffe n\'a pas ete lue (motif ci-dessus).'
+    : enBase
+      ? (!dossier ? 'Facture vide : ouverte hors d\'un dossier, elle ne reprend aucune demande (RIG v2 l\'ouvre vide).'
+        : !demande?.numero ? 'Aucune demande pour ce dossier dans la base du greffe : rien a facturer.'
+        : demande.facture ? `Facture ${demande.facture} : aucun article dans la base du greffe.`
+        : `Demande ${demande.numero} : ni facture ni article tarife dans la base du greffe.`)
+      : NaturesGratuites.includes(nature)
+        ? `Rien a facturer : ${nature}, depot gratuit au greffe.`
+        : `Aucun article du tarif pour cette affaire${nature ? ` (${nature})` : ''}.`
+
+  // Les chiffres des cartes et du pied, en centimes. Les frais sont ceux des articles RETENUS, comme le total.
+  const retenus = articles.filter((a) => !retires.has(a.cle))
+  const totalRetires = ttcDe(articles.filter((a) => retires.has(a.cle)))
+  const frais = (champ: 'bodacc' | 'inpi' | 'autre') => retenus.reduce((s, a) => s + centimes(a[champ]), 0)
+  const affiches = articles.filter((a) => {
+    switch (filtre) {
+      case 'retenus': return !retires.has(a.cle)
+      case 'retires': return retires.has(a.cle)
+      case 'bodacc': case 'inpi': case 'autre': return a[filtre] > 0
+      default: return true
+    }
+  })
+  const ttcMax = affiches.reduce((m, a) => Math.max(m, a.ttc), 0)
+  const basculerFiltre = (f: FiltreArticles) => () => setFiltre(filtre === f ? null : f)
+  const filtreFrais = filtre === 'bodacc' || filtre === 'inpi' || filtre === 'autre'
 
   return (
     <div className="rig-proc__corps">
@@ -350,52 +525,117 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
         </div>
       </aside>
 
-      <section className="rig-resultats-proc">
-        <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">Articles de la facture</div>
-          <span className="rig-resultats-proc__compte">
-            {sansArticle ? 'Aucun article' : `Total TTC ${euros(total)} EUR — reste a encaisser ${euros(reste)} EUR`}
-          </span>
-        </div>
+      <ListeModerne etiquette="Articles de la facture">
+        <EnteteListe titre={demande?.facture ? `Articles de la facture ${demande.facture}` : 'Articles de la facture'}
+                     synthese={sansArticle ? 'Aucun article' : <>
+                       {articles.length}{articles.length > 1 ? ' articles' : ' article'}
+                       {retires.size > 0 && ` · ${retires.size} retire${retires.size > 1 ? 's' : ''}`}
+                       {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste a encaisser '}<b>{montant(reste / 100)}</b></>} />
+        <ProvenanceEcran mode={provenance} message={demande?.message} quoi="Lignes de facture" />
+
+        {/* fix-ok: ajout du geste, cause constatée par le chef à la réception du lot 12 (29/11/2026) : aucun appel à
+            « EcranFactures.Facturer » dans cet écran, la facture ne se validait que par le banc. Base seulement, une demande tarifée
+            sans facture : le serveur facture TOUS ses articles non facturés (CreateFactureFromTarification, Facture.cs:154-158),
+            d'où le bouton éteint tant qu'un article est retiré du total. Sous la tête de liste et non dans le panneau de gauche,
+            replié au départ (ListeModerne.tsx). */}
+        {enBase && demande?.numero && !demande.facture && !sansArticle && !tarifer && (
+          <div className="rig-criteres__actions" style={{ padding: '0 var(--rig-esp-3)' }}>
+            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || retires.size > 0}
+                    title={retires.size > 0 ? 'Tous les articles tarifés de la demande sont facturés : remettez les articles retirés.' : undefined}
+                    onClick={() => { void validerFacture() }}>
+              Valider la facture
+            </button>
+          </div>
+        )}
+        <Annonce texte={annonce} />
+
+        {!sansArticle && (
+          <CartesChiffrees cartes={[
+            { cle: 'total', titre: 'Total TTC', valeur: montant(total / 100), legende: true,
+              ...(filtre === 'retenus' || filtre === 'retires' ? { choisir: () => setFiltre(null), indication: 'Tous les articles' } : {}),
+              segments: [
+                { cle: 'retenus', libelle: 'Retenus', valeur: total, teinte: 'vert', texte: montant(total / 100),
+                  actif: filtre === 'retenus', choisir: basculerFiltre('retenus') },
+                { cle: 'retires', libelle: 'Retires', valeur: totalRetires, teinte: 'gris', texte: montant(totalRetires / 100),
+                  actif: filtre === 'retires', choisir: basculerFiltre('retires') },
+              ] },
+            { cle: 'encaisse', titre: 'Encaisse', valeur: montant(encaisseTotal / 100), complement: `sur ${montant(du / 100)}`,
+              anneau: { part: Math.min(encaisseTotal, du), total: du, teinte: 'vert' } },
+            { cle: 'frais', titre: 'BODACC · INPI · Autre', valeur: montant((frais('bodacc') + frais('inpi') + frais('autre')) / 100),
+              legende: true,
+              ...(filtreFrais ? { choisir: () => setFiltre(null), indication: 'Tous les articles' } : {}),
+              segments: [
+                { cle: 'bodacc', libelle: 'BODACC', valeur: frais('bodacc'), teinte: 'bleu', texte: montant(frais('bodacc') / 100),
+                  actif: filtre === 'bodacc', choisir: basculerFiltre('bodacc') },
+                { cle: 'inpi', libelle: 'INPI', valeur: frais('inpi'), teinte: 'violet', texte: montant(frais('inpi') / 100),
+                  actif: filtre === 'inpi', choisir: basculerFiltre('inpi') },
+                { cle: 'autre', libelle: 'Autre', valeur: frais('autre'), teinte: 'ardoise', texte: montant(frais('autre') / 100),
+                  actif: filtre === 'autre', choisir: basculerFiltre('autre') },
+              ] },
+          ]} />
+        )}
 
         <div className="rig-table-cadre">
-          <table className="rig-table">
+          <table className="rig-table rig-lm-table">
+            <colgroup>
+              <col style={{ width: 30 }} /><col /><col style={{ width: '9%' }} />
+              <col style={{ width: '12%' }} /><col style={{ width: '18%' }} /><col style={{ width: '20%' }} /><col style={{ width: 34 }} />
+            </colgroup>
             <thead>
               <tr>
+                <th aria-label="Deplier"></th>
                 <th>Article</th>
-                <th>Libelle</th>
                 <th className="rig-table__centre">Quantite</th>
-                <th>Prix UHT</th>
-                <th>Taux TVA</th>
-                <th>BODACC</th>
-                <th>INPI</th>
-                <th>Autre</th>
-                <th>Montant TTC</th>
+                <th>Etat</th>
+                <th className="rig-lm-droite">Montant TTC</th>
                 <th>Commentaire</th>
+                <th aria-label="Actions"></th>
               </tr>
             </thead>
             <tbody>
               {sansArticle && (
                 <tr>
-                  <td colSpan={10} className="rig-table__vide">{pourquoiRien}</td>
+                  <td colSpan={NbColonnes} className="rig-table__vide">{pourquoiRien}</td>
                 </tr>
               )}
-              {articles.map((art) => (
-                <tr key={art.code}
-                    className={retires.has(art.code) ? 'rig-table__ligne--inerte' : undefined}
-                    onClick={() => basculer(art.code)}>
-                  <td className="rig-table__mono">{art.code}</td>
-                  <td>{art.libelle}</td>
-                  <td className="rig-table__centre">{art.quantite}</td>
-                  <td className="rig-table__mono">{nombre(art.prixUht, 2)}</td>
-                  <td className="rig-table__mono">{nombre(art.tauxTva, 1)} %</td>
-                  <td className="rig-table__mono">{nombre(art.bodacc, 2)}</td>
-                  <td className="rig-table__mono">{nombre(art.inpi, 2)}</td>
-                  <td className="rig-table__mono">{nombre(art.autre, 2)}</td>
-                  <td className="rig-table__mono">{nombre(art.ttc, 2)}</td>
-                  <td>{art.commentaire}</td>
-                </tr>
-              ))}
+              {affiches.map((art) => {
+                const retire = retires.has(art.cle)
+                const estOuverte = ouverte === art.cle
+                const action: ActionLigne = { libelle: retire ? 'Remettre dans le total' : 'Retirer du total', agir: () => basculer(art.cle) }
+                const classes = [retire ? 'rig-table__ligne--inerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
+                return (
+                  <Fragment key={art.cle}>
+                  <tr className={classes || undefined} onClick={() => basculer(art.cle)}>
+                    <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : art.cle)} />
+                    <CelluleIdentite avatar={false} nom={art.libelle} objet={art.code} titre={`${art.libelle} · ${art.code}`} />
+                    <td className="rig-table__centre">{art.quantite}</td>
+                    <td><PointEtat teinte={retire ? 'gris' : 'vert'}>{retire ? 'Retire' : 'Retenu'}</PointEtat></td>
+                    <td className="rig-lm-droite" title={montant(art.ttc)}>
+                      <MontantBarre valeur={art.ttc} max={ttcMax} texte={montant(art.ttc)} />
+                    </td>
+                    <td title={art.commentaire}>{art.commentaire}</td>
+                    <td className="rig-lm-cellule-menu">
+                      <MenuLigne libelle={`Actions de l'article ${art.code}`} actions={[
+                        action,
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : art.cle) },
+                      ]} />
+                    </td>
+                  </tr>
+                  {estOuverte && (
+                    <LigneDetail colonnes={NbColonnes} actions={[{ ...action, fort: true }]} champs={[
+                      { libelle: 'Prix UHT', valeur: nombre(art.prixUht, 2) },
+                      { libelle: 'Taux TVA', valeur: `${nombre(art.tauxTva, 1)} %` },
+                      { libelle: 'BODACC', valeur: nombre(art.bodacc, 2) },
+                      { libelle: 'INPI', valeur: nombre(art.inpi, 2) },
+                      { libelle: 'Autre', valeur: nombre(art.autre, 2) },
+                    ]} />
+                  )}
+                  </Fragment>
+                )
+              })}
+              {!sansArticle && affiches.length === 0 && (
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun article ne repond a ce filtre.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -445,11 +685,22 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
             <textarea className="rig-saisie-champ__saisie" rows={2} value={commentaire}
                       onChange={(e) => setCommentaire(e.target.value)}></textarea>
           </label>
-          <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`}>
+          {/* alignSelf : le bloc est une colonne flex qui ETIRE ses enfants ; la pastille courait sur toute la largeur
+              de la carte (capture orange a 900x700, lot 8 des listes modernes ; meme correction qu'Experts au lot 2). */}
+          <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`} style={{ alignSelf: 'flex-start' }}>
             {reste <= 0 ? 'Facture soldee' : `Solde restant ${euros(reste)} EUR`}
           </span>
         </div>}
-      </section>
+
+        {!sansArticle && (
+          <PiedListe aide="Clic sur un article pour le retirer du total ou l'y remettre.">
+            <span><b>{affiches.length}</b>{affiches.length > 1 ? ' articles affiches' : ' article affiche'}</span>
+            <span>Total TTC <b>{montant(total / 100)}</b></span>
+            <span>Encaisse <b>{montant(encaisseTotal / 100)}</b></span>
+            <span>Reste <b>{montant(reste / 100)}</b></span>
+          </PiedListe>
+        )}
+      </ListeModerne>
     </div>
   )
 }

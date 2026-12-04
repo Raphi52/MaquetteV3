@@ -1,0 +1,107 @@
+# Les gestes de EcrivainDepotsBeneficiaires (« Dépôts bénéficiaires », PROC_DASBEN), joues dans l'ordre par la route POST, sur
+# les lignes de PROC_DASBEN.sql, APRES ceux de PROC_DAS.gestes (ordre des noms) : les deux premieres arrivees RA1 de 2026 sont
+# les leurs, d'ou 2026000003 et 2026000004 ici. Un refus n'ecrit rien ; chaque refus a son jumeau accepte (blocs 4 et 5).
+
+# 1. Sans date d'arrivee : obligatoire (ultDateArrivee.MetierObligatoire, OPE_ACTES.Designer.cs:91). Jumeau : bloc 4.
+geste: Creer
+valeur: Entreprise › Entreprise = NI15212
+valeur: Actes › Date de dépôt = 2026-11-02
+valeur: Actes › Code événement = BEN
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-10-28
+resultat: refuse
+message: « Actes › Date d'arrivée » est obligatoire.
+erreur: Actes › Date d'arrivée = « Actes › Date d'arrivée » est obligatoire.
+---
+# 2. Le dossier a deja un BEN depose : RIG v2 ne lui propose que BENM (DossierRCS.GetCodeEvenementDASBEN, DossierRCS.cs:2502 ;
+#    OPE_ACTES.cs:43-45). Jumeau : bloc 5, BENM sur le meme dossier ; et bloc 4, BEN sur un non-inscrit sans historique.
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-02
+valeur: Actes › Date de dépôt = 2026-11-02
+valeur: Actes › Code événement = BEN
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-10-28
+resultat: refuse
+message: Le code événement « BEN » n'est pas proposé pour DASBEN ALPHA SARL (2010B15201) : BENM.
+---
+# 3. Un acte hors de la liste (v2.ABREGE_PIECE). Jumeau : bloc 4, BEN.
+geste: Creer
+valeur: Entreprise › Entreprise = NI15212
+valeur: Actes › Date d'arrivée = 2026-11-02
+valeur: Actes › Date de dépôt = 2026-11-02
+valeur: Actes › Code événement = BEN
+valeur: Acte déposé › Acte = ZZ15
+valeur: Acte déposé › Date de l'acte = 2026-10-28
+resultat: refuse
+message: Acte inconnu dans la base du greffe : « ZZ15 ».
+erreur: Acte déposé › Acte = Acte inconnu dans la base du greffe : « ZZ15 ».
+---
+# 4. Enregistre sur le non-inscrit GAMMA (sans historique BEN : les codes « 1099 ») : depot RDB categorie N, saisie simplifiee,
+#    etat VAX 0101, gratuit pour le code BEN (PROC_DASBEN.cs:1062-1077) ; l'evenement au texte du BEN (ETP_DEPOT.cs:80).
+# fix-ok: avant le 03/12/2026 (controle final du lot 7), les blocs 4 et 5 saisissaient « Articles = 801 », qui REMPLACE les articles
+#    calcules (FacturationV2.PreparerAsync : « saisis ?? calcules ») : la facture propre au DASBEN n'etait jouee par aucun bloc.
+#    Facture : les articles CALCULES, aucun saisi (_GetArticlesDepotsEtRelances, :1263-1269 ; 902 du dematerialise, :1330) -- 18-BENIMM
+#    et 902 menes par leurs correspondances au tarif 2026 de la date d'arrivee (:1344), le titre 26-BENIMM facture AVEC sa composition
+#    26-84-1 (Facture.cs:713-726, TraiterCodeTitre) ; ni 822 (BEN), ni 801.
+geste: Creer
+valeur: Entreprise › Entreprise = NI15212
+valeur: Actes › Date d'arrivée = 2026-11-02
+valeur: Actes › Date de dépôt = 2026-11-02
+valeur: Actes › Code événement = BEN
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-10-28
+valeur: Pièces › Demande dématérialisée = D1515100224
+valeur: Facturation › Client à facturer = DI02603601
+resultat: fait
+lignes:
+DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,5]
+DASBEN NI GAMMA SAS | Non-inscrit NI15212 · interrompu | Non-inscrit | EnCours | [0]
+DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,5]
+controle: SELECT p.DPTRC_CATEGORIE_DEPOT + '|' + CONVERT(varchar(1), p.DPTRC_GRATUIT) + CONVERT(varchar(1), p.DPTRC_SAISIE_SIMPLIFIEE) + CONVERT(varchar(1), p.DPTRC_ENVOI_INPI) + CONVERT(varchar(1), p.DPTRC_NUMERISE) + '|' + p.DPTRC_ETAT_VAX + '|' + a.CodeProcessus + '|' + CONVERT(varchar(10), a.IdNonInscrit) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => N|1100|0101|DASBEN|1510212
+controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + '|' + e.EVNRC_TEXTE_EVENEMENT FROM v2.EVENEMENT_RCS AS e JOIN rec.ActionRegistre AS a ON a.Id = e.EVNRC_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => BEN|Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif
+controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_LES_NUMEROS FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => DASBENV|2026B000001
+# La demande dematerialisee reprise (D1515100224, posee sans affaire par le flux) : validee, et son affaire creee comme Demande._loadAffaire
+# (Demande.cs:1807-1813) -- sans elle, pas de facture.
+controle: SELECT d.DMND_NUM_DEMANDE + '|' + d.DMND_ETAT_DEMANDE + '|' + CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'affaire' END FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => D1515100224|V|affaire
+# Les lignes de la facture : code, quantite, TTC (20 % des principaux du groupe 2300191). RIG v2 ecrit de meme le titre a 0 puis sa
+# composition : RIG_DEV, affaire 5432579 du 24/04/2026 (lue le 03/12/2026) : « 26-BENMOD x1:0.00,26-84-2 x1:33.80,801 x1:1.56 ».
+controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = u.ARTUT_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => 26-BENIMM x1:0.00,26-84-1 x1:19.33,26-902 x1:1.82
+---
+# 5. Enregistre sur le dossier, en BENM (le seul code propose) : non gratuit (seul BEN l'est). Facture : les articles CALCULES
+#    (:1278-1285) -- 18-BENMOD mene au titre 26-BENMOD, facture avec sa composition 26-84-2 ; sa composition n'a pas le 822, ajoute
+#    donc (principal a 0, sa taxe INPI IN38 5,90 hors TVA).
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-03
+valeur: Actes › Date de dépôt = 2026-11-03
+valeur: Actes › Code événement = BENM
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-10-29
+valeur: Facturation › Client à facturer = DI02603601
+resultat: fait
+lignes:
+DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2026B000002 du 03/11/2026 | Dossier RCS | Validee | [0,1,2,4,5]
+DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,5]
+DASBEN NI GAMMA SAS | Non-inscrit NI15212 · interrompu | Non-inscrit | EnCours | [0]
+DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,5]
+controle: SELECT CONVERT(varchar(1), p.DPTRC_GRATUIT) + '|' + CONVERT(varchar(10), a.IdDossier) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE p.DPTRC_NUM_DEPOT = '2026B000002' => 0|1510201
+controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = u.ARTUT_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000002' => 26-BENMOD x1:0.00,26-84-2 x1:33.80,822 x1:5.90
+# Les editions dans l'ordre de PROC_DASBEN._DoGenererLesEditions (:1478-1520) : lettre d'envoi, facture, certificat (:1508), bordereau
+# de numerisation (:1598, reglage DASBEN_IMP_BNUM 1), KBis d'un dossier.
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000002' => Lettre d'envoi,Facture,Certificat bénéficiaire effectif,Bordereau de numérisation acte,Extrait Kbis
+# Les dates de mise a jour Intergreffe et Infogreffe = le jour du geste (PROC_DASBEN.cs:1075-1076) ; l'etat de transmission « M » (:1078)
+# n'est ecrit que si la colonne existe : la base du banc ne l'a pas.
+controle: SELECT CONCAT(CASE WHEN p.DPTRC_DATE_MAJ_INTERG = CAST(GETDATE() AS date) THEN 'jour' ELSE 'autre' END, '|', CASE WHEN p.DPTRC_DATE_MAJ_INFOG = CAST(GETDATE() AS date) THEN 'jour' ELSE 'autre' END, '|', a.EtatInfo) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE p.DPTRC_NUM_DEPOT = '2026B000002' => jour|jour|2
+---
+# 6. Une date d'arrivee posterieure au jour : refusee par OPE_ACTES.DoVerifier (OPE_ACTES.cs:152-155), le champ en rouge.
+#    Jumeau accepte : bloc 5 (arrivee passee).
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2099-01-01
+valeur: Actes › Date de dépôt = 2026-11-03
+valeur: Actes › Code événement = BENM
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-10-29
+resultat: refuse
+erreur: Actes › Date d'arrivée = La date d'arrivée doit être antérieure ou égale à la date du jour.

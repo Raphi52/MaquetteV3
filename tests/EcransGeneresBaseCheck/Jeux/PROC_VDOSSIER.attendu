@@ -1,0 +1,5 @@
+# « Dossier RCS » (LecteurDossierRcs) sur le jeu PROC_VDOSSIER.sql : AUCUNE ligne a l'ouverture -- RIG v2 ouvre sur la saisie du
+# numero (OPE_ENTREE_VGED_NUMERO, proc_vdossier.md:314), sans liste.
+# Refus : 1601001-1601003, mis a jour le jour du banc, n'y entrent pas (la liste « mis a jour aujourd'hui » des essais precedents
+# n'avait pas de source V2). Jumeau accepte : PROC_VDOSSIER.recherches les retrouve par leur numero ou leur nom, et la section 4
+# du banc controle le lecteur sur ces lignes.

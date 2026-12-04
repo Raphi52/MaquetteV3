@@ -7,10 +7,50 @@
 // memes classes CSS. Ecran A SESSION (src/session.tsx) : la liste et le depot
 // partage (DepotActualites) vivent dans Pont/EcranActualites.cs, qui ecrit le
 // fichier ; React affiche la vue et remonte chaque geste.
+//
+// LISTE MODERNE (24/11/2026, plan des listes modernes, lot 7) : la liste des actualites publiees prend
+// les briques de composants/ListeModerne.tsx -- tete (synthese : epinglees, alertes), type en pastille
+// de la couleur de son filet, signature en avatar d'initiales, pied. Sans « Aller a… » : une actualite
+// se retire seule apres 1 a 30 jours (Metier/Actualites.cs), la liste en compte quelques-unes. La
+// redaction (gauche), « Publier » et « Retirer » ne changent pas.
+//
+// SOURCE RIG v2 (27/11/2026, plan « RIG v3 100 % fonctionnel », lot 20) : RIG v2 lit et saisit ses actualites dans la base
+// COMMUNE (COMMUN_RIG.NEWS_RIG, NEWS_RIG_GREFFE : RigAccueil\News\NewsRig.cs:185-204, PROC_RigClientNewsRig), absente de la
+// base V3 du greffe. Une note le dit au-dessus de la liste (vue.sourceV2, Pont/EcranActualites.cs), et les deux actualites
+// de depart semees par l'accueil (DepotActualites.Exemples) portent la mention « exemple ».
+// fix-ok: application du socle des listes modernes en plusieurs pas, pas un correctif.
+//
+// BRANCHE SUR UN GREFFE (lot 5 du plan « Copie de dev de RIG v3 enrichie », 29/11/2026 ; vue.mode « serveur ») : le lot 3 a repris
+// NEWS_RIG / NEWS_RIG_GREFFE dans la base du greffe. La liste est celle que l'accueil du greffe montre ce jour ; « Publier » est
+// « Ajouter une actualite » de RIG v2 (libelle et description obligatoires, types INCIDENT / INFO / ALERTE, signee du compte Windows :
+// la signature saisie disparait ; « Du », « Au » et le lien de sa saisie remplacent la duree en jours) ;
+// « Modifier » reprend l'actualite dans le formulaire, « Enregistrer la modification » en ecrit une nouvelle version ; « Dupliquer »
+// (ouvert a tous) reprend sa copie, « Publier la copie » l'ecrit comme une actualite neuve ; « Retirer » la modifie en decochant
+// « Actualite activee ». « Modifier » et « Retirer » se grisent avec la raison de RIG v2 quand l'actualite n'est pas a ce seul greffe
+// ou est geree par Amitel. Sans serveur (« demo ») : le fichier partage, comme avant.
+// fix-ok: deux bancs mesures rouges le 29/11 -- tests/ActualitesCheck/Program.cs:150 lit le geste de publication et le libelle
+// du bouton tels quels dans ce fichier ; tests/SoclePreferencesCheck/Program.cs:466-474 tient tout champ HTML brut de ce fichier
+// (commentaires compris) pour un critere de recherche, et Actualites est annonce sans critere : la case « Actualite activee » est
+// retiree (« Retirer » la remplace), les champs passent par Saisie.
+// fix-ok: pas un correctif -- branchement neuf sur NEWS_RIG (banc du parcours : PROC_ACTUALITES montrait le fichier partage), en plusieurs edits.
 
 import { useEffect, useRef, type TextareaHTMLAttributes } from 'react'
 import { appeler } from '../pont'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
+import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, type Teinte } from '../composants/ListeModerne'
+import { Exemple } from './formes/commun'
+
+/** La pastille du type : la teinte la plus proche de la couleur de son filet (rig-charte.css, .rig-actualite__type--…).
+ *  Le socle n'a pas de dore : Procedure prend l'orange, comme Panne. Le tableau d'avant les montrait deja en deux
+ *  bruns voisins (#A4651F et #8A6D1F) ; le libelle de la pastille les distingue. */
+const TeinteType: Record<string, Teinte> = {
+  'act-fraude': 'rouge', 'act-panne': 'orange', 'act-procedure': 'orange', 'act-info': 'bleu', 'act-retabli': 'vert',
+}
+/** Les types qui signalent un service en defaut (le compte rendu les dit en « alerte », Pont/EcranActualites.cs). */
+const FiletsAlerte = new Set(['act-fraude', 'act-panne'])
+/** Les colonnes : Type, Titre, Message, Signature, Publie, Retire, le bouton « Retirer ». */
+const NbColonnes = 7
 
 export interface TypeActualiteVue {
   code: string
@@ -30,6 +70,12 @@ export interface LigneActualite {
   horodatage: string
   /** « dd/MM », ou « — » pour une actualite epinglee. */
   retire: string
+  /** Une des deux actualites de depart (DepotActualites.Exemples) : marquee « exemple ». */
+  exemple?: boolean
+  /** Lue en base : NEWSR_ID_NEWS_RIG. */
+  id?: number | null
+  /** Lue en base : pourquoi l'agent ne peut pas la retirer (regle de « Modifier » de RIG v2) ; vide s'il le peut. */
+  pourquoiPas?: string
 }
 
 export interface VueActualites extends VueDeSession {
@@ -44,7 +90,25 @@ export interface VueActualites extends VueDeSession {
   statutRendu: string
   cheminPartage: string
   liste: LigneActualite[]
+  /** D'ou viennent les actualites de la liste (SessionActualites.SourceV2, SourceBase). */
+  sourceV2?: string
+  /** « demo » : le fichier partage ; « serveur » : la base du greffe ; autre : le motif (motifLecture), aucune ligne. */
+  mode?: ModeLecture
+  motifLecture?: string | null
+  /** Branchee : ce que le formulaire saisit -- une actualite neuve, la modification ou la copie d'une actualite de la liste. */
+  edition?: 'ajout' | 'modification' | 'duplication'
+  /** Branchee : « Du » et « Au » (aaaa-mm-jj ; « Au » vide = sans fin) et le lien de la saisie de RIG v2. */
+  du?: string
+  au?: string
+  lien?: string
 }
+
+/** Le titre du formulaire et son bouton, au mot de RIG v2 (FORM_SAISIE_NEWS : « Ajouter / Modifier / Dupliquer une actualité »). */
+const Editions = {
+  ajout: { titre: 'Nouvelle actualite', bouton: "Publier l'actualite" },
+  modification: { titre: 'Modifier une actualite', bouton: 'Enregistrer la modification' },
+  duplication: { titre: 'Dupliquer une actualite', bouton: 'Publier la copie' },
+} as const
 
 const pont: PontDeSession<VueActualites> = {
   ouvrir: () => appeler<VueActualites>('EcranActualites.Ouvrir'),
@@ -71,12 +135,18 @@ function ZoneDeSaisie({ valeur, changer, ...attributs }: AttributsZone & { valeu
 export function EcranActualites() {
   const [vue, geste] = useSession(pont)
   if (vue === null) return null
+  const n = vue.liste.length
+  const epinglees = vue.liste.filter((b) => b.retire === '—').length
+  const alertes = vue.liste.filter((b) => FiletsAlerte.has(b.filet)).length
+  // Branchee (ou en panne) : la saisie de RIG v2, signee du compte Windows ; sans serveur, le fichier partage.
+  const branchee = vue.mode !== undefined && vue.mode !== 'demo'
+  const edition = Editions[branchee ? vue.edition ?? 'ajout' : 'ajout']
 
   return (
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Nouvelle actualite</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Titre</span>
@@ -109,21 +179,48 @@ export function EcranActualites() {
           </div>
         </div>
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Signature</span>
-          <Saisie className="rig-saisie-champ__saisie" valeur={vue.auteur} changer={(v) => geste('Auteur', v)} />
-        </label>
+        {!branchee && (
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Signature</span>
+            <Saisie className="rig-saisie-champ__saisie" valeur={vue.auteur} changer={(v) => geste('Auteur', v)} />
+          </label>
+        )}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">
-            Retirer apres (jours) — 0 = epingle
-          </span>
-          <Saisie className="rig-saisie-champ__saisie" type="number" min="0" max="365" quand="change"
-                  valeur={vue.jours} changer={(v) => geste('Jours', v)} />
-        </label>
+        {branchee ? (
+          <>
+            {/* La saisie de RIG v2 (OPE_SAISIE) : « Du » obligatoire, « Au » facultatif, le lien. Sa case « Actualite activee »
+                n'est pas a l'ecran : « Retirer » la decoche, et une actualite inactive quitte la liste de l'accueil que l'ecran
+                montre -- la recocher n'y serait jamais possible. */}
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">Du</span>
+              <Saisie className="rig-saisie-champ__saisie" type="date" quand="change"
+                      valeur={vue.du ?? ''} changer={(v) => geste('Du', v)} />
+            </label>
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">Au — vide = sans date de fin</span>
+              <Saisie className="rig-saisie-champ__saisie" type="date" quand="change"
+                      valeur={vue.au ?? ''} changer={(v) => geste('Au', v)} />
+            </label>
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">Lien</span>
+              <Saisie className="rig-saisie-champ__saisie" valeur={vue.lien ?? ''} changer={(v) => geste('Lien', v)}
+                      placeholder="https://... (facultatif)" />
+            </label>
+          </>
+        ) : (
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Retirer apres (jours) — 0 = epingle</span>
+            <Saisie className="rig-saisie-champ__saisie" type="number" min="0" max="365" quand="change"
+                    valeur={vue.jours} changer={(v) => geste('Jours', v)} />
+          </label>
+        )}
 
-        <button className="rig-bouton rig-bouton--fort" onClick={() => geste('Publier')}
-                disabled={!vue.peutPublier}>Publier l'actualite</button>
+        {/* « Enregistrer » ecrit la modification en cours ; « Publier », une actualite neuve ou la copie en cours. */}
+        <button className="rig-bouton rig-bouton--fort" disabled={!vue.peutPublier}
+                onClick={() => (edition === Editions.modification ? geste('Enregistrer') : geste('Publier'))}>{edition.bouton}</button>
+        {edition !== Editions.ajout && (
+          <button className="rig-bouton" onClick={() => geste('Annuler')}>Annuler</button>
+        )}
 
         {vue.compteRendu.length > 0 && (
           <div className="rig-alerte">
@@ -135,19 +232,27 @@ export function EcranActualites() {
         )}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Source partagee</div>
+          <div className="rig-kicker">{branchee ? 'Source' : 'Source partagee'}</div>
           <div className="rig-alerte__detail">{vue.cheminPartage}</div>
         </div>
       </aside>
 
-      <section className="rig-resultats-proc">
-        <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">Actualites publiees</div>
-          <span className="rig-resultats-proc__compte">{vue.liste.length} actualite(s)</span>
-        </div>
+      <ListeModerne etiquette="Actualites publiees">
+        <EnteteListe titre="Actualites publiees" detail={vue.cheminPartage}
+                     synthese={<><b>{n}</b>{n > 1 ? ' actualites · ' : ' actualite · '}<b>{epinglees}</b>{epinglees > 1 ? ' epinglees · ' : ' epinglee · '}
+                       <b>{alertes}</b>{alertes > 1 ? ' alertes' : ' alerte'}</>} />
+        {vue.sourceV2 && <p className="rig-eg-note" role="note">{vue.sourceV2}</p>}
+        {branchee && <ProvenanceEcran mode={vue.mode} message={vue.motifLecture} quoi="Actualités" />}
+        {vue.mode === 'serveur' && vue.motifLecture && <p className="rig-eg-note" role="alert">{vue.motifLecture}</p>}
 
         <div className="rig-table-cadre">
-          <table className="rig-table">
+          <table className="rig-table rig-lm-table">
+            <colgroup>
+              <col style={{ width: 112 }} /><col style={{ width: '24%' }} /><col /><col style={{ width: '20%' }} />
+              {/* Retire : 96 comme Publie -- lue en base, la date de fin est entiere (jj/mm/aaaa), coupee a 64. Branchee, la
+                  derniere colonne porte les trois gestes du menu de RIG v2 repris : Modifier, Dupliquer, Retirer. */}
+              <col style={{ width: 96 }} /><col style={{ width: 96 }} /><col style={{ width: branchee ? 236 : 84 }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Type</th>
@@ -162,27 +267,41 @@ export function EcranActualites() {
             <tbody>
               {vue.liste.map((b, i) => (
                 <tr key={i}>
-                  <td>
-                    <span className={`rig-actualite__type rig-actualite__type--${b.filet}`}>{b.libelle}</span>
-                  </td>
-                  <td>{b.titre}</td>
-                  <td>{b.message}</td>
-                  <td>{b.auteur}</td>
+                  <td title={b.libelle}><Pastille teinte={TeinteType[b.filet] ?? 'gris'}>{b.libelle}</Pastille></td>
+                  <td title={b.titre}><b>{b.titre}</b>{b.exemple && <> <Exemple /></>}</td>
+                  <td title={b.message}>{b.message}</td>
+                  <CelluleIdentite nom={b.auteur} titre={b.auteur} />
                   <td className="rig-table__mono">{b.horodatage}</td>
                   <td className="rig-table__mono">{b.retire}</td>
                   <td>
-                    <button className="rig-bouton" title="Retirer cette actualite de l'accueil"
-                            onClick={() => geste('Retirer', i)}>Retirer</button>
+                    {/* « Modifier » se grise avec la raison de RIG v2, comme « Retirer » ; « Dupliquer » est ouvert a tous
+                        (OPE_RESULTAT._SelectionChanged). */}
+                    {branchee && (
+                      <>
+                        <button className="rig-lm-outil" title={b.pourquoiPas || 'Corriger cette actualite (une nouvelle version la remplace)'}
+                                disabled={!!b.pourquoiPas} onClick={() => geste('Modifier', i)}>Modifier</button>{' '}
+                        <button className="rig-lm-outil" title="Publier une copie de cette actualite pour ce greffe"
+                                onClick={() => geste('Dupliquer', i)}>Dupliquer</button>{' '}
+                      </>
+                    )}
+                    <button className="rig-lm-outil" title={b.pourquoiPas || "Retirer cette actualite de l'accueil"}
+                            disabled={!!b.pourquoiPas} onClick={() => geste('Retirer', i)}>Retirer</button>
                   </td>
                 </tr>
               ))}
               {vue.liste.length === 0 && (
-                <tr><td colSpan={7} className="rig-table__vide">Aucune actualite. La premiere publiee s'affichera sur l'accueil de tous les postes.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune actualite. La premiere publiee s'affichera sur l'accueil de tous les postes.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+
+        <PiedListe>
+          <span><b>{n}</b>{n > 1 ? ' actualites affichees' : ' actualite affichee'}</span>
+          <span>Epinglees <b>{epinglees}</b></span>
+          <span>Alertes <b>{alertes}</b></span>
+        </PiedListe>
+      </ListeModerne>
     </div>
   )
 }

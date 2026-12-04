@@ -1,0 +1,270 @@
+using System.Net.Http;   // HttpRequestException : un projet WPF n'importe pas System.Net.Http d'office.
+using System.Text.Json;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
+using RigV3Desktop.Pont.EcransGeneres;
+
+namespace RigV3Desktop.Pont;
+
+/// <summary>Les lignes que l'ecran genere affiche.</summary>
+/// <param name="Mode">« base » : les lignes viennent de la base du greffe ; « exemple » : aucune ligne de la base (sans
+/// serveur, sans greffe, ou sans lecteur) ; « erreur » : le serveur n'a pas rendu les lignes, les exemples restent, avec
+/// le motif.</param>
+/// <param name="Message">Ce que l'ecran dit au-dessus de la liste (motif, plafond atteint) ; null sinon.</param>
+/// <param name="Greffe">Le greffe lu ; null sans serveur ou sans greffe.</param>
+/// <param name="Lignes">Les lignes, dans l'ordre d'affichage.</param>
+/// <param name="Exemples">Les groupes dont les lignes sont des EXEMPLES du descripteur (noms fictifs) : l'ecran les
+/// marque « exemple ».</param>
+/// <param name="Vides">L'ecran BRANCHE sur la base mais sans aucune ligne (le titre de la procedure) : l'ecran le dit,
+/// avec « Aucune ligne dans la base du greffe », au lieu de montrer une liste muette.</param>
+public sealed record VueLignesEcran(string Mode, string? Message, string? Greffe, LigneEcran[] Lignes, string[] Exemples, string[] Vides)
+{
+    /// <summary>Les groupes dont les lignes ont ete CHERCHEES dans la base (la recherche demandee y est appliquee) :
+    /// l'ecran ne les refiltre pas. Vide sans recherche, ou quand aucun lecteur ne cherche.</summary>
+    public string[] Cherchees { get; init; } = [];
+
+    /// <summary>Vrai : au moins une procedure de l'ecran cherche dans la base ; l'ecran y envoie sa recherche
+    /// (EcranGenere.Chercher). Faux : l'ecran filtre les lignes qu'il a.</summary>
+    public bool Recherche { get; init; }
+
+    /// <summary>Les criteres du descripteur que la base applique (LignesEcran.CriteresCherches) : une file ne montre que ceux-la.</summary>
+    public string[] CriteresCherches { get; init; } = [];
+
+    /// <summary>Les groupes dont les lignes s'arretent au plafond du serveur (la base en a plus : Message dit combien). Un
+    /// geste sur « les lignes affichees » n'y porte pas sur tout le groupe : FormeEtat refuse d'imprimer une liste coupee
+    /// (RIG v2 imprime le registre entier, OPE_RESULTATS.cs:65-73 ; lot 6 du plan « RIG v3 100 % fonctionnel »). Quand le
+    /// lecteur plafonne chaque groupe (LignesEcran.TotalParGroupe), seuls les groupes coupes y sont.</summary>
+    public string[] Plafonnees { get; init; } = [];
+}
+
+/// <summary>La fiche d'une ligne, telle que l'ecran l'ouvre.</summary>
+/// <param name="Mode">« base » : lue dans la base du greffe (<paramref name="Fiche"/>) ; « exemple » : rien a lire (ligne
+/// d'exemple, sans serveur, ou procedure sans lecteur de fiche), l'ecran garde ses champs vides ; « erreur » : le serveur
+/// n'a pas rendu la fiche, avec le motif.</param>
+/// <param name="Message">Pourquoi la fiche n'est pas lue ; null si elle l'est.</param>
+/// <param name="Fiche">La fiche lue ; null hors du mode « base ».</param>
+public sealed record VueFicheEcran(string Mode, string? Message, FicheEcran? Fiche);
+
+/// <summary>
+/// Pont des ecrans generes (web/src/ecrans/EcranGenere.tsx et ses formes). Le descripteur (Pont/EcransGeneres/) donne la
+/// mise en page et des lignes d'exemple ; les vraies lignes, la fiche d'une ligne et les gestes viennent du serveur,
+/// procedure par procedure (RoutesEcransGeneres : lecteurs, Serveur/Socle/EcransGeneres/LecteurEcran.cs ; ecrivains,
+/// EcrivainEcran.cs). Rien a ajouter ici pour brancher un ecran de plus : une procedure sans lecteur garde ses exemples,
+/// marques comme tels ; sans ecrivain, un geste dit « Demonstration : rien n'est enregistre ».
+/// Le greffe : celui de la session (<see cref="SessionAgent.CodeGreffe"/>). Modele : Pont/EcranManquants.cs.
+/// La phrase <see cref="Demonstration"/>, que les ecrans faits main disent aussi : Pont/EcranGenereDemonstration.cs.
+/// </summary>
+public static partial class EcranGenere
+{
+    [JSInvokable("EcranGenere.Lignes")]
+    public static Task<VueLignesEcran> Lignes(string code) => LignesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code);
+
+    /// <summary>Les lignes cherchees : le texte du champ de recherche et les criteres remplis (au libelle du descripteur).</summary>
+    [JSInvokable("EcranGenere.Chercher")]
+    public static Task<VueLignesEcran> Chercher(string code, string? texte, Dictionary<string, string>? criteres)
+        => LignesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, new RechercheEcran(texte, criteres ?? []));
+
+    /// <summary>La fiche de la ligne <paramref name="id"/> (<paramref name="groupe"/> : son groupe, que la page envoie avec elle).</summary>
+    [JSInvokable("EcranGenere.Fiche")]
+    public static Task<VueFicheEcran> Fiche(string code, string groupe, string? id)
+        => FicheAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, id);
+
+    /// <summary>Un geste de l'ecran sur les lignes <paramref name="ids"/> du groupe <paramref name="groupe"/>.</summary>
+    [JSInvokable("EcranGenere.Geste")]
+    public static Task<ResultatGeste> Geste(string code, string groupe, TypeGeste type, string? nom, string[] ids, Dictionary<string, string> valeurs)
+        => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, new GesteEcran(type, ids, valeurs) { Nom = nom });
+
+    /// <summary>« Vérifier » le geste : l'ecrivain joue ses controles, rien n'est ecrit (<see cref="GesteEcran.Verifier"/>) ; ses erreurs,
+    /// ou <see cref="ResultatGeste.ControlesPasses"/>. Memes gardes que <see cref="Geste"/> (sans serveur, ligne d'exemple : « Demonstration »).</summary>
+    [JSInvokable("EcranGenere.Verifier")]
+    public static Task<ResultatGeste> Verifier(string code, string groupe, TypeGeste type, string? nom, string[] ids, Dictionary<string, string> valeurs)
+        => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, new GesteEcran(type, ids, valeurs) { Nom = nom, Verifier = true });
+
+    /// <summary>Le geste <paramref name="type"/> PAR LOT : une ligne de la grille par objet, les valeurs <paramref name="communes"/> saisies une
+    /// fois, celles de chaque ligne ; « Vérifier » si <paramref name="verifier"/>. Le resultat de chaque ligne (<see cref="LotAsync"/>).</summary>
+    [JSInvokable("EcranGenere.Lot")]
+    public static Task<ResultatLot> Lot(string code, string groupe, TypeGeste type, string? nom, Dictionary<string, string> communes,
+                                        LigneLot[] lignes, bool verifier)
+        => LotAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe,
+                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier, Identifiant = Guid.NewGuid().ToString("N") });
+
+    /// <summary>
+    /// Joue <paramref name="lot"/> pour la procedure de l'ecran (lot 2 du plan-0b5d53ce) : le serveur joue l'ecrivain de la saisie unitaire
+    /// ligne par ligne, chacune dans sa transaction (RoutesEcransGeneres.Lots). Envoye par paquets de <see cref="LotGestes.Plafond"/> lignes,
+    /// l'un apres l'autre : le resultat de chaque paquet est connu avant le suivant. Sans serveur, sans greffe, ou un ecran qui n'accepte pas
+    /// le lot : rien n'est ecrit, chaque ligne le dit. Un paquet que le serveur refuse avant de le jouer (sa reponse, 4xx/5xx) : rien d'ecrit
+    /// pour ses lignes ni pour les suivantes. Un paquet sans reponse (serveur muet, delai) : ses lignes ont PU etre ecrites -- chacune le
+    /// dit, et le lot s'arrete la. Jamais un faux succes.
+    /// </summary>
+    public static async Task<ResultatLot> LotAsync(ClientServeur? serveur, string? greffe, string code, string groupe, LotGestes lot)
+    {
+        var p = Descripteur(code);
+        ResultatLot Toutes(IEnumerable<LigneLot> lignes, ResultatGeste r) => new([.. lignes.Select(l => new ResultatLigneLot(l.Cle, r))]);
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return Toutes(lot.Lignes, new ResultatGeste(false, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true });
+        if (!p.ParLot || p.Forme != FormeEcran.Saisie)
+            return Toutes(lot.Lignes, new ResultatGeste(false, $"« {p.Titre} » ne se traite pas par lot : rien n'est enregistré."));
+
+        var rendues = new List<ResultatLigneLot>(lot.Lignes.Length);
+        for (var debut = 0; debut < lot.Lignes.Length; debut += LotGestes.Plafond)
+        {
+            var paquet = lot with { Lignes = lot.Lignes[debut..Math.Min(debut + LotGestes.Plafond, lot.Lignes.Length)] };
+            var restantes = lot.Lignes[debut..];
+            try
+            {
+                rendues.AddRange((await serveur.EnvoyerAsync<LotGestes, ResultatLot>(RoutesEcransGeneres.LotsPour(greffe, p.Code), paquet)).Lignes);
+            }
+            catch (ErreurServeur e)
+            {
+                var motif = e.CodeHttp == 400 ? MotifDuRefus(e) ?? $"le serveur a refusé le lot ({e.CodeHttp})." : Motif(e, serveur, greffe);
+                rendues.AddRange(Toutes(restantes, new ResultatGeste(false, $"Rien n'est enregistré : {motif}")).Lignes);
+                break;
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            {
+                rendues.AddRange(Toutes(paquet.Lignes, new ResultatGeste(false,
+                    $"Résultat inconnu : {Motif(e, serveur, greffe)} Cette ligne a pu être écrite : relisez la liste avant de la relancer.")).Lignes);
+                rendues.AddRange(Toutes(restantes[paquet.Lignes.Length..], new ResultatGeste(false,
+                    "Rien n'est enregistré : le lot s'est arrêté au paquet précédent, sans réponse du serveur.")).Lignes);
+                break;
+            }
+        }
+        return new ResultatLot([.. rendues]);
+    }
+
+    /// <summary>Les lignes de l'ecran <paramref name="code"/> lues sur <paramref name="serveur"/> pour le greffe
+    /// <paramref name="greffe"/> (serveur null : la demonstration, les exemples), cherchees par <paramref name="recherche"/>.</summary>
+    public static async Task<VueLignesEcran> LignesAsync(ClientServeur? serveur, string? greffe, string code, RechercheEcran? recherche = null)
+    {
+        var d = Descripteur(code);
+        if (serveur is null) return Exemples(d, "exemple", null, null);
+        if (string.IsNullOrWhiteSpace(greffe))
+            return Exemples(d, "exemple", null, "Aucun greffe n'est ouvert dans cette session : les lignes se lisent dans la base du greffe choisi à l'ouverture de RIG.");
+
+        LignesEcran l;
+        try
+        {
+            l = await serveur.LireAsync<LignesEcran>(RoutesEcransGeneres.Pour(greffe, d.Code, recherche));
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
+        {
+            return Exemples(d, "erreur", greffe, Motif(e, serveur, greffe));
+        }
+        string[] cherchees = l.Cherchee ? [.. d.Groupes] : [];
+        // Sans lecteur, l'ecran garde ses lignes d'exemple, tous ses groupes marques « exemple ».
+        if (!l.Branchee) return Exemples(d, "exemple", greffe, null) with { Cherchees = cherchees, Recherche = l.Chercheur };
+
+        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur, Saisies = x.Saisies })];
+        var vide = l.Total == 0 && lignes.Length == 0;
+        var plafonds = new List<string>();
+        var plafonnees = new List<string>();
+        if (!vide && l.TotalParGroupe is { } parGroupe)
+        {
+            // Un plafond par groupe (des registres distincts) : seul le groupe dont la base a plus de lignes est coupe.
+            foreach (var g in d.Groupes)
+            {
+                var lus = l.Lignes.Count(x => x.Groupe == g);
+                if (parGroupe.GetValueOrDefault(g) <= lus) continue;
+                plafonds.Add($"{g} : les {lus} premières lignes sur {parGroupe[g]}");
+                plafonnees.Add(g);
+            }
+        }
+        else if (!vide && l.Total > l.Lignes.Length)
+        {
+            plafonds.Add($"Les {l.Lignes.Length} premières lignes sur {l.Total}");
+            plafonnees.AddRange(d.Groupes);
+        }
+        return new VueLignesEcran("base", plafonds.Count == 0 ? null : string.Join(" ; ", plafonds) + ".", greffe,
+                                  lignes, [], vide ? [d.Titre] : [])
+               { Cherchees = cherchees, Recherche = l.Chercheur, CriteresCherches = l.CriteresCherches, Plafonnees = [.. plafonnees] };
+    }
+
+    /// <summary>La fiche <paramref name="id"/> de l'ecran <paramref name="code"/> (<paramref name="groupe"/> : le groupe de la ligne).</summary>
+    public static async Task<VueFicheEcran> FicheAsync(ClientServeur? serveur, string? greffe, string code, string groupe, string? id)
+    {
+        var p = Descripteur(code);
+        if (string.IsNullOrWhiteSpace(id)) return new("exemple", "Ligne d'exemple : aucune fiche dans la base du greffe.", null);
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new("exemple", "Sans serveur : la fiche ne se lit pas.", null);
+        try
+        {
+            return new("base", null, await serveur.LireAsync<FicheEcran>(RoutesEcransGeneres.FichePour(greffe, p.Code, id)));
+        }
+        catch (ErreurServeur e) when (e.CodeHttp == 404)
+        {
+            return new("exemple", MotifDuRefus(e) ?? $"{p.Titre} ne lit pas encore de fiche dans la base du greffe.", null);
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
+        {
+            return new("erreur", Motif(e, serveur, greffe), null);
+        }
+    }
+
+    /// <summary>
+    /// Joue <paramref name="geste"/> pour la procedure de l'ecran (<paramref name="groupe"/> : le groupe des lignes). Sans serveur, sans greffe, sur
+    /// une ligne d'exemple (sans identifiant) ou sans ecrivain : rien n'est ecrit, SansEcrivain (l'ecran dit
+    /// « Demonstration »). Un controle de RIG v2 qui refuse (422) : son message. Jamais un faux succes.
+    /// </summary>
+    public static async Task<ResultatGeste> GesteAsync(ClientServeur? serveur, string? greffe, string code, string groupe, GesteEcran geste)
+    {
+        var p = Descripteur(code);
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new ResultatGeste(false, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        var creation = geste.Type is TypeGeste.Creer or TypeGeste.Ajouter;
+        if (!creation && (geste.Ids.Length == 0 || geste.Ids.Any(string.IsNullOrWhiteSpace)))
+            return new ResultatGeste(false, $"{Demonstration} : une ligne d'exemple n'existe pas dans la base du greffe.") { SansEcrivain = true };
+        return await EnvoyerGesteAsync(serveur, greffe, RoutesEcransGeneres.GestesPour(greffe, p.Code), geste);
+    }
+
+    /// <summary>
+    /// Envoie <paramref name="geste"/> à la route <paramref name="route"/> du serveur : ce qu'il rend, le refus de RIG v2 (422) tel quel,
+    /// ou le motif d'une panne, jamais un faux succès. Aussi pour un écran fait main qui écrit par le même socle (Pont/EcranMaquettesEdition.cs).
+    /// </summary>
+    internal static async Task<ResultatGeste> EnvoyerGesteAsync(ClientServeur serveur, string greffe, string route, GesteEcran geste)
+    {
+        try
+        {
+            return await serveur.EnvoyerAsync<GesteEcran, ResultatGeste>(route, geste);
+        }
+        catch (ErreurServeur e) when (e.CodeHttp == 422 && Lire<ResultatGeste>(e.Corps) is { } refus)
+        {
+            return refus;
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
+        {
+            return new ResultatGeste(false, $"Rien n'est enregistré : {Motif(e, serveur, greffe)}");
+        }
+    }
+
+    private static DescripteurEcran Descripteur(string code)
+        => CatalogueGenere.Descripteur(code)
+           ?? throw new ArgumentException($"{code} n'a pas de descripteur d'ecran genere (Pont/EcransGeneres/).", nameof(code));
+
+    /// <summary>Les lignes d'exemple du descripteur, tous ses groupes marques « exemple ».</summary>
+    private static VueLignesEcran Exemples(DescripteurEcran d, string mode, string? greffe, string? message)
+        => new(mode, message, greffe, d.Lignes, d.Groupes, []);
+
+    /// <summary>Pourquoi le serveur n'a pas repondu, en mots d'agent.</summary>
+    private static string Motif(Exception e, ClientServeur serveur, string greffe)
+    {
+        if (e is not ErreurServeur s)
+            return $"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name}).";
+        return s.CodeHttp switch
+        {
+            401 or 403 => $"Vous n'avez pas accès aux données du greffe {greffe}.",
+            // 404 : le greffe absent du catalogue (le corps le dit : RefusGreffe), ou un serveur d'avant cette route.
+            404 => MotifDuRefus(s) ?? "Le serveur de RIG ne sait pas encore lire ces lignes : il date d'avant cette fonction, il faut le relancer.",
+            503 => MotifDuRefus(s) ?? $"La base du greffe {greffe} ne répond pas. Réessayez dans un instant ou appelez l'assistance d'Amitel.",
+            _ => $"Le serveur de RIG n'a pas rendu les lignes ({s.CodeHttp}).",
+        };
+    }
+
+    /// <summary>Le motif d'un refus (corps { motif : ... } : greffe inconnu, base muette, fiche absente) ; null sinon.</summary>
+    private static string? MotifDuRefus(ErreurServeur e) => Lire<RefusGreffe>(e.Corps)?.Motif;
+
+    private static T? Lire<T>(string? corps) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(corps)) return null;
+        try { return JsonSerializer.Deserialize<T>(corps, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+        catch (JsonException) { return null; }
+    }
+}

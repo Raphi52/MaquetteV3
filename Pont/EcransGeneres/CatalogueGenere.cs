@@ -4,6 +4,10 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // Pont/EcransGeneres/, trouves par reflexion. Ajouter un verbe = ajouter son fichier : ce
 // catalogue ne se modifie pas. Une procedure decrite deux fois est une erreur de
 // construction, levee au premier acces (on ne garde pas un doublon en silence).
+//
+// Les ECRANS REUNIS par geste du catalogue (24/11/2026, conv-2142 : plusieurs procedures en une
+// liste, un descripteur fabrique ici) sont retires avec ce catalogue le 02/12/2026 : chaque
+// descripteur est celui d'UNE procedure, ouverte dans son propre onglet (Pont/MenuAccueil.cs).
 public static class CatalogueGenere
 {
     private static readonly Dictionary<string, DescripteurEcran> _parCode = Charger();
@@ -29,6 +33,7 @@ public static class CatalogueGenere
                     throw new InvalidOperationException($"{ecran.Code} est decrit deux fois (domaine {type.Name}).");
             }
         }
+
         return parCode;
     }
 }

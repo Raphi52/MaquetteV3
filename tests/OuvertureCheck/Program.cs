@@ -109,27 +109,14 @@ var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..",
 string Lire(string relatif) => File.ReadAllText(Path.Combine(racine, relatif));
 
 // PORTES EN REACT (lot 3, 19/11/2026), coquilles .razor retirees avec Blazor
-// (lot 3 du plan « finir le passage a React », meme jour). Le maillon
-// « recherche » se lit donc sur la chaine reelle : propriete React (le geste
-// remonte) -> ecran React (bouton) -> pont C# (SIREN cherche, recherche restee
-// vide), et le pont est EXECUTE plus bas.
-var rechTsx = Lire("web/src/ecrans/EcranRechAffaires.tsx");
+// (lot 3 du plan « finir le passage a React », meme jour). « Mes affaires », qui proposait d'ouvrir un dossier
+// pour le SIREN cherche, est retire de la V3 le 03/12/2026 : la palette Ctrl K garde ce chemin (PlanTravailPalette.cs).
 // Lot 2 du passage a React (19/11/2026) : l'aiguillage des ecrans est
 // web/src/plan/Aiguillage.tsx, les gestes du plan de travail Pont/PlanTravailVue.cs.
 var accueil = Lire("web/src/plan/Aiguillage.tsx");
 var gestesPlan = Lire("Pont/PlanTravailVue.cs");
 var ouvertureTsx = Lire("web/src/ecrans/EcranOuvertureDossier.tsx");
 
-Exiger(rechTsx.Contains("ouvrirUnDossier: (siren: string) => void")
-       && rechTsx.Contains("export function EcranRechAffaires({ noAffaire, ouvrir, ouvrirUnDossier }"),
-    "« Mes affaires » sait remonter une demande d'ouverture");
-Exiger(rechTsx.Contains("onClick={() => ouvrirUnDossier(vue.sirenCherche)}"),
-    "le bouton « Ouvrir un dossier » emporte le SIREN cherche");
-Exiger(Regex.IsMatch(rechTsx, @"vue\.aucunCritere \?[\s\S]{0,200}?Aucune affaire ne repond a ces criteres[\s\S]{0,300}?Ouvrir un dossier"),
-    "le bouton n'apparait qu'apres une recherche restee vide");
-Exiger(accueil.Contains("ouvrirUnDossier={(siren) => plan('ouvrirUnDossier', siren)}")
-       && gestesPlan.Contains("case \"ouvrirUnDossier\": OuvrirUnDossierPour(Texte(valeur)); break;"),
-    "l'accueil ecoute cette demande");
 Exiger(accueil.Contains("<EcranOuvertureDossier key={ecran.cleOuverture} sirenDemande={ecran.sirenDemande} />")
        && gestesPlan.Contains("SirenAImmatriculer, CleOuverture.ToString()"),
     "l'accueil transmet le SIREN a l'ecran d'ouverture");
@@ -139,27 +126,12 @@ Exiger(ouvertureTsx.Contains("sirenDemande?: string | null")
 Exiger(ouvertureTsx.Contains("useState(() => (sirenDemande ?? '').trim())"),
     "l'ecran React d'ouverture pose ce SIREN dans la fiche");
 
-// La jonction JOUEE par les ponts des deux ecrans : rechercher un SIREN
-// inconnu, ouvrir le dossier depuis l'ecran d'ouverture, le retrouver.
-static RigV3Desktop.Pont.CriteresAffaires Criteres(string libelle = "")
-    => new("", libelle, "", "", "", "", "", "", "", null, null);
-
-var vide = RigV3Desktop.Pont.EcranRechAffaires.Trouver(Criteres(), null, true, null);
-Exiger(vide.AucunCritere && vide.SirenCherche == "",
-    "sans critere, la grille ne propose pas d'ouvrir un dossier");
-var inconnu = RigV3Desktop.Pont.EcranRechAffaires.Trouver(Criteres("512 345 678"), null, true, null);
-Exiger(inconnu.Lignes.Length == 0 && !inconnu.AucunCritere && inconnu.SirenCherche == "512345678",
-    "un SIREN inconnu laisse la recherche vide et le SIREN cherche est retenu, sans espaces");
-Exiger(RigV3Desktop.Pont.EcranRechAffaires.Trouver(Criteres("SOCIETE 512"), null, true, null).SirenCherche == "",
-    "un libelle qui n'est pas un SIREN n'est pas propose a l'immatriculation");
-var ouvertPont = RigV3Desktop.Pont.EcranOuvertureDossier.Ouvrir(new RigV3Desktop.Pont.FicheOuverture(
-    "Guichet unique (INPI)", inconnu.SirenCherche, new DateOnly(2026, 9, 9), "SOCIETE Z", "SAS", 1000m, "EUR"));
+// L'ouverture JOUEE par le pont de l'ecran : ouvrir le dossier d'un SIREN, puis refuser un second dossier pour lui.
+var ouvertPont = RigV3Desktop.Pont.EcranOuvertureDossier.OuvrirExemple(new RigV3Desktop.Pont.FicheOuverture(
+    "Guichet unique (INPI)", "512345678", new DateOnly(2026, 9, 9), "SOCIETE Z", "SAS", 1000m, "EUR"));
 Exiger(!ouvertPont.Bloquant && ouvertPont.Ouverts.Any(o => o.Siren == "512345678"),
     "l'ecran d'ouverture ouvre le dossier pour ce SIREN");
-var retrouve = RigV3Desktop.Pont.EcranRechAffaires.Trouver(Criteres("512 345 678"), null, true, null);
-Exiger(retrouve.Lignes.Length == 1 && retrouve.Lignes[0].Nom == "SOCIETE Z",
-    "la recherche d'affaires retrouve aussitot le dossier ouvert");
-Exiger(RigV3Desktop.Pont.EcranOuvertureDossier.Ouvrir(new RigV3Desktop.Pont.FicheOuverture(
+Exiger(RigV3Desktop.Pont.EcranOuvertureDossier.OuvrirExemple(new RigV3Desktop.Pont.FicheOuverture(
            "Guichet unique (INPI)", "512345678", null, "SOCIETE Z BIS", "SAS", 1000m, "EUR")) is { Bloquant: true } refus
        && refus.Message.StartsWith("Ce SIREN a deja un dossier ouvert"),
     "l'ecran d'ouverture refuse un second dossier pour le meme SIREN, et le dit");

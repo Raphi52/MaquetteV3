@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc de l'outil de copie d'une base V2 (Outils/Copie) : la copie TELLE QUELLE, sa forme, la lecture seule de la source,
+       la fermeture d'une copie reduite sur ses cles (REC-008, lot 18), les tables entieres et l'elargissement des donnees de
+       developpement. Il lit RIG_DEV (SQL-DEV\DEV) en LECTURE SEULE, en fait une base V2 jetable sur le SQL Server local, la
+       copie avec l'outil, puis compare source et copie. Il lui faut le SQL Server de developpement (docker compose up -d) et la
+       lecture de RIG_DEV (session Windows ; autre serveur : RIGV3_RIG_DEV). Doc : docs/reconstruction/recopie.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CopieCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Outils/Copie/RigV3.Copie.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+</Project>

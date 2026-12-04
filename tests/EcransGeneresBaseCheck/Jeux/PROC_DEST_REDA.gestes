@@ -1,0 +1,254 @@
+# « Destinataires » (EcrivainDestinatairesRedaction), en grille (Referentiel) : « Modifier » l'edition d'un destinataire et, sur le document
+# REDA, la date de delivrance des grosses et les supplements (OPE_DEST_REDA.Toolbar_ButtonClick, :217-280) ; « Ajouter » un destinataire
+# divers (menu « Ajouter », FormAjouterDestinataire) ; « Supprimer » un destinataire divers (menu « Supprimer », :129-144). Les cellules
+# sont envoyees par libelle de colonne. Lignes du jeu : PROC_DEST_REDA.sql et .attendu.
+
+# Refus : un destinataire qu'aucune decision redigee ne porte. Jumeau accepte : bloc 4.
+geste: Modifier
+ids: D-999
+valeur: Édition = G
+resultat: refuse
+message: Destinataire introuvable parmi ceux des décisions rédigées (D-999).
+---
+# Refus : une edition hors de la grammaire G, C, E, L (RedaDestinatairesDataGridView, :295-303). Jumeau accepte : bloc 4.
+geste: Modifier
+ids: P-2000603-2000602
+valeur: Édition = Z
+resultat: refuse
+message: Édition « Z » inconnue : G (grosse), C (copie), E (expédition), L (lettre de notification), X (aucune) ou D (par défaut).
+erreur: Édition = Édition « Z » inconnue : G (grosse), C (copie), E (expédition), L (lettre de notification), X (aucune) ou D (par défaut).
+---
+# Refus : rien ne change (« Veuillez modifier des données. », :264). Jumeau accepte : bloc 4.
+geste: Modifier
+ids: P-2000603-2000602
+valeur: Édition = X
+resultat: refuse
+message: Veuillez modifier des données.
+---
+# Le code s'ecrit dans l'ordre G, C, E, L que les cases de la grille recomposent (:282-308) : « LG » -> « GL » sur la partie. Le document de
+# 2000602 reste sans date de delivrance : l'avertissement de RIG v2, sans refus (:244-251). La fiche relue porte les libelles des colonnes.
+geste: Modifier
+ids: P-2000603-2000602
+valeur: Édition = LG
+resultat: fait
+message: Destinataire PARTIE B SARL enregistré : grosse + lettre de notification. La date de délivrance des grosses est obligatoire pour continuer.
+lignes:
+PARTIE B SARL | Rôle 2026DR20602 · partie · grosse + lettre de notification · date de délivrance à saisir | Parties | AFaire | []
+CONTROLEUR Banc | Rôle 2026DR20602 · destinataire de l'instance (CTRL) · grosse + copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+EXPERT PC | Rôle 2026DR20602 · destinataire de l'instance (EXPPC) · copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+DEMANDEUR DEST SARL | Rôle 2026DR20601 · partie · grosse + copie · grosses délivrées le 15/03/1990 | Parties | EnCours | []
+DEFENDEUR DEST SAS | Rôle 2026DR20601 · partie · édition par défaut (copie) · grosses délivrées le 15/03/1990 | Parties | EnCours | []
+DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR20604 · aucune édition · grosses délivrées le 15/03/1990 | Parties | EnCours | []
+CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 15/03/1990 | Mandataires | EnCours | []
+ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · lettre de notification · grosses délivrées le 15/03/1990 | Mandataires | EnCours | []
+HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · expédition · grosses délivrées le 15/03/1990 | Destinataires divers | EnCours | []
+controle: SELECT PRT_EDITION_JUGEMENT FROM v2.PARTIE WHERE PRT_ID_PRT = 2000603 => GL
+fiche: P-2000603-2000602
+Édition du jugement › Édition = GL
+Destinataire › Qualité = partie
+Destinataire › Numéro de rôle = 2026DR20602
+---
+# Le mandataire postulant : « T » vaut « GC » (DestinataireREDA.EditionJugement, :193-197), sur la colonne de la PARTIE qu'il represente
+# (_EnregistrerMandataire, :468-487) ; la date de delivrance et un supplement de copie sur le document de 2000601 (:223-243) : toutes
+# les lignes de cette decision portent la nouvelle date.
+geste: Modifier
+ids: M-2000601-2000601
+valeur: Édition = T
+valeur: Date de délivrance des grosses = 1990-03-20
+valeur: Copies supplémentaires = 2
+resultat: fait
+message: Destinataire ARDOISE Irène enregistré : grosse + copie.
+lignes:
+PARTIE B SARL | Rôle 2026DR20602 · partie · grosse + lettre de notification · date de délivrance à saisir | Parties | AFaire | []
+CONTROLEUR Banc | Rôle 2026DR20602 · destinataire de l'instance (CTRL) · grosse + copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+EXPERT PC | Rôle 2026DR20602 · destinataire de l'instance (EXPPC) · copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+DEMANDEUR DEST SARL | Rôle 2026DR20601 · partie · grosse + copie · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+DEFENDEUR DEST SAS | Rôle 2026DR20601 · partie · édition par défaut (copie) · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR20604 · aucune édition · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
+ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · grosse + copie · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
+HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · expédition · grosses délivrées le 20/03/1990 | Destinataires divers | EnCours | [] | valeurs: HUISSIER DIVERS BANC ; 2026DR20601 ; destinataire divers ; 12 rue du Banc 75000 PARIS ; E ; 1990-03-20 ;  ; 2 ; 1
+controle: SELECT PRT_MANDATAIRE_EDITION_JUGEMENT + ' / ' + PRT_EDITION_JUGEMENT FROM v2.PARTIE WHERE PRT_ID_PRT = 2000601 => GC / GC
+controle: SELECT DCMDS_SUPPLEMENT_COPIE + ' / ' + CONVERT(varchar(10), DCMDS_DATE_IMPRESSION_MINUTE, 103) FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = 2000601 => 2 / 20/03/1990
+---
+# Le destinataire divers : la copie s'ajoute a l'expedition, dans l'ordre (C avant E) -> « CE » sur DESTINATAIRE_DIVERS.
+geste: Modifier
+ids: D-2000601
+valeur: Édition = EC
+resultat: fait
+message: Destinataire HUISSIER DIVERS BANC enregistré : copie + expédition.
+controle: SELECT DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DTDIV = 2000601 => CE
+---
+# AJOUTER. Refus : le libelle ET l'adresse sont obligatoires (FormAjouterDestinataire.rigBtnAjouter_Click, :119 : sans eux, rien n'est
+# ajoute). Jumeau accepte : bloc 9, les deux remplis.
+geste: Ajouter
+valeur: Destinataire = HUISSIER AJOUTE BANC
+valeur: Numéro de rôle = 2026DR20602
+resultat: refuse
+message: L'adresse du destinataire est obligatoire : RIG v2 n'ajoute pas un destinataire libre sans elle.
+erreur: Adresse = L'adresse du destinataire est obligatoire : RIG v2 n'ajoute pas un destinataire libre sans elle.
+---
+# Refus : le role 2026DR20603 n'a pas de decision redigee (ETP_DEST_REDA.GetDocumentReda, :60-64 : RIG v2 n'ouvre pas ses destinataires).
+# Jumeau accepte : bloc 9, le role 2026DR20602 et sa decision redigee.
+geste: Ajouter
+valeur: Destinataire = HUISSIER AJOUTE BANC
+valeur: Adresse = 3 place du Palais|75001 PARIS
+valeur: Numéro de rôle = 2026DR20603
+resultat: refuse
+message: Aucune décision rédigée (document REDA) pour le rôle 2026DR20603 : RIG v2 n'ouvre les destinataires que d'une décision rédigée.
+erreur: Numéro de rôle = Aucune décision rédigée (document REDA) pour le rôle 2026DR20603 : RIG v2 n'ouvre les destinataires que d'une décision rédigée.
+---
+# « Ajouter » un destinataire divers saisi a la main a la decision 2000602 : DESTINATAIRE_DIVERS (DestinataireREDA.cs:390-399 : sans code,
+# l'adresse aux « | » changes en retours a la ligne), d'edition « X » (OPE_DEST_REDA.form_ShowModalClosed, :160), enregistre aussitot (:161).
+geste: Ajouter
+valeur: Destinataire = HUISSIER AJOUTE BANC
+valeur: Adresse = 3 place du Palais|75001 PARIS
+valeur: Numéro de rôle = 2026DR20602
+resultat: fait
+message: Destinataire HUISSIER AJOUTE BANC ajouté à la décision du rôle 2026DR20602 : aucune édition.
+lignes:
+PARTIE B SARL | Rôle 2026DR20602 · partie · grosse + lettre de notification · date de délivrance à saisir | Parties | AFaire | []
+HUISSIER AJOUTE BANC | Rôle 2026DR20602 · destinataire divers · aucune édition · date de délivrance à saisir | Destinataires divers | AFaire | []
+CONTROLEUR Banc | Rôle 2026DR20602 · destinataire de l'instance (CTRL) · grosse + copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+EXPERT PC | Rôle 2026DR20602 · destinataire de l'instance (EXPPC) · copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+DEMANDEUR DEST SARL | Rôle 2026DR20601 · partie · grosse + copie · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+DEFENDEUR DEST SAS | Rôle 2026DR20601 · partie · édition par défaut (copie) · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR20604 · aucune édition · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
+ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · grosse + copie · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
+HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · copie + expédition · grosses délivrées le 20/03/1990 | Destinataires divers | EnCours | []
+controle: SELECT ISNULL(DTDIV_TYPE, 'sans code') + ' / ' + DTDIV_EDITION_JUGEMENT + ' / ' + REPLACE(DTDIV_BLOC_ADRESSE, CHAR(13) + CHAR(10), ' + ') + ' / ' + CONVERT(varchar(10), DTDIV_ID_DCJDC) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_DESIGNATION = 'HUISSIER AJOUTE BANC' => sans code / X / 3 place du Palais + 75001 PARIS / 2000602
+---
+# Refus : le meme destinataire (meme libelle et adresse) est deja dans la liste (FormAjouterDestinataire, :120-128). Jumeau accepte : bloc 9.
+geste: Ajouter
+valeur: Destinataire = HUISSIER AJOUTE BANC
+valeur: Adresse = 3 place du Palais|75001 PARIS
+valeur: Numéro de rôle = 2026DR20602
+resultat: refuse
+message: Ce destinataire est déjà dans la liste !
+---
+# SUPPRIMER. Refus : une partie de l'instance ne se supprime pas (« Impossible de supprimer les destinataires de l'instance »,
+# OPE_DEST_REDA._menuSupprimer, :134-135). Jumeau accepte : bloc suivant, un destinataire divers.
+geste: Supprimer
+ids: P-2000601-2000601
+resultat: refuse
+message: Impossible de supprimer les destinataires de l'instance
+---
+# « Supprimer » le destinataire divers ajoute au bloc 9 (DTDIV_ID_DTDIV 2000602 : la table du banc n'a pas d'IDENTITY, MAX + 1) : il sort de
+# DESTINATAIRE_DIVERS (DestinataireDiversReference.Delete, :138) et de la liste.
+geste: Supprimer
+ids: D-2000602
+resultat: fait
+message: Destinataire HUISSIER AJOUTE BANC supprimé de la décision du rôle 2026DR20602.
+lignes:
+PARTIE B SARL | Rôle 2026DR20602 · partie · grosse + lettre de notification · date de délivrance à saisir | Parties | AFaire | []
+CONTROLEUR Banc | Rôle 2026DR20602 · destinataire de l'instance (CTRL) · grosse + copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+EXPERT PC | Rôle 2026DR20602 · destinataire de l'instance (EXPPC) · copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | []
+DEMANDEUR DEST SARL | Rôle 2026DR20601 · partie · grosse + copie · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+DEFENDEUR DEST SAS | Rôle 2026DR20601 · partie · édition par défaut (copie) · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR20604 · aucune édition · grosses délivrées le 20/03/1990 | Parties | EnCours | []
+CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
+ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · grosse + copie · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
+HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · copie + expédition · grosses délivrées le 20/03/1990 | Destinataires divers | EnCours | []
+controle: SELECT COUNT(*) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_DESIGNATION = 'HUISSIER AJOUTE BANC' => 0
+---
+# Lot 10 du plan-0b5d53ce : « Ajouter » un destinataire DE L'INSTANCE, nomme par son code (FormAjouterDestinataire, :55-90, la liste
+# hors parties) : B3PARQ, le procureur institutionnel actif de PROC_GDEST_INST.sql -- son libelle et son adresse sont repris, DTDIV_TYPE
+# = son code d'entite « INST_PROC » (DestinataireREDA.cs:390-399). Jumeau refuse : le bloc « adresse obligatoire » (saisie libre).
+geste: Ajouter
+valeur: Destinataire = B3PARQ
+valeur: Numéro de rôle = 2026DR20601
+valeur: Édition = C
+resultat: fait
+message: Destinataire Parquet du tribunal judiciaire ajouté à la décision du rôle 2026DR20601 : copie.
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_BLOC_ADRESSE + ' / ' + DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000601 AND DTDIV_TYPE = 'INST_PROC' => INST_PROC / Parquet du tribunal judiciaire / 1 place du Palais 38000 Grenoble / C
+---
+# 6e passage du lot 10 : « Modifier » (enregistrer) la reference de l'instance que les supplements de 2000602 nomment, l'intervenant CTRL de
+# la PC liee (LecteurDestinatairesRedaction.References) : RIG v2 l'enregistre a la validation de la grille en destinataire divers de la
+# decision (_EnregistrerDestinataires, OPE_DEST_REDA.cs:428-438 ; DestinataireREDA(DestinatairePlus, decision), DestinataireREDA.cs:389-396 :
+# DTDIV_TYPE = son code tel quel, sa designation, son adresse -- aucune : NULL --, son edition G + C + L). Jumeau : l'expert EXPPC, non
+# enregistre, reste une ligne « I » de rang 2 (le rang ne se decale pas). JCT et DDFP, nommes aussi, ne sont jamais listes (PROC_DEST_REDA.sql).
+geste: Modifier
+ids: I-2000602-1
+resultat: fait
+message: Destinataire CONTROLEUR Banc (CTRL) enregistré pour la décision du rôle 2026DR20602 : grosse + copie + lettre de notification. La date de délivrance des grosses est obligatoire pour continuer.
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_EDITION_JUGEMENT + ' / ' + ISNULL(DTDIV_BLOC_ADRESSE, 'NULL') FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'CTRL' => CTRL / CONTROLEUR Banc / GCL / NULL
+controle: SELECT COUNT(*) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE IN ('JCT', 'DDFP', 'INST_DDFP', 'EXPPC') => 0
+fiche: I-2000602-2
+Destinataire › Qualité = destinataire de l'instance (EXPPC)
+Édition du jugement › Édition = CL
+---
+# Lot 10 : un refus a l'ajout passe en rouge SUR LA CELLULE fautive (forme Referentiel, mecanisme du lot 1) : l'edition inconnue.
+geste: Ajouter
+valeur: Destinataire = NOTAIRE BANC
+valeur: Adresse = 1 rue du Notaire|38000 GRENOBLE
+valeur: Numéro de rôle = 2026DR20601
+valeur: Édition = Z
+resultat: refuse
+message: Édition « Z » inconnue : G (grosse), C (copie), E (expédition), L (lettre de notification), X (aucune) ou D (par défaut).
+erreur: Édition = Édition « Z » inconnue : G (grosse), C (copie), E (expédition), L (lettre de notification), X (aucune) ou D (par défaut).
+---
+# 2e passage du lot 10 : la liste de l'instance porte DEUX dirigeants « DIR » de la PC liee (DestinatairesEditionsLot2.cs:1711-1767) : le
+# code seul est ambigu, la cellule « Destinataire » passe en rouge avec les choix « DIR/valeur ». Jumeau accepte : bloc suivant, « DIR/DIR-662 ».
+geste: Ajouter
+valeur: Destinataire = DIR
+valeur: Numéro de rôle = 2026DR20602
+resultat: refuse
+message: Plusieurs destinataires « DIR » dans l'instance : précisez lequel -- DIR/DIR-661 (M GERANT Marc), DIR/DIR-662 (HOLDING DEST SAS).
+erreur: Destinataire = Plusieurs destinataires « DIR » dans l'instance : précisez lequel -- DIR/DIR-661 (M GERANT Marc), DIR/DIR-662 (HOLDING DEST SAS).
+---
+# Le dirigeant personne morale, precise par sa valeur : DirigeantPC.NomDestinataire (DirigeantPC.cs:29-44 : la denomination seule, le nom
+# d'usage et les prenoms etant vides) ; DTDIV_TYPE = « DIR ».
+geste: Ajouter
+valeur: Destinataire = DIR/DIR-662
+valeur: Numéro de rôle = 2026DR20602
+resultat: fait
+message: Destinataire HOLDING DEST SAS ajouté à la décision du rôle 2026DR20602 : aucune édition.
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'DIR' => DIR / HOLDING DEST SAS / X
+---
+# La juridiction exterieure de la voie de recours de la decision (VREXT, :1414-1462) : libelle de JURIDICTION_EXTERIEURE, adresse composee
+# comme RIG v2 (n° et type de voie -- « BD », absent de TYPE_VOIE, garde son code --, « BP », code postal et localite, :1438-1455).
+geste: Ajouter
+valeur: Destinataire = VREXT
+valeur: Numéro de rôle = 2026DR20602
+valeur: Édition = E
+resultat: fait
+message: Destinataire Cour d appel du banc ajouté à la décision du rôle 2026DR20602 : expédition.
+# RIG v2 laisse l'espace devant le code postal et le retour a la ligne final (ses Trim et Replace, :1450-1455) : la V3 aussi.
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + REPLACE(DTDIV_BLOC_ADRESSE, CHAR(13) + CHAR(10), ' + ') + ' / ' + DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'VREXT' => VREXT / Cour d appel du banc / 4 BD DE LA COUR + BP 12 +  38000 GRENOBLE +  / E
+---
+# Le juge-commissaire titulaire EN MISSION de la PC liee, code = sa fonction « JCT » (ETRE_JUGE_COMM, :1607-1626) ; nom de
+# Outils.FormerNomComplet (civilite abregee, nom, prenom).
+geste: Ajouter
+valeur: Destinataire = JCT
+valeur: Numéro de rôle = 2026DR20602
+resultat: fait
+message: Destinataire M. JUGEUN Jean ajouté à la décision du rôle 2026DR20602 : aucune édition.
+# Un juge sans adresse : la colonne reste NULL, comme les lignes JCT de RIG_DEV (« M. GONON Bernard », adresse NULL).
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + ISNULL(DTDIV_BLOC_ADRESSE, 'NULL') FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'JCT' => JCT / M. JUGEUN Jean / NULL
+---
+# Le mandataire judiciaire en mission « MDJ » (GERER_PC, :1628-1677).
+geste: Ajouter
+valeur: Destinataire = MDJ
+valeur: Numéro de rôle = 2026DR20602
+resultat: fait
+message: Destinataire Me MANDAUN Selarl ajouté à la décision du rôle 2026DR20602 : aucune édition.
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'MDJ' => MDJ / Me MANDAUN Selarl
+---
+# « PC » designe trois destinataires de la liste : la PC elle-meme et ses deux debiteurs d'extension (DEBITEUR_AUTRE 1400801, 1400802,
+# Jeux/Retires/PROC_DEBITEURS_MULTIPLES.sql ; RecupDestEditLot2FROMProcedureCollective :1569-1604, code « PC » aussi) : la cellule en
+# rouge avec les choix. Lot 20 (04/12/2026) : la liste est celle du calcul unique des editions, qui lit les extensions. Jumeau accepte :
+# le bloc suivant, « PC/ ».
+geste: Ajouter
+valeur: Destinataire = PC
+valeur: Numéro de rôle = 2026DR20602
+resultat: refuse
+message: Plusieurs destinataires « PC » dans l'instance : précisez lequel -- PC/ (ALPHA PRINCIPAL), PC/1400801 (EXT UN), PC/1400802 (EXT DEUX).
+---
+# La PC elle-meme « PC/ » (:1532-1567 ; sa valeur, son numero source, est vide dans ce banc) : le nom du debiteur principal, la PC ayant
+# des extensions (:1538-1542), sinon son nom d'affaire.
+geste: Ajouter
+valeur: Destinataire = PC/
+valeur: Numéro de rôle = 2026DR20602
+resultat: fait
+message: Destinataire ALPHA PRINCIPAL ajouté à la décision du rôle 2026DR20602 : aucune édition.

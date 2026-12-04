@@ -1,0 +1,251 @@
+// FORME « FILE » : une file de travail (relances, injonctions, rejets, retours, files d'edition et d'impression,
+// surveillances). Les tuiles chiffrees FILTRENT par etat, chaque ligne a sa case, les gestes de la fiche RIG v2 (Relancer,
+// Imprimer, Transmettre, Signer...) s'appliquent EN LOT a la selection. Pas d'etapes : une file ne se « franchit » pas.
+// Socle : composants/ListeModerne.tsx.
+// LA RECHERCHE (lot 8 du plan « RIG v3 100 % fonctionnel », 26/11/2026) : celle des autres formes (useRecherche, commun.tsx) --
+// quand un lecteur de la file sait chercher, le texte part dans la base, et ses lignes cherchees ne sont pas refiltrees ici.
+// Mesure sur le bureau cache : une relance faite sortait des 200 lignes lues (les dossiers encore a relancer passent devant),
+// et le champ de recherche, qui ne filtrait que ces 200 lignes, ne la retrouvait pas pour la relire.
+// LES SAISIES DU GESTE (lot 8, 26/11/2026) : les Parametres des procedures de la file, quand elles en ont -- le cabinet et la
+// decision d'une injonction (etape obligatoire « Cabinet et decision » de PROC_ISURV) -- se saisissent a cote de la liste, comme
+// l'audience d'une Audience, et partent avec chaque geste en lot (par leur libelle). Une file sans parametre n'en montre aucun.
+// LA CONFIRMATION (lot 6 du plan « Copie de dev de RIG v3 enrichie ») : un geste que RIG v2 fait confirmer porte sa question dans le
+// descripteur (confirmations) -- « Annuler » des travaux d'impression, « Vider » une file PaperCut. Il ne part qu'apres « Oui », a la
+// place des actions ; « Non » n'envoie rien. La question cite une saisie de l'action ({Autre imprimante}) ou les lignes visees
+// ({lignes}) ; une saisie citee vide, la question ne se pose pas : le geste part, l'ecrivain le refuse avec le message de RIG v2.
+// LES LIGNES EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : une ligne LUE avec son erreur (LigneLue.Erreur : « Pas de juge » d'une
+// decision a signer) est rouge, son message dessous, et ne se coche pas -- aucun geste ne la vise ; un geste refuse met en rouge chaque
+// ligne cochee que l'ecrivain refuse (ResultatGesteVue.erreurs, par id) et l'agent est amene a la premiere. Les saisies de l'action se
+// controlent avant l'envoi (controlerChamps : exige vide, format faux), en rouge sous le champ.
+// LES CRITERES (5e passage du lot 10 du plan-0b5d53ce, 03/12/2026) : la file montre les criteres du descripteur que SA BASE applique
+// (vue.criteresCherches, IRechercheEcran.Criteres rendu par le serveur) et les envoie a la recherche (EcranGenere.Chercher) ; la base
+// les applique, l'ecran ne les refiltre pas. fix-ok: mesure par le controle final du lot 10 -- la file n'envoyait aucun critere
+// (SANS_CRITERE) : « N° rôle d'une ordonnance à rééditer » (PROC_ORDOSIGN) et « Juge », « Greffier », « État de signature »
+// (PROC_SIGNJUD) ne se saisissaient pas. Un critere declare que la base n'applique pas n'est pas montre : ce serait un champ sans effet.
+// Criteres et saisies de l'action partagent UN panneau : la liste moderne ne replie que le premier aside.rig-criteres (ListeModerne.tsx).
+// LA TUILE « À CORRIGER » (lot 19 du plan-0b5d53ce, 04/12/2026) : les lignes en rouge -- lues en erreur (« Pas de juge »), ou refusees
+// par un geste -- sont ce que l'agent doit corriger : la tuile « À corriger » les compte et les filtre. Une file dont un etat porte deja ce
+// libelle (Signature electronique : A_CORRIGER, le juge demande une correction) n'a qu'UNE tuile, qui compte et montre les deux ; sinon la
+// tuile s'ajoute en tete, tant qu'il reste une ligne rouge. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_SIGNJUD, copie de dev
+// 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
+
+import { useMemo, useState } from 'react'
+import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, type CarteChiffree, type Teinte } from '../../composants/ListeModerne'
+import type { DescripteurEcranVue } from '../../plan/types'
+import {
+  Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
+  erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
+  useRecherche, type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
+} from './commun'
+import { TableauEditionsGeste } from './TableauEditionsGeste'
+
+/** Le libelle de la tuile des lignes en rouge, et la cle de son filtre quand aucun etat ne le porte. */
+export const A_CORRIGER = 'À corriger'
+const LIGNES_ROUGES = '\u0000rouges'
+
+// Les gestes en lot vont a l'ecrivain de la procedure (type Agir, son nom), un envoi par procedure : ecrits, la file est
+// relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
+export function FormeFile({ d }: { d: DescripteurEcranVue }) {
+  const lues = useLignes(d)
+  const { vue, lignes, relire } = lues
+  const [texte, poserTexte] = useState('')
+  const [etatChoisi, poserEtatChoisi] = useState<string | null>(null)
+  const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
+  const [annonce, annoncer] = useAnnonce()
+  const [saisies, poserSaisies] = useState<Saisies>({})
+  const [criteres, poserCriteres] = useState<Saisies>({})
+  const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
+  // En rouge : les saisies de l'action (par libelle) et les lignes refusees par un geste (par cleLigne).
+  const rouges = useErreurs()
+
+  // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
+  const comptees = lignes.filter((l) => !enExemple(vue, l))
+  // Les criteres que la base applique ; la base les cherche, l'ecran ne les relit pas dans les lignes (criteresALEcran faux).
+  const cherches = d.criteres.filter((c) => vue?.criteresCherches?.includes(c) ?? false)
+  // Une file dont les saisies sont aussi des criteres de recherche (parametresCherchent : les relances, lot 5 du plan-0b5d53ce) les envoie
+  // a la recherche dans la base avec ces criteres ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
+  // Un objet stable : la recherche part a chaque nouvel objet.
+  const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
+  const { visibles: trouvees, enBase } = useRecherche(lues, texte, envoyes, false)
+  // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
+  const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
+  const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
+  const dansTuile = (code: string, l: LigneTenue) => (code === LIGNES_ROUGES ? rouge(l) : l.etat === code || (code === etatACorriger && rouge(l)))
+  const visibles = trouvees.filter((l) => etatChoisi === null || dansTuile(etatChoisi, l))
+  const tuile = (code: string, libelle: string, teinte: Teinte): CarteChiffree => {
+    const nombre = comptees.filter((l) => dansTuile(code, l)).length
+    return {
+      cle: code, titre: libelle, valeur: nombre, complement: `sur ${comptees.length}`,
+      anneau: { part: nombre, total: comptees.length, teinte },
+      actif: etatChoisi === code, choisir: () => poserEtatChoisi(etatChoisi === code ? null : code),
+      indication: etatChoisi === code ? 'Retirer ce filtre' : `Ne montrer que « ${libelle} »`,
+    }
+  }
+  const nbRouges = comptees.filter(rouge).length
+  const cartes: CarteChiffree[] = [
+    ...(nbRouges > 0 && etatACorriger === null ? [tuile(LIGNES_ROUGES, A_CORRIGER, 'rouge')] : []),
+    ...d.etats.map((e) => tuile(e.code, e.libelle, e.code === etatACorriger && nbRouges > 0 ? 'rouge' : teinteEtat(e))),
+  ]
+
+  // Les gestes en lot et leurs saisies : ceux de la procedure de l'ecran.
+  const champs = d.parametres
+  const gestes = gestesDe(d)
+  const choisies = lignes.filter((l) => cochees.has(l.i))
+  // Un geste vise une ligne dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se coche si
+  // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16). Une ligne lue en erreur, aucun (CanSignature).
+  const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat)
+  const cochable = (l: LigneTenue) => gestes.some((g) => vaut(g, l))
+  const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
+  // Pourquoi une action est grisee : rien de coche, ou des lignes dans un etat qu'elle ne vise pas.
+  const pourquoiGrise = (geste: string) => {
+    if (choisies.length === 0) return 'Cochez au moins une ligne'
+    const etats = d.etats.filter((e) => gesteVaut(d, geste, e.code)).map((e) => `« ${e.libelle} »`)
+    return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
+  }
+  const enLot = useGesteEnLot(d, vue, annoncer)
+  // Les editions que le dernier geste a mises dans la file (ResultatGeste.Editions : les avis d'admission d'« Intégrer les créances »),
+  // montrees sous son message comme le recapitulatif d'une Saisie (lot 8 du plan-0b5d53ce, 04/12/2026) ; le geste suivant les remplace.
+  // fix-ok: mesure par le controle final du lot 8 -- le serveur rendait les 7 avis et le bordereau (r12\integrer.out), la File n'en
+  // montrait que le message (r12\c3.png) : elle ne lisait pas ResultatGesteVue.editions.
+  const [editions, poserEditions] = useState<EditionGesteVue[]>([])
+  const editionsDe = (resultats: ResultatsParGroupe) => poserEditions(resultats.flatMap((x) => x.resultat.editions ?? []))
+  // Refuse : chaque ligne et chaque saisie que l'ecrivain refuse passe en rouge ; ecrit, plus rien ne l'est.
+  const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
+    (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
+    () => { poserCochees(new Set()); relire() })
+    .then((resultats) => {
+      editionsDe(resultats)
+      rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat))))
+    })
+  // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
+  const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
+    const modele = d.confirmations?.[geste]
+    if (modele === undefined) return null
+    let vide = false
+    const texte = modele.replace(/\{([^}]+)\}/g, (_, cle: string) => {
+      const valeur = cle === 'lignes' ? visees.map((l) => l.nom).join(', ') : (saisies[cle] ?? '').trim()
+      if (valeur === '') vide = true
+      return valeur
+    })
+    return vide ? null : texte.trim()
+  }
+  const demander = (geste: string, visees: LigneTenue[]) => {
+    // Les saisies de l'action d'abord : une fautive en rouge, rien ne part (ni question, ni geste).
+    const fautives = controlerChamps(champs, saisies)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    const question = questionDe(geste, visees)
+    if (question === null) jouer(geste, visees)
+    else poserAConfirmer({ geste, visees, question })
+  }
+  // Le geste qui AJOUTE a la file sans ligne cochee (d.gesteAjout : « Importer un nouveau fichier » de PROC_INTEGCREANCE), avec les
+  // saisies de l'action ; ecrit, les saisies se vident et la file est relue. Lot 8 du plan-0b5d53ce (03/12/2026).
+  const gesteAjout = d.gesteAjout ?? null
+  const ajouter = (geste: string) => {
+    const fautives = controlerChamps(champs, saisies)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    void enLot('Ajouter', geste, [], saisies, () => refus(geste, 'n’est pas envoyé : rien n’est ajouté dans la base'),
+      () => { poserSaisies({}); relire() })
+      .then((resultats) => {
+        editionsDe(resultats)
+        rouges.poser(Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+      })
+  }
+  const confirmer = () => {
+    if (aConfirmer === null) return
+    poserAConfirmer(null)
+    jouer(aConfirmer.geste, aConfirmer.visees)
+  }
+  const basculer = (i: number) => poserCochees((avant) => {
+    const apres = new Set(avant)
+    if (!apres.delete(i)) apres.add(i)
+    return apres
+  })
+
+  const effacer = () => { poserCriteres({}); poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }
+  const saisiesAction = champs.length > 0 && (
+    <>
+      <div className="rig-kicker">Saisies de l’action</div>
+      {champs.map((c) => (
+        <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={rouges.erreurs[c.libelle]}
+                     changer={(v) => { poserSaisies((avant) => ({ ...avant, [c.libelle]: v })); rouges.retirer(c.libelle) }} />
+      ))}
+    </>
+  )
+
+  return (
+    <div className="rig-proc__corps rig-eg" data-forme="File" ref={rouges.racine}>
+      {cherches.length > 0 ? (
+        <PanneauCriteres d={{ ...d, criteres: cherches }} criteres={criteres} effacer={effacer}
+                         changer={(c, v) => poserCriteres((avant) => ({ ...avant, [c]: v }))}>
+          {saisiesAction}
+        </PanneauCriteres>
+      ) : champs.length > 0 && (
+        <aside className="rig-criteres" aria-label={`Saisies de l’action — ${d.titre}`}>
+          {saisiesAction}
+          <div className="rig-criteres__actions">
+            <button type="button" className="rig-bouton rig-bouton--plat" onClick={effacer}>Effacer</button>
+          </div>
+        </aside>
+      )}
+      <ListeModerne etiquette={d.titre}>
+        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, rouges.erreurs)}
+                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
+        {vue && <Provenance vue={vue} />}
+        <NoteRecherche enBase={enBase} />
+        <CartesChiffrees cartes={cartes} />
+
+        {/* Les gestes en lot : sur les lignes cochees (une ligne qu'aucun geste ne vise ne se coche pas). La question d'un geste que
+            RIG v2 fait confirmer prend leur place jusqu'a la reponse. */}
+        {aConfirmer !== null ? (
+          <div className="rig-lm-outils rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${aConfirmer.geste} »`}>
+            <span className="rig-eg-lot__compte">{aConfirmer.question}</span>
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={confirmer}>Oui</button>
+            <button type="button" className="rig-lm-outil" onClick={() => poserAConfirmer(null)}>Non</button>
+          </div>
+        ) : (
+          <div className="rig-lm-outils rig-eg-lot" role="toolbar" aria-label="Actions sur la sélection">
+            <span className="rig-eg-lot__compte"><b>{choisies.length}</b> sélectionnée{choisies.length > 1 ? 's' : ''}</span>
+            {gestes.map((g, k) => {
+              const visees = portee(g)
+              return (
+                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
+                        disabled={visees.length === 0} onClick={() => demander(g, visees)}
+                        title={visees.length === 0 ? pourquoiGrise(g) : undefined}>{g}</button>
+              )
+            })}
+            {choisies.length > 0 && (
+              <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
+            )}
+            {gesteAjout && (
+              <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>
+            )}
+          </div>
+        )}
+        <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
+
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
+                     cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}
+                     detail={() => {
+                       return (
+                         <div className="rig-eg-regles">
+                           {d.sections.map((s) => (
+                             <div key={s.titre} className="rig-lm-champ">
+                               <span className="rig-lm-champ__libelle">{s.titre}</span>
+                               <div className="rig-lm-champ__valeur">{s.consigne}</div>
+                             </div>
+                           ))}
+                         </div>
+                       )
+                     }}
+                     actions={(l) => gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))} />
+        <PiedListe aide="Cochez des lignes, puis choisissez l’action.">
+          <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>
+          <span>Cochées <b>{choisies.length}</b></span>
+        </PiedListe>
+      </ListeModerne>
+    </div>
+  )
+}

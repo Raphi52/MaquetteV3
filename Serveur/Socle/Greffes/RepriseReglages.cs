@@ -17,6 +17,10 @@ namespace RigV3.Serveur.Socle.Greffes;
 // UNE transaction, ce que la base V3 tenait : chaque repetition du transfert repart de
 // la V2. La comparaison (CA01) relit les deux cotes et compare chaque valeur, typee,
 // au caractere pres. Le rapport (CA04, CA05) liste ce que le referent Socle tranche.
+// Seule exception : les reglages PROPRES A LA V3 (ReglagesV3), que la V2 n'a pas. La reprise
+// les garde tels quels -- valeur, auteur, date -- et la comparaison ne les compte pas comme
+// ecart. Si une base V2 portait un jour un code du meme nom, la copie heurterait la cle
+// primaire de soc.Reglage et la transaction s'annulerait : rien ne serait remplace en silence.
 // ============================================================
 
 /// <summary>Un ecart entre la V2 et la V3 : la table V2, la cle, la colonne et les deux valeurs.</summary>
@@ -52,7 +56,9 @@ public static class RepriseReglages
         var avecModele = Convert.ToInt32(await LectureV2.ValeurAsync(v2, ModeleExiste, ct)) == 1;
 
         await using var tx = (SqlTransaction)await v3.BeginTransactionAsync(ct);
-        await ExecuterAsync(v3, tx, "DELETE FROM soc.Reglage; DELETE FROM soc.ParametreGreffe; DELETE FROM soc.ModeleCourriel;", ct);
+        var gardes = HorsReglagesV3();
+        await ExecuterAsync(v3, tx, $"DELETE FROM soc.Reglage WHERE {gardes.Condition}; DELETE FROM soc.ParametreGreffe; DELETE FROM soc.ModeleCourriel;",
+            ct, gardes.Parametres);
 
         await CopierAsync(v2, v3, tx, "dbo.PARAMETRAGE", "soc.Reglage", ColonnesReglage, ct);
         if (avecModele) await CopierAsync(v2, v3, tx, "dbo.MAIL_TEMPLATE", "soc.ModeleCourriel", ColonnesModele, ct);
@@ -67,8 +73,9 @@ public static class RepriseReglages
             await ins.ExecuteNonQueryAsync(ct);
         }
 
+        // Les reglages COPIES de la V2 : ceux de la V3, gardes, n'en sont pas.
         var bilan = new BilanReprise(
-            await CompterAsync(v3, tx, "soc.Reglage", ct),
+            await CompterAsync(v3, tx, "soc.Reglage", ct, HorsReglagesV3()),
             await CompterAsync(v3, tx, "soc.ParametreGreffe", ct),
             await CompterAsync(v3, tx, "soc.ModeleCourriel", ct));
         await tx.CommitAsync(ct);
@@ -83,7 +90,8 @@ public static class RepriseReglages
     public static async Task<IReadOnlyList<EcartReprise>> ComparerAsync(SqlConnection v2, SqlConnection v3, CancellationToken ct = default)
     {
         var ecarts = new List<EcartReprise>();
-        await ComparerLignesAsync(v2, v3, "PARAMETRAGE", "dbo.PARAMETRAGE", "soc.Reglage", ColonnesReglage, ecarts, ct);
+        await ComparerLignesAsync(v2, v3, "PARAMETRAGE", "dbo.PARAMETRAGE", "soc.Reglage", ColonnesReglage, ecarts, ct,
+            gardeEnV3: code => ReglagesV3.De(code) is not null);
         if (Convert.ToInt32(await LectureV2.ValeurAsync(v2, ModeleExiste, ct)) == 1)
             await ComparerLignesAsync(v2, v3, "MAIL_TEMPLATE", "dbo.MAIL_TEMPLATE", "soc.ModeleCourriel", ColonnesModele, ecarts, ct);
 
@@ -118,7 +126,9 @@ public static class RepriseReglages
     public static async Task<RapportReprise> RapportAsync(string code, SqlConnection v3, TimeSpan delaiChemin,
                                                           CancellationToken ct = default)
     {
-        var lus = LectureReglage.Toutes().Select(l => l.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Un reglage propre a la V3 est lu par la fonction qui l'a declare (ReglagesV3) : il n'est pas a trancher.
+        var lus = LectureReglage.Toutes().Select(l => l.Code).Concat(ReglagesV3.Tous.Select(r => r.Code))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var reglages = new List<(string Code, string? Valeur)>();
         await using (var cmd = new SqlCommand("SELECT Code, Valeur FROM soc.Reglage ORDER BY Code;", v3))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
@@ -182,7 +192,8 @@ public static class RepriseReglages
     }
 
     private static async Task ComparerLignesAsync(SqlConnection v2, SqlConnection v3, string table, string source, string cible,
-                                                  (string V2, string V3)[] colonnes, List<EcartReprise> ecarts, CancellationToken ct)
+                                                  (string V2, string V3)[] colonnes, List<EcartReprise> ecarts, CancellationToken ct,
+                                                  Func<string, bool>? gardeEnV3 = null)
     {
         var lignesV2 = new Dictionary<string, object?[]>(StringComparer.Ordinal);
         await using (var r = await LectureV2.LireAsync(v2, $"SELECT {string.Join(", ", colonnes.Select(c => c.V2))} FROM {source}", ct))
@@ -190,7 +201,8 @@ public static class RepriseReglages
         var lignesV3 = new Dictionary<string, object?[]>(StringComparer.Ordinal);
         await using (var cmd = new SqlCommand($"SELECT {string.Join(", ", colonnes.Select(c => c.V3))} FROM {cible};", v3))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
-            while (await r.ReadAsync(ct)) lignesV3[r.GetString(0)] = Valeurs(r);
+            while (await r.ReadAsync(ct))
+                if (gardeEnV3?.Invoke(r.GetString(0)) != true) lignesV3[r.GetString(0)] = Valeurs(r);
 
         foreach (var (cle, a) in lignesV2)
         {
@@ -252,15 +264,28 @@ public static class RepriseReglages
         };
     }
 
-    private static async Task ExecuterAsync(SqlConnection cn, SqlTransaction tx, string sql, CancellationToken ct)
+    /// <summary>La condition « hors reglages propres a la V3 » sur soc.Reglage.Code, et ses parametres (neufs a chaque appel : un
+    /// parametre n'appartient qu'a une commande).</summary>
+    private static (string Condition, SqlParameter[] Parametres) HorsReglagesV3()
+    {
+        var parametres = ReglagesV3.Tous
+            .Select((r, i) => new SqlParameter($"@v3_{i}", SqlDbType.VarChar, 100) { Value = r.Code })
+            .ToArray();
+        return (parametres.Length == 0 ? "1 = 1" : $"Code NOT IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})", parametres);
+    }
+
+    private static async Task ExecuterAsync(SqlConnection cn, SqlTransaction tx, string sql, CancellationToken ct, params SqlParameter[] parametres)
     {
         await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddRange(parametres);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction tx, string table, CancellationToken ct)
+    private static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction tx, string table, CancellationToken ct,
+                                                (string Condition, SqlParameter[] Parametres)? filtre = null)
     {
-        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {table};", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {table} WHERE {filtre?.Condition ?? "1 = 1"};", cn, tx);
+        if (filtre is { } f) cmd.Parameters.AddRange(f.Parametres);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 }

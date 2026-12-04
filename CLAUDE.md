@@ -3,8 +3,11 @@
 ## Compiler : `.\compiler.ps1` — JAMAIS `dotnet build`
 
 Pour savoir si le code compile, lance **`.\compiler.ps1`** (c'est-à-dire
-`dotnet msbuild RigV3Desktop.csproj -t:Compile`). Exit 0 = ça compile, exit 1 =
-les `error CS` sont dans la sortie.
+`dotnet msbuild RigV3Desktop.csproj -t:Compile`, puis la même cible sur
+`Serveur\RigV3.Serveur.csproj`). Exit 0 = l'application ET le serveur compilent, exit 1 =
+les `error CS` sont dans la sortie. Le serveur n'y était pas avant le 2026-11-27 : un
+« compiler.ps1 = 0 » plus ancien ne prouve rien sur `Serveur\` (10 erreurs passées ainsi
+à la réunion des lots 7 et 8, vues par le seul banc EcransGeneresBaseCheck).
 
 `dotnet build` et `dotnet run` recopient `bin\Debug\net10.0-windows\RigV3Desktop.exe`.
 Quand l'application de l'utilisateur tourne, ce fichier est **verrouillé par Windows** :
@@ -81,6 +84,16 @@ l'utilisateur** (`%APPDATA%\RigV3\accueil.json`, choisi par `AccueilEtat.Chemin`
 un onglet que tu ouvres pour vérifier réapparaît chez lui au prochain démarrage.
 Mesuré le 2026-11-20 (conv-2041) : avec la variable, l'affaire 004151 ouverte sur
 le bureau caché est écrite dans la copie, et le fichier de l'utilisateur ne bouge pas.
+
+**Avec les données de dev, `RIGV3_ETAT` ne suffit plus.** Branchée au serveur
+(`RIGV3_SERVEUR`), l'app relit les préférences de l'agent sur le serveur et y renvoie
+chaque changement d'onglet (`Pont/PreferencesServeur.cs`). Les onglets que tu ouvres
+reviennent donc chez l'utilisateur, puisque son app utilise le même agent. Après
+`donnees-dev.ps1`, lance l'app au nom d'un AUTRE agent de la copie :
+`$env:RIGV3_COMPTE = "<compteWindows>"`, choisi dans `GET /socle/3801/comptes`
+(en-tête `X-RigV3-Compte`). Mesuré le 2026-11-25 (plan-03880acb, lot 3) : les
+préférences de l'agent de l'utilisateur sont restées identiques. Sinon, referme
+l'onglet ouvert et remets l'onglet actif d'origine avant de fermer.
 
 Puis **lis l'image**. Un code de sortie non nul du lanceur (4 = l'app est morte,
 3 = aucune fenêtre, 1 = échec) est une erreur de ton tour : lis `erreur` et

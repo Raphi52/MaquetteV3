@@ -107,8 +107,9 @@ Les autres codes du catalogue (droits 130, etc.) sont écrits par les domaines q
   contre l'erreur ; une altération faite malgré elle est **détectée** par le contrôle.
 - **Contrôle** (`ControleIntegrite.cs`, écran « Certification NF525 », route `POST …/chaines/controle`) : chaque maillon
   est vérifié avec la clé publique ; une signature qui ne correspond plus écrit un **90**, un trou un **95** ; les
-  archives sont vérifiées (empreinte refaite, sceau, événement 30). Sur une copie anonymisée d'une base (tests,
-  répétitions), le contrôle n'écrit rien et dit « sans valeur probante ».
+  archives sont vérifiées (empreinte refaite, sceau, événement 30). La copie d'une base (tests, répétitions) se
+  contrôle comme la base elle-même : l'anonymisation des copies, qui cassait leurs chaînes, a été retirée le
+  01/12/2026 sur décision de l'utilisateur.
 
 ## Les clôtures
 
@@ -119,7 +120,7 @@ Les autres codes du catalogue (droits 130, etc.) sont écrits par les domaines q
 - **Automatiques** (`ClotureNocturne`, planificateur de la partie serveur) : chaque jour à 22 h heure du greffe
   (`Chaines:ClotureHeure`), le mois à la suite du jour qui le termine, l'exercice le 31/12 ; **un jour oublié**
   (serveur arrêté, base injoignable) reste dû et passe avant les suivants : rien n'est sauté, contrairement au job de la
-  V2 qui n'est jamais rattrapé. Une copie anonymisée n'est jamais close automatiquement.
+  V2 qui n'est jamais rattrapé.
 - **Événements** : 50 pour le jour et le mois, 60 pour l'exercice, signés.
 
 ## L'archivage fiscal

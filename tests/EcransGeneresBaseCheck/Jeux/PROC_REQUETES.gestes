@@ -1,0 +1,85 @@
+# Gestes de « Requêtes métier » (EcrivainRequetesMetier.cs), lot 4 du plan « Copie de dev de RIG v3 enrichie », sur Communs\PROC_REQUETES.sql
+# et PROC_REQUETES.sql. « Exécuter » = OPE_RESULTAT.ExecuterRequete de RIG v2 (OPE_RESULTAT.cs:196-224) : la requete choisie, ses criteres,
+# le controle de securite RequetesHelper.CheckRequeteSql, la limite de lignes. RIG v2 n'ecrit rien en base : le resultat est rendu au poste
+# (classeur, « fichier: ») et l'execution placee dans la file des editions (decision du plan) ; le catalogue ne change pas (« lignes: »
+# identiques au .attendu), ce qui se relit est la demande d'edition et la trace.
+# Jumeau accepte de chaque refus : le bloc 8 (400001, ses trois criteres par defaut, 3 lignes).
+#
+# Refus 1 : deux requetes visees -- RIG v2 en execute UNE (sa liste deroulante).
+geste: Agir Exécuter
+ids: 300001,400001
+resultat: refuse
+message: Veuillez sélectionner une requête : 2 requêtes sont à l'écran, RIG v2 en exécute une seule. Précisez le paramètre « Requête ».
+---
+# Refus 2 : 300002 a deux criteres sans valeur par defaut, rien n'est saisi -- les criteres sont obligatoires (OPE_CRITERES.cs:282).
+geste: Agir Exécuter
+ids: 300002
+resultat: refuse
+message: Le critère « Du » est obligatoire.
+---
+# Refus 3 : une date illisible (la V2 la colle telle quelle dans le texte, et SQL Server echoue).
+geste: Agir Exécuter
+ids: 400001
+valeur: Critères = Créée au plus tard le = demain
+resultat: refuse
+message: Le critère « Créée au plus tard le » n'est pas une date : « demain ».
+---
+# Refus 4 : un DELETE -- le controle de securite de la V2, au mot pres (RequetesHelper.cs:113-118).
+geste: Agir Exécuter
+ids: 400002
+resultat: refuse
+message: La requête SQL contient le mot-clé interdit : DELETE.
+---
+# Refus 5 : DECLARE puis SELECT -- la V2 l'accepte (premiers mots permis, :120-130), la V3 n'execute qu'un SELECT seul.
+geste: Agir Exécuter
+ids: 400003
+resultat: refuse
+message: « Requete en deux instructions (banc lot 4) » : RIG v3 n'exécute qu'un SELECT seul (sans WITH, DECLARE, « ; » ni table temporaire) : la requête n'est pas exécutée.
+---
+# Refus 6 : une table que la base de RIG v3 n'a pas -- l'erreur de SQL Server, nommee ; rien n'est ecrit.
+geste: Agir Exécuter
+ids: 400004
+resultat: refuse
+message: « Requete sur une table absente (banc lot 4) » : la requête ne s'exécute pas sur la base de RIG v3 : Invalid object name 'TABLE_ABSENTE_DU_BANC'.
+---
+# Refus 7 : un intervalle sans affaire -- le badge de la V2 (0 donnee) et le message d'« Exporter » (OPE_RESULTAT.cs:235-238).
+geste: Agir Exécuter
+ids: 400001
+valeur: Critères = Première affaire = 1 ; Dernière affaire = 2
+resultat: refuse
+message: « Affaires du banc lot 4 » : Nombre de données extraites : 0. Il n'y a aucune donnée à exporter.
+---
+# FAIT : 400001 et ses valeurs par defaut (2205301, 2205303, le 31/12 de l'annee), « #TOP# » devenu TOP(10000) : les trois affaires de
+# PROC_GINPI.sql. Le classeur porte les noms des colonnes de la requete et ses lignes ; la demande d'edition REPORT_SQL au nom de la requete.
+geste: Agir Exécuter
+ids: 400001
+resultat: fait
+message: « Affaires du banc lot 4 » : Nombre de données extraites : 3. Résultat enregistré sur le poste (Affaires du banc lot 4.xlsx) ; l'exécution est aussi placée dans la file des éditions.
+controle: SELECT CONCAT(COUNT(*), '|', MIN(DMNED_TYPE_GENERATION), '|', MIN(DMNED_CODE_PROCESSUS), '|', MIN(DMNED_LIBELLE_SOURCE), '|', MIN(DMNED_PHASE_TRAITEMENT)) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' => 1|REPORT_SQL|REQUETES|Requêtes métier|C
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Requêtes métier' AND Famille = 'demande' AND Verbe = 'a cree' AND Objet = N'l''exécution de la requête « Affaires du banc lot 4 »' AND Apres LIKE N'%"lignes":3,%' => 1
+fichier: Affaires du banc lot 4.xlsx
+feuilles : Resultat, Total
+Resultat!1 : Affaires du banc lot 4
+Resultat!3 : Affaire | Libellé
+Resultat!4 : 2205301 | GINPI ATTENTE
+Resultat!5 : 2205302 | GINPI PARTIEL
+Resultat!6 : 2205303 | GINPI SOLDEE
+Resultat!7 : Total | =SUBTOTAL(103,Tableau1[Libellé])
+Resultat : volets figés en B4
+Resultat : tableau Tableau1 A3:B7, ligne de total
+Total : tableau croisé Tableau croisé dynamique1 en A3:C20, source Resultat!A3:B6
+lignes:
+Affaires du banc lot 4 | domaine BANC · 3 critères : Première affaire, Dernière affaire, Créée au plus tard le | Requêtes à critères | Validee | []
+Affaires ouvertes du jour | domaine RCS · sans critère | Requêtes préparées | Validee | []
+Bilans deposes | domaine RCS;BILAN · 2 critères : Du, Au | Requêtes à critères | AFaire | []
+Requete en deux instructions (banc lot 4) | domaine BANC · sans critère | Requêtes préparées | Validee | []
+Requete qui supprime (banc lot 4) | domaine BANC · sans critère | Requêtes préparées | Validee | []
+Requete sur une table absente (banc lot 4) | domaine BANC · sans critère | Requêtes préparées | Validee | []
+---
+# FAIT, tronque : « Lignes au plus » = 2, « #TOP# » devient TOP(2) -- le badge de la V2 dit la limite atteinte (OPE_RESULTAT.cs:215-218).
+geste: Agir Exécuter
+ids: 400001
+valeur: Lignes au plus = 2
+resultat: fait
+message: « Affaires du banc lot 4 » : Nombre de données extraites : 2 (résultat probablement tronqué : limite de 2 lignes atteinte). Résultat enregistré sur le poste (Affaires du banc lot 4.xlsx) ; l'exécution est aussi placée dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' AND DMNED_CODE_PROCESSUS = 'REQUETES' => 2

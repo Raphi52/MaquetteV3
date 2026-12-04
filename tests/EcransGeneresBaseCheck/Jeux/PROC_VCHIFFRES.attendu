@@ -1,0 +1,5 @@
+# « Chiffres d'un dossier » (LecteurChiffresDossier) sur le jeu PROC_VCHIFFRES.sql : AUCUNE ligne a l'ouverture -- RIG v2 s'ouvre
+# sur UN dossier passe en parametre et, sans dossier, en recherche manuelle (aucune ligne).
+# Refus : la grille de 1600901 (exercices chiffres) n'y entre pas (la liste « tous les dossiers chiffres » des essais precedents
+# n'avait pas de source V2). Jumeau accepte : PROC_VCHIFFRES.recherches la retrouve par dossier ou denomination, et la section 4
+# du banc controle le lecteur sur ces lignes.

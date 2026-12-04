@@ -1,0 +1,5 @@
+# « Dossier judiciaire » (LecteurDossierJudiciaire) sur le jeu PROC_VJUD.sql : AUCUNE ligne a l'ouverture -- RIG v2 ouvre sur la
+# recherche d'entite judiciaire quand aucune affaire n'est passee en parametre (proc_vjud.md:111-119), sans liste.
+# Refus : 1601101-1601103, enrolees le jour du banc, n'y entrent pas (la liste « affaires du jour » des essais precedents n'avait
+# pas de source V2). Jumeau accepte : PROC_VJUD.recherches les retrouve (critere « Nom »), et la section 4 du banc controle le
+# lecteur sur ces lignes.

@@ -289,7 +289,7 @@ Règle du plan (décision du lot 5) : un écart que la story a écrit en critèr
 | NUM-007 CA05 : alerte vers l'exploitation dès le premier échec | la supervision (SOC-011) n'existe pas encore ; elle lira `echecs.sql` | SOC-011 |
 | NUM-007 T03 : même plan de sauvegarde et de disponibilité pour la base V3 que pour la base V2 | exploitation des serveurs | exploitation |
 | NUM-022 CA02 : recopier dans la V2 les actes de la V3 avec leurs numéros | story REC-007 | phase de la recopie |
-| NUM-022 T03 : répéter le retour sur une copie anonymisée d'une base bêta | aucune copie anonymisée sur ce poste ; le banc le joue sur une V2 jetable avec les réglages de RIG_DEV | avant la bêta |
+| NUM-022 T03 : répéter le retour sur la copie d'une base bêta | aucune copie d'une base de greffe sur ce poste ; le banc le joue sur une V2 jetable avec les réglages de RIG_DEV | avant la bêta |
 | Écrans « à maquetter » des cinq stories (état du pont, échecs, relevé) | hors de la liste de fichiers de ce lot (aucun `web\src\ecrans`) ; les données sont dans `rigv3.Pont`, `rigv3.AppelChercher`, `echecs.sql` | plan suivant |
 | Jouer les scripts par `sqlcmd.exe` lui-même sur un serveur de recette | le banc les joue par son lecteur de scripts (variables, `:r`, `GO`, une connexion), pas par `sqlcmd.exe` : le garde-fou SQL des agents le refuse vers les bases jetables | exploitation, première bascule de recette |
 

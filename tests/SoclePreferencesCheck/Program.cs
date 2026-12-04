@@ -338,7 +338,9 @@ try
     Console.WriteLine("--- SOC-013 CA02 : reprise des preferences de la V2 (copie d'essai relue sur RIG_DEV)");
     await using var v2 = await BaseJetable.CreerAsync("SoclePrefV2");
     await Executer(v2.Connexion, File.ReadAllText(Path.Combine(racine, "tests", "SoclePreferencesCheck", "preferences_v2_rig_dev.sql")));
-    var ecransV3 = MenuAccueil.Moments.SelectMany(m => m.Sous).SelectMany(s => s.Entrees).Select(e => e.Code)
+    // Les ecrans de la V3 : ceux du menu, procedures reunies comprises (un favori « Mentions en marge » ouvre
+    // l'ecran qui la reunit, Pont/MenuAccueil.cs), et ceux du catalogue.
+    var ecransV3 = MenuAccueil.Toutes.Select(e => e.Code)
         .Concat(CatalogueEcrans.Familles.SelectMany(f => f.Ecrans).Select(e => e.Code)).ToHashSet();
     BilanReprisePreferences bilan, bilan2;
     const string EtatPreferences = "SELECT CONCAT(COUNT(*), '/', CHECKSUM_AGG(CHECKSUM(IdCompte, Nom, Valeur))) FROM soc.Preference;";
@@ -426,6 +428,7 @@ try
            && deRequi.Any(l => l.AncienneTouche == "F1" && l.NouvelleTouche == "?"),
         $"SOC-027 CA03 : l'aide d'un ecran (Requisitions) donne ses touches avec l'ancienne touche a cote, F1 → « ? » ({deRequi.Length} lignes)");
     var procedure = File.ReadAllText(Path.Combine(racine, "web", "src", "plan", "Procedure.tsx"));
+    // Chaque ecran a son propre onglet (03/12/2026) : il montre ses touches.
     Exiger(procedure.Contains("<AideTouchesEcran code={proc.code} actif={!cachee} />"),
         "SOC-027 CA03 : chaque ecran de procedure ecoute « ? » quand il est visible (Procedure.tsx ; vitest joue la touche)");
 
@@ -456,8 +459,11 @@ try
         .Distinct().Where(code => !pages.Contains(code) && Tsx(code) is not null).ToList();
     var enRetard = ecransRecherche.Where(code => !EcranCorrespondances.EntreeLanceLaRecherche.Contains(code) && entreeRecherche.IsMatch(Tsx(code)!)).ToList();
     Exiger(enRetard.Count == 0, $"SOC-027 CA04 : aucun ecran ne lance la recherche sur Entree sans que la fiche le dise ({string.Join(", ", enRetard)})");
-    // « La liste se filtre au fil de la saisie » : des criteres, aucun bouton qui lance la recherche.
-    var criteres = new Regex(@"<(input|select)\b");
+    // « La liste se filtre au fil de la saisie » : des criteres, aucun bouton qui lance la recherche. Un critere est un champ
+    // ecrit dans l'ecran (<input>, <select>) ou le champ « Aller a… » (Ctrl K) de la tete de liste, que l'ecran demande au
+    // socle par la prop filtre de EnteteListe (web/src/composants/ListeModerne.tsx) : depuis les listes modernes
+    // (25/11/2026), un critere texte qui filtrait sur place DEVIENT ce champ (Gestion clients n'a plus d'<input> a elle).
+    var criteres = new Regex(@"<(input|select)\b|\bfiltre=\{\{");
     foreach (var code in EcranCorrespondances.RechercheAuFilDeLaSaisie)
         Exiger(Tsx(code) is { } t && criteres.IsMatch(t) && !t.Contains("rechercher(", StringComparison.Ordinal),
             $"SOC-027 CA04 : la liste se filtre bien au fil de la saisie sur l'ecran annonce ({CatalogueEcrans.Nom(code)})");

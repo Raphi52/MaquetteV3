@@ -1,0 +1,81 @@
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.Courriels;
+using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.Identite;
+
+namespace RigV3.Serveur.Socle.EcransMain;
+
+/// <summary>
+/// « Commandes web » (PROC_COMMANDES_WEB) : les routes des gestes « Mettre en attente » et « Valider » (EcritureCommandesWeb.cs), et
+/// « Rejeter » (RejetCommandesWeb.cs). L'écran lit RoutesCommandesWeb.Tableau (ici, lot 4 du plan « Commandes web : automate de
+/// traitement ») ; la liste brute RoutesCommandesWeb.Commandes reste dans ModuleEcransMain, la recherche du débiteur
+/// RoutesRequisitions.Entreprises. Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026.
+/// </summary>
+internal sealed class ModuleCommandesWeb : IModuleServeur
+{
+    /// <summary>L'automate des commandes web (AutomateCommandesWeb.cs) : sa passe périodique, et le service de « Lancer l'automate ».</summary>
+    public void Inscrire(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<AutomateCommandesWeb>();
+        services.AddHostedService(sp => sp.GetRequiredService<AutomateCommandesWeb>());
+    }
+
+    public void Brancher(IEndpointRouteBuilder routes)
+    {
+        // Ce que l'écran montre (lot 4 du plan « Commandes web : automate de traitement ») : les comptes de toute la base et les lignes du
+        // tableau de sa tuile (LectureCommandesWeb.LireTableauAsync) ; un tableau inconnu est refusé (400).
+        routes.MapPost(RoutesCommandesWeb.Tableau, (string greffe, RechercheCommandesWeb recherche, CatalogueGreffes c, CancellationToken ct)
+            => LectureCommandesWeb.TableauConnu(recherche.Tableau)
+                ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, ct)))
+                : Task.FromResult(Results.Json(new { motif = $"Tableau inconnu : « {recherche.Tableau} »." }, statusCode: StatusCodes.Status400BadRequest)))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
+                              EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
+        GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
+                              EcritureCommandesWeb.Gestes, EcritureCommandesWeb.ValiderAsync);
+        // Rejeter (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour ») : le courriel à Infogreffe part APRÈS le rejet validé.
+        GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Rejeter, EcritureCommandesWeb.Ecran, nameof(RejetCommandesWeb),
+                              EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, RejetCommandesWeb.NotifierAsync);
+        // Les documents de la validation (lot 2 du même plan) : les réglages d'envoi lus, et « Garder par défaut » (EnvoisCommandesWeb.cs).
+        routes.MapGet(RoutesEnvoisCommandesWeb.Reglages, (string greffe, CatalogueGreffes c, OptionsCourriels courriels, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await EnvoisCommandesWeb.LireAsync(cn, courriels.Production, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        GesteFaitMain.Publier(routes, RoutesEnvoisCommandesWeb.GarderImprimante, EcritureCommandesWeb.Ecran, nameof(EnvoisCommandesWeb),
+                              [TypeGeste.Agir], EnvoisCommandesWeb.GarderAsync);
+        // « Lancer l'automate » (lot 1 du plan « Commandes web : automate de traitement ») : une passe au nom de l'automate, LANCÉE sur le
+        // serveur et non attendue (AutomateCommandesWeb.Lancer : la requête ne l'annule pas, jamais deux à la fois) ; l'appelant doit être
+        // un agent connu du greffe, comme pour un geste. Éteint (réglage du greffe) : 422, rien n'est lancé. Son état se relit par
+        // RoutesTraitementCommandesWeb.Automate.
+        routes.MapPost(RoutesTraitementCommandesWeb.LancerAutomate, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                                      BaseRig commune, AutomateCommandesWeb automate, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is null)
+                    return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                if (!await AutomateCommandesWeb.AllumeAsync(cn, ct))
+                    return Results.Json(new ResultatGeste(false, AutomateCommandesWeb.Eteint), statusCode: StatusCodes.Status422UnprocessableEntity);
+                return Results.Ok(automate.Lancer(greffe));
+            }))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapGet(RoutesTraitementCommandesWeb.Automate, (string greffe, AutomateCommandesWeb automate) => Results.Ok(automate.Etat(greffe)))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        // La saisie au guichet (lot 3 du même plan) : créer, annuler, valider avec ses clients et sa facture, choisir le client
+        // (GuichetCommandesWeb.cs) ; les clients cherchés et les personnes de la commande proposées, lus.
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.Creer, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesCreer, GuichetCommandesWeb.CreerAsync);
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.Annuler, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesAnnuler, GuichetCommandesWeb.AnnulerAsync);
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesValider, GuichetCommandesWeb.ValiderAsync);
+        GesteFaitMain.Publier(routes, RoutesGuichetCommandesWeb.ChoisirClient, EcritureCommandesWeb.Ecran, nameof(GuichetCommandesWeb),
+                              GuichetCommandesWeb.GestesClient, GuichetCommandesWeb.ChoisirClientAsync);
+        routes.MapGet(RoutesGuichetCommandesWeb.Clients, (string greffe, string? texte, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await GuichetCommandesWeb.RechercherClientsAsync(cn, texte, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapGet(RoutesGuichetCommandesWeb.Propositions, (string greffe, int? dossier, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await GuichetCommandesWeb.ProposerAsync(cn, dossier, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+    }
+}

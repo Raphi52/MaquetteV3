@@ -30,6 +30,9 @@
    - la regle « aucun aplat » est levee pour ces elements seulement : les
      tuiles chiffrees de l'accueil (aplats vifs le jour, verre teinte la
      nuit), leurs ronds, le rond de profil et la pastille du verbe actif.
+     Depuis le 2026-12-03 (choix utilisateur, /draft conv-2328, « Onglets
+     vifs ») : aussi les onglets des intercalaires des listes de pieces
+     (classeur de la vue du dossier, fenetre detachee ; .rig-int__onglet).
      Partout ailleurs elle tient.
 
    2026-11-19, sombre « En-tete noir » (choix utilisateur, /draft conv-2001,

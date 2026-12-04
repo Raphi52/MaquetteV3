@@ -1,0 +1,188 @@
+// Commandes web (PROC_COMMANDES_WEB) — l'accueil de la maquette validée par l'utilisateur le 03/12/2026 (plan « Commandes web :
+// automate de traitement + écrans réussies / ratées / manuelles », lot 2) : sous les tuiles chiffrées qui choisissent le tableau,
+// les ÉTIQUETTES de famille qui le filtrent et l'action « Lancer l'automate » ; dans « À traiter », les STATISTIQUES de l'automate
+// (réussies, ratées, taux, raisons classées par nombre) ; puis LE TABLEAU, ses colonnes selon la tuile :
+//   À traiter            Reçue le · Référence · Débiteur · Famille · Raison (de l'automate, « pas encore passée », ou le rejet)
+//   Mise en attente      Reçue le · Référence · Débiteur · Famille · Motif
+//   Validée              Traitée le · Référence · Débiteur · Famille · Validée par (l'automate ou l'agent)
+//   Commandes manuelles  Saisie le · Référence · Client · État
+// Une commande ouverte resserre le tableau en colonne (le détail en escalier s'ouvre à côté) : une seule colonne, le nom, ses
+// précisions et sa raison. Les chiffres, les raisons et l'ordre viennent du pont (Pont/EcranCommandesWeb.cs) : ce composant affiche et
+// remonte les gestes « ChoisirFamille », « LancerAutomate » et « Choisir » (« SuivreAutomate », la relecture de la passe en cours, part
+// de l'ecran : EcranCommandesWeb.tsx). Briques et couleurs de la charte des listes
+// (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
+
+import type { CSSProperties, ReactNode } from 'react'
+import { CartesChiffrees, VuesListe, type Teinte } from '../../composants/ListeModerne'
+import type { Geste } from '../../session'
+
+export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
+export interface RaisonCw { texte: string; nombre: number; part: number }
+export interface StatistiquesCw { reussies: number; ratees: number; taux: number; raisons: RaisonCw[]; nonPassees: number }
+export interface LigneCw {
+  id: number
+  rang: number
+  active: boolean
+  nom: string
+  precisions: string
+  type: string
+  direct: boolean
+  /** Les marches faites de son escalier (« 2/3 ») ; null pour une commande traitee ou en saisie. */
+  avancement: string | null
+  prete: boolean
+  date: string
+  reference: string
+  raison: string | null
+  sorteRaison: string | null
+  valideePar: string | null
+  etat: string
+}
+
+/** La teinte de la famille (le rang de son groupe, comme la couleur du detail) : endettement, non-faillite, non-opposition. */
+const TeinteRang: Record<number, Teinte> = { 1: 'bleu', 4: 'orange', 5: 'violet' }
+
+/** La teinte d'une raison : laissee par l'automate, pas encore examinee, rejetee, motif d'attente. */
+const TeinteRaison: Record<string, Teinte> = { automate: 'orange', attente: 'gris', rejet: 'rouge', motif: 'ardoise' }
+
+/** La teinte de l'etat d'une commande manuelle. */
+const TeinteEtat: Record<string, Teinte> = {
+  'À traiter': 'bleu', 'Mise en attente': 'orange', 'Validée': 'vert', 'Rejetée': 'rouge', 'Saisie manuelle': 'gris',
+}
+
+/** Une colonne : son titre, sa cellule, la classe de sa cellule et celle de son en-tete (sa largeur). */
+interface Colonne { titre: string; cellule: (l: LigneCw) => ReactNode; classe?: string; largeur?: string }
+
+const Recue: Colonne = { titre: 'Reçue le', cellule: (l) => l.date, classe: 'rig-table__mono', largeur: 'rig-tcw__col-date' }
+const Reference: Colonne = { titre: 'Référence', cellule: (l) => l.reference, classe: 'rig-table__mono', largeur: 'rig-tcw__col-ref' }
+const Debiteur: Colonne = {
+  titre: 'Débiteur',
+  largeur: 'rig-tcw__col-nom',
+  cellule: (l) => (
+    <span className="rig-lm-identite">
+      <span className="rig-lm-identite__nom" title={l.nom}>{l.nom}</span>
+      {l.direct && <span className="rig-lm-pastille rig-lm-t-vert" title="Un seul dossier correspond à la commande.">Rapprochement direct</span>}
+    </span>
+  ),
+}
+const Famille: Colonne = { titre: 'Famille', largeur: 'rig-tcw__col-famille', cellule: (l) => <span className={`rig-lm-pastille rig-lm-t-${TeinteRang[l.rang] ?? 'gris'}`} title={l.type}>{l.type}</span> }
+const Raison = (titre: string): Colonne => ({
+  titre,
+  cellule: (l) => l.raison === null ? '—' : (
+    <span className={`rig-lm-etat rig-lm-t-${TeinteRaison[l.sorteRaison ?? ''] ?? 'gris'}`} title={l.raison}><i />{l.raison}</span>
+  ),
+})
+
+/** Les colonnes de chaque tableau (le nom de la tuile, TableauCommandes du pont). */
+const Colonnes: Record<string, Colonne[]> = {
+  ATraiter: [Recue, Reference, Debiteur, Famille, Raison('Raison')],
+  EnAttente: [Recue, Reference, Debiteur, Famille, Raison('Motif')],
+  Validee: [
+    { ...Recue, titre: 'Traitée le' }, Reference, Debiteur, Famille,
+    {
+      titre: 'Validée par',
+      cellule: (l) => l.valideePar === 'Automate'
+        ? <span className="rig-lm-pastille rig-lm-t-vert"><i />Automate</span>
+        : l.valideePar,
+    },
+  ],
+  Manuelles: [
+    { ...Recue, titre: 'Saisie le' }, Reference, { ...Debiteur, titre: 'Client' },
+    { titre: 'État', cellule: (l) => <span className={`rig-lm-etat rig-lm-t-${TeinteEtat[l.etat] ?? 'gris'}`}><i />{l.etat}</span> },
+  ],
+}
+
+/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et a droite l'interrupteur
+ *  « Automate » puis « Lancer l'automate » ; <c>enCours</c> : la passe lancee tourne sur le serveur, le bouton le dit et n'en
+ *  relance pas une ; <c>allume</c> : le reglage du greffe qui allume l'automate, que l'interrupteur ecrit (geste
+ *  « BasculerAutomate », la valeur voulue) -- null sans base : pas d'interrupteur. */
+export function Etiquettes({ etiquettes, enCours, allume = null, geste }:
+  { etiquettes: EtiquetteCw[]; enCours: boolean; allume?: boolean | null; geste: Geste }) {
+  const active = etiquettes.find((e) => e.active)?.famille ?? ''
+  return (
+    <div className="rig-tcw__etiquettes">
+      <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
+                 vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))}>
+        {allume !== null && (
+          <button type="button" role="switch" aria-checked={allume}
+                  className={'rig-bascule' + (allume ? ' rig-bascule--actif' : '')}
+                  title={allume ? "Allumé : l'automate valide seul les commandes qui passent. Cliquez pour l'éteindre."
+                    : "Éteint : l'automate ne traite aucune commande. Cliquez pour l'allumer."}
+                  onClick={() => geste('BasculerAutomate', !allume)}>
+            <span className="rig-bascule__temoin"></span>
+            <span>Automate : {allume ? 'allumé' : 'éteint'}</span>
+          </button>
+        )}
+        <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={enCours} aria-busy={enCours}
+                title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
+                  : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
+                onClick={() => geste('LancerAutomate')}>{enCours ? 'Passe en cours…' : "Lancer l'automate"}</button>
+      </VuesListe>
+    </div>
+  )
+}
+
+/** Les statistiques de l'automate, en tete du tableau « À traiter » : trois cartes chiffrees, puis les raisons classees par nombre. */
+export function Statistiques({ s }: { s: StatistiquesCw }) {
+  const passees = s.reussies + s.ratees
+  return (
+    <section className="rig-tcw__statistiques" aria-label="Statistiques de l'automate">
+      <CartesChiffrees cartes={[
+        { cle: 'reussies', titre: 'Réussies', valeur: s.reussies, complement: 'validées par l\'automate',
+          anneau: { part: s.reussies, total: passees, teinte: 'vert' } },
+        // Le verdict de son dernier passage, pas l'etat du jour : une ratee qu'un agent a validee depuis reste comptee ici.
+        { cle: 'ratees', titre: 'Ratées', valeur: s.ratees, complement: 'non validées par l\'automate',
+          anneau: { part: s.ratees, total: passees, teinte: 'rouge' } },
+        { cle: 'taux', titre: 'Taux de réussite', valeur: `${s.taux} %`, complement: `sur ${passees} passage(s)` },
+        { cle: 'attente', titre: 'Pas encore passées', valeur: s.nonPassees, complement: 'par l\'automate' },
+      ]} />
+      {s.raisons.length > 0 && (
+        <div className="rig-tcw__raisons">
+          <div className="rig-lm-carte__titre">Pourquoi elles ratent</div>
+          {s.raisons.map((r) => (
+            <div key={r.texte} className="rig-lm-montant rig-tcw__raison">
+              <span className="rig-lm-montant__barre"><b style={{ width: `${r.part}%` } as CSSProperties}></b></span>
+              <b className="rig-lm-montant__texte">{r.nombre}</b>
+              <span className="rig-tcw__raison-texte" title={r.texte}>{r.texte}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison. */
+export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; lignes: LigneCw[]; compact: boolean; geste: Geste }) {
+  const colonnes = Colonnes[tableau] ?? Colonnes.ATraiter!
+  return (
+    <div className="rig-table-cadre rig-tcw__tableau">
+      <table className="rig-table rig-lm-table" aria-label="Commandes">
+        <thead>
+          <tr>{compact ? <th>Commande</th> : colonnes.map((c) => <th key={c.titre} className={c.largeur}>{c.titre}</th>)}</tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
+                onClick={() => geste('Choisir', l.id)}>
+              {compact ? (
+                <td className="rig-tcw__compact">
+                  <span className="rig-lm-identite">
+                    <span className="rig-lm-identite__nom" title={l.nom}>{l.nom}</span>
+                    {l.avancement !== null && (
+                      <span className={`rig-tcw__avancement ${l.prete ? 'rig-tcw__avancement--prete' : ''}`}
+                            title="Marches faites : dossier, choix, édition">{l.avancement}</span>
+                    )}
+                  </span>
+                  <span className="rig-tcw__cmd-precisions">{l.precisions}</span>
+                  {l.raison !== null && (
+                    <span className={`rig-lm-etat rig-lm-t-${TeinteRaison[l.sorteRaison ?? ''] ?? 'gris'}`} title={l.raison}><i />{l.raison}</span>
+                  )}
+                </td>
+              ) : colonnes.map((c) => <td key={c.titre} className={c.classe}>{c.cellule(l)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

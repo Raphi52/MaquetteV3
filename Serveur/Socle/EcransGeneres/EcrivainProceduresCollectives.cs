@@ -1,0 +1,284 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using static RigV3.Serveur.Socle.EcransGeneres.LecteurProceduresCollectives;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// « Procédure collective » (PROC_MPC) : ENREGISTRER, dans sa fiche, ce que RIG v2 modifie SANS FACTURE sur une PC ou une
+/// prevention. Mode d'emploi : EcrivainEcran.cs ; la fiche : LecteurProceduresCollectives.cs. Plan « RIG v3 100 %
+/// fonctionnel », lot 3, 26/11/2026.
+///
+/// SOURCE (ancien RIG) : PROC_MPC (modes MPC et MODPR). La PC se modifie dans OPE_PROCEDURE_COLLECTIVE
+/// (Rig_Etape_Instance\PROCEDURE_COLLECTIVE\Saisie\ETP_PROCEDURE_COLLECTIVE), sauvee par ProcedureCollective.Sauve ; la
+/// prevention dans OPE_PREVENTION (Rig_Etape_Instance\PREVENTION\Saisie), sauvee par Prevention.Sauve.
+///
+/// CE QUI SE MODIFIE ICI, ET POURQUOI CELA SEUL :
+///   - PC : la date de cessation des paiements (ultDateCessationPaiement, OPE_PROCEDURE_COLLECTIVE.cs:202). La date
+///     d'ouverture d'une PC NE se modifie PAS ici : dans RIG v2 elle relance le calcul du forfait (abonnement
+///     OPE_PROCEDURE_COLLECTIVE.cs:141-152, MAJForfait :690-740), qui peut decocher « PC facturée au forfait » et rendre la
+///     modification facturee ;
+///   - prevention : la date d'ouverture (ultDateOuverture, OPE_PREVENTION.cs:86) ; la date de cessation n'est pas un champ
+///     d'OPE_PREVENTION (seulement d'OPE_PREVENTION_READONLY.cs:122) ;
+///   - les autres donnees de MPC (organes, etablissements, dirigeants, chiffres, notification, evenements) passent par une
+///     quinzaine d'operations que cette fiche ne porte pas.
+///
+/// CONTROLES DE RIG v2, dans l'ordre, avant toute ecriture (un refus n'ecrit rien) :
+///   1. la PC ou la prevention existe (sinon « Procédure collective introuvable ») ;
+///   2. elle n'est pas tenue par une autre demande : RIG v2 pose le verrou a la selection et n'entre pas en saisie sinon
+///      (PROC_MPC.cs:141-151) ; le message est celui de RIG v2 (VerrouDemandeV2) ;
+///   3. sa modification n'est pas FACTUREE : une PC hors forfait dont le reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE (client
+///      en compte) ou _DIVERS (sinon) vaut « F » ou « T » l'est (PROC_MPC.cs:482-500) ; la V3 ne reprend pas la facturation et
+///      refuse en le disant (ProcedureLue.MotifFacturee). Une PC au forfait (:483-484) et une prevention (:501-502) ne le sont
+///      jamais ;
+///   4. seul le champ ci-dessus se modifie (ProcedureLue.ChampModifiable), date lisible ou vide (le champ n'est pas obligatoire) ;
+///   5. DoVerifier de l'operation (erreurs bloquantes ; les avertissements de RIG v2 ne bloquent pas,
+///      FrmRapportVerification.cs:117) : PC sans adresse -> « L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins
+///      un établissement avec une adresse. », sinon PC sans entreprise reconnue -> « L'entreprise de la PC n'a pas été
+///      reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL. » (OPE_PROCEDURE_COLLECTIVE.cs:867-872) ;
+///      prevention sans adresse, ou sans dossier RCS ni non-inscrit -> « L'adresse de la prévention n'est pas renseignée.
+///      Veuillez saisir au moins un établissement avec une adresse. » (OPE_PREVENTION.cs:410-417).
+///
+/// CE QUI S'ECRIT :
+///   - PC (v2.PROCEDURE_COLLECTIVE) : la date ; et comme DoPreparerSauvegarde (OPE_PROCEDURE_COLLECTIVE.cs:1063-1070) puis
+///     ProcedureCollective.Sauve (ProcedureCollective.cs:2959-2981) : registre des metiers vide si la PC n'y est pas inscrite,
+///     juridiction exterieure vide si la PC n'est pas exterieure, etat PC recalcule (recupEtatPC, :3189-3229), type PC
+///     recalcule (recupTypePC, :3236-3266), acte de saisine copie de la premiere instance de PC (type 08) s'il est vide
+///     (MAJActeSaisine, :2915-2920), compteur de mises a jour + 1, date de mise a jour, etat info ramene a 1 ou 2 ;
+///   - prevention (v2.PREVENTION) : la date ; et comme Prevention.Sauve (Prevention.cs:2393-2402) : acte de procedure copie de
+///     la premiere instance s'il est vide, compteur + 1, date de mise a jour ;
+///   - LES MOTS DIRECTEURS de la PC ou de la prevention, que RIG v2 regenere a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246,
+///     ProcedureCollective.GenererMotDirecteur :5626-5768 ; OPE_PREVENTION.cs:523-529, Prevention.GenererMotDirecteur :2536-2694) :
+///     MotsDirecteursPcV2.cs (la chaine completee, les dates reecrites -- une date vide s'ecrit NULL, comme sur RIG_DEV --, les dates
+///     d'audience supprimees ; un enregistrement absent est cree). Lot 8 du plan-0b5d53ce, 04/12/2026.
+///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent).
+///
+///   - PC : le NOMBRE D'ETABLISSEMENTS, recompte a la sauvegarde parce que l'etape « Etablissements de la procédure » de PROC_MPC
+///     charge leur liste (PROC_MPC.cs:326-327 ; ProcedureCollective.cs:2971, ListeEtablissementsPC :945-951 : ceux qui ont un type
+///     d'adresse) -- lot 8 du plan-0b5d53ce, 03/12/2026.
+///
+/// CE QUE RIG v2 N'ECRIT PAS PAR CETTE FICHE (lu dans la source, lot 8 du plan-0b5d53ce) : l'historique d'etat PC (PC_ETAT_HISTO,
+/// ProcedureCollective.cs:2984-2998) n'est pose que si NouveauPCEtat l'est, ce que seul PROC_MPCS fait (OPE_PC_LIVAUD.cs, le suivi
+/// d'audience) ; les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
+///
+/// NON REPRIS (nommes ; la modification complete d'une PC est confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du 04/12/2026) :
+///   - LA MODIFICATION FACTUREE : refusee au controle 3 (ProcedureLue.MotifFacturee). RIG v2 facture la modification d'une PC hors forfait
+///     quand le reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE (client en compte) ou _DIVERS vaut « F » ou « T » (PROC_MPC.cs:482-500, etape
+///     ETP_FACTU_GESTCOM, PROC_MPC.Designer.cs:34, MetierCodeProcessusTypeFacturation « MPC », PROC_MPC.cs:382-386). Mesure sur RIG_DEV le
+///     04/12/2026 : les deux reglages valent « F » ; 3 174 des 14 343 demandes MPC validees depuis 2025 ont une facture ;
+///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
+///     (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740), solutions, cloture, juridiction, registre des metiers... ; seule la date de
+///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
+///   - LES AUTRES ETAPES DE PROC_MPC, chargees sur la PC (PROC_MPC.cs:322-386) ou la prevention (:387-450) : organes (ETP_ORGANES_PC,
+///     PROC_MPC.Designer.cs:56) et leurs fins de mission (:36), etablissements (:54), dirigeants (:55), chiffres (:53), elements d'actif
+///     (:52), evenements survenus et a venir de la PC (:48-49) ou de la prevention (:46-47), note (:44), notification dematerialisee
+///     (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), coffre-fort (:43) et courrier de reclamation (:42) ;
+///   - LA MODIFICATION D'UNE INSTANCE DE LA PC (PROC_MPC.cs:194-290) : instance (:68), demandeur, defendeur, intervenant (:65-67),
+///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
+///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
+/// </summary>
+internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
+{
+    /// <summary>Le nom de l'ecran au journal des gestes (le titre du descripteur) : le lecteur le relit pour l'etat.</summary>
+    internal const string NomEcran = "Procedure collective";
+
+    public string Procedure => "PROC_MPC";
+    public string Ecran => NomEcran;
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        // 1. La PC ou la prevention, verrouillee en ecriture jusqu'a la fin de la transaction.
+        if (geste.Demande.Ids is not [var id] || await LireProcedureAsync(geste.Base, geste.Transaction, id, ct) is not { } p)
+            return IssueGeste.Refuser($"Procédure collective introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+
+        // 2. Le verrou de RIG v2, relu dans la transaction.
+        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, p.Pc ? "Procédure collective" : "Prévention",
+                p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
+            return IssueGeste.Refuser(verrou);
+
+        // 3. Une modification facturee n'est pas reprise.
+        if (p.MotifFacturee is { } facturee) return IssueGeste.Refuser(facturee);
+
+        // 4. Le seul champ que RIG v2 laisse modifier sans facture.
+        var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
+        foreach (var cle in geste.Demande.Valeurs.Keys.Where(c => c != cleModifiable))
+            return IssueGeste.Refuser(cle == GesteEcran.Cle(SectionProcedure, ChampOuverture)
+                ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
+                : $"« {cle} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
+        if (!geste.Demande.Valeurs.TryGetValue(cleModifiable, out var saisie))
+            return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
+        DateTime? date = null;
+        if (saisie.Trim() is { Length: > 0 } texte)
+        {
+            if (!DateTime.TryParseExact(texte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+                return IssueGeste.Refuser($"« {p.ChampModifiable} » : date illisible ({texte}).");
+            date = d;
+        }
+
+        // 5. DoVerifier de l'operation (erreurs bloquantes).
+        if (p.Pc && !p.AvecAdresse)
+            return IssueGeste.Refuser("L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
+        if (p.Pc && !p.AvecEntreprise)
+            return IssueGeste.Refuser("L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.");
+        if (!p.Pc && (!p.AvecAdresse || !p.AvecEntreprise))
+            return IssueGeste.Refuser("L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
+
+        var avantDate = p.Pc ? p.Cessation : p.Ouverture;
+        if (avantDate == date) return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
+
+        var parametres = new List<SqlParameter>
+        {
+            new("@id", p.Id), new("@maintenant", geste.Maintenant), new("@date", (object?)date ?? DBNull.Value),
+        };
+        var avant = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(avantDate) };
+        var apres = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(date) };
+        void TracerMots(MotsDirecteursV2.MotsEcrits m)
+        {
+            if (m.Avant == m.Apres) return;
+            avant["Mots directeurs"] = m.Avant ?? "";
+            apres["Mots directeurs"] = m.Apres;
+        }
+        if (p.Pc)
+        {
+            // La cessation des paiements n'entre ni dans l'etat ni dans le type : les recalculer suit RIG v2, qui les corrige a
+            // chaque sauvegarde.
+            var etat = EtatPc(p);
+            var type = TypePc(p);
+            if (etat != (p.EtatPc ?? "")) { avant["État PC"] = p.EtatPc ?? ""; apres["État PC"] = etat; }
+            if (type != (p.TypePc ?? "")) { avant["Type PC"] = p.TypePc ?? ""; apres["Type PC"] = type; }
+            parametres.Add(new SqlParameter("@etat", etat));
+            parametres.Add(new SqlParameter("@type", type));
+            var touchees = await geste.EcrireAsync("""
+                UPDATE v2.PROCEDURE_COLLECTIVE SET
+                    PRCLL_DATE_CESS_PAIEMENT = @date,
+                    PRCLL_DEPARTEMENT_RM = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_DEPARTEMENT_RM END,
+                    PRCLL_NUM_RM = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_NUM_RM END,
+                    PRCLL_RM_DEPENDANT = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_RM_DEPENDANT END,
+                    PRCLL_JURIDICTION_EXTERIEURE = CASE WHEN PRCLL_EXTERIEUR = 1 THEN PRCLL_JURIDICTION_EXTERIEURE END,
+                    PRCLL_ETAT_PC = @etat, PRCLL_TYPE_PC = @type,
+                    PRCLL_COMPTEUR_MAJ = ISNULL(PRCLL_COMPTEUR_MAJ, 0) + 1, PRCLL_DATE_MAJ = @maintenant,
+                    PRCLL_ETAT_INFO = CASE WHEN PRCLL_ETAT_INFO IN ('1', '2') THEN PRCLL_ETAT_INFO
+                                           WHEN PRCLL_ETAT_INFO IN ('3', '4', '5', '6') THEN '2' ELSE '1' END
+                WHERE PRCLL_ID_PRCLL = @id
+                """, ct, [.. parametres]);
+            if (touchees != 1) throw new InvalidOperationException($"PC {p.Id} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+            // ProcedureCollective.Sauve (:2971) : l'etape « Etablissements de la procédure » de PROC_MPC (PROC_MPC.cs:326-327) charge leur liste,
+            // que la sauvegarde recompte (ListeEtablissementsPC, :945-951 : ceux qui ont un type d'adresse). Lot 8 du plan-0b5d53ce.
+            // fix-ok: cause lue le 03/12/2026 -- un type d'adresse '' est « vide » pour la V2 (DBString : chaine vide = isNull, DBObject.cs:158-166) ;
+            // le recomptage par IS NOT NULL le comptait. Banc : PROC_MPC.sql pose un etablissement sans type (bloc 10 de PROC_MPC.gestes).
+            if ((await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct)).Contains("ETBPC_TYPE_ADRESSE")
+                && (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_NOMBRE_ETABLISSEMENT"))
+            {
+                int? avantNombre = null, nombre = 0;
+                await using (var r = await geste.LireAsync("""
+                    SELECT p.PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC AS e WHERE e.ETBPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND ISNULL(e.ETBPC_TYPE_ADRESSE, '') <> '')
+                    FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id
+                    """, ct, new SqlParameter("@id", p.Id)))
+                    if (await r.ReadAsync(ct)) { avantNombre = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture); nombre = r.GetInt32(1); }
+                await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NOMBRE_ETABLISSEMENT = @n WHERE PRCLL_ID_PRCLL = @id", ct,
+                    new SqlParameter("@n", (short)nombre!.Value), new SqlParameter("@id", p.Id));
+                if (avantNombre != nombre)
+                {
+                    avant["Nombre d'établissements"] = avantNombre?.ToString(CultureInfo.InvariantCulture) ?? "";
+                    apres["Nombre d'établissements"] = nombre.Value.ToString(CultureInfo.InvariantCulture);
+                }
+            }
+            await ActeSaisineAsync(geste, p.Id, ct);
+            // Les mots directeurs de la PC, regeneres a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) : MotsDirecteursPcV2.cs.
+            TracerMots(await MotsDirecteursV2.GenererPcAsync(geste, p.Id, ct));
+        }
+        else
+        {
+            var touchees = await geste.EcrireAsync("""
+                UPDATE v2.PREVENTION SET
+                    PREVE_DATE_OUVERTURE = @date,
+                    PREVE_COMPTEUR_MAJ = ISNULL(PREVE_COMPTEUR_MAJ, 0) + 1, PREVE_DATE_MAJ = @maintenant
+                WHERE PREVE_ID_PREVE = @id
+                """, ct, [.. parametres]);
+            if (touchees != 1) throw new InvalidOperationException($"Prévention {p.Id} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+            // Prevention.Sauve (Prevention.cs:2394-2397) : la premiere instance de la prevention, par date de saisine.
+            await geste.EcrireAsync("""
+                UPDATE v2.PREVENTION SET
+                    PREVE_CODE_ACTE_PROCE = (SELECT TOP (1) i.INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id
+                                             ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN),
+                    PREVE_DATE_ACTE = (SELECT TOP (1) i.INSTN_DATE_ACTE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id
+                                       ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN)
+                WHERE PREVE_ID_PREVE = @id AND PREVE_CODE_ACTE_PROCE IS NULL
+                  AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id)
+                """, ct, new SqlParameter("@id", p.Id));
+            // Les mots directeurs de la prevention, regeneres a la validation de l'etape (OPE_PREVENTION.cs:523-529) : MotsDirecteursPcV2.cs.
+            TracerMots(await MotsDirecteursV2.GenererPreventionAsync(geste, p.Id, ct));
+        }
+
+        var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
+        return IssueGeste.Ecrit($"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe : « {p.ChampModifiable} ».", [idEcran],
+            new TraceGeste("affaire", p.EnMots, idEcran, "a modifie", avant, apres));
+    }
+
+    /// <summary>MAJActeSaisine (ProcedureCollective.cs:2915-2920) : l'acte de saisine vide de la PC = celui de sa premiere instance de type 08,
+    /// par date de saisine.</summary>
+    private static async Task ActeSaisineAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+        => await geste.EcrireAsync("""
+            UPDATE v2.PROCEDURE_COLLECTIVE SET
+                PRCLL_CODE_ACTE_PROCE = (SELECT TOP (1) i.INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE AS i
+                                         WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08'
+                                         ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN),
+                PRCLL_DATE_ACTE = (SELECT TOP (1) i.INSTN_DATE_ACTE FROM v2.INSTANCE AS i
+                                   WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08'
+                                   ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN)
+            WHERE PRCLL_ID_PRCLL = @id AND PRCLL_CODE_ACTE_PROCE IS NULL
+              AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08')
+            """, ct, new SqlParameter("@id", idPc));
+
+    /// <summary>
+    /// Ce que ProcedureCollective.Sauve (:2959-2965) recalcule a chaque sauvegarde d'une PC, hors fiche : son etat (recupEtatPC), son type
+    /// (recupTypePC) et son acte de saisine (MAJActeSaisine). Pour une sauvegarde faite par un autre geste (l'integration d'une creance,
+    /// CreancesPcV2) ; la fiche, elle, les ecrit avec sa propre mise a jour pour les tracer. Une prevention n'a ni etat ni type.
+    /// </summary>
+    internal static async Task RecalculerAsync(GesteEnCours geste, ProcedureLue p, CancellationToken ct)
+    {
+        if (!p.Pc) return;
+        await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ETAT_PC = @etat, PRCLL_TYPE_PC = @type WHERE PRCLL_ID_PRCLL = @id", ct,
+            new SqlParameter("@etat", EtatPc(p)), new SqlParameter("@type", TypePc(p)), new SqlParameter("@id", p.Id));
+        await ActeSaisineAsync(geste, p.Id, ct);
+    }
+
+    /// <summary>recupEtatPC (ProcedureCollective.cs:3189-3229), sur la PC lue : null = colonne NULL (isNull de RIG v2).</summary>
+    internal static string EtatPc(ProcedureLue p)
+    {
+        var cloture = p.CodeCloture ?? "";
+        var solution = p.CodeSolution ?? "";
+        if (cloture is "CEP" or "FRJDB" or "FSADB") return "5";
+        if (p.CodeCloture is not null && p.Cloture is not null && p.Ouverture is null && p.RetablissementProfessionnel is null
+            && p.Sauvegarde is null && p.SortieDeCrise is null) return "N";
+        if (p.CodeCloture is not null) return cloture == "PCINF" ? "7" : "3";
+        if (solution.StartsWith("LIJ", StringComparison.Ordinal) || solution.StartsWith("LJ", StringComparison.Ordinal)
+            || solution.StartsWith("ELJ", StringComparison.Ordinal) || solution.StartsWith("CS", StringComparison.Ordinal)) return "2";
+        if (p.CodeSolution is not null) return "4";
+        if (p.Ouverture is not null) return "1";
+        if (p.SortieDeCrise is not null) return "15";
+        if (p.Sauvegarde is not null) return "10";
+        if (p.RetablissementProfessionnel is not null) return "14";
+        // « Si tout est null, PC non ouverte » : le code solution est forcement NULL ici (les branches au-dessus l'ont pris).
+        return "N";
+    }
+
+    /// <summary>recupTypePC (ProcedureCollective.cs:3236-3266), sur la PC lue.</summary>
+    internal static string TypePc(ProcedureLue p)
+    {
+        var type = "0";
+        if (p.Ouverture is { } ouverture)
+            type = ouverture < new DateTime(1967, 7, 14) ? "9" : ouverture < new DateTime(1986, 1, 1) ? "6" : "1";
+        else if (p.SortieDeCrise is not null) type = "15";
+        else if (p.Sauvegarde is not null) type = "10";
+        else if (p.RetablissementProfessionnel is not null) type = "14";
+        string s1 = p.CodeSolution ?? "", s2 = p.CodeSolution2 ?? "";
+        if (s1 is "LIJI" or "LIJIS" || s2 is "LIJI" or "LIJIS" or "ELJ") type = "3";
+        else if (s1 is "LJ" or "LJCS" || s2 is "LJ" or "LJCS") type = "2";
+        else if (s1 == "LIJIR" || s2 == "LIJIR") type = "5";
+        else if (s1 is "LB" or "LBRC") type = "7";
+        return type;
+    }
+}

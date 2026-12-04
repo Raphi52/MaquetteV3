@@ -148,14 +148,9 @@ public sealed record ResultatPurge(int Exercice, int Purges, long IdEvenement, s
 /// <param name="Ruptures">Les trous de la sequence (un evenement 95 chacun).</param>
 public sealed record BilanChaine(string Code, string Libelle, long Maillons, long Valides, string[] Defauts, string[] Ruptures);
 
-/// <summary>
-/// Le bilan du controle d'integrite (CA04). <paramref name="ValeurProbante"/> faux sur une copie anonymisee
-/// (SOC-021) : ses chaines sont cassees par construction, le controle ne prouve rien et n'ecrit aucun evenement.
-/// </summary>
+/// <summary>Le bilan du controle d'integrite (CA04).</summary>
 public sealed record BilanIntegrite(
     DateTime Le,
-    bool ValeurProbante,
-    string? Reserve,
     int SigneesAvant,
     BilanChaine[] Chaines,
     string[] Archives,
