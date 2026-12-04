@@ -146,3 +146,13 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_TYPE_DECISION_REJE
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_TYPE_DECISION_REJET_TOTAL_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'OJC.REJ');
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'OJC.REJP');
+-- fix-ok: ajout de la convocation de la contestation (lot 27, revue du juge du 04/12/2026) -- cause mesuree : aucune maquette d'edition n'etait
+-- reglee pour l'evenement 2CONCEC ; EditionsEvenement.CreerAsync n'ecrivait donc rien et aucun controle ne le voyait.
+-- Maquette CEP_EDITION de type I sans destinataire coche (CEPED_DESTI_MODE_ENVOI vide = document interne, EditionsEvenementV2.MaquetteAsync) :
+-- une seule ligne DEMANDE_EDITION par contestation, libelle = LIBELLE_DOCUMENT de PRMED_LISTE. Meme forme que CITATION de PROC_GCONV.sql.
+IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'CONVCONT27')
+    INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_NOMBRE_EXEMPLAIRES, PRMED_READ_ONLY, PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
+    VALUES ('CONVCONT27', 'Convocation de contestation (banc lot 27)', '<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" LIBELLE_DOCUMENT="Convocation contestation banc" />', 1, 0, NULL, 1);
+IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_ID_CEPED = 2704001)
+    INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI)
+    VALUES (2704001, '2CONCEC', 'I', 'CONVCONT27', '');

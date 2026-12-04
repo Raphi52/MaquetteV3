@@ -216,9 +216,10 @@ internal static class ContestationsCreancesV2
 
         // Ce que CreerInstanceAsync ne pose pas (IntegrationCreances.cs:220-264, :236-240, :276-283) : le lien à la créance, l'état VAX,
         // les qualifications de repli, le mandataire et l'adresse des parties. Seules les colonnes que la base porte sont posées.
+        // fix-ok: lien à la PC posé (lot 27, 04/12/2026) -- cause mesurée : l'instance de la contestation ne portait pas INSTN_ID_PRCLL ; RIG_DEV, instance 497611, le porte (27821, sa PC).
         await MajAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN = @i", [new SqlParameter("@i", instance.Id)], new Dictionary<string, object?>
         {
-            ["INSTN_ID_CRTRA"] = t.Id, ["INSTN_ETAT_VAX"] = "0202",
+            ["INSTN_ID_CRTRA"] = t.Id, ["INSTN_ID_PRCLL"] = pc.Id, ["INSTN_ETAT_VAX"] = "0202",
             ["INSTN_QUALIF_JURIDICTION"] = contestation ? "K" : "CJC", ["INSTN_QUALIF_PROCEDURE"] = contestation ? "7" : "PS",
         }, ct);
         await MajAsync(geste, "v2.PARTIE", "PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q", [new SqlParameter("@i", instance.Id), new SqlParameter("@q", "D")],
