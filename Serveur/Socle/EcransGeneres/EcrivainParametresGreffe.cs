@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurParametresGreffe;
 
@@ -18,9 +19,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ECRITURE : la V2 reecrit toute la ligne GREFFE_PARAMETRE ; la V3 controle toute la fenetre et ecrit les seuls parametres CHANGES, chacun par
 ///   GesteEnCours.ModifierParametreGreffeAsync (soc.ParametreGreffe, auteur et date ; une ligne du journal par parametre), converti au type
 ///   de sa colonne (TypeV2 : bit, money, numeric, varchar...).
-/// NON REPRIS (nommes) : les deux boutons de mise a jour des tarifs par le taux de base (« Mise à jour des nombres de taux de base par
-///   article », « Mise à jour des tarifs articles », :1893-1925, qui reecrivent ARTICLE en masse) et le compte « TVA à décaisser » (:1868,
-///   un fournisseur de la comptabilite) -- la comptabilite d'Expresso est le lot 23 ; les comptes comptables de la fenetre se lisent seulement.
+/// LA MISE A JOUR DES TARIFS (les deux boutons de l'onglet, lot 15, 4e reprise du controle final, 04/12/2026) : cochees, les cases
+///   « Mettre à jour les nombres de taux de base des articles » (cmdInitTxBase_Click, :1887-1907 : « update article set artcl_nb_tx_base =
+///   round(artcl_prix_uht / <taux de base>, 2) WHERE artcl_statut = 'A' and artcl_type_article = 'PR' ») et « Mettre à jour les tarifs des
+///   articles » (cmdMAJTxBase_Click, :1909-1925 : « update article set artcl_prix_uht = round((<taux de base> * artcl_nb_tx_base) +
+///   (<taux de transmission> * artcl_nb_tx_base_frais), 2) WHERE … and artcl_nb_tx_base is not null and artcl_nb_tx_base_frais is not null »)
+///   reecrivent les articles EN MASSE, apres les parametres et avec les taux retenus de la fenetre, comme la V2 avec ceux qu'elle affiche
+///   (la confirmation « Confirmez-vous ? » de la V2 est la case cochee). Les deux cochees : les nombres d'abord, puis les tarifs. Controles,
+///   en rouge : « Utiliser le taux de base » coche (les boutons n'existent qu'avec lui, chkUseTxBase_Click :1874-1882) ; un taux de base
+///   non nul (la division). Le message dit le nombre de lignes d'articles mises a jour, au mot de la V2.
+/// NON REPRIS (nomme) : le compte « TVA à décaisser » (:1860-1872, un fournisseur de la comptabilite) -- la comptabilite d'Expresso est le
+///   lot 23 ; les comptes comptables de la fenetre se lisent seulement.
 /// TRACE : famille « reglage », « a modifie », une ligne par parametre change.
 /// </summary>
 internal sealed class EcrivainParametresGreffe : IEcrivainEcran
@@ -73,14 +82,64 @@ internal sealed class EcrivainParametresGreffe : IEcrivainEcran
             if (remplis.Length > 0 && remplis.Length < rib.Length)
                 foreach (var p in rib.Except(remplis)) erreurs.Add(IssueGeste.Champ(p.Section, p.Libelle, RibIndissociable));
         }
+        // Les deux boutons de mise a jour des tarifs (cmdInitTxBase, cmdMAJTxBase), sur les taux retenus de la fenetre.
+        var majNombres = Action(geste, MajNombresTauxBase, erreurs);
+        var majTarifs = Action(geste, MajTarifs, erreurs);
+        decimal tauxBase = 0, tauxTransmission = 0;
+        if (majNombres || majTarifs)
+        {
+            var usage = parametres.FirstOrDefault(p => p.Colonne == "GRPAR_USE_TX_BASE");
+            var taux = parametres.FirstOrDefault(p => p.Colonne == "GRPAR_TX_BASE");
+            var transmission = parametres.FirstOrDefault(p => p.Colonne == "GRPAR_TX_BASE_FRAIS");
+            if (usage is null || Retenue(usage) != "oui")
+                foreach (var libelle in new[] { MajNombresTauxBase, MajTarifs }.Where(l => l == MajNombresTauxBase ? majNombres : majTarifs))
+                    erreurs.Add(IssueGeste.Champ(TauxBase, libelle, "Cochez « Utiliser le taux de base » : RIG v2 n'offre la mise à jour des tarifs qu'avec le taux de base (chkUseTxBase_Click)."));
+            if (taux is not null && CriteresConsultation.Montant(Retenue(taux)) is { } t) tauxBase = t;
+            if (transmission is not null && CriteresConsultation.Montant(Retenue(transmission)) is { } tt) tauxTransmission = tt;
+            if (taux is not null && tauxBase == 0 && !erreurs.Any(e => e.Champ == GesteEcran.Cle(taux.Section, taux.Libelle)))
+                erreurs.Add(IssueGeste.Champ(taux.Section, taux.Libelle, taux.Exige!));
+        }
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
-        if (aEcrire.Count == 0) return IssueGeste.Refuser("Rien à enregistrer : les paramètres du greffe gardent leurs valeurs.");
+        if (aEcrire.Count == 0 && !majNombres && !majTarifs) return IssueGeste.Refuser("Rien à enregistrer : les paramètres du greffe gardent leurs valeurs.");
 
         var traces = new List<TraceGeste>();
         foreach (var (p, v, _) in aEcrire)
             if (await geste.ModifierParametreGreffeAsync(p.Colonne, v, ct) is { } ecrit) traces.Add(ecrit.Trace);
-        return IssueGeste.Ecrit($"Paramètres du greffe enregistrés : {string.Join(", ", aEcrire.Select(a => $"{a.P.Libelle} = {(a.Texte.Length > 0 ? a.Texte : "vide")}"))}.",
-            [onglet], [.. traces]);
+        var phrases = new List<string>();
+        if (aEcrire.Count > 0)
+            phrases.Add($"Paramètres du greffe enregistrés : {string.Join(", ", aEcrire.Select(a => $"{a.P.Libelle} = {(a.Texte.Length > 0 ? a.Texte : "vide")}"))}.");
+        if (majNombres)
+        {
+            var n = await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_NB_TX_BASE = ROUND(ARTCL_PRIX_UHT / @tx, 2) WHERE ARTCL_STATUT = 'A' AND ARTCL_TYPE_ARTICLE = 'PR'", ct,
+                new SqlParameter("@tx", tauxBase));
+            phrases.Add(n > 0 ? $"Mise à jour des nombres de taux de base effectuée : {n} lignes d'articles ont été mises à jour."
+                              : "Mise à jour des nombres de taux de base effectuée : aucune ligne d'article n'a été mise à jour.");
+            traces.Add(new TraceGeste("reglage", "les nombres de taux de base des articles", onglet, "a modifie", null,
+                new { TauxBase = tauxBase.ToString("0.00##", CultureInfo.InvariantCulture), Articles = n }));
+        }
+        if (majTarifs)
+        {
+            var n = await geste.EcrireAsync("""
+                UPDATE v2.ARTICLE SET ARTCL_PRIX_UHT = ROUND((@tx * ARTCL_NB_TX_BASE) + (@txf * ARTCL_NB_TX_BASE_FRAIS), 2)
+                WHERE ARTCL_STATUT = 'A' AND ARTCL_TYPE_ARTICLE = 'PR' AND ARTCL_NB_TX_BASE IS NOT NULL AND ARTCL_NB_TX_BASE_FRAIS IS NOT NULL
+                """, ct, new SqlParameter("@tx", tauxBase), new SqlParameter("@txf", tauxTransmission));
+            phrases.Add(n > 0 ? $"Mise à jour des tarifs effectuée : {n} lignes d'articles ont été mises à jour."
+                              : "Mise à jour des tarifs effectuée : aucune ligne d'article n'a été mise à jour. Veuillez vérifier que les nombres de taux de base ont bien été définis pour les articles à mettre à jour.");
+            traces.Add(new TraceGeste("reglage", "les tarifs des articles", onglet, "a modifie", null,
+                new { TauxBase = tauxBase.ToString("0.00##", CultureInfo.InvariantCulture), TauxTransmission = tauxTransmission.ToString("0.00##", CultureInfo.InvariantCulture), Articles = n }));
+        }
+        return IssueGeste.Ecrit(string.Join(" ", phrases), [onglet], [.. traces]);
+    }
+
+    // fix-ok: mesure par le controle final du lot 15 (04/12/2026) -- l'en-tete (:21-23) nommait « non repris » les deux boutons de mise a jour
+    // des tarifs (FrmGreffeParametre.frm:1887-1925) : aucun geste de la V3 ne recalculait ARTCL_NB_TX_BASE ni ARTCL_PRIX_UHT par le taux de base.
+    /// <summary>Une case d'action de l'onglet « Taux de base » : cochee (« oui ») ou non ; une autre saisie est refusee en rouge.</summary>
+    private static bool Action(GesteEnCours geste, string libelle, List<ChampEnErreur> erreurs)
+    {
+        if (geste.Valeur(TauxBase, libelle) is not { } saisie || saisie.Trim().Length == 0) return false;
+        if (CriteresConsultation.OuiNon(saisie) is { } coche) return coche;
+        erreurs.Add(IssueGeste.Champ(TauxBase, libelle, $"« {libelle} » est une case : « oui » ou vide, pas « {saisie.Trim()} »."));
+        return false;
     }
 
     /// <summary>La longueur des colonnes texte de GREFFE_PARAMETRE (INFORMATION_SCHEMA de RIG_DEV, lu le 04/12/2026).</summary>

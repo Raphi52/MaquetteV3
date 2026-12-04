@@ -36,6 +36,13 @@ internal sealed class LecteurParametresGreffe : IFicheEcran
     internal const string Facturation = "Facturation", TauxBase = "Taux de base", Releves = "Relevés et publicité", LettresCheques = "Lettres-chèques",
         Tresor = "Trésor public", Rib = "RIB du Trésor", Comptabilite = "Comptabilité", Comptes = "Comptes";
 
+    /// <summary>Les deux boutons de l'onglet « Taux de base » (cmdInitTxBase, cmdMAJTxBase, FrmGreffeParametre.frm:1887-1925) : des cases de la
+    /// fiche, vides a la lecture ; cochees, Enregistrer joue la mise a jour en masse des articles (EcrivainParametresGreffe.cs). Lot 15 du
+    /// plan-0b5d53ce, 4e reprise du controle final (04/12/2026).</summary>
+    // fix-ok: mesure par le controle final du lot 15 (04/12/2026) -- EcrivainParametresGreffe.cs:21-23 nommait ces deux boutons « non repris » :
+    // la fiche n'avait aucun champ pour les declencher, la mise a jour des tarifs par le taux de base etait impossible dans la V3.
+    internal const string MajNombresTauxBase = "Mettre à jour les nombres de taux de base des articles", MajTarifs = "Mettre à jour les tarifs des articles";
+
     internal static readonly Parametre[] Parametres =
     [
         new(Facturation, "Rompus", "GRPAR_ROMPU", Nature.Montant, "Vous devez saisir un montant de rompus valide"),
@@ -141,7 +148,10 @@ internal sealed class LecteurParametresGreffe : IFicheEcran
         var valeurs = await ValeursAsync(baseGreffe, null, ct);
         var sections = Onglets
             .Select(o => new SectionFiche(o, Parametres.Where(p => p.Section == o && valeurs.ContainsKey(p.Colonne))
-                .Select(p => new ChampFiche(p.Libelle, Texte(p.Nature, valeurs[p.Colonne].Valeur)) { Modifiable = p.Nature != Nature.Lu }).ToArray()))
+                .Select(p => new ChampFiche(p.Libelle, Texte(p.Nature, valeurs[p.Colonne].Valeur)) { Modifiable = p.Nature != Nature.Lu })
+                .Concat(o == TauxBase && valeurs.ContainsKey("GRPAR_TX_BASE")
+                    ? [new ChampFiche(MajNombresTauxBase, "") { Modifiable = true }, new ChampFiche(MajTarifs, "") { Modifiable = true }] : Array.Empty<ChampFiche>())
+                .ToArray()))
             .Where(s => s.Champs.Length > 0).ToArray();
         return sections.Any(s => s.Titre == id) ? new FicheEcran(Procedure, id, id, sections) : null;
     }

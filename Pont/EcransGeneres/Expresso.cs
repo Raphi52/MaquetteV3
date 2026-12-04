@@ -20,9 +20,10 @@ public sealed class DomaineExpresso : IDomaineEcrans
         {
             Code = "PROC_ARTICLE", Titre = "Articles tarifaires", Sujet = "articles tarifaires",
             Forme = FormeEcran.Referentiel,
-            // La grille : la dernière version de chaque article (LecteurArticles.cs, lot 13) ; Ajouter un article principal et
-            // Modifier son libellé, son prix ou ses charges liées écrivent v2.ARTICLE et ARTICLE_COMPOSITION (EcrivainArticles.cs,
-            // DoSauveAfterEtape de RIG v2 ; charges liées : lot 15 du plan-0b5d53ce). Son taux de TVA est celui de son groupe, remplacé par le
+            // La grille : la dernière version de chaque article (LecteurArticles.cs, lot 13) ; Ajouter un principal ou un titre et sa
+            // composition, Modifier toute la fenêtre de PROC_ARTICLE (versions par période, catégorie, paramètres divers, propagation) et
+            // Supprimer un article jamais facturé écrivent v2.ARTICLE, ARTICLE_COMPOSITION, ARTICLE_CORRESP et la demande close de RIG v2
+            // (EcrivainArticles.cs, DoSauveAfterEtape ; lot 15 du plan-0b5d53ce). Son taux de TVA est celui de son groupe, remplacé par le
             // taux normal en vigueur (« Taux de TVA »).
             // « Période de validité » se devine en deux dates (Champ.Deviner) : la grille ouvrait deux champs date vides pour
             // « depuis le 01/01/2000 » (bureau caché, lot 13) ; c'est le texte de la date d'application, saisi « depuis le jj/mm/aaaa ».
@@ -37,17 +38,42 @@ public sealed class DomaineExpresso : IDomaineEcrans
             // États : le statut et la date d'application de la version (ARTCL_STATUT, ARTCL_DATE_APPLICATION) -- règle du lecteur.
             Etats = EtatsEcran.Trois("En sommeil", "À venir", "En vigueur"),
             Groupes = ["Articles principaux", "Titres composés"],
+            // La fenetre de PROC_ARTICLE, une section par etape (lot 15 du plan-0b5d53ce) : la fiche lue (LecteurArticles.LireFicheAsync) dit
+            // ce qui se saisit ; un principal et un titre n'ont pas les memes (SectionsParGroupe), ni a l'ajout (SectionsAjout).
+            // fix-ok: controle final du lot 15 (04/12/2026, 4e reprise) -- mesure : EcrivainArticles.cs:82 refusait la date d'application,
+            // :38-43 laissait versions, composition d'un titre et propagation « non reprises », et ni la categorie (ARTCL_ID_ARTCA) ni les
+            // parametres divers n'avaient de champ : ces sections n'existaient pas dans ce descripteur, l'ecran ne pouvait pas les saisir.
             Sections =
             [
-                Marche("Identification", "Le type, principal ou titre, verrouille le reste du formulaire. Le code de l'article est unique : un code orphelin est repris, il n'est pas recréé.", true,
-                    "Type d'article", "Code de l'article", "Libellé"),
-                Marche("Versions et périodes", "Un article est une suite de versions datées, chacune avec son prix HT. Une version peut être clonée ou supprimée.", true,
-                    "Période de validité", "Prix HT", "Versions"),
-                Marche("Charges liées", "Les codes des charges de la version (BODACC, INPI, débours), séparés par des virgules : chacune doit être une charge active de « Charges ». Un titre n'a pas de charges propres.", false,
+                Marche("Identification", "Le type, principal ou titre, ne change plus une fois l'article créé, ni son code (unique). La nomenclature est celle d'un article principal.", true,
+                    Champ.Liste("Type d'article", "Article principal", "Titre composé"), "Code de l'article", "Libellé", "Libellé complémentaire", "Nomenclature"),
+                Marche("Statut et propagation", "Un article en sommeil ne se facture plus. Cochez « Propager » pour porter le libellé, son complément et le statut changés sur toutes les versions de l'article, comme RIG v2 le propose.", false,
+                    Champ.Case("Actif"), Champ.Case("Propager à toutes les versions")),
+                Marche("Catégorie et paramètres divers", "Valent pour toutes les versions. La catégorie : son libellé, ou « Aucune catégorie ». Chaque paramètre prend une valeur déjà portée par un article du greffe, ou reste vide ; « Copier les réglages » reprend les cinq d'un autre article (son code).", false,
+                    "Catégorie", "Service", "Type de réquisition", "Type RCS", "Registre", "Type judiciaire", "Copier les réglages de l'article"),
+                Marche("Taux de base", "Le nombre de taux de base de l'article : « Paramètres du greffe » s'en sert pour recalculer les tarifs.", false,
+                    Champ.Nombre("Nombre de taux de base"), Champ.Nombre("Nombre de taux de base de transmission")),
+                Marche("Versions et périodes", "La date d'application et le prix HT de la version. La période tarifaire d'un article qui n'a pas de version liée se choisit (« Tarif 2026 ») : son code en prend le préfixe.", true,
+                    "Période de validité", Champ.Montant("Prix HT"), "Période tarifaire"),
+                Marche("Historisation", "Les versions de l'article par période. « Ajouter les versions » : les périodes à créer (« Tarif 2026 »), qui prolongent la suite sans trou ; chacune recopie sa voisine sous le code de sa période. « Supprimer » : des versions jamais facturées.", false,
+                    Champ.Tableau("Versions"), "Ajouter les versions", "Code de la nouvelle version", Champ.Case("Rattacher l'article existant"), "Supprimer les versions"),
+                Marche("Charges liées", "Les codes des charges de l'article (BODACC, INPI, débours), séparés par des virgules, pour toutes ses versions : chacune doit être une charge active de « Charges ». Un titre n'a pas de charges propres.", false,
                     "Charges liées"),
-                Marche("Composition du titre", "Un titre est composé d'autres articles : son prix est la somme de ses composants.", false,
-                    "Composants", "Quantité"),
+                Marche("Composition du titre", "Les articles principaux du titre et leur quantité : « 2 x 26-1, 26-9 ». Son prix est la somme de ses composants.", false,
+                    "Composants", Champ.Tableau("Composition")),
+                Marche("Utilisation", "Ce que la base du greffe dit de l'article : une version facturée ne se supprime pas.", false,
+                    Champ.Nombre("Nombre de factures"), "Dernière facture", Champ.Tableau("Titres qu'il compose"), Champ.Tableau("Codes événement liés")),
             ],
+            SectionsParGroupe = new Dictionary<string, string[]>
+            {
+                ["Articles principaux"] = ["Identification", "Statut et propagation", "Catégorie et paramètres divers", "Taux de base", "Versions et périodes", "Historisation", "Charges liées", "Utilisation"],
+                ["Titres composés"] = ["Identification", "Statut et propagation", "Catégorie et paramètres divers", "Versions et périodes", "Historisation", "Composition du titre", "Utilisation"],
+            },
+            SectionsAjout = new Dictionary<string, string[]>
+            {
+                ["Articles principaux"] = ["Identification", "Catégorie et paramètres divers", "Taux de base", "Versions et périodes"],
+                ["Titres composés"] = ["Identification", "Catégorie et paramètres divers", "Versions et périodes", "Composition du titre"],
+            },
             Lignes =
             [
                 Ligne("Extrait Kbis, tarif 2026", $"Article principal · prix HT {Euros(2_500)}", "Articles principaux", "Validee", 0, 1, 2),
@@ -243,8 +269,9 @@ public sealed class DomaineExpresso : IDomaineEcrans
             [
                 Marche("Facturation", "Les rompus sont obligatoires, en chiffres. L'adresse du pied de facture, la demande de provision et le n° de TVA intracommunautaire figurent sur les factures du greffe.", true,
                     Champ.Montant("Rompus"), "Adresse du greffe en pied de facture", Champ.Case("Adresse principale du client"), Champ.Case("Facturer les M au rôle"), Champ.Montant("Montant de la demande de provision"), "N° de TVA intracommunautaire"),
-                Marche("Taux de base", "Le taux de base et le taux de base de transmission sont obligatoires, en chiffres.", true,
-                    Champ.Case("Utiliser le taux de base"), Champ.Montant("Taux de base"), Champ.Montant("Taux de base de transmission")),
+                Marche("Taux de base", "Le taux de base et le taux de base de transmission sont obligatoires, en chiffres. Avec « Utiliser le taux de base », les deux cases de mise à jour recalculent, à l'enregistrement, tous les articles principaux actifs : leur nombre de taux de base d'après leur prix, ou leur prix d'après leurs nombres de taux de base.", true,
+                    Champ.Case("Utiliser le taux de base"), Champ.Montant("Taux de base"), Champ.Montant("Taux de base de transmission"),
+                    Champ.Case("Mettre à jour les nombres de taux de base des articles"), Champ.Case("Mettre à jour les tarifs des articles")),
                 Marche("Relevés et publicité", "Les relevés des clients et leurs lignes de publicité.", false,
                     Champ.Case("Relevé client en solde"), Champ.Case("Commentaire des clients en compte"), Champ.Case("Commentaire des clients divers"), Champ.Case("Commentaire des comptes PC"), Champ.Case("Éditer la facture d'un compte PC"), "Publicité des clients en compte, ligne 1", "Publicité des clients en compte, ligne 2", "Publicité des clients divers, ligne 1", "Publicité des clients divers, ligne 2"),
                 Marche("Lettres-chèques", "Les lettres-chèques de remboursement.", false,
