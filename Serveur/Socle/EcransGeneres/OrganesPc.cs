@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal static class OrganesPc
 {
     /// <summary>dbo.GetCiviliteNomPrenom sur des colonnes civilite, nom, prenom.</summary>
-    private static string CiviliteNomPrenom(string civilite, string nom, string prenom) => $"""
+    internal static string CiviliteNomPrenom(string civilite, string nom, string prenom) => $"""
         LTRIM(RTRIM(CASE WHEN {civilite} IN ('PM', 'ND') THEN ''
                          ELSE UPPER(LEFT(LTRIM(RTRIM(ISNULL({civilite}, ''))), 1)) + LOWER(SUBSTRING(LTRIM(RTRIM(ISNULL({civilite}, ''))), 2, 255)) + ' ' END
                     + ISNULL({nom} + ' ', '') + ISNULL({prenom} + ' ', '')))
