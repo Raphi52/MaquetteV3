@@ -3,7 +3,8 @@ namespace RigV3.Contrats.Socle;
 // LES EDITIONS EN ATTENTE D'UNE AFFAIRE, pour le panneau Éditions du bas de la vue du dossier (web/src/plan/Editions.tsx,
 // Pont/PlanTravailEditions.cs). Plan « Panneau Éditions : lire les vraies éditions en attente de l'affaire, Valider les »
 // (plan-8b84ee34, fil chef conv-2338), lot 1 : la LECTURE. Le lecteur, ses sources RIG v2 et le tableau phases × canaux :
-// Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs ; la route : ModuleEditionsAttente.cs (même dossier).
+// Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs ; la route : ModuleEditionsAttente.cs (même dossier). Lot 2 : l'ÉCRITURE
+// des changements (RoutesEditionsAttente.Enregistrer, EcrivainEditionsAttente.cs).
 
 /// <summary>L'adresse de la lecture des éditions en attente d'une affaire.</summary>
 public static class RoutesEditionsAttente
@@ -21,7 +22,40 @@ public static class RoutesEditionsAttente
     public static string Pour(string greffe, string numero, string? siren)
         => Editions.Replace("{greffe}", Uri.EscapeDataString(greffe))
            + "?numero=" + Uri.EscapeDataString(numero) + "&siren=" + Uri.EscapeDataString(siren ?? "");
+
+    /// <summary>
+    /// POST, corps <see cref="ChangementsEditionsAttente"/> (lot 2 du plan-8b84ee34) : ENREGISTRER les changements du panneau Éditions sur
+    /// des demandes d'édition en attente de l'affaire -- mise à jour des seules colonnes changées, jamais de nouvelle ligne
+    /// (Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs, ses contrôles et ses sources RIG v2). Rend un ResultatGeste
+    /// (Contrats/EcransGeneres/GesteEcran.cs) : 200 Fait, tracé au journal des gestes ; 422 refusé, RIEN d'écrit, chaque faute dans
+    /// Erreurs (Id = l'id de l'édition, Champ = la colonne du panneau, <see cref="ColonnesEditionAttente"/>, vide pour l'édition entière) ;
+    /// 403 agent inconnu de la base du greffe ; 401 / 404 / 503 comme la lecture.
+    /// </summary>
+    public const string Enregistrer = Editions;
+
+    /// <summary>L'adresse de <see cref="Enregistrer"/> pour le greffe <paramref name="greffe"/>.</summary>
+    public static string EnregistrerPour(string greffe) => Enregistrer.Replace("{greffe}", Uri.EscapeDataString(greffe));
 }
+
+/// <summary>Les colonnes du panneau Éditions (web/src/plan/Editions.tsx) que nomme une erreur de l'écriture (ChampEnErreur.Champ).</summary>
+public static class ColonnesEditionAttente
+{
+    public const string Impression = "Impression", CoffreFort = "Coffre-fort", Courriel = "Courriel", TribunalDigital = "Tribunal digital";
+}
+
+/// <summary>Les changements de l'agent sur les éditions en attente de l'affaire <paramref name="Numero"/> au SIREN <paramref name="Siren"/>
+/// (le rattachement de <see cref="RoutesEditionsAttente.Editions"/>) : une entrée par édition changée.</summary>
+public sealed record ChangementsEditionsAttente(string Numero, string? Siren, ChangementEditionAttente[] Changements);
+
+/// <summary>
+/// Ce qui change sur l'édition <paramref name="Id"/> (<see cref="EditionAttenteLue.Id"/>) ; null = inchangé. Impression : la case et le
+/// nombre d'exemplaires (plus de 0), l'imprimante et le lot (la file différée ; vide = émission directe). Coffre-fort, courriel : la case
+/// et sa cible (nom du coffre, adresses séparées par « ; »). Tribunal digital : la case seule, que l'écriture refuse de changer (une ligne
+/// à ajouter ou à retirer, l'en-tête de l'écrivain dit pourquoi).
+/// </summary>
+public sealed record ChangementEditionAttente(int Id, bool? Impression = null, int? Exemplaires = null, string? Imprimante = null,
+                                              string? Lot = null, bool? CoffreFort = null, string? NomCoffreFort = null, bool? Courriel = null,
+                                              string? AdresseCourriel = null, bool? TribunalDigital = null);
 
 /// <summary>
 /// Les éditions en attente de l'affaire <paramref name="Numero"/> : <paramref name="Rattachee"/> faux quand la base du greffe n'a
