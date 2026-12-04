@@ -249,6 +249,47 @@ public sealed class DomaineExpresso : IDomaineEcrans
             ],
         },
 
+        // PROC_ARTEDITTARIF, « Édition des tarifs » (outil ARTEDITTARIF d'Expresso, frmEditionTarif.frm) : le tarif en vigueur a une date,
+        // ses prix HT, TVA et TTC calcules comme Expresso, que « Visualiser » pose dans la file des editions (etat Crystal de RIG v2, que RIG v3
+        // ne genere pas). Lecteur et ecrivain : LecteurEditionTarifs.cs, EcrivainEditionTarifs.cs. RIG v2 n'a que ses criteres : la liste
+        // s'affiche des qu'un parametre est saisi (la date d'application, un debut de code...).
+        new DescripteurEcran
+        {
+            Code = "PROC_ARTEDITTARIF", Titre = "Édition des tarifs", Sujet = "articles du tarif",
+            Forme = FormeEcran.Etat,
+            // Les criteres generaux et les types d'etats de frmEditionTarif.frm (:71-206), au mot pres.
+            Parametres = [Champ.Date("Date d'application"), "Filtre articles", Champ.Liste("Type", "Tous", "Principaux", "Titres"),
+                          Champ.Liste("Type d'état", "Nomenclature", "Processus - Articles", "Articles - Processus")],
+            Colonnes = ["Article", "Libellé", "Type", Champ.Montant("Prix HT"), Champ.Montant("TVA"), Champ.Montant("TTC"), Champ.Nombre("Taux de base")],
+            Gestes = ["Visualiser"],
+            Recherche = "Rechercher un article affiché…",
+            Criteres = ["Date d'application", "Filtre articles", "Type", "Type d'état"],
+            Valider = "Visualiser",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À éditer", "En cours", "Au tarif"),
+            Groupes = ["Principaux", "Titres"],
+            Sections =
+            [
+                Marche("Critères généraux", "La date d'application (aujourd'hui si elle est vide) : chaque article dans sa version en vigueur ce jour-là. Le filtre : des débuts de code séparés par « ; » (« 26-;21- »). Le type : tous les articles, les principaux ou les titres. La liste s'affiche dès qu'un critère est saisi.", true,
+                    Champ.Date("Date d'application"), "Filtre articles", Champ.Liste("Type", "Tous", "Principaux", "Titres")),
+                Marche("Types d'états", "Nomenclature : le tarif, article par article, avec ses charges ou ses composants (en taux de base si le greffe compte ainsi). Processus - Articles et Articles - Processus : les articles que chaque processus ajoute, lus dans les modèles de processus de RIG v2.", true,
+                    Champ.Liste("Type d'état", "Nomenclature", "Processus - Articles", "Articles - Processus")),
+                Marche("Visualiser", "RIG v2 affiche l'état à l'écran ; RIG v3 le place dans la file des éditions, avec les articles affichés, leurs prix HT, TVA et TTC.", true,
+                    Champ.Nombre("Articles"), Champ.Montant("TTC")),
+            ],
+            Lignes =
+            [
+                Ligne("26-1", "Immatriculation principale · principal · 39,42 € TTC", "Principaux", "Validee") with { Valeurs = ["26-1", "Immatriculation principale", "PR", "32.85", "6.57", "39.42", "10"] },
+                Ligne("26-9", "Dépôt des comptes annuels · principal · 9,16 € TTC", "Principaux", "Validee") with { Valeurs = ["26-9", "Dépôt des comptes annuels", "PR", "7.63", "1.53", "9.16", "2"] },
+                Ligne("26-21", "Certificat de non-faillite · principal · 2,51 € TTC", "Principaux", "Validee") with { Valeurs = ["26-21", "Certificat de non-faillite", "PR", "2.09", "0.42", "2.51", "1"] },
+                Ligne("26-DCA", "Dépôt des comptes · titre · 47,32 € TTC", "Titres", "Validee") with { Valeurs = ["26-DCA", "Dépôt des comptes", "TI", "0.00", "1.53", "47.32", "2"] },
+                Ligne("26-B1", "Immatriculation d'une société · titre · 66,88 € TTC", "Titres", "Validee") with { Valeurs = ["26-B1", "Immatriculation d'une société", "TI", "0.00", "6.57", "66.88", "10"] },
+                // fix-ok: le controle des descripteurs exige 6 a 15 lignes d'exemple (EcransGeneresCheck : « 5 lignes de demonstration ») ;
+                // ajout d'une ligne, pas un correctif du calcul.
+                Ligne("26-RCRET", "Décision de refus d'inscription · titre · 10,66 € TTC", "Titres", "Validee") with { Valeurs = ["26-RCRET", "Décision de refus d'inscription", "TI", "0.00", "1.78", "10.66", "0"] },
+            ],
+        },
+
         // PROC_ARTGROUPE, « Groupes d'articles » (outil ARTGROUPE d'Expresso, frmGrArticle.frm) : le rattachement des articles a leur taux de
         // TVA et a leur compte de vente. Lecteur et ecrivain : LecteurGroupesArticles.cs, EcrivainGroupesArticles.cs. Un groupe se cree avec son
         // type et son taux (BO, DE et IN prennent le dernier taux nul, impose par la V2) ; enregistre, seuls son libelle, son compte et

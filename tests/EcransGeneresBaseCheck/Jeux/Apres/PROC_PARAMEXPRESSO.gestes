@@ -48,6 +48,9 @@ Paramètre › Source = réglage
 controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => 20,50
 controle: SELECT CASE WHEN AuteurModif IS NOT NULL AND DateModif IS NOT NULL THEN 'auteur et date' ELSE 'manque' END FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE' => auteur et date
 controle: SELECT CONCAT(COUNT(*), '|', MIN(DMND_ETAT_DEMANDE), '|', MAX(CAST(DMND_EN_COURS AS int))) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'PARAMEXPRESSO' AND DMND_NOM = 'Modification du paramétrage en base' => 1|V|0
+# Son arrivee AUT et sa ligne 1 du rapport general close a V (Demande.CreateDemande puis Cloturer) ; aucune categorie : PARAMEXPRESSO n'a pas
+# de type de demande dans ce banc (jumeau de GPAIEMENT, Jeux/Apres/PROC_GESTMODEPAIEMENT.gestes).
+controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_CTGR), 'sans categorie'), '|', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'PARAMEXPRESSO' AND d.DMND_NOM = 'Modification du paramétrage en base' => AUT|sans categorie|1V|close
 ---
 # 5. La meme valeur, saisie autrement : rien ne change, rien n'est ecrit. Jumeau : bloc 4 (une autre valeur).
 geste: Enregistrer

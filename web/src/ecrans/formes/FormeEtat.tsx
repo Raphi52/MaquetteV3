@@ -21,8 +21,8 @@ import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferentiel'
 import {
-  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, gestesDe, nombreDe, refus, synthese,
-  useAnnonce, useGeste, useLignes, useRecherche, type Saisies,
+  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, erreursDeChamps, gestesDe, nombreDe, refus, synthese,
+  useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type Saisies,
 } from './commun'
 
 const Tous = '\u0000tous'
@@ -34,7 +34,16 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const [texte, poserTexte] = useState('')
   const [groupe, poserGroupe] = useState(Tous)
   const [annonce, annoncer] = useAnnonce()
-  const jouer = useGeste(d, vue, annoncer)
+  // LES PARAMETRES EN ROUGE (lot 15 du plan-0b5d53ce, 04/12/2026) : un refus de l'ecrivain sur un parametre (ChampEnErreur au libelle du
+  // parametre : « Type d'état » d'une edition des tarifs) le met en rouge avec son message, comme les champs d'une Fiche ; une saisie
+  // l'efface. fix-ok: mesure -- l'Etat n'avait aucun champ rouge : le refus ne s'ecrivait qu'en bas d'ecran (EtatParametresRouges.test.tsx).
+  const rouges = useErreurs()
+  const jouerGeste = useGeste(d, vue, annoncer)
+  const jouer: typeof jouerGeste = async (g, demonstration, apres) => {
+    const r = await jouerGeste(g, demonstration, apres)
+    rouges.poser(erreursDeChamps(r))
+    return r
+  }
 
   // La periode (premier parametre de type Periode) borne la premiere colonne date du tableau.
   const periode = d.parametres.find((p) => p.type === 'Periode')
@@ -78,8 +87,8 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
       <aside className="rig-criteres" aria-label={`Paramètres — ${d.titre}`}>
         <div className="rig-kicker">Paramètres</div>
         {d.parametres.map((p) => (
-          <ChampSaisie key={p.libelle} champ={p} valeur={parametres[p.libelle] ?? ''}
-                       changer={(v) => poserParametres((avant) => ({ ...avant, [p.libelle]: v }))} />
+          <ChampSaisie key={p.libelle} champ={p} valeur={parametres[p.libelle] ?? ''} erreur={rouges.erreurs[p.libelle]}
+                       changer={(v) => { rouges.retirer(p.libelle); poserParametres((avant) => ({ ...avant, [p.libelle]: v })) }} />
         ))}
         <div className="rig-criteres__actions">
           <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => poserParametres({})}>Effacer</button>

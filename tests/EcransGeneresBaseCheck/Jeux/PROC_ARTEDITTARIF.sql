@@ -1,0 +1,6 @@
+-- Jeu de LecteurEditionTarifs / EcrivainEditionTarifs (« Édition des tarifs », PROC_ARTEDITTARIF), lot 15 du plan-0b5d53ce (04/12/2026).
+-- Aucune ligne propre : l'edition relit les articles des autres jeux, deja au banc, qui couvrent le calcul d'Expresso
+-- (frmEditionTarif.frm:441-475) -- un principal avec un debours (L15PR50 et sa charge L15DE01, PROC_ARTGESTION2.sql), un principal en
+-- deux versions (L13PR01, PROC_ARTICLE.sql), deux titres composes (L6TI01 de Retires/PROC_TARIFS.sql, L15TI0 de PROC_ARTICLE.sql).
+-- Les modeles de processus (MODELE_PROCESSUS, ADAPTATEUR_ULT...) ne sont PAS au banc : les deux etats par processus y sont refuses
+-- (.gestes), jumeau : la Nomenclature.

@@ -208,7 +208,7 @@ public static class MenuAccueil
         ]),
         // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les
         // clients, l'encaissement, la banque et la comptabilite d'Expresso suivent (lots 21 a 26). Les tarifs : l'onglet « Gestion Tarifs »
-        // d'Expresso (frmLeft.frm:1278-1284 : ARTGESTION, ARTGESTION2, ARTGROUPE, ARTTVA, ARTCAT) ; une operation garde 3 a 8 ecrans.
+        // d'Expresso (frmLeft.frm:1278-1284 : ARTGESTION, ARTGESTION2, ARTGROUPE, ARTTVA, ARTCAT, ARTEDITTARIF) ; une operation garde 3 a 8 ecrans.
         new("Tarifs", "compta", "T",
         [
             new("",
@@ -217,7 +217,8 @@ public static class MenuAccueil
                 new("Catégories d'articles",  "les categories des articles",        "PROC_ARTCAT"),
                 new("Groupes d'articles",     "TVA et compte de vente des articles","PROC_ARTGROUPE"),
                 new("Charges",                "BODACC, INPI et debours",            "PROC_ARTGESTION2"),
-                new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA")
+                new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA"),
+                new("Édition des tarifs",     "le tarif en vigueur, prix TTC",      "PROC_ARTEDITTARIF")
             ])
         ]),
         new("Expresso", "compta", "E",

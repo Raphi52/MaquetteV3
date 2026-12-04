@@ -1,0 +1,50 @@
+# « Édition des tarifs » : les REFUS de « Visualiser » (rien n'est pose dans la file des editions). Les poses, qui ajoutent une demande
+# d'edition, sont jouees apres les autres jeux : Jeux/Apres/PROC_ARTEDITTARIF.gestes.
+# Un type d'etat hors de la liste de RIG v2 (les trois options de frmEditionTarif.frm:157-206) : en rouge -- jumeau : Nomenclature (Apres).
+geste: Agir Visualiser
+ids: 1500250
+valeur: Filtre articles = L15PR50
+valeur: Type d'état = Tarif complet
+resultat: refuse
+message: « Type d'état » : Nomenclature, Processus - Articles, Articles - Processus (les types d'états de RIG v2), « Tarif complet » saisi.
+erreur: Type d'état = « Type d'état » : Nomenclature, Processus - Articles, Articles - Processus (les types d'états de RIG v2), « Tarif complet » saisi.
+---
+# Une date illisible : en rouge -- jumeau : la date du 01/06/2024 (.recherches) et la date vide = aujourd'hui (Apres).
+geste: Agir Visualiser
+ids: 1500250
+valeur: Date d'application = 31/02/2026
+resultat: refuse
+message: « Date d'application » : une date (jj/mm/aaaa), « 31/02/2026 » saisi.
+erreur: Date d'application = « Date d'application » : une date (jj/mm/aaaa), « 31/02/2026 » saisi.
+---
+# Un type hors de la liste (Tous, Principaux, Titres : cboType, :685-698) : en rouge -- jumeau : Titres (Apres).
+geste: Agir Visualiser
+ids: 1500250
+valeur: Type = Tarifs
+resultat: refuse
+message: « Type » : Tous, Principaux, Titres (la liste de RIG v2), « Tarifs » saisi.
+erreur: Type = « Type » : Tous, Principaux, Titres (la liste de RIG v2), « Tarifs » saisi.
+---
+# « Processus - Articles » lit les modeles de processus de RIG v2, absents de la base du banc : en rouge -- jumeau : Nomenclature (Apres).
+geste: Agir Visualiser
+ids: 1500250
+valeur: Type d'état = Processus - Articles
+resultat: refuse
+message: « Processus - Articles » lit les modèles de processus de RIG v2 (MODELE_PROCESSUS, ADAPTATEUR_ULT), que la base de ce greffe n'a pas : choisissez « Nomenclature ».
+erreur: Type d'état = « Processus - Articles » lit les modèles de processus de RIG v2 (MODELE_PROCESSUS, ADAPTATEUR_ULT), que la base de ce greffe n'a pas : choisissez « Nomenclature ».
+---
+# Meme chose pour « Articles - Processus » (m_PreparerRecordset2, :613-652).
+geste: Agir Visualiser
+ids: 1500250
+valeur: Type d'état = Articles - Processus
+resultat: refuse
+message: « Articles - Processus » lit les modèles de processus de RIG v2 (MODELE_PROCESSUS, ADAPTATEUR_ULT), que la base de ce greffe n'a pas : choisissez « Nomenclature ».
+erreur: Type d'état = « Articles - Processus » lit les modèles de processus de RIG v2 (MODELE_PROCESSUS, ADAPTATEUR_ULT), que la base de ce greffe n'a pas : choisissez « Nomenclature ».
+---
+# Un article affiche qui n'est plus au tarif de ces criteres : la version 2024 de L13PR01 (2300101), remplacee en 2025 -- jumeau : la
+# version 2025 (2300102, Apres) ; le meme article le 01/06/2024 est au tarif (.recherches).
+geste: Agir Visualiser
+ids: 2300101
+valeur: Filtre articles = L13PR01
+resultat: refuse
+message: Un article affiché n'est plus au tarif de ces critères (en sommeil, remplacé par une version plus récente ou hors du filtre) : relisez la liste.

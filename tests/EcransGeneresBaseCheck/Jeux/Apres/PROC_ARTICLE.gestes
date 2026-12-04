@@ -373,6 +373,9 @@ resultat: fait
 message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT ; versions supprimées : 21-L15V (Tarif 2021).
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '21-L15V'), '/', (SELECT COUNT(*) FROM v2.ARTICLE_CORRESP WHERE '21-L15V' IN (ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP)), '/', (SELECT COUNT(*) FROM v2.ARTICLE_CORRESP WHERE ARTCO_REGROUPEMENT = 'R-L15V')) => 0/0/1
 controle: SELECT STRING_AGG(DMND_NOM, ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE 'Suppression%21-L15V%' => Suppression du lien entre articles 21-L15V -> 24-L15V | Suppression de l'article 21-L15V
+# Chaque demande d'article a son arrivee AUT et sa ligne 1 du rapport general close a V (Demande.CreateDemande puis Cloturer, Demande.cs:480-517,
+# :738-752), sans categorie (ARTICLE n'a pas de type de demande dans ce banc).
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN a.ARRV_MODE_ARRIVEE = 'AUT' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN l.LRPGN_NUM_LIGNE = 1 AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' AND l.LRPGN_HEURE_FIN IS NOT NULL THEN 1 ELSE 0 END), '|', SUM(CASE WHEN d.DMND_ID_CTGR IS NULL THEN 1 ELSE 0 END)) FROM v2.DEMANDE AS d LEFT JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV LEFT JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'ARTICLE' AND d.DMND_NOM LIKE '%21-L15V%' => 5|5|5|5
 ---
 # Refus : cloner un article SEUL hors periode (RIG v2 n'offre « Cloner » qu'une fois sa periode choisie, IsPeriodSet). Jumeau accepte : le bloc
 # L15SOLO plus bas (la periode et la version dans le meme geste).

@@ -20,19 +20,30 @@ internal static class DemandeClotureeV2
     /// <summary>La demande écrite : son id et son numéro.</summary>
     internal sealed record Ecrite(int Id, string Numero);
 
-    /// <summary>Écrit la demande close <paramref name="nom"/> du processus <paramref name="codeProcessus"/> ; un refus de la
-    /// numérotation est rendu tel quel (rien n'est écrit : la transaction du geste est annulée).</summary>
+    // fix-ok: cause mesuree (lot 15 du plan-0b5d53ce, 04/12/2026) -- EcrireAsync n'ecrivait que la ligne DEMANDE, alors que
+    // Demande.CreateDemande (Demande.cs:480-517) pose aussi l'arrivee, la categorie, l'utilisateur (MajUtilisateur, :594-609) et la ligne du
+    // rapport general, que Cloturer ferme (:738-752) : le socle CreationV2.EnregistrerDemandeAsync (lot 5) les ecrit, il est appele ici.
+    /// <summary>Écrit la demande close <paramref name="nom"/> du processus <paramref name="codeProcessus"/>, avec ce que
+    /// Demande.CreateDemande écrit autour d'elle (Demande.cs:480-517) : l'utilisateur RIG v2 de l'agent (DMND_ID_UTLST, MajUtilisateur,
+    /// :594-609), puis l'arrivée AUT numérotée ARRD, la catégorie du processus et la ligne du rapport général close à « V » (Cloturer,
+    /// :738-752) par CreationV2.EnregistrerDemandeAsync. Un refus d'une numérotation est rendu tel quel (rien n'est écrit : la transaction
+    /// du geste est annulée).</summary>
     internal static async Task<(Ecrite? Demande, string? Refus)> EcrireAsync(GesteEnCours geste, string codeProcessus, string nom, int? idAffaire,
                                                                               CancellationToken ct)
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        var valeurs = new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom,
             ["DMND_ID_AFFRE"] = idAffaire,
-        }, ct);
+        };
+        if (await ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_UTLST", ct) && await UtilisateurV2Async(geste, ct) is { } utilisateur)
+            valeurs["DMND_ID_UTLST"] = utilisateur;
+        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, codeProcessus, "V", ct);
+        if (refusArrivee is not null) return (null, refusArrivee);
         return (new Ecrite(id, numero), null);
     }
 

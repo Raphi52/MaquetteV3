@@ -233,9 +233,10 @@ sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // Expresso (PROCESSUS_ET_FONCTIONALITE de RIG_DEV : PROCF_EXE = Rig_Factu_Expresso.exe ; Source\VB6\Exe\Rig\RIG_Factu_Expresso, frmTauxTva,
 // frmListeCharges, FrmGreffeParametre) : des sources, pas de fiche. Lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs. De meme
 // PROC_GESTDROITSEXP (« Droits Expresso », fonction GESTDROITSEXP, PROCF_TYPE EXE ; frmDroitsGestion.frm) et PROC_ARTCAT (« Catégories
-// d'articles », l'outil ARTCAT, frmArticleCatGestion.frm) et PROC_ARTGROUPE (« Groupes d'articles », l'outil ARTGROUPE, frmGrArticle.frm).
+// d'articles », l'outil ARTCAT, frmArticleCatGestion.frm), PROC_ARTGROUPE (« Groupes d'articles », l'outil ARTGROUPE, frmGrArticle.frm) et
+// PROC_ARTEDITTARIF (« Édition des tarifs », l'outil ARTEDITTARIF, frmEditionTarif.frm).
 // fix-ok: ajout d'un code, pas un correctif -- chaque ecran Expresso range au menu par le lot 15 s'inscrit ici (son outil VB6 n'a pas de fiche).
-sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP", "PROC_ARTCAT", "PROC_ARTGROUPE"];
+sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP", "PROC_ARTCAT", "PROC_ARTGROUPE", "PROC_ARTEDITTARIF"];
 
 if (Directory.Exists(fiches))
 {
