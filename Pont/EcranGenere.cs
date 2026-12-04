@@ -154,7 +154,7 @@ public static partial class EcranGenere
         // Sans lecteur, l'ecran garde ses lignes d'exemple, tous ses groupes marques « exemple ».
         if (!l.Branchee) return Exemples(d, "exemple", greffe, null) with { Cherchees = cherchees, Recherche = l.Chercheur };
 
-        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur })];
+        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur, Saisies = x.Saisies })];
         var vide = l.Total == 0 && lignes.Length == 0;
         var plafonds = new List<string>();
         var plafonnees = new List<string>();

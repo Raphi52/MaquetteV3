@@ -97,7 +97,26 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         {
             // La demande : la ligne rouvre le tableau de ses editions (RoutesEcransGeneres.EditionsDemande, lot 5 du plan-0b5d53ce).
             Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
+            Saisies = Saisies(r, demat),
         };
+    }
+
+    /// <summary>Ce que la ligne cochee apporte au depot « Par lot » (LigneLue.Saisies, lot 19 du plan-0b5d53ce) : le numero de gestion de son
+    /// dossier, au format de la saisie (« 2026B00601 »), sinon son SIREN -- pas les deux : le SIREN designe le DERNIER dossier de ce SIREN
+    /// (controle 2 d'EcrivainComptesAnnuels), qui peut ne pas etre celui de la ligne --, et l'origine de son groupe. La ligne ne MONTRE que le
+    /// SIREN (Nom) : sans cela, cocher ses dossiers n'apportait pas leur numero.</summary>
+    private static Dictionary<string, string> Saisies(SqlDataReader r, bool demat)
+    {
+        const string etape = EcrivainComptesAnnuels.EtapeDossier;
+        var gestion = FormeLigne.Texte(r, "NumeroGestion").Replace(" ", "", StringComparison.Ordinal);
+        var siren = FormeLigne.Texte(r, "Siren").Replace(" ", "", StringComparison.Ordinal);
+        var saisies = new Dictionary<string, string>
+        {
+            [GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampOrigine)] = demat ? EcrivainComptesAnnuels.OrigineDemat : EcrivainComptesAnnuels.OrigineGuichet,
+        };
+        if (gestion.Length > 0) saisies[GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampNumero)] = gestion;
+        else if (siren.Length > 0) saisies[GesteEcran.Cle(etape, EcrivainComptesAnnuels.ChampSiren)] = siren;
+        return saisies;
     }
 
     /// <summary>La regle d'etat (en tete du fichier) : etat du descripteur et marches franchies.</summary>

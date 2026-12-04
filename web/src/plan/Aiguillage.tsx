@@ -181,8 +181,13 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
 
     default:
       // Un ecran GENERIQUE (Pont/EcransGeneres/) : sa procedure porte son descripteur, que
-      // EcranGenere met en page. Sans descripteur, l'ecran est « a venir ».
-      if (ecran.descripteur) return <EcranGenere key={proc.code} descripteur={ecran.descripteur} />
+      // EcranGenere met en page. Sans descripteur, l'ecran est « a venir ». Ouvert par le geste d'un autre ecran (ecran.ouverture,
+      // « Envoyer au VGED »), il est monte a neuf avec sa recherche (cle : le numero de l'ouverture) ; ses gestes ouvrent un ecran cherche
+      // par « ouvrirEcran » (lot 19 du plan-0b5d53ce).
+      if (ecran.descripteur)
+        return <EcranGenere key={ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code} descripteur={ecran.descripteur}
+                            ouverture={ecran.ouverture?.recherche ?? null}
+                            ouvrir={(code, recherche) => plan('ouvrirEcran', { code, recherche })} />
       return <EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />
   }
 }

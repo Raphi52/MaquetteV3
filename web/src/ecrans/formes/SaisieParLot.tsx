@@ -3,7 +3,8 @@
 // ses champs PROPRES en colonnes (DescripteurEcran.ChampsParLigne, sinon la premiere etape : « Dossier RCS › Numéro de gestion »), et
 // les champs COMMUNS (date d'arrivee, exercice...) saisis UNE fois en tete. Les lignes viennent d'une liste COLLEE (un numero par
 // ligne ; plusieurs champs par ligne : separes par une tabulation, comme un copier d'Excel, ou par « ; ») ou des lignes COCHEES de la
-// liste du greffe (le numero de gestion ou le SIREN que la ligne montre).
+// liste du greffe : ce que la ligne APPORTE a la saisie (LigneLue.Saisies, lu par son lecteur : le numero de gestion, le SIREN et l'origine
+// d'un depot DCA -- lot 19 du plan-0b5d53ce), sinon le numero de gestion ou le SIREN que la ligne montre.
 // « Vérifier » et « Valider le lot » jouent d'abord, sur les champs communs puis sur CHAQUE ligne, les controles de la saisie unitaire
 // (controleChamp, etapes obligatoires : lot 1) ; une ligne fautive reste en rouge et ne part pas, les autres partent. Le pont
 // (EcranGenere.Lot) joue alors l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune dans sa transaction (route RoutesEcransGeneres.
@@ -16,7 +17,7 @@ import { appeler } from '../../pont'
 import { EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, Provenance, Sections, TableLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion, estSiren, figee,
+  Annonce, ChampSaisie, Provenance, Sections, TableLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion, estSiren,
   manquantes, obligatoire, partiesDe, refus, saisissable, useAnnonce, useErreurs, versLaBase,
   type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
 } from './commun'
@@ -64,10 +65,15 @@ export function lireCollage(texte: string, colonnes: number): string[][] {
   return lignes.map((l) => l.split(/\t|;/).map((v) => v.trim()))
 }
 
-/** Le numero de gestion (« 2001B26001 ») ou le SIREN qu'une ligne de liste MONTRE (nom, precisions, cellules) ; '' sinon. */
+/** Ce qu'une ligne cochee donne au champ par ligne x : ce qu'elle apporte a la saisie (LigneLue.Saisies, lot 19 du plan-0b5d53ce) -- et
+ *  rien d'autre : son lecteur a choisi (le numero de gestion d'un depot DCA, pas le SIREN qu'elle montre, qui designe le DERNIER dossier de ce
+ *  SIREN) --, sinon le numero de gestion (« 2001B26001 ») ou le SIREN qu'elle MONTRE (nom, precisions, cellules) ; '' sinon. */
 const NUMERO_MONTRE = /\b\d{1,4}[A-Za-z]{1,2}\d{1,5}\b/
 const SIREN_MONTRE = /\b\d{3} ?\d{3} ?\d{3}\b/
+// fix-ok: cause mesuree par vitest (OuvrirEtPreremplir.test.tsx, 04/12/2026) -- une ligne DCA qui apportait son numero de gestion recevait AUSSI
+// le SIREN qu'elle montre (repli par champ) : deux valeurs qui peuvent designer deux dossiers ; ce qu'elle apporte vaut seul.
 function valeurMontree(x: ChampLigne, l: LigneEcranVue): string {
+  if (l.saisies && Object.keys(l.saisies).length > 0) return l.saisies[x.cle]?.trim() ?? ''
   const texte = [l.nom, l.precisions, ...(l.valeurs ?? [])].join(' · ')
   const motif = estNumeroGestion(x.champ.libelle) ? NUMERO_MONTRE : estSiren(x.champ.libelle) ? SIREN_MONTRE : null
   return motif?.exec(texte)?.[0] ?? ''
@@ -404,11 +410,15 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
         <EnteteListe titre="Saisies du greffe" synthese={<><b>{lignes.length}</b> {d.sujet}{cochees.size > 0 && <> · {cochees.size} cochée{cochees.size > 1 ? 's' : ''}</>}</>} />
         {vue && <Provenance vue={vue} />}
+        {/* Ici une ligne cochee n'est pas la cible d'un geste : elle APPORTE son dossier au lot (valeurMontree). Toute ligne se coche donc, deposee,
+            en reclamation ou refusee comprise -- un autre exercice du meme dossier, la reponse a une reclamation : l'ecrivain controle chaque
+            ligne. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_DCA, copie de dev 3801) -- les 829 demandes DCA etaient toutes figees
+            (reclamation, depose, refuse) : aucune ne se cochait, le pre-remplissage ne servait jamais. */}
         <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
                      cases={{
-                       cochees,
+                       cochees, cochable: () => true,
                        basculer: (i) => poserCochees((avant) => { const s = new Set(avant); if (!s.delete(i)) s.add(i); return s }),
-                       toutes: (cocher) => poserCochees(cocher ? new Set(lignes.filter((l) => !figee(l.etat) && !l.erreur).map((l) => l.i)) : new Set()),
+                       toutes: (cocher) => poserCochees(cocher ? new Set(lignes.map((l) => l.i)) : new Set()),
                      }} />
         <PiedListe>
           <button type="button" className="rig-lm-outil" disabled={cochees.size === 0} onClick={ajouterCochees}>Ajouter les lignes cochées au lot</button>

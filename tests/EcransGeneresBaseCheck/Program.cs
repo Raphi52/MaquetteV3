@@ -71,6 +71,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //          proposition: <cle> = <ligne>             facultatif, repetable (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans le
 //                                                   champ <cle> (ResultatGeste.Propositions), une ligne de sa valeur par entree ; presentes,
 //                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre)
+//          ouvre: <code> = <recherche>              facultatif (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir, cherche
+//                                                   (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent, le geste n'en ouvre AUCUN
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
 //          fiche: <id>                              facultatif : puis des « Section › Libelle = valeur » que la fiche relue porte ;
 //                                                   la ligne n d'une sous-liste (Tableau) : « Section › Libelle › n = cellule | cellule »
@@ -656,6 +658,10 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les propositions « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }
+        // L'ecran que le geste ouvre (lot 19 du plan-0b5d53ce) : celui du bloc, ou aucun.
+        var ecranOuvert = r?.Ouvrir is { } ouvertRendu ? $"{ouvertRendu.Code} = {ouvertRendu.Recherche}" : "aucun";
+        var ecranAttendu = bloc.Ouvre is { } ouvertAttendu ? $"{ouvertAttendu.Code} = {ouvertAttendu.Recherche}" : "aucun";
+        Exiger(ecranOuvert == ecranAttendu, $"{quoi} : l'ecran ouvert « {ecranAttendu} » (rendu « {ecranOuvert} »)");
         if (bloc.Fichier is { } nomFichier)
         {
             // Le fichier rendu : son nom, une fin de ligne au bout (le WriteLine de RIG v2), ses lignes non vides sans les blancs de fin.

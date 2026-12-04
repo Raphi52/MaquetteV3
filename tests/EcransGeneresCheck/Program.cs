@@ -73,10 +73,14 @@ Exiger(codesReunis.Count == 0,
     "aucun ecran reuni par geste ne reste (SYNTHESE_*, l'ecran des creances PROC_CREANCE) : retires avec le catalogue"
     + (codesReunis.Count == 0 ? "" : $" ({string.Join(", ", codesReunis)})"));
 
-// L'aiguillage monte le descripteur par sa branche par defaut, et seulement la.
+// L'aiguillage monte le descripteur par sa branche par defaut, et seulement la ; ouvert par le geste d'un autre ecran (lot 19 du
+// plan-0b5d53ce : ResultatGeste.Ouvrir, « Envoyer au VGED »), il est remonte a neuf par la cle de l'ouverture et recoit sa recherche.
 Exiger(aiguillage.Contains("import { EcranGenere } from '../ecrans/EcranGenere'")
-       && aiguillage.Contains("if (ecran.descripteur) return <EcranGenere key={proc.code} descripteur={ecran.descripteur} />"),
-    "l'aiguillage monte EcranGenere avec le descripteur porte par la procedure");
+       && aiguillage.Contains("if (ecran.descripteur)")
+       && aiguillage.Contains("return <EcranGenere key={ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code} descripteur={ecran.descripteur}")
+       && aiguillage.Contains("ouverture={ecran.ouverture?.recherche ?? null}")
+       && aiguillage.Contains("ouvrir={(code, recherche) => plan('ouvrirEcran', { code, recherche })}"),
+    "l'aiguillage monte EcranGenere avec le descripteur porte par la procedure, et la recherche de son ouverture");
 // Les trois etats qui portent les gestes ont le meme nom cote ecran et cote descripteur.
 foreach (var etat in new[] { "AFaire", "EnCours", "Validee" })
     Exiger(formesCommun.Contains($"'{etat}'"), $"les formes (formes/commun.tsx) connaissent l'etat « {etat} » que portent les descripteurs");
@@ -273,6 +277,22 @@ try
            && ecransEndettement.Length is > 0 && ecransEndettement.Length < dca.Ecrans.Length && Moment("Audiences") is null,
         $"l'agent de l'endettement ne voit dans « DCA » que les ecrans de son metier ({string.Join(", ", ecransEndettement)}), et pas « Audiences »");
     session.SurGesteAccueil(new GesteIle("login", JsonSerializer.SerializeToElement(JeuDemo.Comptes[0].Login)));
+
+    // UN GESTE OUVRE UN AUTRE ECRAN (lot 19 du plan-0b5d53ce : ResultatGeste.Ouvrir, « Envoyer au VGED ») : la page le demande par
+    // « ouvrirEcran » ; l'onglet de l'ecran s'ouvre et sa vue porte la recherche, avec un numero neuf a chaque ouverture (l'ecran est remonte
+    // a neuf). Jumeau : un code sans descripteur n'ouvre rien ; un ecran ouvert d'ailleurs n'a pas d'ouverture.
+    Agir("ouvrirEcran", new { code = "PROC_VDOSSIER", recherche = "W200121" });
+    var premiere = Proc()?.Ecran.Ouverture;
+    Exiger(Proc() is { Code: "PROC_VDOSSIER", Ecran.Descripteur.Code: "PROC_VDOSSIER" } && premiere?.Recherche == "W200121"
+           && session.Vue().Onglets?.Any(o => o.Code == "PROC_VDOSSIER") == true,
+        $"« ouvrirEcran » ouvre l'onglet « Dossier RCS » cherche sur le depot W200121 ({Proc()?.Code}, recherche « {premiere?.Recherche} »)");
+    Agir("ouvrirEcran", new { code = "PROC_VDOSSIER", recherche = "W200121" });
+    Exiger(Proc()?.Ecran.Ouverture is { Recherche: "W200121" } seconde && seconde.Numero > premiere!.Numero,
+        "rouvert par un autre geste sur la meme recherche, l'ecran recoit une ouverture neuve (il repart de sa recherche)");
+    Agir("ouvrirCode", "PROC_MMA");
+    Agir("ouvrirEcran", new { code = "PROC_INCONNU_LOT19", recherche = "1" });
+    Exiger(Proc() is { Code: "PROC_MMA", Ecran.Ouverture: null },
+        $"jumeau : un code sans descripteur n'ouvre rien, et un ecran ouvert par son code n'a pas d'ouverture ({Proc()?.Code})");
 
     // Un ecran genere s'ouvre seul, par son code ou par la recherche.
     Agir("ouvrirCode", "PROC_MMA");

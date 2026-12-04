@@ -128,6 +128,12 @@ public sealed record LigneLue(string Nom, string Precisions, string Groupe, stri
     /// au mot pres (« Pas de juge ; Date prévue vide », SignJudDecision.UpdateErreursMetier) ; null sinon. L'ecran met la ligne en rouge
     /// avec ce message, et elle ne se coche pas (CanSignature, SignJudDecision.cs:345-357). Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
     public string? Erreur { get; init; }
+
+    /// <summary>Ce que la ligne APPORTE a une saisie quand l'agent la coche (mode « Par lot » d'une Saisie, web/src/ecrans/formes/
+    /// SaisieParLot.tsx) : par cle « Section › Libelle » (GesteEcran.Cle), au format de saisie -- le numero de gestion « 2026B00601 » et le
+    /// SIREN du dossier d'un depot, son origine. Vide : l'ecran lit le numero que la ligne montre. Lot 19 du plan-0b5d53ce (04/12/2026) : le
+    /// DCA ne montre que le SIREN, cocher ses dossiers n'apportait pas leur numero de gestion.</summary>
+    public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>La reponse de <see cref="RoutesEcransGeneres.Lignes"/>.</summary>

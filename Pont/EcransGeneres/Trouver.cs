@@ -157,6 +157,9 @@ public sealed class DomaineTrouver : IDomaineEcrans
             // Valider : proc_rejets_bilans.md:208 (bouton « Envoyer vers XDCA », actif si la grille a des lignes, :398). Écrit dans la
             // base : l'affaire et la demande XDCA du bilan (EcrivainBilansRejetes.cs, plan « RIG v3 complet », lot 3).
             Valider = "Envoyer vers XDCA",
+            // « VGED » : le menu de la ligne (tsmiVged, OPE_REJETS_BILANS.Designer.cs:190 ; EnvoyerVersVged, l. 229-235) ouvre la GED du dépôt
+            // dans l'onglet « Dossier RCS » (EcrivainBilansRejetes.cs, ResultatGeste.Ouvrir : lot 19 du plan-0b5d53ce).
+            Gestes = ["Envoyer vers XDCA", "VGED"],
             // États : une correction XDCA en cours sur l'action du bilan -- règle en tête du lecteur.
             Etats = EtatsEcran.Trois("Rejeté", "En correction", "Corrigé"),
             // Groupes : ChiffresSeuils.IsRenvoiToInfogreffeAllowed (ChiffresSeuils.cs:226-237).

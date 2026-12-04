@@ -15,8 +15,12 @@
 // sur le serveur, l'ecran montre les lignes de la base du greffe ; sans serveur, sans lecteur ou en panne, les lignes
 // d'exemple du descripteur, marquees « exemple ». LES GESTES ne font rien tant qu'aucun ecrivain n'existe, et le disent :
 // « Demonstration : rien n'est enregistre ».
+// OUVRIR UN AUTRE ECRAN (lot 19 du plan-0b5d53ce) : la page donne de quoi ouvrir l'onglet d'un ecran cherche (ouvrir, le geste
+// « ouvrirEcran ») et la recherche avec laquelle un geste a ouvert celui-ci (ouverture) ; les formes les lisent (formes/commun.tsx).
 
+import { useMemo, useRef } from 'react'
 import type { DescripteurEcranVue } from '../plan/types'
+import { OuvertureEcran, OuvrirEcran } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -30,10 +34,23 @@ export type { VueLignesEcran } from './formes/commun'
 
 export interface ProprietesEcranGenere {
   descripteur: DescripteurEcranVue
+  /** Ouvre l'onglet d'un ecran genere, cherche (ResultatGeste.Ouvrir) ; absent hors de la page : rien ne s'ouvre. */
+  ouvrir?: ((code: string, recherche: string) => void) | undefined
+  /** La recherche avec laquelle un geste a ouvert cet ecran ; absente : ouvert d'ailleurs. */
+  ouverture?: string | null | undefined
 }
 
-export function EcranGenere({ descripteur: d }: ProprietesEcranGenere) {
-  return <Forme d={d} />
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: ProprietesEcranGenere) {
+  // Une ouverture vaut pour ce montage (la page remonte l'ecran a chaque ouverture) : sa fiche ne s'ouvre qu'une fois.
+  const consommee = useRef(false)
+  const vue = useMemo(() => (ouverture === null ? null : { recherche: ouverture, consommee }), [ouverture])
+  return (
+    <OuvrirEcran.Provider value={ouvrir ?? null}>
+      <OuvertureEcran.Provider value={vue}>
+        <Forme d={d} />
+      </OuvertureEcran.Provider>
+    </OuvrirEcran.Provider>
+  )
 }
 
 /** Le composant de la forme du descripteur. key : une autre procedure (un autre onglet) est un ecran neuf. */

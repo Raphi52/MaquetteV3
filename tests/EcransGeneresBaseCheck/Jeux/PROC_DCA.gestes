@@ -897,3 +897,31 @@ valeur: Réclamation ou refus › Décision = Refuser
 resultat: refuse
 message: Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
 erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 58. « Éditer un reçu » sans encaissement (lot 19 du plan-0b5d53ce) : RIG v2 n'édite le reçu que d'un encaissement saisi (OPE_FACTU_ENCAISS :
+#     chkRecu ; PROC_FACTURE.cs:303-321 ne pose « recu_prov » que pour un encaissement) ; la case passe en rouge, rien n'est écrit. Jumeau : bloc 59.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2023-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Éditer un reçu = oui
+resultat: refuse
+message: « Facturation › Éditer un reçu » : Un reçu se rattache à un encaissement : saisissez son mode de paiement, ou décochez « Éditer un reçu ».
+erreur: Facturation › Éditer un reçu = Un reçu se rattache à un encaissement : saisissez son mode de paiement, ou décochez « Éditer un reçu ».
+controle: SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = 2601006 AND EXRCC_DATE_CLOTURE = '20231231' => 0
+---
+# 59. Jumeau du bloc 58 : le même dépôt avec l'encaissement en espèces du banc (L12ESP) -- « Vérifier » : le reçu passe ses contrôles (un
+#     encaissement, l'adresse du client facturé L3CPT, le paramètre recu_prov du greffe), rien n'est écrit (aucune facture : la numérotation
+#     des jeux suivants ne bouge pas).
+geste: Creer
+verifier: oui
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2023-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Mode de paiement = L12ESP
+valeur: Facturation › Éditer un reçu = oui
+resultat: verifie
+controle: SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = 2601006 AND EXRCC_DATE_CLOTURE = '20231231' => 0
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' => 0
