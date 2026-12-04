@@ -1,0 +1,51 @@
+# fix-ok: lot 28 -- cause mesuree au banc (run du 04/12/2026) : « {J} » nu n'etait pas remplace dans le bloc « lignes: » (Blocs.Dates, regle
+#   \{([JMADF])([+-]\d+)\}, exige un signe) ; la ligne « mise en attente le {J+0} » est donc ecrite avec son signe, et la liste est verifiee ligne a ligne.
+# Les gestes de PROC_CINS qui ECRIVENT une demande, une facture ou un evenement (lot 28 du plan-0b5d53ce, 04/12/2026), joues APRES tous les
+# autres jeux (Jeux/Apres, Program.cs section 3c) : dans la base partagee du banc, une demande ou une facture de plus decale les numeros de
+# sequence que les autres procedures attendent (DCA bloc 11 : facture V3-26-000015 attendue, V3-26-000016 obtenue). Les refus, qui n'ecrivent
+# rien, restent dans PROC_CINS.gestes.
+#
+# 18. « Mettre en attente » avec son motif (9LIB, le motif du bloc 2 de PROC_CINS.gestes) : la demande passe EN ATTENTE (W), avec son
+#     evenement EIMQPIE et sa lettre LOT2_ATTENTE_INS au client ; ni inscription ni facture (PROC_CINS.cs:835-839, EcrivainMentionsEnMarge.DeciderAsync).
+#     Jumeau refuse : PROC_CINS.gestes bloc 17 (sans motif).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+resultat: fait
+contient: Mise en attente de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
+contient: motif 9LIB : Veuillez joindre le contrat de location ; non facturée
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => W|sans inscription|513133010
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', CONVERT(int, e.EVNAT_ETAT)), ' / ') FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => EIMQPIE:1
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_LIBELLE_SOURCE), ' / ') FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => Lettre de mise en attente - inscriptions|Inscriptions
+---
+# 20. Un débiteur HORS RCS : le numéro de son NON-INSCRIT (v2.NON_INSCRIT, NI13371 ; son entreprise NON-INSCRIT DU BANC est DBEND_ID_RPRTR), seul.
+#     La location est facturée et l'inscription enregistrée (OPEG_DEBITEUR.cs:594-601). Jumeaux refusés : PROC_CINS.gestes blocs 21 et 22.
+geste: Creer
+valeur: Débiteur › Numéro de non-inscrit (hors RCS) = NI13371
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: enregistrée sur NON-INSCRIT DU BANC (513133071) au profit de PEAC (FRANCE)
+controle: SELECT CONCAT(db.DBEND_ID_RPRTR, '|', db.DBEND_DENOMINATION, '|', db.DBEND_NUM_SIREN, '|', db.DBEND_ID_ADRBS) FROM v2.DEBITEUR_END AS db JOIN rec.Inscription AS i ON i.Id = db.DBEND_ID_INSCR WHERE i.TypeInscription = 'L' AND db.DBEND_ID_RPRTR = 1313371 => 1313371|NON-INSCRIT DU BANC|513133071|1313501
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM LIKE '%NON-INSCRIT DU BANC%' => 1
+lignes:
+Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de LOCATAIRE DU BANC 513133010 | mise en attente le {J+0} | Saisie unitaire | MisEnAttente | [0,1,2]
+Réclamée à l'encontre de FONDS DU BANC | réclamation du 19/03/2026 | Saisie unitaire | EnAttente | [0,1,2]
+NON-INSCRIT DU BANC · SIREN 513 133 071 | Inscription 2025L000003 · péremption le 13/06/2030 · inscrite le 13/06/2025 | Saisie unitaire | Validee | [0,1,2,3,4,5]
+LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2025T000001 · créance de 1 234,56 € · péremption le 16/06/2029 · inscrite le 16/06/2025 | Saisie unitaire | Validee | [0,1,2,3,4,5]
+Inscription de type L (INS_LM) en date du 14/06/2025 à l'encontre de LOCATAIRE DU BANC 513133010 | refusée le {J+0} | Saisie unitaire | Rejetee | [0,1]
+LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2025L000002 · créance de 5 000,00 € · péremption le 13/06/2030 · inscrite le 13/06/2025 | Saisie unitaire | Validee | [0,1,2,3,4,5]
+LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2025L000001 · créance de 72 512,78 € · péremption le 12/06/2030 · inscrite le 12/06/2025 | Saisie unitaire | Validee | [0,1,2,3,4,5]
+LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2026L000101 · créance de 72 512,78 € · péremption le 23/03/2031 · inscrite le 23/03/2026 | Saisie unitaire | Validee | [0,1,2,3,4,5]
+CREDIT PRENEUR · SIREN 513 133 020 | Inscription 2026C000201 · créance de 15 000,00 € · péremption le 20/03/2031 · inscrite le 20/03/2026 | Saisie en masse | Validee | [0,1,2,3,4,5]

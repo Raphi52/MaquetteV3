@@ -6,7 +6,7 @@
 #    acceptes : bloc 4 ; blocs 6 et 10, une reclamation et un refus SANS creancier (RIG v2 ne controle pas son etape : Etape.Moteur.cs:665-671).
 geste: Creer
 resultat: refuse
-erreur: Débiteur › Numéro de gestion = « Numéro de gestion » est obligatoire. Ou saisir le SIREN du débiteur.
+erreur: Débiteur › Numéro de gestion = « Numéro de gestion » est obligatoire. Ou saisir le SIREN du débiteur, ou son numéro de non-inscrit (hors RCS).
 erreur: Inscription › Type d'inscription = « Type d'inscription » est obligatoire.
 erreur: Créancier › Nom du créancier = « Nom du créancier » est obligatoire pour valider l'inscription (une réclamation ou un refus s'en passe).
 ---
@@ -280,3 +280,60 @@ valeur: Créancier › Ville = Grenoble
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2023T000101 est radiée.
+---
+# 17. « Mettre en attente » SANS motif : EN ROUGE sur le code du motif (le motif est exigé, comme pour « Réclamer » : ETP_RECLAM_REFUS.cs:443).
+#     Jumeau accepté : bloc 18, le même geste avec son motif.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+resultat: refuse
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# fix-ok: lot 28 -- cause mesuree au banc (run du 04/12/2026) : les blocs qui ECRIVENT une demande ou une facture (la mise en attente et le
+#   non-inscrit, d'abord blocs 18 et 20) decalaient les numeros de sequence que les procedures suivantes attendent (DCA bloc 11 : facture
+#   V3-26-000015 attendue, V3-26-000016 obtenue). Ils sont joues apres tous les autres jeux : Jeux/Apres/PROC_CINS.gestes (blocs 18 et 20).
+---
+# 19. « Mettre en attente » avec une date de réception : EN ROUGE sur la date (elle ne sert qu'à la réponse à une réclamation). Jumeau accepté : bloc 18, sans date.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+valeur: Réclamation ou refus › Date de réception = 2025-06-20
+resultat: refuse
+erreur: Réclamation ou refus › Date de réception = La date de réception ne se saisit pas pour une mise en attente : elle ne sert qu'à la réponse à une réclamation.
+---
+# 20. (le non-inscrit validé, et sa facture, jouent dans Jeux/Apres/PROC_CINS.gestes : ils écrivent.) Jumeaux refusés ici : blocs 21 et 22.
+---
+# 21. Un non-inscrit ET un numéro de gestion : EN ROUGE sur le non-inscrit (il se saisit seul). Jumeau accepté : bloc 20.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Débiteur › Numéro de non-inscrit (hors RCS) = NI13371
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Débiteur › Numéro de non-inscrit (hors RCS) = « Numéro de non-inscrit (hors RCS) » se saisit seul : videz le numéro de gestion et le SIREN, ou videz ce numéro.
+---
+# 22. Un numéro de non-inscrit qui ne désigne personne : EN ROUGE sur le numéro. Jumeau accepté : bloc 20.
+geste: Creer
+valeur: Débiteur › Numéro de non-inscrit (hors RCS) = NI99999
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Débiteur › Numéro de non-inscrit (hors RCS) = Aucun non-inscrit ne porte le numéro NI99999 dans la base du greffe (ou son entreprise manque).

@@ -23,14 +23,17 @@ public sealed class DomaineInscriptions : IDomaineEcrans
             Valider = "Valider l'inscription", // FORM_CINS : bouton VALIDER, demande validée (PROC_CINS.DoSauveAfterEtape, PROC_CINS.cs:195-263).
             Rang = 1,
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Inscrite"),
-                     new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
+                     new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("MisEnAttente", "En attente", "en-attente"),
+                     new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Saisie unitaire", "Saisie en masse"],
             // Par lot (CINSM) : chaque ligne est un debiteur, avec SA creance et SON bien ; le reste se saisit une fois.
             ChampsParLigne = ["Débiteur › Numéro de gestion", "Débiteur › SIREN", "Créance › Montant total", "Bien concerné › Désignation du bien"],
             Marches =
             [
-                Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié.", true,
-                    "Numéro de gestion", "SIREN"),
+                // fix-ok: extension (lot 28) -- cause mesuree : l'etape Debiteur n'avait aucun champ pour un non-inscrit (v2.NON_INSCRIT,
+                // OPEG_DEBITEUR.cs:594-601) et la decision n'offrait pas « Mettre en attente » (PROC_INSCRIPTION_GENERIQUE.cs:835-839) : l'ecrivain les lit.
+                Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié. Un débiteur hors RCS (sans dossier) se désigne seul par le numéro de son NON-INSCRIT, déjà en base : sa dénomination, son adresse et son SIREN sont repris de cette fiche (la V3 ne la crée pas).", true,
+                    "Numéro de gestion", "SIREN", "Numéro de non-inscrit (hors RCS)"),
                 Marche("Inscription", "Le type fixe la série du numéro d'inscription, la durée de validité (date de péremption), le renouvellement possible et l'article facturé, d'après les paramètres d'inscription du greffe. La date d'inscription est la date de travail des inscriptions ; une autre date se saisit ici. Un renouvellement, pour une inscription du Trésor (T) seulement, désigne l'inscription du Trésor renouvelée, prise contre le même débiteur, renouvelable et non périmée : elle est radiée, et une mention en marge est posée sur chacune. Les inscriptions sur bateau (hypothèques fluviale et maritime, actes sur bateau ou navire) ne sont pas reprises par la V3.", true,
                     Champ.Liste("Type d'inscription", TypesInscription).Requis(), "Date d'inscription", "N° de l'inscription renouvelée"),
                 // fix-ok: cause lue le 03/12/2026 dans RIG v2 -- une réclamation ou un refus ne contrôle pas l'étape de l'inscription
@@ -53,8 +56,8 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                     Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
                 // Les boutons « Réclamer » et « Refuser » de RIG v2 (etpReclamRefus, ETP_RECLAM_REFUS.cs) : ReclamationRefusV2.cs, au mot près ; la case
                 // du recommandé (chkLRAR d'OPE_MOTIF_EVT) : EcrivainInscriptionsEndettement.ChampRecommande.
-                Marche("Réclamation ou refus", "Décision vide : l'inscription est validée. « Réclamer » ou « Refuser » : le motif (code des motifs du greffe ouverts aux inscriptions, son texte d'office) est obligatoire, le débiteur et le type suffisent ; la demande passe réclamée ou refusée, sa lettre part au client à facturer. Une réclamation n'est pas facturée. Un refus l'est : en recommandé (case cochée), l'article du refus recommandé et la lettre recommandée avec accusé de réception ; sinon, saisissez ses frais dans « Articles ». La réponse à une réclamation se saisit avec sa date de réception : la demande en réclamation du débiteur est reprise, validée (ou de nouveau réclamée ou refusée).", false,
-                    Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
+                Marche("Réclamation ou refus", "Décision vide : l'inscription est validée. « Réclamer », « Refuser » ou « Mettre en attente » : le motif (code des motifs du greffe ouverts aux inscriptions, son texte d'office) est obligatoire, le débiteur et le type suffisent ; la demande passe réclamée, refusée ou en attente, sa lettre part au client à facturer. « Mettre en attente » ne crée ni inscription ni facture. Une réclamation n'est pas facturée. Un refus l'est : en recommandé (case cochée), l'article du refus recommandé et la lettre recommandée avec accusé de réception ; sinon, saisissez ses frais dans « Articles ». La réponse à une réclamation se saisit avec sa date de réception : la demande en réclamation du débiteur est reprise, validée (ou de nouveau réclamée ou refusée).", false,
+                    Champ.Liste("Décision", "Réclamer", "Refuser", "Mettre en attente"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
                     Champ.Case("Envoi en recommandé")),
             ],
             Lignes =
