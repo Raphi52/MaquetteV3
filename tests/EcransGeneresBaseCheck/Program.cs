@@ -792,8 +792,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
                     xmlLu = lecteur.ReadToEnd();
                 }
             }
+            // fix-ok: libellé corrigé (lot 18) -- cause mesurée : le texte d'échec « ne porte pas » s'imprimait en « OK » (Exiger imprime le libellé dans les deux issues, Program.cs:106-109).
             Exiger(xmlLu.Contains(morceau, StringComparison.Ordinal),
-                $"{quoi} : la liste SRBE rangée en GED ne porte pas « {morceau} » (archive : {(archive is null ? "aucune" : archive.Length + " octets")}, XML lu : {xmlLu.Length} caractères)");
+                $"{quoi} : la liste SRBE rangée en GED doit porter « {morceau} » (archive : {(archive is null ? "aucune" : archive.Length + " octets")}, XML lu : {xmlLu.Length} caractères)");
         }
         if (bloc.Fiche is { } ficheId)
         {
