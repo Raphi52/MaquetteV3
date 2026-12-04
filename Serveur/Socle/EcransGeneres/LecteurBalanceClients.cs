@@ -196,8 +196,12 @@ internal static class BalanceClients
         ORDER BY q.Abrege, q.Id
         """;
 
-    /// <summary>La requête que l'état relit (REQUETE, EditionsEtatsV2.Etat) : les lignes, sans plafond, dans l'ordre de la fenêtre VB6.</summary>
-    internal static string Etat(CriteresBalance c) => $"SELECT q.* FROM ({Interne(c)}) AS q ORDER BY q.Abrege, q.Id";
+    /// <summary>La requête que l'état relit (REQUETE, EditionsEtatsV2.Etat) : les lignes retenues (<paramref name="filtre"/>), sans plafond, dans l'ordre de la fenêtre VB6.</summary>
+    internal static string Etat(CriteresBalance c, string filtre) => $"SELECT q.* FROM ({Interne(c)}) AS q WHERE {filtre} ORDER BY q.Abrege, q.Id";
+
+    /// <summary>Les lignes que « Visualiser » pose : celles qui sont à l'écran (le geste porte leurs identifiants, FormeEtat.tsx « agir »),
+    /// toutes celles des critères sans identifiant (un appel direct).</summary>
+    internal static string Retenues(IReadOnlyCollection<int> ids) => ids.Count > 0 ? $"q.Id IN ({string.Join(",", ids)})" : "1 = 1";
 }
 
 /// <summary>Le lecteur de la balance (PROC_CLIBALANCE) : rien à l'ouverture, la liste à la recherche avec ses critères.</summary>

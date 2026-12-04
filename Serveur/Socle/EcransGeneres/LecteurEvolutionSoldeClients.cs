@@ -103,8 +103,11 @@ internal static class EvolutionSoldeClients
         ORDER BY r.Annee, r.Mois, r.Abrege, r.Id
         """;
 
-    /// <summary>La requête que l'état relit (REQUETE) : les lignes, sans plafond, dans l'ordre de la fenêtre.</summary>
-    internal static string Etat(CriteresEvolution c) => $"SELECT r.* FROM ({Interne(c)}) AS r ORDER BY r.Annee, r.Mois, r.Abrege, r.Id";
+    /// <summary>La requête que l'état relit (REQUETE) : les lignes retenues (<paramref name="filtre"/>), sans plafond, dans l'ordre de la fenêtre.</summary>
+    internal static string Etat(CriteresEvolution c, string filtre) => $"SELECT q.* FROM ({Interne(c)}) AS q WHERE {filtre} ORDER BY q.Annee, q.Mois, q.Abrege, q.Id";
+
+    /// <summary>Les lignes que « Visualiser » pose : celles qui sont à l'écran (identifiant du client, FormeEtat.tsx), toutes sans identifiant.</summary>
+    internal static string Retenues(IReadOnlyCollection<int> ids) => ids.Count > 0 ? $"q.Id IN ({string.Join(",", ids)})" : "1 = 1";
 }
 
 /// <summary>Le lecteur de l'évolution du CA (PROC_CLIEVOLSOLDE) : rien à l'ouverture, la liste à la recherche avec ses critères.</summary>

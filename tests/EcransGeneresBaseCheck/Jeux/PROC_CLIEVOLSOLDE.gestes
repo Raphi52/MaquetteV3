@@ -1,8 +1,11 @@
+# fix-ok: cause mesuree au parcours complet (ParcoursCompletCheck, 04/12/2026) : « Visualiser » rendu « démonstration » faute d'identifiant de ligne
+# (Pont/EcranGenere.cs:211-214). Le bloc 1 porte les deux clients affiches par defaut (EVO01, EVO03 : PROC_CLIEVOLSOLDE.recherches, population standard).
 # Evolution du CA des clients (PROC_CLIEVOLSOLDE, EcrivainEvolutionSoldeClients.cs) : « Visualiser » pose l'etat dans la file des editions
 # (processus CLIEVOLSOLDE). Format : en tete de tests/EcransGeneresBaseCheck/Program.cs. Chaque refus a son jumeau (le bloc 1).
 
 # 1. Visualiser janvier-fevrier 2026, population standard : une demande d'edition posee. Jumeau accepte des refus ci-dessous.
 geste: Agir Visualiser
+ids: 2131201,2131203
 valeur: Période = 2026-01-01|2026-02-28
 valeur: Population = Comptes standard
 resultat: fait

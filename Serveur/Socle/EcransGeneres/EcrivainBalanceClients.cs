@@ -5,6 +5,9 @@ using RigV3.Serveur.Socle.EcransMain;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 // ============================================================
+// fix-ok: cause mesurée le 04/12/2026 par tests/ParcoursCompletCheck : « Visualiser » rendu « démonstration » (PROC_CLIBALANCE). Le pont
+// (Pont/EcranGenere.cs:211-214) refuse un geste d'état sans identifiant de ligne ; l'écran envoie les lignes à l'écran (FormeEtat.tsx). L'état
+// pose donc les lignes portées par le geste (BalanceClients.Retenues), toutes celles des critères sans identifiant.
 // « BALANCE DES CLIENTS » (PROC_CLIBALANCE) : VISUALISER l'état (plan-0b5d53ce, lot 21, « Expresso 2/6 », 04/12/2026).
 // Lecteur et requête : LecteurBalanceClients.cs (BalanceClients.Interne). Descripteur : Pont/EcransGeneres/ExpressoClients.cs.
 //
@@ -47,10 +50,16 @@ internal sealed class EcrivainBalanceClients : IEcrivainEcran
         var (criteres, motif, champ) = CriteresBalance.Lire(libelle => DemandeClotureeV2.Saisi(geste, libelle), geste.Maintenant);
         if (criteres is null) return IssueGeste.Refuser(IssueGeste.Champ(CriteresGeneraux, champ!, motif!));
 
-        var requete = BalanceClients.Etat(criteres);
+        // Les lignes à l'écran (FormeEtat.tsx : le geste porte leurs identifiants) : l'état pose celles-là, comme l'état tarif (EcrivainEditionTarifs).
+        var ids = new List<int>();
+        foreach (var ligne in geste.Demande.Ids)
+            if (CriteresConsultation.Entier(ligne) is { } n) ids.Add(n);
+            else return IssueGeste.Refuser($"Ligne illisible : « {ligne} ».");
+        var retenues = BalanceClients.Retenues(ids);
+        var requete = BalanceClients.Etat(criteres, retenues);
         int lignes;
         decimal total;
-        await using (var r = await geste.LireAsync($"SELECT COUNT(*), ISNULL(SUM(q.Ttc), 0) FROM ({BalanceClients.Interne(criteres)}) AS q", ct))
+        await using (var r = await geste.LireAsync($"SELECT COUNT(*), ISNULL(SUM(q.Ttc), 0) FROM ({BalanceClients.Interne(criteres)}) AS q WHERE {retenues}", ct))
         {
             await r.ReadAsync(ct);
             lignes = r.GetInt32(0);

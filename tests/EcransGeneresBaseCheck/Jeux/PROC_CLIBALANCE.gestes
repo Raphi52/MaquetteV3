@@ -1,8 +1,11 @@
+# fix-ok: cause mesuree au parcours complet (ParcoursCompletCheck, 04/12/2026) : « Visualiser » rendu « démonstration » faute d'identifiant de ligne
+# (Pont/EcranGenere.cs:211-214). Le bloc 1 porte les quatre clients affiches par defaut (BAL01, BAL02, BAL05, BAL12 : PROC_CLIBALANCE.recherches).
 # Balance des clients (PROC_CLIBALANCE, EcrivainBalanceClients.cs) : « Visualiser » pose l'etat dans la file des editions (v2.DEMANDE_EDITION,
 # processus CLIBALANCE, comme RIG v2 l'affiche en Crystal). Format : en tete de tests/EcransGeneresBaseCheck/Program.cs. Chaque refus a son jumeau.
 
 # 1. Visualiser la balance de fevrier 2026 : une demande d'edition de plus, trace au journal. Jumeau accepte de tous les refus ci-dessous.
 geste: Agir Visualiser
+ids: 2121001,2121002,2121005,2121012
 valeur: Période = 2026-02-01|2026-02-28
 resultat: fait
 contient: dans la file des éditions
