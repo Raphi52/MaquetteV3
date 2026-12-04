@@ -146,7 +146,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             // l'ecrivain les refuse -- la mention est obligatoire des la phase de saisie (PROC_MMA.cs:34-40).
             Sections =
             [
-                Marche("Mention en marge", "Obligatoire pour valider : le type et le texte. Date vide : la date de travail des inscriptions. Facture et éditions de la validation : dans RIG v2.", true,
+                Marche("Mention en marge", "Obligatoire pour valider : le type et le texte. Date vide : la date de travail des inscriptions. La validation est facturée et part avec ses éditions (lettre d'envoi, facture, certificat de mention en marge, bordereau de numérisation).", true,
                     Champ.Requis("Type de mention"), Champ.Zone("Mention marginale").Requis(), Champ.Date("Date de la mention"), Champ.Zone("Dernière mention de l'inscription")),
                 Marche("Bateau", "Données du bateau, pour une inscription maritime seulement.", false,
                     Champ.Tableau("Données du bateau")),
@@ -159,8 +159,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Décision", "Valider accepte la mention. Réclamer, Mettre en attente ou Refuser : le code du motif est obligatoire (son texte d'office, ou celui que vous saisissez) ; la demande part avec sa lettre (réclamation, mise en attente ou refus). Un refus est facturé au client à facturer et peut partir en recommandé avec accusé de réception. Une demande réclamée ou en attente se valide, ou se réclame de nouveau, avec la date de réception de la réponse.", true,
                     Champ.Liste("Décision", "Valider", "Réclamer", "Refuser", "Mettre en attente").Requis(), "Code du motif", Champ.Zone("Motif"),
                     Champ.Date("Date de réception"), Champ.Case("Envoi en recommandé")),
-                Marche("Facturation", "Le client qui reçoit la lettre d'une réclamation, d'une mise en attente ou d'un refus : son abrégé. Un refus est facturé : en recommandé, le refus de formalité (24-PNRET) ; sinon les frais que vous saisissez (« code » ou « code x quantité », une ligne par article).", false,
+                Marche("Facturation", "Le client facturé, qui reçoit aussi la lettre : son abrégé ; vide, le premier créancier de l'inscription (client divers repris, ou créé à l'enregistrement). La validation facture l'article de la mention (celui que le greffe a facturé à sa dernière mention de même nature sur ce type d'inscription) et, pour les types V, N, G, O, K et NP, le certificat 21-98 ; « Vérifier » les montre ici, modifiables. Un refus est facturé : en recommandé, le refus de formalité (24-PNRET) ; sinon les frais que vous saisissez. Une réclamation ou une mise en attente ne l'est pas. Articles : « code » ou « code x quantité », une ligne par article.", false,
                     "Client à facturer", Champ.Zone("Articles")),
+                Marche("Éditions", "Mises dans la file des éditions de RIG v2, au client facturé. Validation : la lettre d'envoi, la facture, le certificat de mention en marge et le bordereau de numérisation. Réclamation, mise en attente ou refus : sa lettre ; un refus, aussi l'imprimé recommandé s'il part en recommandé, et sa facture. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de mention en marge"),
+                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
             ],
             Lignes =
             [

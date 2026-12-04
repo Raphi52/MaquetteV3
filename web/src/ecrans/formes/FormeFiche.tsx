@@ -20,11 +20,17 @@
 // la fiche se ferme et la liste est relue (l'objet a pu disparaitre, ou un autre apparaitre) ; refuse : ses champs en rouge, la saisie
 // reste. fix-ok: mesure sur le bureau cache (03/12/2026, capture c10 du lot 7) -- envoyer la seule saisie faisait refuser « Ajouter un
 // bénéficiaire » sur des champs AFFICHES remplis (MORICE, 27/04/1940...) : l'ecrivain partait d'une identite vide, l'ecran montrait la lue.
+// PAR LOT (lot 12 du plan-0b5d53ce, 04/12/2026) : une Fiche que son descripteur n'en exclut pas (d.parLot) offre « Un dossier | Par lot »
+// au-dessus de sa liste ; par lot, FicheParLot.tsx coche plusieurs lignes et joue le MEME geste unitaire sur chacune. fix-ok: ajout,
+// pas un correctif a l'aveugle -- lu le 04/12/2026 : le mode par lot du lot 2 ne valait que pour une Saisie (Pont/EcransGeneres/
+// Descripteur.cs, ParLot : « Sans effet hors d'une Saisie ») ; une Fiche (PROC_MMA, PROC_MDIL) ne traitait qu'un objet a la fois.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
+import { FicheParLot } from './FicheParLot'
 import { Resultats } from './Resultats'
+import { ChoixMode } from './SaisieParLot'
 import {
   Annonce, Sections, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
   useErreurs, useFiche, useGeste, useLignes, type Erreurs, type Saisies,
@@ -38,6 +44,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
+  const [parLot, poserParLot] = useState(false)
   // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son
   // id -- deux registres peuvent porter le meme id.
   const [objet, poserObjet] = useState<{ groupe: string; id: string } | null>(null)
@@ -47,7 +54,10 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const fiche = vueFiche?.fiche ?? null
 
   if (!sel) {
+    const lotOffert = d.parLot !== false
+    if (lotOffert && parLot) return <FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} />
     return <Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour ouvrir sa fiche."
+                      outils={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined}
                       ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null); rouges.poser({}) }} />
   }
 

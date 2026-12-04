@@ -22,6 +22,12 @@ Débiteurs et biens › Biens concernés › 2 = MAT | OUT | Tour numerique du b
 ---
 # 2. Valider la demande en reclamation de l'inscription 2026-13701 : la mention (registre EAR 2026), sa formalite, la demande
 #    validee, nommee de ses debiteurs, ses numeros = le SIREN du premier (PROC_MMA.cs:114-139). C'est le bloc que rejoue le parcours.
+#    FACTUREE ET EDITEE (lot 12 du plan-0b5d53ce, reprise du 04/12/2026 ; comme D2601900366 de RIG_DEV) : sans client saisi, le PREMIER
+#    CREANCIER en client divers cree (PROC_MMA.cs:90-97) ; l'article que le greffe a facture a sa derniere mention MM d'une inscription V
+#    (24-PNVFMMC de 1317101) a sa version de la date de travail (celle du banc, periode 5 : avant le 02/03/2026, 24-PNVFMMC), commentaire
+#    « |N° <inscription> : <debiteurs sur 20> », suivi de sa composition dans l'ordre de classement de RIG_DEV (24-101 au rang 1, 802 au
+#    rang 3), puis le certificat 21-98 du type V a sa version de la periode (24-98, regroupement R-327) ; les quatre editions de
+#    PROC_MMA.cs:172-196 au creancier, source l'inscription, le bordereau en document interne (« Document interne », comme D2633000148).
 geste: Enregistrer
 ids: 1317103
 valeur: Mention en marge › Type de mention = ADR
@@ -29,7 +35,7 @@ valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du
 valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée ; facture
 fiche: 1317103
 Mention en marge › Type de mention = ADR
 Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
@@ -40,6 +46,9 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.FORMALITE_ENDETTEMENT AS 
 controle: SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => MMA sur l'inscription 2026-13701 - Alpha Banc SARL (123456789) / Paul MARTIN
 controle: SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => 123456789
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317103' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000003' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:|N° 2026-13701 : Alpha Banc SARL (123:titre / 24-101::lie / 802::lie / 24-98::lie
+controle: SELECT c.Nom + '|' + c.Type + '|' + CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_NUM_DEMANDE = '26017000003' => BANQUE DU BANC MMA|D|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 1317103 => lettre d'envoi des endettements|INSCRIPTION|1317001|2026-13701|LIBRE|BANQUE DU BANC MMA / Facture|-|-|Inscriptions|LIBRE|BANQUE DU BANC MMA / certificat de mention en marge|INSCRIPTION|1317001|2026-13701|LIBRE|BANQUE DU BANC MMA / Bordereau de numérisation|INSCRIPTION|1317001|2026-13701|ENTITE|Document interne
 ---
 # 3. Valider sans texte : obligatoire (ultTexte.MetierObligatoire, OPE_MENTION_MARGINALE.Designer.cs:97). Jumeau accepte : bloc 2.
 geste: Enregistrer
@@ -135,7 +144,7 @@ valeur: Mention en marge › Mention marginale = Radiation de l'inscription du b
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+contient: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour le client DI
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 1
 controle: SELECT DMND_ETAT_DEMANDE + '/' + CONVERT(varchar(1), DMND_EN_COURS) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317105 => Q/1
 ---
@@ -148,8 +157,10 @@ valeur: Mention en marge › Mention marginale = Radiation de l'inscription du b
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée ; facture
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 2
+# Le creancier facture une seconde fois : son client divers du bloc 2 est repris, pas recree (GetPseudoClientWithNameAndAdresse).
+controle: SELECT COUNT(*) FROM rec.Client WHERE Nom = 'BANQUE DU BANC MMA' => 1
 ---
 # 12. METTRE EN ATTENTE (lot 12 du plan-0b5d53ce ; le bouton « Attendre » d'etpReclamRefus, PROC_MMA.cs:27) la demande de l'inscription
 #     maritime 2026-13702 -- la blockchain ne concerne que la validation (PROC_MMA.cs:122-131) : la demande en attente (W), plus en cours,
@@ -272,7 +283,7 @@ valeur: Mention en marge › Date de la mention = 2026-03-21
 valeur: Décision › Décision = Valider
 valeur: Décision › Date de réception = 2026-03-21
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000003, du 21/03/2026) ; demande 26017000009 validée (réponse reçue le 21/03/2026). La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) de la validation ne sont pas reprises par la V3.
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000003, du 21/03/2026) ; demande 26017000009 validée (réponse reçue le 21/03/2026) ; facture
 controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317109 => EIMQPIE:N:2026-03-21:9LIB:1
 controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317109 => V
 ---
@@ -284,3 +295,28 @@ ids: 1317101
 resultat: fait
 contient: « MMA sur l'inscription 2026-13701 » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.
 controle: SELECT TOP (1) DMND_ETAT_DEMANDE + '|' + DMND_CODE_PROSS + '|' + DMND_NOM + '|' + DMND_NUM_INDICATIF + '|' + CONVERT(varchar(12), DMND_ID_INSCR) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MMA' AND DMND_ID_INSCR = 1317001 ORDER BY DMND_ID_DMND DESC => A|MMA|MMA sur l'inscription 2026-13701|2026-13701|1317001
+---
+# 21. Valider une mention de CONTESTATION (CONS : formalite CO, OPE_MENTION_MARGINALE.cs:29-31) sur l'inscription V 2026-13701 : RIG v2 lit
+#     son article dans RIG_PARAMETRE (TypeInscr=V;TypeForma=CO), que la V3 ne reprend pas, et le greffe n'en a encore facture aucune --
+#     « Facturation › Articles » EN ROUGE, rien d'ecrit (aucun registre pris). Jumeau accepte : bloc 22, l'article saisi ; et bloc 2, MM.
+geste: Enregistrer
+ids: 1317110
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation de la créance du banc
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = L'article d'une mention CO sur une inscription de type V est lu par RIG v2 dans sa table commune RIG_PARAMETRE (INSCRIPTION_CODE_ARTICLE), que la V3 ne reprend pas, et aucune mention de ce type n'a encore été facturée par le greffe : saisissez l'article de la mention (« code » ou « code x quantité »), puis le certificat 21-98 s'il est dû.
+controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 3
+---
+# 22. Jumeau du bloc 21 : l'article de la mention saisi par l'agent -- facture tel quel (le tableau saisi remplace les articles calcules,
+#     FacturationV2) a la version de la periode (26-PNVFMMC saisi -> 24-PNVFMMC a la date du banc), titre suivi de sa composition ; le client,
+#     le creancier de l'inscription.
+geste: Enregistrer
+ids: 1317110
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation de la créance du banc
+valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 26-PNVFMMC
+resultat: fait
+contient: Mention en marge « Mention de contestation (simple) » enregistrée sur l'inscription 2026-13701 (registre 26e0000004,
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000010' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:titre / 24-101:lie / 802:lie

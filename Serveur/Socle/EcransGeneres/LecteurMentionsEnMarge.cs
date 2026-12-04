@@ -220,10 +220,19 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
                 M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte),
             ]),
             new SectionFiche(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte)]),
+            // Les cases « Sans … » des editions de la decision (EcrivainMentionsEnMarge, EditionsRcsV2.Retenues ; lot 12 du plan-0b5d53ce).
+            new SectionFiche(EditionsRcsV2.Etape, [.. CasesEditions.Select(c => M(c, "", ouverte))]),
         ]);
     }
 
     private static ChampFiche M(string libelle, string valeur, bool modifiable) => new(libelle, valeur) { Modifiable = modifiable };
+
+    /// <summary>Les cases de la section « Éditions », au mot pres du descripteur (ModifierAffaire.cs) : une par edition qu'une decision pose.</summary>
+    internal static readonly string[] CasesEditions =
+    [
+        EcrivainInscriptionsEndettement.SansLettreEnvoi, EcrivainInscriptionsEndettement.SansFacture, EcrivainMentionsEnMarge.SansCertificat,
+        EcrivainInscriptionsEndettement.SansBordereau, EcrivainInscriptionsEndettement.SansLettreDecision, EcrivainInscriptionsEndettement.SansLettreRecommandee,
+    ];
 
     // Les debiteurs de l'inscription (Inscription._LoadDebiteursEnd, Inscription.cs:521 : sans ORDER BY, l'ordre de la cle) et ses biens
     // concernes par numero d'ordre (_LoadBiensConcernes, :752). Les champs : ceux qu'OPEG_DEBITEUR et OPEG_BIEN_CONCERNE lient en tete

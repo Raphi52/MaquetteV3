@@ -208,7 +208,8 @@ export interface DescripteurEcranVue {
   resultat?: MarcheEcranVue[]
   /** Le titre de la section dessinee en EXTRAIT KBIS (composants/ApercuKbis.tsx) au lieu de ses champs ; PROC_XEX seul. */
   apercuKbis?: string | null
-  /** Une Saisie qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx). Absent = vrai. */
+  /** Une Saisie ou une Fiche qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx,
+   *  formes/FicheParLot.tsx). Absent = vrai. */
   parLot?: boolean
   /** Par lot : les champs propres a chaque ligne, cle « Etape › Libelle » ; vide ou absent : ceux de la premiere etape. */
   champsParLigne?: string[]

@@ -1,0 +1,119 @@
+// UNE FICHE PAR LOT (lot 12 du plan-0b5d53ce, 04/12/2026 ; FicheParLot.tsx) : plusieurs mentions en marge cochees, la decision saisie une
+// fois, le geste unitaire joue sur CHAQUE ligne (EcranGenere.Geste, un id par appel) ; une ligne refusee passe en rouge avec son message et
+// le champ commun qu'elle nomme, sans arreter les autres. Jumeaux : le geste nomme (« Supprimer la diligence ») sur deux lignes, toutes
+// deux ecrites ; et le descripteur qui exclut le lot (parLot faux) n'offre pas le choix.
+
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { EcranGenere, type VueLignesEcran } from '../EcranGenere'
+import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, TypeChampVue } from '../../plan/types'
+import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+
+afterEach(() => { cleanup(); retirerFauxPont() })
+
+const champ = (libelle: string, type: TypeChampVue = 'Texte', partiel: Partial<ChampEcranVue> = {}): ChampEcranVue =>
+  ({ libelle, type, options: [], ...partiel })
+
+const mma = (partiel: Partial<DescripteurEcranVue> = {}): DescripteurEcranVue => ({
+  code: 'PROC_MMA', titre: 'Mentions en marge', forme: 'Fiche', sujet: 'mentions en marge', recherche: 'Rechercher…', criteres: [],
+  valider: 'Valider', rang: 2,
+  etats: [
+    { code: 'AFaire', libelle: 'À traiter', icone: 'a-traiter' },
+    { code: 'EnCours', libelle: 'En cours', icone: 'saisie-manuelle' },
+    { code: 'Validee', libelle: 'Validée', icone: 'validee' },
+    { code: 'EnAttente', libelle: 'En attente', icone: 'en-attente' },
+  ],
+  groupes: ['Autres inscriptions'], marches: [], colonnes: [], parametres: [], gestes: ['Nouvelle mention sur l’inscription'], lignes: [],
+  sections: [
+    { titre: 'Mention en marge', consigne: '', obligatoire: true, champs: [
+      champ('Type de mention', 'Texte', { obligatoire: true }), champ('Mention marginale', 'Zone', { obligatoire: true }),
+      champ('Date de la mention', 'Date')] },
+    { titre: 'Débiteurs et biens', consigne: '', obligatoire: false, champs: [champ('Débiteurs', 'Tableau')] },
+    { titre: 'Décision', consigne: '', obligatoire: true, champs: [
+      champ('Décision', 'Liste', { obligatoire: true, options: ['Valider', 'Réclamer', 'Refuser', 'Mettre en attente'] }), champ('Code du motif')] },
+  ],
+  ...partiel,
+})
+
+const ligne = (id: string, nom: string, etat = 'AFaire'): LigneEcranVue =>
+  ({ nom, precisions: '', groupe: 'Autres inscriptions', etat, faites: [], id })
+const lignes = [ligne('7079910', 'MMA sur l’inscription 2024G000001'), ligne('7079911', 'MMA sur l’inscription 2025N000286'),
+                ligne('7079912', 'MMA sur l’inscription 2025N000287', 'EnAttente')]
+const base = (): VueLignesEcran => ({ mode: 'base', message: null, greffe: '3801', lignes, exemples: [] })
+const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
+const annonce = (c: HTMLElement) => c.querySelector('.rig-eg-annonce')?.textContent ?? null
+const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement>(`:is(input, select, textarea)[aria-label="${libelle}"]`)
+const cocher = (c: HTMLElement, nom: string) => fireEvent.click(c.querySelector(`input[aria-label="Cocher ${nom}"]`)!)
+
+async function parLot(c: HTMLElement) {
+  await waitFor(() => expect(bouton(c, 'Par lot')).toBeDefined())
+  fireEvent.click(bouton(c, 'Par lot'))
+  await waitFor(() => expect(c.querySelector('[data-par-lot="oui"]')).not.toBeNull())
+}
+
+describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction par ligne', () => {
+  it('deux mentions refusees d’un coup : une ecrite, l’autre en rouge avec son champ, la decision saisie une fois', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Geste': (_code: unknown, _groupe: unknown, _type: unknown, _nom: unknown, ids: unknown) =>
+        (ids as string[])[0] === '7079910'
+          ? { fait: true, message: 'Refus de la mention en marge enregistré.', sansEcrivain: false, ids: ['7079910'] }
+          : { fait: false, message: 'Le client à facturer n’a pas d’adresse.', sansEcrivain: false, ids: [],
+              erreurs: [{ champ: 'Facturation › Client à facturer', message: 'Le client 0011 n’a pas d’adresse.' }] },
+    })
+    const { container } = render(<EcranGenere descripteur={mma()} />)
+    await parLot(container)
+    // Les tableaux lus (« Débiteurs ») ne se saisissent pas pour un lot ; une ligne en attente (figee a l'ecran) se coche : la base decide.
+    expect(saisieDe(container, 'Débiteurs')).toBeNull()
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Cocher MMA sur l’inscription 2025N000287"]')!.disabled).toBe(false)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    cocher(container, 'MMA sur l’inscription 2025N000286')
+    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Refuser' } })
+    fireEvent.change(saisieDe(container, 'Code du motif')!, { target: { value: '9LIB' } })
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toContain('1 ligne traitée ; 1 ligne refusée, en rouge'))
+    // UN appel par ligne, un id chacun, les memes valeurs communes.
+    const gestes = pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')
+    expect(gestes.map((x) => x[5])).toEqual([['7079910'], ['7079911']])
+    for (const x of gestes) expect(x[6]).toEqual({ 'Décision › Décision': 'Refuser', 'Décision › Code du motif': '9LIB' })
+    // La ligne refusee en rouge, son message dessous ; l'ecrite non.
+    const rouges = [...container.querySelectorAll('tr.rig-eg-ligne--erreur')]
+    expect(rouges).toHaveLength(1)
+    expect(rouges[0]!.textContent).toContain('2025N000286')
+    expect(rouges[0]!.nextElementSibling?.querySelector('.rig-eg-ligne__erreur')?.textContent).toBe('Le client 0011 n’a pas d’adresse.')
+  })
+
+  it('jumeau : un geste nomme sur deux lignes, toutes deux ecrites, sans champ saisi', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Geste': (_c: unknown, _g: unknown, _t: unknown, _n: unknown, ids: unknown) =>
+        ({ fait: true, message: 'Demande créée.', sansEcrivain: false, ids: ids as string[] }),
+    })
+    const { container } = render(<EcranGenere descripteur={mma()} />)
+    await parLot(container)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    cocher(container, 'MMA sur l’inscription 2025N000286')
+    fireEvent.click(bouton(container, 'Nouvelle mention sur l’inscription'))
+    await waitFor(() => expect(annonce(container)).toBe('« Nouvelle mention sur l’inscription » : 2 lignes traitées.'))
+    expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste').map((x) => [x[4], x[5]]))
+      .toEqual([['Nouvelle mention sur l’inscription', ['7079910']], ['Nouvelle mention sur l’inscription', ['7079911']]])
+    expect(container.querySelector('tr.rig-eg-ligne--erreur')).toBeNull()
+  })
+
+  it('« Enregistrer le lot » sans rien saisir : rien ne part', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base() })
+    const { container } = render(<EcranGenere descripteur={mma()} />)
+    await parLot(container)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toContain('aucun champ n’est saisi pour le lot, rien n’est envoyé'))
+    expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')).toHaveLength(0)
+  })
+
+  it('un descripteur qui exclut le lot n’offre pas le choix', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': () => base() })
+    const { container } = render(<EcranGenere descripteur={mma({ parLot: false })} />)
+    await waitFor(() => expect(container.textContent).toContain('2024G000001'))
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Par lot')).toBe(false)
+  })
+})

@@ -46,8 +46,29 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     mention et son numero de registre (MentionMarginale.Sauve, MentionMarginale.cs:232-240) ;
 ///   - la DEMANDE (v2.DEMANDE) validee : etat V, plus en cours, date de validation ; son nom suivi de « - » et des debiteurs
 ///     (DesignationDebiteursSansCivilite : denomination ou designation, et « (SIREN) », separes par « / », Inscription.cs:571-578) ;
-///     ses numeros = le SIREN du premier debiteur ; DMND_ID_FMEDT = la formalite de la derniere mention (PROC_MMA.cs:118-119, :134-138).
-/// TRACE : famille « dossier », « a modifie », la demande et la mention ecrite.
+///     ses numeros = le SIREN du premier debiteur ; DMND_ID_FMEDT = la formalite de la derniere mention (PROC_MMA.cs:118-119, :134-138) ;
+///     son affaire, creee si elle n'en a pas (DepotsRcsV2.ReprendreDemandeAsync) : la facture la porte ;
+///   - la FACTURE (FacturationV2, lot 3 ; lot 12 du plan-0b5d53ce, reprise du 04/12/2026) des articles de DoGetArticles (PROC_MMA.cs:229-276),
+///     a la date de travail des inscriptions : l'ARTICLE DE LA MENTION, commentaire « |N° <inscription> : <debiteurs sur 20 caracteres> »
+///     (_SIZE_DEBITEURS_FACT, PROC_CINSM.cs:20), titre suivi de sa composition (26-PNFCMMC : 802 et 26-101) ; puis, pour les types V, N, G,
+///     O, K et NP (FT 18092, :258-266), le certificat « 21-98 » a sa version de la date de travail (Article.GetArticleCorrespondance).
+///     L'ARTICLE DE LA MENTION : RIG v2 le lit dans la table commune RIG_PARAMETRE (INSCRIPTION_CODE_ARTICLE, cle « TypeInscr=<type>;
+///     TypeForma=<formalite> » et palier, Inscription.parametre.cs:1499-1530 ; la formalite suit le type de mention : MM, sauf RP, SUB, CO,
+///     REN selon les cases de TYPE_MMA, OPE_MENTION_MARGINALE.cs:14-39), que la V3 ne reprend pas (Serveur/Recopie/RepriseCommune.cs ne la
+///     copie pas, RIG_DEV ne l'a pas). La V3 prend l'article que RIG v2 a facture a la DERNIERE mention validee du greffe sur une inscription
+///     du meme type et une mention de meme formalite (le premier article de sa facture qui ne suit pas un titre), a sa version de la date de
+///     travail ; aucune : « Facturation › Articles » en rouge tant que l'agent ne l'a pas saisi. Mesure dans RIG_DEV le 04/12/2026 : les
+///     191 MMA validees depuis 2025 ont chacune leur facture (N : 26-PNFCMMC, 802, 26-101, 26-98 ; G : 26-PNGDMMC ; NP et Y : 26-PNSCMMC) ;
+///     ecart nomme : les 3 Y de RIG_DEV portent aussi le 98, que la source exclut (la V3 suit la source) ;
+///   - le CLIENT (PROC_MMA.cs:90-97) : l'abrege saisi, sinon le PREMIER CREANCIER (numero d'ordre 1) en client divers de son nom et de son
+///     adresse -- celui qui existe deja est repris (GetPseudoClientWithNameAndAdresse), sinon cree a l'ecriture (AddPseudoClient ;
+///     FacturationV2.ClientDiversAsync). Le meme client recoit la lettre d'une reclamation, d'une attente ou d'un refus ;
+///   - les EDITIONS, immediates, au client facture, dans l'ordre de DoGenererLesDemandesEditions (PROC_MMA.cs:172-196), source l'INSCRIPTION
+///     (son id, son numero en libelle -- RIG_DEV, D2633000148 : 245789 « 2024G000001 ») : la lettre d'envoi LETTRE_ENVOI_ENDETTE, la facture
+///     LOT2_FACTURE (FACT_3_IMP, sans source, « Inscriptions »), le certificat de mention en marge LOT2_CMMA_1_IMP, le bordereau de
+///     numerisation LOT1_BORDACTE_1_IMP (document interne, destinataire ENTITE, sans reglage : PROC_MMA l'ajoute toujours, :192-195) -- les
+///     quatre sur chaque MMA validee de RIG_DEV ; une case « Sans … » de la section « Éditions » retire chacune (EditionsRcsV2.Retenues).
+/// TRACE : famille « dossier », « a modifie », la demande et la mention ecrite ; la facture et une ligne par edition.
 ///
 /// UNE RECLAMATION, UNE MISE EN ATTENTE, UN REFUS (PROC_INSCRIPTION_GENERIQUE et PROC_MMA.DoGenererLesDemandesEditions, PROC_MMA.cs:197-226) ;
 /// mesure dans RIG_DEV le 04/12/2026 sur les 22 MMA reclamees ou refusees (refus D2632400112, refus en recommande D2602800410 apres sa
@@ -67,12 +88,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA REPONSE : une demande reclamee ou en attente se valide (ses motifs passent survenus, ReclamationRefusV2.ReceptionAsync), se reclame
 /// de nouveau ou se refuse (D2602800410 : N puis O), avec la date de reception de la reponse.
 ///
-/// NON REPRIS (nommes ; le message le dit) : a la VALIDATION, la FACTURE -- l'article de l'inscription (Inscription.GetCodeArticle) et le
-/// certificat « 21-98 » pour les types V, N, G, O, K, NP (DoGetArticles, PROC_MMA.cs:229-270) : la demande est validee sans facture,
-/// comme les depots d'actes du lot 5 (EcrivainDepotsActes.cs) ; les EDITIONS de la validation (LETTRE_ENVOI_ENDETTE, LOT2_CMMA_1_IMP,
-/// bordereau de numerisation, PROC_MMA.cs:172-196) ; le client de facturation cherche par le premier creancier (PROC_MMA.cs:90-97) ; la date de
-/// peremption d'un nantissement judiciaire (mention NJD, PROC_MMA.cs:148-160) ; le verrou d'une demande en cours de saisie sur un autre
-/// poste (la V3 ne sait pas qui la tient).
+/// PAR LOT (exigence 2 du plan) : la forme Fiche coche plusieurs demandes et joue la meme decision sur chacune, seule, dans sa transaction
+/// (web/src/ecrans/formes/FicheParLot.tsx) ; cet ecrivain ne lit que SON geste.
+///
+/// NON REPRIS (nommes ; le message le dit) : la date de peremption d'un nantissement judiciaire (mention NJD, PROC_MMA.cs:148-160) ; le verrou
+/// d'une demande en cours de saisie sur un autre poste (la V3 ne sait pas qui la tient) ; les frais postaux de la case « Facturer les frais
+/// postaux » de l'agent (FacturerFraisPostaux, l'article « C ») : l'article de la mention est celui que RIG v2 a facture (en-tete).
 /// </summary>
 internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 {
@@ -93,8 +114,14 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>La serie du numero de registre d'une mention (Numerotation.Generer(« EAR »), Inscription.cs:1842).</summary>
     internal const string SerieRegistre = "EAR";
 
-    internal const string NonRepris = "la facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, " +
-                                      "bordereau de numérisation) de la validation ne sont pas reprises par la V3.";
+    /// <summary>La case de la section « Éditions » qui retire le certificat de mention en marge (LOT2_CMMA_1_IMP, PROC_MMA.cs:183-186).</summary>
+    internal const string SansCertificat = "Sans certificat de mention en marge";
+
+    /// <summary>Les types d'inscription dont la validation facture aussi le certificat « 21-98 » (FT 18092, PROC_MMA.cs:258-266).</summary>
+    private static readonly string[] TypesAvecCertificat = ["V", "N", "G", "O", "K", "NP"];
+
+    /// <summary>La longueur des debiteurs dans le commentaire de l'article (_SIZE_DEBITEURS_FACT, PROC_CINSM.cs:20).</summary>
+    private const int TailleDebiteursFacture = 20;
 
     /// <summary>Le code processus des demandes de cet ecran.</summary>
     private const string CodeProcessus = "MMA";
@@ -198,8 +225,32 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} est maritime : sa mention suit l'état de transmission blockchain des hypothèques " +
                                       "maritimes, que la V3 ne reprend pas. Valider cette demande dans RIG v2.");
 
-        // Ecritures : la mention, sa formalite, la demande validee.
+        // fix-ok: ajout mesure, pas un correctif a l'aveugle (lot 12 du plan-0b5d53ce, reprise du 04/12/2026) -- la validation ne facturait ni
+        // n'editait rien et renvoyait l'agent vers RIG v2 ; mesure dans RIG_DEV : chaque MMA validee depuis 2025 a sa facture et ses quatre
+        // editions (en-tete). 7. La facture et les editions de la validation, lues AVANT toute ecriture.
         var travail = await DateTravailAsync(geste, ct);
+        var (debiteurs, siren) = await DebiteursAsync(geste, d.IdInscription, ct);
+        var (articles, refusArticles) = await ArticlesValidationAsync(geste, d, type, debiteurs, travail, ct);
+        if (articles is null) return refusArticles!;
+        var (facturation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, travail, false, ct,
+            clientPropose: await CreancierAsync(geste, d.IdInscription, ct));
+        if (facturation is null) return refusFacture!;
+        var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.IdInscription.ToString(CultureInfo.InvariantCulture));
+        IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
+        {
+            const EditionsRcsV2.TypeEdition immediat = EditionsRcsV2.TypeEdition.Immediat;
+            yield return new(EcrivainInscriptionsEndettement.SansLettreEnvoi, "LETTRE_ENVOI_ENDETTE", idDemande, immediat, d.NumeroInscription, client) { Source = source };
+            yield return new(EcrivainInscriptionsEndettement.SansFacture, "LOT2_FACTURE", idDemande, immediat, EcrivainInscriptionsEndettement.Inscriptions, client)
+                { Source = EcrivainInscriptionsEndettement.AucuneSource };
+            yield return new(SansCertificat, "LOT2_CMMA_1_IMP", idDemande, immediat, d.NumeroInscription, client) { Source = source };
+            yield return new(EcrivainInscriptionsEndettement.SansBordereau, "LOT1_BORDACTE_1_IMP", idDemande, immediat, d.NumeroInscription, null)
+                { Source = source, TypeDestinataire = "ENTITE" };
+        }
+        var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, null)), ct);
+        if (parametres is null) return refusEdition!;
+
+        // ---------------------------------------------------------------- Ecritures (aucun controle apres) : la mention, sa formalite, la
+        // demande validee, sa facture, ses editions.
         var dateMention = date ?? travail;
         var (registre, refusNumero) = await CreationV2.NumeroAsync(geste, SerieRegistre, dateMention.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusNumero!);
@@ -215,24 +266,102 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         }, ct);
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
-        var (debiteurs, siren) = await DebiteursAsync(geste, d.IdInscription, ct);
         var nom = (d.Nom.Length > 0 ? d.Nom : $"MMA sur l'inscription {d.NumeroInscription}") + " - " + debiteurs;
         if (nom.Length > 255) nom = nom[..255];
+        var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, "V", ct);
+        if (demande is null) return IssueGeste.Refuser(refusDemande!);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @maintenant, DMND_NOM = @nom,
-                DMND_LES_NUMEROS = @siren, DMND_ID_FMEDT = @formalite
+            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @maintenant, DMND_NOM = @nom, DMND_LES_NUMEROS = @siren, DMND_ID_FMEDT = @formalite
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", nom),
             new SqlParameter("@siren", (object?)siren ?? DBNull.Value), new SqlParameter("@formalite", idFormalite), new SqlParameter("@id", d.Id));
+        var (facture, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, facturation,
+            new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
+        if (facture is null) return IssueGeste.Refuser(refusEcriture!);
+        var editions = await EditionsRcsV2.EcrireAsync(geste, null,
+            [.. EditionsRcsV2.Retenues(geste, Prevues(d.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, facture.Facture.Client, ct)))],
+            parametres, "", ct);
 
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
-        return IssueGeste.Ecrit(
+        return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(
             $"Mention en marge « {libelleType} » enregistrée sur l'inscription {d.NumeroInscription} (registre {registre}, du {FormeLigne.Date(dateMention)}) ; " +
-            $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")}. {char.ToUpperInvariant(NonRepris[0])}{NonRepris[1..]}",
-            [idTexte],
-            new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
+            $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")} ; {facture.Message()} ; " +
+            $"{EditionsRcsV2.Message(editions)}.",
+            [new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat, Nom = d.Nom },
-                new { Etat = "Validée", Nom = nom, Mention = new { Type = type, Texte = texte, Date = FormeLigne.Date(dateMention), Registre = registre }, Formalite = idFormalite }));
+                new { Etat = "Validée", Nom = nom, Mention = new { Type = type, Texte = texte, Date = FormeLigne.Date(dateMention), Registre = registre }, Formalite = idFormalite }),
+             .. facture.Traces(idClientCree),
+             .. EditionsRcsV2.Traces(editions)],
+            [idTexte]));
+    }
+
+    /// <summary>
+    /// Les articles de la validation (DoGetArticles, PROC_MMA.cs:229-276 ; en-tete) : l'article de la mention que RIG v2 a facture a la derniere
+    /// mention validee du greffe sur une inscription du meme type et une mention de meme formalite, a sa version de la date de travail, puis le
+    /// certificat 21-98 pour les types V, N, G, O, K, NP. Sans article de mention et sans articles saisis : « Facturation › Articles » en rouge.
+    /// </summary>
+    private static async Task<(List<FacturationV2.ArticleDemande>? Articles, IssueGeste? Refus)> ArticlesValidationAsync(GesteEnCours geste, Demande d,
+        string typeMention, string debiteurs, DateTime travail, CancellationToken ct)
+    {
+        // La formalite du type de mention (OPE_MENTION_MARGINALE.TypeFormalite, :14-39 : MM, puis RP, SUB, CO, REN, le dernier coche gagnant).
+        const string Formalite = """
+            CASE WHEN t.R_TYPEMMA_RENOUVELLEMENT = 1 THEN 'REN' WHEN t.R_TYPEMMA_CONTESTATION = 1 THEN 'CO' WHEN t.R_TYPEMMA_SUBROGATION = 1 THEN 'SUB'
+                 WHEN t.R_TYPEMMA_RAD_PARTIEL = 1 THEN 'RP' ELSE 'MM' END
+            """;
+        string typeInscription = "", formalite = "MM";
+        await using (var r = await geste.LireAsync($"""
+            SELECT ISNULL(RTRIM(i.TypeInscription), '') AS TypeInscription,
+                   (SELECT {Formalite} FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = @mention) AS Formalite
+            FROM rec.Inscription AS i WHERE i.Id = @i
+            """, ct, new SqlParameter("@i", d.IdInscription), new SqlParameter("@mention", typeMention)))
+            if (await r.ReadAsync(ct))
+            {
+                typeInscription = FormeLigne.Texte(r, "TypeInscription");
+                if (FormeLigne.Texte(r, "Formalite") is { Length: > 0 } f) formalite = f;
+            }
+        string? code = null;
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) a.ARTUT_CODE_ARTICLE
+            FROM v2.DEMANDE AS dm
+            JOIN rec.Inscription AS i ON i.Id = dm.DMND_ID_INSCR
+            JOIN v2.FORMALITE_ENDETTEMENT AS fe ON fe.FMEDT_ID_FMEDT = dm.DMND_ID_FMEDT
+            JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = fe.FMEDT_ID_MNMRG
+            LEFT JOIN v2.TYPE_MMA AS t ON t.R_TYPEMMA_VALEUR = m.MNMRG_TYPE_MMA
+            JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUM_DEMANDE = dm.DMND_NUM_DEMANDE AND a.ARTUT_NUMERO_FACTURE IS NOT NULL AND a.ARTUT_ID_TITRE_LIE IS NULL
+            WHERE dm.DMND_CODE_PROSS = 'MMA' AND dm.DMND_ETAT_DEMANDE = 'V' AND dm.DMND_ID_DMND <> @id AND RTRIM(i.TypeInscription) = @type
+                  AND {Formalite} = @formalite
+            ORDER BY dm.DMND_DATE_VALIDATION DESC, dm.DMND_ID_DMND DESC, a.ARTUT_ID_ARTUT
+            """, ct, new SqlParameter("@id", d.Id), new SqlParameter("@type", typeInscription), new SqlParameter("@formalite", formalite)))
+            if (await r.ReadAsync(ct)) code = FormeLigne.Texte(r, "ARTUT_CODE_ARTICLE");
+
+        var commentaire = $"|N° {d.NumeroInscription} : {(debiteurs.Length > TailleDebiteursFacture ? debiteurs[..TailleDebiteursFacture] : debiteurs)}";
+        List<FacturationV2.ArticleDemande> articles = [];
+        if (code is { Length: > 0 }) articles.Add(new(await FacturationV2.CorrespondanceAsync(geste, code, travail, ct) ?? code, 1, commentaire));
+        else if (CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
+            return (null, IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
+                $"L'article d'une mention {formalite} sur une inscription de type {typeInscription} est lu par RIG v2 dans sa table commune RIG_PARAMETRE " +
+                "(INSCRIPTION_CODE_ARTICLE), que la V3 ne reprend pas, et aucune mention de ce type n'a encore été facturée par le greffe : saisissez " +
+                "l'article de la mention (« code » ou « code x quantité »), puis le certificat 21-98 s'il est dû.")));
+        if (TypesAvecCertificat.Contains(typeInscription))
+            articles.Add(new(await FacturationV2.CorrespondanceAsync(geste, "21-98", travail, ct) ?? "21-98", 1));
+        return (articles, null);
+    }
+
+    /// <summary>Le PREMIER CREANCIER de l'inscription (numero d'ordre 1) en client divers de son nom et de son adresse (PROC_MMA.cs:90-97) ;
+    /// null sans creancier ou sans adresse.</summary>
+    private static async Task<FacturationV2.ClientChoisi?> CreancierAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
+    {
+        string civilite, nom;
+        int adresse;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) ISNULL(RTRIM(CREND_CIVILITE), '') AS Civ, ISNULL(RTRIM(CREND_NOM), '') AS Nom, CREND_ID_ADRBS
+            FROM v2.CREANCIER WHERE CREND_ID_INSCR = @i AND CREND_NUM_ORDRE = 1 AND CREND_ID_ADRBS IS NOT NULL ORDER BY CREND_ID_CREND
+            """, ct, new SqlParameter("@i", idInscription)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            (civilite, nom, adresse) = (FormeLigne.Texte(r, "Civ"), FormeLigne.Texte(r, "Nom"), Convert.ToInt32(r["CREND_ID_ADRBS"], CultureInfo.InvariantCulture));
+        }
+        return await FacturationV2.ClientDiversAsync(geste, civilite, nom, null, adresse, ct);
     }
 
     /// <summary>LA RECLAMATION, LA MISE EN ATTENTE, LE REFUS (en-tete) : les controles sont passes ; ce qui se lit encore (facture, client,
@@ -246,12 +375,14 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var (debiteurs, _) = await DebiteursAsync(geste, d.IdInscription, ct);
 
         // Un refus est facture (24-PNRET en recommande, sinon les frais saisis) ; une reclamation ou une attente ne l'est pas.
+        // Le client propose : le premier creancier (PROC_MMA.cs:90-97, ChargerDonnees, quelle que soit la decision).
+        var creancier = await CreancierAsync(geste, d.IdInscription, ct);
         FacturationV2.Preparation? facturation = null;
         FacturationV2.ClientChoisi? client = null;
         if (refus)
         {
             List<FacturationV2.ArticleDemande> articles = recommande ? [new("24-PNRET", 1, $"|N° {d.NumeroInscription} : {debiteurs}")] : [];
-            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateTravail, false, ct);
+            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateTravail, false, ct, clientPropose: creancier);
             if (preparee is null) return refusFacture!;
             facturation = preparee;
         }
@@ -261,7 +392,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
                     $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} de mention en marge n'est pas facturée (RIG v2 : aucune facture sur ses " +
                     "réclamations) : seul le client à facturer sert, sa lettre lui est adressée."));
-            var (lu, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, CodeProcessus, ct);
+            var (lu, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, CodeProcessus, ct, creancier);
             if (lu is null) return refusClient!;
             client = lu;
         }

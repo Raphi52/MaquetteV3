@@ -42,7 +42,9 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
     -- a 16), sur l''inscription 2026-13701 et ses deux debiteurs (le commentaire du 24-PNRET les nomme).
     (1317108, ''26017000008'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260305''),
     -- et celle qu''ils reclament puis valident avec la date de reception de la reponse (blocs 17 a 19).
-    (1317109, ''26017000009'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260303'');
+    (1317109, ''26017000009'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260303''),
+    -- Lot 12, reprise du 04/12/2026 : la demande dont une mention de contestation (CONS, formalite CO) n''a aucun article connu (blocs 21-22).
+    (1317110, ''26017000010'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260302'');
 
 -- Les mentions de 1317001 : la plus recente est celle que la fiche lit.
 INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION) VALUES
@@ -192,3 +194,55 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_ATTE
         PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
         (''LOT2_ATTENTE_INS'', ''Lettre de mise en attente - inscriptions'', ''Lettre de mise en attente - inscriptions'', ''LOT2_ATTENTE_INS'', ''FUSION_RIG'',
          ''ALL_INSCRIPTIONS_LOT2'', 1, 1, ''INSCRIPTION'');';
+
+-- ============================================================ LA FACTURE ET LES EDITIONS DE LA VALIDATION (lot 12 du plan-0b5d53ce, reprise du 04/12/2026)
+-- EcrivainMentionsEnMarge (en-tete) : les cases de formalite de TYPE_MMA (bit NULL dans RIG_DEV, lu le 04/12/2026 : ADR sans case, CONS
+-- contestation) ; le premier creancier de l'inscription 2026-13701, client propose (PROC_MMA.cs:90-97) ; la derniere mention validee et
+-- facturee du greffe sur une inscription V de formalite MM (1317101, comme D2601900366 de RIG_DEV : 24-PNVFMMC titre, puis ses lies) ; les
+-- articles et correspondances de RIG_DEV (ARTICLE, ARTICLE_COMPOSITION, ARTICLE_CORRESP lus le 04/12/2026 : 26-PNVFMMC = 802 + 26-101 ;
+-- 21-98 -> 24-98 -> 26-98, regroupement R-327) ; le parametre d'edition du certificat de mention en marge (LOT2_CMMA_1_IMP de RIG_DEV).
+-- LETTRE_ENVOI_ENDETTE, LOT2_FACTURE et LOT1_BORDACTE_1_IMP sont de PROC_CINS.sql, ARTICLE_CORRESP_PERIODE (periodes 5 et 6) de PROC_DCA.sql.
+IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_CONTESTATION') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_CONTESTATION bit NULL;
+IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_SUBROGATION') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_SUBROGATION bit NULL;
+IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_RAD_PARTIEL') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_RAD_PARTIEL bit NULL;
+IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_RENOUVELLEMENT') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_RENOUVELLEMENT bit NULL;
+EXEC sp_executesql N'
+UPDATE v2.TYPE_MMA SET R_TYPEMMA_CONTESTATION = 1, R_TYPEMMA_SUBROGATION = 0, R_TYPEMMA_RAD_PARTIEL = 0, R_TYPEMMA_RENOUVELLEMENT = 0
+WHERE R_TYPEMMA_VALEUR = ''CONS'';
+UPDATE v2.TYPE_MMA SET R_TYPEMMA_RENOUVELLEMENT = 0 WHERE R_TYPEMMA_VALEUR = ''ADR'';
+
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (3600311, ''12 quai du Banc'', ''69002'', ''LYON'', ''FRA'', ''1'');
+SET IDENTITY_INSERT rec.Adresse OFF;
+INSERT INTO v2.CREANCIER (CREND_ID_CREND, CREND_ID_INSCR, CREND_ID_ADRBS, CREND_NUM_ORDRE, CREND_SUBROGE, CREND_CIVILITE, CREND_NOM, CREND_RESOLUTION)
+    VALUES (3600301, 1317001, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0);
+
+UPDATE v2.MENTION_MARGINALE SET MNMRG_TYPE_MMA = ''ADR'' WHERE MNMRG_ID_MNMRG = 1317201;
+INSERT INTO v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT, FMEDT_ID_MNMRG, FMEDT_DATE_FORMALITE, FMEDT_NUM_REGISTRE) VALUES (3600201, 1317201, ''20260310'', ''26e0000901'');
+UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600201, DMND_DATE_VALIDATION = ''20260310'' WHERE DMND_ID_DMND = 1317101;
+INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
+    ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
+    (3600401, 0, ''24-PNVFMMC'', 0, 1, ''20260310'', ''26017000001'', ''26-990001'', NULL),
+    (3600402, 3.83, ''24-98'', 3.19, 1, ''20260310'', ''26017000001'', ''26-990001'', 3600401);
+
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (3600501, ''24-PNVFMMC'', ''Mention en marge de vendeur de fonds de commerce par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNVFMMC'', 2300191),
+    (3600502, ''26-PNVFMMC'', ''Mention en marge de vendeur de fonds de commerce par courrier'', 0, ''TI'', ''20250101'', ''A'', ''26-PNVFMMC'', 2300191),
+    (3600503, ''24-101'', ''Mention de changement de siège de fonds'', 1.08, ''PR'', ''20230101'', ''A'', ''24-101'', 2300191),
+    (3600504, ''26-101'', ''Mention de changement de siège de fonds'', 1.03, ''PR'', ''20250101'', ''A'', ''26-101'', 2300191),
+    (3600505, ''21-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.35, ''PR'', ''20200101'', ''A'', ''21-98'', 2300191),
+    (3600506, ''24-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.19, ''PR'', ''20230101'', ''A'', ''24-98'', 2300191),
+    (3600507, ''26-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.04, ''PR'', ''20250101'', ''A'', ''26-98'', 2300191),
+    (3600508, ''802'', ''Lettre simple 20g < x < 50g'', 2.16, ''PR'', ''20210107'', ''A'', ''802'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+    (3600501, 3600508, 1), (3600501, 3600503, 1), (3600502, 3600508, 1), (3600502, 3600504, 1);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (3600511, ''24-PNVFMMC'', ''26-PNVFMMC'', ''20260302'', ''R-PNVFMMC'', 6), (3600512, ''21-98'', ''24-98'', ''20240501'', ''R-327'', 5),
+    (3600513, ''24-98'', ''26-98'', ''20260302'', ''R-327'', 6), (3600514, ''24-101'', ''26-101'', ''20260302'', ''R-330'', 6);
+
+IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CMMA_1_IMP'')
+    INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+        PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
+        (''LOT2_CMMA_1_IMP'', ''certificat de mention en marge'', ''certificat de mention en marge'', ''LOT2_CMMA_1_IMP'', ''FUSION_RIG'',
+         ''ALL_INSCRIPTIONS_LOT2'', 1, 0, ''INSCRIPTION'');';
