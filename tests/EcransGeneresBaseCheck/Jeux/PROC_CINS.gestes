@@ -257,7 +257,9 @@ valeur: Facturation › Articles = 24-PNPTRS · commentaire : | : LOCATAIRE DU B
 resultat: fait
 contient: Inscription 2025T000001 (Privilège du trésor) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de POLE DE RECOUVREMENT SPECIALISE DE L'ISERE (registre 25e0000003, péremption le 16/06/2029)
 contient: elle renouvelle l'inscription 2023T000101, radiée le 16/06/2025 et devenue non renouvelable, une mention en marge sur chacune
-contient: Frais postaux au poids du type T non calculés par la V3.
+# Les articles saisis (« Facturation › Articles ») REMPLACENT les articles calculés, frais postaux au poids compris (FacturationV2.cs:335) : ce renouvellement
+#   saisit sa liste, donc pas de 801 calculé. Le contrôle le dit (ancien texte « non calculés » retiré ; le 801 au poids se teste au jeu Apres, blocs 29-30).
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2025T000001' AND a.ARTUT_CODE_ARTICLE = '801' => 0
 controle: SELECT CONCAT(n.TypeInscription, '|', n.NumeroRegistre, '|', CONVERT(varchar(8), n.DatePeremption, 112), '|', CONVERT(int, n.Renouvelable), '|', CASE WHEN n.IdInscriptionPrecedente = 1313104 THEN 'renouvelle 1313104' ELSE 'sans lien' END) FROM rec.Inscription AS n WHERE n.NumeroInscription = '2025T000001' => T|25e0000003|20290616|1|renouvelle 1313104
 controle: SELECT CONCAT(CONVERT(int, o.Renouvelable), '|', CASE WHEN o.DateMaj = CAST(GETDATE() AS date) THEN 'maj du jour' ELSE 'pas mise a jour' END) FROM rec.Inscription AS o WHERE o.Id = 1313104 => 0|maj du jour
 controle: SELECT STRING_AGG(CONCAT(r.RDTTL_ID_INSCR, '|', CONVERT(varchar(8), r.RDTTL_DATE_RADIATION, 112), '|', r.RDTTL_NUM_REGISTRE, '|', ISNULL(r.RDTTL_TEXTE_RADIATION, 'sans texte')), ' / ') FROM v2.RADIATION_TOTALE AS r WHERE r.RDTTL_ID_INSCR = 1313104 => 1313104|20250616|23e0000101|sans texte
@@ -337,3 +339,66 @@ valeur: Créancier › Ville = Paris
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Débiteur › Numéro de non-inscrit (hors RCS) = Aucun non-inscrit ne porte le numéro NI99999 dans la base du greffe (ou son entreprise manque).
+---
+# fix-ok: lot 28 -- cause mesuree (lecture de OPE_COMMANDE_ETAT.DoVerifier, OPE_COMMANDE_ETAT.cs:87-93, puis grep : la V3 n'avait aucun contrôle de la
+#   commande d'état d'endettement) : un type au moins, un type connu, pas de Kbis pour un non-inscrit, et pas de commande avec une décision. Blocs 23 à 26
+#   refusés, sans écriture ; leurs jumeaux acceptés sont dans Jeux/Apres/PROC_CINS.gestes (blocs 27 et 28).
+# 23. Commander l'état d'endettement SANS aucun type d'inscription : EN ROUGE sur les types. Jumeau accepté : Apres bloc 27.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Éditions › Commander l'état d'endettement = true
+resultat: refuse
+erreur: Éditions › Types d'inscriptions de l'état = Il est obligatoire de sélectionner au moins un type d'inscription (codes séparés par des virgules, ex. C, L).
+---
+# 24. Un type absent du greffe (ZZ), écrit en minuscule et en double avec un type connu (L) : EN ROUGE sur les types, avec le seul code inconnu (ZZ,
+#     dédoublonné et mis en majuscules). Jumeau accepté : Apres bloc 27 (L et T existent).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = l, zz, ZZ
+resultat: refuse
+erreur: Éditions › Types d'inscriptions de l'état = ZZ : type(s) absent(s) de la base du greffe (TYPE_INSCRIPTION).
+---
+# 25. Une commande d'état avec une MISE EN ATTENTE : elle ne se passe qu'à la validation ; EN ROUGE sur la case. Jumeau accepté : Apres bloc 27 (une
+#     validation). Aucune demande créée.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = L
+resultat: refuse
+erreur: Éditions › Commander l'état d'endettement = La commande d'état d'endettement ne se passe qu'à la validation de l'inscription : décochez-la pour une réclamation, un refus ou une mise en attente.
+---
+# 26. Le Kbis d'un NON-INSCRIT : impossible (OPE_COMMANDE_ETAT.cs:91-93) ; EN ROUGE sur « Joindre le Kbis ». Jumeau accepté : Apres bloc 28 (le même
+#     non-inscrit, sans Kbis).
+geste: Creer
+valeur: Débiteur › Numéro de non-inscrit (hors RCS) = NI13371
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-18
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = L
+valeur: Éditions › Joindre le Kbis = true
+resultat: refuse
+erreur: Éditions › Joindre le Kbis = Impossible de commander un kbis pour un non inscrit.

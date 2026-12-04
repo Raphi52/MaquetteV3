@@ -66,9 +66,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la DEMANDE CINS validée (PROC_CINS.DoSauveAfterEtape, PROC_CINS.cs:205-213) : l'inscription, la formalité, le numéro indicatif (le
 ///     numéro d'inscription), le nom (Inscription.NomDemandeValidee : « débiteurs (INS_xx) »), les numéros (le registre), la date de
 ///     validation ; son affaire, son arrivée, sa catégorie et sa ligne du rapport général (CreationV2.CreerDemandeAsync, EnregistrerDemandeAsync) ;
+///   - la COMMANDE D'ÉTAT D'ENDETTEMENT (EcrireCommandeEtatAsync, PROC_CINS.cs:286-310) : cochée à la validation, la pseudo-variable DATE_CERTIFICAT
+///     (la date de l'inscription) et COMMANDE_ETAT_ENDETTEMENT au débiteur, en attente (état 1), origine ENTREPRISE, avec les types saisis (« C, L »)
+///     et le Kbis (au moins un type, OPE_COMMANDE_ETAT.cs:87-89 ; pas de Kbis pour un non-inscrit, OPE_COMMANDE_ETAT.cs:91-93) ;
 ///   - la FACTURE (FacturationV2.EcrireAsync, lot 3) des articles de PROC_CINS.DoGetArticles (PROC_CINS.cs:409-580) : l'article du type
 ///     (commentaire « | : débiteurs », PROC_CINS.cs:444-446) et les frais postaux d'envoi des documents (801 pour C et L, 802 sinon,
-///     PROC_CINS.cs:539-557) quand le paramètre FacturerFraisPostaux du type le veut (FT 14804, PROC_CINS.cs:118-119) ou que l'agent coche
+///     PROC_CINS.cs:539-557 ; un S ou un T se facture AU POIDS : PROC_CINS.cs:984-1005, CodeFraisAuPoidsAsync) quand le paramètre FacturerFraisPostaux du type le veut (FT 14804, PROC_CINS.cs:118-119) ou que l'agent coche
 ///     la case. L'ARTICLE DU TYPE : RIG v2 le lit dans la table commune RIG_PARAMETRE (INSCRIPTION_CODE_ARTICLE et INSCRIPTION_BORNE_PALIER,
 ///     Inscription.parametre.cs:583-588, 1456-1562), que la V3 ne reprend pas ; la V3 lit les colonnes d'article de TYPE_INSCRIPTION
 ///     (R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, _PALIER1 à 4) aux paliers de Inscription.cs:2188-2196 (7 800, 20 800,
@@ -119,11 +122,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// TRACE : famille « dossier », « a cree », l'inscription et sa demande (« a modifie » pour une demande reprise) ; une ligne par édition.
 ///
 /// NON REPRIS (nommés ; le message le dit) : les éditions sur demande de l'agent (certificats INPI et de mention en marge, certificat de
-/// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant, état d'endettement
-/// commandé COMMANDE_ETAT_ENDETTEMENT et sa pseudo-variable DATE_CERTIFICAT : PROC_CINS.cs:214-260, :430-516) et le choix des éditions
+/// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant, et le certificat
+/// de non-faillite de la commande (son blocage : CommandeEtatEndettement.BlocageCNF, CommandeEtatEndettement.cs:470) : PROC_CINS.cs:214-260, :430-516) et le choix des éditions
 /// gardé dans la demande (DMND_TEXTE_PARAMETRE, le XML EDITIONS_INSCRIPTION, SauveEditionsInscription :510-524) ; la DEMANDE MÈRE de la saisie en masse (CINSM : une demande mère, une affaire et UNE facture pour le lot,
 /// PROC_CINSM.cs:382-438, :661-681) -- chaque ligne du lot est ici une demande CINS validée et facturée ; le client proposé (le créancier
-/// en client divers) ; les frais postaux au poids des types S et T (Article.GetArticleCourrierByPoids) ; plusieurs débiteurs ou créanciers,
+/// en client divers) ; plusieurs débiteurs ou créanciers,
 /// l'acte d'endettement (ACTE_ENDETTEMENT), le warrant, les parts nanties, les mentions et commentaires saisis avec l'inscription. Un débiteur
 /// hors RCS n'est repris que par le NON-INSCRIT déjà en base (la V3 ne crée pas sa fiche, v2.NON_INSCRIT).
 /// </summary>
@@ -170,9 +173,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         ["IsRenouvelable"] = "R_TYPEINSCRI_RENOUVELABLE", ["IsObliCreEndMontant"] = "R_TYPEINSCRI_MONTANT_OBLIGATOIRE",
     };
 
-    internal const string NonRepris = "Non repris par la V3 : les certificats et l'état d'endettement commandés, " +
-                                      "la demande mère et la facture unique d'une saisie en masse, le créancier proposé en client, les frais " +
-                                      "postaux au poids (S, T), plusieurs débiteurs ou créanciers, l'acte d'endettement, le " +
+    internal const string NonRepris = "Non repris par la V3 : le certificat de non-faillite de la commande, " +
+                                      "la demande mère et la facture unique d'une saisie en masse, le créancier proposé en client, " +
+                                      "plusieurs débiteurs ou créanciers, l'acte d'endettement, le " +
                                       "warrant, les parts nanties, les inscriptions sur bateau, les mentions et commentaires saisis avec l'inscription.";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
@@ -185,6 +188,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>La case de l'étape « Réclamation ou refus » qui envoie le refus en recommandé (chkLRAR d'OPE_MOTIF_EVT, OPE_MOTIF_EVT.cs:33-38).</summary>
     internal const string ChampRecommande = "Envoi en recommandé";
+
+    /// <summary>La commande d'état d'endettement de l'étape « Éditions » (OPE_COMMANDE_ETAT, InfosCommande.cs) : la case, les types d'inscriptions
+    /// figurant dans l'état (« C, L »), la case du Kbis joint.</summary>
+    internal const string ChampCommande = "Commander l'état d'endettement", ChampTypesEtat = "Types d'inscriptions de l'état", ChampKbis = "Joindre le Kbis";
+
+    /// <summary>L'état de traitement d'une commande en attente (CommandeEtatEndettement.eEtatTraitement.EnAttente = 1, CommandeEtatEndettement.cs:16).</summary>
+    internal const string EtatEnAttenteCommande = "1";
 
     /// <summary>Le type de l'événement attendu d'une réclamation ou d'un refus d'inscription (PROC_INSCRIPTION_GENERIQUE.cs:365-368).</summary>
     internal const string TypeEvenement = "EIMQPIE";
@@ -367,6 +377,28 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var monnaieParDefaut = await FacturationV2.PapeeteAsync(geste, ct) ? "XPF" : "EUR";
         var monnaie = S(Creance, ChampMonnaie) is { Length: > 0 } mo ? mo.ToUpperInvariant() : monnaieParDefaut;
 
+        // La commande d'état d'endettement (OPE_COMMANDE_ETAT.DoVerifier, OPE_COMMANDE_ETAT.cs:85-93) : cochée, elle se passe à la validation, avec au
+        // moins un type d'inscription connu du greffe ; le Kbis ne se commande pas pour un non-inscrit. Le certificat de non-faillite n'est pas repris.
+        var commande = Coche(geste.Valeur(EditionsRcsV2.Etape, ChampCommande));
+        var kbis = commande && Coche(geste.Valeur(EditionsRcsV2.Etape, ChampKbis));
+        var typesEtat = CodesTypes(S(EditionsRcsV2.Etape, ChampTypesEtat));
+        if (commande && decision.Length > 0)
+            erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampCommande, "La commande d'état d'endettement ne se passe qu'à la validation de l'inscription : " +
+                                                                              "décochez-la pour une réclamation, un refus ou une mise en attente."));
+        else if (commande)
+        {
+            if (typesEtat.Count == 0)
+                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampTypesEtat, "Il est obligatoire de sélectionner au moins un type d'inscription " +
+                                                                                  "(codes séparés par des virgules, ex. C, L)."));
+            var inconnus = new List<string>();
+            foreach (var codeType in typesEtat)
+                if (await TypeAsync(geste, codeType, ct) is null) inconnus.Add(codeType);
+            if (inconnus.Count > 0)
+                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampTypesEtat, $"{string.Join(", ", inconnus)} : type(s) absent(s) de la base du greffe (TYPE_INSCRIPTION)."));
+            if (kbis && debiteur is { } dk && await EstNonInscritAsync(geste, dk.IdEntreprise, ct))
+                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampKbis, "Impossible de commander un kbis pour un non inscrit."));
+        }
+
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var t = type!;
         var deb = debiteur!;
@@ -403,13 +435,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                            || (caseFrais is null or "" && await ParametreAsync(geste, t.Code, "FacturerFraisPostaux", dateInscription, ct) == "1");
         var fraisAuPoids = fraisPostaux && t.Code is "S" or "T";
         if (fraisPostaux && !fraisAuPoids) articles.Add(new FacturationV2.ArticleDemande(t.Code is "C" or "L" ? "801" : "802", 1, "Envoi des documents"));
+        if (fraisAuPoids) articles.Add(new FacturationV2.ArticleDemande(await CodeFraisAuPoidsAsync(geste, dateInscription, ct), 1, "Envoi des documents"));
         if (codeArticle is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, precedente is not null
                 ? "L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : " +
                   "saisissez l'article du renouvellement (« code » ou « code x quantité »)."
                 : $"L'article du type {t.Code} ({t.Libelle}) dépend d'un tarif que la V3 ne reprend pas (catégorie du bien, table commune RIG_PARAMETRE) : " +
                   "saisissez l'article de l'inscription (« code » ou « code x quantité »)."));
-        if (fraisAuPoids) geste.Calculer($"Frais postaux au poids du type {t.Code} non calculés par la V3 : ajoutez l'article courrier dans « Facturation › Articles ».");
         var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct);
         if (preparation is null) return refusFacture!;
 
@@ -474,7 +506,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 ["BNCNC_FACT_ANNEXEE"] = false, ["BNCNC_DIMINUTION_PART_STOCKS"] = false, ["BNCNC_NUM_ORDRE"] = (short)1,
             }, ct);
         var pm = deb.Patronyme.Length == 0;
-        await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", new Dictionary<string, object?>
+        var idDebiteur = await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", new Dictionary<string, object?>
         {
             ["DBEND_ID_RPRTR"] = deb.IdEntreprise, ["DBEND_ID_INSCR"] = idInscription, ["DBEND_ID_ADRBS"] = deb.IdAdresse, ["DBEND_NUM_ORDRE"] = (short)1,
             ["DBEND_CIVILITE"] = deb.Civilite.Length > 0 ? deb.Civilite : pm ? "PM" : null, ["DBEND_DATE_NAISS_FORCEE"] = false,
@@ -536,6 +568,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (facture is null) return IssueGeste.Refuser(refusEcriture!);
         var editions = await EditionsRcsV2.EcrireAsync(geste, null,
             [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, await DestinataireAsync(geste, facture.Facture.Client, ct)))], parametres, "", ct);
+        // La commande d'état d'endettement (PROC_CINS.cs:286-310), après la facture : sa ligne porte le numéro de la facture.
+        int? idCommande = commande ? await EcrireCommandeEtatAsync(geste, idDebiteur, deb, idInscription, demande.Id, facture.Facture.Numero,
+                                                                  typesEtat, kbis, dateInscription, ct) : null;
 
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"Inscription {numeroInscription} ({t.Libelle}) du {FormeLigne.Date(dateInscription)} enregistrée sur {deb.Designation} au profit de " +
@@ -543,7 +578,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                       (reclamee is null ? "" : $", réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (precedente is null ? "" : $" ; elle renouvelle l'inscription {precedente.Numero}, radiée le {FormeLigne.Date(dateInscription)} et devenue non " +
                                                  "renouvelable, une mention en marge sur chacune") +
-                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}.{(fraisAuPoids ? $" Frais postaux au poids du type {t.Code} non calculés par la V3." : "")} {NonRepris}";
+                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}" +
+                      (idCommande is not null ? $" ; état d'endettement commandé ({string.Join(", ", typesEtat)}{(kbis ? ", Kbis joint" : "")}), en attente de RIG v2" : "") +
+                      $". {NonRepris}";
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"l'inscription {numeroInscription} ({t.Code}) de {deb.Designation}", idInscription.ToString(CultureInfo.InvariantCulture), "a cree",
                 null, new { Inscription = numeroInscription, Type = t.Code, Registre = registre, Date = FormeLigne.Date(dateInscription), Debiteur = deb.NumeroGestion,
@@ -554,7 +591,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                  [new TraceGeste("dossier", $"l'inscription {precedente.Numero} ({precedente.Type})", precedente.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                      new { Renouvelable = true }, new { Renouvelable = false, Radiee = FormeLigne.Date(dateInscription), RenouveleePar = numeroInscription })]),
              .. facture.Traces(idClientCree),
-             .. EditionsRcsV2.Traces(editions)],
+             .. EditionsRcsV2.Traces(editions),
+             .. (idCommande is { } idCmd ? [new TraceGeste("dossier", $"la commande d'état d'endettement de {deb.Designation}", idCmd.ToString(CultureInfo.InvariantCulture),
+                 "a cree", null, new { Types = string.Join(",", typesEtat), Kbis = kbis, Etat = "En attente" })] : Array.Empty<TraceGeste>())],
             [idTexte]));
     }
 
@@ -713,6 +752,54 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Le NON-INSCRIT (débiteur hors RCS) qui porte le numéro <paramref name="numero"/> : son entreprise est DBEND_ID_RPRTR (RIG v2 pose
     /// NINSC_ID_RPRTR, OPEG_DEBITEUR._ChargerNonInscrit, OPEG_DEBITEUR.cs:594-601), ses colonnes sont celles du dossier ; null si aucun. Le numéro
     /// du non-inscrit n'est pas un numéro de gestion : il sert à la trace du débiteur.</summary>
+    /// <summary>Les codes d'un champ « types » (« C, L ») : en majuscules, sans doublon ni vide.</summary>
+    private static List<string> CodesTypes(string texte) =>
+        texte.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+             .Select(code => code.ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>L'entreprise a un NON-INSCRIT (v2.NON_INSCRIT, rattaché à l'entreprise) : son Kbis ne se commande pas (OPE_COMMANDE_ETAT.cs:91-93).</summary>
+    private static async Task<bool> EstNonInscritAsync(GesteEnCours geste, int idEntreprise, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.NON_INSCRIT WHERE NINSC_ID_RPRTR = @e", ct, new SqlParameter("@e", idEntreprise));
+        return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
+    }
+
+    /// <summary>La commande d'état d'endettement du débiteur (PROC_CINS.cs:286-310) : la pseudo-variable DATE_CERTIFICAT (la date de l'inscription), puis
+    /// COMMANDE_ETAT_ENDETTEMENT, en attente (état 1), origine ENTREPRISE, pour l'entreprise, l'adresse et la ligne DBEND du débiteur, et les types saisis.
+    /// Le service des états de RIG v2 la reprend : la V3 ne l'appelle pas (services externes).</summary>
+    private static async Task<int> EcrireCommandeEtatAsync(GesteEnCours geste, int idDebiteur, DossierDebiteur deb, int idInscription, int idDemande,
+                                                           string numeroFacture, IReadOnlyCollection<string> types, bool kbis, DateTime dateInscription,
+                                                           CancellationToken ct)
+    {
+        await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+        {
+            ["PSDVR_ID_DEMANDE"] = idDemande, ["PSDVR_NOM_VARIABLE"] = "DATE_CERTIFICAT",
+            ["PSDVR_VALEUR_VARIABLE"] = dateInscription.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+        }, ct);
+        return await geste.InsererAsync("v2.COMMANDE_ETAT_ENDETTEMENT", "CMDEND_ID_CMDEND", new Dictionary<string, object?>
+        {
+            ["CMDEND_ID_DMND"] = idDemande, ["CMDEND_ID_INEDT"] = idInscription, ["CMDEND_NUMERO_FACTURE"] = numeroFacture,
+            ["CMDEND_TYPE_INS_CMND"] = string.Join(",", types), ["CMDEND_ETAT_TRAITEMENT"] = EtatEnAttenteCommande, ["CMDEND_KBIS"] = kbis,
+            ["CMDEND_CERTIF_NON_FAILLITE"] = false, ["CMDEND_ORIGINE"] = "ENTREPRISE", ["CMDEND_ID_ENTRP"] = deb.IdEntreprise,
+            ["CMDEND_ID_ADRBS_DBEND"] = deb.IdAdresse, ["CMDEND_ID_DBEND"] = idDebiteur,
+        }, ct);
+    }
+
+    /// <summary>Le courrier au poids de l'envoi d'un S ou d'un T (PROC_CINS.cs:984-1005) : deux feuilles (l'inscription et la facture) à 5 g chacune, et une
+    /// enveloppe de 5, 7 ou 15 g selon le nombre de feuilles que les réglages du greffe admettent (INS_MAX_FEUILLES_ENVELOPPE_DL, _C5, lus à 0 quand ils
+    /// manquent comme RIG v2, Parametrage.GetValeurParametrage). Le code 801 jusqu'à 20 g, 802 jusqu'à 50 g, 803, 804, 805 ; sa correspondance à la date
+    /// (Article.GetArticleCourrierByPoids, Article.cs:350-362).</summary>
+    private static async Task<string> CodeFraisAuPoidsAsync(GesteEnCours geste, DateTime date, CancellationToken ct)
+    {
+        const int feuilles = 2;
+        var maxDl = Entier(await FacturationV2.ReglageAsync(geste, "INS_MAX_FEUILLES_ENVELOPPE_DL", ct));
+        var maxC5 = Entier(await FacturationV2.ReglageAsync(geste, "INS_MAX_FEUILLES_ENVELOPPE_C5", ct));
+        var enveloppe = feuilles <= maxDl ? 5 : feuilles <= maxC5 ? 7 : 15;
+        var poids = 5 * feuilles + enveloppe;
+        var code = poids <= 20 ? "801" : poids <= 50 ? "802" : poids <= 100 ? "803" : poids <= 250 ? "804" : "805";
+        return await FacturationV2.CorrespondanceAsync(geste, code, date, ct) ?? code;
+    }
+
     private static async Task<DossierDebiteur?> NonInscritAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""

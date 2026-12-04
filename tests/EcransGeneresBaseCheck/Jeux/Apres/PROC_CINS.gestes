@@ -49,3 +49,78 @@ LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2025L000002 · créance de 
 LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2025L000001 · créance de 72 512,78 € · péremption le 12/06/2030 · inscrite le 12/06/2025 | Saisie unitaire | Validee | [0,1,2,3,4,5]
 LOCATAIRE DU BANC · SIREN 513 133 010 | Inscription 2026L000101 · créance de 72 512,78 € · péremption le 23/03/2031 · inscrite le 23/03/2026 | Saisie unitaire | Validee | [0,1,2,3,4,5]
 CREDIT PRENEUR · SIREN 513 133 020 | Inscription 2026C000201 · créance de 15 000,00 € · péremption le 20/03/2031 · inscrite le 20/03/2026 | Saisie en masse | Validee | [0,1,2,3,4,5]
+---
+# fix-ok: lot 28 -- cause mesuree (grep du 04/12/2026) : la V3 n'écrivait ni COMMANDE_ETAT_ENDETTEMENT ni PSEUDO_VARIABLE DATE_CERTIFICAT (aucune
+#   écriture dans EcrivainInscriptionsEndettement.cs avant ce lot), et le poids d'un S ou d'un T restait « non calculé » (geste.Calculer, ancien texte de
+#   ce fichier). Blocs 27 à 30 : ils écrivent, donc joués APRES tous les autres jeux (même raison que le bloc 18).
+# 27. La commande d'état d'endettement d'un débiteur AU RCS (LOCATAIRE DU BANC, types « L, T », avec le Kbis) : l'inscription du 17/06/2025 est validée ;
+#     COMMANDE_ETAT_ENDETTEMENT en attente (état 1), origine ENTREPRISE, non certifiée, sur l'entreprise du débiteur et sa ligne DBEND ; la pseudo-variable
+#     DATE_CERTIFICAT porte la date de l'inscription (PROC_CINS.cs:286-310). Jumeaux refusés : PROC_CINS.gestes blocs 23 à 25.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-17
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = L, T
+valeur: Éditions › Joindre le Kbis = true
+resultat: fait
+contient: état d'endettement commandé (L, T, Kbis joint), en attente de RIG v2
+controle: SELECT CONCAT(c.CMDEND_ETAT_TRAITEMENT, '|', c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS), '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', c.CMDEND_ORIGINE, '|', c.CMDEND_ID_ENTRP, '|', CASE WHEN c.CMDEND_ID_DBEND = db.DBEND_ID_DBEND THEN 'meme ligne DBEND' ELSE 'autre ligne' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN rec.Inscription AS i ON i.Id = c.CMDEND_ID_INEDT JOIN v2.DEBITEUR_END AS db ON db.DBEND_ID_INSCR = i.Id WHERE i.DateInscription = '2025-06-17' => 1|L,T|1|0|ENTREPRISE|1313301|meme ligne DBEND
+controle: SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = p.PSDVR_ID_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE p.PSDVR_NOM_VARIABLE = 'DATE_CERTIFICAT' AND i.DateInscription = '2025-06-17' => 17/06/2025
+---
+# 28. Le débiteur HORS RCS (NON-INSCRIT DU BANC, NI13371) : sa commande est écrite SANS Kbis (OPE_COMMANDE_ETAT.cs:91-93 ne le refuse qu'avec le Kbis) ;
+#     la ligne porte l'entreprise du non-inscrit. Jumeau refusé : PROC_CINS.gestes bloc 26.
+geste: Creer
+valeur: Débiteur › Numéro de non-inscrit (hors RCS) = NI13371
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-19
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = L
+resultat: fait
+contient: état d'endettement commandé (L), en attente de RIG v2
+controle: SELECT CONCAT(c.CMDEND_ETAT_TRAITEMENT, '|', c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS), '|', c.CMDEND_ID_ENTRP) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN rec.Inscription AS i ON i.Id = c.CMDEND_ID_INEDT WHERE i.DateInscription = '2025-06-19' => 1|L|0|1313371
+---
+# 29. Un T (Privilège du trésor) avec ses FRAIS POSTAUX au poids (PROC_CINS.cs:1003-1005) : deux feuilles (10 g) et une enveloppe DL de 5 g (le réglage
+#     du banc admet 2 feuilles en DL), soit 15 g -> 801, et pas de 802. L'article 16-PNPT du type n'est pas seedé dans ce banc : FacturationV2 le nomme
+#     « non facturé » (FacturationV2.cs:351) ; le contrôle porte donc sur la seule ligne de poids. Le 802 : bloc 30.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-20
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Facturer les frais postaux = true
+resultat: fait
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ISNULL(a.ARTUT_COMMENTAIRE, ''))) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE i.DateInscription = '2025-06-20' AND a.ARTUT_CODE_ARTICLE = '801' => 1|Envoi des documents
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE i.DateInscription = '2025-06-20' AND a.ARTUT_CODE_ARTICLE = '802' => 0
+---
+# 30. Le même T, réglages du bloc à 1 feuille (DL 1, C5 1) : deux feuilles (10 g) et une enveloppe de 15 g, soit 25 g -> 802 (PROC_CINS.cs:1003-1012).
+#     Le réglage reste posé après ce bloc : il est le dernier du jeu.
+reglage: INS_MAX_FEUILLES_ENVELOPPE_DL = 1
+reglage: INS_MAX_FEUILLES_ENVELOPPE_C5 = 1
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Facturer les frais postaux = true
+resultat: fait
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ISNULL(a.ARTUT_COMMENTAIRE, ''))) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE i.DateInscription = '2025-06-23' AND a.ARTUT_CODE_ARTICLE = '802' => 1|Envoi des documents
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE i.DateInscription = '2025-06-23' AND a.ARTUT_CODE_ARTICLE = '801' => 0

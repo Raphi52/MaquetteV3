@@ -5,6 +5,23 @@
 -- PROC_VDOSSIER.sql, joues APRES ce jeu (ordre des noms) et qui ne les completent pas toutes : ce jeu les cree avec LEURS colonnes (le piege
 -- de DEBITEUR_END, PROC_MMA.sql:60-62), puis ajoute les siennes. Les inscriptions des gestes sont datees de 2025 : leurs series (ELM, EAR
 -- 2025) ne decalent pas le registre « 26e0000001 » que PROC_MMA.gestes attend pour 2026.
+-- fix-ok: lot 28 -- cause mesuree (grep du 04/12/2026) : aucun CREATE TABLE de COMMANDE_ETAT_ENDETTEMENT ni de PSEUDO_VARIABLE dans tests/EcransGeneresBaseCheck
+-- (seul tests/CommandesWebCheck/BaseAutomate.cs:173-177 les crée) ; aucun INS_MAX_FEUILLES_ENVELOPPE_* dans ce jeu, que FacturationV2.ReglageAsync lit
+-- (soc.Reglage, FacturationV2.cs:749-753) : la commande CINS et le poids des S/T n'avaient donc pas de table ni de réglage au banc.
+-- La commande d'etat d'endettement (COMMANDE_ETAT_ENDETTEMENT) et la pseudo-variable DATE_CERTIFICAT (PSEUDO_VARIABLE) de PROC_CINS.cs:286-310 : creees
+-- comme CommandesWebCheck (BaseAutomate.cs:173-177) quand elles manquent, completees de leurs colonnes CINS (CMDEND_ID_INEDT, CMDEND_NUMERO_FACTURE,
+-- CMDEND_ID_ADRBS_DBEND, aux noms de CommandeEtatEndettement.cs:175-184).
+IF OBJECT_ID(N'v2.COMMANDE_ETAT_ENDETTEMENT') IS NULL
+    CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3190601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
+        CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
+        CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
+IF COL_LENGTH('v2.COMMANDE_ETAT_ENDETTEMENT', 'CMDEND_ID_INEDT') IS NULL ALTER TABLE v2.COMMANDE_ETAT_ENDETTEMENT ADD CMDEND_ID_INEDT int NULL;
+IF COL_LENGTH('v2.COMMANDE_ETAT_ENDETTEMENT', 'CMDEND_NUMERO_FACTURE') IS NULL ALTER TABLE v2.COMMANDE_ETAT_ENDETTEMENT ADD CMDEND_NUMERO_FACTURE varchar(32) NULL;
+IF COL_LENGTH('v2.COMMANDE_ETAT_ENDETTEMENT', 'CMDEND_ID_ADRBS_DBEND') IS NULL ALTER TABLE v2.COMMANDE_ETAT_ENDETTEMENT ADD CMDEND_ID_ADRBS_DBEND int NULL;
+IF OBJECT_ID(N'v2.PSEUDO_VARIABLE') IS NULL
+    CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3190701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
+        PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
+
 IF OBJECT_ID(N'v2.DEBITEUR_END') IS NULL
     CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
 IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_ORDRE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_ORDRE smallint NOT NULL DEFAULT 1;
@@ -107,7 +124,11 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUM
 -- recommande (pas ses initiales).
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
 SELECT r.c, r.l, r.v FROM (VALUES (''INS_IMPRIMER_BORDEREAU_NUM'', ''Edition des bordereaux de numérisation dans les inscriptions'', ''1''),
-                                  (''INITIALES_LRAR_INSCRIPTIONS'', ''1 : seulement les initiales de l''''utilisateur dans le LRAR des inscriptions'', ''0'')) AS r (c, l, v)
+                                  (''INITIALES_LRAR_INSCRIPTIONS'', ''1 : seulement les initiales de l''''utilisateur dans le LRAR des inscriptions'', ''0''),
+                                  -- Feuilles admises par enveloppe (CINS, PROC_CINS.cs:984-1005) : valeurs de BANC, non lues sur RIG_DEV. 2 feuilles
+                                  -- dans une enveloppe DL -> 15 g -> 801 ; le bloc 802 du jeu Apres les abaisse a 1 (25 g -> 802).
+                                  (''INS_MAX_FEUILLES_ENVELOPPE_DL'', ''Feuilles maximum dans une enveloppe DL (banc)'', ''2''),
+                                  (''INS_MAX_FEUILLES_ENVELOPPE_C5'', ''Feuilles maximum dans une enveloppe C5 (banc)'', ''4'')) AS r (c, l, v)
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 -- Le refus en recommande (RIG_DEV, facture 26-016942 de D2607200492 : 26-PNRET titre, 26-1, 26-9, 807) : 24-PNRET (DoGetArticlesRefus) passe
 -- a 26-PNRET le 02/03/2026 ; leur composition reduite ici a l''avis 9 de la periode.
