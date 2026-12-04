@@ -1,0 +1,52 @@
+# Liste des clients à imprimer (PROC_CLILISTE, frmEditionListeClient.frm), sur PROC_CLILISTE.sql : texte « LST » (les clients du jeu).
+# Le défaut VB6 (Form_Load :616-619) : actifs, standard et PC, tri par numéro de compte, avec adresses, tous les groupes.
+# « Actifs » = tout statut autre que S (CLIEN_STATUT <> 'S', :751) : un client Bloqué (B) y figure. Une valeur : compte ; abrégé ; nom ; groupe ;
+# statut ; adresse par défaut, ou « sans adresse » (LST05 n'entre pas « avec adresses »).
+texte: LST
+lignes:
+LST01 | compte 41160001 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160001 ; LST01 ; Liste Un ; Groupe liste A ; Bloqué ; 1 rue Alpha 75001 Paris
+LST03 | compte 41160003 · Actif | Clients en compte | AFaire | [] | valeurs: 41160003 ; LST03 ; Liste Trois ; Groupe liste A ; Actif ; 4 rue Delta 33000 Bordeaux
+---
+# Sans adresse : LST05 (standard, bloqué, sans adresse) entre dans la liste ; son adresse est écrite « sans adresse ».
+texte: LST
+critere: Adresses = Sans adresse
+lignes:
+LST01 | compte 41160001 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160001 ; LST01 ; Liste Un ; Groupe liste A ; Bloqué ; 1 rue Alpha 75001 Paris
+LST03 | compte 41160003 · Actif | Clients en compte | AFaire | [] | valeurs: 41160003 ; LST03 ; Liste Trois ; Groupe liste A ; Actif ; 4 rue Delta 33000 Bordeaux
+LST05 | compte 41160005 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160005 ; LST05 ; Liste Cinq ; Groupe liste A ; Bloqué ; sans adresse
+---
+# Statut « En sommeil » : LST02 seul (standard, en sommeil, groupe LH, une adresse).
+texte: LST
+critere: Statut = En sommeil
+lignes:
+LST02 | compte 41160002 · En sommeil | Clients en compte | AFaire | [] | valeurs: 41160002 ; LST02 ; Liste Deux ; Groupe liste B ; En sommeil ; 3 rue Gamma 13001 Marseille
+---
+# Tous statuts et tous les types : LST01, LST02, LST03, LST04 (compte WEB) entrent ; LST06 (type D) reste hors de la liste.
+texte: LST
+critere: Statut = Actifs et en sommeil
+critere: Type de compte = Tous les types
+lignes:
+LST01 | compte 41160001 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160001 ; LST01 ; Liste Un ; Groupe liste A ; Bloqué ; 1 rue Alpha 75001 Paris
+LST02 | compte 41160002 · En sommeil | Clients en compte | AFaire | [] | valeurs: 41160002 ; LST02 ; Liste Deux ; Groupe liste B ; En sommeil ; 3 rue Gamma 13001 Marseille
+LST03 | compte 41160003 · Actif | Clients en compte | AFaire | [] | valeurs: 41160003 ; LST03 ; Liste Trois ; Groupe liste A ; Actif ; 4 rue Delta 33000 Bordeaux
+LST04 | compte 41160004 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160004 ; LST04 ; Liste Quatre ; Groupe liste B ; Bloqué ; 5 rue Epsilon 59000 Lille
+---
+# Type « WEB » et groupe LH : LST04 seul (compte WEB, bloqué).
+texte: LST
+critere: Type de compte = WEB
+critere: Groupes de clients = LH
+lignes:
+LST04 | compte 41160004 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160004 ; LST04 ; Liste Quatre ; Groupe liste B ; Bloqué ; 5 rue Epsilon 59000 Lille
+---
+# Tri par nom, sans adresse, tous statuts et tous les types : LST05, LST02, LST04, LST03, LST01 (ordre des noms ; LST06 hors type C).
+texte: LST
+critere: Statut = Actifs et en sommeil
+critere: Type de compte = Tous les types
+critere: Tri = Nom
+critere: Adresses = Sans adresse
+lignes:
+LST05 | compte 41160005 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160005 ; LST05 ; Liste Cinq ; Groupe liste A ; Bloqué ; sans adresse
+LST02 | compte 41160002 · En sommeil | Clients en compte | AFaire | [] | valeurs: 41160002 ; LST02 ; Liste Deux ; Groupe liste B ; En sommeil ; 3 rue Gamma 13001 Marseille
+LST04 | compte 41160004 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160004 ; LST04 ; Liste Quatre ; Groupe liste B ; Bloqué ; 5 rue Epsilon 59000 Lille
+LST03 | compte 41160003 · Actif | Clients en compte | AFaire | [] | valeurs: 41160003 ; LST03 ; Liste Trois ; Groupe liste A ; Actif ; 4 rue Delta 33000 Bordeaux
+LST01 | compte 41160001 · Bloqué | Clients en compte | AFaire | [] | valeurs: 41160001 ; LST01 ; Liste Un ; Groupe liste A ; Bloqué ; 1 rue Alpha 75001 Paris

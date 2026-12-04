@@ -244,7 +244,8 @@ public static class MenuAccueil
                 new("Tiers payeurs",          "qui regle a la place du client",     "PROC_GESTTIERSPAYEURS"),
                 new("Balance des clients",    "les soldes de la période",           "PROC_CLIBALANCE"),
                 new("Étiquettes clients",     "les étiquettes d'adresse",           "PROC_CLIETIQUETTE"),
-                new("Évolution du CA des clients", "le chiffre d'affaires par mois", "PROC_CLIEVOLSOLDE")
+                new("Évolution du CA des clients", "le chiffre d'affaires par mois", "PROC_CLIEVOLSOLDE"),
+                new("Édition de la liste des clients", "la liste imprimée des clients", "PROC_CLILISTE")
             ])
         ])
     ];

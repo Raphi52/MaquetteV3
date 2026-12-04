@@ -1,0 +1,40 @@
+# Liste des clients à imprimer (PROC_CLILISTE, EcrivainListeClients.cs) : « Visualiser » pose l'état dans la file des éditions
+# (v2.DEMANDE_EDITION, processus CLILISTE, comme RIG v2 l'affiche en Crystal). Les lignes à l'écran sont celles de PROC_CLILISTE.recherches.
+# Chaque refus a son jumeau accepté (blocs 1, 4 et 5) ; le compteur de la file vérifie ce qui est posé à chaque bloc.
+
+# 1. Visualiser la liste par défaut (actifs, standard et PC, avec adresses) : LST01 (deux adresses) et LST03 : 3 lignes posées.
+geste: Agir Visualiser
+ids: 2141001,2141003
+resultat: fait
+contient: 3 ligne(s) posée(s)
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' => 1
+---
+# 2. Un groupe inconnu (ZZ) : refus, le champ « Groupes de clients » en rouge, rien n'est posé. Jumeau : le bloc 5 (groupe LG connu).
+geste: Agir Visualiser
+ids: 2141001,2141003
+valeur: Groupes de clients = ZZ
+resultat: refuse
+contient: Groupe inconnu : « ZZ »
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' => 1
+---
+# 3. Aucune ligne à l'écran : « Aucun élément trouvé », rien n'est posé. Jumeau : le bloc 1 (les mêmes critères, des lignes).
+geste: Agir Visualiser
+resultat: refuse
+message: Aucun élément trouvé
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' => 1
+---
+# 4. Sans adresse, LST05 seul (le client sans adresse entre dans la liste) : 1 ligne posée. Jumeau de la liste « avec adresses » du bloc 3.
+geste: Agir Visualiser
+ids: 2141005
+valeur: Adresses = Sans adresse
+resultat: fait
+contient: 1 ligne(s) posée(s)
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' => 2
+---
+# 5. Jumeau du bloc 2 : le groupe LG est connu. LST01 et LST03 : 3 lignes posées.
+geste: Agir Visualiser
+ids: 2141001,2141003
+valeur: Groupes de clients = LG
+resultat: fait
+contient: 3 ligne(s) posée(s)
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' => 3

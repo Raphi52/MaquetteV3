@@ -237,9 +237,10 @@ sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // PROC_ARTEDITTARIF (« Édition des tarifs », l'outil ARTEDITTARIF, frmEditionTarif.frm).
 // fix-ok: ajout d'un code, pas un correctif -- chaque ecran Expresso range au menu par le lot 15 s'inscrit ici (son outil VB6 n'a pas de fiche).
 sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP", "PROC_ARTCAT", "PROC_ARTGROUPE", "PROC_ARTEDITTARIF"];
-// PROC_CLIBALANCE (frmBalanceClients.frm), PROC_CLIETIQUETTE (frmClientEtiquettes.frm) et PROC_CLIEVOLSOLDE (frmClientEvolSolde.frm) : des outils
-// VB6 du programme Expresso (Source\VB6\Exe\Rig\RIG_Factu_Expresso) sans fiche de la documentation RIG v2. Lot 21 du plan-0b5d53ce, menu « Clients en compte ».
-sansFiche = [.. sansFiche, "PROC_CLIBALANCE", "PROC_CLIETIQUETTE", "PROC_CLIEVOLSOLDE"];
+// PROC_CLIBALANCE (frmBalanceClients.frm), PROC_CLIETIQUETTE (frmClientEtiquettes.frm), PROC_CLIEVOLSOLDE (frmClientEvolSolde.frm) et PROC_CLILISTE
+// (frmEditionListeClient.frm) : des outils VB6 du programme Expresso (Source\VB6\Exe\Rig\RIG_Factu_Expresso) sans fiche de la documentation RIG v2.
+// Lot 21 du plan-0b5d53ce, menu « Clients en compte ».
+sansFiche = [.. sansFiche, "PROC_CLIBALANCE", "PROC_CLIETIQUETTE", "PROC_CLIEVOLSOLDE", "PROC_CLILISTE"];
 
 if (Directory.Exists(fiches))
 {

@@ -8,13 +8,14 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // Ecrans de ce fichier : PROC_GCLIENT (liste des clients en compte, lecture), PROC_GESTTIERSPAYEURS (tiers payeurs) et PROC_RELCLI (relevé de compte, repris de l'ancien code retiré le 03/12 :
 // EcrivainRelevesClients.cs, LecteurRelevesClients.cs). Lecteur des tiers payeurs : LecteurClientsExpresso.cs ; geste : EcrivainTiersPayeursExpresso.cs.
 // Ajoutés au même lot (copie run-1700035da4de-1, répartition du chef conv-687) : PROC_CLIBALANCE (balance, LecteurBalanceClients.cs, EcrivainBalanceClients.cs),
-// PROC_CLIETIQUETTE (étiquettes, LecteurEtiquettesClients.cs, EcrivainEtiquettesClients.cs) et PROC_CLIEVOLSOLDE (évolution du CA, LecteurEvolutionSoldeClients.cs,
-// EcrivainEvolutionSoldeClients.cs). Les autres fenêtres du lot 21 (relance, clients divers, mandataires, avocats, trop-perçus, provisions) sont dans l'autre copie.
+// PROC_CLIETIQUETTE (étiquettes, LecteurEtiquettesClients.cs, EcrivainEtiquettesClients.cs), PROC_CLIEVOLSOLDE (évolution du CA, LecteurEvolutionSoldeClients.cs,
+// EcrivainEvolutionSoldeClients.cs) et PROC_CLILISTE (liste imprimée, LecteurListeClients.cs, EcrivainListeClients.cs). Les autres fenêtres du lot 21
+// (relance, clients divers, mandataires, avocats, trop-perçus, provisions) sont dans l'autre copie (répartition du chef, msg-6afbb1ff).
 // Rangés au menu par Pont/MenuAccueil.cs (opération « Clients en compte »), sinon le ménage du 03/12 les retire.
 // fix-ok: cause mesuree le 04/12/2026 : l'insertion du descripteur du releve (awk) l'avait placee avant la liste des descripteurs, le fichier
 // ne compilait pas dans l'ordre voulu ; reconstruit, puis compiler.ps1 = 0 et EcransGeneresBaseCheck vert (jeux PROC_RELCLI, PROC_GESTTIERSPAYEURS).
-// Supprimer les clients cochés (PROC_GCLIENT) : écrit par EcrivainClientsExpresso.cs. A FAIRE dans ce lot (non faits) : les mots de passe
-// et l'impression de la liste, la balance, les relances des factures impayées (PROC_FIMP), et neuf fenêtres VB6 -- voir le compte rendu du lot.
+// Supprimer les clients cochés (PROC_GCLIENT) : écrit par EcrivainClientsExpresso.cs. NON FAIT, NOMMÉ : « Générer les mots de passe » (PROC_GCLIENT) :
+// la V3 ne garde aucun mot de passe (SOC-001 CA08, docs/reconstruction/recopie.md:762) ; l'écrire serait une décision de sécurité, à prendre par l'utilisateur.
 //
 // Les lignes d'exemple sont ANONYMES (noms fictifs) : la base du greffe les remplace quand le lecteur répond.
 // fix-ok: cause mesurée par tests/EcransGeneresCheck le 04/12/2026 (lot 21) : le titre d'un descripteur doit être le libellé de son entrée de
@@ -255,6 +256,50 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Ligne("Compte PC 01", "abrégé PC01 · mois 01/2026 · TTC 300,00 €", "Comptes PC", "Validee", []) with { Valeurs = ["PC01", "01/2026", "300.00"] },
                 Ligne("Compte WEB 01", "abrégé WEB01 · mois 02/2026 · TTC 80,00 €", "Comptes WEB", "Validee", []) with { Valeurs = ["WEB01", "02/2026", "80.00"] },
                 Ligne("Gamma Conseil SARL", "abrégé GAMMA · mois 02/2026 · TTC 45,00 €", "Comptes standard", "Validee", []) with { Valeurs = ["GAMMA", "02/2026", "45.00"] },
+            ],
+        },
+        new DescripteurEcran
+        {
+            // frmEditionListeClient.frm (CLILISTE) : la liste des clients en compte à imprimer, par groupe, statut, type de compte et tri, avec ou sans
+            // adresses (cmdImprimer_Click :438-522). Lecteur : LecteurListeClients.cs ; « Visualiser » : EcrivainListeClients.cs.
+            // Titre = le libellé de l'entrée du menu (« Édition de la liste des clients », Pont/MenuAccueil.cs, opération « Clients en compte »).
+            // fix-ok: cause mesurée le 04/12/2026 (lot 21) : la liste imprimée n'avait aucun écran ; frmEditionListeClient (CLILISTE) est ajouté ici.
+            Code = "PROC_CLILISTE", Titre = "Édition de la liste des clients", Sujet = "liste des clients à imprimer",
+            Forme = FormeEcran.Etat,
+            Recherche = "Rechercher un client de la liste…",
+            // Les critères de la fenêtre, au libellé près : les groupes (cases cochées dans la fenêtre : ici un champ, écart nommé dans LecteurListeClients.cs),
+            // le statut (chkActif, chkEnSommeil), le type de compte (chkCltStd, chkCltPC, chkWeb), le tri (optCompte à optGroupe), les adresses (chkAvecAdresse).
+            Criteres = ["Groupes de clients", "Statut", "Type de compte", "Tri", "Adresses"],
+            Parametres = [Champ.Texte("Groupes de clients"),
+                          Champ.Liste("Statut", "Actifs", "En sommeil", "Actifs et en sommeil"),
+                          Champ.Liste("Type de compte", "Standard et PC", "Standard", "PC", "WEB", "Standard et WEB", "PC et WEB", "Tous les types"),
+                          Champ.Liste("Tri", "Numéro de compte", "Abrégé", "Nom", "Groupe"),
+                          Champ.Liste("Adresses", "Avec adresses", "Sans adresse")],
+            Colonnes = ["Compte", "Abrégé", "Nom", "Groupe", "Statut", "Adresse"],
+            Gestes = ["Visualiser"],
+            Valider = "Visualiser",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À éditer", "En cours", "Calculé"),
+            Groupes = ["Clients en compte"],
+            Sections =
+            [
+                Marche("Critères généraux", "Les groupes : leurs codes séparés par des virgules ; vide, tous les groupes. Un code inconnu est refusé, le champ " +
+                    "« Groupes de clients » en rouge. Le statut, le type de compte, le tri et les adresses se choisissent dans leurs listes : le premier choix " +
+                    "est celui de la fenêtre à l'ouverture (Actifs, Standard et PC, Numéro de compte, Avec adresses).", true,
+                    "Groupes de clients", "Statut", "Type de compte", "Tri", "Adresses"),
+                Marche("Visualiser", "Visualiser pose la liste dans la file des éditions, comme RIG v2 l'affiche en état Crystal (Expresso_ListeClients.rpt, ou " +
+                    "Expresso_ListeClientsAdresse.rpt avec les adresses, une ligne par adresse). Avec les adresses, un client sans adresse ne s'imprime pas. " +
+                    "Aucune ligne : « Aucun élément trouvé », rien n'est posé.", true,
+                    Champ.Nombre("Lignes")),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL", "compte 41100101 · Actif", "Clients en compte", "AFaire", []) with { Valeurs = ["41100101", "ALPHA", "Alpha Services SARL", "Standard", "Actif", "1 rue de la Paix 75001 Paris"] },
+                Ligne("Bêta Industrie SAS", "compte 41100102 · Actif", "Clients en compte", "AFaire", []) with { Valeurs = ["41100102", "BETA", "Bêta Industrie SAS", "Standard", "Actif", "8 avenue Foch 69006 Lyon"] },
+                Ligne("Compte PC 01", "compte 41100199 · Actif", "Clients en compte", "AFaire", []) with { Valeurs = ["41100199", "PC01", "Compte PC 01", "PC", "Actif", ""] },
+                Ligne("Compte WEB 01", "compte 41100300 · En sommeil", "Clients en compte", "AFaire", []) with { Valeurs = ["41100300", "WEB01", "Compte WEB 01", "WEB", "En sommeil", "3 rue du Web 33000 Bordeaux"] },
+                Ligne("Gamma Conseil SARL", "compte 41100103 · Actif", "Clients en compte", "AFaire", []) with { Valeurs = ["41100103", "GAMMA", "Gamma Conseil SARL", "Standard", "Actif", ""] },
+                Ligne("Delta Négoce", "compte 41100104 · Bloqué", "Clients en compte", "AFaire", []) with { Valeurs = ["41100104", "DELTA", "Delta Négoce", "Standard", "Bloqué", "13001 Marseille"] },
             ],
         },
     ];

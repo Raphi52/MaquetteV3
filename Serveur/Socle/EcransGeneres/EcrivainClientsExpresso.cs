@@ -30,8 +30,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // sans les lignes rouges.
 //
 // NON REPRIS (nommés) :
-//   - « Générer les mots de passe » (cmdGenrereMdps_Click, :709) : écrit un secret (CLIENT.MdP). Décision de l'utilisateur, non portée ;
-//   - l'impression de la liste et les états de RIG v2 (frmEditionListeClient) : éditions, pas de geste d'écriture ;
+//   - « Générer les mots de passe » (cmdGenrereMdps_Click, :709) : écrit un secret (CLIENT.CLIEN_MDP, :733-735). fix-ok: cause vérifiée le 04/12/2026 :
+//     la V3 ne garde aucun mot de passe (SOC-001 CA08, docs/reconstruction/recopie.md:762) ; l'écrire serait une décision de sécurité, à prendre
+//     par l'utilisateur. Aucune trace de « décision de l'utilisateur » dans le plan ;
+//   - l'impression de la liste (frmEditionListeClient) : faite, EcrivainListeClients.cs (PROC_CLILISTE) ;
 //   - « Nouveau » (la fiche d'un client) : PROC_FCLIENT (EcritureClients.cs) ;
 //   - la demande de clôture des soldes (DemandeClotureeV2) : la suppression VB6 n'en tient pas compte, ni la V3 ici ;
 //     le journal des gestes la remplace, comme pour les tiers payeurs (EcrivainTiersPayeursExpresso.cs).

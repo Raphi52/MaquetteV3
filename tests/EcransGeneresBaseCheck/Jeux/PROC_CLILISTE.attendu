@@ -1,0 +1,2 @@
+# Liste des clients à imprimer (PROC_CLILISTE, LecteurListeClients) : rien à l'ouverture (frmEditionListeClient ne calcule qu'à la demande) : aucune ligne.
+# Les lignes se lisent par la recherche (PROC_CLILISTE.recherches) : clients LST.. du jeu PROC_CLILISTE.sql seulement.
