@@ -42,9 +42,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     REQUETES. Aucune ligne : refuse, le badge et le message d'« Exporter » de la V2 (« Il n'y a aucune donnée à exporter. », :235-238).
 ///   - REFUS DE LA V3 : plusieurs requetes visees (la V2 en execute UNE, celle de sa liste deroulante) ; une requete hors du catalogue que
 ///     le greffe voit ; un texte que SQL Server refuse (gravite 15 ou 16 : syntaxe, table ou colonne que la base de RIG v3 n'a pas).
+/// LES FAVORIS (lot 16 du plan-0b5d53ce, 04/12/2026) : « Ajouter aux favoris » et « Retirer des favoris » (ultAddFavori, ultSuppFavoris,
+/// OPE_REQUETE.cs:185-202, apres la question de RIG v2, posee par l'ecran) sur LA requete a l'ecran ; la liste les montre
+/// (LecteurRequetesMetier, ILectureDeLAgent). Comme _DoChargerFavoris (:115-126) puis _SauveFavoris (:141-159) : les favoris de l'agent
+/// (v2.PARAMETRE_UTILISATEUR de son compte RIG v2, soc.Compte.IdV2, « ProcRequetes_Fav_ » tries par nom) relus, sans ceux dont la requete
+/// n'existe plus ; la requete ajoutee a la fin (« id;REQ_NOM ») ou retiree ; les parametres en TROP supprimes (les derniers par nom), puis
+/// « ProcRequetes_Fav_01 » a « _NN » poses dans l'ordre (SetParametre, Utilisateur.cs:170-180 : la valeur d'un nom deja la est remplacee ;
+/// CreateParametreUtilisateur, ParametreUtilisateur.cs:62-68 : nom et valeur tels quels). Refus de la V3, nommes : la requete deja favorite
+/// (RIG v2 cache alors « Ajouter », _UpdateButtonsFavoris :168-177) ou pas favorite (il cache « Supprimer ») ; un agent sans compte RIG v2.
+/// Trace : famille « compte » (Compte d'agent), « a modifie », les favoris avant et apres.
 /// NON REPRIS (nommes dans le descripteur) : Ajouter, Modifier, Dupliquer, Supprimer une requete et « Voir la requête SQL » (reserves a un
 /// agent d'Amitel, FORM_REQUETES.cs:44-55 : le catalogue est COMMUN a tous les greffes dans COMMUN_RIG, la V3 en tient une copie par base de
-/// greffe -- l'ecrire ici ne le changerait que pour ce greffe) ; les favoris.
+/// greffe -- l'ecrire ici ne le changerait que pour ce greffe).
 /// Trace : famille « demande », l'execution placee dans la file des editions, « a cree ».
 /// </summary>
 internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
@@ -68,8 +77,19 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
     /// <summary>OPE_RESULTAT.ExecuterRequete (OPE_RESULTAT.cs:197-201), au mot pres.</summary>
     internal const string AucuneRequete = "Veuillez sélectionner une requête.";
 
-    internal static string PlusieursRequetes(int n) =>
-        $"Veuillez sélectionner une requête : {n} requêtes sont à l'écran, RIG v2 en exécute une seule. Précisez le paramètre « Requête ».";
+    internal static string PlusieursRequetes(int n, string geste = Executer) =>
+        $"Veuillez sélectionner une requête : {n} requêtes sont à l'écran, RIG v2 {(geste == Executer ? "en exécute" : "met dans vos favoris")} " +
+        "une seule. Précisez le paramètre « Requête ».";
+
+    /// <summary>Les boutons des favoris (ultAddFavori, ultSuppFavoris), au mot pres du descripteur (Configurer.cs).</summary>
+    internal const string AjouterFavori = "Ajouter aux favoris", RetirerFavori = "Retirer des favoris";
+
+    internal static string DejaFavorite(string nom) => $"La requête « {nom} » est déjà dans vos favoris.";
+
+    internal static string PasFavorite(string nom) => $"La requête « {nom} » n'est pas dans vos favoris.";
+
+    internal const string SansCompteV2 =
+        "Votre compte n'a pas de compte RIG v2 (soc.Compte.IdV2) : vos favoris ne peuvent pas être gardés, rien n'est enregistré.";
 
     internal static string Introuvable(string id) => $"Requête introuvable ({id}) : relisez la liste.";
 
@@ -88,17 +108,21 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (geste.Demande.Nom != Executer) return IssueGeste.Refuser($"« {geste.Demande.Nom} » : ce geste n'existe pas dans « Requêtes métier ».");
+        var nomGeste = geste.Demande.Nom;
+        if (nomGeste is not (Executer or AjouterFavori or RetirerFavori))
+            return IssueGeste.Refuser($"« {nomGeste} » : ce geste n'existe pas dans « Requêtes métier ».");
         var ids = geste.Demande.Ids.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser(AucuneRequete);
-        if (ids.Length > 1) return IssueGeste.Refuser(PlusieursRequetes(ids.Length));
+        if (ids.Length > 1) return IssueGeste.Refuser(PlusieursRequetes(ids.Length, nomGeste!));
         if (!int.TryParse(ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return IssueGeste.Refuser(Introuvable(ids[0]));
 
-        // La requete, si le greffe la voit (le filtre du lecteur : LectureCommune.RequetesAsync, sans les desactivees, que la V2 ouvre
-        // aussi par un domaine). Le greffe : celui de la reprise commune, lu dans la transaction du geste.
-        string? greffe;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
-            greffe = await r.ReadAsync(ct) ? r.GetString(0) : null;
+        // La requete, si l'agent la voit (le filtre du lecteur : LectureCommune.RequetesAsync, sans les desactivees, que la V2 ouvre
+        // aussi par un domaine ; un agent d'Amitel voit celles de tous les greffes, OPE_REQUETE.cs:299-303). Le greffe : celui de la
+        // reprise commune, lu dans la transaction du geste.
+        string? greffe = null;
+        if (!geste.Agent.EstAmitel)
+            await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
+                greffe = await r.ReadAsync(ct) ? r.GetString(0) : null;
         string nom, texte;
         await using (var r = await geste.LireAsync("""
                          SELECT r.REQ_NOM, r.REQ_SQL FROM commun.REQUETE AS r
@@ -110,6 +134,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
             nom = FormeLigne.Texte(r, "REQ_NOM");
             texte = r["REQ_SQL"] as string ?? "";
         }
+        if (nomGeste != Executer) return await FavoriAsync(geste, id, nom, nomGeste == AjouterFavori, ct);
         var criteres = new List<(string Nom, string Libelle, string Type, string? Defaut)>();
         await using (var r = await geste.LireAsync("""
                          SELECT c.REQCRIT_NOM, c.REQCRIT_LIBELLE, c.REQCRIT_TYPE_DATA, c.REQCRIT_DEFAULT_VALUE FROM commun.REQUETE_CRITERE AS c
@@ -179,6 +204,75 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
                       Generation = "REPORT_SQL", File = "file des éditions" })],
             [EditionsV2.Texte(edition)])
         { Fichier = new FichierGeste(fichier, Convert.ToBase64String(classeur)) { EnBase64 = true } };
+    }
+
+    /// <summary>
+    /// « Ajouter aux favoris » / « Retirer des favoris » de la requete <paramref name="id"/> (_AddFavori/_RemoveFavori puis _SauveFavoris,
+    /// OPE_REQUETE.cs:104-113, :141-159) : en-tete de la classe.
+    /// fix-ok: extension, pas un correctif (lot 16, 04/12/2026) -- cause mesuree du manque : la liste ne connaissait pas l'agent
+    /// (ModuleEcransGeneres.cs:32-53 sans appelant) ; RIG_DEV n'a aucun « ProcRequetes_Fav_ » (lu le 04/12/2026) : la forme ecrite est celle
+    /// du code de RIG v2 et des favoris de l'accueil de la meme table (ConsoleAccueil_Fav_15 = « P;RELCLI;RELCLI », agent 272).
+    /// </summary>
+    private static async Task<IssueGeste> FavoriAsync(GesteEnCours geste, int id, string nom, bool ajouter, CancellationToken ct)
+    {
+        int? idV2;
+        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
+                                                   new SqlParameter("@c", geste.Agent.CompteWindows)))
+            idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
+        if (idV2 is null) return IssueGeste.Refuser(SansCompteV2);
+
+        // Les parametres de l'agent, tries par nom (GetParametres, Utilisateur.cs:161-166), puis ses favoris, une requete existante
+        // chacun (_DoChargerFavoris : Requete.GetRequete, la requete disparue n'est pas rechargee, donc pas reecrite).
+        var enBase = new List<(int Id, string Nom, string Valeur)>();
+        await using (var r = await geste.LireAsync("""
+                         SELECT PRMTR_ID_PRMTR, PRMTR_NOM_PARAMETRE, PRMTR_VALEUR_PARAMETRE FROM v2.PARAMETRE_UTILISATEUR
+                         WHERE PRMTR_ID_UTLST = @u AND PRMTR_NOM_PARAMETRE LIKE 'ProcRequetes[_]Fav[_]%' ORDER BY PRMTR_NOM_PARAMETRE
+                         """, ct, new SqlParameter("@u", idV2.Value)))
+            while (await r.ReadAsync(ct))
+                enBase.Add((Convert.ToInt32(r["PRMTR_ID_PRMTR"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "PRMTR_NOM_PARAMETRE"),
+                            r["PRMTR_VALEUR_PARAMETRE"] as string ?? ""));
+        var existantes = new HashSet<int>();
+        await using (var r = await geste.LireAsync("SELECT REQ_ID_REQ FROM commun.REQUETE", ct))
+            while (await r.ReadAsync(ct)) existantes.Add(Convert.ToInt32(r[0], CultureInfo.InvariantCulture));
+        var favoris = new List<(int Id, string Libelle)>();
+        foreach (var (_, _, valeur) in enBase)
+        {
+            var parts = valeur.Split(';', 2);
+            if (parts.Length == 2 && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var f) && existantes.Contains(f)
+                && favoris.All(x => x.Id != f))
+                favoris.Add((f, parts[1]));
+        }
+        var avant = favoris.Select(f => $"{f.Id};{f.Libelle}").ToArray();
+        var present = favoris.Any(f => f.Id == id);
+        if (ajouter && present) return IssueGeste.Refuser(DejaFavorite(nom));
+        if (!ajouter && !present) return IssueGeste.Refuser(PasFavorite(nom));
+        if (ajouter) favoris.Add((id, nom));
+        else favoris.RemoveAll(f => f.Id == id);
+
+        // _SauveFavoris : les parametres en trop (les derniers par nom) supprimes, puis _01 a _NN poses dans l'ordre.
+        for (var i = favoris.Count; i < enBase.Count; i++)
+            await geste.EcrireAsync("DELETE FROM v2.PARAMETRE_UTILISATEUR WHERE PRMTR_ID_PRMTR = @id", ct, new SqlParameter("@id", enBase[i].Id));
+        var restants = enBase.Take(favoris.Count).ToList();
+        for (var k = 0; k < favoris.Count; k++)
+        {
+            var nomParametre = LecteurRequetesMetier.PrefixeFavori + (k + 1).ToString("00", CultureInfo.InvariantCulture);
+            var valeur = $"{favoris[k].Id.ToString(CultureInfo.InvariantCulture)};{favoris[k].Libelle}";
+            var deja = restants.FindIndex(p => string.Equals(p.Nom, nomParametre, StringComparison.OrdinalIgnoreCase));
+            if (deja < 0)
+                await geste.InsererAsync("v2.PARAMETRE_UTILISATEUR", "PRMTR_ID_PRMTR", new Dictionary<string, object?>
+                {
+                    ["PRMTR_ID_UTLST"] = idV2.Value, ["PRMTR_NOM_PARAMETRE"] = nomParametre, ["PRMTR_VALEUR_PARAMETRE"] = valeur,
+                }, ct);
+            else if (restants[deja].Valeur != valeur)
+                await geste.EcrireAsync("UPDATE v2.PARAMETRE_UTILISATEUR SET PRMTR_VALEUR_PARAMETRE = @v WHERE PRMTR_ID_PRMTR = @id", ct,
+                                        new SqlParameter("@v", valeur), new SqlParameter("@id", restants[deja].Id));
+        }
+        var apres = favoris.Select(f => $"{f.Id.ToString(CultureInfo.InvariantCulture)};{f.Libelle}").ToArray();
+        return IssueGeste.Ecrit(ajouter ? $"« {nom} » est ajoutée à vos favoris ({favoris.Count} favori{(favoris.Count > 1 ? "s" : "")})."
+                                        : $"« {nom} » est retirée de vos favoris ({favoris.Count} favori{(favoris.Count > 1 ? "s" : "")}).",
+            [id.ToString(CultureInfo.InvariantCulture)],
+            new TraceGeste("compte", $"les favoris des requêtes de {geste.Agent.CompteWindows}", idV2.Value.ToString(CultureInfo.InvariantCulture),
+                           "a modifie", new { Favoris = avant }, new { Favoris = apres }));
     }
 
     /// <summary>Les valeurs saisies dans le parametre « Critères » : « Libellé = valeur ; Nom = valeur » (cles sans casse).</summary>

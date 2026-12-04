@@ -1,0 +1,9 @@
+# « Catégories d'articles » (LecteurCategoriesArticles) : toutes les categories du greffe, par libelle (DonneListeCategories, ARTICLE_CATEGORIE.cls:
+# 214-251), avec le nombre d'articles qui les portent par ARTCL_ID_ARTCA ou par leur ventilation (EtatSupprimable). L15 RCS : 24-L15V et 26-L15V
+# (PROC_ARTICLE.sql), « Utilisée », et L6 RCS (un article de Retires/PROC_TARIFS.sql) ; jumeaux sans article, « Sans article » : L15 Nantissement,
+# L15 sans article, L15 à renommer.
+L15 à renommer | catégorie 2315904 · aucun article | Catégories | EnCours | [] | valeurs: L15 à renommer ; 0
+L15 Nantissement | catégorie 2315902 · aucun article | Catégories | EnCours | []
+L15 RCS | catégorie 2315901 · 2 articles | Catégories | Validee | [] | valeurs: L15 RCS ; 2
+L15 sans article | catégorie 2315903 · aucun article | Catégories | EnCours | []
+L6 RCS | catégorie 1600821 · 1 article | Catégories | Validee | []

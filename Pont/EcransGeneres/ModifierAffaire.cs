@@ -44,20 +44,35 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // ce qui se modifie et ses controles, Serveur/Socle/EcransGeneres/EcrivainInstanceJudiciaire.cs.
                 Marche("Instance", "Code affaire, nature et acte de saisine ne se modifient pas (zones grisées en modification) ; la saisine du tribunal et la date de l'acte ne dépassent pas l'enrôlement.", false,
                     Champ.Texte("Numéro de rôle"), Champ.Texte("Nom courant"), Champ.Texte("Code affaire"), Champ.Texte("Nature affaire"),
-                    Champ.Texte("Acte de saisine"), Champ.Date("Date de l'acte"), Champ.Date("Saisine tribunal"), Champ.Date("Enrôlement"),
+                    // Exiges : Date de l'acte et Saisine tribunal (MetierObligatoire, OPE_INSTANCE.Designer.cs:168, :180), en rouge avant l'envoi
+                    // quand la fiche les laisse modifier (lot 16 du plan-0b5d53ce).
+                    Champ.Texte("Acte de saisine"), Champ.Date("Date de l'acte").Requis(), Champ.Date("Saisine tribunal").Requis(), Champ.Date("Enrôlement"),
                     Champ.Texte("Délivrance de l'acte de saisine"), Champ.Case("IP Européenne"), Champ.Zone("Note sur l'affaire")),
                 Marche("Parties", "Demandeurs, défendeurs et intervenants, chacun dans sa liste.", false,
                     Champ.Tableau("Demandeurs"), Champ.Tableau("Défendeurs"), Champ.Tableau("Intervenants")),
                 Marche("Appels d'affaire", "Dernier appel passé, prochain appel et liste complète.", false,
                     Champ.Date("Dernier appel"), Champ.Date("Prochain appel"), Champ.Tableau("Liste des appels")),
-                Marche("Décision et chef de demande", "Décisions judiciaires rendues, chef de demande et réponse du défendeur.", false,
-                    Champ.Tableau("Décisions judiciaires"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
+                Marche("Décision et chef de demande", "Décisions judiciaires rendues et chef de demande.", false,
+                    Champ.Tableau("Décisions judiciaires"), "Chef de demande"),
+                // Les etapes ETP_REPONSE_DEFENDEUR et ETP_NOTE_INSTANCE de MJUD (PROC_MJUD.Designer.cs:81-88, :128-134) : saisissables, ecrites
+                // par EcrivainInstanceJudiciaire.cs (lot 16 du plan-0b5d53ce, 04/12/2026) ; champs de LecteurInstanceJudiciaire.ChampsReponse,
+                // ChampsNote. fix-ok: ajout, pas un correctif a l'aveugle -- cause mesuree : objection du juge (etapes de MJUD absentes) ; banc
+                // Apres\PROC_MJUD.gestes blocs 4 a 14 rouges avant (« ne se modifie pas sur l'instance »).
+                Marche("Réponse du défendeur", "Une réponse à la fois : n° vide pour en ajouter une, son n° pour la modifier ou la supprimer. Le code choisi donne ses arguments, que vous pouvez remplacer ; les arguments sont obligatoires.", false,
+                    Champ.Tableau("Réponses"), "N° de la réponse", "Code réponse", Champ.Zone("Arguments"), Champ.Case("Supprimer la réponse")),
                 Marche("Événements", "Événements survenus, puis événements futurs.", false,
                     Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs")),
-                Marche("Facturation", "Ne facture pas par défaut : la section n'apparaît que si le paramétrage le demande.", false,
-                    Champ.Tableau("Articles")),
-                Marche("Notes et calendrier", "Note sur l'instance, calendrier de la procédure, coffre-fort et Tribunal digital.", false,
-                    "Note sur l'instance", Champ.Tableau("Calendrier de procédure"), Champ.Tableau("Coffre-fort")),
+                // L'etape Facturation de MJUD (PROC_MJUD.cs:265, mode « Facturer » impose quand MJUD est lance avec Facturer=1 depuis une
+                // surveillance ou un DCA, :66-85) : saisissable, ecrite par EcrivainInstanceJudiciaire.cs (lot 16 du plan-0b5d53ce) ; les
+                // champs de LecteurInstanceJudiciaire.ChampsFacturation.
+                Marche("Facturation", "Rien n'est facturé si l'étape reste vide (RIG v2 ne l'ouvre que depuis une surveillance ou un dépôt de comptes « à facturer »). Pour facturer, saisissez les articles, un par ligne (« code » ou « code x quantité »), tarifés à la saisine de l'instance. Client à facturer : son abrégé ; vide, une partie de l'instance (son avocat d'abord). Encaissement : mode, montant (vide : le total), titre, banque, payeur. La facture porte le n° de rôle en références.", false,
+                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
+                Marche("Note sur l'instance", "Une note à la fois : n° vide pour en ajouter une, son n° pour la modifier ou la supprimer. Origine : 100 caractères au plus.", false,
+                    Champ.Tableau("Notes"), "N° de la note", Champ.Date("Date de la note"), "Origine de la note", Champ.Zone("Texte de la note"),
+                    Champ.Case("Supprimer la note")),
+                Marche("Calendrier et coffre-fort", "Calendrier de la procédure, coffre-fort et Tribunal digital.", false,
+                    Champ.Tableau("Calendrier de procédure"), Champ.Tableau("Coffre-fort")),
             ],
             Lignes =
             [

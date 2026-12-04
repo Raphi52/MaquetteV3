@@ -1,6 +1,8 @@
 # Les gestes de EcrivainNouvelleInstance (« Nouvelle instance », PROC_XAFF), joues par la route POST sur les instances de PROC_MJUD.sql
 # (XAFF n'en ajoute pas : PROC_XAFF.sql). Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit
 # rien ; chaque refus a son jumeau accepte : le bloc 5, sur 1200005 (libre, aucune autre demande ne la tient).
+# Chaque correction enregistree repete ce que l'ecran ne reprend pas de PROC_XAFF (EcrivainNouvelleInstance.NonRepris ; objection du juge,
+# 04/12/2026 : les 12 etapes de PROC_XAFF.Designer.cs:26-42 que la V3 ne saisit pas). Rouge avec l'ancien message.
 
 # 1. 1200002 tenue par une demande EN COURS sur le sequenceur 2J (VerrouDemandeV2) : refusee, au message de RIG v2.
 geste: Enregistrer
@@ -9,20 +11,86 @@ valeur: Corriger l'instance › Date première audience = 2026-02-10
 resultat: refuse
 message: Instance bloquée (26012000002), demande "En cours" : MJUD par M. AUTRE BANC
 ---
-# 2. Le code affaire ne se corrige pas dans la V3 : sa revalidation de la nature et de l'acte (OPE_CORRECT_INSTANCE.cs:46-93) n'est
-#    pas reprise. Jumeau : bloc 5, un champ que la V3 enregistre.
+# 2. Le code affaire d'un AUTRE type d'instance (REF12, type 09 ; 1200005 est du type 07) : hors de la liste de ComboCodeAffaire
+#    (OPE_CORRECT_INSTANCE.cs:29-30), en rouge sur le champ. Jumeau : bloc 2c, CT14 du type 07. (Lot 16 du plan-0b5d53ce.)
 geste: Enregistrer
 ids: 1200005
 valeur: Corriger l'instance › Code affaire = REF12
 resultat: refuse
-message: « Corriger l'instance › Code affaire » ne se modifie pas sur l'instance 2026J12005 dans la V3.
+message: « Code affaire » : « REF12 » n'est pas un code affaire du type d'instance 07 (table CODE_AFFAIRE).
+erreur: Corriger l'instance › Code affaire = « Code affaire » : « REF12 » n'est pas un code affaire du type d'instance 07 (table CODE_AFFAIRE).
 ---
-# 3. La date d'enrolement videe : obligatoire (DateDateEnrolement.MetierObligatoire, OPE_CORRECT_INSTANCE.Designer.cs:102).
+# 2b. CT14 n'a pas « plus » : sa seule nature est N13 ; la nature N12 de l'instance n'est pas compatible -- le message de RIG v2
+#    (:58), sur la nature, qu'il faut saisir. Jumeau : bloc 2c, la nature N13 saisie avec.
+geste: Enregistrer
+ids: 1200005
+valeur: Corriger l'instance › Code affaire = CT14 · Contentieux N13 du banc
+resultat: refuse
+message: La nature affaire de l'instance n'est pas compatible avec le code affaire selectionné.
+erreur: Corriger l'instance › Nature de l'affaire = La nature affaire de l'instance n'est pas compatible avec le code affaire selectionné.
+---
+# 2c. Corrige : CT14, sa nature N13, une nature particuliere P12 ; l'acte R12 reste (CT14 a « plus » sur les actes, sans liste OUI ni
+#    NON : toute la table). La fiche relit les codes avec leur libelle.
+geste: Enregistrer
+ids: 1200005
+valeur: Corriger l'instance › Code affaire = CT14
+valeur: Corriger l'instance › Nature de l'affaire = N13
+valeur: Corriger l'instance › Nature particulière de l'affaire = P12
+resultat: fait
+message: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire », « Nature particulière de l'affaire » ; demande D{QUANTIEME}00225 validée. Non repris par la V3 (lot « MJUD complet ») : la note sur l'instance, la réponse du défendeur, le chef de demande, le calendrier de procédure, les parties, les appels d'affaire, la décision judiciaire et les événements survenus et futurs.
+fiche: 1200005
+Corriger l'instance › Code affaire = CT14 · Contentieux N13 du banc
+Corriger l'instance › Nature de l'affaire = N13 · Autre nature du banc
+Corriger l'instance › Nature particulière de l'affaire = P12
+Corriger l'instance › Acte de saisine = R12 · Requête du banc
+controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_NAT_AFF_PART + '|' + INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 => CT14|N13|P12|R12
+---
+# 2d. Vers CT13 (« plus », natures N1* SAUF N13) sans changer la nature : N13 est exclue par NON -- la nature en rouge. L'acte R12 est le
+#    defaut de CT13, il passe. Jumeau : bloc 2e.
+geste: Enregistrer
+ids: 1200005
+valeur: Corriger l'instance › Code affaire = CT13
+resultat: refuse
+message: La nature affaire de l'instance n'est pas compatible avec le code affaire selectionné.
+erreur: Corriger l'instance › Nature de l'affaire = La nature affaire de l'instance n'est pas compatible avec le code affaire selectionné.
+---
+# 2e. Sous CT13, l'acte A12 n'est pas le seul acte permis (defaut R12, sans « plus ») et une nature particuliere hors table : les deux en
+#    rouge, rien d'ecrit. Jumeau : bloc 2f.
+geste: Enregistrer
+ids: 1200005
+valeur: Corriger l'instance › Code affaire = CT13
+valeur: Corriger l'instance › Nature de l'affaire = N12
+valeur: Corriger l'instance › Acte de saisine = A12
+valeur: Corriger l'instance › Nature particulière de l'affaire = ZZ
+resultat: refuse
+message: L'acte de saisine de l'instance n'est pas compatible avec le code affaire selectionné ; « Nature particulière de l'affaire » : « ZZ » n'est pas une nature particulière de la table NAT_AFF_PART.
+erreur: Corriger l'instance › Acte de saisine = L'acte de saisine de l'instance n'est pas compatible avec le code affaire selectionné
+erreur: Corriger l'instance › Nature particulière de l'affaire = « Nature particulière de l'affaire » : « ZZ » n'est pas une nature particulière de la table NAT_AFF_PART.
+---
+# 2f. Corrige : CT13 et sa nature N12 (dans N1*, hors N13) ; l'acte R12 garde sa valeur. La nature videe est obligatoire : bloc 2g.
+geste: Enregistrer
+ids: 1200005
+valeur: Corriger l'instance › Code affaire = CT13
+valeur: Corriger l'instance › Nature de l'affaire = N12
+resultat: fait
+message: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire » ; demande D{QUANTIEME}00226 validée. Non repris par la V3 (lot « MJUD complet ») : la note sur l'instance, la réponse du défendeur, le chef de demande, le calendrier de procédure, les parties, les appels d'affaire, la décision judiciaire et les événements survenus et futurs.
+controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 => CT13|N12|R12
+---
+# 2g. La nature videe : obligatoire (ComboNatAff.MetierObligatoire, OPE_CORRECT_INSTANCE.Designer.cs:166), en rouge.
+geste: Enregistrer
+ids: 1200005
+valeur: Corriger l'instance › Nature de l'affaire =
+resultat: refuse
+message: « Nature de l'affaire » est obligatoire.
+erreur: Corriger l'instance › Nature de l'affaire = « Nature de l'affaire » est obligatoire.
+---
+# 3. La date d'enrolement videe : obligatoire (DateDateEnrolement.MetierObligatoire, OPE_CORRECT_INSTANCE.Designer.cs:102), en rouge.
 geste: Enregistrer
 ids: 1200005
 valeur: Corriger l'instance › Date d'enrôlement =
 resultat: refuse
 message: « Date d'enrôlement » est obligatoire.
+erreur: Corriger l'instance › Date d'enrôlement = « Date d'enrôlement » est obligatoire.
 ---
 # 4. Une delivrance absente de la table DELIVRANCE (la liste de ComboDelivranceActe). Jumeau : bloc 5, D12 (PROC_MJUD.sql).
 geste: Enregistrer
@@ -39,10 +107,27 @@ valeur: Corriger l'instance › Date première audience = 2026-02-10
 valeur: Corriger l'instance › Délivrance de l'acte = D12
 valeur: Corriger l'instance › Texte sur l'acte introductif = Texte du banc, lot 5
 resultat: fait
-message: Instance 2026J12005 corrigée dans la base du greffe : « Date première audience », « Délivrance de l'acte », « Texte sur l'acte introductif ».
+message: Instance 2026J12005 corrigée dans la base du greffe : « Date première audience », « Délivrance de l'acte », « Texte sur l'acte introductif » ; demande D{QUANTIEME}00227 validée. Non repris par la V3 (lot « MJUD complet ») : la note sur l'instance, la réponse du défendeur, le chef de demande, le calendrier de procédure, les parties, les appels d'affaire, la décision judiciaire et les événements survenus et futurs.
 fiche: 1200005
 Corriger l'instance › Date première audience = 2026-02-10
 Corriger l'instance › Délivrance de l'acte = D12
 Corriger l'instance › Texte sur l'acte introductif = Texte du banc, lot 5
 Corriger l'instance › Date d'enrôlement = 2026-01-15
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 AND INSTN_DATE_MAJ_INFOG IS NOT NULL AND INSTN_NUMERO_SOURCE IS NOT NULL => 1
+# Lot 16 du plan-0b5d53ce : la demande XAFF validee que RIG v2 ecrit a chaque correction (OPE_CORRECT_INSTANCE.cs:95-98, instance.Sauve
+# puis demande.Sauve ; RIG_DEV, D2633800046 sur 2025J00061 : XAFF, V, indicatif = le role, dossier 2J = l'instance, nom = le nom
+# courant, date de validation, arrivee et ligne du rapport general) : une par correction faite, trois sur 1200005.
+# Le nom reste le nom courant, a la difference de MJUD (SauvegardeInstanceV2.NomDemande) : 1200005 n'a pas de partie, le nom des
+# parties serait « <Aucune partie saisie - Nom inconnu> » (lu ici quand XAFF prend le nom des parties, 04/12/2026).
+controle: SELECT CONCAT(COUNT(*), '|', MIN(d.DMND_NUM_INDICATIF), '|', MIN(d.DMND_NOM), '|', SUM(IIF(d.DMND_DATE_VALIDATION IS NULL, 0, 1)), '|', SUM(IIF(d.DMND_ID_ARRV IS NULL, 0, 1))) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'XAFF' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200005') => 3|2026J12005|ETA BANC|3|3
+---
+# 6. Le nom courant vide (lot 16 du plan-0b5d53ce) : Instance.Sauve le refait des parties (MAJNomInstance, Instance.cs:849-861 ;
+#    GetNomCourantInstance et _GetNomInstance, :864-878 et :931-962 : le 1er demandeur # le 1er defendeur, « <Inconnu> » sans
+#    demandeur) -- 1200007 n'a qu'un defendeur, KAPPA BANC SAS (PROC_MJUD.sql) ; la demande XAFF porte ce nom.
+geste: Enregistrer
+ids: 1200007
+valeur: Corriger l'instance › Nom courant =
+resultat: fait
+message: Instance 2026I12007 corrigée dans la base du greffe : « Nom courant » ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SAS » ; demande D{QUANTIEME}00228 validée. Non repris par la V3 (lot « MJUD complet ») : la note sur l'instance, la réponse du défendeur, le chef de demande, le calendrier de procédure, les parties, les appels d'affaire, la décision judiciaire et les événements survenus et futurs.
+controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SAS
+controle: SELECT CONCAT(d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', (SELECT STRING_AGG(CONCAT(x.DSSDM_CODE_SEQUENCEUR, ':', x.DSSDM_VALEUR_SEQUENCEUR), ',') FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'XAFF' AND d.DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200007') => <Inconnu> # KAPPA BANC SAS|2026I12007|2026I12007|2J:1200007

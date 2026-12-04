@@ -76,6 +76,10 @@ public sealed partial class SessionPlanTravail
     /// edition, ses cases figees, et le point de depart de ce qu'Envoyer poste.</summary>
     private readonly Dictionary<string, EditionAttenteLue[]> EditionsLues = new(StringComparer.Ordinal);
 
+    /// <summary>Les imprimantes du greffe que le tableau des editions de RIG v2 accepte, rendues par la derniere lecture de la file
+    /// (EditionsAttenteLues.Imprimantes) : la liste que la colonne Impression suggere pour une affaire de la base.</summary>
+    private string[] ImprimantesDuGreffe = [];
+
     /// <summary>Les lignes de l'affaire ouverte viennent de la file de la base (et non de la demonstration).</summary>
     private bool EditionsDeLaBase;
 
@@ -145,6 +149,7 @@ public sealed partial class SessionPlanTravail
         if (lu.DuServeur && lu.Valeur is { Rattachee: true } file)
         {
             EditionsLues[numero] = file.Lignes;
+            ImprimantesDuGreffe = file.Imprimantes ?? [];
             lignes = [.. file.Lignes.Select(LigneDeLaFile)];
             vide = VideAttente;
         }
@@ -174,6 +179,42 @@ public sealed partial class SessionPlanTravail
     {
         if (!EditionsDeLaBase || DossierOuvert is not { } d || !EditionsLues.TryGetValue(d.Numero, out var lues)) return [];
         return [.. lues.Take(Editions.Length).SelectMany(Figees)];
+    }
+
+    /// <summary>« Pas de tribunal », le choix « aucun » de la liste Tribunal digital de RIG v2 (OPE_DESTINATAIRE) : pas une cible
+    /// (le champ le montre vide, AUCUN_TRIBUNAL de web/src/plan/Editions.tsx), donc jamais suggere.</summary>
+    private const string AucunTribunal = "Pas de tribunal";
+
+    /// <summary>
+    /// Ce que chaque champ du tableau suggere pendant la saisie (demande du 04/12/2026 : « faut de l'autocomplete dans mon panel
+    /// d'editions ») : par canal, les valeurs que portent les editions de l'affaire TELLES QUE LUES -- la file de la base, ou la
+    /// demonstration --, jamais la saisie en cours, dont chaque frappe se proposerait elle-meme. L'impression met en tete les imprimantes
+    /// du greffe que RIG v2 accepte (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) ; le courriel propose
+    /// une adresse a la fois (une case en porte plusieurs, separees par « ; »).
+    /// </summary>
+    private SuggestionsEditions SuggestionsDesEditions(Dossier d)
+    {
+        string[] imprimantes;
+        LigneEdition[] lues;
+        if (EditionsDeLaBase)
+        {
+            imprimantes = ImprimantesDuGreffe;
+            lues = EditionsLues.TryGetValue(d.Numero, out var file) ? [.. file.Select(LigneDeLaFile)] : [];
+        }
+        else
+        {
+            imprimantes = ArbreDemo.Imprimantes;
+            lues = ArbreDemo.Editions(d.Numero, d.Objet);
+        }
+        var destinataires = lues.Where(e => !e.EstGroupe).ToArray();
+        static string[] Valeurs(IEnumerable<string?> valeurs)
+            => [.. valeurs.Select(v => (v ?? "").Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+        static IEnumerable<string?> Triees(IEnumerable<string?> valeurs) => valeurs.Order(StringComparer.OrdinalIgnoreCase);
+        return new(
+            Valeurs([.. imprimantes, .. Triees(destinataires.Select(e => e.Imprimante))]),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.CoffreFort))),
+            Valeurs(Triees(destinataires.SelectMany(e => (e.Detail?.Courriel ?? "").Split(';')))),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Where(t => t?.Trim() != AucunTribunal))));
     }
 
     /// <summary>Ce que la chaine d'edition de RIG v2 ne laisse plus changer sur l'edition de la ligne <paramref name="ligne"/>
@@ -371,3 +412,7 @@ public sealed record EditionErreur(int Ligne, string Canal, string Message);
 /// canal (« imp », « cof », « mel », « trib »), <paramref name="CibleSeule"/> quand seule sa cible est figee (l'imprimante
 /// d'une edition deja groupee : la case et les exemplaires restent libres), et pourquoi.</summary>
 public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, string Motif);
+
+/// <summary>Ce que les champs du tableau des editions suggerent pendant la saisie, une liste par canal (« imp », « cof », « mel »,
+/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape.</summary>
+public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib);

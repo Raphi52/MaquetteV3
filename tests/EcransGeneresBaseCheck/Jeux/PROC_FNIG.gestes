@@ -33,6 +33,7 @@ geste: Agir Désactiver
 ids: 300301,300302
 resultat: refuse
 message: La date de début d'interdiction ne peut pas être inférieur à la date du jugement
+erreur: ligne 300302 = La date de début d'interdiction ne peut pas être inférieur à la date du jugement
 ---
 # Refus : 2600308, rattachee a un casier du greffe (la fin est affichee), debute APRES sa fin (l. 221-225). Jumeaux acceptes : bloc 11 --
 # 300301 (debut avant la fin) et 2600309 (meme dates, demande d'une autre juridiction : la V2 n'affiche ni ne controle la fin).
@@ -40,6 +41,15 @@ geste: Agir Désactiver
 ids: 2600308
 resultat: refuse
 message: La date de début d'interdiction ne peut pas être supérieur à la date de fin d'interdiction
+---
+# Refus : 2600307, demande d'une autre juridiction sans date de fin -- sa duree recalculee vaut 0, et RIG v2 exige la « Durée
+# d'interdiction » (OPE_EDITION_JUGEMENT.cs:211-212 ; recalcul l. 276-280 ; champ montre sans casier, OPE_EDITION.cs:27-30) : la ligne en
+# rouge. Jumeau accepte : bloc 11 (2600309, trois ans). Lot 16 du plan-0b5d53ce.
+geste: Agir Désactiver
+ids: 2600307
+resultat: refuse
+message: Durée d'interdiction : Champ obligatoire
+erreur: ligne 2600307 = Durée d'interdiction : Champ obligatoire
 ---
 # Refus : un compte sans utilisateur RIG v2 (banc.amitel.l16, cree par PROC_REJETSKBISXML.sql, sans IdV2) -- la desactivation porte
 # l'utilisateur courant (OPE_EDITION.cs:237-240). Jumeau accepte : bloc 11, l'agent du banc (IdV2 pose par PROC_FNIG.sql).
@@ -67,8 +77,9 @@ ids: 300303
 resultat: fait
 message: Demande FNIG n° 300303 (FNIGBANC Chloé) renvoyée à l'identique : à envoyer, son erreur effacée ; le traitement de fond de RIG v2 l'envoie au FNIG. Rien n'est envoyé d'ici.
 lignes:
-FNIGBANC Inès | jugement du {J-12} · interdiction jusqu'au {J-20} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
+FNIGBANC Inès | jugement du {J-12} · interdiction jusqu'au {A+3} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
 FNIGBANC Hugo | jugement du {J-12} · interdiction jusqu'au {J-20} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
+FNIGBANC Jules | jugement du {J-12} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
 FNIGBANC Gilles | jugement du {J-15} · envoi refusé | Modification | Rejetee | [0,1,3]
 FNIGBANC Fanny | à valider | Ajout | AFaire | []
 FNIGBANC Emma | jugement du {J-400} · SIREN 512 300 314 · désactivation à envoyer | Désactivation | EnAttente | [0,1,2]
@@ -79,7 +90,7 @@ FNIGBANC Alice | jugement du {J-30} · interdiction jusqu'au {A+5} · FNIG ALPHA
 controle: SELECT CFNIG_ETAT_FNIG + '/' + ISNULL(CFNIG_ERREUR_ENVOI_FNIG, 'NULL') + '/' + CFNIG_TYPE_DEMANDE_FNIG FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 300303 => AEnvoyer/NULL/Ajout
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Demandes FNIG' AND Famille = 'demande' AND Objet = 'la demande FNIG n° 300303 (FNIGBANC Chloé)' AND Verbe = 'a modifie' => 1
 ---
-# Desactivations acceptees : 300301 (rattachee, debut avant la fin) et 2600309 (autre juridiction, fin non controlee), avec la
+# Desactivations acceptees : 300301 (rattachee, debut avant la fin) et 2600309 (autre juridiction, trois ans), avec la
 # « Raison annulation » saisie. Deux demandes NEUVES, 2600310 et 2600311 : type Desactivation, a envoyer, sans date d'envoi, erreur
 # vide, creees maintenant, au nom de l'agent ; les colonnes de l'envoyee (numero FNIG, casier, sanction) recopiees ; ses entreprises
 # NON (Copie ne recopie que la demande, CasierJudiciaireFnig.cs:324-341) ; les demandes d'origine restent envoyees.
@@ -89,10 +100,11 @@ valeur: Raison annulation = Interdiction levée en appel
 resultat: fait
 message: 2 désactivations FNIG créées, à envoyer : le traitement de fond de RIG v2 les envoie au FNIG. Rien n'est envoyé d'ici.
 lignes:
-FNIGBANC Inès | jugement du {J-12} · interdiction jusqu'au {J-20} · à envoyer au FNIG | Désactivation | EnCours | [0,1]
+FNIGBANC Inès | jugement du {J-12} · interdiction jusqu'au {A+3} · à envoyer au FNIG | Désactivation | EnCours | [0,1]
 FNIGBANC Alice | jugement du {J-30} · interdiction jusqu'au {A+5} · à envoyer au FNIG | Désactivation | EnCours | [0,1]
-FNIGBANC Inès | jugement du {J-12} · interdiction jusqu'au {J-20} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
+FNIGBANC Inès | jugement du {J-12} · interdiction jusqu'au {A+3} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
 FNIGBANC Hugo | jugement du {J-12} · interdiction jusqu'au {J-20} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
+FNIGBANC Jules | jugement du {J-12} · envoyée le {J-1} | Ajout | Validee | [0,1,3]
 FNIGBANC Gilles | jugement du {J-15} · envoi refusé | Modification | Rejetee | [0,1,3]
 FNIGBANC Fanny | à valider | Ajout | AFaire | []
 FNIGBANC Emma | jugement du {J-400} · SIREN 512 300 314 · désactivation à envoyer | Désactivation | EnAttente | [0,1,2]

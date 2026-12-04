@@ -141,6 +141,37 @@ message: Pli 1A2110121 : date réception mise à jour (Reçu le 25/03/2001). Mis
 controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) + CAST(EVNPR_DELAI_EXPIRE AS varchar(1)) + '|' + CONVERT(varchar(10), EVNPR_DATE, 103) + '|' + COALESCE(CONVERT(varchar(10), EVNPR_DATE_MAXI, 103), 'sans date maxi') FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 10|25/03/2001|sans date maxi
 controle: SELECT CAST(EVNPR_NUM_ORDRE AS varchar(5)) + '|' + CAST(EVNPR_SURVENU AS varchar(1)) + '|' + CONVERT(varchar(10), EVNPR_DATE_MAXI, 103) + '|' + EVNPR_TYPE_EVE_PRO FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2110701 AND EVNPR_CODE_EVE_PRO = 'ICONSOIP' AND EVNPR_NUMERO_SOURCE_EP_LIE = 'B11-LRAR-FUT-1' => 3|0|09/04/2001|I
 ---
+# LES DATES D'UN AR D'OPPOSITION (lot 16 du plan-0b5d53ce ; OPE_RETOURLRAR_RECEPTION.cs:240-258) : l'evenement de 1A2110124 (recu le
+# 19/03/2001) a pour futur lie l'accuse IAROIP, prevu au plus tard le 15/04/2001. Recu le 16/04 : apres la date prevue -- la date en
+# rouge, rien d'ecrit. Jumeau accepte : bloc suivant (le 26/03, entre les deux bornes).
+geste: Confirmer Enregistrer le retour
+ids: 1A2110124
+valeur: Retour › Modalité de retour = Réception
+valeur: Retour › Date de réception = 2001-04-16
+resultat: refuse
+message: La date de réception de l'AR pour l'IP (1967RA00703) est supéreure à la date prévue(15/04/2001 00:00:00). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
+erreur: Retour › Date de réception = La date de réception de l'AR pour l'IP (1967RA00703) est supéreure à la date prévue(15/04/2001 00:00:00). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
+---
+# Recu le 18/03, la veille de la reception de l'opposition (l. 247-250), et revenu NPAI : le controle vaut pour toute modalite. Jumeau
+# accepte : bloc suivant.
+geste: Confirmer Enregistrer le retour
+ids: 1A2110124
+valeur: Retour › Modalité de retour = NPAI
+valeur: Retour › Date de réception = 2001-03-18
+resultat: refuse
+message: La date de réception de l'AR pour l'IP (1967RA00703) est inférieure à la date de réception de l'opposition(19/03/2001). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
+erreur: Retour › Date de réception = La date de réception de l'AR pour l'IP (1967RA00703) est inférieure à la date de réception de l'opposition(19/03/2001). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
+---
+# « Date non renseignée » sur un AR d'opposition (l. 251-254) : les delais de la consignation partent de cette date. Jumeau accepte : bloc
+# suivant, une date.
+geste: Confirmer Enregistrer le retour
+ids: 1A2110124
+valeur: Retour › Modalité de retour = Réception
+valeur: Retour › Date non renseignée = oui
+resultat: refuse
+message: On ne peut pas saisir un retour de LRAR suite à une opposition sur une IP (1967RA00703) sans date, car les délais de réception de la consignation dépendent de la date de réception. Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
+erreur: Retour › Date de réception = On ne peut pas saisir un retour de LRAR suite à une opposition sur une IP (1967RA00703) sans date, car les délais de réception de la consignation dépendent de la date de réception. Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
+---
 # 1A2110124, seul pli de l'evenement de 2110703, recu : son futur IAROIP passe en survenu, mais un futur de consignation ICONSOIP est
 # deja la sur l'instance (OPE_RETOURLRAR_RECEPTION.cs:1007-1012) : il est relie au futur qui passe, et aucun autre n'est cree.
 geste: Confirmer Enregistrer le retour

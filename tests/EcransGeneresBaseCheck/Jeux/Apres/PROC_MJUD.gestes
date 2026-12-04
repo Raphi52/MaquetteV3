@@ -1,0 +1,145 @@
+# Joué APRÈS tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres) : une facture de plus décalerait les numéros de
+# facture que les jeux suivants attendent ; le message se contrôle donc de part et d'autre de ses numéros (demande, facture), la facture par
+# sa demande dans les contrôles.
+# LA FACTURE DE MJUD (lot 16 du plan-0b5d53ce, 04/12/2026) : RIG v2 n'ouvre l'étape Facturation de MJUD que lancé avec « Facturer=1 », depuis
+# une surveillance (ULT_1BTMJUD.cs:40) ou un dépôt de comptes (PROC_DCA.cs:2087), mode « Facturer » imposé (PROC_MJUD.cs:66-85) ; RIG_DEV
+# depuis 2025 : 2 305 demandes MJUD validées ont une facture. Données : l'instance 1200001 (Jeux/PROC_MJUD.sql, saisine au 15/01/2026 par
+# Jeux/PROC_MJUD.gestes bloc 8), EXORD et sa composition (PROC_MESIN.sql), le client en compte L3CPT (PROC_DCA.sql).
+
+# 1. Le client saisi sans article : une instance n'en calcule aucun, « Articles » en rouge, rien n'est écrit. Jumeau : bloc 2.
+geste: Enregistrer
+ids: 1200001
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+message: « Facturation › Articles » : une instance ne calcule aucun article : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
+erreur: Facturation › Articles = une instance ne calcule aucun article : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
+---
+# 2. EXORD tarifé à la saisine de l'instance (15/01/2026 : Instance.DateReferenceFacturation, Instance.cs:408-415) devient 24-EXORD
+#    (ARTICLE_CORRESP de PROC_MESIN.sql : 26-EXORD ne vaut qu'à partir du 02/03/2026), absent des tarifs du banc : « Articles » en rouge,
+#    rien n'est écrit. Jumeau : bloc 3.
+geste: Enregistrer
+ids: 1200001
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+resultat: refuse
+message: « Facturation › Articles » : Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (24-EXORD).
+erreur: Facturation › Articles = Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (24-EXORD).
+---
+# 3. Facturée sans rien changer à l'instance : la demande MJUD validée, 26-23 (en vigueur depuis le 01/01/2025, PROC_MESIN.sql) au client
+#    L3CPT ; la facture porte le rôle en références et « rôle nom courant » en commentaire (OPE_FACTU_GESTCOM.cs:1048-1055 ;
+#    Instance.CommentaireFacturation, Instance.cs:380-387) ; la demande est marquée facturée.
+geste: Enregistrer
+ids: 1200001
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 26-23
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : demande D{QUANTIEME}
+contient: validée ; facture n°V3-26-
+contient: pour le client L3CPT, articles 26-23.
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_FACTURE = 1 AND d.DMND_NUM_INDICATIF = '2026J12001' AND f.FACTU_REFERENCES_CLIENT = '2026J12001' AND f.FACTU_COMMENTAIRE = '2026J12001 ALPHA BANC c/ BETA BANC' => 1
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND a.ARTUT_CODE_ARTICLE = '26-23' => 1
+---
+# LA NOTE SUR L'INSTANCE (ETP_NOTE_INSTANCE de PROC_MJUD, PROC_MJUD.Designer.cs:29, :81-88 ; Rig_Etape_Instance\INSTANCE\Saisie# ETP_NOTE_INSTANCE ; sauvee par Instance.Sauve, Instance.cs:4063-4070, dans NOTE_PROCEDURE) -- lot 16 du plan-0b5d53ce, 04/12/2026,
+# objection du juge. 1200001 a une note n° 1 (PROC_MJUD.sql). Chaque geste ecrit aussi la demande MJUD validee.
+# 4. Un numero de note que l'instance n'a pas : « N° de la note » en rouge, rien n'est ecrit. Jumeau accepte : bloc 7 (n° 1).
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › N° de la note = 7
+valeur: Note sur l'instance › Texte de la note = Texte du banc
+resultat: refuse
+message: L'instance 2026J12001 n'a pas de note n° 7.
+erreur: Note sur l'instance › N° de la note = L'instance 2026J12001 n'a pas de note n° 7.
+---
+# 5. Une origine de 101 caracteres : RIG v2 n'en laisse saisir que 100 (ultTxtOrigine.MetierMaxLength, OPE_NOTE_INSTANCE.Designer.cs:82 ;
+#    NTPRC_ORIGINE_NOTE varchar(100) de RIG_DEV) : en rouge. Jumeau accepte : bloc 6, 100 caracteres.
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › Origine de la note = Origine du banc xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy
+valeur: Note sur l'instance › Texte de la note = Texte du banc
+resultat: refuse
+message: « Origine de la note » : 100 caractères au plus (101 saisis).
+erreur: Note sur l'instance › Origine de la note = « Origine de la note » : 100 caractères au plus (101 saisis).
+---
+# 6. Une nouvelle note (n° vide) : la suivante dans l'ordre (NTPRC_NUM_ORDRE = 2), non diffusable (NTPRC_DIFFUSABLE = 0, le defaut de
+#    NOTE_PROCEDURE.cs:120 ; RIG_DEV : les notes 200365 a 200369 de l'instance 490652 portent 0) ; la demande MJUD validee.
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › Date de la note = 2026-02-03
+valeur: Note sur l'instance › Origine de la note = Origine du banc xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+valeur: Note sur l'instance › Texte de la note = Note du banc, lot 16
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : note n° 2 ajoutée ; demande D{QUANTIEME}
+controle: SELECT CONCAT(NTPRC_NUM_ORDRE, '|', CONVERT(varchar(10), NTPRC_DATE, 23), '|', LEN(NTPRC_ORIGINE_NOTE), '|', NTPRC_TEXTE_NOTE, '|', CAST(NTPRC_DIFFUSABLE AS int)) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_INSTN = 1200001 AND NTPRC_NUM_ORDRE = 2 => 2|2026-02-03|100|Note du banc, lot 16|0
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'affaire' AND Verbe = 'a cree' AND Objet = 'la note n° 2 de l''instance 2026J12001' => 1
+---
+# 7. La note n° 1 modifiee (son texte seul : sa date et son origine restent).
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › N° de la note = 1
+valeur: Note sur l'instance › Texte de la note = Note existante modifiée
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : note n° 1 modifiée ; demande D{QUANTIEME}
+controle: SELECT CONCAT(NTPRC_NUM_ORDRE, '|', CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_NTPRC = 1200801 => 1|2026-01-16|Greffe|Note existante modifiée
+---
+# 8. « Supprimer la note » sans numero : on ne sait pas laquelle, « N° de la note » en rouge. Jumeau accepte : bloc 9.
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › Supprimer la note = oui
+resultat: refuse
+message: « N° de la note » : indiquez la note à supprimer.
+erreur: Note sur l'instance › N° de la note = « N° de la note » : indiquez la note à supprimer.
+---
+# 9. La note n° 1 supprimee (DoDelete) ; la suivante devient la n° 1 (le renumerotage de OPE_NOTE_INSTANCE.cs:92-101, NumOrdreReel).
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › N° de la note = 1
+valeur: Note sur l'instance › Supprimer la note = oui
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : note n° 1 supprimée ; demande D{QUANTIEME}
+controle: SELECT STRING_AGG(CONCAT(NTPRC_NUM_ORDRE, ':', NTPRC_TEXTE_NOTE), ',') FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_INSTN = 1200001 => 1:Note du banc, lot 16
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'affaire' AND Verbe = 'a supprime' AND Objet = 'la note n° 1 de l''instance 2026J12001' => 1
+---
+# LA REPONSE DU DEFENDEUR (ETP_REPONSE_DEFENDEUR de PROC_MJUD, PROC_MJUD.Designer.cs:33, :128-134 ; Rig_Etape_Instance\INSTANCE\Saisie# ETP_REPONSE_DEFENDEUR ; sauvee par Instance.Sauve, Instance.cs:4091-4098, dans REPONSE_DEFENDEUR). 1200001 a une reponse n° 1 (ABS).
+# 10. Un code que RIG v2 ne propose plus a la saisie (R_CODEREPONS_UTILISABLE_SAISIE = 0) : « Code réponse » en rouge. Jumeau : bloc 11.
+geste: Enregistrer
+ids: 1200001
+valeur: Réponse du défendeur › Code réponse = OLD12
+resultat: refuse
+message: « OLD12 » n'est pas un code réponse proposé à la saisie dans RIG v2.
+erreur: Réponse du défendeur › Code réponse = « OLD12 » n'est pas un code réponse proposé à la saisie dans RIG v2.
+---
+# 11. Une nouvelle reponse, le code seul : ses arguments sont le texte du code (SetArgumentsValeur, OPE_REPONSE_DEFENDEUR.cs:109-113).
+geste: Enregistrer
+ids: 1200001
+valeur: Réponse du défendeur › Code réponse = NC
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 2 ajoutée (NC) ; demande D{QUANTIEME}
+controle: SELECT CONCAT(RPNDF_CODE_REPONSE, '|', RPNDF_ARGUMENT_DEFENSE) FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_INSTN = 1200001 AND RPNDF_ID_RPNDF <> 1200901 => NC|Attendu que bien que régulièrement assigné, le défendeur ne comparaît pas.
+---
+# 12. La reponse n° 1, ses arguments effaces sans code choisi (une ligne d'un lot les envoie vides) : « Arguments » est obligatoire
+#     (txtmlArguments.MetierObligatoire, OPE_REPONSE_DEFENDEUR.Designer.cs:91). Jumeau accepte : bloc 13.
+geste: Enregistrer
+ids: 1200001
+valeur: Réponse du défendeur › N° de la réponse = 1
+valeur: Réponse du défendeur › Arguments =
+resultat: refuse
+message: « Arguments » est obligatoire.
+erreur: Réponse du défendeur › Arguments = « Arguments » est obligatoire.
+---
+# 13. La reponse n° 1 modifiee : ses arguments (son code reste).
+geste: Enregistrer
+ids: 1200001
+valeur: Réponse du défendeur › N° de la réponse = 1
+valeur: Réponse du défendeur › Arguments = Arguments modifiés du banc
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 1 modifiée (ABS) ; demande D{QUANTIEME}
+controle: SELECT CONCAT(RPNDF_CODE_REPONSE, '|', RPNDF_ARGUMENT_DEFENSE) FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_RPNDF = 1200901 => ABS|Arguments modifiés du banc
+---
+# 14. La reponse n° 1 supprimee (DoDelete, OPE_REPONSE_DEFENDEUR.cs:87-93) ; reste celle du bloc 11.
+geste: Enregistrer
+ids: 1200001
+valeur: Réponse du défendeur › N° de la réponse = 1
+valeur: Réponse du défendeur › Supprimer la réponse = oui
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 1 supprimée (ABS) ; demande D{QUANTIEME}
+controle: SELECT STRING_AGG(RPNDF_CODE_REPONSE, ',') FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_INSTN = 1200001 => NC

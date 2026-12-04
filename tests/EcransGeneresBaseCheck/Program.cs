@@ -697,7 +697,14 @@ HttpClient ClientDe(string? agent)
     }
     return client;
 }
-foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(StringComparer.Ordinal))
+// Jeux/Apres/<PROCEDURE>.gestes (lot 16 du plan-0b5d53ce, 04/12/2026) : des blocs joues APRES tous les autres .gestes, pour un geste qui
+// ecrit une facture ou une demande de plus -- elles decaleraient les numeros que les jeux suivants attendent (la facture de la citation,
+// PROC_GCONV : mesure, V3-26-000040 pris a PROC_IMMAT et les demandes de PROC_INTEGCREANCE, PROC_IPE, PROC_MESIN decalees).
+// fix-ok: mesure au banc du 04/12/2026 -- 23 echecs de numeros dans IMMAT, INTEGCREANCE, IPE, IPSUIVI et MESIN quand la citation facturee
+// etait jouee dans Jeux/PROC_GCONV.gestes ; la meme, jouee ici apres les autres, ne decale rien.
+var dossierApres = Path.Combine(dossierJeux, "Apres");
+foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(StringComparer.Ordinal)
+             .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : []))
 {
     var code = Path.GetFileNameWithoutExtension(fichier);
     if (!ecrivains.ParProcedure.ContainsKey(code)) { Exiger(false, $"jeu {code}.gestes : aucun ecrivain pour cette procedure"); continue; }
@@ -705,7 +712,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
     {
         rang++;
-        var quoi = $"{code}.gestes bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
+        var quoi = $"{Path.GetRelativePath(dossierJeux, fichier)} bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
         if (bloc.Geste is null || bloc.Resultat is null) { Exiger(false, $"{quoi} : « geste: » et « resultat: » sont obligatoires"); continue; }
         // « reglage: » (lot 5 du plan-0b5d53ce) : le reglage du greffe pose avant le geste, garde ensuite (en-tete, 6).
         foreach (var (reglage, valeurReglage) in bloc.Reglages)
@@ -717,9 +724,10 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
         // Le message attendu porte, comme les lignes, les dates relatives au jour du banc ({J-20}) : le tableau recapitulatif du suivi des
-        // IP (EcrivainSuiviIp) cite la date de l'IP, posee relativement au jour par son jeu (lot 9 du plan-0b5d53ce).
+        // IP (EcrivainSuiviIp) cite la date de l'IP, posee relativement au jour par son jeu (lot 9 du plan-0b5d53ce). Les morceaux
+        // « contient: » aussi : « demande D{QUANTIEME} » d'un jeu de Jeux/Apres, dont le rang de la demande suit les jeux joues avant (lot 16).
         Exiger(obtenu == bloc.Resultat && reponse.StatusCode == statut && (bloc.Message is null || r?.Message == Dates(bloc.Message))
-               && bloc.Contient.All(m => r?.Message?.Contains(m, StringComparison.Ordinal) == true),
+               && bloc.Contient.All(m => r?.Message?.Contains(Dates(m), StringComparison.Ordinal) == true),
             $"{quoi} : {bloc.Resultat} « {bloc.Message ?? string.Join(" … ", bloc.Contient)} » (obtenu {obtenu} {(int)reponse.StatusCode} « {r?.Message} »)");
         if (bloc.Erreurs.Count > 0)
         {
@@ -781,6 +789,31 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
+}
+
+// LA LISTE LUE AU NOM DE L'AGENT (ILectureDeLAgent, lot 16 du plan-0b5d53ce, 04/12/2026) : « Requêtes métier » par la ROUTE des lignes, que
+// les .attendu ne lisent pas (Lire lit sans appelant). Apres PROC_REQUETES.gestes, l'agent du banc a deux favoris, 300002 puis 300001 :
+// marques « (★) » dans la liste de son greffe (_DoChargerRequetes, OPE_REQUETE.cs:307-310), seuls et dans leur ordre avec « Favoris »
+// (_LoadFavoris, :127-140). Jumeaux : l'agent d'Amitel (sans favori) voit en plus la desactivee 300004 et 300003 d'un autre greffe
+// (:299-303), que l'agent du greffe ne voit pas.
+// fix-ok: ajout d'un controle, pas un correctif -- cause mesuree : Lire (plus haut) appelle ILecteurEcran.LireAsync sans appelant, donc
+// aucun .attendu ni bloc « lignes: » ne passe par la liste de l'agent ; ce bloc la lit par la route, comme l'ecran.
+{
+    async Task<string[]> Requetes(string? agent, params string[] criteres)
+    {
+        var lues = await ClientDe(agent).GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, "PROC_REQUETES",
+            new RechercheEcran(null, criteres.Select(c => c.Split(" = ", 2)).ToDictionary(p => p[0], p => p[1]))), json);
+        return [.. (lues?.Lignes ?? []).Select(l => l.Valeurs.FirstOrDefault() ?? "")];
+    }
+    var duGreffe = await Requetes(null);
+    Exiger(duGreffe.Contains("Bilans deposes (★)") && duGreffe.Contains("Affaires ouvertes du jour (★)") && duGreffe.Contains("Affaires du banc lot 4"),
+        $"PROC_REQUETES par la route : les favoris de l'agent marques « (★) », les autres non (lu : {string.Join(" ; ", duGreffe)})");
+    var favoris = await Requetes(null, "Favoris = oui");
+    Exiger(favoris.SequenceEqual(["★Bilans deposes", "★Affaires ouvertes du jour"]),
+        $"PROC_REQUETES par la route, « Favoris » coche : les deux favoris, dans leur ordre (lu : {string.Join(" ; ", favoris)})");
+    var amitel = await Requetes("banc.amitel.l16");
+    Exiger(amitel.Length == duGreffe.Length + 2 && !amitel.Any(n => n.Contains('★')),
+        $"PROC_REQUETES par la route, agent d'Amitel : deux requetes de plus (la desactivee, l'autre greffe), aucun favori ({duGreffe.Length} -> {amitel.Length} : {string.Join(" ; ", amitel)})");
 }
 
 // « Actes web non transmis », « Afficher le détail de la commande » (EcrivainActesWebNonTransmis.cs, controle 3 ; lot 6 du plan-0b5d53ce) :
@@ -1465,6 +1498,22 @@ File.Delete(supportVidiged);
         $"PROC_DEP sur une prevention : BODACC {LuPrv(bodacc)} ; condition +PM {LuPrv(conditionPm)} ; texte de mention {LuPrv(texteMention)} (evenements " +
         $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}, " +
         $"mots directeurs {motsAvant} -> {motsApresRefus} -> {motsPrv}");
+
+    // (h) Une AUDIENCE par lot (lot 16 du plan-0b5d53ce, web/src/ecrans/formes/FormeAudience.tsx) : les audiences cochees de la preparation
+    // d'audience partent une par ligne par le pont, chacune dans sa transaction, « Recalculer » en valeur commune -- l'audience absente
+    // refusee SEULE, en rouge avec son message (la ligne), les deux autres renumerotees et tracees. Jumeau du refus : PROC_PREAUD.gestes,
+    // bloc 1 (la meme audience absente, geste unitaire).
+    var lotAudience = new LotGestes(TypeGeste.Decider, new Dictionary<string, string> { ["Recalculer les n° d'appel"] = "oui" },
+        [new("A1", ["1703120"], new Dictionary<string, string>()), new("A2", ["1703999"], new Dictionary<string, string>()),
+         new("A3", ["1703121"], new Dictionary<string, string>())]) { Nom = "Valider" };
+    var journalAvantAudience = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
+    var parAudience = await EcranGenere.LotAsync(client, Greffe, "PROC_PREAUD", "Audiences", lotAudience);
+    var journalApresAudience = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
+    Exiger(parAudience.Lignes is [{ Cle: "A1", Resultat.Fait: true }, { Cle: "A2", Resultat: { Fait: false } absente }, { Cle: "A3", Resultat.Fait: true }]
+           && absente.Erreurs is [{ Id: "1703999", Message: "L'audience « 1703999 » n'est pas dans la base du greffe." }]
+           && journalApresAudience == journalAvantAudience + 2,
+        $"audience par lot (Preparation d'audience, par le pont) : une ligne refusee seule, les autres ecrites -- {string.Join(" | ", parAudience.Lignes.Select(l => $"{l.Cle} {(l.Resultat.Fait ? "fait" : "refuse")} {l.Resultat.Message}"))} ; " +
+        $"journal {journalAvantAudience} -> {journalApresAudience}");
 }
 
 // ============================================================ 3e. LE REÇU DE L'ENCAISSEMENT D'UN DEPOT, ECRIT (lot 19 du plan-0b5d53ce, 04/12/2026)
@@ -1695,6 +1744,23 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
             (4100301, 4100031, 'C',  'Piège démonstration', 'DESTINATAIRE DEMO', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0);
         INSERT INTO v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID) VALUES (4100901, 4100101, '130000001', NULL);
         """, ("@j", jour));
+    // Les imprimantes que le tableau des editions de RIG v2 accepte (LecteurEditionsAttente.ImprimantesAsync) : PostScript ACTIVES, puis
+    // d'edition ; une imprimante d'edition qui reprend, casse a part, une PostScript (imp-ps-ea-01) ne s'y lit qu'une fois. Tables aux
+    // types de RIG_DEV, creees si absentes comme Jeux/Retires/PROC_IMP_WIN.sql:7-14 ; les jeux d'ecran en ont deja pose d'autres
+    // (« Banc lot 6 ... », « Imprimante Amitel ») : le controle porte sur l'ordre relatif des siennes, pas sur la liste entiere.
+    await Sql("""
+        IF OBJECT_ID(N'v2.IMPRIMANTE_PS') IS NULL
+            CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_IMPRIMANTE_LIBELLE_ECRAN varchar(50) NULL,
+                R_IMPRIMANTE_SYNONYME varchar(50) NULL, R_IMPRIMANTE_ETAT varchar(1) NOT NULL, R_IMPRIMANTE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 0,
+                R_IMPRIMANTE_CONFIG_TYPE bit NOT NULL DEFAULT 0, R_IMPRIMANTE_EMPLACEMENT_IMP varchar(100) NULL DEFAULT '',
+                R_IMPRIMANTE_DIFFEREE bit NOT NULL DEFAULT 0, R_IMPRIMANTE_ACTIVATION bit NOT NULL DEFAULT 0);
+        IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
+            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL,
+                IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
+        INSERT INTO v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ETAT, R_IMPRIMANTE_ACTIVATION) VALUES
+            ('IMP-PS-EA-01', '0', 1), ('IMP-PS-EA-02', '0', 1), ('IMP-PS-EA-INACTIVE', '0', 0);
+        INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0);
+        """);
 
     async Task<(HttpStatusCode Code, EditionsAttenteLues? Lues)> EditionsAttente(string numero, string siren, HttpClient? par = null)
     {
@@ -1739,6 +1805,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var ids = affaire?.Lignes.Select(e => e.Id).ToHashSet() ?? [];
     Exiger(!ids.Contains(4100105) && !ids.Contains(4100106), "editions en attente : refus des emises E et EZ de la meme demande (jumelles de la GT et de l'IZ)");
     Exiger(!ids.Contains(4100201) && !ids.Contains(4100301), "editions en attente : refus de l'edition d'une autre affaire et du piege de demonstration");
+    var imprimantesLues = affaire?.Imprimantes ?? [];
+    int Place(string imprimante) => Array.IndexOf(imprimantesLues, imprimante);
+    Exiger(Place("IMP-PS-EA-01") >= 0 && Place("IMP-PS-EA-01") < Place("IMP-PS-EA-02") && Place("IMP-PS-EA-02") < Place("IMP-EDITION-EA")
+           && !imprimantesLues.Contains("IMP-PS-EA-INACTIVE")
+           && imprimantesLues.Length == imprimantesLues.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+        $"editions en attente : les imprimantes du greffe, PostScript actives puis d'edition, sans l'inactive ni le doublon de casse ({string.Join(", ", imprimantesLues)})");
 
     // L'AUTRE affaire : la sienne seule (le jumeau accepte de 4100201, refusee plus haut).
     var (_, autre) = await EditionsAttente("2001B88002", "488000002");
@@ -1748,7 +1820,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // UN NUMERO DE DEMONSTRATION (004151, SIREN de TRANSNORD SA dans FondsDemo) : rattache a rien, malgre la demande 4100031 qui porte
     // ce numero en indicatif avec une edition en attente. Et le jumeau du SIREN : le bon numero, un autre SIREN (celui d'AMIENS BILLARDS).
     var (codeDemo, affaireDemo) = await EditionsAttente("004151", "318 552 007");
-    Exiger(codeDemo == HttpStatusCode.OK && affaireDemo is { Rattachee: false, Total: 0, Lignes.Length: 0, Motif: not null },
+    Exiger(codeDemo == HttpStatusCode.OK && affaireDemo is { Rattachee: false, Total: 0, Lignes.Length: 0, Motif: not null, Imprimantes: null },
         $"editions en attente : le numero de demonstration 004151 n'est rattache a rien ({(int)codeDemo}, « {affaireDemo?.Motif} »)");
     var (_, mauvaisSiren) = await EditionsAttente("2001B88001", "109 678 235");
     Exiger(mauvaisSiren is { Rattachee: false, Lignes.Length: 0 }, "editions en attente : le bon numero avec un autre SIREN n'est rattache a rien");

@@ -1,0 +1,52 @@
+# « Édition des tarifs » : les articles des criteres saisis (frmEditionTarif.frm:300-397), prix calcules comme Expresso
+# (CalculerTotalTTCArticleWithParam, ARTICLE.cls:1077-1113). Colonnes : Article ; Libellé ; Type ; Prix HT ; TVA ; TTC ; Taux de base.
+# Un principal sans TVA (son groupe 1500294 n'a pas de taux : « NON SOUMIS A TVA », BaseRetournerTauxTVA :667) et son debours non soumis
+# (L15DE01, 1,29, PROC_ARTGESTION2.sql) : TTC = 10,00 + 1,29 ; TVA = TTC - HT - debours = 0 (:463).
+critere: Filtre articles = L15PR50
+lignes:
+L15PR50 | Article lié banc · principal · 11,29 € TTC | Principaux | Validee | [] | valeurs: L15PR50 ; Article lié banc ; PR ; 10.00 ; 0.00 ; 11.29 ; 0
+---
+# La version EN VIGUEUR aujourd'hui (2025, 2,25 a 20 %) -- jumeau du bloc suivant.
+critere: Filtre articles = L13PR01
+lignes:
+L13PR01 | Copie banc · principal · 2,70 € TTC | Principaux | Validee | [] | valeurs: L13PR01 ; Copie banc ; PR ; 2.25 ; 0.45 ; 2.70 ; 0
+---
+# Le 01/06/2024 : la version 2024 (1,50), la seule appliquee ce jour-la (ChargementSQL, ARTICLE.cls:95-100).
+critere: Date d'application = 2024-06-01
+critere: Filtre articles = L13PR01
+lignes:
+L13PR01 | Copie banc 2024 · principal · 1,80 € TTC | Principaux | Validee | [] | valeurs: L13PR01 ; Copie banc 2024 ; PR ; 1.50 ; 0.30 ; 1.80 ; 0
+---
+# Les charges d'un principal (m_ConstruitRequete, :901-931 ; PROC_DCA.sql) : 26-50 a 20 % (5,05 -> 6,06), 821 sans prix et sa taxe INPI
+# (I035, 5,45), 835 sans prix et sa taxe BODACC (B132, 25,00) ; une taxe n'est pas soumise a TVA (TVA = TTC - HT - BODACC - INPI).
+critere: Filtre articles = 26-50;821;835
+lignes:
+26-50 | Dépôt des comptes annuels. · principal · 6,06 € TTC | Principaux | Validee | [] | valeurs: 26-50 ; Dépôt des comptes annuels. ; PR ; 5.05 ; 1.01 ; 6.06 ; 0
+821 | TAXES INPI (Depôt Comptes Annuels) · principal · 5,45 € TTC | Principaux | Validee | [] | valeurs: 821 ; TAXES INPI (Depôt Comptes Annuels) ; PR ; 0.00 ; 0.00 ; 5.45 ; 0
+835 | TAXES BODACC (Dépôt des Comptes Annuels) · principal · 25,00 € TTC | Principaux | Validee | [] | valeurs: 835 ; TAXES BODACC (Dépôt des Comptes Annuels) ; PR ; 0.00 ; 0.00 ; 25.00 ; 0
+---
+# Les titres : la somme de leurs composants, quantite comprise (:452-458). L6TI01 = 2 x L6PR01 (10,00) + L6PR02 (5,50) ; L15TI0 = L6PR02 ;
+# leurs composants n'ont pas de groupe : sans TVA.
+critere: Type = Titres
+critere: Filtre articles = L6TI01;L15TI0
+lignes:
+L15TI0 | Titre banc · titre · 5,50 € TTC | Titres | Validee | [] | valeurs: L15TI0 ; Titre banc ; TI ; 0.00 ; 0.00 ; 5.50 ; 0
+L6TI01 | Inscription banc · titre · 25,50 € TTC | Titres | Validee | [] | valeurs: L6TI01 ; Inscription banc ; TI ; 0.00 ; 0.00 ; 25.50 ; 0
+---
+# Des titres a composants taxes a 20 % (PROC_IMMAT.sql) : 26-RCREJ = 26-1 (1,03 -> 1,24, TVA 0,21) ; 26-RCRET = 26-1 + 806 (6,82 -> 8,18,
+# TVA 1,36) + 26-9 (1,03 -> 1,24, TVA 0,21) = 10,66, TVA 1,78 -- chaque composant arrondi au centime, puis somme (:455).
+critere: Type = Titres
+critere: Filtre articles = 26-RCRE
+lignes:
+26-RCREJ | Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) · titre · 1,24 € TTC | Titres | Validee | [] | valeurs: 26-RCREJ ; Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) ; TI ; 0.00 ; 0.21 ; 1.24 ; 0
+26-RCRET | Décision de refus d'inscription (R 123-97 al 3) + courrier demande · titre · 10,66 € TTC | Titres | Validee | [] | valeurs: 26-RCRET ; Décision de refus d'inscription (R 123-97 al 3) + courrier demande ; TI ; 0.00 ; 1.78 ; 10.66 ; 0
+---
+# Jumeau des deux blocs precedents : les memes codes, type Principaux -- aucun titre.
+critere: Type = Principaux
+critere: Filtre articles = L6TI01;L15TI0;26-RCRE
+lignes:
+---
+# Un type hors de la liste de RIG v2 : rien (l'ecrivain le refuse en rouge, .gestes).
+critere: Type = Tarifs
+critere: Filtre articles = L13PR01
+lignes:

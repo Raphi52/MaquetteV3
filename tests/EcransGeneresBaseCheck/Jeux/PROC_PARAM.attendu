@@ -1,0 +1,10 @@
+# « Paramètres du greffe » (LecteurParametresGreffe) : une ligne par onglet de FrmGreffeParametre.frm qui a au moins un parametre dans la
+# base du greffe (soc.ParametreGreffe ; jumeaux ecartes : « Relevés et publicité » et « Lettres-chèques », sans parametre dans le banc).
+# « Taux de base » : le taux de base est vide, la V2 l'exige (cmdValider_Click) -> « À renseigner », la ligne en rouge avec son message ;
+# jumeau : « Trésor public », la fonction du signataire renseignee.
+Facturation | 2 paramètres · 2 renseignés | Facturation | Validee | [] | erreur: aucune
+Taux de base | 3 paramètres · 2 renseignés · à renseigner | Taux de base | AFaire | [] | erreur: Vous devez saisir un taux de base valide
+Trésor public | 1 paramètre · 1 renseigné | Trésor public | Validee | [] | erreur: aucune
+RIB du Trésor | 5 paramètres · 1 renseigné | RIB du Trésor | Validee | []
+Comptabilité | 2 paramètres · 0 renseigné | Comptabilité | Validee | []
+Comptes | 1 paramètre · 1 renseigné · lus seulement (comptabilité Expresso) | Comptes | Validee | []

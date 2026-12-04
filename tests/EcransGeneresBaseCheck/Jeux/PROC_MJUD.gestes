@@ -31,6 +31,7 @@ ids: 1200001
 valeur: Instance › Saisine tribunal = 2026-01-16
 resultat: refuse
 message: La date de saisine du Tribunal doit être inférieure ou égale à la date d'enrôlement.
+erreur: Instance › Saisine tribunal = La date de saisine du Tribunal doit être inférieure ou égale à la date d'enrôlement.
 ---
 # 5. Saisine vide : obligatoire (DateSaisine.MetierObligatoire, OPE_INSTANCE.Designer.cs:180).
 geste: Enregistrer
@@ -38,6 +39,7 @@ ids: 1200001
 valeur: Instance › Saisine tribunal =
 resultat: refuse
 message: « Saisine tribunal » est obligatoire.
+erreur: Instance › Saisine tribunal = « Saisine tribunal » est obligatoire.
 ---
 # 6. Assignation : la date de l'acte controlee est celle du defendeur (01/02/2026, OPE_INSTANCE.cs:1326-1329), apres une
 #    saisine au 20/01 : refusee (OPE_INSTANCE.cs:1346-1348). Jumeau accepte : bloc 9, saisine au 01/02.
@@ -46,6 +48,7 @@ ids: 1200007
 valeur: Instance › Saisine tribunal = 2026-01-20
 resultat: refuse
 message: La date de l'acte doit être inférieure ou égale à la date de saisine du Tribunal.
+erreur: Instance › Saisine tribunal = La date de l'acte doit être inférieure ou égale à la date de saisine du Tribunal.
 ---
 # 7. Assignation : la date de l'acte ne se saisit pas sur l'instance (Instance.cs:3343-3346, OPE_INSTANCE.cs:1704).
 geste: Enregistrer
@@ -63,7 +66,7 @@ ids: 1200001
 valeur: Instance › Saisine tribunal = 2026-01-15
 valeur: Instance › Note sur l'affaire = Note du banc, lot 2
 resultat: fait
-message: Instance 2026J12001 enregistrée dans la base du greffe : « Saisine tribunal », « Note sur l'affaire ».
+message: Instance 2026J12001 enregistrée dans la base du greffe : « Saisine tribunal », « Note sur l'affaire » ; demande D{QUANTIEME}00130 validée. Non repris par la V3 (lot « MJUD complet ») : les parties, les appels d'affaire, la décision judiciaire, le chef de demande, le calendrier de procédure, Tribunal digital, les événements survenus et futurs, la réclamation et le refus, le courrier divers et le coffre-fort de l'instance.
 lignes:
 GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | En référé | EnAttente | []
 # lot 8 (27/11/2026) : les IP 18019xx de PROC_IPSUIVI.sql et l'instance au fond ou l'OP que PROC_IPSUIVI.gestes cree (provision, caducite)
@@ -88,6 +91,21 @@ Instance › Saisine tribunal = 2026-01-15
 Instance › Note sur l'affaire = Note du banc, lot 2
 Instance › Date de l'acte = 2026-01-05
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 AND INSTN_DATE_MAJ_INFOG > '20250101' AND LEN(INSTN_NUMERO_SOURCE) = 36 => 1
+# Lot 16 du plan-0b5d53ce : le declencheur T_INSTANCE_MAJ_TOP_EXPERIAN de RIG_DEV -- la date Infogreffe a change, l'instance et ses
+# deux audiences repassent a 0 (« a diffuser »).
+controle: SELECT CONCAT(i.INSTN_TOP_EXPERIAN, '|', (SELECT SUM(CAST(a.AUDNC_TOP_DIFFUSION AS int)) FROM v2.AUDIENCE_CABINET AS a WHERE a.AUDNC_ID_ADNC IN (1200401, 1200402))) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = 1200001 => 0|0
+# La demande MJUD validee que RIG v2 cree a chaque modification (PROC_MJUD.cs:125-133 ; RIG_DEV, D2633000157 sur 2022J00002 : MJUD, V,
+# indicatif = le role, numeros = « role repertoire », dossier 2J = l'instance, date de validation, arrivee AUT et ligne du rapport
+# general close a « V ») -- l'instance du banc n'a pas de repertoire general. Le nom est celui des parties, PAS le nom courant
+# (ETP_INFO_DEMANDE.cs:42 et :61 -> Instance.NomDemande = GetNomCourantInstance, Instance.cs:440-442 et :864-878 : 1er demandeur #
+# 1er defendeur) : 1200001 s'appelle « ALPHA BANC c/ BETA BANC », ses parties « ALPHA BANC SARL » et « BETA Jean ». RIG_DEV, MJUD
+# validees depuis 2025 sur une instance a PC : 6 638 au nom des parties seul, 11 au nom courant seul (D2608301504 « SIE GRENOBLE
+# CHARTREUSE # OVALE TP », nom courant « SIE GRENOBLE CHARTREUSE »).
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_LES_NUMEROS, '|', d.DMND_NOM, '|', IIF(d.DMND_DATE_VALIDATION IS NULL, 'sans validation', 'validee'), '|', (SELECT STRING_AGG(CONCAT(x.DSSDM_CODE_SEQUENCEUR, ':', x.DSSDM_VALEUR_SEQUENCEUR), ',') FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200001') => MJUD|V|2026J12001|2026J12001|ALPHA BANC SARL # BETA Jean|validee|2J:1200001
+controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', (SELECT STRING_AGG(l.LRPGN_ETAT_DEMANDE_SORTIE, ',') FROM v2.LIGNE_RAPP_GENE AS l WHERE l.LRPGN_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200001') => AUT|V
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'demande' AND Verbe = 'a cree' AND Objet LIKE 'la demande D%' => 1
+# L'agent de la demande (DMND_ID_UTLST, Demande.cs:605-607) : l'identifiant RIG v2 de l'agent du banc.
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN soc.Compte AS c ON c.IdV2 = d.DMND_ID_UTLST WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND IdObjet = '1200001' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
 ---
 # 9. Le jumeau du bloc 6 : saisine au 01/02, egale a l'acte du defendeur ; et la case IP Europeenne (type IP,
@@ -97,7 +115,7 @@ ids: 1200007
 valeur: Instance › Saisine tribunal = 2026-02-01
 valeur: Instance › IP Européenne = oui
 resultat: fait
-message: Instance 2026I12007 enregistrée dans la base du greffe : « Saisine tribunal », « IP Européenne ».
+message: Instance 2026I12007 enregistrée dans la base du greffe : « Saisine tribunal », « IP Européenne » ; demande D{QUANTIEME}00131 validée. Non repris par la V3 (lot « MJUD complet ») : les parties, les appels d'affaire, la décision judiciaire, le chef de demande, le calendrier de procédure, Tribunal digital, les événements survenus et futurs, la réclamation et le refus, le courrier divers et le coffre-fort de l'instance.
 fiche: 1200007
 Instance › IP Européenne = oui
 Instance › Saisine tribunal = 2026-02-01
@@ -109,3 +127,14 @@ ids: 1200007
 valeur: Instance › IP Européenne = oui
 resultat: refuse
 message: Aucun champ n'est modifié : l'instance 2026I12007 garde ses valeurs.
+---
+# 11. Le jumeau du declencheur Experian (lot 16 du plan-0b5d53ce) : 1200006 a ete mise a jour il y a une heure (PROC_MJUD.sql), sa date
+#     Infogreffe ne change pas (Instance.cs:3903-3905 : moins d'un jour), donc ni elle ni « a diffuser » ne bougent ; la demande MJUD
+#     s'ecrit quand meme.
+geste: Enregistrer
+ids: 1200006
+valeur: Instance › Note sur l'affaire = Note du banc, lot 16
+resultat: fait
+message: Instance 2026J12006 enregistrée dans la base du greffe : « Note sur l'affaire » ; demande D{QUANTIEME}00132 validée. Non repris par la V3 (lot « MJUD complet ») : les parties, les appels d'affaire, la décision judiciaire, le chef de demande, le calendrier de procédure, Tribunal digital, les événements survenus et futurs, la réclamation et le refus, le courrier divers et le coffre-fort de l'instance.
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200006 AND DATEDIFF(minute, INSTN_DATE_MAJ_INFOG, GETDATE()) >= 50 AND INSTN_TOP_EXPERIAN = 0 => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MJUD' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NUM_INDICATIF = '2026J12006' => 1

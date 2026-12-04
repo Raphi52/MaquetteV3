@@ -56,28 +56,37 @@ public sealed class DomaineConfigurer : IDomaineEcrans
             // classeur et place l'execution dans la file des editions. NON REPRIS, dit dans les consignes : la grille de resultat a l'ecran
             // (la forme Etat n'a pas de grille aux colonnes libres : le classeur la remplace, comme « Exporter ») ; Ajouter, Modifier,
             // Dupliquer, Supprimer et Voir une requete (reserves a Amitel, FORM_REQUETES.cs:44-55 : le catalogue est commun a tous les
-            // greffes) ; les favoris ; ce qu'un agent d'Amitel voit en plus (les requetes desactivees, les greffes de chaque requete).
+            // greffes). Lot 16 du plan-0b5d53ce (04/12/2026) : les FAVORIS (ultFavoris, ultAddFavori, ultSuppFavoris, OPE_REQUETE.cs:115-202)
+            // et ce qu'un agent d'Amitel voit en plus (:299-303) -- la liste lit l'agent (ILectureDeLAgent), l'ecrivain ses favoris.
+            // fix-ok: extension, pas un correctif -- cause mesuree du manque : la route des lignes n'avait pas l'appelant
+            // (ModuleEcransGeneres.cs:32-53 avant le lot 16) ; trois retouches de ce descripteur : gestes et questions, la marche, le resultat.
             Forme = FormeEcran.Etat,
-            // Les parametres de la V2 : la requete et le domaine (OPE_REQUETE), les criteres de la requete (OPE_CRITERES) et la limite
-            // de lignes (ultTopMax, 10 000 par defaut).
-            Parametres = ["Requête", "Domaine", "Critères", Champ.Nombre("Lignes au plus")],
+            // Les parametres de la V2 : la requete et le domaine (OPE_REQUETE), la case « Afficher vos requêtes favorites » (ultFavoris),
+            // les criteres de la requete (OPE_CRITERES) et la limite de lignes (ultTopMax, 10 000 par defaut).
+            Parametres = ["Requête", "Domaine", Champ.Case("Favoris"), "Critères", Champ.Nombre("Lignes au plus")],
             Colonnes = ["Requête", "Domaine", "Critères", "Description"],
-            Gestes = ["Exécuter"],
+            Gestes = ["Exécuter", "Ajouter aux favoris", "Retirer des favoris"],
+            // Les questions de RIG v2 avant les favoris (ultAddFavori_ButtonClick, ultSuppFavoris_ButtonClick, OPE_REQUETE.cs:187, :196), au mot pres.
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Ajouter aux favoris"] = "Ajouter la requete '{lignes}' à vos favoris ?",
+                ["Retirer des favoris"] = "Supprimer la requête '{lignes}' de vos favoris ?",
+            },
             Recherche = "Rechercher une requête par son nom…",
-            Criteres = ["Requête", "Domaine"],
+            Criteres = ["Requête", "Domaine", "Favoris"],
             Valider = "Exécuter",
             Rang = 7,
             Etats = EtatsEcran.Trois("Critères à saisir", "En cours", "Prête à exécuter"),
             Groupes = ["Requêtes préparées", "Requêtes à critères"],
             Sections =
             [
-                new MarcheEcran("Requête", "Choisissez UNE requête : saisissez son nom dans « Requête » (ou son domaine dans « Domaine ») jusqu'à n'avoir qu'elle à l'écran. Vous voyez les requêtes actives de votre greffe ; un domaine montre aussi les désactivées, comme RIG v2.", true,
-                    ["Requête", "Domaine", "Description"]),
+                new MarcheEcran("Requête", "Choisissez UNE requête : saisissez son nom dans « Requête » (ou son domaine dans « Domaine ») jusqu'à n'avoir qu'elle à l'écran. Vous voyez les requêtes actives de votre greffe ; un domaine montre aussi les désactivées, comme RIG v2 (un agent d'Amitel voit toutes les requêtes et leurs greffes). Une requête favorite porte « (★) » ; cochez « Favoris » pour ne voir que vos favoris. « Ajouter aux favoris » et « Retirer des favoris » portent sur la requête à l'écran, après la question de RIG v2.", true,
+                    ["Requête", "Domaine", Champ.Case("Favoris"), "Description"]),
                 new MarcheEcran("Critères", "Chaque critère de la requête est obligatoire. Saisissez-les dans « Critères » sous la forme « Libellé = valeur », séparés par « ; » (une date en jj/mm/aaaa) ; un critère non saisi prend sa valeur par défaut. RIG v2 affiche un formulaire qui change avec la requête : RIG v3 n'en a pas.", false,
                     ["Critères"]),
                 new MarcheEcran("Exécution", "« Exécuter » passe d'abord le contrôle de sécurité de RIG v2 (lecture seule : aucun mot-clé d'écriture, aucune procédure système) ; RIG v3 n'exécute qu'un SELECT seul (sans WITH, DECLARE ni table temporaire). Au plus « Lignes au plus » lignes (10 000 par défaut).", true,
                     [Champ.Nombre("Lignes au plus")]),
-                new MarcheEcran("Résultat de la requête", "RIG v2 affiche le résultat dans une grille ; RIG v3 le rend en classeur Excel enregistré sur le poste (ce que fait « Exporter » dans RIG v2), avec le nombre de données extraites, et place l'exécution dans la file des éditions. Non repris dans RIG v3 : Ajouter, Modifier, Dupliquer, Supprimer et Voir une requête (réservés à Amitel : le catalogue est commun à tous les greffes) et les favoris.", false,
+                new MarcheEcran("Résultat de la requête", "RIG v2 affiche le résultat dans une grille ; RIG v3 le rend en classeur Excel enregistré sur le poste (ce que fait « Exporter » dans RIG v2), avec le nombre de données extraites, et place l'exécution dans la file des éditions. Non repris dans RIG v3 : Ajouter, Modifier, Dupliquer, Supprimer et Voir une requête (réservés à Amitel : le catalogue est commun à tous les greffes).", false,
                     [Champ.Tableau("Lignes du résultat")]),
             ],
             Lignes =

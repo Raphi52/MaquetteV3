@@ -46,8 +46,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     L'évènement procédure futur lié <code> est passé en survenu. » (:1019). La demande RETOURLRAR de lockInstance, creee puis
 ///     validee dans le meme geste (_demande.Cloturer, :1020) : une trace, que le journal des gestes remplace (decision du chef,
 ///     plan-676a4b19).
-/// NON REPRIS (nomme) : le pli dont l'evenement a ete supprime (ChangementDateEveProSupprime, l. 1087) suit la regle commune ; le controle des dates d'un AR d'opposition sur une IP (l. 243-258) ; le courriel a la hotline judiciaire quand
-/// une modalite « pas a gerer » change (l. 930-950) -- un envoi externe : NON envoye, la V3 le dit dans son message (simule).
+/// LES DATES D'UN AR D'OPPOSITION (lot 16 du plan-0b5d53ce) : RefusAccuseOppositionAsync (l. 240-258), avant toute ecriture, la date en rouge.
+/// NON REPRIS (nomme) : le pli dont l'evenement a ete supprime (ChangementDateEveProSupprime, l. 1087) suit la regle commune ; le courriel a la hotline judiciaire quand
+/// une modalite « pas a gerer » change (l. 914-933) -- RIG v2 l'envoie en SMTP direct (RigGreffe.SendMail), sans file a reprendre : NON
+/// envoye, la V3 le dit dans son message (simule). L'envoi de courriels par la V3 attend une decision de l'utilisateur (chef du
+/// plan-0b5d53ce, msg-3ce26169, 04/12/2026). Mesure pour qui le fera (lot 16) : a JudiciaireHotline@amitel.fr (cle de registre du poste
+/// mail\HOTLINEJUD), de rig@amitel.fr (HotlineJud, defaut Mail\RIG, RigGreffe.cs:1164-1170), objet « <greffe>-Changement date <ancienne
+/// modalite> LRAR par <compte> », la nouvelle date absente du texte (ajoutee au message a l'ecran, :927-929), une date vide au 01/01/1800.
+/// fix-ok: documentation seule ce tour (l'envoi ajoute puis retire sur decision du chef) -- cause mesuree : RIG v2 n'ecrit le courriel dans
+/// aucune table (RigGreffe.SendMail), il n'y a donc rien a poser pour un service ; le code de ce fichier est celui du commit precedent.
 /// </summary>
 internal sealed class EcrivainRetoursLrar : IEcrivainEcran
 {
@@ -96,10 +103,10 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
 
         var choisie = geste.Valeur(Section, "Modalité de retour");
         var code = string.IsNullOrWhiteSpace(choisie) ? "RECEPTION" : Modalites.GetValueOrDefault(choisie.Trim());
-        if (code is null) return IssueGeste.Refuser($"Modalité de retour inconnue de RIG v2 : « {choisie} ».");
+        if (code is null) return IssueGeste.Refuser(IssueGeste.Champ(Section, "Modalité de retour", $"Modalité de retour inconnue de RIG v2 : « {choisie} »."));
         var sansDate = geste.Valeur(Section, "Date non renseignée") == "oui";
         var date = sansDate ? null : CriteresConsultation.Date(geste.Valeur(Section, "Date de réception"));
-        if (!sansDate && date is null) return IssueGeste.Refuser(SansDate);
+        if (!sansDate && date is null) return IssueGeste.Refuser(IssueGeste.Champ(Section, "Date de réception", SansDate));
 
         // Tous les plis sont controles avant la premiere ecriture (un refus n'ecrit rien).
         var plis = new List<Pli>();
@@ -113,10 +120,16 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
                 """, ct, new SqlParameter("@n", n)))
                 if (await r.ReadAsync(ct))
                     pli = new Pli(FormeLigne.Texte(r, "LRARI_NUM_LRAR"), FormeLigne.Texte(r, "LRARI_TYPE_DATE"), FormeLigne.DateDe(r, "LRARI_DATE_RECEPTION"));
-            if (pli is null) return IssueGeste.Refuser(LecteurRetoursLrar.NonReconnu);
-            if (await SurveillanceAsync(geste, pli.Numero, ct)) return IssueGeste.Refuser(Surveillance);
+            if (pli is null) return IssueGeste.Refuser(IssueGeste.Ligne(n, LecteurRetoursLrar.NonReconnu));
+            if (await SurveillanceAsync(geste, pli.Numero, ct)) return IssueGeste.Refuser(IssueGeste.Ligne(n, Surveillance));
             plis.Add(pli);
         }
+
+        // Les dates d'un accuse de reception d'opposition sur une IP (OPE_RETOURLRAR_RECEPTION.cs:240-258), pour toute modalite : la date
+        // en rouge, rien d'ecrit (RIG v2 ne traite pas le LRAR : « break »). Lot 16 du plan-0b5d53ce.
+        foreach (var p in plis)
+            if (await RefusAccuseOppositionAsync(geste, p.Numero, date, ct) is { } refusDate)
+                return IssueGeste.Refuser(IssueGeste.Champ(Section, "Date de réception", refusDate));
 
         // L'evenement futur lie de chaque pli, pour une RECEPTION (en tete) ; une instance verrouillee refuse avant toute ecriture.
         var lies = new Dictionary<string, Lie>(StringComparer.Ordinal);
@@ -238,6 +251,51 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
                     "instance n'ont pas tous été réceptionnés.");
         }
         return new Lie(idInstance, role, idFutur, codeFutur, sourceFutur, true, null);
+    }
+
+    /// <summary>
+    /// Le controle des dates d'un AR d'opposition (OPE_RETOURLRAR_RECEPTION.cs:240-258) : quand l'evenement du pli a pour futur lie un accuse
+    /// de reception d'opposition (GetEvenementProcedureFuturLie, typeEvenementPro IPReceptionAROip : IAROIP, IPAROPOS), la date de reception
+    /// ne depasse pas la date prevue du futur (DateMaxiMiniouFixe : la date maxi, sinon mini, sinon fixe, EvenementProcedure.cs:38-50), ne
+    /// precede pas la date de l'evenement (la reception de l'opposition), et ne manque pas. Messages au mot pres (la fin de ligne du
+    /// DialogBox en espace ; la date prevue dans le format de DateTime.ToString du poste, fr-FR, heure comprise). Null : rien a dire.
+    /// Une base sans ces colonnes (un jeu ancien) n'a pas d'accuse a controler.
+    /// </summary>
+    private static async Task<string?> RefusAccuseOppositionAsync(GesteEnCours geste, string numero, DateTime? date, CancellationToken ct)
+    {
+        var evenements = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        if (!new[] { "EVNPR_NUMERO_SOURCE", "EVNPR_ID_INSTN", "EVNPR_NUMERO_SOURCE_EP_LIE", "EVNPR_SURVENU", "EVNPR_DELAI_EXPIRE", "EVNPR_NUM_ORDRE",
+                     "EVNPR_DATE_MAXI", "EVNPR_DATE_MINI", "EVNPR_DATE_FIXE" }.All(evenements.Contains)
+            || !editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
+        string code, role;
+        DateTime? prevue, opposition;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) f.EVNPR_CODE_EVE_PRO, COALESCE(f.EVNPR_DATE_MAXI, f.EVNPR_DATE_MINI, f.EVNPR_DATE_FIXE) AS Prevue, ev.EVNPR_DATE AS Opposition,
+                   i.INSTN_NUM_ROLE
+            FROM v2.DEMANDE_EDITION AS de
+            INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN v2.EVENEMENT_PROCEDURE AS f ON f.EVNPR_NUMERO_SOURCE_EP_LIE = ev.EVNPR_NUMERO_SOURCE AND f.EVNPR_ID_INSTN = ev.EVNPR_ID_INSTN
+                                                   AND f.EVNPR_SURVENU = 0 AND f.EVNPR_DELAI_EXPIRE = 0
+            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.EVNPR_ID_INSTN
+            WHERE de.DMNED_NUM_LRAR = @n
+            ORDER BY de.DMNED_ID_DMND, f.EVNPR_NUM_ORDRE, f.EVNPR_ID_EVNPR
+            """, ct, new SqlParameter("@n", numero)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            (code, prevue, opposition, role) = (FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO").Trim(), FormeLigne.DateDe(r, "Prevue"),
+                FormeLigne.DateDe(r, "Opposition"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"));
+        }
+        if (!AccusesOpposition.Contains(code, StringComparer.Ordinal)) return null;
+        const string Fin = " Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter";
+        if (prevue is { } p && date is { } d1 && p < d1)
+            return $"La date de réception de l'AR pour l'IP ({role}) est supéreure à la date prévue({p.ToString(CultureInfo.GetCultureInfo("fr-FR"))})." + Fin;
+        if (opposition is { } o && date is { } d2 && o > d2)
+            return $"La date de réception de l'AR pour l'IP ({role}) est inférieure à la date de réception de l'opposition({FormeLigne.Date(o)})." + Fin;
+        if (date is null)
+            return $"On ne peut pas saisir un retour de LRAR suite à une opposition sur une IP ({role}) sans date, car les délais de réception de la "
+                   + "consignation dépendent de la date de réception." + Fin;
+        return null;
     }
 
     /// <summary>Le libelle et le drapeau « a gerer » de chaque modalite (PARAM_LRAR_INFOS).</summary>
