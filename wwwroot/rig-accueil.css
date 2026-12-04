@@ -2743,6 +2743,17 @@
   /* L'entete noir donne sa couleur de texte : la liste, sur fond clair, reprend la sienne. */
   color: var(--rig-texte); text-align: left;
 }
+/* LA TACHE OUVERTE, en tete de la liste (04/12/2026) : son code rappele dans la
+   pastille, son bandeau et ses checklists sans les fonds de l'ancienne colonne. */
+.rig-vged__defauts-tache {
+  padding: 0 5px; border: 1px solid currentColor; border-radius: var(--rig-radius-sm);
+  font: 600 10px/1.5 var(--rig-font-mono); letter-spacing: .06em; opacity: .85;
+}
+.rig-vged__defauts-liste .rig-tache { flex: none; display: flex; flex-direction: column; }
+.rig-vged__defauts-liste .rig-tache__bandeau { background: none; padding: 4px 6px 6px; }
+.rig-vged__defauts-liste .rig-tache__lignes,
+.rig-vged__defauts-liste .rig-tache__effets { padding-left: 6px; padding-right: 6px; }
+.rig-vged__defauts-liste .rig-tache__effets:last-child { border-bottom: 0; }
 .rig-vged__defauts-liste .rig-encours { max-height: none; }
 .rig-vged__defauts-liste .rig-encours__liste { max-height: 260px; }
 .rig-vged__defauts-bilan { padding: 8px 6px 2px; border-top: 1px solid var(--rig-bord-faible); }
@@ -2786,8 +2797,8 @@
 
 
 /* ===== MODE TACHE (task driven) =====
-   Le bandeau d'une tache en cours, au-dessus de l'arbre et au-dessus de la
-   fiche. Il dit CE QUI EST DEMANDE et porte le bouton qui rouvre la vue
+   Le bandeau d'une tache en cours, dans la liste deroulee sous la pastille de
+   l'entete et au-dessus de la fiche. Il dit CE QUI EST DEMANDE et porte le bouton qui rouvre la vue
    entiere : l'utilisateur n'est jamais enferme dans la vue focalisee. */
 .rig-tache__bandeau {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2);
@@ -2834,16 +2845,10 @@
 .rig-tache__effet-code { font: 11px var(--rig-font-mono); color: var(--rig-texte-3); }
 .rig-tache__effet-note { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); font-style: italic; }
 
-/* LES EFFETS EN PIED DE COLONNE (17/09/2026). Avant, ce bloc etait au-dessus
-   de l'arbre : ouvrir une tache faisait descendre tous les noeuds et on
-   perdait sa place. Ancre en bas, l'arbre ne bouge plus d'un pixel. */
+/* La colonne de l'arbre : son entete et son filtre fixes, l'arbre defile seul.
+   La tache n'y est plus (04/12/2026) : elle se deroule sous la pastille. */
 .rig-vged__arbre { display: flex; flex-direction: column; overflow: hidden; }
 .rig-vged__arbre > .rig-arbre { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.rig-tache__effets--pied {
-  flex: 0 0 auto; margin-top: auto;
-  border-bottom: 0; border-top: 1px solid var(--rig-bord);
-  background: var(--rig-fond-1, transparent);
-}
 /* Une case PROUVEE par une piece deposee : elle ne se clique plus. */
 .rig-tache__effet--prouve { color: var(--rig-texte); }
 .rig-tache__effet--prouve input { cursor: default; }
@@ -4368,6 +4373,10 @@
 }
 .rig-vged__entete .rig-bouton--plat { color: var(--rig-rail-texte-2); background: transparent; border-color: transparent; }
 .rig-vged__entete .rig-bouton--plat:hover { color: var(--rig-rail-texte); background: var(--rig-rail-trait-faible); }
+/* La liste deroulee sous la pastille est sur fond clair : ses boutons plats (ceux de
+   la tache ouverte) reprennent les couleurs du corps, pas celles de la proue. */
+.rig-vged__entete .rig-vged__defauts-liste .rig-bouton--plat { color: var(--rig-focus); border-color: var(--rig-focus); }
+.rig-vged__entete .rig-vged__defauts-liste .rig-bouton--plat:hover { color: var(--rig-focus); background: var(--rig-fond-2); }
 .rig-vged__titre { display: flex; align-items: baseline; gap: 12px; font-size: 17px; color: var(--rig-rail-texte); }
 .rig-vged__titre > span { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .rig-vged__numero { font: 700 17px var(--rig-font-mono); color: var(--rig-or-clair); flex: none; }

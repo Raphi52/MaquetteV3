@@ -5,8 +5,8 @@
 // au depart en un rail a gauche ; le DOCUMENT au centre ; les DONNEES (fiche
 // d'informations ou saisie guidee, numeros des etapes en colonne) a sa droite ;
 // et la colonne du FIL et de l'HISTORIQUE des pieces, qui se replie a droite.
-// La pastille des points a corriger de l'entete deroule le suivi : ce qui est en
-// cours, le reste a faire, le bilan du controle. Les donnees et le document se
+// La pastille des points a corriger de l'entete deroule le suivi : la tache
+// ouverte, ce qui est en cours, le reste a faire, le bilan du controle. Les donnees et le document se
 // ferment, et les separateurs se glissent pour regler les largeurs -- celle de
 // la colonne de droite comprise. Depuis le
 // 03/12/2026 (conv-2338), le panneau des EDITIONS court SOUS ces quatre zones : une
@@ -23,7 +23,7 @@ import { Apercu } from './Apercu'
 import { EditionsDossier } from './Editions'
 import { Bilan, Etapes } from './Etapes'
 import { EnCoursDossier, ResteAFaire, SuiviDossier, titreEnCours } from './Suivi'
-import { BandeauTache, ChecklistsTache } from './Tache'
+import { TacheDossier } from './Tache'
 import type { DefilementVue, DossierVue, GestePlan } from './types'
 
 /**
@@ -74,10 +74,20 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
     document.addEventListener('pointerdown', fermer)
     return () => document.removeEventListener('pointerdown', fermer)
   }, [])
+  // UNE TACHE QUI S'OUVRE deroule la liste : elle n'a plus d'autre place a l'ecran
+  // (04/12/2026, conv-2369 : retiree de la colonne de l'arbre).
+  const tacheOuverte = d.tache ? d.tache.code + '|' + d.tache.titre : null
+  useEffect(() => {
+    if (tacheOuverte && defauts.current) defauts.current.open = true
+  }, [tacheOuverte])
   // Le numero et la puce SIREN se copient d'un clic, comme les actions « Copier » de
   // la barre ; un avis bref le confirme a la suite des puces.
   const [avisCopie, copier] = useCopie()
   const enCours = d.enCours.travail.length
+  // Le code de la tache ouverte, rappele dans la pastille quelle que soit sa teinte.
+  const puceTache = d.tache && (
+    <span className="rig-vged__defauts-tache" title={'Tache ouverte : ' + d.tache.titre}>{d.tache.code}</span>
+  )
   return (
     <div className="rig-vged">
       <div className="rig-vged__entete">
@@ -125,11 +135,12 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         )}
         {/* LES POINTS A CORRIGER, en pastille : visible des qu'un requis manque
             ou qu'une valeur est refusee -- ou, sans defaut, des qu'un travail est en
-            cours. Elle deroule le SUIVI du dossier (proposition 3 du /draft du
-            03/12/2026, conv-2344 : « le dropdown ca doit etre le suivi ») : EN COURS
-            quand l'affaire en a, le RESTE A FAIRE (une ligne par etape, un clic l'ouvre)
+            cours ou une tache ouverte. Elle deroule le SUIVI du dossier (proposition 3
+            du /draft du 03/12/2026, conv-2344 : « le dropdown ca doit etre le suivi ») :
+            la TACHE ouverte (son seul endroit depuis le 04/12/2026), EN COURS quand
+            l'affaire en a, le RESTE A FAIRE (une ligne par etape, un clic l'ouvre)
             et le bilan du controle quand la saisie est ouverte. */}
-        {(d.bandeau || enCours > 0) && (
+        {(d.bandeau || enCours > 0 || d.tache) && (
           <div className={'rig-vged__defauts' + (d.bandeau?.erreur ? ' rig-vged__defauts--erreur' : '')}
                role={d.bandeau ? 'alert' : undefined}>
             {/* Echap referme la liste SEULE : la touche marquee traitee, l'ecoute du
@@ -144,18 +155,29 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                   <summary className="rig-vged__defauts-pastille" title="Voir les sections a corriger">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path></svg>
                     <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point a corriger' : 'points a corriger'}
+                    {puceTache}
                   </summary>
                 )
-                : (
-                  <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title={titreEnCours(d.enCours)}>
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>
-                    <b>{enCours}</b>{' en cours'}
-                  </summary>
-                )}
+                : enCours > 0
+                  ? (
+                    <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title={titreEnCours(d.enCours)}>
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>
+                      <b>{enCours}</b>{' en cours'}
+                      {puceTache}
+                    </summary>
+                  )
+                  : (
+                    <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tache ouverte">
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10"></path><path d="M3 8h10"></path><path d="M3 12h6"></path></svg>
+                      {'Tache'}
+                      {puceTache}
+                    </summary>
+                  )}
               {/* Le choix d'une ligne (ou de tout bouton de la liste) la referme. */}
               <div className="rig-vged__defauts-liste" onClick={(e) => {
                 if ((e.target as Element).closest('button') && defauts.current) defauts.current.open = false
               }}>
+                {d.tache && <TacheDossier tache={d.tache} plan={plan} />}
                 {enCours > 0 && <EnCoursDossier enCours={d.enCours} plan={plan} />}
                 <ResteAFaire liens={d.bandeau?.liens ?? []} plan={plan} />
                 {d.etapes && (
@@ -200,8 +222,6 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
             </button>
           </div>
-          {/* MODE TACHE : l'arbre est replie sur ce que la recette nomme. */}
-          {d.tache && <BandeauTache tache={d.tache} plan={plan} />}
           {/* RECHERCHE : filtre les elements visibles de l'arbre. */}
           <div className="rig-arbre__recherche">
             <Saisie type="search" className="rig-arbre__filtre" placeholder="Filtrer l'arbre..."
@@ -225,9 +245,6 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                            menuContextuel={(souris) => plan('arbreMenu', souris)}
                            joindre={(fichier) => plan('arbreJoindre', fichier)} />
           </div>
-          {/* PROPAGATION -- EN PIED DE COLONNE (17/09/2026) : au-dessus de
-              l'arbre, ouvrir la tache poussait tous les noeuds vers le bas. */}
-          {d.tache && <ChecklistsTache tache={d.tache} plan={plan} />}
         </div>
         )}
 
