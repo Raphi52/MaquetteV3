@@ -1200,6 +1200,147 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     Exiger(sansSessionEditions == HttpStatusCode.Unauthorized, $"editions en attente : sans session -> 401 ({(int)sansSessionEditions})");
 }
 
+// ============================================================ 8. ENREGISTRER LES CHANGEMENTS SUR LES EDITIONS EN ATTENTE (plan-8b84ee34, lot 2)
+// Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs (controles et sources RIG v2 en tete) par sa route POST, sur les editions de la
+// section 7 ; messages attendus ecrits en toutes lettres (l'ecrivain est interne au serveur). Les REFUS d'abord, sur les donnees d'origine : chacun rend son message sur sa ligne, et RIEN ne bouge (editions, lignes Tribunal
+// digital, groupes, journal des gestes). Puis les jumeaux acceptes : colonnes changees seules, aucune ligne inseree, une trace par edition.
+{
+    // Le modele de courriel (DMNED_EMAIL_TYPE, DEMANDE_EDITION.sql:51) de l'edition au courriel ; un lot direct (v2.LOT, jeu PROC_EDT_DIFF).
+    await Sql("""
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_EMAIL_TYPE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_EMAIL_TYPE varchar(40) NULL;
+        """);
+    await Sql("""
+        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;
+        INSERT INTO v2.LOT (LOT_NOM, LOT_ACTIF, LOT_DIRECT) VALUES ('DIRECT_BANC_EA', 1, 1);
+        """);
+    const string Numero = "2001B88001", SirenAffaire = "488 000 001";
+    async Task<(HttpStatusCode Code, ResultatGeste? R)> Enregistrer(string numero, string siren, params ChangementEditionAttente[] changements)
+    {
+        var reponse = await http.PostAsJsonAsync(RoutesEditionsAttente.EnregistrerPour(Greffe), new ChangementsEditionsAttente(numero, siren, changements), json);
+        return (reponse.StatusCode, reponse.StatusCode is HttpStatusCode.OK or HttpStatusCode.UnprocessableEntity
+            ? await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json) : null);
+    }
+    // Ce qu'une ecriture changerait : les canaux de chaque edition du banc, le nombre de lignes des trois tables, le journal des gestes.
+    Task<string> Edition(int id) => Valeur($"""
+        SELECT CONCAT(DMNED_ID_DMNED, '|', DMNED_PHASE_TRAITEMENT, '|imp ', CONVERT(int, DMNED_IMPRESSION), ' x', DMNED_NOMBRE_EXEMPLAIRE, ' « ',
+                      DMNED_IMPRIMANTE, ' » lot « ', DMNED_LOT, ' » groupe « ', DMNED_NUM_GROUPE, ' »|coffre ', CONVERT(int, DMNED_ENVOI_AU_COFFRE),
+                      ' « ', DMNED_NOM_COFFRE_FORT, ' »|mel ', CONVERT(int, DMNED_ENVOI_PAR_MAIL), ' « ', DMNED_ADRESSE_MAIL_DESTINATAIRE, ' »')
+        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}
+        """);
+    Task<string> Etat() => Valeur("""
+        SELECT CONCAT((SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, CONVERT(int, DMNED_IMPRESSION), DMNED_NOMBRE_EXEMPLAIRE,
+                       DMNED_IMPRIMANTE, DMNED_LOT, DMNED_NUM_GROUPE, CONVERT(int, DMNED_ENVOI_AU_COFFRE), DMNED_NOM_COFFRE_FORT,
+                       CONVERT(int, DMNED_ENVOI_PAR_MAIL), DMNED_ADRESSE_MAIL_DESTINATAIRE), ';') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
+                       FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100399),
+                      ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL),
+                      ' / ', (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION), ' / ', (SELECT COUNT(*) FROM soc.Journal))
+        """);
+    async Task Refuse(string quoi, string numero, string siren, int? id, string champ, string message, params ChangementEditionAttente[] changements)
+    {
+        var avant = await Etat();
+        var (code, r) = await Enregistrer(numero, siren, changements);
+        var erreurs = r?.Erreurs.Select(e => $"{e.Id}|{e.Champ}|{e.Message}").ToArray() ?? [];
+        var attendues = id is null ? [] : new[] { $"{id}|{champ}|{message}" };
+        var apres = await Etat();
+        Exiger(code == HttpStatusCode.UnprocessableEntity && r is { Fait: false } && r.Message == message && erreurs.SequenceEqual(attendues) && apres == avant,
+            $"editions en attente, refus {quoi} : 422 « {message} »{(id is null ? "" : $" sur la ligne {id} {champ}")}, RIEN d'ecrit "
+            + $"(obtenu {(int)code} « {r?.Message} » [{string.Join(" / ", erreurs)}], base {(apres == avant ? "inchangee" : "CHANGEE")})");
+    }
+    ChangementEditionAttente Ch(int id) => new(id);
+
+    // LES QUATRE JUMEAUX DU CRITERE, puis les autres controles. Chacun nomme l'edition et son motif.
+    await Refuse("demande emise (E)", Numero, SirenAffaire, 4100105, "", "L'édition « Lettre émise » n'est plus en attente (phase « 5 - Emise / Terminée ») : rien n'y est modifiable.",
+                 Ch(4100105) with { Exemplaires = 2 });
+    await Refuse("demande emise en erreur (EZ)", Numero, SirenAffaire, 4100106, "", "L'édition « Courriel en erreur » n'est plus en attente (phase « 5 - ERREUR ») : rien n'y est modifiable.",
+                 Ch(4100106) with { Courriel = false });
+    await Refuse("edition d'une autre affaire", Numero, SirenAffaire, 4100201, "", "L'édition 4100201 n'est pas une édition de l'affaire 2001B88001 : rien n'y est modifié.",
+                 Ch(4100201) with { Exemplaires = 2 });
+    await Refuse("courriel incorrect", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Courriel, "Le courriel (parquet@banc) n'est pas correct.",
+                 Ch(4100101) with { AdresseCourriel = "parquet@banc" });
+    await Refuse("canal non modifiable (imprimante d'une edition groupee, P)", Numero, SirenAffaire, 4100102, ColonnesEditionAttente.Impression,
+                 "L'édition « Publicité Trésor » est déjà dans le groupe d'impression BANC-EA-G1 : elle s'imprime sur l'imprimante et dans le lot du groupe, qui ne se changent plus.", Ch(4100102) with { Imprimante = "IMP-AUTRE-02" });
+    await Refuse("canal non modifiable (edition en cours, GT)", Numero, SirenAffaire, 4100103, "", "L'édition « Lettre de relance » est en cours de traitement par la chaîne d'édition de RIG v2 (phase « 3 - Génération en cours... ») : rien n'y est modifiable.",
+                 Ch(4100103) with { Exemplaires = 2 });
+    await Refuse("canal non modifiable (Tribunal digital a cocher)", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.TribunalDigital,
+                 "Le Tribunal digital de l'édition « Injonction » ne se coche pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition.", Ch(4100104) with { TribunalDigital = true });
+    await Refuse("courriel coche sans adresse", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.Courriel, "L'envoi par courriel nécessite un courriel valide et le type de message à envoyer. Le courriel  n'est pas correct.",
+                 Ch(4100104) with { Courriel = true });
+    await Refuse("courriel sans modele", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.Courriel, "L'envoi par courriel nécessite le type de message à envoyer. Le modèle de courriel  n'est pas correct.",
+                 Ch(4100104) with { Courriel = true, AdresseCourriel = "greffe@banc.example" });
+    await Refuse("exemplaires a 0", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Impression, "Attention, le nombre d'exemplaire d'une édition doit être positif",
+                 Ch(4100101) with { Exemplaires = 0 });
+    await Refuse("impression sans imprimante ni file differee", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.Impression,
+                 "Vous n'avez pas sélectionné de file différée ni d'imprimante.", Ch(4100104) with { Impression = true });
+    await Refuse("file differee sans lot ouvert", Numero, SirenAffaire, 4100104, ColonnesEditionAttente.Impression,
+                 "Aucun lot « LOT_FERME_BANC » ouvert dans les éditions différées : l'édition « Injonction » ne peut pas y être rangée (rien n'est créé ici).", Ch(4100104) with { Impression = true, Lot = "LOT_FERME_BANC" });
+    await Refuse("affaire de demonstration (004151)", "004151", "318 552 007", null, "",
+                 "Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « 004151 » avec le SIREN « 318552007 » : l'affaire n'est rattachée à aucune demande d'édition.", Ch(4100301) with { Exemplaires = 2 });
+    await Refuse("envoi mixte (un changement valide, une edition emise)", Numero, SirenAffaire, 4100105, "",
+                 "L'édition « Lettre émise » n'est plus en attente (phase « 5 - Emise / Terminée ») : rien n'y est modifiable.", Ch(4100101) with { Exemplaires = 3 }, Ch(4100105) with { Exemplaires = 2 });
+    await Refuse("aucun changement (la valeur de la base renvoyee)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
+                 Ch(4100101) with { Exemplaires = 2, Imprimante = "IMP-GREFFE-01", Courriel = true, TribunalDigital = true });
+    var anonymeEcrit = await anonyme.PostAsJsonAsync(RoutesEditionsAttente.EnregistrerPour(Greffe),
+                                                     new ChangementsEditionsAttente(Numero, SirenAffaire, [Ch(4100101) with { Exemplaires = 3 }]), json);
+    Exiger(anonymeEcrit.StatusCode == HttpStatusCode.Unauthorized, $"editions en attente, ecriture sans session -> 401 ({(int)anonymeEcrit.StatusCode})");
+
+    // LES JUMEAUX ACCEPTES, en un envoi : 4100101 (C, hors groupe : exemplaires, imprimante, coffre, adresses -- une adresse nommee, RegEx.Email),
+    // 4100102 (P groupee : decochee, elle passe E et reste dans son groupe ; son imprimante renvoyee telle que lue n'est pas un changement),
+    // 4100104 (IZ : a imprimer dans le lot AMI_BANC_EA, elle rejoint son groupe en cours BANC-EA-G1).
+    var comptes = await Valeur("""
+        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL), ' / ',
+                      (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))
+        """);
+    var journalAvant = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
+    var intactAvant = await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    var (codeFait, fait) = await Enregistrer(Numero, SirenAffaire,
+        Ch(4100101) with { Exemplaires = 3, Imprimante = "IMP-GREFFE-02", CoffreFort = true, NomCoffreFort = "3801_GRENOBLE_PARQUET",
+                           Courriel = true, AdresseCourriel = "parquet@banc.example;Greffe <greffe@banc.example>", TribunalDigital = true },
+        Ch(4100102) with { Impression = false, Imprimante = "IMP-LOT-EA" },
+        Ch(4100104) with { Impression = true, Lot = "AMI_BANC_EA" });
+    Exiger(codeFait == HttpStatusCode.OK && fait is { Fait: true, Message: "3 éditions enregistrées." }
+           && (fait.Ids ?? []).SequenceEqual(["4100101", "4100102", "4100104"]),
+        $"editions en attente, enregistrement : 200, 3 editions ecrites ({(int)codeFait} « {fait?.Message} » [{string.Join(", ", fait?.Ids ?? [])}])");
+    string[] ecrites =
+    [
+        "4100101|C|imp 1 x3 « IMP-GREFFE-02 » lot «  » groupe «  »|coffre 1 « 3801_GRENOBLE_PARQUET »|mel 1 « parquet@banc.example;Greffe <greffe@banc.example> »",
+        "4100102|E|imp 0 x1 « IMP-AUTRE » lot « AMI_BANC_EA » groupe « BANC-EA-G1 »|coffre 1 « 3801_GRENOBLE_DDFIP »|mel 0 «  »",
+        "4100104|IZ|imp 1 x1 «  » lot « AMI_BANC_EA » groupe « BANC-EA-G1 »|coffre 0 «  »|mel 0 «  »",
+    ];
+    var relues = new[] { await Edition(4100101), await Edition(4100102), await Edition(4100104) };
+    Exiger(relues.SequenceEqual(ecrites), "editions en attente, enregistrement : les colonnes changees relues dans la base, et elles seules");
+    if (!relues.SequenceEqual(ecrites))
+    {
+        Console.WriteLine("      attendu :"); foreach (var a in ecrites) Console.WriteLine("        " + a);
+        Console.WriteLine("      obtenu  :"); foreach (var o in relues) Console.WriteLine("        " + o);
+    }
+    Exiger(await Valeur("""
+               SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL), ' / ',
+                             (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))
+               """) == comptes
+           && await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101") == intactAvant
+           && await Valeur("SELECT CONCAT(DETD_ID_DMNED, DETD_SIREN) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DETD = 4100901") == "4100101130000001",
+        $"editions en attente, enregistrement : rien d'insere (editions / Tribunal digital / groupes : {comptes}), le reste de la ligne et sa ligne Tribunal digital intacts");
+    var traces = await Valeur("""
+        SELECT STRING_AGG(CONCAT(IdObjet, ' ', Famille, ' ', Verbe, ' ', Ecran, ' : ', Objet), ' / ') WITHIN GROUP (ORDER BY IdObjet)
+        FROM soc.Journal WHERE IdObjet IN ('4100101', '4100102', '4100104') AND Famille = 'demande'
+        """);
+    Exiger(int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == journalAvant + 3
+           && traces == "4100101 demande a modifie Éditions de l'affaire : l'édition « Publicité Procureur » pour MONSIEUR LE PROCUREUR / "
+                      + "4100102 demande a modifie Éditions de l'affaire : l'édition « Publicité Trésor » pour DIRECTION DES FINANCES PUBLIQUES / "
+                      + "4100104 demande a modifie Éditions de l'affaire : l'édition « Injonction » pour GREFFE BANC",
+        $"editions en attente, enregistrement : une trace « demande », « a modifie » par edition ({traces})");
+    var trace102 = await Valeur("SELECT CONCAT(Avant, ' -> ', Apres) FROM soc.Journal WHERE IdObjet = '4100102' AND Famille = 'demande'");
+    Exiger(trace102.Contains("Impression", StringComparison.Ordinal) && trace102.Contains("4 - Impression", StringComparison.Ordinal)
+           && trace102.Contains("5 - Emise", StringComparison.Ordinal) && !trace102.Contains("Imprimante", StringComparison.Ordinal),
+        $"editions en attente, trace de 4100102 : l'impression et la phase P -> E avant et apres, pas l'imprimante renvoyee inchangee ({trace102})");
+
+    // Le jumeau accepte de « autre affaire » : la meme edition 4100201, par SON affaire ; dans un lot direct, elle ne rejoint aucun groupe.
+    var (codeAutre, autreFait) = await Enregistrer("2001B88002", "488000002", Ch(4100201) with { Exemplaires = 2, Lot = "DIRECT_BANC_EA" });
+    Exiger(codeAutre == HttpStatusCode.OK && autreFait is { Fait: true }
+           && await Edition(4100201) == "4100201|C|imp 1 x2 «  » lot « DIRECT_BANC_EA » groupe «  »|coffre 0 «  »|mel 0 «  »",
+        $"editions en attente, l'edition 4100201 par son affaire 2001B88002 : ecrite, lot direct sans groupe ({(int)codeAutre} « {autreFait?.Message} », {await Edition(4100201)})");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
