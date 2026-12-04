@@ -12,11 +12,25 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SOURCE (ancien RIG) : PROC_RETOURLRAR, etape ETP_RETOURLRAR_SURVEILLANCES (DEMAT_SURVEILLANCES=1) --
 /// OPE_RETOURLRAR_SURVEILLANCES.cs : Verifier (:173-186), DoPreparationObjetsBeforeOperation et createDemande (:382-403, :640-649),
 /// SauveUnitaire (:192-304), et DiligenceRcs.CloreDiligence (RigMetier\Surveillances\DiligenceRcs.cs:447-541).
+/// LE CHANGEMENT DE MODALITE A LA MAIN (FT 622) : RIG v2 laisse l'agent changer la modalite d'un pli dans sa liste deroulante
+/// (TreeViewInstancesInjonction.Designer.cs:235-255, sept modalites ; la racine « Liste des LRAR » la change pour tous,
+/// TreeViewInstancesInjonction.cs:355-379) et en recalcule la solution (SetSolution, :381-431). Ici : la saisie de l'action « Modalité de
+/// réception » (vide : celle de La Poste), pour tous les plis coches -- un pli seul en le cochant seul, ou par lot. Le pli se valide avec
+/// la modalite choisie (sa solution, son libelle et son « a gerer » de PARAM_LRAR_INFOS, :207-211), et LRARI_UTIL_MODIF dit « Modifié
+/// par <NOM Prenom (abrege)> le <date heure>. Valeur initiale: <modalite de La Poste> » (:219-221 ; Utilisateur.NomPrenomAbrege,
+/// RigMetier\Habilitation\Utilisateur.cs:104, ici le compte de l'agent, soc.Compte). Mesure dans RIG_DEV le 04/12/2026 : 16 plis des
+/// surveillances changes a la main en 2026 (« Modifié par SEIVE Hugo (hugo.seive) le 07/04/2026 15:36:55. Valeur initiale: RECEPTION »),
+/// dont 7 en NPAI (refuses ici, NON REPRIS) et 9 vers les autres modalites.
+/// fix-ok: geste manquant, pas un correctif a l'aveugle -- objection du controle final du 04/12/2026 : FT 622 (OPE_RETOURLRAR_SURVEILLANCES
+/// .cs:219-221) n'etait pas repris alors que RIG_DEV s'en sert (16 plis en 2026, requete sur LRAR_INFOS.LRARI_UTIL_MODIF) ; les retouches
+/// de ce fichier pour ce geste sont l'en-tete, la saisie et l'ecriture de LRARI_UTIL_MODIF.
 /// CONTROLES, avant toute ecriture, chaque pli refuse sur sa ligne en rouge (IssueGeste.Ligne) :
 ///   1. au moins un pli : « Vous devez sélectionner au moins un dossier à traiter. » (:174-176) ;
-///   2. le pli est encore a valider (la recherche du lecteur, relue dans la transaction pour ce pli et cette diligence) ;
-///   3. il se coche dans RIG v2 (LecteurRetourNotificationDemat.Pli.Erreur : exercice SDCA, affaire retiree du role, solution vide) ;
-///   4. NPAI : refuse, voir NON REPRIS.
+///   2. la modalite saisie est une des sept de la liste (sinon le champ « Modalité de réception » en rouge) ;
+///   3. le pli est encore a valider (la recherche du lecteur, relue dans la transaction pour ce pli et cette diligence) ;
+///   4. il se coche dans RIG v2 (LecteurRetourNotificationDemat.Pli.Erreur, avec la modalite choisie : exercice SDCA, affaire retiree du
+///      role, solution vide) ;
+///   5. NPAI (de La Poste ou choisi) : refuse, voir NON REPRIS.
 /// CE QUI S'ECRIT, par pli :
 ///   - v2.DEMANDE : la demande du retour, « LRAR <modalite> <numero> » (eTypeReceptionLrar, Description), numero indicatif = le numero de
 ///     role d'une injonction, sinon le numero de gestion, numeros « pli;gestion[;role] », le dossier, validee (createDemande puis
@@ -24,8 +38,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     RETOURLRAR, celui de la DLL (ProcessusEtFonctionnalite de PROC_RETOURLRAR), pas le code du menu : mesure dans RIG_DEV le
 ///     04/12/2026, les 7 436 demandes « LRAR ... » sont RETOURLRAR (« LRAR NPAI EDT0004408950 », 2026OP00990,
 ///     « EDT0004408950;2020B00454;2026OP00990 », V) ;
-///   - v2.LRAR_INFOS : LRARI_DATE_VALIDATION_RIG = maintenant, date et modalite de reception relues (:215-226) ; LRARI_SLN_CITATION = 1 pour
-///     une solution « Citation » (:276-278) ;
+///   - v2.LRAR_INFOS : LRARI_DATE_VALIDATION_RIG = maintenant, date et modalite de reception relues ou choisies (:215-226),
+///     LRARI_UTIL_MODIF pour une modalite changee (ci-dessus) ; LRARI_SLN_CITATION = 1 pour une solution « Citation » (:276-278) ;
 ///   - une modalite « pas a gerer » (PARAM_LRAR_INFOS.PRMLI_A_GERER = 0) remet en emission les demandes d'edition du pli (:228-238) :
 ///     DMNED_DATE_PRE_EMISSION 01/01/1900, DMNED_NUM_GROUPE et DMNED_LOT vides, DMNED_PHASE_TRAITEMENT « E » ;
 ///   - une INJONCTION (gestion INJ, :242-280) : l'evenement survenu de retour de notification (reglage SURV_CEP_RETOUR_NOTIFICATION, RETOURNOT
@@ -38,10 +52,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Trace : famille « affaire », « a modifie », le pli avant et apres.
 /// NON REPRIS (nomme, refuse en rouge) : le NPAI -- retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole,
 /// sa decision et ses editions), mention d'office de cessation d'activite CES40 (une formalite d'office : action RCS, mention, etablissements
-/// fermes, liasse EDI CFE), et leurs factures (GenererFacture, GenererFactureMOF) ; le renvoi manuel d'un pli perdu (clic droit,
-/// TreeViewInstancesInjonction.ValiderLrarEnCoursEvent) ; le changement de modalite a la main (FT 622, LRARI_UTIL_MODIF) : la V3 valide la
-/// modalite que La Poste a donnee ; les editions de la validation (GenererLesEditions : retrait du role). Le NPAI part au LOT 31 du
-/// plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV (30 %, mesure le 04/12/2026).
+/// fermes, liasse EDI CFE), et leurs factures (GenererFacture, GenererFactureMOF) ; les editions de la validation (GenererLesEditions :
+/// retrait du role). Le NPAI part au LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV
+/// (30 %, mesure le 04/12/2026). Le renvoi manuel d'un pli perdu (clic droit « Renvoyer le pli perdu », FT 926,
+/// TreeViewInstancesInjonction.cs:104-108, pour une nature au parametre RenvoiPliPerduManuel) : sans usage dans RIG_DEV (mesure le
+/// 04/12/2026 : RenvoiPliPerduManuel pose sur aucune nature, aucun pli des surveillances renvoye, LRARI_NUM_LRAR_RENVOYE vide).
 /// PREUVE SUR UNE COPIE DE DEV A PLIS RIG_DEV (04/12/2026 ; la copie du 01/12 n'en avait aucun, d'ou les cas de DonneesDev.Elargissement) :
 /// EDT0004398040 (CAIRN GROUP, recu, injonction 2026OP00640) valide en D2633800001 « LRAR Réception EDT0004398040 », RETOURNOT ajoute,
 /// l'INJLIMITE existante gardee -- ce que RIG v2 a ecrit pour son jumeau EDT0004398044 (meme dossier, D2609200030, 02/04/2026).
@@ -61,6 +76,17 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     internal const string PlusAValider = "Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.";
     internal const string NpaiNonRepris = "NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.";
 
+    /// <summary>La saisie de l'action : la modalite choisie a la main a la place de celle de La Poste (vide : celle de La Poste).</summary>
+    internal const string ModaliteSaisie = "Modalité de réception";
+
+    /// <summary>Les modalites de la liste deroulante de RIG v2 (TreeViewInstancesInjonction.Designer.cs:246-254), dans son ordre.</summary>
+    internal static readonly string[] Modalites = ["RECEPTION", "NPAI", "NON_RECLAME", "REFUSE", "INCOMPLET", "PLI_PERDU", "PAS_ENVOYE"];
+
+    internal static string ModaliteInconnue(string saisie)
+        => $"« {saisie} » n'est pas une modalité de réception : {string.Join(", ", Modalites.Select(Description))}.";
+
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+
     /// <summary>La description de la modalite (eTypeReceptionLrar, RigMetier\Edition\eTypeReceptionLrar.cs), au mot pres.</summary>
     internal static string Description(string typeDate) => typeDate switch
     {
@@ -73,7 +99,15 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser(AucunPli);
 
-        // 2 a 4. Chaque pli coche, relu dans la transaction.
+        // 2. La modalite choisie a la main, une des sept de la liste.
+        string? modalite = null;
+        if (geste.Demande.Valeurs.TryGetValue(ModaliteSaisie, out var saisie) && saisie.Trim() is { Length: > 0 } choisie)
+        {
+            modalite = Array.Find(Modalites, m => Description(m) == choisie);
+            if (modalite is null) return IssueGeste.Refuser(new ChampEnErreur(ModaliteSaisie, ModaliteInconnue(choisie)));
+        }
+
+        // 3 a 5. Chaque pli coche, relu dans la transaction, avec la modalite choisie.
         var plis = new List<Pli>();
         var erreurs = new List<ChampEnErreur>();
         foreach (var id in ids)
@@ -82,6 +116,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             Pli? pli = null;
             if (separation > 0 && int.TryParse(id[(separation + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var diligence))
                 pli = await PliAsync(geste, id[..separation], diligence, ct);
+            if (pli is not null && modalite is not null && modalite != pli.TypeDate) pli = await ChangerModaliteAsync(geste, pli, modalite, ct);
             if (pli is null) erreurs.Add(IssueGeste.Ligne(id, PlusAValider));
             else if (pli.Erreur is { } erreur) erreurs.Add(IssueGeste.Ligne(id, erreur));
             else if (pli.TypeDate == "NPAI") erreurs.Add(IssueGeste.Ligne(id, NpaiNonRepris));
@@ -91,6 +126,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
 
         var codeRetour = await FacturationV2.ReglageAsync(geste, "SURV_CEP_RETOUR_NOTIFICATION", ct) is { Length: > 0 } cr ? cr : "RETOURNOT";
         var codeLimite = await FacturationV2.ReglageAsync(geste, "SURV_CEP_DT_LIMITE_DEPOT", ct) is { Length: > 0 } cl ? cl : "INJLIMITE";
+        var auteur = plis.Any(p => p.ModaliteInitiale is not null) ? await NomPrenomAbregeAsync(geste, ct) : "";
         var messages = new List<string>();
         var traces = new List<TraceGeste>();
         foreach (var p in plis)
@@ -104,13 +140,16 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128) WHERE DMND_ID_DMND = @id", ct,
                 new SqlParameter("@n", numeros), new SqlParameter("@id", idDemande));
 
-            // Le pli.
+            // Le pli, et la modalite changee a la main (FT 622, :219-221).
             var citation = p.Solution == "Citation";
+            var changee = p.ModaliteInitiale is { } initiale
+                ? $"Modifié par {auteur} le {geste.Maintenant.ToString(Francais)}. Valeur initiale: {initiale}" : null;
             await geste.EcrireAsync($"""
-                UPDATE v2.LRAR_INFOS SET LRARI_DATE_VALIDATION_RIG = @quand, LRARI_DATE_RECEPTION = @d, LRARI_TYPE_DATE = @t{(citation ? ", LRARI_SLN_CITATION = 1" : "")}
+                UPDATE v2.LRAR_INFOS SET LRARI_DATE_VALIDATION_RIG = @quand, LRARI_DATE_RECEPTION = @d, LRARI_TYPE_DATE = @t{(citation ? ", LRARI_SLN_CITATION = 1" : "")}{(changee is null ? "" : ", LRARI_UTIL_MODIF = @modif")}
                 WHERE LRARI_NUM_LRAR = @n
                 """, ct, new SqlParameter("@quand", geste.Maintenant), new SqlParameter("@d", p.DateReception), new SqlParameter("@t", p.TypeDate),
-                new SqlParameter("@n", p.Numero));
+                new SqlParameter("@n", p.Numero), new SqlParameter("@modif", (object?)changee ?? DBNull.Value));
+            if (p.ModaliteInitiale is { } avant) dit.Add($"modalité changée de « {Description(avant)} » en « {Description(p.TypeDate)} »");
             if (!p.AGerer)
             {
                 var remises = await geste.EcrireAsync("""
@@ -152,7 +191,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             }
             messages.Add($"Pli {p.Numero} ({p.Reception}) validé, demande {numeroDemande}" + (dit.Count > 0 ? " : " + string.Join(", ", dit) : "") + ".");
             traces.Add(new TraceGeste("affaire", $"le retour de notification du recommandé {p.Numero}", p.Numero, "a modifie",
-                new { Modalite = p.TypeDate, Date = FormeLigne.Date(p.DateReception), Valide = false },
+                new { Modalite = p.ModaliteInitiale ?? p.TypeDate, Date = FormeLigne.Date(p.DateReception), Valide = false },
                 new { Modalite = p.TypeDate, Date = FormeLigne.Date(p.DateReception), Valide = true, Solution = p.Solution, Demande = numeroDemande,
                       EvenementRetour = idRetour, DateLimite = idLimite }));
         }
@@ -165,6 +204,33 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     {
         await using var r = await geste.LireAsync(PliSql, ct, new SqlParameter("@numero", numero), new SqlParameter("@diligence", diligence));
         return await r.ReadAsync(ct) ? Pli.Lire(r) : null;
+    }
+
+    /// <summary>Le pli avec la modalite <paramref name="modalite"/> choisie a la main : son libelle et son « a gerer » de PARAM_LRAR_INFOS
+    /// (RecupLibReception et GetPARAM_LRAR_INFOS sur node.TypeDate, :207-211 ; une modalite absente reste « a gerer », comme le lecteur),
+    /// sa solution recalculee (Pli.Solution, SetSolution) et la modalite de La Poste gardee.</summary>
+    private static async Task<Pli> ChangerModaliteAsync(GesteEnCours geste, Pli pli, string modalite, CancellationToken ct)
+    {
+        string libelle = "";
+        var aGerer = true;
+        await using (var r = await geste.LireAsync("SELECT PRMLI_LIBELLE, PRMLI_A_GERER FROM v2.PARAM_LRAR_INFOS WHERE PRMLI_CODE = @c", ct,
+                         new SqlParameter("@c", modalite)))
+            if (await r.ReadAsync(ct))
+            {
+                libelle = FormeLigne.Texte(r, "PRMLI_LIBELLE");
+                aGerer = r["PRMLI_A_GERER"] is not bool g || g;
+            }
+        return pli with { TypeDate = modalite, LibelleReception = libelle, AGerer = aGerer, ModaliteInitiale = pli.TypeDate };
+    }
+
+    /// <summary>Utilisateur.NomPrenomAbrege de l'agent (« NOM Prenom (abrege) », RigMetier\Habilitation\Utilisateur.cs:104) : son compte
+    /// soc.Compte, repris de UTILISATEUR (Serveur/Recopie/FichesV3.cs:250-252 : Nom, Prenom, Abrege = UTLST_NOM, UTLST_PRENOM, UTLST_ABREGE).</summary>
+    private static async Task<string> NomPrenomAbregeAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT Nom, Prenom, Abrege FROM soc.Compte WHERE Id = @agent", ct, new SqlParameter("@agent", geste.Agent.Id));
+        return await r.ReadAsync(ct)
+            ? $"{FormeLigne.Texte(r, "Nom")} {FormeLigne.Texte(r, "Prenom")} ({FormeLigne.Texte(r, "Abrege")})"
+            : geste.Agent.NomAffiche;
     }
 
     /// <summary>L'instance a deja un evenement de date limite de depot (« s'il existe deja un INJLIMITE c'est que l'injonction a ete generee

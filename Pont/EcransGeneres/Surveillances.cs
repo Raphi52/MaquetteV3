@@ -131,12 +131,17 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Recherche = "Rechercher un recommandé, un numéro de gestion, un numéro de rôle…",
             Criteres = ["Date de réception", "N° de gestion", "N° de rôle", "Type de réception", "Type de surveillance"],
             Valider = "Valider", // le bouton VALIDER de FORM_RETOURLRAR en mode surveillances (FORM_RETOURLRAR.cs:64-69)
+            // La liste deroulante de la modalite (TreeViewInstancesInjonction.Designer.cs:246-254, eTypeReceptionLrar.GetDescription), au
+            // mot pres et dans son ordre : vide, la modalite de La Poste ; choisie, celle des plis coches (FT 622, EcrivainRetourNotificationDemat).
+            // fix-ok: saisie ajoutee pour un geste manquant (objection du controle final du 04/12/2026 : FT 622 non repris, 16 plis changes a
+            // la main en 2026 dans RIG_DEV) ; les autres retouches de ce fichier neuf sont sa construction.
+            Parametres = [Champ.Liste("Modalité de réception", "Réception", "NPAI", "Non réclamé", "Refusé", "Incomplet", "Pli perdu", "Pli non envoyé")],
             Rang = 5,
             Etats = EtatsEcran.Trois("À valider", "En cours", "Validé"),
             Groupes = ["Reçu", "NPAI", "Non réclamé, refusé, incomplet", "Pli perdu ou non envoyé par la Poste"], // OPE_RETOURLRAR_TYPE_RECEPTION.Designer.cs:95-127
             Sections =
             [
-                Marche("Retour", "Chaque pli est revenu par La Poste : sa modalité et sa date sont celles du suivi électronique. La solution est celle de RIG v2 : réception (et clôture de la surveillance R123-125), citation, lettre simple au dirigeant, ou aucune.", true,
+                Marche("Retour", "Chaque pli est revenu par La Poste : sa modalité et sa date sont celles du suivi électronique. La solution est celle de RIG v2 : réception (et clôture de la surveillance R123-125), citation, lettre simple au dirigeant, ou aucune. Une modalité fausse se corrige par « Modalité de réception » avant de valider (les plis cochés) : le pli la garde, avec sa solution, et note qui l'a changée et la modalité de La Poste.", true,
                     "N° de recommandé", "Modalité de réception", Champ.Date("Date de réception"), "Solution"),
                 Marche("Contrôles", "Ne se cochent pas, en rouge avec leur motif : une diligence de comptes annuels sans exercice ou à plusieurs exercices, une affaire déjà retirée du rôle. Un NPAI, dont le retrait du rôle et la mention d'office de cessation ne sont pas encore repris par RIG v3, est refusé en rouge à la validation.", true,
                     "Dossier RCS", "N° de rôle", "Type de surveillance"),

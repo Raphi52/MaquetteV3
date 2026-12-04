@@ -134,6 +134,9 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
 
         internal string Id => $"{Numero}:{IdDiligence.ToString(CultureInfo.InvariantCulture)}";
 
+        /// <summary>La modalite que La Poste a donnee, quand l'agent l'a changee a la main (NodeRetourLRAR.TypeDateInitial) ; null sinon.</summary>
+        internal string? ModaliteInitiale { get; init; }
+
         internal bool Injonction => Gestion == EcrivainConsoleSurveillances.GestionInjonction;
 
         /// <summary>Ce qui empeche de cocher le pli, au message de RIG v2 (en tete) ; null sinon.</summary>

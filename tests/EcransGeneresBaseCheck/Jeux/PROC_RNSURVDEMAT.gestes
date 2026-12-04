@@ -28,6 +28,25 @@ resultat: refuse
 message: Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.
 erreur: ligne 2C1400000007:1400427 = Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.
 ---
+# Refus : la modalite saisie a la main n'est pas une des sept de la liste de RIG v2 (TreeViewInstancesInjonction.Designer.cs:246-254) --
+# le champ en rouge. Jumeau accepte : le dernier bloc (« Non réclamé »).
+geste: Agir
+ids: 2C1400000003:1400423
+valeur: Modalité de réception = Distribué
+resultat: refuse
+message: « Distribué » n'est pas une modalité de réception : Réception, NPAI, Non réclamé, Refusé, Incomplet, Pli perdu, Pli non envoyé.
+erreur: Modalité de réception = « Distribué » n'est pas une modalité de réception : Réception, NPAI, Non réclamé, Refusé, Incomplet, Pli perdu, Pli non envoyé.
+---
+# Refus : un pli recu change a la main en NPAI prend le traitement du NPAI, pas encore repris (2C1400000005 reste a valider, recu, au
+# bloc suivant). Jumeau accepte : le dernier bloc, un NPAI change en « Non réclamé ».
+geste: Agir
+ids: 2C1400000005:1400425
+valeur: Modalité de réception = NPAI
+resultat: refuse
+message: NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000005:1400425 = NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
+controle: SELECT LRARI_TYPE_DATE + '|' + ISNULL(LRARI_UTIL_MODIF, 'aucune') FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000005' => RECEPTION|aucune
+---
 # Valider quatre plis. 2C1400000001 (injonction recue) : l'evenement RETOURNOT survenu a la reception, son texte, signification a
 # personne, et la date limite de depot INJLIMITE a un mois, liee. 2C1400000002 (non reclame, citation) : RETOURNOT, la citation notee
 # sur le pli, pas de date limite. 2C1400000005 (S123-125 recu) : la diligence close regularisee, sa relance facturee. 2C1400000006 (non
@@ -59,4 +78,22 @@ controle: SELECT MAX(DMND_NUM_INDICATIF + '|' + DMND_LES_NUMEROS) FROM v2.DEMAND
 controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400405 => 1999B00405
 lignes:
 Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
+Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+---
+# La modalite changee a la main (FT 622, OPE_RETOURLRAR_SURVEILLANCES.cs:219-221) : 2C1400000003, NPAI de La Poste, valide en « Non
+# réclamé » -- la solution de RIG v2 pour un non reclame d'une injonction SAGREM (ApresAvise CITA) : citation. Le pli garde la modalite
+# choisie et dit qui l'a changee, et quand, comme RIG_DEV (« Modifié par SEIVE Hugo (hugo.seive) le 07/04/2026 15:36:55. Valeur
+# initiale: RECEPTION ») : l'agent du banc, BANC Ecrans (BANCECR). L'evenement RETOURNOT porte le libelle de la modalite choisie ; pas
+# de date limite de depot (pas une reception). La demande : « LRAR Non réclamé 2C1400000003 ». Reste l'affaire retiree du role.
+geste: Agir
+ids: 2C1400000003:1400423
+valeur: Modalité de réception = Non réclamé
+resultat: fait
+contient: Pli 2C1400000003 (Non réclamé reçu le 
+contient: : modalité changée de « NPAI » en « Non réclamé », évènement RETOURNOT de l'instance 1999SV00443, citation notée sur le pli.
+controle: SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000003' AND LRARI_TYPE_DATE = 'NON_RECLAME' AND LRARI_SLN_CITATION = 1 AND LRARI_UTIL_MODIF LIKE 'Modifié par BANC Ecrans (BANCECR) le ' + CONVERT(varchar(10), LRARI_DATE_VALIDATION_RIG, 103) + ' [0-2][0-9]:[0-5][0-9]:[0-5][0-9]. Valeur initiale: NPAI' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1400443 AND EVNPR_CODE_EVE_PRO = 'RETOURNOT' AND EVNPR_SIGNIF_A_PERSONNE IS NULL AND EVNPR_TEXTE = (SELECT 'Non réclamé reçu le ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000003') => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1400443 AND EVNPR_CODE_EVE_PRO = 'INJLIMITE' => 0
+controle: SELECT MAX(DMND_NOM + '|' + DMND_ETAT_DEMANDE + '|' + DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400403 => LRAR Non réclamé 2C1400000003|V|1999SV00443
+lignes:
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
