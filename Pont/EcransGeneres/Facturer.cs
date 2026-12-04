@@ -72,7 +72,11 @@ public sealed class DomaineFacturer : IDomaineEcrans
             // sa question :405-408) -- EcrivainIntegrationCreances.cs, ImportFichierCreances.cs.
             Gestes = ["Intégrer les créances sélectionnées", "Supprimer le fichier"],
             GesteAjout = "Importer un nouveau fichier",
-            Parametres = [Champ.Fichier("Fichier de créances")],
+            // Lot 27 du plan-0b5d53ce (04/12/2026) : l'audience d'une contestation (cabinet, heure, classement, lieu : libellés de l'étape
+            // « Cabinet et décision » de PROC_ISURV, InjonctionsIsurv.cs:108-110) et la décision d'un défaut de réponse (juge, greffier, date
+            // prévue). Partent avec chaque geste, par libellé : « Intégrer » les lit par créance (ligne) ou en lot (sélection).
+            Parametres = [Champ.Fichier("Fichier de créances"), Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement",
+                          "Lieu de l'audience", "Juge", "Greffier", Champ.Date("Date prévue")],
             Confirmations = new Dictionary<string, string>
             {
                 ["Supprimer le fichier"] = "Les créances en attente du fichier de : {lignes} seront supprimées.",

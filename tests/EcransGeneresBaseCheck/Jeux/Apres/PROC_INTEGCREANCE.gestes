@@ -1,0 +1,60 @@
+# fix-ok: cause mesuree au banc (lot 27, 04/12/2026) : « Invalid column name 'INSTN_ID_CRTRA' » -- le banc ne porte pas ce lien sur v2.INSTANCE (la V3
+# ne l'a pas) : les controles relient l'instance a sa demande par l'affaire (DMND_ID_AFFRE = INSTN_ID_AFFRE, CreationV2.CreerInstanceAsync).
+# Lot 27 du plan-0b5d53ce (04/12/2026) : les CONTESTATIONS et les DEFAUTS DE REPONSE de « Intégrer des créances » (ContestationsCreancesV2.cs).
+# Joues APRES tous les autres .gestes : une contestation ou un defaut ecrit une demande, une instance, des evenements, et une facture.
+# Chaque refus a son jumeau accepte (le bloc suivant ou le precedent). Les creances : 2202104 (contestation, PC L12PC0001),
+# 2202130 (defaut de reponse, etat 3 : rejet total). Le cabinet du 10/06/2099 (chambre CC27, 12:00, CCBER seul admis) : v2.AUDIENCE_CABINET 2702001.
+#
+# 1. Un cabinet qui n'existe pas a la date saisie (aucun le 01/07/2099) : REFUSE en rouge sur « Date du cabinet » et « Cabinet ». Rien n'est ecrit.
+#    Jumeau accepte : le bloc 2.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202104
+valeur: Date du cabinet = 2099-07-01
+resultat: refuse
+message: Aucun cabinet le 01/07/2099 dans la base du greffe : choisissez une autre date, ou la chambre du cabinet.
+erreur: Date du cabinet = Aucun cabinet le 01/07/2099 dans la base du greffe : choisissez une autre date, ou la chambre du cabinet.
+erreur: Cabinet = Aucun cabinet le 01/07/2099 dans la base du greffe : choisissez une autre date, ou la chambre du cabinet.
+---
+# 2. La contestation 2202104 avec son cabinet (10/06/2099, CC27, 12:00). Le type de classement n'est pas saisi : le cabinet n'admet que CCBER, il est
+#    pris seul. Le lieu n'est pas saisi : le lieu par defaut du reglage ETCREA_LIEU_CONTEST. Ecrit : une demande (categorie et ligne du rapport),
+#    une instance KCC7 numerotee (role JC, repertoire JG), deux parties (D, F), l'appel au cabinet (APPAF_ID_ADNC 2702001, 12:00, CCBER),
+#    les evenements 2CONCECDEB et 2CONCEC, la facture des articles des evenements (26-2 x 2), les mots directeurs ; la creance sort de la liste.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202104
+valeur: Date du cabinet = 2099-06-10
+valeur: Cabinet = CC27
+valeur: Heure d'appel = 12:00
+resultat: fait
+contient: contestation : instance
+controle: SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_CODE_AFFAIRE = 'KCC7' AND i.INSTN_NUM_ROLE LIKE '%JC%' AND i.INSTN_NUM_REP_GENERAL IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' AND p.PRT_QUALIF_PARTIE IN ('D', 'F') => 2
+controle: SELECT CONCAT(a.APPAF_ID_ADNC, '|', a.APPAF_HEURE_APPEL, '|', a.APPAF_TYPE_CLASSEMENT, '|', a.APPAF_NUM_ORDRE) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 2702001|12:00|CCBER|1
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_CODE_EVE_PRO) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 2CONCEC,2CONCECDEB
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 1
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS ar JOIN v2.FACTURE AS f ON ar.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 2
+controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 0 ELSE 1 END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => 1
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => V
+---
+# 3. Un defaut de reponse (2202130) dont le juge est inconnu : REFUSE en rouge sur « Juge », rien n'est ecrit. Jumeau accepte : le bloc 4.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202130
+valeur: Juge = INCONNU-BANC
+resultat: refuse
+message: Le juge « INCONNU-BANC » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).
+erreur: Juge = Le juge « INCONNU-BANC » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).
+---
+# 4. Le defaut de reponse 2202130 avec son juge, son greffier et sa date prevue : sa decision OJC.REJ (etat 3 : rejet total, reglage
+#    ETCREA_TYPE_DECISION_REJET_TOTAL_DEFAUT_REPONSE), son instance KDR7, son evenement 2DEFREP. Pas d'appel, pas de facture.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202130
+valeur: Juge = JGC27
+valeur: Greffier = GRC27
+valeur: Date prévue = 2099-06-30
+resultat: fait
+contient: défaut de réponse : instance
+controle: SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' AND i.INSTN_CODE_AFFAIRE = 'KDR7' => 1
+controle: SELECT CONCAT(dj.DCJDC_TYPE_DECISION, '|', dj.DCJDC_ID_JUG, '|', dj.DCJDC_ID_GRASS, '|', CONVERT(varchar(10), dj.DCJDC_DATE_PREVUE, 103)) FROM v2.DECISION_JUDICIAIRE AS dj JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' => OJC.REJ|2703001|2703002|30/06/2099
+controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' => 0
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_CODE_EVE_PRO) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' => 2DEFREP
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' => 0
+controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 0 ELSE 1 END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 1

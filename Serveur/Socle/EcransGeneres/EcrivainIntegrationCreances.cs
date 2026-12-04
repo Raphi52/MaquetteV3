@@ -6,7 +6,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// « Intégrer des créances » (PROC_INTEGCREANCE) : les creances transitoires en attente d'integration (LecteurCreancesTransitoires.cs,
-/// CreancesTransitoires.Requete(true)), une File. Plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026.
+/// CreancesTransitoires.Requete(true)), une File. Plan « RIG V3 100 % fonctionnel », lot 12, 27/11/2026.
 /// GROUPES : le mode de la creance (Admissions, Contestations, Défauts de réponse : les trois onglets de la V2,
 /// eModeIntegrationCreances). ETAT : sans erreur -> AFaire « À intégrer » ; avec CRTRA_NATURE_ERREUR -> EnCours « En erreur » (elle
 /// se re-integre apres correction, IntegrationCreances.cs:83 remet l'erreur a vide) ; une creance integree sort de la liste.
@@ -31,15 +31,19 @@ internal sealed class LecteurIntegrationCreances : ILecteurEcran
 
 /// <summary>
 /// « Intégrer des créances » (PROC_INTEGCREANCE) : INTEGRER_SELECTIONNEES, sur les creances cochees. Mode d'emploi : EcrivainEcran.cs ;
-/// l'integration d'une creance : CreancesPcV2.cs.
+/// l'integration d'une creance : CreancesPcV2.cs (admission) et ContestationsCreancesV2.cs (contestation, défaut de réponse).
 ///
 /// SOURCE (ancien RIG) : IntegrationCreances.GenereCreances (INTCREA\1 Integration des Creances Transitoires\IntegrationCreances.cs:75-
 /// 539), appelee sur la selection de l'onglet (une procedure collective par integration, Detail OPE de proc_integcreance.md) :
 ///   - une creance a la fois ; une erreur sur l'une n'arrete pas les autres (« continue », :111-516) : son erreur est ECRITE dans
 ///     CRTRA_NATURE_ERREUR (SauveImportation, CreanceTransitoire.cs:1065-1067) et le rapport final compte reussites et erreurs ;
-///   - la V3 integre les ADMISSIONS (CreancesPcV2) ; ce qui cree une instance (contestation, defaut de reponse, etat 6, PC d'avant le
-///     15/02/2009) est SAUTE et nomme dans le message, sans rien ecrire pour lui (ce n'est pas une erreur de la V2) ;
+///   - l'ADMISSION (CreancesPcV2) cree sa creance PC ; la CONTESTATION et le DEFAUT DE REPONSE (ContestationsCreancesV2) creent
+///     l'instance (numero de role, parties, appel au cabinet, decision, evenements, mots directeurs, facture) ; l'ETAT 6 et la PC d'avant
+///     le 15/02/2009 restent SAUTES et nommes dans le message, sans rien ecrire pour eux (ce n'est pas une erreur de la V2) ;
 ///   - rien d'integre ni d'erreur ecrite : refus (le socle n'ecrit rien).
+/// L'AUDIENCE (paramètres de la liste : « Date du cabinet », « Cabinet », « Heure d'appel », « Type de classement », « Lieu de
+/// l'audience » pour une contestation ; « Juge », « Greffier », « Date prévue » pour un défaut de réponse) est lue UNE fois, avant toute
+/// écriture (OPE_CREANCES_CONTESTATION.cs:429-476) : un cabinet ou un juge manquant refuse le geste, en rouge sur son paramètre.
 /// IMPORTER UN NOUVEAU FICHIER (geste Ajouter, sans ligne cochee ; OPE_INTEGRER_INTEGCREANCE.cs:79-91, :219-262) : le fichier choisi
 /// sur le poste (« Fichier de créances », un champ Fichier de l'ecran) est lu comme RIG v2 (FichiersCreancesV2) puis chaque creance
 /// est sauvee en creance transitoire (ImportFichierCreances.cs), tout le fichier dans la transaction du geste comme la V2
@@ -76,17 +80,65 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         if (geste.Demande.Nom == Supprimer)
             return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucun fichier n'est supprimé.") : await ImportFichierCreances.SupprimerAsync(geste, ids, ct);
         if (ids.Count == 0) return IssueGeste.Refuser("Aucune créance cochée : rien n'est intégré.");
+
+        // Les créances lues AVANT toute écriture, dans l'ordre des identifiants comme la V2 (OrderBy CRTRA_ID_CRTRA, IntegrationCreances.cs:107).
+        var lues = new List<(int Id, CreancesPcV2.Transitoire? T)>();
+        foreach (var id in ids) lues.Add((id, await CreancesPcV2.TransitoireAsync(geste, id, ct)));
+        if (lues.Any(x => x.T is { Contestee: true, DefautReponse: true }))
+            return IssueGeste.Refuser("Conflit : une créance est à la fois contestée et sans réponse. Rien n'est intégré.");
+
+        // L'audience de la liste, lue une fois pour toutes les créances du geste : un cabinet ou un juge manquant refuse le geste, en rouge.
+        ContestationsCreancesV2.CabinetChoisi? cabinet = null;
+        ContestationsCreancesV2.DecisionChoisie? decision = null;
+        if (lues.Any(x => x.T is { Contestee: true }))
+        {
+            var (c, refusCabinet) = await ContestationsCreancesV2.CabinetAsync(geste, ct);
+            if (refusCabinet is not null) return IssueGeste.Refuser(refusCabinet[0].Message, refusCabinet);
+            cabinet = c;
+        }
+        if (lues.Any(x => x.T is { DefautReponse: true, Contestee: false }))
+        {
+            var (d, refusDecision) = await ContestationsCreancesV2.DecisionAsync(geste, ct);
+            if (refusDecision is not null) return IssueGeste.Refuser(refusDecision[0].Message, refusDecision);
+            decision = d;
+        }
+
         var traces = new List<TraceGeste>();
         var integrees = new List<string>();
         var erreurs = new List<string>();
         var sautees = new List<string>();
         var admises = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
-        // Dans l'ordre des identifiants, comme la V2 (OrderBy CRTRA_ID_CRTRA, IntegrationCreances.cs:107).
-        foreach (var id in ids)
+        var instances = new List<ContestationsCreancesV2.Integree>();
+        foreach (var (id, t) in lues)
         {
-            if (await CreancesPcV2.TransitoireAsync(geste, id, ct) is not { } t) { sautees.Add($"n° {id} (déjà intégrée ou absente)"); continue; }
+            if (t is null) { sautees.Add($"n° {id} (déjà intégrée ou absente)"); continue; }
             var nom = t.Nom.Length > 0 ? t.Nom : $"la créance transitoire n° {id}";
-            var (creance, refus, natureErreur) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
+
+            // Une contestation ou un défaut de réponse : l'instance (ContestationsCreancesV2). Un refus APRÈS une écriture annule tout le geste.
+            if (t.Contestee || t.DefautReponse)
+            {
+                var (integree, refus, natureErreurInstance) = await ContestationsCreancesV2.IntegrerAsync(geste, t, cabinet, decision, ct);
+                if (refus is not null) return refus;
+                if (integree is not null)
+                {
+                    await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
+                        new SqlParameter("@id", integree.Demande.Id));
+                    integrees.Add($"{nom} ({(t.Contestee ? "contestation" : "défaut de réponse")} : instance {integree.NumRole} de la PC {integree.NumPc})");
+                    instances.Add(integree);
+                    traces.AddRange(integree.Traces);
+                }
+                else if (natureErreurInstance is not null)
+                {
+                    await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = @e WHERE CRTRA_ID_CRTRA = @id", ct,
+                        new SqlParameter("@e", natureErreurInstance), new SqlParameter("@id", id));
+                    erreurs.Add($"{nom} : {natureErreurInstance}");
+                    traces.Add(new TraceGeste("affaire", $"la créance transitoire n° {id} ({nom})", id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                        new { Erreur = (string?)null }, new { Erreur = natureErreurInstance }));
+                }
+                continue;
+            }
+
+            var (creance, refusAdmission, natureErreur) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
             if (creance is not null)
             {
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380, apres SauveCreancesImportees : OPE_CREANCES_ADMISSION.cs:307-308) : la demande
@@ -106,7 +158,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                 traces.Add(new TraceGeste("affaire", $"la créance transitoire n° {id} ({nom})", id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { Erreur = (string?)null }, new { Erreur = natureErreur }));
             }
-            else sautees.Add($"{nom} : {refus}");
+            else sautees.Add($"{nom} : {refusAdmission}");
         }
         if (traces.Count == 0)
             return IssueGeste.Refuser("Aucune créance intégrée : " + string.Join(" ; ", sautees));
@@ -133,11 +185,14 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             message += " Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur.";
         foreach (var a in avis)
             message += $" Avis d'admission de la PC {a.NumPc} : {a.Editions - 1} avis et le bordereau dans la file des éditions (demande {a.Demande.Numero}, « {a.Nom} »).";
+        // Les éditions d'une instance que le socle des éditions (lot 20) n'a pas reprises : dites, jamais en silence.
+        foreach (var i in instances)
+            if (i.NonRepris.Count > 0) message += $" Éditions de « {i.Libelle} » non reprises par la V3 : {string.Join(" ; ", i.NonRepris)}.";
         if (sautees.Count > 0) message += " Non intégrées par la V3 : " + string.Join(" ; ", sautees);
         // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
         return new IssueGeste.Fait(message, [.. traces], [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))])
         {
-            Editions = await EditionsV2.DuGesteAsync(geste, [.. avis.Select(a => a.Demande.Id)], ct),
+            Editions = await EditionsV2.DuGesteAsync(geste, [.. avis.Select(a => a.Demande.Id), .. instances.Select(i => i.Demande.Id)], ct),
         };
     }
 }

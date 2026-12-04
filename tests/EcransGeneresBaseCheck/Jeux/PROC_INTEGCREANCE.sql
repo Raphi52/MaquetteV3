@@ -79,3 +79,70 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_ADMISSIONS
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_ADMISSIONS_AMITEL', 'Banc EcransGeneresBase lot 8', '1');
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL', 'Banc EcransGeneresBase lot 8', '1');
+-- ============================================================ LOT 27 (04/12/2026) : CONTESTATIONS ET DEFAUTS DE REPONSE (ContestationsCreancesV2)
+-- fix-ok: cause mesuree au banc (lot 27, 04/12/2026) : « String or binary data would be truncated in table 'num.Compteur', column 'Type'.
+-- Truncated value: 'JCRE2' » -- num.Compteur.Type tient 5 caracteres : les series sont JC27K (contestation) et JD27K (defaut de reponse).
+-- Le code affaire de la contestation (KCC7, ETCREA_CODE_AFFAIRE_CONTEST) et celui du défaut de réponse (KDR7) : leur série de numéro de rôle
+-- (num.Compteur, comme JRO18 de PROC_DBE_INJ), le répertoire JGAFF, leurs événements de création (2CONCEC ; 2DEFREP) et l'événement du
+-- débiteur (2CONCECDEB, ETCREA_CODE_EVE_PRO_CONTEST_DEBITEUR). L'article 26-2, tarifé par PROC_DCA, porte l'événement de la contestation.
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JC27K' AND Annee = YEAR(GETDATE()))
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JC27K', YEAR(GETDATE()), 'ALC', 4, 'JC', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JD27K' AND Annee = YEAR(GETDATE()))
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JD27K', YEAR(GETDATE()), 'ALC', 4, 'JD', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JGAFF' AND Annee = YEAR(GETDATE()))
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JGAFF', YEAR(GETDATE()), 'ALC', 4, 'JG', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'KCC7')
+    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
+        R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_CODE_EVE_PRO_CREA)
+    VALUES ('KCC7', 'Contestation de créance (banc lot 27)', 'JC27K', 'CX', 1, '0A', '2CONCEC');
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'KDR7')
+    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
+        R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_CODE_EVE_PRO_CREA)
+    VALUES ('KDR7', 'Défaut de réponse de créance (banc lot 27)', 'JD27K', 'CX', 0, 'DRP', '2DEFREP');
+-- fix-ok: cause mesuree au banc (lot 27, 04/12/2026) : « String or binary data would be truncated ... 'R_CODEEVEPRO_LIBELLE_ECRAN'. Truncated value:
+-- 'Contestation de créance, débiteur ( » -- ce libellé d'écran tient une trentaine de caractères : libellés courts.
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '2CONCECDEB')
+    INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('2CONCECDEB', 'Contest. créance débiteur');
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '2CONCEC')
+    INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('2CONCEC', 'Contest. créance');
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '2DEFREP')
+    INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('2DEFREP', 'Défaut réponse créance');
+IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_ID_CEPAR = 2701001)
+    INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
+    VALUES (2701001, '2CONCECDEB', 'I', '26-2', '1', NULL, 1), (2701002, '2CONCEC', 'I', '26-2', '1', NULL, 1);
+-- Le juge et le greffier de la décision du défaut (abrégés utilisables en saisie : JGC27, GRC27).
+IF NOT EXISTS (SELECT 1 FROM v2.JUGE WHERE JUG_ABREGE = 'JGC27')
+    INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (2703001, 'JGC27', 'MR', 'JUGECONT', 'Paul');
+IF NOT EXISTS (SELECT 1 FROM v2.GREFFIER_ASSERMENTE WHERE GRASS_ABREGE = 'GRC27')
+    INSERT INTO v2.GREFFIER_ASSERMENTE (GRASS_ID_GRASS, GRASS_ABREGE, GRASS_CIVILITE, GRASS_NOM, GRASS_PRENOM, GRASS_ACTIF)
+    VALUES (2703002, 'GRC27', 'MME', 'GREFFCONT', 'Lou', 1);
+-- Le cabinet du 10/06/2099, chambre CC27, 12:00, qui n'admet que le classement CCBER (sans saisie de classement, il est pris seul).
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = 2702001)
+    INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_DATE, AUDNC_HEURE, AUDNC_CHAMBRE, AUDNC_ID_JUG, AUDNC_ID_GRASS,
+        AUDNC_TYPE_CLASSEMENT_ADMIS) VALUES (2702001, 0, ''20990610'', ''12:00'', ''CC27'', 2703001, 2703002, ''CCBER'');';
+-- La contestation 2202104 porte sa date d'acte introductif (obligatoire, OPE_CREANCES_CONTESTATION.cs:431-437) ; la liste n'en change pas.
+UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_ACTE = '20260210' WHERE CRTRA_ID_CRTRA = 2202104 AND CRTRA_DATE_ACTE IS NULL;
+-- fix-ok: cause mesuree au banc (lot 27, 04/12/2026) : la facture d'une contestation prend le client de la PC (ContestationsCreancesV2, clientParDefaut
+-- = pc.IdClient) ; sortie « Facturation > Client : Aucun client n'est proposé » : L12PC0001 n'en avait aucun. Client 2603602 (L3CPT, en compte, PROC_DCA).
+IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_CLIEN') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_CLIEN int NULL;
+EXEC sp_executesql N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = 2603602 WHERE PRCLL_NUM_PC = ''L12PC0001'' AND PRCLL_ID_CLIEN IS NULL;';
+-- Une créance SANS RÉPONSE (défaut de réponse, état 3 : rejet total), la plus ancienne de la liste : sa décision OJC.REJ.
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130)
+    INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_INSERTION_RIG, CRTRA_NATURE_ERREUR, CRTRA_NUM_PC, CRTRA_CIVILITE_CR,
+        CRTRA_NOM_CR, CRTRA_REJETE, CRTRA_ETAT_CREANCE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE, CRTRA_NOM_FICHIER, CRTRA_DATE_ACTE)
+    VALUES (2202130, DATEADD(DAY, -6, CAST(GETDATE() AS date)), NULL, NULL, ''L12PC0001'', ''PM'', ''CREANCIER DEFAUT F'', 300.00, ''3'', 0, 1,
+        ''AMITEL'', ''20260115'');';
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_CODE_EVE_PRO_CONTEST_DEBITEUR')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_CODE_EVE_PRO_CONTEST_DEBITEUR', 'Banc EcransGeneresBase lot 27', '2CONCECDEB');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_CODE_AFFAIRE_DEFAUT_REPONSE')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_CODE_AFFAIRE_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'KDR7');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_NATURE_AFFAIRE_DEFAUT_REPONSE')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_NATURE_AFFAIRE_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'DRP');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_CODE_ACTE_DEFAUT_REPONSE')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_CODE_ACTE_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'QRE');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_TYPE_DECISION_REJET_TOTAL_DEFAUT_REPONSE')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_TYPE_DECISION_REJET_TOTAL_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'OJC.REJ');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'OJC.REJP');
