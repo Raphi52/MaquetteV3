@@ -8,7 +8,7 @@
 // Porte en React (lot 6 de la migration, 19/11/2026) depuis
 // Components/FicheInformationsDossier.razor : meme balisage, memes classes CSS.
 // Etat et regles (etapes nommees, vues de remplissage, saisie guidee, verrou
-// KBIS, mode tache, historique, actions XACTION) vivent dans la session de
+// KBIS, mode tache) vivent dans la session de
 // Pont/FicheInformationsDossier.cs, que la COQUILLE ouvre avec l'etat vivant de
 // l'accueil : React recoit son identifiant (session) et « version », qui change
 // quand un rendu de l'accueil change ce que la fiche affiche. Chaque geste part
@@ -18,21 +18,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { appeler } from '../pont'
 import { Saisie } from '../session'
-
-export interface ActionFicheVue { code: string, libelle: string }
-
-export interface EntreeHistoVue {
-  initiales: string
-  auteur: string
-  champ: string
-  element: string
-  /** « (vide) » quand la valeur l'etait. */
-  avant: string
-  apres: string
-  /** « dd/MM/yyyy HH:mm ». */
-  quand: string
-  colonne: string
-}
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
 
@@ -112,11 +97,6 @@ export interface VueFiche {
   titre: string
   numero: string
   sources: string
-  menuActions: boolean
-  actions: ActionFicheVue[]
-  historique: boolean
-  derniereAction: ActionFicheVue | null
-  entrees: EntreeHistoVue[]
   tache: TacheFicheVue | null
   verrou: VerrouFicheVue | null
   filtre: string
@@ -198,176 +178,133 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
           {/* Une ligne, coupee en « … » dans une colonne etroite : le texte entier en infobulle. */}
           <div className="rig-guide__source" title={'source RIG v2 : ' + vue.sources}>{vue.numero} &middot; source RIG v2 : {vue.sources}</div>
         </div>
+        {/* Ni « Actions » ni « Historique » ici (04/12/2026) : le panneau de droite
+            les porte deja (le Fil de l'affaire reprend les modifications). */}
         <div className="rig-fiche__outils">
-          {/* Bouton ACTIONS : les actions du processus v2 XACTION (Metier/ActionsXaction.cs). */}
-          <div className="rig-fiche__menu">
-            <button className="rig-bouton rig-bouton--plat" aria-expanded={vue.menuActions ? 'true' : undefined}
-                    onClick={() => geste('menuActions')}>Actions &#9662;</button>
-            {vue.menuActions && (
-              <ul className="rig-fiche__actions" role="menu">
-                {vue.actions.map((action) => (
-                  <li key={action.code}><button role="menuitem" title={action.code} onClick={() => geste('choisir', action.code)}>
-                    <span>{action.libelle}</span><span className="rig-infos__table">{action.code}</span>
-                  </button></li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {/* Bouton HISTORIQUE : remplace le formulaire par le journal des modifications. */}
-          <button className="rig-bouton rig-bouton--plat" aria-pressed={vue.historique ? 'true' : undefined}
-                  onClick={() => geste('historique')}>{vue.historique ? 'Formulaire' : 'Historique'}</button>
           <button className="rig-guide__fermer" title="Fermer" onClick={() => fermer()}>&times;</button>
         </div>
       </div>
 
-      {vue.derniereAction !== null && (
-        <div className="rig-fiche__note">Action demandée : {vue.derniereAction.libelle} ({vue.derniereAction.code}) &mdash; notée au journal du dossier.</div>
-      )}
+      <div className="rig-infos">
+        {/* MODE TACHE : la recette declare les champs a modifier ; la fiche ne
+            montre qu'eux. Le bouton rouvre les 523 champs SANS fermer la tache. */}
+        {vue.tache !== null && (
+          <div className="rig-tache__bandeau">
+            <span className="rig-tache__code">{vue.tache.code}</span>
+            <span className="rig-tache__titre">{vue.tache.titre}</span>
+            <button className="rig-bouton rig-bouton--plat rig-tache__tout"
+                    aria-pressed={vue.tache.tousChamps ? 'true' : undefined}
+                    title="Afficher tous les champs de la fiche sans quitter la tache"
+                    onClick={() => geste('tousChamps')}>
+              {vue.tache.tousChamps
+                ? 'Revenir aux champs de la tache'
+                : 'Afficher tous les champs (' + vue.tache.caches + ' masques)'}
+            </button>
+          </div>
+        )}
+        {/* VERROU KBIS (maquette du 18/09/2026, agent SANS droits) : la fiche
+            s'ouvre en lecture seule ; « Demander une modification » ouvre les
+            champs, « Envoyer la demande » part vers un responsable et le KBIS
+            reste celui en vigueur, marque « Modification en attente ». */}
+        {vue.verrou !== null && (
+          <div className={`rig-verrou ${vue.verrou.enAttente ? 'rig-verrou--attente' : vue.verrou.enEdition ? 'rig-verrou--edition' : ''}`}>
+            {vue.verrou.enAttente ? (
+              <>
+                <span className="rig-verrou__badge">Modification en attente</span>
+                <span className="rig-verrou__texte">{vue.verrou.attente} champ(s) soumis a la validation d'un responsable &mdash; le KBIS affiche reste celui en vigueur.</span>
+              </>
+            ) : vue.verrou.enEdition ? (
+              <>
+                <span className="rig-verrou__texte">Modification en cours &mdash; {vue.verrou.brouillon} champ(s) modifie(s).</span>
+                <button className="rig-bouton rig-bouton--plat" onClick={() => geste('annulerEdition')}>Annuler</button>
+                <button className="rig-bouton rig-bouton--fort" disabled={vue.verrou.brouillon === 0}
+                        onClick={() => geste('envoyerDemande')}>Envoyer la demande</button>
+              </>
+            ) : (
+              <>
+                <span className="rig-verrou__cadenas" aria-hidden="true">&#128274;</span>
+                <span className="rig-verrou__texte">Lecture seule &mdash; vous n'avez pas les droits de modification du KBIS.</span>
+                <button className="rig-bouton rig-bouton--fort" onClick={() => geste('demanderModification')}>Demander une modification</button>
+              </>
+            )}
+          </div>
+        )}
+        <Saisie className="rig-saisie-champ__saisie rig-infos__filtre" type="search"
+                placeholder="Filtrer un champ (libelle ou colonne)..."
+                title="Filtrer un champ (libelle ou colonne)"
+                valeur={vue.filtre} changer={(texte) => geste('filtre', texte)} />
 
-      {vue.historique ? (
-        <div className="rig-histo">
-          {vue.entrees.length === 0 && (
-            <p className="rig-histo__vide">Aucune modification enregistrée pour {vue.numero}.</p>
-          )}
-          {vue.entrees.map((m, i) => (
-            <article key={i} className="rig-histo__entree">
-              <div className="rig-histo__pastille">{m.initiales}</div>
-              <div className="rig-histo__corps">
-                <div className="rig-histo__phrase">
-                  <strong>{m.auteur}</strong> a modifié <strong>{m.champ}</strong> dans <em>{m.element}</em>
-                </div>
-                <div className="rig-histo__valeurs">
-                  <span className="rig-histo__avant">{m.avant}</span>
-                  <span className="rig-histo__fleche">&rarr;</span>
-                  <span className="rig-histo__apres">{m.apres}</span>
-                </div>
-                <div className="rig-histo__meta">{m.quand} &middot; {m.colonne}</div>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="rig-infos">
-          {/* MODE TACHE : la recette declare les champs a modifier ; la fiche ne
-              montre qu'eux. Le bouton rouvre les 523 champs SANS fermer la tache. */}
-          {vue.tache !== null && (
-            <div className="rig-tache__bandeau">
-              <span className="rig-tache__code">{vue.tache.code}</span>
-              <span className="rig-tache__titre">{vue.tache.titre}</span>
-              <button className="rig-bouton rig-bouton--plat rig-tache__tout"
-                      aria-pressed={vue.tache.tousChamps ? 'true' : undefined}
-                      title="Afficher tous les champs de la fiche sans quitter la tache"
-                      onClick={() => geste('tousChamps')}>
-                {vue.tache.tousChamps
-                  ? 'Revenir aux champs de la tache'
-                  : 'Afficher tous les champs (' + vue.tache.caches + ' masques)'}
+        {/* FRISE A JAUGES, la meme que l'ecran de saisie d'une formalite
+            (Home.razor, .rig-frise--h) : pastille OK / numero, libelle,
+            avancement « remplis / total » et filet de progression. Une etape a
+            la fois (EtapesInfoDossier) ; un filtre actif montre tout ce qui
+            correspond. En mode tache, la frise n'est pas rendue. */}
+        {vue.frise !== null && <Frise frise={vue.frise} geste={geste} />}
+
+        {/* Le VIDE est un choix, plus un mur : par defaut on ne montre que les
+            champs RENSEIGNES (41 sur 523 dans un dossier courant). */}
+        {vue.remplissage !== null && (
+          <div className="rig-infos__vue">
+            <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 0 ? 'rig-infos__vue-choix--actif' : ''}`}
+                    onClick={() => geste('remplissage', 0)}>Renseignes {vue.remplissage.remplis}</button>
+            <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 1 ? 'rig-infos__vue-choix--actif' : ''}`}
+                    onClick={() => geste('remplissage', 1)}>A saisir {vue.remplissage.aSaisir}</button>
+            <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 2 ? 'rig-infos__vue-choix--actif' : ''}`}
+                    onClick={() => geste('remplissage', 2)}>Tous {vue.remplissage.total}</button>
+            {/* SAISIE GUIDEE : un champ a la fois, au clavier. Elle prend TOUS
+                les champs de l'etape (pas seulement ceux de la vue courante). */}
+            <button className={`rig-infos__vue-guide ${vue.remplissage.guide ? 'rig-infos__vue-guide--actif' : ''}`}
+                    title="Saisir les champs de l'etape un par un, au clavier"
+                    onClick={() => geste('guide')}>{vue.remplissage.guide ? 'Quitter la saisie guidee' : 'Saisie guidee'}</button>
+          </div>
+        )}
+
+        {/* VUE VIDE : la carte ne reste pas blanche sous « aucun champ » (un
+            dossier sans aucun champ renseigne s'ouvrait ainsi) ; elle dit
+            pourquoi et propose la vue qui en montre. */}
+        {vue.guide === null && vue.remplissage?.aucunChamp && (
+          <div className="rig-infos__vide">
+            <b>{vue.remplissage.choix === 0 && vue.remplissage.remplis === 0
+              ? 'Aucun champ renseigne pour ce dossier.'
+              : 'Aucun champ dans cette vue.'}</b>
+            {vue.remplissage.choix !== 1 && vue.remplissage.aSaisir > 0 && (
+              <button className="rig-bouton rig-bouton--plat" onClick={() => geste('remplissage', 1)}>
+                Voir les champs a saisir ({vue.remplissage.aSaisir})
               </button>
+            )}
+            {vue.remplissage.choix !== 0 && vue.remplissage.remplis > 0 && (
+              <button className="rig-bouton rig-bouton--plat" onClick={() => geste('remplissage', 0)}>
+                Voir les champs renseignes ({vue.remplissage.remplis})
+              </button>
+            )}
+          </div>
+        )}
+        {vue.guide !== null ? (
+          vue.guide.vide
+            ? <div className="rig-guidee__vide">Cette etape n'a aucun champ a saisir.</div>
+            : <Guidee guide={vue.guide} geste={geste} focusRendu={focusRendu} />
+        ) : vue.sections.map((bloc) => (
+          <details key={bloc.s} className="rig-infos__section" open>
+            <summary className="rig-infos__titre">
+              {bloc.titre}
+              <span className="rig-infos__table">{bloc.table}</span>
+              <span className="rig-infos__compte">{bloc.champs.length}</span>
+            </summary>
+            <div className="rig-champs">
+              {bloc.champs.map((c) => (
+                <label key={c.c} className="rig-saisie-champ rig-saisie-champ--moitie" title={c.processus}>
+                  <span className="rig-saisie-champ__libelle">{c.libelle}</span>
+                  <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={vue.lectureSeule}
+                          quand="change" changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
+                  {/* Sous le champ : la cle de trace. En infobulle, la COLONNE
+                      REELLE de la base -- « INSPP_PATRONYME » et non « PATRONYME ». */}
+                  <span className="rig-saisie-champ__colonne" title={c.titreColonne}>{c.cle}</span>
+                </label>
+              ))}
             </div>
-          )}
-          {/* VERROU KBIS (maquette du 18/09/2026, agent SANS droits) : la fiche
-              s'ouvre en lecture seule ; « Demander une modification » ouvre les
-              champs, « Envoyer la demande » part vers un responsable et le KBIS
-              reste celui en vigueur, marque « Modification en attente ». */}
-          {vue.verrou !== null && (
-            <div className={`rig-verrou ${vue.verrou.enAttente ? 'rig-verrou--attente' : vue.verrou.enEdition ? 'rig-verrou--edition' : ''}`}>
-              {vue.verrou.enAttente ? (
-                <>
-                  <span className="rig-verrou__badge">Modification en attente</span>
-                  <span className="rig-verrou__texte">{vue.verrou.attente} champ(s) soumis a la validation d'un responsable &mdash; le KBIS affiche reste celui en vigueur.</span>
-                </>
-              ) : vue.verrou.enEdition ? (
-                <>
-                  <span className="rig-verrou__texte">Modification en cours &mdash; {vue.verrou.brouillon} champ(s) modifie(s).</span>
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => geste('annulerEdition')}>Annuler</button>
-                  <button className="rig-bouton rig-bouton--fort" disabled={vue.verrou.brouillon === 0}
-                          onClick={() => geste('envoyerDemande')}>Envoyer la demande</button>
-                </>
-              ) : (
-                <>
-                  <span className="rig-verrou__cadenas" aria-hidden="true">&#128274;</span>
-                  <span className="rig-verrou__texte">Lecture seule &mdash; vous n'avez pas les droits de modification du KBIS.</span>
-                  <button className="rig-bouton rig-bouton--fort" onClick={() => geste('demanderModification')}>Demander une modification</button>
-                </>
-              )}
-            </div>
-          )}
-          <Saisie className="rig-saisie-champ__saisie rig-infos__filtre" type="search"
-                  placeholder="Filtrer un champ (libelle ou colonne)..."
-                  title="Filtrer un champ (libelle ou colonne)"
-                  valeur={vue.filtre} changer={(texte) => geste('filtre', texte)} />
-
-          {/* FRISE A JAUGES, la meme que l'ecran de saisie d'une formalite
-              (Home.razor, .rig-frise--h) : pastille OK / numero, libelle,
-              avancement « remplis / total » et filet de progression. Une etape a
-              la fois (EtapesInfoDossier) ; un filtre actif montre tout ce qui
-              correspond. En mode tache, la frise n'est pas rendue. */}
-          {vue.frise !== null && <Frise frise={vue.frise} geste={geste} />}
-
-          {/* Le VIDE est un choix, plus un mur : par defaut on ne montre que les
-              champs RENSEIGNES (41 sur 523 dans un dossier courant). */}
-          {vue.remplissage !== null && (
-            <div className="rig-infos__vue">
-              <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 0 ? 'rig-infos__vue-choix--actif' : ''}`}
-                      onClick={() => geste('remplissage', 0)}>Renseignes {vue.remplissage.remplis}</button>
-              <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 1 ? 'rig-infos__vue-choix--actif' : ''}`}
-                      onClick={() => geste('remplissage', 1)}>A saisir {vue.remplissage.aSaisir}</button>
-              <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 2 ? 'rig-infos__vue-choix--actif' : ''}`}
-                      onClick={() => geste('remplissage', 2)}>Tous {vue.remplissage.total}</button>
-              {/* SAISIE GUIDEE : un champ a la fois, au clavier. Elle prend TOUS
-                  les champs de l'etape (pas seulement ceux de la vue courante). */}
-              <button className={`rig-infos__vue-guide ${vue.remplissage.guide ? 'rig-infos__vue-guide--actif' : ''}`}
-                      title="Saisir les champs de l'etape un par un, au clavier"
-                      onClick={() => geste('guide')}>{vue.remplissage.guide ? 'Quitter la saisie guidee' : 'Saisie guidee'}</button>
-            </div>
-          )}
-
-          {/* VUE VIDE : la carte ne reste pas blanche sous « aucun champ » (un
-              dossier sans aucun champ renseigne s'ouvrait ainsi) ; elle dit
-              pourquoi et propose la vue qui en montre. */}
-          {vue.guide === null && vue.remplissage?.aucunChamp && (
-            <div className="rig-infos__vide">
-              <b>{vue.remplissage.choix === 0 && vue.remplissage.remplis === 0
-                ? 'Aucun champ renseigne pour ce dossier.'
-                : 'Aucun champ dans cette vue.'}</b>
-              {vue.remplissage.choix !== 1 && vue.remplissage.aSaisir > 0 && (
-                <button className="rig-bouton rig-bouton--plat" onClick={() => geste('remplissage', 1)}>
-                  Voir les champs a saisir ({vue.remplissage.aSaisir})
-                </button>
-              )}
-              {vue.remplissage.choix !== 0 && vue.remplissage.remplis > 0 && (
-                <button className="rig-bouton rig-bouton--plat" onClick={() => geste('remplissage', 0)}>
-                  Voir les champs renseignes ({vue.remplissage.remplis})
-                </button>
-              )}
-            </div>
-          )}
-          {vue.guide !== null ? (
-            vue.guide.vide
-              ? <div className="rig-guidee__vide">Cette etape n'a aucun champ a saisir.</div>
-              : <Guidee guide={vue.guide} geste={geste} focusRendu={focusRendu} />
-          ) : vue.sections.map((bloc) => (
-            <details key={bloc.s} className="rig-infos__section" open>
-              <summary className="rig-infos__titre">
-                {bloc.titre}
-                <span className="rig-infos__table">{bloc.table}</span>
-                <span className="rig-infos__compte">{bloc.champs.length}</span>
-              </summary>
-              <div className="rig-champs">
-                {bloc.champs.map((c) => (
-                  <label key={c.c} className="rig-saisie-champ rig-saisie-champ--moitie" title={c.processus}>
-                    <span className="rig-saisie-champ__libelle">{c.libelle}</span>
-                    <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={vue.lectureSeule}
-                            quand="change" changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
-                    {/* Sous le champ : la cle de trace. En infobulle, la COLONNE
-                        REELLE de la base -- « INSPP_PATRONYME » et non « PATRONYME ». */}
-                    <span className="rig-saisie-champ__colonne" title={c.titreColonne}>{c.cle}</span>
-                  </label>
-                ))}
-              </div>
-            </details>
-          ))}
-        </div>
-      )}
+          </details>
+        ))}
+      </div>
     </>
   )
 }

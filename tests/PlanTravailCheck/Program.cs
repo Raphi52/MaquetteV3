@@ -1,7 +1,12 @@
 ﻿using System.Globalization;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
 
@@ -131,11 +136,15 @@ internal static class Programme
         Exiger(Monte("PROC_FACTURE") && !Monte("PROC_PARAM_LISTEEXCEL") && !Monte("PROC_STAT_INCONNU"),
             "jumeau : le controle reconnait un ecran qui tomberait sur « ecran a venir » (PROC_PARAM_LISTEEXCEL)");
         Exiger(catalogue.Select(a => a.Code).Distinct().Count() == catalogue.Length
-               && catalogue.All(a => ActionsDossier.Verbes.Contains(a.Verbe) && char.IsAsciiLetterUpper(a.Touche)
+               && catalogue.All(a => ActionsDossier.Verbes.Contains(a.Verbe) && (a.Touche is not { } t || char.IsAsciiLetterUpper(t))
                                      && a.Types.Length > 0 && a.Types.All(t => t is DomaineGed.Rcs or DomaineGed.Judiciaire)
                                      && !a.Code.Contains("PROC_") && a.Libelle.Length > 0 && a.Detail.Length > 0)
                && ActionsDossier.Verbes.All(v => catalogue.Any(a => a.Verbe == v)),
-            "barre du dossier : codes neutres et uniques, chaque action sous un des cinq verbes, pour le RCS ou le judiciaire, une lettre");
+            "barre du dossier : codes neutres et uniques, chaque action sous un des cinq verbes, pour le RCS ou le judiciaire, une lettre ou aucune");
+        // 04/12/2026 (conv-2368) : le E ouvrait les encaissements sans qu'on le veuille -- plus de lettre.
+        Exiger(ActionsDossier.DeCode("encaissements") is { Touche: null, Ecran: "PROC_ENCAISS" }
+               && catalogue.All(a => a.Touche != 'E'),
+            "Encaissements n'a plus de raccourci clavier, et aucune action du catalogue ne reprend le E");
         // Lot 9 : « Ecrire › Courriers divers » ouvrait le CATALOGUE des modeles, un ecran de
         // parametrage (constate par le chef le 20/11/2026 depuis 004182) ; ce catalogue est retire de la V3 le 03/12/2026.
         Exiger(catalogue.All(a => a.Ecran != "PROC_COURRIER_DIVERS") && !Monte("PROC_COURRIER_DIVERS"),
@@ -148,7 +157,7 @@ internal static class Programme
             "le courrier sorti dans une fenetre n'y porte aucune valeur de formulaire (DetacherDocument, PublierDocument : ValeursDocument l'ecarte)");
         foreach (var type in new[] { DomaineGed.Rcs, DomaineGed.Judiciaire })
         {
-            var lettres = ActionsDossier.Pour(type).Select(a => a.Touche).ToList();
+            var lettres = ActionsDossier.Pour(type).Select(a => a.Touche).OfType<char>().ToList();
             Exiger(lettres.Distinct().Count() == lettres.Count,
                 $"barre du dossier : une lettre par action sur une affaire {type} ({new string(lettres.ToArray())})");
         }
@@ -579,15 +588,15 @@ internal static class Programme
         Agir("ouvrirNumero", "004176");
         Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
             "les changements tiennent quand on quitte l'affaire et qu'on y revient");
-        // VALIDER ET ANNULER (barre du panneau, 03/12/2026) : les erreurs de RIG v2 bloquent Valider ;
-        // Valider dit que l'envoi n'est pas branche ; Annuler rend les editions de l'ouverture.
-        Exiger(plan.Vue().Dossier! is { EditionsChangees: true, EditionsErreurs.Length: 0, EditionsAvis: null },
-            "precondition : des editions changees, sans erreur, rien a dire");
+        // ENVOYER (barre du panneau, 03/12/2026 ; « Valider » renomme « Envoyer » et « Annuler » retire le
+        // 04/12/2026) : les erreurs de RIG v2 bloquent Envoyer ; sur la demonstration, il dit que rien n'est envoye.
+        Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0, EditionsFigees.Length: 0, EditionsAvis: null, EditionsVide: "Aucune édition sur ce dossier." },
+            "precondition : des editions changees, sans erreur, rien a dire ; sur la demonstration, aucune case figee");
         Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "pas-une-adresse" });
         Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel", Message: "Le courriel (pas-une-adresse) n'est pas correct." } err] && err.Ligne == iProc,
             "un courriel incorrect est une erreur, sur sa ligne et son canal (message de RIG v2)");
         Agir("editionsValider");
-        Exiger(plan.Vue().Dossier!.EditionsAvis == "1 erreur à corriger avant de valider.", "Valider refuse tant qu'une erreur reste");
+        Exiger(plan.Vue().Dossier!.EditionsAvis == "1 erreur à corriger avant d'envoyer.", "Envoyer refuse tant qu'une erreur reste");
         Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
         Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0, EditionsAvis: null }, "corriger l'adresse leve l'erreur et efface l'avis");
         var iDdfip = Array.FindIndex(plan.Vue().Dossier!.Editions, e => e.Detail?.ErreurTribunalDigital.Length > 0);
@@ -602,12 +611,8 @@ internal static class Programme
         Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
         Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0, "jumeau : une file differee suffit sans imprimante (Production (PS))");
         Agir("editionsValider");
-        Exiger(plan.Vue().Dossier!.EditionsAvis is { } avis && avis.StartsWith("Non envoyé", StringComparison.Ordinal),
-            $"sans erreur, Valider dit que la file des editions n'est pas branchee ({plan.Vue().Dossier!.EditionsAvis})");
-        Agir("editionsAnnuler");
-        Exiger(plan.Vue().Dossier! is { EditionsChangees: false, EditionsErreurs.Length: 0, EditionsAvis: null }
-               && Proc() is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr", Imprimer: true, TribunalDigital: false },
-            "Annuler rend les editions de l'ouverture de l'affaire");
+        Exiger(plan.Vue().Dossier!.EditionsAvis == NonEnvoye && Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" },
+            $"sans erreur, Envoyer dit que rien n'est envoye sur la demonstration, et garde les changements ({plan.Vue().Dossier!.EditionsAvis})");
         // L'affaire a ete rouverte : la suite lit l'arbre de CETTE vue, pas celui d'avant.
         d = plan.Vue().Dossier!;
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.
@@ -1013,6 +1018,225 @@ internal static class Programme
         JouerIdentiteDeLAffaire();
         JouerParcoursDuDossier();
         JouerOeilDuDocument();
+        // En dernier : il remet a zero le registre des affaires ouvertes de l'etat du banc.
+        JouerEditionsDeLaFile();
+    }
+
+    // ============================================================ 20. LE PANNEAU EDITIONS SUR LA FILE DE LA BASE
+    // (plan-8b84ee34, lot 3, 04/12/2026). Avec le serveur, une affaire ouverte depuis la base (lot 4 :
+    // AffairesOuvertes.DeLaBase) montre ses editions EN ATTENTE lues dans la file (GET du lot 1) ; ses cases
+    // que RIG v2 ne laisse plus changer sont figees ; « Envoyer » poste les changements (POST du lot 2), dit le
+    // message du serveur -- enregistrees, ou son refus mot pour mot -- et relit la file apres un enregistrement.
+    // Une affaire de la demonstration, ou une session sans serveur, ne change pas. Le faux serveur ci-dessous
+    // rend les contrats de Contrats/Socle/EditionsAttente.cs aux memes routes ; aucune base n'est touchee.
+    // fix-ok: section ajoutee en plusieurs pas (demonstration mise a jour, puis ce banc), pas un correctif.
+
+    private const string GreffeFile = "3801";
+
+    /// <summary>Ce que la barre dit apres Envoyer sur des editions de demonstration (Pont/PlanTravailEditions.cs).</summary>
+    private const string NonEnvoye =
+        "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
+
+    private static void JouerEditionsDeLaFile()
+    {
+        AffairesOuvertes.Relire();
+        var serveur = new FauxServeurEditions();
+        var client = new ClientServeur(new Uri("http://faux-serveur/"), serveur);
+        var plan = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, GreffeFile) };
+        plan.Initialiser();
+        void Agir(string geste, object? valeur = null) => plan.Agir(geste, Valeur(valeur));
+        DossierVue D() => plan.Vue().Dossier ?? throw new InvalidOperationException("aucune affaire ouverte");
+        void Attendre() => plan.EchangeEditions.GetAwaiter().GetResult();
+
+        // --- A. Une affaire de la DEMONSTRATION, meme avec le serveur : ses lignes d'exemple, rien n'est lu ni envoye.
+        Agir("ouvrirNumero", "004176");
+        Exiger(D() is { Numero: "004176", EditionsFigees.Length: 0, EditionsVide: "Aucune édition sur ce dossier." }
+               && D().Editions is [{ EstGroupe: true }, ..] && serveur.Requetes.Count == 0,
+            "avec le serveur, une affaire de la demonstration garde ses editions d'exemple : aucune lecture de la file");
+        Agir("editionsValider");
+        Exiger(D().EditionsAvis == NonEnvoye && serveur.Requetes.Count == 0,
+            "jumeau : Envoyer sur la demonstration dit « Non envoyé » et ne poste rien");
+
+        // --- B. Une affaire de la BASE : pendant la lecture le tableau le dit, puis ses editions en attente arrivent.
+        AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "2000B00131", "429460983", "ALEX K");
+        var retenue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        serveur.Retenue = retenue;
+        Agir("ouvrirNumero", "2000B00131");
+        Exiger(D() is { Numero: "2000B00131", Siren: "429460983", Editions.Length: 0, EditionsVide: "Lecture des éditions en attente…" },
+            $"pendant la lecture de la file, le tableau le dit, sans ligne de demonstration ({D().EditionsVide})");
+        retenue.SetResult();
+        Attendre();
+        Exiger(serveur.Lectures() is ["GET /socle/greffes/3801/editions-attente?numero=2000B00131&siren=429460983"],
+            $"la file est lue par numero de gestion ET SIREN (route du lot 1) : {string.Join(" | ", serveur.Requetes)}");
+        Exiger(D().Editions.Select(e => $"{e.Destinataire}|{e.NomDocument}|{e.Imprimer}|{e.Exemplaires}|{e.Imprimante}|{e.FileDifferee}|"
+                                        + $"{e.CoffreFort}|{e.Detail?.CoffreFort}|{e.EnvoiParMail}|{e.Detail?.Courriel}|{e.TribunalDigital}|{e.Detail?.TribunalDigital}")
+                 .SequenceEqual([
+                     @"Mme SIVERA Brigitte|Avis aux creanciers|True|1|\\srv-print\IMP1|AMIJUD|False||True|jc@greffe.fr|False|",
+                     @"BODACC|Annonce BODACC|True|1|\\srv-print\IMP1|AMIJUD|False||False||False|",
+                     @"Me SERRANO Philippe|Jugement d'ouverture|True|2|\\srv-print\IMP2||True|3801_MANDATAIRE|False||True|429460983",
+                 ]) && D().Editions.All(e => !e.EstGroupe && e.Detail is not null),
+            $"les lignes sont les editions en attente lues, une par edition, dans l'ordre de la file ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
+        Exiger(D().EditionsFigees.Select(f => $"{f.Ligne}{f.Canal}{(f.CibleSeule ? "*" : "")}")
+                 .SequenceEqual(["0imp*", "0trib", "1imp", "1cof", "1mel", "1trib", "2trib"]),
+            $"figees : l'imprimante d'une edition groupee (cible seule), tout d'une edition en cours, le Tribunal digital toujours ({string.Join(" ", D().EditionsFigees.Select(f => $"{f.Ligne}{f.Canal}"))})");
+        Exiger(D().EditionsFigees[2].Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
+               && D().EditionsFigees[0].Motif.StartsWith("Déjà dans le groupe d'impression G12", StringComparison.Ordinal),
+            "chaque case figee dit pourquoi (phase en cours, groupe d'impression)");
+
+        // --- C. Une case figee ne bouge pas ; ses jumelles libres, si.
+        var avant = D().Editions;
+        Agir("editionModifier", new { ligne = 1, canal = "mel", coche = true });
+        Agir("editionModifier", new { ligne = 0, canal = "trib", coche = true });
+        Agir("editionModifier", new { ligne = 0, canal = "imp", valeur = @"\\autre\IMP9" });
+        Exiger(D().Editions.SequenceEqual(avant), "une case figee (edition en cours, Tribunal digital, imprimante groupee) ne change pas");
+        Agir("editionModifier", new { ligne = 0, canal = "imp", exemplaires = 3 });
+        Agir("editionModifier", new { ligne = 0, canal = "mel", valeur = "greffe@justice.fr" });
+        Agir("editionModifier", new { ligne = 2, canal = "cof", coche = false });
+        Exiger(D().Editions[0] is { Exemplaires: 3, Imprimer: true, Imprimante: @"\\srv-print\IMP1", EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" }
+               && D().Editions[2] is { CoffreFort: false, Detail.CoffreFort: "3801_MANDATAIRE" },
+            "jumeaux : les exemplaires d'une edition groupee, son courriel et le coffre d'une autre se changent");
+
+        // --- D. Envoyer, REFUSE par le serveur : son message mot pour mot, rien n'est relu, les changements restent.
+        serveur.Refus = "Aucun lot « AMIJUD » ouvert dans les éditions différées : l'édition « Avis aux creanciers » ne peut pas y être rangée (rien n'est créé ici).";
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois is [{ Numero: "2000B00131", Siren: "429460983" } premier]
+               && premier.Changements.SequenceEqual([new ChangementEditionAttente(101, Exemplaires: 3, AdresseCourriel: "greffe@justice.fr"),
+                                                      new ChangementEditionAttente(103, CoffreFort: false)]),
+            $"Envoyer poste les seuls changements, edition par edition, a la route du lot 2 ({JsonSerializer.Serialize(serveur.Envois.LastOrDefault())})");
+        Exiger(D().EditionsAvis == serveur.Refus && serveur.Lectures().Length == 1 && D().Editions[0] is { Exemplaires: 3 },
+            $"le refus du serveur s'affiche mot pour mot dans la barre ; la file n'est pas relue, les changements restent ({D().EditionsAvis})");
+
+        // --- E. Envoyer, ENREGISTRE : le message du serveur, puis la file relue (ce qu'elle porte desormais).
+        serveur.Refus = null;
+        Agir("editionsValider");
+        Attendre();
+        Exiger(D().EditionsAvis == "2 éditions enregistrées." && serveur.Lectures().Length == 2
+               && D().Editions[0] is { Exemplaires: 3, Detail.Courriel: "greffe@justice.fr" } && D().Editions[2] is { CoffreFort: false },
+            $"enregistrees : la barre dit combien (message du serveur), et la file relue montre ce qui est en base ({D().EditionsAvis})");
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois.Count == 3 && serveur.Envois[^1].Changements.Length == 0
+               && D().EditionsAvis == "Aucun changement : rien n'est enregistré.",
+            "relue, la file est le nouveau point de depart : rien n'a change depuis, le serveur le dit");
+
+        // --- F. Quitter l'affaire et y revenir : des changements non envoyes tiennent ; sans eux, la file est relue.
+        Agir("editionModifier", new { ligne = 0, canal = "mel", coche = false });
+        Agir("ouvrirNumero", "004176");
+        Agir("ouvrirNumero", "2000B00131");
+        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 2 && D().EditionsFigees.Length == 7,
+            "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient (pas de relecture)");
+
+        // --- G. Une affaire de la base SANS edition en attente, une non rattachee, une base muette.
+        AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "1994B00167", "347841520", "CRYOPLANTES");
+        Agir("ouvrirNumero", "1994B00167");
+        Attendre();
+        Exiger(D() is { Editions.Length: 0, EditionsFigees.Length: 0, EditionsVide: "Aucune édition en attente" },
+            $"une affaire sans demande en attente le dit : « Aucune édition en attente » ({D().EditionsVide})");
+        AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "2026B09999", "111111111", "INCONNUE");
+        Agir("ouvrirNumero", "2026B09999");
+        Attendre();
+        Exiger(D() is { Editions.Length: 0 } && D().EditionsVide == FauxServeurEditions.MotifNonRattachee,
+            $"une affaire que la base ne rattache a aucune demande : le motif du serveur, mot pour mot ({D().EditionsVide})");
+        AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "2001B00251", "222222222", "MUETTE");
+        Agir("ouvrirNumero", "2001B00251");
+        Attendre();
+        Exiger(D() is { Editions.Length: 0 } && D().EditionsVide == "La base du greffe 3801 ne répond pas.",
+            $"une base muette : son motif, jamais les editions de demonstration ({D().EditionsVide})");
+
+        // --- H. SANS SERVEUR, rien ne change : l'affaire est celle de la demonstration, ses lignes d'exemple.
+        var lectures = serveur.Requetes.Count;
+        var sans = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (null, GreffeFile) };
+        sans.Initialiser();
+        sans.Agir("ouvrirNumero", Valeur("2000B00131"));
+        Exiger(sans.Vue().Dossier is { Editions: [{ EstGroupe: true }, ..], EditionsFigees.Length: 0, EditionsVide: "Aucune édition sur ce dossier." }
+               && serveur.Requetes.Count == lectures,
+            "sans serveur, le meme numero montre les editions de demonstration, sans rien lire");
+        sans.Agir("editionsValider", Valeur(null));
+        Exiger(sans.Vue().Dossier!.EditionsAvis == NonEnvoye, "sans serveur, Envoyer dit « Non envoyé »");
+
+        foreach (var s in new[] { plan, sans }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        AffairesOuvertes.Oublier();
+    }
+
+    /// <summary>Le serveur de RIG tel que le panneau Editions le lit et lui ecrit (RoutesEditionsAttente) : trois editions en
+    /// attente de 2000B00131 (une groupee en P, une en cours d'impression, une en creation), une affaire sans edition, une
+    /// affaire non rattachee et une base muette. Un envoi retenu s'applique a ses editions ; <see cref="Refus"/> le refuse.</summary>
+    private sealed class FauxServeurEditions : HttpMessageHandler
+    {
+        public List<string> Requetes { get; } = [];
+        public List<ChangementsEditionsAttente> Envois { get; } = [];
+        /// <summary>Retient la prochaine lecture : la vue est lue avant que la file reponde.</summary>
+        public TaskCompletionSource? Retenue { get; set; }
+        /// <summary>Le motif du prochain refus (422) ; null : les envois sont enregistres.</summary>
+        public string? Refus { get; set; }
+
+        public const string MotifNonRattachee = "Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « 2026B09999 » avec le "
+                                                + "SIREN « 111111111 » : l'affaire n'est rattachée à aucune demande d'édition.";
+
+        public string[] Lectures() => [.. Requetes.Where(r => r.StartsWith("GET /socle/greffes/", StringComparison.Ordinal))];
+
+        private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+        private static EditionAttenteLue Edition(int id, string phase, string libelle, bool enCours, string dest, string doc, string groupe,
+                                                 ImpressionAttente imp, CanalAttente cof, CanalAttente mel, CanalAttente td)
+            => new(id, 9000 + id, "DMD" + id, "MPC", new DestinataireAttente(dest, "Adresse", "NORMAL"), doc, phase, libelle, enCours,
+                   groupe.Length > 0 ? "AMIJUD" : "", groupe, imp, cof, mel, td);
+
+        private readonly List<EditionAttenteLue> File =
+        [
+            Edition(101, "P", "4 - Impression", false, "Mme SIVERA Brigitte", "Avis aux creanciers", "G12",
+                    new(true, 1, @"\\srv-print\IMP1", true, false), new(false, "", "", true), new(true, "jc@greffe.fr", "", true), new(false, "", "", true)),
+            Edition(102, "PT", "4 - Impression en cours...", true, "BODACC", "Annonce BODACC", "G12",
+                    new(true, 1, @"\\srv-print\IMP1", false, false), new(false, "", "", false), new(false, "", "", false), new(false, "", "", false)),
+            Edition(103, "C", "2 - Création", false, "Me SERRANO Philippe", "Jugement d'ouverture", "",
+                    new(true, 2, @"\\srv-print\IMP2", true, true), new(true, "3801_MANDATAIRE", "Mandat", true), new(false, "", "", true),
+                    new(true, "429460983", "Jugement", true)),
+        ];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            var chemin = requete.RequestUri!.AbsolutePath;
+            var question = Uri.UnescapeDataString(requete.RequestUri.Query);
+            Requetes.Add($"{requete.Method} {chemin}{question}");
+            if (chemin != "/socle/greffes/3801/editions-attente") return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (requete.Method == HttpMethod.Post)
+            {
+                var demande = JsonSerializer.Deserialize<ChangementsEditionsAttente>(await requete.Content!.ReadAsStringAsync(ct), Json)!;
+                Envois.Add(demande);
+                if (demande.Changements.Length == 0) return Reponse(new ResultatGeste(false, "Aucun changement : rien n'est enregistré."), 422);
+                if (Refus is { } motif)
+                    return Reponse(new ResultatGeste(false, motif) { Erreurs = [new ChampEnErreur(ColonnesEditionAttente.Impression, motif) { Id = "101" }] }, 422);
+                foreach (var c in demande.Changements)
+                {
+                    var i = File.FindIndex(e => e.Id == c.Id);
+                    var e = File[i];
+                    File[i] = e with
+                    {
+                        Impression = e.Impression with { Coche = c.Impression ?? e.Impression.Coche, Exemplaires = c.Exemplaires ?? e.Impression.Exemplaires },
+                        CoffreFort = e.CoffreFort with { Coche = c.CoffreFort ?? e.CoffreFort.Coche, Cible = c.NomCoffreFort ?? e.CoffreFort.Cible },
+                        Courriel = e.Courriel with { Coche = c.Courriel ?? e.Courriel.Coche, Cible = c.AdresseCourriel ?? e.Courriel.Cible },
+                    };
+                }
+                return Reponse(new ResultatGeste(true, $"{demande.Changements.Length} éditions enregistrées."));
+            }
+            if (Retenue is { } retenue)
+            {
+                Retenue = null;
+                await retenue.Task.WaitAsync(ct);
+            }
+            return question switch
+            {
+                "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null)),
+                "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
+                "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
+                "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),
+                _ => new HttpResponseMessage(HttpStatusCode.BadRequest),
+            };
+        }
+
+        private static HttpResponseMessage Reponse<T>(T corps, int code = 200)
+            => new((HttpStatusCode)code) { Content = new StringContent(JsonSerializer.Serialize(corps, Json), Encoding.UTF8, "application/json") };
     }
 
     /// <summary>
@@ -1433,7 +1657,7 @@ internal static class Programme
         var barreJ = s.Vue().Dossier!.Actions.SelectMany(g => g.Actions).ToList();
         Exiger(EcrireDe(s).SequenceEqual(new[] { "courrier:CD_NOTIF", "redaction", "envoyerDossier" })
                && barreJ.Single(a => a.Code == "courrier:CD_NOTIF") is { Libelle: "Notification au mandataire", Ecran: false, Copie: null, Touche: "C" }
-               && barreJ.Select(a => a.Touche).Distinct().Count() == barreJ.Count,
+               && barreJ.Where(a => a.Touche is not null).Select(a => a.Touche).Distinct().Count() == barreJ.Count(a => a.Touche is not null),
             "J-00931, procedure collective : « Ecrire » propose la notification au mandataire, seul modele actif de sa nature, sans ecran, par la lettre C");
         Exiger(Refuse(s, "courriers") && Refuse(s, "courrier:CD_CONV") && Refuse(s, "courrier:CD_MESURE") && Refuse(s, "courrier:INCONNU"),
             "jumeau : un modele d'une autre nature (convocation d'instance), inactif (suivi de mesure), inconnu, ou la famille elle-meme, est refuse");

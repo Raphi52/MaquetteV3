@@ -296,10 +296,10 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
 // (Metier/RecherchePalette.cs : Actions, joue par tests/PaletteCheck) ; Entree en joue une
 // par le geste de la barre. Hors affaire, la vue n'en porte aucune : la palette d'avant.
 describe('Palette : « Sur ce dossier »', () => {
-  const action = (code: string, verbe: string, libelle: string, touche: string, ecran: boolean, copie: string | null = null): ActionPaletteVue =>
+  const action = (code: string, verbe: string, libelle: string, touche: string | null, ecran: boolean, copie: string | null = null): ActionPaletteVue =>
     ({ code, verbe, libelle, touche, detail: libelle + ' (infobulle)', ecran, copie })
   const factures = action('factures', 'Facturer', 'Factures', 'F', true)
-  const encaissements = action('encaissements', 'Facturer', 'Encaissements', 'E', true)
+  const encaissements = action('encaissements', 'Facturer', 'Encaissements', null, true)
   const surDossier = { dossierDesPieces: '004176 SCI DU PARC', numeroDesPieces: '004176' }
 
   it('« fac » sur l affaire : ses actions EN TETE, Factures choisie, Entree la joue (« actionDossier »)', () => {

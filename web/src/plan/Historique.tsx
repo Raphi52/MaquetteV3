@@ -14,8 +14,8 @@
 // cote se coupaient tous deux (« Certificat en matiere de di… Editio… ») :
 // sur deux lignes, chacun a la largeur de la colonne.
 //
-// Ce n'est pas le bouton « Historique » de la fiche d'informations : celui-la
-// est le journal des MODIFICATIONS de champs ; celui-ci, la suite des PIECES.
+// Ce n'est pas le journal des MODIFICATIONS de champs (le Fil du suivi) :
+// c'est la suite des PIECES.
 
 import type { CSSProperties } from 'react'
 import type { GestePlan, PieceHistoriqueVue } from './types'

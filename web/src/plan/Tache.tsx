@@ -6,14 +6,30 @@
 // completude et ce qui coche une ligne sont calcules par le C#
 // (SessionPlanTravail.VueTache) : la preuve est la trace du dossier ou la
 // piece deposee dans l'arbre, jamais un clic.
+// OU ELLE SE MONTRE (04/12/2026, conv-2369 : « les taches je veux plus les voir
+// dans le treeview, tout uniquement dans cette popup ») : la tache entiere --
+// bandeau, lignes, checklists -- se deroule sous la pastille de l'entete, avec
+// l'en cours et le reste a faire (Visionneuse.tsx). La colonne de l'arbre ne
+// porte plus que l'arbre.
 
 import type { GestePlan, TacheVue } from './types'
 
 /** Case desactivee : aucun geste (le .razor n'en branchait pas), sans attribut de plus dans le DOM. */
 function rien(): void { /* la coche vient de la trace du dossier */ }
 
-/** Le bandeau au-dessus de l'arbre, et les lignes d'une tache repetable. */
-export function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
+/** LA TACHE OUVERTE, en tete de la liste deroulee sous la pastille de l'entete. */
+export function TacheDossier({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
+  return (
+    <section className="rig-tache" aria-label="Tache ouverte">
+      <div className="rig-suivi__titre">Tache ouverte</div>
+      <BandeauTache tache={tache} plan={plan} />
+      <ChecklistsTache tache={tache} plan={plan} />
+    </section>
+  )
+}
+
+/** Le bandeau de la tache, et les lignes d'une tache repetable. */
+function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
   return (
     <>
       <div className="rig-tache__bandeau">
@@ -65,16 +81,15 @@ export function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan
 }
 
 /**
- * La checklist en pied de colonne (17/09/2026 : au-dessus de l'arbre, elle le
- * poussait vers le bas). D'abord ce qui est A SAISIR -- aucune ligne n'est
- * cliquable, la preuve est la valeur ecrite dans la trace -- puis ce que le
- * changement ENTRAINE ailleurs : la ligne se coche par la piece deposee, et
+ * Les checklists, sous le bandeau. D'abord ce qui est A SAISIR -- aucune ligne
+ * n'est cliquable, la preuve est la valeur ecrite dans la trace -- puis ce que
+ * le changement ENTRAINE ailleurs : la ligne se coche par la piece deposee, et
  * son libelle filtre l'arbre sur cette piece.
  */
-export function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
+function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
   return (
     <>
-      <div className="rig-tache__effets rig-tache__effets--pied">
+      <div className="rig-tache__effets">
         <div className="rig-tache__effets-titre">
           {' A saisir '}
           <span className="rig-tache__effets-compte">
@@ -92,7 +107,7 @@ export function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GesteP
           </div>
         ))}
       </div>{' '}
-      <div className="rig-tache__effets rig-tache__effets--pied">
+      <div className="rig-tache__effets">
         <div className="rig-tache__effets-titre">
           {' Ce que ce changement entraine '}
           <span className="rig-tache__effets-compte">

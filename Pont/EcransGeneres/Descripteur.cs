@@ -220,7 +220,11 @@ public sealed record DescripteurEcran
     /// <summary>Une <see cref="FormeEcran.Saisie"/> qui se fait aussi PAR LOT (vrai par defaut) : l'ecran offre « Par lot », une grille ou chaque
     /// ligne est un objet (numeros colles en liste, ou lignes cochees de la liste), les champs communs saisis une fois en tete, et
     /// « Valider le lot » joue l'ecrivain de la saisie unitaire ligne par ligne (web/src/ecrans/formes/SaisieParLot.tsx, route
-    /// RoutesEcransGeneres.Lots). Faux : un dossier a la fois. Sans effet hors d'une Saisie. Lot 2 du plan-0b5d53ce (03/12/2026).</summary>
+    /// RoutesEcransGeneres.Lots). Faux : un dossier a la fois. Une <see cref="FormeEcran.Fiche"/> aussi (lot 12 du plan, 04/12/2026) : ses
+    /// lignes cochees, ce qui leur est commun saisi une fois, le geste unitaire joue sur chacune (web/src/ecrans/formes/FicheParLot.tsx) ;
+    /// faux : un objet a la fois. Une <see cref="FormeEcran.Operation"/> sur UN objet (<see cref="ObjetUnique"/>, PROC_XEX) aussi : plusieurs
+    /// numeros colles, l'operation jouee sur chacun (web/src/ecrans/formes/ObjetUniqueParLot.tsx). Sans effet hors de ces formes. Lot 2 du
+    /// plan-0b5d53ce (03/12/2026).</summary>
     public bool ParLot { get; init; } = true;
 
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- les criteres de recherche des relances de RIG v2 (dates de

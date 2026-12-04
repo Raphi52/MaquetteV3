@@ -136,14 +136,19 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                      new EtatEcran("EnAttente", "En attente", "en-attente"),
                      new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Inscriptions maritimes", "Autres inscriptions"],
+            // « Nouvelle mention sur l'inscription » (lot 12 du plan-0b5d53ce, 04/12/2026) : ouvrir PROC_MMA sur l'inscription de la ligne, comme
+            // depuis le menu de RIG v2 -- sa demande nait (PROC_MMA.cs:18, :55-58), a valider, reclamer, mettre en attente ou refuser ensuite.
+            Gestes = ["Nouvelle mention sur l'inscription"],
             // Lot 6 du plan « RIG v3 complet » (28/11/2026) : la mention se saisit (LecteurMentionsEnMarge.cs, EcrivainMentionsEnMarge.cs) --
             // « Type de mention » et le texte sont obligatoires (OPE_MENTION_MARGINALE.Designer.cs:85, :97), la date vide prend la date de
             // travail des inscriptions (Inscription.cs:1838-1839) ; la derniere mention de l'inscription se lit a cote.
             // Requis (lot 1 du plan-0b5d53ce, 03/12/2026) : le type, le texte et la decision passent en rouge vides avant l'envoi, comme
             // l'ecrivain les refuse -- la mention est obligatoire des la phase de saisie (PROC_MMA.cs:34-40).
+            // fix-ok: texte de « Facturation » aligne sur l'ecrivain (lot 12, 04/12/2026) -- mesure dans RIG_DEV (396 MMA validees depuis 2023) :
+            // l'article d'une meme cle varie d'une facture a l'autre, la V3 ne le devine plus, elle le propose dans le champ et l'agent confirme.
             Sections =
             [
-                Marche("Mention en marge", "Obligatoire pour valider : le type et le texte. Date vide : la date de travail des inscriptions. Facture et éditions de la validation : dans RIG v2.", true,
+                Marche("Mention en marge", "Obligatoire pour valider : le type et le texte. Date vide : la date de travail des inscriptions. La validation est facturée et part avec ses éditions (lettre d'envoi, facture, certificat de mention en marge, bordereau de numérisation).", true,
                     Champ.Requis("Type de mention"), Champ.Zone("Mention marginale").Requis(), Champ.Date("Date de la mention"), Champ.Zone("Dernière mention de l'inscription")),
                 Marche("Bateau", "Données du bateau, pour une inscription maritime seulement.", false,
                     Champ.Tableau("Données du bateau")),
@@ -151,8 +156,16 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     Champ.Tableau("Débiteurs"), Champ.Tableau("Biens concernés")),
                 Marche("Créance et facturation", "Créance ou endettement. Le certificat est facturé automatiquement pour certains types d'inscription ; les frais postaux s'affichent en saisie.", false,
                     "Créance ou endettement", Champ.Tableau("Facturation"), Champ.Montant("Frais postaux")),
-                Marche("Décision", "Valider accepte la mention. Réclamer, Refuser et Attendre (motifs et lettres) se font dans RIG v2.", true,
-                    Champ.Liste("Décision", "Valider", "Réclamer", "Refuser", "Attendre").Requis()),
+                // Réclamer, Refuser, Mettre en attente (lot 12 du plan-0b5d53ce, 04/12/2026) : le motif de l'evenement attendu (OPE_MOTIF_EVT),
+                // la date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL), le recommande d'un refus (chkLRAR) ; EcrivainMentionsEnMarge.cs.
+                Marche("Décision", "Valider accepte la mention. Réclamer, Mettre en attente ou Refuser : le code du motif est obligatoire (son texte d'office, ou celui que vous saisissez) ; la demande part avec sa lettre (réclamation, mise en attente ou refus). Un refus est facturé au client à facturer et peut partir en recommandé avec accusé de réception. Une demande réclamée ou en attente se valide, ou se réclame de nouveau, avec la date de réception de la réponse.", true,
+                    Champ.Liste("Décision", "Valider", "Réclamer", "Refuser", "Mettre en attente").Requis(), "Code du motif", Champ.Zone("Motif"),
+                    Champ.Date("Date de réception"), Champ.Case("Envoi en recommandé")),
+                Marche("Facturation", "Le client facturé, qui reçoit aussi la lettre : son abrégé ; vide, le premier créancier de l'inscription (client divers repris, ou créé à l'enregistrement). La validation facture l'article de la mention et, pour les types V, N, G, O, K et NP, le certificat 21-98 : RIG v2 lit cet article dans une table commune que la V3 n'a pas, alors tant que ce champ est vide, « Vérifier » ou « Enregistrer » y propose les articles que le greffe facture le plus souvent pour ce type d'inscription, de mention et de bien, sans rien écrire ; vérifiez-les, corrigez-les s'il le faut, puis enregistrez. Un refus est facturé : en recommandé, le refus de formalité (24-PNRET) ; sinon les frais que vous saisissez. Une réclamation ou une mise en attente ne l'est pas. Articles : « code » ou « code x quantité », une ligne par article.", false,
+                    "Client à facturer", Champ.Zone("Articles")),
+                Marche("Éditions", "Mises dans la file des éditions de RIG v2, au client facturé. Validation : la lettre d'envoi, la facture, le certificat de mention en marge et le bordereau de numérisation. Réclamation, mise en attente ou refus : sa lettre ; un refus, aussi l'imprimé recommandé s'il part en recommandé, et sa facture. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de mention en marge"),
+                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
             ],
             Lignes =
             [
@@ -179,6 +192,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             Rang = 2,
             Etats = [.. EtatsEcran.Trois("À modifier", "En cours", "Modifiée"), new EtatEcran("EnAttente", "Sans diligence", "en-attente")],
             Groupes = ["Avec relance", "Sans relance"],
+            // La suppression d'une diligence (l'operation supprimee d'ETP_DILIGENCE_RCS, ETP_DILIGENCE_RCS.cs:50-52) : lot 12 du plan-0b5d53ce,
+            // EcrivainDiligencesRcs.cs, au mot pres.
+            Gestes = ["Supprimer la diligence"],
             Sections =
             [
                 Marche("Diligence", "Modification seulement : aucune diligence ne se crée. Un dossier sans diligence reste en lecture seule, avec un avertissement.", true,
@@ -194,6 +210,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     Champ.Tableau("Paramètres de la nature")),
                 Marche("Relances", "Chaque diligence peut avoir plusieurs relances, gérées une à une.", false,
                     Champ.Tableau("Relances de la diligence")),
+                // L'action RCS de la diligence (OPE_ACTION_RCS : code processus et etat, obligatoires, OPE_ACTION_RCS.Designer.cs:74, :83).
+                Marche("Action RCS", "L'action du registre qui porte la diligence : son code processus (SDCA, RDCA…) et son état (1 répertoriée, 2 validée, 3 clôturée), obligatoires. « Supprimer la diligence » retire la diligence, ses relances, ses paramètres et son action, et rend ses exercices à surveiller.", false,
+                    Champ.Requis("Code processus"), Champ.Requis("État de l'action")),
             ],
             Lignes =
             [

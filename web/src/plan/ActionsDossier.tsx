@@ -79,9 +79,9 @@ export function jouerAction(a: { code: string, libelle: string, copie: string | 
   else plan('actionDossier', a.code)
 }
 
-/** L'infobulle d'une action : ce qu'elle fait, et la lettre qui la joue. */
+/** L'infobulle d'une action : ce qu'elle fait, et la lettre qui la joue s'il y en a une. */
 export function infobulle(a: ActionDossierVue): string {
-  return `${a.detail} — touche ${a.touche}`
+  return a.touche === null ? a.detail : `${a.detail} — touche ${a.touche}`
 }
 
 /** Le plancher de largeur de l'identite de l'affaire (n°, objet, puces) quand la barre
@@ -292,7 +292,7 @@ export function ActionsDossier({ verbes, plan, copier }: ProprietesActionsDossie
       menu.open = false
       return
     }
-    const a = v.actions.find((x) => x.touche.toLowerCase() === e.key.toLowerCase())
+    const a = v.actions.find((x) => x.touche?.toLowerCase() === e.key.toLowerCase())
     if (!a) return
     e.preventDefault()
     jouer(a, menu)
@@ -323,7 +323,7 @@ export function ActionsDossier({ verbes, plan, copier }: ProprietesActionsDossie
              className={'rig-vged__agir-verbe' + (i >= verbes.length - 2 ? ' rig-vged__agir-verbe--droite' : '')}>
       <summary className={'rig-vged__agir-titre' + (titre === 'chevron' ? ' rig-vged__agir-titre--chevron' : '')}
                aria-label={titre === 'chevron' ? v.verbe + ' : toutes les actions' : undefined}
-               title={(titre === 'chevron' ? v.verbe + ' : ' : '') + v.actions.map((a) => `${a.libelle} (${a.touche})`).join(' · ')}>
+               title={(titre === 'chevron' ? v.verbe + ' : ' : '') + v.actions.map((a) => a.libelle + (a.touche === null ? '' : ` (${a.touche})`)).join(' · ')}>
         {titre === 'verbe' && v.verbe}<Chevron />
       </summary>
       <div className="rig-vged__agir-menu" role="menu" aria-label={v.verbe}>
@@ -335,8 +335,8 @@ export function ActionsDossier({ verbes, plan, copier }: ProprietesActionsDossie
             <span className="rig-vged__agir-libelle">{a.libelle}</span>
             {a.ecran && <VersEcran />}
             {/* L'espace separe la lettre du libelle pour un lecteur d'ecran (« Factures F ») ;
-                dans la ligne flex, il ne se dessine pas. */}
-            {' '}<kbd className="rig-vged__agir-touche">{a.touche}</kbd>
+                dans la ligne flex, il ne se dessine pas. Sans lettre, rien. */}
+            {a.touche !== null && <>{' '}<kbd className="rig-vged__agir-touche">{a.touche}</kbd></>}
           </button>
         ))}
       </div>

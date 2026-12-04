@@ -592,8 +592,9 @@ internal static class FacturationV2
 
     /// <summary>Un client divers (type D) de ces civilite, nom, prenom et adresse : celui qui existe deja est repris (Client.Sauve,
     /// GetClientTypeClientAutreQueC, Client.cs:488-512), sinon il sera cree a l'ecriture (abrege TEMPO). Client.Sauve (:483-484) : une
-    /// civilite vide devient « PM », un nom vide « . ». Le siege d'un depot (SiegeAsync) et le client d'une instance (ClientInstanceAsync).</summary>
-    private static async Task<ClientChoisi> ClientDiversAsync(GesteEnCours geste, string civilite, string nom, string? prenom, int idAdresse,
+    /// civilite vide devient « PM », un nom vide « . ». Le siege d'un depot (SiegeAsync), le client d'une instance (ClientInstanceAsync) et le
+    /// premier creancier d'une mention en marge (EcrivainMentionsEnMarge, PROC_MMA.cs:90-97 ; lot 12 du plan-0b5d53ce).</summary>
+    internal static async Task<ClientChoisi> ClientDiversAsync(GesteEnCours geste, string civilite, string nom, string? prenom, int idAdresse,
         CancellationToken ct)
     {
         if (civilite.Length == 0) civilite = "PM";

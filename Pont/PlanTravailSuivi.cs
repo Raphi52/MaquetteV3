@@ -288,7 +288,7 @@ public sealed partial class SessionPlanTravail
     /// <summary>
     /// Le FIL de l'affaire, du plus ancien au plus recent : les notes ecrites dans
     /// l'onglet « Fil » et les valeurs changees dans le formulaire (la trace des
-    /// modifications que montre aussi le bouton « Historique » de la fiche).
+    /// modifications, que la fiche ne montre plus elle-meme depuis le 04/12/2026).
     /// </summary>
     private MessageFilVue[] VueFil(string numero)
         => FilDeLAffaire(Etat.Fil.TryGetValue(numero, out var n) ? n : [],

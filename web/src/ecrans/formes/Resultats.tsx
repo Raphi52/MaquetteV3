@@ -5,7 +5,7 @@
 // le texte et les criteres partent aussi au serveur, un instant apres la frappe ; les lignes ainsi cherchees ne sont pas
 // refiltrees a l'ecran : la base a deja choisi. La regle est celle de toutes les formes (useRecherche, commun.tsx).
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
@@ -13,8 +13,10 @@ import {
   type Saisies,
 } from './commun'
 
-export function Resultats({ d, lignes: lues, ouvrir, forme, invite }: {
+export function Resultats({ d, lignes: lues, ouvrir, forme, invite, outils }: {
   d: DescripteurEcranVue; lignes: LignesTenues; ouvrir: (l: LigneTenue) => void; forme: string; invite: string
+  /** Sous l'en-tete de la liste (une Fiche : le choix « Une fiche | Par lot », FicheParLot.tsx) ; absent, rien. */
+  outils?: ReactNode
 }) {
   const { vue, lignes } = lues
   const [texte, poserTexte] = useState('')
@@ -28,6 +30,7 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite }: {
         <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes)}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche,
                                valider: () => { const premiere = visibles[0]; if (premiere) ouvrir(premiere) } }} />
+        {outils && <div className="rig-lm-outils">{outils}</div>}
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouvrir={ouvrir} />

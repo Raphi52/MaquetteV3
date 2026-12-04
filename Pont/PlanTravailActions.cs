@@ -82,7 +82,7 @@ public sealed partial class SessionPlanTravail
             .Select(verbe => disponibles.Where(a => a.Verbe == verbe).ToList())
             .Where(actions => actions.Count > 0)
             .Select(actions => new VerbeActionsVue(actions[0].Verbe, actions
-                .Select(a => new ActionDossierVue(a.Code, a.Libelle, a.Touche.ToString(), a.Detail,
+                .Select(a => new ActionDossierVue(a.Code, a.Libelle, a.Touche?.ToString(), a.Detail,
                                                   !a.EstLocale, TexteACopier(a, d)))
                 .ToArray(), ActionsDossier.Principale(actions)?.Code))
             .ToArray();

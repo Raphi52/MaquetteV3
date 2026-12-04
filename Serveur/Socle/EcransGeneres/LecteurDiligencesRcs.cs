@@ -50,12 +50,13 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
     internal const string SectionDiligence = "Diligence", SectionEtat = "État", SectionRegularisation = "Régularisation",
-                          SectionParametres = "Paramètres", SectionRelances = "Relances";
+                          SectionParametres = "Paramètres", SectionRelances = "Relances", SectionAction = "Action RCS";
 
     internal const string ChampOrigine = "Origine de l'information", ChampNature = "Nature de la diligence", ChampMotif = "Motif de la diligence",
                           ChampEtatDiligence = "État de la diligence", ChampEtatRelance = "État de la relance",
                           ChampDateRegularisation = "Date de régularisation", ChampValeurAttendue = "Valeur attendue",
-                          ChampParametres = "Paramètres de la nature", ChampRelances = "Relances de la diligence";
+                          ChampParametres = "Paramètres de la nature", ChampRelances = "Relances de la diligence",
+                          ChampCodeProcessus = "Code processus", ChampEtatAction = "État de l'action";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDossier, CritereNature, CritereRelance];
 
@@ -138,14 +139,15 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
 
     /// <summary>La diligence : ses zones (en codes, comme la V2 les enregistre) et son dossier.</summary>
     internal sealed record DiligenceLue(int Id, string Dossier, string Origine, string Nature, string Motif, string EtatDiligence,
-                                        string EtatRelance, DateTime? Regularisation, string ValeurAttendue, int? IdParametre)
+                                        string EtatRelance, DateTime? Regularisation, string ValeurAttendue, int? IdParametre,
+                                        int? IdAction = null, string CodeProcessus = "", string EtatAction = "")
     {
         /// <summary>Les valeurs de la fiche, par champ, au format d'une fiche.</summary>
         public IReadOnlyDictionary<string, string> Valeurs => new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [ChampOrigine] = Origine, [ChampNature] = Nature, [ChampMotif] = Motif, [ChampEtatDiligence] = EtatDiligence,
             [ChampEtatRelance] = EtatRelance, [ChampDateRegularisation] = FormeLigne.DateFiche(Regularisation),
-            [ChampValeurAttendue] = ValeurAttendue,
+            [ChampValeurAttendue] = ValeurAttendue, [ChampCodeProcessus] = CodeProcessus, [ChampEtatAction] = EtatAction,
         };
     }
 
@@ -155,7 +157,8 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
     {
         var sql = $"""
             SELECT g.DLGRC_ORIGINE_INFO, g.DLGRC_NATURE_DILIGENCE, g.DLGRC_MOTIF_DILIGENCE, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_ETAT_RELANCE,
-                   g.DLGRC_DATE_REGULARISATION, g.DLGRC_VALEUR_ATTENDUE, g.DLGRC_ID_DLGPA, s.NumeroGestion
+                   g.DLGRC_DATE_REGULARISATION, g.DLGRC_VALEUR_ATTENDUE, g.DLGRC_ID_DLGPA, s.NumeroGestion,
+                   a.Id AS IdAction, a.CodeProcessus, a.EtatAction
             FROM v2.DILIGENCE_RCS AS g {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             {Dossier}
             WHERE g.DLGRC_ID_DLGRC = @id
@@ -168,7 +171,8 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         return new DiligenceLue(id, FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion")), FormeLigne.Texte(r, "DLGRC_ORIGINE_INFO"),
             FormeLigne.Texte(r, "DLGRC_NATURE_DILIGENCE"), FormeLigne.Texte(r, "DLGRC_MOTIF_DILIGENCE"), FormeLigne.Texte(r, "DLGRC_ETAT_DILIGENCE"),
             FormeLigne.Texte(r, "DLGRC_ETAT_RELANCE"), FormeLigne.DateDe(r, "DLGRC_DATE_REGULARISATION"),
-            r["DLGRC_VALEUR_ATTENDUE"] is string v ? v : "", r["DLGRC_ID_DLGPA"] is int p ? p : null);
+            r["DLGRC_VALEUR_ATTENDUE"] is string v ? v : "", r["DLGRC_ID_DLGPA"] is int p ? p : null,
+            r["IdAction"] is int a ? a : null, FormeLigne.Texte(r, "CodeProcessus"), FormeLigne.Texte(r, "EtatAction"));
     }
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -183,6 +187,10 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
             new SectionFiche(SectionRegularisation, [Champ(ChampDateRegularisation), Champ(ChampValeurAttendue)]),
             new SectionFiche(SectionParametres, [await ParametresAsync(baseGreffe, d.IdParametre, ct)]),
             new SectionFiche(SectionRelances, [await RelancesAsync(baseGreffe, n, ct)]),
+            // L'action RCS de la diligence (OPE_ACTION_RCS : ACTRC_CODE_PROSS, ACTRC_ETAT_ACTION, obligatoires) ; une diligence sans action
+            // (rattachee a son dossier par un exercice) n'en a pas a modifier. Lot 12 du plan-0b5d53ce.
+            new SectionFiche(SectionAction,
+                [new(ChampCodeProcessus, d.CodeProcessus) { Modifiable = d.IdAction is not null }, new(ChampEtatAction, d.EtatAction) { Modifiable = d.IdAction is not null }]),
         ]);
     }
 
