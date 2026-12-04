@@ -261,12 +261,14 @@ internal static class FacturationV2
     // RCS, le client proposé est le compte PC de la procédure (clientParDefaut), et son tiers payeur est posé par EcritureFactures.
     internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
-        IReadOnlyList<ArticleDemande>? avecFraisRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null)
+        IReadOnlyList<ArticleDemande>? avecFraisRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null, bool sansSaisis = false)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
+        // sansSaisis (lot 28 du plan-0b5d53ce) : la facture unique d'une saisie en masse ne reprend pas le tableau d'UNE ligne ; ses articles
+        // sont ceux calcules (les frais du lot).
         List<ArticleDemande>? saisis = null;
-        if (Saisi(geste, ChampArticles) is { Length: > 0 } texte)
+        if (!sansSaisis && Saisi(geste, ChampArticles) is { Length: > 0 } texte)
         {
             saisis = [];
             foreach (var ligne in texte.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -872,6 +874,20 @@ internal static class FacturationV2
         return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
                                 string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores)
                 { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, idClientCree, null);
+    }
+
+    /// <summary>
+    /// Les ARTICLES tarifés de <paramref name="p"/> écrits sur la demande <paramref name="d"/>, SANS facture : la facture unique d'une saisie en
+    /// masse (lot 28 du plan-0b5d53ce, PROC_CINSM.cs:509-513) les prend ensuite avec ceux des autres inscriptions du lot
+    /// (<see cref="EcritureFactures.FacturerDemandeAsync"/> : les articles non facturés de la demande). Le client divers du siège est créé ou
+    /// retrouvé comme pour une facture (<see cref="ClientAsync"/>). Rend le client et sa création éventuelle.
+    /// </summary>
+    internal static async Task<(int IdClient, int? IdClientCree, IReadOnlyList<ArticleEcrit> Articles)> EcrireArticlesAsync(GesteEnCours geste, Preparation p,
+        DemandeAFacturer d, CancellationToken ct)
+    {
+        var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
+        var ecrits = await EcrireLignesAsync(geste, p.Lignes, d.IdAffaire, d.Numero, idClient, ct);
+        return (idClient, clientCree is null ? null : idClient, ecrits);
     }
 
     // fix-ok: extension, pas un correctif (lot 16 du plan-0b5d53ce, 04/12/2026, objection du juge) -- le mode « Tarifer » que la mesure

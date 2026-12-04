@@ -109,7 +109,9 @@ public static partial class EcranGenere
         var rendues = new List<ResultatLigneLot>(lot.Lignes.Length);
         for (var debut = 0; debut < lot.Lignes.Length; debut += LotGestes.Plafond)
         {
-            var paquet = lot with { Lignes = lot.Lignes[debut..Math.Min(debut + LotGestes.Plafond, lot.Lignes.Length)] };
+            // Le dernier paquet porte la marque : la facture unique d'une saisie en masse s'écrit une fois toutes les lignes écrites (lot 28).
+            var paquet = lot with { Lignes = lot.Lignes[debut..Math.Min(debut + LotGestes.Plafond, lot.Lignes.Length)],
+                                    DernierPaquet = debut + LotGestes.Plafond >= lot.Lignes.Length };
             var restantes = lot.Lignes[debut..];
             try
             {

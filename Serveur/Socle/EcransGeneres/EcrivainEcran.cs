@@ -87,6 +87,20 @@ public interface IEcrivainEcran
     Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct);
 }
 
+/// <summary>
+/// Un ecrivain dont le LOT se termine par UNE facture : la saisie en masse de RIG v2 (PROC_CINSM, la facture de la demande MERE avec les
+/// articles de toutes ses inscriptions, PROC_CINSM.cs:509-513 et :661-681), lot 28 du plan-0b5d53ce. Chaque ligne ecrit sa part (ses
+/// articles sur la mere, sans facture) ; <see cref="FactureDuLotAsync"/> l'ecrit UNE fois, au dernier paquet du lot
+/// (<see cref="LotGestes.DernierPaquet"/>), toutes les lignes ecrites. Le geste est joue par la meme voie que les autres
+/// (<see cref="EcrivainsEcrans.JouerAsync(string, string, Func{GesteEnCours, CancellationToken, Task{IssueGeste}}, SqlConnection, GesteEcran, Appelant, DateTime, DistributeurNumeros, CancellationToken)"/>),
+/// dans sa propre transaction.
+/// </summary>
+public interface IEcrivainFactureDeLot : IEcrivainEcran
+{
+    /// <summary>La facture unique du lot, lue depuis le geste de la derniere ligne (<see cref="GesteEnCours.Demande"/>.<see cref="GesteEcran.Lot"/>).</summary>
+    Task<IssueGeste> FactureDuLotAsync(GesteEnCours geste, CancellationToken ct);
+}
+
 /// <summary>Une ligne du journal des gestes (soc.Journal) : ce que le geste a fait, en mots, avec avant et apres.</summary>
 /// <param name="Famille">Une famille de soc.FamilleJournal (« affaire », « dossier », « reglage »...).</param>
 /// <param name="Objet">L'objet, en mots (« l'instance 2026J00201 »).</param>
@@ -537,6 +551,28 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                 resultat = new ResultatGeste(false, $"Rien n'est enregistré pour cette ligne : le serveur a rencontré une erreur ({e.Message}).");
             }
             resultats.Add(new ResultatLigneLot(ligne.Cle, resultat));
+        }
+        // LA FACTURE UNIQUE DU LOT (saisie en masse, lot 28 du plan-0b5d53ce) : au DERNIER paquet, une fois toutes les lignes ecrites, dans sa
+        // propre transaction. Elle se rattache a la derniere ligne ecrite de CE paquet. Son refus n'annule pas les inscriptions deja ecrites :
+        // le message de cette ligne le dit, avec l'avertissement.
+        if (lot.DernierPaquet && !lot.Verifier && ecrivain is IEcrivainFactureDeLot facturier
+            && resultats.FindLastIndex(r => r.Resultat.Fait) is var k and >= 0)
+        {
+            ResultatGeste fin;
+            try
+            {
+                fin = await JouerAsync(ecrivain.Ecran, ecrivain.GetType().Name, facturier.FactureDuLotAsync, baseGreffe, lot.GesteDe(lot.Lignes[k]),
+                                       agent, maintenant(), numeros, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                signaler(lot.Lignes[k], e);
+                fin = new ResultatGeste(false, $"la facture unique du lot n'est pas écrite : le serveur a rencontré une erreur ({e.Message}).");
+            }
+            var ecrite = resultats[k].Resultat;
+            resultats[k] = new ResultatLigneLot(resultats[k].Cle, fin.Fait
+                ? ecrite with { Message = $"{ecrite.Message} ; {fin.Message}" }
+                : ecrite with { Message = $"{ecrite.Message} ; Attention : {fin.Message}", Avertissement = true });
         }
         return new ResultatLot([.. resultats]);
     }
