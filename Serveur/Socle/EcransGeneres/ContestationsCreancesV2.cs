@@ -68,7 +68,7 @@ internal static class ContestationsCreancesV2
 
     /// <summary>Les saisies de l'audience d'une contestation (les paramètres de la liste, « Date du cabinet », « Cabinet », « Heure d'appel »,
     /// « Type de classement », « Lieu de l'audience ») : le cabinet de ce jour-là, sa chambre, son heure, son classement, son lieu. Le cabinet
-    /// manquant (aucun, ou plusieurs sans chambre) se refuse en rouge sur ses champs. Aucune écriture.</summary>
+    /// manquant (aucun, ou pas choisi : sans chambre) se refuse en rouge sur ses champs. Aucune écriture.</summary>
     internal static async Task<(CabinetChoisi? Cabinet, ChampEnErreur[]? Refus)> CabinetAsync(GesteEnCours geste, CancellationToken ct)
     {
         var saisieDate = S(geste, InjonctionsIsurv.ParametreDateCabinet);
@@ -83,6 +83,11 @@ internal static class ContestationsCreancesV2
                                  "choisissez une autre date, ou la chambre du cabinet.", InjonctionsIsurv.ParametreDateCabinet, InjonctionsIsurv.ParametreCabinet));
         if (cabinets.Count > 1)
             return (null, Champs($"{cabinets.Count} cabinets le {FormeLigne.Date(dateCabinet)} : précisez « {InjonctionsIsurv.ParametreCabinet} » (le code de sa chambre).",
+                                 InjonctionsIsurv.ParametreCabinet));
+        // Le cabinet est CHOISI par l'agent, jamais pris seul parce qu'il est le seul du jour (ancien RIG : « Cabinet de juge non renseigné »,
+        // OPE_CREANCES_CONTESTATION.cs:439-441, CRTRA_ID_CAB). fix-ok: cause mesuree -- sans ce refus, le seul cabinet du jour etait pris a la place de l'agent (cabinets[0]).
+        if (chambre is null)
+            return (null, Champs($"Un cabinet de juge est obligatoire pour une contestation : choisissez le cabinet du {FormeLigne.Date(dateCabinet)} dans la liste.",
                                  InjonctionsIsurv.ParametreCabinet));
         var (idAudience, libelle) = cabinets[0];
 
