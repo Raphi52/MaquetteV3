@@ -7,7 +7,8 @@
 // LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : Creer controle d'abord chaque etape -- un champ exige vide, un format faux
 // (controlerSections), une etape obligatoire sans aucun champ rempli (manquantes) -- et met chaque fautif en rouge avec son message,
 // l'etape marquee dans la frise ; la saisie va a la PREMIERE etape en erreur, l'agent sur son premier champ. Rien ne part. Refuse par
-// l'ecrivain : ses champs en rouge de meme. « Vérifier » joue ces controles puis ceux de l'ecrivain, sans rien creer.
+// l'ecrivain : ses champs en rouge de meme. « Vérifier » joue les formats puis ceux de l'ecrivain (un champ exige vide part : il propose
+// ce qu'il calcule), sans rien creer.
 // PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026) : une Saisie que son descripteur n'en exclut pas (d.parLot) offre « Un dossier | Par lot » ;
 // par lot, SaisieParLot.tsx (une grille, une ligne par dossier) joue le MEME ecrivain ligne par ligne. La liste du greffe lui est passee.
 // CE QUE L'ECRIVAIN CALCULE (lot 3 du plan-0b5d53ce, 03/12/2026) : un « Vérifier » qui passe rend ce que l'ecrivain a calcule avant
@@ -67,7 +68,10 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   // demande (la Décision de l'etape « Réclamation ou refus » des depots et des formalites, ReclamationRefusV2.cs) n'enregistre pas l'objet,
   // et RIG v2 l'admet a toute etape de la saisie (ULT_1ACTREPR.cls) : seuls les formats se controlent avant l'envoi, l'ecrivain met en rouge
   // ce qui lui manque. Sinon l'agent devait remplir toute la formalite pour la reclamer (mesure : banc EcransGeneresCheck, PROC_IMMAT).
-  const decision = (saisies[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== ''
+  // fix-ok: cause mesurée (banc EcransGeneresCheck, 04/12/2026) : un refus de notification CFEC (PROC_NPC) n'enregistre pas la procédure
+  // (PROC_NPC.cs:158-164, DoValider -> Refuser ; consigne de l'étape « l'étape reste vide ») : ses champs exigés ne bloquent pas l'envoi.
+  const refusCfec = (saisies[cleChamp('Notification CFEC', 'Décision')] ?? '') === 'Refuser'
+  const decision = (saisies[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== '' || refusCfec
   const controler = (): Erreurs => {
     const e: Record<string, string> = {
       ...controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
@@ -115,9 +119,15 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
       proposer(r)
     })
   }
-  // « Vérifier » : les memes controles, puis ceux de l'ecrivain ; rien n'est cree, la saisie reste.
+  // « Vérifier » : seuls les formats se controlent avant l'envoi ; un champ exige vide part quand meme, pour que l'ecrivain propose ce qu'il
+  // calcule (PROC_NPC : le nom de l'affaire ; « Vérifier » est le geste de RIG v2 qui le pose). Rien n'est cree, la saisie reste.
+  // fix-ok: cause mesurée (ordre du chef, conv-687, msg-c2e4667a) : « Vérifier » bloquait sur le champ exigé vide avant d'envoyer, donc
+  // l'ecrivain ne proposait jamais le nom (CreationPcV2.NomProposeAsync via NomVideAsync) : le controle de presence n'est plus fait ici.
   const verifier = () => {
-    if (bloque('Vérification : ')) return
+    const e = controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), false)
+    montrer(e)
+    const n = Object.keys(e).length
+    if (n > 0) { annoncer({ refus: `Vérification : ${aCorriger(n)}` }); return }
     void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true },
       refus('Vérifier', ': rien n’est vérifié dans la base')).then((r) => { montrer(erreursDeChamps(r)); proposer(r) })
   }

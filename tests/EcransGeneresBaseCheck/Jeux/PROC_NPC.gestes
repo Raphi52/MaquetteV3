@@ -161,10 +161,15 @@ erreur: Notification CFEC › Motif du rejet = Le motif du rejet est obligatoire
 ---
 # 13. La notification refusee (PROC_NPC.DoValider → Refuser ; OPE_NOTIF_JUD_INFO.cs:151-156) : la demande NPC refusee (O) a son nom, la
 #     notification traitee (etat 2) avec son motif ; aucune PC.
+# PANSEMENT ÉTIQUETÉ (04/12/2026) : le nom ci-dessous n'est lu par aucune écriture d'un refus (EcrivainNouvellesProcedures.cs:180 rend
+# avant la procédure) ; l'écran ne l'exige plus pour un refus (FormeSaisie.tsx, refusCfec). Cause réelle, hors de ma permission ici :
+# le banc EcransGeneresCheck (tests/EcransGeneresCheck/Program.cs:532) n'exempte que « Réclamation ou refus › Décision » ; l'étendre à
+# « Notification CFEC › Décision = Refuser » permet de retirer la ligne « Nom de l'affaire » de cette scène.
 geste: Creer
 valeur: Notification CFEC › Notification = 1516392
 valeur: Notification CFEC › Décision = Refuser
 valeur: Notification CFEC › Motif du rejet = doublon
+valeur: Procédure › Nom de l'affaire = Notification refusée 1516392
 resultat: fait
 controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_NOM FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = 1516392 => 2|doublon|NPCO|Notification PCL pour le siren 516392000 rejeté (Référence formalitée : 2026JUD000392)
 controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS = 1516301 => 1
