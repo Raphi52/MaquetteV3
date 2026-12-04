@@ -44,6 +44,19 @@ const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button
 const annonce = (c: HTMLElement) => c.querySelector('.rig-eg-annonce')?.textContent ?? null
 const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement>(`:is(input, select, textarea)[aria-label="${libelle}"]`)
 const cocher = (c: HTMLElement, nom: string) => fireEvent.click(c.querySelector(`input[aria-label="Cocher ${nom}"]`)!)
+// Le lot n'offre un champ qu'une fois lue la fiche d'une ligne cochee qui le laisse modifier (FicheParLot, useModifiables).
+async function saisir(c: HTMLElement, libelle: string, valeur: string) {
+  await waitFor(() => expect(saisieDe(c, libelle)).not.toBeNull())
+  fireEvent.change(saisieDe(c, libelle)!, { target: { value: valeur } })
+}
+const lu = (libelle: string, valeur: string, modifiable: boolean) => ({ libelle, valeur, modifiable, colonnes: [], lignes: [] })
+/** La fiche lue (EcranGenere.Fiche) d'une ligne de <d> : chaque champ modifiable, sauf <nonModifiables> (lus) et <nonLus> (absents). */
+const ficheDe = (d: DescripteurEcranVue, { nonModifiables = [] as string[], nonLus = [] as string[] } = {}) =>
+  (_c: unknown, _g: unknown, id: unknown) => ({ mode: 'base', message: null, fiche: {
+    procedure: d.code, id, nom: `MMA ${String(id)}`, lectureSeule: false, motif: null,
+    sections: d.sections.map((s) => ({ titre: s.titre, champs: s.champs.filter((x) => !nonLus.includes(x.libelle))
+      .map((x) => lu(x.libelle, '', x.type !== 'Tableau' && !nonModifiables.includes(x.libelle))) })),
+  } })
 
 async function parLot(c: HTMLElement) {
   await waitFor(() => expect(bouton(c, 'Par lot')).toBeDefined())
@@ -55,6 +68,7 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
   it('deux mentions refusees d’un coup : une ecrite, l’autre en rouge avec son champ, la decision saisie une fois', async () => {
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Fiche': ficheDe(mma()),
       'EcranGenere.Geste': (_code: unknown, _groupe: unknown, _type: unknown, _nom: unknown, ids: unknown) =>
         (ids as string[])[0] === '7079910'
           ? { fait: true, message: 'Refus de la mention en marge enregistré.', sansEcrivain: false, ids: ['7079910'] }
@@ -68,8 +82,8 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     expect(container.querySelector<HTMLInputElement>('input[aria-label="Cocher MMA sur l’inscription 2025N000287"]')!.disabled).toBe(false)
     cocher(container, 'MMA sur l’inscription 2024G000001')
     cocher(container, 'MMA sur l’inscription 2025N000286')
-    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Refuser' } })
-    fireEvent.change(saisieDe(container, 'Code du motif')!, { target: { value: '9LIB' } })
+    await saisir(container, 'Décision', 'Refuser')
+    await saisir(container, 'Code du motif', '9LIB')
     fireEvent.click(bouton(container, 'Enregistrer le lot'))
     await waitFor(() => expect(annonce(container)).toContain('1 ligne traitée ; 1 ligne refusée, en rouge'))
     // UN appel par ligne, un id chacun, les memes valeurs communes.
@@ -86,6 +100,7 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
   it('jumeau : un geste nomme sur deux lignes, toutes deux ecrites, sans champ saisi', async () => {
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Fiche': ficheDe(mma()),
       'EcranGenere.Geste': (_c: unknown, _g: unknown, _t: unknown, _n: unknown, ids: unknown) =>
         ({ fait: true, message: 'Demande créée.', sansEcrivain: false, ids: ids as string[] }),
     })
@@ -101,7 +116,7 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
   })
 
   it('« Enregistrer le lot » sans rien saisir : rien ne part', async () => {
-    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base() })
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Fiche': ficheDe(mma()) })
     const { container } = render(<EcranGenere descripteur={mma()} />)
     await parLot(container)
     cocher(container, 'MMA sur l’inscription 2024G000001')
@@ -122,6 +137,7 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
   function monterValidation() {
     return installerFauxPont({
       'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Fiche': ficheDe(facturee()),
       'EcranGenere.Geste': (_c: unknown, _g: unknown, _t: unknown, _n: unknown, ids: unknown, valeurs: unknown) => {
         const id = (ids as string[])[0]!
         return (valeurs as Record<string, string>)['Facturation › Articles'] === proposes[id]
@@ -138,7 +154,7 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     await parLot(container)
     cocher(container, 'MMA sur l’inscription 2024G000001')
     cocher(container, 'MMA sur l’inscription 2025N000286')
-    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Valider' } })
+    await saisir(container, 'Décision', 'Valider')
     fireEvent.click(bouton(container, 'Enregistrer le lot'))
     await waitFor(() => expect(annonce(container)).toContain('2 lignes refusées'))
     // Chaque ligne montre SES articles ; le champ commun n'est pas rouge : il n'y a rien a y taper.
@@ -162,7 +178,7 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     const { container } = render(<EcranGenere descripteur={facturee()} />)
     await parLot(container)
     cocher(container, 'MMA sur l’inscription 2024G000001')
-    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Valider' } })
+    await saisir(container, 'Décision', 'Valider')
     fireEvent.click(bouton(container, 'Enregistrer le lot'))
     await waitFor(() => expect(annonce(container)).toContain('1 ligne refusée'))
     // L'agent passe au refus : des articles proposes pour une validation ne se facturent pas a un refus.
@@ -170,6 +186,52 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     fireEvent.click(bouton(container, 'Enregistrer le lot'))
     await waitFor(() => expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')).toHaveLength(2))
     expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')[1]![6]).toEqual({ 'Décision › Décision': 'Refuser' })
+  })
+
+  // Le lot ne fait saisir que ce que la FICHE des lignes cochees laisse modifier (ChampFicheVue.modifiable, comme la fiche d'un seul
+  // objet) : « Créance ou endettement » est lu, « Frais postaux » n'est pas lu (controle final du lot 12, 04/12/2026, capture lot12r-c04).
+  const avecCreance = () => mma({ sections: [...mma().sections,
+    { titre: 'Créance et facturation', consigne: '', obligatoire: false, champs: [
+      champ('Créance ou endettement'), champ('Facturation', 'Tableau'), champ('Frais postaux', 'Montant')] }] })
+
+  it('les champs que la fiche ne laisse pas modifier ne se saisissent pas par lot, et ne partent pas', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Fiche': ficheDe(avecCreance(), { nonModifiables: ['Créance ou endettement'], nonLus: ['Frais postaux'] }),
+      'EcranGenere.Geste': (_c: unknown, _g: unknown, _t: unknown, _n: unknown, ids: unknown) =>
+        ({ fait: true, message: 'Refus enregistré.', sansEcrivain: false, ids: ids as string[] }),
+    })
+    const { container } = render(<EcranGenere descripteur={avecCreance()} />)
+    await parLot(container)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    cocher(container, 'MMA sur l’inscription 2025N000286')
+    await waitFor(() => expect(saisieDe(container, 'Code du motif')).not.toBeNull())
+    // Lu dans la fiche, non modifiable : ni « Créance ou endettement », ni « Frais postaux » (que la fiche ne lit pas) ne se saisissent.
+    expect(saisieDe(container, 'Créance ou endettement')).toBeNull()
+    expect(saisieDe(container, 'Frais postaux')).toBeNull()
+    expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Fiche').map((x) => x[3])).toEqual(['7079910', '7079911'])
+    await saisir(container, 'Décision', 'Refuser')
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toBe('« Enregistrer le lot » : 2 lignes traitées.'))
+    for (const x of pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Geste')) expect(x[6]).toEqual({ 'Décision › Décision': 'Refuser' })
+  })
+
+  it('jumeau : un champ que la fiche laisse modifier se saisit par lot et part', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': () => base(),
+      'EcranGenere.Fiche': ficheDe(avecCreance(), { nonLus: ['Frais postaux'] }),
+      'EcranGenere.Geste': (_c: unknown, _g: unknown, _t: unknown, _n: unknown, ids: unknown) =>
+        ({ fait: true, message: 'Enregistré.', sansEcrivain: false, ids: ids as string[] }),
+    })
+    const { container } = render(<EcranGenere descripteur={avecCreance()} />)
+    await parLot(container)
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    await waitFor(() => expect(saisieDe(container, 'Créance ou endettement')).not.toBeNull())
+    expect(saisieDe(container, 'Frais postaux')).toBeNull()
+    await saisir(container, 'Créance ou endettement', '1 000,00 EUR')
+    fireEvent.click(bouton(container, 'Enregistrer le lot'))
+    await waitFor(() => expect(annonce(container)).toBe('« Enregistrer le lot » : 1 ligne traitée.'))
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'EcranGenere.Geste')![6]).toEqual({ 'Créance et facturation › Créance ou endettement': '1 000,00 EUR' })
   })
 
   it('un descripteur qui exclut le lot n’offre pas le choix', async () => {
