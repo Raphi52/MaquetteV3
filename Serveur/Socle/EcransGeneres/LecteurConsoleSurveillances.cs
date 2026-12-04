@@ -19,13 +19,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - pour une gestion a injonction (NATURE_DILIGENCE_GESTION INJ) « Nb dossiers a enjoindre » et « Date derniere injonction » ; pour
 ///     relance et radiation (RELROF) « Nb dossiers a radier » et « Date derniere radiation », « NC » pour une nature sans relance ;
 ///   - aucun ou plusieurs indicateurs pour la nature : « < Erreur > » (« Une erreur est survenue durant la recuperation de la valeur de
-///     l'indicateur. », :186-188) -- la ligne le dit ; un indicateur vide : « < ! > » (« La donnee n'a pas pu etre trouvee. », :130-133).
+///     l'indicateur. », :186-188) -- la ligne en ROUGE avec ce message (LigneLue.Erreur, lot 1), A traiter : le calcul de nuit est a
+///     refaire, la ligne ne se coche pas ; ses relances et injonctions restent dans leurs ecrans (Relances DCA, DBE...), dont la recherche
+///     ne lit pas l'indicateur. Un indicateur vide : « < ! > » (« La donnee n'a pas pu etre trouvee. », :130-133).
+/// fix-ok: cause lue le 04/12/2026 (objection du controle final) -- nbIndicateurs != 1 laissait aTraiter faux, donc « Validee » (« A
+/// jour », en vert) et aucune erreur : PROC_SURV.attendu, ligne SAGREM resserree, ROUGE sur ce code, verte apres.
 /// LE ROUGE DES DATES (SurveillancesDataGridView._RowPrePaintDateIndicateur, :399-428, delais de ConsoleSurveillances.DelaiIndicateur) :
 /// une date de derniere relance, d'injonction (President, Juge commis) ou de radiation (Greffe) plus vieille que le delai du groupe
 /// (NATURE_DILIGENCE_GROUPE_PARAM DelaiDateLastRelance, DelaiDateLastInjonction, DelaiDateLastRadiation ; 90 jours dans RIG_DEV ; absent
 /// ou < 1 : pas de couleur) s'ecrit en rouge : la ligne dit « delai depasse » apres cette date. La ligne reste cochable (une alerte, pas
 /// une saisie a corriger : la relancer est justement le geste).
-/// ETAT : des dossiers a relancer (nature avec relance), a enjoindre (INJ) ou a radier (RELROF) -> A traiter ; aucun -> A jour.
+/// ETAT : des dossiers a relancer (nature avec relance), a enjoindre (INJ) ou a radier (RELROF), ou les indicateurs en erreur -> A traiter ;
+/// aucun -> A jour.
 /// Id = le type de la nature (R_NATUREDILI_VALEUR), que l'ecrivain relit.
 /// NON REPRIS (nomme) : la colonne « Regles metier » (une boite de dialogue de texte) et la source des donnees (Infogreffe ou Amitel, une
 /// image) ; le badge « Derniere mise a jour faite le » du groupe est dans chaque ligne (« calcul du … »).
@@ -95,8 +100,13 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
         }
         var morceaux = new List<string?>();
         var aTraiter = false;
+        string? erreur = null;
         if (nbIndicateurs != 1)
-            morceaux.Add("indicateurs : < Erreur > (une erreur est survenue durant la récupération de la valeur de l'indicateur)");
+        {
+            morceaux.Add("indicateurs : < Erreur >");
+            erreur = IndicateursEnErreur;
+            aTraiter = true;
+        }
         else
         {
             if (sansRelance) morceaux.Add("relance NC");
@@ -127,6 +137,9 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
         }
         return new LigneLue(FormeLigne.Joindre(nature, FormeLigne.Texte(r, "Libelle")), FormeLigne.Joindre([.. morceaux]), FormeLigne.Texte(r, "Groupe"),
                             aTraiter ? "AFaire" : "Validee", aTraiter ? [] : [0])
-        { Id = nature };
+        { Id = nature, Erreur = erreur };
     }
+
+    /// <summary>Le message de RIG v2 sur une surveillance sans indicateur, ou a plusieurs (OPE_SURVEILLANCES.cs:186-188), au mot pres.</summary>
+    internal const string IndicateursEnErreur = "Une erreur est survenue durant la récupération de la valeur de l'indicateur.";
 }

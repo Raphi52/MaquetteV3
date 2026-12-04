@@ -40,7 +40,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// sa decision et ses editions), mention d'office de cessation d'activite CES40 (une formalite d'office : action RCS, mention, etablissements
 /// fermes, liasse EDI CFE), et leurs factures (GenererFacture, GenererFactureMOF) ; le renvoi manuel d'un pli perdu (clic droit,
 /// TreeViewInstancesInjonction.ValiderLrarEnCoursEvent) ; le changement de modalite a la main (FT 622, LRARI_UTIL_MODIF) : la V3 valide la
-/// modalite que La Poste a donnee ; les editions de la validation (GenererLesEditions : retrait du role).
+/// modalite que La Poste a donnee ; les editions de la validation (GenererLesEditions : retrait du role). Le NPAI part au LOT 31 du
+/// plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV (30 %, mesure le 04/12/2026).
+/// PREUVE SUR UNE COPIE DE DEV A PLIS RIG_DEV (04/12/2026 ; la copie du 01/12 n'en avait aucun, d'ou les cas de DonneesDev.Elargissement) :
+/// EDT0004398040 (CAIRN GROUP, recu, injonction 2026OP00640) valide en D2633800001 « LRAR Réception EDT0004398040 », RETOURNOT ajoute,
+/// l'INJLIMITE existante gardee -- ce que RIG v2 a ecrit pour son jumeau EDT0004398044 (meme dossier, D2609200030, 02/04/2026).
 /// </summary>
 internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
 {

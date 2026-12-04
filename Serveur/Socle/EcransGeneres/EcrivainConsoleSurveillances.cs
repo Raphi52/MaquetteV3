@@ -38,6 +38,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// la barre de la console ; les « Notifications » (ORDOSIGN), « Citations » (GCONV), retours de citation (RSIG) et de cabinet (RETCAB) du
 /// groupe, qui sont des ecrans a eux (Ordonnances a signer, Convocations...), et le retour de notification (RNSURV/RNSURVDEMAT : l'ecran
 /// « Retour de notification démat », a cote de celui-ci dans le menu).
+/// LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026, msg-2b98936a) : les relances et injonctions des 20 autres natures (2 622
+/// relances dans RIG_DEV depuis le 01/01/2025 : SAGREM 829, SPERT 696, SDEADPM 586, SDIVBE47-1 216, SDIVBE47 126, S123-130 74...,
+/// chacune avec sa recherche, PROC_RSURV.cs:75-180) et la radiation ou mention d'office MOFSURV (4 demandes ROFSURV). L'injonction de
+/// payer n'est pas dans cette console (OPE_GROUPE_SURVEILLANCE.cs:89-112 ; aucune nature IP dans RIG_DEV) : c'est l'ecran PROC_SURVIP.
 /// </summary>
 internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
 {

@@ -13,16 +13,20 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SOURCE (ancien RIG) : le modele du processus CJRECT (MODELE_PROCESSUS 1000 de RIG_DEV, MDPRC_LIBELLE « Corriger le casier
 /// judiciaire », lu le 04/12/2026 : ADAPTATEUR_ETAPE, ADAPTATEUR_OPERATION, ADAPTATEUR_ULT) et ses ULT VB6
 /// (Source\VB6\Bin Ult) : E_CJN (OCSEQ_CJ, IDSELCAS : E_CJN_ENT, E_CJN_NUM, E_CJN_RECH ; ECJN_SOM ; CJN_OK), XCASIERJUD (36 ULT,
-/// table de sortie CASIER_JUDICIAIRE), XCASIERFIN (1CC_CNAISS). Ticket Azure DevOps #215 (AmitelGTC, projet RIG, « [CJRECT] Ajouter une
-/// table mairie pour l'envoi des demandes d'extrait d'acte de naissance », ouvert, lu le 04/12/2026).
+/// table de sortie CASIER_JUDICIAIRE), XCASIERFIN (1CC_CNAISS). Ticket Azure DevOps #215 (AmitelGTC, projet RIG -- System.TeamProject
+/// « RIG », zone RIG\RCS, lu par az boards le 04/12/2026 ; la demande du lot le disait NeoRIG --, « [CJRECT] Ajouter une table mairie pour
+/// l'envoi des demandes d'extrait d'acte de naissance », ouvert). Les .cls cites : Source\VB6\Bin Ult\ULT_EHEURTIER\ULT_EHEURTIER_SURV, sauf
+/// ULT_GERNAISS.cls (Source\VB6\Bin Ult\ULT_CPETIOT).
+/// fix-ok: forme seulement (04/12/2026, objection du controle final) -- les .cls VB6 etaient cites sans ligne et le projet du ticket mis en
+/// doute : lignes relues dans les fichiers, projet lu par az boards (System.TeamProject = RIG) ; aucun code de ce fichier ne change.
 ///
 /// CONTROLES, tous joues avant d'ecrire, chacun sur son champ en rouge (lot 1) -- un champ vide garde la valeur du casier (le lot ne
 /// saisit que ce qui change ; « Verifier » en quittant l'etape 1 pose ces valeurs dans les champs, ResultatGeste.Propositions) :
 ///   1. le casier : numero obligatoire, au format de E_CJN_NUM (LecteurCorrectionCasier.NumeroCasier), et un casier de ce numero
-///      (ULT_E_CJN_NUM.cls : SELECT CSRJD_ID_CSRJD FROM CASIER_JUDICIAIRE WHERE CSRJD_NUM_CHRONO = ...) ;
+///      (ULT_E_CJN_NUM.cls:47 : SELECT CSRJD_ID_CSRJD FROM CASIER_JUDICIAIRE WHERE CSRJD_NUM_CHRONO = ...) ;
 ///   2. sexe, patronyme et prenoms de l'etat civil obligatoires (ADPUL_OBLIGATOIRE 1 de leurs ULT 1CD03, 1AP11, 1AP13), le sexe dans la liste
 ///      de l'ULT (« F » Feminin, « M » Masculin, ADPUL_REQUETE_SQL) ;
-///   3. la naissance obligatoire (ULT_CPETIOT\ULT_GERNAISS.cls : « si casier judiciaire, les infos sont obligatoires », la case #CJN du
+///   3. la naissance obligatoire (ULT_GERNAISS.cls:23 et :123-130 : « si casier judiciaire, les infos sont obligatoires », la case #CJN du
 ///      XCASIERJUD) : le pays ; en France la date, le lieu et le departement ; a l'etranger le lieu, et la date ou, sans elle et la case
 ///      « Date non controlee » cochee, la date non controlee (le departement est vide, comme GERNAISS le vide) ; l'arrondissement saisi
 ///      entre 1 et 20 (ULT 1LI02 : « si ville de Lyon Paris Marseille avec controle > 0 et < 21 ») ; le pays connu de PAYS (ULT G1ADR21) ;
@@ -34,14 +38,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   6. la demande d'acte de naissance a la mairie (XCASIERFIN, ULT 1CC_CNAISS, son edition CJRECTCOUR « Demande de certificat de
 ///      naissance » du tableau 406) : refusee en rouge, voir NON REPRIS.
 /// CE QUI S'ECRIT (ULT 4ECS « maj table par : Ecrasement simple » de la table CASIER_JUDICIAIRE) :
-///   - v2.CASIER_JUDICIAIRE : les champs de la correction ; CSRJD_COM_INSEE recalcule comme l'ULT 0GCOMINSEE (Postvalidation : la commune
+///   - v2.CASIER_JUDICIAIRE : les champs de la correction ; CSRJD_COM_INSEE recalcule comme l'ULT 0GCOMINSEE (ULT_0GCOMINSEE.cls:51-116, Postvalidation : la commune
 ///      de COMMUNE au nom normalise -- majuscules, « - » et « ' » en blanc --, au debut de code postal du departement et a l'arrondissement
 ///      saisi ; sinon « ST » en « SAINT », sans arrondissement ; sinon le seul nom ; « 00000 » a l'etranger ou introuvable ; 2A et 2B en
 ///      20) ; CSRJD_ETAT_CJN : « 0 » (a envoyer par la poste) quand l'etat est vide ou « 1 » et que la commune de naissance est traitee
-///      par courrier (ULT 0CJNPOSTE : R_COMMUNE_CJN_COURRIER de la commune du lieu dont LEFT(code postal, 3) = le departement, au mot pres
+///      par courrier (ULT 0CJNPOSTE, ULT_0CJNPOSTE.cls:44-59 : R_COMMUNE_CJN_COURRIER de la commune du lieu dont LEFT(code postal, 3) = le departement, au mot pres
 ///      de sa requete) ;
 ///   - v2.DEMANDE : la demande CJRECT validee (MDETP_SI_VALIDER), avec son affaire (CreationV2.CreerDemandeAsync) ; DMND_ID_AUTRE = le
-///      casier (ULT_E_CJN_ENT.cls : UPDATE DEMANDE SET DMND_ID_AUTRE = l'Id du casier), DMND_NUM_INDICATIF = son numero,
+///      casier (ULT_E_CJN_ENT.cls:33 : UPDATE DEMANDE SET DMND_ID_AUTRE = l'Id du casier), DMND_NUM_INDICATIF = son numero,
 ///      DMND_NOM = « PATRONYME Prenoms ne(e) NOM D'USAGE » (les 8 892 demandes CJRECT de RIG_DEV, lues le 04/12/2026 : « LELONG Aude
 ///      Christine Blandine nee DUBRULLE ») ; l'arrivee, la categorie et la ligne du rapport general (CreationV2.EnregistrerDemandeAsync).
 /// Trace : famille « dossier », « a modifie », les champs avant et apres.
