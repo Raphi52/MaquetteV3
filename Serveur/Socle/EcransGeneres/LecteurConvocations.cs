@@ -25,8 +25,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (LRARI_SLN_CITATION) -> cochee d'office, « À citer » (AFaire) ; sinon -> « Sans retour » (EnCours : pas de retour de LRAR).
 ///   ORDRE : cabinet (date, heure), numero de role, date de la LRAR.
 ///
-/// LE GESTE : « Citer par huissier » (l'evenement CITATION et ses editions dans la file), EcrivainConvocations.cs ; la facture n'y
-/// est pas. LA FICHE de la ligne depliee : FichesAudienceV2.cs.
+/// LE GESTE : « Citer par huissier » (l'evenement CITATION, ses editions dans la file, sa facture et l'edition de la facture : lot 16
+/// du plan-0b5d53ce), EcrivainConvocations.cs. LA FICHE de la ligne depliee : FichesAudienceV2.cs.
 /// </summary>
 internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
 {

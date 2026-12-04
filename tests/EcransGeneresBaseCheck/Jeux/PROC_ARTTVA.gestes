@@ -1,0 +1,121 @@
+# « Taux de TVA » (EcrivainTauxTva), en grille : « Ajouter » (CreationTaux), « Modifier » (ModificationTaux), « Supprimer »
+# (SuppressionTaux) de frmTauxTva.frm. Messages de la V2 au mot pres ; chaque refus met sa cellule en rouge (erreur: <colonne>), tous
+# les controles joues avant de refuser. Lignes du jeu : PROC_ARTTVA.sql. Les taux crees ici sont supprimes a la fin (blocs 13 et 14) :
+# les factures des jeux suivants (PROC_DCA...) gardent leur TVA.
+
+# Refus : ni code ni taux (CreationTaux). Jumeau accepte : bloc 4.
+geste: Ajouter
+valeur: Libellé = TVA banc vide
+resultat: refuse
+message: Création impossible car il n'y a aucun code saisi ; Création/Modification impossible car il n'y a aucun taux saisi.
+erreur: Code = Création impossible car il n'y a aucun code saisi.
+erreur: Taux de TVA = Création/Modification impossible car il n'y a aucun taux saisi.
+---
+# Refus cumule : code deja porte, taux negatif (txtTaux_KeyPress), date passee, compte de TVA absent du plan comptable sans la case, compte
+# d'emoluments hors classe 7 (cboCpteEmol_Validate). Jumeau accepte : bloc 4.
+geste: Ajouter
+valeur: Code = L15T00
+valeur: Libellé = TVA banc
+valeur: Taux de TVA = -3
+valeur: Date d'application = 01/01/2020
+valeur: Compte de TVA = 4457
+valeur: Compte d'émoluments = 6060
+resultat: refuse
+message: Le code de TVA existe déja dans la base ; Le taux de TVA se saisit en chiffres, sans signe moins (RIG v2 refuse toute autre touche) : « -3 » ; Création impossible car la date d'application du taux de TVA est antérieure à la date du jour ; Le compte 44570000 n'existe pas en compta. Confirmez-vous sa création ? Cochez « Créer les comptes absents » ; Vous devez utiliser des comptes de classe 7.
+erreur: Code = Le code de TVA existe déja dans la base.
+erreur: Taux de TVA = Le taux de TVA se saisit en chiffres, sans signe moins (RIG v2 refuse toute autre touche) : « -3 ».
+erreur: Date d'application = Création impossible car la date d'application du taux de TVA est antérieure à la date du jour.
+erreur: Compte de TVA = Le compte 44570000 n'existe pas en compta. Confirmez-vous sa création ? Cochez « Créer les comptes absents ».
+erreur: Compte d'émoluments = Vous devez utiliser des comptes de classe 7.
+---
+# Refus : un compte de TVA hors 445, puis un compte reserve et un compte d'emoluments qui n'est pas en chiffres (cboCpte_Validate).
+# Jumeau accepte : bloc 4 (44571400 et 70600000).
+geste: Ajouter
+valeur: Code = L15N25
+valeur: Taux de TVA = 25,5
+valeur: Compte de TVA = 44551
+valeur: Compte d'émoluments = 7AB
+resultat: refuse
+message: Le compte 44551000 existe déjà et son usage est réservé ; Le n° de compte doit être composé de 8 chiffres.
+erreur: Compte de TVA = Le compte 44551000 existe déjà et son usage est réservé.
+erreur: Compte d'émoluments = Le n° de compte doit être composé de 8 chiffres.
+---
+# CREE PUIS RELU : date du jour (par defaut, Presentation : dtDateAppli.Value = Now), compte de TVA du plan comptable, compte d'emoluments absent cree avec la case (m_CreationCpteEmolCompta :
+# « Emolument HT à 25,5 », PRO, C, lie au taux). Il devient le taux des factures (le plus recent applique, hors D, non nul).
+geste: Ajouter
+valeur: Code = L15N25
+valeur: Libellé = TVA à 25.5 banc
+valeur: Taux de TVA = 25,5
+valeur: Compte de TVA = 44571400
+valeur: Compte d'émoluments = 706
+valeur: Création des comptes › Créer les comptes absents = oui
+resultat: fait
+message: Taux de TVA L15N25 créé : 25,50 %, applicable depuis le {J+0} ; compte créé en comptabilité : 70600000.
+controle: SELECT CONCAT(ARTTV_LIBELLE, '/', CAST(ARTTV_TAUX_TVA AS decimal(5, 2)), '/', ARTTV_COMPTE, '/', ARTTV_COMPTE_EMOL, '/', CASE WHEN CAST(ARTTV_DATE_APPLICATION AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM v2.ARTICLE_TVA WHERE ARTTV_CODE = 'L15N25' => TVA à 25.5 banc/25.50/44571400/70600000/du jour
+controle: SELECT CONCAT(c.CCPTE_LIBELLE, '/', c.CCPTE_NATURE, '/', c.CCPTE_SENS_SAISIE, '/', CASE WHEN c.CCPTE_ID_TVA = t.ARTTV_ID_ARTTV THEN 'lie' ELSE 'non lie' END, '/', c.CCPTE_BLOC_NOTES) FROM v2.COMPTA_COMPTE AS c JOIN v2.ARTICLE_TVA AS t ON t.ARTTV_CODE = 'L15N25' WHERE c.CCPTE_NUMERO_COMPTE = '70600000' => Emolument HT à 25,5/PRO/C/lie/Création automatique via l'outil des taux de Tva.
+controle: SELECT TOP (1) ARTTV_CODE FROM v2.ARTICLE_TVA WHERE ARTTV_DATE_APPLICATION <= GETDATE() AND ARTTV_CODE NOT LIKE 'D%' AND ARTTV_TAUX_TVA <> 0 ORDER BY ARTTV_DATE_APPLICATION DESC => L15N25
+---
+# CREE : un taux plus fort que 100 est ramene a 100 (txtTaux_LostFocus), applicable au 01/01/2031 (jumeau du bloc 2 : date future).
+geste: Ajouter
+valeur: Code = L15C100
+valeur: Libellé = TVA plafonnée banc
+valeur: Taux de TVA = 150
+valeur: Date d'application = 01/01/2031
+resultat: fait
+message: Taux de TVA L15C100 créé : 100,00 %, applicable depuis le 01/01/2031.
+controle: SELECT CAST(ARTTV_TAUX_TVA AS int) FROM v2.ARTICLE_TVA WHERE ARTTV_CODE = 'L15C100' => 100
+---
+# Refus : code, taux et date d'un taux existant sont en lecture seule (Presentation : Enabled = False). Jumeau accepte : bloc 8.
+geste: Modifier
+ids: 1500103
+valeur: Code = L15T56
+valeur: Taux de TVA = 5,6
+valeur: Date d'application = 02/01/2010
+resultat: refuse
+message: Le code d'un taux existant ne se modifie pas : « L15T55 » est en lecture seule hors création (RIG v2) ; Le taux d'un taux existant ne se modifie pas (5,50 %) : créez un nouveau taux avec sa date d'application (RIG v2) ; La date d'application d'un taux existant ne se modifie pas (RIG v2) : elle reste le 01/01/2010.
+erreur: Code = Le code d'un taux existant ne se modifie pas : « L15T55 » est en lecture seule hors création (RIG v2).
+erreur: Taux de TVA = Le taux d'un taux existant ne se modifie pas (5,50 %) : créez un nouveau taux avec sa date d'application (RIG v2).
+erreur: Date d'application = La date d'application d'un taux existant ne se modifie pas (RIG v2) : elle reste le 01/01/2010.
+---
+# Refus : rien ne change (memes libelle et comptes). Jumeau accepte : bloc 8.
+geste: Modifier
+ids: 1500105
+valeur: Libellé = TVA sans compte banc
+resultat: refuse
+message: Rien à enregistrer : le taux L15SANS garde son libellé et ses comptes.
+---
+# MODIFIE : le taux sans compte recoit son compte de TVA du plan comptable et un libelle (ARTICLE_TVA.MiseAJour) ; il devient applicable.
+geste: Modifier
+ids: 1500105
+valeur: Libellé = TVA à 10 banc
+valeur: Compte de TVA = 44571400
+resultat: fait
+message: Taux de TVA L15SANS enregistré : TVA à 10 banc, compte 44571400, émoluments aucun.
+controle: SELECT CONCAT(ARTTV_LIBELLE, '/', ARTTV_COMPTE, '/', ISNULL(ARTTV_COMPTE_EMOL, '-')) FROM v2.ARTICLE_TVA WHERE ARTTV_ID_ARTTV = 1500105 => TVA à 10 banc/44571400/
+---
+# Refus : un taux porte par un groupe d'articles (EtatSupprimable), la ligne en rouge. Jumeau accepte : bloc 10.
+geste: Supprimer
+ids: 1500102
+resultat: refuse
+message: Impossible de supprimer ce taux car il est utilisé par au moins un groupe d'article.
+erreur: ligne 1500102 = Impossible de supprimer ce taux car il est utilisé par au moins un groupe d'article.
+---
+# SUPPRIME : un taux sans groupe (ARTICLE_TVA.Suppression).
+geste: Supprimer
+ids: 1500103
+resultat: fait
+message: Taux de TVA L15T55 supprimé (5,50 %).
+controle: SELECT COUNT(*) FROM v2.ARTICLE_TVA WHERE ARTTV_ID_ARTTV = 1500103 => 0
+---
+# Menage : les deux taux crees aux blocs 4 et 5 (identifiants MAX + 1 : la table du banc n'a pas d'IDENTITY) sont supprimes -- le
+# taux des factures redevient L13T20 pour les jeux suivants.
+geste: Supprimer
+ids: 2300184
+resultat: fait
+message: Taux de TVA L15N25 supprimé (25,50 %).
+---
+geste: Supprimer
+ids: 2300185
+resultat: fait
+message: Taux de TVA L15C100 supprimé (100,00 %).
+controle: SELECT TOP (1) ARTTV_CODE FROM v2.ARTICLE_TVA WHERE ARTTV_DATE_APPLICATION <= GETDATE() AND ARTTV_CODE NOT LIKE 'D%' AND ARTTV_TAUX_TVA <> 0 ORDER BY ARTTV_DATE_APPLICATION DESC => L13T20

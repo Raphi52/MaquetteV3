@@ -146,6 +146,9 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             // ENVOYEE (EstDesactivationPossible, l. 46-51), « Renvoyer » une demande EN ERREUR (EstCasierFnigEnErreur, l. 56-58) --
             // deux lignes que la file figerait sans cela (lot 16, decision du chef).
             EtatsGestes = new Dictionary<string, string[]> { ["Désactiver"] = ["Validee"], ["Renvoyer la demande à l'identique"] = ["Rejetee"] },
+            // La question de RIG v2 au VALIDER de la desactivation (OPE_EDITION_JUGEMENT.cs:119), au mot pres ; le renvoi n'en pose pas
+            // (_RenvoyerIdentique, OPE_EDITION.cs:257-266). Lot 16 du plan-0b5d53ce.
+            Confirmations = new Dictionary<string, string> { ["Désactiver"] = "Êtes vous sur de vouloir envoyer la demande au FNIG?" },
             Parametres = [Champ.Texte("Raison annulation")],
             Rang = 4,
             Etats = [.. EtatsEcran.Trois("Nouvelle demande", "En saisie", "Envoyée"),

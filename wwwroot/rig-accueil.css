@@ -4211,6 +4211,30 @@
 .rig-editions__inter:disabled { cursor: not-allowed; }
 .rig-editions__saisie:read-only, .rig-editions__ex-saisie:read-only { cursor: default; }
 
+/* LA LISTE DES SUGGESTIONS d'un champ (composants/ChampSuggere.tsx, 04/12/2026 : le <datalist> natif s'ouvrait
+   en bulle noire) : une liste deroulante classique, calee par le composant sous le cadre du champ (position fixe,
+   le tableau qui defile l'aurait coupee). La ligne choisie (survol ou fleches) en fond d'accent, la partie tapee
+   en gras, la valeur du champ cochee a droite. */
+.rig-suggestions {
+  position: fixed; z-index: 200; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 1px; padding: 4px;
+  border-radius: 8px; background: var(--rig-surface);
+  box-shadow: inset 0 0 0 1px var(--rig-bord), var(--rig-ombre);
+  font: 12.5px/1.35 var(--rig-font); color: var(--rig-texte);
+}
+.rig-suggestions__option {
+  flex: none; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px;
+  border-radius: 5px; cursor: pointer; white-space: nowrap;
+}
+.rig-suggestions__option[aria-selected="true"] { background: color-mix(in srgb, var(--rig-or) 16%, transparent); }
+.rig-suggestions__valeur { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--rig-texte-2); }
+.rig-suggestions__valeur b { font-weight: 700; color: var(--rig-texte); }
+.rig-suggestions__option--courante .rig-suggestions__valeur { color: var(--rig-texte); font-weight: 600; }
+.rig-suggestions__coche {
+  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }
 .rig-reste__liste { list-style: none; margin: 0; padding: 0; }

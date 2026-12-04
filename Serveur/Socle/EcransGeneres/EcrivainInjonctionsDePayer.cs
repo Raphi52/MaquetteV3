@@ -680,8 +680,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     }
 
     /// <summary>ConstructionRegEx (TableRef\CODE_AFFAIRE.cs:220-241), au caractere pres : les valeurs separees par « ; », chacune
-    /// exacte, ou a « * » (remplace par « . » puis suivi de « *$ ») ; sans casse ; null pour une liste vide.</summary>
-    private static System.Text.RegularExpressions.Regex? TypesDecision(string liste)
+    /// exacte, ou a « * » (remplace par « . » puis suivi de « *$ ») ; sans casse ; null pour une liste vide. Sert aussi les natures et actes
+    /// de saisine permis par un code affaire (EcrivainNouvelleInstance, lot 16 du plan-0b5d53ce) : la meme fonction de RIG v2.</summary>
+    internal static System.Text.RegularExpressions.Regex? TypesDecision(string liste)
     {
         var motif = string.Join("|", liste.Split(';').Where(s => s.Trim().Length > 0)
             .Select(s => s.Contains('*', StringComparison.Ordinal) ? "(^" + s.Replace('*', '.') + "*$)" : "(^" + s + "$)"));

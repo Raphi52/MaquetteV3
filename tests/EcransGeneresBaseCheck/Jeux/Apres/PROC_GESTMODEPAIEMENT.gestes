@@ -1,0 +1,73 @@
+# Joue APRES tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres ; decision du chef, plan-0b5d53ce) : ces gestes ecrivent
+# chacun une DEMANDE close de RIG v2 (lot 15, 04/12/2026), qui decalerait les numeros de demande que les jeux suivants attendent. Les refus,
+# qui n'ecrivent rien, sont au premier niveau : Jeux/PROC_GESTMODEPAIEMENT.gestes.
+# AJOUTE PUIS RELU (avec sa DEMANDE close GPAIEMENT, l. 213 ; les refus ci-dessus n'en ecrivent aucune) : actif par defaut (MODE_PAIEMENT.cs:58), « groupe » faux pour un virement (l. 177-181), remis non coche ; Sauve
+# recopie le code dans ISO, synonyme et abrege, le libelle dans les trois libelles d'edition, l'auteur = le nom de l'agent (soc.Compte,
+# « BANC ») ; le lien banque est cree (_getRequete, l. 346).
+geste: Ajouter
+valeur: Code = L15NW
+valeur: Libellé = Prélèvement banc
+valeur: Type = VI
+valeur: Banque = L15CIC
+resultat: fait
+message: Mode de paiement L15NW créé : Prélèvement banc.
+lignes:
+Carte bancaire | code CB · type CB · banque à associer · inactif | Inactifs | EnCours | []
+Chèque | code CH · type CH · banque à associer · inactif | Inactifs | EnCours | []
+Chèque | code CHQ · banque à associer · inactif | Inactifs | EnCours | []
+Espèce | code ES · type ES · banque à associer · inactif | Inactifs | EnCours | []
+Autre (banc 12) | code L12AUT · banque à associer · inactif | Inactifs | EnCours | []
+Carte (banc 12) | code L12CB · banque BQ12 | Actifs | Validee | []
+Chèque (banc 12) | code L12CHQ · type CH · banque à associer · inactif | Inactifs | EnCours | []
+Espèces (banc 12) | code L12ESP · banque BQ12 | Actifs | Validee | []
+Espèces rejet (banc 12) | code L12ESPJ · banque à associer · inactif | Inactifs | EnCours | []
+Non saisissable (banc 12) | code L12NS · banque à associer · inactif | Inactifs | EnCours | []
+Remboursement (banc 12) | code L12RBT · type RBT · banque à associer · inactif | Inactifs | EnCours | []
+Régularisation (banc 12) | code L12REGI · type REG · banque à associer | Actifs | EnCours | []
+Terminal sans banque (banc 12) | code L12TPE · banque à associer | Actifs | EnCours | []
+Virement INPI (banc 12) | code L12VICB · type VIR · banque à associer | Actifs | EnCours | []
+Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
+Chèque banc | code L15CH · type CH · banque L15LCL | Actifs | Validee | []
+Espèc | code L15ES · type ES · banque L15CIC · libellé trop court | Actifs | AFaire | []
+Prélèvement banc | code L15NW · type VI · banque L15CIC | Actifs | Validee | [] 
+Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
+Provision | code PV · banque à associer | Actifs | EnCours | []
+Remboursement par chèque | code RBT · type RBT · banque à associer · inactif | Inactifs | EnCours | []
+Régularisation banc | code REG · type REG · sans banque | Actifs | Validee | []
+Virement LCL | code VI · type VI · banque à associer · inactif | Inactifs | EnCours | []
+Virement | code VIR · banque à associer · inactif | Inactifs | EnCours | []
+fiche: L15NW
+Type et banque › Banque = L15CIC
+Utilisation › Encaissements = aucun : le mode peut être supprimé
+controle: SELECT CONCAT(R_MODEPAIEME_ISO, '/', R_MODEPAIEME_SYNONYME, '/', R_MODEPAIEME_ABREGE_EDIT, '/', R_MODEPAIEME_EXHAUSTIF_EDIT, '/', CAST(R_MODEPAIEME_UTILISABLE_SAISIE AS int), CAST(R_MODEPAIEME_GROUPE AS int), CAST(R_MODEPAIEME_REMIS_VISIBLE AS int), '/', R_MODEPAIEME_AUTEUR_CREATION) FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = 'L15NW' => L15NW/L15NW/L15NW/Prélèvement banc/100/BANC
+controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15NW' => 2500102
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', LEFT(DMND_NUM_DEMANDE, 1), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Création mode de paiement: L15NW' => GPAIEMENT|V|0|D|Ecrans BANC
+# ... et ce que Demande.CreateDemande ecrit autour d'elle (Demande.cs:480-517) : l'arrivee AUT (Arrivee.cs:30), la categorie GPAIEMENT
+# (Metier.CategorieId, :491), l'utilisateur RIG v2 de l'agent (MajUtilisateur, :594-609) et la ligne 1 du rapport general, close a V (Cloturer, :738-752).
+controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', t.Reference, '|', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END, '|', LEFT(l.LRPGN_SERVEUR_APPLI, 6), '|', CASE WHEN d.DMND_ID_UTLST IS NOT NULL AND d.DMND_ID_UTLST = l.LRPGN_ID_UTLST THEN 'agent' ELSE 'sans agent' END) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV LEFT JOIN rec.TypeDemande AS t ON t.Id = d.DMND_ID_CTGR JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_NOM = 'Création mode de paiement: L15NW' => AUT|GPAIEMENT|1V|close|RIG v3|agent
+# Sa date de validation est celle de sa creation (declencheur T_DEMANDE_VALIDATION_INS de RIG v2, DEMANDE.sql:219-233 : GETDATE() a l'insertion a V).
+controle: SELECT CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' WHEN DMND_DATE_VALIDATION = DMND_DATE_CREATION THEN 'validee a la creation' ELSE 'autre date' END FROM v2.DEMANDE WHERE DMND_NOM = 'Création mode de paiement: L15NW' => validee a la creation
+---
+# Modifie : L15CB change de type (CB -> CH), recoit la banque L15LCL (lien cree, _getRequete l. 349-351) et n'est plus actif.
+geste: Modifier
+ids: L15CB
+valeur: Type = CH
+valeur: Banque = L15LCL
+valeur: Actif = non
+resultat: fait
+message: Mode de paiement L15CB enregistré.
+fiche: L15CB
+Type et banque › Type = CH
+Type et banque › Banque = L15LCL
+Options › Actif = 
+controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CB' => 2500101
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', LEFT(DMND_NUM_DEMANDE, 1), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Modification mode de paiement: L15CB' => GPAIEMENT|V|0|D|Ecrans BANC
+---
+# Supprime : le lien banque puis le mode (l. 255-259), « Suppression réussie » (l. 264).
+geste: Supprimer
+ids: L15ES
+resultat: fait
+message: Suppression réussie : le mode de paiement L15ES (Espèc) est supprimé.
+controle: SELECT COUNT(*) FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15ES' => 0
+controle: SELECT COUNT(*) FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = 'L15ES' => 0
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', LEFT(DMND_NUM_DEMANDE, 1), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Suppression mode de paiement: Espèc' => GPAIEMENT|V|0|D|Ecrans BANC

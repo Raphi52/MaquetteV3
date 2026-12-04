@@ -275,6 +275,26 @@ public static class PreparationDonneesDev
     /// <summary>Les commandes web que lit l'ecran des commandes (LectureCommandesWeb : familles 2, 5, 11, 12, 13), validees, avec leur flux XML.</summary>
     private const string CommandesWebValidees = "CMDWB_FLUX IS NOT NULL AND CMDWB_FAMILLE IN (2, 5, 11, 12, 13) AND CMDWB_ETAT = 'V'";
 
+    /// <summary>Les 20 instances A CITER par huissier les plus recentes : ce que l'ecran « Convocations » met dans « Citations à envoyer »
+    /// (LecteurConvocations.Ligne ; OPE_CITATIONS.cs) -- un appel a une audience de cabinet, une relance RCS, un evenement edite avec sa LRAR
+    /// marquee pour la citation (LRARI_SLN_CITATION), ni recue ni NPAI, et pas encore d'evenement CITATION. RIG_DEV le 04/12/2026 : 1 457
+    /// instances de cette chaine en 2026, dont 59 a citer (12 a l'audience du 09/04/2026, 15 au 26/03/2026) ; 0 dans la copie du 01/12.
+    /// Lot 16 du plan-0b5d53ce.
+    /// fix-ok: cause mesuree le 04/12/2026 -- la 1re version prenait les 20 instances les plus recentes de la chaine, toutes deja citees par
+    /// RIG v2 (audience 29029 : GET .../PROC_GCONV/lignes sur la copie, 20 lignes « Citées ») : aucune n'etait a citer.</summary>
+    private const string ConvocationsACiter = """
+        SELECT TOP (20) i.INSTN_ID_INSTN FROM dbo.AUDIENCE_CABINET a
+        JOIN dbo.APPEL_AFFAIRE aa ON aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
+        JOIN dbo.INSTANCE i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
+        WHERE EXISTS (SELECT 1 FROM dbo.RELANCE_RCS r WHERE r.RLCRC_ID_INSTN = i.INSTN_ID_INSTN)
+          AND EXISTS (SELECT 1 FROM dbo.EVENEMENT_PROCEDURE e
+                      JOIN dbo.DEMANDE_EDITION d ON d.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE AND d.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+                      JOIN dbo.LRAR_INFOS l ON l.LRARI_NUM_LRAR = d.DMNED_NUM_LRAR
+                      WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND l.LRARI_SLN_CITATION = 1 AND ISNULL(l.LRARI_TYPE_DATE, '') NOT IN ('RECEPTION', 'NPAI'))
+          AND NOT EXISTS (SELECT 1 FROM dbo.EVENEMENT_PROCEDURE c WHERE c.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO = 'CITATION')
+        ORDER BY a.AUDNC_DATE DESC, i.INSTN_ID_INSTN
+        """;
+
     /// <summary>Les 20 demandes TARIFEES les plus recentes : des articles non factures, dans l'affaire de la demande, avec un client -- ce
     /// que « Valider la facture » lit et ecrit (LectureFactures.cs, EcritureFactures.cs).</summary>
     private const string DemandesTarifees = """
@@ -381,6 +401,27 @@ public static class PreparationDonneesDev
                 "JOIN dbo.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE)", 40),
             new("procedures collectives a examiner pour la cloture", "PROCEDURE_COLLECTIVE", PcAExaminer, 30),   // 603 dans RIG_DEV
             new("procedures collectives avec juge-commissaire non bloquees", "PROCEDURE_COLLECTIVE", PcJugeNonBloquee, 30),   // 9 830
+            // Convocations (PROC_GCONV), lot 16 du plan-0b5d53ce (04/12/2026) : la chaine que l'ecran lit n'etait pas dans la copie du 01/12
+            // (aucune instance relancee avec appel au cabinet et LRAR). Les appels au cabinet de 20 instances a citer, leurs relances, les
+            // editions de leurs evenements (la LRAR suit par sa cle) et les exercices de leurs diligences ; audiences, instances,
+            // diligences, actions et dossiers suivent par leurs cles, les evenements et les parties par les enfants d'une instance.
+            new("convocations a citer : appels au cabinet", "APPEL_AFFAIRE",
+                $"APPAF_ID_INSTN IN ({ConvocationsACiter}) AND APPAF_ID_ADNC IS NOT NULL", 60),
+            new("convocations a citer : relances RCS", "RELANCE_RCS", $"RLCRC_ID_INSTN IN ({ConvocationsACiter})", 60),
+            new("convocations a citer : editions des evenements", "DEMANDE_EDITION",
+                $"DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND DMNED_VALEUR_ID_SOURCE IN (SELECT e.EVNPR_NUMERO_SOURCE FROM dbo.EVENEMENT_PROCEDURE e " +
+                $"WHERE e.EVNPR_ID_INSTN IN ({ConvocationsACiter}))", 400),
+            new("convocations a citer : exercices des diligences", "EXERCICE",
+                $"EXRCC_ID_DLGRC IN (SELECT r.RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS r WHERE r.RLCRC_ID_INSTN IN ({ConvocationsACiter}))", 60),
+            // Le PARAMETRAGE DES EDITIONS en entier (meme lot) : la citation lit les editions de son code d'evenement (CEP_EDITION), leurs
+            // parametres et maquettes, l'huissier institutionnel (DESTINATAIRE_INSTITUTIONNEL, H_LAPORTE dans RIG_DEV) et les lots. Coupes
+            // a 200 lignes, la citation etait refusee « Il faut paramétrer un destinataire de type H sur la maquette du code événement
+            // CITATION » (copie du 04/12/2026, 02:56). Moins d'1 Mo dans RIG_DEV : 1 454, 943, 1 092, 26 et 61 lignes, chacune a sa cle.
+            new("parametrage des editions : editions des codes d'evenement", "CEP_EDITION", "1 = 1", 5000),
+            new("parametrage des editions : parametres", "PARAMETRE_EDITION", "1 = 1", 5000),
+            new("parametrage des editions : maquettes", "MAQUETTE", "1 = 1", 5000),
+            new("parametrage des editions : destinataires institutionnels", "DESTINATAIRE_INSTITUTIONNEL", "1 = 1", 500),
+            new("parametrage des editions : lots", "LOT", "1 = 1", 500),
             // Courriels envoyes : toutes les etapes des envois partis (27 envois, 263 traces dans RIG_DEV).
             new("courriels envoyes", "EMAIL_ENVOI_TRACE",
                 "EMTRC_CORRELATION_ID IN (SELECT t.EMTRC_CORRELATION_ID FROM dbo.EMAIL_ENVOI_TRACE t WHERE t.EMTRC_ETAPE = 'EMAIL_ENVOYE')", 500),

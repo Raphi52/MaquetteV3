@@ -1,0 +1,140 @@
+# « Groupes d'articles » (EcrivainGroupesArticles), en grille (Referentiel) : Ajouter (« Créer »), Modifier et Supprimer un groupe (cmdAction_Click
+# de frmGrArticle.frm). Lignes du jeu : PROC_ARTGROUPE.sql, les groupes de PROC_ARTGESTION2.sql, PROC_ARTICLE.sql et PROC_ARTTVA.sql. Ce fichier
+# rend la base comme il l'a trouvee, sauf 2315801 renomme « L15 Emoluments à 0 » et 2315802 supprime (Apres/PROC_ARTICLE.gestes, joue apres,
+# donne 2315801 a un article).
+
+# Refus : rien de saisi -- le libelle (:1077-1084), le type (:1086-1093) et le taux (:1095-1102), chacun en rouge sur sa colonne. Jumeau
+# accepte : bloc 7.
+geste: Ajouter
+valeur: Groupe =
+resultat: refuse
+erreur: Groupe = Aucun groupe d'article n'a été saisie.
+erreur: Type d'article = Le choix d'un type d'article est obligatoire.
+---
+# Refus : un libelle deja porte, sans casse ni blancs de bord (VerifieSaisieGroupe :1060-1072 « Trim(UCase(…)) »). Jumeau accepte : bloc 7.
+geste: Ajouter
+valeur: Groupe =  l15 À RENOMMER 
+valeur: Type d'article = PR Articles principaux
+valeur: Code TVA = L15T55
+resultat: refuse
+message: Un groupe avec le même nom existe déjà dans la base.
+erreur: Groupe = Un groupe avec le même nom existe déjà dans la base.
+---
+# Refus : un type hors de la liste de la V2 (cboTypeGroupe, :740-746). Jumeau accepte : bloc 7 (PR).
+geste: Ajouter
+valeur: Groupe = L15 Groupe neuf
+valeur: Type d'article = TI
+valeur: Code TVA = L15T55
+resultat: refuse
+message: « TI » n'est pas un type de la liste de RIG v2 (PR Articles principaux, BO Bodacc, IN Inpi, DE Débours exonérés de la TVA, DS Débours soumis à TVA).
+erreur: Type d'article = « TI » n'est pas un type de la liste de RIG v2 (PR Articles principaux, BO Bodacc, IN Inpi, DE Débours exonérés de la TVA, DS Débours soumis à TVA).
+---
+# Refus : un taux hors de la liste de Form_Load (:705-713) -- la tresorerie de la comptabilite est utilisee (GRPAR_COMPTA_TRESO_USED, defaut 1) :
+# seuls les taux d'un compte 4457… (et OOOO) ; DL15D20 est un taux deductible (44566000). Jumeau accepte : bloc 7 (L15T55, compte 44571400).
+geste: Ajouter
+valeur: Groupe = L15 Groupe neuf
+valeur: Type d'article = PR
+valeur: Code TVA = DL15D20
+resultat: refuse
+erreur: Code TVA = « DL15D20 » n'est pas un taux de TVA de la liste de RIG v2 (un compte de TVA collectée 4457…, la trésorerie de la comptabilité étant utilisée) : L15T00, L15T22, L15T55.
+---
+# Refus : un BODACC impose le dernier taux nul (cboTypeGroupe_Click :420-489, GetTauxZeroValide) : un autre taux ne se choisit pas. Jumeau
+# accepte : bloc 8 (le code vide prend L15T00).
+geste: Ajouter
+valeur: Groupe = L15 Bodacc neuf
+valeur: Type d'article = BO Bodacc
+valeur: Code TVA = L15T55
+resultat: refuse
+erreur: Code TVA = Le type BO impose le dernier taux à 0 %, L15T00 (RIG v2 le pose et grise la liste) : « L15T55 » ne se choisit pas.
+---
+# Refus : un compte de vente qui n'est pas fait de chiffres (txtCpteGrp_KeyPress :914-948 : SaisieMontant sans virgule ni signe). Jumeau
+# accepte : bloc 7 (706055).
+geste: Ajouter
+valeur: Groupe = L15 Groupe neuf
+valeur: Type d'article = PR
+valeur: Code TVA = L15T55
+valeur: Compte = 706-55
+resultat: refuse
+message: « Compte » se saisit en chiffres (RIG v2 refuse toute autre touche) : « 706-55 ».
+erreur: Compte = « Compte » se saisit en chiffres (RIG v2 refuse toute autre touche) : « 706-55 ».
+---
+# CREE (ARTICLE_GROUPE.Insertion :117-131 : libelle, compte, intitule, type, taux) ; l'identifiant suit le plus grand.
+geste: Ajouter
+valeur: Groupe = L15 Groupe neuf
+valeur: Type d'article = PR Articles principaux
+valeur: Code TVA = l15t55
+valeur: Compte = 706055
+valeur: Intitulé du compte = Emoluments 5,5 banc
+resultat: fait
+message: Groupe « L15 Groupe neuf » créé : PR Articles principaux, TVA L15T55.
+controle: SELECT CONCAT(ARTGR_ID_ARTGR, '/', ARTGR_TYPE_ARTICLE, '/', ARTGR_ID_ARTTV, '/', ARTGR_COMPTE_VENTE, '/', ARTGR_LIBELLE_COMPTE_VENTE) FROM v2.ARTICLE_GROUPE WHERE ARTGR_LIBELLE_GROUPE = 'L15 Groupe neuf' => 2315803/PR/1500103/706055/Emoluments 5,5 banc
+---
+# CREE : un groupe BODACC, sans code de taux : le dernier taux nul, impose (GetTauxZeroValide : L15T00, 1500102) ; sans compte (NULL).
+geste: Ajouter
+valeur: Groupe = L15 Bodacc neuf
+valeur: Type d'article = BO
+resultat: fait
+message: Groupe « L15 Bodacc neuf » créé : BO Bodacc, TVA L15T00.
+controle: SELECT CONCAT(ARTGR_ID_ARTGR, '/', ARTGR_TYPE_ARTICLE, '/', ARTGR_ID_ARTTV, '/', ISNULL(ARTGR_COMPTE_VENTE, 'null')) FROM v2.ARTICLE_GROUPE WHERE ARTGR_LIBELLE_GROUPE = 'L15 Bodacc neuf' => 2315804/BO/1500102/null
+---
+# Refus : le type et le taux d'un groupe enregistre sont grises (lvwDonnees_Click :809-813), chacun en rouge. Jumeau accepte : bloc 11 (le
+# libelle, le compte et l'intitule).
+geste: Modifier
+ids: 2315801
+valeur: Type d'article = DS
+valeur: Code TVA = L15T55
+resultat: refuse
+erreur: Type d'article = Le type d'un groupe enregistré ne se modifie pas : RIG v2 le grise. Créez un autre groupe.
+erreur: Code TVA = Le taux de TVA d'un groupe enregistré ne se modifie pas : RIG v2 le grise. Créez un groupe avec le nouveau taux, puis choisissez-le dans la fiche de l'article (« Groupe de TVA »).
+---
+# Refus : renommer en un libelle qu'un AUTRE groupe porte (le controle de la creation, que la V3 fait aussi en modification). Jumeau accepte :
+# bloc 11.
+geste: Modifier
+ids: 2315801
+valeur: Groupe = Emoluments banc
+resultat: refuse
+message: Un groupe avec le même nom existe déjà dans la base.
+erreur: Groupe = Un groupe avec le même nom existe déjà dans la base.
+---
+# MODIFIE (ARTICLE_GROUPE.MiseAJour :185-191) : le libelle, le compte et son intitule ; le type et le taux, inchanges (relus).
+geste: Modifier
+ids: 2315801
+valeur: Groupe = L15 Emoluments à 0
+valeur: Compte = 706155
+valeur: Intitulé du compte = Emoluments à 0 renommés
+resultat: fait
+message: Groupe « L15 Emoluments à 0 » enregistré.
+controle: SELECT CONCAT(ARTGR_LIBELLE_GROUPE, '/', ARTGR_TYPE_ARTICLE, '/', ARTGR_ID_ARTTV, '/', ARTGR_COMPTE_VENTE, '/', ARTGR_LIBELLE_COMPTE_VENTE) FROM v2.ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = 2315801 => L15 Emoluments à 0/PR/1500102/706155/Emoluments à 0 renommés
+---
+# Refus : rien ne change. Jumeau : bloc 11.
+geste: Modifier
+ids: 2315801
+valeur: Groupe = L15 Emoluments à 0
+resultat: refuse
+message: Rien à enregistrer : le libellé, le compte et son intitulé gardent leurs valeurs.
+---
+# Refus : supprimer un groupe que des articles portent (EtatSupprimable : 2300191, les articles L13 et L15 de PROC_ARTICLE.sql), la ligne en
+# rouge. Jumeau accepte : bloc 14 (2315802, sans article).
+geste: Supprimer
+ids: 2300191
+resultat: refuse
+message: Le groupe que vous voulez supprimer est déjà utilisé par des articles et ne peut donc être supprimé.
+erreur: ligne 2300191 = Le groupe que vous voulez supprimer est déjà utilisé par des articles et ne peut donc être supprimé.
+---
+# SUPPRIME (ARTICLE_GROUPE.Suppression : « DELETE ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = … ») : un groupe sans article.
+geste: Supprimer
+ids: 2315802
+resultat: fait
+message: Groupe « L15 sans article » supprimé.
+controle: SELECT COUNT(*) FROM v2.ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = 2315802 => 0
+---
+# Les deux groupes crees aux blocs 7 et 8, supprimes : les jeux suivants retrouvent les groupes d'avant (sauf 2315801 renomme).
+geste: Supprimer
+ids: 2315803
+resultat: fait
+message: Groupe « L15 Groupe neuf » supprimé.
+---
+geste: Supprimer
+ids: 2315804
+resultat: fait
+message: Groupe « L15 Bodacc neuf » supprimé.

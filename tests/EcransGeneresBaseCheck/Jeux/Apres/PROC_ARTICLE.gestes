@@ -1,0 +1,604 @@
+# Joue APRES tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres ; decision du chef, plan-0b5d53ce) : ces gestes ecrivent
+# chacun une DEMANDE close de RIG v2 (lot 15, 04/12/2026), qui decalerait les numeros de demande que les jeux suivants attendent. Les refus,
+# qui n'ecrivent rien, sont au premier niveau : Jeux/PROC_ARTICLE.gestes.
+# Le libelle et le prix de la derniere version (2300102) ; la version de 2024 (2300101) ne change pas. Le prix s'arrondit au centime ;
+# la date d'ecriture et l'auteur sont reecrits (ARTCL_DATE_CREATION = maintenant, ARTCL_ID_UTLST = l'utilisateur RIG v2 de l'agent,
+# :361-362 ; soc.Compte.IdV2 de l'agent du banc, pose par un autre jeu).
+geste: Modifier
+ids: 2300102
+valeur: Libellé = Copie banc 2026
+valeur: Prix HT = 2,60
+resultat: fait
+message: Article L13PR01 enregistré : Copie banc 2026, 2,60 € HT.
+lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 21-98 · Article principal · 3,35 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Citation d'une injonction de faire sur ordonnance | Article 21-INJCIT · Titre composé · 0,00 € HT · depuis le 18/03/2021 · en vigueur | Titres composés | Validee | []
+Mention de changement de siège de fonds | Article 24-101 · Article principal · 1,08 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Copie certifiée conforme d'une ordonnance | Article 24-12 · Article principal · 2,13 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Inscription des contrats de location | Article 24-121-1 · Article principal · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Diligences relatives à la notification des jugements | Article 24-35 · Article principal · 6,36 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Inscription suivante, le renouvellement d'une inscription ou la subrogation | Article 24-86 · Article principal · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 24-9 · Article principal · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Remise par voie électronique sécurisée | Article 24-902 · Article principal · 1,60 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 24-98 · Article principal · 3,19 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Citation d'une injonction de faire sur ordonnance | Article 24-INJCIT · Titre composé · 10,09 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
+Rattaché banc | Article 24-L15OR · Article principal · 1,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Version banc | Article 24-L15V · Article principal · 3,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Mention en marge de gage sans dépossession par courrier | Article 24-PNGDMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
+Inscription d'un contrat de location | Article 24-PNLM · Titre composé · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Subrogation d'une inscription de trésor | Article 24-PNPTRS · Titre composé · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 24-PNRET · Titre composé · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce par courrier | Article 24-PNVFMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
+Acte de greffe. | Article 26-1 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Mention de changement de siège de fonds | Article 26-101 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Copie certifiée conforme d'une ordonnance | Article 26-12 · Article principal · 2,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ordonnance d'injonction de payer. | Article 26-14 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Forfait de transmission des ordonnances d'injonction de payer. | Article 26-15 · Article principal · 7,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Diligences relatives à l'ordonnance, y compris l'extrait d'immatriculation (K bis ou L bis) ou un certificat de non-inscription, réception et conservation de la requête. | Article 26-16 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Certificat. | Article 26-2 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ordonnances autres que référés et injonctions de payer. | Article 26-23 · Article principal · 6,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Immatriculation principale par création de société | Article 26-42 · Article principal · 22,14 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels. | Article 26-50 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels assortis d'une déclaration de confidentialité | Article 26-51 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | [] | valeurs: Dépôt des comptes annuels assortis d'une déclaration de confidentialité ; 26-51 ; Article principal ; depuis le 01/01/2025 ;  ; 5.05
+Dépôt d'actes ou de pièces pour la publicité des sociétés | Article 26-52 · Article principal · 6,05 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration relative au bénéficiaire effectif lors de la demande d'immatriculation | Article 26-84-1 · Article principal · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l'article L. 561-46 du code monétaire et financier | Article 26-84-2 · Article principal · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 26-9 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3 | Article 26-902 · Article principal · 1,52 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 26-98 · Article principal · 3,04 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BEIMM · Titre composé · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BENIMM · Titre composé · 16,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif | Article 26-BENMOD · Titre composé · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Ordonnance juge aux expertises | Article 26-EXORD · Titre composé · 8,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête | Article 26-IPREQ · Titre composé · 25,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête refusée | Article 26-IPREQREFUS · Titre composé · 2,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Avis communication ou notification supplémentaire de l'injonction | Article 26-IPREQSUP · Titre composé · 3,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Frais de réclamation | Article 26-JRECLAM · Titre composé · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Rattaché banc | Article 26-L15OR · Article principal · 1,10 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Version banc | Article 26-L15V · Article principal · 3,30 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 26-PNRET · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce par courrier | Article 26-PNVFMMC · Titre composé · 3,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Réclamation sur un dépôt des comptes annuels | Article 26-RCDCAREC · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Refus d'un dépôt des comptes annuels | Article 26-RCDCARET · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Immatriculation d'une personne morale | Article 26-RCIPM · Titre composé · 0,00 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) | Article 26-RCREJ · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Décision de refus d'inscription (R 123-97 al 3) + courrier demande | Article 26-RCRET · Titre composé · 8,88 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Relance n° 1 pour non dépôt des comptes annuels | Article 26-RCSDCA1 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Relance n° 2 pour non dépôt des comptes annuels | Article 26-RCSDCA2 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Prov; sur ordonnance de référé 4 parties | Article 26-REF4 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Partie supplémentaire ordonnance de référé | Article 26-REFX · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Lettre simple 20g < x < 50g | Article 802 · Article principal · 2,16 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
+Lettre simple 100g < x < 250g | Article 804 · Article principal · 5,15 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
+LRAR < 20g | Article 806 · Article principal · 6,82 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges I035 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Dépôt Modifications) | Article 822 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges IN38 · en vigueur | Articles principaux | Validee | []
+TAXES BODACC (Dépôt des Comptes Annuels) | Article 835 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges B132 · en vigueur | Articles principaux | Validee | []
+Renvoi facture du banc | Article ART17B · Article principal · 10,00 € HT · depuis le 01/01/2000 · en vigueur | Articles principaux | Validee | []
+Ordonnance juge aux expertises | Article EXORD · Titre composé · 0,00 € HT · depuis le 04/06/2007 · en vigueur | Titres composés | Validee | []
+Copie banc 2026 | Article L13PR01 · Article principal · 2,60 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Extrait banc futur | Article L13PR03 · Article principal · 3,10 € HT · depuis le {A+1} · à venir | Articles principaux | EnCours | []
+À supprimer banc | Article L15DEL · Article principal · 1,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Article lié banc | Article L15PR50 · Article principal · 10,00 € HT · depuis le 01/01/2025 · charges L15DE01 · en vigueur | Articles principaux | Validee | []
+Solo banc | Article L15SOLO · Article principal · 2,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Titre banc | Article L15TI0 · Titre composé · 5,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Principal un | Article L6PR01 · Article principal · 10,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Principal deux | Article L6PR02 · Article principal · 5,50 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Inscription banc | Article L6TI01 · Titre composé · 25,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Inscription derivee | Article L6TI04 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+controle: SELECT CAST(ARTCL_PRIX_UHT AS decimal(9, 2)) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => 2.60
+controle: SELECT ARTCL_LIBELLE + ' / ' + CAST(CAST(ARTCL_PRIX_UHT AS decimal(9, 2)) AS varchar(12)) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300101 => Copie banc 2024 / 1.50
+controle: SELECT CASE WHEN ARTCL_DATE_CREATION > DATEADD(DAY, -1, SYSDATETIME()) THEN 'reecrite' ELSE 'ancienne' END FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => reecrite
+controle: SELECT CASE WHEN ARTCL_ID_UTLST = (SELECT IdV2 FROM soc.Compte WHERE CompteWindows = 'banc.ecrans') THEN 'agent' ELSE 'autre' END FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => agent
+---
+# Refus : sans type (le formulaire de RIG v2 ne s'ouvre qu'apres le choix du type). Jumeau accepte : bloc 13.
+geste: Ajouter
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+resultat: refuse
+message: « Type d'article » est obligatoire : Article principal (PR) ou Titre composé (TI).
+---
+# Refus : un titre dont les composants ne sont pas des articles principaux (XX inconnu, L6TI01 est un titre : la combo des composants de
+# RIG v2 ne propose que des principaux, ULT_COMBO_ARTICLE_PERIOD.cs:71), en rouge sur « Composants ». Jumeau accepte : le titre L15TI (lot 15).
+geste: Ajouter
+valeur: Type d'article = Titre composé
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+valeur: Composition du titre › Composants = 2 x L6PR01, XX, L6TI01
+resultat: refuse
+message: XX n'est pas un article principal du greffe ; L6TI01 n'est pas un article principal du greffe (saisissez « 2 x CODE, CODE » : un article principal par code, quantité entière).
+erreur: Composition du titre › Composants = XX n'est pas un article principal du greffe ; L6TI01 n'est pas un article principal du greffe (saisissez « 2 x CODE, CODE » : un article principal par code, quantité entière).
+---
+# Refus : le code vide (OPE_DONNEES_SPECIFIQUES.cs:98-100). Jumeau accepte : bloc 13.
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Libellé = Article neuf banc
+resultat: refuse
+message: Le code article ne doit pas être vide
+---
+# Refus : un code deja porte (DoVerifyUniqueness, ProcArticleExtensions.cs:15-21). Jumeau accepte : bloc 13 (un code neuf).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13PR01
+valeur: Libellé = Doublon banc
+resultat: refuse
+message: Le code article L13PR01 existe déjà : RIG v2 le refuse (un code est unique).
+---
+# Refus : le libelle vide. Jumeau accepte : bloc 13.
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13NEW
+resultat: refuse
+message: Le libellé principal d'un article ne doit pas être vide
+---
+# Refus : une date d'application passee (OPE_DONNEES_SPECIFIQUES.cs:91-92). Jumeau accepte : bloc 13 (le 01/01/2030).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+valeur: Période de validité = 2020-01-01
+resultat: refuse
+message: Interdit de saisir une valeur d'application passée
+---
+# Un article principal, applicable le 01/01/2030 (« À venir ») ; son groupe de TVA est le groupe PR du taux le plus recent (2300191,
+# PROC_ARTICLE.cs:115-117, pas le groupe TI 2300193) ; son code greffe est son code ; statut A.
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13NEW
+valeur: Libellé = Article neuf banc
+valeur: Période de validité = 2030-01-01
+valeur: Prix HT = 12,40
+resultat: fait
+message: Article L13NEW créé : Article neuf banc, 12,40 € HT, applicable depuis le 01/01/2030.
+lignes:
+# Lot 3 (plan-0b5d53ce, 03/12/2026) : les tarifs du DCA de PROC_DCA.sql (26-DCA, 26-50, 26-51, 26-2, 26-141, 801, 821, 835) entrent aussi.
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 21-98 · Article principal · 3,35 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Citation d'une injonction de faire sur ordonnance | Article 21-INJCIT · Titre composé · 0,00 € HT · depuis le 18/03/2021 · en vigueur | Titres composés | Validee | []
+Mention de changement de siège de fonds | Article 24-101 · Article principal · 1,08 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Copie certifiée conforme d'une ordonnance | Article 24-12 · Article principal · 2,13 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Inscription des contrats de location | Article 24-121-1 · Article principal · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Diligences relatives à la notification des jugements | Article 24-35 · Article principal · 6,36 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Inscription suivante, le renouvellement d'une inscription ou la subrogation | Article 24-86 · Article principal · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 24-9 · Article principal · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Remise par voie électronique sécurisée | Article 24-902 · Article principal · 1,60 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 24-98 · Article principal · 3,19 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
+Citation d'une injonction de faire sur ordonnance | Article 24-INJCIT · Titre composé · 10,09 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
+Rattaché banc | Article 24-L15OR · Article principal · 1,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Version banc | Article 24-L15V · Article principal · 3,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Mention en marge de gage sans dépossession par courrier | Article 24-PNGDMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
+Inscription d'un contrat de location | Article 24-PNLM · Titre composé · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Subrogation d'une inscription de trésor | Article 24-PNPTRS · Titre composé · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 24-PNRET · Titre composé · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce par courrier | Article 24-PNVFMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
+Acte de greffe. | Article 26-1 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Mention de changement de siège de fonds | Article 26-101 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Copie certifiée conforme d'une ordonnance | Article 26-12 · Article principal · 2,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ordonnance d'injonction de payer. | Article 26-14 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Forfait de transmission des ordonnances d'injonction de payer. | Article 26-15 · Article principal · 7,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Diligences relatives à l'ordonnance, y compris l'extrait d'immatriculation (K bis ou L bis) ou un certificat de non-inscription, réception et conservation de la requête. | Article 26-16 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Certificat. | Article 26-2 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ordonnances autres que référés et injonctions de payer. | Article 26-23 · Article principal · 6,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Immatriculation principale par création de société | Article 26-42 · Article principal · 22,14 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels. | Article 26-50 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt des comptes annuels assortis d'une déclaration de confidentialité | Article 26-51 · Article principal · 5,05 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | [] | valeurs: Dépôt des comptes annuels assortis d'une déclaration de confidentialité ; 26-51 ; Article principal ; depuis le 01/01/2025 ;  ; 5.05
+Dépôt d'actes ou de pièces pour la publicité des sociétés | Article 26-52 · Article principal · 6,05 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration relative au bénéficiaire effectif lors de la demande d'immatriculation | Article 26-84-1 · Article principal · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l'article L. 561-46 du code monétaire et financier | Article 26-84-2 · Article principal · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Convocation ou avis. | Article 26-9 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3 | Article 26-902 · Article principal · 1,52 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 26-98 · Article principal · 3,04 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BEIMM · Titre composé · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BENIMM · Titre composé · 16,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif | Article 26-BENMOD · Titre composé · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Dépôt des comptes annuels | Article 26-DCA · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Ordonnance juge aux expertises | Article 26-EXORD · Titre composé · 8,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête | Article 26-IPREQ · Titre composé · 25,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Injonction sur requête refusée | Article 26-IPREQREFUS · Titre composé · 2,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Avis communication ou notification supplémentaire de l'injonction | Article 26-IPREQSUP · Titre composé · 3,06 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Frais de réclamation | Article 26-JRECLAM · Titre composé · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Rattaché banc | Article 26-L15OR · Article principal · 1,10 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Version banc | Article 26-L15V · Article principal · 3,30 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Refus de formalité sur le registre des sûretés mobilières | Article 26-PNRET · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce par courrier | Article 26-PNVFMMC · Titre composé · 3,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Réclamation sur un dépôt des comptes annuels | Article 26-RCDCAREC · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Refus d'un dépôt des comptes annuels | Article 26-RCDCARET · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Immatriculation d'une personne morale | Article 26-RCIPM · Titre composé · 0,00 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) | Article 26-RCREJ · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Décision de refus d'inscription (R 123-97 al 3) + courrier demande | Article 26-RCRET · Titre composé · 8,88 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Relance n° 1 pour non dépôt des comptes annuels | Article 26-RCSDCA1 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Relance n° 2 pour non dépôt des comptes annuels | Article 26-RCSDCA2 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Prov; sur ordonnance de référé 4 parties | Article 26-REF4 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Partie supplémentaire ordonnance de référé | Article 26-REFX · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Lettre simple 20g < x < 50g | Article 802 · Article principal · 2,16 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
+Lettre simple 100g < x < 250g | Article 804 · Article principal · 5,15 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
+LRAR < 20g | Article 806 · Article principal · 6,82 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges I035 · en vigueur | Articles principaux | Validee | []
+TAXES INPI (Dépôt Modifications) | Article 822 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges IN38 · en vigueur | Articles principaux | Validee | []
+TAXES BODACC (Dépôt des Comptes Annuels) | Article 835 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges B132 · en vigueur | Articles principaux | Validee | []
+Renvoi facture du banc | Article ART17B · Article principal · 10,00 € HT · depuis le 01/01/2000 · en vigueur | Articles principaux | Validee | []
+Ordonnance juge aux expertises | Article EXORD · Titre composé · 0,00 € HT · depuis le 04/06/2007 · en vigueur | Titres composés | Validee | []
+Article neuf banc | Article L13NEW · Article principal · 12,40 € HT · depuis le 01/01/2030 · à venir | Articles principaux | EnCours | []
+Copie banc 2026 | Article L13PR01 · Article principal · 2,60 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Extrait banc futur | Article L13PR03 · Article principal · 3,10 € HT · depuis le {A+1} · à venir | Articles principaux | EnCours | []
+À supprimer banc | Article L15DEL · Article principal · 1,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Article lié banc | Article L15PR50 · Article principal · 10,00 € HT · depuis le 01/01/2025 · charges L15DE01 · en vigueur | Articles principaux | Validee | []
+Solo banc | Article L15SOLO · Article principal · 2,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Titre banc | Article L15TI0 · Titre composé · 5,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Principal un | Article L6PR01 · Article principal · 10,00 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Principal deux | Article L6PR02 · Article principal · 5,50 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Inscription banc | Article L6TI01 · Titre composé · 25,50 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Inscription derivee | Article L6TI04 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+controle: SELECT CONCAT(ARTCL_CODE_ARTICLE_GREFFE, ' / ', ARTCL_TYPE_ARTICLE, ' / ', ARTCL_STATUT, ' / ', ARTCL_ID_ARTGR) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L13NEW' => L13NEW / PR / A / 2300191
+---
+# CHARGES LIEES (lot 15 du plan-0b5d53ce) : la grille des charges liees de PROC_ARTICLE (OPE_DONNEES_COMMUNES_CHARGES_LIEES). Refus : une
+# charge en sommeil (L15BO01, mise en sommeil par PROC_ARTGESTION2.gestes, joue avant) et un code inconnu, en rouge sur la colonne, avec le
+# code deja porte. Jumeau accepte : bloc suivant (L15DE01 et L15DE09, actives).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13PR01
+valeur: Libellé = Article chargé banc
+valeur: Prix HT = 4,00
+valeur: Charges liées = L15DE01, L15BO01, XX
+resultat: refuse
+message: Le code article L13PR01 existe déjà : RIG v2 le refuse (un code est unique) ; L15BO01, XX : ces codes ne sont pas des charges actives du greffe (BODACC, INPI ou débours, « Charges »).
+erreur: Code de l'article = Le code article L13PR01 existe déjà : RIG v2 le refuse (un code est unique).
+erreur: Charges liées = L15BO01, XX : ces codes ne sont pas des charges actives du greffe (BODACC, INPI ou débours, « Charges »).
+---
+# CREE AVEC SES CHARGES : un lien par charge, quantite 1, rang dans l'ordre (ChargesAppliquees_CollectionChanged) vers la derniere version
+# de chaque code (ChargesDispo, PROC_ARTICLE.cs:159).
+geste: Ajouter
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L15PR60
+valeur: Libellé = Article chargé banc
+valeur: Prix HT = 4,00
+valeur: Charges liées = L15DE09, L15DE01
+resultat: fait
+message: Article L15PR60 créé : Article chargé banc, 4,00 € HT, applicable depuis le {J+0}, charges liées : L15DE01, L15DE09.
+controle: SELECT STRING_AGG(CONCAT(f.ARTCL_CODE_ARTICLE_RIG, ':', c.X_ARTCP_QUANTITE, ':', c.X_ARTCP_CLASSEMENT), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_CLASSEMENT) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE p.ARTCL_CODE_ARTICLE_RIG = 'L15PR60' => L15DE01:1:1 L15DE09:1:2
+---
+# MODIFIE : les charges liees d'un article existant remplacees (DoSauveAfterEtape : liens initiaux vers des charges supprimes, liens choisis
+# reinseres) -- L15PR50 portait L15DE01 (deux versions), il ne porte plus que L15DE09.
+geste: Modifier
+ids: 1500250
+valeur: Charges liées = L15DE09
+resultat: fait
+message: Article L15PR50 enregistré : Article lié banc, 10,00 € HT, charges liées : L15DE09.
+controle: SELECT STRING_AGG(f.ARTCL_CODE_ARTICLE_RIG, ' ') FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = 1500250 => L15DE09
+---
+# Refus : un titre n'a pas de charges propres (la V2 ne montre la grille des charges que pour un principal). Jumeau : le bloc precedent.
+geste: Modifier
+ids: 1600801
+valeur: Charges liées = L15DE09
+resultat: refuse
+message: Un titre composé n'a pas de charges liées : elles sont portées par ses articles principaux (RIG v2).
+erreur: Charges liées = Un titre composé n'a pas de charges liées : elles sont portées par ses articles principaux (RIG v2).
+---
+# ============================================================ LOT 15 DU PLAN-0b5d53ce (04/12/2026) : LA FENETRE ENTIERE DE PROC_ARTICLE
+# Lignes du jeu : la fin de PROC_ARTICLE.sql (identifiants 2315xxx). Periodes 1 a 6 de PROC_DCA.sql (celles de RIG_DEV).
+# HISTORISATION. Refus : une periode que le greffe n'a pas, en rouge sur « Ajouter les versions ». Jumeau accepte : bloc « Tarif 2021 » plus bas.
+geste: Modifier
+ids: 2315102
+valeur: Historisation › Ajouter les versions = Tarif 2099
+resultat: refuse
+message: « Tarif 2099 » n'est pas une période tarifaire du greffe : Tarif origine, Tarif 2016, Tarif 2018, Tarif 2021, Tarif 2024, Tarif 2026.
+erreur: Historisation › Ajouter les versions = « Tarif 2099 » n'est pas une période tarifaire du greffe : Tarif origine, Tarif 2016, Tarif 2018, Tarif 2021, Tarif 2024, Tarif 2026.
+---
+# Refus : une periode que la lignee a deja (24-L15V est sa version de Tarif 2024). Jumeau accepte : « Tarif 2021 », absente.
+geste: Modifier
+ids: 2315102
+valeur: Historisation › Ajouter les versions = Tarif 2024
+resultat: refuse
+message: La version de « Tarif 2024 » existe déjà : 24-L15V.
+erreur: Historisation › Ajouter les versions = La version de « Tarif 2024 » existe déjà : 24-L15V.
+---
+# Refus : une periode qui laisserait un trou (Tarif 2016 sans Tarif 2018 ni 2021 : _IsDemandedSeriesContinuous). Jumeau accepte : « Tarif 2021 »,
+# qui touche Tarif 2024.
+geste: Modifier
+ids: 2315102
+valeur: Historisation › Ajouter les versions = Tarif 2016
+resultat: refuse
+message: Les versions doivent prolonger la lignée sans trou : choisissez des périodes qui se suivent (RIG v2 n'active « Cloner » que pour une suite continue, OPE_HISTORISATION_ARTICLE.cs:104-110).
+erreur: Historisation › Ajouter les versions = Les versions doivent prolonger la lignée sans trou : choisissez des périodes qui se suivent (RIG v2 n'active « Cloner » que pour une suite continue, OPE_HISTORISATION_ARTICLE.cs:104-110).
+---
+# Refus : une version facturee (ARTICLE_UTILISE 2315801 porte 24-L15V : DoCountUsage). Jumeau accepte : la suppression de 21-L15V, jamais facturee.
+geste: Modifier
+ids: 2315102
+valeur: Historisation › Supprimer les versions = Tarif 2024
+resultat: refuse
+message: La version 24-L15V est facturée (1 ligne) : RIG v2 ne propose de supprimer que les versions jamais facturées (OPE_DONNEES_SPECIFIQUES.cs:406-409).
+erreur: Historisation › Supprimer les versions = La version 24-L15V est facturée (1 ligne) : RIG v2 ne propose de supprimer que les versions jamais facturées (OPE_DONNEES_SPECIFIQUES.cs:406-409).
+---
+# Refus : une categorie que le greffe n'a pas, et un service qu'aucun article ne porte (la combo de RIG v2 : « select distinct ARTCL_SERVICE »),
+# chacun en rouge. Jumeau accepte : le bloc suivant (L15 Nantissement, judiciaire).
+geste: Modifier
+ids: 2315102
+valeur: Catégorie et paramètres divers › Catégorie = Inconnue
+valeur: Catégorie et paramètres divers › Service = XYZ
+resultat: refuse
+message: « Inconnue » n'est pas une catégorie du greffe : L6 RCS, L15 RCS, L15 Nantissement, Renommée banc, ou « Aucune catégorie » ; « XYZ » n'est pas une valeur de « Service » du greffe (RIG v2 propose celles que ses articles portent : JUDICIAIRE, RCS) ; videz le champ pour n'en mettre aucune.
+erreur: Catégorie et paramètres divers › Catégorie = « Inconnue » n'est pas une catégorie du greffe : L6 RCS, L15 RCS, L15 Nantissement, Renommée banc, ou « Aucune catégorie ».
+erreur: Catégorie et paramètres divers › Service = « XYZ » n'est pas une valeur de « Service » du greffe (RIG v2 propose celles que ses articles portent : JUDICIAIRE, RCS) ; videz le champ pour n'en mettre aucune.
+---
+# Refus : la periode d'une version liee (elle est fixee par ses liens). Jumeau accepte : la periode d'un article seul, bloc L15SOLO plus bas.
+geste: Modifier
+ids: 2315102
+valeur: Versions et périodes › Période tarifaire = Tarif 2024
+resultat: refuse
+message: La période d'une version liée ne change pas : ses liens la fixent (RIG v2 grise la période dès qu'une version est liée, OPE_HISTORISATION_ARTICLE.cs:64-65).
+erreur: Versions et périodes › Période tarifaire = La période d'une version liée ne change pas : ses liens la fixent (RIG v2 grise la période dès qu'une version est liée, OPE_HISTORISATION_ARTICLE.cs:64-65).
+---
+# LA FENETRE ENTIERE, sur la lignee 24-L15V -> 26-L15V : la date d'application de la version (libre hors creation), le libelle et son complement
+# PROPAGES a toutes les versions (les questions de RIG v2), la categorie et le service sur toute la lignee (sa ventilation effacee, :360-366),
+# la nomenclature et le nombre de taux de base de la version, les charges sur toute la lignee (ChargesAppliquees_CollectionChanged). Une
+# demande close du processus ARTICLE par article sauve, puis par article dont les charges changent (DMND_CODE_PROSS = 'ARTICLE' de RIG_DEV).
+geste: Modifier
+ids: 2315102
+valeur: Libellé = Version banc 2026
+valeur: Période de validité = 2026-04-01
+valeur: Identification › Libellé complémentaire = Complément banc
+valeur: Identification › Nomenclature = N15
+valeur: Statut et propagation › Propager à toutes les versions = oui
+valeur: Catégorie et paramètres divers › Catégorie = L15 Nantissement
+valeur: Catégorie et paramètres divers › Service = judiciaire
+valeur: Taux de base › Nombre de taux de base = 2,5
+valeur: Charges liées = L15DE09
+resultat: fait
+message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT, charges liées : L15DE09.
+controle: SELECT STRING_AGG(CONCAT(ARTCL_CODE_ARTICLE_RIG, ':', ARTCL_LIBELLE, ':', ARTCL_LIBELLE_COMPL, ':', ARTCL_ID_ARTCA, ':', ARTCL_SERVICE), ' / ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2315101, 2315102) => 24-L15V:Version banc 2026:Complément banc:2315902:JUDICIAIRE / 26-L15V:Version banc 2026:Complément banc:2315902:JUDICIAIRE
+controle: SELECT CONCAT(CONVERT(varchar(10), ARTCL_DATE_APPLICATION, 23), '/', ARTCL_NB_TX_BASE, '/', ARTCL_NOMENCLATURE, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2))) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315102 => 2026-04-01/2.5/N15/3.30
+controle: SELECT CONCAT(CONVERT(varchar(10), ARTCL_DATE_APPLICATION, 23), '/', ISNULL(ARTCL_NOMENCLATURE, 'sans'), '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2))) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315101 => 2024-05-01/sans/3.00
+controle: SELECT COUNT(*) FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCL = 2315102 => 0
+controle: SELECT STRING_AGG(CONCAT(c.X_ARTCP_ID_ARTCL_PERE, ':', f.ARTCL_CODE_ARTICLE_RIG), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_ID_ARTCL_PERE) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE IN (2315101, 2315102) => 2315101:L15DE09 2315102:L15DE09
+controle: SELECT STRING_AGG(CONCAT(DMND_NOM, ' [', DMND_ETAT_DEMANDE, CAST(DMND_EN_COURS AS int), ']'), ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15V%' => Modification de l'article 24-L15V [V0] | Modification de l'article 26-L15V [V0] | Modification des charges sur l'article 24-L15V (id 2315101) [V0] | Modification des charges sur l'article 26-L15V (id 2315102) [V0]
+fiche: 2315102
+Catégorie et paramètres divers › Catégorie = L15 Nantissement
+Catégorie et paramètres divers › Service = JUDICIAIRE
+Versions et périodes › Période tarifaire = Tarif 2026
+Historisation › Versions › 1 = Tarif 2024 | 24-L15V | 01/05/2024 | 3,00 € | en vigueur
+Historisation › Versions › 2 = Tarif 2026 | 26-L15V | 01/04/2026 | 3,30 € | en vigueur
+Utilisation › Nombre de factures = 0
+---
+# AJOUTER UNE VERSION (AppendCloneArticle) : Tarif 2021, avant la premiere version -- 24-L15V recopiee sous « 21-L15V » (prefixe de la periode
+# + code sans prefixe), date d'application du jour ; le lien 21-L15V -> 24-L15V date du debut de Tarif 2021, periode + 1 (:739-744), dans le
+# regroupement de la lignee ; les charges de l'article ouvert ; une demande par lien, par article cree, par charges posees.
+geste: Modifier
+ids: 2315102
+valeur: Historisation › Ajouter les versions = Tarif 2021
+resultat: fait
+message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT ; versions ajoutées : 21-L15V (Tarif 2021).
+controle: SELECT CONCAT(ARTCL_LIBELLE, ':', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), ':', ARTCL_ID_ARTCA, ':', ARTCL_SERVICE, ':', ARTCL_STATUT, ':', ARTCL_CODE_ARTICLE_GREFFE, ':', CASE WHEN ARTCL_DATE_APPLICATION = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '21-L15V' => Version banc 2026:3.00:2315902:JUDICIAIRE:A:21-L15V:du jour
+controle: SELECT CONCAT(ARTCO_CODE_ARTICLE_BASE, '>', ARTCO_CODE_ARTICLE_CORRESP, '>', CONVERT(varchar(10), ARTCO_DATE_DEBUT, 23), '>', ARTCO_REGROUPEMENT, '>', ARTCO_ID_ARCOP, '>', ISNULL(CONVERT(varchar(10), ARTCO_DATE_FIN, 23), 'sans fin')) FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_CORRESP = '24-L15V' => 21-L15V>24-L15V>2021-01-01>R-L15V>5>sans fin
+controle: SELECT STRING_AGG(f.ARTCL_CODE_ARTICLE_RIG, ' ') FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE p.ARTCL_CODE_ARTICLE_RIG = '21-L15V' => L15DE09
+controle: SELECT STRING_AGG(LEFT(DMND_NOM, CHARINDEX(' (id', DMND_NOM + ' (id') - 1), ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%21-L15V%' => Création du lien entre articles 21-L15V -> 24-L15V | Création de l'article 21-L15V | Modification des charges sur l'article 21-L15V
+fiche: 2315102
+Historisation › Versions › 2 = Tarif 2024 | 24-L15V | 01/05/2024 | 3,00 € | en vigueur
+Historisation › Versions › 3 = Tarif 2026 | 26-L15V | 01/04/2026 | 3,30 € | en vigueur
+---
+# SUPPRIMER UNE VERSION jamais facturee (RemoveArticleVariant) : 21-L15V, sa ligne, ses charges et son lien ; la lignee reste 24-L15V -> 26-L15V.
+geste: Modifier
+ids: 2315102
+valeur: Historisation › Supprimer les versions = Tarif 2021
+resultat: fait
+message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT ; versions supprimées : 21-L15V (Tarif 2021).
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '21-L15V'), '/', (SELECT COUNT(*) FROM v2.ARTICLE_CORRESP WHERE '21-L15V' IN (ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP)), '/', (SELECT COUNT(*) FROM v2.ARTICLE_CORRESP WHERE ARTCO_REGROUPEMENT = 'R-L15V')) => 0/0/1
+controle: SELECT STRING_AGG(DMND_NOM, ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE 'Suppression%21-L15V%' => Suppression du lien entre articles 21-L15V -> 24-L15V | Suppression de l'article 21-L15V
+# Chaque demande d'article a son arrivee AUT et sa ligne 1 du rapport general close a V (Demande.CreateDemande puis Cloturer, Demande.cs:480-517,
+# :738-752), sans categorie (ARTICLE n'a pas de type de demande dans ce banc).
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN a.ARRV_MODE_ARRIVEE = 'AUT' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN l.LRPGN_NUM_LIGNE = 1 AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' AND l.LRPGN_HEURE_FIN IS NOT NULL THEN 1 ELSE 0 END), '|', SUM(CASE WHEN d.DMND_ID_CTGR IS NULL THEN 1 ELSE 0 END)) FROM v2.DEMANDE AS d LEFT JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV LEFT JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'ARTICLE' AND d.DMND_NOM LIKE '%21-L15V%' => 5|5|5|5
+# ... et leur date de validation, celle de leur creation : le declencheur T_DEMANDE_VALIDATION_INS de RIG v2 (DEMANDE.sql:219-233) la pose a
+# GETDATE() sur toute demande inseree a V.
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN DMND_DATE_VALIDATION IS NOT NULL AND DMND_DATE_VALIDATION = DMND_DATE_CREATION THEN 1 ELSE 0 END)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%21-L15V%' => 5|5
+---
+# Refus : cloner un article SEUL hors periode (RIG v2 n'offre « Cloner » qu'une fois sa periode choisie, IsPeriodSet). Jumeau accepte : le bloc
+# L15SOLO plus bas (la periode et la version dans le meme geste).
+geste: Modifier
+ids: 2315110
+valeur: Historisation › Ajouter les versions = Tarif 2026
+resultat: refuse
+message: Choisissez d'abord la période tarifaire de l'article : RIG v2 ne clone qu'un article placé dans une période (OPE_HISTORISATION_ARTICLE.cs:268).
+erreur: Versions et périodes › Période tarifaire = Choisissez d'abord la période tarifaire de l'article : RIG v2 ne clone qu'un article placé dans une période (OPE_HISTORISATION_ARTICLE.cs:268).
+---
+# Refus : la periode d'un article seul DEJA FACTURE renommerait son code (L15USE, ARTICLE_UTILISE 2315802). Jumeau accepte : L15SOLO, jamais facture.
+geste: Modifier
+ids: 2315111
+valeur: Versions et périodes › Période tarifaire = Tarif 2024
+resultat: refuse
+message: Le code L15USE est déjà facturé (1 ligne) : il ne prend pas le préfixe « 24- » (RIG v2 garde en lecture seule le code d'un article utilisé).
+erreur: Versions et périodes › Période tarifaire = Le code L15USE est déjà facturé (1 ligne) : il ne prend pas le préfixe « 24- » (RIG v2 garde en lecture seule le code d'un article utilisé).
+---
+# UN ARTICLE SEUL PREND SA PERIODE ET SA PREMIERE VERSION : L15SOLO devient 24-L15SOLO (DoAppendCorrectPrefix) et se clone en 26-L15SOLO ; le
+# lien de la nouvelle lignee prend le regroupement « R-L15SOLO » (ECART VOULU, en-tete d'EcrivainArticles : RIG v2 y pose NULL, que ni elle
+# ni la facture ne retrouvent).
+geste: Modifier
+ids: 2315110
+valeur: Versions et périodes › Période tarifaire = Tarif 2024
+valeur: Historisation › Ajouter les versions = Tarif 2026
+resultat: fait
+message: Article 24-L15SOLO enregistré : Solo banc, 2,00 € HT ; code 24-L15SOLO (période « Tarif 2024 ») ; versions ajoutées : 26-L15SOLO (Tarif 2026).
+controle: SELECT STRING_AGG(CONCAT(ARTCL_CODE_ARTICLE_RIG, '/', ARTCL_CODE_ARTICLE_GREFFE, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2))), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG LIKE '%L15SOLO' => 24-L15SOLO/24-L15SOLO/2.00 26-L15SOLO/26-L15SOLO/2.00
+controle: SELECT CONCAT(ARTCO_CODE_ARTICLE_BASE, '>', ARTCO_CODE_ARTICLE_CORRESP, '>', CONVERT(varchar(10), ARTCO_DATE_DEBUT, 23), '>', ARTCO_REGROUPEMENT, '>', ARTCO_ID_ARCOP) FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_BASE = '24-L15SOLO' => 24-L15SOLO>26-L15SOLO>2026-03-02>R-L15SOLO>6
+controle: SELECT STRING_AGG(DMND_NOM, ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15SOLO%' => Création du lien entre articles 24-L15SOLO -> 26-L15SOLO | Modification de l'article 24-L15SOLO | Création de l'article 26-L15SOLO
+fiche: 2315110
+Versions et périodes › Période tarifaire = Tarif 2024
+Historisation › Versions › 1 = Tarif 2024 | 24-L15SOLO | 01/01/2025 | 2,00 € | en vigueur
+---
+# Refus : le code de la version existe deja (26-L15OR, actif et compatible) -- RIG v2 demande « Voulez-vous rattacher l'article correspondant a la
+# famille d'article en cours ? » (GetUniqueCodeArticle :983) : la case « Rattacher l'article existant » en est le « Oui ». Jumeau accepte : le
+# bloc suivant, la case cochee.
+geste: Modifier
+ids: 2315112
+valeur: Versions et périodes › Période tarifaire = Tarif 2024
+valeur: Historisation › Ajouter les versions = Tarif 2026
+resultat: refuse
+message: Le code suggéré, "26-L15OR", existe déjà dans la base de donnée. Cochez « Rattacher l'article existant » pour rattacher l'article correspondant à la famille en cours (« L15OR »), ou saisissez un autre code.
+erreur: Historisation › Ajouter les versions = Le code suggéré, "26-L15OR", existe déjà dans la base de donnée. Cochez « Rattacher l'article existant » pour rattacher l'article correspondant à la famille en cours (« L15OR »), ou saisissez un autre code.
+---
+# RATTACHER UN ORPHELIN : 26-L15OR n'est pas recree, seul le lien 24-L15OR -> 26-L15OR s'ecrit (orphelinRecup, :730-731).
+geste: Modifier
+ids: 2315112
+valeur: Versions et périodes › Période tarifaire = Tarif 2024
+valeur: Historisation › Ajouter les versions = Tarif 2026
+valeur: Historisation › Rattacher l'article existant = oui
+resultat: fait
+message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT ; versions ajoutées : 26-L15OR (Tarif 2026, rattaché).
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '26-L15OR'), '/', (SELECT CONCAT(ARTCO_CODE_ARTICLE_BASE, '>', ARTCO_CODE_ARTICLE_CORRESP, '>', ARTCO_REGROUPEMENT, '>', ARTCO_ID_ARCOP) FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_CORRESP = '26-L15OR')) => 1/24-L15OR>26-L15OR>R-L15OR>6
+controle: SELECT STRING_AGG(DMND_NOM, ' | ') FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15OR%' => Création du lien entre articles 24-L15OR -> 26-L15OR
+---
+# Refus : copier les reglages d'un code qu'aucun article ne porte. Jumeau accepte : le bloc suivant (L15SRC).
+geste: Modifier
+ids: 2315112
+valeur: Catégorie et paramètres divers › Copier les réglages de l'article = NOPE
+resultat: refuse
+message: Aucun article de code « NOPE » dans la base du greffe : ses réglages ne se copient pas.
+erreur: Catégorie et paramètres divers › Copier les réglages de l'article = Aucun article de code « NOPE » dans la base du greffe : ses réglages ne se copient pas.
+---
+# COPIER LES REGLAGES (OPE_DONNEES_ADDITIONNELLES._ultButtonCopierReglages_ButtonClick) : les cinq parametres divers de L15SRC, sur toute la
+# lignee 24-L15OR -> 26-L15OR (rattachee au bloc precedent).
+geste: Modifier
+ids: 2315112
+valeur: Catégorie et paramètres divers › Copier les réglages de l'article = L15SRC
+resultat: fait
+message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT.
+controle: SELECT STRING_AGG(CONCAT(ARTCL_CODE_ARTICLE_RIG, ':', ARTCL_SERVICE, '/', ARTCL_TYPE_RCS, '/', ARTCL_REGISTRE, '/', ARTCL_TYPE_REQUISITION, '/', ARTCL_TYPE_JUDICIAIRE), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2315112, 2315113) => 24-L15OR:JUDICIAIRE/FORMALITE/RCS/KBIS/IP 26-L15OR:JUDICIAIRE/FORMALITE/RCS/KBIS/IP
+---
+# LE STATUT d'une version, sans propager : 26-L15OR en sommeil, 24-L15OR reste actif.
+geste: Modifier
+ids: 2315113
+valeur: Statut et propagation › Actif =
+resultat: fait
+message: Article 26-L15OR enregistré : Rattaché banc, 1,10 € HT.
+controle: SELECT STRING_AGG(CONCAT(ARTCL_CODE_ARTICLE_RIG, ':', ARTCL_STATUT), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2315112, 2315113) => 24-L15OR:A 26-L15OR:S
+---
+# CREER UN TITRE AVEC SA COMPOSITION (mode creation, AddNewComponentArticle) : 2 x L6PR01 (10,00) et L6PR02 (5,50), rangs 1 et 2 ; son prix
+# est la somme (25,50) ; une seule demande en creation (« if (!ModeCreation) », :382).
+geste: Ajouter
+valeur: Type d'article = Titre composé
+valeur: Code de l'article = L15TI
+valeur: Libellé = Titre neuf banc
+valeur: Composition du titre › Composants = 2 x L6PR01, L6PR02
+resultat: fait
+message: Article L15TI créé : Titre neuf banc, 25,50 € HT, applicable depuis le {J+0}, composé de 2 x L6PR01, 1 x L6PR02.
+controle: SELECT STRING_AGG(CONCAT(f.ARTCL_CODE_ARTICLE_RIG, ':', c.X_ARTCP_QUANTITE, ':', c.X_ARTCP_CLASSEMENT), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_CLASSEMENT) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE p.ARTCL_CODE_ARTICLE_RIG = 'L15TI' => L6PR01:2:1 L6PR02:1:2
+controle: SELECT CONCAT(ARTCL_TYPE_ARTICLE, '/', ARTCL_STATUT, '/', ARTCL_ID_ARTGR, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM = 'Création de l''article L15TI')) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15TI' => TI/A/2300191/0.00/1
+---
+# LA COMPOSITION D'UN TITRE remplacee ; un composant EN SOMMEIL (L13PR04) n'est pas refuse : RIG v2 avertit seulement (DoVerifier :249-256), le
+# message le dit.
+geste: Modifier
+ids: 2315120
+valeur: Composition du titre › Composants = L13PR04, 2 x L6PR01
+resultat: fait
+message: Article L15TI0 enregistré : Titre banc, 24,00 € HT ; composition : 1 x L13PR04, 2 x L6PR01. Attention : La composition du Titre contient des article en sommeil. Cet article ne sera pas facturable.
+controle: SELECT STRING_AGG(CONCAT(f.ARTCL_CODE_ARTICLE_RIG, ':', c.X_ARTCP_QUANTITE, ':', c.X_ARTCP_CLASSEMENT), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_CLASSEMENT) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = 2315120 => L13PR04:1:1 L6PR01:2:2
+controle: SELECT STRING_AGG(DMND_NOM, ' | ') FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15TI0%' => Modification de la composition de l'article L15TI0 (id 2315120)
+---
+# Refus : la nomenclature d'un titre (RIG v2 ne la montre que pour un principal). Jumeau accepte : la nomenclature de 26-L15V (N15), plus haut.
+geste: Modifier
+ids: 2315120
+valeur: Identification › Nomenclature = N16
+resultat: refuse
+message: Un titre composé n'a pas de nomenclature : RIG v2 ne la montre que pour un article principal.
+erreur: Identification › Nomenclature = Un titre composé n'a pas de nomenclature : RIG v2 ne la montre que pour un article principal.
+---
+# Refus : SUPPRIMER un article facture (L15USE), la ligne en rouge. Jumeau accepte : L15DEL, jamais facture.
+geste: Supprimer
+ids: 2315111
+resultat: refuse
+message: L'article ne se supprime pas : L15USE est facturé (1 ligne). RIG v2 ne supprime que des versions jamais facturées (OPE_DONNEES_SPECIFIQUES.cs:406-409).
+erreur: ligne 2315111 = L'article ne se supprime pas : L15USE est facturé (1 ligne). RIG v2 ne supprime que des versions jamais facturées (OPE_DONNEES_SPECIFIQUES.cs:406-409).
+---
+# SUPPRIMER un article jamais facture (SetAllForDeletion) : sa ligne et sa demande close.
+geste: Supprimer
+ids: 2315115
+resultat: fait
+message: Article L15DEL supprimé : 1 version (L15DEL).
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15DEL'), '/', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM = 'Suppression de l''article L15DEL')) => 0/1
+---
+# Refus : un « Groupe de TVA » qui n'est pas un groupe d'articles principaux (la grille grdGroupe de frmArticle.frm d'Expresso, :3886-3893),
+# en rouge, avec les groupes du greffe. Jumeau accepte : bloc suivant (L15 Emoluments à 0, renomme par PROC_ARTGROUPE.gestes).
+geste: Modifier
+ids: 2315112
+valeur: Versions et périodes › Groupe de TVA = Groupe inconnu
+resultat: refuse
+erreur: Versions et périodes › Groupe de TVA = « Groupe inconnu » n'est pas un groupe d'articles principaux du greffe : Groupe 2300190 (L13T19 à 19,60 %), Groupe 2300191 (L13T20 à 20,00 %), Emoluments banc (L15T00 à 0,00 %), L15 Emoluments à 0 (L15T00 à 0,00 %).
+---
+# Refus : le groupe vide (LitGroupe, frmArticle.frm:6318-6322). Jumeau accepte : bloc suivant.
+geste: Modifier
+ids: 2315112
+valeur: Versions et périodes › Groupe de TVA =
+resultat: refuse
+message: La selection d'un groupe de produit est obligatoire.
+erreur: Versions et périodes › Groupe de TVA = La selection d'un groupe de produit est obligatoire.
+---
+# LE GROUPE DE TVA de la version (« .ID_ARTGR = intIdGroupe », frmArticle.frm:3333) : 24-L15OR passe de 2300191 a 2315801 ; 26-L15OR, sa
+# version liee, garde le sien ; la demande close « Modification de l'article 24-L15OR ».
+geste: Modifier
+ids: 2315112
+valeur: Versions et périodes › Groupe de TVA = l15 emoluments à 0
+resultat: fait
+message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT.
+fiche: 2315112
+Versions et périodes › Groupe de TVA = L15 Emoluments à 0
+controle: SELECT STRING_AGG(CONCAT(ARTCL_CODE_ARTICLE_RIG, ':', ARTCL_ID_ARTGR), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2315112, 2315113) => 24-L15OR:2315801 26-L15OR:2300191
+---
+# Refus : « Appliquer le statut aux articles » avec un code inconnu, en rouge. Jumeau accepte : bloc 3 plus bas (L13PR01).
+geste: Modifier
+ids: 2315112
+valeur: Statut et propagation › Actif =
+valeur: Statut et propagation › Appliquer le statut aux articles = L15INCONNU
+resultat: refuse
+message: Aucun article de code « L15INCONNU » dans la base du greffe : son statut ne change pas.
+erreur: Statut et propagation › Appliquer le statut aux articles = Aucun article de code « L15INCONNU » dans la base du greffe : son statut ne change pas.
+---
+# Refus : une version de l'article lui-meme (26-L15OR, rattachee) : c'est « Propager » qui la porte. Jumeau accepte : bloc suivant.
+geste: Modifier
+ids: 2315112
+valeur: Statut et propagation › Actif =
+valeur: Statut et propagation › Appliquer le statut aux articles = 26-L15OR
+resultat: refuse
+message: « 26-L15OR » est une version de cet article : cochez « Propager à toutes les versions » pour lui porter le statut.
+erreur: Statut et propagation › Appliquer le statut aux articles = « 26-L15OR » est une version de cet article : cochez « Propager à toutes les versions » pour lui porter le statut.
+---
+# PLUSIEURS ARTICLES EN SOMMEIL (« Désactiver les articles sélectionnés », cmdActifMultiples_Click -> ARTICLE.ChangeStatut, ARTICLE.cls:1125-1180) :
+# 24-L15OR et toutes les lignes de L13PR01 (2300101, 2300102 : « WHERE ARTCL_CODE_ARTICLE_RIG = … ») ; la date de la version 2300102 (la
+# derniere) est celle du geste. Expresso n'ecrit pas de demande pour L13PR01 ; 24-L15OR a la sienne.
+geste: Modifier
+ids: 2315112
+valeur: Statut et propagation › Actif =
+valeur: Statut et propagation › Appliquer le statut aux articles = L13PR01
+resultat: fait
+message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT ; mis en sommeil aussi : L13PR01.
+controle: SELECT STRING_AGG(CONCAT(ARTCL_ID_ARTCL, ':', ARTCL_STATUT), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2300101, 2300102, 2315112, 2315113) => 2300101:S 2300102:S 2315112:S 2315113:S
+controle: SELECT CASE WHEN ARTCL_DATE_CREATION > '20260101' THEN 'du geste' ELSE 'ancienne' END FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => du geste
+controle: SELECT STRING_AGG(DMND_NOM, ' | ') FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L13PR01%' => Modification de l'article L13PR01
+---
+# Les memes REACTIVES (« Activer les articles sélectionnés ») : la base comme avant pour les jeux suivants.
+geste: Modifier
+ids: 2315112
+valeur: Statut et propagation › Actif = oui
+valeur: Statut et propagation › Appliquer le statut aux articles = L13PR01
+resultat: fait
+message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT ; réactivés aussi : L13PR01.
+controle: SELECT STRING_AGG(CONCAT(ARTCL_ID_ARTCL, ':', ARTCL_STATUT), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2300101, 2300102, 2315112) => 2300101:A 2300102:A 2315112:A
+---
+# DUPLIQUER (cmdDupliquer_Click de la liste d'Expresso -> RemplirGeneralData en duplication, frmArticle.frm:5368-5375) : la grille recopie la
+# ligne L13PR01 (2300102) et sa fiche ; le code recopie devient L13PR01_1, la date d'application recopiee le jour, la nomenclature le code
+# copie ; le groupe de TVA recopie est garde. Une demande close « Création de l'article L13PR01_1 ».
+geste: Ajouter
+ids: 2300102
+valeur: Type d'article = Article principal
+valeur: Code de l'article = L13PR01
+valeur: Libellé = Copie banc
+valeur: Période de validité = depuis le 01/01/2025
+valeur: Prix HT = 2,25
+valeur: Identification › Nomenclature =
+valeur: Versions et périodes › Groupe de TVA = Groupe 2300191
+resultat: fait
+message: Article L13PR01_1 créé (copie de L13PR01) : Copie banc, 2,25 € HT, applicable depuis le {J+0}.
+controle: SELECT CONCAT(ARTCL_CODE_ARTICLE_GREFFE, '/', ARTCL_NOMENCLATURE, '/', ARTCL_ID_ARTGR, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', ARTCL_STATUT, '/', CASE WHEN CAST(ARTCL_DATE_APPLICATION AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END, '/', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM = 'Création de l''article L13PR01_1')) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L13PR01_1' => L13PR01_1/L13PR01/2300191/2.25/A/du jour/1

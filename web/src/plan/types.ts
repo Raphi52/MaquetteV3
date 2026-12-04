@@ -311,6 +311,16 @@ export interface DossierVue {
   editionsVide: string
   /** Ce que la barre des editions dit apres « Envoyer » ; null sinon. */
   editionsAvis: string | null
+  /** Ce que chaque champ du tableau des editions suggere pendant la saisie, par canal. */
+  editionsSuggestions: SuggestionsEditions
+}
+/** Les suggestions des champs du tableau des editions (Pont/PlanTravailEditions.cs, SuggestionsEditions) : une liste
+ *  par canal -- les imprimantes du greffe et les valeurs que portent les editions lues. */
+export interface SuggestionsEditions {
+  imp: string[]
+  cof: string[]
+  mel: string[]
+  trib: string[]
 }
 /** Une case du tableau des editions qu'on ne peut plus changer (Pont/PlanTravailEditions.cs, EditionFigee) : la ligne,
  *  le canal, `cibleSeule` quand seule sa cible l'est (l'imprimante d'une edition groupee), et pourquoi. */

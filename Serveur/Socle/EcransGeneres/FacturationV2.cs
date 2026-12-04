@@ -68,7 +68,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Vide, ce sont les articles calculés. Le message du geste les nomme.
 /// NON REPRIS (nommés) : le client d'expédition repris des demandes d'édition du dernier dépôt (LigneEdition,
 /// DemandeEdition : OPE_FACTU_RCS.cs:199-211) ; le premier dirigeant proposé quand le siège n'a pas d'adresse (OPE_FACTU_RCS.cs:309-330 :
-/// l'agent saisit l'abrégé) ; le mode « Tarifer » (une tarification sans facture) ; les références client, l'« à l'attention de » et le
+/// l'agent saisit l'abrégé) ; le mode « Tarifer » d'un dépôt RCS (une tarification sans facture : TarifierAsync l'écrit, seule la mesure
+/// provisoire l'offre, lot 16 du plan-0b5d53ce) ; les références client, l'« à l'attention de » et le
 /// courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) ; l'arrivée de l'encaissement ; le flux XML de la facture et sa signature NF525
 /// (EcritureFactures.cs, NON REPRIS : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147).
 /// L'ÉDITION DE LA FACTURE est celle que l'écrivain du dépôt pose dans la file (le DCA : DCA_FACTURE_DCA, EcrivainComptesAnnuels.Editions),
@@ -92,6 +93,10 @@ internal static class FacturationV2
                           ChampMode = "Mode de paiement", ChampMontant = "Montant encaissé", ChampTitre = "N° de titre", ChampBanque = "Banque",
                           ChampPayeur = "Payeur", ChampFraisReclamation = "Ajout frais réclamation", ChampFraisRefus = "Ajout frais refus",
                           ChampRecu = "Éditer un reçu";
+
+    /// <summary>Le mode du tableau de facturation (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.Designer.cs:157 : « Facturer », « Tarifer » ;
+    /// titre de son erreur « Mode de Facturation », OPE_FACTU_GESTCOM.cs:950), pour un écran qui l'offre (PROC_MESIN, lot 16).</summary>
+    internal const string ChampModeFacturation = "Mode de facturation", ModeFacturer = "Facturer", ModeTarifer = "Tarifer";
 
     /// <summary>Le paramètre d'édition du reçu de l'encaissement et son libellé (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration
     /// (…, "recu_prov", "Reçu de provision", "ENCAISSEMENT", ENCMT_GUID)).</summary>
@@ -191,6 +196,46 @@ internal static class FacturationV2
             if (Encaissement is { } e)
                 yield return new TraceGeste("encaissement", $"l'encaissement n°{e}", e.ToString(CultureInfo.InvariantCulture), "a cree", null,
                     new { Montant = MontantEncaisse, Mode, Facture = Facture.Numero, Client = Facture.Abrege });
+        }
+    }
+
+    /// <summary>Ce que la tarification a écrit (<see cref="TarifierAsync"/>) : les articles de la demande sans facture, leur TTC, le client,
+    /// l'encaissement.</summary>
+    internal sealed record Tarification(string Demande, IReadOnlyList<ArticleEcrit> Articles, decimal Ttc, int? Encaissement, decimal? MontantEncaisse,
+                                        string? Mode, string? ClientCree, string ClientAbrege, string ClientNom, IReadOnlyList<string> Ignores)
+    {
+        /// <summary>Le compte rendu du message du geste : les frais tarifés, leurs articles, l'encaissement.</summary>
+        public string Message()
+        {
+            var texte = $"frais tarifés de {CriteresConsultation.Euros(Ttc)} TTC, facturés plus tard, " +
+                        (ClientCree is null ? $"pour le client {ClientAbrege}" : $"pour le nouveau client divers {ClientNom}") + ", articles " +
+                        string.Join(", ", Articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}"));
+            if (Encaissement is not null) texte += $", encaissement de {CriteresConsultation.Euros(MontantEncaisse ?? 0)} ({Mode})";
+            if (Recu) texte += ", son reçu dans la file des éditions";
+            if (Ignores.Count > 0) texte += $" ; non tarifés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", Ignores)}";
+            return texte;
+        }
+
+        /// <summary>Le client divers repris en sommeil et remis en activité (Client.cs:505-506) ; null sinon.</summary>
+        public (int Id, string Abrege)? Reactive { get; init; }
+
+        /// <summary>Vrai : le reçu de l'encaissement est mis dans la file des éditions.</summary>
+        public bool Recu { get; init; }
+
+        /// <summary>Les lignes du journal des gestes : les frais tarifés, le client créé ou remis en activité, l'encaissement.</summary>
+        public IEnumerable<TraceGeste> Traces(int? idClientCree)
+        {
+            yield return new TraceGeste("facture", $"les frais tarifés de la demande {Demande}", Demande, "a cree", null,
+                new { Demande, Articles = string.Join(", ", Articles.Select(a => $"{a.Code} x {a.Quantite}")), Ttc, Client = ClientCree ?? ClientAbrege });
+            if (Reactive is { } r)
+                yield return new TraceGeste("client", $"le client {r.Abrege}", r.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                    new { Statut = "S" }, new { Statut = "A", Demande });
+            if (ClientCree is not null && idClientCree is { } id)
+                yield return new TraceGeste("client", $"le client {ClientCree}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    new { Abrege = ClientCree, Type = "D", Demande });
+            if (Encaissement is { } e)
+                yield return new TraceGeste("encaissement", $"l'encaissement n°{e}", e.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    new { Montant = MontantEncaisse, Mode, Demande, Client = ClientCree ?? ClientAbrege });
         }
     }
 
@@ -498,8 +543,9 @@ internal static class FacturationV2
         return composition;
     }
 
-    /// <summary>Un client saisi par son abrégé : existant, actif, avec une adresse.</summary>
-    private static async Task<(ClientChoisi? Client, IssueGeste? Refus)> ClientSaisiAsync(GesteEnCours geste, string champ, string abrege, CancellationToken ct)
+    /// <summary>Un client saisi par son abrégé : existant, actif, avec une adresse. Aussi le client d'un renvoi facturé
+    /// (EcrivainRetourAudience, lot 16 du plan-0b5d53ce), qui reporte l'erreur sur son propre champ.</summary>
+    internal static async Task<(ClientChoisi? Client, IssueGeste? Refus)> ClientSaisiAsync(GesteEnCours geste, string champ, string abrege, CancellationToken ct)
     {
         ClientChoisi client;
         string statut;
@@ -815,7 +861,50 @@ internal static class FacturationV2
         var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct);
         if (facture is null) return (null, null, refus);
 
-        // Le client divers du siège repris en sommeil, remis en activité (Client.Sauve, Client.cs:505-506).
+        // Les refus et réclamations non facturés du dossier (RRAFA_NUMERO_FACTURE), case « Ajout frais refus » cochée ou non
+        // (PROC_DCA.DoAfterSauveBeforeOperation, ETP_EXERCICES.cs:684-697 : RefusNonFactures, plus les réclamations de la demande --
+        // ReclamationsNonFacturees, aucune ici : la demande est créée par ce geste).
+        foreach (var ligne in p.FraisFactures)
+            await geste.EcrireAsync("UPDATE v2.RECLAMATION_REFUS_A_FACTURER SET RRAFA_NUMERO_FACTURE = @f WHERE RRAFA_ID_RRAFA = @id", ct,
+                new SqlParameter("@f", facture.Numero), new SqlParameter("@id", ligne));
+
+        var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, facture.Client, facture.Ttc, ct);
+        return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
+                                string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores)
+                { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, idClientCree, null);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 16 du plan-0b5d53ce, 04/12/2026, objection du juge) -- le mode « Tarifer » que la mesure
+    // provisoire offre (PROC_MESIN.cs:143) ; la fin d'EcrireAsync (client remis en activite, expedition, encaissement) en est extraite
+    // telle quelle pour servir aux deux (ClientEtEncaissementAsync).
+    /// <summary>
+    /// Le mode « Tarifer » du tableau de facturation (ULTGroupRadioModeFactu « T » : Facture.isTarife, PROC_FACTURE.cs:120) : les articles
+    /// préparés par <see cref="PreparerAsync"/> sont écrits dans l'affaire de la demande, au nom du client, SANS numéro de facture et sans
+    /// ligne FACTURE (Facture.Sauve, Facture.cs:772-799 et :861-883 ; RIG_DEV le 04/12/2026 : D2605601076, renvoi MJUDS validé, 2 articles
+    /// tarifés, aucune facture, DMND_FACTURE = 1) ; le client divers créé ou remis en activité, le client d'expédition sur la demande, et l'encaissement saisi, ventilé sur
+    /// l'affaire et ce client comme pour une facture (PROC_FACTURE.cs:133-143, sans condition sur la tarification), avec son reçu.
+    /// La demande est marquée facturée, tarifée comme facturée (Demande.SetFacture : <see cref="EcritureFactures.MarquerFactureeAsync"/>) ;
+    /// un dépôt suivant ou le tableau de facturation reprend ces articles, qui n'ont pas de numéro de facture (Facture.cs:1198-1215).
+    /// </summary>
+    internal static async Task<(Tarification Tarification, int? IdClientCree)> TarifierAsync(GesteEnCours geste, Preparation p, DemandeAFacturer d,
+                                                                                             CancellationToken ct)
+    {
+        var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
+        var ecrits = await EcrireLignesAsync(geste, p.Lignes, d.IdAffaire, d.Numero, idClient, ct);
+        await EcritureFactures.MarquerFactureeAsync(geste, d.IdDemande, ct);
+        var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, idClient, p.Ttc, ct);
+        return (new Tarification(d.Numero, ecrits, p.Ttc, encaissement, montant, p.Encaissement?.Mode, clientCree, p.Client.Abrege,
+                                 string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores)
+                { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, clientCree is null ? null : idClient);
+    }
+
+    /// <summary>Ce que facture et tarification écrivent de même après les articles : le client divers du siège repris en sommeil, remis en
+    /// activité (Client.Sauve, Client.cs:505-506) ; le client d'expédition sur la demande ; l'encaissement, ventilé sur l'affaire et
+    /// <paramref name="clientVentile"/> (le client de la facture), de <paramref name="ttc"/> si son montant est vide (son mode et son signe
+    /// contrôlés avant toute écriture), et son reçu.</summary>
+    private static async Task<((int Id, string Abrege)? Reactive, int? Encaissement, decimal? Montant)> ClientEtEncaissementAsync(GesteEnCours geste,
+        Preparation p, DemandeAFacturer d, int idClient, int clientVentile, decimal ttc, CancellationToken ct)
+    {
         (int Id, string Abrege)? reactive = null;
         if (p.Client.Reactiver && p.Client.Id is { } enSommeil)
         {
@@ -823,32 +912,17 @@ internal static class FacturationV2
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", enSommeil));
             reactive = (enSommeil, p.Client.Abrege);
         }
-
-        // Le client d'expédition sur la demande ; les refus et réclamations non facturés du dossier (RRAFA_NUMERO_FACTURE), case « Ajout
-        // frais refus » cochée ou non (PROC_DCA.DoAfterSauveBeforeOperation, ETP_EXERCICES.cs:684-697 : RefusNonFactures, plus les
-        // réclamations de la demande -- ReclamationsNonFacturees, aucune ici : la demande est créée par ce geste).
         if (p.Expedition?.Id is { } expe && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CLIENT_EXPEDITION = @c WHERE DMND_ID_DMND = @id", ct,
                 new SqlParameter("@c", expe), new SqlParameter("@id", d.IdDemande));
-        foreach (var ligne in p.FraisFactures)
-            await geste.EcrireAsync("UPDATE v2.RECLAMATION_REFUS_A_FACTURER SET RRAFA_NUMERO_FACTURE = @f WHERE RRAFA_ID_RRAFA = @id", ct,
-                new SqlParameter("@f", facture.Numero), new SqlParameter("@id", ligne));
-
-        // L'encaissement, ventilé sur l'affaire et le client de la facture (son mode et son signe contrôlés avant toute écriture).
-        int? encaissement = null;
-        decimal? montant = null;
-        if (p.Encaissement is { } e)
-        {
-            montant = e.Montant ?? facture.Ttc;
-            var payeur = e.Payeur is { Length: > 0 } saisi ? saisi
-                : string.Join(" ", new[] { p.Client.Civilite is "PM" or "" ? "" : p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0));
-            encaissement = await EcritureEncaissements.EcrireAsync(geste, montant.Value, geste.Maintenant.Date, payeur, e.Titre, e.Mode, e.Banque, null,
-                [(d.IdAffaire, facture.Client, montant.Value)], ct);
-            if (p.Recu is { } recu) await EcrireRecuAsync(geste, recu, encaissement.Value, idClient, payeur, d.IdDemande, ct);
-        }
-        return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
-                                string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores)
-                { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, idClientCree, null);
+        if (p.Encaissement is not { } e) return (reactive, null, null);
+        var montant = e.Montant ?? ttc;
+        var payeur = e.Payeur is { Length: > 0 } saisi ? saisi
+            : string.Join(" ", new[] { p.Client.Civilite is "PM" or "" ? "" : p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0));
+        var encaissement = await EcritureEncaissements.EcrireAsync(geste, montant, geste.Maintenant.Date, payeur, e.Titre, e.Mode, e.Banque, null,
+            [(d.IdAffaire, clientVentile, montant)], ct);
+        if (p.Recu is { } recu) await EcrireRecuAsync(geste, recu, encaissement, idClient, payeur, d.IdDemande, ct);
+        return (reactive, encaissement, montant);
     }
 
     /// <summary>L'adresse d'un client comme la facture la prend (EcritureFactures.cs:136 : son adresse par défaut, sinon sa première --
@@ -1096,9 +1170,11 @@ internal static class FacturationV2
     /// nom), sinon la partie si elle a une adresse -- son client (ses courriel, telephone, SIREN et naissance recopies, :856-863), sinon un
     /// client divers au nom de son dossier, de son non-inscrit ou de son entreprise (la designation sans civilite ; « la société » ote,
     /// :888-890), a son adresse. Rend le client et « cree » (clientCreated : un client divers a creer ou repris par Client.Sauve), null sans
-    /// partie qui convienne.
+    /// partie qui convienne. Avec <paramref name="recopier"/> faux, rien n'est ecrit (un controle avant la premiere ecriture du geste) :
+    /// l'appelant la rappelle apres, pour recopier la partie dans son client comme RIG v2 (lot 16 du plan-0b5d53ce, 04/12/2026).
     /// </summary>
-    internal static async Task<(ClientChoisi? Client, bool Cree)> ClientInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    internal static async Task<(ClientChoisi? Client, bool Cree)> ClientInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct,
+                                                                                      bool recopier = true)
     {
         var parties = new List<(int Id, string Qualif, int? Postulant, int? Plaidant, int? Adresse, int? Client, int? Dossier, int? NonInscrit, int? Entreprise,
                                 string Civilite, string Designation, string? Courriel, string? Telephone, string? Siren, DateTime? Naissance)>();
@@ -1124,11 +1200,16 @@ internal static class FacturationV2
                 if (partie.Adresse is not { } adresse) continue;
                 if (partie.Client is { } existant)
                 {
-                    await geste.EcrireAsync("""
-                        UPDATE rec.Client SET Email = @mail, Telephone = @tel, Siren = @siren, DateNaissance = @naissance, DateDerniereModification = @m WHERE Id = @id
-                        """, ct, new SqlParameter("@mail", (object?)partie.Courriel ?? DBNull.Value), new SqlParameter("@tel", (object?)partie.Telephone ?? DBNull.Value),
-                        new SqlParameter("@siren", (object?)partie.Siren ?? DBNull.Value), new SqlParameter("@naissance", (object?)partie.Naissance ?? DBNull.Value),
-                        new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", existant));
+                    // fix-ok: objection du juge (lot 16 du plan-0b5d53ce, 04/12/2026), mesuree -- cette recopie est une ecriture : appelee
+                    // par les controles du renvoi facture, elle arretait un « Vérifier » avant le controle des tarifs (PROC_RETAUD.gestes,
+                    // blocs 34c et 34d rouges avant le changement). D'ou « recopier », et le controle des tarifs partage avec la facture
+                    // (MotifFactureInstanceAsync, LignesInstanceAsync : les lignes de FacturerInstanceAsync, extraites telles quelles).
+                    if (recopier)
+                        await geste.EcrireAsync("""
+                            UPDATE rec.Client SET Email = @mail, Telephone = @tel, Siren = @siren, DateNaissance = @naissance, DateDerniereModification = @m WHERE Id = @id
+                            """, ct, new SqlParameter("@mail", (object?)partie.Courriel ?? DBNull.Value), new SqlParameter("@tel", (object?)partie.Telephone ?? DBNull.Value),
+                            new SqlParameter("@siren", (object?)partie.Siren ?? DBNull.Value), new SqlParameter("@naissance", (object?)partie.Naissance ?? DBNull.Value),
+                            new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", existant));
                     return (await ClientActifAsync(geste, existant, ct) ?? new ClientChoisi(existant, "", "", "", partie.Designation, null, null), false);
                 }
                 var (civilite, nom) = await NomEntrepriseAsync(geste, partie.Dossier, partie.NonInscrit, partie.Entreprise, ct) ?? (partie.Civilite, partie.Designation);
@@ -1192,10 +1273,8 @@ internal static class FacturationV2
         CancellationToken ct)
     {
         if (articles.Count == 0) return (null, null, null);
-        var boiteAuGreffe = await BoiteAuGreffeAsync(geste, client.Id, client.IdAdresseSiege, ct);
-        var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, articles, dateReference, boiteAuGreffe, ct);
-        if (nonPrTi is not null) return (null, null, nonPrTi);
-        if (lignes.Count == 0) return (null, null, $"aucun article à facturer, absents ou en sommeil dans les tarifs du greffe ({string.Join(", ", ignores)})");
+        var (lignes, ignores, motif) = await LignesInstanceAsync(geste, articles, client, dateReference, ct);
+        if (motif is not null) return (null, null, motif);
         var (idClient, clientCree) = await ClientAsync(geste, client, ct);
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@id", d.IdDemande));
@@ -1214,8 +1293,32 @@ internal static class FacturationV2
                     await geste.EcrireAsync($"UPDATE v2.FACTURE SET {colonne} = @v WHERE FACTU_NUMERO_FACTURE = @n", ct,
                         new SqlParameter("@v", valeur), new SqlParameter("@n", ecrite.Numero));
         }
+        // demande.SetFacture(fact) (Facture.cs:190) : tarifée aussi (la facture numérotée l'a fait, FacturerDemandeAsync).
+        else await EcritureFactures.MarquerFactureeAsync(geste, d.IdDemande, ct);
         var nomClient = string.Join(" ", new[] { client.Civilite is "PM" or "" ? "" : client.Civilite, client.Nom, client.Prenom ?? "" }.Where(x => x.Length > 0));
         return (new FactureInstance(ecrits, facture, clientCree, clientCree is null && client.Abrege.Length > 0 ? $"le client {client.Abrege}" : nomClient, ignores),
                 clientCree is null ? null : idClient, null);
+    }
+
+    /// <summary>
+    /// Le controle de <see cref="FacturerInstanceAsync"/>, joue AVANT la premiere ecriture du geste (rien n'est ecrit) : les memes articles
+    /// tarifes de la meme facon pour le meme client. Rend le motif d'une facture que RIG v2 n'aurait pas pu creer (« Tentative d'ajout d'un
+    /// article non PR ou TI », aucun article dans les tarifs), null si elle se cree -- ou s'il n'y a rien a facturer. Le renvoi facture du
+    /// retour d'audience s'en sert (lot 16 du plan-0b5d53ce, 04/12/2026 : il le controlait apres avoir ecrit).
+    /// </summary>
+    internal static async Task<string?> MotifFactureInstanceAsync(GesteEnCours geste, IReadOnlyList<ArticleDemande> articles, ClientChoisi client,
+        DateTime dateReference, CancellationToken ct)
+        => articles.Count == 0 ? null : (await LignesInstanceAsync(geste, articles, client, dateReference, ct)).Motif;
+
+    /// <summary>Les lignes tarifees de la facture d'une instance (Facture.ConvertArticleDataToArticleUtilise, sans frais postaux pour une
+    /// boite au greffe) et le motif qui l'empeche : un article ni PR ni TI, ou aucune ligne. Lecture seule.</summary>
+    private static async Task<(List<LigneTarifee> Lignes, List<string> Ignores, string? Motif)> LignesInstanceAsync(GesteEnCours geste,
+        IReadOnlyList<ArticleDemande> articles, ClientChoisi client, DateTime dateReference, CancellationToken ct)
+    {
+        var boiteAuGreffe = await BoiteAuGreffeAsync(geste, client.Id, client.IdAdresseSiege, ct);
+        var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, articles, dateReference, boiteAuGreffe, ct);
+        if (nonPrTi is not null) return (lignes, ignores, nonPrTi);
+        if (lignes.Count == 0) return (lignes, ignores, $"aucun article à facturer, absents ou en sommeil dans les tarifs du greffe ({string.Join(", ", ignores)})");
+        return (lignes, ignores, null);
     }
 }

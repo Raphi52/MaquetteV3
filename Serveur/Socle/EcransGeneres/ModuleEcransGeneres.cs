@@ -31,8 +31,9 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
-        routes.MapGet(RoutesEcransGeneres.Lignes, async (string greffe, string procedure, string? texte, string[]? critere, CatalogueGreffes c,
-                                                         LecteursEcrans lecteurs, CancellationToken ct) =>
+        routes.MapGet(RoutesEcransGeneres.Lignes, async (string greffe, string procedure, string? texte, string[]? critere, HttpContext http,
+                                                         CatalogueGreffes c, LecteursEcrans lecteurs, ServiceDroits droits, BaseRig commune,
+                                                         CancellationToken ct) =>
         {
             if (!lecteurs.ParProcedure.TryGetValue(procedure, out var lecteur))
                 return Results.Ok(new LignesEcran(procedure, false, [], 0, Plafond));
@@ -40,9 +41,15 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
             return await SurLaBase(c, greffe, ct, async cn =>
             {
                 // Une recherche ne va dans la base que si le lecteur sait chercher ; sinon la liste de travail, et l'ecran
-                // filtre ce qu'il a (Cherchee = faux).
+                // filtre ce qu'il a (Cherchee = faux). Une liste qui depend de l'agent (ILectureDeLAgent) le recoit, comme un geste.
+                // fix-ok: ajout du socle (lot 16 du plan-0b5d53ce), pas un correctif -- cause mesuree : cette route n'avait ni HttpContext ni
+                // ServiceDroits, aucun lecteur ne pouvait savoir quel agent lit (les favoris des requetes, OPE_REQUETE.cs:115-158). Le
+                // courriel a la hotline, ajoute puis retire le meme jour (decision du chef, msg-3ce26169), ne touche plus la route des gestes.
                 var cherche = !recherche.Vide && lecteur is IRechercheEcran;
-                var lues = cherche
+                var agent = lecteur is ILectureDeLAgent ? await droits.AppelantAsync(http, commune, cn, ct) : null;
+                var lues = agent is not null
+                    ? await ((ILectureDeLAgent)lecteur).LireAsync(cn, agent, recherche, DateTime.Now, Plafond, ct)
+                    : cherche
                     ? await ((IRechercheEcran)lecteur).ChercherAsync(cn, recherche, DateTime.Now, Plafond, ct)
                     : await lecteur.LireAsync(cn, DateTime.Now, Plafond, ct);
                 return Results.Ok(new LignesEcran(procedure, true, [.. lues.Lignes], lues.Total, Plafond)

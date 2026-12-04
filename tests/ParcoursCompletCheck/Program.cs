@@ -299,7 +299,12 @@ try
         }
         var jeu = Path.Combine(dossierJeux, d.Code + ".gestes");
         if (!File.Exists(jeu)) return (false, $"un écrivain, mais aucun jeu {d.Code}.gestes : aucun geste prouvé");
-        var bloc = Blocs.Lire(File.ReadAllLines(jeu)).FirstOrDefault(b => b.Resultat == "fait" && b.Geste is not null);
+        // Jeux/Apres/<code>.gestes (decision du chef, plan-0b5d53ce, lot 16) : les blocs qu'EcransGeneresBaseCheck joue APRES les autres jeux,
+        // parce qu'ils ecrivent une facture ou une demande de plus -- souvent les seuls « fait » d'un ecrivain (lot 15 : chaque geste des
+        // articles, des modes de paiement et de « Facturation Expresso » ecrit la demande close de RIG v2). Ils suivent ceux du premier niveau.
+        var jeuApres = Path.Combine(dossierJeux, "Apres", d.Code + ".gestes");
+        var bloc = Blocs.Lire(File.ReadAllLines(jeu)).Concat(File.Exists(jeuApres) ? Blocs.Lire(File.ReadAllLines(jeuApres)) : [])
+            .FirstOrDefault(b => b.Resultat == "fait" && b.Geste is not null);
         if (bloc is null) return (false, $"{d.Code}.gestes n'a aucun bloc « resultat: fait » : aucun geste écrit n'est prouvé");
         var quoi = $"{bloc.Geste!.Type}{(bloc.Geste.Nom is { } nom ? " « " + nom + " »" : "")}";
 

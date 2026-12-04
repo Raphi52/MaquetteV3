@@ -1,0 +1,75 @@
+# « Modes de paiement » (EcrivainModesPaiement), en grille : « Ajouter », « Modifier », « Supprimer » (OPE_MODEPAIEMENTDETAIL : Valider,
+# l. 204-240 ; Supprimer, l. 246-272 ; ControlsValidation, l. 279-315). Messages de la V2 au mot pres, leurs « \n » en blancs. Lignes du
+# jeu : PROC_GESTMODEPAIEMENT.sql.
+
+# Refus : le code est obligatoire (MetierObligatoire). Jumeau accepte : bloc 6.
+geste: Ajouter
+valeur: Libellé = Prélèvement banc
+valeur: Type = VI
+resultat: refuse
+message: « Code » est obligatoire.
+---
+# Refus : 5 caracteres au plus pour le code (MaxLength 5). Jumeau accepte : bloc 6 (5 caracteres).
+geste: Ajouter
+valeur: Code = L15TROP
+valeur: Libellé = Prélèvement banc
+valeur: Type = VI
+valeur: Banque = L15CIC
+resultat: refuse
+message: « Code » : 5 caractères au plus (L15TROP).
+---
+# Refus cumule de ControlsValidation : code deja porte ET libelle de 5 caracteres (l. 293-301). Jumeau accepte : bloc 6.
+geste: Ajouter
+valeur: Code = L15CH
+valeur: Libellé = Court
+valeur: Type = CH
+valeur: Banque = L15LCL
+resultat: refuse
+message: Erreur à la création : - Le code est déjà utilisé. - Le libellé saisi est trop court. Il doit faire au moins 6 caractères.
+---
+# Refus : un libelle deja porte par un autre mode (GetMODE_PAIEMENTByLibelle, l. 304-306). Jumeau accepte : bloc 6 (libelle libre).
+geste: Ajouter
+valeur: Code = L15NW
+valeur: Libellé = Chèque banc
+valeur: Type = VI
+valeur: Banque = L15CIC
+resultat: refuse
+message: Erreur à la création : - Le libellé est déjà utilisé.
+---
+# Refus : une banque absente de BANQUE (la combo de la V2 ne propose que les banques du greffe et « Aucune », l. 77). Jumeau : bloc 6.
+geste: Ajouter
+valeur: Code = L15NW
+valeur: Libellé = Prélèvement banc
+valeur: Type = VI
+valeur: Banque = INCONNUE
+resultat: refuse
+message: « Banque » : la banque INCONNUE n'existe pas dans la base du greffe.
+---
+# Refus : le code d'un mode enregistre ne change pas dans la grille (la V2 le fait par sauvegarde puis suppression, en comparant un
+# ISO a un code, l. 222-236). Jumeau accepte : bloc 10 (code inchange).
+geste: Modifier
+ids: L15CB
+valeur: Code = L15CX
+resultat: refuse
+message: Le code d'un mode de paiement enregistré ne se change pas ici : RIG v2 le change par une sauvegarde puis une suppression de l'ancien (OPE_MODEPAIEMENTDETAIL.cs:234-235). Supprimez L15CB puis ajoutez L15CX.
+---
+# Refus : le type d'un mode qu'un encaissement porte est verrouille (ControlsUltReadOnly, l. 322-328). Jumeau accepte : bloc 10 (L15CB,
+# sans encaissement, change de type).
+geste: Modifier
+ids: L15CH
+valeur: Type = DIV
+resultat: refuse
+message: Le type du mode L15CH ne se modifie plus : des encaissements l'utilisent (RIG v2 le met en lecture seule).
+---
+# Refus en modification : libelle de 5 caracteres, au titre de la V2 (« Erreur à la création », le meme en modification). Jumeau : bloc 10.
+geste: Modifier
+ids: L15CB
+valeur: Libellé = Carte
+resultat: refuse
+message: Erreur à la création : - Le libellé saisi est trop court. Il doit faire au moins 6 caractères.
+---
+# Refus : un mode qu'un encaissement porte ne se supprime pas (l. 250-251). Jumeau accepte : bloc 12 (L15ES, sans encaissement).
+geste: Supprimer
+ids: L15CH
+resultat: refuse
+message: Ce mode de paiement est actuellement associé à un ou plusieurs encaissements

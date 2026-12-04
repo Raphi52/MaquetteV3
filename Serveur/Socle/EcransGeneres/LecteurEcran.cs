@@ -88,6 +88,18 @@ public interface IRechercheEcran : ILecteurEcran
     Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct);
 }
 
+/// <summary>
+/// Un lecteur dont la liste DEPEND DE L'AGENT qui la lit -- ses favoris, ce qu'un agent d'Amitel voit en plus (Requetes metier :
+/// OPE_REQUETE.cs:115-158 et :299-303) : la route des lignes (ModuleEcransGeneres) lui donne l'appelant, celui des gestes
+/// (ServiceDroits.AppelantAsync), et la recherche (vide sans texte ni critere). Sans appelant connu dans la base du greffe, ou lu sans route
+/// (un banc), <see cref="ILecteurEcran.LireAsync"/> rend la liste d'un agent du greffe. Lot 16 du plan-0b5d53ce, 04/12/2026.
+/// </summary>
+public interface ILectureDeLAgent : ILecteurEcran
+{
+    Task<LignesLues> LireAsync(SqlConnection baseGreffe, Comptes.Appelant agent, RechercheEcran recherche, DateTime aujourdhui, int plafond,
+                               CancellationToken ct);
+}
+
 /// <summary>Un lecteur qui OUVRE une fiche (point 8 du mode d'emploi) : la meme classe que son lecteur.</summary>
 public interface IFicheEcran : ILecteurEcran
 {

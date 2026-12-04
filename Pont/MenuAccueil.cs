@@ -205,6 +205,31 @@ public static class MenuAccueil
                 new("Coffre-fort",            "les pieces mises a l'abri",          "PROC_COFFRE_FORT"),
                 new("Requetes metier",        "executer une requete preparee",      "PROC_REQUETES")
             ])
+        ]),
+        // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les
+        // clients, l'encaissement, la banque et la comptabilite d'Expresso suivent (lots 21 a 26). Les tarifs : l'onglet « Gestion Tarifs »
+        // d'Expresso (frmLeft.frm:1278-1284 : ARTGESTION, ARTGESTION2, ARTGROUPE, ARTTVA, ARTCAT, ARTEDITTARIF) ; une operation garde 3 a 8 ecrans.
+        new("Tarifs", "compta", "T",
+        [
+            new("",
+            [
+                new("Articles tarifaires",    "prix et TVA de chaque article",      "PROC_ARTICLE"),
+                new("Catégories d'articles",  "les categories des articles",        "PROC_ARTCAT"),
+                new("Groupes d'articles",     "TVA et compte de vente des articles","PROC_ARTGROUPE"),
+                new("Charges",                "BODACC, INPI et debours",            "PROC_ARTGESTION2"),
+                new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA"),
+                new("Édition des tarifs",     "le tarif en vigueur, prix TTC",      "PROC_ARTEDITTARIF")
+            ])
+        ]),
+        new("Expresso", "compta", "E",
+        [
+            new("",
+            [
+                new("Modes de paiement",      "codes, types et banques",            "PROC_GESTMODEPAIEMENT"),
+                new("Paramètres du greffe",   "rompus, Trésor, RIB, lettres-chèques","PROC_PARAM"),
+                new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
+                new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
+            ])
         ])
     ];
 
@@ -290,7 +315,6 @@ public static class MenuAccueil
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
         "PROC_RELCLI", // Releve de compte
-        "PROC_ARTICLE", // Articles tarifaires
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -328,9 +352,7 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTMODEPAIEMENT", // Modes de paiement
         "PROC_GESTTIERSPAYEURS", // Tiers payeurs
-        "PROC_PARAMEXPRESSO", // Facturation Expresso
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

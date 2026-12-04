@@ -117,9 +117,10 @@ Exiger(!vue.Contains("Nb pages")
        && tsxArbre.Contains("rig-classeur__date") && tsxArbre.Contains("rig-classeur__pages"),
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
-// --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse.
-Exiger(Regex.IsMatch(editions, @"export function EditionsDossier\(\{ editions, replie = false, hauteur = 360, erreurs = \[\], figees = \[\],\s+vide = 'Aucune édition sur ce dossier\.', avis = null, plan \}")
-       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} erreurs=\{d\.editionsErreurs\} figees=\{d\.editionsFigees\}\s+vide=\{d\.editionsVide\} avis=\{d\.editionsAvis\} plan=\{plan\} />")
+// --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse (et, depuis le 04/12/2026, les
+// suggestions de ses champs).
+Exiger(Regex.IsMatch(editions, @"export function EditionsDossier\(\{ editions, replie = false, hauteur = 360, erreurs = \[\], figees = \[\],\s+vide = 'Aucune édition sur ce dossier\.', avis = null, suggestions = SANS_SUGGESTION, plan \}")
+       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} erreurs=\{d\.editionsErreurs\} figees=\{d\.editionsFigees\}\s+vide=\{d\.editionsVide\} avis=\{d\.editionsAvis\} suggestions=\{d\.editionsSuggestions\} plan=\{plan\} />")
        && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
        && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
     "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");

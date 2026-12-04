@@ -11,9 +11,11 @@ INJ KAPPA SA · SIREN 518 006 610 | Dossier RCS 2026 B 18610 · SDCA · 1 relanc
 INJ IOTA SA · SIREN 518 006 609 | Dossier RCS 2026 B 18609 · SDCA · 1 relance | Avec relance | AFaire | []
 INJ THETA SAS · SIREN 518 006 608 | Dossier RCS 2026 B 18608 · SDCA · 1 relance | Avec relance | AFaire | []
 INJ ZETA SA · SIREN 518 006 606 | Dossier RCS 2026 B 18606 · SDCA · 1 relance | Avec relance | AFaire | []
-# Les 77 lignes suivantes sont les diligences des autres jeux, que MDIL lit aussi (aucun filtre de nature ni d'etat dans la V2) :
+# Les 79 lignes suivantes sont les diligences des autres jeux, que MDIL lit aussi (aucun filtre de nature ni d'etat dans la V2) :
 # PROC_DCA_RELANCE (RELANCE ..., dont les 4 jumeaux du lot 8 : RELANCE SIGMA a OMICRON), PROC_DCA_INJ (INJONCTION ...), PROC_DBE_RELANCE (BENEF ...), PROC_DBE_INJ (ENJOINDRE ...),
-# PROC_GCONV (CONVOC SANS RETOUR SA, la diligence 1706702 du KBIS de la citation, lot 7), PROC_DCA (DCA26 ..., lot 16) et
+# PROC_GCONV (CONVOC SANS RETOUR SA, la diligence 1706702 du KBIS de la citation, lot 7 ; CITATION FACTUREE SAS et CITATION SANS
+# DIRIGEANT SAS, les diligences 1706703 et 1706704 de la facture de la citation, lot 16 du plan-0b5d53ce), PROC_DCA (DCA26 ..., lot 16) et
+# fix-ok: mesure au banc du 04/12/2026 -- « total = 91 lignes attendues (93) » : les deux diligences avec dossier de PROC_GCONV.sql (lot 16).
 # Program.cs (BANC ROF ..., radiations d'office). Un jeu qui ajoute des diligences ajoute ses lignes ici. Lot 8 (injonctions) :
 # les diligences SDCA des dossiers a enjoindre (INJ ALPHA a DELTA, PROC_DCA_RELANCE.sql) et la diligence SDBE de ENJOINDRE SANS
 # GERANT (PROC_DBE_INJ.sql).
@@ -94,6 +96,8 @@ DCA26 PI SAS · SIREN 526 010 015 | Dossier RCS 2001 B 26015 · SDCA · 1 relanc
 DCA26 OMICRON SAS · SIREN 526 010 014 | Dossier RCS 2001 B 26014 · SDCA · 1 relance | Avec relance | AFaire | []
 DCA26 DELTA SARL · SIREN 526 010 004 | Dossier RCS 2001 B 26004 · SDCA · 1 relance | Avec relance | AFaire | []
 DCA26 ALPHA SARL · SIREN 526 010 001 | Dossier RCS 2001 B 26001 · SDCA · non relancée | Sans relance | AFaire | []
+CITATION SANS DIRIGEANT SAS · SIREN 517 067 330 | Dossier RCS 2001 B 17633 · CONVOC17 · 1 relance | Avec relance | AFaire | []
+CITATION FACTUREE SAS · SIREN 517 067 320 | Dossier RCS 2001 B 17632 · CONVOC17 · 1 relance | Avec relance | AFaire | []
 CONVOC SANS RETOUR SA · SIREN 517 067 310 | Dossier RCS 2001 B 17631 · CONVOC17 · 1 relance | Avec relance | AFaire | []
 BANC ROF 45 · 2001 B 00045 | Dossier RCS 2001 B 00045 · SSAC2A · 1 relance | Avec relance | AFaire | []
 BANC ROF 44 · 2001 B 00044 | Dossier RCS 2001 B 00044 · SSAC2A · 1 relance | Avec relance | AFaire | []
