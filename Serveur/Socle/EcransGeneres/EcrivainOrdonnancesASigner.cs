@@ -60,8 +60,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      VidiGED refuse), la copie executoire du premier demandeur (_nouvellePieceFormuleExecutoire, :3651-3687 : le PDF relu dans VidiGED
 ///      -- un document illisible refuse --, revetu de la formule et du sceau, TitreExecutoireV2), la facture (:2730-2841 : aucune pour une
 ///      injonction des surveillances payee au depot, FT 18040 ; la REEDITION LOT2_FACTURE de la derniere demande facturee de l'affaire ;
-///      des articles tarifes non factures : refus, voir NON REPRIS) ; puis ce que la V3 ne sait pas ecrire refuse en le nommant :
-///      l'evenement de la PC ou de la prevention liee (R_CODEEVEPRO_CODE_EVE_PRO_PC, :2554-2574) ;
+///      des articles tarifes non factures : refus, voir NON REPRIS) ; l'evenement de la PC ou de la prevention liee
+///      (R_CODEEVEPRO_CODE_EVE_PRO_PC, :2554-2574), refuse ici jusqu'au 4e passage du lot 20, s'ecrit avec ses editions (point 10) ;
 ///   6b. « OP (changement de juge) » (3e passage du lot 10, 03/12/2026) : les controles de la validation de RIG v2 (DoVerifier, :1767-1810,
 ///      au mot pres : aucun ou plusieurs changements en attente, deja traite, PC introuvable, juge a remplacer absent, en double ou d'une
 ///      autre fonction, nouveau juge deja present), la ligne en rouge.
@@ -101,8 +101,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - le tri que l'agent fait au tableau des editions de RIG v2 (PROC_TABLEAU_LOT_2) : la signature y pose une edition par destinataire du
 ///     calcul, tous les huissiers d'une maquette « H,CFEC » compris (GetSpecifiquesActeursJudiciaires, DestinatairesEditionsLot2.cs:171-
 ///     253 : aucune regle n'en garde un seul) ; l'agent retire ensuite ceux qui ne servent pas -- RIG_DEV, demande D2607601113 : les
-///     numeros d'ordre 222 et 223 (la lettre et la piece de H_ROM) manquent entre 221 et 224, comme 202-204 et 214-216 dans les deux
-///     demandes precedentes de la meme selection. La V3 pose les memes lignes ; les retirer est le geste de l'agent sur la demande ;
+///     numeros d'ordre 222-223 (la lettre et la piece de H_ROM) et 226-227 (celles de H_MEZ) manquent autour de H_LAPORTE (224-225). La V3
+///     pose les memes lignes ; les retirer est le geste de l'agent sur la demande ;
+///   - une 12e edition NON EXPLIQUEE : RIG v2 a donne 12 numeros a chacune des 19 ordonnances de cette selection (1-12 ... 217-228 ; apres
+///     la piece de H_LAPORTE, 226-228 manquent, comme 202-204 et 214-216 : relu sur SQL-DEV le 04/12/2026), la V3 en pose 11. RIG_DEV ne
+///     garde aucune trace d'une edition retiree au tableau (le numero est donne en memoire, :2610-3099) : elle ne se lit pas en base. Ecartes
+///     par le code : une notification (elle prendrait 2 numeros avec sa piece, :3059-3066) ; le code-barre (EvenementProcedure.cs:3172-
+///     3215, cree AVANT les maquettes, il passerait avant la prefecture, gardee au 218) ; le depot induit (Instance.cs:5008-5190 : son certificat va au demandeur, en
+///     tete, et il faut un demandeur a dossier RCS) ; une 2e facture (dejaFacturee, :2955-2958, :3067-3077) ; la piece au document interne
+///     (AucunePieceNumAjouter, :3095-3102 : la prefecture a deja la sienne) ; un imprime LRAR (aucune des quatre maquettes n'est en LRAR) ;
+///     la copie executoire (deux exemplaires, :2919-2925). Reste une edition hors notification que RIG v2 a placee apres la piece de
+///     H_LAPORTE (« On édite ce qu'il reste », :3054-3073) : un destinataire coche de plus ou une maquette que la replique du banc n'a pas ;
 ///   - le coffre : RIG v2 l'ecrit a la signature (DMNED_ENVOI_AU_COFFRE = 1, _RemplirDemandeEditionEtAjouter :3608-3613) et le service
 ///     d'envoi au coffre le remet a 0 apres le depot (Batch\EditionLot2EnvoiCoffreFort\EnvoiCoffreFort.cs:104) : RIG_DEV montre 0 sur les
 ///     lignes deja deposees, la V3 pose 1 comme la signature ;
