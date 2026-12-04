@@ -20,6 +20,9 @@ public sealed class DomaineExpresso : IDomaineEcrans
         {
             Code = "PROC_ARTICLE", Titre = "Articles tarifaires", Sujet = "articles tarifaires",
             Forme = FormeEcran.Referentiel,
+            // « Dupliquer » une ligne : le bouton de la liste des articles d'Expresso (cmdDupliquer_Click, frmListeArticles.frm:619-622) ; la copie
+            // part de la ligne et de sa fiche, l'ecrivain pose le code « _1 », la date du jour et la nomenclature comme Expresso (EcrivainArticles.cs).
+            Duplication = true,
             // La grille : la dernière version de chaque article (LecteurArticles.cs, lot 13) ; Ajouter un principal ou un titre et sa
             // composition, Modifier toute la fenêtre de PROC_ARTICLE (versions par période, catégorie, paramètres divers, propagation) et
             // Supprimer un article jamais facturé écrivent v2.ARTICLE, ARTICLE_COMPOSITION, ARTICLE_CORRESP et la demande close de RIG v2
@@ -47,14 +50,14 @@ public sealed class DomaineExpresso : IDomaineEcrans
             [
                 Marche("Identification", "Le type, principal ou titre, ne change plus une fois l'article créé, ni son code (unique). La nomenclature est celle d'un article principal.", true,
                     Champ.Liste("Type d'article", "Article principal", "Titre composé"), "Code de l'article", "Libellé", "Libellé complémentaire", "Nomenclature"),
-                Marche("Statut et propagation", "Un article en sommeil ne se facture plus. Cochez « Propager » pour porter le libellé, son complément et le statut changés sur toutes les versions de l'article, comme RIG v2 le propose.", false,
-                    Champ.Case("Actif"), Champ.Case("Propager à toutes les versions")),
+                Marche("Statut et propagation", "Un article en sommeil ne se facture plus. Cochez « Propager » pour porter le libellé, son complément et le statut changés sur toutes les versions de l'article, comme RIG v2 le propose. « Appliquer le statut aux articles » : d'autres codes, séparés par des virgules, mis en sommeil ou réactivés avec lui, comme « Désactiver les articles sélectionnés » d'Expresso.", false,
+                    Champ.Case("Actif"), Champ.Case("Propager à toutes les versions"), "Appliquer le statut aux articles"),
                 Marche("Catégorie et paramètres divers", "Valent pour toutes les versions. La catégorie : son libellé, ou « Aucune catégorie ». Chaque paramètre prend une valeur déjà portée par un article du greffe, ou reste vide ; « Copier les réglages » reprend les cinq d'un autre article (son code).", false,
                     "Catégorie", "Service", "Type de réquisition", "Type RCS", "Registre", "Type judiciaire", "Copier les réglages de l'article"),
                 Marche("Taux de base", "Le nombre de taux de base de l'article : « Paramètres du greffe » s'en sert pour recalculer les tarifs.", false,
                     Champ.Nombre("Nombre de taux de base"), Champ.Nombre("Nombre de taux de base de transmission")),
-                Marche("Versions et périodes", "La date d'application et le prix HT de la version. La période tarifaire d'un article qui n'a pas de version liée se choisit (« Tarif 2026 ») : son code en prend le préfixe.", true,
-                    "Période de validité", Champ.Montant("Prix HT"), "Période tarifaire"),
+                Marche("Versions et périodes", "La date d'application, le prix HT et le groupe de TVA de la version (un groupe d'articles principaux de « Groupes d'articles »). La période tarifaire d'un article qui n'a pas de version liée se choisit (« Tarif 2026 ») : son code en prend le préfixe.", true,
+                    "Période de validité", Champ.Montant("Prix HT"), "Période tarifaire", "Groupe de TVA"),
                 Marche("Historisation", "Les versions de l'article par période. « Ajouter les versions » : les périodes à créer (« Tarif 2026 »), qui prolongent la suite sans trou ; chacune recopie sa voisine sous le code de sa période. « Supprimer » : des versions jamais facturées.", false,
                     Champ.Tableau("Versions"), "Ajouter les versions", "Code de la nouvelle version", Champ.Case("Rattacher l'article existant"), "Supprimer les versions"),
                 Marche("Charges liées", "Les codes des charges de l'article (BODACC, INPI, débours), séparés par des virgules, pour toutes ses versions : chacune doit être une charge active de « Charges ». Un titre n'a pas de charges propres.", false,
@@ -142,7 +145,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             // puis la banque de chaque mode actif (MetierBanques.cs:38-57) : LecteurFacturationExpresso.cs. La fiche d'un parametre ecrit
             // sa valeur (EcrivainFacturationExpresso.cs, MetierParametrage.cs:42-47) pour les seules cles PARAMETRAGE que la V2 ecrit, par
             // l'ecriture partagee d'un reglage (decision du chef, 27/11 ; lot 14, 5e8d50d). Les GRPAR_* (GREFFE_PARAMETRE) se lisent
-            // seulement ; l'association mode / banque s'ecrit par « Modes de paiement ».
+            // seulement ; la banque d'un mode s'ecrit ici comme dans RIG v2 (MetierBanques.SaveAll, lot 15 du plan-0b5d53ce).
             Recherche = "Rechercher un paramètre de facturation…",
             Criteres = ["Paramètre", "Banque", "Mode de paiement"],
             // Bouton final cite par la fiche v2 : DoValider (PROC_PARAMEXPRESSO.cs:39-54), VERIFIER masque (FORM_PARAMEXPRESSO.cs:10)
@@ -157,7 +160,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             [
                 new MarcheEcran("Paramètre", "La clé, sa valeur et d'où elle vient : un réglage (PARAMETRAGE), que la valeur s'enregistre, ou un paramètre du greffe (GREFFE_PARAMETRE), lu seulement.", true,
                     ["Paramètre", "Valeur", "Source"]),
-                new MarcheEcran("Banque du mode", "Chaque mode de paiement actif est associé à sa banque, ou à aucune ; l'association s'enregistre dans « Modes de paiement ».", false,
+                new MarcheEcran("Banque du mode", "Chaque mode de paiement actif est associé à sa banque, ou à aucune : le code d'une banque du greffe, ou « Aucune ».", false,
                     ["Mode de paiement", "Banque"]),
                 new MarcheEcran("Enregistrement", "Enregistrer écrit la valeur modifiée, avec l'auteur et la date, et laisse une trace.", true,
                     []),
@@ -243,6 +246,46 @@ public sealed class DomaineExpresso : IDomaineEcrans
                 new LigneEcran("Frais postaux", "catégorie 13 · 110 articles", "Catégories", "Validee", []) { Valeurs = ["Frais postaux", "110"] },
                 new LigneEcran("Numérotation spéciale", "catégorie 14 · 12 articles", "Catégories", "Validee", []) { Valeurs = ["Numérotation spéciale", "12"] },
                 new LigneEcran("Ventes publiques", "catégorie 28 · aucun article", "Catégories", "EnCours", []) { Valeurs = ["Ventes publiques", "0"] },
+            ],
+        },
+
+        // PROC_ARTGROUPE, « Groupes d'articles » (outil ARTGROUPE d'Expresso, frmGrArticle.frm) : le rattachement des articles a leur taux de
+        // TVA et a leur compte de vente. Lecteur et ecrivain : LecteurGroupesArticles.cs, EcrivainGroupesArticles.cs. Un groupe se cree avec son
+        // type et son taux (BO, DE et IN prennent le dernier taux nul, impose par la V2) ; enregistre, seuls son libelle, son compte et
+        // l'intitule du compte se modifient ; un groupe qu'un article porte ne se supprime pas. Le groupe d'un article se choisit dans sa fiche
+        // (« Articles tarifaires », « Groupe de TVA »).
+        new DescripteurEcran
+        {
+            Code = "PROC_ARTGROUPE", Titre = "Groupes d'articles", Sujet = "groupes d'articles",
+            Forme = FormeEcran.Referentiel,
+            Colonnes = ["Groupe", Champ.Liste("Type d'article", "PR Articles principaux", "BO Bodacc", "IN Inpi", "DE Débours exonérés de la TVA", "DS Débours soumis à TVA"),
+                        "Code TVA", "Libellé du taux", Champ.Nombre("Taux de TVA"), "Compte", "Intitulé du compte", Champ.Nombre("Articles")],
+            Recherche = "Rechercher un groupe…",
+            Criteres = ["Groupe"], // la liste de la V2 n'a pas de recherche : le libelle filtre la grille a l'ecran
+            Valider = "Créer", // cmdAction(0) : « Créer » sur la ligne vide, « Modifier » sur un groupe (lvwDonnees_Click)
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À compléter", "Sans article", "Utilisé"),
+            Groupes = ["Groupes d'articles"],
+            Sections =
+            [
+                Marche("Groupe", "Le nom du groupe est obligatoire et unique. À la création : le type (PR, BO, IN, DE ou DS) et le code du taux de TVA ; BODACC, INPI et débours exonérés prennent le dernier taux à 0 %, comme RIG v2. Ensuite, seuls le nom, le compte de vente (des chiffres) et son intitulé se modifient. Un groupe qu'un article porte ne se supprime pas.", true,
+                    "Groupe", Champ.Liste("Type d'article", "PR Articles principaux", "BO Bodacc", "IN Inpi", "DE Débours exonérés de la TVA", "DS Débours soumis à TVA"),
+                    "Code TVA", "Compte", "Intitulé du compte"),
+            ],
+            Lignes =
+            [
+                new LigneEcran("Emoluments 20 %", "PR Articles principaux · TVA T20 à 20,00 % · compte 706000 · 1 250 articles", "Groupes d'articles", "Validee", [])
+                    { Valeurs = ["Emoluments 20 %", "PR Articles principaux", "T20", "TVA à 20 %", "20.00", "706000", "Emoluments", "1250"] },
+                new LigneEcran("Débours BODACC", "BO Bodacc · TVA OOOO à 0,00 % · compte 467100 · 12 articles", "Groupes d'articles", "Validee", [])
+                    { Valeurs = ["Débours BODACC", "BO Bodacc", "OOOO", "TVA à 0 %", "0.00", "467100", "Débours BODACC", "12"] },
+                new LigneEcran("Emoluments 19,6 %", "PR Articles principaux · TVA T196 à 19,60 % · sans compte · aucun article", "Groupes d'articles", "EnCours", [])
+                    { Valeurs = ["Emoluments 19,6 %", "PR Articles principaux", "T196", "TVA à 19,6 %", "19.60", "", "", "0"] },
+                new LigneEcran("Débours INPI", "IN Inpi · TVA OOOO à 0,00 % · compte 467200 · 8 articles", "Groupes d'articles", "Validee", [])
+                    { Valeurs = ["Débours INPI", "IN Inpi", "OOOO", "TVA à 0 %", "0.00", "467200", "Débours INPI", "8"] },
+                new LigneEcran("Débours exonérés", "DE Débours exonérés de la TVA · TVA OOOO à 0,00 % · compte 467000 · 30 articles", "Groupes d'articles", "Validee", [])
+                    { Valeurs = ["Débours exonérés", "DE Débours exonérés de la TVA", "OOOO", "TVA à 0 %", "0.00", "467000", "Débours", "30"] },
+                new LigneEcran("Frais postaux", "DS Débours soumis à TVA · TVA T20 à 20,00 % · compte 708500 · 4 articles", "Groupes d'articles", "Validee", [])
+                    { Valeurs = ["Frais postaux", "DS Débours soumis à TVA", "T20", "TVA à 20 %", "20.00", "708500", "Frais postaux", "4"] },
             ],
         },
 

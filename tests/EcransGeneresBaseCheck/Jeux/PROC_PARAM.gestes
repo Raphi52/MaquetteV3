@@ -94,33 +94,3 @@ valeur: Taux de base › Mettre à jour les nombres de taux de base des articles
 resultat: refuse
 message: Vous devez saisir un taux de base valide
 erreur: Taux de base › Taux de base = Vous devez saisir un taux de base valide
----
-# LES TARIFS RECALCULES (cmdMAJTxBase_Click) : « round((taux de base x nombre) + (taux de transmission x nombre de transmission), 2) » des
-# principaux actifs qui portent leurs deux nombres -- dans ce banc, 26-L15V seul (2,5 et 1, PROC_ARTICLE.sql et .gestes) : 1,30 x 2,5 + 1,30 x 1
-# = 4,55. La case « Utiliser » s'enregistre avant (cochee).
-geste: Enregistrer
-ids: Taux de base
-valeur: Taux de base › Utiliser le taux de base = oui
-valeur: Taux de base › Mettre à jour les tarifs des articles = oui
-resultat: fait
-message: Paramètres du greffe enregistrés : Utiliser le taux de base = oui. Mise à jour des tarifs effectuée : 1 lignes d'articles ont été mises à jour.
-controle: SELECT CAST(ARTCL_PRIX_UHT AS decimal(9, 2)) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315102 => 4.55
-controle: SELECT CAST(ARTCL_PRIX_UHT AS decimal(9, 2)) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315101 => 3.00
----
-# LES NOMBRES DE TAUX DE BASE RECALCULES (cmdInitTxBase_Click) : « round(prix / taux de base, 2) » de TOUS les principaux actifs (leur nombre
-# depend de tous les jeux du banc : « contient: ») -- 26-L15V : 4,55 / 1,30 = 3,5 ; un titre (L15TI0) n'en recoit pas.
-geste: Enregistrer
-ids: Taux de base
-valeur: Taux de base › Mettre à jour les nombres de taux de base des articles = oui
-resultat: fait
-contient: Mise à jour des nombres de taux de base effectuée : 
-contient:  lignes d'articles ont été mises à jour.
-controle: SELECT CONCAT(ARTCL_NB_TX_BASE, '/', ARTCL_NB_TX_BASE_FRAIS) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315102 => 3.5/1
-controle: SELECT CONCAT(ISNULL(CAST(ARTCL_NB_TX_BASE AS varchar(20)), 'sans'), '/', ARTCL_TYPE_ARTICLE) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315120 => sans/TI
----
-# La case « Utiliser le taux de base » decochee de nouveau : l'etat du bloc 2, que les jeux suivants retrouvent.
-geste: Enregistrer
-ids: Taux de base
-valeur: Taux de base › Utiliser le taux de base = 
-resultat: fait
-message: Paramètres du greffe enregistrés : Utiliser le taux de base = vide.

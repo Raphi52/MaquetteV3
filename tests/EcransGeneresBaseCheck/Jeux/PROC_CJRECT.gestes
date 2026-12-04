@@ -64,7 +64,7 @@ valeur: Naissance › Pays de naissance = FRA
 valeur: Casier judiciaire › Registre = Inscrit au RCS
 valeur: Casier judiciaire › État du casier = à envoyer CJN
 resultat: fait
-message: Casier 2026CJ01401 corrigé (demande D{QUANTIEME}00036) : état « à envoyer CJN » ; 3 valeurs changées.
+message: Casier 2026CJ01401 corrigé (demande D{QUANTIEME}00013) : état « à envoyer CJN » ; 3 valeurs changées.
 controle: SELECT CSRJD_PATRONYME FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => DUPONT
 controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 19272
 controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400101 => 1
@@ -133,6 +133,6 @@ valeur: Naissance › Pays de naissance = FRA
 valeur: Casier judiciaire › Registre = Inscrit au RCS
 valeur: Casier judiciaire › État du casier = à envoyer CJN
 resultat: fait
-message: Casier 2026CJ01406 corrigé (demande D{QUANTIEME}00037) : état « à envoyer par la poste », la commune de naissance étant traitée par courrier par le casier national ; 2 valeurs changées.
+message: Casier 2026CJ01406 corrigé (demande D{QUANTIEME}00014) : état « à envoyer par la poste », la commune de naissance étant traitée par courrier par le casier national ; 2 valeurs changées.
 controle: SELECT CSRJD_ETAT_CJN FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 0
 controle: SELECT CSRJD_COM_INSEE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1400106 => 97209

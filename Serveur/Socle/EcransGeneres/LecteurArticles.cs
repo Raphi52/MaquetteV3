@@ -37,7 +37,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   « Identification » : type et code (lecture seule hors creation, OPE_DONNEES_COMMUNES_IDENTIFICATION.cs:50, OPE_DONNEES_SPECIFIQUES.cs:78),
 ///     libelle, libelle complementaire, nomenclature (un principal seul, SetTypeChosenPrincipal :266), « Actif » (ARTCL_STATUT, :65) et la
 ///     case « Propager à toutes les versions » (les trois questions « Voulez-vous propager … à toutes les versions de l'article ? », :181,
-///     :196, :213) ;
+///     :196, :213), et « Appliquer le statut aux articles » (d'autres codes : « Désactiver / Activer les articles sélectionnés » de la liste
+///     des articles d'Expresso, frmListeArticles.frm:382-407) ;
 ///   « Catégorie et paramètres divers » : la categorie (ARTCL_ID_ARTCA, OPE_DONNEES_COMMUNES_CATEGORIES.cs:30-61 : a defaut, la
 ///     ventilation ARTICLE_VENTIL_CATEGORIE de plus fort taux) et les cinq parametres divers (OPE_DONNEES_ADDITIONNELLES.cs:24-30), avec
 ///     « Copier les réglages de l'article » (:53-67) ;
@@ -46,7 +47,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   « Versions et périodes » : la periode tarifaire de la version (ArticleCorrespPeriode ; « Hors-période » pour un article non versionne,
 ///     OPE_HISTORISATION_ARTICLE.cs:59-74), les versions de la lignee (ARTICLE_CORRESP du regroupement du code, ArticleCorresp.cs:23-25 ; la
 ///     periode d'une version : le lien qui la designe en CORRESP, sinon celui qui la designe en BASE moins un, PROC_ARTICLE.cs:181-209),
-///     et les cases d'historisation (« Ajouter les versions », « Supprimer les versions » : _ultComboCheckBoxClone / Delete, :48-55) ;
+///     et les cases d'historisation (« Ajouter les versions », « Supprimer les versions » : _ultComboCheckBoxClone / Delete, :48-55) ; le
+///     « Groupe de TVA » de la version (ARTCL_ID_ARTGR) : l'onglet « Groupe d'articles liés » de la fenetre article d'Expresso
+///     (frmArticle.frm:470, grdGroupe : les groupes d'articles principaux et leur taux, :3886-3893 ; LitGroupe :6306-6330), un groupe de
+///     « Groupes d'articles » nomme comme sa grille (LecteurGroupesArticles.Nom) ;
 ///   « Charges liées » (un principal) ; « Composition du titre » (un titre : ses composants, OPE_DONNEES_SPECIFIQUES_COMPOSITION_TITRE) ;
 ///   « Utilisation » (lu) : le nombre de factures et la derniere (_DoCountInvoices, OPE_DONNEES_SPECIFIQUES.cs:298-351), les titres que
 ///     l'article compose (SetTypeChosenPrincipal, :239-264) et les codes evenement lies (OPE_DONNEES_COMMUNES_EVENEMENTS_JUDICIAIRES.cs:50-68).
@@ -70,6 +74,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
                           ChPropager = "Propager à toutes les versions";
     internal const string ChCategorie = "Catégorie", ChCopier = "Copier les réglages de l'article";
     internal const string ChNbTxBase = "Nombre de taux de base", ChNbTxBaseFrais = "Nombre de taux de base de transmission";
+    internal const string ChGroupe = "Groupe de TVA", ChAutresArticles = "Appliquer le statut aux articles";
     internal const string ChPeriodeTarifaire = "Période tarifaire", ChVersions = "Versions", ChAjouter = "Ajouter les versions",
                           ChCodeNouvelle = "Code de la nouvelle version", ChRattacher = "Rattacher l'article existant", ChSupprimer = "Supprimer les versions";
     internal const string ChComposants = "Composants", ChComposition = "Composition";
@@ -188,7 +193,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
                 Champ(ColType, titre ? Titre : Principal, false), Champ(ColCode, a.Code, false), Champ(ColLibelle, a.Libelle),
                 Champ(ChLibelleCompl, a.LibelleCompl), Champ(ChNomenclature, a.Nomenclature, !titre),
             ]),
-            new(SecStatut, [Champ(ChActif, FormeLigne.Case(a.Statut != "S")), Champ(ChPropager, "", lignee.Codes.Count > 1)]),
+            new(SecStatut, [Champ(ChActif, FormeLigne.Case(a.Statut != "S")), Champ(ChPropager, "", lignee.Codes.Count > 1), Champ(ChAutresArticles, "")]),
             new(SecDivers,
             [
                 Champ(ChCategorie, categorie), .. Divers.Select(d => Champ(d.Libelle, a.Divers.GetValueOrDefault(d.Colonne) ?? "")), Champ(ChCopier, ""),
@@ -198,6 +203,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
             [
                 Champ(ColPeriode, Periode(a.Application)), Champ(ColPrix, CriteresConsultation.MontantFiche(prix), !titre),
                 Champ(ChPeriodeTarifaire, maPeriode?.Libelle ?? HorsPeriode, lignee.Liens.Count == 0),
+                Champ(ChGroupe, (await GroupesPrincipauxAsync(baseGreffe, null, ct)).FirstOrDefault(g => g.Id == a.IdGroupe).Nom
+                                ?? (a.IdGroupe is { } ig ? LecteurGroupesArticles.Nom(ig, null) : "")),
             ]),
             new(SecHistorisation,
             [
@@ -219,6 +226,23 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
             ]),
         ];
         return new FicheEcran(Procedure, id, a.Libelle, sections);
+    }
+
+    /// <summary>Les groupes d'articles principaux (ARTGR_TYPE_ARTICLE = 'PR' : la grille grdGroupe de frmArticle.frm:3886-3893), nommes comme
+    /// la grille de « Groupes d'articles », avec le code et le taux de leur TVA.</summary>
+    internal static async Task<List<(int Id, string Nom, string Tva)>> GroupesPrincipauxAsync(SqlConnection cnx, SqlTransaction? tx, CancellationToken ct)
+    {
+        var groupes = new List<(int, string, string)>();
+        if (!await TableAsync(cnx, tx, "v2.ARTICLE_GROUPE", ct)) return groupes;
+        await using var r = await Lire(cnx, tx, """
+            SELECT g.ARTGR_ID_ARTGR, g.ARTGR_LIBELLE_GROUPE, t.ARTTV_CODE, CAST(t.ARTTV_TAUX_TVA AS float) FROM v2.ARTICLE_GROUPE AS g
+            LEFT JOIN v2.ARTICLE_TVA AS t ON t.ARTTV_ID_ARTTV = g.ARTGR_ID_ARTTV
+            WHERE g.ARTGR_TYPE_ARTICLE = 'PR' ORDER BY g.ARTGR_LIBELLE_GROUPE, g.ARTGR_ID_ARTGR
+            """, ct);
+        while (await r.ReadAsync(ct))
+            groupes.Add((r.GetInt32(0), LecteurGroupesArticles.Nom(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1)),
+                         $"{(r.IsDBNull(2) ? "" : r.GetString(2).Trim())} à {LecteurTauxTva.Taux(r.IsDBNull(3) ? 0 : r.GetDouble(3)).Replace('.', ',')} %"));
+        return groupes;
     }
 
     private static string Nombre(double? n) => n is { } v ? v.ToString("0.##", CultureInfo.InvariantCulture) : "";
@@ -264,7 +288,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
 
     /// <summary>Une version d'article (une ligne de v2.ARTICLE) : ce que la fiche montre et que le geste reecrit.</summary>
     internal sealed record ArticleLu(int Id, string Code, string Libelle, string LibelleCompl, string Type, decimal Prix, DateTime Application, string Statut,
-                                     string Nomenclature, int? IdCategorie, double? NbTxBase, double? NbTxBaseFrais, IReadOnlyDictionary<string, string?> Divers);
+                                     string Nomenclature, int? IdCategorie, double? NbTxBase, double? NbTxBaseFrais, IReadOnlyDictionary<string, string?> Divers,
+                                     int? IdGroupe);
 
     /// <summary>Une periode tarifaire (ARTICLE_CORRESP_PERIODE) ; son prefixe de code : les deux chiffres de l'annee de debut et un tiret,
     /// vide pour la periode d'origine (GetCodeArticlePrefix, ProcArticleExtensions.cs:100-107).</summary>
@@ -317,14 +342,15 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
 
     private const string ColonnesArticle = """
         ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_LIBELLE_COMPL, ARTCL_TYPE_ARTICLE, ARTCL_PRIX_UHT, ARTCL_DATE_APPLICATION, ARTCL_STATUT,
-        ARTCL_NOMENCLATURE, ARTCL_ID_ARTCA, ARTCL_NB_TX_BASE, ARTCL_NB_TX_BASE_FRAIS, ARTCL_SERVICE, ARTCL_TYPE_REQUISITION, ARTCL_TYPE_RCS, ARTCL_REGISTRE, ARTCL_TYPE_JUDICIAIRE
+        ARTCL_NOMENCLATURE, ARTCL_ID_ARTCA, ARTCL_NB_TX_BASE, ARTCL_NB_TX_BASE_FRAIS, ARTCL_SERVICE, ARTCL_TYPE_REQUISITION, ARTCL_TYPE_RCS, ARTCL_REGISTRE, ARTCL_TYPE_JUDICIAIRE,
+        ARTCL_ID_ARTGR
         """;
 
     private static ArticleLu Article(SqlDataReader r) => new(r.GetInt32(0), FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG"), FormeLigne.Texte(r, "ARTCL_LIBELLE"),
         FormeLigne.Texte(r, "ARTCL_LIBELLE_COMPL"), FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE"), r.GetDecimal(5), r.GetDateTime(6), FormeLigne.Texte(r, "ARTCL_STATUT"),
         FormeLigne.Texte(r, "ARTCL_NOMENCLATURE"), r.IsDBNull(9) ? null : r.GetInt32(9), r.IsDBNull(10) ? null : Convert.ToDouble(r.GetValue(10), CultureInfo.InvariantCulture),
         r.IsDBNull(11) ? null : Convert.ToDouble(r.GetValue(11), CultureInfo.InvariantCulture),
-        Divers.ToDictionary(d => d.Colonne, d => r[d.Colonne] is string s ? s.Trim() : null));
+        Divers.ToDictionary(d => d.Colonne, d => r[d.Colonne] is string s ? s.Trim() : null), r["ARTCL_ID_ARTGR"] is int groupe ? groupe : null);
 
     /// <summary>La version <paramref name="id"/>, un principal ou un titre ; null sinon.</summary>
     internal static async Task<ArticleLu?> ArticleAsync(SqlConnection cnx, SqlTransaction? tx, int id, CancellationToken ct)

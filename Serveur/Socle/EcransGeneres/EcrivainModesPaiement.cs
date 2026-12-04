@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurModesPaiement;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -24,11 +25,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - le lien banque (MODE_PAIEMENT_BANQUE, _getRequete) : « Aucune » le supprime, sinon il est cree ou mis a jour ;
 ///   - MODIFICATION : le type ne change plus des qu'un encaissement porte le code, ni pour PV (ControlsUltReadOnly) ;
 ///   - SUPPRESSION refusee si un encaissement porte le code (l. 250-251) ; sinon le lien banque puis le mode (l. 255-259),
-///     « Suppression réussie » (l. 264).
-/// NON REPRIS (nommes) : le CHANGEMENT DE CODE d'un mode enregistre -- la V2 le fait par sauvegarde puis suppression de l'ancien
+///     « Suppression réussie » (l. 264) ;
+///   - CHAQUE geste ecrit la DEMANDE close du processus GPAIEMENT (MetierCodeProcessus, PROC_GESTMODEPAIEMENT.Designer.cs:55) :
+///     « Création mode de paiement: <code> » (l. 213), « Modification mode de paiement: <code> » (l. 227), « Suppression mode de
+///     paiement: <libellé> » (l. 262), par Demande.CreateDemande(...).Cloturer(Validee) -- DemandeClotureeV2.EcrireAsync (lot 15 du
+///     plan-0b5d53ce, 04/12/2026 ; les 9 demandes GPAIEMENT nommees de RIG_DEV ont cette forme, lues le 04/12/2026).
+/// NON REPRIS (nomme) : le CHANGEMENT DE CODE d'un mode enregistre -- la V2 le fait par sauvegarde puis suppression de l'ancien
 /// (l. 222-236), en comparant un ISO a un code (bug releve par la fiche) : ici le code est l'identite de la ligne, refuse avec un
-/// message qui dit de supprimer puis d'ajouter ; la demande « GPAIEMENT » creee et cloturee d'un coup a chaque geste (l. 213, 227,
-/// 262) -- une trace, que le journal des gestes remplace (decision du plan, socle-courriels.md:270).
+/// message qui dit de supprimer puis d'ajouter.
 /// TRACE : famille « reglage », « a cree » / « a modifie » / « a supprime ».
 /// </summary>
 internal sealed class EcrivainModesPaiement : IEcrivainEcran
@@ -43,6 +47,9 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
     internal const string LibelleUtilise = "- Le libellé est déjà utilisé.";
     internal const string AssocieEncaissements = "Ce mode de paiement est actuellement associé à un ou plusieurs encaissements";
     internal const string Aucune = "Aucune";
+
+    /// <summary>Le code du processus des demandes de la V2 (PROC_GESTMODEPAIEMENT.Designer.cs:55 ; DMND_CODE_PROSS de RIG_DEV).</summary>
+    internal const string CodeProcessus = "GPAIEMENT";
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
     {
@@ -120,19 +127,20 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
         return nom.Length > 16 ? nom[..16] : nom;
     }
 
-    /// <summary>_getRequete (l. 336-360) : le lien banque supprime (« Aucune »), cree ou mis a jour.</summary>
-    private static async Task LierBanqueAsync(GesteEnCours geste, Mode m, int? idBanque, CancellationToken ct)
+    /// <summary>_getRequete (l. 336-360) : le lien banque du mode <paramref name="code"/> supprime (« Aucune »), cree ou mis a jour ;
+    /// « Facturation Expresso » s'en sert aussi pour la banque d'un mode (MetierBanques.SaveAll, la meme table).</summary>
+    internal static async Task LierBanqueAsync(GesteEnCours geste, string code, int? idBanque, CancellationToken ct)
     {
         if (idBanque is not { } id)
         {
-            await geste.EcrireAsync("DELETE FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = @v", ct, new SqlParameter("@v", m.Code));
+            await geste.EcrireAsync("DELETE FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = @v", ct, new SqlParameter("@v", code));
             return;
         }
         var maj = await geste.EcrireAsync("UPDATE v2.MODE_PAIEMENT_BANQUE SET MODBQ_ID_BANQU = @b WHERE MODBQ_MODE_PAIEMENT = @v", ct,
-            new SqlParameter("@b", id), new SqlParameter("@v", m.Code));
+            new SqlParameter("@b", id), new SqlParameter("@v", code));
         if (maj == 0)
             await geste.EcrireAsync("INSERT INTO v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT, MODBQ_ID_BANQU) VALUES (@v, @b)", ct,
-                new SqlParameter("@v", m.Code), new SqlParameter("@b", id));
+                new SqlParameter("@v", code), new SqlParameter("@b", id));
     }
 
     /// <summary>Les colonnes que MODE_PAIEMENT.Sauve reecrit a chaque sauvegarde (MODE_PAIEMENT.cs:64-71).</summary>
@@ -159,7 +167,9 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
                 R_MODEPAIEME_REMIS_VISIBLE, R_MODEPAIEME_TYPE)
             VALUES (@v, @l, @v, @v, @v, @l, @l, @l, @maintenant, @auteur, @actif, @groupe, @remis, @t)
             """, ct, Sauve(m, await AuteurAsync(geste, ct), geste.Maintenant));
-        await LierBanqueAsync(geste, m, idBanque, ct);
+        if ((await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus, $"Création mode de paiement: {m.Code}", null, ct)).Refus is { } refus)
+            return IssueGeste.Refuser(refus);
+        await LierBanqueAsync(geste, m.Code, idBanque, ct);
         return IssueGeste.Ecrit($"Mode de paiement {m.Code} créé : {m.Libelle}.", [m.Code],
             new TraceGeste("reglage", $"le mode de paiement {m.Code}", m.Code, "a cree", null, m));
     }
@@ -197,8 +207,10 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
                 R_MODEPAIEME_GROUPE = @groupe, R_MODEPAIEME_REMIS_VISIBLE = @remis, R_MODEPAIEME_TYPE = @t
             WHERE R_MODEPAIEME_VALEUR = @v
             """, ct, Sauve(apres, await AuteurAsync(geste, ct), geste.Maintenant));
+        if ((await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus, $"Modification mode de paiement: {apres.Code}", null, ct)).Refus is { } refus)
+            return IssueGeste.Refuser(refus);
         // Le lien banque n'est reecrit que s'il est demande (un mode sans banque n'en a pas, :70-72).
-        if (!SansBanque(apres.Code, apres.Type) && apres.Banque != avant.Banque) await LierBanqueAsync(geste, apres, idBanque, ct);
+        if (!SansBanque(apres.Code, apres.Type) && apres.Banque != avant.Banque) await LierBanqueAsync(geste, apres.Code, idBanque, ct);
         return IssueGeste.Ecrit($"Mode de paiement {apres.Code} enregistré.", [apres.Code],
             new TraceGeste("reglage", $"le mode de paiement {apres.Code}", apres.Code, "a modifie", avant, apres));
     }
@@ -210,6 +222,8 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
         if (await EncaissementsAsync(geste, m.Code, ct) > 0) return IssueGeste.Refuser(AssocieEncaissements);
         await geste.EcrireAsync("DELETE FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = @v", ct, new SqlParameter("@v", m.Code));
         await geste.EcrireAsync("DELETE FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = @v", ct, new SqlParameter("@v", m.Code));
+        if ((await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus, $"Suppression mode de paiement: {m.Libelle}", null, ct)).Refus is { } refus)
+            return IssueGeste.Refuser(refus);
         return IssueGeste.Ecrit($"Suppression réussie : le mode de paiement {m.Code} ({m.Libelle}) est supprimé.", [m.Code],
             new TraceGeste("reglage", $"le mode de paiement {m.Code}", m.Code, "a supprime", m, null));
     }

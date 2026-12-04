@@ -33,6 +33,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     apres ;
 ///   « Taux de base » : les nombres de taux de base de l'article (ARTCL_NB_TX_BASE, ARTCL_NB_TX_BASE_FRAIS, float), en chiffres, un principal
 ///     seul (frmArticle.frm:3297-3298 d'Expresso) ;
+///   « Versions et périodes › Groupe de TVA » : le groupe de la VERSION (ARTCL_ID_ARTGR, « .ID_ARTGR = intIdGroupe », frmArticle.frm:3179, :3333
+///     d'Expresso), un groupe d'articles principaux (la grille grdGroupe, :3886-3893) nomme comme « Groupes d'articles » ; vide :
+///     « La selection d'un groupe de produit est obligatoire. » (LitGroupe, :6318-6322), en rouge ;
 ///   « Charges liées » (un principal) : posees sur TOUTE la lignee (ChargesAppliquees_CollectionChanged, PROC_ARTICLE.cs:445-470 : « foreach
 ///     (Article article in Articles) ») ; chacune la derniere version ACTIVE de son code BO, IN ou D* (ChargesDispo, :159), quantite 1, rang
 ///     suivant ; une charge inconnue ou en sommeil est refusee ;
@@ -63,18 +66,30 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   enregistree NULL (63 liens de RIG_DEV, 04/12/2026), et un regroupement NULL rend la lignee introuvable a la V2 elle-meme
 ///   (« ARTCO_REGROUPEMENT = (SELECT TOP 1 …) », ArticleCorresp.cs:23-25) et a la facture (FacturationV2.CorrespondanceAsync).
 /// AJOUTER (le mode creation, PROC_ARTICLE.cs:109-118) : un article principal ou un titre ; les valeurs de creation de la V2 : prix 0 et date
-///   d'application du jour par defaut (:111-112), date de creation et agent (:113-114), groupe de TVA = le plus recent des groupes des
-///   articles principaux (« select top 1 ARTGR_ID_ARTGR from ARTICLE_GROUPE inner join ARTICLE_TVA … where ARTGR_TYPE_ARTICLE = 'PR' order by
-///   ARTTV_DATE_APPLICATION desc », :115-117, pour les deux types) ; le code greffe est le code saisi (OPE_DONNEES_SPECIFIQUES.cs:149) ;
+///   d'application du jour par defaut (:111-112), date de creation et agent (:113-114), groupe de TVA = le « Groupe de TVA » saisi (Expresso),
+///   a defaut le plus recent des groupes des articles principaux (« select top 1 ARTGR_ID_ARTGR from ARTICLE_GROUPE inner join ARTICLE_TVA …
+///   where ARTGR_TYPE_ARTICLE = 'PR' order by ARTTV_DATE_APPLICATION desc », :115-117, pour les deux types) ; le code greffe est le code saisi (OPE_DONNEES_SPECIFIQUES.cs:149) ;
 ///   statut A (un article se cree actif : la fenetre d'Expresso grise la case, frmListeArticles.frm:549-553), sans frais d'huissier ni
 ///   regroupement. Controles : le type ; « Le code article ne doit pas être vide » (:98-100) ; un code deja porte (DoVerifyUniqueness,
 ///   ProcArticleExtensions.cs:15-21) ; avec une « Période tarifaire », le code commence par son prefixe (GetUniqueCodeArticle :943-945) ;
 ///   le libelle ; « Interdit de saisir une valeur d'application passée » (:91-92) ; les champs des sections comme pour Modifier.
+///   « Statut et propagation › Appliquer le statut aux articles » : d'autres codes (separes par des virgules) qui prennent le statut de
+///   l'article ouvert, actif ou en sommeil -- « Désactiver / Activer les articles sélectionnés » de la liste des articles d'Expresso
+///   (cmdActifMultiples_Click, frmListeArticles.frm:382-407 -> ARTICLE.ChangeStatut, Bin Client Serveur Local\RIG_CliSerL_FactMet\
+///   ARTICLE.cls:1125-1180 : « UPDATE ARTICLE SET ARTCL_STATUT = … WHERE ARTCL_CODE_ARTICLE_RIG = … » sur toutes les lignes du code, puis la
+///   date et l'agent de la version) ; un code inconnu est refuse en rouge, un code deja a ce statut n'est pas reecrit ; Expresso n'ecrit
+///   aucune demande pour ce geste.
+/// DUPLIQUER (« Dupliquer » de la liste des articles d'Expresso, cmdDupliquer_Click -> initialiserArticle(True), frmListeArticles.frm:619-622,
+///   :1164-1250) : un AJOUTER dont Ids = [la version copiee] et dont la grille a recopie les cellules et les sections ; comme RemplirGeneralData
+///   en duplication (frmArticle.frm:5368-5375) : le code copie devient « <code>_1 », la date d'application copiee devient le jour, et la
+///   nomenclature d'un principal devient le code copie (« cboCodeNomenclature.Text = txtReferenceArticle ») ; ce que l'agent change passe devant.
 /// SUPPRIMER (toutes les versions, SetAllForDeletion, PROC_ARTICLE.cs:1106-1120, apres la confirmation de OPE_HISTORISATION_ARTICLE.cs:208-
 ///   229) : chaque version chargee de la lignee doit n'avoir jamais ete facturee, et aucune ne compose un titre (la V2 echouerait sur la cle
 ///   etrangere de la composition) ; sinon la ligne est refusee en rouge.
 /// L'AGENT : son identifiant RIG v2 (soc.Compte.IdV2). Une base ou ARTCL_ID_UTLST est obligatoire refuse un agent sans identifiant V2.
-/// NON REPRIS (nommes) : RecycleArticleVariante (:618-694), qui « recycle » une version supprimee puis recreee AVANT d'enregistrer la session :
+/// NON REPRIS (nommes) : les SYNONYMES de FrmArticleDupliquer (createArticleCorrespondance, frmArticle.frm:3426-3428, :7370-7381 ;
+///   FrmArticleDupliquer.frm:189-370) que la duplication d'un article versionne cree pour chaque periode : la copie V3 est un article seul, dont
+///   « Ajouter les versions » cree ensuite les versions par periode et leurs liens ; RecycleArticleVariante (:618-694), qui « recycle » une version supprimee puis recreee AVANT d'enregistrer la session :
 ///   un geste V3 s'enregistre aussitot, il n'y a pas de session a rattraper ; l'avertissement « bases d'article incohérentes entre millésimes »
 ///   (DetectIncoherenceBaseFamille, :258-315, consultatif) et la justification d'incoherence (ArticleCorrespIncoherenceJustif, :419-427).
 /// TRACE : famille « reglage », « a cree », « a modifie » ou « a supprime », avant et apres.
@@ -92,6 +107,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     internal const string CodeVide = "Le code article ne doit pas être vide";
     internal const string DatePassee = "Interdit de saisir une valeur d'application passée";
     internal const string TitreSansPrix = "Un titre composé n'a pas de prix propre : son prix est la somme de ses composants.";
+    internal const string GroupeObligatoire = "La selection d'un groupe de produit est obligatoire.";
     internal const string AvertissementSommeil = "La composition du Titre contient des article en sommeil. Cet article ne sera pas facturable.";
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
@@ -115,6 +131,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         public Dictionary<string, string?> Divers { get; } = new(StringComparer.Ordinal);
         public bool NbTxChange, NbTxFraisChange;
         public double? NbTx, NbTxFrais;
+        public int? Groupe;
         public List<(ArticleLu Article, int Quantite)>? Composants;
         public bool ComposantEnSommeil;
     }
@@ -166,6 +183,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             else erreurs.Add(IssueGeste.Champ(SecStatut, ChActif, $"« {ChActif} » est une case : « oui » ou vide, pas « {actif} »."));
         }
         var propager = CriteresConsultation.OuiNon(geste.Valeur(SecStatut, ChPropager)) == true;
+        var (autresAChanger, autresDeja) = await AutresArticlesAsync(geste, a, lignee, statut, erreurs, ct);
         var reglages = await ReglagesAsync(geste, a.Type, a, lignee.PeriodeDe(a.Code), erreurs, ct);
 
         // --- La periode tarifaire d'un article non versionne
@@ -210,7 +228,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                      || (reglages.LibelleCompl is { } lc && lc != a.LibelleCompl) || (reglages.Nomenclature is { } nm && nm != a.Nomenclature)
                      || (reglages.CategorieChange && reglages.Categorie != a.IdCategorie) || reglages.Divers.Any(d => d.Value != a.Divers.GetValueOrDefault(d.Key))
                      || (reglages.NbTxChange && reglages.NbTx != a.NbTxBase) || (reglages.NbTxFraisChange && reglages.NbTxFrais != a.NbTxBaseFrais)
-                     || reglages.Composants is not null || renomme is not null || aAjouter.Count > 0 || aSupprimer.Count > 0;
+                     || (reglages.Groupe is { } gr && gr != a.IdGroupe)
+                     || reglages.Composants is not null || renomme is not null || aAjouter.Count > 0 || aSupprimer.Count > 0 || autresAChanger.Count > 0;
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
         if (!change) return IssueGeste.Refuser("Rien à enregistrer : la fenêtre de l'article garde les valeurs de la base.");
 
@@ -240,7 +259,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             var categorieChange = reglages.CategorieChange && reglages.Categorie != v.IdCategorie;
             var diversChanges = reglages.Divers.Where(d => d.Value != v.Divers.GetValueOrDefault(d.Key)).ToList();
             var propre = ouverte && (prix != a.Prix || application != a.Application || (reglages.Nomenclature is { } nm2 && nm2 != a.Nomenclature)
-                                      || (reglages.NbTxChange && reglages.NbTx != a.NbTxBase) || (reglages.NbTxFraisChange && reglages.NbTxFrais != a.NbTxBaseFrais));
+                                      || (reglages.NbTxChange && reglages.NbTx != a.NbTxBase) || (reglages.NbTxFraisChange && reglages.NbTxFrais != a.NbTxBaseFrais)
+                                      || (reglages.Groupe is { } gr2 && gr2 != a.IdGroupe));
             if (nouveauLibelle == v.Libelle && nouveauCompl == v.LibelleCompl && nouveauStatut == v.Statut && !categorieChange && diversChanges.Count == 0 && !propre
                 && !(ouverte && renomme is not null)) continue;
             var sets = new List<string> { "ARTCL_LIBELLE = @libelle", "ARTCL_DATE_CREATION = @maintenant", "ARTCL_ID_UTLST = ISNULL(@agent, ARTCL_ID_UTLST)" };
@@ -259,6 +279,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                 if (reglages.Nomenclature is { } nm3) { sets.Add("ARTCL_NOMENCLATURE = @nomenclature"); p.Add(new("@nomenclature", nm3.Length > 0 ? nm3 : DBNull.Value)); }
                 if (reglages.NbTxChange) { sets.Add("ARTCL_NB_TX_BASE = @nbtx"); p.Add(new("@nbtx", (object?)reglages.NbTx ?? DBNull.Value)); }
                 if (reglages.NbTxFraisChange) { sets.Add("ARTCL_NB_TX_BASE_FRAIS = @nbtxf"); p.Add(new("@nbtxf", (object?)reglages.NbTxFrais ?? DBNull.Value)); }
+                if (reglages.Groupe is { } gr3 && gr3 != a.IdGroupe) { sets.Add("ARTCL_ID_ARTGR = @groupe"); p.Add(new("@groupe", gr3)); }
             }
             await geste.EcrireAsync($"UPDATE v2.ARTICLE SET {string.Join(", ", sets)} WHERE ARTCL_ID_ARTCL = @id", ct, [.. p]);
             if (categorieChange) await EffacerVentilationAsync(geste, v.Id, ct);
@@ -347,6 +368,16 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (aAjouter.Count > 0)
             faits.Add($"versions ajoutées : {string.Join(", ", aAjouter.Select(x => $"{x.Code} ({x.Periode.Libelle}{(x.Orphelin is not null ? ", rattaché" : "")})"))}");
 
+        // Les autres articles (ARTICLE.ChangeStatut) : toutes les lignes du code, puis la date et l'agent de la version.
+        foreach (var v in autresAChanger)
+        {
+            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_STATUT = @s WHERE ARTCL_CODE_ARTICLE_RIG = @c", ct, new SqlParameter("@s", statut), new SqlParameter("@c", v.Code));
+            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_DATE_CREATION = @m, ARTCL_ID_UTLST = ISNULL(@agent, ARTCL_ID_UTLST) WHERE ARTCL_ID_ARTCL = @id", ct,
+                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", (object?)agent ?? DBNull.Value), new SqlParameter("@id", v.Id));
+        }
+        if (autresAChanger.Count > 0) faits.Add($"{(statut == "S" ? "mis en sommeil" : "réactivés")} aussi : {string.Join(", ", autresAChanger.Select(v => v.Code))}");
+        if (autresDeja.Count > 0) faits.Add($"déjà {(statut == "S" ? "en sommeil" : "actifs")} : {string.Join(", ", autresDeja)}");
+
         demandes = [.. demandesLiens, .. demandes, .. demandesLiaisons];
         foreach (var nom in demandes)
             if ((await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus, nom, null, ct)).Refus is { } refus) return IssueGeste.Refuser(refus);
@@ -364,6 +395,26 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             + (chargesChangent ? $", charges liées : {(apresCharges.Length > 0 ? string.Join(", ", apresCharges) : "aucune")}" : "")
             + (faits.Count > 0 ? " ; " + string.Join(" ; ", faits) : "") + "."
             + (avertissements.Count > 0 ? " Attention : " + string.Join(" ; ", avertissements.Select(x => x.TrimEnd('.'))) + "." : ""), [id], trace);
+    }
+
+    /// <summary>« Appliquer le statut aux articles » : les autres codes, hors la lignee de l'article ouvert (« Propager » la porte), chacun un
+    /// article principal ou un titre du greffe (sa derniere version) ; ceux dont le statut change, et ceux qui l'ont deja.</summary>
+    private static async Task<(List<ArticleLu> AChanger, List<string> Deja)> AutresArticlesAsync(GesteEnCours geste, ArticleLu a, Lignee lignee, string statut,
+                                                                                                   List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        var aChanger = new List<ArticleLu>();
+        var deja = new List<string>();
+        if (geste.Valeur(SecStatut, ChAutresArticles) is not { } saisie) return (aChanger, deja);
+        foreach (var c in saisie.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal))
+        {
+            if (c == a.Code || lignee.Codes.Any(x => x.Code == c))
+                erreurs.Add(IssueGeste.Champ(SecStatut, ChAutresArticles, $"« {c} » est une version de cet article : cochez « {ChPropager} » pour lui porter le statut."));
+            else if (await DerniereVersionAsync(geste.Base, geste.Transaction, c, ct) is not { Type: "PR" or "TI" } v)
+                erreurs.Add(IssueGeste.Champ(SecStatut, ChAutresArticles, $"Aucun article de code « {c} » dans la base du greffe : son statut ne change pas."));
+            else if ((v.Statut == "S" ? "S" : "A") == statut) deja.Add(c);
+            else aChanger.Add(v);
+        }
+        return (aChanger, deja);
     }
 
     /// <summary>Une version a creer pour une periode : son code et, s'il existe deja et que l'agent le rattache, la version existante.</summary>
@@ -472,6 +523,10 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (type is null) erreurs.Add(new(ColType, $"« {ColType} » est obligatoire : {Principal} (PR) ou {Titre} (TI)."));
         var titre = type == "TI";
         var code = Cellule(geste, ColCode)?.Trim() ?? "";
+        // DUPLIQUER (RemplirGeneralData en duplication, frmArticle.frm:5368-5375) : la version copiee ; son code recopie devient « <code>_1 ».
+        var copiee = geste.Demande.Ids.FirstOrDefault() is { } idCopie && CriteresConsultation.Entier(idCopie) is { } nCopie
+            ? await ArticleAsync(geste.Base, geste.Transaction, nCopie, ct) : null;
+        if (copiee is not null && code == copiee.Code) code += "_1";
         var lignee = await LigneeAsync(geste.Base, geste.Transaction, code.Length > 0 ? code : "\u0000", ct);
         PeriodeTarifaire? periode = null;
         if (geste.Valeur(SecVersions, ChPeriodeTarifaire) is { } saisiePeriode && saisiePeriode.Trim().Length > 0
@@ -491,6 +546,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (Cellule(geste, ColPeriode) is { Length: > 0 } saisieDate)
         {
             if (DateSaisie(saisieDate) is not { } lue) erreurs.Add(new(ColPeriode, $"« {ColPeriode} » : date d'application illisible ({saisieDate})."));
+            else if (copiee is not null && lue == copiee.Application.Date) { } // la date copiee : « dtDateAppli = Now » (:5374)
             else if (lue < geste.Maintenant.Date) erreurs.Add(new(ColPeriode, DatePassee));
             else application = lue;
         }
@@ -508,15 +564,21 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             else if (!titre) charges = await ChargesAsync(geste, saisieCharges, erreurs, ct);
         }
         var reglages = await ReglagesAsync(geste, type ?? "PR", null, periode, erreurs, ct);
+        // La nomenclature d'un principal duplique : le code copie (« cboCodeNomenclature.Text = txtReferenceArticle », :5371), sauf saisie.
+        if (copiee is not null && !titre && (reglages.Nomenclature ?? "") == copiee.Nomenclature) reglages.Nomenclature = copiee.Code;
 
-        int? groupe = null;
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) g.ARTGR_ID_ARTGR FROM v2.ARTICLE_GROUPE AS g INNER JOIN v2.ARTICLE_TVA AS t ON g.ARTGR_ID_ARTTV = t.ARTTV_ID_ARTTV
-            WHERE g.ARTGR_TYPE_ARTICLE = 'PR' ORDER BY t.ARTTV_DATE_APPLICATION DESC
-            """, ct))
+        // Le groupe saisi (Expresso), a defaut le groupe PR du taux le plus recent (PROC_ARTICLE.cs:115-117).
+        var groupe = reglages.Groupe;
+        if (groupe is null)
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT TOP (1) g.ARTGR_ID_ARTGR FROM v2.ARTICLE_GROUPE AS g INNER JOIN v2.ARTICLE_TVA AS t ON g.ARTGR_ID_ARTTV = t.ARTTV_ID_ARTTV
+                WHERE g.ARTGR_TYPE_ARTICLE = 'PR' ORDER BY t.ARTTV_DATE_APPLICATION DESC
+                """, ct);
             if (await r.ReadAsync(ct)) groupe = r.GetInt32(0);
+        }
         if (groupe is null && erreurs.Count == 0)
-            return IssueGeste.Refuser("Aucun groupe de TVA des articles principaux (ARTICLE_GROUPE) : RIG v2 ne peut pas rattacher l'article à sa TVA. Créez un taux dans « Taux de TVA ».");
+            return IssueGeste.Refuser(IssueGeste.Champ(SecVersions, ChGroupe, "Aucun groupe de TVA des articles principaux (ARTICLE_GROUPE) : RIG v2 ne peut pas rattacher l'article à sa TVA. Créez-en un dans « Groupes d'articles » (type PR)."));
         var agent = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         if (agent is null && erreurs.Count == 0 && await AuteurObligatoireAsync(geste, ct))
             return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : l'article ne peut pas porter son auteur (ARTCL_ID_UTLST).");
@@ -547,7 +609,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         var trace = new TraceGeste("reglage", $"l'article tarifaire {code}", id, "a cree", null,
             new { Code = code, Type = type, Libelle = libelle, PrixHt = CriteresConsultation.MontantFiche(prixAffiche), Application = FormeLigne.Date(application), Charges = string.Join(", ", codes),
                   Composants = string.Join(", ", reglages.Composants?.Select(c => $"{c.Quantite} x {c.Article.Code}") ?? []) });
-        return IssueGeste.Ecrit($"Article {code} créé : {libelle}, {CriteresConsultation.Euros(prixAffiche)} HT, applicable {Periode(application)}"
+        return IssueGeste.Ecrit($"Article {code} créé{(copiee is not null ? $" (copie de {copiee.Code})" : "")} : {libelle}, {CriteresConsultation.Euros(prixAffiche)} HT, applicable {Periode(application)}"
             + (codes.Length > 0 ? $", charges liées : {string.Join(", ", codes)}" : "")
             + (reglages.Composants is { Count: > 0 } cps ? $", composé de {string.Join(", ", cps.Select(c => $"{c.Quantite} x {c.Article.Code}"))}" : "") + "."
             + (reglages.ComposantEnSommeil ? $" Attention : {AvertissementSommeil}" : ""), [id], trace);
@@ -643,6 +705,17 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             if (CriteresConsultation.Montant(s) is { } m && m >= 0) return (true, (double)m);
             erreurs.Add(IssueGeste.Champ(SecTauxBase, libelle, $"« {libelle} » se saisit en chiffres (« 1,5 ») : « {s.Trim()} »."));
             return (false, null);
+        }
+        // Le groupe de TVA de la version (frmArticle.frm d'Expresso : grdGroupe, LitGroupe).
+        if (geste.Valeur(SecVersions, ChGroupe) is { } saisieGroupe)
+        {
+            var groupes = await GroupesPrincipauxAsync(geste.Base, geste.Transaction, ct);
+            var v = saisieGroupe.Trim();
+            var actuel = groupes.FirstOrDefault(g => g.Id == a?.IdGroupe).Nom;
+            if (v.Length == 0) erreurs.Add(IssueGeste.Champ(SecVersions, ChGroupe, GroupeObligatoire));
+            else if (actuel is not null && v.Equals(actuel, StringComparison.OrdinalIgnoreCase)) { }
+            else if (groupes.Where(g => g.Nom.Equals(v, StringComparison.OrdinalIgnoreCase)).ToList() is [var choisi]) r.Groupe = choisi.Id;
+            else erreurs.Add(IssueGeste.Champ(SecVersions, ChGroupe, $"« {v} » n'est pas un groupe d'articles principaux du greffe{(groupes.Count(g => g.Nom.Equals(v, StringComparison.OrdinalIgnoreCase)) > 1 ? " (plusieurs groupes portent ce nom : renommez-les dans « Groupes d'articles »)" : "")} : {(groupes.Count > 0 ? string.Join(", ", groupes.Select(g => $"{g.Nom} ({g.Tva})")) : "aucun")}."));
         }
         (r.NbTxChange, r.NbTx) = Nombre(ChNbTxBase, a?.NbTxBase);
         (r.NbTxFraisChange, r.NbTxFrais) = Nombre(ChNbTxBaseFrais, a?.NbTxBaseFrais);

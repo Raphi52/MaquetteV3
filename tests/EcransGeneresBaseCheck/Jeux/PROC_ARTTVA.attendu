@@ -3,7 +3,7 @@
 # et ceux de PROC_ARTTVA.sql. L15T00 porte 5 groupes : 1500190 (ce jeu) et les quatre de PROC_ARTGESTION2.sql. Groupe = l'usage du compte (4457 Vente, 4456 Achat, sinon Mixte). Etat : a venir (date future), a
 # completer (sans compte de TVA), sinon applicable. « taux normal des factures » : L13T20 seul -- DL15D20 est plus recent mais « D… »
 # (jumeau ecarte), L15T22 et L13T21 ne sont pas encore appliques, L15T00 est nul.
-TVA à 0 banc | Code L15T00 · 0,00 % · depuis le 01/01/2000 · compte 44571500 · émoluments 70600005 · 5 groupes d'articles · applicable | Vente | Validee | [] | valeurs: L15T00 ; TVA à 0 banc ; 0.00 ; 01/01/2000 ; 44571500 ; 70600005
+TVA à 0 banc | Code L15T00 · 0,00 % · depuis le 01/01/2000 · compte 44571500 · émoluments 70600005 · 7 groupes d'articles · applicable | Vente | Validee | [] | valeurs: L15T00 ; TVA à 0 banc ; 0.00 ; 01/01/2000 ; 44571500 ; 70600005
 L13T19 | Code L13T19 · 19,60 % · depuis le 01/01/2000 · 1 groupe d'articles · compte de TVA à renseigner | Mixte | AFaire | []
 TVA sans compte banc | Code L15SANS · 10,00 % · depuis le 01/01/2005 · compte de TVA à renseigner | Mixte | AFaire | []
 TVA à 5.5 banc | Code L15T55 · 5,50 % · depuis le 01/01/2010 · compte 44571400 · applicable | Vente | Validee | []

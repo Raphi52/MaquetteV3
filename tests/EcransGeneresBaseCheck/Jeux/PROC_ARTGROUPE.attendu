@@ -1,0 +1,16 @@
+# « Groupes d'articles » (LecteurGroupesArticles) : tous les groupes du greffe, par libelle, joints a leur taux (DonneDetailGroupeArtLie,
+# ARTICLE_TVA.cls:278-302), avec le nombre d'articles qui les portent (EtatSupprimable).
+# Les groupes sans libelle (ceux des jeux PROC_ARTICLE.sql et PROC_ARTTVA.sql) se nomment « Groupe <id> » et passent en tete (un libelle NULL
+# se range avant les autres). Le nombre d'articles de 2300191 compte ceux de tous les jeux qui le portent (PROC_ARTICLE.sql, PROC_DCA.sql…) ;
+# « TI » (2300193, PROC_ARTICLE.sql) n'est pas un type de la liste : il se montre tel quel. Jumeaux « Sans article » : 1500190, 2300190,
+# 2300193, L15 à renommer, L15 sans article.
+Groupe 1500190 | DE Débours exonérés de la TVA · TVA L15T00 à 0,00 % · sans compte · aucun article | Groupes d'articles | EnCours | []
+Groupe 2300190 | PR Articles principaux · TVA L13T19 à 19,60 % · sans compte · aucun article | Groupes d'articles | EnCours | []
+Groupe 2300191 | PR Articles principaux · TVA L13T20 à 20,00 % · sans compte · 72 articles | Groupes d'articles | Validee | []
+Groupe 2300193 | TI · TVA L13T21 à 21,00 % · sans compte · aucun article | Groupes d'articles | EnCours | []
+BODACC banc | BO Bodacc · TVA L15T00 à 0,00 % · sans compte · 1 article | Groupes d'articles | Validee | []
+Débours banc | DE Débours exonérés de la TVA · TVA L15T00 à 0,00 % · sans compte · 3 articles | Groupes d'articles | Validee | []
+Emoluments banc | PR Articles principaux · TVA L15T00 à 0,00 % · sans compte · 1 article | Groupes d'articles | Validee | []
+Forfait banc | DS Débours soumis à TVA · TVA L15T00 à 0,00 % · sans compte · 1 article | Groupes d'articles | Validee | []
+L15 à renommer | PR Articles principaux · TVA L15T00 à 0,00 % · compte 706100 · aucun article | Groupes d'articles | EnCours | [] | valeurs: L15 à renommer ; PR Articles principaux ; L15T00 ; TVA à 0 banc ; 0.00 ; 706100 ; Emoluments banc ; 0
+L15 sans article | DS Débours soumis à TVA · TVA L15T00 à 0,00 % · sans compte · aucun article | Groupes d'articles | EnCours | []

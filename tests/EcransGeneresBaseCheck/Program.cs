@@ -618,7 +618,14 @@ HttpClient ClientDe(string? agent)
     }
     return client;
 }
-foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(StringComparer.Ordinal))
+// Jeux/Apres/<PROCEDURE>.gestes (lot 16 du plan-0b5d53ce, 04/12/2026) : des blocs joues APRES tous les autres .gestes, pour un geste qui
+// ecrit une facture ou une demande de plus -- elles decaleraient les numeros que les jeux suivants attendent (la facture de la citation,
+// PROC_GCONV : mesure, V3-26-000040 pris a PROC_IMMAT et les demandes de PROC_INTEGCREANCE, PROC_IPE, PROC_MESIN decalees).
+// fix-ok: mesure au banc du 04/12/2026 -- 23 echecs de numeros dans IMMAT, INTEGCREANCE, IPE, IPSUIVI et MESIN quand la citation facturee
+// etait jouee dans Jeux/PROC_GCONV.gestes ; la meme, jouee ici apres les autres, ne decale rien.
+var dossierApres = Path.Combine(dossierJeux, "Apres");
+foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(StringComparer.Ordinal)
+             .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : []))
 {
     var code = Path.GetFileNameWithoutExtension(fichier);
     if (!ecrivains.ParProcedure.ContainsKey(code)) { Exiger(false, $"jeu {code}.gestes : aucun ecrivain pour cette procedure"); continue; }
@@ -626,7 +633,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
     {
         rang++;
-        var quoi = $"{code}.gestes bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
+        var quoi = $"{Path.GetRelativePath(dossierJeux, fichier)} bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
         if (bloc.Geste is null || bloc.Resultat is null) { Exiger(false, $"{quoi} : « geste: » et « resultat: » sont obligatoires"); continue; }
         // « reglage: » (lot 5 du plan-0b5d53ce) : le reglage du greffe pose avant le geste, garde ensuite (en-tete, 6).
         foreach (var (reglage, valeurReglage) in bloc.Reglages)
