@@ -31,7 +31,10 @@ void Exiger(bool ok, string quoi)
 var jour = DateTime.Today;
 const string Greffe = "9201";
 var migrations = Path.Combine(racine, "Base", "migrations");
-var texteMigration = File.ReadAllText(Path.Combine(migrations, "REC-001_base-commune.sql"));
+// Les tables du schema commun : REC-001_base-commune.sql, puis celles des migrations qui en ajoutent (une migration jouee ne se modifie
+// plus : REC-013_vidiged-base.sql, le catalogue VidiGED du lot 20 du plan-0b5d53ce).
+var texteMigration = string.Join(Environment.NewLine, Directory.GetFiles(migrations, "REC-*.sql").Order(StringComparer.Ordinal)
+    .Select(f => File.ReadAllText(f)).Where(t => t.Contains("CREATE TABLE commun.", StringComparison.Ordinal)));
 
 async Task Executer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
 {

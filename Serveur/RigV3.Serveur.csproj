@@ -25,6 +25,10 @@
          Reunion, Polynesie), comme la vingtaine de services de la V2 (catalogue-services.md:11-20).
          Program.cs appelle UseWindowsService, sans effet hors service (bancs, dotnet run). -->
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.13" />
+    <!-- Le TITRE EXECUTOIRE d'une injonction de payer (Socle/EcransGeneres/TitreExecutoireV2.cs ; lot 20 du plan-0b5d53ce) : RIG v2
+         appose la formule executoire et le sceau sur le PDF de l'ordonnance numerisee avec iTextSharp et Aspose (AmiDLL\AmiAspose\
+         AmiAsposePdf.Tag.cs:52-330, licence payante) ; la V3 le fait avec PDFsharp, licence MIT (nuget.org/packages/PDFsharp/6.2.4). -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
   </ItemGroup>
 
   <ItemGroup>

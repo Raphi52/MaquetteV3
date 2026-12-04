@@ -91,9 +91,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     juges, debiteur : RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1937) que le calcul unique ne lit
 ///     pas encore (EditionsEvenementV2.cs, en tete : une maquette de l'instance qui les vise refuse aussi, avec son nom) ;
 ///   - la piece numerisee de l'ordonnance (controle 6 : _NouvellePieceNumerisee, :3567-3587, une edition « copie conforme » apres chaque
-///     notification, et _nouvellePieceFormuleExecutoire pour le premier demandeur d'une copie executoire) : la copie executoire appose la
-///     formule et le sceau sur le PDF VidiGED, que RIG v3 ne peut pas lire (.NET Remoting, AmiDLL\AmiSystem\RPC\CallRPC.cs:4,34,47 ;
-///     compte rendu du lot 20 au chef, msg-468b5778) ; la facture intercalee apres la premiere notification suit la facture (ci-dessus),
+///     notification, et _nouvellePieceFormuleExecutoire pour le premier demandeur d'une copie executoire) : la lecture du PDF VidiGED, la
+///     formule et le sceau existent (TitreExecutoireV2, lot 20 du plan-0b5d53ce, 04/12/2026 : catalogue VIDIGED_BASE, base VidiGED,
+///     fichier du support), mais leur place dans les editions de la signature (:2175-2423, _copieModeEnvoi : apres quelle notification,
+///     pour quel destinataire) n'est pas reprise -- la piece reste refusee avec son nom ; la facture intercalee apres la premiere notification suit la facture (ci-dessus),
 ///     comme l'exemption SURV_NO_FACT_BY_TYPE_DEC (:2738-2745) ; les editions au juge du changement de juge (:3028-3044) visent les
 ///     juges-commissaires de la PC (meme cause que l'evenement de la PC) ;
 ///   - une decision de l'instance sans date ne recoit ni date d'ouverture ni numero de mesure : RIG v2 y lirait une date vide (DBDateTime

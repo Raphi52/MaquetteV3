@@ -481,16 +481,21 @@ valeur: Options du traitement › 2ème exécut. = oui
 resultat: refuse
 message: Une seule date par validation : RIG v2 grise les autres dès qu'une date est saisie (OPE_IPSUIVI.cs:1196-1250), sauf la signification avec le certificat de non-opposition (:101-103).
 ---
-# 29b. Refus (lot 9) : le 2e executoire de 1801704 (nouvelle loi), dont l'ordonnance est NUMERISEE (VIDIGED_INDEX 1801999 de sa
-#     decision, PROC_SURVIP.sql) -- RIG v2 la reedite en titre executoire (TrtTitreExecu, OPE_IPSUIVI.cs:2139-2141) sur son PDF VidiGED, que RIG v3 ne peut pas lire (lot 20) :
-#     la case passe en rouge, rien n'est ecrit. Jumeau accepte : bloc 30 (1801904, ordonnance non numerisee).
+# 29b. FAIT (lot 20 du plan-0b5d53ce) : le 2e executoire de 1801704 (nouvelle loi), dont l'ordonnance est NUMERISEE (VIDIGED_INDEX
+#     1801999, PROC_SURVIP.sql) -- RIG v2 la reedite en titre executoire (TrtTitreExecu, OPE_IPSUIVI.cs:2139-2141, :2192-2218) : la
+#     formule du 2e executoire nouvelle loi (date de la decision, « Seconde copie conforme », :2262-2276), le PDF relu dans VidiGED (un
+#     scan de 3508 de haut, datamatrix a 3170 : la place manque, la page est reduite -- UnzoomY), revetu du sceau, range en GED et mis
+#     en file APRES l'edition de l'evenement, au document interne (RIG_DEV 4215024). Jumeau sans ordonnance numerisee : bloc 30 (1801904).
 geste: Enregistrer
 ids: 1801704
 valeur: Options du traitement › 2ème exécut. = oui
-resultat: refuse
-message: Titre exécutoire de l'IP 2026IP81704 : son ordonnance est numérisée ; RIG v2 lit son PDF dans VidiGED par son service de fichiers, en .NET Remoting, que RIG v3 ne peut pas appeler, pour y apposer la formule et le sceau (VidigedIndex.cs:324-436). Traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
-erreur: Options du traitement › 2ème exécut. = Titre exécutoire de l'IP 2026IP81704 : son ordonnance est numérisée ; RIG v2 lit son PDF dans VidiGED par son service de fichiers, en .NET Remoting, que RIG v3 ne peut pas appeler, pour y apposer la formule et le sceau (VidigedIndex.cs:324-436). Traitez cette IP dans RIG v2 : rien n'est écrit pour elle.
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1801704 AND EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%' => 0
+resultat: fait
+message: Enregistré sur l'IP 2026IP81704 : 2e exécutoire (événement IPEXECU2) ; titre exécutoire revêtu de la formule et du sceau, rangé en GED et en file d'édition. Tableau récapitulatif : N° IP 2026IP81704 · Date IP {J-20} · Acceptée Oui · Demandeur — · Défendeur — · Signification 10/01/2099 · À personne Non · Certificat — · Opposition 20/01/2099 · Juridiction extérieure — · Réception LRAR — · Provision — · N° rôle — · Information —.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1801704 AND EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%' AND EVNPR_SURVENU = 1 => 1
+controle: SELECT x.DMNED_LIBELLE_DOCUMENT + '|' + x.DMNED_TYPE_GENERATION + '|' + x.DMNED_PHASE_TRAITEMENT + '|' + x.DMNED_TYPE_PAPIER + '|' + CONVERT(varchar(1), x.DMNED_RECTO_VERSO) + CONVERT(varchar(1), x.DMNED_IMPRESSION) + '|' + ISNULL(x.DMNED_TYPE_DESTINATAIRE, '-') + '|' + x.DMNED_DESIGNATION_DESTINATAIRE + '|' + x.DMNED_LIBELLE_SOURCE + '|' + d.DMND_CODE_PROSS + '|' + g.GDRG_REFERENCE + '|' + CONVERT(varchar(2), SUBSTRING(g.GDRG_FICHIER, 1, 2)) FROM v2.DEMANDE_EDITION AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMNED_ID_DMND JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.DMNED_NUM_DOCUMENT_EDITION WHERE x.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND x.DMNED_VALEUR_ID_SOURCE = '1801999' => Titre exécutoire IP|EMISSION_SIMPLE|E|SECURISE|11|-|Document interne|2026IP81704-IP-PRÉSIDENT-01/06/2021 09:00:00|IPSUIVI|DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION|PK
+# Le titre est la derniere edition de la demande (l'IPEXECU2 de 1801704, sans demandeur, n'en a pas) ; l'ordre apres les editions de
+# l'evenement est controle par PROC_SURVIP.gestes, bloc 5.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS o JOIN v2.DEMANDE_EDITION AS t ON t.DMNED_ID_DMND = o.DMNED_ID_DMND WHERE t.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND t.DMNED_VALEUR_ID_SOURCE = '1801999' AND o.DMNED_ID_DMNED > t.DMNED_ID_DMNED => 0
 ---
 # 30. FAIT : le 2e executoire de 1801904 (nouvelle loi : case toujours offerte, :870) -- l'evenement IPEXECU2 survient du jour, UNE
 #     fois (RIG v2 le cree deux fois, :205-208 et :220-223) ; son edition IP_2ND_EXECUT part au demandeur (« AVD », sans avocat), a

@@ -111,6 +111,9 @@ public static class RepriseCommune
         new("WIKI_ARTICLE", FamilleCommune.Wiki, "WART_ID_ARTICLE"),
         new("WIKI_ARTICLE_CATEGORIE", FamilleCommune.Wiki, "WARTC_ID_CATEGORIE_ARTICLE"),
         new("WIKI_ARTICLE_FILE", FamilleCommune.Wiki, "WARTF_ID_FILE"),
+        // Le catalogue des bases VidiGED (Base/migrations/REC-013_vidiged-base.sql ; lot 20 du plan-0b5d53ce) : le titre executoire
+        // d'une IP y trouve la base de l'ordonnance numerisee (Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs).
+        new("VIDIGED_BASE", FamilleCommune.Commun, "VIDB_ID_VIDB"),
     ];
 
     /// <summary>

@@ -44,6 +44,10 @@ internal static class EditionsEvenement
     internal sealed record Bilan(IReadOnlyList<string> Editions, IReadOnlyList<string> NonRepris)
     {
         internal static readonly Bilan Vide = new([], []);
+        /// <summary>Le destinataire de la NOTIFICATION de l'evenement (la derniere edition de TYPE_DOCUMENT « NOTIF », son 1er destinataire coche) :
+        /// RIG v2 le donne au titre executoire de l'IP (OPE_TRAITEMENTS.cs:828-835 ; RIG_DEV, demande 5868175 : DEMANDE_EDITION 3108581 et
+        /// 3108582, PART_AVD « La SA SAMSE »). Lot 20 du plan-0b5d53ce.</summary>
+        internal EditionsEvenementV2.Destinataire? Notification { get; init; }
     }
 
     /// <summary>Un destinataire remplacant (DicoEntitesRemplaçantes) : son code, sa valeur, sa designation et l'adresse (rec.Adresse) de son
@@ -125,7 +129,9 @@ internal static class EditionsEvenement
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, numeros, e, ct);
             editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
         }
-        return editions.Count == 0 && calcul.Manques.Count == 0 ? Bilan.Vide : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]);
+        var notification = calcul.Editions.LastOrDefault(e => e.TypeDocument == "NOTIF")?.Destinataires.FirstOrDefault(d => d.ParDefaut == "1");
+        return editions.Count == 0 && calcul.Manques.Count == 0 && notification is null ? Bilan.Vide
+            : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]) { Notification = notification };
     }
 
     /// <summary>Le message du geste : « N éditions en file : … » et ce que la V3 n'a pas repris ; vide sans maquette.</summary>

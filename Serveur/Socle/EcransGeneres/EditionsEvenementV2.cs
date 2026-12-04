@@ -619,9 +619,24 @@ internal static class EditionsEvenementV2
     /// </summary>
     internal static bool? Condition(string condition, Instance inst) => Condition(condition, inst, out _);
 
-    private static bool? Condition(string condition, Instance inst, out string terme)
+    /// <summary>La meme, avec les ACTEURS de la liste des destinataires (<paramref name="acteurs"/> : les codes de la liste qui sont des
+    /// entites de tete, Entite.GetTousLesCodesPourArticles, Edition\Entite.cs:107-119 ; CreateArticles, EvenementProcedure.cs:2454-2463) :
+    /// « +AC&lt;x&gt; » exige un des acteurs x, « -AC&lt;x&gt; » l'exclut, LIQ valant aussi LQJ, MDJ aussi RDC, CSE et DELP l'un pour l'autre
+    /// (:3670-3684, :3886-3920). Lot 20 du plan-0b5d53ce (les articles du certificat IPCERTNOPP, EcrivainSuiviIp).</summary>
+    internal static bool? Condition(string condition, Instance inst, IReadOnlyCollection<string> acteurs)
+        => Condition(condition, inst, out _, acteurs);
+
+    private static bool? Condition(string condition, Instance inst, out string terme, IReadOnlyCollection<string>? acteurs = null)
     {
         terme = "";
+        bool Present(string a) => a switch
+        {
+            "LIQ" => acteurs!.Contains("LIQ") || acteurs.Contains("LQJ"),
+            "MDJ" => acteurs!.Contains("MDJ") || acteurs.Contains("RDC"),
+            "CSE" or "DELP" => acteurs!.Contains("DELP") || acteurs.Contains("CSE"),
+            _ => acteurs!.Contains(a),
+        };
+        var acteursExiges = new List<string>();
         if (string.IsNullOrWhiteSpace(condition)) return true;
         var c = condition.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal).Replace("\r\n", "", StringComparison.Ordinal);
         var plus = new Dictionary<string, List<string>> { ["NA"] = [], ["NP"] = [], ["AS"] = [] };
@@ -649,12 +664,17 @@ internal static class EditionsEvenementV2
                 case "PP" or "NI" when inst.PcOuPrevention == false:
                     if (signe != '+') exclue = true;
                     break;
+                case "AC" when acteurs is not null:
+                    if (signe == '+') acteursExiges.Add(valeur);
+                    else if (Present(valeur)) exclue = true;
+                    break;
                 default:
                     return null;
             }
         }
         terme = "";
         if (exclue) return false;
+        if (acteursExiges.Count > 0 && !acteursExiges.Any(Present)) return false;
         return (plus["NA"].Count == 0 || plus["NA"].Contains(inst.NatureAffaire ?? ""))
             && (plus["NP"].Count == 0 || plus["NP"].Contains(inst.NatureParticuliere ?? ""))
             && (plus["AS"].Count == 0 || plus["AS"].Contains(inst.ActeSaisine ?? ""));
@@ -750,7 +770,7 @@ internal static class EditionsEvenementV2
 
     /// <summary>La liste des destinataires de l'instance (RecupDestEditLot2FROMInstance, voir l'en-tete) : ses acteurs si
     /// <paramref name="acteurs"/> le demande, les institutionnels dont la valeur n'y est pas deja, puis les remplacants.</summary>
-    private static async Task<List<Destinataire>> ListeAsync(GesteEnCours geste, Instance inst, Acteurs acteurs, CancellationToken ct)
+    internal static async Task<List<Destinataire>> ListeAsync(GesteEnCours geste, Instance inst, Acteurs acteurs, CancellationToken ct)
     {
         var liste = acteurs.Parties ? await PartiesAsync(geste, inst.Id, ct) : [];
         var valeurs = liste.Select(e => e.Valeur).ToHashSet(StringComparer.Ordinal);
@@ -789,7 +809,7 @@ internal static class EditionsEvenementV2
     }
 
     /// <summary>Les types de destinataire institutionnel (GetListeTypesDestinataireInstitutionnel : SELECT distinct DTINS_TYPE).</summary>
-    private static async Task<HashSet<string>> TypesInstitutionnelsAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<HashSet<string>> TypesInstitutionnelsAsync(GesteEnCours geste, CancellationToken ct)
     {
         var types = new HashSet<string>(StringComparer.Ordinal);
         if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Contains("DTINS_TYPE")) return types;

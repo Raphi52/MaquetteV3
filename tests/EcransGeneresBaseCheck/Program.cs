@@ -601,6 +601,83 @@ if (Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } g
     return 3;
 }
 
+// LE TITRE EXECUTOIRE (lot 20 du plan-0b5d53ce, Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs) : la base VidiGED JUDICIAIRE du greffe
+// et le fichier .bin de son support, tels que RIG v2 les lit (RigMetierService\Vidiged\VidiGedReadOnly.cs:57-111 : CD, FORMAT_DOCUMENT,
+// DOCUMENT, CODE_FORMAT_DOCUMENT ; le document a OFFSET + 71 du fichier, sur LONGUEUR - 1 octets). Les documents des VIDIGED_INDEX de
+// PROC_SURVIP.sql : 1801997 (IP 1801401) un PDF de 2 pages dont le datamatrix finit a 560 points -- la formule tient dessous ; 1801999
+// (IP 1801704) le meme, datamatrix a 3170 sur 3508 (l'echelle d'un scan, comme RIG_DEV) -- la place manque, la page est reduite ; 1801998
+// (IP 1801410) une image TIFF -- refus. Ni texte ni police : une page scannee (des barres grises pour les lignes, un carre noir pour le
+// datamatrix). Le catalogue commun.VIDIGED_BASE pointe cette base avec le compte du banc et son mot de passe chiffre comme
+// RigStringTools.RigCrypter (RigTools\TOOLS\RigStringTools.cs:69-77, cle CLE_CRYPTAGE_VIDIGED, RigVidiged.cs:18) -- recode ici pour que le
+// dechiffrement de la V3 soit controle par une ecriture independante ; deux lignes pieges, un autre greffe et une autre base, pointent
+// un serveur qui n'existe pas : les lire ferait refuser le titre.
+// Un nom court : VIDB_NOMBASE_BD fait 40 caracteres (VIDIGED_BASE.cs:64), le nom d'une base jetable en ajoute 36 au sien.
+// fix-ok: mesure le 04/12/2026 (lot 20) -- « EcrGenVidiged » donnait une base de 49 caracteres : erreur SQL 2628 « String or binary
+// data would be truncated ... column 'VIDB_NOMBASE_BD' » a l'insertion du catalogue ; « Vg » tient dans les 40 caracteres de RIG v2.
+await using var vidiged = await BaseJetable.CreerAsync("Vg");
+var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGuid():N}.bin");
+{
+    static byte[] Scan(double finDatamatrix, double hauteurDocument)
+    {
+        using var doc = new PdfSharp.Pdf.PdfDocument();
+        for (var n = 1; n <= 2; n++)
+        {
+            var page = doc.AddPage();
+            page.Width = PdfSharp.Drawing.XUnit.FromPoint(595);
+            page.Height = PdfSharp.Drawing.XUnit.FromPoint(842);
+            using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+            var echelle = 842 / hauteurDocument;
+            gfx.DrawRectangle(PdfSharp.Drawing.XBrushes.DarkGray, 60, 50, 300, 14);              // l'en-tete du greffe
+            for (var y = 110.0; y < (n == 1 ? finDatamatrix * echelle - 60 : 400); y += 18)        // les lignes de l'ordonnance
+                gfx.DrawRectangle(PdfSharp.Drawing.XBrushes.Gray, 60, y, y % 54 == 2 ? 380 : 470, 7);
+            if (n == 1) gfx.DrawRectangle(PdfSharp.Drawing.XBrushes.Black, 60, finDatamatrix * echelle - 40, 40, 40);  // le datamatrix de fin
+        }
+        using var flux = new MemoryStream();
+        doc.Save(flux, false);
+        return flux.ToArray();
+    }
+    var documentsVidiged = new (int Id, string Guid, byte[] Octets, string Source, string Format)[]
+    {
+        (1, "B20A0000-0000-4000-8000-000001801997", Scan(560, 842), "ordonnance 2026IP81401.pdf", "PDF"),
+        (2, "B20A0000-0000-4000-8000-000001801999", Scan(3170, 3508), "ordonnance 2026IP81704.pdf", "PDF"),
+        (3, "B20A0000-0000-4000-8000-000001801998", [0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00], "ordonnance 2026IP81410.tif", "TIF"),
+    };
+    using var support = new MemoryStream();
+    support.Write(new byte[71]);                                                                 // l'en-tete du support (OFFSET + 71)
+    var places = new List<(int Offset, int Longueur)>();
+    foreach (var d in documentsVidiged)
+    {
+        places.Add(((int)support.Position - 71, d.Octets.Length + 1));                          // LONGUEUR - 1 octets lus
+        support.Write(d.Octets);
+        support.WriteByte(0);
+    }
+    await File.WriteAllBytesAsync(supportVidiged, support.ToArray());
+    await Executer(vidiged.Connexion, """
+        CREATE TABLE dbo.CD (ID_CD int NOT NULL PRIMARY KEY, CHEMIN varchar(260) NOT NULL);
+        CREATE TABLE dbo.CODE_FORMAT_DOCUMENT (CODE_FORMAT_DOCUMENT varchar(10) NOT NULL PRIMARY KEY, EXTENSION varchar(10) NOT NULL);
+        CREATE TABLE dbo.[DOCUMENT] (ID_DOC int NOT NULL PRIMARY KEY, GUID varchar(40) NOT NULL, TITRE varchar(200) NULL, DATE_CREATION datetime NULL,
+            NOM_DOC_SOURCE varchar(260) NULL, DATE_SUPPRESSION datetime NULL);
+        CREATE TABLE dbo.FORMAT_DOCUMENT (ID_DOC int NOT NULL, ID_CD int NOT NULL, CODE_FORMAT_DOCUMENT varchar(10) NOT NULL, COMPRESSION bit NOT NULL,
+            OFFSET int NOT NULL, LONGUEUR int NOT NULL);
+        INSERT INTO dbo.CODE_FORMAT_DOCUMENT VALUES ('PDF', '.pdf'), ('TIF', '.tif');
+        """);
+    await Executer(vidiged.Connexion, "INSERT INTO dbo.CD VALUES (1, @c)", ("@c", supportVidiged));
+    foreach (var (d, place) in documentsVidiged.Zip(places))
+        await Executer(vidiged.Connexion, """
+            INSERT INTO dbo.[DOCUMENT] VALUES (@id, @g, @s, GETDATE(), @s, NULL);
+            INSERT INTO dbo.FORMAT_DOCUMENT VALUES (@id, 1, @f, 0, @o, @l);
+            """, ("@id", d.Id), ("@g", d.Guid.ToLowerInvariant()), ("@s", d.Source), ("@f", d.Format), ("@o", place.Offset), ("@l", place.Longueur));
+    var vcs = new SqlConnectionStringBuilder(vidiged.Connexion);
+    static string Crypter(string s) => string.Concat(s.Select((c, i) => ((int)(c ^ "Az5y2b9u3j4q4z1d54f5"[i % 20])).ToString("X2")));
+    await Sql("""
+        INSERT INTO commun.VIDIGED_BASE (VIDB_CODE_GREFFE, VIDB_NOM, VIDB_NOMBASE_BD, VIDB_SERVEUR_BD, VIDB_USER_BD, VIDB_PWD_BD, VIDB_WRITABLE,
+            VIDB_USER_DIRECT, VIDB_PWD_DIRECT) VALUES
+            ('7501', 'JUDICIAIRE', 'VIDIGED_AUTRE_GREFFE', '0.0.0.0,1', 'piege', 'piege', 0, 'piege', 'piege'),
+            (@g, 'DEPOT', 'VIDIGED_DEPOT', '0.0.0.0,1', 'piege', 'piege', 0, 'piege', 'piege'),
+            (@g, 'JUDICIAIRE', @b, @s, @u, @p, 0, @u, @p);
+        """, ("@g", Greffe), ("@b", vcs.InitialCatalog), ("@s", vcs.DataSource), ("@u", vcs.UserID), ("@p", Crypter(vcs.Password)));
+}
+
 // Les GESTES (<PROCEDURE>.gestes), joues par la route POST, dans l'ordre, au nom de l'agent du banc : admis, ni Amitel ni administrateur
 // (section 0). Lot 14 (27/11/2026, refus du chef) : un geste n'exige que l'agent admis (EcrivainEcran.cs, « Le droit »), meme celui
 // qui ecrit un reglage. Un bloc « agent: » (en-tete, 6) est joue au nom d'un autre compte : rendre Amitel l'agent du banc changerait
@@ -895,6 +972,100 @@ foreach (var fichierOuvert in ouvertsParWindows) File.Delete(fichierOuvert);
 }
 await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED IN ({factureAlpha}, {envoiAlpha})");
 await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
+
+// LE TITRE EXECUTOIRE RANGE EN GED (lot 20 du plan-0b5d53ce) : celui de 1801401 (PROC_SURVIP.gestes, bloc 5) et celui de 1801704
+// (PROC_IPSUIVI.gestes, bloc 29b), relus dans GED_RIG par leur edition (source VIDIGED_INDEX) : l'archive ZIP de GedRig.ZipFile, un PDF
+// de 2 pages comme l'ordonnance scannee, dont la page de l'ordonnance porte le sceau (une image, que le scan n'a pas) et l'autre aucune.
+// RIGV3_BANC_TITRES=<dossier> y depose ces PDF pour les regarder (la capture du lot 20).
+foreach (var (piece, ip) in new[] { (1801997, "2026IP81401"), (1801999, "2026IP81704") })
+{
+    byte[]? archiveTitre = null;
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand("""
+            SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS x ON x.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+            WHERE x.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND x.DMNED_VALEUR_ID_SOURCE = @p
+            """, cn);
+        cmd.Parameters.AddWithValue("@p", piece.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        archiveTitre = await cmd.ExecuteScalarAsync() as byte[];
+    }
+    byte[]? pdfTitre = null;
+    if (archiveTitre is not null)
+    {
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(archiveTitre));
+        if (zip.Entries.Count == 1 && zip.Entries[0].Name.EndsWith(".pdf", StringComparison.Ordinal))
+        {
+            using var entree = zip.Entries[0].Open();
+            using var copie = new MemoryStream();
+            entree.CopyTo(copie);
+            pdfTitre = copie.ToArray();
+        }
+    }
+    int Images(PdfSharp.Pdf.PdfPage p) => p.Resources.Elements.GetDictionary("/XObject") is { } x
+        ? x.Elements.Values.Count(v => (v as PdfSharp.Pdf.Advanced.PdfReference)?.Value is PdfSharp.Pdf.PdfDictionary d && d.Elements.GetName("/Subtype") == "/Image") : 0;
+    var (pages, imagesOrdo, imagesAutre) = (0, 0, -1);
+    if (pdfTitre is not null)
+    {
+        using var lu = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdfTitre), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        (pages, imagesOrdo, imagesAutre) = (lu.PageCount, Images(lu.Pages[0]), lu.PageCount > 1 ? Images(lu.Pages[1]) : -1);
+        if (Environment.GetEnvironmentVariable("RIGV3_BANC_TITRES") is { Length: > 0 } dossierTitres)
+        {
+            Directory.CreateDirectory(dossierTitres);
+            await File.WriteAllBytesAsync(Path.Combine(dossierTitres, $"titre-executoire-{ip}.pdf"), pdfTitre);
+        }
+    }
+    Exiger(pdfTitre is not null && pdfTitre.AsSpan().StartsWith("%PDF"u8) && pages == 2 && imagesOrdo == 1 && imagesAutre == 0,
+        $"titre executoire de l'IP {ip} (VIDIGED_INDEX {piece}) : un PDF en GED dans son archive ZIP ({pdfTitre?.Length ?? 0} octets), " +
+        $"{pages} pages comme l'ordonnance, le sceau sur la page de l'ordonnance ({imagesOrdo} image) et rien sur l'autre ({imagesAutre})");
+}
+File.Delete(supportVidiged);
+
+// LES ARTICLES DU CERTIFICAT DE NON-OPPOSITION, COMPTES SUR LES DESTINATAIRES (lot 20 du plan-0b5d53ce ; EcrivainSuiviIp) : le nombre
+// (NombreArticles = GetNombreArticles, EvenementProcedure.cs:2497-2584) et la condition sur les acteurs (EditionsEvenementV2.Condition,
+// « AC » : AnalyseCondition :3670-3684, :3886-3920), internes au serveur : appeles par reflexion, sur une liste de destinataires posee ici
+// (deux demandeurs dont un aussi en postulant, un defendeur, le Tresor, un delegue du personnel). Chaque refus a son jumeau.
+{
+    var serveurAsm = typeof(RigV3.Serveur.Socle.EcransMain.EcritureFactures).Assembly;
+    const System.Reflection.BindingFlags Interne = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+    var editionsType = serveurAsm.GetType("RigV3.Serveur.Socle.EcransGeneres.EditionsEvenementV2", throwOnError: true)!;
+    var destType = editionsType.GetNestedType("Destinataire", System.Reflection.BindingFlags.NonPublic)!;
+    var instType = editionsType.GetNestedType("Instance", System.Reflection.BindingFlags.NonPublic)!;
+    var liste = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(destType))!;
+    foreach (var (code, libelle, adresse) in new[] { ("PART_D", "CREANCIER UN", "1 rue A"), ("PART_D", "CREANCIER DEUX", "2 rue B"),
+                 ("PART_AVD", "CREANCIER UN", "1 rue A"), ("PART_F", "DEBITEUR", "3 rue C"), ("INST_TRESOR", "TRESOR", "4 rue D"), ("DELP", "DELEGUE", "5 rue E") })
+    {
+        var d = Activator.CreateInstance(destType, nonPublic: true)!;
+        destType.GetProperty("Code")!.SetValue(d, code);
+        destType.GetProperty("Libelle")!.SetValue(d, libelle);
+        destType.GetProperty("Adresse")!.SetValue(d, adresse);
+        liste.Add(d);
+    }
+    var nombre = serveurAsm.GetType("RigV3.Serveur.Socle.EcransGeneres.EcrivainSuiviIp", throwOnError: true)!.GetMethod("NombreArticles", Interne)!;
+    var attendus = new (string Nombre, int Attendu, string Pourquoi)[]
+    {
+        ("1", 1, "un entier"), ("D", 2, "deux demandeurs"), ("AVD", 1, "un postulant sinon la partie"),
+        ("D+AVD", 2, "CREANCIER UN deja compte comme demandeur (EntitesAjoutées)"), ("D-F", 1, "moins le defendeur"),
+        ("TRESOR", 1, "un type d'institutionnel : INST_TRESOR"), ("CSE", 1, "CSE absent : le DELP"), ("F-3", 0, "jamais moins de 0"),
+        ("CR25", 0, "les creances d'une PC, rien sur une IP"),
+    };
+    foreach (var (n, attendu, pourquoi) in attendus)
+    {
+        var lu = (int)nombre.Invoke(null, [n, liste, new HashSet<string>(StringComparer.Ordinal) { "TRESOR" }])!;
+        Exiger(lu == attendu, $"articles du certificat : nombre « {n} » = {attendu} ({pourquoi}) -- lu {lu}");
+    }
+    var condition = editionsType.GetMethod("Condition", Interne, [typeof(string), instType, typeof(IReadOnlyCollection<string>)])!;
+    var inst = Activator.CreateInstance(instType, 1801701, "2026IP81701", null, null, null, null)!;
+    foreach (var (c, acteurs, attendu) in new (string, string[], bool?)[]
+             {
+                 ("+ACLIQ", ["LQJ"], true), ("+ACLIQ", ["MDJ"], false), ("-ACMDJ", ["RDC"], false), ("-ACMDJ", ["LIQ"], true),
+                 ("+ACCSE", ["DELP"], true), ("+ACCSE", [], false), ("+TF701", ["LIQ"], null),
+             })
+    {
+        var lu = (bool?)condition.Invoke(null, [c, inst, acteurs]);
+        Exiger(lu == attendu, $"articles du certificat : condition « {c} » avec les acteurs [{string.Join(", ", acteurs)}] = {attendu?.ToString() ?? "non lue"} -- lu {lu?.ToString() ?? "non lue"}");
+    }
+}
 
 // ============================================================ 3d. LE MODE PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026)
 // Une Saisie se joue aussi PAR LOT : la route POST RoutesEcransGeneres.Lots joue l'ECRIVAIN DE LA SAISIE UNITAIRE ligne par ligne, chacune
