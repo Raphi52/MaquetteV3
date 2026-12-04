@@ -24,3 +24,26 @@ valeur: Filtre articles = 26-RCREJ;26-RCRET
 resultat: fait
 message: Edition du tarif en vigueur le 01/06/2026 : 2 articles, 11,90 € TTC, placé dans la file des éditions.
 controle: SELECT CONCAT(e.p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', e.p.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)'), '|', e.p.value('(/PARAMETRES/@TOTAL_TVA)[1]', 'varchar(20)'), '|', CASE WHEN CHARINDEX('''26-RCREJ%''', e.r) > 0 AND CHARINDEX('''26-RCRET%''', e.r) > 0 AND CHARINDEX('''2026-06-01 23:59:59''', e.r) > 0 AND CHARINDEX('IN (''TI'')', e.r) > 0 THEN 'filtre en clair' ELSE 'autre' END) FROM (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p, CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'varchar(max)') AS r FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ARTEDITTARIF' ORDER BY DMNED_ID_DMNED DESC) AS e => Edition du tarif en vigueur le 01/06/2026|4|11.90|1.99|filtre en clair
+---
+# PROCESSUS - ARTICLES, date vide, Tous : L15PR50 et la version 2025 de L13PR01, que les processus du banc ajoutent (PROC_ARTEDITTARIF.sql)
+# -- jumeau du refus « Aucun élément trouvé » d'un titre qu'aucun processus n'ajoute. Titre et etat de cmdImprimer_Click (:249-252) ; les
+# lignes de l'etat (la jointure de :324-343, WHERE ADPUL_CODE = 'ADD_ART') : L15PR50 dans L15PRA et dans L15PRB, L13PR01 dans L15PRB
+# seul (L15PRA ne fait que le SAISIR, une ULT d'un autre code) = 3 lignes ; le TTC est celui des articles (13,99, comme la Nomenclature).
+geste: Agir Visualiser
+ids: 1500250,2300102
+valeur: Filtre articles = L15PR50;L13PR01
+valeur: Type d'état = Processus - Articles
+resultat: fait
+message: Relations Processus - Articles au {J+0} : 2 articles, 13,99 € TTC, placé dans la file des éditions.
+controle: SELECT CONCAT(e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', e.p.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)'), '|', CASE WHEN e.p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)') = CONCAT('Relations Processus - Articles au ', FORMAT(GETDATE(), 'dd/MM/yyyy')) THEN 'du jour' ELSE 'autre' END, '|', CASE WHEN CHARINDEX('v2.', e.r) = 0 AND CHARINDEX('FROM MODELE_OPERATION INNER JOIN ADAPTATEUR_OPERATION', e.r) > 0 AND CHARINDEX('ADPUL_CODE = ''ADD_ART''', e.r) > 0 AND CHARINDEX('ORDER BY mp.MDPRC_CODE_PROSS', e.r) > 0 THEN 'jointure de RIG v2' ELSE 'autre' END) FROM (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p, CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'varchar(max)') AS r FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ARTEDITTARIF' ORDER BY DMNED_ID_DMNED DESC) AS e => Expresso_EditionTarifParProc.rpt|3|13.99|du jour|jointure de RIG v2
+---
+# ARTICLES - PROCESSUS, memes articles : la requete de m_PreparerRecordset2 (:613-652), limitee aux codes edites -- jumeau du refus
+# « Aucun élément trouvé ». RIG v2 joint ARTICLE par son code RIG sans date (DISTINCT code, libelle, processus) : L15PR50 dans L15PRA et
+# L15PRB, L13PR01 dans L15PRB sous les libelles de ses deux versions (« Copie banc 2024 », « Copie banc ») = 4 lignes.
+geste: Agir Visualiser
+ids: 1500250,2300102
+valeur: Filtre articles = L15PR50;L13PR01
+valeur: Type d'état = Articles - Processus
+resultat: fait
+message: Relations Articles - Processus au {J+0} : 2 articles, 13,99 € TTC, placé dans la file des éditions.
+controle: SELECT CONCAT(e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', CASE WHEN e.p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)') = CONCAT('Relations Articles - Processus au ', FORMAT(GETDATE(), 'dd/MM/yyyy')) THEN 'du jour' ELSE 'autre' END, '|', CASE WHEN CHARINDEX('v2.', e.r) = 0 AND CHARINDEX('SELECT DISTINCT ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, MDPRC_CODE_PROSS, MDPRC_LIBELLE', e.r) > 0 AND CHARINDEX('IN (''L13PR01'', ''L15PR50'')', e.r) > 0 THEN 'requete de RIG v2' ELSE 'autre' END) FROM (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p, CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'varchar(max)') AS r FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ARTEDITTARIF' ORDER BY DMNED_ID_DMNED DESC) AS e => Expresso_EditionTarifArtProc.rpt|4|du jour|requete de RIG v2

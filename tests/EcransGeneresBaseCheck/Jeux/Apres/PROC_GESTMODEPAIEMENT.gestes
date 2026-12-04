@@ -45,6 +45,8 @@ controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_
 # ... et ce que Demande.CreateDemande ecrit autour d'elle (Demande.cs:480-517) : l'arrivee AUT (Arrivee.cs:30), la categorie GPAIEMENT
 # (Metier.CategorieId, :491), l'utilisateur RIG v2 de l'agent (MajUtilisateur, :594-609) et la ligne 1 du rapport general, close a V (Cloturer, :738-752).
 controle: SELECT CONCAT(a.ARRV_MODE_ARRIVEE, '|', t.Reference, '|', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END, '|', LEFT(l.LRPGN_SERVEUR_APPLI, 6), '|', CASE WHEN d.DMND_ID_UTLST IS NOT NULL AND d.DMND_ID_UTLST = l.LRPGN_ID_UTLST THEN 'agent' ELSE 'sans agent' END) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV LEFT JOIN rec.TypeDemande AS t ON t.Id = d.DMND_ID_CTGR JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_NOM = 'Création mode de paiement: L15NW' => AUT|GPAIEMENT|1V|close|RIG v3|agent
+# Sa date de validation est celle de sa creation (declencheur T_DEMANDE_VALIDATION_INS de RIG v2, DEMANDE.sql:219-233 : GETDATE() a l'insertion a V).
+controle: SELECT CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' WHEN DMND_DATE_VALIDATION = DMND_DATE_CREATION THEN 'validee a la creation' ELSE 'autre date' END FROM v2.DEMANDE WHERE DMND_NOM = 'Création mode de paiement: L15NW' => validee a la creation
 ---
 # Modifie : L15CB change de type (CB -> CH), recoit la banque L15LCL (lien cree, _getRequete l. 349-351) et n'est plus actif.
 geste: Modifier

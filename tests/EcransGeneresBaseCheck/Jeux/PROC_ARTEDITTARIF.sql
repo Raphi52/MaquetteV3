@@ -1,6 +1,55 @@
 -- Jeu de LecteurEditionTarifs / EcrivainEditionTarifs (« Édition des tarifs », PROC_ARTEDITTARIF), lot 15 du plan-0b5d53ce (04/12/2026).
--- Aucune ligne propre : l'edition relit les articles des autres jeux, deja au banc, qui couvrent le calcul d'Expresso
--- (frmEditionTarif.frm:441-475) -- un principal avec un debours (L15PR50 et sa charge L15DE01, PROC_ARTGESTION2.sql), un principal en
--- deux versions (L13PR01, PROC_ARTICLE.sql), deux titres composes (L6TI01 de Retires/PROC_TARIFS.sql, L15TI0 de PROC_ARTICLE.sql).
--- Les modeles de processus (MODELE_PROCESSUS, ADAPTATEUR_ULT...) ne sont PAS au banc : les deux etats par processus y sont refuses
--- (.gestes), jumeau : la Nomenclature.
+-- Les articles : ceux des autres jeux, deja au banc, qui couvrent le calcul d'Expresso (frmEditionTarif.frm:441-475) -- un principal avec
+-- un debours (L15PR50 et sa charge L15DE01, PROC_ARTGESTION2.sql), un principal en deux versions (L13PR01, PROC_ARTICLE.sql), deux titres
+-- composes (L6TI01 de Retires/PROC_TARIFS.sql, L15TI0 de PROC_ARTICLE.sql).
+-- LES MODELES DE PROCESSUS que lisent les deux etats par processus (la jointure de frmEditionTarif.frm:324-343 et :631-639 : MODELE_PROCESSUS
+-- > ADAPTATEUR_ETAPE > MODELE_ETAPE > ADAPTATEUR_OPERATION > MODELE_OPERATION > ADAPTATEUR_ULT, l'ULT ADD_ART dont l'attribut en sortie est
+-- le code RIG de l'article). Colonnes et types de RIG v2 (BaseDeDonnées\RigDatabase\dbo\Tables\<table>.sql), les seules lues ou exigees
+-- (NOT NULL sans defaut) ; cles saisies, comme Retires/PROC_TRAITEMENTNPAI.sql, qui cree MODELE_PROCESSUS avec ces quatre colonnes s'il
+-- passe le premier (il passe apres celui-ci, dans l'ordre des noms). Identifiants 15008xx.
+--   - L15PRA « Processus banc A du tarif » : son operation ajoute L15PR50 (ADD_ART) et SAISIT L13PR01 (une ULT d'un autre code : RIG v2
+--     ne la retient pas, WHERE ADPUL_CODE = 'ADD_ART') ;
+--   - L15PRB « Processus banc B du tarif » : son operation ajoute L15PR50 et L13PR01.
+-- Aucun processus n'ajoute les titres 26-RCREJ et 26-RCRET (PROC_IMMAT.sql) : leurs deux etats par processus sont vides, refuses
+-- « Aucun élément trouvé » (PROC_ARTEDITTARIF.gestes) -- jumeau : L15PR50 et L13PR01 (Apres/PROC_ARTEDITTARIF.gestes).
+IF OBJECT_ID(N'v2.MODELE_PROCESSUS') IS NULL
+    CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int NOT NULL PRIMARY KEY, MDPRC_TYPE_MODELE varchar(3) NOT NULL,
+        MDPRC_CODE_PROSS varchar(40) NOT NULL, MDPRC_LIBELLE varchar(70) NULL);
+IF OBJECT_ID(N'v2.MODELE_ETAPE') IS NULL
+    CREATE TABLE v2.MODELE_ETAPE (MDETP_ID_MDLTP int NOT NULL PRIMARY KEY, MDETP_CODE varchar(10) NOT NULL, MDETP_LIBELLE varchar(100) NULL,
+        MDETP_LIBELLE_ECRAN varchar(100) NOT NULL, MDETP_NATURE varchar(1) NOT NULL, MDETP_ETAT varchar(1) NOT NULL);
+IF OBJECT_ID(N'v2.ADAPTATEUR_ETAPE') IS NULL
+    CREATE TABLE v2.ADAPTATEUR_ETAPE (ADPET_ID_ADPET int NOT NULL PRIMARY KEY, ADPET_ID_MDLTP int NOT NULL, ADPET_ID_MDPRC int NULL,
+        ADPET_NUM_ORDRE smallint NULL, ADPET_CARDINA_MINI tinyint NOT NULL, ADPET_CARDINA_MAXI smallint NOT NULL, ADPET_ACTIVATION tinyint NOT NULL);
+IF OBJECT_ID(N'v2.MODELE_OPERATION') IS NULL
+    CREATE TABLE v2.MODELE_OPERATION (MDOPR_ID_MDOPR int NOT NULL PRIMARY KEY, MDOPR_CODE varchar(10) NOT NULL, MDOPR_LIBELLE varchar(70) NULL,
+        MDOPR_LIBELLE_ECRAN varchar(35) NOT NULL, MDOPR_REUTILISABLE varchar(2) NOT NULL, MDOPR_ETAT varchar(1) NOT NULL);
+IF OBJECT_ID(N'v2.ADAPTATEUR_OPERATION') IS NULL
+    CREATE TABLE v2.ADAPTATEUR_OPERATION (ADPOP_ID_ADPOP int NOT NULL PRIMARY KEY, ADPOP_ID_MDLTP int NOT NULL, ADPOP_ID_MDOPR int NOT NULL,
+        ADPOP_NUM_ORDRE smallint NULL, ADPOP_CARDINA_MINI tinyint NOT NULL, ADPOP_CARDINA_MAXI smallint NOT NULL);
+IF OBJECT_ID(N'v2.ADAPTATEUR_ULT') IS NULL
+    CREATE TABLE v2.ADAPTATEUR_ULT (ADPUL_ID_ADPUL int NOT NULL PRIMARY KEY, ADPUL_ID_MDOPR int NOT NULL, ADPUL_NUM_ORDRE smallint NULL,
+        ADPUL_CODE varchar(10) NULL, ADPUL_LIBELLE varchar(70) NULL, ADPUL_CARDINA_MINI tinyint NOT NULL, ADPUL_CARDINA_MAXI smallint NOT NULL,
+        ADPUL_TABLE_EN_SORTIE varchar(32) NULL, ADPUL_ATTRIBUT_EN_SORTIE varchar(32) NULL);
+
+INSERT INTO v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC, MDPRC_TYPE_MODELE, MDPRC_CODE_PROSS, MDPRC_LIBELLE) VALUES
+    (1500801, 'P', 'L15PRA', 'Processus banc A du tarif'),
+    (1500802, 'P', 'L15PRB', 'Processus banc B du tarif');
+INSERT INTO v2.MODELE_ETAPE (MDETP_ID_MDLTP, MDETP_CODE, MDETP_LIBELLE, MDETP_LIBELLE_ECRAN, MDETP_NATURE, MDETP_ETAT) VALUES
+    (1500811, 'L15ETA', 'Etape banc A', 'Etape banc A', 'S', 'V'),
+    (1500812, 'L15ETB', 'Etape banc B', 'Etape banc B', 'S', 'V');
+INSERT INTO v2.ADAPTATEUR_ETAPE (ADPET_ID_ADPET, ADPET_ID_MDLTP, ADPET_ID_MDPRC, ADPET_NUM_ORDRE, ADPET_CARDINA_MINI, ADPET_CARDINA_MAXI, ADPET_ACTIVATION) VALUES
+    (1500821, 1500811, 1500801, 1, 1, 1, 1),
+    (1500822, 1500812, 1500802, 1, 1, 1, 1);
+INSERT INTO v2.MODELE_OPERATION (MDOPR_ID_MDOPR, MDOPR_CODE, MDOPR_LIBELLE, MDOPR_LIBELLE_ECRAN, MDOPR_REUTILISABLE, MDOPR_ETAT) VALUES
+    (1500831, 'L15OPA', 'Operation banc A', 'Operation banc A', 'N', 'V'),
+    (1500832, 'L15OPB', 'Operation banc B', 'Operation banc B', 'N', 'V');
+INSERT INTO v2.ADAPTATEUR_OPERATION (ADPOP_ID_ADPOP, ADPOP_ID_MDLTP, ADPOP_ID_MDOPR, ADPOP_NUM_ORDRE, ADPOP_CARDINA_MINI, ADPOP_CARDINA_MAXI) VALUES
+    (1500841, 1500811, 1500831, 1, 1, 1),
+    (1500842, 1500812, 1500832, 1, 1, 1);
+INSERT INTO v2.ADAPTATEUR_ULT (ADPUL_ID_ADPUL, ADPUL_ID_MDOPR, ADPUL_NUM_ORDRE, ADPUL_CODE, ADPUL_LIBELLE, ADPUL_CARDINA_MINI, ADPUL_CARDINA_MAXI,
+                               ADPUL_TABLE_EN_SORTIE, ADPUL_ATTRIBUT_EN_SORTIE) VALUES
+    (1500851, 1500831, 1, 'ADD_ART', 'Article ajoute', 0, 1, 'ARTICLE', 'L15PR50'),
+    (1500852, 1500831, 2, 'SAISIE', 'Article saisi', 0, 1, 'ARTICLE', 'L13PR01'),
+    (1500853, 1500832, 1, 'ADD_ART', 'Article ajoute', 0, 1, 'ARTICLE', 'L15PR50'),
+    (1500854, 1500832, 2, 'ADD_ART', 'Article ajoute', 0, 1, 'ARTICLE', 'L13PR01');

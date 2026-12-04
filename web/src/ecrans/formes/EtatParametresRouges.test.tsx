@@ -1,6 +1,6 @@
 // Les PARAMETRES EN ROUGE d'un Etat (lot 15 du plan-0b5d53ce, 04/12/2026 ; decision du chef : la forme qu'un lot utilise recoit le
 // mecanisme du lot 1). Ecran vise : « Édition des tarifs » (PROC_ARTEDITTARIF) -- EcrivainEditionTarifs refuse un parametre par son
-// libelle (« Type d'état » sans modeles de processus dans la base). « Visualiser » refuse : CE parametre en rouge (aria-invalid) avec son
+// libelle (« Type d'état » hors de la liste de RIG v2). « Visualiser » refuse : CE parametre en rouge (aria-invalid) avec son
 // message ; jumeau : un refus sur un autre parametre ne le rougit pas ; le saisir de nouveau retire le rouge.
 
 import { afterEach, describe, expect, it } from 'vitest'
@@ -25,7 +25,7 @@ const descripteur: DescripteurEcranVue = {
 }
 const ligne: LigneEcranVue = { nom: '26-1', precisions: 'principal', groupe: Principaux, etat: 'Validee', faites: [], id: '42', valeurs: ['26-1', '39.42'] }
 const base = (): VueLignesEcran => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligne], exemples: [] })
-const motif = '« Processus - Articles » lit les modèles de processus de RIG v2, que la base de ce greffe n’a pas : choisissez « Nomenclature ».'
+const motif = '« Type d’état » : Nomenclature, Processus - Articles, Articles - Processus (les types d’états de RIG v2), « Tarif complet » saisi.'
 const refus = (champ: string) => ({ fait: false, message: motif, sansEcrivain: false, ids: [], erreurs: [{ champ, message: motif }] })
 
 const parametre = (c: HTMLElement, libelle: string) => c.querySelector(`aside [aria-label="${libelle}"]`) as HTMLSelectElement | null

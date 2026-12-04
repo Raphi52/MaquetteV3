@@ -305,10 +305,6 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
         WHERE ADPUL_CODE = 'ADD_ART'
         """;
 
-    /// <summary>Les tables des modeles de processus que lisent les deux etats par processus (frmEditionTarif.frm:324-343, :631-639).</summary>
-    internal static readonly string[] TablesModeles =
-        ["MODELE_OPERATION", "ADAPTATEUR_OPERATION", "ADAPTATEUR_ULT", "MODELE_ETAPE", "MODELE_PROCESSUS", "ADAPTATEUR_ETAPE"];
-
     /// <summary>« Articles - Processus » (m_PreparerRecordset2, frmEditionTarif.frm:613-652) : la requete de RIG v2, limitee aux codes edites.</summary>
     internal static string RequeteArticlesProcessus(string s, IReadOnlyCollection<string> codes) => $"""
         SELECT DISTINCT ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, MDPRC_CODE_PROSS, MDPRC_LIBELLE
