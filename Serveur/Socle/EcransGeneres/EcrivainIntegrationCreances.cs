@@ -30,16 +30,20 @@ internal sealed class LecteurIntegrationCreances : ILecteurEcran
 }
 
 /// <summary>
-/// « Intégrer des créances » (PROC_INTEGCREANCE) : INTEGRER_SELECTIONNEES, sur les creances cochees. Mode d'emploi : EcrivainEcran.cs ;
-/// l'integration d'une creance : CreancesPcV2.cs.
+/// « Intégrer des créances » (PROC_INTEGCREANCE) : les gestes Agir sur les creances cochees -- « Audience » (la saisie par créance, par lot),
+/// « Intégrer les créances sélectionnées », « Supprimer le fichier » -- et l'import (Ajouter). Mode d'emploi : EcrivainEcran.cs ; l'admission :
+/// CreancesPcV2.cs ; la contestation et le défaut de réponse : ContestationsCreancesV2.cs (lot 27).
 ///
 /// SOURCE (ancien RIG) : IntegrationCreances.GenereCreances (INTCREA\1 Integration des Creances Transitoires\IntegrationCreances.cs:75-
 /// 539), appelee sur la selection de l'onglet (une procedure collective par integration, Detail OPE de proc_integcreance.md) :
 ///   - une creance a la fois ; une erreur sur l'une n'arrete pas les autres (« continue », :111-516) : son erreur est ECRITE dans
 ///     CRTRA_NATURE_ERREUR (SauveImportation, CreanceTransitoire.cs:1065-1067) et le rapport final compte reussites et erreurs ;
-///   - la V3 integre les ADMISSIONS (CreancesPcV2) ; ce qui cree une instance (contestation, defaut de reponse, etat 6, PC d'avant le
-///     15/02/2009) est SAUTE et nomme dans le message, sans rien ecrire pour lui (ce n'est pas une erreur de la V2) ;
-///   - rien d'integre ni d'erreur ecrite : refus (le socle n'ecrit rien).
+///   - l'ADMISSION (CreancesPcV2) ; la CONTESTATION et le DEFAUT DE REPONSE (ContestationsCreancesV2 : instance numerotee, parties, appel au
+///     cabinet, decision, evenements, facture, mots directeurs) ; ce qui cree encore une instance (etat 6, PC d'avant le 15/02/2009) est SAUTE
+///     et nomme dans le message, sans rien ecrire pour lui (ce n'est pas une erreur de la V2) ;
+///   - rien d'integre ni d'erreur ecrite : refus (le socle n'ecrit rien), champs et lignes en rouge.
+/// LA SAISIE « AUDIENCE » (geste Agir sur les creances cochees) : cabinet de juge, heure, classement, lieu, date de l'acte, persistes sur
+/// chaque contestation (ContestationsCreancesV2.EnregistrerAudienceAsync, SauvegardeTransitoire de la grille de RIG v2).
 /// IMPORTER UN NOUVEAU FICHIER (geste Ajouter, sans ligne cochee ; OPE_INTEGRER_INTEGCREANCE.cs:79-91, :219-262) : le fichier choisi
 /// sur le poste (« Fichier de créances », un champ Fichier de l'ecran) est lu comme RIG v2 (FichiersCreancesV2) puis chaque creance
 /// est sauvee en creance transitoire (ImportFichierCreances.cs), tout le fichier dans la transaction du geste comme la V2
@@ -73,43 +77,91 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         if (geste.Demande.Type == TypeGeste.Ajouter) return await ImportFichierCreances.ImporterAsync(geste, ct);
         var ids = geste.Demande.Ids.Select(i => int.TryParse(i, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0)
                                    .Where(n => n > 0).Distinct().Order().ToList();
+        if (geste.Demande.Nom == ContestationsCreancesV2.GesteAudience)
+            return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucune audience n'est enregistrée.")
+                                  : await ContestationsCreancesV2.EnregistrerAudienceAsync(geste, ids, ct);
         if (geste.Demande.Nom == Supprimer)
             return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucun fichier n'est supprimé.") : await ImportFichierCreances.SupprimerAsync(geste, ids, ct);
         if (ids.Count == 0) return IssueGeste.Refuser("Aucune créance cochée : rien n'est intégré.");
+
+        // Les créances lues AVANT toute écriture, dans l'ordre des identifiants (IntegrationCreances.cs:107) : les réglages et la saisie du défaut
+        // se contrôlent d'abord, un refus n'écrit rien.
+        var lues = new List<(int Id, CreancesPcV2.Transitoire? T)>();
+        foreach (var id in ids) lues.Add((id, await CreancesPcV2.TransitoireAsync(geste, id, ct)));
+        var contestations = lues.Any(l => l.T is { Contestee: true });
+        var defauts = lues.Any(l => l.T is { DefautReponse: true });
+        ContestationsCreancesV2.Reglages? reglages = null;
+        var saisie = ContestationsCreancesV2.Saisie.Lire(geste);
+        if (contestations || defauts)
+        {
+            var (lus, refusReglages) = await ContestationsCreancesV2.ReglagesAsync(geste, contestations, defauts, ct);
+            if (refusReglages is not null) return refusReglages;
+            reglages = lus;
+            if (defauts && await ContestationsCreancesV2.ValiderDefautAsync(geste, saisie, ct) is { } refusDefaut) return refusDefaut;
+        }
+
         var traces = new List<TraceGeste>();
         var integrees = new List<string>();
         var erreurs = new List<string>();
         var sautees = new List<string>();
+        var rejets = new List<ChampEnErreur>();
         var admises = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
-        // Dans l'ordre des identifiants, comme la V2 (OrderBy CRTRA_ID_CRTRA, IntegrationCreances.cs:107).
-        foreach (var id in ids)
+        foreach (var (id, t) in lues)
         {
-            if (await CreancesPcV2.TransitoireAsync(geste, id, ct) is not { } t) { sautees.Add($"n° {id} (déjà intégrée ou absente)"); continue; }
+            if (t is null) { sautees.Add($"n° {id} (déjà intégrée ou absente)"); continue; }
             var nom = t.Nom.Length > 0 ? t.Nom : $"la créance transitoire n° {id}";
-            var (creance, refus, natureErreur) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
+            if (t.Contestee || t.DefautReponse)
+            {
+                var issue = await ContestationsCreancesV2.IntegrerAsync(geste, t, reglages!, saisie, ct);
+                if (issue.Arret is { } arret) return arret;
+                if (issue.Creee is { } c)
+                {
+                    await ValiderDemandeAsync(geste, c.IdDemande, ct);
+                    integrees.Add($"{nom} ({(t.Contestee ? "contestation" : "défaut de réponse")} : instance {c.Role}" +
+                                  (c.Facture is null ? "" : $", {c.Facture}") + ")");
+                    traces.AddRange(c.Traces);
+                }
+                else if (issue.Rejet is { } rejet)
+                {
+                    sautees.Add($"{nom} : {rejet.Motif}");
+                    rejets.AddRange(rejet.Champs);
+                }
+                else if (issue.NatureErreur is { } natureErreur)
+                {
+                    await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = @e WHERE CRTRA_ID_CRTRA = @id", ct,
+                        new SqlParameter("@e", natureErreur), new SqlParameter("@id", id));
+                    erreurs.Add($"{nom} : {natureErreur}");
+                    traces.Add(new TraceGeste("affaire", $"la créance transitoire n° {id} ({nom})", id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                        new { Erreur = (string?)null }, new { Erreur = natureErreur }));
+                }
+                continue;
+            }
+            var (creance, refus, natureErreurV2) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
             if (creance is not null)
             {
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380, apres SauveCreancesImportees : OPE_CREANCES_ADMISSION.cs:307-308) : la demande
                 // de la creance passe validee ; sa ligne du rapport general reste ouverte. Mesure sur RIG_DEV le 03/12/2026 : demandes 7024785 et
                 // 7024786, etat V, ligne sans heure de fin ni etat de sortie. « Ajouter une créance » (PROC_ADDCREANCE) ne le fait pas.
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
-                    new SqlParameter("@id", creance.Demande.Id));
+                await ValiderDemandeAsync(geste, creance.Demande.Id, ct);
                 integrees.Add($"{nom} (créance n° {creance.NumeroOrdre} de la PC {creance.NumPc})");
                 admises.Add((t, creance));
                 traces.Add(CreancesPcV2.Trace(t, creance));
             }
-            else if (natureErreur is not null)
+            else if (natureErreurV2 is not null)
             {
                 await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = @e WHERE CRTRA_ID_CRTRA = @id", ct,
-                    new SqlParameter("@e", natureErreur), new SqlParameter("@id", id));
-                erreurs.Add($"{nom} : {natureErreur}");
+                    new SqlParameter("@e", natureErreurV2), new SqlParameter("@id", id));
+                erreurs.Add($"{nom} : {natureErreurV2}");
                 traces.Add(new TraceGeste("affaire", $"la créance transitoire n° {id} ({nom})", id.ToString(CultureInfo.InvariantCulture), "a modifie",
-                    new { Erreur = (string?)null }, new { Erreur = natureErreur }));
+                    new { Erreur = (string?)null }, new { Erreur = natureErreurV2 }));
             }
             else sautees.Add($"{nom} : {refus}");
         }
         if (traces.Count == 0)
-            return IssueGeste.Refuser("Aucune créance intégrée : " + string.Join(" ; ", sautees));
+        {
+            var motif = "Aucune créance intégrée : " + string.Join(" ; ", sautees);
+            return rejets.Count > 0 ? IssueGeste.Refuser(motif, rejets) : IssueGeste.Refuser(motif);
+        }
         // Les avis d'admission (EditionCreances, OPE_CREANCES_ADMISSION.cs:447-487) : une demande du processus par PC, ses avis et son bordereau
         // dans la file des editions (CreancesPcV2.AvisAsync).
         var avis = new List<CreancesPcV2.AvisPoses>();
@@ -140,4 +192,8 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             Editions = await EditionsV2.DuGesteAsync(geste, [.. avis.Select(a => a.Demande.Id)], ct),
         };
     }
+
+    /// <summary>La demande d'une créance intégrée passe validée (DMND_ETAT_DEMANDE « V », _CloturerDemandes, OPE_CREANCES_BASE.cs:373-380).</summary>
+    private static Task ValiderDemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
 }

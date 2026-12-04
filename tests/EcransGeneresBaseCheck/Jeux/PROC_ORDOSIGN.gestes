@@ -98,6 +98,7 @@ IPE NOUVEAU DEMANDEUR # IPE SECOND DEFENDEUR | Rôle 2026IP00002 · IP acceptati
 IPE NOUVEAU DEMANDEUR # IPE NOUVEAU DEFENDEUR | Rôle 2026IP00003 · IP acceptation totale · prévue le 02/11/2026 · non numérisée | IP | AFaire | []
 IPE DEMANDEUR REFUSE # IPE DEFENDEUR REFUSE | Rôle 2026IP00004 · IP acceptation totale · prévue le 02/11/2026 · non numérisée | IP | AFaire | []
 ORDO K | Rôle 2026OS20111 · Ordonnance sans minute du banc · prévue le {J+11} | JC | AFaire | []
+CREANCIER DEFAUT H # SOCIETE BANC | Rôle 2026JC00001 · Ordonnance de rejet (banc) · prévue le 01/02/2027 · non numérisée | JC | AFaire | []
 ORDO L | Rôle 2026OS20112 · Ordonnance sans minute du banc · signée le {J+0} · non numérisée | Juge RCS | Validee | []
 ORDO N | Rôle 2026OS20114 · Ordonnance sans minute du banc · prévue le {J+14} · non numérisée | Injonction DCA | AFaire | []
 # lot 8 (27/11/2026) : les ordonnances a signer que PROC_DCA_INJ, PROC_DBE_INJ et PROC_IPSUIVI.gestes (joues avant) creent -- injonctions, OP de caducite

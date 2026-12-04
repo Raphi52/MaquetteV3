@@ -7,3 +7,5 @@ CREANCIER ATTENTE B | PC L12PC0001 · admis 250,75 € · saisie le {J-2} · à 
 CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
 Créance transitoire n° 2202107 | sans PC · aucun montant admis · saisie le {J-4} · à intégrer | Admissions | AFaire | []
 CREANCIER EN LIGNES F | PC L12PC0001 · admis 42,00 € · saisie le {J-5} · à intégrer | Admissions | AFaire | []
+CREANCIER DEFAUT H | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-6} · à intégrer | Défauts de réponse | AFaire | []
+CREANCIER CONTESTE G | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-6} · à intégrer | Contestations | AFaire | []

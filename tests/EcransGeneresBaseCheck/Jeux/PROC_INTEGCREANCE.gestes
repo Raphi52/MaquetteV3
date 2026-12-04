@@ -1,3 +1,6 @@
+# fix-ok: lot 27 (cause mesuree a la lecture du code) -- les blocs 2 et 3 attendaient le refus « NON REPRIS » de la contestation
+# (CreancesPcV2.cs, garde retiree : elle renvoie maintenant a ContestationsCreancesV2, qui refuse en rouge faute d'audience) ; le .attendu et
+# le « lignes: » du bloc 3 reçoivent les deux creances de test ajoutees au .sql (2202130 contestation, 2202131 defaut, saisies J-6).
 # Les gestes de EcrivainIntegrationCreances (« Intégrer des créances », PROC_INTEGCREANCE), sur les lignes de PROC_ADDCREANCE.sql
 # (Jeux/Retires : l'ecran « Ajouter une créance » est retire de la V3 le 03/12/2026 ; la PC 2202001 a une creance PC). Chaque refus a son jumeau accepte : bloc 3.
 # 1. Rien de coche.
@@ -5,11 +8,17 @@ geste: Agir Intégrer les créances sélectionnées
 resultat: refuse
 message: Aucune créance cochée : rien n'est intégré.
 ---
-# 2. Une contestation seule : sautee (une instance dans RIG v2), rien d'integre ni d'erreur ecrite -> refus, rien d'ecrit.
+# 2. Une contestation seule, SANS audience (lot 27 : ContestationsCreancesV2) : cabinet, heure, classement, lieu et date de l'acte manquent -> refus,
+# champs et ligne en rouge, rien d'ecrit. Son jumeau accepte, apres la saisie « Audience » : bloc 19 puis bloc 22.
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202104
 resultat: refuse
-message: Aucune créance intégrée : CREANCIER CONTESTE D : Une contestation de créance : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+message: Aucune créance intégrée : CREANCIER CONTESTE D : la contestation n'a pas tout ce qu'il lui faut dans « Audience ».
+erreur: Cabinet de juge = CREANCIER CONTESTE D : pas de cabinet de juge affecté. Choisissez-le dans « Audience ».
+erreur: Heure de convocation = CREANCIER CONTESTE D : pas d'heure de convocation. Renseignez-la dans « Audience ».
+erreur: Type de classement = CREANCIER CONTESTE D : pas de type de classement. Renseignez-le dans « Audience ».
+erreur: Lieu de l'audience = CREANCIER CONTESTE D : pas de lieu d'audience. Renseignez-le dans « Audience ».
+erreur: ligne 2202104 = CREANCIER CONTESTE D : contestation non intégrée.
 ---
 # 3. Quatre creances, dans l'ordre des identifiants (IntegrationCreances.cs:107) : 2202102 s'integre (creance n° 2 de la PC, creance PC
 # 2202203 -- n° 3 et 2202204 tant que « Ajouter une créance », retire de la V3 le 03/12/2026, ajoutait avant elle la creance n° 2) ; 2202103 et 2202107 echouent « PC absente en base », erreur ECRITE sur la transitoire (la V2 continue,
@@ -24,13 +33,15 @@ ids: 2202104,2202102,2202103,2202107
 resultat: fait
 # Le numero de la demande d'avis porte l'annee et le jour du banc (D + aa + jjj + rang) : le jeton {QUANTIEME} (Blocs.Dates)
 # les pose au jour du banc, le message reste compare en entier (decision du chef, plan-0b5d53ce) ; rang decale de +2 par les 2 demandes CJRECT de PROC_CJRECT.gestes (lot 14), jouees avant.
-message: 1 créance intégrée dans la base du greffe : CREANCIER ATTENTE B (créance n° 2 de la PC L12PC0001) ; 2 créances en erreur : CREANCIER ERREUR C : PC absente en base, la créance transitoire n° 2202107 : PC absente en base. Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur. Avis d'admission de la PC L12PC0001 : 3 avis et le bordereau dans la file des éditions (demande D{QUANTIEME}00102, « Admissions de 1 créances pour PC CREANCES ALPHA »). Non intégrées par la V3 : CREANCIER CONTESTE D : Une contestation de créance : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+message: 1 créance intégrée dans la base du greffe : CREANCIER ATTENTE B (créance n° 2 de la PC L12PC0001) ; 2 créances en erreur : CREANCIER ERREUR C : PC absente en base, la créance transitoire n° 2202107 : PC absente en base. Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur. Avis d'admission de la PC L12PC0001 : 3 avis et le bordereau dans la file des éditions (demande D{QUANTIEME}00102, « Admissions de 1 créances pour PC CREANCES ALPHA »). Non intégrées par la V3 : CREANCIER CONTESTE D : la contestation n'a pas tout ce qu'il lui faut dans « Audience ».
 lignes:
 CREANCIER CONTESTE D | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-1} · à intégrer | Contestations | AFaire | []
 CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · saisie le {J-2} · erreur : PC absente en base | Admissions | EnCours | []
 CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
 Créance transitoire n° 2202107 | sans PC · aucun montant admis · saisie le {J-4} · erreur : PC absente en base | Admissions | EnCours | []
 CREANCIER EN LIGNES F | PC L12PC0001 · admis 42,00 € · saisie le {J-5} · à intégrer | Admissions | AFaire | []
+CREANCIER DEFAUT H | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-6} · à intégrer | Défauts de réponse | AFaire | []
+CREANCIER CONTESTE G | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-6} · à intégrer | Contestations | AFaire | []
 controle: SELECT CAST(CRNPC_ADMIS_CHIRO_ECHU AS decimal(19,2)) FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = 2202203 AND CRNPC_ID_PRCLL = 2202001 AND CRNPC_NUM_ORDRE = 2 AND CRNPC_NATURE_CREANCE_ADM = 'Prêt' => 250.75
 controle: SELECT CRTRA_NATURE_ERREUR FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202107 => PC absente en base
 controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202102 AND CRTRA_DATE_INSERTION_RIG IS NOT NULL => 1
@@ -161,3 +172,74 @@ controle: SELECT CONCAT(m.MNDTR_CIVILITE, '|', m.MNDTR_NOM, '|', a.NomVoie, '|',
 controle: SELECT CONCAT(c.CREPC_MODE_PRESENTATION, '|', c.CREPC_REFERENCES_MAND, '|', CASE WHEN c.CREPC_ID_MNDTR = t.CRTRA_ID_MNDTR THEN 'son mandataire' ELSE 'autre' END, '|', CASE WHEN c.CREPC_ID_ADRBS = t.CRTRA_ID_ADRBS_CR THEN 'son adresse' ELSE 'autre' END, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER_PC AS c JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = 2202110 JOIN rec.Adresse AS a ON a.Id = c.CREPC_ID_ADRBS WHERE c.CREPC_NOM = 'CREANCIER EN LIGNES F' => RA|REF-M110|son mandataire|son adresse|7 rue du Creancier|38000|GRENOBLE
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_CTGR, '|', ISNULL(CONVERT(varchar(10), d.DMND_ID_ARRV), '-'), '|', l.LRPGN_NUM_LIGNE, '|', ISNULL(CONVERT(varchar(20), l.LRPGN_HEURE_FIN), '-'), '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', LEFT(l.LRPGN_SERVEUR_APPLI, 6), '|', CASE WHEN CONVERT(date, l.LRPGN_DATE_EFFECTIVE) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Admission créance CREANCIER EN LIGNES F' => V|2202901|-|1|-||RIG v3|jour
 controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), c.CREPC_ID_MNDTR) THEN 'son mandataire' ELSE 'autre' END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_LOT, '-')) FROM v2.DEMANDE_EDITION AS e JOIN v2.CREANCIER_PC AS c ON c.CREPC_NOM = 'CREANCIER EN LIGNES F' WHERE e.DMNED_LIBELLE_DOCUMENT = 'Avis au créancier / mandataire' AND e.DMNED_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND DESC) => CREAN_MDJ|son mandataire|Me WAGNER LIGNES|5 rue des Lignes|38100 GRENOBLE|CREANCIER EN LIGNES F|AMICREANCES
+---
+# 17. Lot 27 (plan-0b5d53ce, 04/12/2026) : la saisie « Audience » (ContestationsCreancesV2.EnregistrerAudienceAsync) : un cabinet qui n'est pas une
+# audience du greffe (99999) passe en rouge, rien d'ecrit. Jumeau accepte : bloc 19.
+geste: Agir Audience
+ids: 2202130
+valeur: Cabinet de juge = 99999
+resultat: refuse
+message: L'audience n'est pas enregistrée : rien n'est écrit.
+erreur: Cabinet de juge = « 99999 » n'est pas le numéro d'une audience du greffe (un cabinet de juge).
+controle: SELECT ISNULL(CAST(CRTRA_ID_CAB AS varchar(10)), 'NULL') FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => NULL
+---
+# 18. La même saisie sur le DEFAUT DE REPONSE H (2202131) : une créance qui n'est pas une contestation n'a pas d'audience -- refus, ligne en rouge, rien d'écrit.
+geste: Agir Audience
+ids: 2202131
+valeur: Cabinet de juge = 29026
+resultat: refuse
+message: L'audience n'est pas enregistrée : rien n'est écrit.
+erreur: ligne 2202131 = « CREANCIER DEFAUT H » n'est pas une contestation : seules les contestations ont une audience.
+---
+# 19. Jumeau accepté du bloc 17 : l'audience complète de la contestation G (cabinet 29026, heure 12:00, classement CCBER, lieu, date de l'acte) est
+# enregistrée sur la créance, sans rien intégrer.
+geste: Agir Audience
+ids: 2202130
+valeur: Cabinet de juge = 29026
+valeur: Heure de convocation = 12:00
+valeur: Type de classement = CCBER
+valeur: Lieu de l'audience = la salle d’audience du banc
+valeur: Date de l'acte = 2026-11-02
+resultat: fait
+message: Audience enregistrée pour 1 contestation.
+controle: SELECT CONCAT(CRTRA_ID_CAB, '|', CRTRA_HEURE_CONVOC, '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_LIEU_CONTEST_CREANCE, '|', CONVERT(varchar(10), CRTRA_DATE_ACTE, 23)) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 29026|12:00|CCBER|la salle d’audience du banc|2026-11-02
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202130 => 0
+---
+# 20. Le DEFAUT DE REPONSE H avec un juge qui n'est pas du greffe (99999) : rouge avant toute écriture (ContestationsCreancesV2.ValiderDefautAsync), rien d'intégré.
+# Jumeau accepté : bloc 21.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202131
+valeur: Juge = 99999
+resultat: refuse
+message: La décision du défaut de réponse n'est pas valide : rien n'est intégré.
+erreur: Juge = « 99999 » n'est pas le numéro d'un juge du greffe.
+controle: SELECT ISNULL(CONVERT(varchar(10), CRTRA_DATE_INSERTION_RIG, 23), 'NULL') FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202131 => NULL
+---
+# 21. Jumeau accepté du bloc 20 : le défaut H (juge 7001, greffier 8001, date prévue 2027-02-01) pose sa décision (OJC.REJ, numéro 1) sur son instance, de la
+# série du code affaire KDR1, et l'évènement 2DEFREP ; rejet total (rien d'admis, rejet 500 €) : état « 3 ». Pas de facture pour un défaut, pas d'appel.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202131
+valeur: Juge = 7001
+valeur: Greffier = 8001
+valeur: Date prévue de la décision = 2027-02-01
+resultat: fait
+controle: SELECT CONCAT(d.DCJDC_TYPE_DECISION, '|', ISNULL(d.DCJDC_SENS_GENERAL, 'NULL'), '|', CONVERT(varchar(10), d.DCJDC_DATE_PREVUE, 23), '|', d.DCJDC_ID_JUG, '|', d.DCJDC_ID_GRASS, '|', d.DCJDC_NUM_ORDRE) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => OJC.REJ|NULL|2027-02-01|7001|8001|1
+controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', ISNULL(i.INSTN_NUM_REP_GENERAL, 'NULL')) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202131 => KDR1|NULL
+controle: SELECT CRTRA_ETAT_CREANCE FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202131 => 3
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' AND e.EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => 0
+controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => 2
+---
+# 22. Jumeau accepté des blocs 2 et 19 : la contestation G, avec son audience, s'intègre : instance KCC7 numérotée (rôle de la série JC, répertoire JGAFF), deux
+# parties (créancier qualité D, mode A sans mandataire ; débiteur qualité F), l'appel au cabinet 29026 (CCBER, 12:00, état A, n° 1), les évènements 2CONCECDEB puis
+# 2CONCEC, la demande validée. Pas de décision (ce n'est pas un défaut).
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202130
+resultat: fait
+controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_NATURE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', i.INSTN_NOM_COURANT) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => KCC7|CEC|0202|CREANCIER CONTESTE G # SOCIETE BANC
+controle: SELECT CASE WHEN i.INSTN_NUM_ROLE LIKE '____JC_____' THEN 'role JC' ELSE i.INSTN_NUM_ROLE END + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'avec repertoire' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => role JC|sans repertoire
+controle: SELECT STRING_AGG(CONCAT(p.PRT_QUALIF_PARTIE, '|', p.PRT_DESIGNATION, '|', ISNULL(p.PRT_MODE_PRESENTATION, '-')), ' ; ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => D|CREANCIER CONTESTE G|A ; F|SOCIETE BANC|-
+controle: SELECT CONCAT(aa.APPAF_ID_ADNC, '|', aa.APPAF_TYPE_CLASSEMENT, '|', aa.APPAF_HEURE_APPEL, '|', aa.APPAF_ETAT_RETOUR, '|', aa.APPAF_NUM_ORDRE) FROM v2.APPEL_AFFAIRE AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 29026|CCBER|12:00|A|1
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 2CONCECDEB,2CONCEC
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Contestation créance CREANCIER CONTESTE G' => V
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 0

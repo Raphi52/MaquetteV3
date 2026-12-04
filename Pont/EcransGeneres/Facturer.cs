@@ -70,9 +70,18 @@ public sealed class DomaineFacturer : IDomaineEcrans
             // Lot 8 du plan-0b5d53ce (03/12/2026) : l'import du fichier (« Importer un nouveau fichier », sans ligne cochée, le fichier
             // choisi sur le poste) et « Supprimer » un fichier importé (menu de la grille des fichiers, OPE_INTEGRER_INTEGCREANCE.cs:398-424,
             // sa question :405-408) -- EcrivainIntegrationCreances.cs, ImportFichierCreances.cs.
-            Gestes = ["Intégrer les créances sélectionnées", "Supprimer le fichier"],
+            // Lot 27 du plan-0b5d53ce (04/12/2026) : « Audience », la saisie par créance (par lot) du cabinet, de l'heure, du classement, du lieu et
+            // de la date de l'acte d'une contestation (ContestationsCreancesV2.cs) ; le juge, le greffier et la date prévue du défaut de réponse
+            // se saisissent avec l'intégration. Le panneau des saisies est commun aux gestes de l'écran.
+            Gestes = ["Audience", "Intégrer les créances sélectionnées", "Supprimer le fichier"],
             GesteAjout = "Importer un nouveau fichier",
-            Parametres = [Champ.Fichier("Fichier de créances")],
+            Parametres =
+            [
+                Champ.Fichier("Fichier de créances"),
+                Champ.Texte("Cabinet de juge"), Champ.Texte("Heure de convocation"), Champ.Texte("Type de classement"),
+                Champ.Texte("Lieu de l'audience"), Champ.Date("Date de l'acte"),
+                Champ.Texte("Juge"), Champ.Texte("Greffier"), Champ.Date("Date prévue de la décision"),
+            ],
             Confirmations = new Dictionary<string, string>
             {
                 ["Supprimer le fichier"] = "Les créances en attente du fichier de : {lignes} seront supprimées.",

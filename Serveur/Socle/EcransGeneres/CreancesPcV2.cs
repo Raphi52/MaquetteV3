@@ -1,3 +1,7 @@
+// fix-ok: extraction du lot 27 (cause mesuree a la lecture) -- le bloc mandataire/adresse et l'UPDATE de la transitoire de l'admission sont
+// deplaces tels quels dans ResoudreMandataireAsync et MarquerIntegreeAsync, pour que la contestation et le defaut (ContestationsCreancesV2.cs)
+// les posent comme RIG v2 (IntegrationCreances.cs:146-150, :975-977) ; la garde qui refusait « NON REPRIS » la contestation et le defaut est
+// remplacee par un refus de routage (l'admission ne les prend pas).
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
@@ -25,14 +29,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      a jour + 1, date de mise a jour, etat info (1-2 garde, 3-6 -> 2, sinon 1) ; et le nom d'affaire du fichier = le debiteur
 ///      de la transitoire s'il differe (IntegrationCreances.cs:526-533) ;
 ///   6. la transitoire integree : CRTRA_DATE_INSERTION_RIG = maintenant (ImportationTerminee, CreanceTransitoire.cs:975-977).
-/// CE QUI CREE UNE INSTANCE N'EST PAS REPRIS (nomme, refuse) : une contestation, un defaut de reponse, une admission a l'etat 6
-/// (ordonnance sans debat) ou sur une PC ouverte avant le 15/02/2009 (InstanceACreer, CreanceTransitoire.cs:961-965 ;
-/// EditionAvisPC :947-951) creent, dans la V2, une instance numerotee, ses parties, l'appel, la decision, les evenements et le
-/// depot (IntegrationCreances.cs:186-500). La V3 refuse ces cas, sans rien ecrire. Mesure sur RIG_DEV le 03/12/2026 : 49 739 instances
-/// creees depuis une creance (INSTN_ID_CRTRA), la derniere le 19/03/2026 (497611 : KCC7, rôle 2026JC01285, deux parties, un appel au cabinet
-/// 29026 a 12:00 classement CCBER, evenements 2CONCECDEB et 2CONCEC) ; la saisie de la contestation (cabinet de juge, heure, type de
-/// classement, lieu : OPE_CREANCES_CONTESTATION.cs:424-470), sa facture et ses convocations en font une operation a part : decision du chef
-/// du plan-0b5d53ce (msg-d08e92a9, 03/12/2026), un lot a part apres le lot 8 et le lot 20 (editions d'instance).
+/// LA CONTESTATION ET LE DEFAUT DE REPONSE sont integres par ContestationsCreancesV2.cs (lot 27 du plan-0b5d53ce, 04/12/2026) : instance
+/// numerotee, parties, appel au cabinet, decision (defaut), evenements, facture et mots directeurs. CE QUI CREE ENCORE UNE INSTANCE ET N'EST
+/// PAS REPRIS (nomme, refuse) : une admission a l'etat 6 (ordonnance sans debat) ou sur une PC ouverte avant le 15/02/2009 (InstanceACreer,
+/// CreanceTransitoire.cs:961-965 ; EditionAvisPC :947-951) : RIG v2 y cree une instance, la V3 la refuse sans rien ecrire
+/// (IntegrationCreances.cs:186-500). Mesure sur RIG_DEV le 03/12/2026 : 49 739 instances creees depuis une creance (INSTN_ID_CRTRA) ; la
+/// reference 497611 (KCC7, rôle 2026JC01285, deux parties, appel au cabinet 29026 a 12:00 classement CCBER, evenements 2CONCECDEB et 2CONCEC)
+/// n'est pas lisible sur la copie de dev du serveur le 04/12/2026 (200 instances, aucune creance) : la comparaison reste a faire sur RIG_DEV.
 /// AVEC LA DEMANDE (plan-0b5d53ce, lot 8, 03/12/2026) : sa categorie et sa ligne du rapport general, ouverte (CategorieEtLigneAsync,
 /// CreateDemandeSeule et CreateLigneRappGene, IntegrationCreances.cs:131-138) ; « Intégrer des créances » la valide ensuite
 /// (_CloturerDemandes, EcrivainIntegrationCreances), « Ajouter une créance » la laisse qualifiee.
@@ -134,8 +137,9 @@ internal static class CreancesPcV2
     internal static async Task<(CreanceIntegree? Creance, string? Erreur, string? NatureErreurV2)> IntegrerAdmissionAsync(GesteEnCours geste, Transitoire t,
         CancellationToken ct)
     {
-        if (t.Contestee) return (null, InstanceNonReprise("Une contestation de créance"), null);
-        if (t.DefautReponse) return (null, InstanceNonReprise("Un défaut de réponse"), null);
+        // Une contestation et un défaut de réponse ne passent pas par l'admission : ContestationsCreancesV2.IntegrerAsync (lot 27).
+        if (t.Contestee || t.DefautReponse)
+            return (null, "Cette créance n'est pas une admission : elle s'intègre comme une contestation ou un défaut de réponse.", null);
         if (t.Etat?.Trim() == "6") return (null, InstanceNonReprise("Une admission à l'état 6 (ordonnance sans débat)"), null);
 
         Pc? pc = null;
@@ -162,28 +166,9 @@ internal static class CreancesPcV2
             """, ct, new SqlParameter("@nom", "Admission créance " + t.Nom), new SqlParameter("@num", pc.Numero), new SqlParameter("@id", demande.Id));
         await CategorieEtLigneAsync(geste, demande.Id, ct);
 
-        // « Nouveau mandataire non sauvegardé » (IntegrationCreances.cs:146-150, ChargerMandataire CreanceTransitoire.cs:303-330) et l'adresse du
-        // creancier saisie en lignes (ChargerAdresseCreancier, :442-525 ; CreateAndInsertAdresseBase pour une admission, :477-493) : la transitoire
-        // qui n'a que leurs lignes recoit leurs fiches, comme sa sauvegarde dans RIG v2 (Sauve, :550-566).
-        var (idMandataire, idAdresse) = (t.IdMandataire, t.IdAdresse);
-        int? idAdresseMand = null;
+        // Le mandataire et l'adresse en lignes, partagés avec la contestation et le défaut (ResoudreMandataireAsync).
+        var (idMandataire, idAdresse, idAdresseMand) = await ResoudreMandataireAsync(geste, t, ct);
         var l = t.Lignes;
-        if (idMandataire is null && l.NomMand.Length > 0)
-        {
-            int? adresse = null;
-            if (l.CpMand.Trim().Length > 0 && l.VilleMand.Trim().Length > 0)
-            {
-                var (ville, pays) = ImportFichierCreances.France(l.VilleMand, l.PaysMand);
-                adresse = await ImportFichierCreances.AdresseAsync(geste, l.LigneMand.Trim(), l.CpMand.Trim(), ville.Trim(), pays, l.SuiteMand.Trim(), ct);
-            }
-            (idMandataire, _, idAdresseMand) = await ImportFichierCreances.MandataireAsync(geste, l.CiviliteMand,
-                l.NomMand.Length > 128 ? l.NomMand[..128] : l.NomMand, adresse, ct);
-        }
-        if (idAdresse is null && (l.CpCr.Trim().Length > 0 || l.VilleCr.Trim().Length > 0))
-        {
-            var (ville, pays) = ImportFichierCreances.France(l.VilleCr, l.PaysCr);
-            idAdresse = await ImportFichierCreances.AdresseAsync(geste, l.LigneCr.Trim(), l.CpCr.Trim(), ville.Trim(), pays, l.SuiteCr.Trim(), ct);
-        }
 
         var valeursCreancier = new Dictionary<string, object?>
         {
@@ -228,17 +213,53 @@ internal static class CreancesPcV2
         if (await LecteurProceduresCollectives.LireProcedureAsync(geste.Base, geste.Transaction, $"P-{pc.Id.ToString(CultureInfo.InvariantCulture)}", ct)
                 is { } lue)
             await EcrivainProceduresCollectives.RecalculerAsync(geste, lue, ct);
-        // La transitoire integree (ImportationTerminee, CreanceTransitoire.cs:975-977) et les fiches qu'elle a recues (Sauve, :553-566).
+        await MarquerIntegreeAsync(geste, t.Id, idMandataire, idAdresse, idAdresseMand, ct);
+        return (new CreanceIntegree(creance, ordre, creancier, pc.Id, pc.Numero, demande), null, null);
+    }
+
+    /// <summary>
+    /// Le mandataire et l'adresse de la créance : ceux de la transitoire, ou ceux saisis en lignes -- « Nouveau mandataire non sauvegardé »
+    /// (IntegrationCreances.cs:146-150, ChargerMandataire CreanceTransitoire.cs:303-330) et l'adresse du créancier (ChargerAdresseCreancier,
+    /// :442-525 ; CreateAndInsertAdresseBase pour une admission, :477-493). Partagé par l'admission et par la contestation ou le défaut.
+    /// </summary>
+    internal static async Task<(int? IdMandataire, int? IdAdresse, int? IdAdresseMand)> ResoudreMandataireAsync(GesteEnCours geste, Transitoire t,
+        CancellationToken ct)
+    {
+        var (idMandataire, idAdresse) = (t.IdMandataire, t.IdAdresse);
+        int? idAdresseMand = null;
+        var l = t.Lignes;
+        if (idMandataire is null && l.NomMand.Length > 0)
+        {
+            int? adresse = null;
+            if (l.CpMand.Trim().Length > 0 && l.VilleMand.Trim().Length > 0)
+            {
+                var (ville, pays) = ImportFichierCreances.France(l.VilleMand, l.PaysMand);
+                adresse = await ImportFichierCreances.AdresseAsync(geste, l.LigneMand.Trim(), l.CpMand.Trim(), ville.Trim(), pays, l.SuiteMand.Trim(), ct);
+            }
+            (idMandataire, _, idAdresseMand) = await ImportFichierCreances.MandataireAsync(geste, l.CiviliteMand,
+                l.NomMand.Length > 128 ? l.NomMand[..128] : l.NomMand, adresse, ct);
+        }
+        if (idAdresse is null && (l.CpCr.Trim().Length > 0 || l.VilleCr.Trim().Length > 0))
+        {
+            var (ville, pays) = ImportFichierCreances.France(l.VilleCr, l.PaysCr);
+            idAdresse = await ImportFichierCreances.AdresseAsync(geste, l.LigneCr.Trim(), l.CpCr.Trim(), ville.Trim(), pays, l.SuiteCr.Trim(), ct);
+        }
+        return (idMandataire, idAdresse, idAdresseMand);
+    }
+
+    /// <summary>La créance transitoire intégrée (ImportationTerminee, CreanceTransitoire.cs:975-977) et les fiches qu'elle a reçues (Sauve, :553-566).</summary>
+    internal static async Task MarquerIntegreeAsync(GesteEnCours geste, int idTransitoire, int? idMandataire, int? idAdresse, int? idAdresseMand,
+        CancellationToken ct)
+    {
         await geste.EcrireAsync("""
             UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @maintenant, CRTRA_NATURE_ERREUR = NULL,
                 CRTRA_ID_MNDTR = @mandataire, CRTRA_ID_ADRBS_CR = @adresse,
                 CRTRA_ID_ADRBS_MAND = CASE WHEN @mandataire IS NULL THEN CRTRA_ID_ADRBS_MAND ELSE ISNULL(@adresseMand, CRTRA_ID_ADRBS_MAND) END
             WHERE CRTRA_ID_CRTRA = @id
-            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", t.Id),
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", idTransitoire),
             new SqlParameter("@mandataire", (object?)idMandataire ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresseMand", (object?)idAdresseMand ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int });
-        return (new CreanceIntegree(creance, ordre, creancier, pc.Id, pc.Numero, demande), null, null);
     }
 
     /// <summary>
@@ -250,7 +271,7 @@ internal static class CreancesPcV2
     /// C'est ce qui separe cette demande de CreationV2.EnregistrerDemandeAsync (lot 5, socle des demandes de la V3), qui pose l'arrivee
     /// et verrouille l'affaire ; les colonnes ecrites sont les siennes (EcritureDemandes.cs:77). Une table absente (banc) n'est pas ecrite.
     /// </summary>
-    private static async Task CategorieEtLigneAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    internal static async Task CategorieEtLigneAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         if ((await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_CTGR")
             && await EcransMain.DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
