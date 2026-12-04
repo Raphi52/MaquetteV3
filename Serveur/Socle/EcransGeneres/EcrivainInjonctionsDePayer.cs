@@ -508,7 +508,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         => new(nom, System.Data.SqlDbType.Int) { Value = (object?)valeur ?? DBNull.Value };
 
     /// <summary>Les événements de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA, codes séparés par « ; ») ; aucun sans la colonne.</summary>
-    private static async Task<List<string>> CodesCreationAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
+    internal static async Task<List<string>> CodesCreationAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
         => (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct)).Contains("R_CODEAFFAIR_CODE_EVE_PRO_CREA")
            && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct,
                                            new SqlParameter("@c", codeAffaire)) is string codes

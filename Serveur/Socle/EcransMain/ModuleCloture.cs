@@ -18,8 +18,20 @@ internal sealed class ModuleCloture : IModuleServeur
                               EcritureCloture.EnrolerAsync);
         GesteFaitMain.Publier(routes, RoutesCloture.CourrierDebiteurs, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.Gestes,
                               EcritureCloture.JouerAsync);
+        GesteFaitMain.Publier(routes, RoutesCloture.ConvocationsRequete, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.Gestes,
+                              EcritureCloture.ConvoquerRequetesAsync);
+        GesteFaitMain.Publier(routes, RoutesCloture.ListePreparatoire, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.Gestes,
+                              EcritureCloture.ListePreparatoireAsync);
         routes.MapPost(RoutesCloture.Enrolements, (string greffe, RechercheCloture recherche, CatalogueGreffes c, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCloture.EnrolementsAsync(cn, recherche, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapPost(RoutesCloture.ConvocationsAImprimer, (string greffe, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                // Un réglage illisible (CLOT_DATE_LIV) : la liste le dit (422), elle ne se montre pas vide.
+                var (lus, erreur) = await LectureCloture.ConvocationsAImprimerAsync(cn, ct);
+                return erreur is null ? Results.Ok(lus) : Results.UnprocessableEntity(new { Message = erreur });
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 }
