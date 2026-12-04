@@ -8,7 +8,7 @@
 // (controlerSections), une etape obligatoire sans aucun champ rempli (manquantes) -- et met chaque fautif en rouge avec son message,
 // l'etape marquee dans la frise ; la saisie va a la PREMIERE etape en erreur, l'agent sur son premier champ. Rien ne part. Refuse par
 // l'ecrivain : ses champs en rouge de meme. « Vérifier » joue les formats puis ceux de l'ecrivain (un champ exige vide part : il propose
-// ce qu'il calcule), sans rien creer.
+// ce qu'il calcule ; s'il reste vide, il est en rouge), sans rien creer.
 // PAR LOT (lot 2 du plan-0b5d53ce, 03/12/2026) : une Saisie que son descripteur n'en exclut pas (d.parLot) offre « Un dossier | Par lot » ;
 // par lot, SaisieParLot.tsx (une grille, une ligne par dossier) joue le MEME ecrivain ligne par ligne. La liste du greffe lui est passee.
 // CE QUE L'ECRIVAIN CALCULE (lot 3 du plan-0b5d53ce, 03/12/2026) : un « Vérifier » qui passe rend ce que l'ecrivain a calcule avant
@@ -70,15 +70,18 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   // ce qui lui manque. Sinon l'agent devait remplir toute la formalite pour la reclamer (mesure : banc EcransGeneresCheck, PROC_IMMAT).
   // fix-ok: cause mesurée (banc EcransGeneresCheck, 04/12/2026) : un refus de notification CFEC (PROC_NPC) n'enregistre pas la procédure
   // (PROC_NPC.cs:158-164, DoValider -> Refuser ; consigne de l'étape « l'étape reste vide ») : ses champs exigés ne bloquent pas l'envoi.
-  const refusCfec = (saisies[cleChamp('Notification CFEC', 'Décision')] ?? '') === 'Refuser'
-  const decision = (saisies[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== '' || refusCfec
-  const controler = (): Erreurs => {
+  const decisionPrise = (v: Saisies) =>
+    (v[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== '' || (v[cleChamp('Notification CFEC', 'Décision')] ?? '') === 'Refuser'
+  // Les controles avant l'envoi d'un jeu de valeurs : les saisies (« Créer »), ou les saisies plus ce que l'ecrivain propose (« Vérifier »).
+  const controlerAvec = (v: Saisies): Erreurs => {
+    const decision = decisionPrise(v)
     const e: Record<string, string> = {
-      ...controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
+      ...controlerSections(etapes, (s, c) => ({ valeur: v[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
     }
-    if (!decision) for (const titre of manquantes(etapes, saisies)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
+    if (!decision) for (const titre of manquantes(etapes, v)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
     return e
   }
+  const controler = (): Erreurs => controlerAvec(saisies)
   const remplies = () => Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))
   const bloque = (prefixe = ''): boolean => {
     const e = controler()
@@ -119,17 +122,29 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
       proposer(r)
     })
   }
+  // Ce que l'ecrivain remplirait : les saisies, plus ses propositions pour les champs restes vides (ce que « proposer » pose).
+  const apresPropositions = (r: ResultatGesteVue | null): Saisies => {
+    const p = r?.propositions ?? {}
+    return { ...saisies, ...Object.fromEntries(Object.entries(p).filter(([c]) => (saisies[c] ?? '').trim() === '')) }
+  }
   // « Vérifier » : seuls les formats se controlent avant l'envoi ; un champ exige vide part quand meme, pour que l'ecrivain propose ce qu'il
-  // calcule (PROC_NPC : le nom de l'affaire ; « Vérifier » est le geste de RIG v2 qui le pose). Rien n'est cree, la saisie reste.
-  // fix-ok: cause mesurée (ordre du chef, conv-687, msg-c2e4667a) : « Vérifier » bloquait sur le champ exigé vide avant d'envoyer, donc
-  // l'ecrivain ne proposait jamais le nom (CreationPcV2.NomProposeAsync via NomVideAsync) : le controle de presence n'est plus fait ici.
+  // calcule (PROC_NPC : le nom de l'affaire ; « Vérifier » est le geste de RIG v2 qui le pose). Rien n'est cree, la saisie reste. Apres sa
+  // reponse, un champ exige qui reste vide (ni propose, ni refuse) passe en rouge avec son message, comme avant, et l'annonce le compte.
+  // fix-ok: cause mesurée (VerifierSaisieChampsRouges.test.tsx, rouge sur 2a442e8 : « Vérifier » n'a plus rougi un champ exigé vide dans un
+  // écran de saisie qui ne propose rien) : le contrôle de présence se refait après la réponse, sur ce que l'écrivain propose.
   const verifier = () => {
-    const e = controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), false)
-    montrer(e)
-    const n = Object.keys(e).length
+    const formats = controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), false)
+    montrer(formats)
+    const n = Object.keys(formats).length
     if (n > 0) { annoncer({ refus: `Vérification : ${aCorriger(n)}` }); return }
     void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true },
-      refus('Vérifier', ': rien n’est vérifié dans la base')).then((r) => { montrer(erreursDeChamps(r)); proposer(r) })
+      refus('Vérifier', ': rien n’est vérifié dans la base')).then((r) => {
+        const e = { ...controlerAvec(apresPropositions(r)), ...erreursDeChamps(r) }
+        montrer(e)
+        const nombre = Object.keys(e).length
+        if (nombre > 0) annoncer({ refus: `Vérification : ${nombre} ${nombre > 1 ? 'erreurs' : 'erreur'} à corriger, en rouge. Rien n’est créé.` })
+        proposer(r)
+      })
   }
   const rang = (cle: string) => etapes.findIndex((e) => e.titre === cle.split(' › ')[0])
   const changer = (cle: string, v: string) => {
