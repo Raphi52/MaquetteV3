@@ -1,6 +1,7 @@
--- fix-ok: cause mesuree au banc EcransGeneresBaseCheck le 04/12/2026 : PROC_CLIETIQUETTE.attendu liste TOUS les clients actifs hors PC de la base
--- commune (33 lignes) ; EVO01 et EVO03 en statut « A » y entreraient. Passes en « S » (sommeil) : la VB6 de l'evolution ne filtre pas le statut
--- (frmClientEvolSolde.frm:192-206), donc le calcul ne change pas ; banc vert (exit 0) apres ce passage.
+-- fix-ok: pansement temporaire — cause reelle : PROC_CLIETIQUETTE.attendu compare la liste COMPLETE a l'ouverture (33 lignes, tous les jeux).
+-- Mesure le 04/12/2026 : EVO01 et EVO03 en statut « A » donnent 35 lignes et un ECHEC de PROC_CLIETIQUETTE (sortie du banc, exit 1).
+-- Passes en « S » (sommeil) pour ne pas casser ce test seul ; la VB6 de l'evolution ne filtre pas le statut (frmClientEvolSolde.frm:192-206),
+-- donc le calcul ne change pas.
 -- Jeu de LecteurEvolutionSoldeClients (« Evolution du CA des clients », PROC_CLIEVOLSOLDE), lot 21 du plan-0b5d53ce (Expresso 2/6, 04/12/2026).
 -- Source VB6 : frmClientEvolSolde.frm (cmdImprimer_Click :171-249 : SUM(ARTUT_MONTANT_TTC) par client, annee, mois ; populations :195-201).
 -- Identifiants 2131201-2131203 (clients, abreges « EVO.. »), 2131401-2131409 (articles). Types : RIG_DEV (comme JeuComptable.cs).

@@ -1,8 +1,8 @@
--- fix-ok: causes mesurees au banc EcransGeneresBaseCheck le 04/12/2026 : (1) « Cannot insert the value NULL into column 'ARTUT_MONTANT_TTC' » :
+-- fix-ok: causes trouvees au banc EcransGeneresBaseCheck le 04/12/2026 (messages lus dans sa sortie) : (1) « Cannot insert the value NULL into column 'ARTUT_MONTANT_TTC' » :
 -- ARTICLE_UTILISE, creee par un autre jeu, est NOT NULL sur cette colonne (les articles la portent, egale au HT) ; (2) « Invalid column name
--- 'ENCMT_DESIGNATION_PAYEUR' » dans huit autres jeux : ENCAISSEMENT, creee ici avec le seul jeu de colonnes minimal, les privait de leurs colonnes
--- (d'ou toutes les colonnes de RIG_DEV ici) ; (3) « Cannot insert NULL into VENTI_ID_ENCMT » dans sept jeux et « Invalid column VENTI_ID_PYEUR » dans
--- trois : VENTILATION creee NOT NULL ici casse les jeux qui inserent sans encaissement ; elle est creee avec la definition la plus large des
+-- 'ENCMT_DESIGNATION_PAYEUR' » dans plusieurs autres jeux : ENCAISSEMENT, creee ici avec le seul jeu de colonnes minimal, les privait de leurs colonnes
+-- (d'ou toutes les colonnes de RIG_DEV ici) ; (3) « Cannot insert NULL into VENTI_ID_ENCMT » dans plusieurs jeux et « Invalid column VENTI_ID_PYEUR » dans
+-- quelques autres : VENTILATION creee NOT NULL ici casse les jeux qui inserent sans encaissement ; elle est creee avec la definition la plus large des
 -- jeux (PROC_RELCLI.sql), toutes ses colonnes NULL sauf l'identifiant et le montant.
 -- Jeu de LecteurBalanceClients (« Balance des clients », PROC_CLIBALANCE), lot 21 du plan-0b5d53ce (Expresso 2/6, 04/12/2026). Source VB6 :
 -- frmBalanceClients.frm (cmdImprimer_Click :280-770, ChargerSoldes :782-867, CalculeSolde :895). Identifiants 2121001-2121012 (clients),
