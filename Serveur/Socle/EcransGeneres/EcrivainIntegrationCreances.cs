@@ -117,8 +117,12 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                 if (issue.Creee is { } c)
                 {
                     await ValiderDemandeAsync(geste, c.IdDemande, ct);
+                    // fix-ok: le message du geste nomme désormais les convocations et les éditions non reprises (mesuré au banc : le message réel
+                    // ne disait rien des convocations ; Creee ne les portait pas). Le défaut n'a ni facture ni convocation : rien n'est ajouté.
                     integrees.Add($"{nom} ({(t.Contestee ? "contestation" : "défaut de réponse")} : instance {c.Role}" +
-                                  (c.Facture is null ? "" : $", {c.Facture}") + ")");
+                                  (c.Facture is null ? "" : $", {c.Facture}") +
+                                  (c.Convocations.Count == 0 ? "" : $", convocations : {string.Join(" ; ", c.Convocations)}") +
+                                  (c.NonReprises.Count == 0 ? "" : $", éditions non reprises par la V3 : {string.Join(" ; ", c.NonReprises)}") + ")");
                     traces.AddRange(c.Traces);
                 }
                 else if (issue.Rejet is { } rejet)

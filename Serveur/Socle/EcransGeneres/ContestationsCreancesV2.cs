@@ -52,8 +52,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// sélection : RIG v2 échoue alors sur le code manquant. Une facture qui ne se tarife pas refuse le geste entier : la transaction est annulée,
 /// aucune instance n'est laissée à moitié.
 ///
-/// NON REPRIS (nommé) : les EDITIONS de la contestation (convocations du débiteur et des créanciers, EditionCreances,
-/// OPE_CREANCES_CONTESTATION.cs:508-548) ne sont pas posées par cet écrivain. Le lieu est persisté ; aucune édition de la V3 ne le lit encore.
+/// LES CONVOCATIONS (étape 9 bis) : les éditions de ses évènements survenus (débiteur, puis créanciers) sont posées par le socle des éditions
+/// d'évènement du lot 20 (EditionsEvenement.CreerAsync), sans recopie : la maquette du code d'évènement (CEP_EDITION) en décide.
+/// LIMITES NOMMÉES (reste à faire) : l'heure et le lieu de l'audience ne sont pas portés dans la convocation (EditionCreances.cs:775 et :835
+/// les imprime ; le socle d'évènement ne lit pas la créance). Une partie sans adresse est nommée par le socle, jamais inventée.
 /// </summary>
 internal static class ContestationsCreancesV2
 {
@@ -102,7 +104,8 @@ internal static class ContestationsCreancesV2
 
     /// <summary>La créance intégrée : son instance, son rôle, sa demande, ce qui a été posé, et ses traces.</summary>
     internal sealed record Creee(int IdInstance, string Role, int IdDemande, string NumeroDemande, string Nom, string NumPc, string Detail,
-                                 IReadOnlyList<string> Evenements, string? Facture, string? MotsDirecteurs, IReadOnlyList<TraceGeste> Traces);
+                                 IReadOnlyList<string> Evenements, string? Facture, string? MotsDirecteurs, IReadOnlyList<string> Convocations,
+                                 IReadOnlyList<string> NonReprises, IReadOnlyList<TraceGeste> Traces);
 
     // ------------------------------------------------------------ LES REGLAGES
 
@@ -342,7 +345,9 @@ internal static class ContestationsCreancesV2
         }, ct);
         var mode = idMandataire is null ? "A" : "R";
         await Partie(geste, idInstance, "D", t.Nom, t.Civilite ?? "", mode, t.References, t.Lignes.RefMand, idMandataire, idAdresse, t.Siren, null, ct);
-        await Partie(geste, idInstance, "F", debiteur.Designation, debiteur.Civilite, null, null, null, null, debiteur.IdAdresse, null, debiteur.IdRprtr, ct);
+        // Le débiteur : mode « A » (IntegrationCreances.cs:291-303 ne le pose pas : la valeur par défaut de la création de partie ; RIG_DEV, contestations
+        // de 2025-2026 : F = « A » dans 479 cas sur 483). Le créancier garde « R » avec mandataire, « A » sinon (IntegrationCreances.cs:281).
+        await Partie(geste, idInstance, "F", debiteur.Designation, debiteur.Civilite, "A", null, null, null, debiteur.IdAdresse, null, debiteur.IdRprtr, ct);
 
         // 7. L'appel au cabinet, contestation seule (IntegrationCreances.cs:312-323 ; AppelAffaire.CreateAppelAffaire, AppelAffaire.cs:676-694).
         var detail = "";
@@ -377,9 +382,26 @@ internal static class ContestationsCreancesV2
         if (contestation && r.CodeEveDebiteur is { Length: > 0 } eveDebiteur) codesEvenement.Add(eveDebiteur);
         codesEvenement.AddRange(code.CodesEvePro);
         var evenements = new List<string>();
+        var survenus = new List<int>();
         foreach (var codeEve in codesEvenement)
-            evenements.AddRange((await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, codeEve, geste.Maintenant.Date, false, ct))
-                .Evenements.Select(e => e.Code));
+        {
+            var ecrits = await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, codeEve, geste.Maintenant.Date, false, ct);
+            survenus.Add(ecrits.IdSurvenu);
+            evenements.AddRange(ecrits.Evenements.Select(e => e.Code));
+        }
+
+        // 9 bis. Les convocations (OPE_CREANCES_CONTESTATION.cs:508-548, EditionCreances : convocations du débiteur et des créanciers) : les
+        // éditions de chaque évènement survenu, par le socle des éditions d'évènement du lot 20 (EditionsEvenement.CreerAsync : maquette
+        // CEP_EDITION, destinataires, DEMANDE_EDITION). Une maquette que la V3 ne reprend pas est NOMMÉE dans le message, jamais inventée.
+        var convocations = new List<string>();
+        var nonReprises = new List<string>();
+        if (contestation)
+            foreach (var idSurvenu in survenus)
+            {
+                var bilan = await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, idSurvenu, ct);
+                convocations.AddRange(bilan.Editions);
+                nonReprises.AddRange(bilan.NonRepris);
+            }
 
         // 10. La facture de la contestation (OPE_CREANCES_CONTESTATION.cs:551-585) : les articles des évènements, au compte PC.
         string? facture = null;
@@ -419,22 +441,31 @@ internal static class ContestationsCreancesV2
         traces.Insert(0, new TraceGeste("affaire", $"la {(contestation ? "contestation" : "décision de défaut de réponse")} {numeroInstance} de {nom}",
             idInstance.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new { Role = role, Repertoire = repertoire, Demande = demande.Numero, Code = code.Valeur, Evenements = string.Join(", ", evenements),
-                Facture = facture ?? "aucune", MotsDirecteurs = mots, Detail = detail }));
-        return new Issue(new Creee(idInstance, role, demande.Id, demande.Numero, nom, pc.Numero, detail, evenements, facture, mots, traces), null, null, null);
+                Facture = facture ?? "aucune", MotsDirecteurs = mots, Convocations = convocations.Count == 0 ? "aucune" : string.Join(" ; ", convocations),
+                Detail = detail }));
+        return new Issue(new Creee(idInstance, role, demande.Id, demande.Numero, nom, pc.Numero, detail, evenements, facture, mots, convocations,
+            nonReprises, traces), null, null, null);
     }
 
     /// <summary>Une partie de l'instance : le créancier (« D ») ou le débiteur (« F »), comme Partie.CreatePartie (numéro d'ordre 1).</summary>
+    // fix-ok: convocations vides au banc (le message réel ne les nommait pas, DEMANDE_EDITION vide) ; cause mesurée : la partie n'avait pas
+    // PRT_NUMERO_SOURCE, que EditionsEvenementV2.PartiesAsync (:1441) exige pour en faire un destinataire. Pose reprise de InjonctionsIsurv.cs:505.
     private static async Task Partie(GesteEnCours geste, int idInstance, string qualite, string designation, string civilite, string? mode,
         string? references, string? referencesMandataire, int? idMandataire, int? idAdresse, string? siren, int? idRprtr, CancellationToken ct)
     {
-        await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+        var valeurs = new Dictionary<string, object?>
         {
             ["PRT_ID_INSTN"] = idInstance, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
             ["PRT_NOM"] = designation, ["PRT_QUALIF_PARTIE"] = qualite, ["PRT_MODE_PRESENTATION"] = mode, ["PRT_REFERENCES"] = references,
             ["PRT_REFERENCES_MANDATAIRE"] = referencesMandataire, ["PRT_ID_MNDTR_POS"] = idMandataire, ["PRT_ID_ADRBS"] = idAdresse,
             ["PRT_SIREN"] = string.IsNullOrWhiteSpace(siren) ? null : siren.Replace(" ", "", StringComparison.Ordinal), ["PRT_ID_RPRTR"] = idRprtr,
             ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
-        }, ct);
+        };
+        // Le numéro source de la partie (Partie.CreatePartie) : c'est lui qui en fait une destinataire des éditions (EditionsEvenementV2.PartiesAsync,
+        // :1441 ; même pose que InjonctionsIsurv.cs:505). Sans lui, la convocation n'a aucun destinataire et ne s'écrit pas.
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_NUMERO_SOURCE"))
+            valeurs["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
+        await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", valeurs, ct);
     }
 
     /// <summary>Le débiteur de la PC : son entreprise (PRCLL_ID_RPRTR = ENTRP_ID_RPRTR, ProcedureCollective.cs:1297-1312).</summary>

@@ -1,6 +1,8 @@
 # fix-ok: lot 27 (cause mesuree a la lecture du code) -- les blocs 2 et 3 attendaient le refus « NON REPRIS » de la contestation
 # (CreancesPcV2.cs, garde retiree : elle renvoie maintenant a ContestationsCreancesV2, qui refuse en rouge faute d'audience) ; le .attendu et
 # le « lignes: » du bloc 3 reçoivent les deux creances de test ajoutees au .sql (2202130 contestation, 2202131 defaut, saisies J-6).
+# fix-ok: blocs 22-23 (lot 27, convocations et facture) -- mesuré au banc : facture et convocations absentes (« DEMANDE_EDITION » vide, rouge),
+# puis le message réel relu (« convocations : « Convocation au débiteur » → SOCIETE BANC ; … ») ; le message est fixé en contrôle, pas supposé.
 # Les gestes de EcrivainIntegrationCreances (« Intégrer des créances », PROC_INTEGCREANCE), sur les lignes de PROC_ADDCREANCE.sql
 # (Jeux/Retires : l'ecran « Ajouter une créance » est retire de la V3 le 03/12/2026 ; la PC 2202001 a une creance PC). Chaque refus a son jumeau accepte : bloc 3.
 # 1. Rien de coche.
@@ -229,6 +231,8 @@ controle: SELECT CRTRA_ETAT_CREANCE FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_C
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' AND e.EVNPR_SURVENU = 1 => 1
 controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => 0
 controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => 2
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT H' => 0
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT H' => 0
 ---
 # 22. Jumeau accepté des blocs 2 et 19 : la contestation G, avec son audience, s'intègre : instance KCC7 numérotée (rôle de la série JC, répertoire JGAFF), deux
 # parties (créancier qualité D, mode A sans mandataire ; débiteur qualité F), l'appel au cabinet 29026 (CCBER, 12:00, état A, n° 1), les évènements 2CONCECDEB puis
@@ -236,10 +240,14 @@ controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_I
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202130
 resultat: fait
+message: 1 créance intégrée dans la base du greffe : CREANCIER CONTESTE G (contestation : instance 2026JC00002, facture n°V3-26-000046 de 65,00 € TTC (dont TVA 0,00 €) pour le client PCL12, articles ART2CD, ART2CC, convocations : « Convocation au débiteur » → SOCIETE BANC ; « Convocation au créancier » → CREANCIER CONTESTE G) ; 0 créance en erreur.
 controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_NATURE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', i.INSTN_NOM_COURANT) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => KCC7|CEC|0202|CREANCIER CONTESTE G # SOCIETE BANC
 controle: SELECT CASE WHEN i.INSTN_NUM_ROLE LIKE '____JC_____' THEN 'role JC' ELSE i.INSTN_NUM_ROLE END + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'avec repertoire' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => role JC|sans repertoire
-controle: SELECT STRING_AGG(CONCAT(p.PRT_QUALIF_PARTIE, '|', p.PRT_DESIGNATION, '|', ISNULL(p.PRT_MODE_PRESENTATION, '-')), ' ; ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => D|CREANCIER CONTESTE G|A ; F|SOCIETE BANC|-
+controle: SELECT STRING_AGG(CONCAT(p.PRT_QUALIF_PARTIE, '|', p.PRT_DESIGNATION, '|', ISNULL(p.PRT_MODE_PRESENTATION, '-')), ' ; ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => D|CREANCIER CONTESTE G|A ; F|SOCIETE BANC|A
 controle: SELECT CONCAT(aa.APPAF_ID_ADNC, '|', aa.APPAF_TYPE_CLASSEMENT, '|', aa.APPAF_HEURE_APPEL, '|', aa.APPAF_ETAT_RETOUR, '|', aa.APPAF_NUM_ORDRE) FROM v2.APPEL_AFFAIRE AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 29026|CCBER|12:00|A|1
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 2CONCECDEB,2CONCEC
 controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Contestation créance CREANCIER CONTESTE G' => V
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 0
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE G' => 1
+controle: SELECT CONCAT(CASE WHEN f.FACTU_ID_CLIEN = 2204021 THEN 'compte PC' ELSE 'autre client' END, '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE AND a.ARTUT_CODE_ARTICLE IN ('ART2CD', 'ART2CC'))) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE G' => compte PC|2
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_CODE_MAQUETTE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE G' => Convocation au créancier|CONV2CC ; Convocation au débiteur|CONV2CD
