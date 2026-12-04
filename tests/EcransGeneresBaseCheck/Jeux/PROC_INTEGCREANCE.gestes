@@ -295,7 +295,8 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202130
 resultat: fait
-message: 1 créance intégrée dans la base du greffe : CREANCIER CONTESTE G (contestation : instance 2026JC00002, facture n°V3-26-000046 de 65,00 € TTC (dont TVA 0,00 €) pour le client PCL12, articles ART2CD, ART2CC, convocations : « Convocation au débiteur » → SOCIETE BANC ; « Convocation au créancier » → CREANCIER CONTESTE G) ; 0 créance en erreur.
+# fix-ok: TVA attendue 13,00 € (cause mesurée : dans la copie RIG_DEV 20261204, les 2 423 articles PR portent un groupe TVA à 20 % ; le banc ne lie pas ses articles ART2CD/ART2CC à un groupe, et TauxTvaAsync (ArticlesTarifaires.cs:41-62) rend alors 0).
+message: 1 créance intégrée dans la base du greffe : CREANCIER CONTESTE G (contestation : instance 2026JC00002, facture n°V3-26-000046 de 78,00 € TTC (dont TVA 13,00 €) pour le client PCL12, articles ART2CD, ART2CC, convocations : « Convocation au débiteur » → SOCIETE BANC ; « Convocation au créancier » → CREANCIER CONTESTE G) ; 0 créance en erreur.
 controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_NATURE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', i.INSTN_NOM_COURANT) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => KCC7|CEC|0202|CREANCIER CONTESTE G # SOCIETE BANC
 controle: SELECT CASE WHEN i.INSTN_NUM_ROLE LIKE '____JC_____' THEN 'role JC' ELSE i.INSTN_NUM_ROLE END + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'avec repertoire' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => role JC|avec repertoire
 # fix-ok: repertoire JGAFF prouve (cause mesuree : RIG_DEV porte un repertoire a 493 contestations sur 493 nees d'une creance en 2025-2026) ;

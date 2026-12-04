@@ -270,7 +270,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JC')
 -- RIG v2 (EditionCreances.cs:608, :667). Le compte PC (PRCLL_ID_CLIEN, EstComptePc) : sans lui, la facture de la contestation est refusée.
 IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_CLIEN') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_CLIEN int NULL;
 -- fix-ok: 'Invalid column name AFFRE_ID_CLIEN' mesuré au banc (SqlException à l'étape 4 d'IntegrerAsync, premier essai du compte PC) : la colonne
--- manque au banc, pas au code ; le compte PC rattaché à la PC rend la facture possible (ContestationsCreancesV2.cs:398, lu). Maquettes et articles : DEMANDE_EDITION vide au banc (convocations absentes).
+-- manque au banc, pas au code ; le compte PC rattaché à la PC rend la facture possible (ContestationsCreancesV2.cs:398, lu). Les maquettes des convocations sont posées plus bas dans ce jeu ; leur rendu est prouvé au banc (blocs 22-23 du .gestes).
 -- La colonne client de l'affaire est celle de RIG v2 (AFFRE_ID_CLIEN, lue par Serveur/Recopie/HistoriqueAffaires.cs:50) : le banc crée
 -- v2.AFFAIRE sans elle, et la contestation la pose quand la PC a un compte (ContestationsCreancesV2.cs, IntegrerAsync, étape 4).
 IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_CLIEN') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_CLIEN int NULL;
@@ -288,6 +288,8 @@ IF OBJECT_ID(N'v2.ARTICLE') IS NULL
     CREATE TABLE v2.ARTICLE (ARTCL_ID_ARTCL int NOT NULL PRIMARY KEY, ARTCL_CODE_ARTICLE_RIG varchar(18) NOT NULL, ARTCL_LIBELLE varchar(512) NOT NULL,
         ARTCL_PRIX_UHT money NOT NULL, ARTCL_TYPE_ARTICLE varchar(10) NOT NULL, ARTCL_DATE_APPLICATION datetime NOT NULL, ARTCL_STATUT varchar(1) NULL,
         ARTCL_CODE_ARTICLE_GREFFE varchar(18) NOT NULL, ARTCL_ID_ARTCA int NULL);
+-- fix-ok: TVA 0,00 EUR au banc, cause mesuree : dans RIG_DEV (copie 20261204) les 2 423 articles PR portent un groupe TVA a 20 pct ; TauxTvaAsync (ArticlesTarifaires.cs:41-62) rend 0 quand l'article n'a pas de groupe. Colonne ARTCL_ID_ARTGR ajoutee defensivement (PROC_ARTICLE.sql la pose aussi).
+IF COL_LENGTH('v2.ARTICLE', 'ARTCL_ID_ARTGR') IS NULL ALTER TABLE v2.ARTICLE ADD ARTCL_ID_ARTGR int NULL;
 IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
     CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NULL, CEPAR_CODE_ARTICLE varchar(20) NULL,
         CEPAR_NUM_ORDRE smallint NULL);
@@ -317,6 +319,8 @@ IF NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2204011)
 IF NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2204012)
     INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE)
     VALUES (2204012, ''ART2CC'', ''Contestation : convocation des créanciers (banc)'', 40, ''PR'', ''20000101'', ''A'', ''ART2CC'');
+-- fix-ok: lien au groupe PR 2300191 (20 pct, jeu PROC_ARTICLE) ; cause mesuree ci-dessus : sans groupe, le taux lu est 0.
+UPDATE v2.ARTICLE SET ARTCL_ID_ARTGR = 2300191 WHERE ARTCL_ID_ARTCL IN (2204011, 2204012) AND ARTCL_ID_ARTGR IS NULL;
 IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_ID_CEPAR = 2204013)
     INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
     VALUES (2204013, ''2CONCECDEB'', ''I'', ''ART2CD'', NULL, NULL, 1);
