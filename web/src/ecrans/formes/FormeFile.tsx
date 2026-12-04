@@ -23,15 +23,24 @@
 // (SANS_CRITERE) : « N° rôle d'une ordonnance à rééditer » (PROC_ORDOSIGN) et « Juge », « Greffier », « État de signature »
 // (PROC_SIGNJUD) ne se saisissaient pas. Un critere declare que la base n'applique pas n'est pas montre : ce serait un champ sans effet.
 // Criteres et saisies de l'action partagent UN panneau : la liste moderne ne replie que le premier aside.rig-criteres (ListeModerne.tsx).
+// LA TUILE « À CORRIGER » (lot 19 du plan-0b5d53ce, 04/12/2026) : les lignes en rouge -- lues en erreur (« Pas de juge »), ou refusees
+// par un geste -- sont ce que l'agent doit corriger : la tuile « À corriger » les compte et les filtre. Une file dont un etat porte deja ce
+// libelle (Signature electronique : A_CORRIGER, le juge demande une correction) n'a qu'UNE tuile, qui compte et montre les deux ; sinon la
+// tuile s'ajoute en tete, tant qu'il reste une ligne rouge. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_SIGNJUD, copie de dev
+// 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
 
 import { useMemo, useState } from 'react'
-import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, type CarteChiffree } from '../../composants/ListeModerne'
+import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, type CarteChiffree, type Teinte } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, controlerChamps, enExemple, erreursDeChamps,
-  erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
-  type LigneTenue, type Saisies,
+  Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
+  erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
+  useRecherche, type LigneTenue, type Saisies,
 } from './commun'
+
+/** Le libelle de la tuile des lignes en rouge, et la cle de son filtre quand aucun etat ne le porte. */
+export const A_CORRIGER = 'À corriger'
+const LIGNES_ROUGES = '\u0000rouges'
 
 // Les gestes en lot vont a l'ecrivain de la procedure (type Agir, son nom), un envoi par procedure : ecrits, la file est
 // relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
@@ -57,16 +66,25 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
   const { visibles: trouvees, enBase } = useRecherche(lues, texte, envoyes, false)
-  const visibles = trouvees.filter((l) => etatChoisi === null || l.etat === etatChoisi)
-  const cartes: CarteChiffree[] = d.etats.map((e) => {
-    const nombre = comptees.filter((l) => l.etat === e.code).length
+  // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
+  const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
+  const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
+  const dansTuile = (code: string, l: LigneTenue) => (code === LIGNES_ROUGES ? rouge(l) : l.etat === code || (code === etatACorriger && rouge(l)))
+  const visibles = trouvees.filter((l) => etatChoisi === null || dansTuile(etatChoisi, l))
+  const tuile = (code: string, libelle: string, teinte: Teinte): CarteChiffree => {
+    const nombre = comptees.filter((l) => dansTuile(code, l)).length
     return {
-      cle: e.code, titre: e.libelle, valeur: nombre, complement: `sur ${comptees.length}`,
-      anneau: { part: nombre, total: comptees.length, teinte: teinteEtat(e) },
-      actif: etatChoisi === e.code, choisir: () => poserEtatChoisi(etatChoisi === e.code ? null : e.code),
-      indication: etatChoisi === e.code ? 'Retirer ce filtre' : `Ne montrer que « ${e.libelle} »`,
+      cle: code, titre: libelle, valeur: nombre, complement: `sur ${comptees.length}`,
+      anneau: { part: nombre, total: comptees.length, teinte },
+      actif: etatChoisi === code, choisir: () => poserEtatChoisi(etatChoisi === code ? null : code),
+      indication: etatChoisi === code ? 'Retirer ce filtre' : `Ne montrer que « ${libelle} »`,
     }
-  })
+  }
+  const nbRouges = comptees.filter(rouge).length
+  const cartes: CarteChiffree[] = [
+    ...(nbRouges > 0 && etatACorriger === null ? [tuile(LIGNES_ROUGES, A_CORRIGER, 'rouge')] : []),
+    ...d.etats.map((e) => tuile(e.code, e.libelle, e.code === etatACorriger && nbRouges > 0 ? 'rouge' : teinteEtat(e))),
+  ]
 
   // Les gestes en lot et leurs saisies : ceux de la procedure de l'ecran.
   const champs = d.parametres

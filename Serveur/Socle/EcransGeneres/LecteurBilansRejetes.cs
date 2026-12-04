@@ -6,8 +6,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// « Bilans en rejet » (PROC_REJETS_BILANS) : les bilans deposes que la saisie des comptes a rejetes, a corriger ou a renvoyer.
-/// Mode d'emploi : LecteurEcran.cs. Plan « RIG v3 100 % fonctionnel », lot 6, 26/11/2026. Lecture seule : les gestes de la V2
-/// ouvrent d'autres ecrans (XDCA, VGED) ou renvoient le bilan a Infogreffe (un flux EDI) -- non repris, nommes.
+/// Mode d'emploi : LecteurEcran.cs. Plan « RIG v3 100 % fonctionnel », lot 6, 26/11/2026. Lecture seule ; les gestes de la V2
+/// (envoyer vers XDCA, ouvrir la GED du depot par « VGED », renvoyer a Infogreffe) sont ceux d'EcrivainBilansRejetes.cs, qui dit ce qu'il
+/// ne reprend pas.
 ///
 /// SOURCE (ancien RIG) : OPE_REJETS_BILANS (D:\RigApplication\Source\RIG\DLL\Processus\PROC_REJETS_BILANS\ETP_REJETS_BILANS\
 /// OPE_REJETS_BILANS.cs ; le Detail OPE de proc_rejets_bilans.md fait foi). La requete (proc_rejets_bilans.md:80-96) :

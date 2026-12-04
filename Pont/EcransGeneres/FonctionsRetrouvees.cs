@@ -54,9 +54,9 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
                     "Bilan", "Déclaration de confidentialité", "Compte de résultat confidentiel", "Bilan simplifié"),
                 // L'étape de RIG v2 (etpFactuGestcom, ETP_FACTU_RCS) écrite par la V3 : Serveur/Socle/EcransGeneres/FacturationV2.cs (lot 3,
                 // plan-0b5d53ce), au mot près de ses champs. Facultative : sans saisie, le client proposé par RIG v2 et les articles calculés.
-                Marche("Facturation", "Un dépôt accepté est toujours facturé. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse (client divers créé). Articles : « Vérifier » les calcule comme RIG v2 (dépôt, certificat, BODACC, INPI, lettre, relances facturées, composition d'un titre en lignes « ↳ ») et les pose ici avec leur prix, leur commentaire, le client proposé et le total ; changez une quantité ou un commentaire (après « · commentaire : »), retirez ou ajoutez une ligne (« code » ou « code x quantité ») avant « Créer », comme dans le tableau de facturation : « Créer » facture ces lignes, et seulement elles ; vides, « Créer » facture ceux que RIG v2 calcule. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total de la facture), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client. « Ajout frais refus » ajoute les refus non facturés du dossier, les réclamations faites sur eux et un dépôt (26-50, 26-51 si confidentiel), comme RIG v2 ; case cochée ou non, la facture leur donne son numéro et ils ne sont plus proposés ; sans refus enregistré, et pour une réclamation de cette demande, la V3 ne calcule pas ces frais : saisissez-les dans Articles. Un client sans adresse, en sommeil ou inconnu, un article illisible, un encaissement à zéro : le champ est signalé, rien n'est enregistré.", false,
+                Marche("Facturation", "Un dépôt accepté est toujours facturé. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse (client divers créé). Articles : « Vérifier » les calcule comme RIG v2 (dépôt, certificat, BODACC, INPI, lettre, relances facturées, composition d'un titre en lignes « ↳ ») et les pose ici avec leur prix, leur commentaire, le client proposé et le total ; changez une quantité ou un commentaire (après « · commentaire : »), retirez ou ajoutez une ligne (« code » ou « code x quantité ») avant « Créer », comme dans le tableau de facturation : « Créer » facture ces lignes, et seulement elles ; vides, « Créer » facture ceux que RIG v2 calcule. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total de la facture), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client. « Éditer un reçu » met le reçu de provision de cet encaissement dans la file des éditions, à l'adresse du client facturé, comme RIG v2. « Ajout frais refus » ajoute les refus non facturés du dossier, les réclamations faites sur eux et un dépôt (26-50, 26-51 si confidentiel), comme RIG v2 ; case cochée ou non, la facture leur donne son numéro et ils ne sont plus proposés ; sans refus enregistré, et pour une réclamation de cette demande, la V3 ne calcule pas ces frais : saisissez-les dans Articles. Un client sans adresse, en sommeil ou inconnu, un article illisible, un encaissement à zéro : le champ est signalé, rien n'est enregistré.", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
-                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                    "N° de titre", "Banque", "Payeur", Champ.Case("Éditer un reçu"), Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
                 // Le tableau des éditions de RIG v2 (PROC_DCA._DoGenererLesEditions), écrit par la V3 : Serveur/Socle/EcransGeneres/EditionsRcsV2.cs
                 // (lot 4, plan-0b5d53ce) ; une case « Sans … » par édition, au mot près de EcrivainComptesAnnuels.CasesEditions.
                 // fix-ok: mesure sur RIG_DEV le 03/12/2026 -- l'aide disait que tout document produit s'ouvre dans « Voir un PDF » ; seuls la
@@ -85,6 +85,9 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             ],
         },
 
+        // fix-ok: ajouts du lot 19 (plan-0b5d53ce, 04/12/2026), pas des correctifs -- causes lues : « Envoyer au VGED » absent des Gestes
+        // (le socle n'ouvrait aucun ecran apres un geste) ; la case « Éditer un reçu » du DCA absente de son etape Facturation (NON REPRIS de
+        // FacturationV2.cs), sa consigne mise a jour dans la meme passe.
         // proc_actrej_cmd_web.md (Detail OPE : OPE_RESULTATS, menu contextuel Copier / Envoyer au VGED /
         // Afficher le detail de la commande / Annuler ; K-bis ; actes sans GUID_VIDIGED).
         new DescripteurEcran
@@ -96,9 +99,9 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             Valider = "Envoyer au VGED", // OPE_RES.Designer.cs : tsmiSendToVged « Envoyer au VGED ».
             // « Annuler » du menu de la ligne (_tsmiAnnuler_Click, OPE_RESULTATS.cs:84-117) : la commande web de l'acte (lot 16 :
             // EcrivainActesWebNonTransmis.cs) ; « Afficher le détail de la commande... » (OPE_RESULTATS.cs:118-121 et 200-246) : le XML
-            // de la commande, lu dans la base des echanges (lot 6 du plan-0b5d53ce). « Envoyer au VGED » ouvre la GED dans un autre
-            // processus : pas une ecriture, pas offert (lot 19).
-            Gestes = ["Afficher le détail de la commande", "Annuler"],
+            // de la commande, lu dans la base des echanges (lot 6 du plan-0b5d53ce). « Envoyer au VGED » (OPE_RESULTATS.cs:62-80) ouvre
+            // la GED du dépôt dans l'onglet « Dossier RCS » (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce) ; l'ordre est celui du menu V2.
+            Gestes = ["Envoyer au VGED", "Afficher le détail de la commande", "Annuler"],
             Rang = 5,
             Etats = [.. EtatsEcran.Trois("À transmettre", "En cours", "Transmis"), new EtatEcran("Rejetee", "Annulé", "rejetee")],
             Groupes = ["Commandes du jour", "Commandes plus anciennes"],
