@@ -6,16 +6,15 @@ import { morceaux } from '../test/morceaux'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
-// Etat et regles de la fiche (etapes, vues, saisie guidee, verrou, tache,
-// historique) vivent dans la session de Pont/FicheInformationsDossier.cs,
+// Etat et regles de la fiche (etapes, vues, saisie guidee, verrou, tache)
+// vivent dans la session de Pont/FicheInformationsDossier.cs,
 // executee par tests/EtapesInfoCheck, GedCheck, SaisieCheck et SimuEdiCheck.
 // Ici : la fiche lit la vue de la session ouverte par la coquille, rend le meme
 // balisage, remonte chaque geste et les rappels que la session leve.
 function vue(plus: Partial<VueFiche> = {}): VueFiche {
   return {
     session: 's1', domaine: 'Dossier RCS', champs: 523, etapes: 6, blocs: 31, titre: 'Informations du dossier',
-    numero: '004176', sources: 'REPRIAC, REPRIPP', menuActions: false, actions: [], historique: false,
-    derniereAction: null, entrees: [], tache: null, verrou: null, filtre: '',
+    numero: '004176', sources: 'REPRIAC, REPRIPP', tache: null, verrou: null, filtre: '',
     frise: {
       page: 0, precedentInactif: true, suivantInactif: false,
       pas: [
@@ -52,8 +51,10 @@ describe('FicheInformationsDossier', () => {
       .toEqual(['Dossier RCS', ' · ', '523', ' champs · ', '6', ' étapes · ', '31', ' blocs'])
     expect(morceaux(container.querySelector('.rig-guide__source')))
       .toEqual(['004176', ' · source RIG v2 : ', 'REPRIAC, REPRIPP'])
-    expect(container.querySelector('.rig-fiche__outils > button[aria-pressed]')).toBeNull()
-    expect(screen.getByText('Historique').className).toBe('rig-bouton rig-bouton--plat')
+    // Ni « Actions » ni « Historique » dans l'en-tete (04/12/2026) : le panneau
+    // de droite les porte. Il ne reste que la croix.
+    expect([...container.querySelectorAll('.rig-fiche__outils > *')].map((e) => e.getAttribute('title'))).toEqual(['Fermer'])
+    expect(screen.queryByRole('button', { name: /Actions|Historique/ })).toBeNull()
   })
 
   it('la frise a jauges : etape courante, requis restants, compte en morceaux, fleches', async () => {
@@ -143,49 +144,6 @@ describe('FicheInformationsDossier', () => {
     const { container } = monter({ 'FicheInformationsDossier.Vue': () => vue() })
     await screen.findByText('Etat Dossier')
     expect(container.querySelector('.rig-infos__vide')).toBeNull()
-  })
-
-  it('le menu Actions XACTION et la note de l\'action demandee', async () => {
-    const actions = [{ code: '1GDMNX', libelle: 'Demande du XACTION' }, { code: 'XRBODAC', libelle: 'Corriger le BODACC' }]
-    const agir = vi.fn((_s: unknown, geste: unknown, _valeur: unknown) => geste === 'menuActions'
-      ? vue({ menuActions: true, actions })
-      : vue({ derniereAction: actions[1]! }))
-    const { container } = monter({ 'FicheInformationsDossier.Vue': () => vue(), 'FicheInformationsDossier.Agir': agir })
-    fireEvent.click(await screen.findByText('Actions', { exact: false }))
-    const menu = await screen.findByRole('menu')
-    expect(menu.className).toBe('rig-fiche__actions')
-    expect(container.querySelector('.rig-fiche__menu > button')!.getAttribute('aria-expanded')).toBe('true')
-    const item = menu.querySelectorAll('button[role="menuitem"]')[1]!
-    expect(item.getAttribute('title')).toBe('XRBODAC')
-    expect(morceaux(item)).toEqual(['<span>', '<span>'])
-    fireEvent.click(item)
-    const note = await screen.findByText('Corriger le BODACC', { exact: false, selector: '.rig-fiche__note' })
-    expect(morceaux(note)).toEqual(['Action demandée : ', 'Corriger le BODACC', ' (', 'XRBODAC', ') — notée au journal du dossier.'])
-    expect(agir.mock.calls.map((c) => [c[1], c[2]])).toEqual([['menuActions', null], ['choisir', 'XRBODAC']])
-  })
-
-  it('l\'historique REMPLACE le formulaire par le journal des modifications', async () => {
-    const entree = { initiales: 'JD', auteur: 'jean.dupont', champ: 'N° parution', element: 'Formalites > Bodacc',
-                     avant: '(vide)', apres: '13', quand: '19/11/2026 08:30', colonne: 'BODACC.NUM_PARUTION' }
-    const { container } = monter({
-      'FicheInformationsDossier.Vue': () => vue({ historique: true, entrees: [entree], frise: null, remplissage: null, sections: [] }),
-    })
-    await screen.findByText('Formulaire')
-    expect(container.querySelector('.rig-infos')).toBeNull()
-    expect(container.querySelector('.rig-fiche__outils > button[aria-pressed="true"]')!.textContent).toBe('Formulaire')
-    const art = container.querySelector('article.rig-histo__entree')!
-    expect(art.querySelector('.rig-histo__pastille')!.textContent).toBe('JD')
-    expect(morceaux(art.querySelector('.rig-histo__phrase')))
-      .toEqual(['<strong>', ' a modifié ', '<strong>', ' dans ', '<em>'])
-    expect(art.querySelector('.rig-histo__avant')!.textContent).toBe('(vide)')
-    expect(morceaux(art.querySelector('.rig-histo__meta'))).toEqual(['19/11/2026 08:30', ' · ', 'BODACC.NUM_PARUTION'])
-  })
-
-  it('un historique vide le dit, avec le numero du dossier en morceau', async () => {
-    const { container } = monter({ 'FicheInformationsDossier.Vue': () => vue({ historique: true }) })
-    const vide = await screen.findByText('Aucune modification enregistrée pour', { exact: false, selector: 'p.rig-histo__vide' })
-    expect(container.querySelector('article')).toBeNull()
-    expect(morceaux(vide)).toEqual(['Aucune modification enregistrée pour ', '004176', '.'])
   })
 
   it('le verrou KBIS : lecture seule, demande, brouillon, attente', async () => {

@@ -122,10 +122,10 @@ public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, s
 
 /// <summary>Une action de la barre du dossier.</summary>
 /// <param name="Code">Ce que la page remonte par le geste « actionDossier ».</param>
-/// <param name="Touche">Sa lettre au clavier, menu du verbe ouvert.</param>
+/// <param name="Touche">Sa lettre au clavier, menu du verbe ouvert ; nulle si elle n'en a pas.</param>
 /// <param name="Ecran">Elle ouvre un ecran dans un onglet (sinon elle agit dans la page).</param>
 /// <param name="Copie">Le texte qu'elle met dans le presse-papiers, joue par la page ; nul sinon.</param>
-public sealed record ActionDossierVue(string Code, string Libelle, string Touche, string Detail,
+public sealed record ActionDossierVue(string Code, string Libelle, string? Touche, string Detail,
                                       bool Ecran, string? Copie);
 
 /// <summary>

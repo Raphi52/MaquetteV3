@@ -41,10 +41,10 @@ public sealed record PaletteVue(string Texte, string Filtre, FiltrePaletteVue[] 
                                 ActionPaletteVue[] Actions);
 /// <summary>Une action de la barre du dossier, proposee par la palette (Metier/ActionsDossier.cs).</summary>
 /// <param name="Verbe">Son groupe dans la barre (« Facturer »).</param>
-/// <param name="Touche">Sa lettre : hors de la palette, elle la joue aussi.</param>
+/// <param name="Touche">Sa lettre : hors de la palette, elle la joue aussi ; nulle si elle n'en a pas.</param>
 /// <param name="Ecran">Elle ouvre un ecran dans un onglet « pour ce dossier ».</param>
 /// <param name="Copie">Le texte qu'elle copie, joue par la page ; nul sinon.</param>
-public sealed record ActionPaletteVue(string Code, string Verbe, string Libelle, string Touche, string Detail,
+public sealed record ActionPaletteVue(string Code, string Verbe, string Libelle, string? Touche, string Detail,
                                       bool Ecran, string? Copie);
 /// <summary>Un depot de l'arbre (« Depot n 2024/0141 ») et les pieces qu'il contient deja.</summary>
 public sealed record DepotPaletteVue(string Libelle, string[] Chemin, string Lieu, string[] Pieces, bool Choisi);
@@ -312,7 +312,7 @@ public sealed partial class SessionPlanTravail
             page ? AvisPageRecherche : null,
             page || DossierOuvert is not { } ouvert ? []
                 : [.. RecherchePalette.Actions(texte, ActionsDisponibles(ouvert))
-                      .Select(a => new ActionPaletteVue(a.Code, a.Verbe, a.Libelle, a.Touche.ToString(), a.Detail,
+                      .Select(a => new ActionPaletteVue(a.Code, a.Verbe, a.Libelle, a.Touche?.ToString(), a.Detail,
                                                         !a.EstLocale, TexteACopier(a, ouvert)))]);
     }
 

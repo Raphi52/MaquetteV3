@@ -2743,31 +2743,25 @@
   /* L'entete noir donne sa couleur de texte : la liste, sur fond clair, reprend la sienne. */
   color: var(--rig-texte); text-align: left;
 }
+/* LA TACHE OUVERTE, en tete de la liste (04/12/2026) : son code rappele dans la
+   pastille, son bandeau et ses checklists sans les fonds de l'ancienne colonne. */
+.rig-vged__defauts-tache {
+  padding: 0 5px; border: 1px solid currentColor; border-radius: var(--rig-radius-sm);
+  font: 600 10px/1.5 var(--rig-font-mono); letter-spacing: .06em; opacity: .85;
+}
+.rig-vged__defauts-liste .rig-tache { flex: none; display: flex; flex-direction: column; }
+.rig-vged__defauts-liste .rig-tache__bandeau { background: none; padding: 4px 6px 6px; }
+.rig-vged__defauts-liste .rig-tache__lignes,
+.rig-vged__defauts-liste .rig-tache__effets { padding-left: 6px; padding-right: 6px; }
+.rig-vged__defauts-liste .rig-tache__effets:last-child { border-bottom: 0; }
 .rig-vged__defauts-liste .rig-encours { max-height: none; }
 .rig-vged__defauts-liste .rig-encours__liste { max-height: 260px; }
 .rig-vged__defauts-bilan { padding: 8px 6px 2px; border-top: 1px solid var(--rig-bord-faible); }
 
-/* Formulaire du milieu : boutons Actions (XACTION) et Historique (15/09/2026). */
+/* Formulaire du milieu : les outils de l'en-tete (la croix ; Actions et
+   Historique retires le 04/12/2026, le panneau de droite les porte). */
 .rig-fiche__outils { display: flex; align-items: center; gap: var(--rig-esp-2); }
-.rig-fiche__menu { position: relative; }
-.rig-fiche__actions { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; margin: 0; padding: 4px 0; list-style: none;
-  min-width: 300px; max-height: 60vh; overflow: auto; background: var(--rig-surface, #1d2230);
-  border: 1px solid var(--rig-bord, rgba(255,255,255,.12)); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
-.rig-fiche__actions button { display: flex; justify-content: space-between; gap: var(--rig-esp-2); width: 100%; padding: 6px 12px;
-  background: none; border: 0; color: var(--rig-texte); text-align: left; cursor: pointer; font-size: var(--rig-fs-dense); }
-.rig-fiche__actions button:hover { background: rgba(127,127,127,.15); }
 .rig-fiche__note { margin: 0 var(--rig-esp-3); padding: 6px 10px; border-radius: 6px; font-size: var(--rig-fs-dense); color: var(--rig-texte-2); background: rgba(127,127,127,.1); }
-.rig-histo { display: flex; flex-direction: column; gap: 10px; padding: var(--rig-esp-3); overflow: auto; }
-.rig-histo__vide { color: var(--rig-texte-3); font-style: italic; }
-.rig-histo__entree { display: flex; gap: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--rig-bord, rgba(127,127,127,.25)); }
-.rig-histo__pastille { flex: 0 0 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--rig-font-mono); background: rgba(90,140,255,.25); color: var(--rig-texte); }
-.rig-histo__corps { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rig-histo__phrase { color: var(--rig-texte); font-size: var(--rig-fs-dense); }
-.rig-histo__valeurs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--rig-fs-dense); }
-.rig-histo__avant { padding: 1px 6px; border-radius: 4px; background: rgba(255,90,90,.15); text-decoration: line-through; color: var(--rig-texte-2); }
-.rig-histo__apres { padding: 1px 6px; border-radius: 4px; background: rgba(80,200,120,.18); color: var(--rig-texte); }
-.rig-histo__fleche { color: var(--rig-texte-3); }
-.rig-histo__meta { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
 
 /* ===== Extrait Kbis — mise en page nationale RIG v2 =====
    Source : KbisFromXMLPreformatPDF - xsd 0.35 - xsl 1.24.xsl (wwwroot/kbis/).
@@ -2803,8 +2797,8 @@
 
 
 /* ===== MODE TACHE (task driven) =====
-   Le bandeau d'une tache en cours, au-dessus de l'arbre et au-dessus de la
-   fiche. Il dit CE QUI EST DEMANDE et porte le bouton qui rouvre la vue
+   Le bandeau d'une tache en cours, dans la liste deroulee sous la pastille de
+   l'entete et au-dessus de la fiche. Il dit CE QUI EST DEMANDE et porte le bouton qui rouvre la vue
    entiere : l'utilisateur n'est jamais enferme dans la vue focalisee. */
 .rig-tache__bandeau {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2);
@@ -2851,16 +2845,10 @@
 .rig-tache__effet-code { font: 11px var(--rig-font-mono); color: var(--rig-texte-3); }
 .rig-tache__effet-note { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); font-style: italic; }
 
-/* LES EFFETS EN PIED DE COLONNE (17/09/2026). Avant, ce bloc etait au-dessus
-   de l'arbre : ouvrir une tache faisait descendre tous les noeuds et on
-   perdait sa place. Ancre en bas, l'arbre ne bouge plus d'un pixel. */
+/* La colonne de l'arbre : son entete et son filtre fixes, l'arbre defile seul.
+   La tache n'y est plus (04/12/2026) : elle se deroule sous la pastille. */
 .rig-vged__arbre { display: flex; flex-direction: column; overflow: hidden; }
 .rig-vged__arbre > .rig-arbre { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.rig-tache__effets--pied {
-  flex: 0 0 auto; margin-top: auto;
-  border-bottom: 0; border-top: 1px solid var(--rig-bord);
-  background: var(--rig-fond-1, transparent);
-}
 /* Une case PROUVEE par une piece deposee : elle ne se clique plus. */
 .rig-tache__effet--prouve { color: var(--rig-texte); }
 .rig-tache__effet--prouve input { cursor: default; }
@@ -4385,6 +4373,10 @@
 }
 .rig-vged__entete .rig-bouton--plat { color: var(--rig-rail-texte-2); background: transparent; border-color: transparent; }
 .rig-vged__entete .rig-bouton--plat:hover { color: var(--rig-rail-texte); background: var(--rig-rail-trait-faible); }
+/* La liste deroulee sous la pastille est sur fond clair : ses boutons plats (ceux de
+   la tache ouverte) reprennent les couleurs du corps, pas celles de la proue. */
+.rig-vged__entete .rig-vged__defauts-liste .rig-bouton--plat { color: var(--rig-focus); border-color: var(--rig-focus); }
+.rig-vged__entete .rig-vged__defauts-liste .rig-bouton--plat:hover { color: var(--rig-focus); background: var(--rig-fond-2); }
 .rig-vged__titre { display: flex; align-items: baseline; gap: 12px; font-size: 17px; color: var(--rig-rail-texte); }
 .rig-vged__titre > span { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .rig-vged__numero { font: 700 17px var(--rig-font-mono); color: var(--rig-or-clair); flex: none; }
@@ -4869,9 +4861,8 @@ button.rig-int__tete:hover .rig-int__onglet,
   margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Les OUTILS des cartes : 28 px, discrets, le meme survol partout. Les six
-   icones du document etaient des carres cercles de 34 px, « Actions ▾ »
-   passait sur deux lignes et la croix avait un troisieme dessin. */
-.rig-vged .rig-fiche__outils .rig-bouton,
+   icones du document etaient des carres cercles de 34 px et la croix avait
+   un troisieme dessin. */
 .rig-vged .rig-apercu__actions .rig-bouton,
 .rig-vged .rig-guide__entete .rig-guide__fermer,
 .rig-vged .rig-guide__controle .rig-guide__fermer {
@@ -4884,15 +4875,11 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-vged .rig-guide__entete .rig-guide__fermer,
 .rig-vged .rig-guide__controle .rig-guide__fermer { width: 28px; padding: 0; font-size: 16px; }
 .rig-vged .rig-apercu__actions .rig-bouton--icone svg { width: 16px; height: 16px; }
-.rig-vged .rig-fiche__outils .rig-bouton:hover,
 .rig-vged .rig-apercu__actions .rig-bouton:hover,
 .rig-vged .rig-guide__entete .rig-guide__fermer:hover,
 .rig-vged .rig-guide__controle .rig-guide__fermer:hover { background: var(--rig-fond-2); color: var(--rig-texte); border-color: var(--rig-bord); }
-/* Imprimer reste l'action premiere du document ; un outil enfonce (menu
-   Actions ouvert, Historique affiche) prend l'accent. */
-.rig-vged .rig-apercu__actions .rig-bouton--fort,
-.rig-vged .rig-fiche__outils .rig-bouton[aria-expanded="true"],
-.rig-vged .rig-fiche__outils .rig-bouton[aria-pressed="true"] {
+/* Imprimer reste l'action premiere du document : il prend l'accent. */
+.rig-vged .rig-apercu__actions .rig-bouton--fort {
   color: var(--rig-accent); border-color: color-mix(in srgb, var(--rig-accent) 55%, transparent);
 }
 .rig-vged .rig-apercu__actions { gap: 4px; }

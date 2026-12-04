@@ -44,7 +44,7 @@ export function RaccourcisDossier({ verbes, numero, plan, copier, actif }: Propr
   useEffect(() => {
     if (!actif || aide) return
     return ecouterRaccourcis((touche) => {
-      const action = verbes.flatMap((v) => v.actions).find((a) => a.touche.toUpperCase() === touche)
+      const action = verbes.flatMap((v) => v.actions).find((a) => a.touche?.toUpperCase() === touche)
       if (touche !== '?' && !action) return false
       // Un menu de la barre ou la liste des points ouverts se referment : la touche a agi.
       document.querySelectorAll<HTMLDetailsElement>('.rig-vged details[open]').forEach((d) => { d.open = false })
@@ -102,7 +102,7 @@ export function AideClavier({ verbes, numero, fermer }: ProprietesAide) {
           {verbes.map((v) => (
             <section key={v.verbe} className="rig-vged__aide-verbe" aria-label={v.verbe}>
               <h3 className="rig-vged__aide-legende">{v.verbe}</h3>
-              <ul>{v.actions.map((a) => ligne(a.touche, a.libelle))}</ul>
+              <ul>{v.actions.flatMap((a) => a.touche === null ? [] : [ligne(a.touche, a.libelle)])}</ul>
             </section>
           ))}
         </div>

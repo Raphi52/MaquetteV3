@@ -544,12 +544,38 @@ describe('Visionneuse : le document et le mode tache', () => {
     expect(gestes()).toEqual([['basculerTout', null]])
   })
 
-  it('les checklists en pied, APRES l\'arbre : la preuve coche, l\'effet sans preuve se coche a la main', () => {
+  // 04/12/2026, conv-2369 : « les taches je veux plus les voir dans le treeview, tout
+  // uniquement dans cette popup ».
+  it('la tache n\'est QUE dans la liste deroulee de la pastille : la colonne de l\'arbre n\'en a plus rien', () => {
+    const { container } = rendre(dossier({ tache: tache() }))
+    expect(container.querySelector('.rig-vged__arbre .rig-tache, .rig-vged__arbre [class^="rig-tache"]')).toBeNull()
+    expect(container.querySelectorAll('.rig-tache')).toHaveLength(1)
+    const liste = container.querySelector('.rig-vged__entete .rig-vged__defauts-liste')!
+    expect([...liste.children].map((e) => e.className)).toEqual(['rig-tache', 'rig-reste', 'rig-vged__defauts-bilan'])
+    const section = liste.querySelector('.rig-tache')!
+    expect([...section.children].map((e) => e.className))
+      .toEqual(['rig-suivi__titre', 'rig-tache__bandeau', 'rig-tache__effets', 'rig-tache__effets'])
+    expect(section.querySelector('.rig-suivi__titre')!.textContent).toBe('Tache ouverte')
+  })
+
+  it('une tache ouverte deroule la liste, et son code est rappele dans la pastille', () => {
+    const { container } = rendre(dossier({ tache: tache() }))
+    const details = container.querySelector('.rig-vged__defauts details') as HTMLDetailsElement
+    expect(details.open).toBe(true)
+    expect(details.querySelector('summary .rig-vged__defauts-tache')!.textContent).toBe(tache().code)
+  })
+
+  it('sans defaut ni travail en cours, une tache ouverte garde la pastille, nommee « Tache »', () => {
+    const { container } = rendre(dossier({ bandeau: null, tache: tache() }))
+    const pastille = container.querySelector('.rig-vged__defauts-pastille')!
+    expect(pastille.className).toBe('rig-vged__defauts-pastille rig-vged__defauts-pastille--encours')
+    expect(pastille.textContent).toBe('Tache' + tache().code)
+    expect(container.querySelector('.rig-vged__defauts-liste > .rig-tache')).not.toBeNull()
+  })
+
+  it('les checklists de la tache : la preuve coche, l\'effet sans preuve se coche a la main', () => {
     const { container, gestes } = rendre(dossier({ tache: tache() }))
-    const colonne = container.querySelector('.rig-vged__arbre')!
-    const blocs = [...colonne.children].map((e) => e.className)
-    expect(blocs.indexOf('rig-arbre')).toBeLessThan(blocs.indexOf('rig-tache__effets rig-tache__effets--pied'))
-    const [saisir, entraine] = colonne.querySelectorAll('.rig-tache__effets--pied')
+    const [saisir, entraine] = container.querySelectorAll('.rig-vged__defauts-liste .rig-tache__effets')
     expect(morceaux(saisir!.querySelector('.rig-tache__effets-compte')!)).toEqual(['1', '\n / ', '1', ' renseignes\n'])
     const [bodacc, inpi] = entraine!.querySelectorAll('.rig-tache__effet')
     expect(bodacc!.className).toBe('rig-tache__effet  rig-tache__effet--prouve ')

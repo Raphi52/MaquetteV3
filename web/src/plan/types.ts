@@ -66,8 +66,8 @@ export interface ActionPaletteVue {
   /** Son groupe dans la barre (« Facturer »). */
   verbe: string
   libelle: string
-  /** Sa lettre : hors de la palette, elle la joue aussi. */
-  touche: string
+  /** Sa lettre : hors de la palette, elle la joue aussi ; null si elle n'en a pas. */
+  touche: string | null
   detail: string
   /** Elle ouvre un ecran dans un onglet « pour ce dossier ». */
   ecran: boolean
@@ -395,8 +395,8 @@ export interface ActionDossierVue {
   /** Ce que remonte le geste « actionDossier ». */
   code: string
   libelle: string
-  /** Sa lettre au clavier, menu du verbe ouvert. */
-  touche: string
+  /** Sa lettre au clavier, menu du verbe ouvert ; null si elle n'en a pas (Encaissements). */
+  touche: string | null
   detail: string
   /** Elle ouvre un ecran dans un onglet (sinon elle agit dans la page). */
   ecran: boolean
