@@ -121,10 +121,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// etapes RM0) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; les beneficiaires personnes morales et les
 /// detentions indirectes, en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete) ; au
 /// refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
-/// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis. Parmi les fichiers RIG v2 lus, la
-/// regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant qui soit une formalite d'immatriculation : ShowKbis
-/// (EtapeRCS\Rig_Etape_Dossier_Rcs\ToolsRcs.cs:112) et AttenteImmatriculation (RCS\Exe, FrmAttenteImmatriculation.cs:188-216) ne font
-/// qu'afficher le Kbis. La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
+/// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
+/// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
+/// Lu dans les sources RIG v2 : la regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant identifie comme une formalite
+/// d'immatriculation : ShowKbis (EtapeRCS\Rig_Etape_Dossier_Rcs\ToolsRcs.cs:112) et AttenteImmatriculation (RCS\Exe,
+/// FrmAttenteImmatriculation.cs:188-216) ne font qu'afficher le Kbis. L'etape ULT « 3MAJKBIS » (ULT_3MAJKBIS.cs:19, regeneration si la demande
+/// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
+/// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
