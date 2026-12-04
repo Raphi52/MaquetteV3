@@ -63,6 +63,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (CreationV2.EnregistrerDemandeAsync : arrivee AUT au numero ARRD du jour, ligne 1 close a l'etat V) ; le banc les relit et les compare a RIG_DEV.
 /// LES LIGNES (lot 18) : une ligne refusee passe en rouge (IssueGeste.Ligne) et n'empeche pas les autres ; les dossiers valides sont ecrits
 /// dans la meme transaction, et le lot (« - n occurence(s) ») et la liste ne comptent que ceux-la.
+/// HORS DE CE LOT (a reprendre au lot 31, « Surveillances 2/2 ») : la relance 2 des natures de divergence BE (PROC_RSURV, branche
+/// IsSurveillanceDivergenceBe, PROC_RSURV.cs:150-203). Quand elle cree la divergence d'un BE a supprimer, RIG v2 pose une regeneration FORCEE
+/// du Kbis (DossierRCS.GenererKBisXml, FORCE=1 et NumDemande, :2838-2852). Cette relance n'existe pas dans la V3 ; le message forcé n'est
+/// pas encore fabrique (MessagesBatchV2.EnfilerKbisAsync ne pose que la forme sans forcage).
 /// </summary>
 internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
 {

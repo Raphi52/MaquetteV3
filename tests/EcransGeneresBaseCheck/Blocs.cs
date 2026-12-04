@@ -21,6 +21,9 @@ sealed class Bloc
     /// <summary>« fichier-contient: » (lot 18 du plan-0b5d53ce) : un morceau que le fichier rendu au poste porte (son contenu, RTF compris), le nom
     /// commence par « Injonctions traitées le » -- un nom date du jour ne se fige pas. Repetable.</summary>
     public List<string> FichierContient { get; } = [];
+    /// <summary>« flux-liste-contient: » (lot 18 du plan-0b5d53ce, 04/12/2026) : un morceau que le XML de la derniere liste SRBE rangee en GED porte
+    /// (EditionsV2.XmlListeAspose, dans l'archive de EditionsV2.FluxAsync). Repetable.</summary>
+    public List<string> FluxListeContient { get; } = [];
     public List<string>? Lignes { get; set; }
     public string? Fiche { get; set; }
     public List<(string Cle, string Valeur)> ValeursFiche { get; } = [];
@@ -49,7 +52,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "fichier-contient:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "ouvre:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -104,6 +107,7 @@ static class Blocs
                 case "message:": b.Message = v; break;
                 case "contient:": b.Contient.Add(v); break;
                 case "fichier-contient:": b.FichierContient.Add(v); break;
+                case "flux-liste-contient:": b.FluxListeContient.Add(v); break;
                 case "lignes:": b.Lignes = []; suite = "lignes"; break;
                 case "fiche:": b.Fiche = v; suite = "fiche"; break;
                 case "fichier:": b.Fichier = v; suite = "fichier"; break;

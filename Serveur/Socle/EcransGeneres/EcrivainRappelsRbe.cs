@@ -33,13 +33,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// lignes cochees (un dossier coche deux fois recoit un courrier).
 /// LE BLOC ADRESSE du destinataire (EtablissementReferent.Adresse.AdresseMultiLignesPourEdition, :176) : l'adresse de l'etablissement referent
 /// du dossier (DestinataireDossierV2.AdresseReferentAsync, lot 7 du plan-0b5d53ce, 03/12/2026) ; vide sans etablissement adresse.
-/// NON REPRIS (nomme, lot 18 du plan-0b5d53ce) : le fichier de donnees XML de la fusion Word de cette liste. Le socle sait le ranger
-/// (EditionsV2.DemandeEditionWordAsync, parametre xmlFlux, EditionsV2.FluxAsync) ; ce qui manque, c'est le XML SRBE lui-meme : son titre
-/// (« Surveillance des dépôts relatifs au bénéficiaire effectif », PROC_SRBE_RAPPEL.cs:229-233) porte une ligne « Critères » : RIG v2 la
-/// tire des critères saisis à chaque recherche (OPE_RECHERCHE_CRITERES.Criteres, PROC_SRBE_RAPPEL/Recherche Critères, :29-80), que la V3
-/// ne garde pas. Chaque ligne porte sa colonne « Courrier » (typeLettre, :188-192). Un XML sans un texte de critères fidèle serait un
-/// document faux pour le greffe : le texte à imprimer est une décision du chef (lot 18, en attente). L'arrivée de chaque demande SRBE est
-/// posée (CreationV2.CreerDemandeAvecArriveeAsync, lot 18).
+/// LA LISTE DES DOSSIERS RELANCES (lot 18 du plan-0b5d53ce, 04/12/2026) : son XML est posé comme RIG v2 (PROC_SRBE_RAPPEL.cs:223-245, XmlListeAsync)
+/// et rangé dans la GED par la fusion (EditionsV2.DemandeEditionWordAsync, parametre xmlFlux). Titre « Surveillance des dépôts relatifs au
+/// bénéficiaire effectif » (:229-233), en-tête « GREFFE DU TRIBUNAL DE COMMERCE <ville> » (:226), une ligne par dossier QUI A REÇU SON ÉDITION
+/// (:160-199), avec sa colonne « Courrier » : « Rappel » ou « Relance 1 » (:188-192).
+/// ÉCART DE FORMAT, tranché le 04/12/2026, à valider par le greffe : la ligne « Critères » du titre n'est PAS imprimée. RIG v2 la tire des
+/// critères saisis à l'écran de recherche (OPE_RECHERCHE_CRITERES.Criteres, PROC_SRBE_RAPPEL/Recherche Critères, :29-80), que la V3 ne garde
+/// pas ; un texte reconstitué serait un document faux. Reste à faire : garder ces critères sur la demande SRBE, puis rétablir la ligne.
+/// L'ordre des lignes est celui du numéro de gestion ; RIG v2 suit l'ordre des lignes cochées (OPE_RECHERCHE_RESULTATS.DossiersCoches).
+/// L'arrivée de chaque demande SRBE est posée (CreationV2.CreerDemandeAvecArriveeAsync, lot 18).
 /// Traces : famille « demande », chaque demande SRBE creee (et la liste), « a cree ».
 /// </summary>
 internal sealed class EcrivainRappelsRbe : IEcrivainEcran
@@ -58,7 +60,9 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
 
     internal static string Disparue(string id) => $"La demande SRBE n° {id} n'est plus dans la base du greffe : relisez la liste.";
 
-    private sealed record Dossier(int Id, string NumeroGestion, DateTime Immatriculation, string Designation);
+    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : la liste SRBE partait sans XML (DemandeEditionWordAsync sans xmlFlux, avant ce passage) ;
+    // la dénomination (InscritPM.Denomination, PROC_SRBE_RAPPEL.cs:192) entre dans la ligne du dossier, d'où ce champ.
+    private sealed record Dossier(int Id, string NumeroGestion, DateTime Immatriculation, string Designation, string Denomination);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -81,6 +85,7 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         var traces = new List<TraceGeste>();
         var crees = new List<string>();
         var editions = 0;
+        var listees = new List<(Dossier Dossier, string Courrier)>();
         var (rappels, relances) = (0, 0);
         foreach (var d in dossiers.OrderBy(x => x.NumeroGestion, StringComparer.Ordinal))
         {
@@ -106,6 +111,7 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
                         ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_CODE_MAQUETTE"] = maquette,
                     });
                 editions++;
+                listees.Add((d, typeLettre));
             }
             crees.Add(EditionsV2.Texte(demande.Id));
             traces.Add(new TraceGeste("demande", $"le courrier « {typeLettre} RBE » du dossier {d.NumeroGestion}", EditionsV2.Texte(demande.Id), "a cree", null,
@@ -117,8 +123,10 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         if (liste && editions > 0)
         {
             var (idProcessus, numero, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, "SRBE", null, ct);
-            if (refus is not null) return IssueGeste.Refuser(refus);
-            var (idListe, refusListe) = await EditionsV2.DemandeEditionWordAsync(geste, idProcessus, ParametreListe, ct);
+            if (refus is not null || numero is null)
+                return IssueGeste.Refuser(refus ?? "La demande du processus SRBE n'a pas de numéro : rien n'est imprimé.");
+            var xmlListe = await XmlListeAsync(geste, listees, numero, ct);
+            var (idListe, refusListe) = await EditionsV2.DemandeEditionWordAsync(geste, idProcessus, ParametreListe, ct, xmlFlux: xmlListe);
             if (refusListe is not null) return IssueGeste.Refuser(refusListe);
             numeroListe = numero;
             traces.Add(new TraceGeste("demande", $"la liste des {dossiers.Count} dossier{(dossiers.Count > 1 ? "s" : "")} relancé{(dossiers.Count > 1 ? "s" : "")}",
@@ -151,7 +159,35 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         // DesignationShortAvecCivilite : la civilite devant la denomination quand il y en a une.
         var designation = $"{FormeLigne.Texte(r, "Civilite")} {FormeLigne.Texte(r, "Denomination")}".Trim();
         return new Dossier(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroGestion"),
-            FormeLigne.DateDe(r, "DateImmatriculation") ?? DateTime.MinValue, designation);
+            FormeLigne.DateDe(r, "DateImmatriculation") ?? DateTime.MinValue, designation, FormeLigne.Texte(r, "Denomination").Trim());
+    }
+
+    /// <summary>
+    /// Le XML de la liste des dossiers relances (DemandeEditionAspose), comme CreateDemandeEditionListeDossierRcs (PROC_SRBE_RAPPEL.cs:223-245) :
+    /// le titre (« Relance 1 » : numRelance vaut « 1 » a l'appel vivant, :86 ; la date du jour ; le nombre de dossiers ; le numero de la demande),
+    /// puis une ligne par dossier qui a recu son edition, dans l'ordre donne : numero de gestion, denomination (InscritPM.Denomination), date
+    /// d'immatriculation, courrier (:188-192). L'en-tete est « GREFFE DU TRIBUNAL DE COMMERCE » suivi de la ville (:226).
+    /// </summary>
+    private static async Task<string> XmlListeAsync(GesteEnCours geste, IReadOnlyList<(Dossier Dossier, string Courrier)> listees, string numero,
+        CancellationToken ct)
+    {
+        var ville = await RelancesRsurv.ParamEditionAsync(geste, "PRMED_DE_VILLE_MAJ", ct);
+        var titre = "Surveillance des dépôts relatifs au bénéficiaire effectif\r\nRelance 1 en date du " + FormeLigne.Date(geste.Maintenant)
+                  + $"\r\nNombre de dossiers : {listees.Count}\r\nNuméro de la demande : {numero}";
+        var lignes = new List<IReadOnlyList<(string Nom, string Valeur)>>();
+        foreach (var (dossier, courrier) in listees)
+            lignes.Add(new (string Nom, string Valeur)[]
+            {
+                ("NumGestion", dossier.NumeroGestion), ("Denomination", dossier.Denomination),
+                ("DateImmat", FormeLigne.Date(dossier.Immatriculation)), ("Courrier", courrier),
+            });
+        var champs = new (string Cle, string Valeur)[]
+        {
+            ("EntetePage", "GREFFE DU TRIBUNAL DE COMMERCE " + ville),
+            ("PiedPage", await RelancesRsurv.PiedListeAsync(geste, ct)),
+            ("Titre", titre),
+        };
+        return EditionsV2.XmlListeAspose(champs, lignes);
     }
 
     /// <summary>Un reglage du greffe (PARAMETRAGE de RIG v2, repris dans soc.Reglage) ; null s'il n'existe pas ou s'il est vide

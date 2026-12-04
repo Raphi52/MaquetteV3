@@ -200,6 +200,44 @@ internal static class EditionsV2
         return numeroFlux;
     }
 
+    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : la liste SRBE n'avait aucun XML (EcrivainRappelsRbe.cs:36, « NON REPRIS »),
+    // et le seul écrivain de liste (RelancesRsurv.ListeDossiersAsync, RelancesRsurv.cs:322-345) gardait le sien ; il est remonté ici pour être partagé.
+    /// <summary>
+    /// Le XML d'une liste de dossiers (DemandeEditionAspose) que la fusion Word lit, comme AsposeHelper.ToXML (AmiAspose\AsposeHelper.cs:69-135) :
+    /// les champs simples de la page (<paramref name="champsSimples"/> : EntetePage, PiedPage, Titre), puis une ligne DossierRcsAspose par
+    /// entree de <paramref name="lignes"/>, ses attributs dans l'ordre donne (celui des proprietes de DossierRcsAspose,
+    /// Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs). Les listes du socle l'ecrivent ainsi : SDCA et SDBE (RelancesRsurv.ListeDossiersAsync)
+    /// et SRBE (EcrivainRappelsRbe). <see cref="FluxAsync"/> le range ensuite dans la GED.
+    /// </summary>
+    internal static string XmlListeAspose(IReadOnlyList<(string Cle, string Valeur)> champsSimples,
+        IReadOnlyList<IReadOnlyList<(string Nom, string Valeur)>> lignes)
+    {
+        var xml = new System.Text.StringBuilder();
+        xml.Append("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<DemandeEditionAspose>\r\n<ChampsSimples>\r\n");
+        foreach (var (cle, valeur) in champsSimples)
+            xml.Append($"<item key=\"{cle}\" value=\"{EncoderXml(valeur)}\" />\r\n");
+        xml.Append("</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"DossierRcsAspose\">\r\n");
+        foreach (var ligne in lignes)
+        {
+            xml.Append("<DossierRcsAspose");
+            foreach (var (nom, valeur) in ligne) xml.Append($" {nom}=\"{EncoderXml(valeur)}\"");
+            xml.Append(" />");
+        }
+        xml.Append("</items>\r\n</ChampsTableaux>\r\n</DemandeEditionAspose>\r\n");
+        return xml.ToString();
+    }
+
+    /// <summary>HtmlEncode de RIG v2 (HttpUtility) : &lt; &gt; " &amp; ' en entites. Au-dela de 255, le caractere s'ecrit en entite numerique
+    /// (le XML est en ISO-8859-1, qui ne le porte pas) ; de 160 a 255, il reste tel quel : l'ISO-8859-1 le porte, et un analyseur XML lit la
+    /// meme valeur que l'entite nommee de RIG v2.</summary>
+    internal static string EncoderXml(string texte)
+    {
+        var e = System.Net.WebUtility.HtmlEncode(texte);
+        var sb = new System.Text.StringBuilder(e.Length);
+        foreach (var c in e) sb.Append(c > 255 ? $"&#{(int)c};" : c.ToString());
+        return sb.ToString();
+    }
+
     /// <summary>
     /// DemandeEdition.CreateDemandeEditionForDocWord (Edition\DemandeEdition.cs:728-761) : la demande d'edition d'un document Word du
     /// parametre <paramref name="code"/>, sur la demande <paramref name="idDemande"/>. Le parametre doit exister et porter une maquette, sinon

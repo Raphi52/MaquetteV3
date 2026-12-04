@@ -766,6 +766,35 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(r?.Fichier is { } fichierRendu && fichierRendu.Nom.StartsWith("Injonctions traitées le ", StringComparison.Ordinal)
                    && fichierRendu.Contenu.Contains(morceau, StringComparison.Ordinal),
                 $"{quoi} : le fichier rendu au poste (« {r?.Fichier?.Nom ?? "aucun"} ») porte « {morceau} »");
+        // La derniere liste SRBE rangee en GED (lot 18, EditionsV2.FluxAsync) : son archive ZIP porte un XML (EditionsV2.XmlListeAspose) qui contient les morceaux attendus.
+        foreach (var morceau in bloc.FluxListeContient)
+        {
+            byte[]? archive;
+            await using (var cn = new SqlConnection(greffe.Connexion))
+            {
+                await cn.OpenAsync();
+                await using var cmd = new SqlCommand("""
+                    SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
+                    JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT
+                    JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+                    WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS IS NULL AND e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE'
+                    ORDER BY e.DMNED_ID_DMNED DESC
+                    """, cn);
+                archive = await cmd.ExecuteScalarAsync() as byte[];
+            }
+            var xmlLu = "";
+            if (archive is not null)
+            {
+                using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(archive));
+                if (zip.Entries.Count == 1)
+                {
+                    using var lecteur = new StreamReader(zip.Entries[0].Open(), System.Text.Encoding.Latin1);
+                    xmlLu = lecteur.ReadToEnd();
+                }
+            }
+            Exiger(xmlLu.Contains(morceau, StringComparison.Ordinal),
+                $"{quoi} : la liste SRBE rangée en GED ne porte pas « {morceau} » (archive : {(archive is null ? "aucune" : archive.Length + " octets")}, XML lu : {xmlLu.Length} caractères)");
+        }
         if (bloc.Fiche is { } ficheId)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
