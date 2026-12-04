@@ -402,3 +402,17 @@ valeur: Éditions › Types d'inscriptions de l'état = L
 valeur: Éditions › Joindre le Kbis = true
 resultat: refuse
 erreur: Éditions › Joindre le Kbis = Impossible de commander un kbis pour un non inscrit.
+---
+# Jumeau refusé du bloc 31 d'Apres/PROC_CINS.gestes : un deuxième créancier saisi avec son SIREN mais sans nom est refusé en rouge sur son nom ; rien n'est écrit.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-19
+valeur: Créancier › Nom du créancier = PREMIER CREANCIER DU BANC
+valeur: Créancier › Adresse du créancier = 4 rue du Banc
+valeur: Créancier › Code postal = 75003
+valeur: Créancier › Ville = Paris
+valeur: Deuxième créancier › SIREN du deuxième créancier = 513 133 099
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Deuxième créancier › Nom du deuxième créancier = « Nom du deuxième créancier » est obligatoire.
