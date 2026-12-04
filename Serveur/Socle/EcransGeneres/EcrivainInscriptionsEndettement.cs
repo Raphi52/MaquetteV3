@@ -126,7 +126,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// de non-faillite de la commande (son blocage : CommandeEtatEndettement.BlocageCNF, CommandeEtatEndettement.cs:470) : PROC_CINS.cs:214-260, :430-516) et le choix des éditions
 /// gardé dans la demande (DMND_TEXTE_PARAMETRE, le XML EDITIONS_INSCRIPTION, SauveEditionsInscription :510-524) ; la DEMANDE MÈRE de la saisie en masse (CINSM : une demande mère, une affaire et UNE facture pour le lot,
 /// PROC_CINSM.cs:382-438, :661-681) -- chaque ligne du lot est ici une demande CINS validée et facturée ; le client proposé (le créancier
-/// en client divers) ; plusieurs débiteurs et plus de deux créanciers (le deuxième créancier, facultatif, est repris à l'ordre 2),
+/// en client divers) ; plus de deux débiteurs et plus de deux créanciers (le deuxième créancier et le deuxième débiteur, facultatifs, sont repris à l'ordre 2 ;
+/// la commande d'état d'endettement ne vaut que pour le premier débiteur),
 /// l'acte d'endettement (ACTE_ENDETTEMENT), le warrant, les parts nanties, les mentions et commentaires saisis avec l'inscription. Un débiteur
 /// hors RCS n'est repris que par le NON-INSCRIT déjà en base : RIG v2 non plus ne crée pas de non-inscrit depuis une inscription, il le choisit
 /// parmi ceux de la base (OPEG_DEBITEUR.cs:594-601 et :633-634).
@@ -155,6 +156,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                           ChampSiren2 = "SIREN du deuxième créancier", ChampAdresse2 = "Adresse du deuxième créancier",
                           ChampCodePostal2 = "Code postal du deuxième créancier", ChampVille2 = "Ville du deuxième créancier";
 
+    /// <summary>Le deuxième débiteur, facultatif (RIG v2 tient une liste de débiteurs, DBEND_NUM_ORDRE) : il se désigne comme le premier, et s'écrit
+    /// à l'ordre 2, à la validation seule.</summary>
+    internal const string Debiteur2 = "Deuxième débiteur", ChampGestion2 = "Numéro de gestion du deuxième débiteur",
+                          ChampSiren2Debiteur = "SIREN du deuxième débiteur", ChampNonInscrit2 = "Numéro de non-inscrit du deuxième débiteur (hors RCS)";
+
     /// <summary>Le code processus de la demande et des factures (DMND_CODE_PROSS).</summary>
     internal const string CodeProcessus = "CINS";
 
@@ -182,7 +188,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     internal const string NonRepris = "Non repris par la V3 : le certificat de non-faillite de la commande, " +
                                       "la demande mère et la facture unique d'une saisie en masse, le créancier proposé en client, " +
-                                      "plusieurs débiteurs, plus de deux créanciers, l'acte d'endettement, le " +
+                                      "plus de deux débiteurs, la commande d'état du deuxième débiteur, plus de deux créanciers, l'acte d'endettement, le " +
                                       "warrant, les parts nanties, les inscriptions sur bateau, les mentions et commentaires saisis avec l'inscription.";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
@@ -246,35 +252,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // fix-ok: extension (lot 28) -- cause mesuree : le debiteur ne se resolvait que par rec.DossierRcs (DossierAsync) ; un non-inscrit
         // (v2.NON_INSCRIT, OPEG_DEBITEUR.cs:594-601) etait refuse a l'etape Debiteur. Le numero de non-inscrit le sert, seul.
-        // Le débiteur : un dossier RCS par son numéro de gestion ou son SIREN, ou, hors RCS, le numéro d'un non-inscrit seul.
-        var gestion = S(Debiteur, ChampGestion);
-        var siren = S(Debiteur, ChampSiren).Replace(" ", "", StringComparison.Ordinal);
-        var numeroNonInscrit = S(Debiteur, ChampNonInscrit);
-        DossierDebiteur? debiteur = null;
-        if (numeroNonInscrit.Length > 0)
-        {
-            if (gestion.Length > 0 || siren.Length > 0)
-                erreurs.Add(IssueGeste.Champ(Debiteur, ChampNonInscrit,
-                    $"« {ChampNonInscrit} » se saisit seul : videz le numéro de gestion et le SIREN, ou videz ce numéro."));
-            else if (await NonInscritAsync(geste, numeroNonInscrit, ct) is { } nonInscrit) debiteur = nonInscrit;
-            else erreurs.Add(IssueGeste.Champ(Debiteur, ChampNonInscrit,
-                $"Aucun non-inscrit ne porte le numéro {numeroNonInscrit} dans la base du greffe (ou son entreprise manque)."));
-        }
-        else if (gestion.Length == 0 && siren.Length == 0)
-            erreurs.Add(IssueGeste.Champ(Debiteur, ChampGestion, CreationV2.Obligatoire(ChampGestion) +
-                                                                 " Ou saisir le SIREN du débiteur, ou son numéro de non-inscrit (hors RCS)."));
-        else
-        {
-            var parGestion = gestion.Length > 0 ? await DossierAsync(geste, "d.NumeroGestion = @v", gestion, ct) : null;
-            var parSiren = siren.Length > 0 ? await DossierAsync(geste, "d.Siren = @v", siren, ct) : null;
-            if (gestion.Length > 0 && parGestion is null)
-                erreurs.Add(IssueGeste.Champ(Debiteur, ChampGestion, $"Aucun dossier RCS ne porte le numéro de gestion {gestion}."));
-            else if (siren.Length > 0 && parSiren is null)
-                erreurs.Add(IssueGeste.Champ(Debiteur, ChampSiren, $"Aucun dossier RCS ne porte le SIREN {siren}."));
-            else if (parGestion is not null && parSiren is not null && parGestion.IdEntreprise != parSiren.IdEntreprise)
-                erreurs.Add(IssueGeste.Champ(Debiteur, ChampSiren, $"Le SIREN {siren} n'est pas celui du dossier {gestion}."));
-            else debiteur = parGestion ?? parSiren;
-        }
+        // Le débiteur : un dossier RCS par son numéro de gestion ou son SIREN, ou, hors RCS, le numéro d'un non-inscrit seul (ResoudreDebiteurAsync).
+        var debiteur = await ResoudreDebiteurAsync(geste, Debiteur, ChampGestion, ChampSiren, ChampNonInscrit, false, erreurs, ct);
+        // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree : une seule insertion DEBITEUR_END (ordre 1) dans cet ecrivain ; RIG v2 tient une
+        // liste de debiteurs (DBEND_NUM_ORDRE). Le deuxieme debiteur, facultatif, se resout comme le premier, sous sa propre section.
+        var debiteur2 = await ResoudreDebiteurAsync(geste, Debiteur2, ChampGestion2, ChampSiren2Debiteur, ChampNonInscrit2, true, erreurs, ct);
 
         // Le type d'inscription (« code · libellé » de la liste de l'écran).
         var saisiType = S(Inscription, ChampType);
@@ -541,14 +523,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 ["BNCNC_ID_INSCR"] = idInscription, ["BNCNC_DESCRIPTION"] = bien, ["BNCNC_SAISIE_PARTIELLE"] = false, ["BNCNC_DEPLACEMENT"] = false,
                 ["BNCNC_FACT_ANNEXEE"] = false, ["BNCNC_DIMINUTION_PART_STOCKS"] = false, ["BNCNC_NUM_ORDRE"] = (short)1,
             }, ct);
-        var pm = deb.Patronyme.Length == 0;
-        var idDebiteur = await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", new Dictionary<string, object?>
-        {
-            ["DBEND_ID_RPRTR"] = deb.IdEntreprise, ["DBEND_ID_INSCR"] = idInscription, ["DBEND_ID_ADRBS"] = deb.IdAdresse, ["DBEND_NUM_ORDRE"] = (short)1,
-            ["DBEND_CIVILITE"] = deb.Civilite.Length > 0 ? deb.Civilite : pm ? "PM" : null, ["DBEND_DATE_NAISS_FORCEE"] = false,
-            ["DBEND_FORME_JURIDIQUE_UTI"] = Vide(deb.FormeJuridique), ["DBEND_DENOMINATION"] = pm ? Vide(deb.Denomination) : null,
-            ["DBEND_PATRONYME"] = pm ? null : deb.Patronyme, ["DBEND_PRENOMS"] = pm ? null : Vide(deb.Prenom), ["DBEND_NUM_SIREN"] = Vide(deb.Siren),
-        }, ct);
+        var idDebiteur = await EcrireDebiteurAsync(geste, idInscription, deb, 1, ct);
+        // Le deuxième débiteur (DEBITEUR_END d'ordre 2), à la validation seule, comme le deuxième créancier ; sa commande d'état n'est pas reprise.
+        if (debiteur2 is not null) await EcrireDebiteurAsync(geste, idInscription, debiteur2, 2, ct);
         var idFormalite = await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
         {
             ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = dateInscription, ["FMEDT_NUM_REGISTRE"] = registre,
@@ -800,6 +777,58 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.NON_INSCRIT WHERE NINSC_ID_RPRTR = @e", ct, new SqlParameter("@e", idEntreprise));
         return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
+    }
+
+    /// <summary>Le débiteur d'une section (« Débiteur » ou « Deuxième débiteur ») : un dossier RCS par son numéro de gestion ou son SIREN (les deux saisis
+    /// doivent désigner le même dossier), ou, hors RCS, le numéro d'un NON-INSCRIT seul. Rien saisi : aucun débiteur, sans erreur si
+    /// <paramref name="facultatif"/>, sinon le numéro de gestion est obligatoire. Chaque refus s'ajoute à <paramref name="erreurs"/>, sur son champ.</summary>
+    private static async Task<DossierDebiteur?> ResoudreDebiteurAsync(GesteEnCours geste, string section, string champGestion, string champSiren,
+                                                                      string champNonInscrit, bool facultatif, List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        var gestion = CreationV2.Saisi(geste, section, champGestion);
+        var siren = CreationV2.Saisi(geste, section, champSiren).Replace(" ", "", StringComparison.Ordinal);
+        var numeroNonInscrit = CreationV2.Saisi(geste, section, champNonInscrit);
+        if (numeroNonInscrit.Length > 0)
+        {
+            if (gestion.Length > 0 || siren.Length > 0)
+                erreurs.Add(IssueGeste.Champ(section, champNonInscrit,
+                    $"« {champNonInscrit} » se saisit seul : videz le numéro de gestion et le SIREN, ou videz ce numéro."));
+            else if (await NonInscritAsync(geste, numeroNonInscrit, ct) is { } nonInscrit) return nonInscrit;
+            else erreurs.Add(IssueGeste.Champ(section, champNonInscrit,
+                $"Aucun non-inscrit ne porte le numéro {numeroNonInscrit} dans la base du greffe (ou son entreprise manque)."));
+            return null;
+        }
+        if (gestion.Length == 0 && siren.Length == 0)
+        {
+            if (!facultatif)
+                erreurs.Add(IssueGeste.Champ(section, champGestion, CreationV2.Obligatoire(champGestion) +
+                                                                    " Ou saisir le SIREN du débiteur, ou son numéro de non-inscrit (hors RCS)."));
+            return null;
+        }
+        var parGestion = gestion.Length > 0 ? await DossierAsync(geste, "d.NumeroGestion = @v", gestion, ct) : null;
+        var parSiren = siren.Length > 0 ? await DossierAsync(geste, "d.Siren = @v", siren, ct) : null;
+        if (gestion.Length > 0 && parGestion is null)
+            erreurs.Add(IssueGeste.Champ(section, champGestion, $"Aucun dossier RCS ne porte le numéro de gestion {gestion}."));
+        else if (siren.Length > 0 && parSiren is null)
+            erreurs.Add(IssueGeste.Champ(section, champSiren, $"Aucun dossier RCS ne porte le SIREN {siren}."));
+        else if (parGestion is not null && parSiren is not null && parGestion.IdEntreprise != parSiren.IdEntreprise)
+            erreurs.Add(IssueGeste.Champ(section, champSiren, $"Le SIREN {siren} n'est pas celui du dossier {gestion}."));
+        else return parGestion ?? parSiren;
+        return null;
+    }
+
+    /// <summary>Le DÉBITEUR d'une inscription (DEBITEUR_END, Inscription.cs:1792-1827) : l'entreprise du dossier ou du non-inscrit, son adresse, son ordre
+    /// (1 ; 2 pour le deuxième débiteur), sa civilité et sa dénomination ou son patronyme. Rend l'identifiant de la ligne écrite.</summary>
+    private static Task<int> EcrireDebiteurAsync(GesteEnCours geste, int idInscription, DossierDebiteur deb, short ordre, CancellationToken ct)
+    {
+        var pm = deb.Patronyme.Length == 0;
+        return geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", new Dictionary<string, object?>
+        {
+            ["DBEND_ID_RPRTR"] = deb.IdEntreprise, ["DBEND_ID_INSCR"] = idInscription, ["DBEND_ID_ADRBS"] = deb.IdAdresse, ["DBEND_NUM_ORDRE"] = ordre,
+            ["DBEND_CIVILITE"] = deb.Civilite.Length > 0 ? deb.Civilite : pm ? "PM" : null, ["DBEND_DATE_NAISS_FORCEE"] = false,
+            ["DBEND_FORME_JURIDIQUE_UTI"] = Vide(deb.FormeJuridique), ["DBEND_DENOMINATION"] = pm ? Vide(deb.Denomination) : null,
+            ["DBEND_PATRONYME"] = pm ? null : deb.Patronyme, ["DBEND_PRENOMS"] = pm ? null : Vide(deb.Prenom), ["DBEND_NUM_SIREN"] = Vide(deb.Siren),
+        }, ct);
     }
 
     /// <summary>La commande d'état d'endettement du débiteur (PROC_CINS.cs:286-310) : la pseudo-variable DATE_CERTIFICAT (la date de l'inscription), puis
