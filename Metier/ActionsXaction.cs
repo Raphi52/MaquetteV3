@@ -1,8 +1,10 @@
 namespace RigV3Desktop;
 
 // ============================================================
-// Bouton « Actions » du formulaire du milieu : la liste des actions que
-// RIG v2 propose dans le processus XACTION (MDPRC_ID_MDPRC = 1499).
+// La liste des actions que RIG v2 propose dans le processus XACTION
+// (MDPRC_ID_MDPRC = 1499). Le bouton « Actions » de la fiche qui la montrait
+// a ete retire le 04/12/2026 (le panneau de droite porte les actions) ; la
+// liste reste la reference (docs/reconstruction/operations-terrain.md).
 //
 // Liste GENEREE, pas recopiee a la main : lecture du 15/09/2026 de
 // RIG_DEV@SQL-DEV\DEV, jointure MODELE_PROCESSUS > ADAPTATEUR_ETAPE >
