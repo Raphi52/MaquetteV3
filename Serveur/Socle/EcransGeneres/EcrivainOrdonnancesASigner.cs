@@ -55,10 +55,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      depose un DPR, l'evenement « avec dépôt » que l'ORDOSIGN ne gere pas, le nombre d'intervenants factures -- la ligne en rouge ;
 ///      et l'alerte « ne pourra donc pas être imprimée » d'une ordonnance sans type ou sans evenement (:1613-1625) : RIG v2 la fait
 ///      confirmer, la V3 signe et la redit dans son message ;
-///   6. ce que la signature de RIG v2 ecrirait et que la V3 ne sait pas ecrire refuse en le nommant (voir NON REPRIS) : la facture
-///      (:2734-2841 : des articles tarifes non factures de l'affaire, ou la reedition LOT2_FACTURE de sa derniere demande facturee) ;
-///      l'evenement de la PC ou de la prevention liee (R_CODEEVEPRO_CODE_EVE_PRO_PC, :2554-2574) ; la piece numerisee de l'ordonnance
-///      (VIDIGED_INDEX de la decision : _NouvellePieceNumerisee, :2896-2901, :2940-2951, :3567-3587) ;
+///   6. ce que la signature intercale entre les editions, lu avant toute ecriture (IntercaleesAsync, lot 20 du plan-0b5d53ce, 3e passage) :
+///      la piece numerisee de l'ordonnance (VIDIGED_INDEX de la decision : _NouvellePieceNumerisee, :3567-3587 -- une piece sans GUID
+///      VidiGED refuse), la copie executoire du premier demandeur (_nouvellePieceFormuleExecutoire, :3651-3687 : le PDF relu dans VidiGED
+///      -- un document illisible refuse --, revetu de la formule et du sceau, TitreExecutoireV2), la facture (:2730-2841 : aucune pour une
+///      injonction des surveillances payee au depot, FT 18040 ; la REEDITION LOT2_FACTURE de la derniere demande facturee de l'affaire ;
+///      des articles tarifes non factures : refus, voir NON REPRIS) ; puis ce que la V3 ne sait pas ecrire refuse en le nommant :
+///      l'evenement de la PC ou de la prevention liee (R_CODEEVEPRO_CODE_EVE_PRO_PC, :2554-2574) ;
 ///   6b. « OP (changement de juge) » (3e passage du lot 10, 03/12/2026) : les controles de la validation de RIG v2 (DoVerifier, :1767-1810,
 ///      au mot pres : aucun ou plusieurs changements en attente, deja traite, PC introuvable, juge a remplacer absent, en double ou d'une
 ///      autre fonction, nouveau juge deja present), la ligne en rouge.
@@ -84,19 +87,26 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      ligne passent en rouge.
 ///
 /// NON REPRIS (nomme, avec sa cause ; chaque cas REFUSE la signature avec son nom, rien n'est ecrit en silence) :
-///   - la facture (controle 6) : la facture JUDICIAIRE (articles CEP_ARTICLE de type I, client des parties) manque au socle -- decision
-///     du chef du 03/12/2026 : le lot 9 l'ajoute a FacturationV2 ;
-///   - l'evenement de la PC ou de la prevention liee (controle 6) : son ECRITURE est le socle du lot 8 (DepotsPcV2.EcrireSurvenuAsync,
-///     decision notee au plan ; pas sur main au 03/12/2026, ni dans cette copie) ; ses EDITIONS vont aux acteurs de la PC (mandataires,
-///     juges, debiteur : RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1937) que le calcul unique ne lit
-///     pas encore (EditionsEvenementV2.cs, en tete : une maquette de l'instance qui les vise refuse aussi, avec son nom) ;
-///   - la piece numerisee de l'ordonnance (controle 6 : _NouvellePieceNumerisee, :3567-3587, une edition « copie conforme » apres chaque
-///     notification, et _nouvellePieceFormuleExecutoire pour le premier demandeur d'une copie executoire) : la lecture du PDF VidiGED, la
-///     formule et le sceau existent (TitreExecutoireV2, lot 20 du plan-0b5d53ce, 04/12/2026 : catalogue VIDIGED_BASE, base VidiGED,
-///     fichier du support), mais leur place dans les editions de la signature (:2175-2423, _copieModeEnvoi : apres quelle notification,
-///     pour quel destinataire) n'est pas reprise -- la piece reste refusee avec son nom ; la facture intercalee apres la premiere notification suit la facture (ci-dessus),
-///     comme l'exemption SURV_NO_FACT_BY_TYPE_DEC (:2738-2745) ; les editions au juge du changement de juge (:3028-3044) visent les
-///     juges-commissaires de la PC (meme cause que l'evenement de la PC) ;
+///   - la facture des ARTICLES TARIFES non factures de l'affaire (controle 6 ; :2747-2770 : Facture.CreateFactureFromTarification et
+///     RattacherEncaissementNonAffect, Facture.cs:154-233, qui reporte les encaissements en attente de l'affaire sur le client et annule
+///     puis recree leurs ventilations) : ce report manque au socle de facturation (EcritureFactures.FacturerDemandeAsync ne touche pas
+///     aux encaissements ; lot 22 des encaissements) -- RIG_DEV : 1 893 des 6 779 factures intercalees depuis 2025 sont creees le jour de la
+///     signature, les 4 886 autres sont des reeditions, faites ; la facture d'un changement de juge, adressee a la procedure collective
+///     (:3079-3093), dont le calcul ne lit pas les destinataires ;
+///   - l'evenement de la PC ou de la prevention liee (controle 6) : ses EDITIONS vont aux acteurs de la PC (mandataires, juges, debiteur :
+///     RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1937) que le calcul unique ne lit pas encore
+///     (EditionsEvenementV2.cs, en tete : une maquette de l'instance qui les vise refuse aussi, avec son nom) ; les editions au juge du
+///     changement de juge (:3028-3044) visent les juges-commissaires de la PC (meme cause) ;
+///   - le tri que l'agent fait au tableau des editions de RIG v2 (PROC_TABLEAU_LOT_2) : la signature y pose une edition par destinataire du
+///     calcul, tous les huissiers d'une maquette « H,CFEC » compris (GetSpecifiquesActeursJudiciaires, DestinatairesEditionsLot2.cs:171-
+///     253 : aucune regle n'en garde un seul) ; l'agent retire ensuite ceux qui ne servent pas -- RIG_DEV, demande D2607601113 : les
+///     numeros d'ordre 222 et 223 (la lettre et la piece de H_ROM) manquent entre 221 et 224, comme 202-204 et 214-216 dans les deux
+///     demandes precedentes de la meme selection. La V3 pose les memes lignes ; les retirer est le geste de l'agent sur la demande ;
+///   - le coffre : RIG v2 l'ecrit a la signature (DMNED_ENVOI_AU_COFFRE = 1, _RemplirDemandeEditionEtAjouter :3608-3613) et le service
+///     d'envoi au coffre le remet a 0 apres le depot (Batch\EditionLot2EnvoiCoffreFort\EnvoiCoffreFort.cs:104) : RIG_DEV montre 0 sur les
+///     lignes deja deposees, la V3 pose 1 comme la signature ;
+///   - l'orphelin GED de RIG v2 : _NouvellePieceNumerisee range une ligne GED_RIG pour l'exemplaire greffe meme quand le depot induit
+///     n'est pas cree (:2896 ; GedRig.CreateGedRigFromVidiged sauve aussitot) ; la V3 ne range que les pieces qu'elle met en file ;
 ///   - une decision de l'instance sans date ne recoit ni date d'ouverture ni numero de mesure : RIG v2 y lirait une date vide (DBDateTime
 ///     nul) et numeroterait sur l'annee 1 -- la V3 ne l'ecrit pas (ecart voulu, nomme).
 /// </summary>
@@ -150,7 +160,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var date = geste.Maintenant.Date;
         var avecLrar = geste.Demande.Valeurs.TryGetValue(Lrar, out var lrar) && lrar.Trim() is "1" or "true" or "True" or "oui" or "Oui";
         var reglages = await ReglagesAsync((sql, p) => geste.LireAsync(sql, ct, p), ct);
-        var aSigner = new List<(Ordonnance O, Contexte C, DepotInduit? Induit)>();
+        var aSigner = new List<(Ordonnance O, Contexte C, DepotInduit? Induit, Intercalees X)>();
         var changements = new Dictionary<int, ChangementJuge>();
         var sansEdition = new List<string>();
         (string Code, string Libelle)? typeReedite = null;
@@ -211,7 +221,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             // Le depot RCS que la signature induit (Instance.CreerDepotInduitOPE), lu et controle AVANT toute ecriture.
             var (induit, refusInduit) = await DepotInduitAsync(geste, o, c, date, ct);
             if (refusInduit is not null) return IssueGeste.Refuser(refusInduit, [IssueGeste.Ligne(id, refusInduit)]);
-            aSigner.Add((o, c, induit));
+            // La piece numerisee, la copie executoire et la facture que la signature intercale entre les editions (:2734-2841, :2911-3105),
+            // lues et controlees AVANT toute ecriture.
+            var (intercalees, refusIntercalees) = await IntercaleesAsync(geste, o, c, date, ct);
+            if (refusIntercalees is not null) return IssueGeste.Refuser(refusIntercalees, [IssueGeste.Ligne(id, refusIntercalees)]);
+            aSigner.Add((o, c, induit, intercalees!));
         }
 
         // La demande du processus, mere des demandes par instance (:3348-3349).
@@ -226,7 +240,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var mesures = new List<string>();
         var demandes = new List<string>();
         var depotsInduits = new List<string>();
-        foreach (var (o, c, induit) in aSigner)
+        foreach (var (o, c, induit, x) in aSigner)
         {
             // 1. La decision : sa date, sa minute.
             await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = @date WHERE DCJDC_ID_DCJDC = @id AND DCJDC_DATE IS NULL", ct,
@@ -286,6 +300,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
             // 2. et 3. L'evenement du type de decision et ses editions.
             List<EditionsEvenementV2.Edition> aDeposer = [];
+            Intercalage? intercalage = null;
             string? evenement = null;
             if (c.CodeEve.Length > 0)
             {
@@ -303,7 +318,29 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 var calcul = await EditionsEvenementV2.CalculerAsync(geste, c.Instance, eve, Objet, ct,
                     new EditionsEvenementV2.Acteurs(Parties: true, CodeBarre: eve.AvecPieceNumerisee));
                 if (calcul.NonRepris is { } nonRepris) return IssueGeste.Refuser(nonRepris);
-                aDeposer = Ordonner(EditionsEvenementV2.Decouper(calcul.Editions), await PartiesAsync(geste, o.IdInstance, ct), ordre);
+                var decoupees = EditionsEvenementV2.Decouper(calcul.Editions);
+                var parties = await PartiesAsync(geste, o.IdInstance, ct);
+                // La copie executoire du premier demandeur (:2921-2925, :2943-2946 ; _nouvellePieceFormuleExecutoire, :3651-3687) : le PDF de
+                // l'ordonnance relu dans VidiGED et revetu de la formule et du sceau (TitreExecutoireV2), quand une notification va a un
+                // demandeur -- le seul cas ou RIG v2 le lit. Un document absent de VidiGED : pas de copie (RIG v2 rend null, :337-346).
+                TitreExecutoireV2.Titre? copieExecutoire = null;
+                if (x.CopieExecutoire && x.Piece is { } pieceCopie
+                    && decoupees.Any(e => e.TypeDocument == "NOTIF" && parties.Any(p => p.Qualite == 'D' && Pour(e, p, 'D'))))
+                {
+                    var (lu, _, refusLu) = await TitreExecutoireV2.LireAsync(geste, pieceCopie.Id, ct);
+                    if (refusLu is not null) return IssueGeste.Refuser(refusLu, [IssueGeste.Ligne(o.Id.ToString(CultureInfo.InvariantCulture), refusLu)]);
+                    if (lu is not null)
+                    {
+                        var (titre, refusTitre) = await TitreExecutoireV2.ApposerAsync(geste, lu, o.IdInstance, TitreExecutoireV2.TexteSignature(date), ct);
+                        if (refusTitre is not null) return IssueGeste.Refuser(refusTitre, [IssueGeste.Ligne(o.Id.ToString(CultureInfo.InvariantCulture), refusTitre)]);
+                        copieExecutoire = titre;
+                    }
+                }
+                intercalage = new Intercalage(geste, x, copieExecutoire, ct);
+                // L'exemplaire greffe de la piece numerisee, que le depot RCS induit ajoute aux editions de l'instance (:2893-2902 ;
+                // Instance.CreerDepotInduitOPE, Instance.cs:5191-5194) : dans le reste, a la fin.
+                if (induit is not null && x.Accepte && intercalage.ExemplaireGreffe() is { } exemplaire) decoupees.Add(exemplaire);
+                aDeposer = Ordonner(decoupees, parties, ordre, intercalage);
             }
 
             // 4. Les mesures liees des decisions de l'instance.
@@ -322,7 +359,15 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             else if (c.IdPrevention is { } prv) lies.Add((LecteurProceduresCollectives.SequenceurPrevention, prv.ToString(CultureInfo.InvariantCulture)));
             await EditionsV2.LierAsync(geste, idDemande, idMere, lies, ct);
             demandes.Add(numeroDemande!);
-            foreach (var e in aDeposer) await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, c.LesNumeros, e, ct);
+            // La facture reeditee (:2773-2783) : la demande facturee prend le nom de la demande de l'instance et son drapeau facture.
+            if (intercalage?.FacturePlacee is not null && x.Facture is { } reeditee)
+                await EcrireFactureReediteeAsync(geste, reeditee.NumeroDemande, idDemande, ct);
+            foreach (var e in aDeposer)
+            {
+                // La piece numerisee (GedRig.CreateGedRigFromVidiged, GedRig.cs:231-242) ou la copie executoire (GedRig.CreateGedRig) en GED.
+                if (intercalage is not null && intercalage.Ged.TryGetValue(e, out var ranger)) e.Colonnes["DMNED_NUM_DOCUMENT_EDITION"] = await ranger();
+                await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, c.LesNumeros, e, ct);
+            }
             editions += aDeposer.Count;
 
             // 5b. Le depot RCS induit (:2884-2902, Instance.cs:5008-5130), apres la demande de l'instance.
@@ -502,27 +547,405 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// <summary>Ce que la signature de RIG v2 ecrirait et que la V3 ne sait pas ecrire (controle 6 de l'en-tete) ; null sinon.</summary>
     private static async Task<string?> NonReprisAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
     {
-        string Refus(string quoi, bool feminin = false) => $"{quoi} n'est pas repris{(feminin ? "e" : "")} par RIG v3 : rien n'est enregistré, faire {Objet} dans RIG v2.";
-        if (c.IdAffaire is { } affaire)
-        {
-            // :2747-2763 : des articles tarifes non factures d'un client ; sinon :2773-2783 : la derniere demande facturee de l'affaire.
-            if (await TableAsync(geste, "v2.ARTICLE_UTILISE", ct)
-                && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a AND ARTUT_NUMERO_FACTURE IS NULL AND ARTUT_ID_CLIEN IS NOT NULL", affaire, ct) > 0)
-                return Refus($"La facture des articles tarifés de l'affaire du rôle {o.Role}", feminin: true);
-            if (await TableAsync(geste, "v2.FACTURE", ct)
-                && await CompteAsync(geste, """
-                    SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-                    WHERE d.DMND_ID_AFFRE = @a AND d.DMND_ETAT_DEMANDE <> 'X'
-                    """, affaire, ct) > 0)
-                return Refus($"La réédition de la facture (LOT2_FACTURE) de l'affaire du rôle {o.Role}", feminin: true);
-        }
         if (c.CodePc.Length > 0 && (c.IdPc is not null || c.IdPrevention is not null)
             && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @a", c.CodePc, ct) > 0)
-            return Refus($"L'événement {c.CodePc} de la {(c.IdPc is not null ? "procédure collective" : "prévention")} liée au rôle {o.Role}");
-        if (await TableAsync(geste, "v2.VIDIGED_INDEX", ct)
-            && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_DCJDC = @a", o.Id, ct) > 0)
-            return Refus($"La pièce numérisée de l'ordonnance du rôle {o.Role} (VIDIGED_INDEX)", feminin: true);
+            return NonReprisTexte($"L'événement {c.CodePc} de la {(c.IdPc is not null ? "procédure collective" : "prévention")} liée au rôle {o.Role}");
         return null;
+    }
+
+    private static string NonReprisTexte(string quoi, bool feminin = false)
+        => $"{quoi} n'est pas repris{(feminin ? "e" : "")} par RIG v3 : rien n'est enregistré, faire {Objet} dans RIG v2.";
+
+    // ------------------------------------------------------------------------------------------------ LES EDITIONS INTERCALEES
+
+    /// <summary>La piece numerisee de l'ordonnance (la cellule ID_VIDIGED, OPE_LISTE_ORDONNANCES.cs:1015-1026 : la ligne VIDIGED_INDEX de
+    /// la decision) : son id, son GUID VidiGED, son extension (RigVidiged.GetVidigedIndexExtension : VGIDX_EXTENSION, « pdf » sinon), le
+    /// libelle de l'edition (:3570-3575) et le libelle source (VGIDX_LIBELLE, RIG_DEV : DEMANDE_EDITION 4422845).</summary>
+    private sealed record PieceOrdonnance(int Id, Guid Guid, string Extension, string Libelle, string LibelleSource);
+
+    /// <summary>La facture que la signature REEDITE (:2773-2783) : la derniere demande facturee de l'affaire, son client au compte d'une PC
+    /// (CLIEN_IS_COMPTE_PC, :2829-2836 et _AjouterFacture :2816) et l'edition LOT2_FACTURE preparee (:2804-2826).</summary>
+    private sealed record FactureReeditee(string NumeroDemande, bool ComptePc, EditionsEvenementV2.Edition Edition);
+
+    /// <summary>Ce que la signature intercale entre les editions d'une ordonnance, lu avant toute ecriture : la piece numerisee, sa copie
+    /// conforme et son papier (GetCopieConforme, :3699-3741 ; GetTypePapierCopie, :3590-3604, reglages lus au chargement, :195-199), le
+    /// papier de la copie executoire (:3663-3671), l'imprimante de l'agent, l'ordonnance en un seul exemplaire (_NbExemplaireOrdonnance,
+    /// :3537-3550 : sinon le premier demandeur n'a pas la piece, :2919-2920), la copie executoire du premier demandeur (DCJDC_COPIE_EXECUTOIRE_
+    /// DEMANDEUR, :2921-2925), la facture reeditee, le coffre de la decision et sa nature de document du Tribunal digital
+    /// (_RemplirDemandeEditionEtAjouter, :3606-3618), les coffres ouverts des destinataires institutionnels, le type accepte (:2888).</summary>
+    private sealed record Intercalees(PieceOrdonnance? Piece, string? CopieConforme, string TypePapier, string TypePapierTitre, string? Imprimante,
+                                      bool OrdoNumAAjoutee, bool CopieExecutoire, FactureReeditee? Facture, string? CoffreDecision, string? NatureDocTd,
+                                      IReadOnlyDictionary<string, DateTime> CoffresOuverts, DateTime DateDecision, bool Accepte);
+
+    /// <summary>
+    /// Lit ce que la signature intercale (<see cref="Intercalees"/>) ; RIEN n'est ecrit. Refus : une piece numerisee sans GUID VidiGED (la
+    /// reference GED est un uniqueidentifier, GedRig.cs:231-234 : RIG v2 echoue a l'enregistrement) ; la FACTURE des articles tarifes de
+    /// l'affaire (:2747-2763, Facture.CreateFactureFromTarification et RattacherEncaissementNonAffect, Facture.cs:154-233 : les encaissements
+    /// en attente de l'affaire reportes sur le client, ventilations annulees et recreees -- absent du socle de facturation de la V3, lot 22
+    /// des encaissements) ; le reglage LOT2_FACTURE absent (RIG v2 s'arrete sur un objet nul, :2804) ; la facture d'un changement de
+    /// juge-commissaire, qui va a la procedure collective (:3079-3093), dont la V3 ne lit pas les destinataires.
+    /// </summary>
+    private static async Task<(Intercalees? X, string? Refus)> IntercaleesAsync(GesteEnCours geste, Ordonnance o, Contexte c, DateTime date, CancellationToken ct)
+    {
+        // La decision et son type (colonnes absentes d'une base de banc partielle : vides).
+        var dj = await EditionsV2.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
+        var td = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_DECISION", ct);
+        string D(string col, string type) => dj.Contains(col) ? "d." + col : $"CAST(NULL AS {type})";
+        string T(string col, string type) => td.Contains(col) ? "t." + col : $"CAST(NULL AS {type})";
+        string natureGed, paramEdition, typeCoffre, tdType, typeInstance;
+        bool copieDemandeur, avecRedaction, accepte;
+        DateTime dateDecision;
+        await using (var r = await geste.LireAsync($"""
+            SELECT {D("DCJDC_NATURE_DOC_GED", "varchar(50)")} AS NatureGed, CONVERT(bit, ISNULL({D("DCJDC_COPIE_EXECUTOIRE_DEMANDEUR", "bit")}, 0)) AS CopieDemandeur,
+                   d.DCJDC_DATE, {T("R_TYPEDECISI_PARAMETRE_EDITION", "varchar(50)")} AS ParamEdition,
+                   CONVERT(bit, ISNULL({T("R_TYPEDECISI_DECISION_AVEC_REDACTION", "bit")}, 0)) AS AvecRedaction,
+                   {T("R_TYPEDECISI_TYPE_DECISION_COFFRE", "varchar(50)")} AS TypeCoffre, {T("R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC", "varchar(50)")} AS TdType,
+                   CONVERT(bit, ISNULL({T("R_TYPEDECISI_ACCEPTE", "bit")}, 1)) AS Accepte, i.INSTN_TYPE_INSTANCE
+            FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
+            LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+            WHERE d.DCJDC_ID_DCJDC = @d
+            """, ct, new SqlParameter("@d", o.Id)))
+        {
+            await r.ReadAsync(ct);
+            natureGed = FormeLigne.Texte(r, "NatureGed").Trim();
+            copieDemandeur = r["CopieDemandeur"] is true;
+            dateDecision = FormeLigne.DateDe(r, "DCJDC_DATE") ?? date;                           // la date posee a la signature (:2705)
+            paramEdition = FormeLigne.Texte(r, "ParamEdition").Trim();
+            avecRedaction = r["AvecRedaction"] is true;
+            typeCoffre = FormeLigne.Texte(r, "TypeCoffre").Trim();
+            tdType = FormeLigne.Texte(r, "TdType").Trim();
+            accepte = r["Accepte"] is true;
+            typeInstance = FormeLigne.Texte(r, "INSTN_TYPE_INSTANCE").Trim();
+        }
+
+        // La piece numerisee de la decision.
+        PieceOrdonnance? piece = null;
+        if (await TableAsync(geste, "v2.VIDIGED_INDEX", ct))
+        {
+            var vi = await EditionsV2.ColonnesAsync(geste, "v2.VIDIGED_INDEX", ct);
+            string V(string col, string type) => vi.Contains(col) ? col : $"CAST(NULL AS {type}) AS {col}";
+            int? id = null;
+            string guid = "", extension = "", libelleSource = "", nature = "";
+            await using (var r = await geste.LireAsync($"""
+                SELECT TOP (1) VGIDX_ID_VGIDX, CONVERT(varchar(40), {(vi.Contains("VGIDX_GUID_DOCUMENT") ? "VGIDX_GUID_DOCUMENT" : "NULL")}) AS VGIDX_GUID_DOCUMENT,
+                       {V("VGIDX_EXTENSION", "varchar(10)")}, {V("VGIDX_LIBELLE", "varchar(255)")}, {V("VGIDX_NATURE_DOC", "varchar(50)")}
+                FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_DCJDC = @d ORDER BY VGIDX_ID_VGIDX
+                """, ct, new SqlParameter("@d", o.Id)))
+                if (await r.ReadAsync(ct))
+                {
+                    id = Convert.ToInt32(r["VGIDX_ID_VGIDX"], CultureInfo.InvariantCulture);
+                    (guid, extension, libelleSource, nature) = (FormeLigne.Texte(r, "VGIDX_GUID_DOCUMENT").Trim(), FormeLigne.Texte(r, "VGIDX_EXTENSION").Trim(),
+                                                                FormeLigne.Texte(r, "VGIDX_LIBELLE"), FormeLigne.Texte(r, "VGIDX_NATURE_DOC").Trim());
+                }
+            if (id is { } idPiece)
+            {
+                if (!Guid.TryParse(guid, out var g))
+                    return (null, $"La pièce numérisée de l'ordonnance du rôle {o.Role} (VIDIGED_INDEX {idPiece}) n'a pas de GUID VidiGED : RIG v2 ne peut pas la référencer en GED (GDRG_GUID_VIDIGED), rien n'est enregistré.");
+                // VidigedParametrage.RecupLibelle (VidigedParametrage.cs:182-197) : le libelle de la nature ; « Document numérisé » s'il est
+                // vide, « <libelle> numérisée » sinon -- et « numérisée » precede d'un espace sans ligne de parametrage (RecupLibelle rend
+                // null, que « libelle_doc == "" » ne voit pas, :3571-3575), comme RIG v2.
+                string? libelleNature = null;
+                if (await TableAsync(geste, "v2.VIDIGED_PARAMETRAGE", ct))
+                    await using (var r = await geste.LireAsync("SELECT VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = @c", ct,
+                                                               new SqlParameter("@c", nature)))
+                        if (await r.ReadAsync(ct)) libelleNature = FormeLigne.Texte(r, "VGPRM_LIBELLE");
+                var libelle = libelleNature == "" ? "Document numérisé" : libelleNature + " numérisée";
+                piece = new PieceOrdonnance(idPiece, g, extension.Length > 0 ? extension : "pdf", libelle, libelleSource);
+            }
+        }
+
+        // La copie conforme et le papier, selon le type de l'instance (la case de recherche de RIG v2 : IP, OP et ses variantes, RC, JC, PR).
+        var prefixe = typeInstance switch { "IP" => "IP", "RP" => "OP", "RC" => "RC", "JC" => "JC", _ => c.IdPrevention is not null ? "PR" : "" };
+        var copieConforme = prefixe.Length == 0 ? null : await CreationPcV2.ParametreAsync(geste, $"{prefixe}_TYPE_COPIE", ct);
+        var papierType = typeInstance switch { "RP" => "OP", "IP" => "IP", "RC" => "RC", "JC" => "JC", "PR" => "PR", _ => "" };
+        var typePapier = papierType.Length == 0 ? "NORMAL" : await CreationPcV2.ParametreAsync(geste, $"{papierType}_TYPE_COPIE_PAPIER", ct) is { Length: > 0 } tp ? tp : "NORMAL";
+        var typePapierTitre = typeInstance == "IP" && await CreationPcV2.ParametreAsync(geste, "IP_EXECUTOIRE_PAPIER_SECURISE", ct) == "1" ? "SECURISE" : typePapier;
+
+        // _NbExemplaireOrdonnance (:3537-3550) : 0 sans reglage d'edition au type, celui du reglage, 1 s'il n'existe pas.
+        var exemplaires = 0;
+        if (paramEdition.Length > 0)
+        {
+            await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(PRMED_NOMBRE_EXEMPLAIRES, 0) FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct,
+                                                      new SqlParameter("@c", paramEdition));
+            exemplaires = await r.ReadAsync(ct) ? Convert.ToInt32(r[0], CultureInfo.InvariantCulture) : 1;
+        }
+
+        // Le coffre de la decision (DecisionJudiciaire.ADeposerCoffre, DecisionJudiciaire.cs:1908-1915) et sa nature de document du
+        // Tribunal digital (GetTribunalDigitalNatureDoc, :1928-1948), par la nature de document GED de la decision.
+        string? coffreNature = null, tdNature = null;
+        if (natureGed.Length > 0 && await TableAsync(geste, "v2.VIDIGED_PARAMETRAGE", ct))
+        {
+            var vp = await EditionsV2.ColonnesAsync(geste, "v2.VIDIGED_PARAMETRAGE", ct);
+            await using var r = await geste.LireAsync($"""
+                SELECT {(vp.Contains("VGPRM_EXPERIAN_COFFRE") ? "VGPRM_EXPERIAN_COFFRE" : "CAST(NULL AS varchar(50))")} AS Coffre,
+                       {(vp.Contains("VGPRM_TRIBUNAL_DIGITAL_NATURE_DOC") ? "VGPRM_TRIBUNAL_DIGITAL_NATURE_DOC" : "CAST(NULL AS varchar(50))")} AS Td
+                FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = @c
+                """, ct, new SqlParameter("@c", natureGed));
+            if (await r.ReadAsync(ct)) (coffreNature, tdNature) = (FormeLigne.Texte(r, "Coffre").Trim(), r["Td"] is DBNull ? null : FormeLigne.Texte(r, "Td").Trim());
+        }
+        var coffreDecision = avecRedaction ? typeCoffre : coffreNature;
+        var natureDocTd = avecRedaction || natureGed.Length == 0 || tdNature is null ? tdType : tdNature;
+        var coffresOuverts = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Contains("DTINS_DATE_DEMARRAGE_COFFRE"))
+            await using (var r = await geste.LireAsync("SELECT DTINS_CODE, DTINS_DATE_DEMARRAGE_COFFRE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_DATE_DEMARRAGE_COFFRE IS NOT NULL", ct))
+                while (await r.ReadAsync(ct)) coffresOuverts[FormeLigne.Texte(r, "DTINS_CODE")] = r.GetDateTime(1);
+
+        // La facture (:2730-2783), apres l'exemption FT 18040.
+        var (facture, refusFacture) = await FactureAsync(geste, o, c, ct);
+        if (refusFacture is not null) return (null, refusFacture);
+        if (facture is not null && o.Groupe == OpChangementJuge)
+            return (null, NonReprisTexte($"La facture de l'ordonnance de changement de juge du rôle {o.Role}, adressée à la procédure collective (OPE_LISTE_ORDONNANCES.cs:3079-3093),", feminin: true));
+
+        var imprimante = await TitreExecutoireV2.ImprimanteAgentAsync(geste, ct);
+        return (new Intercalees(piece, copieConforme is { Length: > 0 } cc ? cc : null, typePapier, typePapierTitre, imprimante, exemplaires <= 1,
+                                exemplaires <= 1 && copieDemandeur, facture, coffreDecision is { Length: > 0 } cd ? cd : null,
+                                natureDocTd is { Length: > 0 } nd ? nd : null, coffresOuverts, dateDecision, accepte), null);
+    }
+
+    /// <summary>
+    /// La facture de la signature (OPE_LISTE_ORDONNANCES.cs:2730-2841) : aucune pour une injonction des surveillances payee au depot
+    /// (FT 18040 : la relance RCS de l'instance est de nature SDCA, le reglage SURV_NO_FACT_BY_TYPE_DEC vaut 1 et le type de decision est un
+    /// type d'injonction des surveillances, NATURE_DILIGENCE_PARAM « CritereMetier/TypeDecision » : Surveillances.ChargerCodeTypeDecisionInjonction,
+    /// Surveillances.cs:469-473) ; des articles tarifes non factures : refus (voir <see cref="IntercaleesAsync"/>) ; sinon la REEDITION de la
+    /// derniere facture de l'affaire (Demande.GetListeDemandeByIdAffaire hors supprimees, Facturée, la plus recente validee).
+    /// </summary>
+    private static async Task<(FactureReeditee? Facture, string? Refus)> FactureAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
+    {
+        if (c.IdAffaire is not { } affaire) return (null, null);
+        string? nature = null;
+        if (await TableAsync(geste, "v2.RELANCE_RCS", ct) && await TableAsync(geste, "v2.DILIGENCE_RCS", ct)
+            && (await EditionsV2.ColonnesAsync(geste, "v2.RELANCE_RCS", ct)).Contains("RLCRC_ID_INSTN"))
+            nature = (await RelancesRsurv.Scalaire(geste, """
+                SELECT TOP (1) g.DLGRC_NATURE_DILIGENCE FROM v2.RELANCE_RCS AS r LEFT JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = r.RLCRC_ID_DLGRC
+                WHERE r.RLCRC_ID_INSTN = @i ORDER BY r.RLCRC_ID_RLCRC
+                """, ct, new SqlParameter("@i", o.IdInstance)) as string)?.Trim();
+        if (nature == "SDCA" && await CreationPcV2.ParametreAsync(geste, "SURV_NO_FACT_BY_TYPE_DEC", ct) == "1" && await TableAsync(geste, "v2.NATURE_DILIGENCE_PARAM", ct)
+            && await RelancesRsurv.Scalaire(geste, """
+                SELECT TOP (1) 1 FROM v2.NATURE_DILIGENCE_PARAM AS p JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = @d
+                WHERE p.NADIP_TYPE_PARAM = 'CritereMetier' AND p.NADIP_CODE_PARAM = 'TypeDecision' AND p.NADIP_VALEUR_PARAM = d.DCJDC_TYPE_DECISION
+                """, ct, new SqlParameter("@d", o.Id)) is not (null or DBNull))
+            return (null, null);
+        // :2747-2763 : des articles tarifes non factures d'un client.
+        if (await TableAsync(geste, "v2.ARTICLE_UTILISE", ct)
+            && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL AND ARTUT_ID_CLIEN IS NOT NULL", affaire, ct) > 0)
+            return (null, NonReprisTexte($"La facture des articles tarifés de l'affaire du rôle {o.Role} (Facture.CreateFactureFromTarification et le report des encaissements en attente, RattacherEncaissementNonAffect, Facture.cs:154-233 : absent du socle de facturation, lot 22)", feminin: true));
+        if (!await TableAsync(geste, "v2.FACTURE", ct)) return (null, null);
+        var dmnd = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
+        var fac = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
+        string? numero = null;
+        int? client = null;
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) d.DMND_NUM_DEMANDE, {(fac.Contains("FACTU_ID_CLIEN") ? "f.FACTU_ID_CLIEN" : "CAST(NULL AS int)")} AS Client
+            FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+            WHERE d.DMND_ID_AFFRE = @a AND ISNULL(d.DMND_ETAT_DEMANDE, '') <> 'X'
+            ORDER BY {(dmnd.Contains("DMND_DATE_VALIDATION") ? "d.DMND_DATE_VALIDATION DESC, " : "")}d.DMND_ID_DMND DESC
+            """, ct, new SqlParameter("@a", affaire)))
+            if (await r.ReadAsync(ct)) (numero, client) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), r["Client"] is DBNull ? null : Convert.ToInt32(r["Client"], CultureInfo.InvariantCulture));
+        if (numero is null) return (null, null);
+        // Le reglage LOT2_FACTURE (ParametreEdition.GetParametreEdition, :2804), sa liste puis ses colonnes, comme le socle des editions.
+        var (lus, _) = await EditionsRcsV2.ParametresAsync(geste, [new EditionsRcsV2.EditionPrevue("Facture", "LOT2_FACTURE", 0, default, null, null)], ct);
+        if (lus?.GetValueOrDefault("LOT2_FACTURE") is not { } reglage)
+            return (null, $"Le paramètre d'édition LOT2_FACTURE n'existe pas : la facture {numero} de l'affaire du rôle {o.Role} ne peut pas être rééditée, rien n'est enregistré.");
+        var comptePc = client is { } idClient && await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(int, ISNULL(EstComptePc, 0)) FROM rec.Client WHERE Id = @c", ct,
+                                                                                new SqlParameter("@c", idClient)) is 1;
+        // L'impression (:2828-2849) : au compte de la PC ou de la prevention, le reglage GRPAR_EDIT_FACT_COMPTE_PC du greffe ; sinon imprimee.
+        var impression = true;
+        if ((c.IdPc is not null || c.IdPrevention is not null) && comptePc)
+            impression = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) CONVERT(nvarchar(20), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_EDIT_FACT_COMPTE_PC'", ct)
+                is string v && v.Trim() is "1" or "True" or "true";
+        var p = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["CODE_ENTITE_SOURCE"] = "INSTANCE", ["VALEUR_ENTITE_SOURCE"] = c.Instance.NumeroSource ?? "", ["GROUPAGE_AUTOMATIQUE"] = "0",
+            ["RECTO_VERSO"] = reglage.Valeurs.GetValueOrDefault("DMNED_RECTO_VERSO") is true ? "1" : "0",
+        };
+        // Recto verso pour une instance de relance SDCA ou SDBE (:2817-2821).
+        if (nature is "SDCA" or "SDBE") p["RECTO_VERSO"] = "1";
+        if (reglage.Valeurs.GetValueOrDefault("DMNED_TYPE_PAPIER") is string papier && papier.Length > 0) p["TYPE_PAPIER"] = papier;
+        if (reglage.Valeurs.GetValueOrDefault("DMNED_NOMBRE_EXEMPLAIRE") is short nb) p["NOMBRE_EXEMPLAIRES"] = nb.ToString(CultureInfo.InvariantCulture);
+        var edition = new EditionsEvenementV2.Edition
+        {
+            Parametres = p, TypeGeneration = reglage.TypeGeneration.Length > 0 ? reglage.TypeGeneration : "RIG_LOT_UN", LibelleImpose = "Facture",
+            Impression = impression, LibelleSource = c.Nom, SansListeDestinataires = true,
+        };
+        // La maquette, le processus, l'affichage et l'agrafage du reglage, sur leurs colonnes (l'impression est celle de la signature).
+        foreach (var colonne in new[] { "DMNED_CODE_MAQUETTE", "DMNED_CODE_PROCESSUS", "DMNED_AFF_AVANT_IMPRESSION", "DMNED_AGRAFAGE" })
+            if (reglage.Valeurs.TryGetValue(colonne, out var v)) edition.Colonnes[colonne] = v;
+        edition.Colonnes["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{numero}\" />";
+        return (new FactureReeditee(numero, comptePc, edition), null);
+    }
+
+    /// <summary>La demande facturee reeditee prend le nom de la demande de l'instance et son drapeau facture (:2775-2777 :
+    /// demandeFacture.DMND_NOM = nomDemande, DMND_FACTURE = true, Sauve).</summary>
+    private static async Task EcrireFactureReediteeAsync(GesteEnCours geste, string numero, int idDemande, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
+        // Sur la table nommee : le socle n'admet que les ecritures dans v2.*, rec.* et commun.* (GesteEnCours.ExigerEcritureV2).
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_NOM = (SELECT i.DMND_NOM FROM v2.DEMANDE AS i WHERE i.DMND_ID_DMND = @i){(colonnes.Contains("DMND_FACTURE") ? ", DMND_FACTURE = 1" : "")}
+            WHERE DMND_NUM_DEMANDE = @n
+            """, ct, new SqlParameter("@i", idDemande), new SqlParameter("@n", numero));
+    }
+
+    /// <summary>
+    /// Les editions que la signature cree et intercale (OPE_LISTE_ORDONNANCES.cs:3552-3687 ; _AjouterFacture, :3750-3790), pour une
+    /// ordonnance, et ce qu'il faut ranger en GED avant de les ecrire (<see cref="Ged"/>) :
+    ///   - la PIECE NUMERISEE (_NouvellePieceNumerisee -> DemandeEdition.CreateDemandeEditionPieceNumerisee, Edition\DemandeEdition.cs:2608-
+    ///     2662) : EMISSION_SIMPLE, phase « E », « &lt;nature&gt; numérisée », source VIDIGED_INDEX, la copie conforme et le papier du type, un
+    ///     exemplaire, l'imprimante de l'agent, le document GED qui pointe le document VidiGED (GedRig.CreateGedRigFromVidiged, GedRig.cs:231-
+    ///     242 : GUID, base JUDICIAIRE, extension) ; le mode d'envoi de la notification (_copieModeEnvoi, :3552-3566 ; sans notification :
+    ///     lettre simple, 8) ;
+    ///   - la COPIE EXECUTOIRE du premier demandeur (_nouvellePieceFormuleExecutoire -> VidigedIndex.CreateDemandeEditionTitreExecutoireIP,
+    ///     VidigedIndex.cs:406-427) : « Titre exécutoire IP » (« OP » pour une RP), le PDF revetu range en GED (TitreExecutoireV2.RangerAsync) ;
+    ///   - leur place apres la notification (_RemplirDemandeEditionEtAjouter, :3606-3649) : le coffre de la decision a un destinataire au coffre
+    ///     ouvert a la date de la decision (ADeposerCoffre(code, valeur, false), DecisionJudiciaire.cs:1840-1915 : un destinataire
+    ///     institutionnel, DTINS_DATE_DEMARRAGE_COFFRE ; les autres codes visent des acteurs de PC que la liste de l'instance n'a pas) -- la
+    ///     notification passe au coffre, sans impression, avec son code CFECP, la piece sans impression --, la nature du Tribunal digital, puis
+    ///     la piece prend le destinataire, le coffre, le lot, le courriel et l'impression de la notification, recto verso ;
+    ///   - la FACTURE reeditee (_AjouterFacture) : une seule, apres la premiere notification placee, son destinataire (et, hors compte de PC,
+    ///     son lot, son coffre et son courriel), sinon au document interne, en fin.
+    /// </summary>
+    private sealed class Intercalage(GesteEnCours geste, Intercalees x, TitreExecutoireV2.Titre? copieExecutoire, CancellationToken ct)
+    {
+        private bool facturee;
+
+        /// <summary>Le document GED de chaque piece ou copie creee, range au moment d'ecrire son edition.</summary>
+        public Dictionary<EditionsEvenementV2.Edition, Func<Task<string>>> Ged { get; } = new(ReferenceEqualityComparer.Instance);
+        public bool OrdoNumAAjoutee => x.OrdoNumAAjoutee;
+        /// <summary>CopieExecutoireDemandeur (:2921-2925) : vrai meme si le document manque a VidiGED -- RIG v2 ne pose alors rien pour le
+        /// premier demandeur, ni copie ni piece (:337-346, _nouvellePieceFormuleExecutoire rend null).</summary>
+        public bool CopieExecutoire => x.CopieExecutoire;
+        /// <summary>La facture une fois placee (null : aucune).</summary>
+        public EditionsEvenementV2.Edition? FacturePlacee { get; private set; }
+
+        /// <summary>Une piece numerisee (null sans piece) ; <paramref name="notif"/> : la notification dont elle copie le mode d'envoi.</summary>
+        public EditionsEvenementV2.Edition? Piece(EditionsEvenementV2.Edition? notif)
+        {
+            if (x.Piece is not { } p) return null;
+            var e = Nouvelle(p.Libelle, p, x.TypePapier, x.CopieConforme);
+            Ged[e] = async () =>
+            {
+                var numero = Guid.NewGuid().ToString("D").ToUpperInvariant();
+                var login = geste.Agent.CompteWindows;
+                await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+                {
+                    ["GDRG_NUM_DOCUMENT"] = numero, ["GDRG_GUID_VIDIGED"] = p.Guid, ["GDRG_BASE_VIDIGED"] = TitreExecutoireV2.BaseJudiciaire,
+                    ["GDRG_EXTENSION"] = p.Extension.Length > 10 ? p.Extension[..10] : p.Extension,
+                    ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION",               // RIG_DEV : GED_RIG 22907237-7B19-4A9F-A199-A5B0CD0F3290
+                    ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+                }, ct);
+                return numero;
+            };
+            CopieModeEnvoi(notif, e);
+            return e;
+        }
+
+        /// <summary>La copie executoire du premier demandeur (null sans elle) ; elle copie le mode d'envoi de <paramref name="notif"/>.</summary>
+        public EditionsEvenementV2.Edition? Titre(EditionsEvenementV2.Edition notif)
+        {
+            if (copieExecutoire is not { } t || x.Piece is not { } p) return null;
+            var libelle = "Titre exécutoire " + (t.TypeInstance == "IP" ? "IP" : t.TypeInstance == "RP" ? "OP" : "");
+            var e = Nouvelle(libelle, p, x.TypePapierTitre, null);
+            Ged[e] = () => TitreExecutoireV2.RangerAsync(geste, t, ct);
+            CopieModeEnvoi(notif, e);
+            return e;
+        }
+
+        /// <summary>L'exemplaire greffe que le depot RCS induit ajoute (OPE_LISTE_ORDONNANCES.cs:2896-2901 : sans designation, liste
+        /// « Exemplaire greffe » de type INTERNE, recto verso) ; null sans piece.</summary>
+        public EditionsEvenementV2.Edition? ExemplaireGreffe()
+        {
+            if (Piece(null) is not { } e) return null;
+            e.Parametres["RECTO_VERSO"] = "1";
+            e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = null;
+            return e;
+        }
+
+        private EditionsEvenementV2.Edition Nouvelle(string libelle, PieceOrdonnance p, string papier, string? copieConforme)
+        {
+            var e = new EditionsEvenementV2.Edition
+            {
+                Parametres = new SortedDictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["CODE_ENTITE_SOURCE"] = "VIDIGED_INDEX", ["VALEUR_ENTITE_SOURCE"] = p.Id.ToString(CultureInfo.InvariantCulture),
+                    ["TYPE_PAPIER"] = papier, ["RECTO_VERSO"] = papier == "SECURISE" ? "1" : "0", ["NOMBRE_EXEMPLAIRES"] = "1", ["GROUPAGE_AUTOMATIQUE"] = "0",
+                },
+                TypeGeneration = "EMISSION_SIMPLE", LibelleImpose = libelle, Impression = true, LibelleSource = p.LibelleSource.Length == 0 ? null : p.LibelleSource,
+                SansListeDestinataires = true,
+            };
+            e.Colonnes["DMNED_PHASE_TRAITEMENT"] = "E";                                           // PHASE_TRAITEMENT_GENERE (DemandeEdition.cs:2634)
+            e.Colonnes["DMNED_PARAMETRAGE_COPIE_CONFORME"] = copieConforme;
+            e.Colonnes["DMNED_IMPRIMANTE"] = x.Imprimante;
+            e.Colonnes["DMNED_MEDIA"] = "IMPR";
+            e.Colonnes["DMNED_PARAMETRE_GENERATION"] = null;                                       // RIG_DEV : NULL (DEMANDE_EDITION 4422845, 4422849)
+            e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = null;
+            return e;
+        }
+
+        /// <summary>_copieModeEnvoi (:3552-3566) : sans notification, lettre simple (TYPE_MODE_ENVOI.Simple = 8) ; sinon son mode d'envoi,
+        /// son courriel et son modele.</summary>
+        private static void CopieModeEnvoi(EditionsEvenementV2.Edition? notif, EditionsEvenementV2.Edition e)
+        {
+            if (notif is null) { e.Colonnes["DMNED_MODE_ENVOI"] = 8; return; }
+            e.Courriels = notif.Courriels;
+            foreach (var colonne in new[] { "DMNED_MODE_ENVOI", "DMNED_EMAIL_TYPE", "DMNED_EMAIL_SUJET", "DMNED_EMAIL_CORPS" })
+                if (notif.Colonnes.TryGetValue(colonne, out var v)) e.Colonnes[colonne] = v;
+        }
+
+        /// <summary>_RemplirDemandeEditionEtAjouter (:3606-3649) : place <paramref name="piece"/> (la piece ou la copie) apres <paramref name="notif"/>.</summary>
+        public void Remplir(List<EditionsEvenementV2.Edition> final, EditionsEvenementV2.Edition? piece, EditionsEvenementV2.Edition notif, Ordre ordre)
+        {
+            if (piece is null) return;
+            var cible = notif.Cible;
+            if (x.CoffreDecision is { } coffre && cible is not null && cible.Code.StartsWith("INST_", StringComparison.Ordinal)
+                && x.CoffresOuverts.TryGetValue(cible.Valeur, out var ouvert) && ouvert <= x.DateDecision)
+            {
+                notif.Coffre = true;
+                notif.Impression = false;
+                notif.Colonnes["DMNED_CODE_CFECP"] = coffre;
+                piece.Impression = false;
+            }
+            if (x.NatureDocTd is { } td) notif.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = td;
+            piece.OrdreGroupe = ordre.Suivant();
+            piece.Cible = cible?.Copie();
+            piece.Colonnes["DMNED_TYPE_DESTINATAIRE"] = cible is null ? null : "ENTITE";
+            piece.Coffre = notif.Coffre;
+            piece.Colonnes["DMNED_CODE_CFECP"] = notif.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP");
+            piece.Parametres["RECTO_VERSO"] = "1";
+            piece.Lot = notif.Lot;
+            piece.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = notif.Colonnes.GetValueOrDefault("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC");
+            piece.Courriels = notif.Courriels;
+            piece.Impression = notif.Impression;
+            final.Add(piece);
+        }
+
+        /// <summary>_AjouterFacture (:3750-3790) : la facture, une seule fois, apres <paramref name="notif"/> (null : au document interne) ;
+        /// vrai si elle est placee ici.</summary>
+        public bool Facturer(List<EditionsEvenementV2.Edition> final, EditionsEvenementV2.Edition? notif, Ordre ordre)
+        {
+            if (facturee || x.Facture is not { } f) return false;
+            facturee = true;
+            var e = f.Edition;
+            e.OrdreGroupe = ordre.Suivant();
+            if (notif is not null)
+            {
+                var d = notif.Cible;
+                e.Cible = d is null ? null : f.ComptePc
+                    ? new EditionsEvenementV2.Destinataire { ParDefaut = d.ParDefaut, Code = d.Code, Valeur = d.Valeur, Libelle = d.Libelle, Adresse = d.Adresse, Email = d.Email, Cle = d.Cle, Pays = d.Pays, Reference = d.Reference }
+                    : d.Copie();
+                if (!f.ComptePc)
+                {
+                    e.Lot = notif.Lot;
+                    e.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = notif.Colonnes.GetValueOrDefault("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC");
+                    e.Coffre = notif.Coffre;
+                    e.Colonnes["DMNED_CODE_CFECP"] = notif.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP");
+                    e.Courriels = notif.Courriels;
+                }
+            }
+            CopieModeEnvoi(notif, e);
+            final.Add(e);
+            FacturePlacee = e;
+            return true;
+        }
     }
 
     /// <summary>L'auteur de la signature d'un changement de juge (ETJCMA_AUTEUR_ORDOSIGN, OPE_LISTE_ORDONNANCES.cs:3342 : « <nom> <prenom> »
@@ -659,23 +1082,22 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     ///   2. celles des DEFENDEURS (:2968-2995), puis des INTERVENANTS (:2999-3026), « PART_...F » / « PART_...I » : une notification a une
     ///      partie sans copie de la decision (PRT_COPIE_DECISION) est retiree ;
     ///   3. le reste, dans l'ordre (:3049-3070).
-    /// Puis une edition « EDIT_LRAR » (l'imprime JLRAR) sans LRAR envoyee au meme destinataire n'est pas imprimee (LRAR orphelin,
-    /// :3114-3127), et aucune n'est en groupage automatique (:3136). Les pieces numerisees et la facture que RIG v2 intercale apres une
-    /// notification (:2943-2961) supposent une ordonnance numerisee (VIDIGED_INDEX) ou une facture : la signature les refuse avant
-    /// (NonReprisAsync) ; les editions du changement de juge (:3028-3044) visent des juges de la PC, que le calcul ne lit pas.
+    /// Apres chaque NOTIFICATION placee (<see cref="Intercalage"/>) : la piece numerisee de l'ordonnance (:2943-2950, :2987-2988,
+    /// :3022-3023, :3065-3066) -- au premier demandeur, sa copie executoire a la place (:2943-2946), et rien si l'ordonnance est en plusieurs
+    /// exemplaires (:2919-2920, :2951-2953 : « ils vont donner un original ») -- puis la facture, une seule fois (:2955-2958) ; en fin, la
+    /// facture pas encore placee au document interne (:3075-3077) et, si aucune piece n'a ete placee, la piece au document interne
+    /// (:3095-3103). Puis une edition « EDIT_LRAR » (l'imprime JLRAR) sans LRAR envoyee au meme destinataire n'est pas imprimee (LRAR
+    /// orphelin, :3114-3127), la facture n'est pas imprimee si rien d'autre ne l'est (:3129-3134), et aucune n'est en groupage automatique
+    /// (:3136). Les editions du changement de juge (:3028-3044) visent des juges de la PC, que le calcul ne lit pas.
     /// </summary>
-    private static List<EditionsEvenementV2.Edition> Ordonner(List<EditionsEvenementV2.Edition> editions, List<PartieOrdre> parties, Ordre ordre)
+    // fix-ok: lot 20 du plan-0b5d53ce (04/12/2026, 3e passage) -- cause mesuree : la signature refusait 22 480 des 22 546 ordonnances
+    // signees de RIG_DEV depuis 2025 (piece numerisee) et les 4 886 sur 6 779 dont la facture est une reedition ; RIG_DEV 7020441 montre
+    // la piece et la facture intercalees apres la notification (NUM_ORDRE_GROUPE 219, 220, 225).
+    private static List<EditionsEvenementV2.Edition> Ordonner(List<EditionsEvenementV2.Edition> editions, List<PartieOrdre> parties, Ordre ordre,
+                                                              Intercalage? x = null)
     {
         var final = new List<EditionsEvenementV2.Edition>();
         var reste = new List<EditionsEvenementV2.Edition>(editions);
-        static bool Pour(EditionsEvenementV2.Edition e, PartieOrdre p, char qualite)
-        {
-            var (code, valeur) = (e.Cible?.Code ?? "", e.Cible?.Valeur ?? "");
-            var mandataire = code.StartsWith("PART_", StringComparison.Ordinal) && code.EndsWith(qualite);
-            // RIG v2 compare les chaines telles quelles : un document interne (valeur « ») va a un demandeur sans numero source.
-            return valeur == p.Source || (mandataire && p.Postulant.Length > 0 && valeur == p.Postulant)
-                || (mandataire && p.Plaidant.Length > 0 && valeur == p.Plaidant);
-        }
         void Placer(EditionsEvenementV2.Edition e)
         {
             e.OrdreGroupe = ordre.Suivant();
@@ -683,12 +1105,34 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             reste.Remove(e);
         }
         bool Notif(EditionsEvenementV2.Edition e) => e.TypeDocument == "NOTIF";
+        var aucunePiece = true;
+        void Piece(EditionsEvenementV2.Edition notif)
+        {
+            x?.Remplir(final, x.Piece(notif), notif, ordre);
+            aucunePiece = false;                                                                 // meme sans piece (:2988-2989)
+        }
+        void Facturer(EditionsEvenementV2.Edition? notif) => x?.Facturer(final, notif, ordre);
+        var ordoNum = x?.OrdoNumAAjoutee ?? true;
+        var copieExecutoire = x?.CopieExecutoire ?? false;
         foreach (var e in editions)
             foreach (var p in parties.Where(p => p.Qualite == 'D'))
                 if (Pour(e, p, 'D'))
                 {
                     Placer(e);
-                    if (Notif(e)) break;
+                    if (!Notif(e)) continue;
+                    if (ordoNum)
+                    {
+                        if (copieExecutoire)
+                        {
+                            x?.Remplir(final, x.Titre(e), e, ordre);
+                            aucunePiece = false;
+                            copieExecutoire = false;                                             // pour le premier demandeur seulement
+                        }
+                        else Piece(e);
+                    }
+                    else ordoNum = true;
+                    Facturer(e);
+                    break;
                 }
         foreach (var qualite in new[] { 'F', 'I' })
             foreach (var e in reste.ToList())
@@ -696,17 +1140,44 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                     if (Pour(e, p, qualite))
                     {
                         if (Notif(e) && !p.CopieDecision) reste.Remove(e);
-                        else Placer(e);
+                        else
+                        {
+                            Placer(e);
+                            if (Notif(e)) { Piece(e); Facturer(e); }
+                        }
                         break;
                     }
-        foreach (var e in reste.ToList()) Placer(e);
+        foreach (var e in reste.ToList())
+        {
+            Placer(e);
+            if (Notif(e)) { Piece(e); Facturer(e); }
+        }
+        Facturer(null);
+        if (aucunePiece && x?.Piece(null) is { } interne)
+        {
+            interne.OrdreGroupe = ordre.Suivant();
+            interne.Parametres["RECTO_VERSO"] = "1";
+            final.Add(interne);
+        }
         // LRAR orphelin : un imprime sans lettre LRAR au meme destinataire.
         var envois = final.Where(e => e.Parametres.GetValueOrDefault("MODE_ENVOI") == "LRAR").ToList();
         foreach (var imprime in final.Where(e => e.Parametres.GetValueOrDefault("CODE_PROCESSUS") == "EDIT_LRAR"))
             if (envois.FirstOrDefault(e => e.Cible?.Code == imprime.Cible?.Code && e.Cible?.Valeur == imprime.Cible?.Valeur) is { } lie) envois.Remove(lie);
             else imprime.Impression = false;
+        if (x?.FacturePlacee is { } facture && final.Where(e => !ReferenceEquals(e, facture)).All(e => !e.Impression)) facture.Impression = false;
         foreach (var e in final) e.Parametres["GROUPAGE_AUTOMATIQUE"] = "0";
         return final;
+    }
+
+    /// <summary>L'edition est-elle pour la partie <paramref name="p"/> de qualite <paramref name="qualite"/> (:2930-2934) : son destinataire
+    /// porte le numero source de la partie, ou va a son postulant ou a son plaidant sous un code « PART_...&lt;qualite&gt; ».</summary>
+    private static bool Pour(EditionsEvenementV2.Edition e, PartieOrdre p, char qualite)
+    {
+        var (code, valeur) = (e.Cible?.Code ?? "", e.Cible?.Valeur ?? "");
+        var mandataire = code.StartsWith("PART_", StringComparison.Ordinal) && code.EndsWith(qualite);
+        // RIG v2 compare les chaines telles quelles : un document interne (valeur « ») va a un demandeur sans numero source.
+        return valeur == p.Source || (mandataire && p.Postulant.Length > 0 && valeur == p.Postulant)
+            || (mandataire && p.Plaidant.Length > 0 && valeur == p.Plaidant);
     }
 
     /// <summary>Les mesures liees des decisions datees de l'instance (_DoSauver, :3365-3387) : creees s'il le faut, ouvertes a la date de

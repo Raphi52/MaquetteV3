@@ -641,6 +641,8 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
         (1, "B20A0000-0000-4000-8000-000001801997", Scan(560, 842), "ordonnance 2026IP81401.pdf", "PDF"),
         (2, "B20A0000-0000-4000-8000-000001801999", Scan(3170, 3508), "ordonnance 2026IP81704.pdf", "PDF"),
         (3, "B20A0000-0000-4000-8000-000001801998", [0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00], "ordonnance 2026IP81410.tif", "TIF"),
+        // La copie executoire du premier demandeur a la signature (PROC_ORDOSIGN.sql, 2000148 ; lot 20, 3e passage).
+        (4, "B20A0000-0000-4000-8000-000002000148", Scan(560, 842), "ordonnance 2026OS20148.pdf", "PDF"),
     };
     using var support = new MemoryStream();
     support.Write(new byte[71]);                                                                 // l'en-tete du support (OFFSET + 71)
@@ -977,7 +979,11 @@ await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
 // (PROC_IPSUIVI.gestes, bloc 29b), relus dans GED_RIG par leur edition (source VIDIGED_INDEX) : l'archive ZIP de GedRig.ZipFile, un PDF
 // de 2 pages comme l'ordonnance scannee, dont la page de l'ordonnance porte le sceau (une image, que le scan n'a pas) et l'autre aucune.
 // RIGV3_BANC_TITRES=<dossier> y depose ces PDF pour les regarder (la capture du lot 20).
-foreach (var (piece, ip) in new[] { (1801997, "2026IP81401"), (1801999, "2026IP81704") })
+// Et la copie executoire du premier demandeur de 2000148 (PROC_ORDOSIGN.gestes, dernier bloc ; lot 20, 3e passage) : meme titre, meme
+// GED ; sa piece numerisee au defendeur a la meme source mais pointe VidiGED sans fichier -- d'ou le filtre sur le libelle du titre.
+// fix-ok: lot 20, 3e passage -- cause mesuree : la signature pose maintenant une piece numerisee (source VIDIGED_INDEX, GED sans fichier)
+// a cote du titre ; sans le filtre, TOP (1) pouvait relire la piece et non le titre.
+foreach (var (piece, ip) in new[] { (1801997, "2026IP81401"), (1801999, "2026IP81704"), (2000148, "2026OS20148") })
 {
     byte[]? archiveTitre = null;
     await using (var cn = new SqlConnection(greffe.Connexion))
@@ -985,7 +991,7 @@ foreach (var (piece, ip) in new[] { (1801997, "2026IP81401"), (1801999, "2026IP8
         await cn.OpenAsync();
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS x ON x.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
-            WHERE x.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND x.DMNED_VALEUR_ID_SOURCE = @p
+            WHERE x.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND x.DMNED_VALEUR_ID_SOURCE = @p AND x.DMNED_LIBELLE_DOCUMENT LIKE N'Titre exécutoire%'
             """, cn);
         cmd.Parameters.AddWithValue("@p", piece.ToString(System.Globalization.CultureInfo.InvariantCulture));
         archiveTitre = await cmd.ExecuteScalarAsync() as byte[];

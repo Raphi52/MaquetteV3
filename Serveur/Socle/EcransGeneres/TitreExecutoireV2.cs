@@ -133,24 +133,7 @@ internal static class TitreExecutoireV2
     internal static async Task<int> EcrireAsync(GesteEnCours geste, int idDemande, Titre titre, string lesNumeros,
                                                 EditionsEvenementV2.Destinataire? destinataire, CancellationToken ct)
     {
-        // La GED (GedRig.CreateGedRig puis Sauve) : le PDF dans une archive ZIP, sous un nom de fichier temporaire « <guid>.pdf ».
-        var nomFichier = $"{Guid.NewGuid():D}.pdf";
-        byte[] archive;
-        using (var memoire = new MemoryStream())
-        {
-            using (var zip = new ZipArchive(memoire, ZipArchiveMode.Create, leaveOpen: true))
-            await using (var entree = zip.CreateEntry(nomFichier).Open())
-                await entree.WriteAsync(titre.Pdf, ct);
-            archive = memoire.ToArray();
-        }
-        var numeroGed = Guid.NewGuid().ToString("D").ToUpperInvariant();
-        var login = geste.Agent.CompteWindows;
-        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
-        {
-            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "pdf",
-            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
-            ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
-        }, ct);
+        var numeroGed = await RangerAsync(geste, titre, ct);
 
         // L'edition (DemandeEdition.CreateDemandeEdition EMISSION_SIMPLE, puis les colonnes posees, :408-427).
         var securise = await CreationPcV2.ParametreAsync(geste, "IP_EXECUTOIRE_PAPIER_SECURISE", ct) == "1";
@@ -184,6 +167,45 @@ internal static class TitreExecutoireV2
         return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             ligne.Where(c => colonnes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
     }
+
+    /// <summary>
+    /// Range le titre en GED (GedRig.CreateGedRig puis Sauve, VidigedIndex.cs:392-405) : le PDF dans une archive ZIP, sous un nom de fichier
+    /// temporaire « &lt;guid&gt;.pdf » ; rend le numero du document GED, que l'edition porte (DMNED_NUM_DOCUMENT_EDITION). La surveillance et
+    /// le suivi des IP (<see cref="EcrireAsync"/>) et la copie executoire de la signature des ordonnances (EcrivainOrdonnancesASigner).
+    /// </summary>
+    // fix-ok: extraction, pas un correctif -- lot 20 du plan-0b5d53ce (04/12/2026, 3e passage) : la signature des ordonnances range la copie
+    // executoire du premier demandeur comme le titre d'une IP (_nouvellePieceFormuleExecutoire, OPE_LISTE_ORDONNANCES.cs:3651-3687, appelle
+    // le meme VidigedIndex.CreateDemandeEditionTitreExecutoireIP) ; le corps de la GED est sorti d'EcrireAsync tel quel, memes colonnes.
+    internal static async Task<string> RangerAsync(GesteEnCours geste, Titre titre, CancellationToken ct)
+    {
+        var nomFichier = $"{Guid.NewGuid():D}.pdf";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(memoire, ZipArchiveMode.Create, leaveOpen: true))
+            await using (var entree = zip.CreateEntry(nomFichier).Open())
+                await entree.WriteAsync(titre.Pdf, ct);
+            archive = memoire.ToArray();
+        }
+        var numeroGed = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var login = geste.Agent.CompteWindows;
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "pdf",
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
+            ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+        return numeroGed;
+    }
+
+    /// <summary>L'imprimante par defaut de l'agent (UTLST_IMPRIMANTE_DEFAUT), que RIG v2 pose sur le titre et la piece numerisee.</summary>
+    internal static Task<string?> ImprimanteAgentAsync(GesteEnCours geste, CancellationToken ct) => ImprimanteAsync(geste, ct);
+
+    /// <summary>La formule de la COPIE EXECUTOIRE du premier demandeur a la signature d'une ordonnance (_nouvellePieceFormuleExecutoire,
+    /// OPE_LISTE_ORDONNANCES.cs:3655-3661, au mot pres) : le corps de la formule, deux retours a la ligne, puis « Certifiée conforme à la
+    /// décision et revêtue de la formule exécutoire par le greffier, le &lt;jour&gt;. ».</summary>
+    internal static string TexteSignature(DateTime jour)
+        => Formule + Fdl + Fdl + "Certifiée conforme à la décision et revêtue de la formule exécutoire par le greffier, le " + Jour(jour) + ". ";
 
     /// <summary>« role repertoire » de l'instance (GenererLesNumeros, Edition\DemandeEdition.cs:1494 ; RIG_DEV 4215024 : « 2025IP01031
     /// 2025013780 »).</summary>

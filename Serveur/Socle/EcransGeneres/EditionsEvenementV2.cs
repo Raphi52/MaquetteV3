@@ -629,13 +629,19 @@ internal static class EditionsEvenementV2
     private static bool? Condition(string condition, Instance inst, out string terme, IReadOnlyCollection<string>? acteurs = null)
     {
         terme = "";
-        bool Present(string a) => a switch
+        // fix-ok: avertissements CS8604 mesures (dotnet msbuild -t:Compile, EditionsEvenementV2.cs:634-636) -- le « ! » ne portait que sur le
+        // premier operande ; une variable locale non nulle les leve, meme comportement.
+        bool Present(string a)
         {
-            "LIQ" => acteurs!.Contains("LIQ") || acteurs.Contains("LQJ"),
-            "MDJ" => acteurs!.Contains("MDJ") || acteurs.Contains("RDC"),
-            "CSE" or "DELP" => acteurs!.Contains("DELP") || acteurs.Contains("CSE"),
-            _ => acteurs!.Contains(a),
-        };
+            var liste = acteurs!;                                                                // appele seulement avec la liste (AC)
+            return a switch
+            {
+                "LIQ" => liste.Contains("LIQ") || liste.Contains("LQJ"),
+                "MDJ" => liste.Contains("MDJ") || liste.Contains("RDC"),
+                "CSE" or "DELP" => liste.Contains("DELP") || liste.Contains("CSE"),
+                _ => liste.Contains(a),
+            };
+        }
         var acteursExiges = new List<string>();
         if (string.IsNullOrWhiteSpace(condition)) return true;
         var c = condition.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal).Replace("\r\n", "", StringComparison.Ordinal);
