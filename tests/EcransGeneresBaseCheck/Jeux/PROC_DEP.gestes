@@ -148,6 +148,8 @@ valeur: Événement survenu › Date = 2026-11-09
 resultat: refuse
 message: Le code « D15NOCAT » ne porte pas de catégorie de dépôt : choisissez-la (« Catégorie de dépôt »), comme dans RIG v2.
 erreur: Événement survenu › Catégorie de dépôt = Le code « D15NOCAT » ne porte pas de catégorie de dépôt : choisissez-la (« Catégorie de dépôt »), comme dans RIG v2.
+# Un refus n'ecrit pas non plus les mots directeurs de la PC (jumeau : bloc 14, qui les cree).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(MDPCI_MOTS)) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1400102 => 0|
 ---
 # 13. Lot 8 : un code QUI PORTE sa categorie (D15BOD : S5B) l'impose, la liste en lecture seule : une autre categorie est refusee, en
 #     rouge. Jumeau : bloc 11 (D15BOD sans categorie saisie).
@@ -169,6 +171,10 @@ valeur: Événement survenu › Catégorie de dépôt = S5N
 resultat: fait
 message: Dépôt DN1500001 enregistré dans la base du greffe sur la procédure 1990P14102 (D15NOCAT du 09/11/2026) ; procédure au forfait, sans facture ; sans certificat de dépôt.
 controle: SELECT DPTPC_CATEGORIE_DEPOT FROM v2.DEPOT_PC WHERE DPTPC_NUM_DEPOT = 'DN1500001' => S5N
+# Les mots directeurs de CHM BETA, qui n'en avait pas : l'etape PC du depot (ETP_PROCEDURE_COLLECTIVE, PROC_DEPPC.Designer.cs:29), en lecture
+# seule mais chargee (PROC_DEPPC.cs:107, Etape.Moteur.cs:572-583), les genere a la validation (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) :
+# le numero, le nom d'affaire, le juge-commissaire JUGEUN en mission (MotsDirecteursPcV2.cs).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(MDPCI_MOTS)) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1400102 => 1|NP1990p14102 NAchm NAbeta NAchmbeta JUjugeun JUjean
 ---
 # 15. Lot 8 : une saisie que l'ecrivain ne lit pas (les dirigeants de l'etape « Organes et dirigeants ») : refusee AU CHAMP, qui passe en
 #     rouge (exigence 3 du plan) ; rien n'est ecrit. Jumeau : bloc 14, le meme depot sans cette saisie.
@@ -244,6 +250,9 @@ resultat: fait
 message: Dépôt DO1500001 enregistré dans la base du greffe sur la procédure 1990P14102 (D15ORG du 13/11/2026) ; organes ajoutés : LIQ ABMDJ, JCT JUGNPC ; procédure au forfait, sans facture ; sans certificat de dépôt.
 controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_NUM_ORDRE, '|', CONVERT(int, GRRPC_FIN_MISSION), '|', CONVERT(varchar(8), GRRPC_DATE_DEBUT, 112)) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1400102 AND GRRPC_FONCTION_PC = 'LIQ' => 1516371|1|0|20261113
 controle: SELECT CONCAT(ETJCM_ID_JUG, '|', ETJCM_NUM_ORDRE, '|', CONVERT(int, ETJCM_FIN_MISSION), '|', CONVERT(varchar(8), ETJCM_DATE_DEBUT, 112)) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = 1400102 AND ETJCM_ID_JUG = 1516381 => 1516381|1|0|20261113
+# Les mots directeurs refaits par ce depot, avec le juge qu'il ajoute (JUGNPC, « M. JUGE NPC ») : ses mots gardes, les nouveaux ajoutes
+# une fois (ProcedureCollective.EnregistrerMotDirecteur), un seul enregistrement.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(MDPCI_MOTS)) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1400102 => 1|NP1990p14102 NAchm NAbeta NAchmbeta JUjugeun JUjean JUjuge JUnpc
 ---
 # 21. Lot 8 : la fin de mission du liquidateur ajoute au bloc 20 : GRRPC_FIN_MISSION et la date de fin, celle de l'evenement.
 geste: Creer

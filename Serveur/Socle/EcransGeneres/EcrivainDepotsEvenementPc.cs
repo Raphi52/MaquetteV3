@@ -42,8 +42,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// jugement, tarif, flux XML, identifiant client), que le flux BODACC de RIG v2 reprend ; puis LE TEXTE NARRATIF, LA MENTION D'OFFICE AU
 /// RCS ET L'ENVOI BANQUE DE FRANCE que le code declenche (OPE_EVENEMENT, RefreshAffichageMOF_BDF :2185-2420 et ValidationSauver
 /// :1871-1955 : MentionsOfficeV2 -- EVNPR_TEXTE_NARRATIF, EDI_MOF ou l'edition PRCS_MSUP, EDI_BDF ; le texte calcule, ou celui que l'agent
-/// saisit dans « Texte de la mention d'office », refuse en rouge s'il reste a completer ou si la PC n'est pas ouverte). Trace : famille
-/// « affaire », « a cree » ; la facture, l'edition, l'annonce, la mention et l'envoi BDF.
+/// saisit dans « Texte de la mention d'office », refuse en rouge s'il reste a completer ou si la PC n'est pas ouverte) ; enfin LES MOTS
+/// DIRECTEURS de la PC ou de la prevention (RIG_MOTS_DIRECTEUR_PCINST, MotsDirecteursPcV2.cs) : l'etape PC du depot, en lecture seule mais
+/// chargee (PROC_DEPPC.Designer.cs:29, PROC_DEPPC.cs:107 ; Etape.Moteur.cs:572-583), les regenere a la validation
+/// (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246 ; prevention : PROC_DEPPRV.Designer.cs:28, OPE_PREVENTION.cs:523-529), juges ajoutes compris.
+/// Trace : famille « affaire », « a cree » ; la facture, l'edition, l'annonce, la mention, l'envoi BDF et les mots directeurs s'ils changent.
 ///
 /// LES EVENEMENTS A VENIR SAISIS A LA MAIN (EtapeEvenementFuturPc, PROC_DEPPC.cs:88-89) : « code jj/mm/aaaa » par ligne, la date au plus tard
 /// (DepotsPcV2.LigneEvenementAsync, EcrireAVenirAsync) ; une ligne illisible ou un code inconnu passe le champ en rouge.
@@ -212,6 +215,13 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         int? idAnnonce = annonce is null ? null : await DepotsPcV2.EcrireAnnonceAsync(geste, annonce, pc, depot, date, masse: false, ct);
         var mof = mention is null ? null
             : await MentionsOfficeV2.EcrireAsync(geste, mention, pcMof!, pc.Id, pc.Numero, depot.IdEvenement, depot.NumeroSourceEvenement, date, depot.IdDemande, ct);
+        // LES MOTS DIRECTEURS, en dernier : l'etape PC du depot (ETP_PROCEDURE_COLLECTIVE, PROC_DEPPC.Designer.cs:29), ou prevention (ETP_PREVENTION,
+        // PROC_DEPPRV.Designer.cs:28), est en lecture seule (PROC_DEPPC.cs:107) mais chargee : le moteur lui passe la validation sans regarder la
+        // lecture seule (Etape.Moteur.cs:572-583), et elle les regenere (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246, OPE_PREVENTION.cs:523-529), avec
+        // les organes que ce depot vient d'ajouter (les juges). Silencieux comme dans RIG v2 : la trace seule le dit.
+        // fix-ok: ajout (lot 8, msg-bd8ea140 du chef) -- cause lue le 04/12/2026 : le depot PC n'appelait pas GenererPcAsync, alors que l'etape PC
+        // chargee de PROC_DEPPC les refait (sources ci-dessus) ; banc : PROC_DEP.gestes, bloc 20 (juge ajoute -> mot JU).
+        var mots = surPrevention ? await MotsDirecteursV2.GenererPreventionAsync(geste, pc.Id, ct) : await MotsDirecteursV2.GenererPcAsync(geste, pc.Id, ct);
 
         var libelleCertificat = surPrevention ? "certificat de dépôt Prévention" : "certificat de dépôt PC";
         var message = $"Dépôt {depot.NumeroDepot} enregistré dans la base du greffe sur la {(surPrevention ? "prévention" : "procédure")} {pc.Numero} ({code.Code} du " +
@@ -238,6 +248,11 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
                       Destinataire = deposant is null ? "Document interne" : $"{deposant.Fonction} {deposant.IdMandataire} {deposant.Designation}" }));
         if (idAnnonce is { } bod) traces.Add(DepotsPcV2.TraceAnnonce(bod, annonce!, depot));
         if (mof is not null) traces.AddRange(MentionsOfficeV2.Traces(mof, pc.Numero, code.Code));
+        if (mots.Avant != mots.Apres)
+            traces.Add(new TraceGeste("affaire", $"les mots directeurs de la {(surPrevention ? "prévention" : "procédure")} {pc.Numero}",
+                mots.Id.ToString(CultureInfo.InvariantCulture), mots.Avant is null ? "a cree" : "a modifie",
+                mots.Avant is null ? null : new Dictionary<string, string>(StringComparer.Ordinal) { ["Mots directeurs"] = mots.Avant },
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Mots directeurs"] = mots.Apres }));
         // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
         return new IssueGeste.Fait(message, [.. traces], [depot.IdDemande.ToString(CultureInfo.InvariantCulture)])
         {

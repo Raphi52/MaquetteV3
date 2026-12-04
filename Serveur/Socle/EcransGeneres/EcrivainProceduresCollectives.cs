@@ -62,7 +62,21 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ProcedureCollective.cs:2984-2998) n'est pose que si NouveauPCEtat l'est, ce que seul PROC_MPCS fait (OPE_PC_LIVAUD.cs, le suivi
 /// d'audience) ; les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
 ///
-/// NON REPRIS (nommes) : la demande MPC / MODPR non facturee, une trace remplacee par le journal des gestes (decision du chef).
+/// NON REPRIS (nommes ; la modification complete d'une PC est confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du 04/12/2026) :
+///   - LA MODIFICATION FACTUREE : refusee au controle 3 (ProcedureLue.MotifFacturee). RIG v2 facture la modification d'une PC hors forfait
+///     quand le reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE (client en compte) ou _DIVERS vaut « F » ou « T » (PROC_MPC.cs:482-500, etape
+///     ETP_FACTU_GESTCOM, PROC_MPC.Designer.cs:34, MetierCodeProcessusTypeFacturation « MPC », PROC_MPC.cs:382-386). Mesure sur RIG_DEV le
+///     04/12/2026 : les deux reglages valent « F » ; 3 174 des 14 343 demandes MPC validees depuis 2025 ont une facture ;
+///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
+///     (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740), solutions, cloture, juridiction, registre des metiers... ; seule la date de
+///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
+///   - LES AUTRES ETAPES DE PROC_MPC, chargees sur la PC (PROC_MPC.cs:322-386) ou la prevention (:387-450) : organes (ETP_ORGANES_PC,
+///     PROC_MPC.Designer.cs:56) et leurs fins de mission (:36), etablissements (:54), dirigeants (:55), chiffres (:53), elements d'actif
+///     (:52), evenements survenus et a venir de la PC (:48-49) ou de la prevention (:46-47), note (:44), notification dematerialisee
+///     (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), coffre-fort (:43) et courrier de reclamation (:42) ;
+///   - LA MODIFICATION D'UNE INSTANCE DE LA PC (PROC_MPC.cs:194-290) : instance (:68), demandeur, defendeur, intervenant (:65-67),
+///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
+///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 {

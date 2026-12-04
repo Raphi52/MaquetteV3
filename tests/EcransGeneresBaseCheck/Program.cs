@@ -1231,12 +1231,20 @@ await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
     static string LuPrv(ResultatGeste? r) => r is null ? "illisible" : $"{(r.Fait ? "fait" : "refuse")} « {r.Message} »"
         + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
     const string EvenementsPrv = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1519971";
+    // Les mots directeurs de la prevention, refaits par l'etape ETP_PREVENTION du depot (PROC_DEPPRV.Designer.cs:28, OPE_PREVENTION.cs:523-529) :
+    // aucun apres les refus, un enregistrement apres le depot (lot 8, msg-bd8ea140 du chef).
+    // fix-ok: ajout d'un controle, pas un correctif -- la chaine attendue est celle de Prevention.GenererMotDirecteur (Prevention.cs:2540-2597) sur
+    // 1990V15197 « PRV DEPOT BANC » sans dossier (NV, NA, PA et sa chaine unique), lue au banc le 04/12/2026 apres l'ajout au depot.
+    const string MotsPrv = "SELECT CONCAT(COUNT(*), '|', MAX(MDPCI_MOTS)) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PREVE = 1519971";
     var avant = await Valeur(EvenementsPrv);
+    var motsAvant = await Valeur(MotsPrv);
     var bodacc = await DeposerPrv("D15PRVB", "2026-11-12");
     var conditionPm = await DeposerPrv("D15PRVX", "2026-11-12");
     var texteMention = await DeposerPrv("D15PRV", "2026-11-12", "Un texte de mention");
     var apresRefus = await Valeur(EvenementsPrv);
+    var motsApresRefus = await Valeur(MotsPrv);
     var depot = await DeposerPrv("D15PRV", "2026-11-12");
+    var motsPrv = await Valeur(MotsPrv);
     var demandePrv = await Valeur("""
         SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', RTRIM(d.DMND_NUM_INDICATIF), '|', dd.DSSDM_CODE_SEQUENCEUR, '|', CONVERT(int, d.DMND_FACTURE))
         FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
@@ -1269,9 +1277,11 @@ await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
            && demandePrv == "V|1990V15197|2R|1"
            && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
            && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
-           && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne",
+           && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne"
+           && motsAvant == "0|" && motsApresRefus == motsAvant && motsPrv == "1|NV1990v15197 NAprv NAdepot NAbanc PAprv PAdepot PAbanc PAprvdepot PAprvdepotbanc PAdepotbanc",
         $"PROC_DEP sur une prevention : BODACC {LuPrv(bodacc)} ; condition +PM {LuPrv(conditionPm)} ; texte de mention {LuPrv(texteMention)} (evenements " +
-        $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}");
+        $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}, " +
+        $"mots directeurs {motsAvant} -> {motsApresRefus} -> {motsPrv}");
 }
 
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
