@@ -2565,6 +2565,106 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"editions en attente, ajout et retrait en un envoi : ecrits ensemble ({(int)codeMixte} « {mixte?.Message} »)");
 }
 
+// fix-ok: conflit de fusion (cherry-pick ee27dbf sur main, lignes 2366-2666 lues) : le bloc 9 de main et le bloc 10 du lot s'ouvraient chacun sans fermer leur accolade, la fermeture commune ne servait qu'à un ; accolade ajoutée après le bloc 9.
+// ============================================================ 10. LA SAISIE EN MASSE : UNE DEMANDE MERE ET UNE SEULE FACTURE (lot 28 du plan-0b5d53ce, 04/12/2026)
+// RIG v2 (PROC_CINSM) : chaque inscription d'une saisie en masse est une demande FILLE de la demande MERE du lot, et la facture est UNE SEULE,
+// posee sur la mere, avec les articles de toutes les inscriptions (PROC_CINSM.cs:382-438 et :661-681). La V3 : la premiere ligne ecrite du lot
+// (GesteEcran.Lot) cree la mere ; chaque ligne ecrit son inscription, sa demande fille (DMND_ID_DMND_MERE) et ses articles sur la mere ; la
+// facture unique est ecrite au DERNIER paquet (LotGestes.DernierPaquet), une fois toutes les lignes ecrites. Le scenario : cinq locations
+// (type L) de LOCATAIRE DU BANC au profit de PEAC (FRANCE), un lot de cinq lignes envoye en un paquet marque « dernier ».
+// fix-ok: extension du banc (lot 28, 04/12/2026) -- cause mesuree au banc : avant l'ecrivain, ce scenario etait ROUGE (tests.ps1 EcransGeneresBaseCheck
+// -Detail, code 1, « ECHEC : saisie en masse ... demande mère absente : 0 demande(s) fille(s) (attendu 5), 0 facture(s) sur la mère (attendu 1) », une
+// facture par ligne). Le scenario prouve ensuite la mere CINSM, la facture unique, ses 5 articles, le refus d'une decision par lot, et le passage par
+// paquets (section ci-dessous).
+{
+    const string Debiteur = "Débiteur › Numéro de gestion";
+    const string Montant = "Créance › Montant total";
+    var identifiant = Guid.NewGuid().ToString("N");
+    var communesMasse = new Dictionary<string, string>
+    {
+        ["Inscription › Type d'inscription"] = "L · Location",
+        ["Inscription › Date d'inscription"] = "2025-06-12",
+        ["Créancier › Nom du créancier"] = "PEAC (FRANCE)",
+        ["Créancier › Forme juridique"] = "SA",
+        ["Créancier › SIREN du créancier"] = "448397042",
+        ["Créancier › Ville du RCS"] = "7501",
+        ["Créancier › Adresse du créancier"] = "29 rue du Louvre",
+        ["Créancier › Code postal"] = "75002",
+        ["Créancier › Ville"] = "Paris",
+        ["Créancier › Domicile élu"] = "PEAC (FRANCE)",
+        ["Créance › Date d'expiration"] = "2030-03-31",
+        ["Bien concerné › Désignation du bien"] = "CHARGEUSE CATERPILLAR TYPE 966K",
+        ["Facturation › Client à facturer"] = "L3CPT",
+    };
+    LigneLot LigneMasse(string cle, string montant) => new(cle, [], new Dictionary<string, string> { [Debiteur] = "2013B13301", [Montant] = montant });
+    var lotMasse = new LotGestes(TypeGeste.Creer, communesMasse,
+        [LigneMasse("M1", "1000"), LigneMasse("M2", "2000"), LigneMasse("M3", "3000"), LigneMasse("M4", "4000"), LigneMasse("M5", "5000"),
+         // M6 : une décision (réclamer) n'entre pas dans une saisie en masse : refus de la ligne, rien d'écrit (son jumeau : les cinq autres).
+         new("M6", [], new Dictionary<string, string> { [Debiteur] = "2013B13301", [Montant] = "6000", ["Réclamation ou refus › Décision"] = "Réclamer" })])
+        { Identifiant = identifiant, DernierPaquet = true };
+    var reponseMasse = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"), lotMasse, json);
+    var masse = reponseMasse.IsSuccessStatusCode ? await reponseMasse.Content.ReadFromJsonAsync<ResultatLot>(json) : null;
+    var lignesMasse = masse?.Lignes ?? [];
+    var toutesFaites = lignesMasse.Length == 6 && lignesMasse.Count(l => l.Resultat.Fait) == 5 && lignesMasse[5].Cle == "M6";
+    // La mere : la demande creee par la premiere ligne ecrite du lot (sa trace au journal porte l'identifiant du lot).
+    var mere = await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiant}'");
+    var idMere = mere.Length > 0 ? mere : "0";
+    var filles = await Valeur($"SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}");
+    var factures = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere})");
+    var facturesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere})");
+    var dernier = lignesMasse.LastOrDefault(l => l.Resultat.Fait);
+    var codeMere = await Valeur($"SELECT DMND_CODE_PROSS FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    // Les articles de la facture unique : le tarif du type L (24-PNLM) une fois par inscription écrite, celles des cinq lignes.
+    var titres = await Valeur("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = (SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE " +
+                              $"WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere})) AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var refusee = lignesMasse.FirstOrDefault(l => l.Cle == "M6");
+    Exiger(reponseMasse.StatusCode == HttpStatusCode.OK && toutesFaites && filles == "5" && factures == "1" && facturesFilles == "0"
+           && codeMere == "CINSM" && titres == "5" && refusee is { Resultat.Fait: false }
+           && refusee?.Resultat.Erreurs.Any(e => e.Message.Contains("ne s'enregistre pas en saisie en masse", StringComparison.Ordinal)) == true
+           && dernier?.Resultat.Message.Contains("facture unique du lot", StringComparison.Ordinal) == true,
+        $"saisie en masse (PROC_CINS, 5 locations et une décision refusée, un paquet « dernier ») : {(int)reponseMasse.StatusCode}, lignes faites " +
+        $"{lignesMasse.Count(l => l.Resultat.Fait)}/6 ; demande mère {(mere.Length > 0 ? mere : "absente")} ({codeMere}) : {filles} demande(s) fille(s) " +
+        $"(attendu 5), {factures} facture(s) sur la mère (attendu 1), {facturesFilles} facture(s) sur les filles (attendu 0), {titres} article(s) 24-PNLM " +
+        $"sur la facture (attendu 5) ; ligne M6 « {refusee?.Resultat.Message} » ; dernière ligne « {dernier?.Resultat.Message} »");
+
+    // Le même lot au-delà d'un paquet : le pont envoie 25 lignes, puis la suivante ; la facture unique n'est écrite qu'au DERNIER paquet, une fois
+    // les 26 inscriptions écrites (LotGestes.DernierPaquet, posé par le pont). Jumeau : le lot de cinq, qui tient en un paquet.
+    var identifiantLong = Guid.NewGuid().ToString("N");
+    var lotLong = new LotGestes(TypeGeste.Creer, communesMasse,
+        [.. Enumerable.Range(1, LotGestes.Plafond + 1).Select(i => LigneMasse($"P{i}", (1000 * i).ToString(System.Globalization.CultureInfo.InvariantCulture)))])
+        { Identifiant = identifiantLong };
+    var rendusPont = await EcranGenere.LotAsync(client, Greffe, "PROC_CINS", "Saisie unitaire", lotLong);
+    var meresLong = await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLong}'");
+    var idLong = meresLong.Length > 0 ? meresLong : "0";
+    var fillesLong = await Valeur($"SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idLong}");
+    var facturesLong = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idLong})");
+    var titresLong = await Valeur("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = (SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE " +
+                                  $"WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idLong})) AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var dernierLong = rendusPont.Lignes.LastOrDefault(l => l.Resultat.Fait);
+    Exiger(rendusPont.Lignes.Length == LotGestes.Plafond + 1 && rendusPont.Lignes.All(l => l.Resultat.Fait) && idLong != "0"
+           && fillesLong == (LotGestes.Plafond + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) && facturesLong == "1"
+           && titresLong == (LotGestes.Plafond + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+           && dernierLong?.Resultat.Message.Contains("facture unique du lot", StringComparison.Ordinal) == true,
+        $"saisie en masse au-delà d'un paquet (26 lignes, pont, {LotGestes.Plafond} + 1) : lignes faites {rendusPont.Lignes.Count(l => l.Resultat.Fait)}/{rendusPont.Lignes.Length} ; " +
+        $"mère {idLong} : {fillesLong} demande(s) fille(s) (attendu 26), {facturesLong} facture(s) (attendu 1), {titresLong} article(s) 24-PNLM (attendu 26)");
+
+    // Les frais postaux DU LOT : la case (première ligne écrite) donne UN envoi sur la facture unique, au code 801 pour un L (PROC_CINSM.cs:636-651),
+    // et non un par inscription. Deux lignes ; la facture porte deux 24-PNLM et un seul 801.
+    var identifiantFrais = Guid.NewGuid().ToString("N");
+    var lotFrais = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(communesMasse) { ["Facturation › Facturer les frais postaux"] = "oui" },
+        [LigneMasse("F1", "1000"), LigneMasse("F2", "2000")]) { Identifiant = identifiantFrais, DernierPaquet = true };
+    var reponseFrais = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"), lotFrais, json);
+    var lignesFrais = (await reponseFrais.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes ?? [];
+    var idFrais = await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantFrais}'");
+    var factureFrais = $"(SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {(idFrais.Length > 0 ? idFrais : "0")}))";
+    var fraisEnvoi = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = {factureFrais} AND ARTUT_CODE_ARTICLE = '801'");
+    var titresFrais = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = {factureFrais} AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    Exiger(reponseFrais.StatusCode == HttpStatusCode.OK && lignesFrais.Length == 2 && lignesFrais.All(l => l.Resultat.Fait) && idFrais.Length > 0
+           && titresFrais == "2" && fraisEnvoi == "1",
+        $"saisie en masse avec frais postaux du lot (2 lignes, un L) : {(int)reponseFrais.StatusCode}, lignes faites {lignesFrais.Count(l => l.Resultat.Fait)}/{lignesFrais.Length} ; " +
+        $"mère {(idFrais.Length > 0 ? idFrais : "absente")} : {titresFrais} article(s) 24-PNLM (attendu 2), {fraisEnvoi} envoi(s) 801 sur la facture (attendu 1)");
+>}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");

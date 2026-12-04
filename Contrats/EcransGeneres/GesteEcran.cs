@@ -89,6 +89,11 @@ public sealed record LotGestes(TypeGeste Type, IReadOnlyDictionary<string, strin
     /// decoupage en paquets ; absent, le serveur en donne un a l'envoi.</summary>
     public string? Identifiant { get; init; }
 
+    /// <summary>Vrai : ce paquet est le DERNIER du lot (le pont envoie un lot de plus de <see cref="Plafond"/> lignes par paquets). Un ecrivain
+    /// dont le lot se termine par UNE facture (saisie en masse, lot 28 du plan-0b5d53ce) l'ecrit a ce paquet-la, une fois toutes les lignes
+    /// ecrites ; les autres paquets n'ecrivent que leurs lignes.</summary>
+    public bool DernierPaquet { get; init; }
+
     /// <summary>Le geste unitaire de <paramref name="ligne"/> : ses objets, les valeurs communes puis les siennes (une valeur de la ligne
     /// prime sur la valeur commune de meme cle), le nom et « Vérifier » du lot.</summary>
     public GesteEcran GesteDe(LigneLot ligne)
