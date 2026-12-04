@@ -7,15 +7,23 @@
 # Lot 7 (plan-0b5d53ce, 03/12/2026) : les tarifs BEN de PROC_DASBEN.sql (26-BENIMM, 26-BENMOD, 26-84-1, 26-84-2, 26-902, 822) entrent aussi.
 # Lot 15 (plan-0b5d53ce, 04/12/2026) : les tarifs des jeux des lots 8 a 13 (24-*, 26-1, 26-12, 26-42, 26-IPREQ...) entrent aussi, et L15PR50
 # de PROC_ARTGESTION2.sql, qui porte la charge L15DE01 (« charges L15DE01 », colonne « Charges liées »).
+# Lot 12 (plan-0b5d53ce, reuni le 04/12/2026) : les articles des mentions en marge de PROC_MMA.sql (21-98, 24-98, 26-98, 24-101, 26-101, 802,
+# titres 24-PNGDMMC, 24-PNVFMMC, 26-PNVFMMC). Lot 15, la fenetre entiere : la lignee 24-L15V -> 26-L15V, L15SOLO, 24-L15OR et 26-L15OR, L15DEL, le titre L15TI0.
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 21-98 · Article principal · 3,35 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Mention de changement de siège de fonds | Article 24-101 · Article principal · 1,08 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
 Inscription des contrats de location | Article 24-121-1 · Article principal · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
 Inscription suivante, le renouvellement d'une inscription ou la subrogation | Article 24-86 · Article principal · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
 Convocation ou avis. | Article 24-9 · Article principal · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 24-98 · Article principal · 3,19 € HT · depuis le 01/01/2023 · en vigueur | Articles principaux | Validee | []
 Rattaché banc | Article 24-L15OR · Article principal · 1,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
 Version banc | Article 24-L15V · Article principal · 3,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Mention en marge de gage sans dépossession par courrier | Article 24-PNGDMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Inscription d'un contrat de location | Article 24-PNLM · Titre composé · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
 Subrogation d'une inscription de trésor | Article 24-PNPTRS · Titre composé · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
 Refus de formalité sur le registre des sûretés mobilières | Article 24-PNRET · Titre composé · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce par courrier | Article 24-PNVFMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Acte de greffe. | Article 26-1 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
+Mention de changement de siège de fonds | Article 26-101 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 Copie certifiée conforme d'une ordonnance | Article 26-12 · Article principal · 2,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 Ordonnance d'injonction de payer. | Article 26-14 · Article principal · 9,07 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. | Article 26-141 · Article principal · 4,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
@@ -30,6 +38,7 @@ Déclaration relative au bénéficiaire effectif lors de la demande d'immatricul
 Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l'article L. 561-46 du code monétaire et financier | Article 26-84-2 · Article principal · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 Convocation ou avis. | Article 26-9 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
 Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3 | Article 26-902 · Article principal · 1,52 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
+Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 26-98 · Article principal · 3,04 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
 Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BEIMM · Titre composé · 16,11 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
 Dépôt relatif au bénéficiaire effectif lors de l'immatriculation | Article 26-BENIMM · Titre composé · 16,11 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif | Article 26-BENMOD · Titre composé · 28,17 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
@@ -41,6 +50,7 @@ Frais de réclamation | Article 26-JRECLAM · Titre composé · 1,03 € HT · d
 Rattaché banc | Article 26-L15OR · Article principal · 1,10 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
 Version banc | Article 26-L15V · Article principal · 3,30 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
 Refus de formalité sur le registre des sûretés mobilières | Article 26-PNRET · Titre composé · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce par courrier | Article 26-PNVFMMC · Titre composé · 3,19 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Réclamation sur un dépôt des comptes annuels | Article 26-RCDCAREC · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Refus d'un dépôt des comptes annuels | Article 26-RCDCARET · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Immatriculation d'une personne morale | Article 26-RCIPM · Titre composé · 0,00 € HT · depuis le 02/03/2026 · en vigueur | Titres composés | Validee | []
@@ -51,6 +61,7 @@ Relance n° 2 pour non dépôt des comptes annuels | Article 26-RCSDCA2 · Titre
 Prov; sur ordonnance de référé 4 parties | Article 26-REF4 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Partie supplémentaire ordonnance de référé | Article 26-REFX · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
+Lettre simple 20g < x < 50g | Article 802 · Article principal · 2,16 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
 Lettre simple 100g < x < 250g | Article 804 · Article principal · 5,15 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
 LRAR < 20g | Article 806 · Article principal · 6,82 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
 TAXES INPI (Depôt Comptes Annuels) | Article 821 · Article principal · 0,00 € HT · depuis le 03/02/2007 · charges I035 · en vigueur | Articles principaux | Validee | []
