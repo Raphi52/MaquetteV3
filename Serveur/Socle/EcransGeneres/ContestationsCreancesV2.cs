@@ -47,6 +47,18 @@ internal static class ContestationsCreancesV2
     /// <summary>Le lieu de l'audience de la contestation (ETCREA_LIEU_CONTEST, lieu par défaut, à défaut de cette saisie).</summary>
     internal const string ParametreLieu = "Lieu de l'audience";
 
+    /// <summary>Le débiteur de la PC : l'entreprise qu'elle porte (PRCLL_ID_RPRTR), sa civilité et sa désignation (IntegrationCreances.cs:286-291).
+    /// Une PC sans entreprise lisible rend (null, null) : le geste se refuse.</summary>
+    private static async Task<(string? Civilite, string? Designation)> DebiteurDeLaPcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT e.Civilite, e.Denomination
+            FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Entreprise AS e ON e.Id = p.PRCLL_ID_RPRTR
+            WHERE p.PRCLL_ID_PRCLL = @pc
+            """, ct, new SqlParameter("@pc", idPc));
+        return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination")) : (null, null);
+    }
+
     /// <summary>Le cabinet choisi pour une contestation : l'audience du cabinet (APPAF_ID_ADNC), son libellé, l'heure de convocation,
     /// le type de classement et le lieu.</summary>
     internal sealed record CabinetChoisi(int IdAudience, string Libelle, string Heure, string TypeClassement, string Lieu);
@@ -215,7 +227,13 @@ internal static class ContestationsCreancesV2
         var saisie = new CreationV2.InstanceSaisie(codeAffaire, nature, "", acte, dateActe, jour, jour, null);
         var demandeur = new CreationV2.PartieSaisie(t.Civilite ?? "", t.Nom, t.Siren ?? "");
         var ctx = await DepotsPcV2.ContexteAsync(geste, depot, ct);
-        var defendeur = new CreationV2.PartieSaisie(ctx.Pm ? "PM" : "PP", depot.Nom, "");
+        // Le défendeur est le DÉBITEUR de la PC, désigné comme son entreprise (IntegrationCreances.cs:286-291 : ENTRP_DESIGNATION, ENTRP_CIVILITE),
+        // jamais le nom de l'affaire de la PC. fix-ok: cause mesurée -- la V3 posait depot.Nom (PRCLL_NOM_AFFAIRE) : sur la copie de dev, la PC
+        // 2026EX0009 (entreprise LIONISA) portait « LOT27 PC DE TEST CONTESTATION » a la place de « LIONISA » ; le banc le voit aussi (contrôle F).
+        var (civiliteDebiteur, designationDebiteur) = await DebiteurDeLaPcAsync(geste, pc.Id, ct);
+        if (string.IsNullOrEmpty(designationDebiteur))
+            return (null, IssueGeste.Refuser("Le débiteur de la PC est introuvable (son entreprise) : la partie défenderesse ne peut pas être posée."), null);
+        var defendeur = new CreationV2.PartieSaisie(string.IsNullOrEmpty(civiliteDebiteur) ? (ctx.Pm ? "PM" : "PP") : civiliteDebiteur, designationDebiteur, "");
         var (instance, refusInstance) = await CreationV2.CreerInstanceAsync(geste, code, saisie, demande.IdAffaire, demandeur, "D", defendeur, "F", ct);
         if (instance is null) return (null, IssueGeste.Refuser(refusInstance!), null);
 

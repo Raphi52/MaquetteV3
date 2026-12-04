@@ -156,3 +156,14 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'CONVCONT27
 IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_ID_CEPED = 2704001)
     INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI)
     VALUES (2704001, '2CONCEC', 'I', 'CONVCONT27', '');
+-- Lot 27, revue du juge (04/12/2026) : la PC porte son DEBITEUR (PRCLL_ID_RPRTR, NOT NULL dans RIG_DEV, PROC_NPC). Sans lui, la contestation n'a pas
+-- de defendeur et le geste se refuse. Le defendeur est cette entreprise, designee comme elle (IntegrationCreances.cs:286-291 : ENTRP_DESIGNATION).
+IF NOT EXISTS (SELECT 1 FROM rec.Entreprise WHERE Id = 2702101)
+BEGIN
+    SET IDENTITY_INSERT rec.Entreprise ON;
+    INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (2702101, '270210101', 'PM', N'BANC LOT27 DEBITEUR SAS', 'C', 0);
+    SET IDENTITY_INSERT rec.Entreprise OFF;
+END;
+-- Le banc ne porte pas encore cette colonne (son schema de PROCEDURE_COLLECTIVE est celui des fixtures) : ajoutee comme les autres colonnes de PC ici.
+IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
+EXEC sp_executesql N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_RPRTR = 2702101 WHERE PRCLL_NUM_PC = ''L12PC0001'' AND PRCLL_ID_RPRTR IS NULL;';

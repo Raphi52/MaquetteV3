@@ -808,6 +808,8 @@ Exiger(await Valeur($"SELECT CASE WHEN i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL THEN 
     "lot 27, contestation : son instance est rattachee a sa PC (INSTN_ID_PRCLL, L12PC0001)");
 Exiger(await Valeur($"SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = '{lot27Defaut}' AND m.MDPCI_MOTS LIKE '%NR2026JD00001%'") == "1",
     "lot 27, defaut de reponse : ses mots directeurs (NR2026JD00001) sont ecrits dans RIG_MOTS_DIRECTEUR_PCINST");
+Exiger(await Valeur($"SELECT CASE WHEN p.PRT_DESIGNATION = e.Denomination THEN '1' ELSE '0' END FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_NUM_PC = 'L12PC0001' JOIN rec.Entreprise AS e ON e.Id = pc.PRCLL_ID_RPRTR WHERE d.DMND_NOM = '{lot27Contestation}' AND p.PRT_QUALIF_PARTIE = 'F'") == "1",
+    "lot 27, contestation : le defendeur (F) porte le nom de l'entreprise debitrice de la PC, comme RIG v2 (IntegrationCreances.cs:286-291, ENTRP_DESIGNATION)");
 
 // LA LISTE LUE AU NOM DE L'AGENT (ILectureDeLAgent, lot 16 du plan-0b5d53ce, 04/12/2026) : « Requêtes métier » par la ROUTE des lignes, que
 // les .attendu ne lisent pas (Lire lit sans appelant). Apres PROC_REQUETES.gestes, l'agent du banc a deux favoris, 300002 puis 300001 :
