@@ -217,7 +217,8 @@ public static class MenuAccueil
                 new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA"),
                 new("Modes de paiement",      "codes, types et banques",            "PROC_GESTMODEPAIEMENT"),
                 new("Paramètres du greffe",   "rompus, Trésor, RIB, lettres-chèques","PROC_PARAM"),
-                new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO")
+                new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
+                new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
             ])
         ])
     ];

@@ -231,8 +231,9 @@ var fiches = @"D:\RigApplication\Documentation\reference\proc";
 sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // PROC_ARTTVA (« Taux de TVA »), PROC_ARTGESTION2 (« Charges ») et PROC_PARAM (« Paramètres du greffe ») sont des outils du programme VB6
 // Expresso (PROCESSUS_ET_FONCTIONALITE de RIG_DEV : PROCF_EXE = Rig_Factu_Expresso.exe ; Source\VB6\Exe\Rig\RIG_Factu_Expresso, frmTauxTva,
-// frmListeCharges, FrmGreffeParametre) : des sources, pas de fiche. Lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs.
-sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM"];
+// frmListeCharges, FrmGreffeParametre) : des sources, pas de fiche. Lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs. De meme
+// PROC_GESTDROITSEXP (« Droits Expresso », fonction GESTDROITSEXP, PROCF_TYPE EXE ; frmDroitsGestion.frm).
+sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP"];
 
 if (Directory.Exists(fiches))
 {

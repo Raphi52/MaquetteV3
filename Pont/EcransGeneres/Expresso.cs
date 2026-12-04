@@ -268,7 +268,58 @@ public sealed class DomaineExpresso : IDomaineEcrans
                 Ligne("Comptes", "11 paramètres · 9 renseignés · lus seulement (comptabilité Expresso)", "Comptes", "Validee", 7),
             ],
         },
+
+        // DROITS EXPRESSO : l'outil DROITS d'Expresso (fonction GESTDROITSEXP ; frmDroitsGestion.frm). Une ligne par compte du greffe, sa fiche
+        // porte une case par menu d'Expresso, rangée sous son onglet (EXPRESSO_MENU et EXPRESSO_ONGLET de RIG_DEV, 93 menus, 14 onglets, lus le
+        // 04/12/2026), et la copie des droits d'un autre compte (Command2_Click). Lecteur et ecrivain : LecteurDroitsExpresso.cs,
+        // EcrivainDroitsExpresso.cs ; l'ecriture passe par la porte du socle ChangerMenusComptabiliteAsync (soc.CompteFonction, recopie vers
+        // EXPRESSO_DROITS).
+        new DescripteurEcran
+        {
+            Code = "PROC_GESTDROITSEXP", Titre = "Droits Expresso", Sujet = "comptes",
+            Forme = FormeEcran.Fiche,
+            Recherche = "Rechercher un compte : login, nom ou prénom…",
+            // cboStatut (Actifs, Inactifs, Tous) et chkGreffe / chkAmitel (Greffe, Amitel, Tous) de frmDroitsGestion.frm.
+            Criteres = ["Statut", "Comptes"],
+            Valider = "Valider", // cmdValider de frmDroitsGestion.frm
+            Rang = 6,
+            Etats = EtatsEcran.Trois("Sans droit Expresso", "Désactivé", "Avec droits Expresso"),
+            Groupes = ["Comptes du greffe", "Comptes Amitel"],
+            Sections =
+            [
+                Marche("Compte", "Le compte dont on règle les droits. Un agent hors Amitel ne change pas les droits d'un compte Amitel ou administrateur.", false,
+                    "Compte Windows", "Nom", "Statut", "Rôles"),
+                Marche("Copie", "Le login d'un autre compte : ses menus remplacent les cases, les cases changées ici s'y ajoutent, puis Valider.", false,
+                    "Copier les droits du compte"),
+                Marche("Gestion commerciale", Menus, false, Champ.Case("Gestion commerciale"), Champ.Case("Relevé rapide d'un compte"), Champ.Case("Provisionner un compte"), Champ.Case("Journal de caisse"), Champ.Case("Solde de plusieurs factures")),
+                Marche("Trait. journaliers", Menus, false, Champ.Case("Journal de caisse"), Champ.Case("Journal de vente"), Champ.Case("Figer les écritures"), Champ.Case("Remise en banque générale"), Champ.Case("Remise en banque détaillée"), Champ.Case("Suivi des encaissements"), Champ.Case("Recherche d'encaissements")),
+                Marche("Procédures collectives", Menus, false, Champ.Case("Comptes PC"), Champ.Case("Comptes Tiers payeur"), Champ.Case("Gestion de l'affectation (écritures déjà créées)"), Champ.Case("Ordonnances au Trésor"), Champ.Case("Provision multi-compte PC"), Champ.Case("Affect. T. Payeur défaut (écritures futures)"), Champ.Case("Ventilation coût PC"), Champ.Case("Etat des comptes PC"), Champ.Case("Saisie rapide de factures PC"), Champ.Case("Saisie rapide d'actes d'huissiers"), Champ.Case("Jonction de PC")),
+                Marche("Préventions", Menus, false, Champ.Case("Comptes préventions"), Champ.Case("Gestion de l'affectation (écritures déjà créées)"), Champ.Case("Affect. T. Payeur défaut (écritures futures)"), Champ.Case("Ventilation coût préventions"), Champ.Case("Etat des comptes préventions")),
+                Marche("Gestion Clients", Menus, false, Champ.Case("Relevé rapide d'un compte"), Champ.Case("Provisionner un compte"), Champ.Case("Relevé clients en compte"), Champ.Case("Gestion des comptes"), Champ.Case("Balance des comptes"), Champ.Case("Edition de la liste des Clients en compte"), Champ.Case("Gestion des clients divers"), Champ.Case("Edition d'étiquettes client")),
+                Marche("Gestion Tarifs", Menus, false, Champ.Case("Liste des Articles"), Champ.Case("Liste des Charges"), Champ.Case("Groupes d'Articles"), Champ.Case("Taux de TVA"), Champ.Case("Catégories d'Articles"), Champ.Case("Editer les tarifs")),
+                Marche("Lettres chèques", Menus, false, Champ.Case("Gestion des trop perçus"), Champ.Case("Lettres chèques groupées"), Champ.Case("Lettres chèques des notifications"), Champ.Case("Lettres chèques des clients en comptes"), Champ.Case("Liste des chèques émis"), Champ.Case("Visualisation des Chèques perdus"), Champ.Case("Lettres chèques des notifications EDI")),
+                Marche("Internet", Menus, false, Champ.Case("Relevé rapide d'un compte WEB"), Champ.Case("Provisionner un compte WEB"), Champ.Case("Relevé clients WEB"), Champ.Case("Gestion des comptes WEB"), Champ.Case("Balance des comptes"), Champ.Case("Evolution du CA"), Champ.Case("Edition de la liste des Clients en compte")),
+                Marche("Trait. périodiques", Menus, false, Champ.Case("Factures impayées"), Champ.Case("Journal de TVA"), Champ.Case("Centralisation des comptes avocats"), Champ.Case("Journal de vente"), Champ.Case("Encaissements non utilisés"), Champ.Case("Visualisation des encaissements rejetés"), Champ.Case("Gestion du BODACC")),
+                Marche("Expertises", Menus, false, Champ.Case("Gestion des comptes d'expertises"), Champ.Case("Etat de rapprochement"), Champ.Case("Editions des expertises"), Champ.Case("Gestion des banques d'expertises"), Champ.Case("Transfert compte à compte")),
+                Marche("Administration", Menus, false, Champ.Case("Paramètres globaux"), Champ.Case("Gestion des T.payeurs principaux"), Champ.Case("Gestion des banques"), Champ.Case("Gestion des modes de paiement"), Champ.Case("Libération d'affaire"), Champ.Case("Régénération d'une ligne d'édition"), Champ.Case("Statistiques"), Champ.Case("Gestion des droits")),
+                Marche("Outils divers", Menus, false, Champ.Case("Relevé Bodacc"), Champ.Case("Rapport FIBEN"), Champ.Case("Intégration automatique des créances"), Champ.Case("Statistiques internes")),
+                Marche("Comptabilité", Menus, false, Champ.Case("Saisie des écritures"), Champ.Case("Etat de rapprochement"), Champ.Case("Editions"), Champ.Case("Transfert des écritures en compta"), Champ.Case("Lettre chèques fournisseurs"), Champ.Case("Clôture partielle de journaux"), Champ.Case("Recherche d'écritures"), Champ.Case("Importation d'écritures")),
+                Marche("Paramétrages", Menus, false, Champ.Case("Plan comptable"), Champ.Case("Liste des journaux"), Champ.Case("Gestion des fournisseurs"), Champ.Case("Gestion des exercices"), Champ.Case("Gestion des modèles")),
+            ],
+            Lignes =
+            [
+                Ligne("Claire Martin", "cmartin · 12 menus Expresso · rôles COMPTA", "Comptes du greffe", "Validee"),
+                Ligne("Paul Bernard", "pbernard · aucun menu Expresso · rôles ACCUEIL", "Comptes du greffe", "AFaire"),
+                Ligne("Sophie Leroy", "sleroy · 93 menus Expresso · administrateur", "Comptes du greffe", "Validee"),
+                Ligne("Marc Petit", "mpetit · 4 menus Expresso · désactivé", "Comptes du greffe", "EnCours"),
+                Ligne("Julie Moreau", "jmoreau · 2 menus Expresso", "Comptes du greffe", "Validee"),
+                Ligne("Assistance Amitel", "hotline · 93 menus Expresso", "Comptes Amitel", "Validee"),
+            ],
+        },
     ];
+
+    /// <summary>La consigne d'un onglet de « Droits Expresso » : une case par menu de l'onglet de frmDroitsGestion.frm.</summary>
+    private const string Menus = "Un menu coché ouvre l'outil d'Expresso à ce compte. Un menu sans fonction dans RIG v2 se lit seulement.";
 
     private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
         new(titre, consigne, obligatoire, champs);

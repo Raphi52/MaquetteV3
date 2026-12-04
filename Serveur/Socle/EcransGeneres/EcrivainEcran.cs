@@ -365,6 +365,76 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         return (avant, new TraceGeste("reglage", $"le paramètre du greffe {colonne}", colonne, "a modifie", new { Valeur = avant }, new { Valeur = valeur }));
     }
 
+    /// <summary>Un menu de comptabilite (Expresso) a donner ou retirer : la fonction de la V3 qui le porte (soc.Fonction) et le detail du droit
+    /// (le menu de RIG v2, « menu GESTCOMM », comme la reprise l'ecrit : RepriseDroits.cs).</summary>
+    public sealed record MenuComptabilite(string Fonction, string Detail, bool Ajouter);
+
+    /// <summary>
+    /// Donner ou retirer a un compte des droits DIRECTS de comptabilite (soc.CompteFonction, origine « comptabilite ») : les menus d'Expresso que
+    /// l'outil DROITS (GESTDROITSEXP) de RIG v2 coche (Source\VB6\Exe\Rig\RIG_Factu_Expresso\frmDroitsGestion.frm, cmdValider_Click :613-627 :
+    /// « DELETE FROM EXPRESSO_DROITS WHERE EXPDR_ID_UTLST = … » puis un « INSERT INTO EXPRESSO_DROITS » par menu coche). La V3 tient ces droits
+    /// dans soc.CompteFonction (SOC-002) ; la recopie les ecrit dans EXPRESSO_DROITS de la V2 (Serveur/Recopie/DroitsRecopies.cs, etape 5), par
+    /// le declencheur soc.TR_CompteFonction_FileRecopie. La troisieme porte d'un geste vers soc.*, aux regles de ServiceComptes.RoleAsync (SOC-005) :
+    /// le compte est gerable par l'agent (hors Amitel, ni un compte Amitel ni un administrateur : OPE_EDITION_UTILISATEUR.cs:301), chaque fonction
+    /// lui est attribuable (Appelant.Voit) et passe par les menus (pas FONCVB6 : RepriseDroits.EstFonctionVb6) ; une ligne du journal des droits
+    /// par menu (« menu CODE ») et, si une fonction touche la comptabilite, l'evenement 130. L'ecrivain controle AVANT, en champs rouges ; ici une
+    /// regle violee leve (la transaction du geste est annulee, rien n'est ecrit a moitie).
+    /// </summary>
+    // fix-ok: pas un correctif -- lot 15 du plan-0b5d53ce (04/12/2026, conv-2364) : « Droits Expresso » (PROC_GESTDROITSEXP) ; ExigerEcritureV2
+    // refuse soc.* et « Aucun ecran ne donne encore un droit direct » (docs/reconstruction/socle-droits.md, ecart 6) : cette entree typee le donne.
+    public async Task ChangerMenusComptabiliteAsync(int idCompte, IReadOnlyList<MenuComptabilite> menus, string ecran, CancellationToken ct)
+    {
+        ArreterSiVerification();
+        string compte;
+        await using (var lire = new SqlCommand("SELECT CompteWindows, EstAmitel, EstAdministrateur FROM soc.Compte WITH (UPDLOCK) WHERE Id = @id", Base, Transaction))
+        {
+            lire.Parameters.Add(new SqlParameter("@id", System.Data.SqlDbType.Int) { Value = idCompte });
+            await using var r = await lire.ExecuteReaderAsync(ct);
+            if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refuse par le socle : le compte {idCompte} n'existe pas dans la base du greffe.");
+            compte = r.GetString(0);
+            if (!Agent.EstAmitel && (r.GetBoolean(1) || r.GetBoolean(2)))
+                throw new InvalidOperationException($"Geste refuse par le socle : le compte {compte} n'est pas gerable par {Agent.CompteWindows}.");
+        }
+        var comptabilite = new List<string>();
+        foreach (var m in menus)
+        {
+            await using (var lire = new SqlCommand("SELECT TypeV2, Comptabilite, ReserveAmitel, ReserveAdministrateur FROM soc.Fonction WHERE Code = @f", Base, Transaction))
+            {
+                lire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.VarChar, 40) { Value = m.Fonction });
+                await using var r = await lire.ExecuteReaderAsync(ct);
+                if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refuse par le socle : la fonction {m.Fonction} n'existe pas (soc.Fonction).");
+                if (RepriseDroits.EstFonctionVb6(r.GetString(0)))
+                    throw new InvalidOperationException($"Geste refuse par le socle : {m.Fonction} est une fonction de l'ancien systeme, aucun menu de comptabilite ne la donne.");
+                if (!Agent.Voit(r.GetBoolean(2), r.GetBoolean(3)))
+                    throw new InvalidOperationException($"Geste refuse par le socle : la fonction {m.Fonction} n'est pas attribuable par {Agent.CompteWindows}.");
+                if (r.GetBoolean(1)) comptabilite.Add(m.Fonction);
+            }
+            await using (var ecrire = new SqlCommand(m.Ajouter
+                ? """
+                  INSERT INTO soc.CompteFonction (IdCompte, Fonction, Origine, Detail)
+                  SELECT @id, @f, 'comptabilite', @d WHERE NOT EXISTS (SELECT 1 FROM soc.CompteFonction WHERE IdCompte = @id AND Fonction = @f AND Origine = 'comptabilite');
+                  """
+                : "DELETE FROM soc.CompteFonction WHERE IdCompte = @id AND Fonction = @f AND Origine = 'comptabilite';", Base, Transaction))
+            {
+                ecrire.Parameters.Add(new SqlParameter("@id", System.Data.SqlDbType.Int) { Value = idCompte });
+                ecrire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.VarChar, 40) { Value = m.Fonction });
+                ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.VarChar, 80) { Value = m.Detail.Length > 80 ? m.Detail[..80] : m.Detail });
+                if (await ecrire.ExecuteNonQueryAsync(ct) != 1)
+                    throw new InvalidOperationException($"Geste refuse par le socle : le compte {compte} {(m.Ajouter ? "a deja" : "n'a pas")} le droit direct « {m.Fonction} ».");
+            }
+            var role = $"menu {m.Fonction}";
+            await JournalGestes.EcrireDroitAsync(Base, Transaction, Agent, ecran, idCompte, compte, role.Length > 40 ? role[..40] : role, m.Ajouter, ct);
+        }
+        if (comptabilite.Count > 0)
+        {
+            var ajouts = menus.Where(m => m.Ajouter && comptabilite.Contains(m.Fonction)).Select(m => m.Fonction).ToArray();
+            var retraits = menus.Where(m => !m.Ajouter && comptabilite.Contains(m.Fonction)).Select(m => m.Fonction).ToArray();
+            await JournalGestes.EcrireEvenementAsync(Base, Transaction, 130, "Habilitation d'utilisateur/Gestion des droits",
+                $"Menus de comptabilité du compte {compte} changés par {Agent.NomAffiche}" +
+                (ajouts.Length > 0 ? $" ; ajout : {string.Join(", ", ajouts)}" : "") + (retraits.Length > 0 ? $" ; retrait : {string.Join(", ", retraits)}" : ""), Agent, ct);
+        }
+    }
+
     /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans v2.*, rec.* ou commun.*, ou change la structure de la base.</summary>
     // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
     // « Supprimer » (PROC_SUIVI_IMPRESSION) ecrivent commun.PAPERCUT et commun.TRAVAIL_IMPRESSION, que cette garde refusait (mesure :
