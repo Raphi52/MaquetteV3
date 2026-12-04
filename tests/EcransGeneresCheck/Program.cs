@@ -530,6 +530,13 @@ foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Orde
         // Une DECISION (« Réclamation ou refus › Décision » remplie) n'exige rien avant l'envoi d'une Saisie (FormeSaisie.tsx, lot 11 du
         // plan-0b5d53ce) : RIG v2 reclame, refuse ou met en attente a toute etape ; l'ecrivain met en rouge ce qui lui manque.
         if (typeEcran == "Creer" && saisies.Contains("Réclamation ou refus › Décision")) manque.Clear();
+        // fix-ok: mesure le 04/12/2026 (lot 25, msg-c2e4667a du chef) -- la scene 13 de PROC_NPC.gestes (notification refusee, sans nom de
+        // l'affaire) etait comptee « bloquee a l'ecran » alors que FormeSaisie.tsx (decisionPrise) l'envoie. REFUSER une notification CFEC
+        // (« Notification CFEC › Décision » = Refuser, et elle seule : PROC_NPC.cs:158-164, DoValider → Refuser sans valider l'etape)
+        // n'exige rien avant l'envoi ; toute autre decision garde ses champs exiges (jumeaux : blocs 25-26 de PROC_NPC.gestes).
+        var refusNotification = lignesBloc.Any(l => l.StartsWith("valeur:", StringComparison.Ordinal)
+            && l["valeur:".Length..].Split(" = ", 2) is [var cle, var valeur] && cle.Trim() == "Notification CFEC › Décision" && valeur.Trim() == "Refuser");
+        if (typeEcran == "Creer" && refusNotification) manque.Clear();
         // fix-ok: mesure le 04/12/2026 (lot 11, 3e reprise) -- le bloc 21 de PROC_IMMAT.gestes (D2611001013 sur son seul numero et le client)
         // etait compte « bloque a l'ecran » alors que SaisieParLot.tsx l'envoie (test « deux demandes de l'INPI validées d'un coup », vert).
         // Une ligne PAR LOT qui porte son objet repris (DescripteurEcran.RepriseParLigne : la demande recue de l'INPI) part sans les champs
