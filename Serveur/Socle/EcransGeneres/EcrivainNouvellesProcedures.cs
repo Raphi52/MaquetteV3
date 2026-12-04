@@ -66,9 +66,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (« Texte de la mention d'office ») remplace celui du premier evenement a masque ; un texte a completer, ou une PC sans date, est refuse
 /// en rouge (DoVerifier, :1800-1816). Mesure sur RIG_DEV le 03/12/2026 : 183 des 187 PC creees par NPC depuis 2024 ont une mention.
 ///
-/// NON REPRIS (nommes ; le message le dit) : les editions que les evenements saisis declenchent hors certificat de depot (avis au RCS « EVT_PROC » et
-/// publicite JAL « PUBLICITE », les CEP_EDITION des codes : le moteur d'editions des evenements, non repris par le socle EditionsV2).
-/// Confiees au lot 20 du plan-0b5d53ce (le calcul des editions d'un evenement) : decision du chef du 03/12/2026 (msg-707bfd8e).
+/// LES EDITIONS DES EVENEMENTS SURVENUS (OPE_EVENEMENT, DoGenererLesEditions :1721-1735 : un evenement survenu nouveau), sur la PC comme sur la
+/// prevention : le calcul unique des editions d'un evenement (EditionsEvenement.CreerPcAsync, EditionsEvenementV2.CalculerPcAsync -- lot 20
+/// du plan-0b5d53ce, decision du chef msg-707bfd8e) : les maquettes CEP_EDITION « P » du code (l'avis au RCS « EVT_PROC » de RIG_DEV : demande
+/// 7021106, « Publicité RCS (ouverture) » → INST_RCS), puis « B », « J », « C » par annonce BODACC, publicite et casier de l'evenement ; les
+/// destinataires de la PC ou de la prevention (RecupDestEditLot2FROMProcedureCollective / FROMPrevention), une ligne par destinataire. La
+/// publicite JAL elle-meme (OPE_PUBLICITE, l'etape de l'evenement) reste au lot 25 : sans publicite, aucune maquette « J » ne s'edite.
 /// </summary>
 internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
 {
@@ -252,10 +255,12 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         var pcDepot = new DepotsPcV2.Pc(pc.Id, pc.Numero ?? "", saisie.NomAffaire, Forfait: false, pc.IdClient);
         var depots = new List<string>();
         var mentionsPosees = new List<string>();
+        var idSurvenus = new List<int>();
         for (var i = 0; i < survenus.Count; i++)
         {
             var e = survenus[i];
             var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, pc.Id, e.Code, e.Date, ct);
+            idSurvenus.Add(survenu.Id);
             if (mentions[i] is { } prevue)
             {
                 var mof = await MentionsOfficeV2.EcrireAsync(geste, prevue, pcMof, pc.Id, pc.Numero ?? "", survenu.Id, survenu.NumeroSource, e.Date,
@@ -280,6 +285,13 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         }
         foreach (var (code, maxi) in aVenir)
             await DepotsPcV2.EcrireAVenirAsync(geste, pc.Id, code, maxi, ct);
+
+        // LES EDITIONS DES EVENEMENTS SURVENUS (OPE_EVENEMENT, DoGenererLesEditions :1721-1735 ; le calcul unique, lot 20 du plan-0b5d53ce) :
+        // apres l'ecriture des organes et des evenements, que leurs destinataires et leurs conditions lisent (numero d'ordre renumerote).
+        var contextePc = await DepotsPcV2.ContexteAsync(geste, pcDepot, ct);
+        var bilans = new List<EditionsEvenement.Bilan>();
+        foreach (var idSurvenu in idSurvenus)
+            bilans.Add(await EditionsEvenement.CreerPcAsync(geste, pc.Demande.Id, pc.Demande.Numero, pc.Id, prevention: false, contextePc, idSurvenu, ct));
 
         // La facture : les articles des evenements survenus, au compte PC.
         var (facturation, idClientCree, sansFacture, refusFacture) = await FacturerAsync(geste, pcDepot, pc.Demande, survenus.Select(e => e.Code.Code), ct);
@@ -317,7 +329,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         if (notif is not null) message += $" ; notification CFEC n° {notif.Id} traitée par le greffe";
         if (mentionsPosees.Count > 0) message += " ; " + string.Join(" ; ", mentionsPosees);
         message += ".";
-        if (survenus.Count > 0) message += " Les avis au RCS et la publicité JAL que ces événements déclenchent ne sont pas repris par la V3.";
+        message += EditionsEvenement.Message(bilans);
         // Le tableau des editions apres la validation (ResultatGeste.Editions, EditionsV2.DuGesteAsync ; modele : EcrivainComptesAnnuels).
         return new IssueGeste.Fait(message, [.. traces], [pc.Demande.Id.ToString(CultureInfo.InvariantCulture)])
         {
@@ -519,8 +531,14 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         var traces = new List<TraceGeste> { CreationPcV2.TracePrevention(prv, saisie) };
         await EcrireOrganesAsync(geste, "PREVE", prv.Id, organes, juges, ct);
         await EcrireChiffresEtNoteAsync(geste, "PREVE", prv.Id, chiffres, S(EtapeNote, ChampNote), ct);
-        foreach (var e in survenus) await DepotsPcV2.EcrireSurvenuAsync(geste, prv.Id, e.Code, e.Date, ct, DepotsPcV2.PorteurPrevention);
+        var idSurvenus = new List<int>();
+        foreach (var e in survenus) idSurvenus.Add((await DepotsPcV2.EcrireSurvenuAsync(geste, prv.Id, e.Code, e.Date, ct, DepotsPcV2.PorteurPrevention)).Id);
         foreach (var (code, maxi) in aVenir) await DepotsPcV2.EcrireAVenirAsync(geste, prv.Id, code, maxi, ct, DepotsPcV2.PorteurPrevention);
+        // Les editions des evenements survenus de la prevention (le calcul unique, lot 20 : maquettes « P », liste de la prevention).
+        var contextePrv = await DepotsPcV2.ContextePreventionAsync(geste, new DepotsPcV2.Pc(prv.Id, prv.Numero, saisie.NomAffaire, Forfait: false), ct);
+        var bilans = new List<EditionsEvenement.Bilan>();
+        foreach (var idSurvenu in idSurvenus)
+            bilans.Add(await EditionsEvenement.CreerPcAsync(geste, prv.Demande.Id, prv.Demande.Numero, prv.Id, prevention: true, contextePrv, idSurvenu, ct));
         // Les mots directeurs de la prevention, a la validation de l'etape « Prévention » (OPE_PREVENTION.cs:523-529).
         var motsPrv = await MotsDirecteursV2.GenererPreventionAsync(geste, prv.Id, ct);
         traces.Add(new TraceGeste("affaire", $"les mots directeurs de la prévention {prv.Numero}", motsPrv.Id.ToString(CultureInfo.InvariantCulture), "a cree",
@@ -536,7 +554,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         if (S(EtapeNote, ChampNote).Length > 0) message += " ; note enregistrée";
         if (survenus.Count + aVenir.Count > 0)
             message += $" ; {survenus.Count} événement{(survenus.Count > 1 ? "s" : "")} survenu{(survenus.Count > 1 ? "s" : "")} et {aVenir.Count} à venir saisis";
-        message += " ; sans facture (une prévention ne se facture pas à sa création).";
+        message += " ; sans facture (une prévention ne se facture pas à sa création)." + EditionsEvenement.Message(bilans);
         return IssueGeste.Ecrit(message, [prv.Demande.Id.ToString(CultureInfo.InvariantCulture)], [.. traces]);
     }
 

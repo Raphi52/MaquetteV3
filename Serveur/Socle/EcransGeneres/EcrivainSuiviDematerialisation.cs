@@ -212,7 +212,7 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
     private static string Tronque(string s, int longueur) => s.Length <= longueur ? s : s[..longueur];
 
     /// <summary>La valeur d'une preference (JSON, ServicePreferences) : une chaine JSON, sinon le texte tel quel.</summary>
-    private static string? TexteJson(string valeur)
+    internal static string? TexteJson(string valeur)
     {
         try
         {

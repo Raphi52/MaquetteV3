@@ -113,8 +113,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// LE TITRE EXECUTOIRE du 2e executoire (TrtTitreExecu, :2139-2141, :2192-2230) : sans ordonnance numerisee, RIG v2 previent (« L'ordonnance
 /// n'a pas été numérisée. Le titre exécutoire ne pourra pas être édité. », :2215) et cree l'evenement -- la V3 de meme. Avec elle, la
-/// reedition (formule et sceau sur le PDF VidiGED, VidigedIndex.cs:324-436) va au lot 20 du plan-0b5d53ce (decision du chef, 03/12/2026) :
-/// « 2ème exécut. » est refuse en rouge avec ce nom, rien n'est ecrit (EcrivainSurveillanceIp.OrdonnanceNumeriseeAsync). Ce que les editions
+/// reedition (formule du 2e executoire, OPE_IPSUIVI.cs:2221-2297 ; formule et sceau sur le PDF VidiGED, VidigedIndex.cs:324-436) est
+/// faite par TitreExecutoireV2 (lot 20 du plan-0b5d53ce, 04/12/2026), apres les editions de l'evenement, au document interne ; une
+/// erreur met « 2ème exécut. » en rouge avec sa cause, rien n'est ecrit ; un document absent de VidiGED est nomme. Ce que les editions
 /// ne reprennent pas est dit par EditionsEvenement.
 /// </summary>
 internal sealed class EcrivainSuiviIp : IEcrivainEcran
@@ -291,10 +292,26 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (executoire2 && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
                                                          new SqlParameter("@c", codeExecutoire2)) is null or DBNull)
             return IssueGeste.Refuser($"L'événement « {codeExecutoire2} » est absent des codes d'événement de la base du greffe : RIG v2 le crée pour le 2e exécutoire (OPE_IPSUIVI.cs:2101-2108). Rien n'est enregistré.");
-        // Le titre executoire du 2e executoire (TrtTitreExecu, :2139-2141) : une ordonnance NUMERISEE se reedite au lot 20 (le champ en
-        // rouge, rien d'ecrit) ; sans elle, RIG v2 previent et cree l'evenement (:2214-2215), comme la V3.
+        // Le titre executoire du 2e executoire (TrtTitreExecu, :2139-2141, :2192-2218) : une ordonnance NUMERISEE est relue dans VidiGED et
+        // revetue de la formule et du sceau AVANT toute ecriture (TitreExecutoireV2) -- une erreur met le champ en rouge, rien n'est
+        // ecrit ; sans elle, RIG v2 previent et cree l'evenement (:2214-2215), comme la V3.
         var ordonnanceNumerisee = executoire2 ? await EcrivainSurveillanceIp.OrdonnanceNumeriseeAsync(geste, n, ct) : null;
-        if (ordonnanceNumerisee is not null) return Rouge(SectionOptions, ChampExecutoire2, EcrivainSurveillanceIp.TitreExecutoireLot20(etat.Role));
+        TitreExecutoireV2.Titre? titre = null;
+        var titreAbsent = false;
+        if (ordonnanceNumerisee is { } idPiece)
+        {
+            var (texteTitre, refusTexte) = await TitreExecutoireV2.TexteSecondExecutoireAsync(geste, n, etat.NouvelleLoi && etat.Accepte, ct);
+            if (refusTexte is not null) return Rouge(SectionOptions, ChampExecutoire2, refusTexte);
+            if (texteTitre is not null)
+            {
+                // Le texte d'abord (:2228-2297), puis le PDF (VidigedIndex.cs:336), la formule et le sceau.
+                var (lu, absent, refusTitre) = await TitreExecutoireV2.LireAsync(geste, idPiece, ct);
+                if (lu is not null) (titre, refusTitre) = await TitreExecutoireV2.ApposerAsync(geste, lu, n, texteTitre, ct);
+                if (refusTitre is not null)
+                    return Rouge(SectionOptions, ChampExecutoire2, $"Titre exécutoire de l'IP {etat.Role} : {refusTitre}");
+                titreAbsent = absent;
+            }
+        }
 
         // 4b. La piece de l'acte (opE_GESTION_DOC_GED et opE_SCAN, OPE_IPSUIVI.cs:3378-3463) : celle de l'opposition ou de la signification
         // saisie, quand le code de son evenement la demande (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) ; « Pièce numérisée » cochee d'office.
@@ -502,8 +519,18 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             var idEve = (await EvenementsProcedureV2.SurvenuAsync(geste, n, codeExecutoire2, geste.Maintenant.Date, avecFutur: false, ct)).IdSurvenu;
             await Editions(idEve);
             faits.Add($"2e exécutoire (événement {codeExecutoire2})");
-            // OPE_IPSUIVI.cs:2215, au mot pres : l'ordonnance non numerisee n'est pas reeditee (le cas numerise est refuse plus haut).
-            avertissements.Add("L'ordonnance n'a pas été numérisée. Le titre exécutoire ne pourra pas être édité.");
+            // Le titre, APRES les editions de l'evenement (:2133-2141), au document interne (RIG_DEV : DEMANDE_EDITION 4215024).
+            if (titre is not null)
+            {
+                await TitreExecutoireV2.EcrireAsync(geste, idDemande.Value, titre, await TitreExecutoireV2.LesNumerosAsync(geste, n, ct), null, ct);
+                faits.Add("titre exécutoire revêtu de la formule et du sceau, rangé en GED et en file d'édition");
+                apres["TitreExecutoire"] = $"VidiGED {titre.Piece.Guid}";
+            }
+            // OPE_IPSUIVI.cs:2215, au mot pres : l'ordonnance non numerisee n'est pas reeditee.
+            else if (ordonnanceNumerisee is null)
+                avertissements.Add("L'ordonnance n'a pas été numérisée. Le titre exécutoire ne pourra pas être édité.");
+            else if (titreAbsent)
+                avertissements.Add(TitreExecutoireV2.FichiersVidigedAbsents + etat.Role);
             apres["Executoire2"] = codeExecutoire2;
         }
 
@@ -873,10 +900,11 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
     /// <summary>EvenementProcedure.CreateArticles (:2451-2492) pour IPCERTNOPP : ses articles CEP_ARTICLE de type « I » dont la condition
     /// est remplie (EditionsEvenementV2.Condition), au nombre de CEPAR_NOMBRE (GetNombreArticles, :2497-2560) quand il est un entier
-    /// signe. RIG_DEV n'a que ce cas (21-1, 21-2, 801, nombre 1, sans condition : CEP_ARTICLE lu le 03/12/2026). Un nombre compte par
-    /// destinataire (« D », « AVD »...) et une condition hors de celles d'EditionsEvenementV2 dependent du calcul des destinataires d'un
-    /// evenement (DestinatairesEditionsLot2), confie au lot 20 du plan-0b5d53ce (decision du chef) : refuses avec ce nom, les articles se
-    /// saisissent dans « Articles » d'ici la.</summary>
+    /// signe. RIG_DEV n'a que ce cas (21-1, 21-2, 801, nombre 1, sans condition : CEP_ARTICLE lu le 03/12/2026). La condition se lit sur
+    /// l'instance et sur les ACTEURS de la liste des destinataires de l'evenement (EditionsEvenementV2.ListeAsync, le calcul unique du lot 20
+    /// du plan-0b5d53ce ; acteurs : ses codes de tete de ENTITE, CreateArticles :2454-2463) ; un nombre compte aussi par destinataire
+    /// (<see cref="NombreArticles"/>). Une condition dont un terme n'est pas lu par la V3 (TF, EE, DR, HF, CP...) est refusee avec son
+    /// nom : les articles se saisissent alors dans « Articles ».</summary>
     private static async Task<(List<FacturationV2.ArticleDemande> Liste, string? Refus)> ArticlesCertificatAsync(GesteEnCours geste, int idIp,
                                                                                                                  CancellationToken ct)
     {
@@ -902,22 +930,55 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                                         T("INSTN_NAT_AFF_PART"), T("INSTN_CODE_ACTE_PROCE"));
             }
         if (inst is null) return (liste, null);
+        // La liste des destinataires de l'evenement (_EntiteParente.destinataireEditionLot2 : les parties et les institutionnels) et ses
+        // acteurs, les codes de tete de ENTITE (ENTT_TETE_DE_BRANCHE nul, Entite.GetTousLesCodesPourArticles).
+        var destinataires = await EditionsEvenementV2.ListeAsync(geste, inst, new EditionsEvenementV2.Acteurs(Parties: true), ct);
+        var codesTete = new HashSet<string>(StringComparer.Ordinal);
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.ENTITE", ct)).Contains("ENTT_TETE_DE_BRANCHE"))
+            await using (var r = await geste.LireAsync("SELECT ENTT_CODE_ENTITE FROM v2.ENTITE WHERE ENTT_TETE_DE_BRANCHE IS NULL", ct))
+                while (await r.ReadAsync(ct)) codesTete.Add(FormeLigne.Texte(r, "ENTT_CODE_ENTITE").Trim());
+        var acteurs = destinataires.Select(d => d.Code).Where(codesTete.Contains).ToList();
+        var typesInstitutionnels = await EditionsEvenementV2.TypesInstitutionnelsAsync(geste, ct);
         foreach (var (article, condition, nombre) in lignes)
         {
-            if (EditionsEvenementV2.Condition(condition, inst) is not { } remplie)
-                return (liste, $"La condition « {condition.Trim()} » de l'article {article} du certificat (CEP_ARTICLE de IPCERTNOPP) se lit sur les destinataires de l'événement, calcul confié au lot 20 du plan : saisissez les articles dans « Articles ».");
+            if (EditionsEvenementV2.Condition(condition, inst, acteurs) is not { } remplie)
+                return (liste, $"La condition « {condition.Trim()} » de l'article {article} du certificat (CEP_ARTICLE de IPCERTNOPP) porte un terme que RIG v3 ne lit pas (AnalyseCondition, EvenementProcedure.cs:3586-3960) : saisissez les articles dans « Articles ».");
             if (!remplie) continue;
-            var total = 0;
-            foreach (var morceau in (nombre.Length == 0 ? "1" : nombre).Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
-                                      .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (!int.TryParse(morceau, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k))
-                    return (liste, $"Le nombre « {nombre} » de l'article {article} du certificat se compte par destinataire (GetNombreArticles, EvenementProcedure.cs:2497-2560), calcul confié au lot 20 du plan : saisissez les articles dans « Articles ».");
-                total += k;
-            }
-            if (total > 0) liste.Add(new FacturationV2.ArticleDemande(article, total));
+            if (NombreArticles(nombre.Length == 0 ? "1" : nombre, destinataires, typesInstitutionnels) is var total and > 0)
+                liste.Add(new FacturationV2.ArticleDemande(article, total));
         }
         return (liste, null);
+    }
+
+    /// <summary>GetNombreArticles (EvenementProcedure.cs:2497-2584) pour une instance : chaque terme signe de <paramref name="nombre"/> est un
+    /// entier, ou un code de destinataire compte une fois par destinataire distinct (libelle + adresse) de la liste -- une partie (D, AVD,
+    /// POD... : PART_&lt;code&gt;), un acteur de PC, prevention ou mesure (DIR compte aussi PDIR), un type d'institutionnel (INST_&lt;type&gt;), sinon
+    /// le code tel quel ; CSE et DELP l'un pour l'autre s'il manque ; CR25 ne compte que sur une PC (0 ici). Jamais moins de 0.</summary>
+    internal static int NombreArticles(string nombre, IReadOnlyList<EditionsEvenementV2.Destinataire> liste, IReadOnlySet<string> typesInstitutionnels)
+    {
+        string[] codesParties = ["D", "AVD", "POD", "PLD", "F", "AVF", "POF", "PLF", "I", "AVI", "POI", "PLI", "DJ", "AVDJ", "PODJ", "PLDJ", "FJ", "AVFJ",
+                                 "POFJ", "PLFJ", "IJ", "AVIJ", "POIJ", "PLIJ"];
+        string[] codesPc = ["PC", "PRV", "JCT", "JCS", "JC", "JCP", "ADJSC", "ADJ", "RDCSC", "RDC", "LQJSC", "LQJ", "LIQSC", "LIQ", "MDJSC", "MDJ", "MJSC",
+                            "MJ", "MAH", "CON", "CEPSC", "CEP", "COPSC", "COP", "DELP", "RSAL", "CAC", "E", "EPRV", "PDIR", "DIR", "CTRL", "ETSEXT", "HUI",
+                            "COMP", "EXPPC", "CI", "IPC", "RMPC", "CREAN", "EXP", "CSE", "MEA"];
+        var total = 0;
+        var comptes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var terme in nombre.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal).Split(';'))
+        {
+            if (terme.Length == 0) continue;
+            var signe = terme[0] == '-' ? -1 : 1;
+            var code = terme[0] is '+' or '-' ? terme[1..] : terme;
+            if (int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
+            if (code == "CR25") continue;                                                        // le nombre de creances d'une PC (:2536-2546)
+            string type = codesParties.Contains(code) ? "PART_" + code : codesPc.Contains(code) ? code
+                        : typesInstitutionnels.Contains(code) ? "INST_" + code : code;
+            var type2 = type == "DIR" ? "PDIR" : null;
+            if (type == "CSE" && !liste.Any(d => d.Code == "CSE")) type = "DELP";
+            else if (type == "DELP" && !liste.Any(d => d.Code == "DELP")) type = "CSE";
+            foreach (var d in liste.Where(d => d.Code == type || (type2 is not null && d.Code == type2)))
+                if (comptes.Add(d.Libelle + " " + d.Adresse)) total += signe;
+        }
+        return Math.Max(total, 0);
     }
 
     /// <summary>Le client propose de la facture (PositionnerCombo « DOIP », OPE_FACTU_GESTCOM.cs:650-653, :723-728) : le premier demandeur

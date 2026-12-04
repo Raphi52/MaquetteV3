@@ -338,7 +338,7 @@ valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
 valeur: Procédure › Juridiction extérieure = J15EX
 valeur: Événements › Événements survenus = D15NOCAT 03/12/2026 S5N
 resultat: fait
-message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; 1 événement survenu et 0 à venir saisis ; dépôt DN1500003 ; sans facture (aucun article à facturer sur les événements saisis). Les avis au RCS et la publicité JAL que ces événements déclenchent ne sont pas repris par la V3.
+message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; 1 événement survenu et 0 à venir saisis ; dépôt DN1500003 ; sans facture (aucun article à facturer sur les événements saisis).
 controle: SELECT CONCAT(p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_CODE_EVE_PRO) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DN1500003' => S5N|D15NOCAT
 ---
 # 21. Lot 8 : un evenement a mention (N15RJ, type C) sur une PC SANS date de jugement : RIG v2 refuse (DoVerifier, OPE_EVENEMENT.cs:1812-1816 :
@@ -356,7 +356,10 @@ erreur: Événements › Texte de la mention d'office = La procédure collective
 #     20/11/2026, mandataire ABMDJ et administrateur ABADJ (mission ASS) : le texte narratif calcule comme TexteMOF (tribunal de la
 #     juridiction exterieure, date, mandataire « Maître » + nom + adresse BODACC, « , ¶ Administrateur judiciaire : … mission : assistance »,
 #     cessation vide), pose sur l'evenement et sur la mention EDI_MOF du dossier 1990B16101 (type C, XML non genere) ; PC exterieure : AUCUN
-#     envoi BDF (Verification_CanCreateEdiBDF, :5013-5016).
+#     envoi BDF (Verification_CanCreateEdiBDF, :5013-5016). Lot 20 (04/12/2026) : L'AVIS AU RCS de l'evenement (sa maquette « P » N15PRCS,
+#     « RCS », condition « +RCS », PROC_ORDOSIGN.sql fin) en file, une ligne par destinataire, comme RIG_DEV la pose pour 1RJ (demande NPC
+#     7021106, DEMANDE_EDITION 4423355 : « Publicité RCS (ouverture) » → INST_RCS, « GTC », EVT_PROC, LES_NUMEROS = la PC, « 1RJ - 11/03/2026
+#     (EP n° 2) », MODE_ENVOI="LS" dans les parametres de generation). Avant : « non repris par la V3 ».
 geste: Creer
 valeur: Procédure › Débiteur = 1990B16101
 valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
@@ -371,6 +374,7 @@ resultat: fait
 controle: SELECT REPLACE(RTRIM(e.EVNPR_TEXTE_NARRATIF), CHAR(13) + CHAR(10), ' ¶ ') FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0004' AND e.EVNPR_CODE_EVE_PRO = 'N15RJ' => Jugement du Tribunal de Commerce du Banc en date du 20/11/2026 ouvrant la procédure de redressement  judiciaire. ¶ Mandataire judiciaire : Maître MANDATAIRE NPC 3 Rue des Mandataires 38000 Grenoble,  ¶ Administrateur judiciaire : Maître ADMINISTRATEUR NPC mission : assistance.
 controle: SELECT CONCAT(m.EDIMOF_NUM_GESTION, '|', m.EDIMOF_CODE_EVE_PRO, '|', m.EDIMOF_TYPE_MOF, '|', CONVERT(varchar(8), m.EDIMOF_DATE_EFFET, 112), '|', CONVERT(int, m.EDIMOF_XML_GENERE), '|', CONVERT(int, m.EDIMOF_VERIF_MO), '|', CASE WHEN m.EDIMOF_TEXTE_MOF = e.EVNPR_TEXTE_NARRATIF THEN 'texte de l''evenement' ELSE 'autre texte' END, '|', CASE WHEN m.EDIMOF_ID_EVEPRO = e.EVNPR_ID_EVNPR THEN 'evenement' ELSE 'autre' END) FROM v2.EDI_MOF AS m JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '2026EX0004' => 1990B16101|N15RJ|C|20261120|0|0|texte de l'evenement|evenement
 controle: SELECT COUNT(*) FROM v2.EDI_BDF WHERE EDIBDF_NUM_PC = '2026EX0004' => 0
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE THEN 'l''evenement' ELSE 'autre' END, '|', e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_TYPE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_CODE_PROCESSUS, '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_LES_NUMEROS, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_PHASE_TRAITEMENT, '|', REPLACE(e.DMNED_PARAMETRE_GENERATION, d.DMND_NUM_DEMANDE, 'N')) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.EVENEMENT_PROCEDURE AS v ON v.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = v.EVNPR_ID_PRCLL WHERE p.PRCLL_NUM_PC = '2026EX0004' AND e.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' => Publicité RCS (ouverture)|EVT_PROC|l'evenement|INST_RCS|RCS|Registre du Commerce et des Sociétés|GTC|PRCS|3801_PRCS_OUV|EDIT_EP|FUSION_RIG|2026EX0004|N15RJ - 20/11/2026 (EP n° 1)|C|<PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="N" />
 ---
 # 23. Lot 8 : un masque dont une balise n'a pas de valeur (N15PA : <DatePA>, la date de poursuite d'activite que la V3 ne saisit pas) : le
 #     texte calcule commence par « VEUILLEZ COMPLETER… » et RIG v2 refuse (DoVerifier, :1803-1806) ; le texte en rouge, rien n'est ecrit.

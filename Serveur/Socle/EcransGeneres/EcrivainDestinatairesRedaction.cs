@@ -48,17 +48,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - chaque refus d'une cellule (edition, date, supplement, destinataire, adresse, role) la met EN ROUGE (ChampEnErreur sur le libelle de
 ///     la colonne ; forme Referentiel, web/src/ecrans/formes/FormeReferentiel.tsx).
 ///
-///   - AJOUTER, toute la liste de l'instance hors parties (2e passage, 03/12/2026, voir CandidatsAsync) : les entites de la PC liee
-///     (PC, juges, mandataires et « SC », entourage, dirigeants DIR/PDIR, intervenants, etablissements ETSEXT, creanciers CREAN et
-///     CREAN_MDJ, RMPC), celles de la prevention liee (PRV, juges, mandataires, entourage EPRV, dirigeants) et les juridictions
-///     exterieures des voies de recours (VREXT) ; un code porte par plusieurs destinataires se precise « CODE/valeur », sinon la cellule
-///     passe en rouge avec la liste des choix.
+///   - AJOUTER, toute la liste de l'instance hors parties (voir CandidatsAsync : celle du calcul unique des editions, lot 20) : les
+///     entites de la PC liee (PC et ses debiteurs d'extension, juges, mandataires et « SC », entourage, dirigeants DIR/PDIR, intervenants,
+///     etablissements ETSEXT, creanciers CREAN et CREAN_MDJ, RMPC, ses institutionnels), celles de la prevention liee (PRV, juges,
+///     mandataires, entourage EPRV, dirigeants), les juridictions exterieures des voies de recours (VREXT), le juge principal et le
+///     mediateur (PRINC, MARD) ; un code porte par plusieurs destinataires se precise « CODE/valeur », sinon la cellule passe en rouge
+///     avec la liste des choix.
 ///
-/// HORS DE PORTEE (cause constatee, pas un oubli) : les debiteurs d'extension de la PC (DEBITEUR_PC_AUTRE, :1569-1604) -- la table n'existe
-/// ni dans RIG_DEV (OBJECT_ID nul, lu le 03/12/2026) ni dans la base V3 qui en est la recopie ; l'instance de travail de la PC
-/// (PC.instanceDeTravail, :1912-1925) -- un champ que RIG v2 ne pose qu'en creant la PC, nul pour une decision ouverte ; la comparaison au
-/// code du greffe (Common.CodeGreffeRig) des etablissements exterieurs et des voies de recours -- la base V3 du greffe ne porte pas ce
-/// code (meme regle qu'EditionsEvenement.OppositionExterieureAsync). Sans objet en V3 : document.ReinitialiserGUIDs et le rechargement du
+/// HORS DE PORTEE (cause constatee, pas un oubli) : l'instance de travail de la PC (PC.instanceDeTravail, :1912-1925) -- un champ que RIG v2
+/// ne pose qu'en creant la PC, nul pour une decision ouverte. Sans objet en V3 : document.ReinitialiserGUIDs et le rechargement du
 /// document (la V3 relit la base) ; la boite de confirmation de la suppression (le geste « Supprimer » est l'acte confirme).
 /// </summary>
 internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
@@ -295,297 +293,24 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
         return (null, null);
     }
 
-    /// <summary>La facon dont RIG v2 compose le libelle d'une entite a partir des colonnes P1, P2, P3 lues.</summary>
-    private enum Nom { Texte, Complet, Entourage, Dirigeant }
-
     /// <summary>
     /// La liste des destinataires de l'instance de la decision <paramref name="decision"/>, hors parties, dans l'ordre de RIG v2
-    /// (DestinatairesEditionsLot2.RecupDestEditLot2FROMInstance, :1232-1523) :
-    ///   - la PROCEDURE COLLECTIVE liee (INSTN_ID_PRCLL ; RecupDestEditLot2FROMProcedureCollective, :1526-1936) : la PC elle-meme « PC »
-    ///     (PRCLL_NOM_AFFAIRE, son adresse, :1532-1567) ; ses juges en mission, code = leur fonction (ETRE_JUGE_COMM, :1607-1626) ; ses
-    ///     mandataires en mission, code = leur fonction, et sous « fonction + SC » ceux sans coffre (GERER_PC, :1628-1677) ; son
-    ///     entourage, « RSAL », « CAC », « DELP », « CSE » ou « E », trie par role (:1680-1709) ; ses dirigeants « DIR », le premier
-    ///     aussi en « PDIR » (:1711-1767) ; ses intervenants « HUI », « COMP », « EXPPC », « CTRL », « CI » puis les autres en « IPC »,
-    ///     tries par fonction (:1769-1812) ; ses etablissements dans un autre greffe « ETSEXT », nommes par ce greffe (CODE_GREFFE,
-    ///     GetAdresse, CODE_GREFFE.cs:273-291 ; :1814-1830) ; ses creanciers « CREAN » et leurs mandataires « CREAN_MDJ », chacun une
-    ///     fois par libelle et adresse (:1832-1878) ; le registre du commerce dont elle depend « RMPC » (PRCLL_RM_DEPENDANT), sinon
-    ///     tous les destinataires institutionnels actifs de type RM (:1880-1910) ;
-    ///   - la PREVENTION liee (INSTN_ID_PREVE ; RecupDestEditLot2FROMPrevention, :1938-2100) : « PRV », ses juges, ses mandataires,
-    ///     son entourage (« EPRV » hors RSAL, CAC, DELP, CSE), ses dirigeants ;
-    ///   - les juridictions exterieures des voies de recours des decisions de l'instance « VREXT », libelle et adresse de
-    ///     JURIDICTION_EXTERIEURE composes comme RIG v2 (:1414-1462) ;
-    ///   - le juge principal et le mediateur de l'instance « PRINC », « MARD » (ListeJugesInstance, :1466-1489) ;
-    ///   - les destinataires institutionnels actifs « INST_&lt;type&gt; », valeur = leur DTINS_CODE (:1520, :2216-2235).
-    /// Les noms : Outils.FormerNomComplet (Outils.cs:663-669 : civilite abregee, nom, complement ; sans civilite pour PM et ND) pour
-    /// juges, mandataires, intervenants et creanciers ; EntouragePC.NomDestinataire (EntouragePC.cs:30-45) ; DirigeantPC.NomDestinataire
-    /// (DirigeantPC.cs:29-44). Une table absente de la base du greffe n'apporte personne.
+    /// (DestinatairesEditionsLot2.RecupDestEditLot2FROMInstance, :1232-1523) : celle du calcul unique des editions
+    /// (EditionsEvenementV2.ActeursInstanceAsync : la PC et la prevention liees, les voies de recours, les juges de l'instance ; puis les
+    /// institutionnels dont la valeur n'y est pas, DestinatairesInstanceAsync), sans les codes de partie (« PART_… », instances jointes
+    /// comprises). L'adresse : ses lignes separees par des retours.
+    /// fix-ok: pas un correctif -- lot 20 du plan-0b5d53ce (04/12/2026) : cette liste etait lue ici a part (une 2e copie de
+    /// RecupDestEditLot2FROMInstance, sans debiteurs d'extension ni institutionnels de la PC) ; elle vient du calcul unique.
     /// </summary>
     private static async Task<List<Candidat>> CandidatsAsync(GesteEnCours geste, int decision, CancellationToken ct)
     {
-        var liste = new List<Candidat>();
-        async Task<HashSet<string>> Col(string table) => await RelancesRsurv.ColonnesAsync(geste, table, ct);
-        var colCiv = await Col("v2.CIVILITE");
-        string Abr(string civ) => colCiv.Contains("R_CIVILITE_ABREGE_EDIT")
-            ? $"(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = {civ})" : "CAST(NULL AS varchar(40))";
-
-        // Les lignes d'une source : Code, Code2 (le meme sous un 2e code : « PDIR », « <fonction>SC »), Valeur, Civ, Abr, P1, P2, P3,
-        // IdAdr (rec.Adresse), Adresse (un texte deja compose).
-        async Task Source(string sql, Nom nom, params SqlParameter[] p)
-        {
-            var lus = new List<(string Code, string Code2, string Valeur, string Libelle, int? IdAdr, string Adresse)>();
-            await using (var r = await geste.LireAsync(sql, ct, p))
-                while (await r.ReadAsync(ct))
-                {
-                    string T(string c) => FormeLigne.Texte(r, c);
-                    var (civ, abr, p1, p2, p3) = (T("Civ"), T("Abr"), T("P1"), T("P2"), T("P3"));
-                    if (abr.Length == 0) abr = civ;
-                    var pm = civ is "PM" or "ND";
-                    var libelle = nom switch
-                    {
-                        Nom.Complet => pm ? $"{p1} {p2}".Trim() : $"{abr} {p1} {p2}".Trim(),
-                        Nom.Entourage => pm ? $"{p3} {p1} {p2}".Trim() : $"{abr} {p1} {p2}".Trim(),
-                        Nom.Dirigeant => pm ? (p3 + ($"{p1} {p2}".Trim() != p3 ? " " + $"{p1} {p2}".Trim() : "")).Trim() : $"{abr} {p1} {p2}".Trim(),
-                        _ => p1.Trim(),
-                    };
-                    lus.Add((T("Code"), T("Code2"), T("Valeur"), libelle,
-                             r["IdAdr"] is DBNull ? null : Convert.ToInt32(r["IdAdr"], CultureInfo.InvariantCulture), T("Adresse")));
-                }
-            foreach (var l in lus)
-            {
-                var adresse = l.IdAdr is { } a
-                    ? (await EditionsEvenement.BlocAdresseAsync(geste, a, ct)).Replace("|", Environment.NewLine, StringComparison.Ordinal)
-                    : l.Adresse;
-                if (l.Code2.Length > 0 && l.Code2 == "PDIR") liste.Add(new Candidat(l.Code2, l.Valeur, l.Libelle, adresse));
-                if (l.Code.Length > 0) liste.Add(new Candidat(l.Code, l.Valeur, l.Libelle, adresse));
-                if (l.Code2.Length > 0 && l.Code2 != "PDIR") liste.Add(new Candidat(l.Code2, l.Valeur, l.Libelle, adresse));
-            }
-        }
-        const string Vide = "CAST(NULL AS varchar(40))";
-        string Ou(HashSet<string> col, string colonne, string alias) => col.Contains(colonne) ? $"{alias}.{colonne}" : Vide;
-        // Une source ne se lit que si sa table porte les colonnes que sa requete nomme (une table de banc peut n'en porter qu'une partie).
-        static bool Toutes(HashSet<string> col, params string[] colonnes) => colonnes.All(col.Contains);
-
-        // L'instance de la decision et ses entites liees.
-        var colInst = await Col("v2.INSTANCE");
-        int instance;
-        int? pc = null, pv = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT i.INSTN_ID_INSTN, {Ou(colInst, "INSTN_ID_PRCLL", "i")} AS Pc, {Ou(colInst, "INSTN_ID_PREVE", "i")} AS Pv
-            FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE d.DCJDC_ID_DCJDC = @dj
-            """, ct, new SqlParameter("@dj", decision)))
-        {
-            if (!await r.ReadAsync(ct)) return liste;
-            instance = r.GetInt32(0);
-            pc = r["Pc"] is DBNull ? null : Convert.ToInt32(r["Pc"], CultureInfo.InvariantCulture);
-            pv = r["Pv"] is DBNull ? null : Convert.ToInt32(r["Pv"], CultureInfo.InvariantCulture);
-        }
-
-        var (colEj, colJug, colGer, colMnd, colEnt, colDir) =
-            (await Col("v2.ETRE_JUGE_COMM"), await Col("v2.JUGE"), await Col("v2.GERER_PC"), await Col("v2.MANDATAIRE_PC"),
-             await Col("v2.ENTOURAGE_PC"), await Col("v2.DIRIGEANT_PC"));
-        // Juges, mandataires, entourage, dirigeants : memes tables pour la PC (…_ID_PRCLL) et la prevention (…_ID_PREVE).
-        async Task Acteurs(string lien, int id, bool estPc)
-        {
-            SqlParameter Pid() => new("@id", id);                     // un parametre par requete : SqlClient refuse de le partager
-            if (Toutes(colEj, "ETJCM_ID_" + lien, "ETJCM_ID_ETJCM", "ETJCM_FONCTION_PC", "ETJCM_FIN_MISSION") && Toutes(colJug, "JUG_ID_JUG", "JUG_CIVILITE", "JUG_NOM", "JUG_PRENOM"))
-                await Source($"""
-                    SELECT ej.ETJCM_FONCTION_PC AS Code, '' AS Code2, CONVERT(varchar(40), ej.ETJCM_ID_JUG) AS Valeur, j.JUG_CIVILITE AS Civ,
-                           {Abr("j.JUG_CIVILITE")} AS Abr, j.JUG_NOM AS P1, j.JUG_PRENOM AS P2, {Vide} AS P3, {Ou(colJug, "JUG_ID_ADRBS", "j")} AS IdAdr, '' AS Adresse
-                    FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                    WHERE ej.ETJCM_ID_{lien} = @id AND ISNULL(ej.ETJCM_FIN_MISSION, 0) = 0 ORDER BY ej.ETJCM_ID_ETJCM
-                    """, Nom.Complet, Pid());
-            if (Toutes(colGer, "GRRPC_ID_" + lien, "GRRPC_ID_GRRPC", "GRRPC_FONCTION_PC", "GRRPC_FIN_MISSION") && Toutes(colMnd, "MNDPC_ID_MNDPC", "MNDPC_CIVILITE", "MNDPC_NOM"))
-            {
-                // MandatairePC.NomCoffre (MandatairePC.cs:86-93) : vide avant la date de demarrage du coffre ; « SC » : PC seulement (:1655-1676).
-                var sansCoffre = !estPc || !colMnd.Contains("MNDPC_NOM_COFFRE") ? "''"
-                    : $"CASE WHEN ISNULL(CASE WHEN {Ou(colMnd, "MNDPC_DATE_DEMARRAGE_COFFRE", "m")} > @auj THEN '' ELSE m.MNDPC_NOM_COFFRE END, '') = '' THEN g.GRRPC_FONCTION_PC + 'SC' ELSE '' END";
-                await Source($"""
-                    SELECT g.GRRPC_FONCTION_PC AS Code, {sansCoffre} AS Code2, CONVERT(varchar(40), g.GRRPC_ID_MNDPC) AS Valeur, m.MNDPC_CIVILITE AS Civ,
-                           {Abr("m.MNDPC_CIVILITE")} AS Abr, m.MNDPC_NOM AS P1, {Ou(colMnd, "MNDPC_COMPLEMENT_NOM", "m")} AS P2, {Vide} AS P3,
-                           {Ou(colMnd, "MNDPC_ID_ADRBS", "m")} AS IdAdr, '' AS Adresse
-                    FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                    WHERE g.GRRPC_ID_{lien} = @id AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0 ORDER BY g.GRRPC_ID_GRRPC
-                    """, Nom.Complet, Pid(), new SqlParameter("@auj", geste.Maintenant.Date));
-            }
-            if (Toutes(colEnt, "ERGPC_ID_" + lien, "ERGPC_ID_ERGPC", "ERGPC_ROLE_ENTOURAGE", "ERGPC_CIVILITE"))
-                await Source($"""
-                    SELECT CASE WHEN e.ERGPC_ROLE_ENTOURAGE IN ('RSAL', 'CAC', 'DELP', 'CSE') THEN e.ERGPC_ROLE_ENTOURAGE ELSE '{(estPc ? "E" : "EPRV")}' END AS Code,
-                           '' AS Code2, CONVERT(varchar(40), {Ou(colEnt, "ERGPC_NUMERO_SOURCE", "e")}) AS Valeur, e.ERGPC_CIVILITE AS Civ, {Abr("e.ERGPC_CIVILITE")} AS Abr,
-                           {Ou(colEnt, "ERGPC_NOM_USAGE", "e")} AS P1, {Ou(colEnt, "ERGPC_PRENOMS", "e")} AS P2, {Ou(colEnt, "ERGPC_DENOMINATION", "e")} AS P3,
-                           {Ou(colEnt, "ERGPC_ID_ADRBS", "e")} AS IdAdr, '' AS Adresse
-                    FROM v2.ENTOURAGE_PC AS e WHERE e.ERGPC_ID_{lien} = @id
-                    ORDER BY {(estPc ? "e.ERGPC_ROLE_ENTOURAGE, " : "")}e.ERGPC_ID_ERGPC
-                    """, Nom.Entourage, Pid());
-            if (Toutes(colDir, "DRGPC_ID_" + lien, "DRGPC_ID_DRGPC", "DRGPC_NUM_ORDRE", "DRGPC_CIVILITE"))
-                await Source($"""
-                    SELECT 'DIR' AS Code, CASE WHEN d.DRGPC_NUM_ORDRE = 1 THEN 'PDIR' ELSE '' END AS Code2,
-                           CONVERT(varchar(40), {Ou(colDir, "DRGPC_NUMERO_SOURCE", "d")}) AS Valeur, d.DRGPC_CIVILITE AS Civ, {Abr("d.DRGPC_CIVILITE")} AS Abr,
-                           {Ou(colDir, "DRGPC_NOM_USAGE", "d")} AS P1, {Ou(colDir, "DRGPC_PRENOMS", "d")} AS P2, {Ou(colDir, "DRGPC_DENOMINATION", "d")} AS P3,
-                           {Ou(colDir, "DRGPC_ID_ADRBS", "d")} AS IdAdr, '' AS Adresse
-                    FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_{lien} = @id ORDER BY d.DRGPC_NUM_ORDRE, d.DRGPC_ID_DRGPC
-                    """, Nom.Dirigeant, Pid());
-        }
-
-        if (pc is { } idPc)
-        {
-            var colPc = await Col("v2.PROCEDURE_COLLECTIVE");
-            if (colPc.Contains("PRCLL_NOM_AFFAIRE"))
-                await Source($"""
-                    SELECT 'PC' AS Code, '' AS Code2, CONVERT(varchar(40), {Ou(colPc, "PRCLL_NUMERO_SOURCE", "p")}) AS Valeur, '' AS Civ, '' AS Abr,
-                           p.PRCLL_NOM_AFFAIRE AS P1, {Vide} AS P2, {Vide} AS P3, {Ou(colPc, "PRCLL_ID_ADRBS", "p")} AS IdAdr, '' AS Adresse
-                    FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id
-                    """, Nom.Texte, new SqlParameter("@id", idPc));
-            await Acteurs("PRCLL", idPc, true);
-
-            var colInt = await Col("v2.INTERVENANT_PC");
-            if (Toutes(colInt, "INTRP_ID_PRCLL", "INTRP_ID_INTRP", "INTRP_FONCTION_PC", "INTRP_CIVILITE", "INTRP_NOM"))
-                await Source($"""
-                    SELECT CASE i.INTRP_FONCTION_PC WHEN 'EXP' THEN 'EXPPC' WHEN 'HUI' THEN 'HUI' WHEN 'COMP' THEN 'COMP' WHEN 'CTRL' THEN 'CTRL'
-                                WHEN 'CI' THEN 'CI' ELSE 'IPC' END AS Code, '' AS Code2, CONVERT(varchar(40), {Ou(colInt, "INTRP_NUMERO_SOURCE", "i")}) AS Valeur,
-                           i.INTRP_CIVILITE AS Civ, {Abr("i.INTRP_CIVILITE")} AS Abr, i.INTRP_NOM AS P1, {Ou(colInt, "INTRP_COMPLEMENT_NOM", "i")} AS P2,
-                           {Vide} AS P3, {Ou(colInt, "INTRP_ID_ADRBS", "i")} AS IdAdr, '' AS Adresse
-                    FROM v2.INTERVENANT_PC AS i WHERE i.INTRP_ID_PRCLL = @id
-                    ORDER BY CASE WHEN i.INTRP_FONCTION_PC IN ('HUI', 'COMP', 'EXP', 'CTRL', 'CI') THEN 0 ELSE 1 END, i.INTRP_FONCTION_PC, i.INTRP_ID_INTRP
-                    """, Nom.Complet, new SqlParameter("@id", idPc));
-
-            // ETSEXT : un etablissement dont le greffe est renseigne (ListeEtablissementsPCExterieurs, ProcedureCollective.cs:956-959 ;
-            // RIG v2 l'exige aussi different du code du greffe, que la base V3 du greffe ne porte pas : meme regle qu'EditionsEvenement.
-            // OppositionExterieureAsync). Libelle et adresse du greffe (CODE_GREFFE.GetAdresse : voie, puis code postal et localite).
-            var (colEtb, colCg, colTv) = (await Col("v2.ETABLISSEMENT_PC"), await Col("v2.CODE_GREFFE"), await Col("v2.TYPE_VOIE"));
-            if (Toutes(colEtb, "ETBPC_ID_PRCLL", "ETBPC_ID_ETBPC", "ETBPC_NUM_ORDRE", "ETBPC_CODE_GREFFE")
-                && Toutes(colCg, "R_CODEGREFFE_NOM_GREFFE", "R_CODEGREFFE_NUM_VOIE", "R_CODEGREFFE_COMPLEMENT_NO", "R_CODEGREFFE_TYPE_VOIE", "R_CODEGREFFE_NOM_VOIE",
-                           "R_CODEGREFFE_CODE_POSTAL", "R_CODEGREFFE_LOCALITE_POSTALE"))
-            {
-                var typeVoie = colTv.Contains("R_TYPEVOIE_SIMPLIFIE_EDIT")
-                    ? $"ISNULL((SELECT TOP (1) tv.R_TYPEVOIE_SIMPLIFIE_EDIT FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = cg.R_CODEGREFFE_TYPE_VOIE), ISNULL(cg.R_CODEGREFFE_TYPE_VOIE, ''))"
-                    : "ISNULL(cg.R_CODEGREFFE_TYPE_VOIE, '')";
-                await Source($"""
-                    SELECT 'ETSEXT' AS Code, '' AS Code2, e.ETBPC_CODE_GREFFE AS Valeur, '' AS Civ, '' AS Abr, cg.R_CODEGREFFE_NOM_GREFFE AS P1,
-                           {Vide} AS P2, {Vide} AS P3, CAST(NULL AS int) AS IdAdr,
-                           LTRIM(RTRIM(ISNULL(cg.R_CODEGREFFE_NUM_VOIE, '') + ' ' + ISNULL(cg.R_CODEGREFFE_COMPLEMENT_NO, '') + ' ' + {typeVoie} + ' '
-                                       + ISNULL(cg.R_CODEGREFFE_NOM_VOIE, ''))) + CHAR(13) + CHAR(10)
-                           + LTRIM(RTRIM(ISNULL(cg.R_CODEGREFFE_CODE_POSTAL, '') + ' ' + ISNULL(cg.R_CODEGREFFE_LOCALITE_POSTALE, ''))) AS Adresse
-                    FROM v2.ETABLISSEMENT_PC AS e JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = e.ETBPC_CODE_GREFFE
-                    WHERE e.ETBPC_ID_PRCLL = @id AND ISNULL(e.ETBPC_CODE_GREFFE, '') <> '' ORDER BY e.ETBPC_NUM_ORDRE, e.ETBPC_ID_ETBPC
-                    """, Nom.Texte, new SqlParameter("@id", idPc));
-            }
-
-            // CREAN, CREAN_MDJ : une seule fois par libelle et adresse (:1834-1837, :1857-1860).
-            var (colCrn, colCre, colMdt) = (await Col("v2.CREANCE_PC"), await Col("v2.CREANCIER_PC"), await Col("v2.MANDATAIRE"));
-            if (Toutes(colCrn, "CRNPC_ID_PRCLL", "CRNPC_ID_CRNPC", "CRNPC_NUM_ORDRE", "CRNPC_ID_CREPC") && Toutes(colCre, "CREPC_ID_CREPC", "CREPC_CIVILITE", "CREPC_NOM"))
-            {
-                var avant = liste.Count;
-                await Source($"""
-                    SELECT 'CREAN' AS Code, '' AS Code2, CONVERT(varchar(40), c.CRNPC_ID_CREPC) AS Valeur, cr.CREPC_CIVILITE AS Civ, {Abr("cr.CREPC_CIVILITE")} AS Abr,
-                           cr.CREPC_NOM AS P1, {Vide} AS P2, {Vide} AS P3, {Ou(colCre, "CREPC_ID_ADRBS", "cr")} AS IdAdr, '' AS Adresse
-                    FROM v2.CREANCE_PC AS c JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                    WHERE c.CRNPC_ID_PRCLL = @id ORDER BY c.CRNPC_NUM_ORDRE, c.CRNPC_ID_CRNPC
-                    """, Nom.Complet, new SqlParameter("@id", idPc));
-                if (colCre.Contains("CREPC_ID_MNDTR") && Toutes(colMdt, "MNDTR_ID_MNDTR", "MNDTR_NOM"))
-                    await Source($"""
-                        SELECT 'CREAN_MDJ' AS Code, '' AS Code2, CONVERT(varchar(40), m.MNDTR_ID_MNDTR) AS Valeur, {Ou(colMdt, "MNDTR_CIVILITE", "m")} AS Civ,
-                               {(colMdt.Contains("MNDTR_CIVILITE") ? Abr("m.MNDTR_CIVILITE") : Vide)} AS Abr, m.MNDTR_NOM AS P1, {Vide} AS P2, {Vide} AS P3,
-                               {Ou(colMdt, "MNDTR_ID_ADRBS", "m")} AS IdAdr, '' AS Adresse
-                        FROM v2.CREANCE_PC AS c JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                        JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = cr.CREPC_ID_MNDTR
-                        WHERE c.CRNPC_ID_PRCLL = @id ORDER BY c.CRNPC_NUM_ORDRE, c.CRNPC_ID_CRNPC
-                        """, Nom.Complet, new SqlParameter("@id", idPc));
-                var creanciers = liste.Skip(avant).DistinctBy(c => (c.Code, c.Libelle, c.Adresse)).ToList();
-                liste.RemoveRange(avant, liste.Count - avant);
-                liste.AddRange(creanciers);
-            }
-
-            // RMPC : le registre dont la PC depend (PRCLL_RM_DEPENDANT) s'il est actif, sinon tous les RM actifs (:1880-1910).
-            var colDi = await Col("v2.DESTINATAIRE_INSTITUTIONNEL");
-            if (Toutes(colDi, "DTINS_TYPE", "DTINS_CODE", "DTINS_LIBELLE", "DTINS_ACTIF"))
-                await Source($"""
-                    SELECT 'RMPC' AS Code, '' AS Code2, di.DTINS_CODE AS Valeur, '' AS Civ, '' AS Abr, di.DTINS_LIBELLE AS P1, {Vide} AS P2, {Vide} AS P3,
-                           CAST(NULL AS int) AS IdAdr, ISNULL(di.DTINS_BLOC_ADRESSE, '') AS Adresse
-                    FROM v2.DESTINATAIRE_INSTITUTIONNEL AS di
-                    CROSS APPLY (SELECT {(colPc.Contains("PRCLL_RM_DEPENDANT") ? "p.PRCLL_RM_DEPENDANT" : Vide)} AS Rm
-                                 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id) AS pc
-                    WHERE di.DTINS_ACTIF = 1
-                      AND (di.DTINS_CODE = pc.Rm OR (di.DTINS_TYPE = 'RM' AND NOT EXISTS (SELECT 1 FROM v2.DESTINATAIRE_INSTITUTIONNEL AS d2
-                                                                                         WHERE d2.DTINS_CODE = pc.Rm AND d2.DTINS_ACTIF = 1)))
-                    ORDER BY di.DTINS_TYPE, di.DTINS_CODE
-                    """, Nom.Texte, new SqlParameter("@id", idPc));
-        }
-
-        if (pv is { } idPv)
-        {
-            var colPv = await Col("v2.PREVENTION");
-            if (colPv.Contains("PREVE_NOM_AFFAIRE"))
-                await Source($"""
-                    SELECT 'PRV' AS Code, '' AS Code2, CONVERT(varchar(40), {Ou(colPv, "PREVE_NUMERO_SOURCE", "p")}) AS Valeur, '' AS Civ, '' AS Abr,
-                           p.PREVE_NOM_AFFAIRE AS P1, {Vide} AS P2, {Vide} AS P3, {Ou(colPv, "PREVE_ID_ADRBS", "p")} AS IdAdr, '' AS Adresse
-                    FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE = @id
-                    """, Nom.Texte, new SqlParameter("@id", idPv));
-            await Acteurs("PREVE", idPv, false);
-        }
-
-        // VREXT : la juridiction exterieure de chaque voie de recours des decisions de l'instance (:1414-1462), adresse composee comme RIG v2.
-        var (colVr, colJe) = (await Col("v2.VOIE_RECOURS"), await Col("v2.JURIDICTION_EXTERIEURE"));
-        if (colVr.Contains("VRCRS_JURIDICTION_EXTERIEURE") && colJe.Contains("R_JURIDICTIO_LIBELLE_ECRAN"))
-        {
-            var colTv = await Col("v2.TYPE_VOIE");
-            string J(string c) => Ou(colJe, "R_JURIDICTIO_" + c, "je");
-            var typeVoie = colTv.Contains("R_TYPEVOIE_LIBELLE_ECRAN")
-                ? $"ISNULL((SELECT TOP (1) tv.R_TYPEVOIE_LIBELLE_ECRAN FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = {J("TYPE_VOIE")}), {J("TYPE_VOIE")})"
-                : J("TYPE_VOIE");
-            var lus = new List<(string Valeur, string Libelle, string[] P)>();
-            await using (var r = await geste.LireAsync($"""
-                SELECT v.VRCRS_JURIDICTION_EXTERIEURE AS Valeur, je.R_JURIDICTIO_LIBELLE_ECRAN AS Libelle, {J("NUM_VOIE")} AS NumVoie,
-                       {J("COMPLEMENT_NO")} AS Complement, {typeVoie} AS TypeVoie, {J("NOM_VOIE")} AS NomVoie, {J("SUITE_ADRESSE")} AS Suite,
-                       {J("BOITE_POSTALE")} AS Bp, {J("CODE_POSTAL")} AS Cp, {J("LOCALITE_POSTALE")} AS Localite, {J("CEDEX")} AS Cedex
-                FROM v2.VOIE_RECOURS AS v JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = v.VRCRS_ID_DCJDC
-                LEFT JOIN v2.JURIDICTION_EXTERIEURE AS je ON je.R_JURIDICTIO_VALEUR = v.VRCRS_JURIDICTION_EXTERIEURE
-                WHERE d.DCJDC_ID_INSTN = @i AND ISNULL(v.VRCRS_JURIDICTION_EXTERIEURE, '') <> ''
-                ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC, {(colVr.Contains("VRCRS_NUM_ORDRE") ? "v.VRCRS_NUM_ORDRE, " : "")}v.VRCRS_ID_VRCRS
-                """, ct, new SqlParameter("@i", instance)))
-                while (await r.ReadAsync(ct))
-                    lus.Add((FormeLigne.Texte(r, "Valeur"), FormeLigne.Texte(r, "Libelle"),
-                             new[] { "NumVoie", "Complement", "TypeVoie", "NomVoie", "Suite", "Bp", "Cp", "Localite", "Cedex" }.Select(c => r[c] is DBNull ? "\0" : FormeLigne.Texte(r, c)).ToArray()));
-            foreach (var (valeur, libelle, p) in lus)
-                liste.Add(new Candidat("VREXT", valeur, libelle, AdresseJuridiction(p)));
-        }
-
-        // Le juge principal et le mediateur de l'instance (:1466-1489).
-        if (Toutes(await Col("v2.INSTANCE_JUGE"), "JUGIN_QUALIF_JUGE", "JUGIN_ID_JUG", "JUGIN_ID_INSTN", "JUGIN_ID_JUGIN") && Toutes(colJug, "JUG_ID_JUG", "JUG_CIVILITE", "JUG_NOM", "JUG_PRENOM"))
-            await Source($"""
-                SELECT ji.JUGIN_QUALIF_JUGE AS Code, '' AS Code2, CONVERT(varchar(40), j.JUG_ID_JUG) AS Valeur, j.JUG_CIVILITE AS Civ, {Abr("j.JUG_CIVILITE")} AS Abr,
-                       j.JUG_NOM AS P1, j.JUG_PRENOM AS P2, {Vide} AS P3, {Ou(colJug, "JUG_ID_ADRBS", "j")} AS IdAdr, '' AS Adresse
-                FROM v2.INSTANCE_JUGE AS ji JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ji.JUGIN_ID_JUG
-                WHERE ji.JUGIN_ID_INSTN = @i AND ji.JUGIN_QUALIF_JUGE IN ('PRINC', 'MARD') ORDER BY ji.JUGIN_ID_JUGIN
-                """, Nom.Complet, new SqlParameter("@i", instance));
-
-        // Les destinataires institutionnels actifs (:1520, :2216-2235).
-        if (Toutes(await Col("v2.DESTINATAIRE_INSTITUTIONNEL"), "DTINS_TYPE", "DTINS_CODE", "DTINS_LIBELLE", "DTINS_ACTIF"))
-            await Source($"""
-                SELECT 'INST_' + di.DTINS_TYPE AS Code, '' AS Code2, di.DTINS_CODE AS Valeur, '' AS Civ, '' AS Abr, di.DTINS_LIBELLE AS P1, {Vide} AS P2,
-                       {Vide} AS P3, CAST(NULL AS int) AS IdAdr, ISNULL(di.DTINS_BLOC_ADRESSE, '') AS Adresse
-                FROM v2.DESTINATAIRE_INSTITUTIONNEL AS di WHERE di.DTINS_ACTIF = 1 ORDER BY di.DTINS_TYPE, di.DTINS_CODE
-                """, Nom.Texte);
-        return liste;
-    }
-
-    /// <summary>L'adresse d'une juridiction exterieure telle que RIG v2 la compose (DestinatairesEditionsLot2.cs:1438-1455) ; les
-    /// parties <paramref name="p"/> : n° de voie, complement, type de voie (libelle), nom de voie, suite, boite postale, code postal,
-    /// localite, cedex (« \0 » : colonne nulle, que RIG v2 saute pour la boite postale, le code postal et le cedex).</summary>
-    private static string AdresseJuridiction(string[] p)
-    {
-        string V(int i) => p[i] == "\0" ? "" : p[i];
-        const string Rl = "\r\n";
-        var a = $"{V(0)} {V(1)} {V(2)} {V(3)}".Trim();
-        if (a != "") a += Rl;
-        a = (a + V(4)).Trim();
-        if (a != "") a += Rl;
-        if (p[5] != "\0") a = (a + "BP " + V(5)).Trim();
-        if (a != "") a += Rl;
-        if (p[6] != "\0") a = (a + " " + V(6)).Trim();
-        a = (a + " " + V(7)).Trim();
-        if (a != "") a += Rl;
-        if (p[8] != "\0") a = (a + "CEDEX " + V(8)).Trim();
-        return a.Replace("  ", " ", StringComparison.Ordinal).Replace(Rl + Rl, Rl, StringComparison.Ordinal);
+        if (await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @dj", ct,
+                new SqlParameter("@dj", decision)) is not int instance)
+            return [];
+        var liste = (await EditionsEvenementV2.ActeursInstanceAsync(geste, instance, ct)).Where(e => !e.Code.StartsWith("PART_", StringComparison.Ordinal)).ToList();
+        var valeurs = liste.Select(e => e.Valeur).ToHashSet(StringComparer.Ordinal);
+        liste.AddRange((await EditionsEvenementV2.DestinatairesInstanceAsync(geste, ct)).Where(e => !valeurs.Contains(e.Valeur)));
+        return [.. liste.Select(e => new Candidat(e.Code, e.Valeur, e.Libelle, e.Adresse.Replace("|", Environment.NewLine, StringComparison.Ordinal)))];
     }
 
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, CancellationToken ct)

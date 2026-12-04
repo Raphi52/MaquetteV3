@@ -67,11 +67,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// l'evenement) et « Fins de mission » (un organe en mission, sa fin a cette date) ; fonction de FONCTION_PC, mandataire ou juge actif, mission
 /// d'un administrateur : sinon le champ en rouge. Le texte de la mention d'office lit la PC avec ces changements (MentionsOfficeV2.PcAsync).
 ///
+/// LES AUTRES DESTINATAIRES DU CERTIFICAT (lot 20 du plan-0b5d53ce, decision du chef « Restes PC ») : ceux que l'agent coche au tableau des
+/// editions de RIG v2 dans la liste de la PC ou de la prevention (OPE_DEPOT.cs:265, RecupDestEditLot2FROMProcedureCollective,
+/// DestinatairesEditionsLot2.cs:1526-1937), saisis dans « Autres destinataires du certificat » (« PC », « DIR », « CREAN/12 »…,
+/// DepotsPcV2.AutresDestinatairesAsync) : un certificat par destinataire, son adresse, son courriel, son coffre ; un code absent ou ambigu
+/// passe le champ en rouge. LES EDITIONS DE L'EVENEMENT DEPOSE (OPE_EVENEMENT, DoGenererLesEditions :1721-1735) : le calcul unique
+/// (EditionsEvenement.CreerPcAsync) -- maquettes « P » du code, « B » de son annonce BODACC, une ligne par destinataire.
+///
 /// NON REPRIS (nommes ; confies par le chef du plan-0b5d53ce, msg-f42b1af6 du 03/12/2026) : la publicite JAL (OPE_PUBLICITE ; mesure sur
 /// RIG_DEV le 03/12/2026 : 28 publicites pour 12 778 depots PC depuis 2025) et la saisie des dirigeants (ETP_DIRIGEANTS_PC : refusee au
-/// controle 0, le champ en rouge) -> lot 25 ; les autres destinataires que l'agent cocherait a la main dans le tableau des editions (debiteur,
-/// creanciers... RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1937 ; aucun certificat PC de RIG_DEV depuis
-/// 2025 n'en a plus d'un) -> lot 20.
+/// controle 0, le champ en rouge) -> lot 25.
 /// </summary>
 internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
 {
@@ -89,7 +94,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
     [
         GesteEcran.Cle(EtapeProcedure, ChampNumero), GesteEcran.Cle(EtapeEvenement, ChampCode), GesteEcran.Cle(EtapeEvenement, ChampDate),
         GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampSansCertificat), GesteEcran.Cle(FacturationV2.Etape, DepotsPcV2.ChampSansFacture),
-        GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampCategorie), GesteEcran.Cle(EtapeEvenement, MentionsOfficeV2.ChampTexte), GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampDeposant), GesteEcran.Cle(EtapeAVenir, ChampAVenir), GesteEcran.Cle(EtapeOrganes, ChampOrganesAjoutes), GesteEcran.Cle(EtapeOrganes, ChampFinsMission),
+        GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampCategorie), GesteEcran.Cle(EtapeEvenement, MentionsOfficeV2.ChampTexte), GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampDeposant), GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampAutresDestinataires), GesteEcran.Cle(EtapeAVenir, ChampAVenir), GesteEcran.Cle(EtapeOrganes, ChampOrganesAjoutes), GesteEcran.Cle(EtapeOrganes, ChampFinsMission),
         .. FacturationV2.Saisies,
     ];
 
@@ -175,6 +180,17 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
                 return Rouge(EtapeEvenement, DepotsPcV2.ChampSansCertificat, $"Le déposant {d.Fonction} {d.Abrege} reçoit le certificat de dépôt : décochez « {DepotsPcV2.ChampSansCertificat} ».");
             deposant = d;
         }
+        // Les autres destinataires du certificat, coches au tableau des editions de RIG v2 (la liste de la PC ou de la prevention) : lus avant
+        // toute ecriture ; une ligne absente de la liste ou ambigue passe le champ en rouge.
+        var autres = new List<EditionsEvenementV2.Destinataire>();
+        if (S(EtapeEvenement, DepotsPcV2.ChampAutresDestinataires) is { Length: > 0 } saisieAutres)
+        {
+            if (certificat is null)
+                return Rouge(EtapeEvenement, DepotsPcV2.ChampSansCertificat, $"« {DepotsPcV2.ChampAutresDestinataires} » est saisi : ils reçoivent le certificat de dépôt, décochez « {DepotsPcV2.ChampSansCertificat} ».");
+            var (lus, refusAutres) = await DepotsPcV2.AutresDestinatairesAsync(geste, surPrevention ? "PREVE" : "PRCLL", pc.Id, saisieAutres, ct);
+            if (lus is null) return Rouge(EtapeEvenement, DepotsPcV2.ChampAutresDestinataires, refusAutres!);
+            autres = lus;
+        }
         // 5. Le texte narratif, la mention d'office et l'envoi BDF (MentionsOfficeV2), controles avant toute ecriture -- sur une PC seulement : RIG v2
         // ne les pose que pour « Evenement.procedureCollective != null » (OPE_EVENEMENT.cs:1876, :1921) ; un texte saisi sur une prevention est refuse.
         MentionsOfficeV2.PcMof? pcMof = null;
@@ -212,9 +228,17 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
             (facturation, idClientCree) = (f, cree);
         }
         int? idCertificat = certificat is null ? null : await DepotsPcV2.EcrireCertificatAsync(geste, certificat, depot, ct, surPrevention, deposant);
+        var idAutres = new List<(int Id, EditionsEvenementV2.Destinataire Destinataire)>();
+        foreach (var autre in autres)
+            idAutres.Add((await DepotsPcV2.EcrireCertificatAsync(geste, certificat!, depot, ct, surPrevention, autre: autre), autre));
         int? idAnnonce = annonce is null ? null : await DepotsPcV2.EcrireAnnonceAsync(geste, annonce, pc, depot, date, masse: false, ct);
         var mof = mention is null ? null
             : await MentionsOfficeV2.EcrireAsync(geste, mention, pcMof!, pc.Id, pc.Numero, depot.IdEvenement, depot.NumeroSourceEvenement, date, depot.IdDemande, ct);
+        // LES EDITIONS DE L'EVENEMENT DEPOSE (OPE_EVENEMENT, DoGenererLesEditions :1721-1735 ; le calcul unique, lot 20 du plan-0b5d53ce) : ses
+        // maquettes « P », puis « B » par son annonce BODACC (« Duplicata BODACC » → INST_BOD dans RIG_DEV), sur la liste de la PC ou de la
+        // prevention, apres l'ecriture des organes, de l'annonce et de la mention que leurs destinataires et leurs conditions lisent.
+        var contexte = surPrevention ? await DepotsPcV2.ContextePreventionAsync(geste, pc, ct) : await DepotsPcV2.ContexteAsync(geste, pc, ct);
+        var bilan = await EditionsEvenement.CreerPcAsync(geste, depot.IdDemande, depot.NumeroDemande, pc.Id, surPrevention, contexte, depot.IdEvenement, ct);
         // LES MOTS DIRECTEURS, en dernier : l'etape PC du depot (ETP_PROCEDURE_COLLECTIVE, PROC_DEPPC.Designer.cs:29), ou prevention (ETP_PREVENTION,
         // PROC_DEPPRV.Designer.cs:28), est en lecture seule (PROC_DEPPC.cs:107) mais chargee : le moteur lui passe la validation sans regarder la
         // lecture seule (Etape.Moteur.cs:572-583), et elle les regenere (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246, OPE_PREVENTION.cs:523-529), avec
@@ -233,10 +257,12 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         if (!organes.Vide) message += " ; " + DepotsPcV2.MessageOrganes(organes);
         message += " ; " + (facturation?.Message() ?? facture.SansFacture);
         message += certificat is null ? " ; sans certificat de dépôt." : $" ; {libelleCertificat} - {depot.NumeroDepot} dans la file des éditions, " +
-                   (deposant is null ? "document interne." : $"adressé au déposant {deposant.Fonction} {deposant.Designation}.");
+                   (deposant is null ? "document interne" : $"adressé au déposant {deposant.Fonction} {deposant.Designation}") +
+                   string.Concat(autres.Select(a => $", et à {a.Code} {a.Libelle}")) + ".";
         if (annonce is not null) message += $" Annonce BODACC {annonce.Type} à envoyer.";
         if (mof?.Message() is { Length: > 0 } posees) message += $" Texte de la mention enregistré ; {posees}.";
         else if (mention is not null) message += " Texte de la mention enregistré" + (mention.SansMention is { } sans ? $" ; {sans}." : ".");
+        message += EditionsEvenement.Message([bilan]);
         List<TraceGeste> traces = [DepotsPcV2.Trace(surPrevention ? "dépôt sur prévention" : "dépôt d'événement PC", depot, pc, code, date)];
         traces.AddRange(tracesOrganes);
         traces.AddRange(aVenirEcrits.Select(a => new TraceGeste("affaire", $"l'événement à venir {a.Code} de la procédure {pc.Numero}",
@@ -246,6 +272,8 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
             traces.Add(new TraceGeste("demande", $"le {libelleCertificat} - {depot.NumeroDepot}", ed.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Edition = certificat!.Code, Depot = depot.NumeroDepot, Demande = depot.NumeroDemande,
                       Destinataire = deposant is null ? "Document interne" : $"{deposant.Fonction} {deposant.IdMandataire} {deposant.Designation}" }));
+        traces.AddRange(idAutres.Select(a => new TraceGeste("demande", $"le {libelleCertificat} - {depot.NumeroDepot}", a.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+            new { Edition = certificat!.Code, Depot = depot.NumeroDepot, Demande = depot.NumeroDemande, Destinataire = $"{a.Destinataire.Code} {a.Destinataire.Valeur} {a.Destinataire.Libelle}" })));
         if (idAnnonce is { } bod) traces.Add(DepotsPcV2.TraceAnnonce(bod, annonce!, depot));
         if (mof is not null) traces.AddRange(MentionsOfficeV2.Traces(mof, pc.Numero, code.Code));
         if (mots.Avant != mots.Apres)
