@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// NON REPRIS (nommés, compte rendu du lot 12) : le flux XML de la facture rangé dans la GED (GenererFluxXML / SetFluxXML, :790-795,
 /// FACTU_NUMERO_GED_DONNEES_XML) et la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
 /// de la facture ; l'adresse décomposée d'AdresseBase (FACTU_ID_ADRBS, type de voie, BP, CEDEX) -- la V3 recopie les colonnes de
-/// l'adresse par défaut du client (rec.ClientAdresse) ; le tiers payeur d'un compte PC (SauveTiersPayeur, :197-225 : refusé) ; les
+/// l'adresse par défaut du client (rec.ClientAdresse) ; les
 /// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements) ; la signature NF525 de la facture (chaîne FAC de la
 /// V3, ServiceChaines.SignerFactureAsync : « lots Facturation », docs/reconstruction/socle-chaines.md:147).
 /// TRACE : famille « facture », « a cree ».
@@ -48,7 +48,8 @@ public static class EcritureFactures
     private sealed record Article(int Id, decimal PrixUht, decimal Taux, int Quantite, decimal Bodacc, decimal Inpi, decimal Autre);
 
     /// <summary>La facture écrite par <see cref="FacturerDemandeAsync"/> : son numéro, ses montants, son client, ses articles.</summary>
-    internal sealed record FactureEcrite(string Numero, string Demande, int Client, string Abrege, decimal Ttc, decimal Tva, int[] Articles);
+    internal sealed record FactureEcrite(string Numero, string Demande, int Client, string Abrege, decimal Ttc, decimal Tva, int[] Articles,
+                                         int? Payeur = null);
 
     /// <summary>Facture la demande tarifée dont le numéro est la Valeur <see cref="RoutesFactures.ChampDemande"/>.</summary>
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -64,7 +65,7 @@ public static class EcritureFactures
     /// <summary>La ligne du journal des gestes d'une facture écrite (famille « facture », « a cree »).</summary>
     internal static TraceGeste Trace(FactureEcrite f)
         => new("facture", $"la facture n°{f.Numero}", f.Numero, "a cree", null,
-               new { f.Numero, f.Demande, Client = f.Abrege, MontantTtc = f.Ttc, MontantTva = f.Tva, f.Articles });
+               new { f.Numero, f.Demande, Client = f.Abrege, MontantTtc = f.Ttc, MontantTva = f.Tva, f.Articles, TiersPayeur = f.Payeur });
 
     /// <summary>
     /// LA FACTURE D'UNE DEMANDE TARIFÉE (Facture.Sauve, règles en tête de ce fichier) : la route « Valider » de l'écran Factures, et la
@@ -128,9 +129,13 @@ public static class EcritureFactures
             abrege = r.GetString(1);
             comptePc = r.GetBoolean(2);
         }
+        int? payeur = null;
         if (comptePc)
-            return (null, $"Le client {abrege} est un compte de procédure collective : son tiers payeur (Facture.Sauve, SauveTiersPayeur) n'est pas repris " +
-                          "par la V3. Rien n'est facturé.");
+        {
+            var (p, refusPayeur) = await TiersPayeurPcAsync(geste, client, ct);
+            if (p is null) return (null, refusPayeur);
+            payeur = p;
+        }
         (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays) adresse = (null, null, null, null, null);
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
@@ -158,6 +163,10 @@ public static class EcritureFactures
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
+        // Facture.Sauve (:753-771) : le tiers payeur d'une facture de compte PC.
+        if (payeur is { } idPayeur)
+            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @p WHERE FACTU_NUMERO_FACTURE = @numero", ct,
+                new SqlParameter("@p", idPayeur), new SqlParameter("@numero", numero));
         foreach (var a in articles)
             await geste.EcrireAsync("""
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUMERO_FACTURE = @numero, ARTUT_NUM_DEMANDE = ISNULL(ARTUT_NUM_DEMANDE, @demande) WHERE ARTUT_ID_ARTUT = @id
@@ -165,7 +174,92 @@ public static class EcritureFactures
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FACTURE", ct))
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
 
-        return (new FactureEcrite(numero, numeroDemande, client, abrege, ttc, tva, [.. articles.Select(a => a.Id)]), null);
+        return (new FactureEcrite(numero, numeroDemande, client, abrege, ttc, tva, [.. articles.Select(a => a.Id)], payeur), null);
+    }
+
+    /// <summary>
+    /// LE TIERS PAYEUR D'UNE FACTURE DE COMPTE PC (Facture.Sauve, Outils\DLL\RigMetier\Facture\Facture.cs:753-771) : le payeur par défaut du
+    /// client (Payeur.GetDefaultPayeur, Payeur.cs:102-128) -- celui de la PC dont c'est le client (PRCLL_ID_PYEUR ; GetProcedureCollectiveByIdClient,
+    /// ProcedureCollective.cs:2713-2718), sinon de la prévention (PREVE_ID_PYEUR), sinon le payeur par défaut du greffe (GREFFE_PARAMETRE.
+    /// GRPAR_ID_PAYEUR_DEFAUT, soc.ParametreGreffe en V3), sinon le « * DEBITEUR * » sans identifiant (GetPayeurDebiteur, :93-100). Sans
+    /// identifiant, RIG v2 le crée à l'image de la PC (CreateAndSauveTiersPayeur_ForPC / _ForPRV, :191-238) : le payeur du client s'il en a un
+    /// (PYEUR_ID_CLIEN), sinon un payeur « DEBITEUR » non principal, au nom du client (Client.GetDesignation, Client.cs:1165-1177 : civilité
+    /// abrégée sauf PM, nom, prénom) et à sa première adresse -- sans adresse, l'erreur de RIG v2 (:200), au mot près. RIG v2 ne réécrit pas la
+    /// PC (l'objet lu par Facture.Sauve n'est pas sauvé) : le payeur créé se retrouve ensuite par son client. Rend l'identifiant, ou le refus.
+    /// </summary>
+    // fix-ok: ajout, pas un correctif (lot 8, plan-0b5d53ce, 03/12/2026) -- mesuré sur RIG_DEV : 653 des 655 factures DEPPC, toutes les
+    // DEPPCM et INTCREA sont au compte PC de la procédure avec un FACTU_ID_PYEUR ; le refus « tiers payeur non repris » empêchait toute
+    // facture d'une PC. Trois éditions pour un seul ajout (refus retiré, colonne écrite, payeur calculé).
+    internal static async Task<(int? Payeur, string? Refus)> TiersPayeurPcAsync(GesteEnCours geste, int client, CancellationToken ct)
+    {
+        int? pc = null, prevention = null, payeurPc = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) PRCLL_ID_PRCLL, PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @c ORDER BY PRCLL_ID_PRCLL
+            """, ct, new SqlParameter("@c", client)))
+            if (await r.ReadAsync(ct)) { pc = r.GetInt32(0); payeurPc = r.IsDBNull(1) ? null : r.GetInt32(1); }
+        if (pc is null && await DemandeClotureeV2.TableAsync(geste, "v2.PREVENTION", ct))
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) PREVE_ID_PREVE, PREVE_ID_PYEUR FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @c ORDER BY PREVE_ID_PREVE
+                """, ct, new SqlParameter("@c", client)))
+                if (await r.ReadAsync(ct)) { prevention = r.GetInt32(0); payeurPc = r.IsDBNull(1) ? null : r.GetInt32(1); }
+
+        async Task<int?> ExisteAsync(int? id)
+        {
+            if (id is not { } i) return null;
+            await using var r = await geste.LireAsync("SELECT 1 FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = @p", ct, new SqlParameter("@p", i));
+            return await r.ReadAsync(ct) ? i : null;
+        }
+        var payeur = await ExisteAsync(payeurPc);
+        if (payeur is null && await DemandeClotureeV2.TableAsync(geste, "soc.ParametreGreffe", ct))
+        {
+            int? defaut = null;
+            await using (var r = await geste.LireAsync("SELECT CONVERT(nvarchar(50), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_ID_PAYEUR_DEFAUT'", ct))
+                if (await r.ReadAsync(ct) && !r.IsDBNull(0)
+                    && int.TryParse(r.GetString(0).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var d)) defaut = d;
+            payeur = await ExisteAsync(defaut);
+        }
+        if (payeur is { } trouve && trouve != 0) return (trouve, null);
+
+        // CreateAndSauveTiersPayeur_ForPC / _ForPRV : le payeur du client, sinon un « DEBITEUR » à son image.
+        if (pc is null && prevention is null)
+            return (null, $"Le client n° {client} est un compte de procédure collective sans procédure ni prévention : RIG v2 n'a pas de tiers payeur " +
+                          "à lui donner (Facture.Sauve). Rien n'est facturé.");
+        return await PayeurDuClientAsync(geste, client, ct);
+    }
+
+    /// <summary>
+    /// CreateAndSauveTiersPayeur_ForPC / _ForPRV (Payeur.cs:191-238), sans la recherche du payeur par défaut : le payeur du client
+    /// <paramref name="client"/> s'il en a un (PYEUR_ID_CLIEN), sinon un payeur « DEBITEUR » non principal à son nom et à sa première adresse.
+    /// La création d'une prévention (PROC_NPC mode NPR) l'appelle directement (OPE_PREVENTION.cs:462-464, DoSauver).
+    /// </summary>
+    internal static async Task<(int? Payeur, string? Refus)> PayeurDuClientAsync(GesteEnCours geste, int client, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT TOP (1) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = @c ORDER BY PYEUR_ID_PYEUR", ct,
+                         new SqlParameter("@c", client)))
+            if (await r.ReadAsync(ct)) return (r.GetInt32(0), null);
+        string libelle;
+        await using (var r = await geste.LireAsync("""
+            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.R_CIVILITE_ABREGE_EDIT), '') + ' ' END,
+                                RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
+            FROM rec.Client AS c LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = c.Civilite WHERE c.Id = @c
+            """, ct, new SqlParameter("@c", client)))
+        {
+            await r.ReadAsync(ct);
+            libelle = r.IsDBNull(0) ? "" : r.GetString(0);
+        }
+        (string? Ligne, string? Suite, string? CodePostal, string? Localite)? adresse = null;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite FROM rec.ClientAdresse WHERE IdClient = @c ORDER BY Id", ct,
+                         new SqlParameter("@c", client)))
+            if (await r.ReadAsync(ct)) adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 32), Texte(r, 3, 255));
+        if (adresse is not { } a)
+            return (null, "Erreur lors de la création du tiers payeur de la PC à partir de son client ! L'adresse du client n'a pas été trouvé !");
+        var id = await geste.InsererAsync("v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
+        {
+            ["PYEUR_ID_CLIEN"] = client, ["PYEUR_ABREGE"] = "DEBITEUR", ["PYEUR_LIBELLE"] = libelle.Length > 100 ? libelle[..100] : libelle,
+            ["PYEUR_LIGNE_ADRESSE"] = a.Ligne, ["PYEUR_SUITE_ADRESSE"] = a.Suite, ["PYEUR_CODE_POSTAL"] = a.CodePostal,
+            ["PYEUR_LOCALITE_POSTALE"] = a.Localite, ["PYEUR_IS_PRINCIPAL"] = false, ["PYEUR_IS_ACTIF"] = true, ["PYEUR_DATE_CREATION"] = geste.Maintenant,
+        }, ct);
+        return (id, null);
     }
 
     /// <summary>

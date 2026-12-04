@@ -112,6 +112,10 @@ public abstract record IssueGeste
 
         /// <summary>Les editions mises dans la file par le geste (ResultatGeste.Editions ; EditionsV2.DuGesteAsync les lit).</summary>
         public EditionGeste[] Editions { get; init; } = [];
+
+        /// <summary>L'ecran que l'ecran ouvre apres le geste, comme RIG v2 ouvre un autre processus depuis une ligne (ResultatGeste.Ouvrir ;
+        /// <see cref="OuvrirEcran"/>). Lot 19 du plan-0b5d53ce.</summary>
+        public OuvertureEcran? Ouvrir { get; init; }
     }
 
     /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
@@ -145,6 +149,12 @@ public abstract record IssueGeste
 
     /// <summary>Le geste est ecrit sur <paramref name="ids"/> ; <paramref name="traces"/> vont au journal des gestes.</summary>
     public static IssueGeste Ecrit(string message, string[] ids, params TraceGeste[] traces) => new Fait(message, traces, ids);
+
+    /// <summary>Le geste OUVRE l'ecran <paramref name="ouverture"/> sur sa fiche (« Envoyer au VGED » : la GED du depot,
+    /// Processus.Executer(eCodeProcessus.VGED, depotRcs) de RIG v2) : rien d'ecrit hors du journal des gestes, ou <paramref name="trace"/> garde
+    /// l'ouverture (« a ouvert »).</summary>
+    public static IssueGeste OuvrirEcran(string message, string[] ids, OuvertureEcran ouverture, TraceGeste trace)
+        => new Fait(message, [trace], ids) { Ouvrir = ouverture };
 }
 
 /// <summary>
@@ -398,6 +408,8 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                                                         CancellationToken ct)
     {
         var resultats = new List<ResultatLigneLot>(lot.Lignes.Length);
+        // Un identifiant commun a toutes les lignes (GesteEcran.Lot) : celui du pont, sinon un pour cet envoi (plan-0b5d53ce, lot 8).
+        if (string.IsNullOrWhiteSpace(lot.Identifiant)) lot = lot with { Identifiant = Guid.NewGuid().ToString("N") };
         foreach (var ligne in lot.Lignes)
         {
             ct.ThrowIfCancellationRequested();
@@ -463,7 +475,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions };
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };

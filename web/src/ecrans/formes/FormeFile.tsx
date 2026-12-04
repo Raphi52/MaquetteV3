@@ -23,15 +23,25 @@
 // (SANS_CRITERE) : « N° rôle d'une ordonnance à rééditer » (PROC_ORDOSIGN) et « Juge », « Greffier », « État de signature »
 // (PROC_SIGNJUD) ne se saisissaient pas. Un critere declare que la base n'applique pas n'est pas montre : ce serait un champ sans effet.
 // Criteres et saisies de l'action partagent UN panneau : la liste moderne ne replie que le premier aside.rig-criteres (ListeModerne.tsx).
+// LA TUILE « À CORRIGER » (lot 19 du plan-0b5d53ce, 04/12/2026) : les lignes en rouge -- lues en erreur (« Pas de juge »), ou refusees
+// par un geste -- sont ce que l'agent doit corriger : la tuile « À corriger » les compte et les filtre. Une file dont un etat porte deja ce
+// libelle (Signature electronique : A_CORRIGER, le juge demande une correction) n'a qu'UNE tuile, qui compte et montre les deux ; sinon la
+// tuile s'ajoute en tete, tant qu'il reste une ligne rouge. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_SIGNJUD, copie de dev
+// 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
 
 import { useMemo, useState } from 'react'
-import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, type CarteChiffree } from '../../composants/ListeModerne'
+import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, type CarteChiffree, type Teinte } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, controlerChamps, enExemple, erreursDeChamps,
-  erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
-  type LigneTenue, type Saisies,
+  Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
+  erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
+  useRecherche, type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
 } from './commun'
+import { TableauEditionsGeste } from './TableauEditionsGeste'
+
+/** Le libelle de la tuile des lignes en rouge, et la cle de son filtre quand aucun etat ne le porte. */
+export const A_CORRIGER = 'À corriger'
+const LIGNES_ROUGES = '\u0000rouges'
 
 // Les gestes en lot vont a l'ecrivain de la procedure (type Agir, son nom), un envoi par procedure : ecrits, la file est
 // relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
@@ -57,16 +67,25 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
   const { visibles: trouvees, enBase } = useRecherche(lues, texte, envoyes, false)
-  const visibles = trouvees.filter((l) => etatChoisi === null || l.etat === etatChoisi)
-  const cartes: CarteChiffree[] = d.etats.map((e) => {
-    const nombre = comptees.filter((l) => l.etat === e.code).length
+  // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
+  const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
+  const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
+  const dansTuile = (code: string, l: LigneTenue) => (code === LIGNES_ROUGES ? rouge(l) : l.etat === code || (code === etatACorriger && rouge(l)))
+  const visibles = trouvees.filter((l) => etatChoisi === null || dansTuile(etatChoisi, l))
+  const tuile = (code: string, libelle: string, teinte: Teinte): CarteChiffree => {
+    const nombre = comptees.filter((l) => dansTuile(code, l)).length
     return {
-      cle: e.code, titre: e.libelle, valeur: nombre, complement: `sur ${comptees.length}`,
-      anneau: { part: nombre, total: comptees.length, teinte: teinteEtat(e) },
-      actif: etatChoisi === e.code, choisir: () => poserEtatChoisi(etatChoisi === e.code ? null : e.code),
-      indication: etatChoisi === e.code ? 'Retirer ce filtre' : `Ne montrer que « ${e.libelle} »`,
+      cle: code, titre: libelle, valeur: nombre, complement: `sur ${comptees.length}`,
+      anneau: { part: nombre, total: comptees.length, teinte },
+      actif: etatChoisi === code, choisir: () => poserEtatChoisi(etatChoisi === code ? null : code),
+      indication: etatChoisi === code ? 'Retirer ce filtre' : `Ne montrer que « ${libelle} »`,
     }
-  })
+  }
+  const nbRouges = comptees.filter(rouge).length
+  const cartes: CarteChiffree[] = [
+    ...(nbRouges > 0 && etatACorriger === null ? [tuile(LIGNES_ROUGES, A_CORRIGER, 'rouge')] : []),
+    ...d.etats.map((e) => tuile(e.code, e.libelle, e.code === etatACorriger && nbRouges > 0 ? 'rouge' : teinteEtat(e))),
+  ]
 
   // Les gestes en lot et leurs saisies : ceux de la procedure de l'ecran.
   const champs = d.parametres
@@ -84,11 +103,20 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
   }
   const enLot = useGesteEnLot(d, vue, annoncer)
+  // Les editions que le dernier geste a mises dans la file (ResultatGeste.Editions : les avis d'admission d'« Intégrer les créances »),
+  // montrees sous son message comme le recapitulatif d'une Saisie (lot 8 du plan-0b5d53ce, 04/12/2026) ; le geste suivant les remplace.
+  // fix-ok: mesure par le controle final du lot 8 -- le serveur rendait les 7 avis et le bordereau (r12\integrer.out), la File n'en
+  // montrait que le message (r12\c3.png) : elle ne lisait pas ResultatGesteVue.editions.
+  const [editions, poserEditions] = useState<EditionGesteVue[]>([])
+  const editionsDe = (resultats: ResultatsParGroupe) => poserEditions(resultats.flatMap((x) => x.resultat.editions ?? []))
   // Refuse : chaque ligne et chaque saisie que l'ecrivain refuse passe en rouge ; ecrit, plus rien ne l'est.
   const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
     (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
     () => { poserCochees(new Set()); relire() })
-    .then((resultats) => rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat)))))
+    .then((resultats) => {
+      editionsDe(resultats)
+      rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat))))
+    })
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
     const modele = d.confirmations?.[geste]
@@ -109,6 +137,20 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     const question = questionDe(geste, visees)
     if (question === null) jouer(geste, visees)
     else poserAConfirmer({ geste, visees, question })
+  }
+  // Le geste qui AJOUTE a la file sans ligne cochee (d.gesteAjout : « Importer un nouveau fichier » de PROC_INTEGCREANCE), avec les
+  // saisies de l'action ; ecrit, les saisies se vident et la file est relue. Lot 8 du plan-0b5d53ce (03/12/2026).
+  const gesteAjout = d.gesteAjout ?? null
+  const ajouter = (geste: string) => {
+    const fautives = controlerChamps(champs, saisies)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    void enLot('Ajouter', geste, [], saisies, () => refus(geste, 'n’est pas envoyé : rien n’est ajouté dans la base'),
+      () => { poserSaisies({}); relire() })
+      .then((resultats) => {
+        editionsDe(resultats)
+        rouges.poser(Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+      })
   }
   const confirmer = () => {
     if (aConfirmer === null) return
@@ -176,9 +218,13 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
             {choisies.length > 0 && (
               <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
             )}
+            {gesteAjout && (
+              <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>
+            )}
           </div>
         )}
         <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}

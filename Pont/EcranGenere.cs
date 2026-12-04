@@ -86,7 +86,7 @@ public static partial class EcranGenere
     public static Task<ResultatLot> Lot(string code, string groupe, TypeGeste type, string? nom, Dictionary<string, string> communes,
                                         LigneLot[] lignes, bool verifier)
         => LotAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe,
-                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier });
+                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier, Identifiant = Guid.NewGuid().ToString("N") });
 
     /// <summary>
     /// Joue <paramref name="lot"/> pour la procedure de l'ecran (lot 2 du plan-0b5d53ce) : le serveur joue l'ecrivain de la saisie unitaire
@@ -154,7 +154,7 @@ public static partial class EcranGenere
         // Sans lecteur, l'ecran garde ses lignes d'exemple, tous ses groupes marques « exemple ».
         if (!l.Branchee) return Exemples(d, "exemple", greffe, null) with { Cherchees = cherchees, Recherche = l.Chercheur };
 
-        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur })];
+        LigneEcran[] lignes = [.. l.Lignes.Select(x => new LigneEcran(x.Nom, x.Precisions, x.Groupe, x.Etat, x.Faites) { Id = x.Id, Valeurs = x.Valeurs, Erreur = x.Erreur, Saisies = x.Saisies })];
         var vide = l.Total == 0 && lignes.Length == 0;
         var plafonds = new List<string>();
         var plafonnees = new List<string>();

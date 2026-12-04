@@ -54,6 +54,11 @@ public sealed record GesteEcran(TypeGeste Type, string[] Ids, IReadOnlyDictionar
     /// Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
     public bool Verifier { get; init; }
 
+    /// <summary>L'identifiant du LOT dont ce geste est une ligne (<see cref="LotGestes.Identifiant"/>, le meme pour toutes ses lignes, tous
+    /// paquets confondus) ; null pour un geste unitaire. Un ecrivain qui, comme RIG v2, rattache les lignes a UNE demande commune la retrouve
+    /// par lui (PROC_DEPPCM : une demande de lot et une liste pour le lot, PROC_DEPPCM.cs:41-60). Decision du chef, plan-0b5d53ce, lot 8.</summary>
+    public string? Lot { get; init; }
+
     /// <summary>La cle d'un champ de section dans <see cref="Valeurs"/> : « Section › Libelle » (celle de l'ecran,
     /// web/src/ecrans/formes/commun.tsx, cleChamp).</summary>
     public static string Cle(string section, string libelle) => $"{section} › {libelle}";
@@ -80,13 +85,17 @@ public sealed record LotGestes(TypeGeste Type, IReadOnlyDictionary<string, strin
     /// <summary>Vrai : « Vérifier » chaque ligne (<see cref="GesteEcran.Verifier"/>) : ses controles, rien d'ecrit.</summary>
     public bool Verifier { get; init; }
 
+    /// <summary>L'identifiant commun a toutes les lignes du lot (<see cref="GesteEcran.Lot"/>) : pose une fois par le pont avant le
+    /// decoupage en paquets ; absent, le serveur en donne un a l'envoi.</summary>
+    public string? Identifiant { get; init; }
+
     /// <summary>Le geste unitaire de <paramref name="ligne"/> : ses objets, les valeurs communes puis les siennes (une valeur de la ligne
     /// prime sur la valeur commune de meme cle), le nom et « Vérifier » du lot.</summary>
     public GesteEcran GesteDe(LigneLot ligne)
     {
         var valeurs = new Dictionary<string, string>(Communes, StringComparer.Ordinal);
         foreach (var (cle, valeur) in ligne.Valeurs) valeurs[cle] = valeur;
-        return new GesteEcran(Type, ligne.Ids, valeurs) { Nom = Nom, Verifier = Verifier };
+        return new GesteEcran(Type, ligne.Ids, valeurs) { Nom = Nom, Verifier = Verifier, Lot = Identifiant };
     }
 }
 
@@ -143,7 +152,18 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// RIG v2 montre apres la validation : document, destinataire, file, etat. Vide : aucune edition, ou un ecrivain qui ne les rend pas.
     /// Lot 5 du plan-0b5d53ce (03/12/2026, decision du chef : « le lot 5 montre sur le DCA les editions de la demande »).</summary>
     public EditionGeste[] Editions { get; init; } = [];
+
+    /// <summary>L'ecran que le geste OUVRE dans son onglet, sur la fiche d'un objet, comme RIG v2 ouvre un autre processus SUR l'objet de la
+    /// ligne (« this.Processus.Executer(eCodeProcessus.VGED, depotRcs) », PROC_ACTREJ_CMD_WEB OPE_RESULTATS.cs:62-80) : l'onglet de
+    /// <see cref="OuvertureEcran.Code"/> s'ouvre sur la fiche <see cref="OuvertureEcran.Id"/> (web/src/ecrans/formes/commun.tsx, useGeste et
+    /// useFicheOuverte). Null : rien a ouvrir. Lot 19 du plan-0b5d53ce (04/12/2026).</summary>
+    public OuvertureEcran? Ouvrir { get; init; }
 }
+
+/// <summary>Un ecran a ouvrir apres un geste, sur une fiche : son code (un descripteur de Pont/EcransGeneres/, « PROC_VDOSSIER »), le groupe et
+/// l'identifiant d'une ligne de SON lecteur (LigneLue.Groupe et LigneLue.Id : « Dossier RCS », « D-123 » chez LecteurDossierRcs), lue par la
+/// route des fiches sans aucune recherche -- RIG v2 ouvre l'objet, il ne le cherche pas --, et le nom montre en tete de la fiche.</summary>
+public sealed record OuvertureEcran(string Code, string Groupe, string Id, string Nom);
 
 /// <summary>Une edition mise dans la file par un geste : le document (DMNED_LIBELLE_DOCUMENT), son destinataire, sa file d'impression
 /// (DMNED_LOT ; vide : edition immediate) et son etat (la phase de traitement de RIG v2, en mots : « à générer »...).</summary>

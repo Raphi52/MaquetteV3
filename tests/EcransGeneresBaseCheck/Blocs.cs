@@ -33,6 +33,9 @@ sealed class Bloc
     /// <summary>« proposition: » (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans les champs (ResultatGeste.Propositions), une ligne
     /// de valeur par entree, dans l'ordre ; aucune entree : les propositions ne sont pas comparees.</summary>
     public List<(string Cle, string Ligne)> Propositions { get; } = [];
+    /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
+    /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
+    public (string Code, string Fiche)? Ouvre { get; set; }
     public string? Texte { get; set; }
     public Dictionary<string, string> Criteres { get; } = new(StringComparer.Ordinal);
 }
@@ -41,7 +44,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:"];
+                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "ouvre:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -108,6 +111,7 @@ static class Blocs
                 case "critere:": var (c, y) = Paire(v); b.Criteres[c] = y; break;
                 case "verifier:": verifier = v == "oui"; break;
                 case "proposition:": b.Propositions.Add(Paire(v)); break;
+                case "ouvre:": b.Ouvre = Paire(v); break;
                 case "erreur:":
                     var (champ, message) = Paire(v);
                     b.Erreurs.Add(champ.StartsWith("ligne ", StringComparison.Ordinal) ? ("", champ["ligne ".Length..].Trim(), message) : (champ, null, message));

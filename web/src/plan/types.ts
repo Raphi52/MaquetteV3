@@ -143,7 +143,14 @@ export interface EcranProcVue {
   dossier: ContexteDossierVue | null
   /** Le descripteur d'un ecran generique (Pont/EcransGeneres/), monte par EcranGenere ; null : ecran « a venir ». */
   descripteur: DescripteurEcranVue | null
+  /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
+   *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
+  ouverture?: OuvertureEcranVue | null
 }
+/** Une fiche a ouvrir aussitot dans un ecran genere (Contrats OuvertureEcran) : le groupe et l'identifiant d'une ligne de son lecteur, son nom. */
+export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }
+/** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la fiche a ouvrir, et son numero. */
+export interface OuvertureEcranVue extends FicheAOuvrirVue { numero: number }
 /** Le contexte d'une affaire transmis a l'ecran ouvert pour elle (Pont/PlanTravailActions.cs). */
 export interface ContexteDossierVue {
   numero: string
@@ -185,6 +192,9 @@ export interface DescripteurEcranVue {
   /** Une File : par geste, la question que RIG v2 pose avant de le jouer (« Etes-vous sûr de vouloir annuler les travaux sélectionnés ? ») ;
    * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
   confirmations?: Record<string, string>
+  /** Une File : le geste qui AJOUTE a la file sans ligne cochee, avec les saisies de l'action (« Importer un nouveau fichier » de
+   * PROC_INTEGCREANCE) ; joue en type Ajouter, sans identifiant. Absent : aucun. */
+  gesteAjout?: string | null
   lignes: LigneEcranVue[]
   /** Une Operation qui vise UN seul objet, que la fiche RIG v2 RECOIT d'un autre ecran : aucune liste, il se designe par
    * son numero dans le seul critere. */
@@ -222,7 +232,7 @@ export interface DescripteurEcranVue {
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
 export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
-export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau'
+export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
 /** visibleSi : le champ ne se montre que quand cette case de sa section est cochee (decochee, il se vide) ; bloqueSi : cette
  * case cochee, il se montre sans se saisir -- les regles d'affichage de la fiche RIG v2 (ChampEcran.VisibleSi / BloqueSi).
@@ -240,9 +250,11 @@ export interface EtatEcranVue { code: string; libelle: string; icone: string }
 export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: ChampEcranVue[] }
 /** Une ligne ; valeurs : ses cellules dans l'ordre des colonnes (Referentiel, Etat), vide si le descripteur n'en donne pas. */
 /** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
+/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies). */
 export interface LigneEcranVue {
   nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
   erreur?: string | null
+  saisies?: Record<string, string>
 }
 
 // ---- La visionneuse d'affaire ----
