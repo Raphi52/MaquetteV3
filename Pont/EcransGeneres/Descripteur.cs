@@ -88,6 +88,10 @@ public enum TypeChamp
     Liste,
     /// <summary>Une sous-liste (les parties, les evenements...) : lue avec l'objet, pas une saisie d'une ligne.</summary>
     Tableau,
+    /// <summary>Un FICHIER du poste, choisi par l'agent comme dans la boite « Ouvrir » de RIG v2 : l'ecran envoie « nom|contenu en base64 »
+    /// (web/src/ecrans/formes/commun.tsx, ChampSaisie). « Importer un nouveau fichier » de PROC_INTEGCREANCE (OPE_INTEGRER_INTEGCREANCE.cs:
+    /// 254-260). Lot 8 du plan-0b5d53ce (03/12/2026).</summary>
+    Fichier,
 }
 
 /// <summary>Un champ nomme par la fiche RIG v2 : son libelle, son type, et les valeurs d'une liste.
@@ -169,6 +173,7 @@ public static class Champ
     public static ChampEcran Case(string libelle) => new(libelle, TypeChamp.Case);
     public static ChampEcran Liste(string libelle, params string[] options) => new(libelle, TypeChamp.Liste) { Options = options };
     public static ChampEcran Tableau(string libelle) => new(libelle, TypeChamp.Tableau);
+    public static ChampEcran Fichier(string libelle) => new(libelle, TypeChamp.Fichier);
     /// <summary>Un champ exige par la fiche RIG v2, du type que son libelle annonce (<see cref="ChampEcran.Deviner"/>).</summary>
     public static ChampEcran Requis(string libelle) => ((ChampEcran)libelle).Requis();
 }
@@ -267,6 +272,13 @@ public sealed record DescripteurEcran
     /// lignes visees. Le geste ne part qu'apres « Oui » (web/src/ecrans/formes/FormeFile.tsx) ; une saisie citee vide, la question ne
     /// se pose pas et l'ecrivain refuse. Geste absent : il part aussitot. Lot 6 du plan « Copie de dev de RIG v3 enrichie ».</summary>
     public IReadOnlyDictionary<string, string> Confirmations { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Une <see cref="FormeEcran.File"/> : le geste de la fiche RIG v2 qui AJOUTE a la file sans ligne cochee, avec les saisies de
+    /// l'action (<see cref="Parametres"/>) -- « Importer un nouveau fichier » de PROC_INTEGCREANCE (OPE_INTEGRER_INTEGCREANCE.cs:79-91).
+    /// L'ecran le joue en type Ajouter, sans identifiant (web/src/ecrans/formes/FormeFile.tsx). Null : aucun. Lot 8 du plan-0b5d53ce.</summary>
+    // fix-ok: ajout, pas un correctif (lot 8, 03/12/2026) -- cause mesuree : FormeFile.tsx grise tout geste sans ligne cochee
+    // (disabled={visees.length === 0}) et TypeChamp n'avait aucun type fichier, donc l'import du fichier des creances etait impossible.
+    public string? GesteAjout { get; init; }
 
     /// <summary>Les lignes de demonstration (6 a 15).</summary>
     public required LigneEcran[] Lignes { get; init; }

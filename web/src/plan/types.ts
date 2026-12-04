@@ -192,6 +192,9 @@ export interface DescripteurEcranVue {
   /** Une File : par geste, la question que RIG v2 pose avant de le jouer (« Etes-vous sûr de vouloir annuler les travaux sélectionnés ? ») ;
    * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
   confirmations?: Record<string, string>
+  /** Une File : le geste qui AJOUTE a la file sans ligne cochee, avec les saisies de l'action (« Importer un nouveau fichier » de
+   * PROC_INTEGCREANCE) ; joue en type Ajouter, sans identifiant. Absent : aucun. */
+  gesteAjout?: string | null
   lignes: LigneEcranVue[]
   /** Une Operation qui vise UN seul objet, que la fiche RIG v2 RECOIT d'un autre ecran : aucune liste, il se designe par
    * son numero dans le seul critere. */
@@ -228,7 +231,7 @@ export interface DescripteurEcranVue {
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
 export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
-export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau'
+export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
 /** visibleSi : le champ ne se montre que quand cette case de sa section est cochee (decochee, il se vide) ; bloqueSi : cette
  * case cochee, il se montre sans se saisir -- les regles d'affichage de la fiche RIG v2 (ChampEcran.VisibleSi / BloqueSi).

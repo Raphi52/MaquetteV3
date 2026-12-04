@@ -27,6 +27,7 @@ lignes:
 PC L12PC0003, créance n° 1 | CREANCIER VERROU F · PC VERROUILLEE GAMMA · admis 75,50 € · verrouillée par une autre demande | Admissions | EnAttente | []
 PC L12PC0001, créance n° 1 | CREANCIER INTEGRE A · PC CREANCES ALPHA · admis 1 000,00 € | Admissions | AFaire | []
 PC L12PC0001, créance n° 2 | CREANCIER ATTENTE B · PC CREANCES ALPHA · admis 1 550,75 € · rejeté 34,56 € | Admissions | AFaire | []
+PC L12PC0001, créance n° 3 | CREANCIER EN LIGNES F · PC CREANCES ALPHA · admis 42,00 € | Admissions | AFaire | []
 fiche: 2202203
 Montants admis › Privilégié échu = 1300.00
 Montants admis › Chirographaire échu = 250.75
