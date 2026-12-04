@@ -207,6 +207,59 @@ message: Audience enregistrée pour 1 contestation.
 controle: SELECT CONCAT(CRTRA_ID_CAB, '|', CRTRA_HEURE_CONVOC, '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_LIEU_CONTEST_CREANCE, '|', CONVERT(varchar(10), CRTRA_DATE_ACTE, 23)) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 29026|12:00|CCBER|la salle d’audience du banc|2026-11-02
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202130 => 0
 ---
+# fix-ok: jumeaux acceptes des refus de saisie non couverts (cause mesuree : ContestationsCreancesV2.cs:205, :210 et :183-184 refusent ces valeurs,
+# aucun bloc du banc ne les tirait) ; chaque refus a son jumeau : 12:00 (bloc 19), 2026-11-02 (bloc 19), 8001 et 2027-02-01 (bloc 21).
+# 19 bis. Heure de convocation de six caracteres (12:000) : refusee en rouge, rien d'ecrit ; le jumeau a cinq caracteres (12:00) est le bloc 19.
+geste: Agir Audience
+ids: 2202130
+valeur: Heure de convocation = 12:000
+resultat: refuse
+message: L'audience n'est pas enregistrée : rien n'est écrit.
+erreur: Heure de convocation = L'heure de convocation tient en cinq caractères au plus (ex. 12:00).
+controle: SELECT CRTRA_HEURE_CONVOC FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 12:00
+---
+# 19 ter. Date de l'acte impossible (2026-13-45) : refusee en rouge, rien d'ecrit ; le jumeau valide (2026-11-02) est le bloc 19.
+geste: Agir Audience
+ids: 2202130
+valeur: Date de l'acte = 2026-13-45
+resultat: refuse
+message: L'audience n'est pas enregistrée : rien n'est écrit.
+erreur: Date de l'acte = La date de l'acte n'est pas valide (aaaa-mm-jj).
+controle: SELECT CONVERT(varchar(10), CRTRA_DATE_ACTE, 23) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 2026-11-02
+---
+# 19 quater. Greffier qui n'est pas du greffe (99999) sur le defaut H : rouge avant toute ecriture ; le jumeau est le bloc 21 (greffier 8001).
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202131
+valeur: Juge = 7001
+valeur: Greffier = 99999
+resultat: refuse
+message: La décision du défaut de réponse n'est pas valide : rien n'est intégré.
+erreur: Greffier = « 99999 » n'est pas le numéro d'un greffier du greffe.
+controle: SELECT ISNULL(CONVERT(varchar(10), CRTRA_DATE_INSERTION_RIG, 23), 'NULL') FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202131 => NULL
+---
+# 19 quinquies. Date prevue impossible (2027-02-30) sur le defaut H : rouge avant toute ecriture ; le jumeau est le bloc 21 (2027-02-01).
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202131
+valeur: Juge = 7001
+valeur: Greffier = 8001
+valeur: Date prévue de la décision = 2027-02-30
+resultat: refuse
+message: La décision du défaut de réponse n'est pas valide : rien n'est intégré.
+erreur: Date prévue de la décision = La date prévue n'est pas valide (aaaa-mm-jj).
+controle: SELECT ISNULL(CONVERT(varchar(10), CRTRA_DATE_INSERTION_RIG, 23), 'NULL') FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202131 => NULL
+---
+# fix-ok: mode par lot de la saisie « Audience » non prouve au banc (cause mesuree : tous les blocs Audience n'ont qu'une ligne) ; la liste
+# ContestationsCreancesV2.EnregistrerAudienceAsync refuse toute la saisie si UNE ligne n'est pas une contestation (IssueGeste.Ligne) : rien n'est ecrit.
+# 19 sexies. Saisie par lot sur G (contestation, heure 13:30 saisie) et H (defaut, pas une contestation) : H passe en rouge, la saisie est refusee
+# pour les deux lignes, et G garde son heure 12:00 du bloc 19 (rien n'est ecrit sur la ligne valide).
+geste: Agir Audience
+ids: 2202130,2202131
+valeur: Heure de convocation = 13:30
+resultat: refuse
+message: L'audience n'est pas enregistrée : rien n'est écrit.
+erreur: ligne 2202131 = « CREANCIER DEFAUT H » n'est pas une contestation : seules les contestations ont une audience.
+controle: SELECT CRTRA_HEURE_CONVOC FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 12:00
+---
 # 20. Le DEFAUT DE REPONSE H avec un juge qui n'est pas du greffe (99999) : rouge avant toute écriture (ContestationsCreancesV2.ValiderDefautAsync), rien d'intégré.
 # Jumeau accepté : bloc 21.
 geste: Agir Intégrer les créances sélectionnées
@@ -231,6 +284,8 @@ controle: SELECT CRTRA_ETAT_CREANCE FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_C
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' AND e.EVNPR_SURVENU = 1 => 1
 controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => 0
 controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => 2
+# fix-ok: mots directeurs du defaut H prouves au banc (cause mesuree : aucun controle sur v2.RIG_MOTS_DIRECTEUR_PCINST pour une decision) ; son role JC00001 y est porte.
+controle: SELECT CASE WHEN CHARINDEX('2026JC00001', m.MDPCI_MOTS) > 0 THEN 'role' ELSE 'sans role' END FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202131 => role
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT H' => 0
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT H' => 0
 ---
@@ -242,7 +297,13 @@ ids: 2202130
 resultat: fait
 message: 1 créance intégrée dans la base du greffe : CREANCIER CONTESTE G (contestation : instance 2026JC00002, facture n°V3-26-000046 de 65,00 € TTC (dont TVA 0,00 €) pour le client PCL12, articles ART2CD, ART2CC, convocations : « Convocation au débiteur » → SOCIETE BANC ; « Convocation au créancier » → CREANCIER CONTESTE G) ; 0 créance en erreur.
 controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_NATURE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', i.INSTN_NOM_COURANT) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => KCC7|CEC|0202|CREANCIER CONTESTE G # SOCIETE BANC
-controle: SELECT CASE WHEN i.INSTN_NUM_ROLE LIKE '____JC_____' THEN 'role JC' ELSE i.INSTN_NUM_ROLE END + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'avec repertoire' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => role JC|sans repertoire
+controle: SELECT CASE WHEN i.INSTN_NUM_ROLE LIKE '____JC_____' THEN 'role JC' ELSE i.INSTN_NUM_ROLE END + '|' + CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'sans repertoire' ELSE 'avec repertoire' END FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => role JC|avec repertoire
+# fix-ok: repertoire JGAFF prouve (cause mesuree : RIG_DEV porte un repertoire a 493 contestations sur 493 nees d'une creance en 2025-2026) ;
+# le numero suit le compteur JGAFF 2026 : la contestation prend 2026000012, avant les contrôles de PROC_IPE.gestes (decales d'un).
+controle: SELECT i.INSTN_NUM_REP_GENERAL FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202130 => 2026000012
+# fix-ok: mots directeurs non prouves au banc (cause mesuree : aucun controle sur v2.RIG_MOTS_DIRECTEUR_PCINST) ; MotsDirecteursV2.GenererAsync les ecrit
+# (MotsDirecteursV2.cs:261) : le role et la date de l'audience du cabinet (APPEL_AFFAIRE, AUDNC_DATE 2027-01-15) y sont portes.
+controle: SELECT CASE WHEN CHARINDEX('2026JC00002', m.MDPCI_MOTS) > 0 THEN 'role' ELSE 'sans role' END + '|' + ISNULL(CONVERT(varchar(10), m.MDPCI_DATE_AUD, 23), 'NULL') FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => role|2027-01-15
 controle: SELECT STRING_AGG(CONCAT(p.PRT_QUALIF_PARTIE, '|', p.PRT_DESIGNATION, '|', ISNULL(p.PRT_MODE_PRESENTATION, '-')), ' ; ') WITHIN GROUP (ORDER BY p.PRT_QUALIF_PARTIE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => D|CREANCIER CONTESTE G|A ; F|SOCIETE BANC|A
 controle: SELECT CONCAT(aa.APPAF_ID_ADNC, '|', aa.APPAF_TYPE_CLASSEMENT, '|', aa.APPAF_HEURE_APPEL, '|', aa.APPAF_ETAT_RETOUR, '|', aa.APPAF_NUM_ORDRE) FROM v2.APPEL_AFFAIRE AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 29026|CCBER|12:00|A|1
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202130 => 2CONCECDEB,2CONCEC
