@@ -63,9 +63,16 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   }
   // Les controles avant l'envoi : chaque champ de chaque etape, puis la regle de la fiche RIG v2 -- une etape obligatoire sans aucun
   // champ rempli, en rouge sur l'etape quand aucun de ses champs n'est exige (sinon ce champ le dit deja).
+  // UNE DECISION N'EST PAS UNE VALIDATION (lot 11 du plan-0b5d53ce, 03/12/2026) : « Réclamer », « Refuser » ou « Mettre en attente » une
+  // demande (la Décision de l'etape « Réclamation ou refus » des depots et des formalites, ReclamationRefusV2.cs) n'enregistre pas l'objet,
+  // et RIG v2 l'admet a toute etape de la saisie (ULT_1ACTREPR.cls) : seuls les formats se controlent avant l'envoi, l'ecrivain met en rouge
+  // ce qui lui manque. Sinon l'agent devait remplir toute la formalite pour la reclamer (mesure : banc EcransGeneresCheck, PROC_IMMAT).
+  const decision = (saisies[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== ''
   const controler = (): Erreurs => {
-    const e: Record<string, string> = { ...controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true })) }
-    for (const titre of manquantes(etapes, saisies)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
+    const e: Record<string, string> = {
+      ...controlerSections(etapes, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
+    }
+    if (!decision) for (const titre of manquantes(etapes, saisies)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
     return e
   }
   const remplies = () => Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))

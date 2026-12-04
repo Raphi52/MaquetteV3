@@ -1,0 +1,740 @@
+# Les gestes de EcrivainImmatriculation (« Immatriculation d'une société », PROC_IMMAT : « Valider la formalité » d'une B1_C depuis une demande
+# reçue), joués dans l'ordre par la route POST, sur les demandes de PROC_IMMAT.sql. Format : en tête de tests/EcransGeneresBaseCheck/Program.cs
+# (section 6). Un refus n'écrit rien (lignes et journal inchangés, vérifié par le banc) ; chaque refus a son jumeau accepté : les blocs 8 (guichet)
+# et 10 (guichet unique), qui immatriculent. Les contrôles relisent ce que RIG v2 écrit pour une B1_C validée (RIG_DEV, demande 7029838, dossier
+# 214692 : EcrivainImmatriculation.cs). Les demandes existent déjà (arrivée au guichet ou flux INPI) : aucun numéro DMD n'est consommé.
+
+# 1. Une formalité neuve du guichet (sans numéro de demande, comme depuis le menu de RIG v2), vérifiée : les contrôles passent, la facture est
+#    calculée, rien n'est écrit (aucun numéro consommé : « Vérifier » s'arrête à la première écriture). Sa date d'arrivée est alors
+#    obligatoire : refus au bloc 1 bis ; la validation complète se joue sur une demande reçue (bloc 8).
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+---
+# 1 bis. La même sans date d'arrivée : sans demande reçue, rien ne la donne. Jumeau : bloc 1, la date saisie.
+geste: Creer
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Demande reçue › Date d'arrivée » est obligatoire.
+erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arrivée » est obligatoire.
+---
+# 2. Une demande d'une autre formalité (A1_C, commerçant : pas encore repris). Jumeau : bloc 8, une B1_C.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001007
+resultat: refuse
+message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
+---
+# 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001003
+resultat: refuse
+message: La demande D2611001003 est déjà validée : son dossier est immatriculé.
+erreur: Demande reçue › N° de la demande = La demande D2611001003 est déjà validée : son dossier est immatriculé.
+---
+# 4. Les champs en rouge, tous à la fois : SIREN à la clé fausse (G1SIR02), forme juridique inconnue, capital non numérique (VERIFCAPS), code
+#    postal sur trois chiffres, nom du dirigeant vide. Jumeau : bloc 8, les mêmes champs justes.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001005
+valeur: Entreprise › Dénomination = IMMAT11 ERREURS
+valeur: Entreprise › Forme juridique = XYZ
+valeur: Entreprise › Capital = abc
+valeur: Siège et établissement › Voie = rue des Erreurs
+valeur: Siège et établissement › Code postal = 380
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue des Erreurs
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le numéro de Siren est non valide ; La forme juridique « XYZ » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (SAS, SARL, SA…) ; Le montant du capital social n'est pas numérique ; Le code postal « 380 » doit compter cinq chiffres ; « Dirigeants › Nom » est obligatoire.
+erreur: Dossier RCS › SIREN = Le numéro de Siren est non valide
+erreur: Entreprise › Forme juridique = La forme juridique « XYZ » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (SAS, SARL, SA…).
+erreur: Entreprise › Capital = Le montant du capital social n'est pas numérique.
+erreur: Siège et établissement › Code postal = Le code postal « 380 » doit compter cinq chiffres.
+erreur: Dirigeants › Nom = « Dirigeants › Nom » est obligatoire.
+---
+# 5. Un SIREN déjà porté par un dossier du greffe (2026 B 01100), une SAS sans capital (R_FORMEJURID_VERIF_CAPITAL), le client oublié.
+#    Jumeau : bloc 8 (SIREN libre, capital 5000, client L11DEPOT).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001020
+valeur: Entreprise › Dénomination = IMMAT11 DOUBLON
+valeur: Entreprise › Forme juridique = SAS
+valeur: Siège et établissement › Voie = rue des Doublons
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Dupont
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue des Doublons
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+resultat: refuse
+message: Le SIREN 111 001 020 est déjà porté par le dossier 2026 B 01100 du greffe : une immatriculation principale crée un dossier neuf ; Le montant du capital social n'est pas renseigné ; Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+erreur: Dossier RCS › SIREN = Le SIREN 111 001 020 est déjà porté par le dossier 2026 B 01100 du greffe : une immatriculation principale crée un dossier neuf.
+erreur: Entreprise › Capital = Le montant du capital social n'est pas renseigné.
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+---
+# 6. Un autre dirigeant mal saisi (dix parties au lieu de onze). Jumeau : bloc 8, la même ligne complète.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001038
+valeur: Entreprise › Dénomination = IMMAT11 LIGNE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue de la Ligne
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Dupont
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue de la Ligne
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Autres dirigeants = DG ; MME ; Martin ; Anne ; 1985-02-02 ; LYON ; 69 ; FRA ; 2 rue de la Ligne ; 38000
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 illisible : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune », onze parties, toutes sauf le département obligatoires.
+erreur: Dirigeants › Autres dirigeants = Ligne 1 illisible : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune », onze parties, toutes sauf le département obligatoires.
+---
+# 6 bis. Les bénéficiaires effectifs en rouge (BEEFFECTIF, INFIDBEEFF et MODCTRLBE) : la date d'effet oubliée (1DT01, obligatoire), un
+#        dirigeant qui n'est pas saisi, un pourcentage au-delà de 100. Jumeau : bloc 8, ses deux dirigeants bénéficiaires à 50 %.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001001
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 004
+valeur: Entreprise › Dénomination = IMMAT11 ALPHA CONSEIL
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 19
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = de la République
+valeur: Siège et établissement › Code postal = 38360
+valeur: Siège et établissement › Commune = Sassenage
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Siège et établissement › Enseigne = ALPHA CONSEIL
+valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
+valeur: Activité › Code NAF = 7022Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Brebion
+valeur: Dirigeants › Prénoms = Arnaud Jean-Claude
+valeur: Dirigeants › Date de naissance = 1976-02-02
+valeur: Dirigeants › Lieu de naissance = LE MANS
+valeur: Dirigeants › Département de naissance = 72
+valeur: Dirigeants › Domicile — voie = 19 rue de la République
+valeur: Dirigeants › Domicile — code postal = 38360
+valeur: Dirigeants › Domicile — commune = Sassenage
+valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 3 ; 50 ; 50
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 140
+resultat: refuse
+message: « Bénéficiaires effectifs › Date d'effet » est obligatoire ; Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants) ; Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100.
+erreur: Bénéficiaires effectifs › Date d'effet = « Bénéficiaires effectifs › Date d'effet » est obligatoire.
+erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants).
+erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100.
+---
+# 6 ter. Aucun bénéficiaire effectif : l'étape BEEFFECTIF est obligatoire dans le modèle B1_C (ETP_OBLIGATOIRE 1, une occurrence au moins).
+#        Jumeau : bloc 8.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001001
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 004
+valeur: Entreprise › Dénomination = IMMAT11 ALPHA CONSEIL
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 19
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = de la République
+valeur: Siège et établissement › Code postal = 38360
+valeur: Siège et établissement › Commune = Sassenage
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Siège et établissement › Enseigne = ALPHA CONSEIL
+valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
+valeur: Activité › Code NAF = 7022Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Brebion
+valeur: Dirigeants › Prénoms = Arnaud Jean-Claude
+valeur: Dirigeants › Date de naissance = 1976-02-02
+valeur: Dirigeants › Lieu de naissance = LE MANS
+valeur: Dirigeants › Département de naissance = 72
+valeur: Dirigeants › Domicile — voie = 19 rue de la République
+valeur: Dirigeants › Domicile — code postal = 38360
+valeur: Dirigeants › Domicile — commune = Sassenage
+valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+resultat: refuse
+message: Au moins un bénéficiaire effectif est obligatoire : RIG v2 exige l'étape « Bénéficiaire Effectif » d'une immatriculation de société.
+erreur: Bénéficiaires effectifs › Bénéficiaires = Au moins un bénéficiaire effectif est obligatoire : RIG v2 exige l'étape « Bénéficiaire Effectif » d'une immatriculation de société.
+---
+# 7. Un motif saisi sans décision : ni validation (le motif serait perdu), ni réclamation. Jumeaux : bloc 8 (sans motif), bloc 15 (avec décision).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001001
+valeur: Réclamation ou refus › Motif = Statuts non signés
+resultat: refuse
+message: Un motif est saisi sans décision : choisissez « Réclamer », « Refuser » ou « Mettre en attente », ou videz le motif pour valider la formalité.
+erreur: Réclamation ou refus › Décision = Un motif est saisi sans décision : choisissez « Réclamer », « Refuser » ou « Mettre en attente », ou videz le motif pour valider la formalité.
+---
+# 7 bis. Une lettre de refus choisie sans décision : la formalité serait validée sans elle. Jumeau : bloc 20, le refus et sa lettre.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001012
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+resultat: refuse
+message: La lettre de refus ne sert qu'à un refus : choisissez « Refuser », ou videz-la pour valider la formalité.
+erreur: Réclamation ou refus › Lettre de refus = La lettre de refus ne sert qu'à un refus : choisissez « Refuser », ou videz-la pour valider la formalité.
+---
+# 8. L'immatriculation au guichet de la SAS IMMAT11 ALPHA CONSEIL (comme A PLUS DANS LE BUS de RIG_DEV : président et directeur général,
+#    statuts, attestation de dépôt des fonds, liste des souscripteurs, premier exercice clos le 30/09/2027).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001001
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 004
+valeur: Entreprise › Dénomination = IMMAT11 ALPHA CONSEIL
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 19
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = de la République
+valeur: Siège et établissement › Code postal = 38360
+valeur: Siège et établissement › Commune = Sassenage
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Siège et établissement › Enseigne = ALPHA CONSEIL
+valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
+valeur: Activité › Code NAF = 7022Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Brebion
+valeur: Dirigeants › Prénoms = Arnaud Jean-Claude
+valeur: Dirigeants › Date de naissance = 1976-02-02
+valeur: Dirigeants › Lieu de naissance = LE MANS
+valeur: Dirigeants › Département de naissance = 72
+valeur: Dirigeants › Domicile — voie = 19 rue de la République
+valeur: Dirigeants › Domicile — code postal = 38360
+valeur: Dirigeants › Domicile — commune = Sassenage
+valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 50 ; 50
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 2 ; 50 ; 50
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01101 de IMMAT11 ALPHA CONSEIL (SIREN 111 001 004), demande D2611001001 validée, arrivée 2026000031, inscription F26/000001, dépôt 2026000006, 2 dirigeants (casier judiciaire à interroger : 2026CJ00001, 2026CJ00002), 2 bénéficiaires effectifs (arrivée 2026000032, inscription F26/000002) ; facture n°V3-26-000040 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+# Ce que RIG v2 écrit pour A PLUS DANS LE BUS (dossier 214692), relu ici : le dossier B1 motif C, état 1, VAX 0101 ; l'entreprise PM état 3.
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', d.EtatInfo, '|', d.EtatVax, '|', CONVERT(int, d.Eirl), '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf, '|', e.EtatInfo, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE d.Siren = '111001004' => B1|2026B01101|111001004|C|1|1|0101|0|PM|IMMAT11 ALPHA CONSEIL|SAS|7022Z|3|de la République|38360|SASSENAGE
+# La demande validée : son dossier, son action, son numéro de gestion, ses numéros « chrono-dépôt » (« F26/009854-A2026/004017 » dans RIG_DEV).
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NUM_INDICATIF, '|', dm.DMND_LES_NUMEROS, '|', CASE WHEN dm.DMND_ID_DSRCS = d.Id THEN 'dossier' ELSE '?' END, '|', CASE WHEN dm.DMND_ID_ACTRC = ac.Id THEN 'action' ELSE '?' END, '|', CONVERT(int, dm.DMND_EN_COURS), '|', dm.DMND_NOM) FROM v2.DEMANDE AS dm JOIN rec.DossierRcs AS d ON d.Siren = '111001004' JOIN rec.ActionRegistre AS ac ON ac.IdDossier = d.Id AND ac.IdDepot IS NOT NULL WHERE dm.DMND_NUM_DEMANDE = 'D2611001001' => V|2026B01101|F26/000001-2026000006|dossier|action|0|IMMAT11 ALPHA CONSEIL
+# L'action B1_C (arrivée, état 1), son inscription I, son dépôt A (saisie simplifiée, non gratuit au guichet), son événement CCREB, ses trois actes.
+controle: SELECT CONCAT(ac.CodeProcessus, '|', ac.NumeroArrivee, '|', CONVERT(char(10), ac.DateArrivee, 23), '|', ac.EtatAction, '|', ac.EtatInfo, '|', i.INSRC_NUM_CHRONO, '|', i.INSRC_TYPE_INS_RCS, '|', p.DPTRC_NUM_DEPOT, '|', p.DPTRC_CATEGORIE_DEPOT, '|', CONVERT(int, p.DPTRC_SAISIE_SIMPLIFIEE), CONVERT(int, p.DPTRC_GRATUIT), CONVERT(int, p.DPTRC_ENVOI_INPI), '|', p.DPTRC_ETAT_VAX) FROM rec.ActionRegistre AS ac JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = ac.IdInscriptionRegistre JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ac.IdDepot WHERE d.Siren = '111001004' => B1_C|2026000031|2026-11-30|1|1|F26/000001|I|2026000006|A|100|0101
+controle: SELECT STRING_AGG(CONCAT(ev.EVNRC_CODE_EVENEMENT_RCS, '|', ev.EVNRC_NUM_ORDRE, '|', CONVERT(char(10), ev.EVNRC_DATE_EFFET, 23), '|', CONVERT(int, ev.EVNRC_OBJET_DEPOT), '|', ev.EVNRC_TEXTE_EVENEMENT), ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN rec.ActionRegistre AS ac ON ac.Id = ev.EVNRC_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001004' => CCREB|1|2026-11-23|1|Constitution d'une société commerciale par création du 23/11/2026,BEF|2|2026-11-23|1|Bénéficiaire effectif du 23/11/2026
+controle: SELECT STRING_AGG(CONCAT(ad.ACTDP_NUM_ORDRE, ':', ad.ACTDP_ABREGE_PIECE, ':', ad.ACTDP_DESCRIPTION, ':', CONVERT(int, ad.ACTDP_COMMANDABLE)), ',') WITHIN GROUP (ORDER BY ad.ACTDP_NUM_ORDRE) FROM v2.ACTE_DEPOSE AS ad JOIN rec.ActionRegistre AS ac ON ac.IdDepot = ad.ACTDP_ID_DPTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001004' => 1:STC:Statuts constitutifs du 23/11/2026:1,2:BANQ:Attestation de dépôt des fonds du 16/11/2026:1,3:LSOU:Liste des souscripteurs du 23/11/2026:1
+# L'inscrit PM (durée 99, expiration à 99 ans, clôture statutaire 3009) et son capital ; le siège SPM et l'établissement principal EPM.
+controle: SELECT CONCAT(pm.INSPM_DENOMINATION_USAGE, '|', pm.INSPM_FORME_JURIDIQUE_UTI, '|', pm.INSPM_DUREE, '|', DATEDIFF(year, d.DateImmatriculation, pm.INSPM_EXPIRATION_PM), '|', pm.INSPM_CLOTURE_STATUTAIRE, '|', pm.INSPM_BODACC_PUBLIER, '|', c.CPTL_MONNAIE, '|', CAST(c.CPTL_MONTANT AS decimal(9,2)), '|', CONVERT(int, c.CPTL_VARIABLE)) FROM v2.INSCRIT_PM AS pm JOIN rec.DossierRcs AS d ON d.Id = pm.INSPM_ID_DSRCS JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM WHERE d.Siren = '111001004' => IMMAT11 ALPHA CONSEIL|SAS|99|99|3009|1|EUR|5000.00|0
+controle: SELECT STRING_AGG(CONCAT(et.ETBLS_TYPE_ADRESSE, ':', et.ETBLS_NIC, ':', et.ETBLS_CATEGORIE_ETBLS_CFE, ':', ISNULL(et.ETBLS_ORIGINE_FONDS, '-'), ':', ISNULL(et.ETBLS_MODE_EXPLOITATION, '-'), ':', ISNULL(CONVERT(varchar(10), et.ETBLS_DATE_DEBUT, 23), '-'), ':', ISNULL(et.ETBLS_ENSEIGNE, '-'), ':', CASE WHEN et.ETBLS_ID_ADRBS = e.IdAdresse THEN 'siege' ELSE '?' END, ':', CASE WHEN et.ETBLS_ID_ACTVT IS NULL THEN '-' ELSE 'activite' END), ',') WITHIN GROUP (ORDER BY et.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS et JOIN rec.DossierRcs AS d ON d.Id = et.ETBLS_ID_DSRCS JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Siren = '111001004' => SPM:00011:SEP:-:-:-:-:siege:-,EPM:00011:SEP:C:D:2026-11-23:ALPHA CONSEIL:siege:activite
+controle: SELECT STRING_AGG(CONCAT(CASE WHEN x.ACTVT_ID_DSRCS IS NULL THEN 'etablissement' ELSE 'dossier' END, ':', x.ACTVT_CODE_NAF, ':', x.ACTVT_ACTIVITE_DECLAREE), ',') WITHIN GROUP (ORDER BY x.ACTVT_ID_ACTVT) FROM v2.ACTIVITE AS x WHERE x.ACTVT_ID_DSRCS = (SELECT Id FROM rec.DossierRcs WHERE Siren = '111001004') OR x.ACTVT_ID_ACTVT = (SELECT et.ETBLS_ID_ACTVT FROM v2.ETABLISSEMENT AS et JOIN rec.DossierRcs AS d ON d.Id = et.ETBLS_ID_DSRCS WHERE d.Siren = '111001004' AND et.ETBLS_TYPE_ADRESSE = 'EPM') => dossier:7022Z:Conseil en organisation des entreprises.,etablissement:7022Z:Conseil en organisation des entreprises.
+# Le premier exercice (RIG_DEV : clos le 30/09/2027, AGO au 31/03/2028, dépôt au 31/05/2028, type 1, non déposé, état DCA 00).
+controle: SELECT CONCAT(CONVERT(char(10), x.EXRCC_DATE_CLOTURE, 23), '|', CONVERT(char(10), x.EXRCC_DATE_LIMITE_AGO, 23), '|', CONVERT(char(10), x.EXRCC_LIMITE_DEPOT, 23), '|', x.EXRCC_TYPE_EXERCICE, '|', CONVERT(int, x.EXRCC_DEPOSE), '|', x.EXRCC_ETAT_DCA) FROM v2.EXERCICE AS x JOIN rec.DossierRcs AS d ON d.Id = x.EXRCC_ID_DSRCS WHERE d.Siren = '111001004' => 2027-09-30|2028-03-31|2028-05-31|1|0|00
+# Les dirigeants (PRPM puis DG, nouveaux « N », domicilés) et leur casier judiciaire à envoyer (état 1, motif IRC).
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', dr.DRGNT_MODIF_DIRIGEANT_CFE, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', pp.DRGPP_CIVILITE, ':', pp.DRGPP_PATRONYME, ':', pp.DRGPP_PRENOMS_ETAT_CIVIL, ':', CONVERT(char(10), pp.DRGPP_DATE_NAISSANCE, 23), ':', pp.DRGPP_LIEU_NAISSANCE, ':', a.Localite), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN rec.Adresse AS a ON a.Id = dr.DRGNT_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001004' => 1:PRPM:N:1:MR:BREBION:Arnaud Jean-Claude:1976-02-02:LE MANS:SASSENAGE,2:DG:N:1:MME:BRILLANT:Nathalie:1977-05-03:LE MANS:SASSENAGE
+controle: SELECT STRING_AGG(CONCAT(cj.CSRJD_NUM_ORDRE, ':', cj.CSRJD_SEXE, ':', cj.CSRJD_PATRONYME, ':', cj.CSRJD_ETAT_CJN, ':', cj.CSRJD_CODE_MOTIF, ':', cj.CSRJD_NUM_CHRONO), ',') WITHIN GROUP (ORDER BY cj.CSRJD_NUM_ORDRE) FROM v2.CASIER_JUDICIAIRE AS cj JOIN rec.ActionRegistre AS ac ON ac.Id = cj.CSRJD_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001004' => 1:M:BREBION:1:IRC:2026CJ00001,2:F:BRILLANT:1:IRC:2026CJ00002
+# La facture (RCSIMPMC1) : le titre 26-RCIPM commenté « PM <dénomination> », 26-42, 26-52, le titre 26-BEIMM et sa composition 26-84-1 ; les cinq éditions « lot un » différées de RIG_DEV.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000040' => 26-RCIPM:1:0.00:PM IMMAT11 ALPHA CONSEIL,26-42:1:22.14:-,26-52:1:6.05:-,26-BEIMM:1:0.00:-,26-84-1:1:16.11:-
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', l.LGEDT_ETAT_EDT), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001001' => EFORMA1_1_IMP:1:1:signature:NORMAL:1:I,KBISXML_2_PDF:2:1:sceau-et-signature:SB:1:I,FACT_3_IMP:2:1:sceau-et-signature:NORMAL:1:I,KBISXML_1_PDF:4:4:sceau-et-signature:SB:1:I,CDAS_1_IMP:6:1:sceau-et-signature:SB:1:I
+# L'annonce BODACC A0020 (RIG_DEV, BODACC 743799) : statut B, capital, activité, siège, début d'activité, catégorie CPMI, une phrase par dirigeant.
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', CAST(x.BDCRCX_MONTANT AS decimal(9,2)), '|', CONVERT(int, x.BDCRCX_VARIABLE), '|', x.BDCRCX_ACTIVITE_DECLAREE, '|', CONVERT(char(10), x.BDCRCX_DATE_DEBUT_ACTIVITE, 23), '|', x.BDCRCX_BODACC_CATEGORIE, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END, '|', ISNULL(x.BDCRCX_OPPOSITIONS, '-')) FROM rec.ActionRegistre AS ac JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Siren = '111001004' => A0020|1|C|B|IMMAT11 ALPHA CONSEIL|SAS|5000.00|0|Conseil en organisation des entreprises.|2026-11-23|CPMI|siege|-
+controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001004' => DIRI:Président : BREBION Arnaud Jean-Claude nom d'usage : BREBION.,DIRI:Directeur général : BRILLANT Nathalie nom d'usage : BRILLANT.
+controle: SELECT STRING_AGG(CONCAT(mo.MNTOB_CODE_MENTION, '|', mo.MNTOB_NUM_ORDRE, '|', mo.MNTOB_NUM_MENTION, '|', CONVERT(int, mo.MNTOB_DIFFUSABLE), '|', CASE WHEN mo.MNTOB_ID_ACTRC = ac.Id THEN ac.NumeroArrivee ELSE '?' END), ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo JOIN rec.DossierRcs AS d ON d.Id = mo.MNTOB_ID_DSRCS JOIN rec.ActionRegistre AS ac ON ac.Id = mo.MNTOB_ID_ACTRC WHERE d.Siren = '111001004' => CCREB|1|F26/000001|0|2026000031,BEF|2|F26/000002|0|2026000032
+# Les bénéficiaires effectifs (BEEFFECTIF, FORMALBE), comme 7029838 : la deuxième action B1_C sans dépôt (26r018886 : un numéro RA1 de plus),
+# son inscription de type B (F26/009855), et chaque bénéficiaire -- un dirigeant : son identité, son domicile -- avec ses modalités (50 % du
+# capital et des droits de vote, en direct et pleine propriété : 76204 et 76205).
+controle: SELECT STRING_AGG(CONCAT(ac.CodeProcessus, ':', ac.NumeroArrivee, ':', i.INSRC_NUM_CHRONO, ':', i.INSRC_TYPE_INS_RCS, ':', CASE WHEN ac.IdDepot IS NULL THEN 'sans-depot' ELSE 'depot' END, ':', ac.EtatAction), ',') WITHIN GROUP (ORDER BY ac.Id) FROM rec.ActionRegistre AS ac JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = ac.IdInscriptionRegistre WHERE d.Siren = '111001004' => B1_C:2026000031:F26/000001:I:depot:1,B1_C:2026000032:F26/000002:B:sans-depot:1
+controle: SELECT STRING_AGG(CONCAT(b.BENEF_CIVILITE, ':', b.BENEF_PATRONYME, ':', b.BENEF_PRENOM_ETAT_CIVIL, ':', b.BENEF_NOM_USAGE, ':', CONVERT(char(10), b.BENEF_DATE_NAISSANCE, 23), ':', b.BENEF_LIEU_NAISSANCE, ':', b.BENEF_DEPARTEMENT_NAISS, ':', b.BENEF_PAYS, ':', b.BENEF_NATIONALITE, ':', CONVERT(char(10), b.BENEF_DATE_EFFET, 23), ':', b.BENEF_TYPE_MODIF_BE, ':', CONVERT(int, b.BENEF_SUPPRIME), ':', CASE WHEN b.BENEF_ID_DRGNT = dr.DRGNT_ID_DRGNT THEN 'dirigeant' ELSE '?' END, ':', CASE WHEN b.BENEF_ID_ADRBS = dr.DRGNT_ID_ADRBS THEN 'domicile' ELSE '?' END, ':', m.BENMC_CAPITAL_PCT_TOTAL, '/', m.BENMC_DROITVOTE_PCT_TOTAL, '/', m.BENMC_CAP_DIRECT_plein, '/', m.BENMC_DV_DIRECT_plein, '/', CONVERT(int, m.BENMC_POUVOIRNR), CONVERT(int, m.BENMC_REPLEGAL)), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.DIRIGEANT AS dr ON dr.DRGNT_ID_DRGNT = b.BENEF_ID_DRGNT JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001004' => MR:BREBION:Arnaud Jean-Claude:BREBION:1976-02-02:LE MANS:72:FRA:FRA:2026-11-23:N:0:dirigeant:domicile:50/50/50/50/00,MME:BRILLANT:Nathalie:BRILLANT:1977-05-03:LE MANS:72:FRA:FRA:2026-11-23:N:0:dirigeant:domicile:50/50/50/50/00
+---
+# 8 bis. La demande du guichet unique D2611001002 seule, ce que l'écran envoie en quittant la première étape (« Vérifier ») : ce que le flux
+#        INPI a posé dans SA saisie du moteur VB6 (v2.ETAPE / OPERATION / ULT, comme la demande 7035482 de RIG_DEV) revient en propositions,
+#        qui remplissent les étapes ; le siège est l'adresse de rec.Adresse qu'elle nomme, le domicile et l'associé sont lus dans leurs lignes,
+#        l'adresse de la société de gestion (MODCTRLBE) est ignorée. Seul le client manque. Jumeau : bloc 10, la même validée sans rien ressaisir.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2611001002
+resultat: refuse
+message: Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+proposition: Demande reçue › Date d'arrivée = 2026-12-01
+proposition: Dossier RCS › SIREN = 111001012
+proposition: Entreprise › Dénomination = IMMAT11 DELTA VOYAGES
+proposition: Entreprise › Nom commercial = DELTA VOYAGES
+proposition: Entreprise › Forme juridique = SAS
+proposition: Entreprise › Durée en années = 99
+proposition: Entreprise › Capital = 1000
+proposition: Entreprise › Monnaie = EUR
+proposition: Siège et établissement › N° de voie = 12
+proposition: Siège et établissement › Type de voie = AV
+proposition: Siège et établissement › Voie = des Voyages
+proposition: Siège et établissement › Code postal = 38000
+proposition: Siège et établissement › Commune = GRENOBLE
+proposition: Siège et établissement › Date de début d'activité = 2026-11-25
+proposition: Siège et établissement › Enseigne = DELTA VOYAGES
+proposition: Activité › Activité déclarée = Agence de voyages.
+proposition: Activité › Code NAF = 7911Z
+proposition: Dirigeants › Fonction = PRPM
+proposition: Dirigeants › Civilité = MME
+proposition: Dirigeants › Nom = DELTA
+proposition: Dirigeants › Prénoms = Claire
+proposition: Dirigeants › Nom d'usage = DELTA
+proposition: Dirigeants › Date de naissance = 1990-06-15
+proposition: Dirigeants › Lieu de naissance = GRENOBLE
+proposition: Dirigeants › Département de naissance = 38
+proposition: Dirigeants › Pays de naissance = FRA
+proposition: Dirigeants › Nationalité = FRA
+proposition: Dirigeants › Domicile — voie = 3 avenue des Voyages
+proposition: Dirigeants › Domicile — code postal = 38000
+proposition: Dirigeants › Domicile — commune = GRENOBLE
+proposition: Actes déposés › Date des statuts = 2026-11-25
+proposition: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-20
+proposition: Premier exercice › Date de clôture = 2027-12-31
+proposition: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+proposition: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 60 ; 60
+proposition: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 40
+---
+# 9. La demande du guichet unique (INPI) ne se facture pas à un client en compte (OPE_FACTU_GESTCOM.cs:333-338). Jumeau : bloc 10, client divers.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001002
+valeur: Demande reçue › Date d'arrivée = 2026-12-01
+valeur: Dossier RCS › SIREN = 111001012
+valeur: Entreprise › Dénomination = IMMAT11 DELTA VOYAGES
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = avenue des Voyages
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-25
+valeur: Activité › Activité déclarée = Agence de voyages.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MME
+valeur: Dirigeants › Nom = Delta
+valeur: Dirigeants › Prénoms = Claire
+valeur: Dirigeants › Date de naissance = 1990-06-15
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 3 avenue des Voyages
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-25
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Facturation › Client à facturer = L11CPT
+resultat: refuse
+message: « Facturation › Client à facturer » : Cette demande vient de l'INPI : vous ne pouvez pas facturer un client en compte. Vous devez sélectionner un client divers.
+erreur: Facturation › Client à facturer = Cette demande vient de l'INPI : vous ne pouvez pas facturer un client en compte. Vous devez sélectionner un client divers.
+---
+# 10. La même au client divers du déposant, comme l'écran l'envoie : les étapes remplies par ce que l'INPI a posé (les propositions du
+#     bloc 8 bis, que l'agent n'a pas retouchées), et le client. Le dépôt d'une demande INPI est gratuit et transmis à l'INPI (RDEP « Dépôt
+#     INPI Gratuit ? »).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001002
+valeur: Demande reçue › Date d'arrivée = 2026-12-01
+valeur: Dossier RCS › SIREN = 111001012
+valeur: Entreprise › Dénomination = IMMAT11 DELTA VOYAGES
+valeur: Entreprise › Nom commercial = DELTA VOYAGES
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Durée en années = 99
+valeur: Entreprise › Capital = 1000
+valeur: Entreprise › Monnaie = EUR
+valeur: Siège et établissement › N° de voie = 12
+valeur: Siège et établissement › Type de voie = AV
+valeur: Siège et établissement › Voie = des Voyages
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = GRENOBLE
+valeur: Siège et établissement › Date de début d'activité = 2026-11-25
+valeur: Siège et établissement › Enseigne = DELTA VOYAGES
+valeur: Activité › Activité déclarée = Agence de voyages.
+valeur: Activité › Code NAF = 7911Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MME
+valeur: Dirigeants › Nom = DELTA
+valeur: Dirigeants › Prénoms = Claire
+valeur: Dirigeants › Nom d'usage = DELTA
+valeur: Dirigeants › Date de naissance = 1990-06-15
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Département de naissance = 38
+valeur: Dirigeants › Pays de naissance = FRA
+valeur: Dirigeants › Nationalité = FRA
+valeur: Dirigeants › Domicile — voie = 3 avenue des Voyages
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = GRENOBLE
+valeur: Actes déposés › Date des statuts = 2026-11-25
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-20
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 40
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01102 de IMMAT11 DELTA VOYAGES (SIREN 111 001 012), demande D2611001002 validée, arrivée 2026000033, inscription F26/000003, dépôt 2026000007, 1 dirigeant (casier judiciaire à interroger : 2026CJ00003), 2 bénéficiaires effectifs (arrivée 2026000034, inscription F26/000004) ; facture n°V3-26-000041 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+# Le dépôt d'une demande du guichet unique : gratuit et transmis à l'INPI ; la demande garde son nom (avec le numéro de liaison).
+controle: SELECT CONCAT(CONVERT(int, p.DPTRC_GRATUIT), CONVERT(int, p.DPTRC_ENVOI_INPI), '|', dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NOM, '|', dm.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ac.IdDepot WHERE dm.DMND_NUM_DEMANDE = 'D2611001002' => 11|V|IMMAT11 DELTA VOYAGES J00261100002|2026B01102
+# Ce que l'INPI a posé, écrit : l'entreprise et son siège (l'adresse 1103504 de rec.Adresse, reprise), le capital, l'activité, le dirigeant (son domicile lu dans ses lignes).
+controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf, '|', e.IdAdresse, '|', CAST(c.CPTL_MONTANT AS decimal(9,2)), '|', pm.INSPM_NOM_COMMERCIAL, '|', CONVERT(char(10), x.EXRCC_DATE_CLOTURE, 23)) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN v2.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = d.Id JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM JOIN v2.EXERCICE AS x ON x.EXRCC_ID_DSRCS = d.Id WHERE d.Siren = '111001012' => IMMAT11 DELTA VOYAGES|SAS|7911Z|1103504|1000.00|DELTA VOYAGES|2027-12-31
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_FONCTION_DIRIGEANT, ':', pp.DRGPP_CIVILITE, ':', pp.DRGPP_PATRONYME, ':', pp.DRGPP_PRENOMS_ETAT_CIVIL, ':', CONVERT(char(10), pp.DRGPP_DATE_NAISSANCE, 23), ':', pp.DRGPP_DEPARTEMENT_NAISS, ':', a.NomVoie, ':', a.CodePostal, ':', a.Localite), ',') FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN rec.Adresse AS a ON a.Id = dr.DRGNT_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001012' => PRPM:MME:DELTA:Claire:1990-06-15:38:3 avenue des Voyages:38000:GRENOBLE
+# Les deux bénéficiaires : la dirigeante (son identité, son domicile) à 60 %, un associé à 40 % à son adresse ; les actes repris (statuts, fonds).
+controle: SELECT STRING_AGG(CONCAT(b.BENEF_CIVILITE, ':', b.BENEF_PATRONYME, ':', b.BENEF_PRENOM_ETAT_CIVIL, ':', CONVERT(char(10), b.BENEF_DATE_NAISSANCE, 23), ':', ISNULL(b.BENEF_LIEU_NAISSANCE, '-'), ':', CONVERT(char(10), b.BENEF_DATE_EFFET, 23), ':', CASE WHEN b.BENEF_ID_DRGNT IS NULL THEN '-' ELSE 'dirigeant' END, ':', a.NomVoie, ':', a.Localite, ':', m.BENMC_CAPITAL_PCT_TOTAL, '/', m.BENMC_DROITVOTE_PCT_TOTAL), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN rec.Adresse AS a ON a.Id = b.BENEF_ID_ADRBS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001012' => MME:DELTA:Claire:1990-06-15:GRENOBLE:2026-11-25:dirigeant:3 avenue des Voyages:GRENOBLE:60/60,MR:OMEGA:Paul:1985-04-12:LYON:2026-11-25:-:8 rue des Associés:LYON:40/40
+controle: SELECT STRING_AGG(ad.ACTDP_DESCRIPTION, ',') WITHIN GROUP (ORDER BY ad.ACTDP_NUM_ORDRE) FROM v2.ACTE_DEPOSE AS ad JOIN rec.ActionRegistre AS ac ON ac.IdDepot = ad.ACTDP_ID_DPTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001012' => Statuts constitutifs du 25/11/2026,Attestation de dépôt des fonds du 20/11/2026
+---
+# ================================================ LA RÉCLAMATION, LA MISE EN ATTENTE ET LE REFUS (étape « Réclamation ou refus », lot 11 2e passage)
+# Ce que RIG v2 écrit, relu dans RIG_DEV (EcrivainImmatriculation.cs, « CE QU'ECRIT UNE DECISION ») : la réclamation D2619900496 (7035482 :
+# événement RINFO, détail N, motif ADECEC, lettre ARECLAREJ_9_IMP, aucune facture) et le refus D2607700107 (7021161 : détail O après une
+# réclamation, événement RETOURNER, facture 26-018077 de 11,89 € TTC -- 26-RCREJ, 26-1, 26-RCRET, 26-1, 806, 26-9 --, frais 1,24 et 10,65,
+# lettres ARECLARET, FACT_3_IMP, ILRARRET_1_IMP et sa lettre recommandée liée à l'action).
+# 11. Une décision inconnue, sans motif : les deux champs en rouge. Jumeau : bloc 14 (« Mettre en attente », motif 9LIB).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001012
+valeur: Réclamation ou refus › Décision = Classer
+resultat: refuse
+message: « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente » ; Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Réclamation ou refus › Décision = « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente ».
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 12. Un refus sur un motif que les refus RCS n'admettent pas (L11NOREF : R_CODEMOTIF_RCS_REF = 0). Jumeau : bloc 20, le motif 9LIB.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Entreprise › Dénomination = IMMAT11 LAMBDA REFUSEE
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Réclamation ou refus › Code du motif = L11NOREF
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le motif « L11NOREF » n'est pas proposé pour un refus de ce dépôt.
+erreur: Réclamation ou refus › Code du motif = Le motif « L11NOREF » n'est pas proposé pour un refus de ce dépôt.
+---
+# 13. Un refus sans client à facturer : un refus d'immatriculation se facture. Jumeau : bloc 20, le client L11DEPOT.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Entreprise › Dénomination = IMMAT11 LAMBDA REFUSEE
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Statuts non conformes.
+resultat: refuse
+message: Le client à facturer est obligatoire : un refus d'immatriculation est facturé (décision de refus, avec la réclamation qui l'a précédé).
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : un refus d'immatriculation est facturé (décision de refus, avec la réclamation qui l'a précédé).
+---
+# 13 bis. Une réclamation avec des articles : elle ne se facture pas à sa saisie (aucune facture pour 7035482). Jumeau : bloc 15, sans articles.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001010
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = ADECEC
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Facturation › Articles = 21-RCREJ
+resultat: refuse
+message: Une réclamation n'est pas facturée à sa saisie : ses frais le sont avec le refus ou la validation qui suit. Videz ce champ.
+erreur: Facturation › Articles = Une réclamation n'est pas facturée à sa saisie : ses frais le sont avec le refus ou la validation qui suit. Videz ce champ.
+---
+# 13 ter. Une date de réception sur une demande qui n'a jamais été réclamée. Jumeau : bloc 19, la réponse à une réclamation.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001012
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Pièce manquante.
+valeur: Réclamation ou refus › Date de réception = 2026-12-01
+resultat: refuse
+message: La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation.
+erreur: Réclamation ou refus › Date de réception = La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation.
+---
+# 14. La mise en attente d'une formalité du guichet (bouton « Attendre » : état W) : la demande prend son action (numéro RA1), son événement
+#     RINFO de détail W et son motif, sa lettre ; aucune facture. La dénomination est celle de la demande.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001012
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Attestation de domiciliation attendue.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Mise en attente de l'immatriculation de IMMAT11 KAPPA RESTAURATION enregistrée dans la base du greffe : demande D2611001012 en attente, arrivée 2026000035, motif 9LIB : Attestation de domiciliation attendue. ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit) ; éditions mises dans la file : lettre de réclamation.
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', CONVERT(int, dm.DMND_EN_COURS), '|', ac.NumeroArrivee, '|', ac.CodeProcessus, '|', ac.EtatAction, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', dm.DMND_ID_CLIENT_EXPEDITION) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001012' => W|0|2026000035|B1_C|1|-|1103601
+controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CONVERT(int, e.EVNAT_ETAT), '|', d.EVATDT_ETAT_DEMANDE, '|', m.MTFEV_CODE_MOTIF, '|', m.MTFEV_NUM_ORDRE, '|', m.MTFEV_TEXTE_MOTIF, '|', CONVERT(int, m.MTFEV_ETAT_SURVENU)) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 1101012 => RINFO|1|W|9LIB|1|Attestation de domiciliation attendue.|0
+controle: SELECT CONCAT(STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE)), ','), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = 'D2611001012')) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 1101012 => ARECLAREJ_9_IMP:1:signature:NORMAL:0|0
+---
+# 15. La réclamation d'une demande de l'INPI (motif ADECEC, son texte d'office) : l'action de son arrivée est gardée (aucun numéro RA1).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001010
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = ADECEC
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Réclamation de l'immatriculation de IMMAT11 THETA LOGISTIQUE enregistrée dans la base du greffe : demande D2611001010 en réclamation, motif ADECEC : Extrait d'acte de décès du conjoint ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit) ; éditions mises dans la file : lettre de réclamation. Non repris par la V3 : la réponse au guichet unique (INPI).
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', dm.DMND_ID_ACTRC, '|', ac.NumeroArrivee, '|', dm.DMND_NOM, '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE NumeroArrivee = '2026000910')) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001010' => N|1101010|2026000910|IMMAT11 THETA LOGISTIQUE J00261100010|1
+controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)), '|', d.EVATDT_ETAT_DEMANDE, '|', m.MTFEV_CODE_MOTIF, '|', m.MTFEV_TEXTE_MOTIF) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 1101010 => RINFO|0.00|N|ADECEC|Extrait d'acte de décès du conjoint
+---
+# 16. La réponse à la réclamation, validée sans sa date de réception (VERATTRJ 9VSURVENU). Jumeau : bloc 17, la date saisie.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001010
+valeur: Dossier RCS › SIREN = 111001053
+valeur: Entreprise › Dénomination = IMMAT11 THETA LOGISTIQUE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 2000
+valeur: Siège et établissement › Voie = rue de la Logistique
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-25
+valeur: Activité › Activité déclarée = Logistique.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Theta
+valeur: Dirigeants › Prénoms = Marc
+valeur: Dirigeants › Date de naissance = 1985-03-10
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 4 rue de la Logistique
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-25
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La demande D2611001010 est en réclamation : la date de réception de la réponse est obligatoire pour valider la formalité.
+erreur: Réclamation ou refus › Date de réception = La demande D2611001010 est en réclamation : la date de réception de la réponse est obligatoire pour valider la formalité.
+---
+# 17. La même avec la date de réception : le dossier naît sur l'action de l'arrivée (son numéro 2026000910 gardé), la date se pose sur le
+#     détail N, le motif passe survenu, et la facture ajoute les frais de la réclamation (26-RCREJ et sa composition 26-1 : 1,24 €) reportés
+#     sur l'événement et son détail -- 911 des 933 B1_C validées après une réclamation dans RIG_DEV.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001010
+valeur: Demande reçue › Date d'arrivée = 2026-11-29
+valeur: Dossier RCS › SIREN = 111001053
+valeur: Entreprise › Dénomination = IMMAT11 THETA LOGISTIQUE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 2000
+valeur: Siège et établissement › Voie = rue de la Logistique
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-25
+valeur: Activité › Activité déclarée = Logistique.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Theta
+valeur: Dirigeants › Prénoms = Marc
+valeur: Dirigeants › Date de naissance = 1985-03-10
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 4 rue de la Logistique
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-25
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Réclamation ou refus › Date de réception = 2026-12-01
+resultat: fait
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE (SIREN 111 001 053), demande D2611001010 validée, arrivée 2026000910, inscription F26/000005, dépôt 2026000008, 1 dirigeant (casier judiciaire à interroger : 2026CJ00004), 1 bénéficiaire effectif (arrivée 2026000036, inscription F26/000006) ; facture n°V3-26-000042 de 54,40 € TTC (dont TVA 9,07 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1, 26-RCREJ, 26-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', ac.Id, '|', ac.NumeroArrivee, '|', CASE WHEN ac.IdDossier = d.Id THEN 'dossier' ELSE '?' END, '|', d.NumeroGestion, '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE IdDossier = d.Id)) FROM v2.DEMANDE AS dm JOIN rec.DossierRcs AS d ON d.Id = dm.DMND_ID_DSRCS JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001010' => V|1101010|2026000910|dossier|2026B01103|2
+controle: SELECT CONCAT(CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)), '|', d.EVATDT_ETAT_DEMANDE, '|', CONVERT(char(10), d.EVATDT_DATE_RECEPTION, 23), '|', CAST(d.EVATDT_FRAIS_RECLAMATION AS decimal(9,2)), '|', CONVERT(int, m.MTFEV_ETAT_SURVENU)) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 1101010 => 1.24|N|2026-12-01|1.24|1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001010' => 26-RCIPM:1:0.00,26-42:1:22.14,26-52:1:6.05,26-BEIMM:1:0.00,26-84-1:1:16.11,26-RCREJ:1:0.00,26-1:1:1.03
+---
+# 18. La réclamation de la seconde demande de l'INPI (motif libre 9LIB).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001011
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez revoir la forme juridique.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Réclamation de l'immatriculation de IMMAT11 IOTA TRANSPORTS enregistrée dans la base du greffe : demande D2611001011 en réclamation, motif 9LIB : Veuillez revoir la forme juridique. ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit) ; éditions mises dans la file : lettre de réclamation. Non repris par la V3 : la réponse au guichet unique (INPI).
+---
+# 18 bis. Le refus d'une demande réclamée par la lettre « Non-conformité (direct) » (ARECRET24) : jamais après une réclamation dans RIG_DEV
+#         (7 refus sur 7 sans réclamation). Jumeau : bloc 19, la lettre « Demande du client ».
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001011
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Conformément à votre demande, nous refusons votre formalité.
+valeur: Réclamation ou refus › Date de réception = 2026-12-02
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Non-conformité » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « Réclamation non régularisée » ou « Demande du client ».
+erreur: Réclamation ou refus › Lettre de refus = « Non-conformité » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « Réclamation non régularisée » ou « Demande du client ».
+---
+# 19. Le refus après la réclamation, avec la date de réception de la réponse : comme D2607700107 de RIG_DEV -- détail O, événement RETOURNER,
+#     facture de 11,89 € TTC (26-RCREJ « PM <dénomination> » et 26-1, 26-RCRET et 26-1, 806, 26-9), frais 1,24 et 10,65, la lettre de refus
+#     choisie « Demande du client » : ARECLARET_22_IMP au rang 3, comme D2607700107 ; facture, lettre recommandée ILRARRET_1_IMP et sa
+#     LETTRE_RECOMMANDEE (référence : la liaison).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001011
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Demande du client
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Conformément à votre demande, nous refusons votre formalité.
+valeur: Réclamation ou refus › Date de réception = 2026-12-02
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Refus de l'immatriculation de IMMAT11 IOTA TRANSPORTS enregistré dans la base du greffe : demande D2611001011 refusée, motif 9LIB : Conformément à votre demande, nous refusons votre formalité. ; facture n°V3-26-000043 de 11,89 € TTC (dont TVA 1,98 €) pour le client L11DEPOT, articles 26-RCREJ, 26-1, 26-RCRET, 26-1, 806, 26-9 ; éditions mises dans la file : lettre de refus, facture, lettre recommandée avec accusé de réception. Non repris par la V3 : la réponse au guichet unique (INPI), la copie CFE de la notification de refus.
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', CONVERT(int, dm.DMND_EN_COURS), '|', f.FACTU_NUMERO_FACTURE, '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.DEMANDE AS dm JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE WHERE dm.DMND_NUM_DEMANDE = 'D2611001011' => O|0|V3-26-000043|11.89|1.98
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001011' => 26-RCREJ:1:0.00:PM IMMAT11 IOTA TRANSPORTS,26-1:1:1.03:-,26-RCRET:1:0.00:-,26-1:1:1.03:-,806:1:6.82:-,26-9:1:1.03:-
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(CAST(CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)) AS varchar(12)), '-'), ':', ISNULL(CAST(CAST(e.EVNAT_FRAIS_REFUS AS decimal(9,2)) AS varchar(12)), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT) FROM v2.EVENEMENT_ATTENDU AS e WHERE e.EVNAT_ID_DMND = 1101011 => RINFO:1.24:10.65,RETOURNER:-:-
+controle: SELECT STRING_AGG(CONCAT(d.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(10), d.EVATDT_DATE_RECEPTION, 23), '-'), ':', ISNULL(CAST(CAST(d.EVATDT_FRAIS_RECLAMATION AS decimal(9,2)) AS varchar(12)), '-')), ',') WITHIN GROUP (ORDER BY d.EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = d.EVATDT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 1101011 => N:2026-12-02:1.24,O:-:0.00
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 1101011 => ARECLAREJ_9_IMP:1:signature:NORMAL:0,ARECLARET_22_IMP:3:sceau-et-signature:NORMAL:0,FACT_3_IMP:8:sceau-et-signature:NORMAL:0,ILRARRET_1_IMP:9:sceau-et-signature:SB3:0
+controle: SELECT CONCAT(l.LTREC_REFERENCES_1, '|', CONVERT(int, l.LTREC_AVEC_ACCUSE_RECEPTION), '|', l.LTREC_TAUX_RECOMMANDATION, '|', CONVERT(int, l.LTREC_LETTRE), '|', ISNULL(l.LTREC_NUM_RECOMMANDE, '-'), '|', CASE WHEN l.LTREC_DATE IS NULL THEN '-' ELSE 'date' END) FROM v2.LETTRE_RECOMMANDEE AS l WHERE l.LTREC_ID_ACTRC = 1101011 => J00261100011|1|R1|1|-|date
+---
+# 19 bis. Un refus sans sa lettre : RIG v2 notifie chaque refus par l'une de ses trois lettres (MODELE_LI_EDITION ARECRET22, 23, 24).
+#         Jumeau : bloc 20, la lettre « Non-conformité ».
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Entreprise › Dénomination = IMMAT11 LAMBDA REFUSEE
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Statuts non conformes.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La lettre de refus est obligatoire : « Réclamation non régularisée », « Non-conformité » ou « Demande du client » (les notifications de refus de RIG v2).
+erreur: Réclamation ou refus › Lettre de refus = La lettre de refus est obligatoire : « Réclamation non régularisée », « Non-conformité » ou « Demande du client » (les notifications de refus de RIG v2).
+---
+# 19 ter. La lettre « Réclamation non régularisée » (ARECRET23) pour une demande jamais réclamée : dans RIG_DEV, elle suit toujours une
+#         réclamation (94 refus sur 94). Jumeau : bloc 20.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Entreprise › Dénomination = IMMAT11 LAMBDA REFUSEE
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Statuts non conformes.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Réclamation non régularisée » notifie le refus d'une demande réclamée : celle-ci ne l'a jamais été. Choisissez « Non-conformité » ou « Demande du client ».
+erreur: Réclamation ou refus › Lettre de refus = « Réclamation non régularisée » notifie le refus d'une demande réclamée : celle-ci ne l'a jamais été. Choisissez « Non-conformité » ou « Demande du client ».
+---
+# 20. Le refus direct d'une formalité du guichet (sans réclamation) : son action est créée (RA1), la facture ne porte que la décision de
+#     refus (26-RCRET « PM <dénomination> », 26-1, 806, 26-9), la lettre choisie « Non-conformité (direct) » est ARECLARET_24_IMP (rang 5).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001009
+valeur: Entreprise › Dénomination = IMMAT11 LAMBDA REFUSEE
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Statuts non conformes.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Refus de l'immatriculation de IMMAT11 LAMBDA REFUSEE enregistré dans la base du greffe : demande D2611001009 refusée, arrivée 2026000037, motif 9LIB : Statuts non conformes. ; facture n°V3-26-000044 de 10,66 € TTC (dont TVA 1,78 €) pour le client L11DEPOT, articles 26-RCRET, 26-1, 806, 26-9 ; éditions mises dans la file : lettre de refus, facture, lettre recommandée avec accusé de réception. Non repris par la V3 : la copie CFE de la notification de refus.
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NOM, '|', ac.NumeroArrivee, '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2))) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE WHERE dm.DMND_NUM_DEMANDE = 'D2611001009' => O|IMMAT11 LAMBDA REFUSEE|2026000037|10.66
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001009' => 26-RCRET:PM IMMAT11 LAMBDA REFUSEE,26-1:-,806:-,26-9:-
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(CAST(CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)) AS varchar(12)), '-'), ':', ISNULL(CAST(CAST(e.EVNAT_FRAIS_REFUS AS decimal(9,2)) AS varchar(12)), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT) FROM v2.EVENEMENT_ATTENDU AS e WHERE e.EVNAT_ID_DMND = 1101009 => RINFO:0.00:10.66,RETOURNER:-:-
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 1101009 => ARECLARET_24_IMP:5,FACT_3_IMP:8,ILRARRET_1_IMP:9
+controle: SELECT CONCAT(l.LTREC_REFERENCES_1, '|', CASE WHEN l.LTREC_ID_ACTRC = dm.DMND_ID_ACTRC THEN 'action' ELSE '?' END) FROM v2.LETTRE_RECOMMANDEE AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_ACTRC = l.LTREC_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001009' => D2611001009|action
+---
+# ================================================ PAR LOT, LES DEMANDES DE L'INPI ; LA DEMANDE TRAITÉE (lot 11, 3e reprise)
+# 21. La demande du guichet unique D2611001013 validée sur son SEUL numéro et le client : ce qu'une ligne de « Par lot » envoie (son
+#     numéro ; le client, champ commun du lot), l'écran déclarant le numéro champ de reprise (RepriseParLigne). L'écrivain prend tout le
+#     reste de ce que le flux INPI a posé dans SA saisie (v2.ULT) : la société IMMAT11 LAMBDA NAVIGATION, son siège lu dans ses lignes, son
+#     président M. LAMBDA, ses deux bénéficiaires, ses actes, son exercice. La date d'arrivée est celle de la demande.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001013
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: dossier 2026 B 01104 de IMMAT11 LAMBDA NAVIGATION (SIREN 111 001 061), demande D2611001013 validée, arrivée 2026000913
+contient: 2 bénéficiaires effectifs
+controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', CAST(c.CPTL_MONTANT AS decimal(9,2)), '|', CONVERT(char(10), x.EXRCC_DATE_CLOTURE, 23)) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse JOIN v2.INSCRIT_PM AS pm ON pm.INSPM_ID_DSRCS = d.Id JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM JOIN v2.EXERCICE AS x ON x.EXRCC_ID_DSRCS = d.Id WHERE d.Siren = '111001061' => IMMAT11 LAMBDA NAVIGATION|SAS|5 quai du Port|38000|GRENOBLE|1000.00|2027-12-31
+controle: SELECT STRING_AGG(CONCAT(pp.DRGPP_CIVILITE, ':', pp.DRGPP_PATRONYME, ':', pp.DRGPP_PRENOMS_ETAT_CIVIL), ',') FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001061' => MR:LAMBDA:Marc
+controle: SELECT STRING_AGG(CONCAT(b.BENEF_PATRONYME, ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS decimal(5,1))), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS WHERE d.Siren = '111001061' => LAMBDA:60.0,OMEGA:40.0
+# La demande validée pointe l'action des bénéficiaires (DMND_ID_ACTION_2 : ULT_7FORMALBE.cs:413 ; 3 359 des 3 361 B1_C validées de RIG_DEV
+# depuis 2025) : l'action sans dépôt, d'inscription de type B, du même dossier -- pour chacune des quatre validations de ce jeu.
+controle: SELECT STRING_AGG(CONCAT(dm.DMND_NUM_DEMANDE, ':', CASE WHEN a2.IdDossier = dm.DMND_ID_DSRCS AND a2.IdDepot IS NULL AND i.INSRC_TYPE_INS_RCS = 'B' AND a2.Id <> dm.DMND_ID_ACTRC THEN 'action BE' ELSE ISNULL(CAST(dm.DMND_ID_ACTION_2 AS varchar(12)), 'aucune') END), ',') WITHIN GROUP (ORDER BY dm.DMND_NUM_DEMANDE) FROM v2.DEMANDE AS dm LEFT JOIN rec.ActionRegistre AS a2 ON a2.Id = dm.DMND_ID_ACTION_2 LEFT JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a2.IdInscriptionRegistre WHERE dm.DMND_ID_DMND BETWEEN 1101001 AND 1101013 AND dm.DMND_ETAT_DEMANDE = 'V' AND dm.DMND_ID_DMND <> 1101003 => D2611001001:action BE,D2611001002:action BE,D2611001010:action BE,D2611001013:action BE
+# La ligne du rapport général de chaque session de l'agent (Demande.CreateDemande, Demande.cs:476-517 ; LigneRappGene.CompterLignesRappGene
+# + 1, OPE_SIGNALEMENTS.cs:274-276), close à l'état de la demande -- dans RIG_DEV, 158 refus de B1_C sur 158 ont leur ligne « O » : la
+# validation au guichet (V), la validation INPI (V), la réclamation puis la validation (N, V), la réclamation puis le refus (N, O), la mise
+# en attente (W), le refus direct (O), et D2611001013 après la ligne 1 du flux EDI (Q, V). Aucune demande déjà arrivée ne reçoit une seconde
+# arrivée (ARRIVEE) : son arrivée est celle du guichet ou du flux.
+controle: SELECT STRING_AGG(CONCAT(RIGHT(dm.DMND_NUM_DEMANDE, 2), ':', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN '?' ELSE '' END), ',') WITHIN GROUP (ORDER BY dm.DMND_NUM_DEMANDE, l.LRPGN_NUM_LIGNE) FROM v2.LIGNE_RAPP_GENE AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LRPGN_ID_DMND WHERE dm.DMND_ID_DMND BETWEEN 1101001 AND 1101013 => 01:1V,02:1V,09:1O,10:1N,10:2V,11:1N,11:2O,12:1W,13:1Q,13:2V
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND BETWEEN 1101001 AND 1101013 AND DMND_ID_ARRV IS NOT NULL => 0

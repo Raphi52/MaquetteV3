@@ -39,8 +39,12 @@ internal static class ReclamationRefusV2
     internal const string ChampDecision = "Décision", ChampCodeMotif = "Code du motif", ChampMotif = "Motif", ChampMontantManquant = "Montant manquant",
                           ChampDateReception = "Date de réception";
 
-    /// <summary>Les decisions (les boutons de RIG v2), au mot pres de la liste du descripteur.</summary>
-    internal const string Reclamer = "Réclamer", Refuser = "Refuser";
+    // fix-ok: extension, pas un correctif (lot 11, plan-0b5d53ce, 03/12/2026) -- la B1_C de RIG v2 a trois decisions (Rejeter, Retourner,
+    // Attendre : ULT_1ACTREPR.cls:97-103) et le socle n'en connaissait que deux ; parametre facultatif, le DCA garde son message au mot pres.
+    /// <summary>Les decisions (les boutons de RIG v2), au mot pres de la liste du descripteur. « Mettre en attente » (le bouton « Attendre » du
+    /// moteur VB6, ULT_1ACTREPR.cls:97-103 ; Demande.eEtatDemande.EnAttente « W », RigMetier Demande\Demande.cs:27) : ajoute par le lot 11
+    /// (formalites RCS), admis par MotifAsync seulement quand l'appelant le demande.</summary>
+    internal const string Reclamer = "Réclamer", Refuser = "Refuser", Attendre = "Mettre en attente";
 
     /// <summary>Les saisies de l'etape, que l'ecrivain lit en plus des siennes.</summary>
     internal static readonly string[] Saisies =
@@ -58,21 +62,24 @@ internal static class ReclamationRefusV2
     /// CONTROLE, avant toute ecriture : la decision et son motif (OPE_MOTIF_EVT). La decision est l'une des deux ; le code du motif est
     /// obligatoire (ETP_RECLAM_REFUS.cs:443), existe dans v2.CODE_MOTIF, est utilisable en saisie et ouvert a la decision pour la procedure
     /// (<paramref name="colonneReclamation"/>, <paramref name="colonneRefus"/> : R_CODEMOTIF_DCA_RECL, R_CODEMOTIF_DCA_REF) ; un « 9PAY... »
-    /// a son montant manquant. Les erreurs sont celles des champs de l'etape (en rouge), toutes a la fois.
+    /// a son montant manquant. Les erreurs sont celles des champs de l'etape (en rouge), toutes a la fois. <paramref name="attenteAdmise"/> :
+    /// « Mettre en attente » est aussi une decision, son motif est un motif de reclamation (l'element attendu : 5RCR_1 G5MTF1).
     /// </summary>
     internal static async Task<(MotifSaisi? Motif, IReadOnlyList<ChampEnErreur> Erreurs)> MotifAsync(GesteEnCours geste, string colonneReclamation,
-        string colonneRefus, CancellationToken ct)
+        string colonneRefus, CancellationToken ct, bool attenteAdmise = false)
     {
         var erreurs = new List<ChampEnErreur>();
         var decision = Decision(geste);
-        if (decision is not (Reclamer or Refuser))
-            erreurs.Add(IssueGeste.Champ(Etape, ChampDecision, $"« {decision} » n'est pas une décision : « {Reclamer} » ou « {Refuser} »."));
+        if (!(decision is Reclamer or Refuser || attenteAdmise && decision == Attendre))
+            erreurs.Add(IssueGeste.Champ(Etape, ChampDecision, attenteAdmise
+                ? $"« {decision} » n'est pas une décision : « {Reclamer} », « {Refuser} » ou « {Attendre} »."
+                : $"« {decision} » n'est pas une décision : « {Reclamer} » ou « {Refuser} »."));
         var code = Saisi(geste, ChampCodeMotif).ToUpperInvariant();
         if (code.Length == 0)
             erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif, "Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif."));
         if (erreurs.Count > 0) return (null, erreurs);
 
-        var colonne = decision == Reclamer ? colonneReclamation : colonneRefus;
+        var colonne = decision == Refuser ? colonneRefus : colonneReclamation;
         string? developpe = null;
         if (await DemandeClotureeV2.TableAsync(geste, "v2.CODE_MOTIF", ct))
         {
@@ -89,7 +96,7 @@ internal static class ReclamationRefusV2
                 erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif, $"Le motif « {code} » n'est pas utilisable en saisie."));
             else if (r["Ouvert"] is false)
                 erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif,
-                    $"Le motif « {code} » n'est pas proposé pour {(decision == Reclamer ? "une réclamation" : "un refus")} de ce dépôt."));
+                    $"Le motif « {code} » n'est pas proposé pour {(decision == Reclamer ? "une réclamation" : decision == Attendre ? "une mise en attente" : "un refus")} de ce dépôt."));
             else developpe = r.IsDBNull(0) ? null : r.GetString(0).Trim();
         }
         decimal? manquant = null;
@@ -195,10 +202,16 @@ internal static class ReclamationRefusV2
     internal static async Task FraisRefusAsync(GesteEnCours geste, int evenement, decimal ttcFacture, CancellationToken ct)
         // La garde d'ecriture du socle (ExigerEcritureV2) lit la table apres UPDATE : pas d'alias. EVNAT_FRAIS_RECLAMATION, que le detail n'a
         // pas, est celle de la ligne mise a jour (le repli de RIG v2 quand le detail n'a pas ses frais).
+        // fix-ok: mesure au banc le 03/12/2026 (lot 11, refus d'une immatriculation facture, erreur SQL 8124) -- la colonne de la ligne mise a
+        // jour (EVNAT_FRAIS_RECLAMATION) etait dans le SUM avec une colonne du detail : SQL Server refuse un agregat qui melange une reference
+        // externe et une colonne interne. Le DCA ne l'avait jamais joue (DCA_GENERE_FACTURE_REFUS = 0 au banc). Meme somme, la reference
+        // externe sortie de l'agregat : les frais des details, plus ceux de l'evenement pour chaque detail qui n'en a pas.
         => await geste.EcrireAsync("""
-            UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_FRAIS_REFUS = @ttc - ISNULL((SELECT SUM(ISNULL(d.EVATDT_FRAIS_RECLAMATION, ISNULL(EVNAT_FRAIS_RECLAMATION, 0)))
-                                                                               FROM v2.EVENEMENT_ATTENDU_DETAIL AS d WHERE d.EVATDT_ID_EVNAT = @e
-                                                                                 AND d.EVATDT_ETAT_DEMANDE = 'N'), 0)
+            UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_FRAIS_REFUS = @ttc
+                - ISNULL((SELECT SUM(d.EVATDT_FRAIS_RECLAMATION) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
+                          WHERE d.EVATDT_ID_EVNAT = @e AND d.EVATDT_ETAT_DEMANDE = 'N'), 0)
+                - ISNULL(EVNAT_FRAIS_RECLAMATION, 0) * (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
+                                                        WHERE d.EVATDT_ID_EVNAT = @e AND d.EVATDT_ETAT_DEMANDE = 'N' AND d.EVATDT_FRAIS_RECLAMATION IS NULL)
             WHERE EVNAT_ID_EVNAT = @e
             """, ct, new SqlParameter("@ttc", ttcFacture), new SqlParameter("@e", evenement));
 

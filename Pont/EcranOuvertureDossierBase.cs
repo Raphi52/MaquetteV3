@@ -15,9 +15,13 @@ namespace RigV3Desktop.Pont;
 public static partial class EcranOuvertureDossier
 {
     /// <summary>Le refus du geste quand l'ecran lit la base : rien n'est ecrit, et pourquoi.</summary>
+    // Depuis le lot 11 du plan-0b5d53ce (03/12/2026), cette formalite est saisie dans la V3 : « Formalités › Immatriculation d'une
+    // société » (PROC_IMMAT, Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs) cree le dossier depuis la demande recue ; le refus y
+    // renvoie l'agent au lieu de le laisser sans suite.
     public const string SansEcritureV2 =
-        "Rien n'est enregistré : dans RIG v2, un dossier RCS naît d'une formalité d'immatriculation, pas de cet écran. " +
-        "L'ouverture directe n'écrit donc pas dans la base du greffe.";
+        "Rien n'est enregistré ici : dans RIG v2, un dossier RCS naît d'une formalité d'immatriculation, pas de cet écran. " +
+        "Saisissez-la dans « Formalités › Immatriculation d'une société », depuis la demande reçue (arrivée au guichet ou guichet unique) : " +
+        "le dossier, son numéro de gestion, ses dirigeants, sa facture, ses éditions et son annonce BODACC y sont enregistrés.";
 
     [JSInvokable("EcranOuvertureDossier.Vue")]
     public static Task<VueOuverture> Vue() => VueAsync(ClientServeur.Actif, SessionAgent.CodeGreffe);
