@@ -126,9 +126,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// de non-faillite de la commande (son blocage : CommandeEtatEndettement.BlocageCNF, CommandeEtatEndettement.cs:470) : PROC_CINS.cs:214-260, :430-516) et le choix des éditions
 /// gardé dans la demande (DMND_TEXTE_PARAMETRE, le XML EDITIONS_INSCRIPTION, SauveEditionsInscription :510-524) ; la DEMANDE MÈRE de la saisie en masse (CINSM : une demande mère, une affaire et UNE facture pour le lot,
 /// PROC_CINSM.cs:382-438, :661-681) -- chaque ligne du lot est ici une demande CINS validée et facturée ; le client proposé (le créancier
-/// en client divers) ; plusieurs débiteurs ou créanciers,
+/// en client divers) ; plusieurs débiteurs et plus de deux créanciers (le deuxième créancier, facultatif, est repris à l'ordre 2),
 /// l'acte d'endettement (ACTE_ENDETTEMENT), le warrant, les parts nanties, les mentions et commentaires saisis avec l'inscription. Un débiteur
-/// hors RCS n'est repris que par le NON-INSCRIT déjà en base (la V3 ne crée pas sa fiche, v2.NON_INSCRIT).
+/// hors RCS n'est repris que par le NON-INSCRIT déjà en base : RIG v2 non plus ne crée pas de non-inscrit depuis une inscription, il le choisit
+/// parmi ceux de la base (OPEG_DEBITEUR.cs:594-601 et :633-634).
 /// </summary>
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
@@ -147,6 +148,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Le numéro d'un NON-INSCRIT (débiteur hors RCS, v2.NON_INSCRIT.NINSC_NUM_NON_INSCRIT) : il se saisit seul, sans dossier.</summary>
     internal const string ChampNonInscrit = "Numéro de non-inscrit (hors RCS)";
+
+    /// <summary>Le deuxième créancier, facultatif : RIG v2 tient une liste de créanciers triée par CREND_NUM_ORDRE (Inscription.cs:618-631) ;
+    /// il est écrit à l'ordre 2, avec le premier, à la validation seule.</summary>
+    internal const string Creancier2 = "Deuxième créancier", ChampNom2 = "Nom du deuxième créancier", ChampForme2 = "Forme juridique du deuxième créancier",
+                          ChampSiren2 = "SIREN du deuxième créancier", ChampAdresse2 = "Adresse du deuxième créancier",
+                          ChampCodePostal2 = "Code postal du deuxième créancier", ChampVille2 = "Ville du deuxième créancier";
 
     /// <summary>Le code processus de la demande et des factures (DMND_CODE_PROSS).</summary>
     internal const string CodeProcessus = "CINS";
@@ -175,7 +182,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     internal const string NonRepris = "Non repris par la V3 : le certificat de non-faillite de la commande, " +
                                       "la demande mère et la facture unique d'une saisie en masse, le créancier proposé en client, " +
-                                      "plusieurs débiteurs ou créanciers, l'acte d'endettement, le " +
+                                      "plusieurs débiteurs, plus de deux créanciers, l'acte d'endettement, le " +
                                       "warrant, les parts nanties, les inscriptions sur bateau, les mentions et commentaires saisis avec l'inscription.";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
@@ -323,6 +330,20 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             erreurs.Add(IssueGeste.Champ(Creancier, ChampAdresse, $"« {ChampAdresse} » est obligatoire pour le type {type!.Code} (paramètre du greffe IsObliCreancierAdresse)."));
         if (adresse.Length > 0 && codePostal.Length == 0) erreurs.Add(IssueGeste.Champ(Creancier, ChampCodePostal, CreationV2.Obligatoire(ChampCodePostal)));
         if (adresse.Length > 0 && ville.Length == 0) erreurs.Add(IssueGeste.Champ(Creancier, ChampVille, CreationV2.Obligatoire(ChampVille)));
+
+        // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree : une seule ligne CREANCIER (ordre 1) etait ecrite ; RIG v2 tient une liste de
+        // creanciers (Inscription.cs:618-631). Le deuxieme creancier, facultatif, se valide comme le premier, pour la validation seule.
+        var nomCreancier2 = S(Creancier2, ChampNom2);
+        var adresse2 = S(Creancier2, ChampAdresse2);
+        var codePostal2 = S(Creancier2, ChampCodePostal2);
+        var ville2 = S(Creancier2, ChampVille2);
+        if (decision.Length == 0 && nomCreancier2.Length == 0 &&
+            new[] { S(Creancier2, ChampForme2), S(Creancier2, ChampSiren2), adresse2, codePostal2, ville2 }.Any(v => v.Length > 0))
+            erreurs.Add(IssueGeste.Champ(Creancier2, ChampNom2, CreationV2.Obligatoire(ChampNom2)));
+        if (decision.Length == 0 && nomCreancier2.Length > 0 && adresse2.Length == 0 && adresseExigee)
+            erreurs.Add(IssueGeste.Champ(Creancier2, ChampAdresse2, $"« {ChampAdresse2} » est obligatoire pour le type {type!.Code} (paramètre du greffe IsObliCreancierAdresse)."));
+        if (decision.Length == 0 && adresse2.Length > 0 && codePostal2.Length == 0) erreurs.Add(IssueGeste.Champ(Creancier2, ChampCodePostal2, CreationV2.Obligatoire(ChampCodePostal2)));
+        if (decision.Length == 0 && adresse2.Length > 0 && ville2.Length == 0) erreurs.Add(IssueGeste.Champ(Creancier2, ChampVille2, CreationV2.Obligatoire(ChampVille2)));
 
         // La créance.
         var texteMontant = S(Creance, ChampMontant);
@@ -499,6 +520,21 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["CREND_FORME_JURIDIQUE_UTI"] = Vide(S(Creancier, ChampForme)), ["CREND_NUM_SIREN"] = Vide(S(Creancier, ChampSirenCreancier).Replace(" ", "", StringComparison.Ordinal)),
             ["CREND_RCS_VILLE"] = Vide(S(Creancier, ChampVilleRcs)),
         }, ct);
+        // Le deuxième créancier (CREANCIER d'ordre 2) : son adresse s'il en a une, comme le premier ; sans domicile élu ni ville du RCS saisie.
+        if (decision.Length == 0 && nomCreancier2.Length > 0)
+        {
+            int? idAdresseCreancier2 = adresse2.Length > 0 ? await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+            {
+                ["NomVoie"] = adresse2, ["CodePostal"] = codePostal2, ["Localite"] = ville2.ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
+            }, ct) : null;
+            await geste.InsererAsync("v2.CREANCIER", "CREND_ID_CREND", new Dictionary<string, object?>
+            {
+                ["CREND_ID_INSCR"] = idInscription, ["CREND_ID_ADRBS"] = idAdresseCreancier2, ["CREND_NUM_ORDRE"] = (short)2,
+                ["CREND_SUBROGE"] = false, ["CREND_CIVILITE"] = "PM", ["CREND_NOM"] = nomCreancier2, ["CREND_RESOLUTION"] = false,
+                ["CREND_FORME_JURIDIQUE_UTI"] = Vide(S(Creancier2, ChampForme2)),
+                ["CREND_NUM_SIREN"] = Vide(S(Creancier2, ChampSiren2).Replace(" ", "", StringComparison.Ordinal)),
+            }, ct);
+        }
         if (S(Bien, ChampBien) is { Length: > 0 } bien)
             await geste.InsererAsync("v2.BIEN_CONCERNE", "BNCNC_ID_BNCNC", new Dictionary<string, object?>
             {
@@ -574,7 +610,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"Inscription {numeroInscription} ({t.Libelle}) du {FormeLigne.Date(dateInscription)} enregistrée sur {deb.Designation} au profit de " +
-                      $"{nomCreancier} (registre {registre}{(peremption is { } p ? $", péremption le {FormeLigne.Date(p)}" : "")}) ; demande {demande.Numero} validée" +
+                      $"{nomCreancier}{(nomCreancier2.Length > 0 ? $" et de {nomCreancier2}" : "")} (registre {registre}{(peremption is { } p ? $", péremption le {FormeLigne.Date(p)}" : "")}) ; demande {demande.Numero} validée" +
                       (reclamee is null ? "" : $", réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (precedente is null ? "" : $" ; elle renouvelle l'inscription {precedente.Numero}, radiée le {FormeLigne.Date(dateInscription)} et devenue non " +
                                                  "renouvelable, une mention en marge sur chacune") +
@@ -749,9 +785,6 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     private static string Gauche(string texte, int longueur) => texte.Length > longueur ? texte[..longueur] : texte;
 
-    /// <summary>Le NON-INSCRIT (débiteur hors RCS) qui porte le numéro <paramref name="numero"/> : son entreprise est DBEND_ID_RPRTR (RIG v2 pose
-    /// NINSC_ID_RPRTR, OPEG_DEBITEUR._ChargerNonInscrit, OPEG_DEBITEUR.cs:594-601), ses colonnes sont celles du dossier ; null si aucun. Le numéro
-    /// du non-inscrit n'est pas un numéro de gestion : il sert à la trace du débiteur.</summary>
     /// <summary>Les codes d'un champ « types » (« C, L ») : en majuscules, sans doublon ni vide.</summary>
     private static List<string> CodesTypes(string texte) =>
         texte.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -800,6 +833,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return await FacturationV2.CorrespondanceAsync(geste, code, date, ct) ?? code;
     }
 
+    /// <summary>Le NON-INSCRIT (débiteur hors RCS) qui porte le numéro <paramref name="numero"/> : son entreprise est DBEND_ID_RPRTR (RIG v2 pose
+    /// NINSC_ID_RPRTR, OPEG_DEBITEUR._ChargerNonInscrit, OPEG_DEBITEUR.cs:594-601), ses colonnes sont celles du dossier ; null si aucun. Le numéro
+    /// du non-inscrit n'est pas un numéro de gestion : il sert à la trace du débiteur.</summary>
     private static async Task<DossierDebiteur?> NonInscritAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""

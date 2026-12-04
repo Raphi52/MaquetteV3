@@ -124,3 +124,26 @@ valeur: Facturation › Facturer les frais postaux = true
 resultat: fait
 controle: SELECT CONCAT(COUNT(*), '|', MAX(ISNULL(a.ARTUT_COMMENTAIRE, ''))) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE i.DateInscription = '2025-06-23' AND a.ARTUT_CODE_ARTICLE = '802' => 1|Envoi des documents
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE i.DateInscription = '2025-06-23' AND a.ARTUT_CODE_ARTICLE = '801' => 0
+---
+# 31. Deux créanciers sur une inscription (lot 28, 04/12/2026) : PREMIER CREANCIER DU BANC (ordre 1) et SECOND CREANCIER DU BANC (ordre 2, SIREN
+#     513 133 099, avec son adresse) sur une inscription de location (L) contre un débiteur au RCS. La demande est validée, la facture écrite au client
+#     L3CPT. Cause mesurée : la V3 n'écrivait qu'un CREANCIER (ordre 1), RIG v2 tient une liste triée par CREND_NUM_ORDRE (Inscription.cs:618-631).
+#     Jumeau refusé (un deuxième créancier sans nom) : PROC_CINS.gestes, dernier bloc.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-19
+valeur: Créancier › Nom du créancier = PREMIER CREANCIER DU BANC
+valeur: Créancier › Adresse du créancier = 4 rue du Banc
+valeur: Créancier › Code postal = 75003
+valeur: Créancier › Ville = Paris
+valeur: Deuxième créancier › Nom du deuxième créancier = SECOND CREANCIER DU BANC
+valeur: Deuxième créancier › SIREN du deuxième créancier = 513 133 099
+valeur: Deuxième créancier › Adresse du deuxième créancier = 9 avenue du Banc
+valeur: Deuxième créancier › Code postal du deuxième créancier = 75008
+valeur: Deuxième créancier › Ville du deuxième créancier = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: au profit de PREMIER CREANCIER DU BANC et de SECOND CREANCIER DU BANC
+controle: SELECT CONCAT(a.CREND_NUM_ORDRE, '|', b.CREND_NUM_ORDRE, '|', b.CREND_NUM_SIREN, '|', CASE WHEN b.CREND_ID_ADRBS IS NULL THEN 'sans adresse' ELSE 'avec adresse' END) FROM v2.CREANCIER AS a JOIN v2.CREANCIER AS b ON b.CREND_ID_INSCR = a.CREND_ID_INSCR WHERE a.CREND_NOM = 'PREMIER CREANCIER DU BANC' AND b.CREND_NOM = 'SECOND CREANCIER DU BANC' => 1|2|513133099|avec adresse
+controle: SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT c.CREND_ID_INSCR)) FROM v2.CREANCIER AS c WHERE c.CREND_NOM IN ('PREMIER CREANCIER DU BANC', 'SECOND CREANCIER DU BANC') => 2|1
