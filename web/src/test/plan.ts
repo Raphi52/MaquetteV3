@@ -137,7 +137,7 @@ export function dossier(partiel: Partial<DossierVue> = {}): DossierVue {
 }
 
 /** Une action de la barre du dossier (Pont/PlanTravailActions.cs : VueActions). */
-function action(code: string, libelle: string, touche: string, ecran: boolean, copie: string | null = null): ActionDossierVue {
+function action(code: string, libelle: string, touche: string | null, ecran: boolean, copie: string | null = null): ActionDossierVue {
   return { code, libelle, touche, detail: libelle + ' (infobulle)', ecran, copie }
 }
 
@@ -154,7 +154,7 @@ export function actionsRcs(): VerbeActionsVue[] {
       action('demandes', 'Demandes', 'D', true), action('bodacc', 'BODACC', 'B', true),
       action('cloture', 'Cloture', 'O', true), action('archivage', 'Archivage / radiation', 'A', true),
     ] },
-    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', 'E', true)] },
+    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     // Aucun courrier divers : ils sont judiciaires, et aucune lettre type RCS n'existe (Metier/CourriersDivers.cs).
     { verbe: 'Ecrire', principale: 'envoyerDossier', actions: [action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false)] },
     { verbe: 'Suivre', principale: null, actions: [
@@ -170,7 +170,7 @@ export function actionsJud(): VerbeActionsVue[] {
   return [
     { verbe: 'Delivrer', principale: 'imprimerArborescence', actions: [action('imprimerArborescence', "Imprimer l'arborescence", 'P', false)] },
     { verbe: 'Enregistrer', principale: null, actions: [action('depotsJudiciaires', 'Depots judiciaires', 'D', true), action('bodacc', 'BODACC', 'B', true)] },
-    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', 'E', true)] },
+    { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     { verbe: 'Ecrire', principale: 'courrier:CD_NOTIF', actions: [
       action('courrier:CD_NOTIF', 'Notification au mandataire', 'C', false), action('redaction', "Redaction d'une decision", 'R', true),
       action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false),

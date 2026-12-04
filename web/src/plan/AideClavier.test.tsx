@@ -39,6 +39,9 @@ describe('Raccourcis d\'une lettre sur la page du dossier', () => {
   it('une lettre sans action, une touche tenue, ou avec Ctrl, Alt ou Cmd : rien', () => {
     const { gestes } = rendre()
     fireEvent.keyDown(document.body, { key: 'x' })
+    // E ouvrait les encaissements sans qu'on le veuille (04/12/2026) : ils n'ont plus de lettre.
+    fireEvent.keyDown(document.body, { key: 'e' })
+    fireEvent.keyDown(document.body, { key: 'E' })
     fireEvent.keyDown(document.body, { key: 'f', repeat: true })
     fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true })
     fireEvent.keyDown(document.body, { key: 'f', altKey: true })
@@ -85,8 +88,12 @@ describe('Raccourcis d\'une lettre sur la page du dossier', () => {
     const facturer = [...container.querySelectorAll<HTMLDetailsElement>('.rig-vged__agir > details')]
       .find((d) => d.querySelector('summary')!.textContent === 'Facturer')!
     facturer.open = true
+    // Encaissements n'a plus de lettre (04/12/2026) : E, menu ouvert, ne joue rien.
     fireEvent.keyDown(facturer.querySelector('summary')!, { key: 'e' })
-    expect(gestes()).toEqual([['actionDossier', 'encaissements']])
+    expect(gestes()).toEqual([])
+    expect(facturer.open).toBe(true)
+    fireEvent.keyDown(facturer.querySelector('summary')!, { key: 'f' })
+    expect(gestes()).toEqual([['actionDossier', 'factures']])
     expect(facturer.open).toBe(false)
   })
 })
@@ -106,7 +113,7 @@ describe('L\'aide des raccourcis (« ? »)', () => {
     expect(sections).toEqual([
       ['Delivrer', ['K Kbis a jour', 'I Imprimer le Kbis', "P Imprimer l'arborescence", 'R Requisitions - commande de documents', 'W Commandes web']],
       ['Enregistrer', ['D Demandes', 'B BODACC', 'O Cloture', 'A Archivage / radiation']],
-      ['Facturer', ['F Factures', 'E Encaissements']],
+      ['Facturer', ['F Factures']],
       ['Ecrire', ['M Envoyer le dossier par mail']],
       ['Suivre', ['N Copier le n°', 'S Copier le SIREN', 'V Dossiers verrouilles', 'T Teletransmissions (EDI)']],
       ['Toute la page', ['Ctrl K Rechercher partout, et agir sur ce dossier', '? Afficher ou fermer cette aide',

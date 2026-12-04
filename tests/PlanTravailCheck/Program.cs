@@ -131,11 +131,15 @@ internal static class Programme
         Exiger(Monte("PROC_FACTURE") && !Monte("PROC_PARAM_LISTEEXCEL") && !Monte("PROC_STAT_INCONNU"),
             "jumeau : le controle reconnait un ecran qui tomberait sur « ecran a venir » (PROC_PARAM_LISTEEXCEL)");
         Exiger(catalogue.Select(a => a.Code).Distinct().Count() == catalogue.Length
-               && catalogue.All(a => ActionsDossier.Verbes.Contains(a.Verbe) && char.IsAsciiLetterUpper(a.Touche)
+               && catalogue.All(a => ActionsDossier.Verbes.Contains(a.Verbe) && (a.Touche is not { } t || char.IsAsciiLetterUpper(t))
                                      && a.Types.Length > 0 && a.Types.All(t => t is DomaineGed.Rcs or DomaineGed.Judiciaire)
                                      && !a.Code.Contains("PROC_") && a.Libelle.Length > 0 && a.Detail.Length > 0)
                && ActionsDossier.Verbes.All(v => catalogue.Any(a => a.Verbe == v)),
-            "barre du dossier : codes neutres et uniques, chaque action sous un des cinq verbes, pour le RCS ou le judiciaire, une lettre");
+            "barre du dossier : codes neutres et uniques, chaque action sous un des cinq verbes, pour le RCS ou le judiciaire, une lettre ou aucune");
+        // 04/12/2026 (conv-2368) : le E ouvrait les encaissements sans qu'on le veuille -- plus de lettre.
+        Exiger(ActionsDossier.DeCode("encaissements") is { Touche: null, Ecran: "PROC_ENCAISS" }
+               && catalogue.All(a => a.Touche != 'E'),
+            "Encaissements n'a plus de raccourci clavier, et aucune action du catalogue ne reprend le E");
         // Lot 9 : « Ecrire › Courriers divers » ouvrait le CATALOGUE des modeles, un ecran de
         // parametrage (constate par le chef le 20/11/2026 depuis 004182) ; ce catalogue est retire de la V3 le 03/12/2026.
         Exiger(catalogue.All(a => a.Ecran != "PROC_COURRIER_DIVERS") && !Monte("PROC_COURRIER_DIVERS"),
@@ -148,7 +152,7 @@ internal static class Programme
             "le courrier sorti dans une fenetre n'y porte aucune valeur de formulaire (DetacherDocument, PublierDocument : ValeursDocument l'ecarte)");
         foreach (var type in new[] { DomaineGed.Rcs, DomaineGed.Judiciaire })
         {
-            var lettres = ActionsDossier.Pour(type).Select(a => a.Touche).ToList();
+            var lettres = ActionsDossier.Pour(type).Select(a => a.Touche).OfType<char>().ToList();
             Exiger(lettres.Distinct().Count() == lettres.Count,
                 $"barre du dossier : une lettre par action sur une affaire {type} ({new string(lettres.ToArray())})");
         }
@@ -1433,7 +1437,7 @@ internal static class Programme
         var barreJ = s.Vue().Dossier!.Actions.SelectMany(g => g.Actions).ToList();
         Exiger(EcrireDe(s).SequenceEqual(new[] { "courrier:CD_NOTIF", "redaction", "envoyerDossier" })
                && barreJ.Single(a => a.Code == "courrier:CD_NOTIF") is { Libelle: "Notification au mandataire", Ecran: false, Copie: null, Touche: "C" }
-               && barreJ.Select(a => a.Touche).Distinct().Count() == barreJ.Count,
+               && barreJ.Where(a => a.Touche is not null).Select(a => a.Touche).Distinct().Count() == barreJ.Count(a => a.Touche is not null),
             "J-00931, procedure collective : « Ecrire » propose la notification au mandataire, seul modele actif de sa nature, sans ecran, par la lettre C");
         Exiger(Refuse(s, "courriers") && Refuse(s, "courrier:CD_CONV") && Refuse(s, "courrier:CD_MESURE") && Refuse(s, "courrier:INCONNU"),
             "jumeau : un modele d'une autre nature (convocation d'instance), inactif (suivi de mesure), inconnu, ou la famille elle-meme, est refuse");
