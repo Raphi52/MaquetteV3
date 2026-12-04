@@ -54,8 +54,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// LES CONVOCATIONS (étape 9 bis) : les éditions de ses évènements survenus (débiteur, puis créanciers) sont posées par le socle des éditions
 /// d'évènement du lot 20 (EditionsEvenement.CreerAsync), sans recopie : la maquette du code d'évènement (CEP_EDITION) en décide.
-/// LIMITES NOMMÉES (reste à faire) : l'heure et le lieu de l'audience ne sont pas portés dans la convocation (EditionCreances.cs:775 et :835
-/// les imprime ; le socle d'évènement ne lit pas la créance). Une partie sans adresse est nommée par le socle, jamais inventée.
+/// LIMITE NOMMÉE, NON PROUVÉE : l'heure et le lieu de l'audience sur la convocation. RIG v2 les imprime depuis la créance
+/// (EditionCreances.cs:775-776 et :835-836) ; la V3 les écrit sur la créance (CRTRA_HEURE_CONVOC, CRTRA_LIEU_CONTEST_CREANCE) ; aucun
+/// paramètre HEURECAB ni LIEUCAB n'existe dans le socle V3 (recherche faite le 4 décembre). Le rendu réel de la convocation n'est pas joué
+/// au banc (gabarits factices) : à vérifier sur la copie de dev. Une partie sans adresse est nommée par le socle, jamais inventée.
 /// </summary>
 internal static class ContestationsCreancesV2
 {
