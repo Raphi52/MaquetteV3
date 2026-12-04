@@ -235,9 +235,20 @@ resultat: fait
 message: Destinataire Me MANDAUN Selarl ajouté à la décision du rôle 2026DR20602 : aucune édition.
 controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'MDJ' => MDJ / Me MANDAUN Selarl
 ---
-# La PC elle-meme « PC » (:1532-1567) : son nom d'affaire.
+# « PC » designe trois destinataires de la liste : la PC elle-meme et ses deux debiteurs d'extension (DEBITEUR_AUTRE 1400801, 1400802,
+# Jeux/Retires/PROC_DEBITEURS_MULTIPLES.sql ; RecupDestEditLot2FROMProcedureCollective :1569-1604, code « PC » aussi) : la cellule en
+# rouge avec les choix. Lot 20 (04/12/2026) : la liste est celle du calcul unique des editions, qui lit les extensions. Jumeau accepte :
+# le bloc suivant, « PC/ ».
 geste: Ajouter
 valeur: Destinataire = PC
 valeur: Numéro de rôle = 2026DR20602
+resultat: refuse
+message: Plusieurs destinataires « PC » dans l'instance : précisez lequel -- PC/ (ALPHA PRINCIPAL), PC/1400801 (EXT UN), PC/1400802 (EXT DEUX).
+---
+# La PC elle-meme « PC/ » (:1532-1567 ; sa valeur, son numero source, est vide dans ce banc) : le nom du debiteur principal, la PC ayant
+# des extensions (:1538-1542), sinon son nom d'affaire.
+geste: Ajouter
+valeur: Destinataire = PC/
+valeur: Numéro de rôle = 2026DR20602
 resultat: fait
-message: Destinataire CHM ALPHA ajouté à la décision du rôle 2026DR20602 : aucune édition.
+message: Destinataire ALPHA PRINCIPAL ajouté à la décision du rôle 2026DR20602 : aucune édition.

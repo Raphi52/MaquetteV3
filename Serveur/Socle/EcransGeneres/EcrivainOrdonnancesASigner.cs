@@ -85,18 +85,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   9. LA COLONNE LRAR (saisie « LRAR » de l'action, :1608-1611, :2692-2696) : pour une OP des affaires IPCADSO, IPCAD, IPNAVSO, la
 ///      signature prend l'evenement « <code>LR » du type (CODE_EVE_PRO.GetLREvePro) ; cochee pour une autre ordonnance, la saisie et la
 ///      ligne passent en rouge.
+///  10. L'EVENEMENT LIE DE LA PC OU DE LA PREVENTION (lot 20, 04/12/2026 ; _DoGenererEvenementsProcedure, :2554-2577) : le code PC du code de
+///      l'evenement (R_CODEEVEPRO_CODE_EVE_PRO_PC) survenu le jour de la signature sur la PC ou la prevention de l'instance, lie a
+///      l'evenement de l'instance (EVNPR_NUMERO_SOURCE_EP_LIE), sauf s'il l'est deja ; SES EDITIONS (:2862-2885) sur la liste de la PC ou de
+///      la prevention (le calcul unique : EditionsEvenementV2.CalculerPcAsync), fusionnees a celles de l'instance avant l'ordre (:2887-2888) ;
+///      les maquettes de l'instance elle-meme lisent aussi les acteurs de la PC liee (RecupDestEditLot2FROMInstance, :1240-1264). Le
+///      changement de juge : une edition a la fonction changee ne va qu'au nouveau juge (:3038-3049), la facture va a la PC (:3079-3093).
 ///
 /// NON REPRIS (nomme, avec sa cause ; chaque cas REFUSE la signature avec son nom, rien n'est ecrit en silence) :
 ///   - la facture des ARTICLES TARIFES non factures de l'affaire (controle 6 ; :2747-2770 : Facture.CreateFactureFromTarification et
 ///     RattacherEncaissementNonAffect, Facture.cs:154-233, qui reporte les encaissements en attente de l'affaire sur le client et annule
 ///     puis recree leurs ventilations) : ce report manque au socle de facturation (EcritureFactures.FacturerDemandeAsync ne touche pas
 ///     aux encaissements ; lot 22 des encaissements) -- RIG_DEV : 1 893 des 6 779 factures intercalees depuis 2025 sont creees le jour de la
-///     signature, les 4 886 autres sont des reeditions, faites ; la facture d'un changement de juge, adressee a la procedure collective
-///     (:3079-3093), dont le calcul ne lit pas les destinataires ;
-///   - l'evenement de la PC ou de la prevention liee (controle 6) : ses EDITIONS vont aux acteurs de la PC (mandataires, juges, debiteur :
-///     RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1937) que le calcul unique ne lit pas encore
-///     (EditionsEvenementV2.cs, en tete : une maquette de l'instance qui les vise refuse aussi, avec son nom) ; les editions au juge du
-///     changement de juge (:3028-3044) visent les juges-commissaires de la PC (meme cause) ;
+///     signature, les 4 886 autres sont des reeditions, faites ;
 ///   - le tri que l'agent fait au tableau des editions de RIG v2 (PROC_TABLEAU_LOT_2) : la signature y pose une edition par destinataire du
 ///     calcul, tous les huissiers d'une maquette « H,CFEC » compris (GetSpecifiquesActeursJudiciaires, DestinatairesEditionsLot2.cs:171-
 ///     253 : aucune regle n'en garde un seul) ; l'agent retire ensuite ceux qui ne servent pas -- RIG_DEV, demande D2607601113 : les
@@ -210,7 +211,6 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             if (await CocherAsync(geste, o, c, ct) is { } refusCase) return IssueGeste.Refuser(refusCase, [IssueGeste.Ligne(id, refusCase)]);
             if (c.CodeEve.Length == 0)
                 sansEdition.Add($"Attention : l'ordonnance : {o.Role} {(c.SansType ? "n'a pas de type de décision" : "n'a pas de code d'événement de procédure")} et ne pourra donc pas être imprimée.");
-            if (await NonReprisAsync(geste, o, c, ct) is { } nonRepris) return IssueGeste.Refuser(nonRepris);
             // « OP (changement de juge) » : le changement en attente et le juge a remplacer, lus AVANT toute ecriture.
             if (o.Groupe == OpChangementJuge && !reedition)
             {
@@ -337,6 +337,16 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                     }
                 }
                 intercalage = new Intercalage(geste, x, copieExecutoire, ct);
+                // L'evenement lie de la PC ou de la prevention (_DoGenererEvenementsProcedure, :2554-2577) et ses editions (:2862-2885), sur la
+                // liste de la PC ou de la prevention, fusionnees a celles de l'instance avant l'ordre (:2887-2888).
+                var (editionsPc, evenementPc) = await EvenementLieAsync(geste, c, eve, date, ct);
+                decoupees.AddRange(editionsPc);
+                if (evenementPc is not null) evenement = $"{evenement} ; {evenementPc}";
+                // Le changement de juge (:3038-3049) : une edition a la fonction changee (JCT ou JC pour un titulaire, JCS pour un suppleant) ne va
+                // qu'au nouveau juge.
+                if (changements.TryGetValue(o.Id, out var chgJuge))
+                    decoupees.RemoveAll(e => e.Cible is { } d && (chgJuge.Fonction == "JCS" ? d.Code == "JCS" : d.Code is "JCT" or "JC")
+                                             && d.Valeur != chgJuge.IdJugeNouveau.ToString(CultureInfo.InvariantCulture));
                 // L'exemplaire greffe de la piece numerisee, que le depot RCS induit ajoute aux editions de l'instance (:2893-2902 ;
                 // Instance.CreerDepotInduitOPE, Instance.cs:5191-5194) : dans le reste, a la fin.
                 if (induit is not null && x.Accepte && intercalage.ExemplaireGreffe() is { } exemplaire) decoupees.Add(exemplaire);
@@ -544,13 +554,65 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             : $"Une date est manquante sur le Chef Demande PROAG de l'instance {o.Role} Veuillez modifier la date incorrecte en cliquant sur le bouton de la colonne Intervenant.";
     }
 
-    /// <summary>Ce que la signature de RIG v2 ecrirait et que la V3 ne sait pas ecrire (controle 6 de l'en-tete) ; null sinon.</summary>
-    private static async Task<string?> NonReprisAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
+    /// <summary>
+    /// L'EVENEMENT LIE DE LA PC OU DE LA PREVENTION (_DoGenererEvenementsProcedure, OPE_LISTE_ORDONNANCES.cs:2554-2577) : le code PC du code
+    /// de l'evenement de l'instance (R_CODEEVEPRO_CODE_EVE_PRO_PC), survenu le jour de la signature sur la PC ou la prevention de l'instance,
+    /// lie a l'evenement de l'instance (EVNPR_NUMERO_SOURCE_EP_LIE) -- sauf s'il y est deja (la reedition) ; son texte, son a venir lie et la
+    /// renumerotation (DepotsPcV2.EcrireSurvenuAsync, AddEvenementProcedureSurvenu). Puis SES EDITIONS (:2862-2885 :
+    /// evePRoPCPrv.CreateDemandeEdition, decoupees sur la liste de la PC ou de la prevention -- EditionsEvenementV2.CalculerPcAsync). Rend
+    /// les editions decoupees et le code ecrit (null : rien d'ecrit).
+    /// </summary>
+    private static async Task<(List<EditionsEvenementV2.Edition> Editions, string? Ecrit)> EvenementLieAsync(GesteEnCours geste, Contexte c,
+        EditionsEvenementV2.Evenement eveInstance, DateTime date, CancellationToken ct)
     {
-        if (c.CodePc.Length > 0 && (c.IdPc is not null || c.IdPrevention is not null)
-            && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @a", c.CodePc, ct) > 0)
-            return NonReprisTexte($"L'événement {c.CodePc} de la {(c.IdPc is not null ? "procédure collective" : "prévention")} liée au rôle {o.Role}");
-        return null;
+        if (c.CodePc.Length == 0 || (c.IdPc ?? c.IdPrevention) is not { } idPorteur
+            || await DepotsPcV2.CodeAsync(geste, c.CodePc, ct, avecDepot: false) is not { } codePc)
+            return ([], null);
+        var prevention = c.IdPc is null;
+        var (table, prefixe, numero) = prevention ? ("v2.PREVENTION", "PREVE", "PREVE_NUM_PRV") : ("v2.PROCEDURE_COLLECTIVE", "PRCLL", "PRCLL_NUM_PC");
+        var numeroPorteur = await RelancesRsurv.Scalaire(geste, $"SELECT {numero} FROM {table} WHERE {prefixe}_ID_{prefixe} = @p", ct,
+                                                         new SqlParameter("@p", idPorteur)) as string ?? "";
+        var pc = prevention ? await DepotsPcV2.TrouverPreventionAsync(geste, numeroPorteur, ct) : await DepotsPcV2.TrouverAsync(geste, numeroPorteur, ct);
+        if (pc is null) return ([], null);
+        var porteur = prevention ? DepotsPcV2.PorteurPrevention : DepotsPcV2.PorteurPc;
+        var colEve = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var lie = colEve.Contains("EVNPR_NUMERO_SOURCE_EP_LIE");
+        string? ecrit = null;
+        var idEve = lie && eveInstance.NumeroSource.Length > 0
+            ? await RelancesRsurv.Scalaire(geste, $"SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE {porteur} = @p AND EVNPR_SURVENU = 1 AND EVNPR_NUMERO_SOURCE_EP_LIE = @s ORDER BY EVNPR_ID_EVNPR DESC",
+                                           ct, new SqlParameter("@p", idPorteur), new SqlParameter("@s", eveInstance.NumeroSource)) as int?
+            : null;
+        if (idEve is null)
+        {
+            var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, idPorteur, codePc, date, ct, porteur);
+            if (lie)
+                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUMERO_SOURCE_EP_LIE = @s WHERE EVNPR_ID_EVNPR = @e", ct,
+                    new SqlParameter("@s", eveInstance.NumeroSource), new SqlParameter("@e", survenu.Id));
+            idEve = survenu.Id;
+            ecrit = $"{codePc.Code} sur la {(prevention ? "prévention" : "procédure collective")} {pc.Numero}" + (survenu.CodeFutur is { } f ? $" (futur {f})" : "");
+        }
+        else ecrit = $"{codePc.Code} sur la {(prevention ? "prévention" : "procédure collective")} {pc.Numero} (déjà lié)";
+        // L'evenement relu apres la renumerotation (son numero d'ordre), puis ses editions.
+        EditionsEvenementV2.Evenement? evePc = null;
+        string source = "";
+        await using (var r = await geste.LireAsync($"""
+            SELECT e.EVNPR_CODE_EVE_PRO, e.EVNPR_NUMERO_SOURCE, e.EVNPR_NUM_ORDRE, e.EVNPR_DATE, CONVERT(bit, ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)) AS Piece,
+                   p.{prefixe}_NUMERO_SOURCE AS Porteur
+            FROM v2.EVENEMENT_PROCEDURE AS e CROSS JOIN {table} AS p WHERE e.EVNPR_ID_EVNPR = @e AND p.{prefixe}_ID_{prefixe} = @p
+            """, ct, new SqlParameter("@e", idEve.Value), new SqlParameter("@p", idPorteur)))
+            if (await r.ReadAsync(ct))
+            {
+                evePc = new EditionsEvenementV2.Evenement(FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO").Trim(), FormeLigne.Texte(r, "EVNPR_NUMERO_SOURCE"),
+                    FormeLigne.DateDe(r, "EVNPR_DATE"), r["EVNPR_NUM_ORDRE"] is DBNull ? null : Convert.ToInt16(r["EVNPR_NUM_ORDRE"], CultureInfo.InvariantCulture),
+                    r["Piece"] is true) { Id = idEve.Value };
+                source = FormeLigne.Texte(r, "Porteur");
+            }
+        if (evePc is null) return ([], ecrit);
+        var contexte = prevention ? await DepotsPcV2.ContextePreventionAsync(geste, pc, ct) : await DepotsPcV2.ContexteAsync(geste, pc, ct);
+        var calcul = await EditionsEvenementV2.CalculerPcAsync(geste, new EditionsEvenementV2.Procedure(idPorteur, prevention, pc.Numero, source, contexte), evePc, ct);
+        // Une maquette que la V3 ne lit pas : RIG v2 la poserait ; la signature est deja ecrite, elle est nommee dans le message.
+        if (calcul.Manques.Count > 0) ecrit += " -- éditions non reprises : " + string.Join(" ; ", calcul.Manques.Select(m => m.Bilan));
+        return (EditionsEvenementV2.Decouper(calcul.Editions), ecrit);
     }
 
     private static string NonReprisTexte(string quoi, bool feminin = false)
@@ -565,7 +627,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
     /// <summary>La facture que la signature REEDITE (:2773-2783) : la derniere demande facturee de l'affaire, son client au compte d'une PC
     /// (CLIEN_IS_COMPTE_PC, :2829-2836 et _AjouterFacture :2816) et l'edition LOT2_FACTURE preparee (:2804-2826).</summary>
-    private sealed record FactureReeditee(string NumeroDemande, bool ComptePc, EditionsEvenementV2.Edition Edition);
+    private sealed record FactureReeditee(string NumeroDemande, bool ComptePc, EditionsEvenementV2.Edition Edition)
+    {
+        /// <summary>Le destinataire impose : la PC d'une ordonnance de changement de juge (:3079-3093) ; null sinon.</summary>
+        public EditionsEvenementV2.Destinataire? DestinatairePc { get; init; }
+    }
 
     /// <summary>Ce que la signature intercale entre les editions d'une ordonnance, lu avant toute ecriture : la piece numerisee, sa copie
     /// conforme et son papier (GetCopieConforme, :3699-3741 ; GetTypePapierCopie, :3590-3604, reglages lus au chargement, :195-199), le
@@ -693,8 +759,14 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         // La facture (:2730-2783), apres l'exemption FT 18040.
         var (facture, refusFacture) = await FactureAsync(geste, o, c, ct);
         if (refusFacture is not null) return (null, refusFacture);
-        if (facture is not null && o.Groupe == OpChangementJuge)
-            return (null, NonReprisTexte($"La facture de l'ordonnance de changement de juge du rôle {o.Role}, adressée à la procédure collective (OPE_LISTE_ORDONNANCES.cs:3079-3093),", feminin: true));
+        // Le changement de juge (:3079-3093) : la facture est adressee a la PC (son entite « PC » de la liste, PRCLL_NUMERO_SOURCE).
+        if (facture is not null && o.Groupe == OpChangementJuge && c.IdPc is { } idPcFacture)
+        {
+            var sourcePc = await RelancesRsurv.Scalaire(geste, "SELECT PRCLL_NUMERO_SOURCE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ct,
+                                                        new SqlParameter("@p", idPcFacture)) as string;
+            if ((await EditionsEvenementV2.ListePcAsync(geste, idPcFacture, ct)).FirstOrDefault(e => e.Code == "PC" && e.Valeur == sourcePc) is { } entitePc)
+                facture = facture with { DestinatairePc = entitePc };
+        }
 
         var imprimante = await TitreExecutoireV2.ImprimanteAgentAsync(geste, ct);
         return (new Intercalees(piece, copieConforme is { Length: > 0 } cc ? cc : null, typePapier, typePapierTitre, imprimante, exemplaires <= 1,
@@ -940,6 +1012,13 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                     e.Colonnes["DMNED_CODE_CFECP"] = notif.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP");
                     e.Courriels = notif.Courriels;
                 }
+            }
+            if (f.DestinatairePc is { } pc)
+            {
+                // :3083-3092 : l'adresse, le code, la valeur et la designation de la PC ; ni nature du Tribunal digital.
+                e.Cible = pc.Copie();
+                e.Cible.ParDefaut = "1";
+                e.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = null;
             }
             CopieModeEnvoi(notif, e);
             final.Add(e);

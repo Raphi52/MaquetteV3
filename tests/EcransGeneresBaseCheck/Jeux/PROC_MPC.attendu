@@ -3,7 +3,8 @@
 # Etats : verrouillee (EnAttente) par une autre demande en cours ou W/I/N sur 2P / 2R -- 1316101 (en cours, 2P) et 1316202
 # (W, 2R) ; jumeau libre : 1316201 (W, mais sur 2J) ; modifiee (Validee) apres une demande MPC validee (1316102).
 # Les autres lignes viennent des autres jeux : PC MD ALPHA / BETA et PRV MD GAMMA (PROC_MDJUD.sql), 2026P002xx (PROC_VNOTIF.sql),
-# et les trois PC sans numero ni nom de Program.cs (section 2, radiations d'office).
+# la PC 2000601 de la signature des ordonnances (PROC_ORDOSIGN.sql, lot 20) et les trois PC sans numero ni nom de Program.cs
+# (section 2, radiations d'office).
 # Le type en clair (TYPE_PC, TYPE_PRV) ; « 0 » (1316103) n'a pas de libelle dans ce jeu : le code reste.
 # Les PC L12PC000* sont celles de PROC_ADDCREANCE.sql (lot 12, creances) : cet ecran lit toutes les PC, elles viennent en tete.
 PC VERROUILLEE GAMMA | PC L12PC0003 · ouverte le 04/01/2016 · bloquée par la demande 26220000401 | Procédure collective (PC) | EnAttente | []
@@ -22,6 +23,7 @@ PC MD ALPHA | PC 2026P13111 | Procédure collective (PC) | AFaire | []
 PC n° 2026P00213 | PC 2026P00213 | Procédure collective (PC) | AFaire | []
 PC n° 2026P00212 | PC 2026P00212 | Procédure collective (PC) | AFaire | []
 PC n° 2026P00211 | PC 2026P00211 | Procédure collective (PC) | AFaire | []
+PC DU BANC OS20 | PC 2026OS0601 | Procédure collective (PC) | AFaire | []
 CHM LAMBDA | PC 1990P14111 | Procédure collective (PC) | AFaire | []
 CHM KAPPA | PC 1990P14110 | Procédure collective (PC) | AFaire | []
 CHM IOTA | PC 1990P14109 | Procédure collective (PC) | AFaire | []

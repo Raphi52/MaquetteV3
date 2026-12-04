@@ -947,7 +947,7 @@ internal static class DepotsPcV2
     /// Sur une PREVENTION (<paramref name="prevention"/>) : le parametre DEPOT_PRV et le libelle « Certificat de dépôt Prévention - n° »
     /// (OPE_DEPOT.cs:254-256), comme les 3801_DEPOT_PRV de RIG_DEV.</summary>
     internal static async Task<int> EcrireCertificatAsync(GesteEnCours geste, EditionsV2.ParametreEdition parametre, DepotEcrit depot, CancellationToken ct,
-        bool prevention = false, Deposant? deposant = null)
+        bool prevention = false, Deposant? deposant = null, EditionsEvenementV2.Destinataire? autre = null)
     {
         // Les parametres que la demande garde une fois son destinataire pose par le tableau des editions : HAS_OBSERVATION et NUM_DEMANDE
         // (mesure sur RIG_DEV le 03/12/2026 : 12 831 certificats PC depuis 2025, aucun ne garde LISTE_ENTITE_DESTINATION).
@@ -956,7 +956,20 @@ internal static class DepotsPcV2
             ["HAS_OBSERVATION"] = await ObservationAsync(geste, parametre.Code, ct), ["NUM_DEMANDE"] = depot.NumeroDemande,
         });
         var colonnes = new Dictionary<string, object?> { ["DMNED_PARAMETRE_GENERATION"] = generation, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE" };
-        if (deposant is null)
+        if (autre is not null)
+        {
+            // Un autre destinataire de la PC ou de la prevention, coche par l'agent au tableau des editions de RIG v2 (une demande par
+            // destinataire coche, DecouperDemandeEditionParDestinataire, DemandeEdition.cs:2747-2760) : le meme que le deposant, depuis la liste.
+            colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = autre.Code;
+            colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = autre.Valeur.Length == 0 ? null : autre.Valeur;
+            colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = autre.Libelle;
+            colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = autre.Adresse.Length == 0 ? null : autre.Adresse;
+            colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = autre.Email.Length == 0 ? null : autre.Email;
+            colonnes["DMNED_REFERENCE_DESTINATAIRE"] = autre.Reference;
+            colonnes["DMNED_NOM_COFFRE_FORT"] = autre.NomCoffre.Length == 0 ? null : autre.NomCoffre;
+            colonnes["DMNED_ENVOI_AU_COFFRE"] = autre.NomCoffre.Length > 0;
+        }
+        else if (deposant is null)
         {
             // Le document interne (DemandeEdition.SauveIEdition, RigMetier\Edition\DemandeEdition.cs:3903-3912) : sa designation, ni adresse,
             // ni courriel, ni coffre-fort -- les 3 212 certificats PC « interne » de RIG_DEV depuis 2025.
@@ -1072,6 +1085,42 @@ internal static class DepotsPcV2
                           $"saisissez « {fonction} ABREGE ».");
         var (id, abrege, numeroInterne) = candidats[0];
         return (await OrganeAsync(geste, fonction, id, abrege, numeroInterne, ct), null);
+    }
+
+    /// <summary>Le champ des autres destinataires du certificat (le tableau des editions de RIG v2, ou l'agent coche d'autres lignes de la liste).</summary>
+    internal const string ChampAutresDestinataires = "Autres destinataires du certificat";
+
+    /// <summary>
+    /// LES AUTRES DESTINATAIRES DU CERTIFICAT DE DEPOT que l'agent cocherait au tableau des editions de RIG v2 : la liste du certificat est celle
+    /// de la PC ou de la prevention (OPE_DEPOT.cs:265 : Evenement.EntiteParente.destinataireEditionLot2.listeEntites -- RecupDestEditLot2FROM-
+    /// ProcedureCollective / FROMPrevention, EditionsEvenementV2.ListePcAsync / ListePreventionAsync), et chaque ligne cochee recoit sa demande
+    /// d'edition (DecouperDemandeEditionParDestinataire). Saisie : une ligne par destinataire, « CODE » (« PC », « DIR », « CREAN », « LIQ »…, ou
+    /// le code d'un destinataire institutionnel), « CODE/valeur » quand plusieurs portent ce code. Rend les destinataires dans l'ordre de la liste,
+    /// ou le refus d'une ligne (le champ en rouge) : un code absent de la liste, ou ambigu (avec les « CODE/valeur » possibles). La liste est lue
+    /// avant l'ecriture du depot : un organe que ce depot ajoute n'y est pas encore.
+    /// </summary>
+    internal static async Task<(List<EditionsEvenementV2.Destinataire>? Destinataires, string? Refus)> AutresDestinatairesAsync(GesteEnCours geste,
+        string porteur, int id, string saisie, CancellationToken ct)
+    {
+        var liste = porteur == "PREVE" ? await EditionsEvenementV2.ListePreventionAsync(geste, id, ct) : await EditionsEvenementV2.ListePcAsync(geste, id, ct);
+        var retenus = new List<EditionsEvenementV2.Destinataire>();
+        foreach (var ligne in Lignes(saisie))
+        {
+            var barre = ligne.IndexOf('/', StringComparison.Ordinal);
+            var code = (barre < 0 ? ligne : ligne[..barre]).Trim();
+            var valeur = barre < 0 ? null : ligne[(barre + 1)..].Trim();
+            var trouves = liste.Where(e => e.Code.Equals(code, StringComparison.OrdinalIgnoreCase) && (valeur is null || e.Valeur.Equals(valeur, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (trouves.Count == 0 && valeur is null)
+                trouves = liste.Where(e => e.Code.StartsWith("INST_", StringComparison.Ordinal) && e.Valeur.Equals(code, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (trouves.Count > 1)
+                return (null, $"Plusieurs destinataires « {code.ToUpperInvariant()} » dans la liste de la procédure : précisez lequel -- " +
+                              string.Join(", ", trouves.Select(e => $"{e.Code}/{e.Valeur} ({e.Libelle})")) + ".");
+            if (trouves.Count == 0)
+                return (null, $"Aucun destinataire « {ligne} » dans la liste de la procédure (ses destinataires : " +
+                              string.Join(", ", liste.Select(e => e.Code).Distinct()) + ").");
+            if (!retenus.Any(e => e.Code == trouves[0].Code && e.Valeur == trouves[0].Valeur)) retenus.Add(trouves[0]);
+        }
+        return ([.. retenus.OrderBy(e => liste.FindIndex(l => l.Code == e.Code && l.Valeur == e.Valeur))], null);
     }
 
     /// <summary>Ce qu'une edition adressee a l'organe MANDATAIRE_PC <paramref name="id"/> porte de lui (l'ENTITE de

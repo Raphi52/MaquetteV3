@@ -30,8 +30,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (PRT_ID_ADRBS) ou de son mandataire (MNDTR_ID_ADRBS), comme RecupDestEditLot2FROMInstance (DestinatairesEditionsLot2.cs:1281-1398)
 /// puis EntiteXML.cs:580-581.
 ///
-/// NON REPRIS : ce que le calcul ne reprend pas (EditionsEvenementV2.cs, en tete : les acteurs d'une PC ou d'une prevention liee, les
-/// instances jointes, les juges, VREXT, MAIL(modele) et CFEC(code), les sources BODACC/PUBLICITE/CJ) est nomme dans le message du
+/// NON REPRIS : ce que le calcul ne reprend pas (EditionsEvenementV2.cs, en tete : quelques conditions de maquette) est nomme dans le message du
 /// geste ; DMNED_MODE_ENVOI : RIG v2 ne le pose que si MODE_ENVOI_LRAR_ACTIF (RigParametre, absent de la base du greffe : ni
 /// PARAMETRAGE ni table PARAM_VALEUR_BOOL dans RIG_DEV) -- il reste vide, comme sur les lignes de RIG_DEV.
 /// </summary>
@@ -132,6 +131,58 @@ internal static class EditionsEvenement
         var notification = calcul.Editions.LastOrDefault(e => e.TypeDocument == "NOTIF")?.Destinataires.FirstOrDefault(d => d.ParDefaut == "1");
         return editions.Count == 0 && calcul.Manques.Count == 0 && notification is null ? Bilan.Vide
             : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]) { Notification = notification };
+    }
+
+    /// <summary>
+    /// LES EDITIONS D'UN EVENEMENT SURVENU D'UNE PROCEDURE COLLECTIVE OU D'UNE PREVENTION (CreateDemandeEdition, branche PC et prevention,
+    /// EvenementProcedure.cs:2661-2688 ; OPE_EVENEMENT, DoGenererLesEditions :1721-1735 : un evenement survenu nouveau) : le calcul unique
+    /// (EditionsEvenementV2.CalculerPcAsync : maquettes « P », puis « B » par annonce BODACC, « J » par publicite, « C » par casier ; la
+    /// liste de la PC ou de la prevention), decoupe par destinataire et ecrit comme le tableau des editions de RIG v2 l'enregistre
+    /// (RIG_DEV, demande NPC 7021106 : DEMANDE_EDITION 4423355 « Publicité RCS (ouverture) » → INST_RCS « Registre du Commerce et des
+    /// Sociétés », source EVT_PROC, LES_NUMEROS = le numero de la PC, « <PARAMETRES HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE=… /> »).
+    /// <paramref name="porteur"/> : l'id de la PC (<paramref name="prevention"/> faux) ou de la prevention ; <paramref name="contexte"/> : ce
+    /// que ses conditions lisent (DepotsPcV2.ContexteAsync / ContextePreventionAsync), lu apres l'ecriture de ses organes et evenements.
+    /// </summary>
+    internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int porteur, bool prevention,
+        DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct)
+    {
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
+            || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null)
+            return Bilan.Vide;
+        var (table, prefixe) = prevention ? ("v2.PREVENTION", "PREVE") : ("v2.PROCEDURE_COLLECTIVE", "PRCLL");
+        var colP = await RelancesRsurv.ColonnesAsync(geste, table, ct);
+        var colEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        string C(HashSet<string> cols, string alias, string col, string type) => cols.Contains(col) ? $"{alias}.{col}" : $"CAST(NULL AS {type})";
+        var numero = prevention ? "PREVE_NUM_PRV" : "PRCLL_NUM_PC";
+        EditionsEvenementV2.Evenement? evenement = null;
+        string role = "", source = "";
+        await using (var r = await geste.LireAsync($"""
+            SELECT e.EVNPR_CODE_EVE_PRO, {C(colEve, "e", "EVNPR_NUMERO_SOURCE", "varchar(40)")} AS Source, e.EVNPR_NUM_ORDRE, e.EVNPR_DATE,
+                   CAST(ISNULL({C(colEve, "e", "EVNPR_AVEC_PIECE_NUMERISE", "bit")}, 0) AS bit) AS Piece,
+                   {C(colP, "p", numero, "varchar(20)")} AS Numero, {C(colP, "p", prefixe + "_NUMERO_SOURCE", "varchar(40)")} AS SourcePorteur
+            FROM v2.EVENEMENT_PROCEDURE AS e CROSS JOIN {table} AS p
+            WHERE e.EVNPR_ID_EVNPR = @e AND p.{prefixe}_ID_{prefixe} = @p
+            """, ct, new SqlParameter("@e", idEvenement), new SqlParameter("@p", porteur)))
+            if (await r.ReadAsync(ct))
+            {
+                evenement = new EditionsEvenementV2.Evenement(FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO").Trim(), FormeLigne.Texte(r, "Source"),
+                    FormeLigne.DateDe(r, "EVNPR_DATE"), r["EVNPR_NUM_ORDRE"] is DBNull ? null : Convert.ToInt16(r["EVNPR_NUM_ORDRE"], CultureInfo.InvariantCulture),
+                    r["Piece"] is true) { Id = idEvenement };
+                (role, source) = (FormeLigne.Texte(r, "Numero"), FormeLigne.Texte(r, "SourcePorteur"));
+            }
+        if (evenement is null) return Bilan.Vide;
+        var calcul = await EditionsEvenementV2.CalculerPcAsync(geste, new EditionsEvenementV2.Procedure(porteur, prevention, role, source, contexte), evenement, ct);
+        // Le tableau des editions met au document interne une edition sans destinataire coche (le code-barre ; voir CreerAsync).
+        foreach (var e in calcul.Editions.Where(e => e.Cible is null && !e.Destinataires.Any(d => d.ParDefaut == "1")))
+            if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
+            else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
+        var editions = new List<string>();
+        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions))
+        {
+            await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, role, e, ct);
+            editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
+        }
+        return editions.Count == 0 && calcul.Manques.Count == 0 ? Bilan.Vide : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]);
     }
 
     /// <summary>Le message du geste : « N éditions en file : … » et ce que la V3 n'a pas repris ; vide sans maquette.</summary>
