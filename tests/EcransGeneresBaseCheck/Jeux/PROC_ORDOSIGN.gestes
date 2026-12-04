@@ -299,6 +299,10 @@ controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_C
 # SDCA (:2817-2821), que la replique n'a pas (une diligence de plus entrerait dans les listes des autres jeux) : rv 0, le reglage ;
 # IMPRESSION, AFF_AVANT_IMPRESSION, NOMBRE_EXEMPLAIRE, MODE_ENVOI et HAS_OBSERVATION de RIG_DEV sont ceux d'apres l'emission (phase E). La
 # demande supprimee D2620014401, facturee et validee apres, n'est pas reeditee (hors supprimees, :2730).
+# Les « 11 éditions » attendues ci-dessous ne sont PAS le compte de RIG_DEV, meme si la demande 7020441 en porte aussi 11 : dans RIG_DEV,
+# 7 lignes numerotees (217-221, 224-225) et 4 lignes SANS numero d'ordre (DMNED 4447674 a 4447677), creees plus tard (sans doute une
+# reedition) ; dans la V3, ces 7 lignes plus les 4 des huissiers H_ROM et H_MEZ (6-7, 10-11) que l'agent a retirees dans RIG v2. Relu
+# sur SQL-DEV par le controle final le 04/12/2026 (fix-ok: precision demandee par le controle final ; ce lot ne lit plus RIG_DEV).
 geste: Agir Rééditer la sélection
 ids: 2000144
 resultat: fait
