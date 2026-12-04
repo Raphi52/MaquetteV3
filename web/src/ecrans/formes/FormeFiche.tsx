@@ -33,7 +33,7 @@ import { Resultats } from './Resultats'
 import { ChoixMode } from './SaisieParLot'
 import {
   Annonce, Sections, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
-  useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type Saisies,
+  useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type ResultatGesteVue, type Saisies,
 } from './commun'
 
 export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
@@ -107,13 +107,28 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     }
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes },
       refus('Enregistrer', `: « ${sel.nom} » n’est pas modifiée dans la base, la fiche reste ouverte`),
-      () => { poserSaisies({}); relireFiche(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+      () => { poserSaisies({}); relireFiche(); relire() }).then(montrer)
   }
   // « Vérifier » : les controles de l'ecran, puis ceux de l'ecrivain sur les champs changes ; rien n'est ecrit, la saisie reste.
   const verifier = () => {
     if (bloque('Vérification : ')) return
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes, verifier: true },
-      refus('Vérifier', `: « ${sel.nom} » n’est pas vérifiée dans la base`)).then((r) => rouges.poser(erreursDeChamps(r)))
+      refus('Vérifier', `: « ${sel.nom} » n’est pas vérifiée dans la base`)).then(montrer)
+  }
+  // Ce que l'ecrivain rend : ses champs en rouge, et ce qu'il PROPOSE (ResultatGeste.Propositions -- les articles d'une mention en marge,
+  // EcrivainMentionsEnMarge) pose dans les champs modifiables restes vides, comme la Saisie ; le rouge reste, son message dit quoi verifier.
+  // fix-ok: ajout mesure (lot 12 du plan-0b5d53ce, 04/12/2026) -- la Fiche ignorait les propositions (seule FormeSaisie les posait) : un
+  // refus qui propose les articles a confirmer laissait le champ vide.
+  const montrer = (r: ResultatGesteVue | null) => {
+    rouges.poser(erreursDeChamps(r))
+    const p = r?.propositions ?? {}
+    const affiche = (cle: string) => {
+      const [section = '', libelle = ''] = cle.split(' › ')
+      const lu = fiche ? champLu(fiche, section, libelle) : undefined
+      return fiche && !lu?.modifiable ? null : saisies[cle] ?? lu?.valeur ?? ''
+    }
+    const cles = Object.keys(p).filter((c) => affiche(c)?.trim() === '')
+    if (cles.length > 0) poserSaisies((avant) => ({ ...avant, ...Object.fromEntries(cles.map((c) => [c, p[c]!])) }))
   }
   // Un geste nomme part avec ce que l'agent VOIT : un champ rouge « obligatoire » ne peut pas etre un champ affiche rempli.
   const affiches = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {

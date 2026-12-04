@@ -20,6 +20,25 @@ Débiteurs et biens › Débiteurs › 1 = SARL | ALPHA BANC | Alpha Banc SARL |
 Débiteurs et biens › Biens concernés › 1 = FDC | FC | Fonds de commerce du banc | 1 | 150000.50
 Débiteurs et biens › Biens concernés › 2 = MAT | OUT | Tour numerique du banc | 2 | 18000.00
 ---
+# 1 bis. Valider sans articles confirmes (lot 12 du plan-0b5d53ce, reprise du 04/12/2026 ; EcrivainMentionsEnMarge, en-tete « L'ARTICLE
+#     DE LA MENTION ») : RIG v2 lit l'article dans sa table commune RIG_PARAMETRE, que la V3 n'a pas -- elle PROPOSE les lignes que le
+#     greffe a facturees a la mention MM validee d'une inscription V (1317101 : 24-PNVFMMC, sa composition refaite d'apres le titre), puis
+#     le certificat 21-98 du type V, tarifees comme « Vérifier », dans « Facturation › Articles » EN ROUGE, et refuse : rien d'ecrit.
+#     Jumeau accepte : bloc 2, les memes lignes confirmees par l'agent.
+geste: Enregistrer
+ids: 1317103
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
+valeur: Mention en marge › Date de la mention = 2026-03-12
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type V, la dernière sur la demande 26017000001, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+proposition: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courri… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
+proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => N
+---
 # 2. Valider la demande en reclamation de l'inscription 2026-13701 : la mention (registre EAR 2026), sa formalite, la demande
 #    validee, nommee de ses debiteurs, ses numeros = le SIREN du premier (PROC_MMA.cs:114-139). C'est le bloc que rejoue le parcours.
 #    FACTUREE ET EDITEE (lot 12 du plan-0b5d53ce, reprise du 04/12/2026 ; comme D2601900366 de RIG_DEV) : sans client saisi, le PREMIER
@@ -28,12 +47,18 @@ Débiteurs et biens › Biens concernés › 2 = MAT | OUT | Tour numerique du b
 #    « |N° <inscription> : <debiteurs sur 20> », suivi de sa composition dans l'ordre de classement de RIG_DEV (24-101 au rang 1, 802 au
 #    rang 3), puis le certificat 21-98 du type V a sa version de la periode (24-98, regroupement R-327) ; les quatre editions de
 #    PROC_MMA.cs:172-196 au creancier, source l'inscription, le bordereau en document interne (« Document interne », comme D2633000148).
+#    LES ARTICLES : ceux que le bloc 1 bis a proposes, confirmes tels quels par l'agent (les lignes « ↳ » de la composition ne sont pas
+#    relues : elle est refaite d'apres le titre) -- la V3 ne facture plus un article qu'elle a choisi seule.
 geste: Enregistrer
 ids: 1317103
 valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
 valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courri… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
+valeur: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+valeur: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
 resultat: fait
 contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée ; facture
 fiche: 1317103
@@ -143,6 +168,8 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Radiation de l'inscription du banc
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = 24-98
 resultat: verifie
 contient: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour le client DI
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 1
@@ -156,6 +183,8 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Radiation de l'inscription du banc
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = 24-98
 resultat: fait
 contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée ; facture
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 2
@@ -281,6 +310,8 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
 valeur: Mention en marge › Date de la mention = 2026-03-21
 valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = 24-98
 valeur: Décision › Date de réception = 2026-03-21
 resultat: fait
 contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000003, du 21/03/2026) ; demande 26017000009 validée (réponse reçue le 21/03/2026) ; facture
@@ -298,14 +329,14 @@ controle: SELECT TOP (1) DMND_ETAT_DEMANDE + '|' + DMND_CODE_PROSS + '|' + DMND_
 ---
 # 21. Valider une mention de CONTESTATION (CONS : formalite CO, OPE_MENTION_MARGINALE.cs:29-31) sur l'inscription V 2026-13701 : RIG v2 lit
 #     son article dans RIG_PARAMETRE (TypeInscr=V;TypeForma=CO), que la V3 ne reprend pas, et le greffe n'en a encore facture aucune --
-#     « Facturation › Articles » EN ROUGE, rien d'ecrit (aucun registre pris). Jumeau accepte : bloc 22, l'article saisi ; et bloc 2, MM.
+#     « Facturation › Articles » EN ROUGE, RIEN de propose (aucune facture de meme cle), rien d'ecrit (aucun registre pris). Jumeau accepte : bloc 22, l'article saisi ; et bloc 2, MM.
 geste: Enregistrer
 ids: 1317110
 valeur: Mention en marge › Type de mention = CONS
 valeur: Mention en marge › Mention marginale = Contestation de la créance du banc
 valeur: Décision › Décision = Valider
 resultat: refuse
-erreur: Facturation › Articles = L'article d'une mention CO sur une inscription de type V est lu par RIG v2 dans sa table commune RIG_PARAMETRE (INSCRIPTION_CODE_ARTICLE), que la V3 ne reprend pas, et aucune mention de ce type n'a encore été facturée par le greffe : saisissez l'article de la mention (« code » ou « code x quantité »), puis le certificat 21-98 s'il est dû.
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention CO sur une inscription de type V : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû.
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 3
 ---
 # 22. Jumeau du bloc 21 : l'article de la mention saisi par l'agent -- facture tel quel (le tableau saisi remplace les articles calcules,
@@ -320,3 +351,55 @@ valeur: Facturation › Articles = 26-PNVFMMC
 resultat: fait
 contient: Mention en marge « Mention de contestation (simple) » enregistrée sur l'inscription 2026-13701 (registre 26e0000004,
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000010' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:titre / 24-101:lie / 802:lie
+---
+# 23. La PROPOSITION d'une inscription O dont la facture de reference n'a PAS d'article de tete (comme D2520301145 de RIG_DEV : « 24-98,
+#     24-101, 802 ») : les lignes de cette facture hors 98, 24-101 (le commentaire de la mention) puis 802, et le certificat 21-98 du type O
+#     UNE fois -- jamais le 98 pris pour l'article de la mention. Jumeau accepte : bloc 24, ces lignes confirmees.
+geste: Enregistrer
+ids: 1317112
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert du siège O
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type O, la dernière sur la demande 26017000011, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+proposition: Facturation › Articles = 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC · commentaire : |N° 2026-13703 : Omega Banc SAS (9876
+proposition: Facturation › Articles = 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+---
+# 24. Jumeau du bloc 23 : les lignes proposees, confirmees -- la facture porte 24-101, 802 et un seul 98.
+geste: Enregistrer
+ids: 1317112
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert du siège O
+valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC · commentaire : |N° 2026-13703 : Omega Banc SAS (9876
+valeur: Facturation › Articles = 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+valeur: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+resultat: fait
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13703
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000012' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-101 / 802 / 24-98
+---
+# 25. Un gage G sur des PARTS SOCIALES (categorie 12 : meuble incorporel, TYPE_CATEGORIE_BIEN.cs:15-20) : RIG v2 lui prend un autre article
+#     qu'au gage d'un bien corporel (RIG_DEV : 26-PNSCMMC, contre 26-PNGDMMC) ; le greffe n'a facture aucune mention G incorporelle -- la
+#     facture du G corporel 1317114 n'est PAS proposee : le champ EN ROUGE, rien de propose. Jumeau accepte : bloc 26, le G corporel.
+geste: Enregistrer
+ids: 1317113
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Nantissement des parts du banc
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention MM sur une inscription de type G (meuble incorporel) : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû.
+---
+# 26. Jumeau du bloc 25 : un gage G sur un bien CORPOREL (categorie 1) -- la facture du G corporel 1317114 proposee (24-PNGDMMC, sa
+#     composition refaite d'apres le titre, puis le 21-98 du type G).
+geste: Enregistrer
+ids: 1317115
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Gage du cheptel du banc
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type G (meuble corporel), la dernière sur la demande 26017000014, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+proposition: Facturation › Articles = 24-PNGDMMC · Mention en marge de gage sans dépossession par courrier · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13705 : Delta Banc SAS (9876
+proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
+proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC

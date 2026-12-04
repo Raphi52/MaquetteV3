@@ -246,3 +246,64 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CMMA
         PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
         (''LOT2_CMMA_1_IMP'', ''certificat de mention en marge'', ''certificat de mention en marge'', ''LOT2_CMMA_1_IMP'', ''FUSION_RIG'',
          ''ALL_INSCRIPTIONS_LOT2'', 1, 0, ''INSCRIPTION'');';
+
+-- ============================================================ LA PROPOSITION DES ARTICLES (lot 12 du plan-0b5d53ce, reprise du 04/12/2026)
+-- EcrivainMentionsEnMarge.PropositionAsync : RIG v2 lit l'article d'une mention dans RIG_PARAMETRE, que la V3 n'a pas ; la V3 propose les
+-- lignes que le greffe a le plus souvent facturees pour la meme cle (type, formalite, meuble de l'unique bien pour G et NP), et l'agent
+-- confirme (PROC_MMA.gestes, blocs 1 bis, 23 a 26). Mesure dans RIG_DEV le 04/12/2026 :
+--   - O : D2520301145, facturee « 24-98, 24-101, 802 », sans article de tete (ARTICLE_UTILISE dans cet ordre, aucun lie a un titre) :
+--     inscription 2026-13703 (1317003), sa mention validee 1317111 facturee de meme, et la demande a valider 1317112 ;
+--   - G : 26-PNGDMMC (TI = 802 + 26-101) pour un bien corporel, 26-PNSCMMC pour des parts sociales (categorie 12, incorporelle,
+--     TYPE_CATEGORIE_BIEN.cs:15-20) : 2026-13705 (1317005, un bien de categorie 1 « Animaux »), sa mention validee 1317114 facturee
+--     24-PNGDMMC, 24-98, et la demande a valider 1317115 ; 2026-13704 (1317004, des parts sociales), jamais facturee, la demande 1317113.
+-- TYPE_CATEGORIE_BIEN aux types de RIG_DEV (R_TYPECATEGO_VALEUR varchar(3), LIBELLE_ECRAN varchar(35), ABREGE_EDIT varchar(5)), creee si
+-- absente ; chaque inscription a un debiteur (le commentaire de l'article le nomme) et un premier creancier (le client propose ; celui de 2026-13705 a son nom : le client divers du bloc 24 ne lui est pas propose).
+IF OBJECT_ID(N'v2.TYPE_CATEGORIE_BIEN') IS NULL
+    CREATE TABLE v2.TYPE_CATEGORIE_BIEN (R_TYPECATEGO_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_TYPECATEGO_LIBELLE_ECRAN varchar(35) NULL,
+        R_TYPECATEGO_ABREGE_EDIT varchar(5) NULL);
+EXEC sp_executesql N'
+INSERT INTO v2.TYPE_CATEGORIE_BIEN (R_TYPECATEGO_VALEUR, R_TYPECATEGO_LIBELLE_ECRAN, R_TYPECATEGO_ABREGE_EDIT)
+SELECT v.Valeur, v.Libelle, v.Abrege FROM (VALUES (''1'', ''Animaux'', ''ANM''), (''12'', ''Parts sociales'', ''PS'')) AS v (Valeur, Libelle, Abrege)
+WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_CATEGORIE_BIEN AS c WHERE c.R_TYPECATEGO_VALEUR = v.Valeur);
+
+SET IDENTITY_INSERT rec.Inscription ON;
+INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
+    (1317003, NULL, ''2026-13703'', ''O'', 0, ''20260101'', 0, ''C'', ''20260101''),
+    (1317004, NULL, ''2026-13704'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101''),
+    (1317005, NULL, ''2026-13705'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101'');
+SET IDENTITY_INSERT rec.Inscription OFF;
+INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
+    (3600111, 1317003, 1, ''OMEGA BANC'', ''Omega Banc SAS'', ''987654321''), (3600112, 1317004, 1, ''GAMMA BANC'', ''Gamma Banc SAS'', ''987654322''),
+    (3600113, 1317005, 1, ''DELTA BANC'', ''Delta Banc SAS'', ''987654323'');
+INSERT INTO v2.CREANCIER (CREND_ID_CREND, CREND_ID_INSCR, CREND_ID_ADRBS, CREND_NUM_ORDRE, CREND_SUBROGE, CREND_CIVILITE, CREND_NOM, CREND_RESOLUTION) VALUES
+    (3600302, 1317003, 3600311, 1, 0, ''PM'', ''CREDIT DU BANC MMA'', 0), (3600303, 1317004, 3600311, 1, 0, ''PM'', ''CREDIT DU BANC MMA'', 0),
+    (3600304, 1317005, 3600311, 1, 0, ''PM'', ''BANQUE DELTA MMA'', 0);
+INSERT INTO v2.BIEN_CONCERNE (BNCNC_ID_BNCNC, BNCNC_ID_INSCR, BNCNC_NUM_ORDRE, BNCNC_TYPE_BIEN, BNCNC_TYPE_CATEGORIE_BIEN, BNCNC_DESCRIPTION,
+    BNCNC_NOMBRE, BNCNC_VALEUR) VALUES
+    (3600161, 1317004, 1, ''PS'', ''12'', ''Parts sociales du banc'', ''100'', 5000), (3600162, 1317005, 1, ''ANI'', ''1'', ''Cheptel du banc'', ''12'', 9000);
+
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
+    (1317111, ''26017000011'', ''V'', ''MMA'', 0, 1317003, ''MMA sur l''''inscription 2026-13703'', ''20260210''),
+    (1317112, ''26017000012'', ''A'', ''MMA'', 0, 1317003, ''MMA sur l''''inscription 2026-13703'', ''20260211''),
+    (1317113, ''26017000013'', ''A'', ''MMA'', 0, 1317004, ''MMA sur l''''inscription 2026-13704'', ''20260211''),
+    (1317114, ''26017000014'', ''V'', ''MMA'', 0, 1317005, ''MMA sur l''''inscription 2026-13705'', ''20260210''),
+    (1317115, ''26017000015'', ''A'', ''MMA'', 0, 1317005, ''MMA sur l''''inscription 2026-13705'', ''20260211'');
+INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION, MNMRG_TYPE_MMA) VALUES
+    (1317211, 1317003, ''20260210'', ''Mention du banc O'', ''ADR''), (1317214, 1317005, ''20260210'', ''Mention du banc G'', ''ADR'');
+INSERT INTO v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT, FMEDT_ID_MNMRG, FMEDT_DATE_FORMALITE, FMEDT_NUM_REGISTRE) VALUES
+    (3600211, 1317211, ''20260210'', ''26e0000911''), (3600214, 1317214, ''20260210'', ''26e0000914'');
+UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600211, DMND_DATE_VALIDATION = ''20260210'' WHERE DMND_ID_DMND = 1317111;
+UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600214, DMND_DATE_VALIDATION = ''20260210'' WHERE DMND_ID_DMND = 1317114;
+INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
+    ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
+    (3600411, 3.83, ''24-98'', 3.19, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),
+    (3600412, 1.30, ''24-101'', 1.08, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),
+    (3600413, 2.59, ''802'', 2.16, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),
+    (3600414, 0, ''24-PNGDMMC'', 0, 1, ''20260210'', ''26017000014'', ''26-990014'', NULL),
+    (3600415, 2.59, ''802'', 2.16, 1, ''20260210'', ''26017000014'', ''26-990014'', 3600414),
+    (3600416, 1.30, ''24-101'', 1.08, 1, ''20260210'', ''26017000014'', ''26-990014'', 3600414),
+    (3600417, 3.83, ''24-98'', 3.19, 1, ''20260210'', ''26017000014'', ''26-990014'', NULL);
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (3600521, ''24-PNGDMMC'', ''Mention en marge de gage sans dépossession par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNGDMMC'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (3600521, 3600508, 1), (3600521, 3600503, 1);';
