@@ -33,9 +33,9 @@ sealed class Bloc
     /// <summary>« proposition: » (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans les champs (ResultatGeste.Propositions), une ligne
     /// de valeur par entree, dans l'ordre ; aucune entree : les propositions ne sont pas comparees.</summary>
     public List<(string Cle, string Ligne)> Propositions { get; } = [];
-    /// <summary>« ouvre: <code> = <recherche> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir (ResultatGeste.Ouvrir, « Envoyer
-    /// au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
-    public (string Code, string Recherche)? Ouvre { get; set; }
+    /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
+    /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
+    public (string Code, string Fiche)? Ouvre { get; set; }
     public string? Texte { get; set; }
     public Dictionary<string, string> Criteres { get; } = new(StringComparer.Ordinal);
 }

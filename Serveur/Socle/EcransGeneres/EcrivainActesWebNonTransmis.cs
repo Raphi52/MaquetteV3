@@ -41,16 +41,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « Envoyer au VGED » (_tsmiSendToVged_Click, l. 62-80 ; le menu de la ligne, OPE_RESULTATS.Designer.cs) : la V2 ouvre le processus VGED
 /// sur le DÉPÔT de l'acte (DepotRcs.GetDepotRcs, clic dans la colonne du dépôt, l. 65-70) ou sur son DOSSIER (DossierRCS.GetDossierRCS,
 /// ailleurs, l. 72-77), pour y ranger l'acte ; rien n'est écrit. La V3 ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER, l'écran de la GED
-/// du dossier : LecteurDossierRcs.cs, ses « Documents ») cherché sur le numéro du dépôt -- la recherche qui mène au dossier de son action,
-/// comme le routage de PROC_VGED (PROC_VGED.cs:115-260) -- et sur le numéro de gestion d'un dépôt sans numéro ; un seul résultat ouvre sa
-/// fiche (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce, 04/12/2026). Contrôles 1 et 2 comme « Annuler » (la V2 : une seule ligne
-/// choisie, l. 63 ; une ligne de sa grille). « Copier » copie une cellule : un geste de la liste, pas de l'écrivain.
+/// du dossier : LecteurDossierRcs.cs, ses « Documents » -- les actes et bilans de chaque dépôt) sur la FICHE du dossier du dépôt (« D-<id> »),
+/// lue sans recherche comme la V2 ouvre l'objet (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce, 04/12/2026). Contrôles 1 et 2 comme
+/// « Annuler » (la V2 : une seule ligne choisie, l. 63 ; une ligne de sa grille), et 3. le dépôt a son dossier : la grille de la V2 n'en
+/// montre pas d'autre (_SqlBase, JOIN DOSSIER_RCS, comme le lecteur) ; sinon la ligne passe en rouge. « Copier » copie une cellule : un geste
+/// de la liste, pas de l'écrivain.
 /// Traces : famille « dossier », l'acte en mots, l'id du dossier ; « a modifie » et le flux de commande avant et après (Annuler),
-/// « a ouvert » et la commande lue (détail), « a ouvert » et le numéro cherché (Envoyer au VGED).
+/// « a ouvert » et la commande lue (détail), « a ouvert » et le dossier ouvert (Envoyer au VGED).
 /// </summary>
-// fix-ok: ajout du lot 19 (plan-0b5d53ce), pas un correctif a l'aveugle -- cause lue le 04/12/2026 : le descripteur (FonctionsRetrouvees.cs,
-// Gestes = « Afficher le détail de la commande », « Annuler ») n'offrait pas « Envoyer au VGED », et le socle n'avait aucun moyen d'ouvrir un
-// ecran apres un geste (ResultatGeste sans Ouvrir) ; trois passes d'edition : en-tete, constantes, geste.
+// fix-ok: lot 19 (plan-0b5d53ce) -- 1re passe : le descripteur n'offrait pas « Envoyer au VGED » et le socle n'ouvrait aucun ecran apres un
+// geste ; 2e passe (04/12/2026, cause mesuree par mon serveur sur la copie de dev) : l'ouverture CHERCHAIT le depot dans « Dossier RCS »,
+// recherche rendue en 500 apres 120 s (delai SQL, erreur -2) quand la fiche « D-100 » se lit en 0,09 s : l'onglet montrait les exemples.
 internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainRegle
 {
     public string Procedure => "PROC_ACTREJ_CMD_WEB";
@@ -108,15 +109,19 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
                 new Dictionary<string, string> { ["Commande web (flux)"] = "(aucune : commande annulée ; flux EDI non annulé, hors V3)" }));
     }
 
-    /// <summary>_tsmiSendToVged_Click (OPE_RESULTATS.cs:62-80) : la GED du dépôt de <paramref name="a"/> (son dossier, sans numéro de dépôt)
-    /// s'ouvre dans l'onglet « Dossier RCS » ; rien n'est écrit hors du journal des gestes.</summary>
+    /// <summary>_tsmiSendToVged_Click (OPE_RESULTATS.cs:62-80) : la GED du dépôt de <paramref name="a"/> s'ouvre dans l'onglet « Dossier RCS »,
+    /// sur la fiche de son dossier (contrôle 3 de l'en-tête) ; rien n'est écrit hors du journal des gestes.</summary>
     private static IssueGeste Vged(Acte a)
     {
-        var (quoi, numero) = a.Depot.Length > 0 ? ($"du dépôt {a.Depot}", a.Depot) : ($"du dossier {FormeLigne.NumeroGestion(a.Numero)}", a.Numero);
-        return IssueGeste.OuvrirEcran($"GED {quoi} ouverte dans l'onglet « Dossier RCS » : rangez-y l'acte.",
-            [a.Id.ToString(CultureInfo.InvariantCulture)], EcranGed, numero,
+        var id = a.Id.ToString(CultureInfo.InvariantCulture);
+        if (a.IdDossier is not { } idDossier)
+            return IssueGeste.Refuser(IssueGeste.Ligne(id,
+                $"Le dépôt {a.Depot} de l'acte {id} n'est rattaché à aucun dossier RCS : RIG v2 ne le montre pas dans cette liste, aucune GED n'est ouverte."));
+        var dossier = FormeLigne.NumeroGestion(a.Numero);
+        return IssueGeste.OuvrirEcran($"GED du dépôt {a.Depot} ouverte dans l'onglet « Dossier RCS », sur le dossier {dossier} : rangez-y l'acte.", [id],
+            new OuvertureEcran(EcranGed, LecteurDossierRcs.GroupeDossier, $"D-{idDossier.ToString(CultureInfo.InvariantCulture)}", $"Dossier {dossier}"),
             new TraceGeste("dossier", $"la GED de {a.Objet}", a.IdTrace, "a ouvert", null,
-                new Dictionary<string, string> { ["Écran ouvert"] = "Dossier RCS", ["Recherche"] = numero }));
+                new Dictionary<string, string> { ["Écran ouvert"] = "Dossier RCS", ["Dossier"] = dossier }));
     }
 
     /// <summary>_DisplayInfosCommande (OPE_RESULTATS.cs:200-246) : le XML du flux de <paramref name="a"/>, lu dans la base des échanges

@@ -143,12 +143,14 @@ export interface EcranProcVue {
   dossier: ContexteDossierVue | null
   /** Le descripteur d'un ecran generique (Pont/EcransGeneres/), monte par EcranGenere ; null : ecran « a venir ». */
   descripteur: DescripteurEcranVue | null
-  /** La recherche avec laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
+  /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
    *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
   ouverture?: OuvertureEcranVue | null
 }
-/** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la recherche a lancer, et son numero. */
-export interface OuvertureEcranVue { recherche: string; numero: number }
+/** Une fiche a ouvrir aussitot dans un ecran genere (Contrats OuvertureEcran) : le groupe et l'identifiant d'une ligne de son lecteur, son nom. */
+export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }
+/** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la fiche a ouvrir, et son numero. */
+export interface OuvertureEcranVue extends FicheAOuvrirVue { numero: number }
 /** Le contexte d'une affaire transmis a l'ecran ouvert pour elle (Pont/PlanTravailActions.cs). */
 export interface ContexteDossierVue {
   numero: string

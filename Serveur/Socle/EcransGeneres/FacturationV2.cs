@@ -840,15 +840,6 @@ internal static class FacturationV2
                 { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, idClientCree, null);
     }
 
-    /// <summary>
-    /// Le REÇU de l'encaissement <paramref name="idEncaissement"/>, comme RIG v2 (PROC_FACTURE.cs:303-321, le tableau de facturation que le moteur
-    /// ouvre à la validation ; OPE_FACTU_ENCAISS.cs:233) : l'adresse du reçu sur l'encaissement (ENCMT_RECU_ID_ADRBS), puis sa demande
-    /// d'édition recu_prov « Reçu de provision » -- source ENCAISSEMENT et le GUID de l'encaissement, destinataire le payeur
-    /// (ENCMT_DESIGNATION_PAYEUR) à cette adresse -- dans la file des éditions, que le service d'édition de RIG v2 produit. L'adresse retenue est
-    /// celle du client facturé, relue ici (un client divers n'existe qu'après la facture) ; ENCMT_RECU_ID_ADRBS reste vide quand ni sa ligne
-    /// d'adresse ni le siège n'ont d'adresse de base (un client recopié par la V3 sans elle) : le bloc de la demande d'édition porte l'adresse.
-    /// NON REPRIS : le paramètre ADRESSE_POSTALE_DESTINATAIRE (DMNED_PARAMETRE_GENERATION, que le service fabrique s'il manque, EditionsRcsV2).
-    /// </summary>
     /// <summary>L'adresse d'un client comme la facture la prend (EcritureFactures.cs:136 : son adresse par défaut, sinon sa première --
     /// Client.GetPremiereAdresseParDefaut) : son adresse de base quand la ligne la porte (IdAdresse, CLIAD_ID_ADRBS), et son bloc
     /// « ligne|suite|code postal localité|pays » ; null s'il n'en a aucune. Un client écrit par la V3 recopie ses lignes sans adresse de base
@@ -873,6 +864,15 @@ internal static class FacturationV2
         return (idAdresse, bloc);
     }
 
+    /// <summary>
+    /// Le REÇU de l'encaissement <paramref name="idEncaissement"/>, comme RIG v2 (PROC_FACTURE.cs:303-321, le tableau de facturation que le moteur
+    /// ouvre à la validation ; OPE_FACTU_ENCAISS.cs:233) : l'adresse du reçu sur l'encaissement (ENCMT_RECU_ID_ADRBS), puis sa demande
+    /// d'édition recu_prov « Reçu de provision » -- source ENCAISSEMENT et le GUID de l'encaissement, destinataire le payeur
+    /// (ENCMT_DESIGNATION_PAYEUR) à cette adresse -- dans la file des éditions, que le service d'édition de RIG v2 produit. L'adresse retenue est
+    /// celle du client facturé, relue ici (un client divers n'existe qu'après la facture) ; ENCMT_RECU_ID_ADRBS reste vide quand ni sa ligne
+    /// d'adresse ni le siège n'ont d'adresse de base (un client recopié par la V3 sans elle) : le bloc de la demande d'édition porte l'adresse.
+    /// NON REPRIS : le paramètre ADRESSE_POSTALE_DESTINATAIRE (DMNED_PARAMETRE_GENERATION, que le service fabrique s'il manque, EditionsRcsV2).
+    /// </summary>
     private static async Task EcrireRecuAsync(GesteEnCours geste, RecuPrevu recu, int idEncaissement, int idClient, string payeur, int idDemande,
                                               CancellationToken ct)
     {

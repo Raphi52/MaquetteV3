@@ -23,15 +23,16 @@
 // erreur ; la Saisie disait « « X » est obligatoire » en bas d'ecran (FormeSaisie.tsx, manquantes). Ajout du socle des champs rouges.
 // OUVRIR UN AUTRE ECRAN (lot 19 du plan-0b5d53ce, 04/12/2026) : comme RIG v2 ouvre un autre processus depuis une ligne (« Envoyer au VGED »
 // ouvre la GED du depot, OPE_RESULTATS.cs:62-80), un geste FAIT peut rendre l'ecran a ouvrir (ResultatGesteVue.ouvrir) : useGeste demande
-// alors son onglet a la page (OuvrirEcran, fourni par EcranGenere), cherche sur le numero rendu ; l'ecran ouvert recoit cette recherche
-// (OuvertureEcran) et, s'il ne trouve qu'une ligne, ouvre sa fiche (Resultats.tsx).
+// alors son onglet a la page (OuvrirEcran, fourni par EcranGenere), sur la fiche rendue ; l'ecran ouvert recoit cette fiche (OuvertureEcran)
+// et l'ouvre aussitot, lue par sa route sans recherche (useFicheOuverte : FormeConsultation, FormeFiche). fix-ok: cause mesuree le 04/12/2026
+// par le serveur du lot 19 sur la copie de dev -- la 1re version CHERCHAIT le depot (500 apres 120 s, delai SQL) ; la fiche « D-100 » : 0,09 s.
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import {
   CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
-import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -90,18 +91,31 @@ export interface ResultatGesteVue {
   propositions?: Record<string, string>
   /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
   editions?: EditionGesteVue[]
-  /** L'ecran qu'un geste fait ouvre dans son onglet, cherche sur recherche (Contrats ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce). */
-  ouvrir?: { code: string; recherche: string } | null
+  /** L'ecran qu'un geste fait ouvre dans son onglet, sur une fiche (Contrats ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce). */
+  ouvrir?: OuvrirEcranVue | null
 }
 
-/** Ouvre l'onglet d'un ecran genere, cherche (le geste « ouvrirEcran » de la page, Pont/PlanTravailVue.cs) : fourni par EcranGenere ; null
- *  hors de la page (un banc qui monte l'ecran seul) -- le geste dit alors ce qu'il aurait ouvert, rien ne s'ouvre. */
-export const OuvrirEcran = createContext<((code: string, recherche: string) => void) | null>(null)
+/** Un ecran a ouvrir sur une fiche (Contrats OuvertureEcran) : son code, et la fiche (groupe et identifiant d'une ligne de son lecteur, nom). */
+export interface OuvrirEcranVue extends FicheAOuvrirVue { code: string }
 
-/** La recherche avec laquelle un geste a ouvert CET ecran (Pont EcranProcVue.Ouverture) ; null : ouvert d'ailleurs. consommee : vrai une fois
- *  la fiche de sa seule ligne ouverte -- tenu par l'ouverture (EcranGenere), pas par la liste : revenir aux resultats ne la rouvre pas. */
-export interface OuvertureVue { recherche: string; consommee: { current: boolean } }
-export const OuvertureEcran = createContext<OuvertureVue | null>(null)
+/** Ouvre l'onglet d'un ecran genere sur une fiche (le geste « ouvrirEcran » de la page, Pont/PlanTravailVue.cs) : fourni par EcranGenere ;
+ *  null hors de la page (un banc qui monte l'ecran seul) -- le geste dit alors ce qu'il aurait ouvert, rien ne s'ouvre. */
+export const OuvrirEcran = createContext<((o: OuvrirEcranVue) => void) | null>(null)
+
+/** La fiche sur laquelle un geste a ouvert CET ecran (Pont EcranProcVue.Ouverture) ; null : ouvert d'ailleurs. */
+export const OuvertureEcran = createContext<FicheAOuvrirVue | null>(null)
+
+/**
+ * La fiche qu'un geste a fait ouvrir dans CET ecran (OuvertureEcran), en ligne a ouvrir aussitot -- lue par sa route des fiches (useFiche),
+ * sans recherche, comme RIG v2 ouvre l'objet de la ligne -- jusqu'a ce que l'agent la ferme (« ← Résultats ») ; la page remonte l'ecran a
+ * chaque ouverture, donc fermee elle ne revient pas. Undefined : aucune.
+ */
+export function useFicheOuverte(): [LigneTenue | undefined, () => void] {
+  const ouverture = useContext(OuvertureEcran)
+  const [ligne, poserLigne] = useState<LigneTenue | undefined>(() => ouverture === null ? undefined
+    : { i: -1, nom: ouverture.nom, precisions: '', groupe: ouverture.groupe, etat: '', faites: [], id: ouverture.id })
+  return [ligne, () => poserLigne(undefined)]
+}
 
 /** Une edition mise dans la file par un geste (Contrats/EcransGeneres/GesteEcran.cs, EditionGeste). */
 export interface EditionGesteVue {
@@ -296,8 +310,8 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
       telechargerTexte(r.fichier.nom, r.fichier.enBase64 ? Uint8Array.from(atob(r.fichier.contenu), (c) => c.charCodeAt(0)) : r.fichier.contenu,
         r.fichier.enBase64 ? 'application/octet-stream' : undefined)
     if (r?.fait) apres?.()
-    // L'ecran que le geste ouvre (« Envoyer au VGED ») : son onglet, cherche sur le numero rendu.
-    if (r?.fait && r.ouvrir) ouvrirEcran?.(r.ouvrir.code, r.ouvrir.recherche)
+    // L'ecran que le geste ouvre (« Envoyer au VGED ») : son onglet, sur la fiche rendue.
+    if (r?.fait && r.ouvrir) ouvrirEcran?.(r.ouvrir)
     return r
   }
 }

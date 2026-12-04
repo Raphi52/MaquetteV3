@@ -1,7 +1,7 @@
 // LOT 19 DU PLAN-0b5d53ce (04/12/2026), les manques communs d'interface relevés par les lots 1 à 6 :
 //   1. OUVRIR UN AUTRE ÉCRAN depuis une ligne, comme RIG v2 (« Envoyer au VGED », OPE_RESULTATS.cs:62-80) : un geste fait qui rend
-//      ResultatGeste.Ouvrir fait ouvrir l'onglet de l'écran nommé, cherché ; l'écran ouvert lance cette recherche et ouvre la fiche de sa
-//      seule ligne ;
+//      ResultatGeste.Ouvrir fait ouvrir l'onglet de l'écran nommé sur une fiche ; l'écran ouvert lit cette fiche par sa route, sans
+//      recherche (RIG v2 ouvre l'objet ; la recherche « Dossier RCS » par numéro dépasse 120 s sur la copie de dev, mesuré le 04/12/2026) ;
 //   2. PRÉ-REMPLIR LE MODE « PAR LOT » depuis les lignes cochées : ce que la ligne apporte (LigneLue.Saisies, le numéro de gestion du
 //      dossier d'un dépôt DCA), et non plus le seul SIREN qu'elle montre ;
 //   3. LA TUILE « À CORRIGER » d'une file compte ses lignes rouges (Signature électronique : « 0 sur 67 » sous « À corriger : 51 »).
@@ -45,65 +45,62 @@ async function envoyerAuVged(reponse: unknown) {
 }
 
 describe('Un geste ouvre un autre écran dans son onglet (ResultatGeste.Ouvrir)', () => {
-  it('« Envoyer au VGED » fait : l’onglet « Dossier RCS » s’ouvre, cherché sur le numéro du dépôt rendu par l’écrivain', async () => {
-    const { ouvrir } = await envoyerAuVged({ fait: true, sansEcrivain: false, ids: ['77'], message: 'GED du dépôt 4410 ouverte dans l’onglet « Dossier RCS » : rangez-y l’acte.',
-      ouvrir: { code: 'PROC_VDOSSIER', recherche: '4410' } })
-    await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('PROC_VDOSSIER', '4410'))
+  it('« Envoyer au VGED » fait : l’onglet « Dossier RCS » s’ouvre sur la fiche du dossier du dépôt rendue par l’écrivain', async () => {
+    const versLaFiche = { code: 'PROC_VDOSSIER', groupe: 'Dossier RCS', id: 'D-12', nom: 'Dossier 2019 B 00101' }
+    const { ouvrir } = await envoyerAuVged({ fait: true, sansEcrivain: false, ids: ['77'],
+      message: 'GED du dépôt 4410 ouverte dans l’onglet « Dossier RCS », sur le dossier 2019 B 00101 : rangez-y l’acte.', ouvrir: versLaFiche })
+    await waitFor(() => expect(ouvrir).toHaveBeenCalledWith(versLaFiche))
   })
 
   it('jumeau : un refus (l’acte est déjà rangé) n’ouvre rien, son message est dit', async () => {
     const { container, ouvrir } = await envoyerAuVged({ fait: false, sansEcrivain: false, ids: [],
-      message: 'L’acte 77 n’attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.', ouvrir: { code: 'PROC_VDOSSIER', recherche: '4410' } })
+      message: 'L’acte 77 n’attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.',
+      ouvrir: { code: 'PROC_VDOSSIER', groupe: 'Dossier RCS', id: 'D-12', nom: 'Dossier 2019 B 00101' } })
     expect(container.querySelector('.rig-eg-annonce')!.textContent).toContain('déjà rangé dans la GED')
     expect(ouvrir).not.toHaveBeenCalled()
   })
 })
 
-// Comme « Dossier RCS » (PROC_VDOSSIER, Trouver.cs) : une Consultation qui cherche dans la base.
+// Comme « Dossier RCS » (PROC_VDOSSIER, Trouver.cs) : une Consultation qui cherche dans la base, et qui s'ouvre sans liste.
 const dossierRcs: DescripteurEcranVue = {
   code: 'PROC_VDOSSIER', titre: 'Dossier RCS', forme: 'Consultation', sujet: 'dossiers RCS', recherche: 'Rechercher un dossier…',
   criteres: [], valider: 'Valider', rang: 4, etats: [{ code: 'AFaire', libelle: 'Actif', icone: 'a-traiter' }], groupes: ['Dossier RCS'],
   marches: [], colonnes: [], parametres: [], gestes: [], lignes: [],
   sections: [{ titre: 'Identité', consigne: '', obligatoire: true, champs: [champ('Numéro de gestion')] }],
 }
-const dossier = (id: string, numero: string): LigneEcranVue =>
-  ({ nom: `ALPHA SARL ${id}`, precisions: `Dossier RCS ${numero}`, groupe: 'Dossier RCS', etat: 'AFaire', faites: [], id })
-const cherchees = (lignes: LigneEcranVue[]): VueLignesEcran => ({ ...base(lignes), recherche: true, cherchees: ['Dossier RCS'] })
 const fiche = (id: string) => ({ mode: 'base', message: null, fiche: { procedure: 'PROC_VDOSSIER', id, nom: 'ALPHA SARL', lectureSeule: true, motif: null,
   sections: [{ titre: 'Identité', champs: [{ libelle: 'Numéro de gestion', valeur: '2019B00101', modifiable: false, colonnes: [], lignes: [] }] }] } })
+const surLaFiche = { groupe: 'Dossier RCS', id: 'D-12', nom: 'Dossier 2019 B 00101' }
 
-describe('L’écran ouvert par un geste lance sa recherche et ouvre la fiche de sa seule ligne', () => {
-  it('ouvert sur « 4410 » : la recherche part dans la base avec ce numéro, la fiche du seul dossier trouvé s’ouvre ; « ← Résultats » ne la rouvre pas', async () => {
+describe('L’écran ouvert par un geste s’ouvre sur sa fiche, lue sans recherche', () => {
+  it.each(['Consultation', 'Fiche'] as const)('forme %s : la fiche D-12 est lue par sa route, aucune recherche ne part ; « ← Résultats » revient à la liste sans la rouvrir', async (forme) => {
     const pont = installerFauxPont({
-      'EcranGenere.Lignes': () => ({ ...base([]), recherche: true }), 'EcranGenere.Chercher': () => cherchees([dossier('D-12', '2019 B 00101')]),
+      'EcranGenere.Lignes': () => ({ ...base([]), recherche: true }), 'EcranGenere.Chercher': () => base([]),
       'EcranGenere.Fiche': (_c, _g, id) => fiche(id as string),
     })
-    const { container } = render(<EcranGenere descripteur={dossierRcs} ouverture="4410" />)
-    await waitFor(() => expect(appelsA(pont, 'EcranGenere.Fiche')).toHaveLength(1))
-    expect(appelsA(pont, 'EcranGenere.Chercher')[0]!.slice(1, 3)).toEqual(['PROC_VDOSSIER', '4410'])
-    expect(appelsA(pont, 'EcranGenere.Fiche')[0]![3]).toBe('D-12')
+    const { container } = render(<EcranGenere descripteur={{ ...dossierRcs, forme }} ouverture={surLaFiche} />)
     await waitFor(() => expect(container.textContent).toContain('2019B00101'))
+    expect(appelsA(pont, 'EcranGenere.Fiche').map((x) => x.slice(1, 4))).toEqual([['PROC_VDOSSIER', 'Dossier RCS', 'D-12']])
+    expect(container.textContent).toContain('Dossier 2019 B 00101')
     fireEvent.click(bouton(container, '← Résultats'))
-    await waitFor(() => expect(container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
-    expect(container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!.value).toBe('4410')
+    await waitFor(() => expect(container.querySelector('.rig-lm-cherche__saisie')).not.toBeNull())
+    await new Promise((fin) => setTimeout(fin, 450))
+    expect(container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!.value).toBe('')
     expect(appelsA(pont, 'EcranGenere.Fiche')).toHaveLength(1)
+    expect(appelsA(pont, 'EcranGenere.Chercher').filter((x) => (x[2] as string) !== '')).toHaveLength(0)
   })
 
-  it('jumeau : deux dossiers trouvés, la liste reste à l’agent (aucune fiche ouverte) ; sans ouverture, rien n’est cherché', async () => {
+  it('jumeau : ouvert d’ailleurs (sans ouverture), l’écran s’ouvre sur sa liste : aucune fiche lue, rien n’est cherché', async () => {
     const pont = installerFauxPont({
-      'EcranGenere.Lignes': () => ({ ...base([]), recherche: true }),
-      'EcranGenere.Chercher': () => cherchees([dossier('D-12', '2019 B 00101'), dossier('D-13', '2019 B 00102')]),
+      'EcranGenere.Lignes': () => ({ ...base([]), recherche: true }), 'EcranGenere.Chercher': () => base([]),
       'EcranGenere.Fiche': (_c, _g, id) => fiche(id as string),
     })
-    const { container } = render(<EcranGenere descripteur={dossierRcs} ouverture="2019" />)
-    await waitFor(() => expect(container.querySelectorAll('.rig-lm-identite__nom')).toHaveLength(2))
-    expect(appelsA(pont, 'EcranGenere.Fiche')).toHaveLength(0)
-    cleanup()
-    const sans = installerFauxPont({ 'EcranGenere.Lignes': () => ({ ...base([]), recherche: true }), 'EcranGenere.Chercher': () => cherchees([]) })
-    render(<EcranGenere descripteur={dossierRcs} />)
-    await waitFor(() => expect(appelsA(sans, 'EcranGenere.Lignes')).toHaveLength(1))
+    const { container } = render(<EcranGenere descripteur={dossierRcs} />)
+    await waitFor(() => expect(appelsA(pont, 'EcranGenere.Lignes')).toHaveLength(1))
     await new Promise((fin) => setTimeout(fin, 450))
-    expect(appelsA(sans, 'EcranGenere.Chercher').filter((x) => (x[2] as string) !== '')).toHaveLength(0)
+    expect(appelsA(pont, 'EcranGenere.Fiche')).toHaveLength(0)
+    expect(appelsA(pont, 'EcranGenere.Chercher').filter((x) => (x[2] as string) !== '')).toHaveLength(0)
+    expect(container.textContent).not.toContain('2019B00101')
   })
 })
 

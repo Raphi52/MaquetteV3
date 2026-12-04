@@ -71,7 +71,7 @@ using RigV3Desktop.Pont.EcransGeneres;
 //          proposition: <cle> = <ligne>             facultatif, repetable (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans le
 //                                                   champ <cle> (ResultatGeste.Propositions), une ligne de sa valeur par entree ; presentes,
 //                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre)
-//          ouvre: <code> = <recherche>              facultatif (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir, cherche
+//          ouvre: <code> = <groupe> › <id> › <nom>  facultatif (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
 //                                                   (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent, le geste n'en ouvre AUCUN
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
 //          fiche: <id>                              facultatif : puis des « Section › Libelle = valeur » que la fiche relue porte ;
@@ -659,8 +659,8 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
                 $"{quoi} : les propositions « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }
         // L'ecran que le geste ouvre (lot 19 du plan-0b5d53ce) : celui du bloc, ou aucun.
-        var ecranOuvert = r?.Ouvrir is { } ouvertRendu ? $"{ouvertRendu.Code} = {ouvertRendu.Recherche}" : "aucun";
-        var ecranAttendu = bloc.Ouvre is { } ouvertAttendu ? $"{ouvertAttendu.Code} = {ouvertAttendu.Recherche}" : "aucun";
+        var ecranOuvert = r?.Ouvrir is { } ouvertRendu ? $"{ouvertRendu.Code} = {ouvertRendu.Groupe} › {ouvertRendu.Id} › {ouvertRendu.Nom}" : "aucun";
+        var ecranAttendu = bloc.Ouvre is { } ouvertAttendu ? $"{ouvertAttendu.Code} = {ouvertAttendu.Fiche}" : "aucun";
         Exiger(ecranOuvert == ecranAttendu, $"{quoi} : l'ecran ouvert « {ecranAttendu} » (rendu « {ecranOuvert} »)");
         if (bloc.Fichier is { } nomFichier)
         {

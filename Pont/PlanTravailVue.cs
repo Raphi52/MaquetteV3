@@ -68,14 +68,15 @@ public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string
                                   SessionEcranVue? Lot, string? Motif, PaletteVue? Recherche,
                                   ContexteDossierVue? Dossier, DescripteurEcran? Descripteur)
 {
-    /// <summary>La recherche avec laquelle un GESTE a ouvert cet ecran genere (ResultatGeste.Ouvrir : « Envoyer au VGED » ouvre « Dossier RCS »
-    /// cherche sur le depot ; lot 19 du plan-0b5d53ce) ; null pour un ecran ouvert d'ailleurs.</summary>
+    /// <summary>La fiche sur laquelle un GESTE a ouvert cet ecran genere (ResultatGeste.Ouvrir : « Envoyer au VGED » ouvre « Dossier RCS » sur
+    /// le dossier du depot ; lot 19 du plan-0b5d53ce) ; null pour un ecran ouvert d'ailleurs.</summary>
     public OuvertureEcranVue? Ouverture { get; init; }
 }
 
-/// <summary>Une ouverture d'ecran par un geste : la recherche a lancer, et son numero -- chaque ouverture remonte l'ecran a neuf
-/// (web/src/plan/Aiguillage.tsx), meme pour une recherche deja faite.</summary>
-public sealed record OuvertureEcranVue(string Recherche, int Numero);
+/// <summary>Une ouverture d'ecran par un geste : la fiche a ouvrir aussitot (le groupe et l'identifiant d'une ligne du lecteur de l'ecran, son
+/// nom ; Contrats OuvertureEcran), et son numero -- chaque ouverture remonte l'ecran a neuf (web/src/plan/Aiguillage.tsx), meme sur la meme
+/// fiche.</summary>
+public sealed record OuvertureEcranVue(string Groupe, string Id, string Nom, int Numero);
 
 /// <summary>Le contexte d'une affaire transmis a l'ecran ouvert pour elle.</summary>
 /// <param name="Nom">La denomination (fiche sommaire), sinon l'objet de l'affaire.</param>
@@ -711,20 +712,23 @@ public sealed partial class SessionPlanTravail
     /// <param name="Largeur">La largeur rendue de la colonne saisie, mesuree par l'ecran (poignee 3).</param>
     private sealed record GesteRedim(int Colonne, double X, double Largeur = 0);
     private sealed record GesteFiche(string Etape, int Index);
-    private sealed record GesteOuvrirEcran(string Code, string Recherche);
+    private sealed record GesteOuvrirEcran(string Code, string Groupe, string Id, string Nom);
 
-    /// <summary>Les ecrans generes ouverts par un geste (ResultatGeste.Ouvrir), avec leur recherche, par code (lot 19 du plan-0b5d53ce).</summary>
+    /// <summary>Les ecrans generes ouverts par un geste (ResultatGeste.Ouvrir), avec la fiche a ouvrir, par code (lot 19 du plan-0b5d53ce).</summary>
     private readonly Dictionary<string, OuvertureEcranVue> OuverturesDesEcrans = new(StringComparer.Ordinal);
     private int NumeroOuverture;
 
-    /// <summary>Un geste d'un ecran genere ouvre l'ecran <paramref name="code"/> dans SON onglet, cherche sur <paramref name="recherche"/>, comme
-    /// RIG v2 ouvre un autre processus depuis une ligne (Processus.Executer(eCodeProcessus.VGED, depot), OPE_RESULTATS.cs:62-80). Un code
-    /// sans descripteur n'ouvre rien.</summary>
-    private void OuvrirEcranCherche(string code, string recherche)
+    /// <summary>Un geste d'un ecran genere ouvre l'ecran <paramref name="g"/> dans SON onglet, sur la fiche qu'il nomme, comme RIG v2 ouvre un
+    /// autre processus sur l'objet de la ligne (Processus.Executer(eCodeProcessus.VGED, depot), OPE_RESULTATS.cs:62-80). Un code sans
+    /// descripteur, ou une fiche sans identifiant, n'ouvre rien.</summary>
+    // fix-ok: lot 19 (plan-0b5d53ce), cause mesuree le 04/12/2026 par mon serveur sur la copie de dev : l'ouverture par RECHERCHE du depot dans
+    // « Dossier RCS » rendait 500 apres 120 s (delai SQL, erreur -2) quand la fiche « D-100 » se lit en 0,09 s -- l'onglet montrait les exemples ;
+    // l'ouverture porte donc la fiche (groupe, id, nom), plus une recherche.
+    private void OuvrirEcranSurFiche(GesteOuvrirEcran g)
     {
-        if (CatalogueGenere.Descripteur(code) is null) return;
-        OuverturesDesEcrans[code] = new OuvertureEcranVue(recherche, ++NumeroOuverture);
-        OuvrirCode(code);
+        if (CatalogueGenere.Descripteur(g.Code) is null || string.IsNullOrWhiteSpace(g.Id)) return;
+        OuverturesDesEcrans[g.Code] = new OuvertureEcranVue(g.Groupe, g.Id, g.Nom, ++NumeroOuverture);
+        OuvrirCode(g.Code);
     }
     private sealed record GesteDefaut(int Etape, int Fiche);
     private sealed record GesteSaisie(string Etape, string Colonne, string? Valeur);
@@ -797,7 +801,7 @@ public sealed partial class SessionPlanTravail
             // ---- Ecran de procedure et ouvertures demandees par les ecrans ----
             case "ouvrirCode": OuvrirCode(Texte(valeur)); break;
             case "ouvrirNumero": OuvrirParNumero(Texte(valeur)); break;
-            case "ouvrirEcran": { var g = Lire<GesteOuvrirEcran>(valeur); OuvrirEcranCherche(g.Code, g.Recherche); break; }
+            case "ouvrirEcran": OuvrirEcranSurFiche(Lire<GesteOuvrirEcran>(valeur)); break;
 
             // ---- La palette Ctrl K (PlanTravailPalette.cs) ----
             case "paletteOuvrir":

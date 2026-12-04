@@ -42,10 +42,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// aussitot affichee (l. 271-293) ; l'export est un fichier du poste.
 /// « VGED » (le menu de la ligne, tsmiVged « VGED », OPE_REJETS_BILANS.Designer.cs:190 ; EnvoyerVersVged, l. 229-235) : la V2 ouvre le
 /// processus VGED sur le DEPOT du bilan, d'un bilan qui a son dossier (garde SelectedIdDossierRcs > 0, l. 231) ; rien n'est ecrit. La V3
-/// ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER, la GED du dossier : LecteurDossierRcs.cs) cherche sur le numero du depot, qui mene au
-/// dossier de son action ; un seul resultat ouvre sa fiche (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce, 04/12/2026). Controles 1 et 2
-/// ci-dessus.
-/// Traces : famille « dossier » ; « a cree », la demande XDCA et son affaire ; « a ouvert », le numero cherche (VGED).
+/// ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER, la GED du dossier : LecteurDossierRcs.cs, ses « Documents ») sur la FICHE du dossier du
+/// depot (« D-<id> »), lue sans recherche comme la V2 ouvre l'objet (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce, 04/12/2026). Controles
+/// 1 et 2 ci-dessus.
+/// Traces : famille « dossier » ; « a cree », la demande XDCA et son affaire ; « a ouvert », le dossier ouvert (VGED).
 /// </summary>
 // fix-ok: ajout, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : l'en-tete nommait « manque du socle »
 // l'arrivee, la categorie, la ligne du rapport general et le verrou que Demande.CreateDemande ecrit (Demande.cs:476-517) ; ecrits par
@@ -106,11 +106,16 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
         }
         // VGED (EnvoyerVersVged, l. 229-235) : la GED du depot, rien d'ecrit.
         if (vged)
-            return IssueGeste.OuvrirEcran($"GED du dépôt {depot} ouverte dans l'onglet « Dossier RCS » : le bilan y est rangé.",
-                [idActe.ToString(CultureInfo.InvariantCulture)], EcrivainActesWebNonTransmis.EcranGed, depot,
-                new TraceGeste("dossier", $"la GED du bilan du dépôt {depot} (dossier {FormeLigne.NumeroGestion(numeroGestion)})",
+        {
+            var nomDossier = FormeLigne.NumeroGestion(numeroGestion);
+            return IssueGeste.OuvrirEcran($"GED du dépôt {depot} ouverte dans l'onglet « Dossier RCS », sur le dossier {nomDossier} : le bilan y est rangé.",
+                [idActe.ToString(CultureInfo.InvariantCulture)],
+                new OuvertureEcran(EcrivainActesWebNonTransmis.EcranGed, LecteurDossierRcs.GroupeDossier,
+                    $"D-{idDossier.ToString(CultureInfo.InvariantCulture)}", $"Dossier {nomDossier}"),
+                new TraceGeste("dossier", $"la GED du bilan du dépôt {depot} (dossier {nomDossier})",
                     idDossier.ToString(CultureInfo.InvariantCulture), "a ouvert", null,
-                    new Dictionary<string, string> { ["Écran ouvert"] = "Dossier RCS", ["Recherche"] = depot }));
+                    new Dictionary<string, string> { ["Écran ouvert"] = "Dossier RCS", ["Dossier"] = nomDossier }));
+        }
         var dossier = await DepotsRcsV2.TrouverAsync(geste, numeroGestion, ct);
         // L'utilisateur courant de RIG v2 (AFFRE_ID_UTLST_CREATION) : le compte de l'agent, repris de UTILISATEUR (IdV2,
         // Serveur/Recopie/FichesV3.cs:250) ; un compte sans utilisateur V2 laisse la colonne vide.

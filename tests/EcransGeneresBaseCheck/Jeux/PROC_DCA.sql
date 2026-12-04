@@ -311,9 +311,10 @@ INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, Dat
     SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
 VALUES (2601007, 2601007, 'B1', '2001B26007', '526010007', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
--- Lot 19 du plan-0b5d53ce : recu_prov, le recu de l encaissement (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration(..., 
--- "recu_prov", "Reçu de provision", "ENCAISSEMENT", ...)) : seul son CODE est de RIG v2 ; ses autres colonnes sont celles du banc
--- (RIG_DEV non lu par ce fil) -- le controle d'existence (EditionsRcsV2.ParametresAsync) ne lit que le code.
+-- Lot 19 du plan-0b5d53ce : recu_prov, le recu de l encaissement (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration(...,
+-- "recu_prov", "Reçu de provision", "ENCAISSEMENT", ...)), aux colonnes de RIG_DEV (PARAMETRE_EDITION, lu le 04/12/2026 : libelle
+-- « Recu de provision », FUSION_RIG, maquette LOT2_RECU, processus EDIT_RECU, source ENCAISSEMENT, impression 1, recto verso 0,
+-- affiche avant impression 1 -- l'UPDATE qui suit l'insertion commune, qui la pose a 0).
 EXEC sp_executesql N'
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE) VALUES
     (2603801, 2603501, 2601001, ''SPM''), (2603807, 2603507, 2601007, ''SPM'');
@@ -338,9 +339,10 @@ FROM (VALUES
     (''LOT1_AMCLOT2_1_IMP'', ''Courrier relatif à la clôture'', ''Courrier relatif à la clôture'', ''RIG_LOT_UN'', ''AMCLOT2_1_IMP'', ''AMCLOT2'', 1, 0, NULL, NULL, NULL),
     (''LOT1_CDCA_2_IMP'', ''Bordereau de numérisation'', ''Bordereau de numérisation'', ''BORDEREAU'', ''CDCA_2_IMP'', ''CDCA'', 1, 0, NULL, NULL, NULL),
     (''BDX_MANDA_DCA'', ''Bordereau du mandataire DCA'', ''Bordereau du mandataire'', ''BORDEREAU'', ''CDCA_2_IMP'', ''CDCA_LOT2'', 1, 0, NULL, NULL, NULL),
-    (''recu_prov'', ''Reçu de provision'', ''Reçu de provision'', ''RIG_LOT_UN'', ''RECU_PROV'', ''ENCAISS'', 1, 0, NULL, ''ENCAISSEMENT'', NULL)
+    (''recu_prov'', ''Recu de provision'', ''Reçu de provision'', ''FUSION_RIG'', ''LOT2_RECU'', ''EDIT_RECU'', 1, 0, NULL, ''ENCAISSEMENT'', NULL)
 ) AS v (c, l, d, t, m, p, i, rv, pa, s, n)
-WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS x WHERE x.PRMED_CODE = v.c);';
+WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS x WHERE x.PRMED_CODE = v.c);
+UPDATE v2.PARAMETRE_EDITION SET PRMED_AFFICHER_AVANT_IMPRESSION = 1 WHERE PRMED_CODE = ''recu_prov'';';
 
 -- ============================================================ LA FACTURE DU DEPOT, CONTROLE FINAL DU LOT 3 (plan-0b5d53ce, 03/12/2026)
 -- Identifiants 2 606 xxx (les 2 601 008 a 2 601 013 sont pris par les jeux d'autres lots en cours). Tarifs de RIG_DEV (lus le 03/12/2026) :

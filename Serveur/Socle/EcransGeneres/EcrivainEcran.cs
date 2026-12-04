@@ -150,11 +150,11 @@ public abstract record IssueGeste
     /// <summary>Le geste est ecrit sur <paramref name="ids"/> ; <paramref name="traces"/> vont au journal des gestes.</summary>
     public static IssueGeste Ecrit(string message, string[] ids, params TraceGeste[] traces) => new Fait(message, traces, ids);
 
-    /// <summary>Le geste OUVRE l'ecran <paramref name="code"/> cherche sur <paramref name="recherche"/> (« Envoyer au VGED » : la GED du depot,
-    /// Processus.Executer(eCodeProcessus.VGED, ...) de RIG v2) : rien d'ecrit hors du journal des gestes, ou <paramref name="trace"/> garde
+    /// <summary>Le geste OUVRE l'ecran <paramref name="ouverture"/> sur sa fiche (« Envoyer au VGED » : la GED du depot,
+    /// Processus.Executer(eCodeProcessus.VGED, depotRcs) de RIG v2) : rien d'ecrit hors du journal des gestes, ou <paramref name="trace"/> garde
     /// l'ouverture (« a ouvert »).</summary>
-    public static IssueGeste OuvrirEcran(string message, string[] ids, string code, string recherche, TraceGeste trace)
-        => new Fait(message, [trace], ids) { Ouvrir = new OuvertureEcran(code, recherche) };
+    public static IssueGeste OuvrirEcran(string message, string[] ids, OuvertureEcran ouverture, TraceGeste trace)
+        => new Fait(message, [trace], ids) { Ouvrir = ouverture };
 }
 
 /// <summary>

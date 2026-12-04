@@ -70,13 +70,13 @@ resultat: refuse
 message: Le flux entrant 5005 n'existe pas dans la base des échanges : la commande de l'acte du dépôt W200125 ne se lit pas.
 ---
 # « Envoyer au VGED » (_tsmiSendToVged_Click, OPE_RESULTATS.cs:62-80 ; lot 19 du plan-0b5d53ce) : la V2 ouvre le processus VGED sur le dépôt de
-# l'acte ; la V3 ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER) cherché sur le numéro du dépôt. Rien d'écrit hors du journal (« a ouvert ») :
-# la commande de l'acte reste posée. Refus jumeaux : les deux blocs suivants.
+# l'acte ; la V3 ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER) sur la fiche du dossier du dépôt (D-200101, son action 200131), lue sans
+# recherche. Rien d'écrit hors du journal (« a ouvert ») : la commande de l'acte reste posée. Refus jumeaux : les trois blocs suivants.
 geste: Agir Envoyer au VGED
 ids: 200111
 resultat: fait
-message: GED du dépôt W200121 ouverte dans l'onglet « Dossier RCS » : rangez-y l'acte.
-ouvre: PROC_VDOSSIER = W200121
+message: GED du dépôt W200121 ouverte dans l'onglet « Dossier RCS », sur le dossier 2020 B 10101 : rangez-y l'acte.
+ouvre: PROC_VDOSSIER = Dossier RCS › D-200101 › Dossier 2020 B 10101
 lignes:
 ACTES WEB ALPHA SARL · 2020 B 10101 | Dépôt W200121 · Statuts mis à jour · SIREN 512 000 101 · commande du {J+0} | Commandes du jour | AFaire | []
 controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 200111 AND ACTDP_CMDWEB_FLUX_ID = 5001 => 1
@@ -94,3 +94,12 @@ geste: Agir Envoyer au VGED
 ids: 200113
 resultat: refuse
 message: L'acte 200113 n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.
+---
+# Refus : 200115 attend sa commande web, mais son dépôt W200125 n'a aucune action, donc aucun dossier : la grille de la V2 ne le montre pas
+# (_SqlBase, JOIN ACTION_RCS JOIN DOSSIER_RCS ; le lecteur l'écarte de même, PROC_ACTREJ_CMD_WEB.attendu). Sa ligne passe en rouge, rien n'est
+# ouvert ni écrit. Jumeau accepté : 200111 (dépôt W200121, dossier 200101).
+geste: Agir Envoyer au VGED
+ids: 200115
+resultat: refuse
+message: Le dépôt W200125 de l'acte 200115 n'est rattaché à aucun dossier RCS : RIG v2 ne le montre pas dans cette liste, aucune GED n'est ouverte.
+erreur: ligne 200115 = Le dépôt W200125 de l'acte 200115 n'est rattaché à aucun dossier RCS : RIG v2 ne le montre pas dans cette liste, aucune GED n'est ouverte.
