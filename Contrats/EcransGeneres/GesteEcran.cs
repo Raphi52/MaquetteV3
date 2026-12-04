@@ -152,7 +152,18 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// RIG v2 montre apres la validation : document, destinataire, file, etat. Vide : aucune edition, ou un ecrivain qui ne les rend pas.
     /// Lot 5 du plan-0b5d53ce (03/12/2026, decision du chef : « le lot 5 montre sur le DCA les editions de la demande »).</summary>
     public EditionGeste[] Editions { get; init; } = [];
+
+    /// <summary>L'ecran que le geste OUVRE dans son onglet, sur la fiche d'un objet, comme RIG v2 ouvre un autre processus SUR l'objet de la
+    /// ligne (« this.Processus.Executer(eCodeProcessus.VGED, depotRcs) », PROC_ACTREJ_CMD_WEB OPE_RESULTATS.cs:62-80) : l'onglet de
+    /// <see cref="OuvertureEcran.Code"/> s'ouvre sur la fiche <see cref="OuvertureEcran.Id"/> (web/src/ecrans/formes/commun.tsx, useGeste et
+    /// useFicheOuverte). Null : rien a ouvrir. Lot 19 du plan-0b5d53ce (04/12/2026).</summary>
+    public OuvertureEcran? Ouvrir { get; init; }
 }
+
+/// <summary>Un ecran a ouvrir apres un geste, sur une fiche : son code (un descripteur de Pont/EcransGeneres/, « PROC_VDOSSIER »), le groupe et
+/// l'identifiant d'une ligne de SON lecteur (LigneLue.Groupe et LigneLue.Id : « Dossier RCS », « D-123 » chez LecteurDossierRcs), lue par la
+/// route des fiches sans aucune recherche -- RIG v2 ouvre l'objet, il ne le cherche pas --, et le nom montre en tete de la fiche.</summary>
+public sealed record OuvertureEcran(string Code, string Groupe, string Id, string Nom);
 
 /// <summary>Une edition mise dans la file par un geste : le document (DMNED_LIBELLE_DOCUMENT), son destinataire, sa file d'impression
 /// (DMNED_LOT ; vide : edition immediate) et son etat (la phase de traitement de RIG v2, en mots : « à générer »...).</summary>

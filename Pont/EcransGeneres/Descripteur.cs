@@ -370,6 +370,10 @@ public sealed record LigneEcran(string Nom, string Precisions, string Groupe, st
     /// <summary>Ce que l'agent doit corriger sur la ligne (LigneLue.Erreur, lu dans la base) : l'ecran la met en rouge avec ce message, et
     /// elle ne se coche pas. Null pour une ligne d'exemple. Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
     public string? Erreur { get; init; }
+
+    /// <summary>Ce que la ligne apporte a une saisie quand l'agent la coche (LigneLue.Saisies, lot 19 du plan-0b5d53ce) ; vide pour une ligne
+    /// d'exemple.</summary>
+    public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>Un domaine = un verbe du menu, dans son fichier de Pont/EcransGeneres/.

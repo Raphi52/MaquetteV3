@@ -38,12 +38,20 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   3. (détail) la base des échanges est réglée, répond, porte le flux (« Le flux entrant {0} n'existe pas dans {1} », l. 94, le
 ///      message de la V2 pour le même flux absent) et son XML est une commande web ; la V2 ne montre rien d'un flux absent (l. 205) et
 ///      dit « Une erreur s'est produite » d'un XML illisible (l. 242) : la V3 nomme la cause.
-/// NON REPRIS (nommés) : « Envoyer au VGED » (_tsmiSendToVged_Click, l. 62-80) ouvre la GED du dépôt ou du dossier dans un autre
-/// processus (VGED) pour y ranger l'acte : un écran, pas une écriture de celui-ci -- le descripteur ne l'offre donc pas ; repris au
-/// lot 19 du plan-0b5d53ce (ouvrir un écran depuis une ligne, décision du chef du 03/12/2026). « Copier » copie une cellule.
+/// « Envoyer au VGED » (_tsmiSendToVged_Click, l. 62-80 ; le menu de la ligne, OPE_RESULTATS.Designer.cs) : la V2 ouvre le processus VGED
+/// sur le DÉPÔT de l'acte (DepotRcs.GetDepotRcs, clic dans la colonne du dépôt, l. 65-70) ou sur son DOSSIER (DossierRCS.GetDossierRCS,
+/// ailleurs, l. 72-77), pour y ranger l'acte ; rien n'est écrit. La V3 ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER, l'écran de la GED
+/// du dossier : LecteurDossierRcs.cs, ses « Documents » -- les actes et bilans de chaque dépôt) sur la FICHE du dossier du dépôt (« D-<id> »),
+/// lue sans recherche comme la V2 ouvre l'objet (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce, 04/12/2026). Contrôles 1 et 2 comme
+/// « Annuler » (la V2 : une seule ligne choisie, l. 63 ; une ligne de sa grille), et 3. le dépôt a son dossier : la grille de la V2 n'en
+/// montre pas d'autre (_SqlBase, JOIN DOSSIER_RCS, comme le lecteur) ; sinon la ligne passe en rouge. « Copier » copie une cellule : un geste
+/// de la liste, pas de l'écrivain.
 /// Traces : famille « dossier », l'acte en mots, l'id du dossier ; « a modifie » et le flux de commande avant et après (Annuler),
-/// « a ouvert » et la commande lue (détail).
+/// « a ouvert » et la commande lue (détail), « a ouvert » et le dossier ouvert (Envoyer au VGED).
 /// </summary>
+// fix-ok: lot 19 (plan-0b5d53ce) -- 1re passe : le descripteur n'offrait pas « Envoyer au VGED » et le socle n'ouvrait aucun ecran apres un
+// geste ; 2e passe (04/12/2026, cause mesuree par mon serveur sur la copie de dev) : l'ouverture CHERCHAIT le depot dans « Dossier RCS »,
+// recherche rendue en 500 apres 120 s (delai SQL, erreur -2) quand la fiche « D-100 » se lit en 0,09 s : l'onglet montrait les exemples.
 internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainRegle
 {
     public string Procedure => "PROC_ACTREJ_CMD_WEB";
@@ -51,9 +59,14 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
     /// <summary>Les gestes du descripteur, au mot près : le menu de la ligne (OPE_RESULTATS.Designer.cs:154 et :142, sans ses points).</summary>
-    internal const string Annuler = "Annuler", Detail = "Afficher le détail de la commande";
+    internal const string Annuler = "Annuler", Detail = "Afficher le détail de la commande", EnvoyerVged = "Envoyer au VGED";
+
+    /// <summary>L'écran de la GED d'un dossier dans la V3 (Pont/EcransGeneres/Trouver.cs, LecteurDossierRcs.cs).</summary>
+    internal const string EcranGed = "PROC_VDOSSIER";
 
     internal const string UneSeule = "« Annuler » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).";
+
+    internal const string UnSeulVged = "« Envoyer au VGED » n'ouvre la GED que d'un acte à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).";
 
     internal const string UnSeulDetail =
         "« Afficher le détail de la commande » ne vise qu'une commande à la fois : cochez un seul acte, comme RIG v2 (une seule ligne choisie).";
@@ -75,14 +88,15 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nom = geste.Demande.Nom;
-        if (nom is not (Annuler or Detail)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
+        if (nom is not (Annuler or Detail or EnvoyerVged)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         // 1. Une seule ligne.
-        if (ids.Length != 1) return IssueGeste.Refuser(nom == Annuler ? UneSeule : UnSeulDetail);
-        // 2. L'acte, encore en attente de sa commande web (verrouillé pour l'annuler, lu seulement pour son détail).
+        if (ids.Length != 1) return IssueGeste.Refuser(nom switch { Annuler => UneSeule, EnvoyerVged => UnSeulVged, _ => UnSeulDetail });
+        // 2. L'acte, encore en attente de sa commande web (verrouillé pour l'annuler, lu seulement pour son détail ou sa GED).
         if (!int.TryParse(ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var n) || await LireAsync(geste, n, nom == Annuler, ct) is not { } a)
             return IssueGeste.Refuser($"L'acte {ids[0]} n'attend plus de commande web : il est déjà rangé dans la GED, ou sa commande est annulée.");
         if (nom == Detail) return await DetailAsync(a, ct);
+        if (nom == EnvoyerVged) return Vged(a);
 
         // _tsmiAnnuler_Click, l. 104-106.
         await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_CMDWEB_FLUX_ID = NULL WHERE ACTDP_ID_ACDPS = @id", ct, new SqlParameter("@id", a.Id));
@@ -93,6 +107,21 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
             new TraceGeste("dossier", a.Objet, a.IdTrace, "a modifie",
                 new Dictionary<string, string> { ["Commande web (flux)"] = a.Flux.ToString(CultureInfo.InvariantCulture) },
                 new Dictionary<string, string> { ["Commande web (flux)"] = "(aucune : commande annulée ; flux EDI non annulé, hors V3)" }));
+    }
+
+    /// <summary>_tsmiSendToVged_Click (OPE_RESULTATS.cs:62-80) : la GED du dépôt de <paramref name="a"/> s'ouvre dans l'onglet « Dossier RCS »,
+    /// sur la fiche de son dossier (contrôle 3 de l'en-tête) ; rien n'est écrit hors du journal des gestes.</summary>
+    private static IssueGeste Vged(Acte a)
+    {
+        var id = a.Id.ToString(CultureInfo.InvariantCulture);
+        if (a.IdDossier is not { } idDossier)
+            return IssueGeste.Refuser(IssueGeste.Ligne(id,
+                $"Le dépôt {a.Depot} de l'acte {id} n'est rattaché à aucun dossier RCS : RIG v2 ne le montre pas dans cette liste, aucune GED n'est ouverte."));
+        var dossier = FormeLigne.NumeroGestion(a.Numero);
+        return IssueGeste.OuvrirEcran($"GED du dépôt {a.Depot} ouverte dans l'onglet « Dossier RCS », sur le dossier {dossier} : rangez-y l'acte.", [id],
+            new OuvertureEcran(EcranGed, LecteurDossierRcs.GroupeDossier, $"D-{idDossier.ToString(CultureInfo.InvariantCulture)}", $"Dossier {dossier}"),
+            new TraceGeste("dossier", $"la GED de {a.Objet}", a.IdTrace, "a ouvert", null,
+                new Dictionary<string, string> { ["Écran ouvert"] = "Dossier RCS", ["Dossier"] = dossier }));
     }
 
     /// <summary>_DisplayInfosCommande (OPE_RESULTATS.cs:200-246) : le XML du flux de <paramref name="a"/>, lu dans la base des échanges

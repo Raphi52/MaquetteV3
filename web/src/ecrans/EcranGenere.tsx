@@ -15,8 +15,13 @@
 // sur le serveur, l'ecran montre les lignes de la base du greffe ; sans serveur, sans lecteur ou en panne, les lignes
 // d'exemple du descripteur, marquees « exemple ». LES GESTES ne font rien tant qu'aucun ecrivain n'existe, et le disent :
 // « Demonstration : rien n'est enregistre ».
+// OUVRIR UN AUTRE ECRAN (lot 19 du plan-0b5d53ce) : la page donne de quoi ouvrir l'onglet d'un ecran sur une fiche (ouvrir, le geste
+// « ouvrirEcran ») et la fiche sur laquelle un geste a ouvert celui-ci (ouverture) ; les formes les lisent (formes/commun.tsx).
+// fix-ok: cause mesuree le 04/12/2026 (serveur du lot 19 sur la copie de dev) -- l'ouverture par RECHERCHE rendait 500 apres 120 s, la fiche
+// « D-100 » se lit en 0,09 s : l'ouverture porte la fiche, plus de recherche ni de drapeau « consommee » a tenir ici.
 
-import type { DescripteurEcranVue } from '../plan/types'
+import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
+import { OuvertureEcran, OuvrirEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -30,10 +35,20 @@ export type { VueLignesEcran } from './formes/commun'
 
 export interface ProprietesEcranGenere {
   descripteur: DescripteurEcranVue
+  /** Ouvre l'onglet d'un ecran genere sur une fiche (ResultatGeste.Ouvrir) ; absent hors de la page : rien ne s'ouvre. */
+  ouvrir?: ((o: OuvrirEcranVue) => void) | undefined
+  /** La fiche sur laquelle un geste a ouvert cet ecran ; absente : ouvert d'ailleurs. La page remonte l'ecran a chaque ouverture. */
+  ouverture?: FicheAOuvrirVue | null | undefined
 }
 
-export function EcranGenere({ descripteur: d }: ProprietesEcranGenere) {
-  return <Forme d={d} />
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: ProprietesEcranGenere) {
+  return (
+    <OuvrirEcran.Provider value={ouvrir ?? null}>
+      <OuvertureEcran.Provider value={ouverture}>
+        <Forme d={d} />
+      </OuvertureEcran.Provider>
+    </OuvrirEcran.Provider>
+  )
 }
 
 /** Le composant de la forme du descripteur. key : une autre procedure (un autre onglet) est un ecran neuf. */

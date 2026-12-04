@@ -69,11 +69,20 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommés) : le client d'expédition repris des demandes d'édition du dernier dépôt (LigneEdition,
 /// DemandeEdition : OPE_FACTU_RCS.cs:199-211) ; le premier dirigeant proposé quand le siège n'a pas d'adresse (OPE_FACTU_RCS.cs:309-330 :
 /// l'agent saisit l'abrégé) ; le mode « Tarifer » (une tarification sans facture) ; les références client, l'« à l'attention de » et le
-/// courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) ; l'arrivée et le reçu de l'encaissement ; le flux XML de la facture, son édition et sa
-/// signature NF525 (EcritureFactures.cs, NON REPRIS).
+/// courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) ; l'arrivée de l'encaissement ; le flux XML de la facture et sa signature NF525
+/// (EcritureFactures.cs, NON REPRIS : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147).
+/// L'ÉDITION DE LA FACTURE est celle que l'écrivain du dépôt pose dans la file (le DCA : DCA_FACTURE_DCA, EcrivainComptesAnnuels.Editions),
+/// produite en PDF par le service d'édition de RIG v2 et ouverte dans l'appli (route DocumentEdition, lot 5) ; RIG v2 refait le flux XML
+/// qui la nourrit quand il manque (FluxFacture.GenererFlux, RigMoteurCPP\ProcessusEdition\FluxFacture.cs:100-126).
+/// LE REÇU DE L'ENCAISSEMENT (lot 19 du plan-0b5d53ce, 04/12/2026) : « Éditer un reçu » (OPE_FACTU_ENCAISS, chkRecu « Editer un reçu »,
+/// OPE_FACTU_ENCAISS.Designer.cs:129) -- contrôlé avant toute écriture : un encaissement saisi, une adresse (« Adresse du reçu vide »,
+/// DoVerifier :311-314), le paramètre recu_prov du greffe -- écrit l'adresse du reçu sur l'encaissement et sa demande d'édition
+/// « Reçu de provision » (PROC_FACTURE.cs:303-321 : EcrireRecuAsync).
 /// UN DÉPÔT SUR UNE PROCÉDURE COLLECTIVE (DEPPC, DEPPCM : lot 8) n'a pas d'entité RCS : le client proposé est le compte PC de la procédure
 /// (clientParDefaut), sans réclamation ni refus ; sa facture reçoit son tiers payeur (EcritureFactures.TiersPayeurPcAsync).
 /// </summary>
+// fix-ok: ajout du lot 19 (plan-0b5d53ce), pas un correctif a l'aveugle -- cause lue le 04/12/2026 : l'en-tete nommait NON REPRIS « le recu de
+// l'encaissement » (PROC_FACTURE.cs:303-321 l'ecrit en recu_prov) ; constantes, preparation, ecriture et message ajoutes en quatre passes.
 internal static class FacturationV2
 {
     /// <summary>L'étape et ses champs, au mot près du descripteur (FonctionsRetrouvees.cs, PROC_DCA).</summary>
@@ -81,12 +90,17 @@ internal static class FacturationV2
 
     internal const string ChampClient = "Client à facturer", ChampExpedition = "Client d'expédition", ChampArticles = "Articles",
                           ChampMode = "Mode de paiement", ChampMontant = "Montant encaissé", ChampTitre = "N° de titre", ChampBanque = "Banque",
-                          ChampPayeur = "Payeur", ChampFraisReclamation = "Ajout frais réclamation", ChampFraisRefus = "Ajout frais refus";
+                          ChampPayeur = "Payeur", ChampFraisReclamation = "Ajout frais réclamation", ChampFraisRefus = "Ajout frais refus",
+                          ChampRecu = "Éditer un reçu";
+
+    /// <summary>Le paramètre d'édition du reçu de l'encaissement et son libellé (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration
+    /// (…, "recu_prov", "Reçu de provision", "ENCAISSEMENT", ENCMT_GUID)).</summary>
+    internal const string ParametreRecu = "recu_prov", LibelleRecu = "Reçu de provision";
 
     /// <summary>Les saisies de l'étape, que l'écrivain du dépôt lit en plus des siennes.</summary>
     internal static readonly string[] Saisies =
         [.. new[] { ChampClient, ChampExpedition, ChampArticles, ChampMode, ChampMontant, ChampTitre, ChampBanque, ChampPayeur,
-                    ChampFraisReclamation, ChampFraisRefus }.Select(c => GesteEcran.Cle(Etape, c))];
+                    ChampFraisReclamation, ChampFraisRefus, ChampRecu }.Select(c => GesteEcran.Cle(Etape, c))];
 
     /// <summary>L'erreur d'un champ de l'étape (ErreurValidation de RIG v2 : le champ, puis son message) : le champ passe en rouge avec son
     /// message (IssueGeste.Champ, lot 1 du plan-0b5d53ce), le motif le nomme.</summary>
@@ -125,7 +139,16 @@ internal static class FacturationV2
     /// que les tarifs du greffe n'ont pas), les réclamations et refus non facturés du dossier -- qui recevront le numéro de la facture, que
     /// leurs frais soient facturés ou non (ETP_EXERCICES.cs:684-697) --, l'encaissement et le TTC de la facture.</summary>
     internal sealed record Preparation(ClientChoisi Client, ClientChoisi? Expedition, IReadOnlyList<LigneTarifee> Lignes, IReadOnlyList<string> Ignores,
-                                       IReadOnlyList<int> FraisFactures, EncaissementSaisi? Encaissement, decimal Ttc);
+                                       IReadOnlyList<int> FraisFactures, EncaissementSaisi? Encaissement, decimal Ttc)
+    {
+        /// <summary>Le reçu de l'encaissement que l'agent fait éditer (« Éditer un reçu ») : son adresse et le paramètre recu_prov lu avant
+        /// toute écriture ; null : aucun reçu.</summary>
+        public RecuPrevu? Recu { get; init; }
+    }
+
+    /// <summary>Le reçu d'un encaissement, contrôlé avant toute écriture : l'adresse de base du siège pour un client divers que la facture va
+    /// créer (null : un client existant, dont l'adresse se relit à l'écriture) et le paramètre d'édition recu_prov (EditionsRcsV2.ParametresAsync).</summary>
+    internal sealed record RecuPrevu(int? IdAdresseSiege, IReadOnlyDictionary<string, EditionsRcsV2.ParametreLu> Parametres);
 
     /// <summary>La demande du dépôt, écrite par l'écrivain : son identifiant, son numéro, son affaire.</summary>
     internal sealed record DemandeAFacturer(int IdDemande, string Numero, int IdAffaire);
@@ -144,12 +167,16 @@ internal static class FacturationV2
                         (ClientCree is null ? $"pour le client {Facture.Abrege}" : $"pour le nouveau client divers {ClientNom}") + ", articles " +
                         string.Join(", ", Articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}"));
             if (Encaissement is not null) texte += $", encaissement de {CriteresConsultation.Euros(MontantEncaisse ?? 0)} ({Mode})";
+            if (Recu) texte += ", son reçu dans la file des éditions";
             if (Ignores.Count > 0) texte += $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", Ignores)}";
             return texte;
         }
 
         /// <summary>Le client divers repris en sommeil et remis en activité (Client.cs:505-506) ; null sinon.</summary>
         public (int Id, string Abrege)? Reactive { get; init; }
+
+        /// <summary>Vrai : le reçu de l'encaissement est mis dans la file des éditions (« Éditer un reçu », EcrireRecuAsync).</summary>
+        public bool Recu { get; init; }
 
         /// <summary>Les lignes du journal des gestes : la facture, le client créé ou remis en activité, l'encaissement.</summary>
         public IEnumerable<TraceGeste> Traces(int? idClientCree)
@@ -299,7 +326,24 @@ internal static class FacturationV2
             if (type is null) return (null, Erreur(refusMode!.Contains("montant", StringComparison.Ordinal) ? ChampMontant : ChampMode, refusMode));
             encaissement = new EncaissementSaisi(mode, montant, Saisi(geste, ChampTitre), Saisi(geste, ChampBanque), Saisi(geste, ChampPayeur));
         }
-        return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc), null);
+
+        // Le reçu de l'encaissement (OPE_FACTU_ENCAISS : « Editer un reçu » et son adresse, DoVerifier :311-314 ; PROC_FACTURE.cs:303-321).
+        RecuPrevu? recu = null;
+        if (Coche(Saisi(geste, ChampRecu)))
+        {
+            if (encaissement is null)
+                return (null, Erreur(ChampRecu, "Un reçu se rattache à un encaissement : saisissez son mode de paiement, ou décochez « Éditer un reçu »."));
+            // L'adresse : celle du client facturé (AdresseClientAsync), ou le siège du client divers que la facture va créer.
+            var adresse = client.Id is { } idClient ? await AdresseClientAsync(geste, idClient, ct) : null;
+            if (client.Id is not null ? adresse is null : client.IdAdresseSiege is null)
+                return (null, Erreur(ChampRecu, "Adresse du reçu vide : le client facturé n'a pas d'adresse."));
+            var (parametres, _) = await EditionsRcsV2.ParametresAsync(geste,
+                [new EditionsRcsV2.EditionPrevue(ChampRecu, ParametreRecu, 0, EditionsRcsV2.TypeEdition.Immediat, null, null)], ct);
+            if (parametres is null)
+                return (null, Erreur(ChampRecu, $"Le paramètre d'édition « {ParametreRecu} » ({LibelleRecu}) n'existe pas dans ce greffe : décochez « Éditer un reçu »."));
+            recu = new RecuPrevu(client.Id is null ? client.IdAdresseSiege : null, parametres);
+        }
+        return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc) { Recu = recu }, null);
     }
 
     /// <summary>Le préfixe d'une ligne proposée de la composition d'un titre : elle suit son titre, elle n'est pas relue.</summary>
@@ -799,10 +843,63 @@ internal static class FacturationV2
                 : string.Join(" ", new[] { p.Client.Civilite is "PM" or "" ? "" : p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0));
             encaissement = await EcritureEncaissements.EcrireAsync(geste, montant.Value, geste.Maintenant.Date, payeur, e.Titre, e.Mode, e.Banque, null,
                 [(d.IdAffaire, facture.Client, montant.Value)], ct);
+            if (p.Recu is { } recu) await EcrireRecuAsync(geste, recu, encaissement.Value, idClient, payeur, d.IdDemande, ct);
         }
         return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
                                 string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores)
-                { Reactive = reactive }, idClientCree, null);
+                { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, idClientCree, null);
+    }
+
+    /// <summary>L'adresse d'un client comme la facture la prend (EcritureFactures.cs:136 : son adresse par défaut, sinon sa première --
+    /// Client.GetPremiereAdresseParDefaut) : son adresse de base quand la ligne la porte (IdAdresse, CLIAD_ID_ADRBS), et son bloc
+    /// « ligne|suite|code postal localité|pays » ; null s'il n'en a aucune. Un client écrit par la V3 recopie ses lignes sans adresse de base
+    /// (CreationPcV2.AjouterAdresseClientAsync).</summary>
+    private static async Task<(int? IdAdresse, string Bloc)?> AdresseClientAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    {
+        int? idAdresse;
+        string bloc;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) ca.IdAdresse, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays
+            FROM rec.ClientAdresse AS ca WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
+            """, ct, new SqlParameter("@c", idClient)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            idAdresse = r.IsDBNull(0) ? null : r.GetInt32(0);
+            string T(string c) => FormeLigne.Texte(r, c).Trim();
+            var pays = T("Pays");
+            bloc = string.Join("|", new[] { T("LigneAdresse"), T("SuiteAdresse"), $"{T("CodePostal")} {T("Localite")}".Trim(), pays is "" or "FRA" ? "" : pays }
+                .Where(l => l.Length > 0));
+        }
+        if (idAdresse is { } id && await EditionsEvenement.BlocAdresseAsync(geste, id, ct) is { Length: > 0 } deBase) bloc = deBase;
+        return (idAdresse, bloc);
+    }
+
+    /// <summary>
+    /// Le REÇU de l'encaissement <paramref name="idEncaissement"/>, comme RIG v2 (PROC_FACTURE.cs:303-321, le tableau de facturation que le moteur
+    /// ouvre à la validation ; OPE_FACTU_ENCAISS.cs:233) : l'adresse du reçu sur l'encaissement (ENCMT_RECU_ID_ADRBS), puis sa demande
+    /// d'édition recu_prov « Reçu de provision » -- source ENCAISSEMENT et le GUID de l'encaissement, destinataire le payeur
+    /// (ENCMT_DESIGNATION_PAYEUR) à cette adresse -- dans la file des éditions, que le service d'édition de RIG v2 produit. L'adresse retenue est
+    /// celle du client facturé, relue ici (un client divers n'existe qu'après la facture) ; ENCMT_RECU_ID_ADRBS reste vide quand ni sa ligne
+    /// d'adresse ni le siège n'ont d'adresse de base (un client recopié par la V3 sans elle) : le bloc de la demande d'édition porte l'adresse.
+    /// NON REPRIS : le paramètre ADRESSE_POSTALE_DESTINATAIRE (DMNED_PARAMETRE_GENERATION, que le service fabrique s'il manque, EditionsRcsV2).
+    /// </summary>
+    private static async Task EcrireRecuAsync(GesteEnCours geste, RecuPrevu recu, int idEncaissement, int idClient, string payeur, int idDemande,
+                                              CancellationToken ct)
+    {
+        var adresse = await AdresseClientAsync(geste, idClient, ct);
+        var idAdresse = adresse?.IdAdresse ?? recu.IdAdresseSiege;
+        var bloc = adresse?.Bloc ?? (idAdresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "");
+        if (idAdresse is { } adrbs && await DemandeClotureeV2.ColonneAsync(geste, "v2.ENCAISSEMENT", "ENCMT_RECU_ID_ADRBS", ct))
+            await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_RECU_ID_ADRBS = @a WHERE ENCMT_ID_ENCMT = @id", ct,
+                new SqlParameter("@a", adrbs), new SqlParameter("@id", idEncaissement));
+        string? guid;
+        await using (var r = await geste.LireAsync("SELECT ENCMT_GUID FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = @id", ct, new SqlParameter("@id", idEncaissement)))
+            guid = await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToString(r[0], CultureInfo.InvariantCulture) : null;
+        var destinataire = new EditionsRcsV2.Destinataire(idClient, payeur, null, idAdresse, bloc, false);
+        await EditionsRcsV2.EcrireAsync(geste, null,
+            [new EditionsRcsV2.EditionPrevue(ChampRecu, ParametreRecu, idDemande, EditionsRcsV2.TypeEdition.Immediat, null, destinataire)
+             { LibelleDocument = LibelleRecu, Source = new EditionsRcsV2.SourceEdition("ENCAISSEMENT", guid) }],
+            recu.Parametres, "", ct);
     }
 
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une instance (section 4) ecrit ses articles

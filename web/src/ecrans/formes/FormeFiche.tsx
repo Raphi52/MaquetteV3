@@ -27,7 +27,7 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
 import {
   Annonce, Sections, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
-  useErreurs, useFiche, useGeste, useLignes, type Erreurs, type Saisies,
+  useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type Saisies,
 } from './commun'
 
 export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
@@ -41,8 +41,10 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   // La ligne ouverte se retrouve par son objet apres une relecture, qui renumerote les lignes : son groupe et son
   // id -- deux registres peuvent porter le meme id.
   const [objet, poserObjet] = useState<{ groupe: string; id: string } | null>(null)
-  const sel = ouverte === null ? undefined
-    : (objet !== null ? lignes.find((l) => l.groupe === objet.groupe && l.id === objet.id) : undefined) ?? lignes.find((l) => l.i === ouverte)
+  // La fiche qu'un geste a fait ouvrir dans cet ecran (ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce), sinon la ligne choisie.
+  const [ouverteParGeste, fermerOuverteParGeste] = useFicheOuverte()
+  const sel = ouverteParGeste ?? (ouverte === null ? undefined
+    : (objet !== null ? lignes.find((l) => l.groupe === objet.groupe && l.id === objet.id) : undefined) ?? lignes.find((l) => l.i === ouverte))
   const { fiche: vueFiche, relire: relireFiche } = useFiche(d, sel, vue)
   const fiche = vueFiche?.fiche ?? null
 
@@ -57,7 +59,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   // remodifie une instance autant de fois qu'il faut (une demande MJUD par fois). Fiche LUE : la base decide (verrou de
   // RIG v2 = LectureSeule) ; sans fiche (ligne d'exemple), l'etat de la ligne fige comme avant.
   const lecture = fiche ? fiche.lectureSeule : figee(sel.etat)
-  const fermer = () => { poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
+  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
   // Les champs CHANGES : une saisie qui differe de la valeur lue (sans fiche lue : tout champ rempli).
   const changes = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
     const cle = cleChamp(s.titre, c.libelle)
