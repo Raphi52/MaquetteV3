@@ -471,22 +471,8 @@ internal static class CreationV2
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CTGR = @c WHERE DMND_ID_DMND = @d", ct,
                     new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
         }
-        int? idV2;
-        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                         new SqlParameter("@c", geste.Agent.CompteWindows)))
-            idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
-        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
-        if (colLigne.Count > 0)
-        {
-            var ligne = new Dictionary<string, object?>
-            {
-                ["LRPGN_ID_DMND"] = idDemande, ["LRPGN_ID_UTLST"] = idV2, ["LRPGN_DATE_EFFECTIVE"] = maintenant.Date, ["LRPGN_NUM_LIGNE"] = 1,
-                ["LRPGN_HEURE_DEBUT_SAISIE"] = maintenant, ["LRPGN_HEURE_FIN"] = etatSortie is null ? null : maintenant,
-                ["LRPGN_ETAT_DEMANDE_SORTIE"] = etatSortie ?? "", ["LRPGN_SERVEUR_APPLI"] = $"RIG v3/{geste.Agent.CompteWindows}",
-            };
-            await geste.InsererAsync("v2.LIGNE_RAPP_GENE", "LRPGN_ID_LRPGN",
-                ligne.Where(v => colLigne.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-        }
+        var idV2 = await IdV2Async(geste, ct);
+        await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
         // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
         if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))
             await geste.EcrireAsync("""
@@ -494,5 +480,49 @@ internal static class CreationV2
                 WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
+    }
+
+    // fix-ok: ajout au socle (lot 11, plan-0b5d53ce, 03/12/2026) -- cause mesuree : une demande DEJA arrivee (guichet, flux INPI) traitee par
+    // la V3 n'avait aucune ligne du rapport general ; EnregistrerDemandeAsync ne sert qu'une demande que la V3 cree (il pose une arrivee).
+    /// <summary>
+    /// LA LIGNE DU RAPPORT GENERAL d'une session de l'agent sur une demande DEJA ARRIVEE (son arrivee et sa categorie existent : le flux INPI
+    /// ou l'arrivee au guichet les a posees) : numero = les lignes de la demande + 1 (LigneRappGene.CompterLignesRappGene + 1,
+    /// PROC_DBEN\Signalements\OPE_SIGNALEMENTS.cs:274-276), close aussitot a l'etat de sortie <paramref name="etatSortie"/>. Mesure dans
+    /// RIG_DEV (B1_C depuis 2025) : la ligne 1 est celle du flux EDI (« Q »), puis une ligne par session de l'agent, close a l'etat de la
+    /// demande (N, W, O, V) -- 158 refus sur 158 ont leur ligne « O ». Ajoute au socle par le lot 11 du plan-0b5d53ce (03/12/2026).
+    /// </summary>
+    internal static async Task LigneRapportAsync(GesteEnCours geste, int idDemande, string etatSortie, CancellationToken ct)
+    {
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct)).Count == 0) return;
+        int lignes;
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)))
+            lignes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
+        await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), lignes + 1, etatSortie, ct);
+    }
+
+    /// <summary>L'identifiant RIG v2 de l'agent du geste (soc.Compte.IdV2), null s'il n'en a pas.</summary>
+    private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
+            new SqlParameter("@c", geste.Agent.CompteWindows));
+        return await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
+    }
+
+    /// <summary>Une ligne du rapport general (LigneRappGene.CreateLigneRappGene, LigneRappGene.cs:53-74, puis Cloturer, :82-92) : la demande,
+    /// l'agent, le jour, la ligne <paramref name="numLigne"/>, l'heure de debut, le poste ; close (heure de fin, etat de sortie) si
+    /// <paramref name="etatSortie"/> n'est pas null. Une colonne que la base n'a pas n'est pas ecrite ; sans table, rien.</summary>
+    private static async Task EcrireLigneRapportAsync(GesteEnCours geste, int idDemande, int? idV2, int numLigne, string? etatSortie, CancellationToken ct)
+    {
+        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
+        if (colLigne.Count == 0) return;
+        var maintenant = geste.Maintenant;
+        var ligne = new Dictionary<string, object?>
+        {
+            ["LRPGN_ID_DMND"] = idDemande, ["LRPGN_ID_UTLST"] = idV2, ["LRPGN_DATE_EFFECTIVE"] = maintenant.Date, ["LRPGN_NUM_LIGNE"] = numLigne,
+            ["LRPGN_HEURE_DEBUT_SAISIE"] = maintenant, ["LRPGN_HEURE_FIN"] = etatSortie is null ? null : maintenant,
+            ["LRPGN_ETAT_DEMANDE_SORTIE"] = etatSortie ?? "", ["LRPGN_SERVEUR_APPLI"] = $"RIG v3/{geste.Agent.CompteWindows}",
+        };
+        await geste.InsererAsync("v2.LIGNE_RAPP_GENE", "LRPGN_ID_LRPGN",
+            ligne.Where(v => colLigne.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 }

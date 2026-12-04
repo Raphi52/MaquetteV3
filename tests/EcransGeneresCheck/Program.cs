@@ -501,6 +501,14 @@ foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Orde
             .Concat(typeEcran != "Creer" ? [] : parties.SelectMany(s => s.Champs.Where(c => c.Obligatoire && !saisies.Contains($"{s.Titre} › {c.Libelle}"))
                 .Select(c => $"{s.Titre} › {c.Libelle}")))
             .ToList();
+        // Une DECISION (« Réclamation ou refus › Décision » remplie) n'exige rien avant l'envoi d'une Saisie (FormeSaisie.tsx, lot 11 du
+        // plan-0b5d53ce) : RIG v2 reclame, refuse ou met en attente a toute etape ; l'ecrivain met en rouge ce qui lui manque.
+        if (typeEcran == "Creer" && saisies.Contains("Réclamation ou refus › Décision")) manque.Clear();
+        // fix-ok: mesure le 04/12/2026 (lot 11, 3e reprise) -- le bloc 21 de PROC_IMMAT.gestes (D2611001013 sur son seul numero et le client)
+        // etait compte « bloque a l'ecran » alors que SaisieParLot.tsx l'envoie (test « deux demandes de l'INPI validées d'un coup », vert).
+        // Une ligne PAR LOT qui porte son objet repris (DescripteurEcran.RepriseParLigne : la demande recue de l'INPI) part sans les champs
+        // exiges (SaisieParLot.tsx, reprend ; lot 11 du plan-0b5d53ce) : l'ecrivain prend ceux de l'objet, et met en rouge ce qui lui manque.
+        if (typeEcran == "Creer" && d.ParLot && d.RepriseParLigne is { } reprise && saisies.Contains(reprise)) manque.Clear();
         gestesControles++;
         if (manque.Count > 0) gestesBloquesAEcran.Add($"{code} « {geste} » : « {string.Join(" », « ", manque)} » vide");
     }
@@ -594,7 +602,13 @@ foreach (var d in descripteurs)
     else if (d.ParLot)
         Exiger(parLigne.Length > 0 && parLigne.All(cle => saisissables.Any(x => x.Cle == cle)),
             $"{d.Code} : par lot, ses champs par ligne sont des champs saisissables de ses etapes ({string.Join(", ", parLigne)})");
+    // Le champ de REPRISE (lot 11 du plan-0b5d53ce) : un champ par ligne d'une Saisie par lot, sinon il ne designerait rien.
+    if (d.RepriseParLigne is { } reprise)
+        Exiger(d.Forme == FormeEcran.Saisie && d.ParLot && parLigne.Contains(reprise),
+            $"{d.Code} : le champ de reprise « {reprise} » est un champ par ligne d'une Saisie par lot ({string.Join(", ", parLigne)})");
 }
+Exiger(descripteurs.Any(d => d.Code == "PROC_IMMAT" && d.RepriseParLigne == "Demande reçue › N° de la demande"),
+    "PROC_IMMAT : par lot, une ligne qui porte sa demande reçue la reprend (RepriseParLigne)");
 Exiger(saisiesParLot.Count > 0 && saisiesParLot.Any(d => d.Code == "PROC_DCA"),
     $"les {saisiesParLot.Count} Saisies se font par lot par defaut, « Comptes annuels » comprise");
 var formeSaisie = Lire("web/src/ecrans/formes/FormeSaisie.tsx");
