@@ -5,7 +5,7 @@ using static RigV3.Serveur.Socle.EcransGeneres.LecteurParametresGreffe;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Paramètres du greffe » (PROC_PARAM) : ENREGISTRER les parametres d'un onglet, depuis sa fiche. Mode d'emploi : EcrivainEcran.cs ; les
+/// « Paramètres du greffe » (PROC_PARAM) : ENREGISTRER les parametres du greffe, depuis la fiche (la fenetre entiere, ouverte par un onglet). Mode d'emploi : EcrivainEcran.cs ; les
 /// lignes et la fiche : LecteurParametresGreffe.cs. Lot 15 du plan-0b5d53ce (04/12/2026, conv-2364), Expresso 1/6.
 ///
 /// SOURCE (ancien RIG) : Source\VB6\Exe\Rig\RIG_Factu_Expresso\FrmGreffeParametre.frm, cmdValider_Click (:1931-2345). Les controles, au mot
@@ -15,9 +15,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   centralisation cochee, le compte vide ou non numerique) ; « Vous devez saisir la fonction du signataire de l'ordonnace au TPG ! » ;
 ///   « Le code banque, le code guichet, le N° compte, la clé RIB doivent sont indissociable (tous vides ou tous remplis) ». Un montant se
 ///   saisit en chiffres (IsNumeric), une case vaut 1 ou 0 (« GRPAR_… = 1 »).
-/// ECRITURE : la V2 reecrit toute la ligne GREFFE_PARAMETRE ; la V3 ecrit les seuls parametres CHANGES de l'onglet, chacun par
+/// ECRITURE : la V2 reecrit toute la ligne GREFFE_PARAMETRE ; la V3 controle toute la fenetre et ecrit les seuls parametres CHANGES, chacun par
 ///   GesteEnCours.ModifierParametreGreffeAsync (soc.ParametreGreffe, auteur et date ; une ligne du journal par parametre), converti au type
-///   de sa colonne (TypeV2 : bit, money, numeric, varchar...). Un onglet n'a pas d'autre effet.
+///   de sa colonne (TypeV2 : bit, money, numeric, varchar...).
 /// NON REPRIS (nommes) : les deux boutons de mise a jour des tarifs par le taux de base (« Mise à jour des nombres de taux de base par
 ///   article », « Mise à jour des tarifs articles », :1893-1925, qui reecrivent ARTICLE en masse) et le compte « TVA à décaisser » (:1868,
 ///   un fournisseur de la comptabilite) -- la comptabilite d'Expresso est le lot 23 ; les comptes comptables de la fenetre se lisent seulement.
@@ -37,49 +37,49 @@ internal sealed class EcrivainParametresGreffe : IEcrivainEcran
         var onglet = geste.Demande.Ids.FirstOrDefault() ?? "";
         if (!Onglets.Contains(onglet)) return IssueGeste.Refuser($"Onglet inconnu des paramètres du greffe : « {onglet} ».");
         var valeurs = await ValeursAsync(geste.Base, geste.Transaction, ct);
-        var parametres = Parametres.Where(p => p.Section == onglet && valeurs.ContainsKey(p.Colonne)).ToArray();
+        // La fenetre entiere, comme cmdValider_Click : tous les parametres presents, chacun sous sa section (« Section › Libelle »).
+        var parametres = Parametres.Where(p => valeurs.ContainsKey(p.Colonne)).ToArray();
 
-        // La valeur retenue de chaque parametre de l'onglet : la saisie, sinon celle de la base (la V2 relit toute la fenetre).
-        string Retenue(Parametre p) => geste.Valeur(onglet, p.Libelle)?.Trim() ?? Texte(p.Nature, valeurs[p.Colonne].Valeur);
+        // La valeur retenue de chaque parametre : la saisie, sinon celle de la base (la V2 relit toute la fenetre).
+        string Retenue(Parametre p) => geste.Valeur(p.Section, p.Libelle)?.Trim() ?? Texte(p.Nature, valeurs[p.Colonne].Valeur);
         var erreurs = new List<ChampEnErreur>();
         var aEcrire = new List<(Parametre P, object? Valeur, string Texte)>();
         foreach (var p in parametres)
         {
-            if (geste.Valeur(onglet, p.Libelle) is not { } saisie) continue;
-            if (p.Nature == Nature.Lu) { erreurs.Add(IssueGeste.Champ(onglet, p.Libelle, $"{p.Libelle} se règle dans la comptabilité d'Expresso, pas ici : il est lu seulement.")); continue; }
+            if (geste.Valeur(p.Section, p.Libelle) is not { } saisie) continue;
+            if (p.Nature == Nature.Lu) { erreurs.Add(IssueGeste.Champ(p.Section, p.Libelle, $"{p.Libelle} se règle dans la comptabilité d'Expresso, pas ici : il est lu seulement.")); continue; }
             var texte = saisie.Trim();
             if (texte == Texte(p.Nature, valeurs[p.Colonne].Valeur)) continue;
             switch (Convertir(p, texte))
             {
-                case (_, { } refus): erreurs.Add(IssueGeste.Champ(onglet, p.Libelle, refus)); break;
+                case (_, { } refus): erreurs.Add(IssueGeste.Champ(p.Section, p.Libelle, refus)); break;
                 case (var v, null): aEcrire.Add((p, v, texte)); break;
             }
         }
-        // Les controles de cmdValider_Click, sur les valeurs retenues de l'onglet.
+        // Les controles de cmdValider_Click, sur les valeurs retenues de la fenetre.
         foreach (var p in parametres.Where(p => p.Exige is not null))
         {
             var v = Retenue(p);
             if (v.Length == 0 || (p.Nature == Nature.Montant && CriteresConsultation.Montant(v) is null))
-                if (!erreurs.Any(e => e.Champ == GesteEcran.Cle(onglet, p.Libelle))) erreurs.Add(IssueGeste.Champ(onglet, p.Libelle, p.Exige!));
+                if (!erreurs.Any(e => e.Champ == GesteEcran.Cle(p.Section, p.Libelle))) erreurs.Add(IssueGeste.Champ(p.Section, p.Libelle, p.Exige!));
         }
-        if (onglet == Comptabilite && parametres.FirstOrDefault(p => p.Colonne == "GRPAR_CENTRALISATION") is { } centralisation
+        if (parametres.FirstOrDefault(p => p.Colonne == "GRPAR_CENTRALISATION") is { } centralisation
             && Retenue(centralisation) == "oui" && parametres.FirstOrDefault(p => p.Colonne == "GRPAR_CENTRALISATION_COMPTE") is { } compte
             && (Retenue(compte) is var c && (c.Length == 0 || !c.All(char.IsAsciiDigit))))
-            erreurs.Add(IssueGeste.Champ(onglet, compte.Libelle, CentralisationInvalide));
-        if (onglet == Rib)
+            erreurs.Add(IssueGeste.Champ(compte.Section, compte.Libelle, CentralisationInvalide));
         {
             var rib = parametres.Where(p => p.Colonne is "GRPAR_TPG_CODE_BANQUE" or "GRPAR_TPG_CODE_GUICHET" or "GRPAR_TPG_NUM_COMPT" or "GRPAR_TPG_CLE_RIB").ToArray();
             var remplis = rib.Where(p => Retenue(p).Length > 0).ToArray();
             if (remplis.Length > 0 && remplis.Length < rib.Length)
-                foreach (var p in rib.Except(remplis)) erreurs.Add(IssueGeste.Champ(onglet, p.Libelle, RibIndissociable));
+                foreach (var p in rib.Except(remplis)) erreurs.Add(IssueGeste.Champ(p.Section, p.Libelle, RibIndissociable));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
-        if (aEcrire.Count == 0) return IssueGeste.Refuser($"Rien à enregistrer : les paramètres « {onglet} » gardent leurs valeurs.");
+        if (aEcrire.Count == 0) return IssueGeste.Refuser("Rien à enregistrer : les paramètres du greffe gardent leurs valeurs.");
 
         var traces = new List<TraceGeste>();
         foreach (var (p, v, _) in aEcrire)
             if (await geste.ModifierParametreGreffeAsync(p.Colonne, v, ct) is { } ecrit) traces.Add(ecrit.Trace);
-        return IssueGeste.Ecrit($"Paramètres du greffe « {onglet} » enregistrés : {string.Join(", ", aEcrire.Select(a => $"{a.P.Libelle} = {(a.Texte.Length > 0 ? a.Texte : "vide")}"))}.",
+        return IssueGeste.Ecrit($"Paramètres du greffe enregistrés : {string.Join(", ", aEcrire.Select(a => $"{a.P.Libelle} = {(a.Texte.Length > 0 ? a.Texte : "vide")}"))}.",
             [onglet], [.. traces]);
     }
 

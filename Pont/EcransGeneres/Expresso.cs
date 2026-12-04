@@ -158,7 +158,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
         {
             Code = "PROC_ARTTVA", Titre = "Taux de TVA", Sujet = "taux de TVA",
             Forme = FormeEcran.Referentiel,
-            Colonnes = ["Code", "Libellé", Champ.Montant("Taux de TVA"), Champ.Date("Date d'application"), "Compte de TVA", "Compte d'émoluments"],
+            Colonnes = ["Code", "Libellé", Champ.Nombre("Taux de TVA"), Champ.Date("Date d'application"), "Compte de TVA", "Compte d'émoluments"],
             Recherche = "Rechercher un taux : code, libellé ou compte…",
             Criteres = ["Usage"],
             Valider = "Créer", // cmdAction(0) : « Créer » sur la ligne neuve, « Modifier » sur un taux (Presentation)
@@ -168,7 +168,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             Sections =
             [
                 Marche("Taux", "Le code (10 caractères, unique) et le taux sont obligatoires ; le taux s'écrit en chiffres, 100 % au plus (un taux plus fort est ramené à 100, comme RIG v2). La date d'application est celle du jour par défaut, jamais passée. Code, taux et date ne changent plus une fois le taux créé : un nouveau taux se crée.", true,
-                    "Code", "Libellé", Champ.Montant("Taux de TVA"), Champ.Date("Date d'application")),
+                    "Code", "Libellé", Champ.Nombre("Taux de TVA"), Champ.Date("Date d'application")),
                 Marche("Comptabilité", "Le compte de TVA commence par 445, le compte d'émoluments par 7 ; 8 chiffres (complétés par des zéros) ; 44551000 et 44567000 sont réservés.", false,
                     "Compte de TVA", "Compte d'émoluments"),
                 Marche("Création des comptes", "Un compte absent du plan comptable se crée si vous cochez la case, comme RIG v2 le demande (« Confirmez-vous sa création ? »).", false,

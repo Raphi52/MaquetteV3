@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// l'onglet de la fenetre ; un parametre absent de la base du greffe n'est pas montre. Les comptes comptables de la fenetre (emoluments,
 /// TVA et debours par taux, banque de paiement de la TVA, payeur par defaut : listes du plan comptable et des tiers payeurs) se lisent
 /// dans la section « Comptes » sans s'enregistrer ici -- la comptabilite d'Expresso est le lot 23 (decision du chef, 03/12/2026).
-/// GROUPES : une ligne par onglet (son libelle). REGLE D'ETAT : un parametre que la V2 exige (rompus, taux de base, fonction du signataire)
+/// GROUPES : une ligne par onglet (son libelle) ; sa fiche est la fenetre entiere (toutes les sections), comme la V2. REGLE D'ETAT : un parametre que la V2 exige (rompus, taux de base, fonction du signataire)
 /// vide -> AFaire « À renseigner », la ligne en rouge avec le message de la V2 ; sinon Validee « Enregistré ».
 /// </summary>
 internal sealed class LecteurParametresGreffe : IFicheEcran
@@ -136,10 +136,13 @@ internal sealed class LecteurParametresGreffe : IFicheEcran
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
+        // La fenetre de la V2 est UNE fiche : chaque ligne (un onglet) l'ouvre en entier, toutes ses sections lues, comme FrmGreffeParametre.
         if (!Onglets.Contains(id)) return null;
         var valeurs = await ValeursAsync(baseGreffe, null, ct);
-        var champs = Parametres.Where(p => p.Section == id && valeurs.ContainsKey(p.Colonne))
-            .Select(p => new ChampFiche(p.Libelle, Texte(p.Nature, valeurs[p.Colonne].Valeur)) { Modifiable = p.Nature != Nature.Lu }).ToArray();
-        return champs.Length == 0 ? null : new FicheEcran(Procedure, id, id, [new SectionFiche(id, champs)]);
+        var sections = Onglets
+            .Select(o => new SectionFiche(o, Parametres.Where(p => p.Section == o && valeurs.ContainsKey(p.Colonne))
+                .Select(p => new ChampFiche(p.Libelle, Texte(p.Nature, valeurs[p.Colonne].Valeur)) { Modifiable = p.Nature != Nature.Lu }).ToArray()))
+            .Where(s => s.Champs.Length > 0).ToArray();
+        return sections.Any(s => s.Titre == id) ? new FicheEcran(Procedure, id, id, sections) : null;
     }
 }

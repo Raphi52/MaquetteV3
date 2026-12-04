@@ -1,5 +1,5 @@
 # « Paramètres du greffe » (EcrivainParametresGreffe) : Enregistrer les parametres d'un onglet depuis sa fiche (cmdValider_Click de
-# FrmGreffeParametre.frm). Messages de la V2 au mot pres, EN ROUGE sur leur champ. Lignes du jeu : PROC_PARAM.sql.
+# FrmGreffeParametre.frm), la fenetre entiere controlee. Messages de la V2 au mot pres, EN ROUGE sur leur champ. Lignes du jeu : PROC_PARAM.sql.
 
 # Refus : un taux de base qui n'est pas en chiffres, et le taux de base de transmission vide (IsNumeric de cmdValider_Click). Jumeau
 # accepte : bloc 2.
@@ -18,7 +18,7 @@ ids: Taux de base
 valeur: Taux de base › Taux de base = 1,30
 valeur: Taux de base › Utiliser le taux de base = 
 resultat: fait
-message: Paramètres du greffe « Taux de base » enregistrés : Utiliser le taux de base = vide, Taux de base = 1,30.
+message: Paramètres du greffe enregistrés : Utiliser le taux de base = vide, Taux de base = 1,30.
 controle: SELECT CONCAT(CAST(Valeur AS money), '/', CAST(SQL_VARIANT_PROPERTY(Valeur, 'BaseType') AS varchar(30))) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_TX_BASE' => 1.30/money
 controle: SELECT CONCAT(CAST(Valeur AS int), '/', CAST(SQL_VARIANT_PROPERTY(Valeur, 'BaseType') AS varchar(30)), '/', CASE WHEN AuteurModif IS NULL THEN 'sans auteur' ELSE 'auteur' END) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_USE_TX_BASE' => 0/bit/auteur
 ---
@@ -40,7 +40,7 @@ valeur: RIB du Trésor › Code guichet = 00064
 valeur: RIB du Trésor › N° de compte = 00000012345
 valeur: RIB du Trésor › Clé RIB = 76
 resultat: fait
-message: Paramètres du greffe « RIB du Trésor » enregistrés : Code banque = 30001, Code guichet = 00064, N° de compte = 00000012345, Clé RIB = 76.
+message: Paramètres du greffe enregistrés : Code banque = 30001, Code guichet = 00064, N° de compte = 00000012345, Clé RIB = 76.
 controle: SELECT STRING_AGG(CAST(Valeur AS varchar(20)), '/') WITHIN GROUP (ORDER BY Colonne) FROM soc.ParametreGreffe WHERE Colonne IN ('GRPAR_TPG_CODE_BANQUE', 'GRPAR_TPG_CODE_GUICHET', 'GRPAR_TPG_NUM_COMPT', 'GRPAR_TPG_CLE_RIB') => 76/30001/00064/00000012345
 ---
 # Refus : la centralisation cochee sans compte (cmdValider_Click), et un compte de 9 caracteres (GRPAR_CENTRALISATION_COMPTE varchar(8)).
@@ -65,7 +65,7 @@ ids: Comptabilité
 valeur: Comptabilité › Centralisation des comptes avocats = oui
 valeur: Comptabilité › Compte de centralisation avocat = 41100000
 resultat: fait
-message: Paramètres du greffe « Comptabilité » enregistrés : Centralisation des comptes avocats = oui, Compte de centralisation avocat = 41100000.
+message: Paramètres du greffe enregistrés : Centralisation des comptes avocats = oui, Compte de centralisation avocat = 41100000.
 ---
 # Refus : un compte comptable de la fenetre se lit seulement ici (comptabilite d'Expresso, lot 23).
 geste: Enregistrer
