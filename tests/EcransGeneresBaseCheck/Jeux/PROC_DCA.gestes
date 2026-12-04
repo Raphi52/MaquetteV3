@@ -293,12 +293,6 @@ controle: SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = 2601006 => 0
 # 20. Accepte, le jumeau des blocs 14 a 19 : ZETA, client L3CPT, les articles MODIFIES a la main (le tableau de facturation) -- le titre,
 #     26-50 et deux lettres --, et l'encaissement en especes du banc (L12ESP, utilisable en saisie) du total de la facture, ventile sur
 #     l'affaire et le client. TVA (5,05 + 2 x 1,05) x 20 % = 1,43 ; TTC 1,43 + 7,15 = 8,58.
-#     « Éditer un reçu » (lot 19 du plan-0b5d53ce ; PROC_FACTURE.cs:303-321) : l'adresse du reçu sur l'encaissement (ENCMT_RECU_ID_ADRBS =
-#     l'adresse de base 2603504 de L3CPT, sa ligne d'adresse par défaut 2603702) et la demande d'édition recu_prov de la demande du dépôt,
-#     source ENCAISSEMENT et GUID de l'encaissement, destinataire le payeur à ce bloc d'adresse. Comparé au reçu 4448370 de RIG_DEV écrit par
-#     RIG v2 (lu le 04/12/2026) : « Reçu de provision », LOT2_RECU, EDIT_RECU, FUSION_RIG, IMPR, source ENCAISSEMENT et GUID de l'encaissement
-#     (1049603), destinataire ENCMT_DESIGNATION_PAYEUR, bloc « ligne|code postal localité », ENCMT_RECU_ID_ADRBS posé (317251). Le reçu est
-#     écrit ici, sur un dépôt déjà facturé du jeu : un dépôt de plus décalerait les numéros (factures, arrivées) de tous les jeux suivants.
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B26006
 valeur: Exercices › Date de clôture = 2025-12-31
@@ -308,14 +302,11 @@ valeur: Facturation › Articles = 21-DCA
 valeur: Facturation › Articles = 26-50
 valeur: Facturation › Articles = 801 x 2
 valeur: Facturation › Mode de paiement = L12ESP
-valeur: Facturation › Éditer un reçu = oui
 resultat: fait
-message: Dépôt des comptes annuels 2026C000004 enregistré dans la base du greffe pour DCA26 ZETA SARL (2001 B 26006), exercice clos le 31/12/2025, arrivée 2026000010 ; facture n°V3-26-000018 de 8,58 € TTC (dont TVA 1,43 €) pour le client L3CPT, articles 26-DCA, 26-50, 801 x 2, encaissement de 8,58 € (L12ESP), son reçu dans la file des éditions ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
+message: Dépôt des comptes annuels 2026C000004 enregistré dans la base du greffe pour DCA26 ZETA SARL (2001 B 26006), exercice clos le 31/12/2025, arrivée 2026000010 ; facture n°V3-26-000018 de 8,58 € TTC (dont TVA 1,43 €) pour le client L3CPT, articles 26-DCA, 26-50, 801 x 2, encaissement de 8,58 € (L12ESP) ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis ; annonce BODACC C0331 à envoyer.
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_INPI AS decimal(9,2)), ':', CAST(a.ARTUT_MONTANT_BODACC AS decimal(9,2)), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = 'V3-26-000018' => 26-DCA:1:0.00:0:0.00:0.00:0.00:titre,26-50:1:5.05:20:0.00:0.00:6.06:lie,801:2:1.05:20:0.00:0.00:2.52:lie
 controle: SELECT CONCAT(e.ENCMT_MODE_PAIEMENT, '|', CAST(e.ENCMT_MONTANT AS decimal(9,2)), '|', e.ENCMT_DESIGNATION_PAYEUR, '|', CAST(v.VENTI_MONTANT AS decimal(9,2)), '|', v.VENTI_ID_CLIEN, '|', CASE WHEN v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE THEN 'affaire du depot' ELSE 'autre' END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000018' => L12ESP|8.58|CABINET DU BANC LOT3|8.58|2603602|affaire du depot
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Comptes annuels' AND Famille = 'encaissement' AND Verbe = 'a cree' => 1
-controle: SELECT CONCAT(m.DMNED_LIBELLE_DOCUMENT, '|', m.DMNED_CODE_MAQUETTE, '|', m.DMNED_CODE_PROCESSUS, '|', m.DMNED_TYPE_GENERATION, '|', m.DMNED_MEDIA, '|', m.DMNED_DESIGNATION_DESTINATAIRE, '|', REPLACE(m.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', ' / '), '|', e.ENCMT_RECU_ID_ADRBS, '|', IIF(m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID, 'guid de l encaissement', 'autre source'), '|', IIF(m.DMNED_ID_DMND = d.DMND_ID_DMND, 'demande du depot', 'autre demande')) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT JOIN v2.DEMANDE_EDITION AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID WHERE f.FACTU_NUMERO_FACTURE = 'V3-26-000018' => Reçu de provision|LOT2_RECU|EDIT_RECU|FUSION_RIG|IMPR|CABINET DU BANC LOT3|4 place du Compte / 38000 GRENOBLE|2603504|guid de l encaissement|demande du depot
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' => 1
 ---
 # 21. « Ajout frais réclamation » coché : RIG v2 facture alors les frais d'une réclamation (PROC_DCA.cs:1940-1950 : les réclamations non
 #     facturées de la demande, sinon 21-RCDCAREC et sa lettre) ; la demande de la V3 est neuve, sans réclamation à elle : la V3 ne calcule
@@ -922,7 +913,7 @@ controle: SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = 2601006 AND EX
 ---
 # 59. Jumeau du bloc 58 : le même dépôt avec l'encaissement en espèces du banc (L12ESP) -- « Vérifier » : le reçu passe ses contrôles (un
 #     encaissement, l'adresse du client facturé L3CPT, le paramètre recu_prov du greffe), rien n'est écrit (aucune facture : la numérotation
-#     des jeux suivants ne bouge pas) : le seul reçu reste celui du bloc 20.
+#     des jeux suivants ne bouge pas).
 geste: Creer
 verifier: oui
 valeur: Dossier RCS › Numéro de gestion = 2001B26006
@@ -933,4 +924,4 @@ valeur: Facturation › Mode de paiement = L12ESP
 valeur: Facturation › Éditer un reçu = oui
 resultat: verifie
 controle: SELECT COUNT(*) FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = 2601006 AND EXRCC_DATE_CLOTURE = '20231231' => 0
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' => 0

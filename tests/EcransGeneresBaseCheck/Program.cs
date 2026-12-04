@@ -965,6 +965,51 @@ await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
         $"({string.Join(" / ", parPont.Lignes.Select(l => Resume(l.Resultat)).Distinct())}) ; sans serveur : {Lignes(sansServeur)} ; « {corriger.Titre} » ({corriger.Forme}) : {Resume(pasUneSaisie.Lignes[0].Resultat)}");
 }
 
+// ============================================================ 3e. LE REÇU DE L'ENCAISSEMENT D'UN DEPOT, ECRIT (lot 19 du plan-0b5d53ce, 04/12/2026)
+// « Éditer un reçu » (OPE_FACTU_ENCAISS chkRecu ; PROC_FACTURE.cs:303-321) : le depot du bloc 59 de PROC_DCA.gestes (ZETA, exercice clos le
+// 31/12/2023, client L3CPT, especes L12ESP), cette fois ECRIT. Joue ICI, apres tous les .gestes : un depot de plus parmi eux decalerait les
+// numeros (factures, arrivees) de tous les jeux suivants. Le refus (reçu sans encaissement) est le bloc 58, son « Vérifier » le bloc 59.
+// Attendu, compare au reçu 4448370 de RIG_DEV ecrit par RIG v2 (lu le 04/12/2026) : « Reçu de provision », maquette LOT2_RECU, processus
+// EDIT_RECU, FUSION_RIG, IMPR, source ENCAISSEMENT et GUID de l'encaissement, destinataire ENCMT_DESIGNATION_PAYEUR, bloc « ligne|code postal
+// localite », et l'adresse du reçu posee sur l'encaissement (ENCMT_RECU_ID_ADRBS : l'adresse de base 2603504 de L3CPT).
+{
+    const string Recus = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT'";
+    const string DemandesZeta = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601006 AND DMND_CODE_PROSS = 'DCA'";
+    var recusAvant = await Valeur(Recus);
+    var demandesZetaAvant = await Valeur(DemandesZeta);
+    var journalAvantRecu = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+    var gesteRecu = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
+    {
+        [GesteEcran.Cle("Dossier RCS", "Numéro de gestion")] = "2001B26006",
+        [GesteEcran.Cle("Exercices", "Date de clôture")] = "2023-12-31",
+        [GesteEcran.Cle("Exercices", "Date d'arrivée")] = "2026-11-04",
+        [GesteEcran.Cle("Facturation", "Client à facturer")] = "L3CPT",
+        [GesteEcran.Cle("Facturation", "Mode de paiement")] = "L12ESP",
+        [GesteEcran.Cle("Facturation", "Éditer un reçu")] = "oui",
+    });
+    var reponseRecu = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_DCA"), gesteRecu, json);
+    var recu = await reponseRecu.Content.ReadFromJsonAsync<ResultatGeste>(json);
+    var demandeRecu = await Valeur("SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601006 AND DMND_CODE_PROSS = 'DCA' ORDER BY DMND_ID_DMND DESC");
+    var lu = await Valeur($"""
+        SELECT CONCAT(m.DMNED_LIBELLE_DOCUMENT, '|', m.DMNED_CODE_MAQUETTE, '|', m.DMNED_CODE_PROCESSUS, '|', m.DMNED_TYPE_GENERATION, '|', m.DMNED_MEDIA,
+                      '|', m.DMNED_DESIGNATION_DESTINATAIRE, '|', REPLACE(m.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', ' / '), '|', e.ENCMT_RECU_ID_ADRBS,
+                      '|', IIF(m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID, 'guid de l encaissement', 'autre source'),
+                      '|', IIF(m.DMNED_ID_DMND = d.DMND_ID_DMND, 'demande du depot', 'autre demande'))
+        FROM v2.DEMANDE AS d
+        JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE
+        JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+        JOIN v2.DEMANDE_EDITION AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID
+        WHERE d.DMND_ID_DMND = {demandeRecu}
+        """);
+    const string RecuAttendu = "Reçu de provision|LOT2_RECU|EDIT_RECU|FUSION_RIG|IMPR|CABINET DU BANC LOT3|4 place du Compte / 38000 GRENOBLE|2603504|guid de l encaissement|demande du depot";
+    Exiger(reponseRecu.StatusCode == HttpStatusCode.OK && recu is { Fait: true } && recu.Message.Contains("(L12ESP), son reçu dans la file des éditions", StringComparison.Ordinal)
+           && int.Parse(await Valeur(DemandesZeta)) == int.Parse(demandesZetaAvant) + 1
+           && recusAvant == "0" && await Valeur(Recus) == "1" && lu == RecuAttendu
+           && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) > int.Parse(journalAvantRecu),
+        $"PROC_DCA, « Éditer un reçu » ecrit : {(int)reponseRecu.StatusCode} « {recu?.Message} » ; reçus d'encaissement {recusAvant} -> {await Valeur(Recus)} ; " +
+        $"le reçu de la demande {demandeRecu} : « {lu} » (attendu « {RecuAttendu} »)");
+}
+
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
 
 foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
