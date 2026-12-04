@@ -57,9 +57,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (30 %, mesure le 04/12/2026). Le renvoi manuel d'un pli perdu (clic droit « Renvoyer le pli perdu », FT 926,
 /// TreeViewInstancesInjonction.cs:104-108, pour une nature au parametre RenvoiPliPerduManuel) : sans usage dans RIG_DEV (mesure le
 /// 04/12/2026 : RenvoiPliPerduManuel pose sur aucune nature, aucun pli des surveillances renvoye, LRARI_NUM_LRAR_RENVOYE vide).
-/// PREUVE SUR UNE COPIE DE DEV A PLIS RIG_DEV (04/12/2026 ; la copie du 01/12 n'en avait aucun, d'ou les cas de DonneesDev.Elargissement) :
-/// EDT0004398040 (CAIRN GROUP, recu, injonction 2026OP00640) valide en D2633800001 « LRAR Réception EDT0004398040 », RETOURNOT ajoute,
-/// l'INJLIMITE existante gardee -- ce que RIG v2 a ecrit pour son jumeau EDT0004398044 (meme dossier, D2609200030, 02/04/2026).
+/// PREUVE SUR DEUX COPIES DE DEV A PLIS RIG_DEV, refaites chacune a neuf le 04/12/2026 (la copie du 01/12 n'en avait aucun, d'ou les cas
+/// de DonneesDev.Elargissement) :
+///   - 1re copie : EDT0004398040 (CAIRN GROUP, recu, injonction 2026OP00640) valide en D2633800001 « LRAR Réception EDT0004398040 »,
+///     RETOURNOT ajoute, l'INJLIMITE existante gardee -- ce que RIG v2 a ecrit pour son jumeau EDT0004398044 (meme dossier, D2609200030) ;
+///   - 2e copie, modalite changee a la main : EDT0004398124 « Réception » -> « Refusé » en D2633800001 (citation, RETOURNOT au 16/03/2026,
+///     instance 2026OP00661), la forme de RIG v2 pour EDT0004397938 (D2609700038, « Refusé », citation 1, LRARI_UTIL_MODIF « Modifié par
+///     SEIVE Hugo (hugo.seive) le 07/04/2026 15:36:55. Valeur initiale: RECEPTION ») ; puis, depuis l'ecran, EDT0004398040 « Réception » ->
+///     « Pli perdu » en D2633800002 (citation, RETOURNOT de 2026OP00640), le pli relu ensuite absent de la liste (38 plis restants).
 /// </summary>
 internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
 {
