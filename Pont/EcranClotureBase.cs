@@ -4,6 +4,8 @@
 // fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, une seule audience pour toutes les PC et pas d'huissier à
 // choisir (en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync) ; la grille d'enrôlement par liquidateur passe au serveur, l'huissier de
 // la PC et la liste du répertoire en reviennent ; retouches d'un même ajout.
+// fix-ok: pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : AJOUT des routes « Convocations à imprimer » (mode 3) et « Liste préparatoire »
+// (mode 4) et de leur aide AgirSurPcsAsync ; la relecture d'EnrolementsAsync passe par Instances (même forme, même lecture) ; aucun défaut corrigé.
 using System.Globalization;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -140,10 +142,61 @@ public static partial class EcranCloture
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les instances de clôture enrôlées", (s, g) =>
             s.EnvoyerAsync<RechercheCloture, EnrolementsClotureLus>(RoutesEcransMain.Pour(RoutesCloture.Enrolements, g), new RechercheCloture(du, au)));
         if (lu.Valeur is not { } v) return new VueEnrolementsCloture(lu.Mode, lu.Mode == LectureEcransMain.Demo ? null : lu.Message, [], 0);
+        return new VueEnrolementsCloture(lu.Mode, null, Instances(v.Lignes), v.Total);
+    }
+
+    /// <summary>Les instances « à imprimer en convocation » du greffe (mode « Convocations à imprimer » de RIG v2, OPE_RESULTATS.cs:546-600) :
+    /// les instances sur requête, enrôlées depuis la livraison, sans convocation ni décision (LectureCloture.ConvocationsAImprimerAsync).</summary>
+    [JSInvokable("EcranCloture.ConvocationsAImprimer")]
+    public static Task<VueEnrolementsCloture> ConvocationsAImprimer()
+        => ConvocationsAImprimerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe);
+
+    /// <summary>Les instances à imprimer en convocation du greffe <paramref name="greffe"/> (null serveur : la demonstration, aucune ligne).</summary>
+    public static async Task<VueEnrolementsCloture> ConvocationsAImprimerAsync(ClientServeur? serveur, string? greffe)
+    {
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les convocations à imprimer", (s, g) =>
+            s.EnvoyerAsync<object?, EnrolementsClotureLus>(RoutesEcransMain.Pour(RoutesCloture.ConvocationsAImprimer, g), null));
+        if (lu.Valeur is not { } v) return new VueEnrolementsCloture(lu.Mode, lu.Mode == LectureEcransMain.Demo ? null : lu.Message, [], 0);
+        return new VueEnrolementsCloture(lu.Mode, null, Instances(v.Lignes), v.Total);
+    }
+
+    /// <summary>« Convocations à imprimer » des instances <paramref name="ids"/> (les lignes cochées) : le mode 3 de RIG v2. Le résultat
+    /// porte les instances imprimées et leur convocation (EcritureCloture.ConvoquerRequetesAsync).</summary>
+    [JSInvokable("EcranCloture.ConvoquerRequetes")]
+    public static Task<ResultatGeste> ConvoquerRequetes(int[] ids)
+        => ConvoquerRequetesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ids);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ».</summary>
+    public static Task<ResultatGeste> ConvoquerRequetesAsync(ClientServeur? serveur, string? greffe, int[] ids)
+        => AgirSurPcsAsync(serveur, greffe, RoutesCloture.ConvocationsRequete, ids, "Convocations à imprimer");
+
+    /// <summary>« Liste préparatoire à l'enrôlement » des PC <paramref name="ids"/> (les lignes affichées) : le mode 4 de RIG v2, une édition à
+    /// imprimer par liquidateur. Le résultat porte les listes écrites (EcritureCloture.ListePreparatoireAsync).</summary>
+    [JSInvokable("EcranCloture.ListePreparatoire")]
+    public static Task<ResultatGeste> ListePreparatoire(int[] ids)
+        => ListePreparatoireAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ids);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ».</summary>
+    public static Task<ResultatGeste> ListePreparatoireAsync(ClientServeur? serveur, string? greffe, int[] ids)
+        => AgirSurPcsAsync(serveur, greffe, RoutesCloture.ListePreparatoire, ids, "Liste préparatoire à l'enrôlement");
+
+    /// <summary>Un geste « Agir » sur les lignes <paramref name="ids"/>, à la route <paramref name="route"/> ; sans serveur, « Démonstration ».</summary>
+    private static async Task<ResultatGeste> AgirSurPcsAsync(ClientServeur? serveur, string? greffe, string route, int[] ids, string nom)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(route, greffe),
+            new GesteEcran(TypeGeste.Agir, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], new Dictionary<string, string>())
+            { Nom = nom });
+    }
+
+    /// <summary>Les instances lues, à la forme de l'écran (dates aaaa-mm-jj, vide = non lu).</summary>
+    private static LigneEnrolementCloture[] Instances(EnrolementClotureLu[] lignes)
+    {
         static string J(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
-        return new VueEnrolementsCloture(lu.Mode, null, [.. v.Lignes.Select(e => new LigneEnrolementCloture(e.IdInstance, e.NumRole,
+        return [.. lignes.Select(e => new LigneEnrolementCloture(e.IdInstance, e.NumRole,
             e.NumRepGeneral, e.IdPc, e.NumPc, e.Demandeur, e.Defendeur, e.ActeSaisine, J(e.Enrolement), J(e.Audience), e.HeureAudience,
-            e.Chambre, e.TypeClassement, e.HeureAppel, e.Convocation, J(e.DateConvocation), J(e.ExamenSurvenu), e.HuissierConvocation))], v.Total);
+            e.Chambre, e.TypeClassement, e.HeureAppel, e.Convocation, J(e.DateConvocation), J(e.ExamenSurvenu), e.HuissierConvocation))];
     }
 
     private static LigneCloture Ligne(AffaireClotureLue a) => new(

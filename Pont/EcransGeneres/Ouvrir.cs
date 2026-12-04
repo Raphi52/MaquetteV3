@@ -78,7 +78,9 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 // (PROC_NPC.Designer.cs : seules Facturation :50 et la notification :194 le sont). Creer :
                 // EcrivainNouvellesProcedures.cs (numero JPCEX, client compte PC) ; la liste : LecteurNouvellesProcedures.cs.
                 Marche("Procédure", "Saisie de la procédure, marquée extérieure. Le débiteur est un dossier RCS ou un non-inscrit. La date du jugement donne l'année du numéro attribué à l'enregistrement ; sans date, la procédure s'enregistre sans numéro, comme dans RIG v2. Une notification CFEC refusée n'a pas de procédure : l'étape reste vide (ses champs sont exigés, en rouge, pour toute autre création).", false,
-                    "Débiteur", "Nom de l'affaire",
+                    // fix-ok: cause mesurée (banc EcransGeneresCheck, règle (b), 04/12/2026) : l'écrivain refuse « Nom de l'affaire » vide
+                    // (EcrivainNouvellesProcedures.NomVideAsync) : le champ doit donc être exigé à l'écran, en rouge avant l'envoi.
+                    "Débiteur", Champ.Requis("Nom de l'affaire"),
                     Champ.Liste("Nature", "Ouverture (redressement ou liquidation)", "Sauvegarde", "Rétablissement professionnel", "Traitement de sortie de crise"),
                     Champ.Date("Date du jugement"), "Juridiction extérieure"),
                 // Lot 8 du plan-0b5d53ce (03/12/2026) : les etapes de PROC_NPC.cs:55-93 lues par EcrivainNouvellesProcedures.cs -- etablissements et

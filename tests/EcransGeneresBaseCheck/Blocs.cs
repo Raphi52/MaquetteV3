@@ -33,6 +33,9 @@ sealed class Bloc
     /// <summary>« proposition: » (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans les champs (ResultatGeste.Propositions), une ligne
     /// de valeur par entree, dans l'ordre ; aucune entree : les propositions ne sont pas comparees.</summary>
     public List<(string Cle, string Ligne)> Propositions { get; } = [];
+    /// <summary>« proposition: aucune » (lot 25 du plan-0b5d53ce) : le refus ne propose RIEN (son jumeau, sans proposition attendue) ;
+    /// sans cette ligne, l'absence de proposition n'est pas comparee.</summary>
+    public bool PropositionsAucune { get; set; }
     /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
     /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
     public (string Code, string Fiche)? Ouvre { get; set; }
@@ -110,7 +113,10 @@ static class Blocs
                 case "texte:": b.Texte = v; break;
                 case "critere:": var (c, y) = Paire(v); b.Criteres[c] = y; break;
                 case "verifier:": verifier = v == "oui"; break;
-                case "proposition:": b.Propositions.Add(Paire(v)); break;
+                case "proposition:":
+                    if (v == "aucune") b.PropositionsAucune = true;
+                    else b.Propositions.Add(Paire(v));
+                    break;
                 case "ouvre:": b.Ouvre = Paire(v); break;
                 case "erreur:":
                     var (champ, message) = Paire(v);
