@@ -294,6 +294,34 @@ public static class PreparationDonneesDev
         ORDER BY d.DMND_ID_DMND DESC
         """;
 
+    /// <summary>Les 40 recommandes electroniques des surveillances revenus de La Poste et pas encore valides, les plus recents : ce que
+    /// lit l'ecran « Retour de notification démat » (LecteurRetourNotificationDemat.PlisSql ; OPE_RETOURLRAR_DEMAT_SURVEILLANCES.cs:46-98).
+    /// 589 dans RIG_DEV le 04/12/2026, 0 dans la copie du 01/12 (251 plis copies, aucun en mode SURV). Lot 14 du plan-0b5d53ce.</summary>
+    private const string PlisSurveillancesDemat = """
+        SELECT TOP (40) li.LRARI_NUM_LRAR FROM dbo.LRAR_INFOS li
+        WHERE li.LRARI_TYPE = 'CIPREMIUM_LRAR' AND li.LRARI_MODE_TRAITEMENT = 'SURV' AND li.LRARI_DATE_VALIDATION_RIG IS NULL
+          AND li.LRARI_DATE_RECEPTION IS NOT NULL AND li.LRARI_TYPE_DATE IS NOT NULL
+          AND EXISTS (SELECT 1 FROM dbo.LRAR_DEMAT ld WHERE ld.LRDMT_NUM_LRAR = li.LRARI_NUM_LRAR)
+        ORDER BY li.LRARI_DATE_RECEPTION DESC, li.LRARI_NUM_LRAR
+        """;
+
+    /// <summary>Les diligences de ces plis, par les trois chemins de la recherche de RIG v2 : la relance de l'instance de l'evenement edite
+    /// (injonction), l'action de la demande editee, la diligence des parametres de la demande (« IdDiligenceRcs= », CHAR(59) pour « ; »).</summary>
+    private const string DiligencesDesPlisDemat = $"""
+        SELECT rr.RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS rr
+        JOIN dbo.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_INSTN = rr.RLCRC_ID_INSTN
+        JOIN dbo.DEMANDE_EDITION de ON de.DMNED_VALEUR_ID_SOURCE = ev.EVNPR_NUMERO_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+        WHERE de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
+        UNION SELECT g.DLGRC_ID_DLGRC FROM dbo.DILIGENCE_RCS g
+        JOIN dbo.DEMANDE d ON d.DMND_ID_ACTRC = g.DLGRC_ID_ACTRC JOIN dbo.DEMANDE_EDITION de ON de.DMNED_ID_DMND = d.DMND_ID_DMND
+        WHERE de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
+        UNION SELECT TRY_CAST(SUBSTRING(d.DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) + 15,
+                     CHARINDEX(CHAR(59), d.DMND_TEXTE_PARAMETRE + CHAR(59), CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE))
+                     - CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) - 15) AS int)
+        FROM dbo.DEMANDE d JOIN dbo.DEMANDE_EDITION de ON de.DMNED_ID_DMND = d.DMND_ID_DMND
+        WHERE CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
+        """;
+
     /// <summary>
     /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
     /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
@@ -388,6 +416,20 @@ public static class PreparationDonneesDev
             new("factures dont une edition a abouti", "FACTURE", $"FACTU_NUM_DEMANDE IN ({DemandesFactureesEditees("DMND_NUM_DEMANDE")})", 100),
             new("editions de facture de ces factures", "DEMANDE_EDITION",
                 $"DMNED_CODE_PROCESSUS = 'FACT' AND DMNED_ID_DMND IN ({DemandesFactureesEditees("DMND_ID_DMND")})", 100),
+            // Lot 14 du plan-0b5d53ce (04/12/2026) : « Retour de notification démat » montrait 0 pli sur la copie (aucun LRAR_INFOS en mode
+            // SURV parmi les 251 copies). Les plis, leur suivi demat, leurs editions et l'evenement edite, puis les relances et les
+            // exercices de leurs diligences (sans exercice, un pli SDCA est rouge « Aucun exercice trouvé ») ; les parents suivent. Mesure
+            // sur RIG_DEV par ces filtres : 40 plis, 328 lignes de suivi, 114 editions, 37 evenements, 77 relances, 37 exercices.
+            // fix-ok: cause mesuree le 04/12/2026 -- la copie du 01/12 a 0 LRAR_INFOS en mode SURV (251 plis copies, les 200 premiers et
+            // leurs parents), RIG_DEV en a 589 a valider : aucun cas ne les amenait ; le plafond du suivi passe a 400 (328 mesures).
+            new("recommandes demat des surveillances a valider", "LRAR_INFOS", $"LRARI_NUM_LRAR IN ({PlisSurveillancesDemat})", 40),
+            new("suivi demat de ces recommandes", "LRAR_DEMAT", $"LRDMT_NUM_LRAR IN ({PlisSurveillancesDemat})", 400),
+            new("editions de ces recommandes", "DEMANDE_EDITION", $"DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})", 120),
+            new("evenements edites par ces recommandes", "EVENEMENT_PROCEDURE",
+                $"EVNPR_NUMERO_SOURCE IN (SELECT de.DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION de WHERE de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' " +
+                $"AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat}))", 80),
+            new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
+            new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
         ],
     };
 

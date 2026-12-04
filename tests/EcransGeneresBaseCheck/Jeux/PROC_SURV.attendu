@@ -1,0 +1,15 @@
+# « Console des surveillances » (LecteurConsoleSurveillances) sur PROC_SURV.sql et PROC_RNSURVDEMAT.sql : une ligne par nature de
+# diligence visible dans la console (VisibleConsole absent ou vrai, utilisable en saisie), par groupe actif (ordre NDILGRP_NUM_ORDRE),
+# avec ses indicateurs du calcul de nuit (OPE_SURVEILLANCES._AddSurveillance).
+# Etat : des dossiers a relancer (relance possible), a enjoindre (injonction) ou a radier (relance et radiation) -> A traiter ; sinon A jour.
+# Le rouge des dates (SurveillancesDataGridView._RowPrePaintDateIndicateur) : SDBE (100 jours) et S123-125 (91) depassent les 90 jours
+# de leur groupe ; SDUREE (60) non. SAGREM n'a pas d'indicateur : « < Erreur > ». S123-124 est sans relance : relance et radiation NC.
+# Ecartees : SNONVIS (VisibleConsole 0) -- jumeau SDCA (VisibleConsole 1) ; SNOSAI (non utilisable en saisie) -- jumeau SDUREE ; les
+# natures sans groupe actif ou sans gestion des autres jeux (AIMPA, JMOAP, RIMBS de PROC_MDIL.sql, SJC20 de PROC_ORDOSIGN.sql).
+SAGREM · Activité réglementée | indicateurs : < Erreur > (une erreur est survenue durant la récupération de la valeur de l'indicateur) | Surveillances Président | Validee | [0]
+SDBE | à relancer 169 · dernière relance le {J-100}, délai dépassé · à enjoindre 5799 · dernière injonction le {J-10} · calcul du 24/03/2026 12:35 | Surveillances Président | AFaire | []
+SDCA | à relancer 0 · dernière relance le {J-5} · à enjoindre 0 · dernière injonction le {J-5} · calcul du 24/03/2026 12:35 | Surveillances Président | Validee | [0]
+SDUREE · Durée de la société expirée | à relancer 7 · dernière relance le {J-60} · à enjoindre 13 · calcul du 24/03/2026 12:35 | Surveillances Juge Commis | AFaire | []
+S123-124 · Commerçant décédé | relance NC · radiation NC · calcul du 24/03/2026 12:35 | Surveillances Greffe | Validee | [0]
+S123-125 · Commerçant à l'adresse inconnue | à relancer 3 · dernière relance le {J-91}, délai dépassé · à radier 2 · calcul du 24/03/2026 12:35 | Surveillances Greffe | AFaire | []
+S123-136 · Personne morale dissoute | à relancer 0 · à radier 0 · calcul du 24/03/2026 12:35 | Surveillances Greffe | Validee | [0]

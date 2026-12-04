@@ -102,3 +102,11 @@ BANC ROF 42 · 2001 B 00042 | Dossier RCS 2001 B 00042 · SSAC2A · 1 relance | 
 BANC ROF 41 · 2001 B 00041 | Dossier RCS 2001 B 00041 · SSAC2A · 1 relance | Avec relance | AFaire | []
 BANC ROF 35 · 2001 B 00035 | Dossier RCS 2001 B 00035 · S123-131 · 1 relance | Avec relance | AFaire | []
 BANC ROF 32 · 2001 B 00032 | Dossier RCS 2001 B 00032 · S123-131 · 1 relance | Avec relance | AFaire | []
+# Lot 14 du plan-0b5d53ce : les diligences des retours de notification demat (PROC_RNSURVDEMAT.sql, dossiers 1999B004xx), par leur
+# action ; 1400426 n'a ni action ni exercice : absente.
+SURV ETA SARL · SIREN 514 004 007 | Dossier RCS 1999 B 00407 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV EPSILON SARL · SIREN 514 004 005 | Dossier RCS 1999 B 00405 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
+SURV DELTA SAS · SIREN 514 004 004 | Dossier RCS 1999 B 00404 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV GAMMA SARL · SIREN 514 004 003 | Dossier RCS 1999 B 00403 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV BETA SAS · SIREN 514 004 002 | Dossier RCS 1999 B 00402 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV ALPHA SARL · SIREN 514 004 001 | Dossier RCS 1999 B 00401 · Activité réglementée · 1 relance | Avec relance | AFaire | []

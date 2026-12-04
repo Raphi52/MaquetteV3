@@ -1,0 +1,11 @@
+# « Correction du casier judiciaire » (LecteurCorrectionCasier) sur le jeu PROC_CJRECT.sql : les casiers rejetes par le casier
+# judiciaire national (etat « 2 »), le rejet le plus recent en tete, avec le libelle de leur rejet (ULT_R0CODANO.cls : les codes de
+# deux caracteres hors « 00 », leurs libelles de CODE_REJET, l'inconnu 99 de 1400103 ignore ; 1400106 n'a que des « 00 » : pas de motif).
+# Groupe : le registre (IRC « Inscrit au RCS », IRAC « Agent Commercial », vide « Registre a saisir »). Tous a faire.
+# Ecarte : 1400105, etat 8 « pas de casier », jamais corrige -- jumeau retenu 1400101 ; la recherche le trouve (PROC_CJRECT.recherches).
+# Un casier corrige depuis trente jours (« Corrige ») vient des gestes : PROC_CJRECT.gestes, bloc 5.
+DUPONT1 Jean | Casier 2026CJ01401 · rejet du {J-2} : nom patronymique alphabétique | Inscrit au RCS | AFaire | []
+LEROY Marie Claire | Casier 2026CJ01402 · rejet du {J-3} : code insee naissance inconnu | Agent Commercial | AFaire | []
+KARIMI Ahmad | Casier 2026CJ01403 · rejet du {J-4} : ville étrangère alphabétique | Registre à saisir | AFaire | []
+LUCIEN Marc | Casier 2026CJ01406 · rejet du {J-5} | Inscrit au RCS | AFaire | []
+GIRARD Julie | Casier 2026CJ01407 · rejet du {J-6} : format date de naissance | Agent Commercial | AFaire | []
