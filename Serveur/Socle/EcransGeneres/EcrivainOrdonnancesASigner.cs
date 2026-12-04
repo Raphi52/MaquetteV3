@@ -111,7 +111,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     tete, et il faut un demandeur a dossier RCS) ; une 2e facture (dejaFacturee, :2955-2958, :3067-3077) ; la piece au document interne
 ///     (AucunePieceNumAjouter, :3095-3102 : la prefecture a deja la sienne) ; un imprime LRAR (aucune des quatre maquettes n'est en LRAR) ;
 ///     la copie executoire (deux exemplaires, :2919-2925). Reste une edition hors notification que RIG v2 a placee apres la piece de
-///     H_LAPORTE (« On édite ce qu'il reste », :3054-3073) : un destinataire coche de plus ou une maquette que la replique du banc n'a pas ;
+///     H_LAPORTE (« On édite ce qu'il reste », :3054-3073) : un destinataire coche de plus. Une maquette manquante est ecartee : l'evenement
+///     DCAAASTR15 de RIG_DEV a exactement les 4 maquettes de la replique (CEP_EDITION 1985, 1986, 1987, 2049 ; PROC_ORDOSIGN.sql:432-433,
+///     relu sur SQL-DEV par le controle final le 04/12/2026) ;
 ///   - le coffre : RIG v2 l'ecrit a la signature (DMNED_ENVOI_AU_COFFRE = 1, _RemplirDemandeEditionEtAjouter :3608-3613) et le service
 ///     d'envoi au coffre le remet a 0 apres le depot (Batch\EditionLot2EnvoiCoffreFort\EnvoiCoffreFort.cs:104) : RIG_DEV montre 0 sur les
 ///     lignes deja deposees, la V3 pose 1 comme la signature ;
