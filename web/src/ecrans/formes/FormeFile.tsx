@@ -30,8 +30,9 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, controlerChamps, enExemple, erreursDeChamps,
   erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
-  type LigneTenue, type Saisies,
+  type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
 } from './commun'
+import { TableauEditionsGeste } from './TableauEditionsGeste'
 
 // Les gestes en lot vont a l'ecrivain de la procedure (type Agir, son nom), un envoi par procedure : ecrits, la file est
 // relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
@@ -84,11 +85,20 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
   }
   const enLot = useGesteEnLot(d, vue, annoncer)
+  // Les editions que le dernier geste a mises dans la file (ResultatGeste.Editions : les avis d'admission d'« Intégrer les créances »),
+  // montrees sous son message comme le recapitulatif d'une Saisie (lot 8 du plan-0b5d53ce, 04/12/2026) ; le geste suivant les remplace.
+  // fix-ok: mesure par le controle final du lot 8 -- le serveur rendait les 7 avis et le bordereau (r12\integrer.out), la File n'en
+  // montrait que le message (r12\c3.png) : elle ne lisait pas ResultatGesteVue.editions.
+  const [editions, poserEditions] = useState<EditionGesteVue[]>([])
+  const editionsDe = (resultats: ResultatsParGroupe) => poserEditions(resultats.flatMap((x) => x.resultat.editions ?? []))
   // Refuse : chaque ligne et chaque saisie que l'ecrivain refuse passe en rouge ; ecrit, plus rien ne l'est.
   const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
     (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
     () => { poserCochees(new Set()); relire() })
-    .then((resultats) => rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat)))))
+    .then((resultats) => {
+      editionsDe(resultats)
+      rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat))))
+    })
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
     const modele = d.confirmations?.[geste]
@@ -109,6 +119,20 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     const question = questionDe(geste, visees)
     if (question === null) jouer(geste, visees)
     else poserAConfirmer({ geste, visees, question })
+  }
+  // Le geste qui AJOUTE a la file sans ligne cochee (d.gesteAjout : « Importer un nouveau fichier » de PROC_INTEGCREANCE), avec les
+  // saisies de l'action ; ecrit, les saisies se vident et la file est relue. Lot 8 du plan-0b5d53ce (03/12/2026).
+  const gesteAjout = d.gesteAjout ?? null
+  const ajouter = (geste: string) => {
+    const fautives = controlerChamps(champs, saisies)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    void enLot('Ajouter', geste, [], saisies, () => refus(geste, 'n’est pas envoyé : rien n’est ajouté dans la base'),
+      () => { poserSaisies({}); relire() })
+      .then((resultats) => {
+        editionsDe(resultats)
+        rouges.poser(Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+      })
   }
   const confirmer = () => {
     if (aConfirmer === null) return
@@ -176,9 +200,13 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
             {choisies.length > 0 && (
               <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
             )}
+            {gesteAjout && (
+              <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>
+            )}
           </div>
         )}
         <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}

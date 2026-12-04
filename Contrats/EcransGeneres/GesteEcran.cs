@@ -54,6 +54,11 @@ public sealed record GesteEcran(TypeGeste Type, string[] Ids, IReadOnlyDictionar
     /// Lot 1 du plan-0b5d53ce (03/12/2026).</summary>
     public bool Verifier { get; init; }
 
+    /// <summary>L'identifiant du LOT dont ce geste est une ligne (<see cref="LotGestes.Identifiant"/>, le meme pour toutes ses lignes, tous
+    /// paquets confondus) ; null pour un geste unitaire. Un ecrivain qui, comme RIG v2, rattache les lignes a UNE demande commune la retrouve
+    /// par lui (PROC_DEPPCM : une demande de lot et une liste pour le lot, PROC_DEPPCM.cs:41-60). Decision du chef, plan-0b5d53ce, lot 8.</summary>
+    public string? Lot { get; init; }
+
     /// <summary>La cle d'un champ de section dans <see cref="Valeurs"/> : « Section › Libelle » (celle de l'ecran,
     /// web/src/ecrans/formes/commun.tsx, cleChamp).</summary>
     public static string Cle(string section, string libelle) => $"{section} › {libelle}";
@@ -80,13 +85,17 @@ public sealed record LotGestes(TypeGeste Type, IReadOnlyDictionary<string, strin
     /// <summary>Vrai : « Vérifier » chaque ligne (<see cref="GesteEcran.Verifier"/>) : ses controles, rien d'ecrit.</summary>
     public bool Verifier { get; init; }
 
+    /// <summary>L'identifiant commun a toutes les lignes du lot (<see cref="GesteEcran.Lot"/>) : pose une fois par le pont avant le
+    /// decoupage en paquets ; absent, le serveur en donne un a l'envoi.</summary>
+    public string? Identifiant { get; init; }
+
     /// <summary>Le geste unitaire de <paramref name="ligne"/> : ses objets, les valeurs communes puis les siennes (une valeur de la ligne
     /// prime sur la valeur commune de meme cle), le nom et « Vérifier » du lot.</summary>
     public GesteEcran GesteDe(LigneLot ligne)
     {
         var valeurs = new Dictionary<string, string>(Communes, StringComparer.Ordinal);
         foreach (var (cle, valeur) in ligne.Valeurs) valeurs[cle] = valeur;
-        return new GesteEcran(Type, ligne.Ids, valeurs) { Nom = Nom, Verifier = Verifier };
+        return new GesteEcran(Type, ligne.Ids, valeurs) { Nom = Nom, Verifier = Verifier, Lot = Identifiant };
     }
 }
 

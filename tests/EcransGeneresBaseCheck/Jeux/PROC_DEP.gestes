@@ -15,7 +15,7 @@ valeur: Procédure › Numéro de procédure = 1990P99999
 valeur: Événement survenu › Code de l'événement = D15SAI
 valeur: Événement survenu › Date = 2026-11-02
 resultat: refuse
-message: Aucune procédure collective ne porte le numéro « 1990P99999 » dans la base du greffe.
+message: Aucune procédure collective ni prévention ne porte le numéro « 1990P99999 » dans la base du greffe.
 ---
 # 3. MPC ALPHA est tenue par la demande MPC en cours 27016000001 : RIG v2 l'ouvre en lecture seule (procedureCollective.Lock,
 #    PROC_DEPPC.cs:45-53), au message du verrou (Demande.cs:1315). Jumeau : bloc 5, CHM DELTA, libre.
@@ -42,7 +42,7 @@ valeur: Procédure › Numéro de procédure = 1990P14104
 valeur: Événement survenu › Code de l'événement = D15SAI
 valeur: Événement survenu › Date = 2026-11-02
 resultat: fait
-message: Dépôt DP1500001 enregistré dans la base du greffe sur la procédure 1990P14104 (D15SAI du 02/11/2026) ; la facture, le certificat de dépôt et les éditions ne sont pas repris par la V3.
+message: Dépôt DP1500001 enregistré dans la base du greffe sur la procédure 1990P14104 (D15SAI du 02/11/2026) ; sans facture (l'événement D15SAI n'a pas d'article à facturer) ; certificat de dépôt PC - DP1500001 dans la file des éditions, document interne.
 lignes:
 CHM DELTA | Procédure 1990P14104 | Procédure collective | Validee | [0,2,4]
 Demande D1515100323 | demande D1515100323 · interrompu | Procédure collective | AFaire | []
@@ -50,5 +50,276 @@ PRV DEP ALPHA | Prévention 2027V15301 · en attente | Prévention | EnAttente |
 CHM DELTA | Procédure 1990P14104 | Procédure collective | Validee | [0,2,4]
 controle: SELECT e.EVNPR_CODE_EVE_PRO + '|' + CONVERT(varchar(1), e.EVNPR_SURVENU) + CONVERT(varchar(1), e.EVNPR_DELAI_EXPIRE) + '|' + e.EVNPR_TYPE_EVE_PRO + '|' + CONVERT(varchar(1), e.EVNPR_AVEC_PIECE_NUMERISE) + e.EVNPR_NATURE_DOC_GED + '|' + CONVERT(varchar(8), e.EVNPR_DATE, 112) + '|' + CONVERT(varchar(10), e.EVNPR_ID_PRCLL) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DP1500001' => D15SAI|10|1|1NAT15|20261102|1400104
 controle: SELECT STRING_AGG(EVNPR_CODE_EVE_PRO + ':' + CONVERT(varchar(5), EVNPR_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 => D15FUT:1,D15OLD:2,D15SAI:3
+controle: SELECT e.EVNPR_TEXTE FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DP1500001' => Le 02/11/2026,
 controle: SELECT p.DPTPC_CATEGORIE_DEPOT + '|' + p.DPTPC_ETAT_INFO + '|' + CONVERT(varchar(1), p.DPTPC_TOP_EXPERIAN) + '|' + CASE WHEN CONVERT(date, p.DPTPC_DATE) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END FROM v2.DEPOT_PC AS p WHERE p.DPTPC_NUM_DEPOT = 'DP1500001' => S15|1|0|jour
 controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_NUM_INDICATIF + '|' + d.DMND_LES_NUMEROS + '|' + d.DMND_NOM FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1400104' AND d.DMND_CODE_PROSS = 'DEPPC' AND d.DMND_ID_DMND > 1510324 => DEPPCV|1990P14104|1990P14104|CHM DELTA
+controle: SELECT e.DMNED_LIBELLE_DOCUMENT + '|' + e.DMNED_CODE_ENTITE_SOURCE + '|' + CASE WHEN e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE THEN 'source du dépôt' ELSE 'autre' END + '|' + CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE) + '|' + e.DMNED_TYPE_GENERATION + '|' + e.DMNED_PHASE_TRAITEMENT + '|' + d.DMND_CODE_PROSS FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE p.DPTPC_NUM_DEPOT = 'DP1500001' => Certificat de dépôt PC - DP1500001|DEPOT_PC|source du dépôt|0|FUSION_RIG|C|DEPPC
+controle: SELECT CONCAT(e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_NOM_COFFRE_FORT, '-')) FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DP1500001' => ENTITE|Document interne|-|-|-|-|-
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'DEPPC' => 0
+---
+# 6. Lot 8 (plan-0b5d53ce) : « Sans certificat de dépôt » coché sur un événement à pièce numérisée (D15SAI) : RIG v2 coche la case et la
+#    verrouille (OPE_DEPOT.cs:184-186) ; le champ passe en rouge, rien n'est écrit. Jumeau : bloc 5, certificat posé.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15SAI
+valeur: Événement survenu › Date = 2026-11-03
+valeur: Événement survenu › Sans certificat de dépôt = true
+resultat: refuse
+message: « Événement survenu › Sans certificat de dépôt » : l'événement D15SAI a une pièce numérisée, son certificat de dépôt est obligatoire.
+erreur: Événement survenu › Sans certificat de dépôt = L'événement D15SAI a une pièce numérisée : le certificat de dépôt est obligatoire (RIG v2 coche la case et la verrouille).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261103' => 0
+---
+# 7. Lot 8 : un article à condition « IE » (une instance d'opposition, AnalyseCondition :3849-3851) sur une PC : RIG v2 lit l'instance, qu'un
+#    événement de PC n'a pas ; la V3 ne devine pas, le champ Articles passe en rouge (l'agent les saisit). Jumeau : bloc 8.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15IE
+valeur: Événement survenu › Date = 2026-11-05
+resultat: refuse
+message: « Facturation › Articles » : la condition « +IE » de l'article 801 de l'événement D15IE lit une instance, qu'un événement de procédure collective n'a pas : la V3 ne la calcule pas ; saisissez les articles, comme au tableau de facturation de RIG v2.
+erreur: Facturation › Articles = la condition « +IE » de l'article 801 de l'événement D15IE lit une instance, qu'un événement de procédure collective n'a pas : la V3 ne la calcule pas ; saisissez les articles, comme au tableau de facturation de RIG v2.
+---
+# 8. Lot 8 : CHM ALPHA, hors forfait, son compte PC CHMCPT actif : la facture des articles « P » de D15FAC dont la condition est remplie
+#    (26-2 hors forfait ; 801 x 2, un par juge commissaire JCT et JCS ; 26-50 « +PP » et 26-141 « -HF » écartés ; 26-51 de type « I »
+#    écarté), 1,03 + 2 x 1,05 = 3,13 HT, TVA 20 % 0,63, TTC 3,76 ; le premier article porte « n° nom » de la PC ; au compte PC, avec son
+#    TIERS PAYEUR : la PC n'en a pas, le greffe non plus (soc.ParametreGreffe vide), RIG v2 crée le payeur « DEBITEUR » du client, non
+#    principal, à son nom et à sa première adresse (Payeur.cs:191-212). Le certificat d'office (catégorie S5C) ; l'événement à venir
+#    D15FUT, maxi 2 mois après (05/01/2027), lié au survenu.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15FAC
+valeur: Événement survenu › Date = 2026-11-05
+resultat: fait
+message: Dépôt DC1500001 enregistré dans la base du greffe sur la procédure 1990P14101 (D15FAC du 05/11/2026), événement à venir D15FUT créé ; facture n°V3-26-000038 de 3,76 € TTC (dont TVA 0,63 €) pour le client CHMCPT, articles 26-2, 801 x 2 ; certificat de dépôt PC - DC1500001 dans la file des éditions, document interne.
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', py.PYEUR_ABREGE, '|', py.PYEUR_LIBELLE, '|', py.PYEUR_LIGNE_ADRESSE, '|', CONVERT(int, py.PYEUR_IS_PRINCIPAL), '|', py.PYEUR_ID_CLIEN, '|', d.DMND_CODE_PROSS, CONVERT(int, d.DMND_FACTURE)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR WHERE d.DMND_CODE_PROSS = 'DEPPC' => 3.76|0.63|1400601|DEBITEUR|CLIENT EN COMPTE CHM|1 rue du banc|0|1400601|DEPPC1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ' ', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'DEPPC' => 26-2 x1 1.03 1990P14101 CHM ALPHA, 801 x2 1.05 -
+controle: SELECT CONCAT(fu.EVNPR_CODE_EVE_PRO, '|', CONVERT(int, fu.EVNPR_SURVENU), '|', CONVERT(varchar(8), fu.EVNPR_DATE_MAXI, 112), '|', ISNULL(CONVERT(varchar(8), fu.EVNPR_DATE_FIXE, 112), '-'), '|', CASE WHEN fu.EVNPR_NUMERO_SOURCE_EP_LIE = s.EVNPR_NUMERO_SOURCE THEN 'lié' ELSE 'non lié' END, '|', fu.EVNPR_TYPE_EVE_PRO) FROM v2.EVENEMENT_PROCEDURE AS s JOIN v2.EVENEMENT_PROCEDURE AS fu ON fu.EVNPR_ID_PRCLL = s.EVNPR_ID_PRCLL AND fu.EVNPR_SURVENU = 0 AND fu.EVNPR_NUMERO_SOURCE_EP_LIE IS NOT NULL WHERE s.EVNPR_ID_PRCLL = 1400101 AND s.EVNPR_CODE_EVE_PRO = 'D15FAC' => D15FUT|0|20270105|-|lié|4
+controle: SELECT e.DMNED_LIBELLE_DOCUMENT + '|' + e.DMNED_CODE_ENTITE_SOURCE + '|' + CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE) FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DC1500001' => Certificat de dépôt PC - DC1500001|DEPOT_PC|0
+controle: SELECT REPLACE(e.DMNED_PARAMETRE_GENERATION, RTRIM(d.DMND_NUM_DEMANDE), 'D-DU-DEPOT') FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE p.DPTPC_NUM_DEPOT = 'DC1500001' => <PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="D-DU-DEPOT" />
+controle: SELECT CONCAT(s.EVNPR_TEXTE, ' / ', fu.EVNPR_TEXTE) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS s ON s.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR JOIN v2.EVENEMENT_PROCEDURE AS fu ON fu.EVNPR_NUMERO_SOURCE_EP_LIE = s.EVNPR_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DC1500001' => Le 05/11/2026, dépôt facturé du banc / Au plus tard le 05/01/2027, examen du banc
+---
+# 9. Lot 8 : « Sans facture » (le bouton FACTURATION relâché de RIG v2) et « Sans certificat de dépôt » (D15FAC n'a pas de pièce
+#    numérisée : la case se décoche) : le dépôt seul, et son événement à venir.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15FAC
+valeur: Événement survenu › Date = 2026-11-06
+valeur: Événement survenu › Sans certificat de dépôt = true
+valeur: Facturation › Sans facture = true
+resultat: fait
+message: Dépôt DC1500002 enregistré dans la base du greffe sur la procédure 1990P14101 (D15FAC du 06/11/2026), événement à venir D15FUT créé ; sans facture (« Sans facture » coché) ; sans certificat de dépôt.
+controle: SELECT COUNT(*) FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DC1500002' => 0
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'DEPPC' => 1
+---
+# 10. Lot 8 : un code « avec BODACC » (R_CODEEVEPRO_AVEC_BODACC) sans type BODACC : RIG v2 n'en rédige ni le texte ni le flux
+#     (OPE_BODACC._GenererXMLBodacc, :85-99) ; le code passe en rouge, rien n'est écrit. Jumeau : bloc 11, D15BOD typé.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BSANS
+valeur: Événement survenu › Date = 2026-11-08
+resultat: refuse
+message: Le code D15BSANS demande une annonce BODACC mais n'a pas de type BODACC dans la base du greffe : RIG v2 ne peut ni rédiger ni envoyer l'annonce. Faites compléter le code (tables de référence).
+erreur: Événement survenu › Code de l'événement = Le code D15BSANS demande une annonce BODACC mais n'a pas de type BODACC dans la base du greffe : RIG v2 ne peut ni rédiger ni envoyer l'annonce. Faites compléter le code (tables de référence).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261108' => 0
+---
+# 11. Lot 8 : D15BOD sur CHM DELTA (non extérieure) : le texte de l'événement (« Le jj/mm/aaaa, » + développé) et l'annonce BODACC
+#     « à envoyer » de RIG v2 (OPE_BODACC.MiseAJourBodacc et PreparerSauvegarde) : type PB015 du code, annonce C, état 1, état XML 1,
+#     envoi le jour (l'événement est passé), tarif en cours 5 (16 EUR), identifiant client = code greffe + n° de PC + n° source ; le
+#     texte du masque dont les balises DENOMTGI et NOMJAL, sans valeur pour un dépôt neuf, sont retirées et nommées en tête
+#     (TexteJugement) ; le flux <jugement> à la famille et la nature EDI du type.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BOD
+valeur: Événement survenu › Date = 2026-11-08
+resultat: fait
+message: Dépôt DB1500001 enregistré dans la base du greffe sur la procédure 1990P14104 (D15BOD du 08/11/2026) ; sans facture (l'événement D15BOD n'a pas d'article à facturer) ; sans certificat de dépôt. Annonce BODACC PB015 à envoyer.
+controle: SELECT e.EVNPR_TEXTE FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => Le 08/11/2026, dépôt de l'état du banc
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', CAST(b.BDCCR_COUT_BODACC AS decimal(9,2)), '|', b.BDCCR_MONNAIE, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', CASE WHEN CONVERT(date, b.BDCCR_DATE_ENVOI) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END, '|', CASE WHEN b.BDCCR_IDENTIFIANT_CLIENT LIKE '%1990P14104' + b.BDCCR_NUMERO_SOURCE AND LEN(b.BDCCR_NUMERO_SOURCE) = 36 THEN 'greffe+pc+source' ELSE ISNULL(b.BDCCR_IDENTIFIANT_CLIENT, 'nul') END) FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => PB015|C|1|1|16.00|EUR|5|jour|greffe+pc+source
+controle: SELECT REPLACE(b.BDCCR_TEXTE_BODACC, CHAR(13) + CHAR(10), ' ¶ ') FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Nom du TGI et Nom du JAL ¶ L'état du banc est déposé au greffe du tribunal . Publicité au .
+controle: SELECT LEFT(b.BDCCR_FLUX_XML, CHARINDEX('<complementJugement>', b.BDCCR_FLUX_XML) - 1) FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => <jugement><famille>Avis de dépôt</famille><nature>Dépôt de l'état des créances</nature><date>2026-11-08</date>
+---
+# 12. Lot 8 : un code a depot SANS categorie (D15NOCAT, comme EXTGRF de RIG_DEV) et aucune categorie choisie : RIG v2 laisse la liste
+#     « Catégorie de dépôt » ouverte et le depot ne se numerote pas sans elle (OPE_DEPOT.cs:174-183) ; la categorie passe en rouge,
+#     rien n'est ecrit. Jumeau : bloc 14.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15NOCAT
+valeur: Événement survenu › Date = 2026-11-09
+resultat: refuse
+message: Le code « D15NOCAT » ne porte pas de catégorie de dépôt : choisissez-la (« Catégorie de dépôt »), comme dans RIG v2.
+erreur: Événement survenu › Catégorie de dépôt = Le code « D15NOCAT » ne porte pas de catégorie de dépôt : choisissez-la (« Catégorie de dépôt »), comme dans RIG v2.
+---
+# 13. Lot 8 : un code QUI PORTE sa categorie (D15BOD : S5B) l'impose, la liste en lecture seule : une autre categorie est refusee, en
+#     rouge. Jumeau : bloc 11 (D15BOD sans categorie saisie).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BOD
+valeur: Événement survenu › Date = 2026-11-09
+valeur: Événement survenu › Catégorie de dépôt = S5N
+resultat: refuse
+message: Le code « D15BOD » impose la catégorie de dépôt « S5B » (RIG v2 la fixe) : « S5N » n'est pas permise.
+erreur: Événement survenu › Catégorie de dépôt = Le code « D15BOD » impose la catégorie de dépôt « S5B » (RIG v2 la fixe) : « S5N » n'est pas permise.
+---
+# 14. Lot 8 : la categorie choisie (S5N) : le depot prend sa serie (JD15N) et sa categorie ; CHM BETA est au forfait, sans facture.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15NOCAT
+valeur: Événement survenu › Date = 2026-11-09
+valeur: Événement survenu › Catégorie de dépôt = S5N
+resultat: fait
+message: Dépôt DN1500001 enregistré dans la base du greffe sur la procédure 1990P14102 (D15NOCAT du 09/11/2026) ; procédure au forfait, sans facture ; sans certificat de dépôt.
+controle: SELECT DPTPC_CATEGORIE_DEPOT FROM v2.DEPOT_PC WHERE DPTPC_NUM_DEPOT = 'DN1500001' => S5N
+---
+# 15. Lot 8 : une saisie que l'ecrivain ne lit pas (les dirigeants de l'etape « Organes et dirigeants ») : refusee AU CHAMP, qui passe en
+#     rouge (exigence 3 du plan) ; rien n'est ecrit. Jumeau : bloc 14, le meme depot sans cette saisie.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15NOCAT
+valeur: Événement survenu › Date = 2026-11-10
+valeur: Événement survenu › Catégorie de dépôt = S5N
+valeur: Organes et dirigeants › Dirigeants = DUPONT Jean
+resultat: refuse
+message: « Organes et dirigeants › Dirigeants » n'est pas lu par « Enregistrer le dépôt » de la V3 (les dirigeants saisis ne sont pas repris) : le dépôt l'ignorerait, rien n'est enregistré.
+erreur: Organes et dirigeants › Dirigeants = « Organes et dirigeants › Dirigeants » n'est pas lu par « Enregistrer le dépôt » de la V3 (les dirigeants saisis ne sont pas repris) : le dépôt l'ignorerait, rien n'est enregistré.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND CONVERT(date, EVNPR_DATE) = '20261110' => 0
+---
+# 16. Lot 8 : un evenement a venir saisi a la main (l'etape EtapeEvenementFuturPc, PROC_DEPPC.cs:88-89) dont le code n'existe pas : le
+#     champ passe en rouge, rien n'est ecrit. Jumeau : bloc 17.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15NOCAT
+valeur: Événement survenu › Date = 2026-11-11
+valeur: Événement survenu › Catégorie de dépôt = S5N
+valeur: Événement à venir › Événement à venir = D15ZZZ 15/01/2027
+resultat: refuse
+message: Le code d'événement « D15ZZZ » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+erreur: Événement à venir › Événement à venir = Le code d'événement « D15ZZZ » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND CONVERT(date, EVNPR_DATE) = '20261111' => 0
+---
+# 17. Lot 8 : l'evenement a venir saisi a la main, accepte : non survenu, « au plus tard le » la date saisie, son texte (« Au plus tard le
+#     jj/mm/aaaa, » + developpe), sur la PC du depot ; le depot DN1500002 a cote.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15NOCAT
+valeur: Événement survenu › Date = 2026-11-11
+valeur: Événement survenu › Catégorie de dépôt = S5N
+valeur: Événement à venir › Événement à venir = D15FUT 15/01/2027
+resultat: fait
+message: Dépôt DN1500002 enregistré dans la base du greffe sur la procédure 1990P14102 (D15NOCAT du 11/11/2026), 1 événement à venir saisi (D15FUT au plus tard le 15/01/2027) ; procédure au forfait, sans facture ; sans certificat de dépôt.
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(int, EVNPR_SURVENU), '|', CONVERT(varchar(8), EVNPR_DATE_MAXI, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND EVNPR_CODE_EVE_PRO = 'D15FUT' AND EVNPR_DATE_MAXI = '20270115' => D15FUT|0|20270115|Au plus tard le 15/01/2027, examen du banc
+---
+# 18. Lot 8 : la grille des organes (EtapeOrganesPc, PROC_DEPPC.cs:75-76) : un mandataire que le repertoire n'a pas (ABZZZ) ; le champ passe
+#     en rouge, rien n'est ecrit. Jumeau : bloc 20.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15ORG
+valeur: Événement survenu › Date = 2026-11-13
+valeur: Organes et dirigeants › Organes ajoutés = LIQ ABZZZ
+resultat: refuse
+message: Aucun mandataire actif n'a l'abrégé « ABZZZ » dans le répertoire du greffe (MANDATAIRE_PC).
+erreur: Organes et dirigeants › Organes ajoutés = Aucun mandataire actif n'a l'abrégé « ABZZZ » dans le répertoire du greffe (MANDATAIRE_PC).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND CONVERT(date, EVNPR_DATE) = '20261113' => 0
+---
+# 19. Lot 8 : la fin de mission d'un organe qui n'est pas EN mission (ABMDJ n'est pas sur CHM BETA) : le champ passe en rouge, rien n'est
+#     ecrit. Jumeau : bloc 21.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15ORG
+valeur: Événement survenu › Date = 2026-11-13
+valeur: Organes et dirigeants › Fins de mission = LIQ ABMDJ
+resultat: refuse
+message: « LIQ ABMDJ » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.
+erreur: Organes et dirigeants › Fins de mission = « LIQ ABMDJ » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND CONVERT(date, EVNPR_DATE) = '20261113' => 0
+---
+# 20. Lot 8 : les organes ajoutes au depot : le liquidateur ABMDJ (GERER_PC, ordre 1 de sa fonction) et le juge-commissaire JUGNPC
+#     (ETRE_JUGE_COMM, apres le JCT deja en mission : ordre 1, la ligne des jeux n'a pas de numero), en mission depuis la date de l'evenement
+#     (la PC 27768 de RIG_DEV : le LIQ commence a la date du jugement de conversion).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15ORG
+valeur: Événement survenu › Date = 2026-11-13
+valeur: Organes et dirigeants › Organes ajoutés = LIQ ABMDJ ; JCT JUGNPC
+resultat: fait
+message: Dépôt DO1500001 enregistré dans la base du greffe sur la procédure 1990P14102 (D15ORG du 13/11/2026) ; organes ajoutés : LIQ ABMDJ, JCT JUGNPC ; procédure au forfait, sans facture ; sans certificat de dépôt.
+controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_NUM_ORDRE, '|', CONVERT(int, GRRPC_FIN_MISSION), '|', CONVERT(varchar(8), GRRPC_DATE_DEBUT, 112)) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1400102 AND GRRPC_FONCTION_PC = 'LIQ' => 1516371|1|0|20261113
+controle: SELECT CONCAT(ETJCM_ID_JUG, '|', ETJCM_NUM_ORDRE, '|', CONVERT(int, ETJCM_FIN_MISSION), '|', CONVERT(varchar(8), ETJCM_DATE_DEBUT, 112)) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = 1400102 AND ETJCM_ID_JUG = 1516381 => 1516381|1|0|20261113
+---
+# 21. Lot 8 : la fin de mission du liquidateur ajoute au bloc 20 : GRRPC_FIN_MISSION et la date de fin, celle de l'evenement.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15ORG
+valeur: Événement survenu › Date = 2026-11-14
+valeur: Organes et dirigeants › Fins de mission = LIQ ABMDJ
+resultat: fait
+message: Dépôt DO1500002 enregistré dans la base du greffe sur la procédure 1990P14102 (D15ORG du 14/11/2026) ; fins de mission : LIQ ABMDJ ; procédure au forfait, sans facture ; sans certificat de dépôt.
+controle: SELECT CONCAT(CONVERT(int, GRRPC_FIN_MISSION), '|', CONVERT(varchar(8), GRRPC_DATE_FIN, 112)) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1400102 AND GRRPC_FONCTION_PC = 'LIQ' => 1|20261114
+---
+# 22. Lot 8 : un deposant saisi sur un code SANS piece numerisee (D15ORG) : RIG v2 n'adresse le certificat au deposant que pour une piece
+#     numerisee (OPE_DEPOT.cs:268-269) ; le champ passe en rouge, rien n'est ecrit. Jumeau : bloc 25.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15ORG
+valeur: Événement survenu › Date = 2026-11-15
+valeur: Événement survenu › Déposant de la pièce numérisée = LIQ
+resultat: refuse
+message: Le code D15ORG n'a pas de pièce numérisée (CODE_EVE_PRO) : RIG v2 n'adresse le certificat à un déposant que pour une pièce numérisée. Videz ce champ.
+erreur: Événement survenu › Déposant de la pièce numérisée = Le code D15ORG n'a pas de pièce numérisée (CODE_EVE_PRO) : RIG v2 n'adresse le certificat à un déposant que pour une pièce numérisée. Videz ce champ.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND CONVERT(date, EVNPR_DATE) = '20261115' => 0
+---
+# 23. Lot 8 : un deposant que la procedure n'a pas en mission (aucun LIQ sur 1990P14101), puis un code au deposant « AUTRE » (D15GEDA) et une
+#     fonction de juge (JCT) : chacun passe le champ en rouge, rien n'est ecrit. Jumeau : bloc 24 (MDJ en mission).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15GED
+valeur: Événement survenu › Date = 2026-11-16
+valeur: Événement survenu › Déposant de la pièce numérisée = LIQ
+resultat: refuse
+message: Aucun organe « LIQ » n'est en mission sur cette procédure : le déposant est un de ses mandataires (« LIQ », « LIQ ABREGE »).
+erreur: Événement survenu › Déposant de la pièce numérisée = Aucun organe « LIQ » n'est en mission sur cette procédure : le déposant est un de ses mandataires (« LIQ », « LIQ ABREGE »).
+---
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15GEDA
+valeur: Événement survenu › Date = 2026-11-16
+valeur: Événement survenu › Déposant de la pièce numérisée = MDJ
+resultat: refuse
+message: Le code D15GEDA prévoit un déposant « AUTRE » : RIG v2 adresse alors le certificat au document interne. Videz ce champ.
+erreur: Événement survenu › Déposant de la pièce numérisée = Le code D15GEDA prévoit un déposant « AUTRE » : RIG v2 adresse alors le certificat au document interne. Videz ce champ.
+---
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15GED
+valeur: Événement survenu › Date = 2026-11-16
+valeur: Événement survenu › Déposant de la pièce numérisée = JCT
+resultat: refuse
+message: « JCT » est une fonction de juge : le déposant d'une pièce numérisée est un mandataire de la procédure (MANDATAIRE_PC).
+erreur: Événement survenu › Déposant de la pièce numérisée = « JCT » est une fonction de juge : le déposant d'une pièce numérisée est un mandataire de la procédure (MANDATAIRE_PC).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400101 AND CONVERT(date, EVNPR_DATE) = '20261116' => 0
+---
+# 24. Lot 8 : MDJ, MANDAUN en mission sur 1990P14101 (GERER_PC 1400761, numero interne MDJ-2110-11) : le deposant sur l'evenement (piece
+#     numerisee, MANDATAIRE_PC, l'id du mandataire) ; le certificat ADRESSE a lui, comme le 4448423 de RIG_DEV (LIQ 665, nom complet, adresse,
+#     courriel, coffre-fort) : son entite de RecupDestEditLot2FROMProcedureCollective (DestinatairesEditionsLot2.cs:1630-1651), envoi au coffre ;
+#     les parametres de generation sans LISTE_ENTITE_DESTINATION (0 sur 12 831 certificats PC de RIG_DEV depuis 2025).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14101
+valeur: Événement survenu › Code de l'événement = D15GED
+valeur: Événement survenu › Date = 2026-11-16
+valeur: Événement survenu › Déposant de la pièce numérisée = MDJ
+resultat: fait
+message: Dépôt DG1500001 enregistré dans la base du greffe sur la procédure 1990P14101 (D15GED du 16/11/2026) ; sans facture (l'événement D15GED n'a pas d'article à facturer) ; certificat de dépôt PC - DG1500001 dans la file des éditions, adressé au déposant MDJ Me MANDAUN Selarl.
+controle: SELECT CONCAT(CONVERT(int, e.EVNPR_AVEC_PIECE_NUMERISE), '|', e.EVNPR_TYPE_DEPOSANT_GED, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_DEPOSANT_GED), '-')) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DG1500001' => 1|MANDATAIRE_PC|1400551
+controle: SELECT CONCAT(e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-'), '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_REFERENCE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_NOM_COFFRE_FORT, '-'), '|', CONVERT(int, e.DMNED_ENVOI_AU_COFFRE), '|', REPLACE(e.DMNED_PARAMETRE_GENERATION, RTRIM(d.DMND_NUM_DEMANDE), 'D-DU-DEPOT')) FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE p.DPTPC_NUM_DEPOT = 'DG1500001' => ENTITE|MDJ|1400551|Me MANDAUN Selarl|Toque n° 42|Résidence du Banc|12 bis avenue des Essais & Mesures|BP 7|38000 GRENOBLE CEDEX 1|mandaun@banc.test|MDJ-2110-11|COFFRE-MANDAUN|1|<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="D-DU-DEPOT" />
+---
+# 25. Lot 8 : le deposant ajoute PAR CE DEPOT (« Organes ajoutés » LIQ ABMDJ, en mission des la date de l'evenement) ; ABMDJ n'a ni courriel
+#     ni coffre-fort : pas d'envoi au coffre.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14102
+valeur: Événement survenu › Code de l'événement = D15GED
+valeur: Événement survenu › Date = 2026-11-17
+valeur: Organes et dirigeants › Organes ajoutés = LIQ ABMDJ
+valeur: Événement survenu › Déposant de la pièce numérisée = LIQ ABMDJ
+resultat: fait
+message: Dépôt DG1500002 enregistré dans la base du greffe sur la procédure 1990P14102 (D15GED du 17/11/2026) ; organes ajoutés : LIQ ABMDJ ; procédure au forfait, sans facture ; certificat de dépôt PC - DG1500002 dans la file des éditions, adressé au déposant LIQ Me MANDATAIRE NPC.
+controle: SELECT CONCAT(CONVERT(int, e.EVNPR_AVEC_PIECE_NUMERISE), '|', e.EVNPR_TYPE_DEPOSANT_GED, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_DEPOSANT_GED), '-')) FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DG1500002' => 1|MANDATAIRE_PC|1516371
+controle: SELECT CONCAT(e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-'), '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_REFERENCE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_NOM_COFFRE_FORT, '-'), '|', CONVERT(int, e.DMNED_ENVOI_AU_COFFRE), '|', REPLACE(e.DMNED_PARAMETRE_GENERATION, RTRIM(d.DMND_NUM_DEMANDE), 'D-DU-DEPOT')) FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE p.DPTPC_NUM_DEPOT = 'DG1500002' => ENTITE|LIQ|1516371|Me MANDATAIRE NPC|3 RUE DES MANDATAIRES|38000 GRENOBLE|-|-|-|0|<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="D-DU-DEPOT" />

@@ -75,24 +75,35 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 // obligatoires ; les quatre dates, OPE_PROCEDURE_COLLECTIVE.cs:194-197 → Nature) ; « Organes » n'est pas une etape obligatoire de PROC_NPC
                 // (PROC_NPC.Designer.cs : seules Facturation :50 et la notification :194 le sont). Creer :
                 // EcrivainNouvellesProcedures.cs (numero JPCEX, client compte PC) ; la liste : LecteurNouvellesProcedures.cs.
-                Marche("Procédure", "Saisie de la procédure, marquée extérieure. Le débiteur est un dossier RCS ou un non-inscrit. La date du jugement donne l'année du numéro attribué à l'enregistrement ; sans date, la procédure s'enregistre sans numéro, comme dans RIG v2. En mode prévention, c'est l'étape prévention qui s'ouvre (reste à RIG v2).", true,
+                Marche("Procédure", "Saisie de la procédure, marquée extérieure. Le débiteur est un dossier RCS ou un non-inscrit. La date du jugement donne l'année du numéro attribué à l'enregistrement ; sans date, la procédure s'enregistre sans numéro, comme dans RIG v2. Une notification CFEC refusée n'a pas de procédure : l'étape reste vide (ses champs sont exigés, en rouge, pour toute autre création).", false,
                     "Débiteur", "Nom de l'affaire",
                     Champ.Liste("Nature", "Ouverture (redressement ou liquidation)", "Sauvegarde", "Rétablissement professionnel", "Traitement de sortie de crise"),
                     Champ.Date("Date du jugement"), "Juridiction extérieure"),
-                Marche("Établissement", "Établissement de la procédure.", false,
-                    "Établissement principal"),
-                Marche("Organes", "Organes de la procédure.", false,
-                    "Administrateur", "Mandataire", "Juge-commissaire"),
-                Marche("Dirigeants", "Dirigeants de la procédure.", false,
-                    "Dirigeant", "Qualité"),
+                // Lot 8 du plan-0b5d53ce (03/12/2026) : les etapes de PROC_NPC.cs:55-93 lues par EcrivainNouvellesProcedures.cs -- etablissements et
+                // dirigeants recopies du debiteur (CreationPcV2.CopierDebiteurAsync), organes (GERER_PC, ETRE_JUGE_COMM), chiffres, evenements
+                // (une ligne « code date »), note, notification CFEC (DEMAT_NOTIF), facture (FacturationV2 : articles des evenements, compte PC).
+                Marche("Établissement", "Les établissements de la procédure sont recopiés du débiteur à l'enregistrement (siège, établissements, hors ressort), comme dans RIG v2.", false),
+                Marche("Organes", "L'abrégé d'un mandataire actif du répertoire (un par ligne s'il y en a plusieurs) ; le juge-commissaire par son abrégé. Une prévention a ses propres organes : conciliateur, mandataire ad hoc, juge chargé de la prévention.", false,
+                    "Mandataire judiciaire", "Administrateur judiciaire", Champ.Liste("Mission de l'administrateur", "ASS", "SUR", "ADM", "GER", "ASP"),
+                    "Liquidateur judiciaire", "Juge-commissaire", "Juge-commissaire suppléant",
+                    "Conciliateur", "Mandataire ad hoc", "Juge chargé de la prévention"),
+                Marche("Dirigeants", "Les dirigeants dont la fonction se copie au judiciaire sont recopiés du débiteur à l'enregistrement, comme dans RIG v2.", false),
                 Marche("Chiffres", "Chiffres économiques de la procédure.", false,
-                    "Chiffre d'affaires", "Effectif"),
-                Marche("Événements", "Événements survenus, puis événements à venir.", false,
-                    "Événements survenus", "Événements à venir"),
-                Marche("Notification CFEC", "Notification dématérialisée, visible seulement pour une notification reçue. Acceptée, elle ouvre la suite ; refusée, elle fait refuser la demande et seule cette étape reste visible. La V3 ne reçoit pas les notifications CFEC.", false,
-                    "Accepter", "Refuser"),
-                Marche("Facturation", "Facturation de la procédure, selon son paramètre. Non reprise par la V3.", true,
-                    Champ.Tableau("Articles")),
+                    Champ.Montant("Chiffre d'affaires"), Champ.Nombre("Effectif")),
+                Marche("Événements", "Un événement par ligne : son code puis sa date (« 1RJ 11/03/2026 »). Un survenu avec dépôt PC reçoit son dépôt et son certificat ; l'événement à venir que son code porte est créé tout seul. Les événements à venir saisis prennent leur date comme date au plus tard. Un code à mention reçoit son texte et la mention d'office au RCS du débiteur ; « Texte de la mention d'office » remplace le texte calculé du premier événement à masque (à saisir quand le texte calculé reste à compléter).", false,
+                    Champ.Zone("Événements survenus"), Champ.Zone("Événements à venir"), Champ.Zone("Texte de la mention d'office")),
+                Marche("Note", "Note sur la procédure.", false,
+                    Champ.Zone("Note sur la procédure")),
+                Marche("Notification CFEC", "Le numéro de la notification CFEC reçue (elle attend le greffe). Acceptée, elle est rattachée à la procédure ; refusée (motif obligatoire), la demande est refusée et aucune procédure n'est créée. Le service CFEC de RIG v2 envoie la réponse.", false,
+                    "Notification", Champ.Liste("Décision", "Accepter", "Refuser"), Champ.Zone("Motif du rejet")),
+                // Lot 8 : la prevention (mode NPR, PROC_NPC.cs:96-144 ; OPE_PREVENTION.Designer.cs : Type Prévention :240 obligatoire, Ouverture
+                // :232, Catégorie juridique :118), ecrite par EcrivainNouvellesProcedures.JouerPreventionAsync (CreationPcV2.CreerPreventionAsync).
+                Marche("Prévention", "Case cochée : une prévention au lieu d'une procédure collective. Débiteur et nom de l'affaire se saisissent dans « Procédure » ; nature, date du jugement, juridiction, notification et facture restent vides (étapes cachées dans RIG v2). Le numéro de prévention est attribué à l'enregistrement, dans l'année d'ouverture.", false,
+                    Champ.Case("Prévention (NPR)"), Champ.Liste("Type de prévention", "Prévention", "Mandat ad hoc", "Conciliation", "À définir"),
+                    Champ.Date("Date d'ouverture"), "Catégorie juridique"),
+                Marche("Facturation", "Les articles des événements survenus, au compte PC de la procédure ; aucun article, pas de facture. Les articles saisis remplacent les articles calculés.", false,
+                    Champ.Case("Sans facture"), "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement",
+                    Champ.Montant("Montant encaissé"), "N° de titre", "Banque", "Payeur"),
             ],
             Lignes =
             [
@@ -307,16 +318,20 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             [
                 // Lot 5 (26/11/2026) : la PC par son numero, verrouillee (PROC_DEPPC.cs:41-58) ; codes avec depot PC
                 // (ULT_COMBO_CODE_EVE_PRO.cs:79). Creer : EcrivainDepotsEvenementPc.cs ; la liste : LecteurDepotsEvenementPc.cs.
-                Marche("Procédure", "Verrouillée pour la saisie : si un autre utilisateur la tient, elle s'ouvre en lecture seule. Le dépôt sur une prévention reste à RIG v2.", true,
+                Marche("Procédure", "Le numéro d'une procédure collective ou d'une prévention (dépôt sur prévention : facture au compte de la prévention, certificat de dépôt Prévention). Verrouillée pour la saisie : si un autre utilisateur la tient, elle s'ouvre en lecture seule.", true,
                     "Numéro de procédure"),
-                Marche("Organes et dirigeants", "Organes de la procédure et dirigeants.", false,
-                    "Organes", "Dirigeants"),
-                Marche("Événement survenu", "Un dépôt PC est obligatoire sur chaque événement survenu : seuls les codes avec dépôt PC sont proposés ; le numéro de dépôt est attribué à l'enregistrement.", true,
-                    "Code de l'événement", Champ.Date("Date")),
-                Marche("Événement à venir", "Ce qui doit encore se passer, selon le calendrier.", false,
-                    "Événement à venir"),
-                Marche("Facturation", "Forfait selon le paramètre de la procédure. Une prévention est toujours gratuite. Non reprise par la V3.", true,
-                    Champ.Tableau("Articles")),
+                Marche("Organes et dirigeants", "La grille des organes : un organe par ligne, sa fonction puis l'abrégé du mandataire ou du juge (« LIQ ABREGE », « JCT ABREGE », « ADJ ABREGE ASS » avec la mission d'un administrateur). « Organes ajoutés » : ils prennent leur mission à la date de l'événement ; « Fins de mission » : un organe en mission sur la procédure la termine à cette date. Une fonction inconnue, un mandataire ou un juge inactif passent le champ en rouge. La saisie des dirigeants n'est pas reprise par la V3.", false,
+                    Champ.Zone("Organes ajoutés"), Champ.Zone("Fins de mission"), "Dirigeants"),
+                // Lot 8 du plan-0b5d53ce (03/12/2026) : le certificat, l'evenement a venir automatique et la facture au compte PC
+                // (DepotsPcV2.cs : CertificatPrevuAsync, FuturLieAsync, PreparerFactureAsync ; FacturationV2.cs pour les champs de facture).
+                Marche("Événement survenu", "Un dépôt PC est obligatoire sur chaque événement survenu : seuls les codes avec dépôt PC sont proposés ; le numéro de dépôt est attribué à l'enregistrement. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée ; cochez « Sans certificat de dépôt » pour le retirer. Un code à mention pose son texte, la mention d'office au RCS et l'envoi Banque de France ; « Texte de la mention d'office » remplace le texte calculé (à saisir quand il reste à compléter). Une pièce numérisée déposée par un organe : sa fonction (« LIQ », ou « LIQ ABRÉGÉ » s'ils sont plusieurs) dans « Déposant de la pièce numérisée », à qui le certificat est adressé ; vide, le certificat est un document interne.", true,
+                    "Code de l'événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"),
+                    Champ.Zone("Texte de la mention d'office"), "Déposant de la pièce numérisée"),
+                Marche("Événement à venir", "Créé tout seul à l'enregistrement quand le code de l'événement en prévoit un (son délai PC). Pour en ajouter à la main : un par ligne, son code puis sa date au plus tard (« 2RAP 15/06/2026 ») ; un code inconnu ou une ligne illisible passe le champ en rouge.", false,
+                    Champ.Zone("Événement à venir")),
+                Marche("Facturation", "Une procédure au forfait n'est pas facturée. Sinon, les articles de l'événement (selon ses conditions : hors forfait, salariés, organes…) au compte de la procédure, avec son tiers payeur ; un événement sans article n'est pas facturé. Client à facturer : vide, le compte PC ; Articles : saisis, un par ligne (« code » ou « code x quantité »), ils remplacent ceux de l'événement. Encaissement : le mode, le montant (vide : le total). « Sans facture » : comme le bouton Facturation relâché de RIG v2.", false,
+                    Champ.Case("Sans facture"), "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement",
+                    Champ.Montant("Montant encaissé"), "N° de titre", "Banque", "Payeur"),
             ],
             Lignes =
             [
@@ -339,18 +354,25 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Valider = "Valider le dépôt",
             Etats = EtatsEcran.Trois("À saisir", "En cours", "Dépôt créé"),
             Groupes = ["Comptes annuels"],
+            // Lot 8 du plan-0b5d53ce : chaque etape du lot de RIG v2 a sa PC, son evenement et sa date (ETP_DEPPCM) -- par ligne de la grille.
+            // fix-ok: ajout, pas un correctif -- trois remplacements cibles des seuls descripteurs PROC_DEP et PROC_DEPPCM (champs de facture,
+            // certificat, grille par lot) pour les gestes ajoutes au lot 8 ; aucun autre ecran de ce fichier partage n'est touche.
+            ChampsParLigne = ["Numéro de PC › Numéro de PC", "Événement › Code événement", "Événement › Date", "Événement › Déposant de la pièce numérisée"],
             Marches =
             [
                 Marche("Numéro de PC", "Obligatoire : une étape sans numéro bloque la validation (« PC manquante »).", true,
                     "Numéro de PC"),
                 // Lot 5 (26/11/2026) : codes avec depot PC (ETP_DEPPCM.cs:49). Creer : EcrivainDepotsPcEnMasse.cs, une etape par geste.
-                Marche("Événement", "Code de l'événement (avec dépôt PC) et date.", true,
-                    "Code événement", Champ.Date("Date")),
-                Marche("Doublon", "Même numéro, même code et même date entre deux étapes du lot : refusé à la validation.", false,
+                Marche("Événement", "Code de l'événement (avec dépôt PC) et date. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée.", true,
+                    "Code événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"), "Déposant de la pièce numérisée"),
+                Marche("Doublon", "Même numéro, même code et même date déjà déposés : un avertissement dans le compte rendu, comme RIG v2.", false,
                     "Contrôle de doublon"),
+                // Lot 8 du plan-0b5d53ce (03/12/2026) : la facture de chaque PC (OPE_FACTU_MASSE) et la liste LDEPPCM (DepotsPcV2.cs).
+                Marche("Facturation", "Chaque PC hors forfait est facturée des articles de son événement, à son compte PC ; un événement sans article ne l'est pas. « Sans facture » : la case « Facturer » décochée de RIG v2.", false,
+                    Champ.Case("Sans facture")),
                 // Facultative a l'ecran : « Dépôt créé » est le RESULTAT de la validation (EcrivainDepotsPcEnMasse), rien a y saisir ;
                 // obligatoire, elle bloquait Creer (la regle des gestes des jeux, tests/EcransGeneresCheck, 29/11/2026).
-                Marche("Dépôt", "À la validation, la demande fille est créée et rattachée à la demande du lot ; le dépôt est numéroté. La facture de chaque PC n'est pas reprise par la V3.", false,
+                Marche("Dépôt", "À la validation, la demande fille est créée et rattachée à la demande du lot ; le dépôt est numéroté ; la « Liste des dépôts PC crées » part dans la file des éditions. En mode par lot, chaque ligne a sa demande de lot.", false,
                     "Dépôt créé"),
             ],
             Lignes =
