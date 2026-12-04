@@ -1,0 +1,68 @@
+# Joué APRÈS tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres) : chaque mesure tarifée ou facturée écrit une
+# demande de plus, qui décalerait les numéros que les jeux suivants attendent (PROC_MPCS, PROC_ORDOSIGN, PROC_RETAUD). Joué en dernier, son
+# propre rang suit tous les jeux joués avant (+1 demande, +6 factures à la réunion de main du 04/12/2026) : le message se contrôle de part
+# et d'autre du numéro (le jour par {QUANTIEME}), la facture par sa demande, dans les contrôles.
+# LE MODE DE FACTURATION DE LA MESURE (lot 16 du plan-0b5d53ce, 04/12/2026) : Facturer ou Tarifer, le tableau de facturation de RIG v2
+# (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.Designer.cs:157) ; vide, le réglage MESIN du type de client (ResetModeFacturationFromParametrage,
+# OPE_FACTU_GESTCOM.cs:1882-1903). Les refus : Jeux/PROC_MESIN.gestes blocs 10b et 10c. Données : PROC_MESIN.sql (mesure 1616901,
+# affaire 1616921, EXORD et sa composition ; réglages à « R ») ; client en compte L3CPT 2603602 (PROC_DCA.sql).
+
+# 0. « Vérifier » en mode Tarifer : les contrôles passent, rien n'est écrit, et l'annonce dit que la facture prévue par la préparation
+#    sera une tarification (Facture.isTarife). Jumeau écrit : bloc 1.
+# fix-ok: les blocs 1 à 3 attendaient DMND_FACTURE = 0 après « Tarifer » ; RIG v2 coche la demande tarifée (Demande.SetFacture,
+# Demande.cs:2611 ; RIG_DEV 04/12/2026 : OPE 284/285, MJUDS 114/117, GCONV 22/23 demandes tarifées cochées).
+geste: Enregistrer
+ids: 1616901
+verifier: oui
+valeur: Facturation › Mode de facturation = Tarifer
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+resultat: verifie
+contient: Mode « Tarifer » : ces articles seront tarifés sans facture, facturés plus tard.
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND a.ARTUT_NUMERO_FACTURE IS NULL => 0
+---
+# 1. Tarifer, avec un encaissement en espèces au montant vide : les articles de la facture du bloc 11 (26-EXORD et sa composition, au
+#    client L3CPT, sur l'affaire de l'instance) SANS numéro de facture ni ligne FACTURE (Facture.isTarife, Facture.cs:772-799 et :861-883 ;
+#    RIG_DEV : D2605601076, renvoi validé, 2 articles tarifés, aucune facture) ; la demande MESIN est marquée facturée, tarifée ou non (Demande.SetFacture,
+#    Demande.cs:2609-2611, appelé par PROC_FACTURE.DoValider :490 ; RIG_DEV le 04/12/2026, demandes validées depuis 2025 aux seuls articles
+#    tarifés : OPE 284 sur 285, MJUDS 114 sur 117, GCONV 22 sur 23 cochées) ; l'encaissement, du TTC tarifé, est ventilé sur l'affaire et
+#    le client (PROC_FACTURE.cs:133-143, sans condition sur la tarification).
+geste: Enregistrer
+ids: 1616901
+valeur: Facturation › Mode de facturation = Tarifer
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+valeur: Facturation › Mode de paiement = L12ESP
+resultat: fait
+contient: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}
+contient:  validée ; frais tarifés de 9,73 € TTC, facturés plus tard, pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23, encaissement de 9,73 € (L12ESP).
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND a.ARTUT_ID_AFFRE = 1616921 AND a.ARTUT_ID_CLIEN = 2603602 AND a.ARTUT_NUMERO_FACTURE IS NULL AND a.ARTUT_CODE_ARTICLE IN ('26-EXORD', '26-1', '26-23', '26-9') => 4
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' => 1
+controle: SELECT COUNT(*) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_AFFRE = 1616921 AND v.VENTI_ID_CLIEN = 2603602 AND v.VENTI_MONTANT = 9.73 AND e.ENCMT_MONTANT = 9.73 AND e.ENCMT_MODE_PAIEMENT = 'L12ESP' => 1
+---
+# 2. Le mode vide, le réglage du client en compte à « T » : tarifé comme le bloc 1, sans encaissement (jumeau du bloc 10c).
+geste: Enregistrer
+ids: 1616901
+reglage: MESIN_TYPE_FACTURATION_CLIENT_EN_COMPTE = T
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+resultat: fait
+contient: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}
+contient:  validée ; frais tarifés de 9,73 € TTC, facturés plus tard, pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND a.ARTUT_ID_CLIEN = 2603602 AND a.ARTUT_NUMERO_FACTURE IS NULL => 8
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' => 1
+---
+# 3. Le mode vide, le réglage à « F » : facturé comme le bloc 11, la demande marquée facturée (jumeau du bloc 10c). La facture emporte
+#    aussi les frais tarifés des blocs 1 et 2, du même client sur la même affaire (29,20 € = 3 x 9,73 € : EcritureFactures.
+#    FacturerDemandeAsync, tous les articles non facturés de l'affaire pour ce client, comme RIG v2) -- « facturés plus tard ».
+geste: Enregistrer
+ids: 1616901
+reglage: MESIN_TYPE_FACTURATION_CLIENT_EN_COMPTE = F
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = EXORD
+resultat: fait
+contient: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}
+contient:  validée ; facture n°V3-26-
+contient:  de 29,20 € TTC (dont TVA 4,87 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND f.FACTU_REFERENCES_CLIENT = '2026M16901' => 2
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND a.ARTUT_ID_CLIEN = 2603602 AND f.FACTU_NUM_DEMANDE = (SELECT MAX(x.DMND_NUM_DEMANDE) FROM v2.DEMANDE AS x WHERE x.DMND_NUM_INDICATIF = '2026M16901') AND a.ARTUT_NUM_DEMANDE <> f.FACTU_NUM_DEMANDE => 8

@@ -60,7 +60,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     saisie de RIG_DEV en portent un (lu le 27/11/2026) ;
 ///   - LA DEMANDE : creee par instance a l'ouverture et validee a la sauvegarde (LockInstances, :1019-1037 ; ValidationSauver,
 ///     :769-772), sans facture en lot (MetierFacture = false, proc_mpcs.md:42). L'edition de la decision s'y rattache : pour une
-///     instance qui recoit une edition, la demande MPCS s'ecrit comme celle du renvoi (EcrivainRetourAudience.DemandeAsync) ; pour les
+///     instance qui recoit une edition, la demande MPCS s'ecrit comme celle du renvoi (SauvegardeInstanceV2.DemandeInstanceAsync, avec sa date de validation, son arrivee
+///     et sa ligne du rapport general : RIG_DEV, 753 demandes MPCS validees en 2026, toutes avec) ; pour les
 ///     autres, elle n'est qu'une trace et le journal des gestes la remplace (decision du chef).
 ///
 /// CE QUE LA V3 NE REPREND PAS (nomme, rien en silence, avec la raison) :
@@ -75,9 +76,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     les destinataires institutionnels decoches, comme les editions du renvoi (EditionsEvenementV2.cs, en tete) ; le choix d'une
 ///     maquette pour un type sans reglage d'edition (CodeMaquetteSaisi, OPE_DECISION_JUDICIAIRE_MJUDS.cs:120-126, :846-856 : en lot
 ///     d'instances de juge-commissaire seulement) : sans champ a l'ecran, aucune edition, comme RIG v2 quand rien n'est choisi ;
-///   - le brouillon REDA et le lancement de PROC_REDA (document genere, :918-983), les publicites de la « validation avec pub »
-///     (BODACC, JAL) et la mise a jour RPVA (UpdateRPVA) : services externes, qu'un ecran de la V3 n'appelle jamais ;
+///   - le brouillon REDA et le lancement de PROC_REDA (document Word genere, :918-983 : la file des messages batch du lot 18, decision
+///     du chef) et la mise a jour RPVA (UpdateRPVA : service externe) ;
 ///   - la validation d'UNE affaire (mode SingleInstance : parties, evenements, facturation), qui passe par les ecrans de l'affaire.
+/// LES PUBLICITES DE LA « VALIDATION AVEC PUB » (BODACC, JAL ; lu le 04/12/2026, objection du juge du lot 16 du plan-0b5d53ce) : EN LOT,
+/// RIG v2 ne les ecrit pas. Elles appartiennent a l'evenement survenu de la PC de l'etape « PC » (OPE_PC_LIVAUD.cs:1566-1570 : BODACC du
+/// code si la PC n'est pas exterieure, publicite du ressort ; :2223-2227 : leur date d'envoi), et cet evenement n'est ni enregistre ni
+/// edite en lot : « DontSave = ... || IsMultiInstanceMode » et « DontGenerateEditions = ... || IsMultiInstanceMode » (:2135-2136), le mode
+/// multiple etant EnMasseMode = !bHasSingleInstance (ETP_PC_LIVAUD.cs:26) ; ApplyModifications en lot n'affecte aucun evenement
+/// (GetEveProSurvenuSaisis en commentaire, PROC_MPCS.cs:1188-1189). En lot, « avec pub » et « sans pub » ecrivent donc la meme chose --
+/// la decision du type saisi -- et « validation du resultat » n'en ecrit pas (:1245) : ce que fait cet ecrivain, la decision n'etant creee
+/// que si un « Type de décision » est saisi. Les publicites ne naissent que pour UNE affaire (mode SingleInstance : l'etat, l'evenement, le
+/// BODACC, le JAL et la facture MPC de la PC), soit la modification d'une PC que le chef a confiee au lot 30 (EcrivainProceduresCollectives,
+/// NON REPRIS) ; une affaire seule cochee ici s'ecrit comme un lot d'une affaire.
 /// </summary>
 internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
 {
@@ -107,19 +118,19 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         var appels = new List<Appel>();
         foreach (var id in d.Ids)
         {
-            if (await LireAppelAsync(geste, id, ct) is not { } a) return IssueGeste.Refuser($"L'affaire « {id} » n'est pas au rôle d'une audience de la base du greffe.");
+            if (await LireAppelAsync(geste, id, ct) is not { } a) return IssueGeste.Refuser(IssueGeste.Ligne(id, $"L'affaire « {id} » n'est pas au rôle d'une audience de la base du greffe."));
             appels.Add(a);
         }
         // L'ouverture de PROC_MPCS (OPE_LIST_APPEL_AFFAIRE.cs:1409-1412).
         if (appels.FirstOrDefault(a => !a.AvecPc || a.CodePlumitif is not null) is { } hors)
-            return IssueGeste.Refuser($"Le rôle {hors.Role} n'est pas une affaire de procédure collective non traitée : "
-                                      + "la mise au point des chambres ne s'ouvre que sur elles.");
+            return IssueGeste.Refuser(IssueGeste.Ligne(hors.Id.ToString(CultureInfo.InvariantCulture), $"Le rôle {hors.Role} n'est pas une affaire de procédure collective non traitée : "
+                                      + "la mise au point des chambres ne s'ouvre que sur elles."));
         // CanDoActions (OPE_LIST_APPEL_AFFAIRE.cs:1356-1369, :1586).
         foreach (var a in appels.Where(a => EcrivainRetourAudience.Passee(a.DateAudience, a.Heure, geste.Maintenant) && a.AvecCompo && a.Compositions == 0).Take(1))
-            return IssueGeste.Refuser($"Audience passée sans composition (rôle {a.Role}) : actions possibles uniquement si l'audience comporte des compositions.");
+            return IssueGeste.Refuser(IssueGeste.Ligne(a.Id.ToString(CultureInfo.InvariantCulture), $"Audience passée sans composition (rôle {a.Role}) : actions possibles uniquement si l'audience comporte des compositions."));
 
         // Le verrou de chaque instance (LockInstances, PROC_MPCS.cs:1006-1067).
-        if (await RefusVerrouAsync(geste, appels.Select(a => a.IdInstance), ct) is { } verrou) return IssueGeste.Refuser(verrou);
+        if (await RefusVerrouAsync(geste, appels.Select(a => (a.Id, a.IdInstance)), ct) is { } verrou) return verrou;
 
         // Ce qui est saisi.
         var saisiResultat = Saisi(geste, ParametreResultat);
@@ -138,12 +149,12 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         if (saisiComposition.Length > 0)
         {
             if (!short.TryParse(saisiComposition, NumberStyles.None, CultureInfo.InvariantCulture, out var numero))
-                return IssueGeste.Refuser($"« {ParametreComposition} » se désigne par son numéro dans l'audience : « {saisiComposition} » n'en est pas un.");
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreComposition, $"« {ParametreComposition} » se désigne par son numéro dans l'audience : « {saisiComposition} » n'en est pas un."));
             numeroComposition = numero;
             foreach (var a in appels)
             {
                 if (await CompositionAsync(geste, a.IdAudience, numero, ct) is not { } idComposition)
-                    return IssueGeste.Refuser($"L'audience du rôle {a.Role} n'a pas de composition n° {numero}.");
+                    return IssueGeste.Refuser(IssueGeste.Ligne(a.Id.ToString(CultureInfo.InvariantCulture), $"L'audience du rôle {a.Role} n'a pas de composition n° {numero}."));
                 compositions[a.Id] = idComposition;
             }
         }
@@ -151,39 +162,39 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         if (saisiResultat.Length > 0)
         {
             code = await EcrivainRetourAudience.LireCodeAsync(geste, saisiResultat, ct, saisieSeulement: true);
-            if (code is null) return IssueGeste.Refuser($"Le code plumitif « {saisiResultat} » n'est pas utilisable en saisie dans la base du greffe.");
+            if (code is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreResultat, $"Le code plumitif « {saisiResultat} » n'est pas utilisable en saisie dans la base du greffe."));
             if (appels.FirstOrDefault(a => !code.Compatibles.Contains(EcrivainRetourAudience.Traduit(a.TypeInstance))) is { } incompatible)
-                return IssueGeste.Refuser($"Le code plumitif « {code.Code} » n'est pas compatible avec le type d'instance du rôle {incompatible.Role}.");
+                return IssueGeste.Refuser(IssueGeste.Ligne(incompatible.Id.ToString(CultureInfo.InvariantCulture), $"Le code plumitif « {code.Code} » n'est pas compatible avec le type d'instance du rôle {incompatible.Role}."));
         }
         DateTime? datePrevue = null;
         string? mesureLiee = null;
         if (saisiType.Length > 0)
         {
             if (!await TypeDecisionSaisissableAsync(geste, saisiType, ct))
-                return IssueGeste.Refuser($"Le type de décision « {saisiType} » n'est pas utilisable en saisie dans la base du greffe.");
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreType, $"Le type de décision « {saisiType} » n'est pas utilisable en saisie dans la base du greffe."));
             if (saisiDatePrevue.Length > 0 && (datePrevue = AudiencesV2.Date(saisiDatePrevue)) is null)
-                return IssueGeste.Refuser($"« {ParametreDatePrevue} » n'est pas une date : « {saisiDatePrevue} ».");
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreDatePrevue, $"« {ParametreDatePrevue} » n'est pas une date : « {saisiDatePrevue} »."));
             mesureLiee = await MesureLieeAsync(geste, saisiType, ct);
         }
         else if (saisiDatePrevue.Length > 0)
-            return IssueGeste.Refuser($"« {ParametreDatePrevue} » se rapporte à la décision : saisissez aussi le « {ParametreType} ».");
+            return IssueGeste.Refuser(new ChampEnErreur(ParametreType, $"« {ParametreDatePrevue} » se rapporte à la décision : saisissez aussi le « {ParametreType} »."));
 
         // Le prochain appel (AffectProchainAppel, PROC_MPCS.cs:1231-1238) : l'audience du jour saisi et son type de classement.
         (int Id, string Libelle)? prochaine = null;
         if (saisiProchaine.Length > 0)
         {
-            if (AudiencesV2.Date(saisiProchaine) is not { } jour) return IssueGeste.Refuser($"« {ParametreProchaine} » n'est pas une date : « {saisiProchaine} ».");
+            if (AudiencesV2.Date(saisiProchaine) is not { } jour) return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"« {ParametreProchaine} » n'est pas une date : « {saisiProchaine} »."));
             if (saisiClassement.Length == 0)
-                return IssueGeste.Refuser($"« {ParametreClassement} » est obligatoire pour le prochain appel (APPEL_AFFAIRE.APPAF_TYPE_CLASSEMENT).");
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreClassement, $"« {ParametreClassement} » est obligatoire pour le prochain appel (APPEL_AFFAIRE.APPAF_TYPE_CLASSEMENT)."));
             if (!await ClassementExisteAsync(geste, saisiClassement, ct))
-                return IssueGeste.Refuser($"Le type de classement « {saisiClassement} » n'est pas dans la base du greffe.");
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreClassement, $"Le type de classement « {saisiClassement} » n'est pas dans la base du greffe."));
             var trouvees = await EcrivainRetourAudience.AudiencesDuJourAsync(geste, jour, audience: true, chambre: null, ct);
-            if (trouvees.Count == 0) return IssueGeste.Refuser($"Aucune audience le {FormeLigne.Date(jour)} dans la base du greffe.");
-            if (trouvees.Count > 1) return IssueGeste.Refuser($"Plusieurs audiences le {FormeLigne.Date(jour)} : la V3 ne sait pas encore choisir laquelle.");
+            if (trouvees.Count == 0) return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"Aucune audience le {FormeLigne.Date(jour)} dans la base du greffe."));
+            if (trouvees.Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"Plusieurs audiences le {FormeLigne.Date(jour)} : la V3 ne sait pas encore choisir laquelle."));
             prochaine = trouvees[0];
         }
         else if (saisiClassement.Length > 0)
-            return IssueGeste.Refuser($"« {ParametreClassement} » se rapporte au prochain appel : saisissez aussi la « {ParametreProchaine} ».");
+            return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"« {ParametreClassement} » se rapporte au prochain appel : saisissez aussi la « {ParametreProchaine} »."));
 
         // Les ecritures, appel par appel, dans l'ordre de ApplyModifications (mode multi, PROC_MPCS.cs:1204-1251).
         // fix-ok: contrôle du lot 7 (27/11/2026) -- « Valider la décision » créait la décision sans son édition et ne le disait pas
@@ -216,11 +227,10 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
                 {
                     if (!demandes.TryGetValue(a.IdInstance, out var demande))
                     {
-                        var (numero, refusNumero) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
-                        if (numero is null) return IssueGeste.Refuser(refusNumero!);
-                        var instance = await EcrivainRetourAudience.LireInstanceAsync(geste, a.IdInstance, ct);
-                        demandes[a.IdInstance] = demande =
-                            (await EcrivainRetourAudience.DemandeAsync(geste, CodeProcessus, a.IdInstance, a.Role, instance, numero, ct), numero, a.Role);
+                        var (ecrite, refusDemande) = await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeProcessus, a.IdInstance,
+                                                                                                    numerosAvecProcedure: false, SauvegardeInstanceV2.NomDemande.NomCourant, ct);
+                        if (ecrite is null) return IssueGeste.Refuser(refusDemande!);
+                        demandes[a.IdInstance] = demande = (ecrite.Id, ecrite.Numero, a.Role);
                     }
                     editions.Add((a.Role, demande.Id, edition));
                 }
@@ -269,21 +279,28 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     /// Le refus du verrou des instances, au message de RIG v2 ; null si aucune n'est tenue. Les deux traitements en lot du retour
     /// d'audience verrouillent chaque instance a l'ouverture et ont les memes messages : la mise au point des chambres (LockInstances,
     /// PROC_MPCS.cs:1006-1067, messages :1047-1058) et le renvoi (PROC_MJUDS.cs:210, LockInstances :959-1034, messages :1014-1027).
-    /// RIG v2 propose de continuer sur les instances libres ; la V3 refuse et nomme les instances tenues, l'agent les decoche.
+    /// RIG v2 propose de continuer sur les instances libres ; la V3 refuse et nomme les instances tenues, l'agent les decoche : chaque
+    /// affaire d'une instance tenue passe en rouge avec le motif de son verrou (lot 16 du plan-0b5d53ce) -- par lot (FormeAudience.tsx),
+    /// elle reste hors du lot et les autres se traitent.
     /// </summary>
-    internal static async Task<string?> RefusVerrouAsync(GesteEnCours geste, IEnumerable<int> idsInstances, CancellationToken ct)
+    internal static async Task<IssueGeste?> RefusVerrouAsync(GesteEnCours geste, IEnumerable<(int IdAppel, int IdInstance)> appels, CancellationToken ct)
     {
-        var instances = idsInstances.Distinct().ToList();
+        var lignes = appels.ToList();
+        var instances = lignes.Select(a => a.IdInstance).Distinct().ToList();
         var bloquees = new List<string>();
+        var erreurs = new List<ChampEnErreur>();
         foreach (var id in instances)
             if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
                     id.ToString(CultureInfo.InvariantCulture), ct) is { } motif)
+            {
                 bloquees.Add(motif);
+                erreurs.AddRange(lignes.Where(a => a.IdInstance == id).Select(a => IssueGeste.Ligne(a.IdAppel.ToString(CultureInfo.InvariantCulture), motif)));
+            }
         // Sur une ligne : la V3 affiche le motif de chaque instance a la suite.
         if (bloquees.Count == 0) return null;
-        return bloquees.Count == instances.Count
+        return IssueGeste.Refuser(bloquees.Count == instances.Count
             ? "Toutes les instances sélectionnées sont bloquées : " + string.Join(" ; ", bloquees)
-            : "Certaines instances sont bloquées, décochez-les pour travailler sur les autres : " + string.Join(" ; ", bloquees);
+            : "Certaines instances sont bloquées, décochez-les pour travailler sur les autres : " + string.Join(" ; ", bloquees), erreurs);
     }
 
     /// <summary>La composition n° <paramref name="numero"/> de l'audience (CMPST_NUM_ORDRE, le synonyme de la liste de RIG v2).</summary>

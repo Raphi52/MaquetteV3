@@ -5,14 +5,30 @@
 // « RIG v3 100 % fonctionnel », lot 2). Sans ecrivain, il ne change rien et le dit.
 // LA BASE (lot 2) : quand le lecteur sait chercher, le texte et les parametres de l'audience (au libelle du descripteur)
 // choisissent le role DANS la base (useRecherche) ; une affaire se deplie sur SA fiche lue, en lecture (FicheLue).
+// LES CHAMPS ROUGES (lot 16 du plan-0b5d53ce, 04/12/2026, mecanisme du lot 1) : les parametres se controlent avant l'envoi
+// (controlerChamps : exige vide, format faux), en rouge sous le champ ; un refus de l'ecrivain met en rouge le parametre qu'il nomme
+// (ResultatGesteVue.erreurs sans id) et chaque affaire qu'il refuse (avec son id), et la synthese compte « À corriger : N ».
+// PAR LOT (lot 16, exigence 2 du plan : « plusieurs dossiers d'un coup, resultat ligne par ligne ») : plusieurs affaires cochees
+// partent par la route des lots (EcranGenere.Lot) -- une affaire par ligne, chacune dans SA transaction, les parametres de
+// l'audience en valeurs communes. Une affaire refusee passe en rouge avec son message et n'annule pas les autres. Les controles qui
+// portent sur la SELECTION ENTIERE (une instance cochee deux fois aux convocations, OPE_CITATIONS.cs:306-318) se jouent d'abord sur
+// toute la selection, sans rien ecrire (« Vérifier ») : une affaire qu'ils refusent reste en rouge, hors du lot ; un refus qui ne
+// nomme aucune affaire (le parametre manque, la maquette n'a pas d'huissier) arrete tout, comme RIG v2. Une seule affaire : le geste
+// unitaire, comme avant. fix-ok: mesure (lot 16) -- un renvoi sur dix affaires dont une verrouillee etait refuse en entier, une phrase
+// en bas d'ecran, sans dire laquelle.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
+import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, figee, gestesDe, refus, synthese,
-  useAnnonce, useGesteEnLot, useLignes, useRecherche, type LigneTenue, type Saisies,
+  Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, envoyerGeste,
+  erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
+  versLaBase, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
+import type { ResultatLotVue } from './SaisieParLot'
+
+const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
 export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -21,15 +37,106 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const [texte, poserTexte] = useState('')
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [annonce, annoncer] = useAnnonce()
+  const [occupe, poserOccupe] = useState(false)
+  // En rouge : les parametres de l'audience (par libelle) et les affaires refusees (par cleLigne).
+  const rouges = useErreurs()
 
   // Les parametres choisissent le role dans la base ; a l'ecran, seul le texte filtre (une date ne se lit pas dans une ligne).
   const { visibles, enBase } = useRecherche(lues, texte, audience, false)
   const choisies = lignes.filter((l) => cochees.has(l.i))
   const choix = d.parametres.map((p) => audience[p.libelle] ?? '').filter((v) => v.trim() !== '')
   const enLot = useGesteEnLot(d, vue, annoncer)
-  const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Decider', geste, visees, audience,
-    (n) => refus(geste, `sur ${n} affaire${n > 1 ? 's' : ''} : le rôle n’est pas modifié`),
-    () => { poserCochees(new Set()); relire() })
+  const remplies = () => Object.fromEntries(Object.entries(audience).filter(([, v]) => v.trim() !== ''))
+  const demonstration = (geste: string) => (n: number) => refus(geste, `sur ${n} affaire${n > 1 ? 's' : ''} : le rôle n’est pas modifié`)
+
+  // UNE affaire (ou une procedure qui ne se traite pas par lot) : le geste unitaire, ses refus en rouge.
+  const jouerUne = async (geste: string, visees: LigneTenue[]) => {
+    const resultats = await enLot('Decider', geste, visees, audience, demonstration(geste), () => { poserCochees(new Set()); relire() })
+    rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat))))
+  }
+
+  // PLUSIEURS affaires : les controles de la selection entiere, puis une affaire par ligne (route des lots), groupe par groupe.
+  const jouerParLot = async (geste: string, visees: LigneTenue[]) => {
+    const groupes = [...new Set(visees.map((l) => l.groupe))]
+    const enBaseGroupes = groupes.filter((g) => versLaBase(vue, { type: 'Decider', groupe: g, ids: visees.filter((l) => l.groupe === g).map((l) => l.id), valeurs: {} }))
+    if (enBaseGroupes.length === 0) { annoncer(demonstration(geste)(visees.length)); return }
+    const rougesLot: Record<string, string> = {}
+    let faites = 0, refusees = 0, horsLot = 0
+    const messages: string[] = []
+    poserOccupe(true)
+    try {
+      for (const groupe of enBaseGroupes) {
+        const duGroupe = visees.filter((l) => l.groupe === groupe)
+        // 1. Les controles de toute la selection, rien d'ecrit ; les affaires qu'ils refusent sortent du lot, et les controles se rejouent
+        //    sur les autres (une instance cochee deux fois peut suivre une affaire refusee) jusqu'a passer, au plus une fois par affaire.
+        let aJouer = duGroupe
+        let arret = false
+        for (let tour = 0; tour <= duGroupe.length && aJouer.length > 0; tour++) {
+          const verifie = await envoyerGeste(d, { type: 'Decider', nom: geste, groupe, ids: aJouer.map((l) => l.id), valeurs: remplies(), verifier: true })
+          if (verifie === null) { messages.push(`${groupe} : ${refus(geste, ': le pont n’a pas répondu, rien n’est enregistré')}`); arret = true; break }
+          if (verifie.sansEcrivain) { messages.push(`${groupe} : ${demonstration(geste)(aJouer.length)}`); arret = true; break }
+          if (verifie.fait || verifie.controlesPasses) break
+          const erreurs = verifie.erreurs ?? []
+          const parLigne = erreurs.filter((e) => e.id)
+          const fautives = new Set(parLigne.map((e) => e.id))
+          if (parLigne.length === 0 || parLigne.length < erreurs.length || !aJouer.some((l) => fautives.has(l.id ?? ''))) {
+            // Un refus qui ne nomme pas (seulement) des affaires : rien ne part, le parametre ou la phrase en rouge.
+            Object.assign(rougesLot, erreursDeChamps(verifie), erreursDeLignes([{ groupe, resultat: verifie }]))
+            messages.push(`${groupe} : ${verifie.message}`)
+            refusees += aJouer.length
+            arret = true
+            break
+          }
+          Object.assign(rougesLot, erreursDeLignes([{ groupe, resultat: verifie }]))
+          horsLot += aJouer.filter((l) => fautives.has(l.id ?? '')).length
+          aJouer = aJouer.filter((l) => !fautives.has(l.id ?? ''))
+        }
+        if (arret || aJouer.length === 0) continue
+        // 2. Une affaire par ligne, chacune dans sa transaction.
+        let lot: ResultatLotVue | null
+        try {
+          lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Decider', geste, remplies(),
+            aJouer.map((l) => ({ cle: l.id ?? String(l.i), ids: [l.id], valeurs: {} })), false)
+        } catch {
+          lot = null
+        }
+        if (lot === null) { messages.push(`${groupe} : ${refus(geste, ': le pont n’a pas répondu, rien n’est enregistré')}`); continue }
+        const parCle = new Map(lot.lignes.map((x) => [x.cle, x.resultat]))
+        for (const l of aJouer) {
+          const r: ResultatGesteVue | undefined = parCle.get(l.id ?? String(l.i))
+          if (!r) continue
+          if (r.fait) { faites++; continue }
+          refusees++
+          // Le message de la ligne, ou ceux de ses champs : sous l'affaire, en rouge.
+          const detail = (r.erreurs ?? []).map((e) => e.message).join(' ') || r.message
+          rougesLot[cleLigne(l)] = detail
+          Object.assign(rougesLot, erreursDeChamps(r))
+        }
+      }
+    } finally {
+      poserOccupe(false)
+    }
+    rouges.poser(rougesLot as Erreurs)
+    const enRouge = refusees + horsLot
+    const texte = `« ${geste} » : ${pluriel(faites, 'affaire traitée', 'affaires traitées')}`
+      + (enRouge > 0 ? ` ; ${pluriel(enRouge, 'affaire refusée', 'affaires refusées')}, en rouge, rien d’écrit pour ${enRouge > 1 ? 'elles' : 'elle'}` : '')
+      + (messages.length > 0 ? `. ${messages.join(' ')}` : '.')
+    annoncer(enRouge > 0 || messages.length > 0 ? { refus: texte } : texte)
+    if (faites > 0) {
+      // Les affaires ecrites se decochent ; les refusees restent cochees, a corriger puis a rejouer.
+      const refuseesIci = new Set(Object.keys(rougesLot))
+      poserCochees((avant) => new Set([...avant].filter((i) => { const l = lignes.find((x) => x.i === i); return l !== undefined && refuseesIci.has(cleLigne(l)) })))
+      relire()
+    }
+  }
+
+  const jouer = (geste: string, visees: LigneTenue[]) => {
+    // Les parametres de l'audience d'abord : un exige vide ou un format faux en rouge, rien ne part.
+    const fautives = controlerChamps(d.parametres, audience)
+    rouges.poser(fautives)
+    if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    void (visees.length > 1 && d.parLot !== false ? jouerParLot(geste, visees) : jouerUne(geste, visees))
+  }
   const basculer = (i: number) => poserCochees((avant) => {
     const apres = new Set(avant)
     if (!apres.delete(i)) apres.add(i)
@@ -37,20 +144,21 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   })
 
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Audience">
+    <div className="rig-proc__corps rig-eg" data-forme="Audience" ref={rouges.racine}>
       <aside className="rig-criteres" aria-label={`Audience — ${d.titre}`}>
         <div className="rig-kicker">Audience</div>
         {d.parametres.map((p) => (
-          <ChampSaisie key={p.libelle} champ={p} valeur={audience[p.libelle] ?? ''}
-                       changer={(v) => poserAudience((avant) => ({ ...avant, [p.libelle]: v }))} />
+          <ChampSaisie key={p.libelle} champ={p} valeur={audience[p.libelle] ?? ''} erreur={rouges.erreurs[p.libelle]}
+                       changer={(v) => { poserAudience((avant) => ({ ...avant, [p.libelle]: v })); rouges.retirer(p.libelle) }} />
         ))}
         <div className="rig-criteres__actions">
-          <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => poserAudience({})}>Effacer</button>
+          <button type="button" className="rig-bouton rig-bouton--plat"
+                  onClick={() => { poserAudience({}); rouges.retirer(...d.parametres.map((p) => p.libelle)) }}>Effacer</button>
         </div>
       </aside>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre}
-                     synthese={<>{synthese(d, vue, lignes)}{choix.length > 0 ? ` · audience ${choix.join(' · ')}` : ' · choisissez l’audience'}</>}
+                     synthese={<>{synthese(d, vue, lignes, rouges.erreurs)}{choix.length > 0 ? ` · audience ${choix.join(' · ')}` : ' · choisissez l’audience'}</>}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
@@ -58,14 +166,17 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
           <span className="rig-eg-lot__compte"><b>{choisies.length}</b> cochée{choisies.length > 1 ? 's' : ''}</span>
           {gestesDe(d).map((g, k) => (
             <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
-                    disabled={choisies.length === 0} onClick={() => jouer(g, choisies)}>{g}</button>
+                    disabled={choisies.length === 0 || occupe} onClick={() => jouer(g, choisies)}>{g}</button>
           ))}
+          {choisies.length > 1 && d.parLot !== false && (
+            <span className="rig-eg-note" role="note">Par lot : une affaire par ligne, une affaire refusée n’arrête pas les autres.</span>
+          )}
         </div>
         <Annonce texte={annonce} />
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
-                     cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter((l) => !figee(l.etat)).map((l) => l.i)) : new Set()) }}
-                     actions={(l) => gestesDe(d).map((g) => ({ libelle: g, desactive: figee(l.etat), agir: () => jouer(g, [l]) }))} />
+                     cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter((l) => !figee(l.etat) && !l.erreur).map((l) => l.i)) : new Set()) }}
+                     actions={(l) => gestesDe(d).map((g) => ({ libelle: g, desactive: figee(l.etat) || occupe, agir: () => jouer(g, [l]) }))} />
         <PiedListe aide="Cochez des affaires, puis choisissez le geste.">
           <span><b>{visibles.length}</b> au rôle</span>
         </PiedListe>

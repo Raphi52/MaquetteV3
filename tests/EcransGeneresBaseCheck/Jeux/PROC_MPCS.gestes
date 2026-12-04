@@ -40,6 +40,8 @@ ids: 1705521,1705523
 valeur: Résultat = M17P
 resultat: refuse
 message: Certaines instances sont bloquées, décochez-les pour travailler sur les autres : Instance bloquée (D2617058010), demande "En cours" : RETAUD par BANC MPCS
+# Lot 16 du plan-0b5d53ce : l'affaire tenue en rouge ; par lot (FormeAudience), elle reste hors du lot, 1705521 se traite.
+erreur: ligne 1705523 = Instance bloquée (D2617058010), demande "En cours" : RETAUD par BANC MPCS
 ---
 # 6. Rien de saisi (ni résultat, ni composition, ni prochain appel, ni type de décision) : rien à valider. Jumeaux : blocs 12
 #    (résultat et décision), 17 (composition seule), 25 (prochain appel seul).

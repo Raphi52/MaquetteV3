@@ -102,14 +102,8 @@ internal static class EvenementsProcedureV2
     private static async Task<(int Id, EditionsEvenementV2.Evenement Evenement)?> FuturLieAsync(GesteEnCours geste, int idInstance, Code? code,
                                                                                                 DateTime depuis, string numeroSource, CancellationToken ct)
     {
-        if (code?.CodeFutur is not { } codeFutur) return null;
-        // AddEvenementProcedureFuturOuExpire : aucune date -> rien ; plusieurs -> fixe, sinon maxi, sinon mini.
-        var fixe = Delai(depuis, code.MoisFixe, code.JoursFixe, code.SemainesFixe);
-        var maxi = Delai(depuis, code.MoisMaxi, code.JoursMaxi, code.SemainesMaxi);
-        var mini = Delai(depuis, code.MoisMini, code.JoursMini, code.SemainesMini);
-        if (fixe is null && maxi is null && mini is null) return null;
-        if (fixe is not null) (maxi, mini) = (null, null);
-        else if (maxi is not null) mini = null;
+        if (code?.CodeFutur is not { } codeFutur || DatesFutur(code, depuis) is not { } dates) return null;
+        var (fixe, maxi, mini) = dates;
         var numeroFutur = Guid.NewGuid().ToString().ToUpperInvariant();
         var (idFutur, rangFutur, pieceFutur) = await InsererAsync(geste, idInstance, codeFutur, await LireCodeAsync(geste, codeFutur, false, ct),
             new Dictionary<string, object?>
@@ -119,6 +113,41 @@ internal static class EvenementsProcedureV2
             }, ct);
         // Le futur n'a pas de date (EVNPR_DATE) : son libelle source n'en porte pas (EditionLibelleSource, EvenementProcedure.cs:468-475).
         return (idFutur, new EditionsEvenementV2.Evenement(codeFutur, numeroFutur, null, rangFutur, pieceFutur));
+    }
+
+    /// <summary>Les dates du futur lie (AddEvenementProcedureFuturOuExpire) : aucune -> null (pas de futur) ; plusieurs -> la fixe,
+    /// sinon la maxi, sinon la mini.</summary>
+    private static (DateTime? Fixe, DateTime? Maxi, DateTime? Mini)? DatesFutur(Code code, DateTime depuis)
+    {
+        var fixe = Delai(depuis, code.MoisFixe, code.JoursFixe, code.SemainesFixe);
+        var maxi = Delai(depuis, code.MoisMaxi, code.JoursMaxi, code.SemainesMaxi);
+        var mini = Delai(depuis, code.MoisMini, code.JoursMini, code.SemainesMini);
+        if (fixe is null && maxi is null && mini is null) return null;
+        if (fixe is not null) (maxi, mini) = (null, null);
+        else if (maxi is not null) mini = null;
+        return (fixe, maxi, mini);
+    }
+
+    // fix-ok: objection du juge (lot 16 du plan-0b5d53ce, 04/12/2026), mesuree -- le renvoi lisait les articles et calculait les editions
+    // des evenements APRES les avoir ecrits, donc apres sa premiere ecriture : un « Vérifier » passait, l'envoi etait refuse ensuite
+    // (PROC_RETAUD.gestes, blocs 27b, 34c et 34d : 6 echecs, code 1, avant ce changement). Les evenements se prevoient donc ici,
+    // par la meme lecture du code et la meme regle des delais que leur ecriture (LireCodeAsync, DatesFutur).
+    /// <summary>
+    /// Les evenements que <see cref="SurvenuAsync"/> ECRIRA, prevus AVANT toute ecriture (rien n'est ecrit) : le survenu
+    /// <paramref name="codeEve"/> a <paramref name="date"/>, puis, avec <paramref name="avecFutur"/> et une date, le futur lie que son code
+    /// porte quand ses delais donnent une date. Chacun tel que ses editions le lisent, sans numero source ni rang (ils naissent a
+    /// l'ecriture) : son code, sa date (aucune pour le futur), sa piece numerisee. Sert les controles d'un geste avant sa premiere
+    /// ecriture -- les articles de sa facture (FacturationV2.ArticlesEvenementAsync), le calcul de ses editions (EditionsEvenementV2.
+    /// CalculerAsync) : le renvoi du retour d'audience.
+    /// </summary>
+    internal static async Task<IReadOnlyList<EditionsEvenementV2.Evenement>> PrevusAsync(GesteEnCours geste, string codeEve, DateTime? date,
+                                                                                         bool avecFutur, CancellationToken ct)
+    {
+        var jour = date?.Date;
+        var code = await LireCodeAsync(geste, codeEve, avecFutur, ct);
+        var survenu = new EditionsEvenementV2.Evenement(codeEve, "", jour, null, code?.Piece == true);
+        if (!avecFutur || jour is not { } depuis || code?.CodeFutur is not { } codeFutur || DatesFutur(code, depuis) is null) return [survenu];
+        return [survenu, new EditionsEvenementV2.Evenement(codeFutur, "", null, null, (await LireCodeAsync(geste, codeFutur, false, ct))?.Piece == true)];
     }
 
     /// <summary>
@@ -153,9 +182,10 @@ internal static class EvenementsProcedureV2
     /// 2451-2492) : ses articles CEP_ARTICLE de type « I » (listTypeEP d'une instance, :2388-2400), dont la condition est remplie
     /// (AnalyseCondition, la meme lecture que celle des editions : EditionsEvenementV2.Condition) et dont l'article existe, actif, a la
     /// date du geste (Article.GetArticle, RigMetier\Facture\Article.cs:185-199). RIG v2 les facture par son tableau de facturation
-    /// dans la meme sauvegarde que le geste (DoGenererLesArticles, PROC_MJUDS.cs:744-747 ; l'annuler annule tout, :774-776). La V3 n'a
-    /// pas de moteur de facturation : rend le refus du geste (<paramref name="objet"/> : « le renvoi »...), null s'il n'y a rien a facturer.
-    /// Mesure du 27/11/2026 (RIG_DEV) : 21 des 250 codes de renvoi utilisables en saisie portent un article (RINT -> JGTJR...).
+    /// dans la meme sauvegarde que le geste (l'annuler annule tout). Rend le refus du geste (<paramref name="objet"/> : « la clôture »...),
+    /// null s'il n'y a rien a facturer, pour un geste qui ne facture pas encore ses evenements ; la facture d'une instance EXISTE dans le
+    /// socle (FacturationV2.ArticlesEvenementAsync, ClientInstanceAsync, FacturerInstanceAsync) : le renvoi et la citation s'en servent
+    /// (lot 16 du plan-0b5d53ce, 04/12/2026), le dernier appelant (EcritureCloture) est a y brancher par son lot.
     /// </summary>
     internal static async Task<string?> FactureNonRepriseAsync(GesteEnCours geste, EditionsEvenementV2.Instance inst, string codeEve, string objet,
                                                                CancellationToken ct)

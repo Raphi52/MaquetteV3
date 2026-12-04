@@ -39,8 +39,11 @@ INSERT INTO v2.CASIER_JUDICIAIRE_FNIG (CFNIG_ID_CFNIG, CFNIG_DATE_JUGEMENT, CFNI
     (300307, DATEADD(DAY, -15, @aujourdhui), NULL, 'FNIGBANC', 'Gilles', NULL, 'Erreur', '', 'Modification'),
     -- lot 16 : ajout envoye dont l'interdiction debute APRES sa fin (controle 4 d'EcrivainDemandesFnig) : Validee, sa fin affichee
     (2600308, DATEADD(DAY, -12, @aujourdhui), DATEADD(DAY, -20, @aujourdhui), 'FNIGBANC', 'Hugo', DATEADD(DAY, -1, @aujourdhui), 'Envoye', NULL, 'Ajout'),
-    -- lot 16 : la meme chose pour une demande d'une autre juridiction (sans casier du greffe) : Validee
-    (2600309, DATEADD(DAY, -12, @aujourdhui), DATEADD(DAY, -20, @aujourdhui), 'FNIGBANC', 'Inès', DATEADD(DAY, -1, @aujourdhui), 'Envoye', NULL, 'Ajout');
+    -- lot 16 du plan-0b5d53ce : une demande d'une autre juridiction (sans casier du greffe) dont l'interdiction dure trois ans (la duree
+    -- que RIG v2 recalcule, annee de fin moins annee de debut, OPE_EDITION_JUGEMENT.cs:276-280) : Validee
+    (2600309, DATEADD(DAY, -12, @aujourdhui), DATEADD(YEAR, 3, @aujourdhui), 'FNIGBANC', 'Inès', DATEADD(DAY, -1, @aujourdhui), 'Envoye', NULL, 'Ajout'),
+    -- lot 16 du plan-0b5d53ce : la meme, SANS date de fin, donc sans duree : Validee (la liste la lit envoyee)
+    (2600307, DATEADD(DAY, -12, @aujourdhui), NULL, 'FNIGBANC', 'Jules', DATEADD(DAY, -1, @aujourdhui), 'Envoye', NULL, 'Ajout');
 
 -- Lot 16 : ce que les gestes lisent et copient (PROC_FNIG.gestes), sans effet sur la liste (le lecteur ne le lit pas).
 --   300301 : rattachee a un casier du greffe ; debut = jugement (borne acceptee de « debut avant le jugement »), debut avant la
@@ -49,8 +52,10 @@ INSERT INTO v2.CASIER_JUDICIAIRE_FNIG (CFNIG_ID_CFNIG, CFNIG_DATE_JUGEMENT, CFNI
 --   300303 : naissance avant le jugement -> « Renvoyer » accepte.
 --   300307 : naissance APRES le jugement -> « Renvoyer » refuse (jumeau accepte : 300303).
 --   2600308 : rattachee a un casier, debut apres la fin -> « Désactiver » refuse (jumeau accepte : 300301, debut avant la fin).
---   2600309 : SANS casier (autre juridiction : la V2 n'affiche pas la fin, OPE_EDITION_JUGEMENT.cs:99), debut apres la fin ->
---            « Désactiver » accepte (jumeau refuse : 2600308).
+--   2600309 : SANS casier (autre juridiction : la V2 n'affiche pas la fin, OPE_EDITION_JUGEMENT.cs:99, mais calcule la duree), trois
+--            ans d'interdiction -> « Désactiver » accepte (jumeau refuse : 2600307).
+--   2600307 : SANS casier, sans date de fin : duree 0 -> « Désactiver » refuse, « Durée d'interdiction : Champ obligatoire »
+--            (OPE_EDITION_JUGEMENT.cs:211-212 ; jumeau accepte : 2600309).
 UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ID_CSRJD = 300391, CFNIG_DATE_CREATION = DATEADD(DAY, -30, @aujourdhui),
     CFNIG_DATE_DEBUT_INTERDICTION = DATEADD(DAY, -30, @aujourdhui), CFNIG_DATE_NAISSANCE = '19700501', CFNIG_ID_FNIG = 'FNIG0300301',
     CFNIG_UTILISATEUR = 'banc.origine : ORIGINE Agent', CFNIG_ID_UTLST = 2000902, CFNIG_SANCTION = 'Interdiction de gerer'
@@ -62,7 +67,7 @@ UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ID_CSRJD = 300397, CFNIG_DATE_NAISSAN
 WHERE CFNIG_ID_CFNIG = 300307;
 UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ID_CSRJD = 300398, CFNIG_DATE_DEBUT_INTERDICTION = DATEADD(DAY, -10, @aujourdhui)
 WHERE CFNIG_ID_CFNIG = 2600308;
-UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_DATE_DEBUT_INTERDICTION = DATEADD(DAY, -10, @aujourdhui) WHERE CFNIG_ID_CFNIG = 2600309;
+UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_DATE_DEBUT_INTERDICTION = DATEADD(DAY, -10, @aujourdhui) WHERE CFNIG_ID_CFNIG IN (2600309, 2600307);
 -- L'agent du banc porte un utilisateur RIG v2, l'auteur d'une desactivation (OPE_EDITION.cs:237-240), comme dans PROC_RELCLI.sql.
 UPDATE soc.Compte SET IdV2 = 2000901 WHERE CompteWindows = 'banc.ecrans' AND IdV2 IS NULL;
 

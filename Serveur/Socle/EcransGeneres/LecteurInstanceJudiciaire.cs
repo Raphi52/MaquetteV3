@@ -39,10 +39,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     verrou lui-meme.
 ///
 /// FICHE (IFicheEcran) : les sections du descripteur que la V3 lit -- Instance (OPE_INSTANCE, l'etape « Instance » de
-/// MJUD), Parties, Appels d'affaire, Décision et chef de demande (les decisions), Événements. Non lus, et donc absents de la
-/// fiche : le chef de demande et la reponse du defendeur, la facturation, la note sur l'instance (NOTA_PROCEDURE, absente de
-/// RIG_DEV), le calendrier et le coffre-fort.
+/// MJUD), Parties, Appels d'affaire, Décision et chef de demande (les decisions), Événements, Note sur l'instance (NOTE_PROCEDURE :
+/// 188 811 notes d'instance dans RIG_DEV le 04/12/2026) et Réponse du défendeur (REPONSE_DEFENDEUR, 43 825), ces deux-la saisissables,
+/// puis Facturation. Non lus, et donc absents de la fiche : le chef de demande, le calendrier et le coffre-fort (lot « MJUD complet »,
+/// accepte par le chef du plan, msg-cda97c86 du 04/12/2026).
 /// </summary>
+// fix-ok: ajout, pas un correctif a l'aveugle (lot 16 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : l'objection du juge (2 des 20 etapes
+// de PROC_MJUD faites) ; la note et la reponse du defendeur n'etaient ni lues ni saisissables, banc Apres\PROC_MJUD.gestes blocs 4 a 14
+// rouges (« ne se modifie pas sur l'instance ») avant cet ajout.
 internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_MJUD";
@@ -55,13 +59,93 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
     internal const string SectionInstance = "Instance", SectionParties = "Parties", SectionAppels = "Appels d'affaire",
-                          SectionDecision = "Décision et chef de demande", SectionEvenements = "Événements";
+                          SectionDecision = "Décision et chef de demande", SectionEvenements = "Événements",
+                          SectionNote = "Note sur l'instance", SectionReponse = "Réponse du défendeur";
+
+    /// <summary>
+    /// L'etape « Note sur l'instance » de MJUD (ETP_NOTE_INSTANCE, PROC_MJUD.Designer.cs:81-88 ; OPE_NOTE_INSTANCE : Date, Origine -- 100
+    /// caracteres, OPE_NOTE_INSTANCE.Designer.cs:72-83 --, Texte) : la liste des notes, puis UNE note a ajouter (n° vide), modifier ou
+    /// supprimer (son n°). Lot 16 du plan-0b5d53ce, 04/12/2026 : EcrivainInstanceJudiciaire.cs.
+    /// </summary>
+    internal const string ChampNotes = "Notes", ChampNumNote = "N° de la note", ChampDateNote = "Date de la note",
+                          ChampOrigineNote = "Origine de la note", ChampTexteNote = "Texte de la note", ChampSupprimerNote = "Supprimer la note";
+    internal static readonly string[] ChampsNote = [ChampNumNote, ChampDateNote, ChampOrigineNote, ChampTexteNote, ChampSupprimerNote];
+
+    /// <summary>
+    /// L'etape « Réponse du défendeur » de MJUD (ETP_REPONSE_DEFENDEUR, PROC_MJUD.Designer.cs:128-134 ; OPE_REPONSE_DEFENDEUR : Code --
+    /// CODE_REPONSE -- et Arguments, obligatoires, OPE_REPONSE_DEFENDEUR.Designer.cs:72, :91) : la liste des reponses, puis UNE reponse a
+    /// ajouter (n° vide), modifier ou supprimer (son n°). Lot 16 du plan-0b5d53ce, 04/12/2026.
+    /// </summary>
+    internal const string ChampReponses = "Réponses", ChampNumReponse = "N° de la réponse", ChampCodeReponse = "Code réponse",
+                          ChampArguments = "Arguments", ChampSupprimerReponse = "Supprimer la réponse";
+    internal static readonly string[] ChampsReponse = [ChampNumReponse, ChampCodeReponse, ChampArguments, ChampSupprimerReponse];
+
+    /// <summary>Une note de l'instance (NOTE_PROCEDURE) ; son n° est son rang dans l'ordre NTPRC_NUM_ORDRE.</summary>
+    internal sealed record NoteLue(int Id, DateTime? Date, string Origine, string Texte);
+
+    /// <summary>Une reponse du defendeur (REPONSE_DEFENDEUR) ; son n° est son rang dans l'ordre de creation (RPNDF_ID_RPNDF,
+    /// ReponseDefendeur.GetListReponseDefendeurByInstance, ReponseDefendeur.cs:92, sans ORDER BY : l'ordre de la cle).</summary>
+    internal sealed record ReponseLue(int Id, string Code, string Arguments);
+
+    /// <summary>Les notes de l'instance, dans l'ordre de RIG v2 (NoteProcedure.cs:152 : ORDER BY NTPRC_NUM_ORDRE) ; aucune si la base
+    /// n'a pas la table.</summary>
+    internal static async Task<IReadOnlyList<NoteLue>> NotesAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
+    {
+        var notes = new List<NoteLue>();
+        if (!await TableAsync(cn, tx, "v2.NOTE_PROCEDURE", ct)) return notes;
+        const string sql = """
+            SELECT NTPRC_ID_NTPRC, NTPRC_DATE, NTPRC_ORIGINE_NOTE, NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE
+            WHERE NTPRC_ID_INSTN = @id ORDER BY NTPRC_NUM_ORDRE, NTPRC_ID_NTPRC
+            """;
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "NTPRC_DATE"), FormeLigne.Texte(r, "NTPRC_ORIGINE_NOTE"), FormeLigne.Texte(r, "NTPRC_TEXTE_NOTE")));
+        return notes;
+    }
+
+    /// <summary>Les reponses du defendeur de l'instance, dans l'ordre de leur cle ; aucune si la base n'a pas la table.</summary>
+    internal static async Task<IReadOnlyList<ReponseLue>> ReponsesAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
+    {
+        var reponses = new List<ReponseLue>();
+        if (!await TableAsync(cn, tx, "v2.REPONSE_DEFENDEUR", ct)) return reponses;
+        const string sql = """
+            SELECT RPNDF_ID_RPNDF, RPNDF_CODE_REPONSE, RPNDF_ARGUMENT_DEFENSE FROM v2.REPONSE_DEFENDEUR
+            WHERE RPNDF_ID_INSTN = @id ORDER BY RPNDF_ID_RPNDF
+            """;
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            reponses.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "RPNDF_CODE_REPONSE"), FormeLigne.Texte(r, "RPNDF_ARGUMENT_DEFENSE")));
+        return reponses;
+    }
+
+    private static async Task<bool> TableAsync(SqlConnection cn, SqlTransaction? tx, string table, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT OBJECT_ID(@t)", cn, tx);
+        cmd.Parameters.AddWithValue("@t", table);
+        return await cmd.ExecuteScalarAsync(ct) is not (null or DBNull);
+    }
 
     internal const string ChampRole = "Numéro de rôle", ChampNom = "Nom courant", ChampCodeAffaire = "Code affaire",
                           ChampNature = "Nature affaire", ChampActe = "Acte de saisine", ChampDateActe = "Date de l'acte",
                           ChampSaisine = "Saisine tribunal", ChampEnrolement = "Enrôlement",
                           ChampDelivrance = "Délivrance de l'acte de saisine", ChampIpEuropeenne = "IP Européenne",
                           ChampNote = "Note sur l'affaire";
+
+    /// <summary>
+    /// Les champs de l'etape « Facturation » de MJUD (EtapeFacturation, type de facturation « MJUD », PROC_MJUD.cs:265), au mot pres du
+    /// descripteur : ceux de FacturationV2 sans frais de refus ni de reclamation, et sans le mode -- RIG v2 n'ouvre cette etape que
+    /// lance avec « Facturer=1 » (une surveillance : ULT_1BTMJUD.cs:40 ; un DCA : PROC_DCA.cs:2087), mode « Facturer » impose
+    /// (SetModeFacturation("F", true), PROC_MJUD.cs:82-85). Vides, rien n'est facture (lot 16 du plan-0b5d53ce, 04/12/2026).
+    /// </summary>
+    internal static readonly string[] ChampsFacturation =
+        [FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode,
+         FacturationV2.ChampMontant, FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereRole, CritereNom];
 
@@ -230,12 +314,38 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         ]);
         return new FicheEcran(Procedure, id, i.NomCourant.Length > 0 ? i.NomCourant : $"Instance n° {i.Role}",
             [instance, await PartiesAsync(baseGreffe, n, ct), await AppelsAsync(baseGreffe, n, maintenant, ct),
-             await DecisionsAsync(baseGreffe, n, ct), await EvenementsAsync(baseGreffe, n, ct)])
+             await DecisionsAsync(baseGreffe, n, ct), await EvenementsAsync(baseGreffe, n, ct),
+             new SectionFiche(SectionNote,
+             [
+                 new(ChampNotes, "")
+                 {
+                     Colonnes = ["N°", "Date", "Origine", "Texte"],
+                     Lignes = [.. (await NotesAsync(baseGreffe, null, n, ct)).Select((x, k) => new[]
+                         { (k + 1).ToString(CultureInfo.InvariantCulture), FormeLigne.Date(x.Date), x.Origine, x.Texte })],
+                 },
+                 .. ChampsSaisis(ChampsNote, ChampSupprimerNote, verrou is null),
+             ]),
+             new SectionFiche(SectionReponse,
+             [
+                 new(ChampReponses, "")
+                 {
+                     Colonnes = ["N°", "Code", "Arguments"],
+                     Lignes = [.. (await ReponsesAsync(baseGreffe, null, n, ct)).Select((x, k) => new[]
+                         { (k + 1).ToString(CultureInfo.InvariantCulture), x.Code, x.Arguments })],
+                 },
+                 .. ChampsSaisis(ChampsReponse, ChampSupprimerReponse, verrou is null),
+             ]),
+             new SectionFiche(FacturationV2.Etape, [.. ChampsFacturation.Select(c => new ChampFiche(c, "") { Modifiable = verrou is null })])])
         {
             LectureSeule = verrou is not null,
             Motif = verrou,
         };
     }
+
+    /// <summary>Les champs d'une note ou d'une reponse a saisir, vides ; la case « Supprimer » lue « non » (la fiche n'envoie que ce qui
+    /// change).</summary>
+    private static IEnumerable<ChampFiche> ChampsSaisis(string[] champs, string caseSupprimer, bool modifiable) =>
+        champs.Select(c => new ChampFiche(c, c == caseSupprimer ? FormeLigne.Case(false) : "") { Modifiable = modifiable });
 
     /// <summary>Les lignes d'une sous-liste (Tableau) : une requete, une cellule par colonne.</summary>
     private static async Task<string[][]> LignesAsync(SqlConnection cn, string sql, int id, Func<SqlDataReader, string[]> ligne, CancellationToken ct)

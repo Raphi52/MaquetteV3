@@ -72,10 +72,13 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
         if (d.Ids.Length == 0) return IssueGeste.Refuser("Cochez au moins une audience ou un cabinet.");
         var recalculer = (d.Valeurs.TryGetValue(ParametreRecalculer, out var c) ? c.Trim() : "").ToLowerInvariant() is "oui" or "true" or "1";
         var audiences = new List<Audience>();
+        // L'id de la ligne cochee (le suffixe du mode PC compris) : un refus qui la vise la met en rouge (lot 16 du plan-0b5d53ce).
+        var idDe = new Dictionary<Audience, string>(ReferenceEqualityComparer.Instance);
         foreach (var id in d.Ids)
         {
-            if (await LireAudienceAsync(geste, id, ct) is not { } a) return IssueGeste.Refuser($"L'audience « {id} » n'est pas dans la base du greffe.");
+            if (await LireAudienceAsync(geste, id, ct) is not { } a) return IssueGeste.Refuser(IssueGeste.Ligne(id, $"L'audience « {id} » n'est pas dans la base du greffe."));
             audiences.Add(a);
+            idDe[a] = id;
         }
         // Rien ne change : numeros attribues, tous presents, case non cochee (OPE_RECHERCHE_PLUMITIF.cs:36, :38).
         var calculs = new List<(Audience Audience, List<Appel> Appels, bool Renumeroter)>();
@@ -84,7 +87,8 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
             var appels = await LireAppelsAsync(geste, a, ct);
             var renumeroter = !a.Attribues || recalculer;
             if (!renumeroter && appels.All(x => x.Numero.Length > 0))
-                return IssueGeste.Refuser($"{a.Libelle} : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.");
+                return IssueGeste.Refuser(IssueGeste.Ligne(idDe[a],
+                    $"{a.Libelle} : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée."));
             calculs.Add((a, appels, renumeroter));
         }
 

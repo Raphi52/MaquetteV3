@@ -8,6 +8,7 @@ geste: Decider Valider
 ids: 1703999
 resultat: refuse
 message: L'audience « 1703999 » n'est pas dans la base du greffe.
+erreur: ligne 1703999 = L'audience « 1703999 » n'est pas dans la base du greffe.
 ---
 # 2. Numéros déjà attribués, tous présents, case « Recalculer » non cochée : rien ne change, le message de RIG v2
 #    (OPE_RECHERCHE_PLUMITIF.cs:36, :38). Jumeau : bloc 5 (case cochée).
@@ -99,6 +100,7 @@ geste: Decider Valider
 ids: 1703140-PC
 resultat: refuse
 message: Audience du 20/12/2001 à 09:00 - Chambre Numérotation simple (P17S) : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.
+erreur: ligne 1703140-PC = Audience du 20/12/2001 à 09:00 - Chambre Numérotation simple (P17S) : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.
 fiche: 1703140-PC
 Ordre des affaires › Affaires dans l'ordre d'appel › 1 = 2026J17676 |  | PREP PC ORGANES |  |  | 01_001 | [2] MANDA /LIQUI Paul | ADMIN SCP
 Ordre des affaires › Affaires dans l'ordre d'appel › 2 = 2026J17677 |  | PREP PC ADMIN SEUL |  |  | 01_002 |  | SOLO

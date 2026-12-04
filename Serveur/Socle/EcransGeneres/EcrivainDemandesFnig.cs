@@ -33,10 +33,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   4. Processus.Verifier (l. 215, 259), pour la partie que la demande enregistree porte : les dates du jugement
 ///      (OPE_EDITION_JUGEMENT.DoVerifier, l. 210-233), messages AU MOT PRES -- debut d'interdiction avant le jugement ; debut apres la
 ///      fin, quand la fin est affichee (une demande rattachee a un casier du greffe, l. 99) ; jugement avant la naissance.
-/// NON REPRIS (nommes) : le reste de Processus.Verifier -- la duree d'interdiction d'une demande d'une autre juridiction, un champ de
-///   l'ecran que la demande ne stocke pas (l. 211), et les champs obligatoires des sous-formulaires : la demande a ete verifiee a son
-///   enregistrement ; la confirmation « Êtes vous sur de vouloir envoyer la demande au FNIG? » (l. 119) ; « Modifier », « Valider »
-///   une saisie et la nouvelle demande (une Saisie de l'edition, pas un geste de la liste).
+///   5. la duree d'interdiction d'une demande saisie a la main (DureeObligatoire, l. 211-212, recalculee comme RIG v2 l. 276-280).
+/// LA CONFIRMATION : « Désactiver » passe par le VALIDER de l'edition, que RIG v2 fait confirmer (« Êtes vous sur de vouloir envoyer la
+/// demande au FNIG? », OPE_EDITION_JUGEMENT.cs:119) : la question est celle du descripteur (FonctionsRetrouvees.cs, Confirmations), posee
+/// par l'ecran avant l'envoi. « Renvoyer » ne la pose pas (_RenvoyerIdentique, l. 257-266, sans VALIDER).
+/// NON REPRIS (nommes) : les champs obligatoires des sous-formulaires de Processus.Verifier (personne, entreprises) : la demande a ete
+///   verifiee a son enregistrement et la desactivation n'en change aucun ; « Modifier », « Valider » une saisie et la nouvelle demande
+///   (une Saisie de l'edition, pas un geste de la liste).
 /// Traces : famille « demande », la demande FNIG en mots, son id, « a cree » (la desactivation) ou « a modifie » (le renvoi).
 /// </summary>
 internal sealed class EcrivainDemandesFnig : IEcrivainEcran
@@ -52,6 +55,24 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     internal const string DebutAvantJugement = "La date de début d'interdiction ne peut pas être inférieur à la date du jugement",
         DebutApresFin = "La date de début d'interdiction ne peut pas être supérieur à la date de fin d'interdiction",
         JugementAvantNaissance = "La date du jugement ne peut pas être supérieur à la date de naissance";
+
+    /// <summary>« Durée d'interdiction » obligatoire (l. 211-212 : ErreurValidation « Champ obligatoire » du champ « Durée d'interdiction »).
+    /// Le champ n'est montre que pour une demande SAISIE A LA MAIN, d'une autre juridiction (ChangeVisibiliteTypeDemande, l. 100 :
+    /// estSaisieManuelle, l'inverse de RattacheeCasier) ; il ne se stocke pas : RIG v2 le recalcule a l'ouverture, annee de fin moins annee
+    /// de debut quand les deux dates sont posees, sinon 0 (_RemplirFormulaire, l. 276-280), et le grise en desactivation (l. 136). Une telle
+    /// demande sans duree ne se desactive ni ne se renvoie dans RIG v2 : la V3 la refuse avec ce message.</summary>
+    internal const string DureeObligatoire = "Durée d'interdiction : Champ obligatoire";
+
+    /// <summary>Le message de DoVerifier qui refuse la demande <paramref name="d"/>, null si elle passe (l. 210-233).</summary>
+    private static string? Refus(Demande d)
+    {
+        var duree = d.Debut is { } du && d.Fin is { } au ? au.Year - du.Year : 0;
+        if (!d.RattacheeCasier && duree <= 0) return DureeObligatoire;
+        if (d.Debut is { } debut && d.Jugement is { } jugement && debut < jugement) return DebutAvantJugement;
+        if (d.RattacheeCasier && d.Debut is { } debut2 && d.Fin is { } fin && debut2 > fin) return DebutApresFin;
+        if (d.Naissance is { } naissance && d.Jugement is { } jugement2 && naissance > jugement2) return JugementAvantNaissance;
+        return null;
+    }
 
     private sealed record Demande(int Id, string Personne, string Etat, string Type, bool RattacheeCasier,
         DateTime? Jugement, DateTime? Debut, DateTime? Fin, DateTime? Naissance, Dictionary<string, object?> Colonnes);
@@ -69,18 +90,17 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
         {
             // 2. La demande existe.
             if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || await LireAsync(geste, n, ct) is not { } d)
-                return IssueGeste.Refuser($"Demande FNIG introuvable dans la base du greffe ({id}).");
+                return IssueGeste.Refuser(IssueGeste.Ligne(id, $"Demande FNIG introuvable dans la base du greffe ({id})."));
             // 3. L'etat qui allume le bouton.
             if (nomGeste == Desactiver && (d.Etat != "Envoye" || d.Type == "Desactivation"))
-                return IssueGeste.Refuser(d.Type == "Desactivation"
+                return IssueGeste.Refuser(IssueGeste.Ligne(id, d.Type == "Desactivation"
                     ? $"La demande n° {d.Id} ({d.Personne}) est déjà une désactivation : RIG v2 ne la désactive pas."
-                    : $"La demande n° {d.Id} ({d.Personne}) n'est pas envoyée : RIG v2 ne désactive qu'une demande envoyée au FNIG.");
+                    : $"La demande n° {d.Id} ({d.Personne}) n'est pas envoyée : RIG v2 ne désactive qu'une demande envoyée au FNIG."));
             if (nomGeste == Renvoyer && d.Etat != "Erreur")
-                return IssueGeste.Refuser($"La demande n° {d.Id} ({d.Personne}) n'est pas en erreur : RIG v2 ne renvoie à l'identique qu'une demande en erreur.");
-            // 4. Les dates du jugement (OPE_EDITION_JUGEMENT.DoVerifier).
-            if (d.Debut is { } debut && d.Jugement is { } jugement && debut < jugement) return IssueGeste.Refuser(DebutAvantJugement);
-            if (d.RattacheeCasier && d.Debut is { } debut2 && d.Fin is { } fin && debut2 > fin) return IssueGeste.Refuser(DebutApresFin);
-            if (d.Naissance is { } naissance && d.Jugement is { } jugement2 && naissance > jugement2) return IssueGeste.Refuser(JugementAvantNaissance);
+                return IssueGeste.Refuser(IssueGeste.Ligne(id, $"La demande n° {d.Id} ({d.Personne}) n'est pas en erreur : RIG v2 ne renvoie à l'identique qu'une demande en erreur."));
+            // 4. OPE_EDITION_JUGEMENT.DoVerifier (l. 210-233), dans son ordre : la duree d'une demande saisie a la main, puis les dates du
+            //    jugement. Chaque demande refusee en rouge, avec son message (lot 16 du plan-0b5d53ce).
+            if (Refus(d) is { } motif) return IssueGeste.Refuser(IssueGeste.Ligne(id, motif));
             demandes.Add(d);
         }
 

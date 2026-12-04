@@ -29,3 +29,13 @@ INSERT INTO commun.REQUETE_CRITERE (REQCRIT_ID_REQCRIT, REQCRIT_REQUETE_ID, REQC
 (400012, 400001, 'Derniere', 'Dernière affaire', 'Int', '2205303', NULL, 2),
 (400013, 400001, 'Jusquau', 'Créée au plus tard le', 'Date', 'PatternDate=LastDayOfCurrentYear;', NULL, 3);
 SET IDENTITY_INSERT commun.REQUETE_CRITERE OFF;
+
+-- Lot 16 du plan-0b5d53ce (04/12/2026) : les FAVORIS de l'agent (OPE_REQUETE.cs:115-159) dans v2.PARAMETRE_UTILISATEUR, la table de
+-- RIG_DEV (colonnes et identite lues le 04/12/2026). L'agent du banc est l'utilisateur RIG v2 2000901 (PROC_FNIG.sql). Le favori d'un
+-- autre agent (2000902) et un autre parametre de l'agent du banc (ConsoleAccueil_Fav_01) ne bougent pas (controles de PROC_REQUETES.gestes).
+IF OBJECT_ID(N'v2.PARAMETRE_UTILISATEUR') IS NULL
+    CREATE TABLE v2.PARAMETRE_UTILISATEUR (PRMTR_ID_PRMTR int IDENTITY(1,1) NOT NULL PRIMARY KEY, PRMTR_ID_UTLST int NULL,
+        PRMTR_NOM_PARAMETRE varchar(255) NOT NULL, PRMTR_VALEUR_PARAMETRE varchar(8000) NULL);
+INSERT INTO v2.PARAMETRE_UTILISATEUR (PRMTR_ID_UTLST, PRMTR_NOM_PARAMETRE, PRMTR_VALEUR_PARAMETRE) VALUES
+(2000902, 'ProcRequetes_Fav_01', '300001;Requete d''un autre agent'),
+(2000901, 'ConsoleAccueil_Fav_01', 'P;REQUETES;REQUETES');

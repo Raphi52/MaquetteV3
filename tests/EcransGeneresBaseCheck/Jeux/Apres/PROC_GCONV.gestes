@@ -1,0 +1,53 @@
+# Joué APRÈS tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres) : chaque citation facturée écrit une facture
+# et une demande de plus, qui décaleraient les numéros que les jeux suivants attendent (PROC_IMMAT, PROC_IPE, PROC_MESIN...).
+# Les blocs 1 à 8 de la citation : Jeux/PROC_GCONV.gestes.
+# LA FACTURE DE LA CITATION (lot 16 du plan-0b5d53ce, 04/12/2026 ; OPE_CITATIONS.cs:214-238, :286-304, :461-489). Données : fin de
+# PROC_GCONV.sql (instances 1706021 à 1706023, article 21-INJCIT de la citation, condition « +NAFAC17 »).
+
+# 1. Diligence NON tarifée, événement avec article, dossier 2001B17633 SANS dirigeant : refusé (Verifier, :295-297), la ligne en rouge,
+#    rien d'écrit. Jumeaux : bloc 2 (dossier avec son 1er dirigeant), bloc 3 (diligence tarifée : aucun contrôle du dossier).
+geste: Decider Citer par huissier
+ids: 1706022-1706422-1706622-
+valeur: Huissier = 1706901
+resultat: refuse
+message: La récupération du 1er dirigeant du dossier 2001B17633 pour l'instance 2026J17622 a échoué.
+erreur: ligne 1706022-1706422-1706622- = La récupération du 1er dirigeant du dossier 2001B17633 pour l'instance 2026J17622 a échoué.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_ID_INSTN = 1706022 => 0
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_NOM = 'GCONV instance 2026J17622' => 0
+---
+# 2. Diligence non tarifée, dossier 2001B17632 et son 1er dirigeant représentant légal vivant (M. BOUZRIBA Driss, rang 2 : le rang 0
+#     est commissaire aux comptes, le rang 1 supprimé). Écrits, comme la citation D2615200067 de RIG_DEV :
+#     - les éditions de la citation (CITATION17A, nature hors INJ17), PUIS l'édition « Facture » (LOT2_FACTURE, RIG_LOT_UN, source
+#       INSTANCE = le numéro source de l'instance, sans impression, au document interne, HAS_OBSERVATION et NUM_DEMANDE, libellé source
+#       = le nom courant, numéros = rôle et répertoire), avec son INFO_DESTINATAIRE (« M. BOUZRIBA Driss », IMP, bloc « adresse|adresse »,
+#       sans adresse de base, ni client, ni lot prêt ni transmis) ;
+#     - la facture : 21-INJCIT, tarifé à la saisine du 27/02/2026 -> 24-INJCIT et sa composition 24-35, 24-12, 24-902 (liées au titre),
+#       au client divers CRÉÉ de la partie défenderesse (CITATION FACTUREE SAS, l'adresse 1706501), références client = le rôle,
+#       commentaire = « rôle nom courant » (aussi sur le premier article) ; la demande GCONV passe dans l'affaire 1706951 de l'instance.
+geste: Decider Citer par huissier
+ids: 1706021-1706421-1706621-
+valeur: Huissier = 1706901
+resultat: fait
+# Le numéro de la facture dépend de toutes celles des jeux joués avant : le message se contrôle de part et d'autre de lui ; la facture
+# elle-même, par les contrôles.
+contient: 1 citation par huissier enregistrée (HUISSIER BANC). 3 éditions placées dans la file des éditions. Facture : 2026J17621 facture n°V3-26-
+contient: de 12,11 € TTC pour le nouveau client divers CITATION FACTUREE SAS, articles 24-INJCIT, 24-35, 24-12, 24-902. La copie conforme de l'ordonnance n'est pas produite : RIG v2 la tire de la GED, que RIG v3 ne reprend pas.
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', d.DMND_ID_AFFRE, ':', CAST(d.DMND_FACTURE AS int)) FROM v2.DEMANDE AS d WHERE d.DMND_NOM = 'GCONV instance 2026J17621' => GCONV:V:1706951:1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN '' ELSE ' (titre)' END, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE '' END), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'GCONV instance 2026J17621' => 24-INJCIT x 1, 24-35 x 1 (titre), 24-12 x 1 (titre), 24-902 x 1 (titre)
+controle: SELECT a.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'GCONV instance 2026J17621' AND a.ARTUT_CODE_ARTICLE = '24-INJCIT' => 2026J17621 Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION FACTUREE SAS
+controle: SELECT CONCAT(f.FACTU_REFERENCES_CLIENT, '|', f.FACTU_COMMENTAIRE, '|', c.Type, '|', c.Nom) FROM v2.FACTURE AS f JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'GCONV instance 2026J17621' AND a.ARTUT_CODE_ARTICLE = '24-INJCIT' => 2026J17621|2026J17621 Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION FACTUREE SAS|D|CITATION FACTUREE SAS
+controle: SELECT STRING_AGG(de.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NOM = 'GCONV instance 2026J17621' => LETTRE HUISS 17A,LETTRE HUISS 17A - Coffre,Facture
+controle: SELECT CONCAT(de.DMNED_TYPE_GENERATION, '|', de.DMNED_CODE_ENTITE_SOURCE, '|', de.DMNED_VALEUR_ID_SOURCE, '|', CAST(de.DMNED_IMPRESSION AS int), '|', de.DMNED_DESIGNATION_DESTINATAIRE, '|', de.DMNED_LIBELLE_SOURCE, '|', de.DMNED_LES_NUMEROS, '|', CAST(de.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', REPLACE(de.DMNED_PARAMETRE_GENERATION, d.DMND_NUM_DEMANDE, 'demande'), '|', i.INFDS_NOM_DESTINATAIRE, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_BLOC_ADRESSE, '|', ISNULL(CAST(i.INFDS_ID_ADRBS AS varchar(10)), '-'), '|', CAST(i.INFDS_CLIENT AS int), CAST(i.INFDS_LOT_PRET AS int), CAST(i.INFDS_LOT_TRANSMIS AS int)) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = de.DMNED_ID_INFDS WHERE d.DMND_NOM = 'GCONV instance 2026J17621' AND de.DMNED_LIBELLE_DOCUMENT = 'Facture' => RIG_LOT_UN|INSTANCE|17060210-0000-0000-0000-000000000021|0|Document interne|Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION FACTUREE SAS|2026J17621 2026170621|1|<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="demande" />|M. BOUZRIBA Driss|IMP|6 Rue Martin Luther King|38400 SAINT-MARTIN-D'HERES|6 Rue Martin Luther King|38400 SAINT-MARTIN-D'HERES|-|000
+---
+# 3. Diligence TARIFÉE (DLGPA_TARIFER), sans dossier : ni contrôle du dossier ou du dirigeant, ni édition « Facture » (:286, :462) ;
+#     les articles sont tarifés sans facture (CreateFactureSimpleFactureOuTarife(true, ...)) au client divers créé de la partie, et
+#     la demande GCONV marquée facturée (demande.SetFacture, Facture.cs:190 ; RIG_DEV : 22 des 23 citations tarifées depuis 2025).
+#     Jumeau du bloc 1 (même article, diligence non tarifée : contrôlée).
+geste: Decider Citer par huissier
+ids: 1706023-1706423-1706623-
+valeur: Huissier = 1706901
+resultat: fait
+message: 1 citation par huissier enregistrée (HUISSIER BANC). 2 éditions placées dans la file des éditions. Facture : 2026J17623 frais tarifés (facturés plus tard) pour le nouveau client divers CITATION TARIFEE SARL, articles 24-INJCIT, 24-35, 24-12, 24-902. La copie conforme de l'ordonnance n'est pas produite : RIG v2 la tire de la GED, que RIG v3 ne reprend pas.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'GCONV instance 2026J17623' => 24-INJCIT sans facture, 24-35 sans facture, 24-12 sans facture, 24-902 sans facture
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NOM = 'GCONV instance 2026J17623' AND de.DMNED_LIBELLE_DOCUMENT = 'Facture' => 0
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', CAST(d.DMND_FACTURE AS int)) FROM v2.DEMANDE AS d WHERE d.DMND_NOM = 'GCONV instance 2026J17623' => GCONV:V:1

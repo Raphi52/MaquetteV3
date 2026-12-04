@@ -35,7 +35,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// FICHE (IFicheEcran) : la mesure (champs de OPE_MESURE.DoInitZoneSaisie, OPE_MESURE.cs:45-63, titres du descripteur), puis ce que
 /// PROC_MESIN.SetPhase charge (PROC_MESIN.cs:93-147) : demandeurs, defendeurs, intervenants de l'instance, evenements survenus,
-/// futurs ET expires dans la meme liste (:135-136). Non lue : la facturation MESIN (articles, :143).
+/// futurs ET expires dans la meme liste (:135-136) -- la date d'un futur est sa date fixe, sinon maxi, sinon mini, celle que son texte
+/// nomme (EvenementProcedure.ConstructionTexte, RigMetier JUDICIAIRE\EvenementProcedure.cs:1332-1372) --, et l'etape « Facturation »
+/// (EtapeFacturation au type de facturation « MESIN », PROC_MESIN.cs:143) : ses champs vides, que l'agent remplit pour facturer
+/// (EcrivainMesuresProvisoires.cs ; lot 16 du plan-0b5d53ce, 04/12/2026).
 /// </summary>
 internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
 {
@@ -146,14 +149,22 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
 
     /// <summary>
     /// Les champs que la V3 enregistre (EcrivainMesuresProvisoires). En lecture : le numero et l'ouverture (MetierReadOnly,
-    /// OPE_MESURE.Designer.cs:91 et :112), et les quatre dates de rapport et de diligences -- les changer, dans RIG v2, ajoute ou
-    /// retire un evenement de procedure de la mesure (ultDateLimiteDepotRapport_ChangementValeur et suivants, OPE_MESURE.cs:95-142 ;
-    /// AddEvePro / DeleteEveProIfNew, codes DEPOTRAP / PROROMIS / DEPOTDIL de TYPE_OPERATION), regle que la V3 ne reprend pas encore.
+    /// OPE_MESURE.Designer.cs:91 et :112). Les quatre dates de rapport et de diligences ajoutent ou avancent un evenement de procedure
+    /// de la mesure, comme RIG v2 (OPE_MESURE.cs:95-212, codes DEPOTRAP / PROROMIS / DEPOTDIL : EcrivainMesuresProvisoires.cs, lot 16 du
+    /// plan-0b5d53ce, 04/12/2026).
     /// </summary>
     internal static readonly IReadOnlySet<string> Modifiables = new HashSet<string>(StringComparer.Ordinal)
     {
-        ChampType, ChampSansSuite, ChampCaducite, ChampPrevisionRapport, ChampCout, ChampInformations,
+        ChampType, ChampSansSuite, ChampCaducite, ChampLimiteRapport, ChampDepotRapport, ChampPrevisionRapport, ChampCout,
+        ChampLimiteDiligences, ChampDepotDiligences, ChampInformations,
     };
+
+    /// <summary>Les champs de l'etape « Facturation » de PROC_MESIN (ETP_FACTU_GESTCOM, PROC_MESIN.Designer.cs:27 et :52-59), au mot pres
+    /// du descripteur : ceux de FacturationV2, sans les frais de refus ni de reclamation (ceux d'un depot RCS), et le mode Facturer ou
+    /// Tarifer du tableau (ULTGroupRadioModeFactu : la mesure le prend du reglage MESIN, OPE_FACTU_GESTCOM.cs:1858-1860 et :1882-1903).</summary>
+    internal static readonly string[] ChampsFacturation =
+        [FacturationV2.ChampModeFacturation, FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode,
+         FacturationV2.ChampMontant, FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
 
     /// <summary>La mesure <paramref name="id"/> (dans la transaction d'un geste si <paramref name="tx"/>, verrouillee en ecriture) ;
     /// null si elle n'existe pas.</summary>
@@ -196,7 +207,8 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
             [new ChampFiche(section, "") { Colonnes = ["Date", "Événement"], Lignes = [.. evenements.Where(e => (e[0] == "1") == survenus).Select(e => e[1..])] }]);
         return new FicheEcran(Procedure, id, m.NomInstance.Length > 0 ? m.NomInstance : $"Mesure n° {m.Numero}",
             [new SectionFiche(SectionMesure, champs), Parties(SectionDemandeurs, "D"), Parties(SectionDefendeurs, "F"),
-             Parties(SectionIntervenants, "I"), Evenements(SectionSurvenus, true), Evenements(SectionFuturs, false)])
+             Parties(SectionIntervenants, "I"), Evenements(SectionSurvenus, true), Evenements(SectionFuturs, false),
+             new SectionFiche(FacturationV2.Etape, [.. ChampsFacturation.Select(c => new ChampFiche(c, "") { Modifiable = verrou is null })])])
         {
             LectureSeule = verrou is not null,
             Motif = verrou,
@@ -227,9 +239,12 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
 
     // EVENEMENTS de la mesure (EVNPR_ID_MSINS) : survenus ; futurs ET expires ensemble (Mesure.cs:260-283, PROC_MESIN.cs:135-136),
     // par numero d'ordre.
+    // fix-ok: extension, pas un correctif (lot 16, plan-0b5d53ce, 04/12/2026) -- mesure RIG_DEV : un futur de mesure n'a pas de EVNPR_DATE
+    // (EXDEPOTRAP 1558759 : DATE NULL, DATE_MAXI 30/06/2026), la fiche le montrait sans date ; les dates de rapport et de diligences
+    // deviennent modifiables et la section Facturation saisissable parce que l'ecrivain les ecrit desormais.
     private static Task<string[][]> EvenementsAsync(SqlConnection cn, int id, CancellationToken ct)
         => LignesAsync(cn, """
-            SELECT e.EVNPR_SURVENU, e.EVNPR_DATE, e.EVNPR_CODE_EVE_PRO
+            SELECT e.EVNPR_SURVENU, COALESCE(e.EVNPR_DATE, e.EVNPR_DATE_FIXE, e.EVNPR_DATE_MAXI, e.EVNPR_DATE_MINI) AS EVNPR_DATE, e.EVNPR_CODE_EVE_PRO
             FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_MSINS = @id ORDER BY e.EVNPR_NUM_ORDRE, e.EVNPR_ID_EVNPR
             """, id, r => [r["EVNPR_SURVENU"] is true ? "1" : "0", FormeLigne.Date(FormeLigne.DateDe(r, "EVNPR_DATE")), FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO")], ct);
 }

@@ -73,13 +73,36 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // fix-ok: cause mesuree (vitest EcranGenere.test.tsx « journal de caisse en Tout », 28/11/2026 : rouge « Chèque : Journal… Espèces :
   // Journal… ») -- l'Etat passait par useGesteEnLot, qui fait un envoi par GROUPE, et n'envoyait aucun parametre ({}) : deux editions
   // au meme titre, sur les dates des lignes et non sur la periode saisie.
+  // Les lignes d'exemple (un groupe sans lecteur) ne partent pas ; sans ligne de la base, la demonstration (useGeste).
+  const viseesDe = () => {
+    const lignesBase = visibles.filter((l) => deLaBase(vue, l))
+    return lignesBase.length > 0 ? lignesBase : visibles
+  }
   const agir = (g: string) => {
     const demonstration = (n: number) => refus(g, `: aucun état n’est produit (${n} ligne${n > 1 ? 's' : ''} à l’écran)`)
-    // Les lignes d'exemple (un groupe sans lecteur) ne partent pas ; sans ligne de la base, la demonstration (useGeste).
-    const lignesBase = visibles.filter((l) => deLaBase(vue, l))
-    const visees = lignesBase.length > 0 ? lignesBase : visibles
+    const visees = viseesDe()
     void jouer({ type: 'Agir', nom: g, groupe: visees[0]?.groupe ?? d.titre, ids: visees.map((l) => l.id), valeurs: parametres },
       demonstration(visibles.length), lues.relire)
+  }
+  // LA CONFIRMATION (lot 16 du plan-0b5d53ce, 04/12/2026), comme la File (FormeFile.tsx) : un geste que RIG v2 fait confirmer
+  // (« Ajouter la requete '…' à vos favoris ? », OPE_REQUETE.cs:187) ne part qu'apres « Oui » ; « Non » n'envoie rien. {lignes} cite
+  // les lignes visees, {Parametre} une saisie ; une valeur citee vide, la question ne se pose pas (l'ecrivain refuse).
+  const [aConfirmer, poserAConfirmer] = useState<{ geste: string; question: string } | null>(null)
+  const questionDe = (g: string): string | null => {
+    const modele = d.confirmations?.[g]
+    if (modele === undefined) return null
+    let vide = false
+    const texte = modele.replace(/\{([^}]+)\}/g, (_, cle: string) => {
+      const valeur = cle === 'lignes' ? viseesDe().map((l) => l.nom).join(', ') : (parametres[cle] ?? '').trim()
+      if (valeur === '') vide = true
+      return valeur
+    })
+    return vide ? null : texte.trim()
+  }
+  const demander = (g: string) => {
+    const question = questionDe(g)
+    if (question === null) agir(g)
+    else poserAConfirmer({ geste: g, question })
   }
 
   return (
@@ -102,14 +125,21 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
         <VuesListe vues={[{ cle: Tous, libelle: 'Tout', compte: retenues.length },
                           ...d.groupes.map((g) => ({ cle: g, libelle: g, compte: retenues.filter((l) => l.groupe === g).length }))]}
                    active={groupe} choisir={poserGroupe}>
-          {gestesDe(d).map((g, k) => (
+          {aConfirmer !== null ? (
+            <span className="rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${aConfirmer.geste} »`}>
+              <span className="rig-eg-lot__compte">{aConfirmer.question}</span>
+              <button type="button" className="rig-lm-outil rig-lm-outil--fort"
+                      onClick={() => { const g = aConfirmer.geste; poserAConfirmer(null); agir(g) }}>Oui</button>
+              <button type="button" className="rig-lm-outil" onClick={() => poserAConfirmer(null)}>Non</button>
+            </span>
+          ) : gestesDe(d).map((g, k) => (
             <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
                     onClick={() => (visibles.some((l) => vue?.plafonnees?.includes(l.groupe))
                       ? annoncer({ refus: `« ${g} » : la liste est coupée (${vue?.message ?? ''}). RIG v2 imprime toutes les lignes ; `
                                         + (enBase
                                           ? 'resserrez les paramètres, qui cherchent dans la base, pour qu’elles soient toutes à l’écran : rien n’est enregistré.'
                                           : 'RIG v3 ne lit que celles-ci, la période et le filtre ne portent que sur elles : rien n’est enregistré.') })
-                      : agir(g))}>{g}</button>
+                      : demander(g))}>{g}</button>
           ))}
         </VuesListe>
         <Annonce texte={annonce} />

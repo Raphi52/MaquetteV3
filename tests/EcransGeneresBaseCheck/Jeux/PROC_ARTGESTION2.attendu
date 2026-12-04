@@ -3,9 +3,11 @@
 # L15DS01, en sommeil, est ecartee (jumeau retenu : L15BO01, active) ; L15PR50 est un article principal, pas une charge.
 # Les charges des autres jeux (B132, L13BO06, L4DE00, L4DE01, I035, IN38, L4IN01) n'ont pas de groupe libelle : la precision « groupe »
 # n'y est pas (jumeau : les charges de ce jeu, groupe « BODACC banc » ou « Débours banc »).
+# Lot 16 (plan-0b5d53ce, reuni au lot 15 le 04/12/2026) : les tarifs des audiences entrent aussi -- PROC_GCONV.sql (21-INJCIT, 24-INJCIT, 24-12, 24-35, 24-902), PROC_MESIN.sql (26-23, 26-EXORD, EXORD), PROC_RETAUD.sql (charge ART17H).
 Taxe BODACC du dépôt des comptes | Charge B132 · type BO · 25,00 € HT · depuis le 01/01/2018 · liée à 1 article · en vigueur | BODACC | Validee | []
 Frais banc | Charge L13BO06 · type BO · 1,00 € HT · depuis le 01/01/2025 · en vigueur | BODACC | Validee | []
 Annonce banc | Charge L15BO01 · type BO · groupe BODACC banc · 6,00 € HT · depuis le 01/01/2025 · en vigueur | BODACC | Validee | [] | valeurs: L15BO01 ; Annonce banc ; BODACC banc ; 6.00 ; 01/01/2025 ; oui
+Debours du renvoi du banc | Charge ART17H · type DE · 5,00 € HT · depuis le 01/01/2000 · en vigueur | Débours | Validee | []
 Lettre banc | Charge L15DE01 · type DE · groupe Débours banc · 1,29 € HT · depuis le 01/01/2025 · liée à 1 article · en vigueur | Débours | Validee | []
 Débours futur banc | Charge L15DE05 · type DE · groupe Débours banc · 3,00 € HT · depuis le {A+1} · à venir | Débours | EnCours | []
 Debours banc ancien | Charge L4DE00 · type DE · 9,99 € HT · depuis le 01/01/2025 · liée à 1 article · en vigueur | Débours | Validee | []

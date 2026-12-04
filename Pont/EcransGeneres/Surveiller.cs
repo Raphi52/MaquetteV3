@@ -131,8 +131,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // Le cabinet : la recherche de RIG v2, type cabinet, fenêtre INTERV_AUD_DATE_*_PREAUD (OPE_CITATIONS.cs:157-167) ; ses
             // instances et leur LRAR (:46-95). Lecteur : Serveur/Socle/EcransGeneres/LecteurConvocations.cs (lot 7). « Citer par
             // huissier » enregistre la citation des instances cochées et met ses éditions dans la file, avec le KBIS si sa case est
-            // cochée (CheckBoxEditerKbis, OPE_CITATIONS.cs:436) (EcrivainConvocations.cs ; OPE_CITATIONS.cs:241-459) ; la copie conforme
-            // (GED) et la facture ne sont pas faites.
+            // cochée (CheckBoxEditerKbis, OPE_CITATIONS.cs:436) (EcrivainConvocations.cs ; OPE_CITATIONS.cs:241-459), puis la facture
+            // de la citation et son édition au 1er dirigeant (:214-238, :461-489 ; lot 16 du plan-0b5d53ce) ; la copie conforme (GED)
+            // n'est pas faite.
             Parametres = [Champ.Date("Date de l'audience"), "Huissier", Champ.Case("Éditer le Kbis")],
             Recherche = "Rechercher une instance, un numéro de rôle, un dossier, une LRAR…",
             Criteres = ["Date de l'audience"],
@@ -153,7 +154,8 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                     "Copie conforme de l'ordonnance"),
                 Marche("Éditions", "Citation, copie conforme de l'ordonnance et KBIS si coché : une demande d'édition par instance cochée.", true,
                     "Citation", "Copie conforme", "KBIS"),
-                Marche("Facturation", "Facturée si la diligence n'est pas tarifée. Une erreur de facturation n'arrête pas l'envoi : l'équipe est prévenue par courriel.", false,
+                Marche("Facturation", "Les articles de la citation sont facturés au client tiré des parties quand il est à créer, ou tarifés si la diligence l'est. "
+                    + "Sans tarification, le dossier et son 1er dirigeant sont exigés : l'édition de la facture lui est adressée. Une erreur de facture n'arrête pas la citation : le message la dit.", false,
                     "Facture"),
             ],
             Lignes =
@@ -231,8 +233,12 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // OPE_RESULTAT.cs:448-700) ; le type de décision et sa date prévue : l'étape décision du même renvoi, ouverte pour un code
             // prononcé ou délibéré (OPE_RESULTAT.cs:472-473, OPE_DECISION_JUDICIAIRE_MJUDS). Lecteur et gestes :
             // Serveur/Socle/EcransGeneres/LecteurRetourAudience.cs, EcrivainRetourAudience.cs.
+            // « Facturation » et « Client à facturer » : le bouton Facturation de PROC_MJUDS et son tableau (mode facturer ou tarifer, client),
+            // décochés par défaut et offerts pour une affaire seule (PROC_MJUDS.cs:201-202, :239 ; lot 16 du plan-0b5d53ce).
+            // fix-ok: objection du juge (lot 16, 04/12/2026), mesurée -- la facture de la citation et celle du renvoi étaient dites « non
+            // faites » faute de moteur de facturation (faux depuis FacturationV2, lot 5) ; descriptions GCONV et RETAUD mises à jour ensemble.
             Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"),
-                          "Type de décision", Champ.Date("Date prévue")],
+                          "Type de décision", Champ.Date("Date prévue"), Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer"],
             Recherche = "Rechercher une affaire, un numéro de rôle, un nom…",
             Criteres = ["Date de l'audience", "Chambre", "Mode"],
             Valider = "Saisir les décisions", // proc_retaud.md, Rôle : « saisir les décisions par affaire ».
@@ -251,7 +257,8 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 // « Décision judiciaire » : les décisions de l'instance, sur lesquelles ouvre le menu de la ligne (FichesAudienceV2.cs).
                 Marche("Décision", "Depuis le menu de la ligne : décision judiciaire, procédure collective, modification des parties.", false,
                     Champ.Tableau("Décision judiciaire"), "Procédure collective", "Modification des parties"),
-                Marche("Facturation", "Tarif et solde de l'affaire, depuis la grille.", false,
+                Marche("Facturation", "Tarif et solde de l'affaire, depuis la grille. Un renvoi ne se facture que sur demande, pour une affaire seule : "
+                    + "« Facturer » ou « Tarifer » les articles de l'événement, au client saisi ou tiré des parties.", false,
                     "Tarif", "Solde"),
                 Marche("Publicités", "Publicités et impressions légales en attente, à traiter avant de clore l'audience.", false,
                     "Publicité", "Impression légale"),

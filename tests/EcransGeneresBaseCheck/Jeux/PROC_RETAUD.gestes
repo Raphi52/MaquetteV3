@@ -75,6 +75,7 @@ geste: Decider Renvoyer
 ids: 1700514
 resultat: refuse
 message: « Résultat » est obligatoire : le code plumitif du renvoi.
+erreur: Résultat = « Résultat » est obligatoire : le code plumitif du renvoi.
 ---
 # 8. Un code qui n'est pas un renvoi (D17, délibéré : R_CODEPLUMIT_RENVOI = 0, OPE_RESULTAT.cs:478). Jumeau : bloc 13 (R17).
 geste: Decider Renvoyer
@@ -106,6 +107,7 @@ ids: 1700514
 valeur: Résultat = R17
 resultat: refuse
 message: « Prochaine audience » est obligatoire pour le code « R17 » : la date de l'audience de renvoi.
+erreur: Prochaine audience = « Prochaine audience » est obligatoire pour le code « R17 » : la date de l'audience de renvoi.
 ---
 # 12a. Aucune audience de la chambre (« = » : C17, celle de l'audience en cours) ce jour-là. Jumeau : bloc 13 (le 12/04/2001).
 geste: Decider Renvoyer
@@ -215,6 +217,8 @@ ids: 1700521,1700523
 valeur: Résultat = R17S
 resultat: refuse
 message: Certaines instances sont bloquées, décochez-les pour travailler sur les autres : Instance bloquée (D2617008010), demande "En cours" : MPCS par BANC RETAUD
+# Lot 16 du plan-0b5d53ce : l'affaire tenue en rouge, avec le motif de son verrou ; par lot (FormeAudience), elle reste hors du lot.
+erreur: ligne 1700521 = Instance bloquée (D2617008010), demande "En cours" : MPCS par BANC RETAUD
 ---
 # 22. Le renvoi R17 de deux instances libres : 2026J17023 reçoit l'appel neuf à l'audience C17B du 16/03/2001 (2e appel, TC17,
 #     sans composition : l'audience n'en a pas) ; 2026J17022, déjà appelée le 15/01/2099, reçoit le résultat SANS nouvel appel
@@ -284,24 +288,43 @@ controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':'
 # 27. R17A : l'édition ED17A de l'événement EV17A vise le demandeur et les parties (« D;POD;F;POF », les destinataires du renvoi RCAB
 #     de RIG_DEV), que RIG v3 ne reprend pas (RecupDestEditLot2FROMInstance) : le renvoi est refusé, rien n'est écrit -- ni l'appel,
 #     ni l'événement, ni la demande. Jumeau : bloc 29 (ED17X vise aussi « D », mais sa condition l'écarte ; ED17V, document interne).
+#     L'affaire refusée est en rouge (une audience se traite par lot : IssueGeste.Ligne, décision du plan-0b5d53ce).
 geste: Decider Renvoyer
 ids: 1700530
 valeur: Résultat = R17A
 resultat: refuse
 message: Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
+erreur: ligne 1700530 = Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
 controle: SELECT CONCAT(ISNULL(APPAF_CODE_PLUMITIF, '-'), '/', APPAF_ETAT_RETOUR) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700530 => -/A
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 0
 controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 0
 ---
-# 28. R17B : l'événement EV17B porte l'article actif ART17B ; RIG v2 le facture dans la même sauvegarde (tableau de facturation),
-#     RIG v3 n'a pas de moteur de facturation : refusé, rien n'est écrit. Jumeau : bloc 30 (R17C : article en sommeil, article de mesure).
+# 27b. Le même renvoi en « Vérifier » : les éditions des événements que le renvoi ÉCRIRA (le survenu du code et son futur lié, prévus
+#      avant toute écriture : EvenementsProcedureV2.PrevusAsync) se calculent avant la demande, l'appel et l'événement ; le « Vérifier »
+#      voit donc ce refus (objection du juge, lot 16 du plan-0b5d53ce, 04/12/2026 : il passait, la demande étant la 1re écriture).
+#      Jumeau : bloc 29 (le « Vérifier » d'un renvoi dont les éditions se calculent est le bloc 34d).
+geste: Decider Renvoyer
+ids: 1700530
+valeur: Résultat = R17A
+verifier: oui
+resultat: refuse
+message: Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
+erreur: ligne 1700530 = Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
+controle: SELECT CONCAT(ISNULL(APPAF_CODE_PLUMITIF, '-'), '/', APPAF_ETAT_RETOUR) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700530 => -/A
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 0
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 0
+---
+# 28. R17B : l'événement EV17B porte l'article actif ART17B ; sans « Facturation », PROC_MJUDS ne génère ni articles ni facture
+#     (MetierFacture = faux, PROC_MJUDS.cs:201 ; le tableau de facturation ne s'ouvre que bouton coché, Processus.moteur.cs:1311-1320) :
+#     le renvoi s'écrit sans facture (lot 16 du plan-0b5d53ce -- avant, il était refusé « faire le renvoi dans RIG v2 »). Jumeaux
+#     facturés : blocs 35 et 36.
 geste: Decider Renvoyer
 ids: 1700531
 valeur: Résultat = R17B
-resultat: refuse
-message: La facture de l'article ART17B de l'événement EV17B n'est pas reprise par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700030 => 0
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700030' => 0
+resultat: fait
+message: 1 affaire renvoyée (R17B).
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700030 => 1:EV17B
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700030' => 0
 ---
 # 29. R17V sur 2026J17028 : la demande MJUDS validée (état V, pas en cours) au nom courant de l'instance, rôle en numéro indicatif,
 #     « rôle répertoire » en numéros, affaire de l'instance ; ses dossiers 2J (l'instance) et 2P (sa PC). Puis le survenu EV17V
@@ -321,15 +344,16 @@ controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_LIBELLE_
 ---
 # 30. R17C sur 2026J17031 : son article ART17C est en sommeil (Article.GetArticle ne lit que les actifs) et ART17B n'y est qu'un
 #     article de MESURE (type « M », listTypeEP d'une instance : « I ») -- rien à facturer, le renvoi s'écrit (jumeau accepté du
-#     bloc 28), sans édition. Sa demande n'a que le dossier 2J ; sans répertoire général, ses numéros sont « rôle » suivi d'un
-#     blanc, comme string.Join(" ", rôle, "") de RIG v2 (11 caractères).
+#     bloc 28), sans édition. Sa demande n'a que le dossier 2J ; sans répertoire général, ses numéros sont le « rôle » seul :
+#     string.Join(" ", rôle, "") de RIG v2, dont DEMANDE.Sauve retire le blanc final (RigBaseGreffe\GREFFE\DEMANDE.cs:674 ; RIG_DEV,
+#     demandes MJUDS, MJUD, MPCS validées depuis 2025 : 0 sur 26 450 avec un blanc final) -- 10 caractères.
 geste: Decider Renvoyer
 ids: 1700532
 valeur: Résultat = R17C
 resultat: fait
 message: 1 affaire renvoyée (R17C).
 controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700031 => 1:EV17C
-controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', DATALENGTH(d.DMND_LES_NUMEROS), ':', ISNULL(CAST(d.DMND_ID_AFFRE AS varchar(10)), '-'), ':', (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND), ':', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700031') => MJUDS:V:11:-:1:0
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', DATALENGTH(d.DMND_LES_NUMEROS), ':', ISNULL(CAST(d.DMND_ID_AFFRE AS varchar(10)), '-'), ':', (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND), ':', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700031') => MJUDS:V:10:-:1:0
 ---
 # 31. Le renvoi prononcé R17Q avec un type de décision qui a son réglage d'édition (JGT17E -> ED17DJR) : GenererLesDemandesEdition
 #     (PROC_RETAUD\PROC_MJUDS\PROC_MJUDS.cs:1257-1283) met dans la file, pour l'instance, l'édition de la décision créée
@@ -352,3 +376,104 @@ controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', d.DMND
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN dj.DCJDC_ID_DCJDC IS NOT NULL THEN 'decision ' + dj.DCJDC_TYPE_DECISION WHEN ev.EVNPR_ID_EVNPR IS NOT NULL THEN ev.EVNPR_CODE_EVE_PRO ELSE '-' END, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = 1700033 AND dj.DCJDC_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700033 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => JUGEMENT DE RENVOI 17|DECI_JUDICIAIRE|decision JGT17E|JGT17E|1|C,AVIS DE RENVOI 17V|EVT_PROC|EV17V|EV17V - 22/03/2001 (EP n° 1)|0|C,RAPPEL AVIS 17W|EVT_PROC|EV17W|EV17W (EP n° 2)|0|C
 controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', ISNULL(e.DMNED_CODE_CFECP, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => JGT17DJ|1|1|FUSION_RIG|CFE17R|-
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e CROSS APPLY (SELECT CONVERT(xml, CONVERT(xml, e.DMNED_PARAMETRE_GENERATION).value('(/PARAMETRES/@LISTE_ENTITE_DESTINATION)[1]', 'nvarchar(max)')) AS x) AS l WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') AND l.x.value('(/LISTE_ENTITES/ENTITE/@PAR_DEFAUT)[1]', 'varchar(1)') = '1' AND l.x.value('(/LISTE_ENTITES/ENTITE/@CODE)[1]', 'varchar(20)') = '' AND l.x.value('count(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"])', 'int') = 1 => 1
+---
+# LA FACTURE DU RENVOI (lot 16 du plan-0b5d53ce, 04/12/2026) : « Facturation » (Facturer ou Tarifer, le mode du tableau de facturation)
+# et « Client à facturer » (son abrégé ; vide : le client tiré des parties, Client.CreateClientInstance). Données : fin de PROC_RETAUD.sql.
+
+# 32. Deux affaires avec « Facturation » : RIG v2 masque le bouton Facturation dès qu'il y a plusieurs instances (PROC_MJUDS.cs:202, :239) ;
+#     refusé au champ, rien d'écrit. Jumeau : bloc 35 (la même affaire seule).
+geste: Decider Renvoyer
+ids: 1700534,1700535
+valeur: Résultat = R17B
+valeur: Facturation = Facturer
+resultat: refuse
+message: RIG v2 ne facture un renvoi que sur une seule affaire : renvoyez-la seule pour la facturer, ou videz « Facturation » pour renvoyer ces affaires ensemble sans facture.
+erreur: Facturation = RIG v2 ne facture un renvoi que sur une seule affaire : renvoyez-la seule pour la facturer, ou videz « Facturation » pour renvoyer ces affaires ensemble sans facture.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (1700034, 1700035) => 0
+---
+# 33. Un client sans « Facturation » : il se rapporte à la facture. Jumeau : bloc 36 (le même client, Tarifer).
+geste: Decider Renvoyer
+ids: 1700534
+valeur: Résultat = R17B
+valeur: Client à facturer = L3CPT
+resultat: refuse
+message: « Client à facturer » se rapporte à la facture : choisissez aussi « Facturer » ou « Tarifer ».
+erreur: Facturation = « Client à facturer » se rapporte à la facture : choisissez aussi « Facturer » ou « Tarifer ».
+---
+# 34. Un client saisi sans adresse (OPE_FACTU_GESTCOM.cs:980-984, FacturationV2.ClientSaisiAsync) : en rouge sur « Client à facturer ».
+#     Jumeau : bloc 36 (L3CPT, avec adresse).
+geste: Decider Renvoyer
+ids: 1700534
+valeur: Résultat = R17B
+valeur: Facturation = Facturer
+valeur: Client à facturer = L3SANSADR
+resultat: refuse
+message: Le client à facturer (L3SANSADR) n'a pas d'adresse.
+erreur: Client à facturer = Le client à facturer (L3SANSADR) n'a pas d'adresse.
+---
+# 34b. Une instance sans affaire : sa facture n'a pas où s'écrire. Jumeau : bloc 35 (affaire 1700956).
+geste: Decider Renvoyer
+ids: 1700536
+valeur: Résultat = R17B
+valeur: Facturation = Facturer
+resultat: refuse
+message: L'instance du rôle 2026J17036 n'a pas d'affaire : sa facture n'a pas où s'écrire.
+erreur: Facturation = L'instance du rôle 2026J17036 n'a pas d'affaire : sa facture n'a pas où s'écrire.
+---
+# 34c. « Vérifier » d'un renvoi facturé dont l'article n'est pas facturable : ART17H, porté par l'événement EV17H, est un débours (DE),
+#      ni PR ni TI (Facture.ConvertArticleDataToArticleUtilise : « Tentative d'ajout d'un article non PR ou TI »). Les articles des
+#      événements à écrire et leur tarif se contrôlent AVANT toute écriture, comme la citation : le « Vérifier » met « Facturation » en
+#      rouge (objection du juge, lot 16 du plan-0b5d53ce, 04/12/2026 : il passait, puis l'envoi était refusé après avoir écrit).
+#      Jumeau : bloc 34d (le même contrôle, un article PR).
+# fix-ok: blocs 27, 27b, 34c et 34d mesures rouges sur le renvoi d'avant (6 echecs, code 1 : le « Vérifier » s'arretait a la demande,
+#         1re ecriture, avant les editions et la facture), verts une fois ces controles passes avant toute ecriture (code 0).
+geste: Decider Renvoyer
+ids: 1700537
+valeur: Résultat = R17H
+valeur: Facturation = Facturer
+valeur: Client à facturer = L3CPT
+verifier: oui
+resultat: refuse
+message: La facture ne peut pas être créée : Tentative d'ajout d'un article non PR ou TI : ART17H.
+erreur: Facturation = La facture ne peut pas être créée : Tentative d'ajout d'un article non PR ou TI : ART17H.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700037 => 0
+---
+# 34d. « Vérifier » d'un renvoi facturé dont l'article est porté par l'événement FUTUR lié (EV17I, sans article, crée EV17K à 10 jours,
+#      qui porte ART17B) : l'événement futur que le renvoi écrira se prévoit avant d'écrire (même règle de délais que sa création), son
+#      article est contrôlé et annoncé. Rien n'est écrit.
+geste: Decider Renvoyer
+ids: 1700538
+valeur: Résultat = R17I
+valeur: Facturation = Facturer
+valeur: Client à facturer = L3CPT
+verifier: oui
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue pour le client L3CPT, articles ART17B.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700038 => 0
+---
+# 35. Facturer, sans client saisi : le client tiré des parties (la défenderesse RENVOI FACTURE SARL, à l'adresse 1700871, sans client :
+#     un client divers créé), les articles de l'événement EV17B (ART17B, le commentaire « rôle nom courant » sur le premier), tarifés à
+#     la saisine, facturés dans l'affaire 1700956 avec la demande MJUDS (références client = le rôle).
+geste: Decider Renvoyer
+ids: 1700534
+valeur: Résultat = R17B
+valeur: Facturation = Facturer
+resultat: fait
+# Le numéro de la facture dépend de celles des jeux joués avant : le message se contrôle de part et d'autre de lui.
+contient: 1 affaire renvoyée (R17B) ; facture n°V3-26-
+contient: de 10,00 € TTC pour le nouveau client divers RENVOI FACTURE SARL, articles ART17B.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', a.ARTUT_COMMENTAIRE), ', ') FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700034' => ART17B x 1 facturé | 2026J17034 RENVOI FACTURE DEMANDEUR # RENVOI FACTURE SARL
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ID_AFFRE, ':', f.FACTU_REFERENCES_CLIENT, ':', c.Type, ':', c.Nom) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700034' => MJUDS:1700956:2026J17034:D:RENVOI FACTURE SARL
+---
+# 36. Tarifer, au client saisi L3CPT (en compte) : les articles sont tarifés, sans facture (CreateFactureSimpleFactureOuTarife(true, ...)),
+#     à ce client, dans l'affaire 1700957 ; la demande MJUDS est marquée facturée (demande.SetFacture, Facture.cs:190 ; RIG_DEV :
+#     114 des 117 renvois tarifés depuis 2025).
+geste: Decider Renvoyer
+ids: 1700535
+valeur: Résultat = R17B
+valeur: Facturation = Tarifer
+valeur: Client à facturer = L3CPT
+resultat: fait
+message: 1 affaire renvoyée (R17B) ; frais tarifés (facturés plus tard) pour le client L3CPT, articles ART17B.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', c.Abrege), ', ') FROM v2.ARTICLE_UTILISE AS a JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700035' => ART17B x 1 sans facture | L3CPT
+controle: SELECT STRING_AGG(CONCAT(d.DMND_CODE_PROSS, ':', CAST(d.DMND_FACTURE AS int)), ',') FROM v2.DEMANDE AS d WHERE EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE) AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = d.DMND_ID_DMND AND x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700035') => MJUDS:1
