@@ -47,11 +47,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     recalcule (recupTypePC, :3236-3266), acte de saisine copie de la premiere instance de PC (type 08) s'il est vide
 ///     (MAJActeSaisine, :2915-2920), compteur de mises a jour + 1, date de mise a jour, etat info ramene a 1 ou 2 ;
 ///   - prevention (v2.PREVENTION) : la date ; et comme Prevention.Sauve (Prevention.cs:2393-2402) : acte de procedure copie de
-///     la premiere instance s'il est vide, compteur + 1, date de mise a jour ; puis les dates de ses mots directeurs
-///     (Prevention.GenererMotDirecteur -> EnregistrerMotDirecteur, Prevention.cs:2549-2551, :2625-2630, :2661-2666) : ouverture,
-///     solution et cloture de l'enregistrement v2.RIG_MOTS_DIRECTEUR_PCINST de la prevention, une date vide valant le
-///     01/01/1800 (DBDateTime.ValeurNull, DBObject.cs:531, que ToShortDateString ecrit).
-///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC s'ils changent).
+///     la premiere instance s'il est vide, compteur + 1, date de mise a jour ;
+///   - LES MOTS DIRECTEURS de la PC ou de la prevention, que RIG v2 regenere a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246,
+///     ProcedureCollective.GenererMotDirecteur :5626-5768 ; OPE_PREVENTION.cs:523-529, Prevention.GenererMotDirecteur :2536-2694) :
+///     MotsDirecteursPcV2.cs (la chaine completee, les dates reecrites -- une date vide s'ecrit NULL, comme sur RIG_DEV --, les dates
+///     d'audience supprimees ; un enregistrement absent est cree). Lot 8 du plan-0b5d53ce, 04/12/2026.
+///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent).
 ///
 ///   - PC : le NOMBRE D'ETABLISSEMENTS, recompte a la sauvegarde parce que l'etape « Etablissements de la procédure » de PROC_MPC
 ///     charge leur liste (PROC_MPC.cs:326-327 ; ProcedureCollective.cs:2971, ListeEtablissementsPC :945-951 : ceux qui ont un type
@@ -61,13 +62,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ProcedureCollective.cs:2984-2998) n'est pose que si NouveauPCEtat l'est, ce que seul PROC_MPCS fait (OPE_PC_LIVAUD.cs, le suivi
 /// d'audience) ; les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
 ///
-/// NON REPRIS (nommes) : la demande MPC / MODPR non facturee, une trace remplacee par le journal des gestes (decision du chef) ;
-/// la regeneration des mots directeurs de la PC a la validation (OPE_PROCEDURE_COLLECTIVE.cs:1243, GenererMotDirecteur,
-/// ProcedureCollective.cs:5626-5680) -- la date de cessation, seul champ modifie ici, n'en fait pas partie : la V3 n'y touche pas ; le
-/// moteur des mots directeurs est sur main depuis le lot 5 (MotsDirecteursV2.cs, msg-8caca654), mais pour une INSTANCE seulement
-/// (GenererAsync(geste, idInstance)) : celui d'une PC reste a y ajouter (lot 9, decision du chef du 03/12/2026), puis a brancher ici ;
-/// pour une prevention, la chaine de mots (inchangee : la date d'ouverture est rangee a part, code « PO ») et la suppression des dates
-/// d'audience de ses mots directeurs (Prevention.cs:2676-2680).
+/// NON REPRIS (nommes) : la demande MPC / MODPR non facturee, une trace remplacee par le journal des gestes (decision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 {
@@ -125,6 +120,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         };
         var avant = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(avantDate) };
         var apres = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(date) };
+        void TracerMots(MotsDirecteursV2.MotsEcrits m)
+        {
+            if (m.Avant == m.Apres) return;
+            avant["Mots directeurs"] = m.Avant ?? "";
+            apres["Mots directeurs"] = m.Apres;
+        }
         if (p.Pc)
         {
             // La cessation des paiements n'entre ni dans l'etat ni dans le type : les recalculer suit RIG v2, qui les corrige a
@@ -171,6 +172,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 }
             }
             await ActeSaisineAsync(geste, p.Id, ct);
+            // Les mots directeurs de la PC, regeneres a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) : MotsDirecteursPcV2.cs.
+            TracerMots(await MotsDirecteursV2.GenererPcAsync(geste, p.Id, ct));
         }
         else
         {
@@ -191,16 +194,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 WHERE PREVE_ID_PREVE = @id AND PREVE_CODE_ACTE_PROCE IS NULL
                   AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id)
                 """, ct, new SqlParameter("@id", p.Id));
-            // EnregistrerMotDirecteur, enregistrement existant (Prevention.cs:2661-2666) : les dates « PO », « PS », « PC ».
-            await geste.EcrireAsync("""
-                UPDATE v2.RIG_MOTS_DIRECTEUR_PCINST SET
-                    MDPCI_PCDATE_OUV = ISNULL(@date, '18000101'),
-                    MDPCI_PCDATE_SOL = ISNULL(@solution, '18000101'),
-                    MDPCI_PCDATE_CLOT = ISNULL(@cloture, '18000101')
-                WHERE MDPCI_ID_PREVE = @id
-                """, ct, new SqlParameter("@id", p.Id), new SqlParameter("@date", (object?)date ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.DateTime },
-                new SqlParameter("@solution", (object?)p.Solution ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.DateTime },
-                new SqlParameter("@cloture", (object?)p.Cloture ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.DateTime });
+            // Les mots directeurs de la prevention, regeneres a la validation de l'etape (OPE_PREVENTION.cs:523-529) : MotsDirecteursPcV2.cs.
+            TracerMots(await MotsDirecteursV2.GenererPreventionAsync(geste, p.Id, ct));
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";

@@ -49,13 +49,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// traitee (OPE_NOTIF_JUD_INFO._ValidationSauverDematNotif, :149-170 : etat 2 « Traité par le greffe », date de traitement, demande),
 /// que le service CFEC de RIG v2 reprend pour sa reponse (etat 3). Une notification REFUSEE (DoValider → Refuser, PROC_NPC.cs:161-167)
 /// n'ecrit pas de PC : la demande NPC refusee (O) au nom « Notification <type> pour le siren <siren> rejeté (Référence formalitée :
-/// <ref>) » et la notification traitee avec son motif. Trace : famille « affaire », « a cree ».
+/// <ref>) » et la notification traitee avec son motif. Enfin LES MOTS DIRECTEURS de la PC, que RIG v2 genere a la validation de l'etape
+/// « Procédure collective » (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246 ; MotsDirecteursPcV2.cs). Trace : famille « affaire », « a cree ».
 /// L'historique des etats (PC_ETAT_HISTO) n'est pas ecrit par une creation (ProcedureCollective.Sauve, :2988-3003 : seulement quand
 /// l'etape d'etat pose un nouvel etat, PROC_MPCS ; mesure sur RIG_DEV : 0 ligne pour les 15 dernieres NPC).
 ///
 /// LA PREVENTION (case « Prévention (NPR) », PROC_NPC.cs:96-144) : JouerPreventionAsync -- la demande NPR validee sur la prevention (2R), le
 /// numero JPRV, la prevention, son client « compte » de groupe PR et son tiers payeur, ses etablissements et dirigeants recopies, son adresse
-/// (premier etablissement), ses organes (CON, MAH, JCP), chiffres, note et evenements ; pas de facture (MetierFacture = false, :136). Mesure sur
+/// (premier etablissement), ses organes (CON, MAH, JCP), chiffres, note et evenements, puis ses mots directeurs (OPE_PREVENTION.cs:523-529 ;
+/// MotsDirecteursPcV2.cs) ; pas de facture (MetierFacture = false, :136). Mesure sur
 /// RIG_DEV (03/12/2026) : 5 demandes NPR en tout, la derniere en 2021 ; les preventions de 2026 viennent d'une instance (EPR, lot 16).
 ///
 /// LA MENTION D'OFFICE (MentionsOfficeV2, l'etape « Evenement » de RIG v2 : RefreshAffichageMOF_BDF et ValidationSauver, OPE_EVENEMENT.cs) :
@@ -292,6 +294,11 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
                 new { Etat = "1" }, new { Etat = "2", Demande = pc.Demande.Numero }));
         }
 
+        // Les mots directeurs de la PC, a la validation de l'etape « Procédure collective » (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246).
+        var motsPc = await MotsDirecteursV2.GenererPcAsync(geste, pc.Id, ct);
+        traces.Add(new TraceGeste("affaire", $"les mots directeurs de la PC {pc.Numero}".TrimEnd(), motsPc.Id.ToString(CultureInfo.InvariantCulture), "a cree",
+            null, new { Mots = motsPc.Apres }));
+
         var client = pc.ClientExistant ? $"client existant {pc.Abrege}" : (pc.Numero is null ? "client compte PC créé" : $"client compte PC {pc.Abrege} créé");
         var quoi = pc.Numero is null
             ? "Procédure collective extérieure enregistrée sans numéro (aucune date de jugement)"
@@ -514,6 +521,10 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         await EcrireChiffresEtNoteAsync(geste, "PREVE", prv.Id, chiffres, S(EtapeNote, ChampNote), ct);
         foreach (var e in survenus) await DepotsPcV2.EcrireSurvenuAsync(geste, prv.Id, e.Code, e.Date, ct, DepotsPcV2.PorteurPrevention);
         foreach (var (code, maxi) in aVenir) await DepotsPcV2.EcrireAVenirAsync(geste, prv.Id, code, maxi, ct, DepotsPcV2.PorteurPrevention);
+        // Les mots directeurs de la prevention, a la validation de l'etape « Prévention » (OPE_PREVENTION.cs:523-529).
+        var motsPrv = await MotsDirecteursV2.GenererPreventionAsync(geste, prv.Id, ct);
+        traces.Add(new TraceGeste("affaire", $"les mots directeurs de la prévention {prv.Numero}", motsPrv.Id.ToString(CultureInfo.InvariantCulture), "a cree",
+            null, new { Mots = motsPrv.Apres }));
 
         var client = prv.ClientExistant ? $"client existant {prv.Abrege}" : $"client compte {prv.Abrege} créé";
         var message = $"Prévention {prv.Numero} enregistrée dans la base du greffe pour {saisie.NomAffaire} ({debiteur.Numero}, " +

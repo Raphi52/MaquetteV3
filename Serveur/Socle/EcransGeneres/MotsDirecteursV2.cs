@@ -86,16 +86,21 @@ internal static partial class MotsDirecteursV2
         if (e.DateDecision is { } dd) Extraire(mots, dd.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "DD");
         Extraire(mots, e.JugeDecision, "JG");
 
-        // EnregistrerMotDirecteur (:5390-5418) : les dates a part, chaque mot indispensable une seule fois.
+        var audience = mots.LastOrDefault(m => m.Code == "DA");
+        return (Chaine(mots), audience is null ? null : DateTime.ParseExact(audience.Chaine, "dd/MM/yyyy", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>EnregistrerMotDirecteur (Instance.cs:5390-5418, ProcedureCollective.cs:5716-5744, Prevention.cs:2623-2651) : les dates rangees
+    /// a part, chaque mot indispensable une seule fois, « code + mot » separes par un espace.</summary>
+    private static string Chaine(List<Mot> mots)
+    {
         var md = new System.Text.StringBuilder();
-        DateTime? dateAudience = null;
         foreach (var m in mots)
         {
-            if (m.Code == "DA") { dateAudience = DateTime.ParseExact(m.Chaine, "dd/MM/yyyy", CultureInfo.InvariantCulture); continue; }
-            if (m.Code is "DO" or "PO" or "DC" or "PC" or "DS" or "PS" or "DS2" or "DAT" or "DSA" or "DRP") continue;
+            if (m.Code is "DA" or "DO" or "PO" or "DC" or "PC" or "DS" or "PS" or "DS2" or "DAT" or "DSA" or "DRP") continue;
             if (m.Indispensable && !md.ToString().Contains(m.Code + m.Chaine + " ", StringComparison.Ordinal)) md.Append(m.Code).Append(m.Chaine).Append(' ');
         }
-        return (md.ToString().Trim(), dateAudience);
+        return md.ToString().Trim();
     }
 
     // Les options d'AnalyseChaine par type (AjouterChaine, Mots.cs:74-191) : separer chiffres et lettres, nombres en toutes lettres, sigles,
@@ -103,14 +108,16 @@ internal static partial class MotsDirecteursV2
     private static (bool Separer, bool EnLettres, bool Sigle, bool Standardiser, bool Date) Options(string code) => code switch
     {
         "NR" or "NI" or "MM" or "MF" or "MS" or "FS" => (false, false, true, true, false),
-        "MN" or "FN" or "MI" or "JG" or "JU" => (true, true, true, true, false),
+        "NP" or "NV" or "NA" or "PA" or "DE" => (false, false, true, true, false),   // PC et prevention (MotsDirecteursPcV2.cs)
+        "SE" => (true, false, false, false, false),
+        "MN" or "FN" or "MI" or "JG" or "JU" or "DI" => (true, true, true, true, false),
         "MA" or "FA" => (true, false, true, true, false),
         "DA" or "DD" => (false, false, true, true, true),
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "type de mot directeur non repris"),
     };
 
-    // Les codes dont le mot est indispensable d'office (AjouterMot : NR, dates) ; les autres le sont s'ils ne sont pas un article.
-    private static bool ToujoursIndispensable(string code) => code is "NR" or "DA" or "DD";
+    // Les codes dont le mot est indispensable d'office (AjouterMot : NR, NP, NV, SE, dates) ; les autres le sont s'ils ne sont pas un article.
+    private static bool ToujoursIndispensable(string code) => code is "NR" or "DA" or "DD" or "NP" or "NV" or "SE";
 
     /// <summary>ExtraireMotDirecteur puis AjouterChaine / AnalyseChaine.</summary>
     private static void Extraire(List<Mot> mots, string? chaine, string code, string? idPartie = null)
