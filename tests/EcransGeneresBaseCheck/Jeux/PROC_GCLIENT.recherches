@@ -1,0 +1,82 @@
+# « Charger » de frmListeClients.frm (ChargeList :842-930) : par defaut statut Actif (cboChoixClts :784-788) et type Std (optStd :103-109),
+# texte sur l'abrege (LIKE %texte%, :900-910). Chaque bloc porte « texte: L21 » : seuls les clients de ce jeu entrent dans la comparaison.
+# Le client divers L21DIV (CLIEN_TYPE « D ») n'est jamais liste (:879) : il ne sort dans aucun bloc.
+texte: L21
+lignes:
+CLIENT ALPHA LOT21 | compte C21A01 · abrégé L21ALPHA · En compte | Clients en compte | Validee | []
+CLIENT GREFFE LOT21 | compte C21G03 · abrégé L21GREF · Greffe | Clients en compte | Validee | []
+---
+# « Bloqué » : seul le client bloqué (AFaire). Le bloc 1 (statut Actif) ne le donne pas.
+texte: L21
+critere: Statut = Bloqué
+lignes:
+CLIENT BETA LOT21 | compte C21B02 · abrégé L21BETA · En compte | Clients en compte | AFaire | []
+---
+# « En sommeil » : seul le client en sommeil (EnCours).
+texte: L21
+critere: Statut = En sommeil
+lignes:
+CLIENT SOMMEIL LOT21 | compte C21S04 · abrégé L21SOMM · En compte | Clients en compte | EnCours | []
+---
+# « Tous statuts » : le filtre de statut tombe, le type Std reste (Bloqué et en sommeil entrent).
+texte: L21
+critere: Statut = Tous statuts
+lignes:
+CLIENT ALPHA LOT21 | compte C21A01 · abrégé L21ALPHA · En compte | Clients en compte | Validee | []
+CLIENT BETA LOT21 | compte C21B02 · abrégé L21BETA · En compte | Clients en compte | AFaire | []
+CLIENT GREFFE LOT21 | compte C21G03 · abrégé L21GREF · Greffe | Clients en compte | Validee | []
+CLIENT SOMMEIL LOT21 | compte C21S04 · abrégé L21SOMM · En compte | Clients en compte | EnCours | []
+---
+# « Web » : optWEB (CLIEN_IS_COMPTE_WEB = 1, :891-892). Le statut reste Actif par defaut.
+texte: L21
+critere: Type de compte = Web
+lignes:
+CLIENT WEB LOT21 | compte C21W05 · abrégé L21WEB · Web | Clients en compte | Validee | []
+---
+# « PC » : optPC (CLIEN_IS_COMPTE_PC = 1 et groupe autre que PR, :885-886).
+texte: L21
+critere: Type de compte = PC
+lignes:
+CLIENT PC LOT21 | compte C21P06 · abrégé L21PC · PC | Clients en compte | Validee | []
+---
+# « Prévention » : optPrev (CLIEN_IS_COMPTE_PC = 1 et groupe PR, :888-889).
+texte: L21
+critere: Type de compte = Prévention
+lignes:
+CLIENT PREVENTION LOT21 | compte C21R07 · abrégé L21PREV · Prévention | Clients en compte | Validee | []
+---
+# Le critere Compte : LIKE %C21G% (le client greffe seul, statut Actif et type Std par defaut).
+texte: L21
+critere: Compte = C21G
+lignes:
+CLIENT GREFFE LOT21 | compte C21G03 · abrégé L21GREF · Greffe | Clients en compte | Validee | []
+---
+# Le critere Intitulé : LIKE %ALPHA% (le client alpha seul).
+texte: L21
+critere: Intitulé = ALPHA
+lignes:
+CLIENT ALPHA LOT21 | compte C21A01 · abrégé L21ALPHA · En compte | Clients en compte | Validee | []
+---
+# Jumeau : « PREVENTION » est dans l'intitulé du client prevention, qui n'est pas Std : aucune ligne par defaut.
+texte: L21
+critere: Intitulé = PREVENTION
+lignes:
+---
+# Jumeau : un texte qui ne correspond a aucun abrege : aucune ligne.
+texte: zzzz
+lignes:
+---
+# Jumeau : un statut hors de la liste (domaine ferme) ne trouve rien.
+texte: L21
+critere: Statut = Archivé
+lignes:
+---
+# Jumeau : un type de compte hors de la liste ne trouve rien.
+texte: L21
+critere: Type de compte = Autre
+lignes:
+---
+# Jumeau : le client divers L21DIV (CLIEN_TYPE « D ») n'entre jamais dans la liste, meme avec « Tous statuts ».
+texte: L21DIV
+critere: Statut = Tous statuts
+lignes:

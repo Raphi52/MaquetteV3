@@ -1,0 +1,16 @@
+# fix-ok: les blocs 3, 4 et 6 changent de resultat parce que « Valider les soldes » edite aussi les releves des comptes retenus
+# (base.DoValider -> DoGenererLesEditions, PROC_RELCLI.cs:538 ; cause lue dans le code, verifiee par le banc). Blocs 7 a 16 ajoutes (lot 21).
+# Les gestes de EcrivainRelevesClients (« Releve de compte », PROC_RELCLI) : « Valider les soldes », sur les comptes de PROC_RELCLI.sql.
+# Format : en tete de tests/EcransGeneresBaseCheck/Program.cs. Chaque refus a son jumeau accepte. Les soldes ecrits se relisent par
+# des SELECT exacts (decimal(19,2)) sur v2.CLIENT_SOLDE.
+# Le refus « Droits insuffisants » (PROC_RELCLI.cs:72-73) ne se joue pas ici : l'agent du banc a EXPCOMPTA par son role (PROC_RELCLI.sql)
+# pour tous les blocs. Il se joue dans tests/EcransGeneresBaseCheck/Program.cs, juste AVANT la boucle des gestes : le droit retire, le
+# geste du bloc 3 refuse sans rien ecrire, puis le droit remis -- le bloc 3 est son jumeau accepte, dans le meme etat de base.
+
+# 1. Aucun compte coche (PROC_RELCLI.cs:75-76). Jumeau accepte : bloc 3 (un compte coche).
+geste: Agir Valider les soldes
+resultat: refuse
+message: Sélection de clients à éditer vide : aucun client n'est sélectionné dans la liste. Sélectionnez au moins un client.
+# LOT 21 (04/12/2026) : les blocs 2 a 16 ECRIVENT (une demande, des editions, des soldes) et leur ordre compte : ils sont joues APRES
+# tous les autres gestes, dans Jeux/Apres/PROC_RELCLI.gestes (une demande de plus decale la numerotation de PROC_XAFF). Le bloc 1 ne lit
+# ni n'ecrit rien : il reste ici.

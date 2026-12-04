@@ -206,8 +206,8 @@ public static class MenuAccueil
                 new("Requetes metier",        "executer une requete preparee",      "PROC_REQUETES")
             ])
         ]),
-        // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les
-        // clients, l'encaissement, la banque et la comptabilite d'Expresso suivent (lots 21 a 26). Les tarifs : l'onglet « Gestion Tarifs »
+        // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les clients
+        // (« Clients en compte », lot 21) ; l'encaissement, la banque et la comptabilite d'Expresso suivent (lots 22 a 26). Les tarifs : l'onglet « Gestion Tarifs »
         // d'Expresso (frmLeft.frm:1278-1284 : ARTGESTION, ARTGESTION2, ARTGROUPE, ARTTVA, ARTCAT, ARTEDITTARIF) ; une operation garde 3 a 8 ecrans.
         new("Tarifs", "compta", "T",
         [
@@ -230,6 +230,19 @@ public static class MenuAccueil
                 new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
                 new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
             ])
+        ]),
+        // CLIENTS EN COMPTE d'Expresso (lot 21 du plan-0b5d53ce, 04/12/2026) : la liste (frmListeClients, PROC_GCLIENT), la fiche
+        // (frmClient, PROC_FCLIENT : sortie de « Hors operations »), le releve (frmReleveCompte, PROC_RELCLI) et les tiers payeurs
+        // (frmPayeurListe, PROC_GESTTIERSPAYEURS). Les ecrans : Pont/EcransGeneres/ExpressoClients.cs et les ecrivains de Serveur/Socle/EcransGeneres/.
+        new("Clients en compte", "compta", "L",
+        [
+            new("",
+            [
+                new("Liste des clients",      "les clients en compte et leur statut","PROC_GCLIENT"),
+                new("Fiche client",           "le detail d'un client",              "PROC_FCLIENT"),
+                new("Relevé de compte",       "le compte d'un client",              "PROC_RELCLI"),
+                new("Tiers payeurs",          "qui regle a la place du client",     "PROC_GESTTIERSPAYEURS")
+            ])
         ])
     ];
 
@@ -250,7 +263,6 @@ public static class MenuAccueil
         new("Modifier une creance",              "corriger une declaration",                "PROC_MODCREANCE"),
         new("Encaissements",                     "ce qui est rentre",                       "PROC_ENCAISS"),
         new("Acteurs judiciaires",               "juges, parquet, intervenants",            "PROC_ACTEUR_JUD"),
-        new("Fiche client",                      "le detail d'un client",                   "PROC_FCLIENT"),
         new("Actualites",                        "les messages de l'accueil",               "PROC_ACTUALITES"),
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
@@ -314,7 +326,8 @@ public static class MenuAccueil
         "PROC_STATCA", // Statistiques cour d'appel
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
-        "PROC_RELCLI", // Releve de compte
+        // fix-ok: cause mesurée le 04/12/2026 (lot 21) : PROC_RELCLI, PROC_GCLIENT et PROC_GESTTIERSPAYEURS étaient retirés, alors qu'ils
+        // sont rangés au menu (« Clients en compte ») ; tests/EcransGeneresCheck/Program.cs:66 exige qu'un code de Retires ne soit atteignable par aucun menu.
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -333,7 +346,6 @@ public static class MenuAccueil
         "PROC_GDEST_INST", // Destinataires institutionnels
         "PROC_RAPPACTEUR", // Rapprocher des acteurs
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
-        "PROC_GCLIENT", // Clients
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
         "PROC_GESTDATE", // Dates de travail
@@ -352,7 +364,6 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTTIERSPAYEURS", // Tiers payeurs
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

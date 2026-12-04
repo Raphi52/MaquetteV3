@@ -1,0 +1,2 @@
+# « Clients en compte » (LecteurClientsEnCompte, PROC_GCLIENT), lot 21 : la liste s'ouvre VIDE (frmListeClients.frm :300-302 : rien
+# avant « Charger »). Aucune ligne a l'ouverture ; ce que « Charger » rend se lit dans PROC_GCLIENT.recherches.

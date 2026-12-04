@@ -1,0 +1,122 @@
+# fix-ok: blocs 12 et 13 ajoutes : le refus « prevention » est joue par un LIEN (UPDATE de la prevention 2026PV0160, PROC_PREVENTION_CLIENT.sql),
+# car une prevention inseree entre dans PROC_MPC.attendu (mesure au banc, passe du 04/12/2026 ; PROC_GCLIENT.sql:58).
+# Les gestes de EcrivainClientsExpresso (« Clients en compte », PROC_GCLIENT) : « Supprimer les clients cochés » (lot 21, 04/12/2026).
+# Source : frmListeClients.frm, cmdSupprimer_Click (:566-699). Les comptes sont ceux de PROC_GCLIENT.sql (2100120-2100129).
+# Chaque refus a son jumeau accepte : un compte PC sans lien se supprime (2100120), un lot de deux aussi (2100126 et 2100127).
+# Un lot ou une ligne refusee ne supprime RIEN (tout ou rien) : le bloc 8 le prouve, 2100126 reste present.
+# Le refus « prévention » (frmListeClients.frm:635) est joue au bloc 12 : la prevention existante 2026PV0160 (PROC_ORDOSIGN) est reliee au
+# compte 2100124 par PROC_PREVENTION_CLIENT.sql (un UPDATE). Aucune prevention n'est inseree (PROC_MPC.attendu les liste toutes).
+
+# 1. Rien de coche : la liste n'a aucun client a supprimer (SelectionVide). Jumeau accepte : bloc 11.
+geste: Agir Supprimer les clients cochés
+ids:
+resultat: refuse
+message: Sélection vide : aucun client n'est coché. Cochez au moins un client.
+
+---
+# 2. Un client standard (pas un compte PC) : frmListeClients.frm:591-596.
+geste: Agir Supprimer les clients cochés
+ids: 2100129
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100129 = Ce client n'est pas un compte PC. Il ne peut être supprimé. Passez ce client en sommeil pour le rendre inactif.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100129 => 1
+
+---
+# 3. Un compte PC avec une facture : frmListeClients.frm:599-608.
+geste: Agir Supprimer les clients cochés
+ids: 2100121
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100121 = Ce compte PC ne peut être supprimé car il est associé à une ou plusieurs factures.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100121 => 1
+
+---
+# 4. Un compte PC avec un encaissement : frmListeClients.frm:611-620.
+geste: Agir Supprimer les clients cochés
+ids: 2100122
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100122 = Ce compte PC ne peut être supprimé car il est associé à un ou plusieurs encaissements.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100122 => 1
+
+---
+# 5. Un compte PC lie a une PC metier, avec son numero (la CHM IOTA, 1990P14109, recoit ce client dans PROC_GCLIENT.sql) :
+# frmListeClients.frm:623-632.
+geste: Agir Supprimer les clients cochés
+ids: 2100123
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100123 = Ce compte PC est associé à une PC métier existante : 1990P14109
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100123 => 1
+
+---
+# 6. Un compte repertorie : frmListeClients.frm:648-657.
+geste: Agir Supprimer les clients cochés
+ids: 2100125
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100125 = Ce compte PC est repertorié.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100125 => 1
+
+---
+# 7. Un identifiant qui n'est pas un client en compte (un inconnu) : la liste ne le porte pas.
+geste: Agir Supprimer les clients cochés
+ids: 999999
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 999999 = Ce client ne figure pas parmi les clients en compte du greffe.
+
+---
+# 8. TOUT OU RIEN : 2100126 (supprimable) et 2100121 (facture) coches ensemble. Rien n'est supprime, 2100126 et son adresse restent.
+geste: Agir Supprimer les clients cochés
+ids: 2100126,2100121
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100121 = Ce compte PC ne peut être supprimé car il est associé à une ou plusieurs factures.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100126 => 1
+controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2100126 => 1
+
+---
+# 9. Jumeau accepte du bloc 8 : le meme lot sans la facture. Deux clients partent avec leurs adresse et contact ; le refus 2100121 reste.
+geste: Agir Supprimer les clients cochés
+ids: 2100126,2100127
+resultat: fait
+message: Suppression réussie : 2 clients sont supprimés.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id IN (2100126, 2100127) => 0
+controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2100126 => 0
+controle: SELECT COUNT(*) FROM rec.ClientContact WHERE IdClient = 2100126 => 0
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100121 => 1
+
+---
+# 10. Un compte PC avec un solde : le solde part avec le client (frmListeClients.frm:694).
+geste: Agir Supprimer les clients cochés
+ids: 2100128
+resultat: fait
+message: Suppression réussie : le client SUPCLI09 (CLIENT A SOLDE) est supprimé.
+controle: SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = 2100128 => 0
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100128 => 0
+
+---
+# 11. Jumeau accepte du bloc 1 et des refus seuls : un compte PC sans lien, seul, se supprime.
+geste: Agir Supprimer les clients cochés
+ids: 2100120
+resultat: fait
+message: Suppression réussie : le client SUPCLI01 (CLIENT A SUPPRIMER 1) est supprimé.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100120 => 0
+---
+# 12. Un compte PC LIE A UNE PREVENTION (PREVENTION.PREVE_ID_CLIEN, frmListeClients.frm:635) : refus, rien ne part. Le lien vient de
+# PROC_GCLIENT.sql (2100124, SUPCLI05) et de PROC_PREVENTION_CLIENT.sql (la prevention 2026PV0160). Jumeau accepte : bloc 13.
+geste: Agir Supprimer les clients cochés
+ids: 2100124
+resultat: refuse
+message: Suppression refusée : rien n'est supprimé. Les lignes en rouge disent pourquoi.
+erreur: ligne 2100124 = Ce compte est associé à une prévention existante : 2026PV0160
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100124 => 1
+---
+# 13. Jumeau accepté du bloc 12 : un compte PC sans prévention ni autre lien (2100130, SUPCLI11) se supprime.
+geste: Agir Supprimer les clients cochés
+ids: 2100130
+resultat: fait
+message: Suppression réussie : le client SUPCLI11 (CLIENT SANS PREVENTION) est supprimé.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2100130 => 0
