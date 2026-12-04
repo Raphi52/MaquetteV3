@@ -42,8 +42,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// mentions marginales ») ; « Décision » -- l'issue lue de l'etat de la demande, saisissable tant qu'elle est ouverte. En lecture (lot 17
 /// du plan « RIG v3 complet », 28/11/2026 -- ces sections disaient « Non lu ») : « Bateau » -- le bateau d'une inscription maritime
 /// (rec.Bateau), aux champs d'OPEG_BATEAU ; « Débiteurs et biens » -- les debiteurs (DEBITEUR_END) et les biens concernes
-/// (BIEN_CONCERNE) de l'inscription, comme PROC_MMA les charge (PROC_MMA.cs:72-84 ; Inscription.cs:521, :752). NON RENDU :
-/// « Créance et facturation » (la creance, l'article facture et les frais postaux de la saisie).
+/// (BIEN_CONCERNE) de l'inscription, comme PROC_MMA les charge (PROC_MMA.cs:72-84 ; Inscription.cs:521, :752) ; « Créance et
+/// facturation › Créance ou endettement » (lot 12 du plan-0b5d53ce, 04/12/2026) -- le montant total de la creance de l'inscription et sa
+/// monnaie (rec.Creance par rec.Inscription.IdCreance, CNEND_MONTANT_TOTAL et CNEND_MONNAIE) : le montant qui fixe le palier de l'article
+/// de la mention (Inscription.GetCodeArticle, Inscription.cs:1209-1218), que l'agent confirme (EcrivainMentionsEnMarge). NON RENDUS :
+/// « Facturation » et « Frais postaux » de la section (l'article facture et les frais postaux de la saisie).
 ///
 /// GESTES : EcrivainMentionsEnMarge.cs (lot 6 du plan « RIG v3 complet », 28/11/2026) -- Valider ecrit la mention et valide la
 /// demande, sans la facture ni les editions (nommees) ; Réclamer, Refuser et Attendre sont refuses en le disant (les motifs de
@@ -63,11 +66,18 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
     internal const string SectionMention = "Mention en marge", SectionBateau = "Bateau", SectionDebiteursBiens = "Débiteurs et biens",
-                          SectionDecision = "Décision";
+                          SectionCreance = "Créance et facturation", SectionDecision = "Décision";
 
     internal const string ChampType = "Type de mention", ChampMention = "Mention marginale", ChampDate = "Date de la mention",
                           ChampDerniere = "Dernière mention de l'inscription", ChampBateau = "Données du bateau", ChampDebiteurs = "Débiteurs",
-                          ChampBiens = "Biens concernés", ChampDecision = "Décision";
+                          ChampBiens = "Biens concernés", ChampCreance = "Créance ou endettement", ChampDecision = "Décision";
+
+    /// <summary>Les montants au format de l'ecran (« 72 512,78 »), comme CriteresConsultation.Euros.</summary>
+    private static readonly NumberFormatInfo FormatMontant = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = ",", NumberGroupSizes = [3] };
+
+    /// <summary>Le montant total d'une creance et sa monnaie (« 72 512,78 EUR ») ; vide sans montant.</summary>
+    internal static string Creance(decimal? montant, string monnaie)
+        => montant is { } m ? $"{m.ToString("N2", FormatMontant)} {monnaie}".TrimEnd() : "";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero];
 
@@ -113,11 +123,24 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         _ => "AFaire",
     };
 
-    /// <summary>L'issue de la demande dans la liste « Décision » du descripteur ; vide tant qu'aucune n'est prise.</summary>
+    /// <summary>L'issue d'une demande CLOSE dans la liste « Décision » du descripteur (V, T, O) ; vide pour une demande ouverte -- une demande
+    /// reclamee ou en attente attend sa nouvelle decision (lot 12 du plan-0b5d53ce : la valider, la reclamer de nouveau, la refuser).</summary>
     private static string Decision(string etatDemande) => etatDemande switch
     {
-        "V" or "T" => "Valider", "N" => "Réclamer", "O" => "Refuser", "W" => "Attendre", _ => "",
+        "V" or "T" => "Valider", "O" => "Refuser", _ => "",
     };
+
+    /// <summary>Le dernier motif de l'evenement attendu de la demande (EIMQPIE, ReclamationRefusV2) : son code et son texte, vides sans motif.</summary>
+    private static async Task<(string Code, string Texte)> DernierMotifAsync(SqlConnection baseGreffe, int idDemande, CancellationToken ct)
+    {
+        if (await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.MOTIF_EVENEMENT')", ct) is null
+            || await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.EVENEMENT_ATTENDU')", ct) is null) return ("", "");
+        await using var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT TOP (1) m.MTFEV_CODE_MOTIF, m.MTFEV_TEXTE_MOTIF FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT
+            WHERE e.EVNAT_ID_DMND = @d AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' ORDER BY m.MTFEV_ID_MTFEV DESC
+            """, ct, new SqlParameter("@d", idDemande));
+        return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "MTFEV_CODE_MOTIF"), FormeLigne.Texte(r, "MTFEV_TEXTE_MOTIF")) : ("", "");
+    }
 
     private static LigneLue Ligne(SqlDataReader r)
     {
@@ -152,13 +175,16 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         string nom, etat;
         int inscription;
         int? bateau;
+        string creance;
         SectionFiche mention;
         await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
             SELECT d.DMND_NOM, d.DMND_ETAT_DEMANDE, i.Id AS IdInscription, i.IdBateau, i.NumeroInscription AS INEDT_NUM_INSCRIPTION,
                    m.MNMRG_TEXTE_MENTION, m.MNMRG_DATE,
-                   md.MNMRG_TYPE_MMA AS TypeDemande, md.MNMRG_TEXTE_MENTION AS TexteDemande, md.MNMRG_DATE AS DateDemande
+                   md.MNMRG_TYPE_MMA AS TypeDemande, md.MNMRG_TEXTE_MENTION AS TexteDemande, md.MNMRG_DATE AS DateDemande,
+                   c.MontantTotal AS MontantCreance, c.Monnaie AS MonnaieCreance
             FROM v2.DEMANDE AS d
             JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR
+            LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance
             OUTER APPLY (SELECT TOP (1) mm.MNMRG_TEXTE_MENTION, mm.MNMRG_DATE FROM v2.MENTION_MARGINALE AS mm
                          WHERE mm.MNMRG_ID_INSCR = i.Id ORDER BY mm.MNMRG_DATE DESC, mm.MNMRG_ID_MNMRG DESC) AS m
             {mentionDemande}
@@ -169,6 +195,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
             nom = FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } x ? x : $"MMA sur l'inscription {FormeLigne.Texte(r, "INEDT_NUM_INSCRIPTION")}";
             inscription = Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture);
             bateau = r["IdBateau"] is DBNull ? null : Convert.ToInt32(r["IdBateau"], CultureInfo.InvariantCulture);
+            creance = Creance(r["MontantCreance"] is decimal montant ? montant : null, FormeLigne.Texte(r, "MonnaieCreance"));
             // Ouverte (ni validee, ni terminee, ni refusee) : la mention vierge et la decision se saisissent (EcrivainMentionsEnMarge).
             etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
             var ouvert = etat is not ("V" or "T" or "O");
@@ -180,6 +207,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
             ]);
         }
         var ouverte = etat is not ("V" or "T" or "O");
+        var motif = await DernierMotifAsync(baseGreffe, n, ct);
         return new FicheEcran(Procedure, id, nom,
         [
             mention,
@@ -198,11 +226,29 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
                               b["BNCNC_VALEUR"] is decimal v ? v.ToString("0.00", CultureInfo.InvariantCulture) : ""],
                         ct, new SqlParameter("@i", inscription))),
             ]),
-            new SectionFiche(SectionDecision, [M(ChampDecision, Decision(etat), ouverte)]),
+            // Le montant de la creance qui fixe le palier de l'article de la mention (lot 12, en-tete) ; vide sans creance.
+            new SectionFiche(SectionCreance, [new(ChampCreance, creance)]),
+            // La decision et son motif (lot 12) : saisis sur une demande ouverte ; le dernier motif se relit sur une demande close.
+            new SectionFiche(SectionDecision,
+            [
+                M(ChampDecision, Decision(etat), ouverte), M(ReclamationRefusV2.ChampCodeMotif, ouverte ? "" : motif.Code, ouverte),
+                M(ReclamationRefusV2.ChampMotif, ouverte ? "" : motif.Texte, ouverte), M(ReclamationRefusV2.ChampDateReception, "", ouverte),
+                M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte),
+            ]),
+            new SectionFiche(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte)]),
+            // Les cases « Sans … » des editions de la decision (EcrivainMentionsEnMarge, EditionsRcsV2.Retenues ; lot 12 du plan-0b5d53ce).
+            new SectionFiche(EditionsRcsV2.Etape, [.. CasesEditions.Select(c => M(c, "", ouverte))]),
         ]);
     }
 
     private static ChampFiche M(string libelle, string valeur, bool modifiable) => new(libelle, valeur) { Modifiable = modifiable };
+
+    /// <summary>Les cases de la section « Éditions », au mot pres du descripteur (ModifierAffaire.cs) : une par edition qu'une decision pose.</summary>
+    internal static readonly string[] CasesEditions =
+    [
+        EcrivainInscriptionsEndettement.SansLettreEnvoi, EcrivainInscriptionsEndettement.SansFacture, EcrivainMentionsEnMarge.SansCertificat,
+        EcrivainInscriptionsEndettement.SansBordereau, EcrivainInscriptionsEndettement.SansLettreDecision, EcrivainInscriptionsEndettement.SansLettreRecommandee,
+    ];
 
     // Les debiteurs de l'inscription (Inscription._LoadDebiteursEnd, Inscription.cs:521 : sans ORDER BY, l'ordre de la cle) et ses biens
     // concernes par numero d'ordre (_LoadBiensConcernes, :752). Les champs : ceux qu'OPEG_DEBITEUR et OPEG_BIEN_CONCERNE lient en tete

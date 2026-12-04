@@ -13,23 +13,56 @@ message: « Type de mention » est obligatoire.
 erreur: Mention en marge › Type de mention = « Type de mention » est obligatoire.
 # La fiche de la demande (lot 17) : les debiteurs de l'inscription 2026-13701 (DEBITEUR_END, Inscription.cs:521, par identifiant) et ses
 # biens concernes par numero d'ordre (BIEN_CONCERNE, Inscription.cs:752 : 3600152, ordre 1, devant 3600151) ; pas de bateau (etape
-# masquee par la V2, PROC_MMA.cs:72-78 : une sous-liste vide).
+# masquee par la V2, PROC_MMA.cs:72-78 : une sous-liste vide) ; sa creance 1317051 en euros (lot 12 du plan-0b5d53ce : le montant qui fixe le
+# palier de l'article de la mention, Inscription.cs:1209-1218 ; la maritime 2026-13702 n'en a pas, fiche 1317104).
 fiche: 1317103
+Créance et facturation › Créance ou endettement = 72 512,78 EUR
 Bateau › Données du bateau =
 Débiteurs et biens › Débiteurs › 1 = SARL | ALPHA BANC | Alpha Banc SARL | 123456789
 Débiteurs et biens › Biens concernés › 1 = FDC | FC | Fonds de commerce du banc | 1 | 150000.50
 Débiteurs et biens › Biens concernés › 2 = MAT | OUT | Tour numerique du banc | 2 | 18000.00
 ---
-# 2. Valider la demande en reclamation de l'inscription 2026-13701 : la mention (registre EAR 2026), sa formalite, la demande
-#    validee, nommee de ses debiteurs, ses numeros = le SIREN du premier (PROC_MMA.cs:114-139). C'est le bloc que rejoue le parcours.
+# 1 bis. Valider sans articles confirmes (lot 12 du plan-0b5d53ce, reprise du 04/12/2026 ; EcrivainMentionsEnMarge, en-tete « L'ARTICLE
+#     DE LA MENTION ») : RIG v2 lit l'article dans sa table commune RIG_PARAMETRE, que la V3 n'a pas -- elle PROPOSE les lignes que le
+#     greffe a facturees a la mention MM validee d'une inscription V (1317101 : 24-PNVFMMC, sa composition refaite d'apres le titre), puis
+#     le certificat 21-98 du type V, tarifees comme « Vérifier », dans « Facturation › Articles » EN ROUGE, et refuse : rien d'ecrit.
+#     Jumeau accepte : bloc 2, les memes lignes confirmees par l'agent.
 geste: Enregistrer
 ids: 1317103
 valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
 valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Montant total de la créance, qui fixe le palier : 72 512,78 EUR. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type V, la dernière sur la demande 26017000001, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+proposition: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courri… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
+proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => N
+---
+# 2. Valider la demande en reclamation de l'inscription 2026-13701 : la mention (registre EAR 2026), sa formalite, la demande
+#    validee, nommee de ses debiteurs, ses numeros = le SIREN du premier (PROC_MMA.cs:114-139). C'est le bloc que rejoue le parcours.
+#    FACTUREE ET EDITEE (lot 12 du plan-0b5d53ce, reprise du 04/12/2026 ; comme D2601900366 de RIG_DEV) : sans client saisi, le PREMIER
+#    CREANCIER en client divers cree (PROC_MMA.cs:90-97) ; l'article que le greffe a facture a sa derniere mention MM d'une inscription V
+#    (24-PNVFMMC de 1317101) a sa version de la date de travail (celle du banc, periode 5 : avant le 02/03/2026, 24-PNVFMMC), commentaire
+#    « |N° <inscription> : <debiteurs sur 20> », suivi de sa composition dans l'ordre de classement de RIG_DEV (24-101 au rang 1, 802 au
+#    rang 3), puis le certificat 21-98 du type V a sa version de la periode (24-98, regroupement R-327) ; les quatre editions de
+#    PROC_MMA.cs:172-196 au creancier, source l'inscription, le bordereau en document interne (« Document interne », comme D2633000148).
+#    LES ARTICLES : ceux que le bloc 1 bis a proposes, confirmes tels quels par l'agent (les lignes « ↳ » de la composition ne sont pas
+#    relues : elle est refaite d'apres le titre) -- la V3 ne facture plus un article qu'elle a choisi seule.
+geste: Enregistrer
+ids: 1317103
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
+valeur: Mention en marge › Date de la mention = 2026-03-12
+valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courri… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
+valeur: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+valeur: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) ne sont pas reprises par la V3.
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée ; facture
 fiche: 1317103
 Mention en marge › Type de mention = ADR
 Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
@@ -40,6 +73,9 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.FORMALITE_ENDETTEMENT AS 
 controle: SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => MMA sur l'inscription 2026-13701 - Alpha Banc SARL (123456789) / Paul MARTIN
 controle: SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317103 => 123456789
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317103' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000003' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:|N° 2026-13701 : Alpha Banc SARL (123:titre / 24-101::lie / 802::lie / 24-98::lie
+controle: SELECT c.Nom + '|' + c.Type + '|' + CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_NUM_DEMANDE = '26017000003' => BANQUE DU BANC MMA|D|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 1317103 => lettre d'envoi des endettements|INSCRIPTION|1317001|2026-13701|LIBRE|BANQUE DU BANC MMA / Facture|-|-|Inscriptions|LIBRE|BANQUE DU BANC MMA / certificat de mention en marge|INSCRIPTION|1317001|2026-13701|LIBRE|BANQUE DU BANC MMA / Bordereau de numérisation|INSCRIPTION|1317001|2026-13701|ENTITE|Document interne
 ---
 # 3. Valider sans texte : obligatoire (ultTexte.MetierObligatoire, OPE_MENTION_MARGINALE.Designer.cs:97). Jumeau accepte : bloc 2.
 geste: Enregistrer
@@ -72,6 +108,7 @@ message: L'inscription 2026-13702 est maritime : sa mention suit l'état de tran
 # La fiche de la demande (lot 17) : le bateau de l'inscription maritime 2026-13702 (rec.Bateau 1317901), aux champs d'OPEG_BATEAU et
 # dans leur ordre (OPEG_BATEAU.cs:150-166) ; ni debiteur ni bien (des sous-listes vides).
 fiche: 1317104
+Créance et facturation › Créance ou endettement =
 Bateau › Données du bateau › 1 = Abrégé | L17BAT
 Bateau › Données du bateau › 2 = N° d'enregistrement | 137901
 Bateau › Données du bateau › 3 = Nom du bateau | L17 MOUETTE
@@ -82,14 +119,18 @@ Bateau › Données du bateau › 11 = Port | LR
 Débiteurs et biens › Débiteurs =
 Débiteurs et biens › Biens concernés =
 ---
-# 6. Réclamer : non repris -- les motifs de l'evenement attendu (ETP_RECLAM_REFUS) et la lettre de reclamation (LOT2_RECLAM_INS).
-#    Jumeau accepte : bloc 2, Valider.
+# 6. Réclamer sans code du motif, l'envoi en recommandé coché : RIG v2 n'active « Réclamer » qu'avec un motif (ETP_RECLAM_REFUS.cs:443) et
+#    le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) -- EN ROUGE, les deux ensemble (lot 12 du plan-0b5d53ce : la
+#    réclamation n'est plus refusée comme non reprise). Jumeaux acceptés : bloc 12 (un motif, sans recommandé), bloc 16 (refus en recommandé).
 geste: Enregistrer
 ids: 1317104
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation du banc
 valeur: Décision › Décision = Réclamer
+valeur: Décision › Envoi en recommandé = true
 resultat: refuse
-message: « Réclamer » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre de réclamation. Traiter cette demande dans RIG v2.
-erreur: Décision › Décision = « Réclamer » n'est pas repris par la V3 : RIG v2 y saisit les motifs de l'événement attendu et édite la lettre de réclamation. Traiter cette demande dans RIG v2.
+erreur: Décision › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Décision › Envoi en recommandé = Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « Refuser » ou décochez la case.
 ---
 # 7. Une demande validee : RIG v2 la rouvre en consultation. Jumeau accepte : bloc 2, une demande ouverte.
 geste: Enregistrer
@@ -130,8 +171,10 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Radiation de l'inscription du banc
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = 24-98
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+contient: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour le client DI
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 1
 controle: SELECT DMND_ETAT_DEMANDE + '/' + CONVERT(varchar(1), DMND_EN_COURS) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317105 => Q/1
 ---
@@ -143,6 +186,223 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Radiation de l'inscription du banc
 valeur: Mention en marge › Date de la mention = 2026-03-13
 valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = 24-98
 resultat: fait
-message: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée. La facture (article de l'inscription, certificat 21-98) et les éditions (lettre d'envoi, certificat de mention en marge, bordereau de numérisation) ne sont pas reprises par la V3.
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée ; facture
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 2
+# Le creancier facture une seconde fois : son client divers du bloc 2 est repris, pas recree (GetPseudoClientWithNameAndAdresse).
+controle: SELECT COUNT(*) FROM rec.Client WHERE Nom = 'BANQUE DU BANC MMA' => 1
+---
+# 12. METTRE EN ATTENTE (lot 12 du plan-0b5d53ce ; le bouton « Attendre » d'etpReclamRefus, PROC_MMA.cs:27) la demande de l'inscription
+#     maritime 2026-13702 -- la blockchain ne concerne que la validation (PROC_MMA.cs:122-131) : la demande en attente (W), plus en cours,
+#     son numero indicatif le numero d'inscription (ChargerDonnees, PROC_MMA.cs:58), SANS date de validation ni changement de nom (les 22 MMA
+#     reclamees ou refusees de RIG_DEV) ; l'evenement attendu EIMQPIE (PROC_MMA.cs:25), son detail W et le motif ; la lettre de mise en
+#     attente LOT2_ATTENTE_INS (source l'inscription, PROC_INSCRIPTION_GENERIQUE.cs:646-651) au client choisi ; aucune facture.
+geste: Enregistrer
+ids: 1317104
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation du banc
+valeur: Décision › Décision = Mettre en attente
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Dans l'attente du jugement du banc
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Mise en attente de la mention en marge sur l'inscription 2026-13702 enregistrée, demande 26017000004, motif 9LIB : Dans l'attente du jugement du banc ; non facturée ;
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CONVERT(int, DMND_EN_COURS), '|', DMND_NUM_INDICATIF, '|', DMND_NOM, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' ELSE 'validée le jour' END, '|', CASE WHEN DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317104 => W|0|2026-13702||sans date de validation|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317104 => EIMQPIE:W:sans date:9LIB:0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317104 => Lettre de mise en attente - inscriptions|INSCRIPTION|1317002|2026-13702|CABINET DU BANC LOT3
+controle: SELECT ISNULL(STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT), 'aucun article') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000004' => aucun article
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317104' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
+---
+# 13. RECLAMER la demande 1317108 de l'inscription 2026-13701 (comme D2606500543 de RIG_DEV) : reclamee (N), son evenement EIMQPIE, son
+#     detail N et son motif ; la lettre de reclamation LOT2_RECLAM_INS (source l'inscription) ; une reclamation ne se facture pas.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Veuillez compléter les bordereaux de mention en marge
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Réclamation de la mention en marge sur l'inscription 2026-13701 enregistrée, demande 26017000008, motif 9LIB : Veuillez compléter les bordereaux de mention en marge ; non facturée ;
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CONVERT(int, DMND_EN_COURS), '|', DMND_NUM_INDICATIF, '|', DMND_NOM, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' ELSE 'validée le jour' END, '|', CASE WHEN DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317108 => N|0|2026-13701|MMA sur l'inscription 2026-13701|sans date de validation|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317108 => Lettre de réclam - inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3
+---
+# 14. RECLAMER DE NOUVEAU sans la date de reception de la reponse : obligatoire quand la demande a deja un detail et qu'elle est reclamee
+#     ou validee (OPE_EVT_ATTENDU_DETAIL.cs:72-79) -- EN ROUGE. Jumeau accepte : bloc 15, la date saisie.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Décision › Date de réception = La demande 26017000008 est réclamée : la date de réception de la réponse est obligatoire pour la réclamer de nouveau (OPE_EVT_ATTENDU_DETAIL.cs:76-79).
+---
+# 15. Jumeau du bloc 14 : la reclamation de nouveau, la reponse recue le 18/03/2026 -- la date se pose sur le detail precedent
+#     (ReclamationRefusV2.EcrireAsync, comme ETP_RECLAM_REFUS.cs:290-303), un nouveau detail N et son motif.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Les bordereaux ne sont pas signés
+valeur: Décision › Date de réception = 2026-03-18
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Réclamation de la mention en marge sur l'inscription 2026-13701 enregistrée, demande 26017000008, motif 9LIB : Les bordereaux ne sont pas signés ; réponse reçue le 18/03/2026 ; non facturée ;
+---
+# 16. REFUSER EN RECOMMANDE apres les deux reclamations (comme D2602800410 de RIG_DEV : reclamee puis refusee, en recommande) : refusee (O),
+#     un detail O apres les deux N, l'evenement RETOURNER ; la facture du refus en recommande, 24-PNRET « |N° <inscription> : <debiteurs> »
+#     et sa composition (DoGetArticlesRefus, PROC_INSCRIPTION_GENERIQUE.cs:841-865 ; facture 26-013638 de RIG_DEV) ; la lettre de refus
+#     LOT2_REFUS_INS (source l'inscription), l'imprime LRAR_RCS (source la demande) et sa LETTRE_RECOMMANDEE (references : le numero
+#     d'inscription, l'agent, la demande ; avec accuse de reception, taux R1), la facture LOT2_FACTURE.
+geste: Enregistrer
+ids: 1317108
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 5 rue du Banc
+valeur: Décision › Décision = Refuser
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Les bordereaux ne sont toujours pas signés
+valeur: Décision › Date de réception = 2026-03-20
+valeur: Décision › Envoi en recommandé = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Refus de la mention en marge sur l'inscription 2026-13701 enregistré, demande 26017000008, motif 9LIB : Les bordereaux ne sont toujours pas signés ; réponse reçue le 20/03/2026 ;
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CONVERT(int, DMND_EN_COURS), '|', DMND_NUM_INDICATIF, '|', DMND_NOM, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans date de validation' ELSE 'validée le jour' END, '|', CASE WHEN DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'avec affaire' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317108 => O|0|2026-13701|MMA sur l'inscription 2026-13701|sans date de validation|avec affaire
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317108 => EIMQPIE:N:2026-03-18:9LIB:0,EIMQPIE:N:2026-03-20:9LIB:0,EIMQPIE:O:sans date:9LIB:0,RETOURNER:-:sans date:-:-
+controle: SELECT ISNULL(STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT), 'aucun article') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000008' => 24-PNRET:|N° 2026-13701 : Alpha Banc SARL (123456789) / Paul MARTIN:titre / 24-9::lie
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(10), d.DMND_ID_DMND) THEN 'la demande' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317108 => Lettre de réclam - inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3 / Lettre de réclam - inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3 / Lettre de refus des inscriptions|INSCRIPTION|1317001|2026-13701|CABINET DU BANC LOT3 / Lettre recommandée avec AR|DEMANDE|la demande|CABINET DU BANC LOT3|CABINET DU BANC LOT3 / Facture|-|-|Inscriptions|CABINET DU BANC LOT3
+controle: SELECT CONCAT(l.LTREC_DENOMINATION, '|', l.LTREC_REFERENCES_1, '|', CASE WHEN l.LTREC_REFERENCES_3 = d.DMND_NUM_DEMANDE THEN 'la demande' ELSE l.LTREC_REFERENCES_3 END, '|', CONVERT(int, l.LTREC_AVEC_ACCUSE_RECEPTION), '|', l.LTREC_TAUX_RECOMMANDATION, '|', CONVERT(int, l.LTREC_LETTRE)) FROM v2.LETTRE_RECOMMANDEE AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = l.LTREC_ID_DMNED JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DMND = 1317108 => CABINET DU BANC LOT3|2026-13701|la demande|1|R1|1
+fiche: 1317108
+Décision › Décision = Refuser
+Décision › Code du motif = 9LIB
+Décision › Motif = Les bordereaux ne sont toujours pas signés
+---
+# 17. RECLAMER la demande 1317109 (meme inscription), avant sa validation avec la reponse.
+geste: Enregistrer
+ids: 1317109
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
+valeur: Décision › Décision = Réclamer
+valeur: Décision › Code du motif = 9LIB
+valeur: Décision › Motif = Veuillez joindre l'acte
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Réclamation de la mention en marge sur l'inscription 2026-13701 enregistrée, demande 26017000009, motif 9LIB : Veuillez joindre l'acte ;
+---
+# 18. VALIDER la demande reclamee sans la date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL.cs:76-79) -- EN ROUGE. Jumeau accepte : bloc 19.
+geste: Enregistrer
+ids: 1317109
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
+valeur: Mention en marge › Date de la mention = 2026-03-21
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Décision › Date de réception = La demande 26017000009 est réclamée : la date de réception de la réponse est obligatoire pour la valider (OPE_EVT_ATTENDU_DETAIL.cs:76-79).
+---
+# 19. Jumeau du bloc 18 : la validation avec la reponse recue le 21/03/2026 -- la date sur le detail, le motif SURVENU
+#     (ReclamationRefusV2.ReceptionAsync, ETP_RECLAM_REFUS.cs:290-303), la mention (registre suivant : 26e0000003) et la demande validee.
+geste: Enregistrer
+ids: 1317109
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert au 7 rue du Banc
+valeur: Mention en marge › Date de la mention = 2026-03-21
+valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+valeur: Facturation › Articles = 24-98
+valeur: Décision › Date de réception = 2026-03-21
+resultat: fait
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000003, du 21/03/2026) ; demande 26017000009 validée (réponse reçue le 21/03/2026) ; facture
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', ISNULL(dt.EVATDT_ETAT_DEMANDE, '-'), ':', ISNULL(CONVERT(varchar(10), dt.EVATDT_DATE_RECEPTION, 23), 'sans date'), ':', ISNULL(m.MTFEV_CODE_MOTIF, '-'), ':', ISNULL(CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU), '-')), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT, dt.EVATDT_ID_EVATDT, m.MTFEV_ID_MTFEV) FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT LEFT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT AND m.MTFEV_NUM_ORDRE = (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS x WHERE x.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND x.EVATDT_ID_EVATDT <= dt.EVATDT_ID_EVATDT) WHERE e.EVNAT_ID_DMND = 1317109 => EIMQPIE:N:2026-03-21:9LIB:1
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317109 => V
+---
+# 20. « Nouvelle mention sur l'inscription » sur la demande validée 1317101 (inscription 2026-13701) : la demande MMA qui naît à l'ouverture de
+#     PROC_MMA dans RIG v2 (PROC_MMA.cs:18, :55-58), arrivée, rattachée à l'inscription, à l'indicatif son numéro ; elle se décide ensuite.
+#     Jumeau du refus : la demande d'une inscription maritime (contrôle 6), refusée comme sa validation.
+geste: Enregistrer Nouvelle mention sur l'inscription
+ids: 1317101
+resultat: fait
+contient: « MMA sur l'inscription 2026-13701 » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.
+controle: SELECT TOP (1) DMND_ETAT_DEMANDE + '|' + DMND_CODE_PROSS + '|' + DMND_NOM + '|' + DMND_NUM_INDICATIF + '|' + CONVERT(varchar(12), DMND_ID_INSCR) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MMA' AND DMND_ID_INSCR = 1317001 ORDER BY DMND_ID_DMND DESC => A|MMA|MMA sur l'inscription 2026-13701|2026-13701|1317001
+---
+# 21. Valider une mention de CONTESTATION (CONS : formalite CO, OPE_MENTION_MARGINALE.cs:29-31) sur l'inscription V 2026-13701 : RIG v2 lit
+#     son article dans RIG_PARAMETRE (TypeInscr=V;TypeForma=CO), que la V3 ne reprend pas, et le greffe n'en a encore facture aucune --
+#     « Facturation › Articles » EN ROUGE, RIEN de propose (aucune facture de meme cle), rien d'ecrit (aucun registre pris). Jumeau accepte : bloc 22, l'article saisi ; et bloc 2, MM.
+geste: Enregistrer
+ids: 1317110
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation de la créance du banc
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention CO sur une inscription de type V : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû. Montant total de la créance, qui fixe le palier : 72 512,78 EUR.
+controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 3
+---
+# 22. Jumeau du bloc 21 : l'article de la mention saisi par l'agent -- facture tel quel (le tableau saisi remplace les articles calcules,
+#     FacturationV2) a la version de la periode (26-PNVFMMC saisi -> 24-PNVFMMC a la date du banc), titre suivi de sa composition ; le client,
+#     le creancier de l'inscription.
+geste: Enregistrer
+ids: 1317110
+valeur: Mention en marge › Type de mention = CONS
+valeur: Mention en marge › Mention marginale = Contestation de la créance du banc
+valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 26-PNVFMMC
+resultat: fait
+contient: Mention en marge « Mention de contestation (simple) » enregistrée sur l'inscription 2026-13701 (registre 26e0000004,
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000010' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:titre / 24-101:lie / 802:lie
+---
+# 23. La PROPOSITION d'une inscription O dont la facture de reference n'a PAS d'article de tete (comme D2520301145 de RIG_DEV : « 24-98,
+#     24-101, 802 ») : les lignes de cette facture hors 98, 24-101 (le commentaire de la mention) puis 802, et le certificat 21-98 du type O
+#     UNE fois -- jamais le 98 pris pour l'article de la mention. Jumeau accepte : bloc 24, ces lignes confirmees.
+geste: Enregistrer
+ids: 1317112
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert du siège O
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Montant total de la créance : 1 000,00 USD, hors de la monnaie du greffe (EUR) : RIG v2 compte le premier palier. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type O, la dernière sur la demande 26017000011, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+proposition: Facturation › Articles = 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC · commentaire : |N° 2026-13703 : Omega Banc SAS (9876
+proposition: Facturation › Articles = 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+---
+# 24. Jumeau du bloc 23 : les lignes proposees, confirmees -- la facture porte 24-101, 802 et un seul 98.
+geste: Enregistrer
+ids: 1317112
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Transfert du siège O
+valeur: Décision › Décision = Valider
+valeur: Facturation › Articles = 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC · commentaire : |N° 2026-13703 : Omega Banc SAS (9876
+valeur: Facturation › Articles = 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+valeur: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+resultat: fait
+contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13703
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000012' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-101 / 802 / 24-98
+---
+# 25. Un gage G sur des PARTS SOCIALES (categorie 12 : meuble incorporel, TYPE_CATEGORIE_BIEN.cs:15-20) : RIG v2 lui prend un autre article
+#     qu'au gage d'un bien corporel (RIG_DEV : 26-PNSCMMC, contre 26-PNGDMMC) ; le greffe n'a facture aucune mention G incorporelle -- la
+#     facture du G corporel 1317114 n'est PAS proposee : le champ EN ROUGE, rien de propose. Jumeau accepte : bloc 26, le G corporel.
+geste: Enregistrer
+ids: 1317113
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Nantissement des parts du banc
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas, et le greffe n'a encore facturé aucune validation d'une mention MM sur une inscription de type G (meuble incorporel) : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû. Aucun montant de créance sur l'inscription : RIG v2 compte le premier palier.
+---
+# 26. Jumeau du bloc 25 : un gage G sur un bien CORPOREL (categorie 1) -- la facture du G corporel 1317114 proposee (24-PNGDMMC, sa
+#     composition refaite d'apres le titre, puis le 21-98 du type G).
+geste: Enregistrer
+ids: 1317115
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Gage du cheptel du banc
+valeur: Décision › Décision = Valider
+resultat: refuse
+erreur: Facturation › Articles = RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du montant de la créance), que la V3 ne reprend pas. Aucun montant de créance sur l'inscription : RIG v2 compte le premier palier. Articles proposés : ceux que le greffe a facturés à 1 des 1 validations d'une mention MM sur une inscription de type G (meuble corporel), la dernière sur la demande 26017000014, puis le certificat 21-98 du type. Vérifiez-les, corrigez-les s'il le faut, puis enregistrez : rien n'est facturé sans votre accord.
+proposition: Facturation › Articles = 24-PNGDMMC · Mention en marge de gage sans dépossession par courrier · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13705 : Delta Banc SAS (9876
+proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
+proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC

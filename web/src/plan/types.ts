@@ -66,8 +66,8 @@ export interface ActionPaletteVue {
   /** Son groupe dans la barre (« Facturer »). */
   verbe: string
   libelle: string
-  /** Sa lettre : hors de la palette, elle la joue aussi. */
-  touche: string
+  /** Sa lettre : hors de la palette, elle la joue aussi ; null si elle n'en a pas. */
+  touche: string | null
   detail: string
   /** Elle ouvre un ecran dans un onglet « pour ce dossier ». */
   ecran: boolean
@@ -218,7 +218,8 @@ export interface DescripteurEcranVue {
   resultat?: MarcheEcranVue[]
   /** Le titre de la section dessinee en EXTRAIT KBIS (composants/ApercuKbis.tsx) au lieu de ses champs ; PROC_XEX seul. */
   apercuKbis?: string | null
-  /** Une Saisie qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx). Absent = vrai. */
+  /** Une Saisie ou une Fiche qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx,
+   *  formes/FicheParLot.tsx). Absent = vrai. */
   parLot?: boolean
   /** Par lot : les champs propres a chaque ligne, cle « Etape › Libelle » ; vide ou absent : ceux de la premiere etape. */
   champsParLigne?: string[]
@@ -302,12 +303,22 @@ export interface DossierVue {
   editionsReplie: boolean
   /** La hauteur du panneau des editions deplie, en pixels, glissee a sa poignee. */
   editionsHauteur: number
-  /** Les erreurs du tableau des editions qui bloquent « Valider » (regles de RIG v2). */
+  /** Les erreurs du tableau des editions qui bloquent « Envoyer » (regles de RIG v2). */
   editionsErreurs: EditionErreur[]
-  /** Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » a de quoi faire. */
-  editionsChangees: boolean
-  /** Ce que la barre des editions dit apres « Valider » ; null sinon. */
+  /** Les cases que la chaine d'edition de RIG v2 ne laisse plus changer (editions lues dans la file de la base). */
+  editionsFigees: EditionFigee[]
+  /** Ce que le tableau dit sans edition (« Aucune édition en attente », la lecture en cours, le motif du serveur). */
+  editionsVide: string
+  /** Ce que la barre des editions dit apres « Envoyer » ; null sinon. */
   editionsAvis: string | null
+}
+/** Une case du tableau des editions qu'on ne peut plus changer (Pont/PlanTravailEditions.cs, EditionFigee) : la ligne,
+ *  le canal, `cibleSeule` quand seule sa cible l'est (l'imprimante d'une edition groupee), et pourquoi. */
+export interface EditionFigee {
+  ligne: number
+  canal: string
+  cibleSeule: boolean
+  motif: string
 }
 /** Une erreur du tableau des editions (Pont/PlanTravailEditions.cs) : la ligne (sa place dans le tableau,
  *  groupes compris), le canal en faute et le message de RIG v2. */
@@ -394,8 +405,8 @@ export interface ActionDossierVue {
   /** Ce que remonte le geste « actionDossier ». */
   code: string
   libelle: string
-  /** Sa lettre au clavier, menu du verbe ouvert. */
-  touche: string
+  /** Sa lettre au clavier, menu du verbe ouvert ; null si elle n'en a pas (Encaissements). */
+  touche: string | null
   detail: string
   /** Elle ouvre un ecran dans un onglet (sinon elle agit dans la page). */
   ecran: boolean

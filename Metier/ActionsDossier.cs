@@ -25,7 +25,9 @@ namespace RigV3Desktop;
 // le verifie sur le fichier.
 //
 // La TOUCHE est une lettre, unique parmi les actions qu'un meme type d'affaire
-// montre (verifie par le meme banc). Les libelles des ecrans sont ceux de leur
+// montre (verifie par le meme banc), ou aucune : l'action se joue alors au clic ou
+// par la palette. Encaissements n'en a plus (04/12/2026, conv-2368 : son E y
+// emmenait sans qu'on le veuille). Les libelles des ecrans sont ceux de leur
 // onglet : ce qu'on clique est ce que l'onglet affichera.
 //
 // L'action FREQUENTE d'un verbe (le Kbis, les factures, le courrier) reste un bouton
@@ -37,11 +39,12 @@ namespace RigV3Desktop;
 /// <param name="Code">Identifiant neutre remonte par la page (geste « actionDossier ») :
 /// jamais un code d'ecran, la page n'en porte aucun (tests/NomMetierCheck).</param>
 /// <param name="Verbe">Le groupe de la barre (<see cref="ActionsDossier.Verbes"/>).</param>
+/// <param name="Touche">Sa lettre au clavier ; nulle : aucun raccourci, seulement le clic ou la palette.</param>
 /// <param name="Ecran">Le code de l'ecran ouvert pour ce dossier ; nul pour un geste local.</param>
 /// <param name="Types">Les types d'affaire qui la montrent (Dossier.Type : RCS, JUD).</param>
 /// <param name="Detail">L'infobulle : ce que fait l'action.</param>
 /// <param name="Frequente">L'action que son verbe garde en bouton quand il se replie en menu.</param>
-public sealed record ActionDossier(string Code, string Verbe, string Libelle, char Touche,
+public sealed record ActionDossier(string Code, string Verbe, string Libelle, char? Touche,
                                    string? Ecran, string[] Types, string Detail, bool Frequente = false)
 {
     public bool EstLocale => Ecran is null;
@@ -106,7 +109,7 @@ public static class ActionsDossier
         // ---- Facturer ----
         new("factures", Facturer, "Factures", 'F', "PROC_FACTURE", Tous,
             "Les factures de ce dossier (nouvel onglet)", Frequente: true),
-        new("encaissements", Facturer, "Encaissements", 'E', "PROC_ENCAISS", Tous,
+        new("encaissements", Facturer, "Encaissements", null, "PROC_ENCAISS", Tous,
             "Les reglements de ce dossier (nouvel onglet)"),
 
         // ---- Ecrire ----
@@ -156,13 +159,13 @@ public static class ActionsDossier
     /// (<paramref name="prises"/>) ni un modele precedent ne porte, a defaut la premiere libre
     /// de l'alphabet (une affaire montre bien moins de 26 actions).
     /// </summary>
-    public static ActionDossier[] DesCourriers(IEnumerable<ModeleCourrier> modeles, IEnumerable<char> prises)
+    public static ActionDossier[] DesCourriers(IEnumerable<ModeleCourrier> modeles, IEnumerable<char?> prises)
     {
         var famille = DeCode(Courriers)!;
-        var lettres = new HashSet<char>(prises);
+        var lettres = prises.OfType<char>().ToHashSet();
         return modeles.Select((m, i) =>
         {
-            var touche = (famille.Touche + m.Libelle.ToUpperInvariant() + "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+            var touche = $"{famille.Touche}{m.Libelle.ToUpperInvariant()}ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                 .First(c => char.IsAsciiLetterUpper(c) && !lettres.Contains(c));
             lettres.Add(touche);
             return new ActionDossier(PrefixeCourrier + m.Code, Ecrire, m.Libelle, touche, null, famille.Types,

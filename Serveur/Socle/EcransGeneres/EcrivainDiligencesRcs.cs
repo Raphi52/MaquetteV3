@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurDiligencesRcs;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -21,13 +22,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      :125) : seule la taille de la colonne borne la saisie (RIG_DEV : origine 3, nature 10, motif 5, etats 1 caractere) ;
 ///   4. la date de regularisation est une date.
 ///
-/// CE QUI S'ECRIT (v2.DILIGENCE_RCS) : les colonnes des champs modifies. Trace : famille « dossier », « a modifie », avant et
-/// apres.
+///   5. L'ACTION RCS de la diligence (OPE_ACTION_RCS, lot 12 du plan-0b5d53ce, 04/12/2026) : son code processus (ultTextCodeProc,
+///      ACTRC_CODE_PROSS, 40 caracteres) et son etat (ultComboEtatAction, ACTRC_ETAT_ACTION, 1 caractere), obligatoires
+///      (OPE_ACTION_RCS.Designer.cs:74, :83), l'etat hors referentiel admis (MetierValeurInexistanteErreur = false, :85) ; une diligence
+///      sans action n'en a pas a modifier. CHAMPS EN ROUGE : chaque controle nomme son champ, tous a la fois.
+///
+/// CE QUI S'ECRIT (v2.DILIGENCE_RCS) : les colonnes des champs modifies ; l'action (rec.ActionRegistre = ACTION_RCS) si l'un de ses
+/// champs change (« if (_operationActionRcs.IsChanged()) DiligenceRcs.ActionRcs.Sauve(cnx) », ETP_DILIGENCE_RCS.cs:54-56). Trace :
+/// famille « dossier », « a modifie », avant et apres.
+///
+/// « SUPPRIMER LA DILIGENCE » (l'operation supprimee, ETP_DILIGENCE_RCS.cs:50-52 : DiligenceRcs.Delete(cnx, true), puis son action) --
+/// DiligenceRcs.cs:352-376 et ActionRcs.cs:798-836 : ses exercices rendus a la surveillance (EXRCC_DATE_RELANCE vide, EXRCC_ETAT_DCA
+/// « 00 », EXRCC_ID_DLGRC vide), ses relances, la diligence, ses parametres (apres elle : DLGRC_ID_DLGPA est sa cle etrangere dans
+/// RIG_DEV), puis son action : les demandes, evenements, notes, autres diligences et divergences qui la citent sont detaches, l'action
+/// est supprimee. Une action qu'une autre table cite encore (mention, casier, lettre recommandee, liasse CFE... : cles etrangeres NO
+/// ACTION de RIG_DEV, lues le 04/12/2026) est refusee : la base de RIG v2 refuserait la suppression. Trace : « a supprime ».
 ///
 /// NON REPRIS (nommes) : la demande MDIL (« Modification des diligences … », PROC_MDIL.cs:28-30), non facturee
-/// (MetierFacture = false, PROC_MDIL.Designer.cs:64) : une trace, remplacee par le journal des gestes ; l'action RCS de la
-/// diligence (OPE_ACTION_RCS : code processus et etat de l'action), que le descripteur ne porte pas ; la suppression d'une
-/// diligence (ETP_DILIGENCE_RCS.cs:50-52), qu'une Fiche ne fait pas.
+/// (MetierFacture = false, PROC_MDIL.Designer.cs:64) : une trace, remplacee par le journal des gestes.
 /// </summary>
 internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
 {
@@ -37,6 +49,33 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     public string Procedure => "PROC_MDIL";
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
+
+    /// <summary>Le geste nomme du descripteur (ModifierAffaire.cs, PROC_MDIL), au mot pres.</summary>
+    internal const string Supprimer = "Supprimer la diligence";
+
+    /// <summary>Les champs de l'action RCS : leur colonne de rec.ActionRegistre (ACTION_RCS) et sa taille dans RIG_DEV.</summary>
+    private static readonly (string Champ, string Colonne, int Taille)[] ColonnesAction =
+        [(ChampCodeProcessus, "CodeProcessus", 40), (ChampEtatAction, "EtatAction", 1)];
+
+    /// <summary>Les tables qui citent une action RCS par une cle etrangere NO ACTION de RIG_DEV (lues le 04/12/2026) et qu'ActionRcs.Delete ne
+    /// detache pas (ActionRcs.cs:798-836) : une action qu'elles citent ne se supprime pas.</summary>
+    private static readonly (string Table, string Colonne, string Libelle)[] CitentAction =
+    [
+        ("v2.MENTION_OBSERVATION", "MNTOB_ID_ACTRC", "une mention"), ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_ACTRC", "une demande au casier judiciaire"),
+        ("v2.LETTRE_RECOMMANDEE", "LTREC_ID_ACTRC", "une lettre recommandée"), ("v2.ACTION_RCS_GED_ANNEXES", "ACRGA_ID_ACTRC", "une annexe GED"),
+        ("v2.CFE_LOT_ACTION", "LOTAC_ID_ACTRC", "un lot CFE"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC", "une liasse CFE"),
+        ("v2.AFFECTATION_PATRIMOINE", "AFFPA_ID_ACTRC", "une affectation de patrimoine"),
+        ("v2.AFFECTATION_PATRIMOINE", "AFFPA_ID_ACTRC_FIN", "une affectation de patrimoine"),
+        ("v2.NOTIFICATION_RCS", "NTFRC_ID_ACTRC", "une notification"), ("v2.NOTIFICATION_RCS_XML", "NTFXML_ID_ACTRC", "une notification"),
+        ("v2.PROCEDURE_JUGE_RCS", "PRJRC_ID_ACTRC", "une procédure du juge"),
+    ];
+
+    /// <summary>Ce qu'ActionRcs.Delete detache avant de supprimer l'action (ActionRcs.cs:800-834).</summary>
+    private static readonly (string Table, string Colonne)[] Detachees =
+    [
+        ("v2.DEMANDE", "DMND_ID_ACTRC"), ("v2.EVENEMENT_RCS", "EVNRC_ID_ACTRC"), ("v2.NOTE_ACTION_RCS", "NACRC_ID_ACTRC"),
+        ("v2.DILIGENCE_RCS", "DLGRC_ID_ACTRC"), ("v2.DIVERGENCE", "DIVER_ID_ACTRC"),
+    ];
 
     /// <summary>Les champs ecrits : leur section, leur colonne de v2.DILIGENCE_RCS et sa taille dans RIG_DEV (0 : sans borne).</summary>
     private static readonly (string Section, string Champ, string Colonne, int Taille)[] Colonnes =
@@ -53,33 +92,53 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
             || await LireDiligenceAsync(geste.Base, geste.Transaction, n, ct) is not { } d)
             return IssueGeste.Refuser($"Diligence introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+        if (geste.Demande.Nom == Supprimer) return await SupprimerAsync(geste, d, ct);
+        if (geste.Demande.Nom is { Length: > 0 } geste2) return IssueGeste.Refuser($"Geste inconnu de l'écran « {NomEcran} » : {geste2}.");
         var saisis = new Dictionary<string, string>(StringComparer.Ordinal);
+        var saisisAction = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (cle, valeur) in geste.Demande.Valeurs)
         {
+            if (ColonnesAction.FirstOrDefault(c => GesteEcran.Cle(SectionAction, c.Champ) == cle) is { Champ: not null } action)
+            {
+                saisisAction[action.Champ] = valeur.Trim();
+                continue;
+            }
             var colonne = Colonnes.FirstOrDefault(c => GesteEcran.Cle(c.Section, c.Champ) == cle);
             if (colonne.Champ is null) return IssueGeste.Refuser($"« {cle} » ne se modifie pas dans une diligence de RIG v2.");
             saisis[colonne.Champ] = colonne.Champ == ChampValeurAttendue ? valeur : valeur.Trim();
         }
 
-        // 2. La nature est obligatoire.
+        // 2. a 5. Les controles, chacun sur son champ (en rouge), tous a la fois : la nature est obligatoire ; la taille des colonnes ;
+        // la date ; l'action RCS (code processus et etat obligatoires, une diligence sans action n'en a pas).
+        var erreurs = new List<ChampEnErreur>();
         if (saisis.TryGetValue(ChampNature, out var nature) && nature.Length == 0)
-            return IssueGeste.Refuser($"« {ChampNature} » est obligatoire.");
-
-        // 3. et 4. La taille des colonnes ; la date.
-        foreach (var (_, champ, _, taille) in Colonnes.Where(c => saisis.ContainsKey(c.Champ)))
+            erreurs.Add(IssueGeste.Champ(SectionDiligence, ChampNature, $"« {ChampNature} » est obligatoire."));
+        foreach (var (section, champ, _, taille) in Colonnes.Where(c => saisis.ContainsKey(c.Champ)))
         {
             var v = saisis[champ];
             if (taille > 0 && v.Length > taille)
-                return IssueGeste.Refuser($"« {champ} » : {taille} caractère{(taille > 1 ? "s" : "")} au plus ({v.Length} saisis).");
+                erreurs.Add(IssueGeste.Champ(section, champ, $"« {champ} » : {taille} caractère{(taille > 1 ? "s" : "")} au plus ({v.Length} saisis)."));
             if (champ == ChampDateRegularisation && v.Length > 0
                 && !DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-                return IssueGeste.Refuser($"« {champ} » : date illisible ({v}).");
+                erreurs.Add(IssueGeste.Champ(section, champ, $"« {champ} » : date illisible ({v})."));
         }
+        foreach (var (champ, _, taille) in ColonnesAction.Where(c => saisisAction.ContainsKey(c.Champ)))
+        {
+            var v = saisisAction[champ];
+            if (d.IdAction is null)
+                erreurs.Add(IssueGeste.Champ(SectionAction, champ, $"La diligence {d.Nature} du dossier {d.Dossier} n'a pas d'action RCS : « {champ} » ne se saisit pas."));
+            else if (v.Length == 0) erreurs.Add(IssueGeste.Champ(SectionAction, champ, $"« {champ} » est obligatoire."));
+            else if (v.Length > taille)
+                erreurs.Add(IssueGeste.Champ(SectionAction, champ, $"« {champ} » : {taille} caractère{(taille > 1 ? "s" : "")} au plus ({v.Length} saisis)."));
+        }
+        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // Ce qui change vraiment (une valeur egale a celle de la base ne s'ecrit pas).
         var avant = d.Valeurs;
         var changes = saisis.Where(s => avant[s.Key] != s.Value).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
-        if (changes.Count == 0) return IssueGeste.Refuser($"Aucun champ n'est modifié : la diligence {d.Nature} du dossier {d.Dossier} garde ses valeurs.");
+        var changesAction = saisisAction.Where(s => avant[s.Key] != s.Value).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
+        if (changes.Count == 0 && changesAction.Count == 0)
+            return IssueGeste.Refuser($"Aucun champ n'est modifié : la diligence {d.Nature} du dossier {d.Dossier} garde ses valeurs.");
 
         var affectations = new List<string>();
         var parametres = new List<SqlParameter> { new("@id", n) };
@@ -91,13 +150,66 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
                 : champ == ChampDateRegularisation ? DateTime.ParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture) : v;
             parametres.Add(new SqlParameter($"@{colonne}", valeur));
         }
-        var touchees = await geste.EcrireAsync($"UPDATE v2.DILIGENCE_RCS SET {string.Join(", ", affectations)} WHERE DLGRC_ID_DLGRC = @id",
-                                               ct, [.. parametres]);
-        if (touchees != 1) throw new InvalidOperationException($"Diligence {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+        if (affectations.Count > 0)
+        {
+            var touchees = await geste.EcrireAsync($"UPDATE v2.DILIGENCE_RCS SET {string.Join(", ", affectations)} WHERE DLGRC_ID_DLGRC = @id",
+                                                   ct, [.. parametres]);
+            if (touchees != 1) throw new InvalidOperationException($"Diligence {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+        }
+        if (changesAction.Count > 0)
+        {
+            var parametresAction = new List<SqlParameter> { new("@action", d.IdAction!.Value) };
+            var affectationsAction = ColonnesAction.Where(c => changesAction.ContainsKey(c.Champ)).Select(c =>
+            {
+                parametresAction.Add(new SqlParameter($"@{c.Colonne}", changesAction[c.Champ]));
+                return $"{c.Colonne} = @{c.Colonne}";
+            }).ToList();
+            await geste.EcrireAsync($"UPDATE rec.ActionRegistre SET {string.Join(", ", affectationsAction)} WHERE Id = @action", ct, [.. parametresAction]);
+        }
+        foreach (var (cle, valeur) in changesAction) changes[cle] = valeur;
 
         var nom = $"la diligence {changes.GetValueOrDefault(ChampNature, d.Nature)} du dossier {d.Dossier}";
         return IssueGeste.Ecrit($"Diligence {changes.GetValueOrDefault(ChampNature, d.Nature)} du dossier {d.Dossier} enregistrée dans la base du greffe : " +
-                                $"{string.Join(", ", Colonnes.Where(c => changes.ContainsKey(c.Champ)).Select(c => $"« {c.Champ} »"))}.",
+                                $"{string.Join(", ", Colonnes.Select(c => c.Champ).Concat(ColonnesAction.Select(c => c.Champ)).Where(changes.ContainsKey).Select(c => $"« {c} »"))}.",
             [id], new TraceGeste("dossier", nom, id, "a modifie", changes.Keys.ToDictionary(c => c, c => avant[c]), changes));
+    }
+    /// <summary>« Supprimer la diligence » (en-tete) : DiligenceRcs.Delete(cnx, true) puis ActionRcs.Delete (ETP_DILIGENCE_RCS.cs:50-52).</summary>
+    private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, DiligenceLue d, CancellationToken ct)
+    {
+        if (geste.Demande.Valeurs.Count > 0)
+            return IssueGeste.Refuser($"« {Supprimer} » ne s'accompagne d'aucune modification : enregistrez-les à part, ou supprimez la diligence sans rien changer.");
+        // Une action qu'une autre table cite encore : la base de RIG v2 refuserait sa suppression (cle etrangere NO ACTION).
+        if (d.IdAction is { } action)
+            foreach (var (table, colonne, libelle) in CitentAction)
+                if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
+                {
+                    await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {table} WHERE {colonne} = @a", ct, new SqlParameter("@a", action));
+                    if (await r.ReadAsync(ct))
+                        return IssueGeste.Refuser(IssueGeste.Champ(SectionAction, ChampCodeProcessus,
+                            $"L'action RCS de la diligence {d.Nature} du dossier {d.Dossier} est citée par {libelle} ({table}) : la base de RIG v2 refuse de la supprimer."));
+                }
+
+        // Ecritures : les exercices rendus a la surveillance, les relances, la diligence, ses parametres, puis son action.
+        var id = new SqlParameter("@id", d.Id);
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.EXERCICE", "EXRCC_ID_DLGRC", ct))
+            await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_DATE_RELANCE = NULL, EXRCC_ETAT_DCA = '00', EXRCC_ID_DLGRC = NULL WHERE EXRCC_ID_DLGRC = @id", ct,
+                new SqlParameter("@id", d.Id));
+        var relances = await DemandeClotureeV2.TableAsync(geste, "v2.RELANCE_RCS", ct)
+            ? await geste.EcrireAsync("DELETE FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @id", ct, new SqlParameter("@id", d.Id)) : 0;
+        var supprimees = await geste.EcrireAsync("DELETE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = @id", ct, id);
+        if (supprimees != 1) throw new InvalidOperationException($"Diligence {d.Id} : {supprimees} ligne(s) supprimée(s) au lieu d'une.");
+        if (d.IdParametre is { } parametre)
+            await geste.EcrireAsync("DELETE FROM v2.DILIGENCE_RCS_PARAMETRE WHERE DLGPA_ID_DLGPA = @p", ct, new SqlParameter("@p", parametre));
+        if (d.IdAction is { } idAction)
+        {
+            foreach (var (table, colonne) in Detachees)
+                if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
+                    await geste.EcrireAsync($"UPDATE {table} SET {colonne} = NULL WHERE {colonne} = @a", ct, new SqlParameter("@a", idAction));
+            await geste.EcrireAsync("DELETE FROM rec.ActionRegistre WHERE Id = @a", ct, new SqlParameter("@a", idAction));
+        }
+        var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
+        return IssueGeste.Ecrit($"Diligence {d.Nature} du dossier {d.Dossier} supprimée de la base du greffe, avec {relances} relance{(relances > 1 ? "s" : "")}" +
+                                $"{(d.IdParametre is null ? "" : ", ses paramètres")}{(d.IdAction is null ? "" : " et son action RCS")} ; ses exercices reviennent à la surveillance des dépôts.",
+            [idTexte], new TraceGeste("dossier", $"la diligence {d.Nature} du dossier {d.Dossier}", idTexte, "a supprime", d.Valeurs, null));
     }
 }

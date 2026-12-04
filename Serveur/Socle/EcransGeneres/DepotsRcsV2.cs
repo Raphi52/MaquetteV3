@@ -275,7 +275,7 @@ internal static class DepotsRcsV2
     /// (Demande._loadAffaire, Demande.cs:1807-1813 : Affaire.CreateAffaire, puis DMND_ID_AFFRE), avant la facture qui la porte. Meme
     /// ecriture que le lot 5 (EcrireAsync, DCADEMAT et reponse a reclamation) et le lot 7 (DASBEN dematerialise) du plan-0b5d53ce.
     /// </summary>
-    private static async Task<(DemandeCreee? Demande, string? Refus)> ReprendreDemandeAsync(GesteEnCours geste, int existante, string etat, CancellationToken ct)
+    internal static async Task<(DemandeCreee? Demande, string? Refus)> ReprendreDemandeAsync(GesteEnCours geste, int existante, string etat, CancellationToken ct)
     {
         DemandeCreee? demande;
         await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,

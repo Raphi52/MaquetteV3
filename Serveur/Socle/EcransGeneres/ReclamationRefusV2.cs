@@ -53,10 +53,10 @@ internal static class ReclamationRefusV2
     /// <summary>Le motif retenu : son code, son texte (saisi, sinon le libelle developpe du code), le montant manquant d'un « 9PAY... ».</summary>
     internal sealed record MotifSaisi(string Code, string Texte, decimal? MontantManquant);
 
-    private static string Saisi(GesteEnCours geste, string champ) => (geste.Valeur(Etape, champ) ?? "").Trim();
+    private static string Saisi(GesteEnCours geste, string champ, string etape = Etape) => (geste.Valeur(etape, champ) ?? "").Trim();
 
     /// <summary>La decision saisie : « Réclamer », « Refuser », ou vide (valider le depot).</summary>
-    internal static string Decision(GesteEnCours geste) => Saisi(geste, ChampDecision);
+    internal static string Decision(GesteEnCours geste, string etape = Etape) => Saisi(geste, ChampDecision, etape);
 
     /// <summary>
     /// CONTROLE, avant toute ecriture : la decision et son motif (OPE_MOTIF_EVT). La decision est l'une des deux ; le code du motif est
@@ -64,19 +64,21 @@ internal static class ReclamationRefusV2
     /// (<paramref name="colonneReclamation"/>, <paramref name="colonneRefus"/> : R_CODEMOTIF_DCA_RECL, R_CODEMOTIF_DCA_REF) ; un « 9PAY... »
     /// a son montant manquant. Les erreurs sont celles des champs de l'etape (en rouge), toutes a la fois. <paramref name="attenteAdmise"/> :
     /// « Mettre en attente » est aussi une decision, son motif est un motif de reclamation (l'element attendu : 5RCR_1 G5MTF1).
+    /// <paramref name="etape"/> : la section ou l'ecran range sa decision et son motif -- « Réclamation ou refus » par defaut, « Décision »
+    /// pour la fiche des mentions en marge (PROC_MMA, lot 12 du plan-0b5d53ce, 04/12/2026 : extension, pas un correctif).
     /// </summary>
     internal static async Task<(MotifSaisi? Motif, IReadOnlyList<ChampEnErreur> Erreurs)> MotifAsync(GesteEnCours geste, string colonneReclamation,
-        string colonneRefus, CancellationToken ct, bool attenteAdmise = false)
+        string colonneRefus, CancellationToken ct, bool attenteAdmise = false, string etape = Etape)
     {
         var erreurs = new List<ChampEnErreur>();
-        var decision = Decision(geste);
+        var decision = Decision(geste, etape);
         if (!(decision is Reclamer or Refuser || attenteAdmise && decision == Attendre))
-            erreurs.Add(IssueGeste.Champ(Etape, ChampDecision, attenteAdmise
+            erreurs.Add(IssueGeste.Champ(etape, ChampDecision, attenteAdmise
                 ? $"« {decision} » n'est pas une décision : « {Reclamer} », « {Refuser} » ou « {Attendre} »."
                 : $"« {decision} » n'est pas une décision : « {Reclamer} » ou « {Refuser} »."));
-        var code = Saisi(geste, ChampCodeMotif).ToUpperInvariant();
+        var code = Saisi(geste, ChampCodeMotif, etape).ToUpperInvariant();
         if (code.Length == 0)
-            erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif, "Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif."));
+            erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, "Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif."));
         if (erreurs.Count > 0) return (null, erreurs);
 
         var colonne = decision == Refuser ? colonneRefus : colonneReclamation;
@@ -91,26 +93,26 @@ internal static class ReclamationRefusV2
                 FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = @c
                 """, ct, new SqlParameter("@c", code));
             if (!await r.ReadAsync(ct))
-                erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif, $"Aucun motif « {code} » dans les motifs du greffe (CODE_MOTIF)."));
+                erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, $"Aucun motif « {code} » dans les motifs du greffe (CODE_MOTIF)."));
             else if (r["Utilisable"] is false)
-                erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif, $"Le motif « {code} » n'est pas utilisable en saisie."));
+                erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, $"Le motif « {code} » n'est pas utilisable en saisie."));
             else if (r["Ouvert"] is false)
-                erreurs.Add(IssueGeste.Champ(Etape, ChampCodeMotif,
+                erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif,
                     $"Le motif « {code} » n'est pas proposé pour {(decision == Reclamer ? "une réclamation" : decision == Attendre ? "une mise en attente" : "un refus")} de ce dépôt."));
             else developpe = r.IsDBNull(0) ? null : r.GetString(0).Trim();
         }
         decimal? manquant = null;
-        var texteManquant = Saisi(geste, ChampMontantManquant);
+        var texteManquant = Saisi(geste, ChampMontantManquant, etape);
         if (texteManquant.Length > 0)
         {
             if (!decimal.TryParse(texteManquant.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var m))
-                erreurs.Add(IssueGeste.Champ(Etape, ChampMontantManquant, $"« {texteManquant} » n'est pas un montant."));
+                erreurs.Add(IssueGeste.Champ(etape, ChampMontantManquant, $"« {texteManquant} » n'est pas un montant."));
             else manquant = decimal.Round(m, 2);
         }
         else if (code.StartsWith("9PAY", StringComparison.Ordinal))
-            erreurs.Add(IssueGeste.Champ(Etape, ChampMontantManquant, "Le montant manquant est obligatoire pour ce motif."));
+            erreurs.Add(IssueGeste.Champ(etape, ChampMontantManquant, "Le montant manquant est obligatoire pour ce motif."));
         if (erreurs.Count > 0) return (null, erreurs);
-        var texte = Saisi(geste, ChampMotif);
+        var texte = Saisi(geste, ChampMotif, etape);
         return (new MotifSaisi(code, texte.Length > 0 ? texte : developpe ?? code, manquant), []);
     }
 

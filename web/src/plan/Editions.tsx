@@ -12,17 +12,21 @@
 // Les colonnes sont celles de RIG v2 (PROC_TABLEAU_LOT3 : TreeviewEditions.cs) ; le detail du
 // destinataire (OPE_DESTINATAIRE) et les reglages d'impression restent lisibles en infobulle.
 // Le REPLI, la HAUTEUR et les editions sont tenus par le C# (Pont/PlanTravailEditions.cs) :
-// chaque changement y part tout de suite (geste « editionModifier »). Il n'est pas encore ecrit
-// en base : les editions sont celles de la demonstration.
+// chaque changement y part tout de suite (geste « editionModifier »). Avec le serveur, pour une
+// affaire ouverte depuis la base, les lignes sont ses editions EN ATTENTE lues dans la file
+// (plan-8b84ee34, lot 3) : une case que RIG v2 ne laisse plus changer arrive FIGEE (interrupteur
+// et champ inertes, le motif en infobulle) ; sinon, ce sont celles de la demonstration.
 // LA BARRE (demande du 03/12/2026) est TOUJOURS EN BAS du panneau, replie comme deplie : le
-// tableau s'ouvre AU-DESSUS d'elle, et ses boutons « Annuler » et « Valider » restent exactement
-// au meme endroit. Valider est bloque tant qu'une erreur (regles de RIG v2, calculees par le C#)
-// reste ; il ne poste encore rien dans la file des editions et le dit dans la barre.
+// tableau s'ouvre AU-DESSUS d'elle, et son bouton « Envoyer » reste exactement au meme endroit
+// (« Annuler » retire et « Valider » renomme « Envoyer », demande du 04/12/2026). Envoyer est
+// bloque tant qu'une erreur (regles de RIG v2, calculees par le C#) reste ; ce qu'il a fait --
+// les editions enregistrees, le refus du serveur, ou rien sur la demonstration -- se lit dans la barre.
+// fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
 
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Saisie } from '../session'
-import type { DetailEdition, EditionErreur, GestePlan, LigneEdition } from './types'
+import type { DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition } from './types'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -30,11 +34,13 @@ export interface ProprietesEditions {
   replie?: boolean
   /** La hauteur du panneau deplie, en pixels, poignee et barre comprises (geste « editionsHauteur »). */
   hauteur?: number
-  /** Les erreurs qui bloquent « Valider », chacune sur sa ligne et son canal. */
+  /** Les erreurs qui bloquent « Envoyer », chacune sur sa ligne et son canal. */
   erreurs?: EditionErreur[]
-  /** Des editions ont ete changees depuis l'ouverture de l'affaire : « Annuler » est actif. */
-  changees?: boolean
-  /** Ce que la barre dit apres « Valider ». */
+  /** Les cases qu'on ne peut plus changer (editions lues dans la file de la base), chacune avec son motif. */
+  figees?: EditionFigee[]
+  /** Ce que le tableau dit sans edition. */
+  vide?: string
+  /** Ce que la barre dit apres « Envoyer ». */
   avis?: string | null
   plan: GestePlan
 }
@@ -82,7 +88,8 @@ function nombreEditions(n: number): string {
   return n + (n === 1 ? ' édition' : ' éditions')
 }
 
-export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], changees = false, avis = null, plan }: ProprietesEditions) {
+export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
+  vide = 'Aucune édition sur ce dossier.', avis = null, plan }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -110,11 +117,9 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
         </span>
       )}
       <span className="rig-editions__actions">
-        <button type="button" className="rig-editions__bouton rig-editions__annuler" disabled={!changees}
-                title="Revenir aux éditions de l'ouverture de l'affaire" onClick={() => plan('editionsAnnuler')}>Annuler</button>
         <button type="button" className="rig-editions__bouton rig-editions__valider" disabled={nombre === 0 || nbErreurs > 0}
-                title={nbErreurs > 0 ? 'Corrigez les erreurs avant de valider' : 'Valider les éditions'}
-                onClick={() => plan('editionsValider')}>Valider</button>
+                title={nbErreurs > 0 ? "Corrigez les erreurs avant d'envoyer" : 'Envoyer les éditions'}
+                onClick={() => plan('editionsValider')}>Envoyer</button>
       </span>
     </div>
   )
@@ -146,7 +151,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
       <div className="rig-editions__panneau">
         <div className="rig-editions__carte rig-editions__tableau" role="table" aria-label="Éditions à envoyer">
           {nombre === 0
-            ? <div className="rig-suivi__vide">Aucune édition sur ce dossier.</div>
+            ? <div className="rig-suivi__vide">{vide}</div>
             : (
               <>
                 <div className="rig-editions__rang rig-editions__rang--tete" role="row">
@@ -171,7 +176,8 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                     {CANAUX.map((c) => (
                       <div key={c.code} className="rig-editions__case" role="cell">
                         <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan}
-                                    erreur={erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message} />
+                                    erreur={erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
+                                    figee={figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
                       </div>
                     ))}
                   </div>
@@ -186,19 +192,22 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
 }
 
 /** Le champ d'un canal, qui porte son interrupteur. `ligne` : la place de l'edition dans le tableau
- *  du C#, groupes compris. */
-function ChampCanal({ edition: e, ligne, canal: c, plan, erreur }:
-  { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, erreur: string | undefined }) {
+ *  du C#, groupes compris. Fige (`figee`), il ne change plus : interrupteur et champs inertes, ou le
+ *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). */
+function ChampCanal({ edition: e, ligne, canal: c, plan, erreur, figee }:
+  { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, erreur: string | undefined, figee: EditionFigee | undefined }) {
   const { coche, valeur } = etatCanal(e, c.code)
   // allume : le canal part ; eteint : une valeur connue, canal coupe ; vide : ni l'un ni l'autre.
   const etat = coche ? 'allume' : valeur.trim().length > 0 ? 'eteint' : 'vide'
-  // Une erreur s'affiche sur son champ (bord rouge) ; son message ouvre l'infobulle.
-  const infobulle = [erreur, c.code === 'imp' ? infobulleImpression(e) : undefined].filter(Boolean).join(SAUT)
+  const toutFige = figee !== undefined && !figee.cibleSeule
+  // Une erreur s'affiche sur son champ (bord rouge) ; son message ouvre l'infobulle, comme le motif d'une case figee.
+  const infobulle = [erreur, figee?.motif, c.code === 'imp' ? infobulleImpression(e) : undefined].filter(Boolean).join(SAUT)
   return (
-    <div className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')}
+    <div className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')
+                    + (toutFige ? ' rig-editions__champ--fige' : '')}
          title={infobulle || undefined}>
       <button type="button" role="switch" aria-checked={coche} className="rig-editions__inter"
-              aria-label={`${c.nom} pour ${e.destinataire}`}
+              aria-label={`${c.nom} pour ${e.destinataire}`} disabled={toutFige}
               onClick={() => plan('editionModifier', { ligne, canal: c.code, coche: !coche })}>
         <span className="rig-editions__inter-bouton"></span>
       </button>
@@ -207,7 +216,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, erreur }:
       {c.code === 'imp' && etat !== 'vide' && (
         <span className="rig-editions__ex">
           ×<Saisie className="rig-editions__ex-saisie" valeur={String(e.exemplaires)} inputMode="numeric"
-                   aria-label={`Exemplaires pour ${e.destinataire}`}
+                   aria-label={`Exemplaires pour ${e.destinataire}`} readOnly={toutFige}
                    changer={(v) => {
                      const n = Number.parseInt(v, 10)
                      if (Number.isFinite(n)) plan('editionModifier', { ligne, canal: 'imp', exemplaires: n })
@@ -216,7 +225,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, erreur }:
         </span>
       )}
       <Saisie className="rig-editions__saisie" valeur={valeur} placeholder={c.mot} spellCheck={false}
-              aria-label={`${c.nom} : cible pour ${e.destinataire}`}
+              aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
               changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
     </div>
   )

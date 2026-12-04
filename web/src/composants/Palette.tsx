@@ -515,7 +515,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes }: Propri
           <span className="rig-palette__t1"><Surligne texte={e.a.libelle} saisie={saisie} /></span>
           <span className="rig-palette__t2">{e.a.verbe} · {e.a.detail}</span>
         </span>
-        <Touche>{e.a.touche}</Touche>
+        {e.a.touche !== null && <Touche>{e.a.touche}</Touche>}
       </>
       break
     case 'travail':
@@ -646,7 +646,7 @@ function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue
         <div className="rig-palette__nom"><Surligne texte={e.a.libelle} saisie={saisie} /></div>
         <div className="rig-palette__para">{e.a.detail}</div>
         <div className="rig-palette__para">{e.a.verbe} · dossier {vue.dossierDesPieces}</div>
-        <div className="rig-palette__para">Entree la lance. Sur la page du dossier, la touche <Touche>{e.a.touche}</Touche> aussi.</div>
+        <div className="rig-palette__para">Entree la lance.{e.a.touche !== null && <> Sur la page du dossier, la touche <Touche>{e.a.touche}</Touche> aussi.</>}</div>
       </>
     case 'travail': {
       const t = e.t

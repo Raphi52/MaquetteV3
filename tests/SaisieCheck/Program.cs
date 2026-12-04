@@ -99,8 +99,10 @@ try
         // fix-ok: le plan de travail intercale PublierDocument() entre l ecriture et Etat.Enregistrer() ; on verifie le corps de Ecrire, pas l adjacence
         "la methode qui ecrit un champ enregistre dans la foulee");
 
-    // --- 4b. Formulaire du milieu (demande du 15/09/2026) : bouton Actions
-    // (liste XACTION lue en base) et bouton Historique (qui a change quoi).
+    // --- 4b. Formulaire du milieu (demande du 15/09/2026) : la trace (qui a
+    // change quoi) et la liste XACTION lue en base. Les boutons Actions et
+    // Historique de la fiche sont retires depuis le 04/12/2026 : le panneau de
+    // droite les porte (son Fil reprend cette trace).
     var h = new AccueilEtat();
     h.NoterModification("0000", new ModificationChamp(DateTime.Now, "jean.dupont",
         "Informations des Formalites > Annonce Bodacc", "N° parution", "BODACC.NUM_PARUTION", "12", "13"));
@@ -111,7 +113,7 @@ try
         "une modification est ecrite sur disque avec auteur, avant et apres ; une valeur inchangee n est pas notee");
     Exiger(ActionsXaction.Liste.Length == 20 && ActionsXaction.Liste[0].Code == "1GDMNX"
            && ActionsXaction.Liste[^1].Code == "XVERIF",
-        "le menu Actions porte les 20 actions (nature A) du processus XACTION lues en base");
+        "la liste XACTION porte les 20 actions (nature A) du processus lues en base");
     // PORTE EN REACT (lot 6, 19/11/2026) : Components/FicheInformationsDossier.razor
     // n'est plus qu'une coquille. Le champ se dessine dans
     // web/src/composants/FicheInformationsDossier.tsx et remonte sa valeur a la
@@ -127,8 +129,6 @@ try
            && Regex.IsMatch(fiche, @"void Saisir[\s\S]{0,200}?if \(!Verrou\) \{ Modifier\(bloc, c, cle, apres\)")
            && Regex.IsMatch(fiche, @"(void|async Task) Modifier[\s\S]{0,500}?Etat\?\.NoterModification\("),
         "chaque saisie du formulaire passe par l historique");
-    Exiger(Regex.IsMatch(tsxFiche, @"\{vue\.historique \? \([\s\S]{0,2000}?rig-histo__avant[\s\S]{0,1500}?\) : \("),
-        "le bouton Historique remplace le formulaire par le journal");
 
     // La session de la fiche, EXECUTEE comme la coquille et React la jouent.
     // Son etat ecrit dans un fichier jetable (RIGV3_ETAT), jamais dans celui
@@ -170,10 +170,15 @@ try
                && hf.Modifications["0000"].Count == ecritures && Montre(envoi, "Actif"),
             "une demande en attente n est PAS une modification : la trace et le KBIS restent ceux en vigueur (execute)");
 
-        var histo = RigV3Desktop.Pont.FicheInformationsDossier.Agir(libre, "historique", J(null));
-        Exiger(histo.Historique && histo.Entrees.Length == ecritures && histo.Entrees[0].Apres == "Actif"
-               && histo.Entrees[0].Avant == "(vide)",
-            "le bouton Historique montre le journal, le plus recent en tete (execute)");
+        // Historique et Actions ne sont plus des gestes de la fiche (04/12/2026) :
+        // le panneau de droite les porte. Un geste inconnu est refuse, jamais ignore.
+        bool Refuse(string geste)
+        {
+            try { RigV3Desktop.Pont.FicheInformationsDossier.Agir(libre, geste, J(null)); return false; }
+            catch (InvalidOperationException e) { return e.Message == $"Geste inconnu de la fiche : {geste}."; }
+        }
+        Exiger(Refuse("historique") && Refuse("menuActions") && Refuse("choisir"),
+            "la fiche n a plus ni Historique ni Actions : ces gestes sont refuses (execute)");
         RigV3Desktop.Pont.FicheInformationsDossier.Fermer(libre);
         RigV3Desktop.Pont.FicheInformationsDossier.Fermer(verrou);
     }

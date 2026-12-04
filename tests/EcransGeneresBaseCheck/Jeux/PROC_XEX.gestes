@@ -24,6 +24,8 @@ lignes:
 2013B60002 | KBIS INTERNE BETA SAS · 523 006 020 · radié le 30/06/2020 · 1 Kbis interne, le dernier le {J+0} | Dossiers RCS | EnCours | []
 2013B60001 | KBIS INTERNE ALPHA SARL · 523 006 010 · 1 Kbis interne, le dernier le 15/01/2025 | Dossiers RCS | EnCours | []
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_ID_DSRCS, '|', DMND_NUM_INDICATIF, '|', DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'XEX' AND DMND_ID_DSRCS = 2300602 => V|2300602|2013B60002|KBIS INTERNE BETA SAS
+# L'extrait pose pour le service Kbis (lot 12 du plan-0b5d53ce) : la ligne « lot un » du parametrage XEX, comme les 171 XEX validees de RIG_DEV.
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', CONVERT(int, l.LGEDT_DIFFERE), '|', l.LGEDT_ETAT_EDT, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC), ',') FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_CODE_PROSS = 'XEX' AND d.DMND_ID_DSRCS = 2300602 => KBISXML_1_PDF|PDF|Proximité|1|1|0|I|sceau-et-signature|SB
 fiche: 2300602
 Dossier RCS › Numéro de gestion = 2013B60002
 Demande › Désignation = KBIS INTERNE BETA SAS

@@ -183,19 +183,19 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal const string TypeEvenement = "EIMQPIE";
 
     /// <summary>La colonne de CODE_MOTIF des motifs ouverts aux inscriptions (ULT_COMBO_CODE_MOTIF.cs:21), en réclamation comme en refus.</summary>
-    private const string ColonneMotif = "R_CODEMOTIF_INS";
+    internal const string ColonneMotif = "R_CODEMOTIF_INS";
 
     /// <summary>Le libellé de la source des éditions d'une inscription (PROC_INSCRIPTION_GENERIQUE.cs:546-551).</summary>
-    private const string Inscriptions = "Inscriptions";
+    internal const string Inscriptions = "Inscriptions";
 
     /// <summary>La source des éditions d'une inscription comme RIG v2 l'écrit : l'INSCRIPTION d'identifiant « -1 » (en-tête).</summary>
     private static readonly EditionsRcsV2.SourceEdition SourceInscription = new("INSCRIPTION", "-1");
 
     /// <summary>La facture d'une inscription n'a pas de source (LOT2_FACTURE créée sans inscription, PROC_INSCRIPTION_GENERIQUE.cs:731).</summary>
-    private static readonly EditionsRcsV2.SourceEdition AucuneSource = new(null, null);
+    internal static readonly EditionsRcsV2.SourceEdition AucuneSource = new(null, null);
 
     /// <summary>Les saisies de la facturation qu'une réclamation, non facturée, refuse ; un refus ne lit pas la case des frais postaux.</summary>
-    private static readonly string[] SaisiesFacture = [FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant, FacturationV2.ChampTitre,
+    internal static readonly string[] SaisiesFacture = [FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant, FacturationV2.ChampTitre,
                                                        FacturationV2.ChampBanque, FacturationV2.ChampPayeur, FacturationV2.ChampFraisReclamation,
                                                        FacturationV2.ChampFraisRefus];
 
@@ -666,13 +666,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Le destinataire des éditions : le client facturé (DestinataireFacturation), sans INFO_DESTINATAIRE -- RIG v2 n'en écrit pas
     /// pour une inscription (_AddDestinataire, PROC_INSCRIPTION_GENERIQUE.cs:526-536 ; DMNED_ID_INFDS vide dans RIG_DEV) : son adresse n'est
     /// pas passée, son bloc si.</summary>
-    private static async Task<EditionsRcsV2.Destinataire?> DestinataireAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    internal static async Task<EditionsRcsV2.Destinataire?> DestinataireAsync(GesteEnCours geste, int idClient, CancellationToken ct)
         => await EditionsRcsV2.DestinataireAsync(geste, idClient, null, ct) is { } d ? d with { IdAdresse = null } : null;
 
     /// <summary>LTREC_REFERENCES_2 (DoGenererLettreRecommandee, PROC_INSCRIPTION_GENERIQUE.cs:700-706) : l'agent, ou ses initiales si le greffe
     /// le règle (INITIALES_LRAR_INSCRIPTIONS) ou si son nom dépasse 15 caractères -- UTLST_INITIALES n'est pas dans soc.Compte, la V3 prend la
     /// première lettre de chaque mot, comme EcrivainComptesAnnuels.</summary>
-    private static string ReferenceAgent(GesteEnCours geste, bool initiales)
+    internal static string ReferenceAgent(GesteEnCours geste, bool initiales)
     {
         var agent = geste.Agent.NomAffiche.Trim();
         return !initiales && agent.Length <= 15 ? agent
@@ -680,7 +680,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     }
 
     /// <summary>Le geste fait, avec les éditions que sa demande a mises dans la file (ResultatGeste.Editions, lot 5 : le tableau des éditions).</summary>
-    private static async Task<IssueGeste> AvecEditionsAsync(GesteEnCours geste, int idDemande, CancellationToken ct, IssueGeste issue)
+    internal static async Task<IssueGeste> AvecEditionsAsync(GesteEnCours geste, int idDemande, CancellationToken ct, IssueGeste issue)
         => issue is IssueGeste.Fait fait ? fait with { Editions = await EditionsV2.DuGesteAsync(geste, [idDemande], ct) } : issue;
 
     private static bool Coche(string? valeur) => valeur?.Trim() is "true" or "1" or "oui" or "Oui";

@@ -26,6 +26,8 @@ import {
   useRecherche, type Saisies,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
+import { ObjetUniqueParLot } from './ObjetUniqueParLot'
+import { ChoixMode } from './SaisieParLot'
 
 const Temps = ['Choisir', 'Conséquences', 'Confirmer'] as const
 
@@ -142,6 +144,9 @@ const TempsUnObjet = ['Lancement', 'Résultat'] as const
 // et n'a plus de bouton : PROC_IA relit sa reponse sans rappeler le service (PROC_IA.cs:60-64) et cache le lancement des
 // qu'une reponse existe (ETP_ENTETE.cs:36-37). Controle final du lot 1 (25/11/2026) : la liasse se cochait dans une liste,
 // et le resultat et l'avis s'affichaient avant le lancement.
+// PAR LOT (lot 12 du plan-0b5d53ce, 04/12/2026) : un descripteur qui ne l'exclut pas (d.parLot) offre « Un dossier | Par lot » ; par lot,
+// ObjetUniqueParLot.tsx prend plusieurs numeros et joue la meme operation sur chacun, resultat ligne par ligne. fix-ok: ajout, cause lue
+// le 04/12/2026 (controle du lot 12) -- OperationSurUnObjet ne prenait qu'un numero : PROC_XEX n'avait aucun mode par lot.
 function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
@@ -152,6 +157,8 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   const [aConfirmer, poserAConfirmer] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
+  const [parLot, poserParLot] = useState(false)
+  const lotOffert = d.parLot !== false
 
   const trouver = (texte: string) => {
     const cherche = normaliser(texte.trim())
@@ -185,10 +192,12 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
       refus(d.valider, `sur « ${objet.nom} » : rien n’est modifié dans la base`), relire)
   }
 
+  if (lotOffert && parLot) return <ObjetUniqueParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Operation">
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>{critere} : <b>{objet?.nom ?? '—'}</b>{etat ? ` · ${etat.libelle}` : ''}</>} />
+        {lotOffert && <div className="rig-lm-outils"><ChoixMode parLot={false} basculer={poserParLot} /></div>}
         <ol className="rig-frise rig-frise--h rig-eg-temps" aria-label="Temps de l’opération">
           {tempsMontres.map((t, k) => (
             <li key={t} className={`rig-frise__pas${k < temps ? ' rig-frise__pas--complet' : ''}${k === temps ? ' rig-frise__pas--courant' : ''}`}>
