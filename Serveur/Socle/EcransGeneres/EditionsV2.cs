@@ -71,7 +71,7 @@ internal static class EditionsV2
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (0, null, refus);
         static string Couper(string s, int n) => s.Length > n ? s[..n] : s;
-        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande validee d'un edition (DemandeValideeAsync, appelee par 4 ecrivains)
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande validee d'un edition (DemandeValideeAsync et DemandeProcessusValideeAsync : 8 appels dans 5 ecrivains, EcrivainKbisInterne, EcrivainOrdonnancesASigner, EcrivainRappelsRbe, EcrivainRedactionEnMasse, EcrivainSignatureElectronique)
         // etait inseree sans arrivee ni ligne du rapport ; InsererDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
         var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {

@@ -148,12 +148,21 @@ internal static class BancGuichet
                 FACTU_NIVEAU_RELANCE tinyint NOT NULL DEFAULT (0));
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
             CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL);
+            -- fix-ok: cause mesuree : ce banc ne creait ni v2.ARRIVEE, ni v2.LIGNE_RAPP_GENE, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
+            CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
+                ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
+                ARRV_CASE_COURRIER varchar(10) NULL);
+            CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
+                LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
+                LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL);
+            ALTER TABLE v2.DEMANDE ADD DMND_ID_ARRV int NULL;
             CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
             CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_DATE_FRAICHEUR datetime NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+            INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, CodeGreffe, Debut,
                                       Chrono, GestionRendus, Redirection, TableCible, ColonneCible)
             VALUES ('FACV3', YEAR(GETDATE()), 0, 'Factures de la V3 (NUM-020)', 'LA-C', 2, 'V3-', NULL, 6, NULL, 1, NULL, 0, NULL, 'FACTURE', 'NUMERO_FACTURE');
@@ -317,6 +326,12 @@ internal static class BancGuichet
                && await Demande(requi) == $"REQUI|Q|1|Guichet — saisie du {jour}|-|-|-|-|{IdV2Agent}",
             $"créer : MAN-0042 (après MAN-0041 de ce greffe ; MAN-9999 d'un autre greffe et MAN-3801-0098 ignorées), « à saisir » (S), sa REQUI "
             + $"qualifiée en cours « Guichet — saisie du {jour} » (lu : « {r1.Message} », {await Commande(c1)}, {await Demande(requi)})");
+        // La REQUI porte son arrivée (AUT, une seule) et sa ligne du rapport 1, ouverte : Demande.CreateDemande de RIG v2 (frmREQUI.cs:155).
+        var arrivees = await Valeur("SELECT COUNT(*) FROM v2.ARRIVEE");
+        var lignesOuvertes = await Valeur($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {requi} AND LRPGN_NUM_LIGNE = 1 AND LRPGN_HEURE_FIN IS NULL");
+        var modeArrivee = await Valeur($"SELECT a.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE a JOIN v2.DEMANDE d ON d.DMND_ID_ARRV = a.ARRV_ID_ARRV WHERE d.DMND_ID_DMND = {requi}");
+        Exiger(arrivees == "1" && lignesOuvertes == "1" && modeArrivee == "AUT",
+            $"la REQUI du guichet porte son arrivée (mode AUT, une seule) et sa ligne du rapport 1, ouverte (lu : {arrivees} arrivée(s), {lignesOuvertes} ligne(s) ouverte(s), mode « {modeArrivee} »)");
         var (sG, rG) = await Creer(5, "MAN-0042");
         var c2 = Id(rG);
         Exiger(sG == HttpStatusCode.OK && rG.Message == GuichetCommandesWeb.AjouteeAuGroupement("MAN-0042") && await Commande(c2) == $"MAN-0042|2|S|5|-|-|-|{Greffe}|MAN|{IdV2Agent}"
