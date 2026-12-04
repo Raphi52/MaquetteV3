@@ -145,12 +145,11 @@ internal static class RelancesRsurv
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         };
         if (idAction is not null) valeurs["DMND_ID_ACTRC"] = idAction;
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
         // L'arrivee, la categorie et la ligne du rapport general que Demande.CreateDemande cree avec elle (Demande.cs:476-517), la ligne
-        // close a la validation (Cloturer(Validee)) -- CreationV2.EnregistrerDemandeAsync, lot 5 du plan-0b5d53ce (03/12/2026).
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, processus, "V", ct);
-        if (refusArrivee is not null) return (null, null, refusArrivee);
-        return (id, numero, null);
+        // close a la validation (Cloturer(Validee)) : CreationV2.InsererDemandeAvecArriveeAsync (lot 5, puis lot 18 du plan-0b5d53ce).
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, "V", valeurs, ct);
+        if (id is null) return (null, null, refusArrivee);
+        return (id.Value, numero, null);
     }
 
     /// <summary>Le courrier de la relance (v2.DEMANDE_EDITION) du dossier <paramref name="idDossier"/>, si le parametre d'edition

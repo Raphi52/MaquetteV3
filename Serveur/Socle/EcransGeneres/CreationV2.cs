@@ -351,7 +351,9 @@ internal static class CreationV2
             S(EtapeInstance, ChampActe), dateActe, saisine, geste.Maintenant, S(EtapeInstance, ChampNote));
         if (VerifierDates(instance) is { } dates) return IssueGeste.Refuser(dates);
 
-        var (demande, refusDemande) = await CreerDemandeAsync(geste, saisie.CodeProcessus, "I", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la saisie d'instance creait sa demande « I » sans arrivee ni ligne du
+        // rapport (CreerDemandeAsync seul) ; CreerDemandeAvecArriveeAsync les pose (Demande.cs:476-517), ligne close a « I » (la saisie sauvee).
+        var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, saisie.CodeProcessus, "I", ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         var (creee, refus) = await CreerInstanceAsync(geste, code, instance, demande.IdAffaire,
             new PartieSaisie(S(EtapeDemandeur, ChampCivilite), S(EtapeDemandeur, ChampDesignation), S(EtapeDemandeur, ChampSiren)), saisie.QualifDemandeur,
@@ -397,6 +399,44 @@ internal static class CreationV2
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
         return (new DemandeCreee(id, numero, affaire), null);
+    }
+
+    /// <summary>La valeur d'etat « qualifiee, en cours » de RIG v2 (Demande.EtatQualifiee, Demande.cs:45).</summary>
+    internal const string EtatQualifiee = "Q";
+
+    /// <summary>
+    /// L'ETAT DE SORTIE de la ligne du rapport general d'une demande creee a l'etat <paramref name="etat"/> : la demande est close a cet
+    /// etat (LRPGN_ETAT_DEMANDE_SORTIE). « Q » (qualifiee, en cours : Demande.CreateDemande, Demande.cs:476-517) laisse la ligne ouverte,
+    /// comme la demande d'« Envoyer vers XDCA » (OPE_REJETS_BILANS.cs:252-256, EcrivainBilansRejetes). Null = ouverte.
+    /// </summary>
+    internal static string? EtatSortieDeCreation(string etat) => etat == EtatQualifiee ? null : etat;
+
+    /// <summary>
+    /// LA DEMANDE D'UNE CREATION avec ce que Demande.CreateDemande ecrit avec elle (Demande.cs:476-517) : son arrivee, sa categorie et sa
+    /// ligne du rapport general (EnregistrerDemandeAsync), dans le meme geste. Les creations de demande du socle passent par ici (lot 18 du
+    /// plan-0b5d53ce) ; les exceptions mesurees n'y passent pas : l'INTCREA, cree par Demande.CreateDemandeSeule (sans arrivee,
+    /// IntegrationCreances.cs:131), et l'immatriculation, qui pose son arrivee a l'etat final (EcrivainImmatriculation.RapportAsync).
+    /// Un refus de la numerotation d'arrivee rend (null, refus) : le geste est annule en entier.
+    /// </summary>
+    internal static async Task<(DemandeCreee? Demande, string? Refus)> CreerDemandeAvecArriveeAsync(GesteEnCours geste, string codeProcessus,
+        string etat, CancellationToken ct)
+    {
+        var (demande, refus) = await CreerDemandeAsync(geste, codeProcessus, etat, ct);
+        if (demande is null) return (null, refus);
+        var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, demande.Id, codeProcessus, EtatSortieDeCreation(etat), ct);
+        return refusArrivee is null ? (demande, null) : (null, refusArrivee);
+    }
+
+    /// <summary>
+    /// La meme chose pour une demande inseree directement, avec ses valeurs propres (ecrivains qui ne passent pas par CreerDemandeAsync) :
+    /// rend son id, ou le refus de la numerotation d'arrivee.
+    /// </summary>
+    internal static async Task<(int? Id, string? Refus)> InsererDemandeAvecArriveeAsync(GesteEnCours geste, string codeProcessus, string etat,
+        IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
+    {
+        var id = await InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
+        var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, id, codeProcessus, EtatSortieDeCreation(etat), ct);
+        return refusArrivee is null ? (id, null) : (null, refusArrivee);
     }
 
     /// <summary>Le nom, le numero indicatif et les numeros de la demande (PROC_IPE.cs:304-307), et son lien au sequenceur.</summary>

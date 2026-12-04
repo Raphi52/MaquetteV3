@@ -985,7 +985,7 @@ internal static class FacturationV2
 
     // ------------------------------------------------------------ 4. LA FACTURE D'UNE INSTANCE (plan-0b5d53ce, lot 5, 03/12/2026)
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une injonction et celle du depot qui la
-    // regularise etaient refusees ou non ecrites (« Non repris : la facture », InjonctionsIsurv.Message ; EcrivainComptesAnnuels, controle 5) :
+    // regularise etaient refusees ou non ecrites (le message qu'InjonctionsIsurv.Message posait avant ce lot ; EcrivainComptesAnnuels, controle 5) :
     // le manque du socle note au plan s'ajoute ici, dans le fichier de la facture.
 
     /// <summary>

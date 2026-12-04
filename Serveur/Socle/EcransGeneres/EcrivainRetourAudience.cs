@@ -71,8 +71,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (R_CHAMBRE_AVEC_COMPO).
 ///
 /// CE QUE LA V3 NE REPREND PAS (nomme, rien en silence, avec la raison) :
-///   - l'arrivee et la ligne du rapport general de la demande MJUDS (Demande.cs:480, :512) : la V3 ne les ecrit pour aucune demande
-///     (CreationV2.CreerDemandeAsync) ; ni le sequenceur « 2W » que portent les demandes MJUDS des instances d'injonction de RIG_DEV,
+///   - l'arrivee et la ligne du rapport general de la demande MJUDS (Demande.cs:480, :512) : ecrites dans le meme geste par
+///     CreationV2.InsererDemandeAvecArriveeAsync (lot 18 du plan-0b5d53ce) ; ni le sequenceur « 2W » que portent les demandes MJUDS des instances d'injonction de RIG_DEV,
 ///     absent du code de PROC_MJUDS (seuls 2J, 2P et 2R, :995-1002) ;
 ///   - pour « Marquer », l'evenement FUTUR lie a l'evenement du code : RIG v2 le calcule en memoire (AddEvenementProcedureSurvenu,
 ///     IEntiteJudiciaire.cs:132-151, :144) mais ne l'enregistre pas -- seuls l'appel et l'evenement survenu sont sauves
@@ -232,7 +232,9 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
             var instance = await LireInstanceAsync(geste, a.IdInstance, ct);
             var (numero, refusNumero) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
             if (numero is null) return IssueGeste.Refuser(refusNumero!);
-            demandes[a.IdInstance] = (await DemandeAsync(geste, CodeProcessus, a.IdInstance, a.Role, instance, numero, ct), numero, instance);
+            var (idDemande, refusDemande) = await DemandeAsync(geste, CodeProcessus, a.IdInstance, a.Role, instance, numero, ct);
+            if (idDemande is not { } idCree) return IssueGeste.Refuser(refusDemande!);
+            demandes[a.IdInstance] = (idCree, numero, instance);
         }
 
         var ids = new List<string>();
@@ -344,16 +346,19 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
     // fix-ok: contrôle du lot 7 (27/11/2026) -- « Valider la décision » de PROC_MPCS créait la décision sans son édition, faute
     // de demande MPCS où la rattacher (DecisionJudiciaire.CreateDemandeEdition(idDemande…), PROC_MPCS.cs:1337-1346) : cette demande
     // est la même que celle du renvoi, d'où le code processus et l'instance en paramètres ; le renvoi garde « MJUDS ».
-    internal static async Task<int> DemandeAsync(GesteEnCours geste, string codeProcessus, int idInstance, string role, InstanceRenvoi instance,
-                                                 string numero, CancellationToken ct)
+    // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande MJUDS du renvoi (DemandeAsync) etait inseree sans arrivee ni ligne
+    // du rapport ; InsererDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517). Le refus de la numerotation remonte.
+    internal static async Task<(int? Id, string? Refus)> DemandeAsync(GesteEnCours geste, string codeProcessus, int idInstance, string role,
+                                                                      InstanceRenvoi instance, string numero, CancellationToken ct)
     {
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = instance.NomCourant,
             ["DMND_NUM_INDICATIF"] = role, ["DMND_LES_NUMEROS"] = string.Join(" ", role, instance.RepGeneral),
             ["DMND_ID_AFFRE"] = instance.IdAffaire,
         }, ct);
+        if (idCree is not { } id) return (null, refusArrivee);
         var dossiers = new List<(string Sequenceur, int Valeur)> { (VerrouDemandeV2.SequenceurInstance, idInstance) };
         if (instance.IdPc is { } pc) dossiers.Add(("2P", pc));
         else if (instance.IdPrevention is { } prevention) dossiers.Add(("2R", prevention));
@@ -363,7 +368,7 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
                 ["DSSDM_ID_DMND"] = id, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur,
                 ["DSSDM_VALEUR_SEQUENCEUR"] = valeur.ToString(CultureInfo.InvariantCulture),
             }, ct);
-        return id;
+        return (id, null);
     }
 
     /// <summary>Les decisions deja deliberees de l'appel (AppelAffaire.DecisionsJudiciairesDeliberés, AppelAffaire.cs:315-322 :

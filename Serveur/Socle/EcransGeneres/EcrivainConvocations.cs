@@ -45,8 +45,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (dossier RCS, premier dirigeant, :286-304) ne gardent qu'elle ;
 ///   - l'adresse d'un huissier INTERVENANT (interv.Adresse.AdresseMultiLignesPourEdition, :352) : la V3 ne recompose pas l'adresse
 ///     d'edition d'un intervenant ; son destinataire s'ajoute sans adresse ;
-///   - l'arrivee et la ligne du rapport general de la demande (Demande.cs:480, :512) : la V3 ne les ecrit pour aucune demande
-///     (CreationV2.CreerDemandeAsync).
+///   - l'arrivee et la ligne du rapport general de chaque demande GCONV (Demande.cs:480, :512) : ecrites dans le meme geste par
+///     CreationV2.InsererDemandeAvecArriveeAsync (lot 18 du plan-0b5d53ce).
 /// </summary>
 internal sealed class EcrivainConvocations : IEcrivainEcran
 {
@@ -122,12 +122,14 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         {
             var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
             if (numero is null) return IssueGeste.Refuser(refus!);
-            var idDemande = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+            // La demande GCONV de la ligne, avec son arrivee et sa ligne du rapport (CreationV2.InsererDemandeAvecArriveeAsync, lot 18 du plan-0b5d53ce).
+            var (idCree, refusDemande) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, "GCONV", "V", new Dictionary<string, object?>
             {
                 ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "GCONV", ["DMND_DATE_CREATION"] = geste.Maintenant,
                 ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = "GCONV instance " + l.Role,
                 ["DMND_NUM_INDICATIF"] = l.Role, ["DMND_LES_NUMEROS"] = l.Role, ["DMND_ID_DSRCS"] = l.IdDossier,
             }, ct);
+            if (idCree is not { } idDemande) return IssueGeste.Refuser(refusDemande!);
 
             var ecrits = await EvenementsProcedureV2.SurvenuAsync(geste, l.IdInstance, code, geste.Maintenant.Date, avecFutur: false, ct);
             var calcul = await EditionsEvenementV2.CalculerAsync(geste, l.Instance,

@@ -71,13 +71,16 @@ internal static class EditionsV2
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (0, null, refus);
         static string Couper(string s, int n) => s.Length > n ? s[..n] : s;
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande validee d'un edition (DemandeValideeAsync, appelee par 4 ecrivains)
+        // etait inseree sans arrivee ni ligne du rapport ; InsererDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
+        var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_ID_AFFRE"] = objet.IdAffaire,
             ["DMND_NOM"] = Couper(objet.Nom, 255), ["DMND_NUM_INDICATIF"] = Couper(objet.Indicatif, 14), ["DMND_LES_NUMEROS"] = Couper(objet.Numeros, 128),
             ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
+        if (idCree is not { } id) return (0, null, refusArrivee);
         await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
         {
             ["DSSDM_ID_DMND"] = id, ["DSSDM_CODE_SEQUENCEUR"] = objet.Sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = objet.Valeur,
@@ -95,13 +98,15 @@ internal static class EditionsV2
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (0, null, refus);
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        // La demande du processus est une demande creee : son arrivee et sa ligne du rapport avec elle (lot 18 du plan-0b5d53ce).
+        var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus,
             ["DMND_NOM"] = nom is null ? null : nom.Length > 255 ? nom[..255] : nom,
             ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
+        if (idCree is not { } id) return (0, null, refusArrivee);
         return (id, numero, null);
     }
 

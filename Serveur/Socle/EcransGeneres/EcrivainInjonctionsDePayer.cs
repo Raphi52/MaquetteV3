@@ -324,7 +324,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         DemandeCreee demande;
         if (formalite is null)
         {
-            var (creee, refusDemande) = await CreerDemandeAsync(geste, CodeProcessus, "V", ct);
+            var (creee, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande d'injonction creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
             demande = creee;
         }

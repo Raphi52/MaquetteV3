@@ -38,4 +38,7 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d
 geste: Agir Éditer les courriers
 ids: 1100512
 resultat: fait
+# Les demandes SRBE creees par les deux lignes (lot 18) : chacune porte son arrivee et sa ligne du rapport, fermee a « V » (la demande
+# validee). Mesure sur la base de banc : « nombre / sans arrivee / ligne fermee ». Le dossier 1100502 n'a pas de ligne : la liste (sans dossier) est exclue.
+controle: SELECT CAST(COUNT(*) AS varchar(3)) + '/' + CAST(SUM(CASE WHEN d.DMND_ID_ARRV IS NULL THEN 1 ELSE 0 END) AS varchar(3)) + '/' + CAST(SUM(CASE WHEN l.LRPGN_ID_LRPGN IS NOT NULL AND l.LRPGN_HEURE_FIN IS NOT NULL AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' THEN 1 ELSE 0 END) AS varchar(3)) FROM v2.DEMANDE AS d LEFT JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'SRBE' AND (d.DMND_NOM LIKE 'Rappel RBE %' OR d.DMND_NOM LIKE 'Relance 1 RBE %') => 2/0/2
 controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', CAST(e.DMNED_RECTO_VERSO AS int), '|', d.DMND_NOM) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS = 1100502 => LRNRBE_1_IMP|0|Relance 1 RBE RBE BETA SAS

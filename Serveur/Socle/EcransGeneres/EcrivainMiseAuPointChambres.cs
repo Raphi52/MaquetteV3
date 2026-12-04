@@ -219,8 +219,9 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
                         var (numero, refusNumero) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
                         if (numero is null) return IssueGeste.Refuser(refusNumero!);
                         var instance = await EcrivainRetourAudience.LireInstanceAsync(geste, a.IdInstance, ct);
-                        demandes[a.IdInstance] = demande =
-                            (await EcrivainRetourAudience.DemandeAsync(geste, CodeProcessus, a.IdInstance, a.Role, instance, numero, ct), numero, a.Role);
+                        var (idDemande, refusDemande) = await EcrivainRetourAudience.DemandeAsync(geste, CodeProcessus, a.IdInstance, a.Role, instance, numero, ct);
+                        if (idDemande is not { } idCree) return IssueGeste.Refuser(refusDemande!);
+                        demandes[a.IdInstance] = demande = (idCree, numero, a.Role);
                     }
                     editions.Add((a.Role, demande.Id, edition));
                 }

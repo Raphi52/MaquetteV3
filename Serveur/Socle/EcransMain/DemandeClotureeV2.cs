@@ -27,13 +27,15 @@ internal static class DemandeClotureeV2
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        // Une demande creee et close dans le geste : son arrivee et sa ligne du rapport avec elle (lot 18 du plan-0b5d53ce).
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom,
             ["DMND_ID_AFFRE"] = idAffaire,
         }, ct);
-        return (new Ecrite(id, numero), null);
+        if (id is null) return (null, refusArrivee);
+        return (new Ecrite(id.Value, numero), null);
     }
 
     /// <summary>L'utilisateur RIG v2 de l'agent (soc.Compte.IdV2, repris de UTILISATEUR) ; null s'il n'en a pas.</summary>

@@ -35,9 +35,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// du dossier (DestinataireDossierV2.AdresseReferentAsync, lot 7 du plan-0b5d53ce, 03/12/2026) ; vide sans etablissement adresse.
 /// NON REPRIS (nomme, lot 18 du plan-0b5d53ce) : le fichier de donnees XML de la fusion Word de cette liste. Le socle sait le ranger
 /// (EditionsV2.DemandeEditionWordAsync, parametre xmlFlux, EditionsV2.FluxAsync) ; ce qui manque, c'est le XML SRBE lui-meme : son titre
-/// (« Surveillance des dépôts relatifs au bénéficiaire effectif », PROC_SRBE_RAPPEL.cs:229-233) porte le texte « Criteres » de
-/// etP_RECHERCHE_CRITERES, dont la V3 n'a pas d'equivalent verifie, et chaque ligne sa colonne « Courrier » (typeLettre, :188-192) : un
-/// XML sans ces deux textes serait un document faux pour le greffe. Reste a faire : leur equivalent V3, puis ce parametre.
+/// (« Surveillance des dépôts relatifs au bénéficiaire effectif », PROC_SRBE_RAPPEL.cs:229-233) porte une ligne « Critères » : RIG v2 la
+/// tire des critères saisis à chaque recherche (OPE_RECHERCHE_CRITERES.Criteres, PROC_SRBE_RAPPEL/Recherche Critères, :29-80), que la V3
+/// ne garde pas. Chaque ligne porte sa colonne « Courrier » (typeLettre, :188-192). Un XML sans un texte de critères fidèle serait un
+/// document faux pour le greffe : le texte à imprimer est une décision du chef (lot 18, en attente). L'arrivée de chaque demande SRBE est
+/// posée (CreationV2.CreerDemandeAvecArriveeAsync, lot 18).
 /// Traces : famille « demande », chaque demande SRBE creee (et la liste), « a cree ».
 /// </summary>
 internal sealed class EcrivainRappelsRbe : IEcrivainEcran
@@ -85,7 +87,7 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
             var rappel = d.Immatriculation < LecteurRappelsRbe.DateLimiteRappel;
             var (typeLettre, code) = rappel ? ("Rappel", ParametreRappel) : ("Relance 1", ParametreRelance);
             if (rappel) rappels++; else relances++;
-            var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, "SRBE", "V", ct);
+            var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "SRBE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande SRBE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (demande is null) return IssueGeste.Refuser(refus!);
             var dossier = d.Id.ToString(CultureInfo.InvariantCulture);
             await CreationV2.RattacherAsync(geste, demande, $"{typeLettre} RBE {d.Designation}", d.NumeroGestion, d.NumeroGestion, "R", dossier, ct);

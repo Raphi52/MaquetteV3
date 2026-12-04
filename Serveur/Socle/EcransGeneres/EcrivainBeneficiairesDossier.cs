@@ -312,15 +312,13 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             var patronyme = FormeLigne.Texte(r, "Patronyme");
             designation = patronyme.Length > 0 ? $"{patronyme} {FormeLigne.Texte(r, "Prenom")}".Trim() : FormeLigne.Texte(r, "Denomination");
         }
-        var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, "BE", "V", ct);
+        // L'arrivee et la ligne du rapport general de la demande sont posees dans le meme geste (CreerDemandeAvecArriveeAsync, lot 18).
+        var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "BE", "V", ct);
         if (demande is null) return (null, null, refus);
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_DSRCS = @dossier WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", $"{prefixe} {designation}"), new SqlParameter("@numero", numero), new SqlParameter("@dossier", idDossier),
             new SqlParameter("@id", demande.Id));
-        // L'arrivee et la ligne du rapport general de la demande (Demande.CreateDemande, Demande.cs:479-517) : lot 18 du plan-0b5d53ce.
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, "BE", "V", ct);
-        if (refusArrivee is not null) return (null, null, refusArrivee);
         return (demande.Numero, new TraceGeste("demande", $"la demande {demande.Numero} « {prefixe} {designation} »", EditionsV2.Texte(demande.Id),
             "a cree", null, new { Demande = demande.Numero, Processus = "BE", Etat = "V" }), null);
     }
