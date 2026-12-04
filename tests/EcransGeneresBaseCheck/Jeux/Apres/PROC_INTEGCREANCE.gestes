@@ -18,8 +18,7 @@ erreur: Cabinet = Aucun cabinet le 01/07/2099 dans la base du greffe : choisisse
 # 2. La contestation 2202104 avec son cabinet (10/06/2099, CC27, 12:00). Le type de classement n'est pas saisi : le cabinet n'admet que CCBER, il est
 #    pris seul. Le lieu n'est pas saisi : le lieu par defaut du reglage ETCREA_LIEU_CONTEST. Ecrit : une demande (categorie et ligne du rapport),
 #    une instance KCC7 numerotee (role JC, repertoire JG), deux parties (D, F), l'appel au cabinet (APPAF_ID_ADNC 2702001, 12:00, CCBER),
-#    les evenements 2CONCECDEB et 2CONCEC, la facture des articles des evenements (26-2 x 2), les mots directeurs, et la convocation de 2CONCEC
-#    (edition CONVCONT27 de PROC_INTEGCREANCE.sql, une ligne) ; la creance sort de la liste.
+#    les evenements 2CONCECDEB et 2CONCEC, la facture des articles des evenements (26-2 x 2), les mots directeurs ; la creance sort de la liste.
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202104
 valeur: Date du cabinet = 2099-06-10
@@ -35,13 +34,6 @@ controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NU
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS ar JOIN v2.FACTURE AS f ON ar.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 2
 controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 0 ELSE 1 END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => 1
 controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => V
-# fix-ok: ajout de controles, pas un correctif (lot 27, revue du juge du 04/12/2026) -- cause mesuree : les mots directeurs de l'instance
-# (v2.RIG_MOTS_DIRECTEUR_PCINST, MotsDirecteursV2.GenererAsync, ContestationsCreancesV2.cs:272) et la convocation de 2CONCEC (DEMANDE_EDITION,
-# EditionsEvenement.CreerAsync, ContestationsCreancesV2.cs:302, maquette CONVCONT27 de PROC_INTEGCREANCE.sql) n'etaient lus par aucun controle.
-controle: SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' AND m.MDPCI_MOTS LIKE '%NR2026JC00001%' => 1
-controle: SELECT CONVERT(varchar(10), m.MDPCI_DATE_AUD, 103) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 10/06/2099
-controle: SELECT STRING_AGG(de.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => Convocation contestation banc
-controle: SELECT CASE WHEN i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL THEN 1 ELSE 0 END FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_NUM_PC = 'L12PC0001' WHERE d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 1
 ---
 # 3. Un defaut de reponse (2202130) dont le juge est inconnu : REFUSE en rouge sur « Juge », rien n'est ecrit. Jumeau accepte : le bloc 4.
 geste: Agir Intégrer les créances sélectionnées
@@ -66,6 +58,3 @@ controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_CODE_EVE_PRO) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' => 2DEFREP
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' => 0
 controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 0 ELSE 1 END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202130 => 1
-# Lot 27, revue du juge (04/12/2026) : le defaut de reponse a aussi ses mots directeurs. RIG v2 les pose pour toutes les creances de l'integration
-# (GenererMotsDirecteurs_InstancesLiees, OPE_CREANCES_CONTESTATION.cs:346 et :604-607) ; V3 : ContestationsCreancesV2.cs:272, hors du si contestation.
-controle: SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = 'Défaut de réponse CREANCIER DEFAUT F' AND m.MDPCI_MOTS LIKE '%NR2026JD00001%' => 1

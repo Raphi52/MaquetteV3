@@ -791,6 +791,24 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     }
 }
 
+// Lot 27, revue du juge (04/12/2026) : les controles de la contestation et du defaut de reponse. Un jeu de bench porte UN code de procedure
+// (son nom de fichier) : PROC_INTEGCREANCE.gestes et Apres/PROC_INTEGCREANCE.gestes sont deja pris, et le jeu Apres reste fige par la revue.
+// Ces controles lisent ce que la contestation et le defaut ecrivent apres leur geste : ils viennent donc ici, apres la boucle des jeux.
+// fix-ok: ajout de controles, pas un correctif (lot 27) -- cause mesuree : les mots directeurs (v2.RIG_MOTS_DIRECTEUR_PCINST, MotsDirecteursV2.GenererAsync,
+// ContestationsCreancesV2.cs:272), la convocation de 2CONCEC (v2.DEMANDE_EDITION, EditionsEvenement.CreerAsync, ContestationsCreancesV2.cs:302, maquette
+// CONVCONT27 de PROC_INTEGCREANCE.sql) et le lien a la PC (INSTN_ID_PRCLL, ContestationsCreancesV2.cs:221) n'etaient lus par aucun controle.
+const string lot27Contestation = "Contestation créance CREANCIER CONTESTE D", lot27Defaut = "Défaut de réponse CREANCIER DEFAUT F";
+Exiger(await Valeur($"SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = '{lot27Contestation}' AND m.MDPCI_MOTS LIKE '%NR2026JC00001%'") == "1",
+    "lot 27, contestation : ses mots directeurs (NR2026JC00001) sont ecrits dans RIG_MOTS_DIRECTEUR_PCINST");
+Exiger(await Valeur($"SELECT CONVERT(varchar(10), m.MDPCI_DATE_AUD, 103) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = '{lot27Contestation}'") == "10/06/2099",
+    "lot 27, contestation : la date d'audience de ses mots est celle de son cabinet (10/06/2099)");
+Exiger(await Valeur($"SELECT STRING_AGG(de.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_NOM = '{lot27Contestation}'") == "Convocation contestation banc",
+    "lot 27, contestation : la convocation de 2CONCEC est ecrite (DEMANDE_EDITION, maquette CONVCONT27)");
+Exiger(await Valeur($"SELECT CASE WHEN i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL THEN 1 ELSE 0 END FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_NUM_PC = 'L12PC0001' WHERE d.DMND_NOM = '{lot27Contestation}'") == "1",
+    "lot 27, contestation : son instance est rattachee a sa PC (INSTN_ID_PRCLL, L12PC0001)");
+Exiger(await Valeur($"SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE WHERE d.DMND_NOM = '{lot27Defaut}' AND m.MDPCI_MOTS LIKE '%NR2026JD00001%'") == "1",
+    "lot 27, defaut de reponse : ses mots directeurs (NR2026JD00001) sont ecrits dans RIG_MOTS_DIRECTEUR_PCINST");
+
 // LA LISTE LUE AU NOM DE L'AGENT (ILectureDeLAgent, lot 16 du plan-0b5d53ce, 04/12/2026) : « Requêtes métier » par la ROUTE des lignes, que
 // les .attendu ne lisent pas (Lire lit sans appelant). Apres PROC_REQUETES.gestes, l'agent du banc a deux favoris, 300002 puis 300001 :
 // marques « (★) » dans la liste de son greffe (_DoChargerRequetes, OPE_REQUETE.cs:307-310), seuls et dans leur ordre avec « Favoris »
