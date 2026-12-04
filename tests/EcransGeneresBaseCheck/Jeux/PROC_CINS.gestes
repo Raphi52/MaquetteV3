@@ -416,3 +416,19 @@ valeur: Deuxième créancier › SIREN du deuxième créancier = 513 133 099
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Deuxième créancier › Nom du deuxième créancier = « Nom du deuxième créancier » est obligatoire.
+---
+# Deuxième débiteur (lot 28, 04/12/2026) : un numéro de gestion qui ne désigne aucun dossier RCS est refusé en rouge sur ce champ ; rien n'est écrit.
+# Jumeau accepté : Apres/PROC_CINS.gestes, dernier bloc (LOCATAIRE DU BANC en premier débiteur, NON-INSCRIT DU BANC en deuxième).
+# fix-ok: extension (lot 28) -- cause mesuree : la V3 n'avait aucun champ pour un deuxième débiteur (Pont/EcransGeneres/Inscriptions.cs, étape Débiteur) ; ce refus est le contrôle ajouté (ResoudreDebiteurAsync, EcrivainInscriptionsEndettement.cs).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = 2099Z99999
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-26
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = Aucun dossier RCS ne porte le numéro de gestion 2099Z99999.

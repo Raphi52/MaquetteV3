@@ -147,3 +147,19 @@ resultat: fait
 contient: au profit de PREMIER CREANCIER DU BANC et de SECOND CREANCIER DU BANC
 controle: SELECT CONCAT(a.CREND_NUM_ORDRE, '|', b.CREND_NUM_ORDRE, '|', b.CREND_NUM_SIREN, '|', CASE WHEN b.CREND_ID_ADRBS IS NULL THEN 'sans adresse' ELSE 'avec adresse' END) FROM v2.CREANCIER AS a JOIN v2.CREANCIER AS b ON b.CREND_ID_INSCR = a.CREND_ID_INSCR WHERE a.CREND_NOM = 'PREMIER CREANCIER DU BANC' AND b.CREND_NOM = 'SECOND CREANCIER DU BANC' => 1|2|513133099|avec adresse
 controle: SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT c.CREND_ID_INSCR)) FROM v2.CREANCIER AS c WHERE c.CREND_NOM IN ('PREMIER CREANCIER DU BANC', 'SECOND CREANCIER DU BANC') => 2|1
+---
+# 32. Deux débiteurs sur une inscription (lot 28, 04/12/2026) : LOCATAIRE DU BANC (ordre 1, dossier 2013B13301) et NON-INSCRIT DU BANC (ordre 2, hors RCS, NI13371).
+#     Jumeau refusé : PROC_CINS.gestes, dernier bloc (un numéro de gestion inconnu en deuxième débiteur).
+# fix-ok: extension (lot 28) -- cause mesuree : une seule ligne DEBITEUR_END (ordre 1) etait ecrite ; RIG v2 tient une liste de debiteurs (DBEND_NUM_ORDRE).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Deuxième débiteur › Numéro de non-inscrit du deuxième débiteur (hors RCS) = NI13371
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-26
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(db.DBEND_NUM_ORDRE, '|', db.DBEND_ID_RPRTR, '|', ISNULL(db.DBEND_DENOMINATION, ''), '|', ISNULL(db.DBEND_NUM_SIREN, '')), ' / ') WITHIN GROUP (ORDER BY db.DBEND_NUM_ORDRE) FROM v2.DEBITEUR_END AS db JOIN rec.Inscription AS i ON i.Id = db.DBEND_ID_INSCR WHERE i.DateInscription = '2025-06-26' => 1|1313301|LOCATAIRE DU BANC|513133010 / 2|1313371|NON-INSCRIT DU BANC|513133071
