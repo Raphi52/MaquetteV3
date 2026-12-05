@@ -208,18 +208,20 @@ internal static class EditionsV2
     /// entree de <paramref name="lignes"/>, ses attributs dans l'ordre donne (celui des proprietes de DossierRcsAspose,
     /// Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs). Les listes du socle l'ecrivent ainsi : SDCA et SDBE (RelancesRsurv.ListeDossiersAsync)
     /// et SRBE (EcrivainRappelsRbe). <see cref="FluxAsync"/> le range ensuite dans la GED.
+    /// <paramref name="nomLigne"/> : la balise d'une ligne, qui est le nom de sa classe C# dans RIG v2 (DossierRcsAspose pour les listes de
+    /// dossiers ; sMemoryTraitementsMASSEClotPC pour la liste préparatoire de la clôture, ListePreparatoireXmlV2).
     /// </summary>
     internal static string XmlListeAspose(IReadOnlyList<(string Cle, string Valeur)> champsSimples,
-        IReadOnlyList<IReadOnlyList<(string Nom, string Valeur)>> lignes)
+        IReadOnlyList<IReadOnlyList<(string Nom, string Valeur)>> lignes, string nomLigne = "DossierRcsAspose")
     {
         var xml = new System.Text.StringBuilder();
         xml.Append("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<DemandeEditionAspose>\r\n<ChampsSimples>\r\n");
         foreach (var (cle, valeur) in champsSimples)
             xml.Append($"<item key=\"{cle}\" value=\"{EncoderXml(valeur)}\" />\r\n");
-        xml.Append("</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"DossierRcsAspose\">\r\n");
+        xml.Append($"</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"{nomLigne}\">\r\n");
         foreach (var ligne in lignes)
         {
-            xml.Append("<DossierRcsAspose");
+            xml.Append($"<{nomLigne}");
             foreach (var (nom, valeur) in ligne) xml.Append($" {nom}=\"{EncoderXml(valeur)}\"");
             xml.Append(" />");
         }

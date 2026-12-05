@@ -52,8 +52,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// édition sans écriture) et « Enrôlement sur requête » (2 : étapes 2 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs, une requête saisie PC par
 /// PC) restent NON REPRIS, lot 25 (msg-707bfd8e), pas faits dans ce passage. Le mode 3 « Convocations à imprimer » est fait :
 /// <see cref="ConvoquerRequetesAsync"/> (OPE_RESULTATS.cs:546-700, banc EcransMainBaseCheck/Lot25.cs). Le mode 4 « Liste préparatoire » est
-/// fait : <see cref="ListePreparatoireAsync"/> (OPE_SELECT_PC.cs:2099-2170, banc Lot25.cs section 7) ; le contenu de la liste dans le document
-/// et le courriel au liquidateur restent NON REPRIS (fusion Word du socle, lot 18 ; envoi vers l'extérieur, décision de l'utilisateur).
+/// fait : <see cref="ListePreparatoireAsync"/> (OPE_SELECT_PC.cs:2099-2170, banc Lot25.cs section 7), contenu compris (ListePreparatoireXmlV2) ;
+/// le courriel au liquidateur reste NON REPRIS (envoi vers l'extérieur, décision de l'utilisateur).
 /// FAIT dans l'enrôlement (lot 25, parcours PROC_CLOT, étapes 2 bis, 5 et 6 de Sondes/Cloture.cs) : les AUTRES DÉBITEURS de la PC (DEBITEUR_AUTRE :
 /// une partie défenderesse par débiteur, Instance.cs:1465-1489, au lieu du refus) et une PC à DEUX HUISSIERS hors répertoire (la convocation va à
 /// chacun, OPE_SELECT_PC.cs:1951-1984 : un huissier répertorié seul remplace les « HUI » ; un « NON_REPERTORIE » ne remplace rien).
@@ -260,15 +260,17 @@ public static class EcritureCloture
     /// <summary>Le type de courriel de la liste (OPE_SELECT_PC.cs:2156, DMNED_EMAIL_TYPE = CLOT_LISTE_PREPARATOIRE).</summary>
     public const string TypeCourrielListePreparatoire = "CLOT_LISTE_PREPARATOIRE";
 
+    // fix-ok: pas un correctif -- lot 18 (plan-0b5d53ce, 05/12/2026) : AJOUT du fichier de données de la fusion. Cause mesurée : l'appel
+    // DemandeEditionWordAsync ne passait aucun xmlFlux, donc la demande partait sans contenu (OPE_SELECT_PC.cs:2111-2119 écrit la page et une ligne par PC).
     /// <summary>
     /// LA LISTE PRÉPARATOIRE À L'ENRÔLEMENT (mode 4 de RIG v2, LISTE_PREP_ENROLEMENT, OPE_SELECT_PC.cs:2099-2170) : pour chaque liquidateur en
     /// mission des PC cochées, une édition « CLOT_LIST_PREP » dans la file des éditions, à IMPRIMER, adressée au liquidateur (sa désignation).
     /// Les PC de sa liste sont triées par numéro puis par date limite (le 4CLO futur le plus tardif, :2105-2117) ; une PC à deux liquidateurs
     /// figure dans la liste de chacun (ListeMandatairesPC_PCFiltre("LIQ")). Une demande CLOT est posée pour le geste ; aucune procédure, aucun
     /// évènement ni instance n'est écrit.
-    /// NON REPRIS (nommés) : le contenu de la liste dans le document -- la fusion Word lit un fichier de données que le socle n'écrit pas encore
-    /// (EditionsV2.DemandeEditionWordAsync ; le lot 18 « Word des listes » le pose) ; le courriel au liquidateur -- RIG v2 l'envoie quand le
-    /// liquidateur a une adresse, avec sa règle d'adresse des bancs : un envoi vers l'extérieur, décision de l'utilisateur. L'édition part à l'impression.
+    /// LE CONTENU : la page et une ligne par PC (le fichier de données de la fusion, ListePreparatoireXmlV2.XmlAsync, OPE_SELECT_PC.cs:2111-2119).
+    /// NON REPRIS (nommé) : le courriel au liquidateur -- RIG v2 l'envoie quand le liquidateur a une adresse, avec sa règle d'adresse des bancs :
+    /// un envoi vers l'extérieur, décision de l'utilisateur. L'édition part à l'impression.
     /// </summary>
     public static async Task<IssueGeste> ListePreparatoireAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -288,7 +290,8 @@ public static class EcritureCloture
         var liste = string.Join(",", traitees.Select(p => p.Id.ToString(CultureInfo.InvariantCulture)));
         var liquidateurs = new Dictionary<int, List<string>>();
         await using (var r = await geste.LireAsync($"""
-            SELECT g.GRRPC_ID_PRCLL AS IdPc, {OrganesPc.CiviliteNomPrenom("mp.MNDPC_CIVILITE", "mp.MNDPC_NOM", "mp.MNDPC_COMPLEMENT_NOM")} AS Nom
+            SELECT g.GRRPC_ID_PRCLL AS IdPc, mp.MNDPC_CIVILITE, mp.MNDPC_NOM, mp.MNDPC_COMPLEMENT_NOM,
+                   {ListePreparatoireXmlV2.AbregeCivilite("mp.MNDPC_CIVILITE")} AS Abrege
             FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
             WHERE g.GRRPC_ID_PRCLL IN ({liste}) AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0
             ORDER BY g.GRRPC_ID_GRRPC
@@ -297,7 +300,9 @@ public static class EcritureCloture
             {
                 var idPc = Convert.ToInt32(r["IdPc"], CultureInfo.InvariantCulture);
                 if (!liquidateurs.TryGetValue(idPc, out var noms)) liquidateurs[idPc] = noms = new List<string>();
-                noms.Add(FormeLigne.Texte(r, "Nom").Trim());
+                // Le NomComplet du liquidateur (MandatairePC.NomComplet, avec l'abrégé de sa civilité) : la désignation et la page de sa liste.
+                noms.Add(ListePreparatoireXmlV2.NomComplet(r["MNDPC_CIVILITE"] as string, r["Abrege"] as string,
+                                                           r["MNDPC_NOM"] as string, r["MNDPC_COMPLEMENT_NOM"] as string));
             }
         var limites = new Dictionary<int, DateTime?>();
         await using (var r = await geste.LireAsync($"""
@@ -331,12 +336,14 @@ public static class EcritureCloture
         var traces = new List<TraceGeste>();
         foreach (var (liquidateur, pcs) in parLiquidateur)
         {
+            // Le fichier de données de la fusion : la page du liquidateur et une ligne par PC de sa liste (lecture seule, avant toute écriture).
+            var xml = await ListePreparatoireXmlV2.XmlAsync(geste, liquidateur, pcs.Select(p => p.Id).ToArray(), ct);
             var (idEdition, refusEdition) = await EditionsV2.DemandeEditionWordAsync(geste, idDemande, ParametreListePreparatoire, ct,
                 new Dictionary<string, object?>
                 {
                     ["DMNED_DESIGNATION_DESTINATAIRE"] = liquidateur, ["DMNED_EMAIL_TYPE"] = TypeCourrielListePreparatoire,
                     ["DMNED_IMPRESSION"] = true, ["DMNED_ENVOI_PAR_MAIL"] = false,
-                });
+                }, xml);
             if (refusEdition is not null) return IssueGeste.Refuser($"{refusEdition} Rien n'est enregistré.");
             traces.Add(new TraceGeste("demande", $"la liste préparatoire de {liquidateur}", EditionsV2.Texte(idEdition), "a cree", null,
                 new { PC = pcs.Count }));
