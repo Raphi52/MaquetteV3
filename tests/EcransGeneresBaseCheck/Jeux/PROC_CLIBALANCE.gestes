@@ -42,3 +42,13 @@ valeur: Date de début = 01/03/1973
 valeur: Date de fin = 31/03/1973
 resultat: refuse
 message: La liste à l'écran n'est pas la balance entière : effacez la recherche et les lignes masquées, puis relisez la liste.
+---
+# Un type de balance hors des cinq cases : en rouge sur « Type de balance » (frmBalanceClients.frm:711). Rien n'est pose. Jumeau accepte :
+# Apres/PROC_CLIBALANCE.gestes, « Cptes WEB ».
+geste: Agir Visualiser
+valeur: Date de début = 01/03/1973
+valeur: Date de fin = 31/03/1973
+valeur: Type de balance = Toto
+resultat: refuse
+message: « Type de balance » : « Toto » n'est pas un type de balance.
+erreur: Type de balance = « Type de balance » : « Toto » n'est pas un type de balance.

@@ -185,9 +185,12 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Lignes = [],
         },
 
-        // Balance des clients en compte (menu Expresso « Balance des clients », CLIBALANCE = frmBalanceClients.frm, type « Cptes standard »
-        // seul ; lot 21, 05/12/2026). Le calcul : LecteurBalanceClients.cs ; « Visualiser » pose l'etat dans la file des editions :
-        // EcrivainBalanceClients.cs. Les autres types de la VB6 sont NON REPRIS (voir le bandeau du fichier).
+        // fix-ok: cause MESUREE (revue du lot 21 : « balance : les types WEB, PC, greffes et divers ne sont pas faits ») : le descripteur n'offrait aucun
+        // paramètre de type, donc seul « Cptes standard » était atteignable ; les quatre autres types de frmBalanceClients.frm (:325-395, :771-916) ne
+        // sortaient jamais. Ajouté : « Type de balance » (Champ.Liste), lu par LecteurBalanceClients.LireCriteres.
+        // Balance des clients en compte (menu Expresso « Balance des clients », CLIBALANCE = frmBalanceClients.frm, ses cinq types : standard,
+        // WEB, PC, greffes, divers ; lot 21, 05/12/2026). Le calcul : LecteurBalanceClients.cs ; « Visualiser » pose l'etat dans la file des
+        // editions : EcrivainBalanceClients.cs.
         new DescripteurEcran
         {
             Code = "PROC_CLIBALANCE", Titre = "Balance des clients", Sujet = "clients en compte",
@@ -197,6 +200,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Parametres =
             [
                 Champ.Date("Date de début"), Champ.Date("Date de fin"),
+                Champ.Liste("Type de balance", "Cptes standard", "Cptes WEB", "Cptes PC", "Cptes Greffes", "Clts divers"),
                 Champ.Case("Compte attente inclus"), Champ.Case("En sommeil inclus"), Champ.Case("Exclure les paiements PV"),
                 Champ.Case("Afficher les clients soldés"), Champ.Case("Non soldées ou soldées durant la période"),
             ],
@@ -211,7 +215,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Recherche = "Rechercher un client, un abrégé…",
             Criteres =
             [
-                "Date de début", "Date de fin", "Compte attente inclus", "En sommeil inclus", "Exclure les paiements PV",
+                "Date de début", "Date de fin", "Type de balance", "Compte attente inclus", "En sommeil inclus", "Exclure les paiements PV",
                 "Afficher les clients soldés", "Non soldées ou soldées durant la période",
             ],
             Valider = "Visualiser",
@@ -221,8 +225,9 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Standard"],
             Sections =
             [
-                Marche("Critères", "La période : du 1er du mois à aujourd'hui par défaut. La date de fin ne peut pas précéder la date de début.", true,
-                    "Date de début", "Date de fin"),
+                Marche("Critères", "La période : du 1er du mois à aujourd'hui par défaut. La date de fin ne peut pas précéder la date de début. " +
+                    "Le type de balance : Cptes standard par défaut ; WEB, PC, greffes ou clients divers (un seul à la fois).", true,
+                    "Date de début", "Date de fin", "Type de balance"),
                 Marche("Options", "Compte d'attente (99999999) et clients en sommeil : exclus par défaut. Paiements PV : inclus par défaut. Soldes nuls : écartés par défaut.",
                     false, "Compte attente inclus", "En sommeil inclus", "Exclure les paiements PV", "Afficher les clients soldés",
                     "Non soldées ou soldées durant la période"),
