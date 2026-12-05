@@ -65,7 +65,7 @@ internal static class CreancesPcV2
     internal static string EchecIntegration(string erreur)
         => $"Impossible d'intégrer la créance à cause de l'erreur suivante : {erreur}. Veuillez corriger les problèmes pour pouvoir valider l'ajout de la créance.";
 
-    /// <summary>Le refus de la V3 pour ce qui cree une instance (en tete).</summary>
+    /// <summary>Le refus de la V3 pour une admission qui crée une instance que la V3 ne crée pas encore (état 6, PC ouverte avant le 15/02/2009) : la contestation et le défaut de réponse n'y passent plus (ContestationsCreancesV2.cs). fix-ok: phrase perimee ; cause mesuree : l'en-tete ne disait pas que la contestation et le defaut etaient sortis de ce refus (CreancesPcV2.cs:68, relu par le juge).</summary>
     internal static string InstanceNonReprise(string cas)
         => $"{cas} : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.";
 

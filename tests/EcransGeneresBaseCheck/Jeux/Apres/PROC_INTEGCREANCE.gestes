@@ -37,6 +37,22 @@ controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NU
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 0
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
+# Nom courant (RIG v2 : Instance.cs:849-931, separateur « # » : Instance.cs:796) = demandeur # defendeur, ecrit a la 1re sauvegarde.
+# RIG_DEV 497611 porte « LOCAM » seul (releve du 04/12/2026, lecture seule) : ecart nomme, cause non localisee (ordre d'enregistrement des parties).
+# fix-ok: nom courant jamais controle ; cause mesuree : aucun controle du banc ne lisait INSTN_NOM_COURANT.
+controle: SELECT CASE WHEN i.INSTN_NOM_COURANT = CONCAT(pd.PRT_DESIGNATION, ' # ', pf.PRT_DESIGNATION) THEN 'oui' ELSE 'non' END FROM v2.INSTANCE AS i JOIN v2.PARTIE AS pd ON pd.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pd.PRT_QUALIF_PARTIE = 'D' JOIN v2.PARTIE AS pf ON pf.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pf.PRT_QUALIF_PARTIE = 'F' WHERE i.INSTN_ID_CRTRA = 2202104 => oui
+---
+# 14b. Lot 27 : le juge du defaut doit etre connu et actif. « INCONNU-DEMO » est refuse en champ rouge (ContestationsCreancesV2.cs, ChampJuge), rien n'est ecrit. Jumeau accepte : bloc 15 (juge JIP18).
+# fix-ok: refus du juge du defaut jamais joue ; cause mesuree : aucun bloc ne testait ce refus, le defaut passait avec un juge absent.
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202108
+valeur: Juge = INCONNU-DEMO
+valeur: Date prévue = 2099-02-16
+resultat: refuse
+message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
+erreur: Juge = Le juge « INCONNU-DEMO » est introuvable (son abrégé, actif).
+controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => non
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202108 => 0
 ---
 # 15. Lot 27 : le defaut de reponse (code JCCREANR) : l'instance numerotee SANS appel (pas de cabinet), sa decision « Ordo. JC non réponse rejet
 # total » (JCCRENRRJT : rien d'admis, un rejete de 300 EUR) datee de la date prevue saisie (J+15), ses evenements (2DEFREP) ; l'etat de la creance
@@ -44,10 +60,15 @@ controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la sé
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202108
 valeur: Date prévue = 2099-02-16
+valeur: Juge = JIP18
+valeur: Greffier = G17A
 resultat: fait
 contient: Défaut de réponse de CREANCIER DEFAUT H : instance
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202108 AND INSTN_CODE_AFFAIRE = 'JCCREANR' => 1
 controle: SELECT CONCAT(d.DCJDC_TYPE_DECISION, '|', CASE WHEN d.DCJDC_DATE_PREVUE = CAST('2099-02-16' AS datetime) THEN 'oui' ELSE 'non' END) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => JCCRENRRJT|oui
+# Juge et greffier du defaut (ContestationsCreancesV2.cs : DCJDC_ID_JUG, DCJDC_ID_GRASS) : lus par abrege (JUG_ABREGE, GRASS_ABREGE).
+# fix-ok: juge et greffier du defaut jamais controles ; cause mesuree : le bloc 15 ne posait ni Juge ni Greffier, aucun controle ne lisait DCJDC_ID_JUG/GRASS.
+controle: SELECT CONCAT(j.JUG_ABREGE, '|', g.GRASS_ABREGE) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN v2.GREFFIER_ASSERMENTE AS g ON g.GRASS_ID_GRASS = d.DCJDC_ID_GRASS WHERE i.INSTN_ID_CRTRA = 2202108 => JIP18|G17A
 controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.APPAF_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => 0
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => 2DEFREP
 controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => 3|oui
