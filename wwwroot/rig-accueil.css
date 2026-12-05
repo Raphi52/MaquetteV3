@@ -4042,8 +4042,10 @@
   min-width: 0; min-height: 0; overflow: hidden;
   padding: var(--rig-esp-3); border-left: 1px solid var(--rig-bord);
 }
-/* La tete de la colonne : le bouton de repli seul, au bord interieur. */
-.rig-suivi__tete { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* L'entete de la carte du fil : le bouton de repli au bord interieur, puis le titre ;
+   le miroir de l'entete de l'arbre (bouton a 10 px du haut et du bord de sa carte). */
+.rig-fil__entete { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 0 0 2px; }
+.rig-fil__entete > .rig-suivi__titre { padding: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* La troisieme poignee, dans la gouttiere devant la colonne de droite : placee
    d'office ; aucune autre zone ne peut ainsi tomber dans cette gouttiere. */
 .rig-vged__poignee--suivi { grid-column: -3 / -2; grid-row: 1 / -1; }
@@ -4680,16 +4682,19 @@
 /* Les deux outils de l'entete, « + Nouveau » et replier : meme hauteur, meme
    bord, meme survol (le premier etait une puce grise, le second un carre). */
 .rig-vged__arbre .rig-arbre__nouveau,
-.rig-vged__arbre .rig-arbre__replier {
+.rig-vged__arbre .rig-arbre__replier,
+.rig-fil__entete .rig-suivi__replier {
   height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--rig-bord-faible); border-radius: 999px;
   background: var(--rig-surface); color: var(--rig-texte-2);
   font: 600 11px var(--rig-font); letter-spacing: 0; text-transform: none;
 }
 .rig-vged__arbre .rig-arbre__nouveau { padding: 0 10px; }
-.rig-vged__arbre .rig-arbre__replier { width: 24px; padding: 0; }
+.rig-vged__arbre .rig-arbre__replier,
+.rig-fil__entete .rig-suivi__replier { width: 24px; padding: 0; }
 .rig-vged__arbre .rig-arbre__nouveau:hover,
-.rig-vged__arbre .rig-arbre__replier:hover { color: var(--rig-texte); border-color: var(--rig-accent); background: var(--rig-fond-2); }
+.rig-vged__arbre .rig-arbre__replier:hover,
+.rig-fil__entete .rig-suivi__replier:hover { color: var(--rig-texte); border-color: var(--rig-accent); background: var(--rig-fond-2); }
 /* Les deux FILTRES de la vue (l'arbre, les champs des donnees) : la meme
    pilule. Celui des donnees etait une case grise carree de 36 px. */
 .rig-vged__arbre .rig-arbre__filtre,
