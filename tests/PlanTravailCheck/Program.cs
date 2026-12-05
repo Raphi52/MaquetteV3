@@ -1286,6 +1286,8 @@ internal static class Programme
                && D().EditionsFigees.All(f => f.Ligne < 2 || f.Canal == "trib"),
             $"la file relue : la ligne ajoutee revient de la base, retirable, ses cases libres ; la retiree a disparu ({D().EditionsAvis} ; "
             + $"{string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
+        Exiger(D().Editions[2].Detail?.AdressePostale == "6 rue du 19 Mars 1962\n38000 GRENOBLE",
+            $"la fiche de la ligne relue montre l'adresse lue une ligne par ligne, sans « | » ({D().Editions[2].Detail?.AdressePostale})");
         Agir("editionSupprimer", new { ligne = 2 });
         Agir("editionsValider");
         Attendre();
@@ -1401,12 +1403,13 @@ internal static class Programme
                     new(true, "429460983", "Jugement", true), MotifCoffre),
         ];
 
-        /// <summary>Les destinataires qu'on peut ajouter a 2000B00131 (lot 2 : le document interne, ceux des demandes, les institutionnels).</summary>
+        /// <summary>Les destinataires qu'on peut ajouter a 2000B00131 (lot 2 : le document interne, ceux des demandes, les institutionnels).
+        /// Le bloc adresse est rendu comme la base le garde (DMNED_BLOC_ADRESSE) : ses lignes separees par « | ».</summary>
         private static readonly DestinataireProposable[] Proposables =
         [
             new("DOCUMENT_INTERNE", false, "Document interne", "", "", "", "", "", ""),
             new("DEMANDE_EDITION_103", false, "Me SERRANO Philippe", "Adresse", "", "3801_MANDATAIRE", "", "MANDATAIRE", "77"),
-            new("DESTINATAIRE_INSTITUTIONNEL_URSSAF", true, "URSSAF Rhône-Alpes", "6 rue du 19 Mars 1962\n38000 GRENOBLE", "contact@urssaf.fr", "",
+            new("DESTINATAIRE_INSTITUTIONNEL_URSSAF", true, "URSSAF Rhône-Alpes", "6 rue du 19 Mars 1962|38000 GRENOBLE", "contact@urssaf.fr", "",
                 "ORGANISME", "INST_ORGANISME", "URSSAF"),
         ];
 

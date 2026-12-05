@@ -118,9 +118,11 @@ Exiger(!vue.Contains("Nb pages")
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
 // --- 4. Le panneau des editions, colonnes de TreeviewEditions.cs (v2), monte par la visionneuse (et, depuis le 04/12/2026, les
-// suggestions de ses champs ; depuis le 05/12/2026, les destinataires qu'on peut y ajouter).
-Exiger(Regex.IsMatch(editions, @"export function EditionsDossier\(\{ editions, replie = false, hauteur = 360, erreurs = \[\], figees = \[\],\s+vide = 'Aucune édition sur ce dossier\.', avis = null, suggestions = SANS_SUGGESTION, destinataires = \[\], plan \}")
-       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\} replie=\{d\.editionsReplie\}\s+hauteur=\{d\.editionsHauteur\} erreurs=\{d\.editionsErreurs\} figees=\{d\.editionsFigees\}\s+vide=\{d\.editionsVide\} avis=\{d\.editionsAvis\} suggestions=\{d\.editionsSuggestions\}\s+destinataires=\{d\.editionsDestinataires\} plan=\{plan\} />")
+// suggestions de ses champs ; depuis le 05/12/2026, les destinataires et documents qu'on peut y ajouter). Ce controle prouve QUE la
+// visionneuse monte le panneau, une affaire a la fois : il ne recopie plus la liste de ses proprietes, qui le cassait a chaque ajout
+// (lots 1 et 4 du plan-b3b4f134) ; les tests de l'ecran (web/src/plan/Editions.test.tsx) tiennent ce que fait chacune.
+Exiger(editions.Contains("export function EditionsDossier(")
+       && Regex.IsMatch(balisage, @"<EditionsDossier key=\{d\.numero\} editions=\{d\.editions\}[^>]*\splan=\{plan\} />")
        && !File.Exists(Path.Combine(racine, "web/src/ecrans/EcranTableauEditions.tsx"))
        && !File.Exists(Path.Combine(racine, "Pont/EcranTableauEditions.cs")),
     "le tableau des editions est le panneau de la vue du dossier (plus d'ecran a part, que rien n'ouvrait)");
