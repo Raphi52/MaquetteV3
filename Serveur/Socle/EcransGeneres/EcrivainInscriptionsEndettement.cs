@@ -119,12 +119,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// écrit une COMMANDE_ETAT_ENDETTEMENT EN ATTENTE (état 1, origine ENTREPRISE, Kbis, non-faillite, types, facture, inscription) et la
 /// pseudo-variable DATE_CERTIFICAT (PROC_CINS.cs:288-326, OPEG_DEBITEUR.cs:672-680) ; un second créancier est une ligne CREANCIER d'ordre 2.
 /// Sa lecture au banc : Jeux/PROC_CINS.gestes blocs 16 à 21 (refus), Jeux/Apres/PROC_CINS.gestes blocs 1 à 3 (écritures et contrôles en base).
+/// LE LOT (saisie par lot, lot 28, 05/12/2026 ; PROC_CINSM.cs:382-438 et :661-681) : la 1re ligne écrite crée la DEMANDE MÈRE (CINSM, validée) ;
+/// chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE, EditionsV2.LierAsync), et ses frais sont TARIFÉS sur la mère, sans numéro
+/// de facture (FacturationV2.TarifierAsync). La case « Facturer le lot » de la DERNIÈRE ligne écrit la facture unique de la mère
+/// (EcritureFactures.FacturerDemandeAsync) avec les frais de toutes les lignes. Gardes : un seul client par lot (un autre est refusé au champ),
+/// un seul envoi 801 ou 802 (_DoGetArticles, FT 13429), pas d'encaissement par ligne, une ligne après la facture refusée. Pas d'édition de
+/// facture par ligne (LOT2_FACTURE). HYPOTHÈSE à confirmer par le chef : la case de la dernière ligne (l'autre voie : valider la facture de la
+/// mère sur l'écran Factures). Banc : tests/EcransGeneresBaseCheck/Program.cs, section 3h (sept lignes ; gardes réinjectées : rouge).
 /// NON REPRIS (nommés ; le message le dit) : les éditions sur demande de l'agent (certificats INPI et de mention en marge, certificat de
 /// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant : PROC_CINS.cs:214-260)
 /// et le choix des éditions gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription :510-524) ; l'édition de l'état d'endettement
 /// commandé : la commande s'écrit en attente comme dans RIG v2, son PDF reste au traitement de RIG v2 (CommandeEtatEndettement.cs:284) ; la
-/// MISE EN ATTENTE (LOT2_ATTENTE_INS, état W : PROC_CINS.cs:835-841) ; la DEMANDE MÈRE de la saisie en masse (CINSM : une demande mère, une
-/// affaire et UNE facture pour le lot, PROC_CINSM.cs:382-438, :661-681) -- chaque ligne du lot est ici une demande CINS validée et facturée ;
+/// MISE EN ATTENTE (LOT2_ATTENTE_INS, état W : PROC_CINS.cs:835-841, qui ne pose qu'une lettre, sans facture) ;
 /// le client proposé (le créancier en client divers) ; les frais postaux au poids des types S et T (Article.GetArticleCourrierByPoids) ; l'adresse
 /// du second créancier (la règle « adresse ⇒ code postal et ville » ne s'exprime pas encore au descripteur) ; plus de deux créanciers ou
 /// débiteurs ; l'acte d'endettement (ACTE_ENDETTEMENT), le warrant, les parts nanties, les mentions et commentaires
@@ -133,7 +139,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
     public string Procedure => "PROC_CINS";
-    public string Ecran => "Inscriptions d'endettement";
+    public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
 
     /// <summary>Les étapes et champs du descripteur (Pont/EcransGeneres/Inscriptions.cs), au mot près.</summary>
@@ -171,6 +177,16 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Le code processus de la demande et des factures (DMND_CODE_PROSS).</summary>
     internal const string CodeProcessus = "CINS";
 
+    /// <summary>Le code de la DEMANDE MÈRE d'une saisie en masse (PROC_CINSM, FORM_CINSM du code RIG v2 ; non comparé à RIG_DEV).</summary>
+    internal const string CodeDemandeMere = "CINSM";
+
+    /// <summary>Le nom de l'écran : le journal des gestes le porte, et la demande mère d'un lot se retrouve par lui (LotEnCoursAsync-like).</summary>
+    internal const string NomEcran = "Inscriptions d'endettement";
+
+    /// <summary>La case de la DERNIÈRE ligne d'un lot (étape Facturation) : elle écrit la facture UNIQUE de la demande mère, avec les frais
+    /// tarifés par toutes les lignes du lot (PROC_CINSM.cs:382-438 : une facture pour le lot, sur la mère). Hypothèse de la V3, à confirmer.</summary>
+    internal const string ChampFactureLot = "Facturer le lot";
+
     /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
     private static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
 
@@ -193,7 +209,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         ["IsRenouvelable"] = "R_TYPEINSCRI_RENOUVELABLE", ["IsObliCreEndMontant"] = "R_TYPEINSCRI_MONTANT_OBLIGATOIRE",
     };
 
-    internal const string NonRepris = "Non repris par la V3 : la mise en attente, la demande mère et la facture unique d'une saisie en masse, " +
+    internal const string NonRepris = "Non repris par la V3 : la mise en attente, l'édition de la facture du lot, " +
                                       "le créancier proposé en client, les frais postaux au poids (S, T), l'adresse du second créancier, " +
                                       "plus de deux créanciers ou débiteurs, " +
                                       "l'acte d'endettement, le warrant, les parts nanties, les inscriptions sur bateau (chaîne blockchain absente), " +
@@ -420,6 +436,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (decision.Length > 0)
             return await ReclamerOuRefuserAsync(geste, deb, t, dateInscription, motif!, recommande, reception, reclamee, ct);
 
+        // LE LOT (lot 28 du plan-0b5d53ce) : une inscription d'un lot se rattache à la demande MÈRE du lot (CINSM), que sa 1re ligne écrite crée ;
+        // ses frais sont tarifés sur la mère, et la case « Facturer le lot » de la dernière ligne écrit la facture unique (PROC_CINSM.cs:382-438).
+        // fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesurée : PROC_CINSM.cs:382-438 et :661-681 écrivent UNE facture pour le
+        // lot, sur la demande mère (les articles de toutes ses inscriptions, un seul 801 ou 802 : _DoGetArticles) ; la V3 facturait chaque ligne seule
+        // (FacturerDemandeAsync refuse une 2e facture sur une même demande : « il n'en crée pas une seconde »).
+        var enLot = geste.Demande.Lot is { Length: > 0 } && reclamee is null;
+        var mere = enLot ? await MereDuLotAsync(geste, ct) : null;
+        var mereCreee = false;
+
         // Les paramètres du type (Inscription.parametre.cs:445-480).
         var serie = await ParametreAsync(geste, t.Code, "TypeNumeroMetier", dateInscription, ct);
         if (string.IsNullOrWhiteSpace(serie))
@@ -443,7 +468,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var fraisPostaux = caseFrais is "true" or "1" or "oui" or "Oui"
                            || (caseFrais is null or "" && await ParametreAsync(geste, t.Code, "FacturerFraisPostaux", dateInscription, ct) == "1");
         var fraisAuPoids = fraisPostaux && t.Code is "S" or "T";
-        if (fraisPostaux && !fraisAuPoids) articles.Add(new FacturationV2.ArticleDemande(t.Code is "C" or "L" ? "801" : "802", 1, "Envoi des documents"));
+        // Un lot ne porte qu'UN envoi (801 ou 802) sur sa facture (PROC_CINSM.cs, _DoGetArticles, FT 13429) : une ligne qui suit ne le reprend pas.
+        var envoiDejaDuLot = mere is not null && await EnvoiDejaDuLotAsync(geste, mere.Numero, ct);
+        if (fraisPostaux && !fraisAuPoids && !envoiDejaDuLot)
+            articles.Add(new FacturationV2.ArticleDemande(t.Code is "C" or "L" ? "801" : "802", 1, "Envoi des documents"));
         if (codeArticle is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, precedente is not null
                 ? "L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : " +
@@ -454,6 +482,21 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct);
         if (preparation is null) return refusFacture!;
 
+        // Les gardes du lot, avant toute écriture : un lot déjà facturé ne reçoit plus de ligne ; un lot ne facture qu'à un client ; un encaissement
+        // ne se ventile pas ligne par ligne (la V3 le refuse, RIG v2 le saisit à la facture du lot).
+        if (mere is not null)
+        {
+            if (await FactureDuLotAsync(geste, mere.Numero, ct) is { } factureDuLot)
+                return IssueGeste.Refuser($"Le lot est déjà facturé (facture n°{factureDuLot}) : cette inscription ne s'y ajoute pas. Saisissez-la dans un nouveau lot.");
+            if (await ClientDuLotAsync(geste, mere.Numero, ct) is { } clientLot && preparation.Client.Id != clientLot)
+                return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
+                    $"Ce lot est facturé au client n° {clientLot} ; cette ligne vise {preparation.Client.Abrege}. Un lot ne facture qu'à un seul client : " +
+                    $"corrigez « {FacturationV2.ChampClient} »."));
+        }
+        if (enLot && (preparation.Encaissement is not null || preparation.Recu is not null))
+            return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampMode,
+                "Un lot n'encaisse pas ligne par ligne : videz l'encaissement, il se saisit hors lot."));
+
         // Les éditions (en-tête) et leurs paramètres, lus avant toute écriture.
         var bordereau = await FacturationV2.ReglageAsync(geste, "INS_IMPRIMER_BORDEREAU_NUM", ct) == "1";
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
@@ -463,7 +506,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (bordereau)
                 yield return new(SansBordereau, "LOT1_BORDACTE_1_IMP", idDemande, immediat, Inscriptions, null) { Source = SourceInscription, TypeDestinataire = "ENTITE" };
             yield return new(SansRecepisse, "LOT2_RECEPISSE_INS", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
-            yield return new(SansFacture, "LOT2_FACTURE", idDemande, immediat, Inscriptions, client) { Source = AucuneSource };
+            // Une ligne de lot n'a pas sa facture : celle du lot est sur la demande mère, sans édition par ligne (NON REPRIS, en-tête).
+            if (!enLot) yield return new(SansFacture, "LOT2_FACTURE", idDemande, immediat, Inscriptions, client) { Source = AucuneSource };
         }
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, null)), ct);
         if (parametres is null) return refusEdition!;
@@ -589,9 +633,19 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la CINS creee ici posait son arrivee par un appel explicite (bloc
             // « reclamee is null ») ; CreerDemandeAvecArriveeAsync la pose a la creation, dans le meme geste (CreationV2.cs:386).
+            // La demande MÈRE du lot : créée par la 1re ligne écrite (CINSM, validée), avant la fille de cette ligne (PROC_CINSM.cs:382-438).
+            if (enLot && mere is null)
+            {
+                var (creeeMere, refusMere) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeDemandeMere, "V", ct);
+                if (creeeMere is null) return IssueGeste.Refuser(refusMere!);
+                mere = creeeMere;
+                mereCreee = true;
+            }
             var (creee, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
             demande = creee;
+            // La fille rattachée à la mère du lot (DMND_ID_DMND_MERE) ; hors lot, la mère est nulle et rien n'est écrit.
+            if (mere is not null) await EditionsV2.LierAsync(geste, demande.Id, mere.Id, [], ct);
         }
         var nom = $"{deb.Designation} ({(CodesProcessus.TryGetValue(t.Code, out var cp) ? cp : "")})";
         await geste.EcrireAsync("""
@@ -601,9 +655,40 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             """, ct, new SqlParameter("@i", idInscription), new SqlParameter("@f", idFormalite), new SqlParameter("@n", numeroInscription),
             new SqlParameter("@nom", nom), new SqlParameter("@r", registre), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
 
-        var (facture, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
-            new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
-        if (facture is null) return IssueGeste.Refuser(refusEcriture!);
+        // La facture. Hors lot : celle de la demande (FacturationV2.EcrireAsync). Dans un lot : les frais de la ligne sont TARIFÉS sur la demande
+        // mère, sans numéro de facture (FacturationV2.TarifierAsync) ; la case « Facturer le lot » de la dernière ligne écrit la facture unique
+        // de la mère avec les frais de toutes les lignes (EcritureFactures.FacturerDemandeAsync, qui prend les articles non facturés de l'affaire).
+        FactureDuGeste facture;
+        if (mere is null)
+        {
+            var (ecrite, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
+                new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
+            if (ecrite is null) return IssueGeste.Refuser(refusEcriture!);
+            facture = new FactureDuGeste(ecrite.Facture.Numero, ecrite.Facture.Client, ecrite.Message(), ecrite.Traces(idClientCree).ToList());
+        }
+        else
+        {
+            var (tarif, _) = await FacturationV2.TarifierAsync(geste, preparation,
+                new FacturationV2.DemandeAFacturer(mere.Id, mere.Numero, mere.IdAffaire), ct);
+            var clientDuLot = await ClientDuLotAsync(geste, mere.Numero, ct) ?? preparation.Client.Id ?? 0;
+            var traces = new List<TraceGeste>
+            {
+                new TraceGeste("demande", $"les frais tarifés sur la demande mère {mere.Numero}", mere.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
+                    new { Tarifes = tarif.Articles.Select(a => a.Code), Demande = demande.Numero }),
+            };
+            if (Coche(S(FacturationV2.Etape, ChampFactureLot)))
+            {
+                // La dernière ligne : la facture UNIQUE du lot, sur la demande mère, avec les frais tarifés de toutes ses lignes.
+                var (unique, refusUnique) = await EcritureFactures.FacturerDemandeAsync(geste, mere.Numero, ct);
+                if (unique is null) return IssueGeste.Refuser(refusUnique!);
+                facture = new FactureDuGeste(unique.Numero, unique.Client,
+                    $"facture unique du lot n°{unique.Numero} de {CriteresConsultation.Euros(unique.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(unique.Tva)}) " +
+                    $"pour le client {unique.Abrege}, ses frais tarifés sur la demande mère {mere.Numero}", [.. traces, EcritureFactures.Trace(unique)]);
+            }
+            else
+                facture = new FactureDuGeste(null, clientDuLot, $"frais tarifés sur la demande mère du lot {mere.Numero} ({tarif.Message()}) : " +
+                                                                 $"la facture unique du lot se fait à sa dernière ligne (« {ChampFactureLot} »)", traces);
+        }
 
         // La commande d'état d'endettement (PROC_CINS.cs:288-310) : une ligne par débiteur commandé, EN ATTENTE, avec sa facture et son
         // inscription ; la pseudo-variable DATE_CERTIFICAT, la date de l'inscription (PROC_CINS.cs:288-292).
@@ -616,7 +701,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 ["CMDEND_ID_DMND"] = demande.Id, ["CMDEND_TYPE_INS_CMND"] = types, ["CMDEND_KBIS"] = kbis, ["CMDEND_CERTIF_NON_FAILLITE"] = certificat,
                 ["CMDEND_ETAT_TRAITEMENT"] = EtatEnAttente, ["CMDEND_ORIGINE"] = "ENTREPRISE", ["CMDEND_ID_ENTRP"] = deb.IdEntreprise,
                 ["CMDEND_ID_DBEND"] = idDebiteurEnd, ["CMDEND_ID_ADRBS_DBEND"] = deb.IdAdresse, ["CMDEND_ID_INEDT"] = idInscription,
-                ["CMDEND_NUMERO_FACTURE"] = facture.Facture.Numero,
+                ["CMDEND_NUMERO_FACTURE"] = facture.Numero ?? string.Empty,
             }, ct);
             await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
             {
@@ -625,7 +710,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             }, ct);
         }
         var editions = await EditionsRcsV2.EcrireAsync(geste, null,
-            [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, await DestinataireAsync(geste, facture.Facture.Client, ct)))], parametres, "", ct);
+            [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, await DestinataireAsync(geste, facture.Client, ct)))], parametres, "", ct);
 
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"Inscription {numeroInscription} ({t.Libelle}) du {FormeLigne.Date(dateInscription)} enregistrée sur {deb.Designation} au profit de " +
@@ -633,13 +718,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                       (reclamee is null ? "" : $", réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (precedente is null ? "" : $" ; elle renouvelle l'inscription {precedente.Numero}, radiée le {FormeLigne.Date(dateInscription)} et devenue non " +
                                                  "renouvelable, une mention en marge sur chacune") +
-                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}{(idCommande is null ? "" : " ; certificat d'endettement commandé, en attente de traitement")}.{(fraisAuPoids ? $" Frais postaux au poids du type {t.Code} non calculés par la V3." : "")} {NonRepris}";
+                      $" ; {facture.Message} ; {EditionsRcsV2.Message(editions)}{(idCommande is null ? "" : " ; certificat d'endettement commandé, en attente de traitement")}.{(fraisAuPoids ? $" Frais postaux au poids du type {t.Code} non calculés par la V3." : "")} {NonRepris}";
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"l'inscription {numeroInscription} ({t.Code}) de {deb.Designation}", idInscription.ToString(CultureInfo.InvariantCulture), "a cree",
                 null, new { Inscription = numeroInscription, Type = t.Code, Registre = registre, Date = FormeLigne.Date(dateInscription), Debiteur = deb.NumeroGestion,
                             Creancier = nomCreancier, Montant = montant, Demande = demande.Numero }),
              new TraceGeste("dossier", $"la demande CINS {demande.Numero}", idTexte, reclamee is null ? "a cree" : "a modifie",
-                 reclamee is null ? null : new { Etat = "Réclamation" }, new { Etat = "Validée", Nom = nom, Facture = facture.Facture.Numero }),
+                 reclamee is null ? null : new { Etat = "Réclamation" }, new { Etat = "Validée", Nom = nom, Facture = facture.Numero }),
              .. (precedente is null ? Array.Empty<TraceGeste>() :
                  [new TraceGeste("dossier", $"l'inscription {precedente.Numero} ({precedente.Type})", precedente.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                      new { Renouvelable = true }, new { Renouvelable = false, Radiee = FormeLigne.Date(dateInscription), RenouveleePar = numeroInscription })]),
@@ -649,9 +734,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                  : Array.Empty<TraceGeste>()),
              .. (idCommande is { } commandeCree
                  ? new[] { new TraceGeste("dossier", $"la commande d'état d'endettement de {deb.Designation}", commandeCree.ToString(CultureInfo.InvariantCulture),
-                     "a cree", null, new { Kbis = kbis, CertificatNonFaillite = certificat, Facture = facture.Facture.Numero, Etat = "En attente" }) }
+                     "a cree", null, new { Kbis = kbis, CertificatNonFaillite = certificat, Facture = facture.Numero, Etat = "En attente" }) }
                  : Array.Empty<TraceGeste>()),
-             .. facture.Traces(idClientCree),
+             .. facture.Traces,
+             // La mère du lot, quand cette ligne l'a créée : son identifiant de lot au journal, que les lignes suivantes retrouvent (MereDuLotAsync).
+             .. (mereCreee && mere is not null
+                 ? new[] { new TraceGeste("demande", $"la demande mère du lot {mere.Numero}", mere.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                     new { IdentifiantLot = geste.Demande.Lot, IdDemandeLot = mere.Id, Demande = mere.Numero }) }
+                 : Array.Empty<TraceGeste>()),
              .. EditionsRcsV2.Traces(editions)],
             [idTexte]));
     }
@@ -808,6 +898,59 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// répertoire). Ses contrôles en rouge s'ajoutent à <paramref name="erreurs"/> : pas de numéro de gestion (il désigne un dossier RCS), une
     /// dénomination, un SIREN qui n'est celui d'aucun dossier RCS, une adresse avec son code postal et sa ville. Un SIREN déjà répertorié hors
     /// RCS reprend cette entreprise (EntrepriseSansDossierAsync) ; sinon elle est NOUVELLE et s'écrit avec la créance (Nouveau = vrai).</summary>
+    /// <summary>La facture d'un geste, telle que son message, ses traces et son client la donnent : celle de la demande (hors lot), celle du lot
+    /// (« Facturer le lot », sur la demande mère), ou une ligne TARIFÉE sans numéro de facture (Numero null).</summary>
+    private sealed record FactureDuGeste(string? Numero, int Client, string Message, IReadOnlyList<TraceGeste> Traces);
+
+    /// <summary>La demande MÈRE du lot du geste : celle que la 1re ligne écrite du même lot a créée. Sa trace « a cree » porte l'identifiant du lot
+    /// au journal des gestes, que les lignes suivantes retrouvent (comme EcrivainDepotsPcEnMasse.LotEnCoursAsync) ; null : pas de lot, ou aucune
+    /// ligne écrite encore.</summary>
+    private static async Task<CreationV2.DemandeCreee?> MereDuLotAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Lot is not { Length: > 0 } identifiant) return null;
+        string? idMere = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') AS IdDemande FROM soc.Journal
+            WHERE Ecran = @ecran AND Famille = 'demande' AND Verbe = 'a cree' AND JSON_VALUE(Apres, '$.identifiantLot') = @lot ORDER BY Id
+            """, ct, new SqlParameter("@ecran", NomEcran), new SqlParameter("@lot", identifiant)))
+            if (await r.ReadAsync(ct)) idMere = FormeLigne.Texte(r, "IdDemande");
+        if (!int.TryParse(idMere, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
+        await using (var r = await geste.LireAsync("""
+            SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id AND DMND_CODE_PROSS = @code
+            """, ct, new SqlParameter("@id", id), new SqlParameter("@code", CodeDemandeMere)))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(1))
+                return new CreationV2.DemandeCreee(id, FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), r.GetInt32(1));
+        return null;
+    }
+
+    /// <summary>Le client que la demande mère facture : celui de ses articles (EcritureFactures.FacturerDemandeAsync prend le client du premier
+    /// article non facturé de l'affaire) ; null : aucun article encore.</summary>
+    private static async Task<int?> ClientDuLotAsync(GesteEnCours geste, string numeroMere, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT TOP (1) ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @m AND ARTUT_ID_CLIEN IS NOT NULL ORDER BY ARTUT_ID_ARTUT",
+                                                   ct, new SqlParameter("@m", numeroMere)))
+            if (await r.ReadAsync(ct)) return r.GetInt32(0);
+        return null;
+    }
+
+    /// <summary>Vrai : la demande mère porte déjà un envoi (801 ou 802) sur ses articles. Un lot n'en porte qu'un (PROC_CINSM, FT 13429).</summary>
+    private static async Task<bool> EnvoiDejaDuLotAsync(GesteEnCours geste, string numeroMere, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @m AND ARTUT_CODE_ARTICLE IN ('801', '802')",
+                                                   ct, new SqlParameter("@m", numeroMere)))
+            return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
+    }
+
+    /// <summary>Le numéro de la facture de la demande mère, si elle est déjà écrite : un lot facturé ne reçoit plus de ligne (la facture unique
+    /// est écrite une fois, EcritureFactures.FacturerDemandeAsync : « il n'en crée pas une seconde »).</summary>
+    private static async Task<string?> FactureDuLotAsync(GesteEnCours geste, string numeroMere, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @m", ct,
+                                                   new SqlParameter("@m", numeroMere)))
+            if (await r.ReadAsync(ct)) return r.GetString(0).Trim();
+        return null;
+    }
+
     private static async Task<DossierDebiteur> DebiteurHorsRcsAsync(GesteEnCours geste, string gestion, string siren, List<ChampEnErreur> erreurs,
                                                                     CancellationToken ct)
     {
