@@ -1,15 +1,22 @@
 # Les gestes de EcrivainIntegrationCreances (« Intégrer des créances », PROC_INTEGCREANCE), sur les lignes de PROC_ADDCREANCE.sql
 # (Jeux/Retires : l'ecran « Ajouter une créance » est retire de la V3 le 03/12/2026 ; la PC 2202001 a une creance PC). Chaque refus a son jumeau accepte : bloc 3.
+# fix-ok: attendus changes par la fonctionnalité du lot 27 (la contestation et le defaut de reponse s'integrent avec leur audience) ; avant,
+# CreancesPcV2.cs:137-138 les refusait « non repris » (cause mesuree : refus sans ecrivain). Les autres attendus sont inchanges.
 # 1. Rien de coche.
 geste: Agir Intégrer les créances sélectionnées
 resultat: refuse
 message: Aucune créance cochée : rien n'est intégré.
 ---
-# 2. Une contestation seule : sautee (une instance dans RIG v2), rien d'integre ni d'erreur ecrite -> refus, rien d'ecrit.
+# 2. Lot 27 : une contestation SANS son audience : refus, rien d'ecrit ; la date du cabinet, le cabinet, l'heure et le type de classement
+# sont rouges sur leur champ (ContestationsCreancesV2.PreparerAsync, comme OPE_CREANCES_CONTESTATION.cs:429-465). Jumeau accepte : blocs 13 a 15.
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202104
 resultat: refuse
-message: Aucune créance intégrée : CREANCIER CONTESTE D : Une contestation de créance : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+message: Intégration impossible : 4 points à compléter, en rouge. Rien n'est intégré.
+erreur: Date du cabinet = La date du cabinet est obligatoire pour trouver le cabinet de la contestation.
+erreur: Cabinet = Un cabinet de juge est obligatoire : la contestation n'en a pas. Choisissez le code de sa chambre.
+erreur: Heure d'appel = L'heure d'appel est obligatoire (ou celle du cabinet).
+erreur: Type de classement = Le type de classement est obligatoire.
 ---
 # 3. Quatre creances, dans l'ordre des identifiants (IntegrationCreances.cs:107) : 2202102 s'integre (creance n° 2 de la PC, creance PC
 # 2202203 -- n° 3 et 2202204 tant que « Ajouter une créance », retire de la V3 le 03/12/2026, ajoutait avant elle la creance n° 2) ; 2202103 et 2202107 echouent « PC absente en base », erreur ECRITE sur la transitoire (la V2 continue,
@@ -20,12 +27,13 @@ message: Aucune créance intégrée : CREANCIER CONTESTE D : Une contestation de
 # representant des creanciers LIQ a coffre-fort (CFEC AVIS_ADM_CREANCE, sans impression, ni file), le MDJ en fin de mission ignore ; enfin
 # le bordereau au document interne (libelle source = la PC) -- l'ordre et les colonnes des demandes 6985490 et 7022482 de RIG_DEV.
 geste: Agir Intégrer les créances sélectionnées
-ids: 2202104,2202102,2202103,2202107
+ids: 2202102,2202103,2202107
 resultat: fait
 # Le numero de la demande d'avis porte l'annee et le jour du banc (D + aa + jjj + rang) : le jeton {QUANTIEME} (Blocs.Dates)
 # les pose au jour du banc, le message reste compare en entier (decision du chef, plan-0b5d53ce) ; rang decale de +2 par les 2 demandes CJRECT de PROC_CJRECT.gestes (lot 14), jouees avant.
-message: 1 créance intégrée dans la base du greffe : CREANCIER ATTENTE B (créance n° 2 de la PC L12PC0001) ; 2 créances en erreur : CREANCIER ERREUR C : PC absente en base, la créance transitoire n° 2202107 : PC absente en base. Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur. Avis d'admission de la PC L12PC0001 : 3 avis et le bordereau dans la file des éditions (demande D{QUANTIEME}00102, « Admissions de 1 créances pour PC CREANCES ALPHA »). Non intégrées par la V3 : CREANCIER CONTESTE D : Une contestation de créance : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.
+message: 1 créance intégrée dans la base du greffe : CREANCIER ATTENTE B (créance n° 2 de la PC L12PC0001) ; 2 créances en erreur : CREANCIER ERREUR C : PC absente en base, la créance transitoire n° 2202107 : PC absente en base. Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur. Avis d'admission de la PC L12PC0001 : 3 avis et le bordereau dans la file des éditions (demande D{QUANTIEME}00102, « Admissions de 1 créances pour PC CREANCES ALPHA »).
 lignes:
+CREANCIER DEFAUT H | PC L12PC0001 · aucun montant admis · rejeté 300,00 € · saisie le {J-1} · à intégrer | Défauts de réponse | AFaire | []
 CREANCIER CONTESTE D | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-1} · à intégrer | Contestations | AFaire | []
 CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · saisie le {J-2} · erreur : PC absente en base | Admissions | EnCours | []
 CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
@@ -161,3 +169,15 @@ controle: SELECT CONCAT(m.MNDTR_CIVILITE, '|', m.MNDTR_NOM, '|', a.NomVoie, '|',
 controle: SELECT CONCAT(c.CREPC_MODE_PRESENTATION, '|', c.CREPC_REFERENCES_MAND, '|', CASE WHEN c.CREPC_ID_MNDTR = t.CRTRA_ID_MNDTR THEN 'son mandataire' ELSE 'autre' END, '|', CASE WHEN c.CREPC_ID_ADRBS = t.CRTRA_ID_ADRBS_CR THEN 'son adresse' ELSE 'autre' END, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER_PC AS c JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = 2202110 JOIN rec.Adresse AS a ON a.Id = c.CREPC_ID_ADRBS WHERE c.CREPC_NOM = 'CREANCIER EN LIGNES F' => RA|REF-M110|son mandataire|son adresse|7 rue du Creancier|38000|GRENOBLE
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_CTGR, '|', ISNULL(CONVERT(varchar(10), d.DMND_ID_ARRV), '-'), '|', l.LRPGN_NUM_LIGNE, '|', ISNULL(CONVERT(varchar(20), l.LRPGN_HEURE_FIN), '-'), '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', LEFT(l.LRPGN_SERVEUR_APPLI, 6), '|', CASE WHEN CONVERT(date, l.LRPGN_DATE_EFFECTIVE) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Admission créance CREANCIER EN LIGNES F' => V|2202901|-|1|-||RIG v3|jour
 controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), c.CREPC_ID_MNDTR) THEN 'son mandataire' ELSE 'autre' END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_LOT, '-')) FROM v2.DEMANDE_EDITION AS e JOIN v2.CREANCIER_PC AS c ON c.CREPC_NOM = 'CREANCIER EN LIGNES F' WHERE e.DMNED_LIBELLE_DOCUMENT = 'Avis au créancier / mandataire' AND e.DMNED_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND DESC) => CREAN_MDJ|son mandataire|Me WAGNER LIGNES|5 rue des Lignes|38100 GRENOBLE|CREANCIER EN LIGNES F|AMICREANCES
+---
+# 13. Lot 27 : jumeau accepte de 2 : un cabinet qui n'existe pas a cette date : refus, en rouge sur « Cabinet » ; rien d'ecrit (la contestation
+# reste « à intégrer » : le bloc 14 la prend apres). Le cabinet CJDIV, lui, existe a J+30 (PROC_INTEGCREANCE.sql, cabinet 990101).
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202104
+valeur: Date du cabinet = 2099-01-16
+valeur: Cabinet = INCONNU
+valeur: Type de classement = CCBER
+resultat: refuse
+message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
+erreur: Cabinet = Aucun cabinet « INCONNU » le 16/01/2099 : vérifiez le code de la chambre et la date.
+controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => non
