@@ -4,7 +4,10 @@ namespace RigV3.Contrats.Socle;
 // Pont/PlanTravailEditions.cs). Plan « Panneau Éditions : lire les vraies éditions en attente de l'affaire, Valider les »
 // (plan-8b84ee34, fil chef conv-2338), lot 1 : la LECTURE. Le lecteur, ses sources RIG v2 et le tableau phases × canaux :
 // Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs ; la route : ModuleEditionsAttente.cs (même dossier). Lot 2 : l'ÉCRITURE
-// des changements (RoutesEditionsAttente.Enregistrer, EcrivainEditionsAttente.cs).
+// des changements (RoutesEditionsAttente.Enregistrer, EcrivainEditionsAttente.cs). Plan « Éditions : ajouter et supprimer un destinataire »
+// (plan-b3b4f134, fil chef conv-2375), lot 2 : la lecture rend aussi les destinataires et les documents qu'on peut ajouter, et pour chaque
+// édition si elle peut être retirée (DestinataireProposable, DocumentProposable, EditionAttenteLue.Supprimable).
+// fix-ok: pas un correctif -- trois ajouts du lot 2 du plan-b3b4f134 (cet en-tête, EditionsAttenteLues et ses deux records, EditionAttenteLue).
 
 /// <summary>L'adresse de la lecture des éditions en attente d'une affaire.</summary>
 public static class RoutesEditionsAttente
@@ -64,10 +67,28 @@ public sealed record ChangementEditionAttente(int Id, bool? Impression = null, i
 /// <paramref name="Imprimantes"/> (affaire rattachée seulement) : les imprimantes que le tableau des éditions de RIG v2 propose et accepte
 /// pour le greffe, que le panneau propose dans son menu « Ajouter une imprimante » (LecteurEditionsAttente.ImprimantesAsync, ses sources) ;
 /// null d'un serveur qui ne les lit pas encore. <paramref name="CoffresForts"/> (idem) : les coffres-forts que le greffe connaît, menu
-/// « Ajouter un coffre-fort » (LecteurEditionsAttente.CoffresFortsAsync).
+/// « Ajouter un coffre-fort » (LecteurEditionsAttente.CoffresFortsAsync). <paramref name="DestinatairesProposables"/> (idem, plan-b3b4f134
+/// lot 2) : les destinataires qu'on peut AJOUTER, ceux des demandes de l'affaire puis les destinataires institutionnels, comme le choix
+/// d'un destinataire du tableau des éditions de RIG v2 (LecteurEditionsAttente.DestinatairesProposablesAsync). <paramref name="DocumentsProposables"/>
+/// (idem) : les documents qu'on peut leur envoyer (LecteurEditionsAttente.DocumentsProposablesAsync).
 /// </summary>
 public sealed record EditionsAttenteLues(string Numero, bool Rattachee, EditionAttenteLue[] Lignes, int Total, string? Motif,
-                                         string[]? Imprimantes = null, CoffreFortGreffe[]? CoffresForts = null);
+                                         string[]? Imprimantes = null, CoffreFortGreffe[]? CoffresForts = null,
+                                         DestinataireProposable[]? DestinatairesProposables = null, DocumentProposable[]? DocumentsProposables = null);
+
+/// <summary>
+/// Un destinataire qu'on peut ajouter, avec ce qu'il faut pour créer son édition : <paramref name="Id"/> le désigne d'une lecture à
+/// l'autre (« DOCUMENT_INTERNE », « DEMANDE_EDITION_&lt;id de l'édition qui le porte&gt; », « DESTINATAIRE_INSTITUTIONNEL_&lt;DTINS_CODE&gt; ») ;
+/// <paramref name="Institutionnel"/> : de v2.DESTINATAIRE_INSTITUTIONNEL (la seconde liste de RIG v2), sinon d'une demande de l'affaire ;
+/// <paramref name="Type"/> : le type du destinataire institutionnel (DTINS_TYPE ; vide pour les autres) ; <paramref name="CodeEntite"/> et
+/// <paramref name="ValeurId"/> : ce que l'édition portera en DMNED_CODE_ENTITE_DESTINATAIRE et DMNED_VALEUR_ID_DESTINATAIRE.
+/// </summary>
+public sealed record DestinataireProposable(string Id, bool Institutionnel, string Designation, string BlocAdresse, string Courriel,
+                                            string NomCoffre, string Type, string CodeEntite, string ValeurId);
+
+/// <summary>Un document qu'on peut envoyer : le code du paramètre d'édition (PRMED_CODE, ce que crée l'édition), son libellé et l'entité
+/// source qu'il attend (PRMED_CODE_ENTITE_SOURCE, « DOSSIER_RCS »).</summary>
+public sealed record DocumentProposable(string Code, string Libelle, string Source);
 
 /// <summary>Un coffre-fort que le greffe connaît : son nom (celui que porte DMNED_NOM_COFFRE_FORT, « 3801_GRENOBLE_DDFIP ») et ses
 /// <paramref name="Titulaires"/>, les destinataires qui le désignent (un coffre en sert souvent plusieurs : la DDFIP et le Trésor).</summary>
@@ -77,12 +98,14 @@ public sealed record CoffreFortGreffe(string Nom, string[] Titulaires);
 /// Une demande d'édition en attente (une ligne de v2.DEMANDE_EDITION) : son identifiant (DMNED_ID_DMNED), sa demande (id, numéro DMD,
 /// code du processus), son destinataire, le libellé du document, sa phase (code et libellé de RIG v2), son lot et son groupe
 /// d'impression, puis ses quatre canaux. <paramref name="EnCours"/> : le service d'édition de RIG v2 la traite en ce moment (phase
-/// CT, IT, GT, PT) -- rien n'y est modifiable.
+/// CT, IT, GT, PT) -- rien n'y est modifiable. <paramref name="Supprimable"/> (plan-b3b4f134 lot 2) : on peut la retirer (son destinataire
+/// pour ce document) ; sinon <paramref name="MotifNonSupprimable"/> dit pourquoi, au mot près de RIG v2 quand c'est un refus de RIG v2
+/// (DemandeEdition.IsEditionSupprimable, règles en tête de LecteurEditionsAttente.cs). Faux d'un serveur qui ne le lit pas encore.
 /// </summary>
 public sealed record EditionAttenteLue(int Id, int? IdDemande, string NumeroDemande, string Processus, DestinataireAttente Destinataire,
                                        string Document, string Phase, string LibellePhase, bool EnCours, string Lot, string Groupe,
                                        ImpressionAttente Impression, CanalAttente CoffreFort, CanalAttente Courriel,
-                                       CanalAttente TribunalDigital);
+                                       CanalAttente TribunalDigital, bool Supprimable = false, string? MotifNonSupprimable = null);
 
 /// <summary>Le destinataire tel que la demande d'édition le porte : désignation, bloc d'adresse, type de papier.</summary>
 public sealed record DestinataireAttente(string Designation, string BlocAdresse, string TypePapier);
