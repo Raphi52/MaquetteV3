@@ -1,6 +1,6 @@
-// LE LOGO DU MENU (Seal, conv-2376, 05/12/2026 ; filet « Filet fantome », /draft conv-2323) :
-// le cachet bordeaux (wwwroot/logo/seal.svg) et le nom « Seal » en Georgia gras en tete du
-// menu, le cachet seul sur le rail reduit, et dessous un filet anime TOUJOURS la (03/12/2026).
+// LE LOGO DU MENU (Seal, conv-2376, 05/12/2026) :
+// le cachet bordeaux (wwwroot/logo/seal.svg) et le nom « Seal » en Georgia gras centres en tete
+// du menu, le cachet seul sur le rail reduit, sans filet brillant dessous.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -54,19 +54,16 @@ describe('Menu : le logo Seal', () => {
     expect(nom).toMatch(/Georgia\s*,\s*serif/)
   })
 
-  it('pose le filet sous le logo, deplie comme reduit, sans etat a attendre', () => {
+  it('centre le logo dans la barre gauche et retire la barre brillante dessous (rig-accueil.css)', () => {
     for (const reduit of [false, true]) {
       const { container, unmount } = render(<Menu menu={menuVide} reduit={reduit} geste={() => {}} />)
-      expect(marque(container).lastElementChild?.className).toBe('rig-menu__filet-marque')
+      expect(container.querySelector('.rig-menu__filet-marque')).toBeNull()
       expect(marque(container).className).toBe('rig-menu__marque')
       unmount()
     }
-  })
-
-  it('le filet est TOUJOURS visible et son reflet court en boucle (rig-accueil.css)', () => {
-    const filet = regle('.rig-menu__filet-marque')
-    expect(filet).not.toMatch(/opacity\s*:\s*0\b/)
-    expect(filet).toMatch(/animation\s*:\s*rig-marque-court\b[^;]*\binfinite\b/)
-    expect(feuille).not.toMatch(/rig-menu__marque--charge/)
+    const entete = regle('.rig-menu__entete')
+    expect(entete).toMatch(/justify-content\s*:\s*center\b/)
+    expect(feuille).not.toMatch(/rig-menu__filet-marque/)
+    expect(feuille).not.toMatch(/rig-marque-court/)
   })
 })
