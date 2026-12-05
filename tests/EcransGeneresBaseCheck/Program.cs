@@ -1330,6 +1330,37 @@ File.Delete(supportVidiged);
             $"lot, une ligne dont l'ecrivain leve : annulee seule (son ecriture n'est pas restee), signalee, les autres ecrites -- {Lignes(casse)}");
     }
 
+    // (g) Le mode par lot de l'IMMATRICULATION (PROC_IMMAT, lot 29 du plan-0b5d53ce, 05/12/2026) : trois demandes qui ne s'immatriculent pas
+    // (B1_T au transfert, A1_C pas encore repris, une demande deja validee) jouees en lot. Chaque ligne rend ce que rend son geste unitaire
+    // « Verifier » ; « Valider le lot » refuse les trois, chacune par son nom sur sa ligne, et n'ecrit rien (ni journal, ni facture). Une creation
+    // qui s'ecrit par lot n'est pas prouvee ici : son ecriture est celle du geste unitaire (PROC_IMMAT.gestes, blocs 8 et 10).
+    {
+        const string CleDemandeImmat = "Demande reçue › N° de la demande";
+        var communesImmat = new Dictionary<string, string> { ["Facturation › Client à facturer"] = "L11DEPOT" };
+        LigneLot LigneImmat(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeImmat] = numero });
+        var lotImmat = new LotGestes(TypeGeste.Creer, communesImmat,
+            [LigneImmat("L1", "D2611001014"), LigneImmat("L2", "D2611001007"), LigneImmat("L3", "D2611001003")]);
+        var journalAvantImmat = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+        var facturesAvantImmat = await Valeur("SELECT COUNT(*) FROM v2.FACTURE");
+        var (statutVerifImmat, verifImmat) = await JouerLot(lotImmat with { Verifier = true }, "PROC_IMMAT");
+        var unitairesImmat = new List<ResultatGeste?>();
+        foreach (var l in lotImmat.Lignes)
+            unitairesImmat.Add(await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_IMMAT"), lotImmat.GesteDe(l) with { Verifier = true }, json))
+                .Content.ReadFromJsonAsync<ResultatGeste>(json));
+        Exiger(statutVerifImmat == HttpStatusCode.OK && verifImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && verifImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(unitairesImmat.Select(Resume))
+               && verifImmat.Lignes.All(l => l.Resultat is { Fait: false })
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+            $"PROC_IMMAT, « Vérifier » le lot : chaque ligne rend ce que rend son geste unitaire, rien d'écrit -- {Lignes(verifImmat)}");
+
+        var (statutEcritImmat, ecritImmat) = await JouerLot(lotImmat, "PROC_IMMAT");
+        Exiger(statutEcritImmat == HttpStatusCode.OK && ecritImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && ecritImmat.Lignes.All(l => l.Resultat is { Fait: false })
+               && ecritImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(verifImmat!.Lignes.Select(l => Resume(l.Resultat)))
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+            $"PROC_IMMAT, « Valider le lot » : trois refus, chacun nommé sur sa ligne, rien d'écrit (journal et factures inchangés) -- {Lignes(ecritImmat)}");
+    }
+
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
     // demonstration ; un ecran qui n'est pas une Saisie ne se traite pas par lot. Les lignes paires : ALPHA, facturable (son depot de (c) a
     // un client), sur un exercice 2022 qu'elle n'a pas -- pas DELTA, que la facture d'un depot (lot 3) refuse faute de client.
