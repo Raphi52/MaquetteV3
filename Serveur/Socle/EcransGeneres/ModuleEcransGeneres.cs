@@ -25,6 +25,8 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
         var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ModuleEcransGeneres).Assembly);
         foreach (var regle in ecrivains.ParProcedure.Values.OfType<IEcrivainRegle>()) regle.Regler(configuration);
         services.AddSingleton(ecrivains);
+        // L'acheminement de la file des messages batch vers COMMUN_RIG (lot 18 du plan-0b5d53ce) : seulement si son reglage l'active.
+        if (configuration.GetValue(MessagesBatchV2.Reglage, false)) services.AddHostedService<MessagesBatchContinu>();
     }
 
     public void Brancher(IEndpointRouteBuilder routes)

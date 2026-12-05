@@ -855,6 +855,34 @@ Exiger((await EcranActes.TrouverAsync(client, Greffe, CritActes(anomalies: true)
 Exiger((await EcranActes.TrouverAsync(null, null, CritActes())) is { Mode: "demo", Lignes.Length: > 0 }, "pont Actes sans serveur : la demonstration, mode « demo »");
 Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { Mode: "erreur", Lignes.Length: 0, Message: not null },
     "pont Actes, greffe absent : le motif, AUCUNE ligne");
+// L'ecriture d'un acte (EcritureActes, lot 18, 04/12/2026) : RIG v2 regenere le Kbis du dossier de l'acte apres la modification
+// (OPE_RESULTAT.cs:273, :281). Le message part UNE fois dans la file du greffe ; le jumeau refuse (deja non numerisable) n'en pose aucun.
+// fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesuree : aucun banc n'ecrivait un acte ; EcritureActes.JouerAsync ne posait pas le message Kbis.
+{
+    const string acte = "1641031";
+    await Sql("""
+        IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'ACTENUM_NUMERISABLE')
+            INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('ACTENUM_NUMERISABLE', 'ACTENUM_NUMERISABLE', 'FONC');
+        IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = 'ACTENUM_NUMERISABLE')
+            INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'ACTENUM_NUMERISABLE');
+        UPDATE v2.ACTE_DEPOSE SET ACTDP_SANS_DOCUMENT = 0 WHERE ACTDP_ID_ACDPS = 1641031;
+        -- Le code du greffe se lit dans commun.Reprise (BodaccV2.cs:337, CodeGreffeAsync) : sans reprise, le message est refuse (« code du greffe introuvable »).
+        IF NOT EXISTS (SELECT 1 FROM commun.Reprise WHERE CodeGreffe = '9217')
+            INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur) VALUES
+            ('ACTES', N'jeu du banc des ecrans principaux', '9217', 1, 1, 'reprise', N'tests\EcransMainBaseCheck\Program.cs', N'banc');
+        """);
+    var dossier = await Compter($"SELECT a.IdDossier FROM v2.ACTE_DEPOSE AS ad JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE ad.ACTDP_ID_ACDPS = {acte}");
+    var libelle = $"Regeneration KBIS de {dossier}";
+    var kbisAvant = await Compter($"SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = N'{libelle}'");
+    var premier = await EcranActes.ModifierSansDocumentAsync(client, Greffe, acte, sansDocument: true);
+    var kbisApres = await Compter($"SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = N'{libelle}'");
+    Exiger(premier.Fait && premier.Message?.Contains("message batch n°", StringComparison.Ordinal) == true && kbisApres == kbisAvant + 1,
+        $"actes : l'acte {acte} rendu non numerisable pose le message « {libelle} » une fois (fait {premier.Fait} : « {premier.Message} » ; file {kbisAvant} -> {kbisApres})");
+    var jumeau = await EcranActes.ModifierSansDocumentAsync(client, Greffe, acte, sansDocument: true);
+    Exiger(!jumeau.Fait && await Compter($"SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = N'{libelle}'") == kbisApres,
+        "actes : le jumeau (deja non numerisable) refuse, sans nouveau message Kbis");
+    await Sql("UPDATE v2.ACTE_DEPOSE SET ACTDP_SANS_DOCUMENT = 0 WHERE ACTDP_ID_ACDPS = 1641031;");
+}
 
 // ============================================================ 8. DONNEES DE L'ANCIENNE SECTION « RECHERCHE D'AFFAIRES »
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
@@ -1454,6 +1482,9 @@ await Sql("UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_
 
 // ============================================================ 20. LOT 20 : recherche BODACC, Cloture, Archivage, Coffre-fort, Commandes web (Lot20.cs)
 await new BancLot20((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent, jour).JouerAsync();
+
+// ============================================================ 25. LOT 25 : Clôture, « Convocations à imprimer » (mode 3 de RIG v2, Lot25.cs)
+await new BancLot25((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent, jour).JouerAsync();
 
 // Les sections 21 et 22 (lot 12) viennent APRES celles des lots 13 et 20 : la Comptabilisation (section 13) lit TOUS les encaissements
 // non comptabilises de la base, les lignes du lot 12 la fausseraient ; leurs ajouts de colonnes sont donc conditionnels.

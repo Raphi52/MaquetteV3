@@ -570,7 +570,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     {
         if (d.Maritime)
             return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} est maritime : sa mention suit l'état de transmission blockchain des hypothèques maritimes, que la V3 ne reprend pas.");
-        var (creee, refus) = await CreationV2.CreerDemandeAsync(geste, CodeProcessus, "A", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la MMA creee ici posait son arrivee par un appel explicite apres sa mise a
+        // jour ; CreerDemandeAvecArriveeAsync la pose a la creation, dans le meme geste (CreationV2.cs:386), a l'etat « A » comme avant.
+        var (creee, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "A", ct);
         if (creee is null) return IssueGeste.Refuser(refus!);
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         await geste.EcrireAsync($"""
@@ -579,8 +581,6 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", $"MMA sur l'inscription {d.NumeroInscription}"), new SqlParameter("@inscription", d.IdInscription),
             new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", creee.Id));
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, creee.Id, CodeProcessus, "A", ct);
-        if (refusArrivee is not null) return IssueGeste.Refuser(refusArrivee);
         return IssueGeste.Ecrit($"Demande {creee.Numero} « MMA sur l'inscription {d.NumeroInscription} » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.",
             [creee.Id.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("dossier", $"la demande de mention en marge de l'inscription {d.NumeroInscription}", creee.Id.ToString(CultureInfo.InvariantCulture), "a cree",

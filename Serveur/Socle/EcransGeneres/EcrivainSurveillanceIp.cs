@@ -488,7 +488,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         var defendeursIp = partiesIp.Where(p => p.Qualif.StartsWith('F')).Select(p => p.Valeurs).ToList();
 
         // La demande OPE et son affaire.
-        var (demande, refusDemande) = await CreationV2.CreerDemandeAsync(geste, "OPE", "V", ct);
+        var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "OPE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande OPE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return (null, refusDemande);
         var premierDefendeur = demandeursIp.FirstOrDefault();   // le 1er defendeur de l'OP = le 1er demandeur de l'IP
         var nomCourant = CreationV2.NomCourant(juge.Statut, premierDefendeur?["PRT_DESIGNATION"] as string);

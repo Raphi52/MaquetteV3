@@ -60,8 +60,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     caractères au moins, début du nom ou abrégé égal, clients actifs, 30 au plus.
 /// NON REPRIS (nommés) : les ÉDITIONS de la saisie (EditionValidationCommandeWeb.EditerLotAsync : documents sur chaque LPLURI, lettre sur
 /// la REQUI) et leur mail -- la validation est écrite, le message le dit (EcritureCommandesWeb.NonEditable) ; le certificat de
-/// non-opposition (contrôle de délivrance, lot 8 du plan) et les non-inscrits (lot 4) refusent ; la catégorie de la demande (DMND_ID_CTGR)
-/// et la ligne du rapport général que NéoRIG ouvre avec elle, comme CreationV2.CreerDemandeAsync ; la décomposition de la voie d'un
+/// non-opposition (contrôle de délivrance, lot 8 du plan) et les non-inscrits (lot 4) refusent ; la décomposition de la voie d'un
 /// client tapé (procédure V2 RigInsertAdresseBaseEx : la V3 garde la voie telle que tapée, comme EcrivainNonInscrits).
 /// TRACE : famille « demande » (la saisie), « client » (le client retenu).
 /// </summary>
@@ -230,6 +229,11 @@ public static class GuichetCommandesWeb
         };
         var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND",
             valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree : la REQUI naissait sans arrivee ni ligne du rapport. RIG v2 la cree par
+        // Demande.CreateDemande (RCS\Exe\PROC_REQUI\frmREQUI.cs:155 ; commande web : Edi\DLL\EdiMetier\EdiCmdWeb\Integrer_Rig\EdiTraitementCommande.cs:267),
+        // qui pose l'arrivee, la categorie et la ligne du rapport. Demande ouverte (« Q », en cours) : etat null, la ligne reste ouverte.
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, processus, null, ct);
+        if (refusArrivee is not null) return (null, refusArrivee);
         return ((id, numero), null);
     }
 
