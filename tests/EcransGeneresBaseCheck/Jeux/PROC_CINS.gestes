@@ -432,3 +432,363 @@ valeur: Créancier › Ville = Paris
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = Aucun dossier RCS ne porte le numéro de gestion 2099Z99999.
+---
+# Warrant (lot 28, 04/12/2026) : une saisie du cadre Warrant pour un type qui n'en est pas un (L) est refusée en rouge, sur sa qualité ; rien n'est écrit.
+# Jumeau accepté : Apres/PROC_CINS.gestes, bloc « Warrant W » (un warrant pour le type W, paramètre EtatWarrant = 1).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › Qualité du débiteur = Le warrant ne se saisit que pour un type de warrant (W ou WA) : L n'en est pas un (paramètre EtatWarrant du greffe).
+---
+# Warrant : un locataire avec avis au propriétaire exige le propriétaire avisé, acteur de l'inscription (ACTEUR_INSCRIPTION), que la V3 ne saisit pas : refus en
+# rouge sur la qualité, rien n'est écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc « Warrant W » (locataire sans avis).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire avec avis au propriétaire
+valeur: Warrant › Date d'envoi du LRAR = 2025-06-10
+valeur: Warrant › Date d'opposition = 2025-06-11
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › Qualité du débiteur = « Locataire avec avis au propriétaire » exige le propriétaire avisé, acteur de l'inscription (table ACTEUR_INSCRIPTION), que la V3 ne saisit pas encore : inscrivez ce warrant dans RIG v2, ou choisissez une autre qualité.
+---
+# Warrant : la date d'envoi du LRAR ne se saisit que pour un locataire avec avis : refus en rouge sur ce champ, rien n'est écrit. Jumeau accepté : Apres, « Warrant W ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire sans avis au propriétaire
+valeur: Warrant › Date d'envoi du LRAR = 2025-06-10
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › Date d'envoi du LRAR = « Date d'envoi du LRAR » ne se saisit que pour un locataire avec avis au propriétaire.
+---
+# Warrant agricole transféré (WA) : sa formalité (MM) a un article de la table commune RIG_PARAMETRE que la V3 ne reprend pas : refus en rouge sur les articles, rien
+# n'est écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc « Warrant WA transféré » (même saisie, article saisi).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = WA · Warrants agricoles
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire sans avis au propriétaire
+valeur: Warrant › Par transfert d'un warrant pris ailleurs = true
+valeur: Warrant › N° de l'inscription initiale = INIT-AG-7781
+valeur: Warrant › Date de l'inscription initiale = 2019-03-04
+valeur: Warrant › Lieu de l'inscription initiale = TRIBUNAL DE GRENOBLE
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Facturation › Articles = Le transfert d'un warrant pris ailleurs (formalité MM) dépend d'un article de la table commune RIG_PARAMETRE, que la V3 ne reprend pas : saisissez l'article du transfert (« code » ou « code x quantité »).
+---
+# Warrant : le numéro de l'inscription initiale ne se saisit qu'avec le transfert : refus en rouge sur ce champ, rien n'est écrit. Jumeau accepté : Apres, « Warrant WA transféré ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › N° de l'inscription initiale = INIT-W-0042
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › N° de l'inscription initiale = « N° de l'inscription initiale » ne se saisit que pour un transfert d'un warrant pris ailleurs (« Par transfert d'un warrant pris ailleurs »).
+---
+# Deuxième débiteur : la case de sa commande d'état se coche avec lui ; sans deuxième débiteur, elle est refusée en rouge. Rien n'est écrit. Jumeau accepté :
+# Apres/PROC_CINS.gestes, bloc « Deuxième débiteur commandé ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-27
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = L
+valeur: Éditions › Commander l'état d'endettement du deuxième débiteur = true
+resultat: refuse
+erreur: Éditions › Commander l'état d'endettement du deuxième débiteur = Il n'y a pas de deuxième débiteur à commander : saisissez-le dans « Deuxième débiteur », ou décochez cette case.
+---
+# Warrant avec une décision (lot 28, 04/12/2026) : une mise en attente (ou une réclamation, un refus) ne prend pas le warrant : refus en rouge sur sa qualité,
+# rien n'est écrit. Jumeau accepté : la mise en attente sans warrant de Apres/PROC_CINS.gestes (même motif 9LIB).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+resultat: refuse
+erreur: Warrant › Qualité du débiteur = Le warrant ne s'enregistre qu'à la validation de l'inscription : retirez-le pour une réclamation, un refus ou une mise en attente.
+---
+# Bloc 34. Un commentaire PUBLIABLE sans texte : EN ROUGE sur le texte (OPE_COMMENTAIRE.cs:34-35). Jumeau accepté : Apres/PROC_CINS.gestes, bloc 12 (le même avec son texte).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-28
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Commentaire › Publiable = true
+resultat: refuse
+erreur: Commentaire › Texte du commentaire = « Texte du commentaire » est obligatoire quand le commentaire est publiable (OPE_COMMENTAIRE.cs:34-35).
+---
+# Bloc 35. Un commentaire avec une RÉCLAMATION : il ne s'enregistre qu'à la validation -- EN ROUGE sur le texte, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 12.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-28
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+valeur: Commentaire › Texte du commentaire = Contrat signé le 12/06/2025, original au greffe
+resultat: refuse
+erreur: Commentaire › Texte du commentaire = Un commentaire ne s'enregistre qu'à la validation de l'inscription : retirez-le pour une réclamation, un refus ou une mise en attente.
+---
+# Deuxième créancier « Ajouter » coché SANS nom : EN ROUGE sur le nom, rien d'écrit (Inscriptions.cs : le nom est exigé quand la case est cochée). Jumeau accepté :
+# Apres/PROC_CINS.gestes, le bloc des deux créanciers, avec la case cochée et son nom.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-19
+valeur: Créancier › Nom du créancier = PREMIER CREANCIER DU BANC
+valeur: Créancier › Adresse du créancier = 4 rue du Banc
+valeur: Créancier › Code postal = 75003
+valeur: Créancier › Ville = Paris
+valeur: Deuxième créancier › Ajouter un deuxième créancier = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Deuxième créancier › Nom du deuxième créancier = « Nom du deuxième créancier » est obligatoire.
+
+---
+# Bloc 37. Une mention marginale COCHÉE sans type : EN ROUGE sur le type (« est obligatoire »), rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 13.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-29
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Mention marginale › Ajouter une mention marginale = true
+valeur: Mention marginale › Texte de la mention = Contestation de la créance
+resultat: refuse
+erreur: Mention marginale › Type de mention = « Type de mention » est obligatoire.
+---
+# Bloc 38. Une mention avec un type ABSENT du greffe (ZZ, TYPE_MMA) : EN ROUGE sur le type, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 13.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-29
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Mention marginale › Ajouter une mention marginale = true
+valeur: Mention marginale › Type de mention = ZZ
+valeur: Mention marginale › Texte de la mention = Contestation de la créance
+resultat: refuse
+erreur: Mention marginale › Type de mention = « Type de mention » : ZZ n'est pas un type de mention de la base du greffe (TYPE_MMA).
+---
+# Bloc 39. Une mention COCHÉE sans texte : EN ROUGE sur le texte (« est obligatoire »), rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 13.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-29
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Mention marginale › Ajouter une mention marginale = true
+valeur: Mention marginale › Type de mention = CONS
+resultat: refuse
+erreur: Mention marginale › Texte de la mention = « Texte de la mention » est obligatoire.
+---
+# Bloc 40. Des champs de mention SANS la case : EN ROUGE sur la case, rien d'écrit (ses champs ne se lisent que cochés). Jumeau accepté : Apres/PROC_CINS.gestes, bloc 13.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-29
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Mention marginale › Type de mention = CONS
+valeur: Mention marginale › Texte de la mention = Contestation de la créance
+resultat: refuse
+erreur: Mention marginale › Ajouter une mention marginale = « Ajouter une mention marginale » : cochez-la pour saisir la mention ; sans elle, ses champs ne s'enregistrent pas.
+---
+# Bloc 41. Une RÉCLAMATION avec une mention cochée : EN ROUGE sur la case, rien d'écrit (une mention ne se prend qu'à la validation). Jumeau accepté : Apres/PROC_CINS.gestes, bloc 13.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-29
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+valeur: Mention marginale › Ajouter une mention marginale = true
+valeur: Mention marginale › Type de mention = CONS
+valeur: Mention marginale › Texte de la mention = Contestation de la créance
+resultat: refuse
+erreur: Mention marginale › Ajouter une mention marginale = Une mention marginale ne s'enregistre qu'à la validation de l'inscription : retirez-la pour une réclamation, un refus ou une mise en attente.
+---
+# Bloc 42. Un acte d'endettement saisi pour un type qui n'en a pas (T : son EtatActeEnd est absent du greffe) : EN ROUGE sur le code, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 15.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+resultat: refuse
+erreur: Acte d'endettement › Code de l'acte = Le type T n'a pas d'acte d'endettement (paramètre EtatActeEnd du greffe) : retirez l'acte.
+---
+# Bloc 43. Un acte NOT (date exigée par le code) sans date : EN ROUGE sur la date, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 15.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
+resultat: refuse
+erreur: Acte d'endettement › Date de l'acte = « Date de l'acte » est obligatoire pour l'acte NOT.
+---
+# Bloc 44. Un acte NOT (auteur exigé par la compatibilité du type L) sans auteur : EN ROUGE sur l'auteur, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 15.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+resultat: refuse
+erreur: Acte d'endettement › Auteur de l'acte = « Auteur de l'acte » est obligatoire pour l'acte NOT.
+---
+# Bloc 45. Un code d'acte ABSENT du greffe (ZZ) : EN ROUGE sur le code, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 15.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Acte d'endettement › Code de l'acte = ZZ
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+resultat: refuse
+erreur: Acte d'endettement › Code de l'acte = « Code de l'acte » : ZZ n'est pas un acte d'endettement compatible avec le type L (CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND).
+---
+# Bloc 46. Un code d'acte connu mais NON compatible avec le type L (CPT, INS = 0) : EN ROUGE sur le code, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 15.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Acte d'endettement › Code de l'acte = CPT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+resultat: refuse
+erreur: Acte d'endettement › Code de l'acte = « Code de l'acte » : CPT n'est pas un acte d'endettement compatible avec le type L (CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND).
+---
+# Bloc 47. Un type E qui EXIGE son acte (EtatActeEnd = 1) : sans acte, EN ROUGE sur le code, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 16 (avec son acte).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = E · Certificat de non paiement
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Acte d'endettement › Code de l'acte = « Code de l'acte » est obligatoire pour le type E (paramètre EtatActeEnd du greffe).
+---
+# Bloc 48. Un acte saisi avec une RÉCLAMATION : il ne s'enregistre qu'à la validation -- EN ROUGE sur le code, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 15.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+resultat: refuse
+erreur: Acte d'endettement › Code de l'acte = L'acte d'endettement ne s'enregistre qu'à la validation de l'inscription : retirez-le pour une réclamation, un refus ou une mise en attente.
+---
+# Bloc 49. Un certificat de non-faillite SANS commande d'état : EN ROUGE sur le certificat (il se commande avec l'état), rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 17.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-06
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Éditions › Certificat de non-faillite = true
+resultat: refuse
+erreur: Éditions › Certificat de non-faillite = Le certificat de non-faillite se commande avec l'état d'endettement : cochez « Commander l'état d'endettement ».
+---
+# Bloc 52. Un certificat avec une RÉCLAMATION : il ne se commande qu'à la validation -- EN ROUGE sur le certificat, rien d'écrit. Jumeau accepté : Apres/PROC_CINS.gestes, bloc 17.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-06
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+valeur: Éditions › Certificat de non-faillite = true
+resultat: refuse
+erreur: Éditions › Certificat de non-faillite = Le certificat de non-faillite ne se commande qu'à la validation de l'inscription : décochez-le pour une réclamation, un refus ou une mise en attente.

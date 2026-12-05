@@ -1328,6 +1328,17 @@ File.Delete(supportVidiged);
                && await Valeur($"SELECT EXRCC_ETAT_INFO FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = {EcrivainQuiCasse.Exercice}") == "1"
                && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalAvantCasse) + 2,
             $"lot, une ligne dont l'ecrivain leve : annulee seule (son ecriture n'est pas restee), signalee, les autres ecrites -- {Lignes(casse)}");
+
+        // fix-ok: extension du banc (lot 28, 04/12/2026) -- cause mesuree : le refus de la facture unique d'une saisie en masse, au dernier paquet, n'avait ni
+        // test ni preuve (EcrivainEcran.JouerLotAsync le rend en avertissement sur la derniere ligne). Un ecrivain de banc le provoque, la ou le CINS ne le peut pas.
+        var refusFactureLot = await EcrivainsEcrans.JouerLotAsync(new EcrivainFactureRefusee(), cn,
+            new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(), [new("A", [], new Dictionary<string, string>()), new("B", [], new Dictionary<string, string>())])
+                { DernierPaquet = true },
+            new RigV3.Serveur.Socle.Comptes.Appelant(idAgent, Agent, "Banc", false, false, false), () => DateTime.Now,
+            new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), (l, e) => signalees.Add($"{l.Cle} : {e.Message}"), CancellationToken.None);
+        Exiger(refusFactureLot.Lignes is [{ Cle: "A", Resultat.Fait: true }, { Cle: "B", Resultat: { Fait: true, Avertissement: true } d }]
+               && d.Message.Contains("; Attention : Refus du banc : la facture unique n'est pas écrite.", StringComparison.Ordinal),
+            $"facture unique d'un lot refusée au dernier paquet : les lignes restent écrites, la dernière en avertissement -- {Lignes(refusFactureLot)}");
     }
 
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
@@ -2663,7 +2674,25 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && titresFrais == "2" && fraisEnvoi == "1",
         $"saisie en masse avec frais postaux du lot (2 lignes, un L) : {(int)reponseFrais.StatusCode}, lignes faites {lignesFrais.Count(l => l.Resultat.Fait)}/{lignesFrais.Length} ; " +
         $"mère {(idFrais.Length > 0 ? idFrais : "absente")} : {titresFrais} article(s) 24-PNLM (attendu 2), {fraisEnvoi} envoi(s) 801 sur la facture (attendu 1)");
->}
+
+    // fix-ok: extension du banc (lot 28, 04/12/2026) -- cause mesuree : la commande d'état d'une ligne de saisie en masse n'avait aucun scénario au banc.
+    // RIG v2 commande par débiteur (PROC_CINS.cs:293-311) ; la facture unique du lot fixe le numéro de facture des commandes du lot (FactureDuLotAsync).
+    var identifiantCommande = Guid.NewGuid().ToString("N");
+    var lotCommande = new LotGestes(TypeGeste.Creer,
+        new Dictionary<string, string>(communesMasse) { ["Éditions › Commander l'état d'endettement"] = "true", ["Éditions › Types d'inscriptions de l'état"] = "L" },
+        [LigneMasse("E1", "1000"), LigneMasse("E2", "2000")]) { Identifiant = identifiantCommande, DernierPaquet = true };
+    var reponseCommande = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"), lotCommande, json);
+    var lignesCommande = (await reponseCommande.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes ?? [];
+    var mereCommande = await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantCommande}'");
+    mereCommande = mereCommande.Length > 0 ? mereCommande : "0";
+    var numeroFactureCommande = await Valeur($"SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {mereCommande})");
+    var commandesLot = await Valeur("SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDEND_ID_DMND " +
+                                    $"WHERE d.DMND_ID_DMND_MERE = {mereCommande} AND c.CMDEND_NUMERO_FACTURE = '{numeroFactureCommande}' AND c.CMDEND_TYPE_INS_CMND = 'L'");
+    Exiger(reponseCommande.StatusCode == HttpStatusCode.OK && lignesCommande.Length == 2 && lignesCommande.All(l => l.Resultat.Fait) && mereCommande != "0"
+           && numeroFactureCommande.Length > 0 && commandesLot == "2",
+        $"saisie en masse avec commande d'état (2 lignes, types L) : {(int)reponseCommande.StatusCode}, lignes faites {lignesCommande.Count(l => l.Resultat.Fait)}/{lignesCommande.Length} ; " +
+        $"mère {mereCommande} : {commandesLot} commande(s) d'état rattachée(s) à la facture {(numeroFactureCommande.Length > 0 ? numeroFactureCommande : "absente")} (attendu 2)");
+}
 
 await app.StopAsync();
 Console.WriteLine();
@@ -2695,6 +2724,20 @@ sealed class RepondeurVide(string vide) : HttpMessageHandler
         var corps = new LignesEcran(code, code == vide, [], 0, 200);
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(corps, options: new JsonSerializerOptions(JsonSerializerDefaults.Web)) });
     }
+}
+
+/// <summary>Un ecrivain du banc dont la FACTURE UNIQUE du lot est refusee au dernier paquet (lot 28, 04/12/2026) : chaque ligne s'ecrit, la facture non.</summary>
+sealed class EcrivainFactureRefusee : IEcrivainFactureDeLot
+{
+    public string Procedure => "BANC_LOT";
+    public string Ecran => "Banc du lot";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
+
+    public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+        => Task.FromResult(IssueGeste.Ecrit("Ecrit par le banc.", [], new TraceGeste("dossier", "le banc du lot", null, "a modifie", null, null)));
+
+    public Task<IssueGeste> FactureDuLotAsync(GesteEnCours geste, CancellationToken ct)
+        => Task.FromResult(IssueGeste.Refuser("Refus du banc : la facture unique n'est pas écrite."));
 }
 
 /// <summary>Un ecrivain du banc pour le mode par lot (section 3d, e) : une ligne « casse » ECRIT puis leve (sa transaction doit etre annulee) ;

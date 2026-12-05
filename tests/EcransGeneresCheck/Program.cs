@@ -501,6 +501,11 @@ Exiger(parCode.GetValueOrDefault("PROC_MESIN") is { Forme: FormeEcran.Fiche, Mar
 var jeuxDesGestes = Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux");
 var gestesBloquesAEcran = new List<string>();
 var gestesControles = 0;
+// fix-ok: cause mesuree (ce banc, 05/12/2026 : ECHEC « les 93 gestes fait ... Deuxième créancier > Nom du deuxième créancier vide ») -- le champ exige
+// « Nom du deuxième créancier » ne vaut que case « Ajouter un deuxième créancier » cochée (VisibleSi, Pont/EcransGeneres/Inscriptions.cs) ; ce contrôle ne
+// lisait pas VisibleSi. Les autres champs exigés restent contrôlés partout.
+static bool CaseCochee(List<string> lignes, string titre, string libelleCase) => lignes.Any(l => l.StartsWith("valeur:", StringComparison.Ordinal)
+    && l["valeur:".Length..].Split(" = ", 2) is { Length: 2 } p && p[0].Trim() == $"{titre} › {libelleCase}" && p[1].Trim() is "true" or "1" or "oui" or "Oui");
 foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Order(StringComparer.Ordinal))
 {
     var code = Path.GetFileNameWithoutExtension(fichierGestes);
@@ -523,8 +528,10 @@ foreach (var fichierGestes in Directory.GetFiles(jeuxDesGestes, "*.gestes").Orde
         var manque = parties.Where(s => s.Obligatoire && s.Champs.Any(c => c.Type != TypeChamp.Tableau)
                                         && !s.Champs.Any(c => c.Type != TypeChamp.Tableau && saisies.Contains($"{s.Titre} › {c.Libelle}")))
             .Select(s => s.Titre)
-            // Une Saisie controle aussi chaque champ EXIGE (FormeSaisie.tsx, controlerSections ; lot 1 du plan-0b5d53ce).
-            .Concat(typeEcran != "Creer" ? [] : parties.SelectMany(s => s.Champs.Where(c => c.Obligatoire && !saisies.Contains($"{s.Titre} › {c.Libelle}"))
+            // Une Saisie controle aussi chaque champ EXIGE (FormeSaisie.tsx, controlerSections ; lot 1 du plan-0b5d53ce). Un champ « visible si » une case
+            // n'est exige que case cochee, comme le front (controlerSections ignore un champ cache) : CaseCochee.
+            .Concat(typeEcran != "Creer" ? [] : parties.SelectMany(s => s.Champs.Where(c => c.Obligatoire && !saisies.Contains($"{s.Titre} › {c.Libelle}")
+                && (c.VisibleSi is null || CaseCochee(lignesBloc, s.Titre, c.VisibleSi)))
                 .Select(c => $"{s.Titre} › {c.Libelle}")))
             .ToList();
         // Une DECISION (« Réclamation ou refus › Décision » remplie) n'exige rien avant l'envoi d'une Saisie (FormeSaisie.tsx, lot 11 du
