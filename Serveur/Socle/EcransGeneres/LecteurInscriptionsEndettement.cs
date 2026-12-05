@@ -49,6 +49,8 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
         {
             "A" or "Q" or "R" => ("AFaire", Array.Empty<int>()),
             "V" or "T" => ("Validee", [0, 1, 2, 3, 4, 5]),
+            // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée à la lecture du switch : l'état W (demande en attente, écrite par la mise en
+            // attente) tombait dans `_ => En cours` ; il rejoint N (en attente), libellé « en attente » plus bas.
             "N" or "W" => ("EnAttente", [0, 1, 2]),
             "O" => ("Rejetee", [0, 1]),
             _ => ("EnCours", [0]),
