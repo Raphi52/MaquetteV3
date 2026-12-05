@@ -24,10 +24,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - :669 les adresses (rec.ClientAdresse), :683 les contacts (rec.ClientContact), :694 les soldes (v2.CLIENT_SOLDE), :697 le client.
 //   La confirmation (« Confirmez-vous la suppression ? », :662) est portée par le descripteur (Confirmations).
 //
+// PAR LOT (à l'écran) : « Enregistrer le lot », « Vérifier le lot », « Supprimer le lot » et les lignes neuves se jouent ligne par ligne
+// (ReferentielParLot.tsx). Chaque geste envoyé est joué dans sa propre transaction (EcrivainEcran.cs:560, JouerAsync). La route /lots du
+// serveur n'accepte que Saisie et Audience (Pont/EcranGenere.cs:106) : ce mode ne passe pas par elle.
+// fix-ok: cause MESUREE (revue du lot 21 : « la saisie par lot n'existe pas pour la fiche client ») : un Référentiel n'avait aucun mode par
+// lot. ReferentielParLot.tsx le donne (ReferentielParLot.test.tsx : 4 tests verts ; FormeReferentiel sans le mode, 3 tests sur 4 rouges).
+//
 // NON REPRIS (nommés) : « Générer les mots de passe » (cmdGenrereMdps_Click, :709 ; écrit un secret, aucune colonne de mot de passe dans
-// la V3, SOC-001 CA08) ; la suppression PAR LOT (un Référentiel ne coche pas plusieurs lignes : manque du socle, noté au chef) ; le compte
-// PC et prévention (chkCptePC, frmClient.frm:1616) ; la proposition d'un numéro de compte (cmdCompleteCompte, :2006) ; les adresses et les
-// contacts de la fiche (lvwAdresse, lvwContacts : autres gestes).
+// la V3, SOC-001 CA08 : décision à prendre) ; le compte PC et prévention (chkCptePC, frmClient.frm:1616) ; la proposition d'un numéro de
+// compte (cmdCompleteCompte, :2006) ; les adresses et les contacts de la fiche (lvwAdresse, lvwContacts : autres gestes, à confier au chef).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 

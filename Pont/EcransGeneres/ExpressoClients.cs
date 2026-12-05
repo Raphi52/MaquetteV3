@@ -163,7 +163,9 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
         {
             // frmRelFacImp.frm : « Charger » (la liste, #LA :2538-2557 ; le reste dû, imputation :2714-2810) et l'abaissement du niveau
             // (m_DecrementerNiveau :1262-1325). La liste s'ouvre vide. Lecteur : LecteurRelancesFactures.cs ; écrivain : EcrivainRelancesFactures.cs.
-            // NON REPRIS : « Relancer » (lettres de relance, éditions Crystal) et l'historique des relances : voir le compte rendu du lot 21.
+            // NON REPRIS : « Relancer » (lettres de relance, éditions Crystal) : lot 40, décision du chef (msg-91451abf). Le VB6 n'écrit aucun
+            // historique de relance (FIMP_RELANCE : aucune écriture, voir EcrivainRelancesFactures.cs).
+            // fix-ok: cause MESUREE (décision du chef, msg-91451abf : les lettres de relance vont au lot 40 ; « le compte rendu du lot 21 » ne désignait aucun fichier).
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : son titre n'est pas le libellé du menu « Factures impayées ») : le titre suit le menu.
             Code = "PROC_FIMP", Titre = "Factures impayées", Sujet = "factures impayées",
             Forme = FormeEcran.File,
