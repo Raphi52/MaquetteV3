@@ -310,7 +310,10 @@ try
 
         var avant = await Lignes(d.Code);
         var journalAvant = await Journal();
-        var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, bloc.Geste);
+        // Les identifiants du geste portent les dates relatives au jour ({R+0:iso} des délibérés, Blocs.Dates) : le jeu est partagé avec
+        // EcransGeneresBaseCheck, qui les lit de la même façon. Sans cela, le pont reçoit « {R+0:iso} » tel quel et refuse la ligne.
+        var gesteJoue = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+        var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
         if (!r.Fait) return (false, $"{quoi} joué par le pont : {(r.SansEcrivain ? "démonstration" : "refusé")} « {r.Message} »");
         var journalApres = await Journal();
         if (journalApres == journalAvant) return (false, $"{quoi} rendu « fait » sans trace au journal des gestes : rien d'écrit");

@@ -2,7 +2,11 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -97,6 +101,12 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var livraison = aujourdhui.AddDays(-60);
         var enrolement = aujourdhui.AddDays(-10);
         var avantLivraison = aujourdhui.AddDays(-120);
+        // Le compteur des arrivées du jour (num.Compteur, comme ParcoursLot7.cs:188-190) : toute demande créée par le socle (CreationV2.EnregistrerDemandeAsync)
+        // prend un numéro ARRD dès que la base porte v2.ARRIVEE. Sans lui, chaque geste qui crée une demande échoue en « Type de numéro inconnu ».
+        await Sql("""
+            INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
+                VALUES ('ARRD', YEAR(@maintenant), DATEPART(dayofyear, @maintenant), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
+            """, [("@maintenant", DateTime.Now)]);
         // Les colonnes que la base du banc ne porte pas encore (RIG v2 les a : CODE_EVE_PRO.R_CODEEVEPRO_TYPE_EVE_PRO, INSTANCE.INSTN_NUM_REP_GENERAL,
         // DECISION_JUDICIAIRE.DCJDC_NUM_ORDRE). Dans un lot A PART : SQL Server compile un lot entier avant son ALTER (comme Lot20.cs).
         await Sql("""
@@ -496,6 +506,60 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                        (3500903, 3500303, '4CLOT', @jour, 0, 0, @j3), (3500904, 3500304, '4CLOT', @jour, 0, 0, @j3);
             """, [("@jour", Jour), ("@j3", Jour.AddDays(3)), ("@j5", Jour.AddDays(5)), ("@j10", Jour.AddDays(10))]);
 
+        // Les PC enrichies, au liquidateur A : une PC principale (3500305) et sa jointe (3500306), des dirigeants (une PM, une PP sans adresse,
+        // dans l'ordre NUM_ORDRE et non celui d'insertion), une adresse, deux juges en mission (JC avant JCT, le JC hors mission exclu), un
+        // mandataire HORS mission (B, MDJ) que RIG v2 rend quand même dans Liquidateurs. Le schéma et les lignes s'ajoutent ici, avant 7a : la liste les lit dès 7a.
+        await Sql("""
+            IF OBJECT_ID(N'v2.CIVILITE') IS NULL CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_ABREGE_EDIT') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_ABREGE_EDIT varchar(5) NULL;
+            IF OBJECT_ID(N'v2.TYPE_VOIE') IS NULL CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.TYPE_VOIE', 'R_TYPEVOIE_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.TYPE_VOIE ADD R_TYPEVOIE_LIBELLE_ECRAN varchar(35) NULL;
+            IF OBJECT_ID(N'v2.JUGE') IS NULL CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.JUGE', 'JUG_CIVILITE') IS NULL ALTER TABLE v2.JUGE ADD JUG_CIVILITE varchar(7) NULL;
+            IF COL_LENGTH('v2.JUGE', 'JUG_NOM') IS NULL ALTER TABLE v2.JUGE ADD JUG_NOM varchar(35) NULL;
+            IF COL_LENGTH('v2.JUGE', 'JUG_PRENOM') IS NULL ALTER TABLE v2.JUGE ADD JUG_PRENOM varchar(20) NULL;
+            IF OBJECT_ID(N'v2.ETRE_JUGE_COMM') IS NULL CREATE TABLE v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM int NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.ETRE_JUGE_COMM', 'ETJCM_ID_PRCLL') IS NULL ALTER TABLE v2.ETRE_JUGE_COMM ADD ETJCM_ID_PRCLL int NULL;
+            IF COL_LENGTH('v2.ETRE_JUGE_COMM', 'ETJCM_ID_JUG') IS NULL ALTER TABLE v2.ETRE_JUGE_COMM ADD ETJCM_ID_JUG int NULL;
+            IF COL_LENGTH('v2.ETRE_JUGE_COMM', 'ETJCM_FONCTION_PC') IS NULL ALTER TABLE v2.ETRE_JUGE_COMM ADD ETJCM_FONCTION_PC varchar(5) NULL;
+            IF COL_LENGTH('v2.ETRE_JUGE_COMM', 'ETJCM_FIN_MISSION') IS NULL ALTER TABLE v2.ETRE_JUGE_COMM ADD ETJCM_FIN_MISSION bit NULL;
+            IF COL_LENGTH('v2.ETRE_JUGE_COMM', 'ETJCM_NUM_ORDRE') IS NULL ALTER TABLE v2.ETRE_JUGE_COMM ADD ETJCM_NUM_ORDRE smallint NULL;
+            IF OBJECT_ID(N'v2.DIRIGEANT_PC') IS NULL CREATE TABLE v2.DIRIGEANT_PC (DRGPC_ID_DRGPC int NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_ID_PRCLL') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_ID_PRCLL int NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_CIVILITE') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_CIVILITE varchar(7) NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_NOM_USAGE') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_NOM_USAGE varchar(35) NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_PRENOMS') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_PRENOMS varchar(35) NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_DENOMINATION') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_DENOMINATION varchar(250) NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_NUM_ORDRE') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_NUM_ORDRE smallint NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_ID_ADRBS') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_ID_ADRBS int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_PRCLL_PC_JOINTE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_PRCLL_PC_JOINTE int NULL;
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_FLUX') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_FLUX varchar(36) NULL;
+            IF COL_LENGTH('v2.GED_RIG', 'GDRG_FICHIER') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_FICHIER varbinary(max) NULL;
+            IF COL_LENGTH('v2.GED_RIG', 'GDRG_NOM_FICHIER') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_NOM_FICHIER varchar(255) NULL;
+            """, []);
+        await Sql("""
+            INSERT INTO v2.TYPE_VOIE (R_TYPEVOIE_VALEUR, R_TYPEVOIE_LIBELLE_ECRAN) VALUES ('R', 'RUE');
+            IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = 'M.') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES ('M.', 'M');
+            IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = 'MLLE') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES ('MLLE', 'Mlle');
+            SET IDENTITY_INSERT rec.Adresse ON;
+            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, EstInconnue)
+                VALUES (3500911, '12', 'R', 'DU BANC', '75001', 'PARIS', 'FRA', 'C', 0);
+            SET IDENTITY_INSERT rec.Adresse OFF;
+            INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (3500911, 'M.', 'MARTIN', 'Paul'), (3500912, 'MLLE', 'DURAND', 'Claire'),
+                (3500913, 'M.', 'ANCIEN', 'Juge');
+            INSERT INTO v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM, ETJCM_ID_PRCLL, ETJCM_ID_JUG, ETJCM_FONCTION_PC, ETJCM_FIN_MISSION, ETJCM_NUM_ORDRE)
+                VALUES (3500911, 3500305, 3500912, 'JCT', 0, 1), (3500912, 3500305, 3500911, 'JC', 0, 1), (3500913, 3500305, 3500913, 'JC', 1, 2);
+            INSERT INTO v2.DIRIGEANT_PC (DRGPC_ID_DRGPC, DRGPC_ID_PRCLL, DRGPC_CIVILITE, DRGPC_NOM_USAGE, DRGPC_PRENOMS, DRGPC_DENOMINATION, DRGPC_NUM_ORDRE, DRGPC_ID_ADRBS)
+                VALUES (3500912, 3500305, 'M.', 'DUPONT', 'Jean', NULL, 2, NULL), (3500911, 3500305, 'PM', NULL, NULL, 'SOCIETE HOLDING', 1, 3500911);
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
+                PRCLL_FORFAIT_FACTURE, PRCLL_ID_PRCLL_PC_JOINTE)
+                VALUES (3500305, 2700001, 'P3500305', 'PC ENRICHIE', 0, NULL, 0, NULL), (3500306, 2700001, 'P3500306', 'PC JOINTE', 0, NULL, 0, 3500305);
+            INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
+                VALUES (3500804, 3500801, 3500305, 1, 'LIQ', 0), (3500805, 3500801, 3500306, 1, 'LIQ', 0), (3500806, 3500802, 3500305, 2, 'MDJ', 1);
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                VALUES (3500905, 3500305, '4CLOT', @jour, 0, 0, @j7), (3500906, 3500306, '4CLOT', @jour, 0, 0, @j20);
+            """, [("@jour", Jour), ("@j7", Jour.AddDays(7)), ("@j20", Jour.AddDays(20))]);
+
         // 7a. Sans le paramètre d'édition CLOT_LIST_PREP : RIG v2 n'a pas de liste à faire, la V3 le dit (422) et N'ÉCRIT RIEN (ni demande, ni édition).
         var avantListe = await EcritsListe();
         var (statutSansParametre, rSansParametre) = await ListePreparatoire(["3500301", "3500302", "3500303"]);
@@ -542,5 +606,82 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             """);
         Exiger(parLiquidateur == "1|1", $"Liste préparatoire : une édition pour le liquidateur A et une pour le B ({parLiquidateur})");
         Exiger(evenementsApres == evenementsAvant, $"Liste préparatoire : aucun évènement écrit sur les PC ({evenementsAvant} -> {evenementsApres})");
+
+        // fix-ok: pas un correctif -- lot 18 (plan-0b5d53ce, 05/12/2026) : AJOUT de la section 7d. Cause mesurée : la section 7 comptait les éditions
+        // sans lire leur fichier de données ; la liste sortait donc sans contenu sans qu'aucun contrôle ne le voie (EcritureCloture.cs, ListePreparatoireAsync).
+        // 7d. LE CONTENU DE LA LISTE : le fichier de données de la fusion (ListePreparatoireXmlV2), lu dans la GED comme le service le relit.
+        // Chaque édition de 7c porte son fichier : la page, puis une ligne par PC, attribut par attribut (RIG v2 : sMemoryTraitementsMASSEClotPC).
+        string Date(int jours) => Jour.AddDays(jours).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var sansFichier = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_NUM_DOCUMENT_FLUX IS NULL");
+        Exiger(sansFichier == "0", $"Liste préparatoire : chaque édition porte son fichier de données, aucune n'est sans fichier ({sansFichier} sans fichier)");
+        var numA = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' ORDER BY DMNED_ID_DMNED");
+        var numB = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR B%' ORDER BY DMNED_ID_DMNED");
+        var ecartsA = Verifie(await DocumentDe(numA), PageAttendue(2, "M LIQUIDATEUR A"),
+            LigneAttendue("P3500301", "LISTE A", Date(10), "- M LIQUIDATEUR A"),
+            LigneAttendue("P3500302", "LISTE A BIS", Date(5), "- M LIQUIDATEUR A"));
+        Exiger(ecartsA.Count == 0, $"Liste préparatoire, liquidateur A (2 PC) : la page et les deux lignes sont celles de RIG v2 ({string.Join(" ; ", ecartsA)})");
+        var ecartsB = Verifie(await DocumentDe(numB), PageAttendue(1, "M LIQUIDATEUR B"),
+            LigneAttendue("P3500303", "LISTE B", Date(3), "- M LIQUIDATEUR B"));
+        Exiger(ecartsB.Count == 0, $"Liste préparatoire, liquidateur B (1 PC) : la page et la ligne sont celles de RIG v2 ({string.Join(" ; ", ecartsB)})");
+
+        var (statutContenu, rContenu) = await ListePreparatoire(["3500305", "3500306"]);
+        Exiger(statutContenu == HttpStatusCode.OK && rContenu is { Fait: true },
+            $"Liste préparatoire, PC enrichies (dirigeants, adresse, juges, PC jointe, mandataire hors mission) : 200 (rendu {(int)statutContenu} « {rContenu?.Message} »)");
+        var numC = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' ORDER BY DMNED_ID_DMNED DESC");
+        var ecartsC = Verifie(await DocumentDe(numC), PageAttendue(2, "M LIQUIDATEUR A"),
+            LigneAttendue("P3500305", "PC ENRICHIE", Date(7), "- M LIQUIDATEUR B\r\n- M LIQUIDATEUR A", pcJointes: "* P3500306",
+                          dirigeants: "- SOCIETE HOLDING\r\n- M DUPONT Jean", adresses: "- 12 RUE DU BANC 75001 PARIS\r\n- <ADRESSE NON CONNUE>",
+                          juges: "- M MARTIN Paul\r\n- Mlle DURAND Claire"),
+            LigneAttendue("P3500306", "PC JOINTE", Date(20), "- M LIQUIDATEUR A", pcJointes: "* P3500305"));
+        Exiger(ecartsC.Count == 0, $"Liste préparatoire, PC enrichies : principale et jointe, dirigeants (ordre NUM_ORDRE, adresse et sans adresse), " +
+                                   $"juges JC puis JCT hors mission exclu, mandataire hors mission rendu dans Liquidateurs ({string.Join(" ; ", ecartsC)})");
+    }
+
+    /// <summary>Le fichier de données d'une demande d'édition, tel que le service le relit : la GED (GDRG_FICHIER, un zip d'un seul XML, ISO-8859-1).</summary>
+    private async Task<XDocument> DocumentDe(string numeroFlux)
+    {
+        await using var cn = new SqlConnection(Connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand("SELECT GDRG_FICHIER FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", cn);
+        cmd.Parameters.AddWithValue("@n", numeroFlux);
+        var archive = (byte[]?)await cmd.ExecuteScalarAsync()
+                      ?? throw new InvalidOperationException($"Le fichier de données {numeroFlux} n'est pas en GED.");
+        using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
+        using var lecteur = new StreamReader(zip.Entries[0].Open(), Encoding.Latin1);
+        return XDocument.Parse(await lecteur.ReadToEndAsync());
+    }
+
+    /// <summary>La page attendue : la phrase de RIG v2 (OPE_SELECT_PC.cs:2111-2114), son saut de ligne et le liquidateur.</summary>
+    private static string PageAttendue(int n, string liquidateur)
+        => $"Liste des {n} dossiers de procédures collectives dont la clôture doit être examinée par le tribunal.\r\nLiquidateur judiciaire : {liquidateur}";
+
+    /// <summary>Les 11 attributs attendus d'une ligne, dans l'ordre de RIG v2 (les absents valent « »).</summary>
+    private static (string Attribut, string Attendu)[] LigneAttendue(string numero, string nom, string limite, string liquidateurs,
+        string pcJointes = "-", string dirigeants = "", string adresses = "", string juges = "")
+        =>
+        [
+            ("NumPC", numero), ("NomAffaire", nom), ("Dirigeants", dirigeants), ("AdressesDir", adresses), ("PCJointes", pcJointes),
+            ("LimiteCloture", limite), ("NumInstance", ""), ("Defendeurs", ""), ("Liquidateurs", liquidateurs), ("DateAudience", ""),
+            ("JugesCommissaires", juges),
+        ];
+
+    /// <summary>La lecture XML d'un texte : une fin de ligne d'un attribut y devient un espace (normalisation des attributs).</summary>
+    private static string Lu(string texte) => texte.Replace("\r\n", " ", StringComparison.Ordinal);
+
+    /// <summary>Les écarts d'un document : la page, le nombre de lignes, puis chaque attribut attendu de chaque ligne.</summary>
+    private static List<string> Verifie(XDocument doc, string page, params (string Attribut, string Attendu)[][] lignes)
+    {
+        var ecarts = new List<string>();
+        var page0 = doc.Descendants("item").FirstOrDefault(i => (string?)i.Attribute("key") == "EntetePage")?.Attribute("value")?.Value ?? "<absente>";
+        if (page0 != Lu(page)) ecarts.Add($"page : « {page0} »");
+        var lues = doc.Descendants("sMemoryTraitementsMASSEClotPC").ToList();
+        if (lues.Count != lignes.Length) ecarts.Add($"{lues.Count} ligne(s) lue(s), {lignes.Length} attendue(s)");
+        for (var i = 0; i < Math.Min(lues.Count, lignes.Length); i++)
+            foreach (var (attribut, attendu) in lignes[i])
+            {
+                var lu = (string?)lues[i].Attribute(attribut);
+                if (lu != Lu(attendu)) ecarts.Add($"ligne {i + 1}, {attribut} : attendu « {Lu(attendu)} », lu « {lu ?? "<absent>"} »");
+            }
+        return ecarts;
     }
 }

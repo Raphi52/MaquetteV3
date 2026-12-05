@@ -71,13 +71,16 @@ internal static class EditionsV2
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (0, null, refus);
         static string Couper(string s, int n) => s.Length > n ? s[..n] : s;
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande validee d'un edition (DemandeValideeAsync et DemandeProcessusValideeAsync : 13 appels dans 7 fichiers, EcrivainKbisInterne, EcrivainOrdonnancesASigner, EcrivainRappelsRbe, EcrivainRedactionEnMasse, EcrivainSignatureElectronique, EcritureArchivage, EcritureCloture)
+        // etait inseree sans arrivee ni ligne du rapport ; InsererDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
+        var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_ID_AFFRE"] = objet.IdAffaire,
             ["DMND_NOM"] = Couper(objet.Nom, 255), ["DMND_NUM_INDICATIF"] = Couper(objet.Indicatif, 14), ["DMND_LES_NUMEROS"] = Couper(objet.Numeros, 128),
             ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
+        if (idCree is not { } id) return (0, null, refusArrivee);
         await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
         {
             ["DSSDM_ID_DMND"] = id, ["DSSDM_CODE_SEQUENCEUR"] = objet.Sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = objet.Valeur,
@@ -95,13 +98,15 @@ internal static class EditionsV2
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (0, null, refus);
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        // La demande du processus est une demande creee : son arrivee et sa ligne du rapport avec elle (lot 18 du plan-0b5d53ce).
+        var (idCree, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "V", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus,
             ["DMND_NOM"] = nom is null ? null : nom.Length > 255 ? nom[..255] : nom,
             ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false,
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
+        if (idCree is not { } id) return (0, null, refusArrivee);
         return (id, numero, null);
     }
 
@@ -168,19 +173,114 @@ internal static class EditionsV2
     internal static ParametreEdition SansParametre(string libelle, string typeGeneration) => new("", libelle, typeGeneration, null, null);
 
     /// <summary>
+    /// LE FICHIER DE DONNEES XML d'une fusion Word (AsposeHelper.ToXML, SetFichierFlux, AmiAspose\AsposeHelper.cs:69-135 ; RIG v2 le range dans
+    /// la GED, GedRig.CreateGedRig, puis le zippe) : le fichier est zippe sous un nom temporaire, range dans v2.GED_RIG (reference
+    /// DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX), et rend son numero, qui va dans DMNED_NUM_DOCUMENT_FLUX de la demande d'edition. Le service
+    /// d'edition de RIG v2 relit ce flux pour fusionner la maquette. Le XML est en ISO-8859-1, comme son en-tete le declare.
+    /// Lot 18 du plan-0b5d53ce (04/12/2026) : extrait de RelancesRsurv.ListeDossiersAsync, qui le faisait seul pour les listes SDCA.
+    /// </summary>
+    internal static async Task<string> FluxAsync(GesteEnCours geste, string xml, CancellationToken ct)
+    {
+        var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
+        var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            using (var flux = zip.CreateEntry(nomFichier).Open())
+                flux.Write(System.Text.Encoding.Latin1.GetBytes(xml));
+            archive = memoire.ToArray();
+        }
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+            ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+        return numeroFlux;
+    }
+
+    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : la liste SRBE n'avait aucun XML (EcrivainRappelsRbe.cs:36, « NON REPRIS »),
+    // et le seul écrivain de liste (RelancesRsurv.ListeDossiersAsync, RelancesRsurv.cs:322-345) gardait le sien ; il est remonté ici pour être partagé.
+    /// <summary>
+    /// Le XML d'une liste de dossiers (DemandeEditionAspose) que la fusion Word lit, comme AsposeHelper.ToXML (AmiAspose\AsposeHelper.cs:69-135) :
+    /// les champs simples de la page (<paramref name="champsSimples"/> : EntetePage, PiedPage, Titre), puis une ligne DossierRcsAspose par
+    /// entree de <paramref name="lignes"/>, ses attributs dans l'ordre donne (celui des proprietes de DossierRcsAspose,
+    /// Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs). Les listes du socle l'ecrivent ainsi : SDCA et SDBE (RelancesRsurv.ListeDossiersAsync)
+    /// et SRBE (EcrivainRappelsRbe). <see cref="FluxAsync"/> le range ensuite dans la GED.
+    /// <paramref name="nomLigne"/> : la balise d'une ligne, qui est le nom de sa classe C# dans RIG v2 (DossierRcsAspose pour les listes de
+    /// dossiers ; sMemoryTraitementsMASSEClotPC pour la liste préparatoire de la clôture, ListePreparatoireXmlV2).
+    /// </summary>
+    internal static string XmlListeAspose(IReadOnlyList<(string Cle, string Valeur)> champsSimples,
+        IReadOnlyList<IReadOnlyList<(string Nom, string Valeur)>> lignes, string nomLigne = "DossierRcsAspose")
+    {
+        var xml = new System.Text.StringBuilder();
+        xml.Append("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<DemandeEditionAspose>\r\n<ChampsSimples>\r\n");
+        foreach (var (cle, valeur) in champsSimples)
+            xml.Append($"<item key=\"{cle}\" value=\"{EncoderXml(valeur)}\" />\r\n");
+        xml.Append($"</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"{nomLigne}\">\r\n");
+        foreach (var ligne in lignes)
+        {
+            xml.Append($"<{nomLigne}");
+            foreach (var (nom, valeur) in ligne) xml.Append($" {nom}=\"{EncoderXml(valeur)}\"");
+            xml.Append(" />");
+        }
+        xml.Append("</items>\r\n</ChampsTableaux>\r\n</DemandeEditionAspose>\r\n");
+        return xml.ToString();
+    }
+
+    /// <summary>HtmlEncode de RIG v2 (HttpUtility) : &lt; &gt; " &amp; ' en entites. Au-dela de 255, le caractere s'ecrit en entite numerique
+    /// (le XML est en ISO-8859-1, qui ne le porte pas) ; de 160 a 255, il reste tel quel : l'ISO-8859-1 le porte, et un analyseur XML lit la
+    /// meme valeur que l'entite nommee de RIG v2.</summary>
+    internal static string EncoderXml(string texte)
+    {
+        var e = System.Net.WebUtility.HtmlEncode(texte);
+        var sb = new System.Text.StringBuilder(e.Length);
+        foreach (var c in e) sb.Append(c > 255 ? $"&#{(int)c};" : c.ToString());
+        return sb.ToString();
+    }
+
+    /// <summary>
     /// DemandeEdition.CreateDemandeEditionForDocWord (Edition\DemandeEdition.cs:728-761) : la demande d'edition d'un document Word du
     /// parametre <paramref name="code"/>, sur la demande <paramref name="idDemande"/>. Le parametre doit exister et porter une maquette, sinon
     /// RIG v2 leve -- ses deux messages, au mot pres (:730, :738), sont rendus en refus. La demande reprend le parametre
     /// (CreateDemandeEditionWithParametreEdition, :682-717 : libelle, lot, affichage avant impression, agrafage, entite source, maquette,
     /// processus, groupage, impression, imprimante, nature, exemplaires, non supprimable, lecture seule, recto verso, papier, nature
     /// Tribunal digital ; « USER » du lot remplace par le compte de l'agent, :689), puis FUSION_ASPOSE, sans courriel, phase C (:756-758).
-    /// NON REPRIS (nomme) : le fichier de donnees XML de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), que le service d'edition
-    /// lit -- RIG v3 n'ecrit aucun fichier sur le partage des editions ; il reste a ecrire quand la V3 aura sa fusion de documents.
+    /// <paramref name="xmlFlux"/> : le fichier de donnees XML de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), que
+    /// <see cref="FluxAsync"/> range dans la GED ; l'appelant le compose avec les lignes de SA liste. Null : la demande part sans flux, et
+    /// le service ne fusionne rien de donnees -- l'appelant le nomme dans son en-tete.
     /// </summary>
     internal static async Task<(int Id, string? Refus)> DemandeEditionWordAsync(GesteEnCours geste, int? idDemande, string code, CancellationToken ct,
-        IReadOnlyDictionary<string, object?>? autres = null)
+        IReadOnlyDictionary<string, object?>? autres = null, string? xmlFlux = null)
+    {
+        if (await RepriseParametreAsync(geste, code, ct) is not { } reprise)
+            return (0, "Erreur CreateDemandeEditionForDocWord: Le paramètre édition ne peut être null.");
+        var (libelle, valeurs) = reprise;
+        if (!valeurs.ContainsKey("DMNED_CODE_MAQUETTE"))
+            return (0, $"Erreur CreateDemandeEditionForDocWord: Aucune maquette n'est associée au paramètre édition {code}.");
+        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
+        if (xmlFlux is not null) valeurs["DMNED_NUM_DOCUMENT_FLUX"] = await FluxAsync(geste, xmlFlux, ct);
+        foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
+        var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
+            valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
+            valeurs.TryGetValue("DMNED_LOT", out var lu) ? lu as string : null, valeurs.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
+            ct, valeurs);
+        return (id, null);
+    }
+
+    /// <summary>
+    /// Ce que DemandeEdition.CreateDemandeEditionWithParametreEdition (Edition\DemandeEdition.cs:682-717) reprend du parametre d'edition
+    /// <paramref name="code"/> : le libelle du document (PRMED_LIBELLE_DOCUMENT, a defaut PRMED_LIBELLE) et les colonnes de la demande
+    /// d'edition qu'il donne, celles qu'il porte seulement (« USER » du lot remplace par le compte de l'agent, :689) ; null s'il n'existe
+    /// pas. Lue par DemandeEditionWordAsync et par l'ajout d'un document au tableau des editions (EcrivainEditionsAttente, plan-b3b4f134 lot 3).
+    /// </summary>
+    // fix-ok: pas un correctif -- extraction (plan-b3b4f134 lot 3) de la lecture que DemandeEditionWordAsync faisait sur place, pour que l'ajout
+    // d'un document la reutilise ; trois pas d'ecriture (extraire, rebrancher l'appelant, deconstruire sans motif positionnel sur un nullable).
+    internal static async Task<(string Libelle, Dictionary<string, object?> Valeurs)?> RepriseParametreAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
+        if (colonnes.Count == 0) return null;
         string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         // Le parametre de RIG v2 -> la colonne de la demande d'edition (CreateDemandeEditionWithParametreEdition, :689-714).
         (string Parametre, string Edition)[] reprises =
@@ -195,14 +295,12 @@ internal static class EditionsV2
         ];
         string libelle;
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        await using (var r = colonnes.Count == 0 ? null : await geste.LireAsync($"""
+        await using (var r = await geste.LireAsync($"""
             SELECT PRMED_CODE, PRMED_LIBELLE, {Colonne("PRMED_LIBELLE_DOCUMENT")}, {string.Join(", ", reprises.Select(x => Colonne(x.Parametre)))}
             FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
             """, ct, new SqlParameter("@code", code)))
         {
-            if (r is null || !await r.ReadAsync(ct)) return (0, "Erreur CreateDemandeEditionForDocWord: Le paramètre édition ne peut être null.");
-            if (r["PRMED_CODE_MAQUETTE"] is DBNull)
-                return (0, $"Erreur CreateDemandeEditionForDocWord: Aucune maquette n'est associée au paramètre édition {code}.");
+            if (!await r.ReadAsync(ct)) return null;
             libelle = FormeLigne.Texte(r, "PRMED_LIBELLE_DOCUMENT") is { Length: > 0 } doc ? doc : FormeLigne.Texte(r, "PRMED_LIBELLE");
             foreach (var (parametre, edition) in reprises)
                 if (r[parametre] is not DBNull) valeurs[edition] = r[parametre];
@@ -211,13 +309,7 @@ internal static class EditionsV2
             valeurs["DMNED_LOT"] = l.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
         if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
             valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
-        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
-        foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
-        var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
-            valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
-            valeurs.TryGetValue("DMNED_LOT", out var lu) ? lu as string : null, valeurs.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
-            ct, valeurs);
-        return (id, null);
+        return (libelle, valeurs);
     }
 
     /// <summary>Un identifiant en texte invariant.</summary>

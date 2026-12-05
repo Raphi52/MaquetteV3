@@ -164,7 +164,9 @@ internal static class CreationPcV2
             numero = n;
         }
 
-        var (demande, refusDemande) = await CreerDemandeAsync(geste, codeProcessus, "V", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce), ajout au socle -- cause mesuree par grep : les demandes creees ici (PC, NPR) n'avaient ni arrivee
+        // ni ligne du rapport (CreerDemandeAsync seul, CreationV2.cs:386) ; CreerDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
+        var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, codeProcessus, "V", ct);
         if (demande is null) return (null, refusDemande);
 
         var source = numero ?? demande.Numero;
@@ -254,7 +256,7 @@ internal static class CreationPcV2
     {
         var (numero, refus) = await NumeroAsync(geste, "JPRV", (s.Ouverture ?? geste.Maintenant).Year, ct);
         if (numero is null) return (null, refus);
-        var (demande, refusDemande) = await CreerDemandeAsync(geste, "NPR", "V", ct);
+        var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, "NPR", "V", ct);
         if (demande is null) return (null, refusDemande);
 
         var abrege = numero.Length >= 8 ? numero[^8..] : numero;

@@ -664,7 +664,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         }
         else
         {
-            var (creee, refusDemande) = await CreerDemandeAsync(geste, CodeProcessus, etat, ct);
+            var (creee, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, etat, ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande DCA creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
             (idDemande, numeroDemande, idAffaire) = (creee.Id, creee.Numero, creee.IdAffaire);
         }

@@ -33,9 +33,21 @@ RBE EPSILON SARL · 2018 B 00505 | Immatriculée le 01/01/2020 · relance 1 gén
 ENJOINDRE SANS RELANCE SAS · 2018 B 00109 | Immatriculée le 01/01/2018 · relance 1 générée le 15/01/2025 | Relance 1 | Validee | [0,1,2]
 controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_RECTO_VERSO AS int), '|', d.DMND_NOM, '|', d.DMND_ETAT_DEMANDE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS = 1100501 => Courrier de rappel pour dépôt RBE|LRNRBE_3_IMP|DOSSIER_RCS|1100501|2018B00501|1|Rappel RBE RBE ALPHA SARL|V
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS IS NULL AND e.DMNED_CODE_MAQUETTE = 'LOT2_SRBE_1_LST_DOSS' AND e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE' => 1
+# fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesuree : la liste SRBE partait sans flux (EcrivainRappelsRbe.cs:121 avant ce passage) ;
+# les morceaux flux-liste-contient: verifient son XML, ecrit par EditionsV2.XmlListeAspose.
+# La liste rangee en GED (lot 18) : son XML porte le titre (« Relance 1 », la date, le nombre de dossiers ; la ligne « Critères » n'est pas
+# imprimée : écart de format tranché le 04/12/2026), et la ligne du dossier qui a reçu son édition (dénomination, courrier « Rappel »).
+flux-liste-contient: GREFFE DU TRIBUNAL DE COMMERCE DE BANC
+flux-liste-contient: Relance 1 en date du
+flux-liste-contient: Nombre de dossiers : 1
+flux-liste-contient: Denomination="RBE ALPHA SARL"
+flux-liste-contient: Courrier="Rappel"
 ---
 # La ligne 1100512 : son dossier 2018B00502, immatricule LE 01/08/2017 -> une RELANCE 1 (LOT1_LRNRBE_1_IMP, sans recto verso).
 geste: Agir Éditer les courriers
 ids: 1100512
 resultat: fait
+# Les demandes SRBE creees par les deux lignes (lot 18) : chacune porte son arrivee et sa ligne du rapport, fermee a « V » (la demande
+# validee). Mesure sur la base de banc : « nombre / sans arrivee / ligne fermee ». Le dossier 1100502 n'a pas de ligne : la liste (sans dossier) est exclue.
+controle: SELECT CAST(COUNT(*) AS varchar(3)) + '/' + CAST(SUM(CASE WHEN d.DMND_ID_ARRV IS NULL THEN 1 ELSE 0 END) AS varchar(3)) + '/' + CAST(SUM(CASE WHEN l.LRPGN_ID_LRPGN IS NOT NULL AND l.LRPGN_HEURE_FIN IS NOT NULL AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' THEN 1 ELSE 0 END) AS varchar(3)) FROM v2.DEMANDE AS d LEFT JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'SRBE' AND (d.DMND_NOM LIKE 'Rappel RBE %' OR d.DMND_NOM LIKE 'Relance 1 RBE %') => 2/0/2
 controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', CAST(e.DMNED_RECTO_VERSO AS int), '|', d.DMND_NOM) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS = 1100502 => LRNRBE_1_IMP|0|Relance 1 RBE RBE BETA SAS

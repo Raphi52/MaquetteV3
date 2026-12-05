@@ -312,7 +312,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           barre au depart. Remonte a chaque affaire (key) : l'edition choisie ne la suit pas. */}
       <EditionsDossier key={d.numero} editions={d.editions} replie={d.editionsReplie}
                        hauteur={d.editionsHauteur} erreurs={d.editionsErreurs} figees={d.editionsFigees}
-                       vide={d.editionsVide} avis={d.editionsAvis} suggestions={d.editionsSuggestions} plan={plan} />
+                       vide={d.editionsVide} avis={d.editionsAvis} suggestions={d.editionsSuggestions}
+                       destinataires={d.editionsDestinataires} documents={d.editionsDocuments} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier} />
     </div>
