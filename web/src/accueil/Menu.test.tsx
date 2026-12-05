@@ -1,8 +1,8 @@
-// LE LOGO DU MENU (« Filet fantome », /draft conv-2323, 03/12/2026) : le nom NeoRIG en tete du
-// menu, « N » seul sur le rail, et dessous un filet anime TOUJOURS la. D'abord reserve aux
-// chargements, il ne se voyait qu'une fois : l'utilisateur l'a voulu permanent (03/12/2026).
+// LE LOGO DU MENU (Seal, conv-2376, 05/12/2026 ; filet « Filet fantome », /draft conv-2323) :
+// le cachet bordeaux (wwwroot/logo/seal.svg) et le nom « Seal » en Georgia gras en tete du
+// menu, le cachet seul sur le rail reduit, et dessous un filet anime TOUJOURS la (03/12/2026).
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -10,7 +10,8 @@ import { Menu } from './Menu'
 import type { MenuVue } from './types'
 
 const menuVide: MenuVue = { favorisOuverts: false, favoris: [], moments: [], ecrans: [] }
-const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+const wwwroot = join(import.meta.dirname, '../../../wwwroot')
+const feuille = readFileSync(join(wwwroot, 'rig-accueil.css'), 'utf8')
 
 function marque(conteneur: HTMLElement): Element {
   const m = conteneur.querySelector('.rig-menu__entete .rig-menu__marque')
@@ -25,20 +26,33 @@ function regle(selecteur: string): string {
   return m[1]!
 }
 
-describe('Menu : le logo NeoRIG', () => {
-  it('porte le nom en tete du menu, seul : plus de bouton de repli (retire le 03/12/2026)', () => {
+describe('Menu : le logo Seal', () => {
+  it('porte le cachet bordeaux et le nom « Seal » en tete du menu, seul : plus de bouton de repli (retire le 03/12/2026)', () => {
     const { container } = render(<Menu menu={menuVide} reduit={false} geste={() => {}} />)
-    expect(marque(container).querySelector('.rig-menu__nom')?.textContent).toBe('NéoRIG')
+    const sceau = marque(container).querySelector<HTMLImageElement>('img.rig-menu__sceau')
+    expect(sceau?.getAttribute('src')).toBe('logo/seal.svg')
+    expect(sceau?.getAttribute('alt')).toBe('')
+    expect(existsSync(join(wwwroot, 'logo/seal.svg'))).toBe(true)
+    expect(marque(container).querySelector('.rig-menu__nom')?.textContent).toBe('Seal')
     expect(marque(container).nextElementSibling).toBeNull()
     expect(container.querySelector('.rig-menu__replier')).toBeNull()
   })
 
-  it('ne garde que le N sur le rail reduit', () => {
+  it('ne garde que le cachet (nomme pour l\'accessibilite) sur le rail reduit', () => {
     const { container } = render(<Menu menu={menuVide} reduit={true} geste={() => {}} />)
-    expect(marque(container).querySelector('.rig-menu__nom')?.textContent).toBe('N')
+    const sceau = marque(container).querySelector<HTMLImageElement>('img.rig-menu__sceau')
+    expect(sceau?.getAttribute('src')).toBe('logo/seal.svg')
+    expect(sceau?.getAttribute('alt')).toBe('Seal')
+    expect(marque(container).querySelector('.rig-menu__nom')).toBeNull()
   })
 
-  it('pose le filet sous le nom, deplie comme reduit, sans etat a attendre', () => {
+  it('ecrit « Seal » en Georgia gras a la couleur du texte du rail (rig-accueil.css)', () => {
+    const nom = regle('.rig-menu__nom')
+    expect(nom).toMatch(/color\s*:\s*var\(--rig-texte\)/)
+    expect(nom).toMatch(/Georgia\s*,\s*serif/)
+  })
+
+  it('pose le filet sous le logo, deplie comme reduit, sans etat a attendre', () => {
     for (const reduit of [false, true]) {
       const { container, unmount } = render(<Menu menu={menuVide} reduit={reduit} geste={() => {}} />)
       expect(marque(container).lastElementChild?.className).toBe('rig-menu__filet-marque')

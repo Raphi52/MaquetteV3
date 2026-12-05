@@ -304,21 +304,30 @@
   min-height: 40px;
 }
 
-/* ---------- Le LOGO NeoRIG (« Filet fantome », /draft conv-2323, 03/12/2026) ----------
-   Le nom seul, en demi-gras, a la couleur du texte du rail. Dessous, un filet de
-   2 px au degrade de la marque du theme (--rig-grad-marque, celui de
-   .rig-filet-marque), TOUJOURS la, son reflet courant en boucle. D'abord
-   reserve aux chargements, il ne se voyait qu'une fois : l'utilisateur l'a
-   voulu permanent (03/12/2026).
-   --rig-logo-h regle la taille du logo : 36 px, choisis au /draft. */
+/* ---------- Le LOGO Seal (conv-2376, 05/12/2026 ; filet « Filet fantome », conv-2323) ----------
+   Le cachet de cire bordeaux (wwwroot/logo/seal.svg) suivi du nom « Seal » en Georgia gras
+   (comme seal-nom.svg / seal-nom-sombre.svg), a la couleur du texte du rail (--rig-texte,
+   lisible sur rail sombre comme sur le rail blanc de « Violet pilules »). Dessous, un filet de
+   2 px au degrade de la marque du theme (--rig-grad-marque), TOUJOURS la, son reflet courant
+   en boucle (voulu permanent le 03/12/2026). */
 .rig-menu__marque {
   --rig-logo-h: 36px;
   display: inline-flex; flex-direction: column; align-items: stretch;
   min-width: 0;
 }
+.rig-menu__identite {
+  display: inline-flex; align-items: center; gap: calc(var(--rig-logo-h) * .21);
+  min-width: 0;
+}
+.rig-menu__sceau {
+  flex: none;
+  width: var(--rig-logo-h); height: var(--rig-logo-h);
+  display: block;
+  user-select: none;
+}
 .rig-menu__nom {
   color: var(--rig-texte);
-  font: 600 calc(var(--rig-logo-h) * .54)/1.1 var(--rig-font);
+  font: 700 calc(var(--rig-logo-h) * .66)/1 Georgia, serif;
   letter-spacing: .01em;
   white-space: nowrap;
 }
@@ -341,16 +350,13 @@
   to   { background-position: 0% 0, 0 0; }
 }
 
-/* Sur le rail, il ne reste que le N du logo et les pastilles des operations :
+/* Sur le rail, il ne reste que le cachet du logo et les pastilles des operations :
    le texte n'aurait pas la place d'etre lu, mais rien ne disparait du
    modele — un clic sur une pastille ouvre l'operation. */
 .rig-accueil--menu-reduit .rig-menu { padding-left: 0; padding-right: 0; }
 .rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; }
-.rig-accueil--menu-reduit .rig-menu__marque { width: calc(var(--rig-logo-h) * .8); }
-.rig-accueil--menu-reduit .rig-menu__nom {
-  font-weight: 800; font-size: calc(var(--rig-logo-h) * .6); line-height: 1;
-  text-align: center;
-}
+.rig-accueil--menu-reduit .rig-menu__marque { --rig-logo-h: 28px; }
+.rig-accueil--menu-reduit .rig-menu__nom { display: none; }
 .rig-accueil--menu-reduit .rig-menu__titre,
 .rig-accueil--menu-reduit .rig-menu__chevron,
 .rig-accueil--menu-reduit .rig-menu__compte,

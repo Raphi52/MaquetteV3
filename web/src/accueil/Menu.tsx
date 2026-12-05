@@ -77,10 +77,14 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
   return (
     <nav className="rig-menu">
       <div className="rig-menu__entete">
-        {/* LE LOGO (« Filet fantome », /draft conv-2323, 03/12/2026) : le nom, « N » sur le rail, et
-            dessous un filet anime TOUJOURS la (voulu permanent par l'utilisateur, rig-accueil.css). */}
+        {/* LE LOGO Seal (cachet bordeaux, conv-2376, 05/12/2026) : le sceau et le nom « Seal »
+            en tete du menu, le sceau seul sur le rail reduit, et dessous un filet anime TOUJOURS
+            la (« Filet fantome », /draft conv-2323, voulu permanent par l'utilisateur). */}
         <div className="rig-menu__marque">
-          <span className="rig-menu__nom">{reduit ? 'N' : 'NéoRIG'}</span>
+          <div className="rig-menu__identite">
+            <img className="rig-menu__sceau" src="logo/seal.svg" alt={reduit ? 'Seal' : ''} draggable={false} />
+            {!reduit && <span className="rig-menu__nom">Seal</span>}
+          </div>
           <span className="rig-menu__filet-marque" aria-hidden="true" />
         </div>
         {/* Plus de bouton « « » de repli : retire a la demande de l'utilisateur (03/12/2026),
