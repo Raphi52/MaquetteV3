@@ -231,7 +231,7 @@ public static class EcritureCommandesWeb
                 """, ct, new SqlParameter("@reception", reception), new SqlParameter("@processus", Processus));
 
         // CreerDemandeDeValidationAsync (:629-668) : la demande de la validation, nommée, rattachée au dossier, close validée.
-        var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, Processus, "V", ct);
+        var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, Processus, "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande de la validation de commande web n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return IssueGeste.Refuser($"{refus} La commande n'est pas validée.");
         var nomDemande = NomDemande(origine, reference, dateCommande);
         await geste.EcrireAsync("""

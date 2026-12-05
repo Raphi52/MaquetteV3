@@ -354,7 +354,10 @@ select option {
   --rig-rail-melange: #FFFFFF;
   --rig-verbe-ouvrir: #C8963E;
   --rig-verbe-trouver: #4560C2;
-  --rig-verbe-modifier: #B8962A;
+  /* Modifier en jaune olive (#9EA024, teinte 61 degres), comme la nuit : a
+     #B8962A (46 degres) il se confondait avec l'or d'Ouvrir (38). Meme
+     contraste sur blanc qu'avant (2,8:1), donc aussi lisible (24/11/2026). */
+  --rig-verbe-modifier: #9EA024;
   --rig-verbe-surveiller: #C0502F;
   --rig-verbe-terminer: #6B7183;
   --rig-verbe-facturer: #D9773A;

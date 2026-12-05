@@ -23,9 +23,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// porte ce menu. Sa requête (_SqlBase :342-391 + ChargerDonnees :503-507) exige ACTDP_SANS_DOCUMENT d'une vue ViewDcaEnAnomalie qui n'a
 /// pas cette colonne : rejouée telle quelle le 03/12/2026 (lot 6 du plan-0b5d53ce), elle rend « Msg 207 Invalid column name
 /// 'ACTDP_SANS_DOCUMENT' » sur RIG_DEV et sur RIG_RECETTE, erreur que _ChargerDonnees avale (catch, LogWrite) -- LectureActes.cs.
-/// La régénération du Kbis XML du dossier (DossierRCS.MiseAjourKBisXml, :273, :281 ; DossierRCS.cs:2658) est le manque du socle noté au
-/// plan par le lot 7 : la V3 n'a ni le Kbis XML de RIG v2 ni son transport vers le service qui le reprend (elle compose ses extraits à la
-/// demande) ; le geste ne la pose pas.
+/// LE KBIS XML DU DOSSIER (lot 18, 04/12/2026) : RIG v2 le régénère après chaque modification (PROC_ACTES_NUM\PROC_ACTES_NUM\RESULTAT\
+/// OPE_RESULTAT.cs:273 et :281, DossierRcs.MiseAjourKBisXml, sans forçage). Le geste pose le même message que la liste des bénéficiaires
+/// (MessagesBatchV2.EnfilerKbisAsync, dans sa transaction) ; le service de RIG v2 recompose le Kbis, pas le geste. Acte sans dossier : pas de message.
 /// TRACE : famille « dossier », « a modifie ».
 /// </summary>
 public static class EcritureActes
@@ -53,10 +53,12 @@ public static class EcritureActes
 
         bool avant;
         string abrege, depot;
+        int? dossier;
         await using (var r = await geste.LireAsync("""
-            SELECT ad.ACTDP_SANS_DOCUMENT, ad.ACTDP_ABREGE_PIECE, p.DPTRC_NUM_DEPOT
+            SELECT ad.ACTDP_SANS_DOCUMENT, ad.ACTDP_ABREGE_PIECE, p.DPTRC_NUM_DEPOT, a.IdDossier
             FROM v2.ACTE_DEPOSE AS ad WITH (UPDLOCK)
             LEFT JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
+            LEFT JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
             WHERE ad.ACTDP_ID_ACDPS = @id
             """, ct, new SqlParameter("@id", id)))
         {
@@ -64,6 +66,7 @@ public static class EcritureActes
             avant = r["ACTDP_SANS_DOCUMENT"] is true;
             abrege = FormeLigne.Texte(r, "ACTDP_ABREGE_PIECE").Trim();
             depot = FormeLigne.Texte(r, "DPTRC_NUM_DEPOT").Trim();
+            dossier = r["IdDossier"] is DBNull ? null : Convert.ToInt32(r["IdDossier"], CultureInfo.InvariantCulture);
         }
         var quoi = $"l'acte {abrege}{(depot.Length > 0 ? " du dépôt " + depot : "")}";
         // _OpenContextMenu :183-184 : « non numérisable » n'est offert que sur un acte numérisable, et l'inverse.
@@ -75,9 +78,18 @@ public static class EcritureActes
         await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_SANS_DOCUMENT = @sans WHERE ACTDP_ID_ACDPS = @id", ct,
             new SqlParameter("@sans", sansDocument), new SqlParameter("@id", id));
 
+        // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : OPE_RESULTAT.cs:273 et :281 régénèrent le Kbis du dossier après la modification ;
+        // ce geste ne posait aucun message (EcritureActes.cs, avant ce passage) : il pose celui de la liste des bénéficiaires, dans sa transaction.
+        (int? IdKbis, string? RefusKbis) kbis = (null, null);
+        if (dossier is { } idDossier) kbis = await MessagesBatchV2.EnfilerKbisAsync(geste, idDossier, ct);
+        if (kbis.RefusKbis is { } refusKbis) return IssueGeste.Refuser(refusKbis);
+        var message = sansDocument ? $"{Majuscule(quoi)} est défini comme non numérisable." : $"{Majuscule(quoi)} est défini comme numérisable.";
+        if (kbis.IdKbis is { } numeroMessage)
+            message += $" Le Kbis XML du dossier est demandé à RIG v2 (message batch n° {numeroMessage.ToString(CultureInfo.InvariantCulture)}).";
+
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit(
-            sansDocument ? $"{Majuscule(quoi)} est défini comme non numérisable." : $"{Majuscule(quoi)} est défini comme numérisable.",
+            message,
             [idTexte],
             new TraceGeste("dossier", quoi, idTexte, "a modifie", new { SansDocument = avant }, new { SansDocument = sansDocument }));
     }

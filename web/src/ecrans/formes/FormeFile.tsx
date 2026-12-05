@@ -47,7 +47,12 @@ const LIGNES_ROUGES = '\u0000rouges'
 // relue et les cases decochees (plan « RIG v3 100 % fonctionnel », lot 2) ; sinon « Demonstration ».
 export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
-  const { vue, lignes, relire } = lues
+  const { vue, relire } = lues
+  // LA LIGNE REFUSEE QUE LA RELECTURE NE REND PLUS (lot 18 du plan-0b5d53ce, 05/12/2026) : elle reste en rouge, avec son message, jusqu'au
+  // geste suivant -- une autre session l'a relancee ou ecrite entre-temps. fix-ok: cause mesuree a l'ecran (copie de dev 3801, PROC_DBE_RELANCE,
+  // 05/12/2026) : le bandeau disait « 1 ligne refusee en rouge », aucune ligne n'etait rouge, la relecture ne rendait que les lignes a relancer.
+  const [refusees, poserRefusees] = useState<LigneTenue[]>([])
+  const lignes = [...refusees.filter((r) => !lues.lignes.some((l) => cleLigne(l) === cleLigne(r))), ...lues.lignes]
   const [texte, poserTexte] = useState('')
   const [etatChoisi, poserEtatChoisi] = useState<string | null>(null)
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
@@ -66,7 +71,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // a la recherche dans la base avec ces criteres ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
-  const { visibles: trouvees, enBase } = useRecherche(lues, texte, envoyes, false)
+  const { visibles: trouvees, enBase } = useRecherche({ ...lues, lignes }, texte, envoyes, false)
   // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
   const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
   const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
@@ -115,7 +120,12 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     () => { poserCochees(new Set()); relire() })
     .then((resultats) => {
       editionsDe(resultats)
-      rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat))))
+      const parLigne = erreursDeLignes(resultats)
+      rouges.poser(Object.assign({}, parLigne, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+      // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
+      // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.
+      poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined)
+        .map((l, k) => ({ ...l, i: -(k + 1), etat: '', erreur: parLigne[cleLigne(l)] ?? null })))
     })
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
@@ -150,6 +160,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
       .then((resultats) => {
         editionsDe(resultats)
         rouges.poser(Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+        poserRefusees([])
       })
   }
   const confirmer = () => {

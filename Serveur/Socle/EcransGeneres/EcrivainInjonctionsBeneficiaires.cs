@@ -114,15 +114,22 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
             relancesCreees.Add(trace!);
         }
         var faites = new List<InjonctionsIsurv.Enjointe>();
+        var recapitulatif = new List<string[]>();
         foreach (var (dossier, diligence) in lignes)
         {
             var (faite, refusInjonction) = await InjonctionsIsurv.EnjoindreAsync(geste, contexte, dossier, diligence, null, null, lot.Value, ct);
             if (faite is null) return IssueGeste.Refuser(refusInjonction!);
             faites.Add(faite);
+            recapitulatif.Add([faite.Role, dossier.NumeroGestion, dossier.Siren ?? "", dossier.Designation, faite.NumeroFacture]);
         }
-        return IssueGeste.Ecrit(InjonctionsIsurv.Message(faites, lignes.Count, contexte.Saisie) +
-                                (relancesCreees.Count == 0 ? "" : $" Relance RBE créée d'abord pour {relancesCreees.Count} dossier(s) sans relance enregistrée."),
-                                [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))], [.. relancesCreees, .. faites.Select(f => f.Trace)]);
+        // Le recapitulatif rendu au poste, comme SDCA (PROC_ISURV.cs:837-893 : pour les deux natures) : lot 18 du plan-0b5d53ce.
+        return new IssueGeste.Fait(InjonctionsIsurv.Message(faites, lignes.Count, contexte.Saisie) +
+                                   (relancesCreees.Count == 0 ? "" : $" Relance RBE créée d'abord pour {relancesCreees.Count} dossier(s) sans relance enregistrée.") +
+                                   " Récapitulatif des injonctions enregistré sur le poste.",
+                                   [.. relancesCreees, .. faites.Select(f => f.Trace)], [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))])
+        {
+            Fichier = EcrivainInjonctionsComptesAnnuels.FichierRecapitulatif(geste, recapitulatif, EcrivainInjonctionsComptesAnnuels.ColonnesRecapitulatifBeneficiaires),
+        };
     }
 
     /// <summary>Le reglage IgnorerExistenceRelance de la nature SDBE pour ISURV (NATURE_DILIGENCE_PARAM, sans numero) vaut « 1 ».</summary>

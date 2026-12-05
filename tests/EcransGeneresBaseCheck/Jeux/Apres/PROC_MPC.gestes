@@ -1,0 +1,41 @@
+# fix-ok: cause mesuree au banc du 05/12/2026 -- le bloc 1 echouait sur un message EXACT qui ne peut pas porter le numero de facture (V3-26-000063,
+# il varie) : « contient: » ; et l'article MPC801 de test faisait echouer PROC_ARTICLE : le 801 de PROC_DCA.sql est utilise.
+# Les gestes de la modification FACTUREE d'une PC (EcrivainProceduresCollectives, lot 30 du plan-0b5d53ce). Joues APRES les autres
+# (la facture et la demande MPC qu'ils ecrivent). Format : tests/EcransGeneresBaseCheck/Program.cs, section 6.
+
+# A1. Modification FACTUREE d'une PC hors forfait, client divers, reglage « F » (PROC_MPC.cs:482-500) : la demande MPC validee sur la PC (2P),
+#     la facture au compte de la PC (client 1316601), son article (801 x 2, tarif de PROC_DCA.sql), l'edition « Facture » (LOT2_FACTURE,
+#     entite PROC_COLL, numero source de la PC) dans la file, puis les mots directeurs (OPE_FACTU_GESTCOM.cs:875-906, PROC_FACTURE.cs:240-329).
+#     Le message cite le numero de facture (il varie) : des morceaux, « contient: ».
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-01-20
+valeur: Facturation › Articles = 801 x 2
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements ». facture n°
+contient: pour le client MPCDIV, articles 801 x 2
+fiche: P-1316102
+Procédure › Date de cessation des paiements = 2026-01-20
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 AND PRCLL_DATE_CESS_PAIEMENT = '20260120' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_FACTURE = 1 => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND f.FACTU_ID_CLIEN = 1316601 => 1
+controle: SELECT CONVERT(varchar(5), SUM(a.ARTUT_QUANTITE)) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND a.ARTUT_CODE_ARTICLE = '801' => 2
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND e.DMNED_CODE_PROCESSUS = 'FACT' AND e.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' AND e.DMNED_CODE_ENTITE_SOURCE = 'PROC_COLL' AND e.DMNED_VALEUR_ID_SOURCE = 'B0E7C0A1-1316-4222-8333-000000001316' AND e.DMNED_TYPE_GENERATION = 'RIG_LOT_UN' AND e.DMNED_PHASE_TRAITEMENT = 'E' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316102' AND Verbe = 'a modifie' => 1
+---
+# A2. Jumeau du refus : une PC hors forfait dont le reglage vaut « N » (client en compte) n'est pas facturee : ses articles sont refuses,
+#     la cellule « Facturation › Articles » en rouge, rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Facturation › Articles = 801
+resultat: refuse
+message: La modification de la PC 2027P16103 n'est pas facturée : son réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N ». Videz « Articles ».
+erreur: Facturation › Articles = La modification de la PC 2027P16103 n'est pas facturée : son réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N ». Videz « Articles ».
+---
+# A3. Jumeau du refus : une PC au FORFAIT n'est jamais facturee (PROC_MPC.cs:483-484) : des articles saisis sont refuses, en rouge.
+geste: Enregistrer
+ids: P-1316106
+valeur: Facturation › Articles = 801
+resultat: refuse
+message: La modification de la PC 2027P16106 n'est pas facturée : la PC est au forfait. Videz « Articles ».
+erreur: Facturation › Articles = La modification de la PC 2027P16106 n'est pas facturée : la PC est au forfait. Videz « Articles ».

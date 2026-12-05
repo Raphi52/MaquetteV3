@@ -493,7 +493,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         else
         {
-            var (creee, refusDemande) = await CreationV2.CreerDemandeAsync(geste, CodeProcessus, "V", ct);
+            // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la CINS creee ici posait son arrivee par un appel explicite (bloc
+            // « reclamee is null ») ; CreerDemandeAvecArriveeAsync la pose a la creation, dans le meme geste (CreationV2.cs:386).
+            var (creee, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
             demande = creee;
         }
@@ -504,11 +506,6 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@i", idInscription), new SqlParameter("@f", idFormalite), new SqlParameter("@n", numeroInscription),
             new SqlParameter("@nom", nom), new SqlParameter("@r", registre), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
-        if (reclamee is null)
-        {
-            var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, CodeProcessus, "V", ct);
-            if (refusArrivee is not null) return IssueGeste.Refuser(refusArrivee);
-        }
 
         var (facture, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
             new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
@@ -600,10 +597,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (reclamee is not null) demande = new CreationV2.DemandeCreee(reclamee.Id, reclamee.Numero, reclamee.IdAffaire);
         else
         {
-            var (creee, refusDemande) = await CreationV2.CreerDemandeAsync(geste, CodeProcessus, etat, ct);
+            var (creee, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, etat, ct);
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
-            var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, creee.Id, CodeProcessus, etat, ct);
-            if (refusArrivee is not null) return IssueGeste.Refuser(refusArrivee);
             demande = creee;
         }
         var denomination = deb.Denomination.Length > 0 ? deb.Denomination : $"{deb.Patronyme} {deb.Prenom}".Trim();

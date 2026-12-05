@@ -18,13 +18,14 @@ valeur: Procédure › Date d'ouverture = 2026-01-20
 resultat: refuse
 message: Prévention bloquée (27016000003), demande "En attente" : MODPR par M. AUTRE BANC
 ---
-# 3. PC hors forfait, client divers, reglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F » : modification facturee
-#    (PROC_MPC.cs:482-500), non reprise. Jumeau accepte : bloc 11, PC hors forfait au reglage « N » (client en compte).
+# 3. PC hors forfait, client divers, reglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F » : modification FACTUREE (PROC_MPC.cs:482-500)
+#    SANS article : refusee, la cellule « Facturation › Articles » en rouge. Jumeau accepte : la facture complete, Apres/PROC_MPC.gestes (A1).
 geste: Enregistrer
 ids: P-1316102
 valeur: Procédure › Date de cessation des paiements = 2026-01-20
 resultat: refuse
-message: La modification de la PC 2027P16102 est facturée dans RIG v2 (PC hors forfait, réglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F ») : la V3 ne reprend pas la facturation, elle ne se modifie donc pas ici
+message: La modification de la PC 2027P16102 est facturée (réglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F ») : saisissez ses articles, un par ligne (« code » ou « code x quantité »).
+erreur: Facturation › Articles = La modification de la PC 2027P16102 est facturée (réglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F ») : saisissez ses articles, un par ligne (« code » ou « code x quantité »).
 ---
 # 4. La date d'ouverture d'une PC relance le forfait dans RIG v2 (OPE_PROCEDURE_COLLECTIVE.cs:141-152, MAJForfait :690-740).
 #    Jumeau accepte : bloc 12, la date d'ouverture d'une prevention.

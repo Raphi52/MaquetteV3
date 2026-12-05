@@ -28,10 +28,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   1. la PC ou la prevention existe (sinon « Procédure collective introuvable ») ;
 ///   2. elle n'est pas tenue par une autre demande : RIG v2 pose le verrou a la selection et n'entre pas en saisie sinon
 ///      (PROC_MPC.cs:141-151) ; le message est celui de RIG v2 (VerrouDemandeV2) ;
-///   3. sa modification n'est pas FACTUREE : une PC hors forfait dont le reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE (client
-///      en compte) ou _DIVERS (sinon) vaut « F » ou « T » l'est (PROC_MPC.cs:482-500) ; la V3 ne reprend pas la facturation et
-///      refuse en le disant (ProcedureLue.MotifFacturee). Une PC au forfait (:483-484) et une prevention (:501-502) ne le sont
-///      jamais ;
+///   3. la FACTURATION (PROC_MPC.cs:482-500) : une PC hors forfait dont le reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE (client
+///      en compte) ou _DIVERS (sinon) vaut « F » (facturer) ou « T » (tarifer) l'est. Ses articles (« Facturation › Articles ») sont
+///      alors OBLIGATOIRES, et interdits sinon (refus, la cellule en rouge). Une PC au forfait (:483-484) et une prevention
+///      (:501-502) ne sont jamais facturées ;
 ///   4. seul le champ ci-dessus se modifie (ProcedureLue.ChampModifiable), date lisible ou vide (le champ n'est pas obligatoire) ;
 ///   5. DoVerifier de l'operation (erreurs bloquantes ; les avertissements de RIG v2 ne bloquent pas,
 ///      FrmRapportVerification.cs:117) : PC sans adresse -> « L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins
@@ -52,6 +52,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ProcedureCollective.GenererMotDirecteur :5626-5768 ; OPE_PREVENTION.cs:523-529, Prevention.GenererMotDirecteur :2536-2694) :
 ///     MotsDirecteursPcV2.cs (la chaine completee, les dates reecrites -- une date vide s'ecrit NULL, comme sur RIG_DEV --, les dates
 ///     d'audience supprimees ; un enregistrement absent est cree). Lot 8 du plan-0b5d53ce, 04/12/2026.
+///   - PC FACTUREE (reglage « F » ou « T », PROC_MPC.cs:482-500 ; lot 30) : la demande MPC validee sur la PC (2P), puis la facture au compte
+///     de la PC (FacturationV2.EcrireAsync : son tiers payeur, EcritureFactures.TiersPayeurPcAsync), puis l'edition « Facture » (LOT2_FACTURE,
+///     entite PROC_COLL, numero source de la PC) dans la file ; « T » : les articles tarifes, sans facture (FacturationV2.TarifierAsync).
+///     Les articles sont preparés AVANT toute ecriture (FacturationV2.PreparerAsync, client = compte de la PC) ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent).
 ///
 ///   - PC : le NOMBRE D'ETABLISSEMENTS, recompte a la sauvegarde parce que l'etape « Etablissements de la procédure » de PROC_MPC
@@ -63,10 +67,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'audience) ; les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
 ///
 /// NON REPRIS (nommes ; la modification complete d'une PC est confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du 04/12/2026) :
-///   - LA MODIFICATION FACTUREE : refusee au controle 3 (ProcedureLue.MotifFacturee). RIG v2 facture la modification d'une PC hors forfait
-///     quand le reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE (client en compte) ou _DIVERS vaut « F » ou « T » (PROC_MPC.cs:482-500, etape
-///     ETP_FACTU_GESTCOM, PROC_MPC.Designer.cs:34, MetierCodeProcessusTypeFacturation « MPC », PROC_MPC.cs:382-386). Mesure sur RIG_DEV le
-///     04/12/2026 : les deux reglages valent « F » ; 3 174 des 14 343 demandes MPC validees depuis 2025 ont une facture ;
+///   - LA MODIFICATION FACTUREE, EN PARTIE (lot 30) : la demande MPC, la facture au compte de la PC, son edition « Facture » et le mode
+///     « T » (tarifer, FacturationV2.TarifierAsync) sont ecrits, mais le mode « T » n'est PAS prouve au banc (aucune PC du banc n'a ce
+///     reglage ; auto-declare, non verifie). Les articles de la facture se saisissent a la main (RIG v2 n'en calcule aucun pour une MPC,
+///     OPE_FACTU_GESTCOM.cs:1000-1030 : seuls les articles des evenements de la PC). Non compare a RIG_DEV (decision du chef, msg-83601644) :
+///     les ecritures sont comparees au code de RIG v2 (PROC_FACTURE.cs:240-329, OPE_FACTU_GESTCOM.cs:875-906) ;
 ///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
 ///     (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740), solutions, cloture, juridiction, registre des metiers... ; seule la date de
 ///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
@@ -83,10 +88,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// <summary>Le nom de l'ecran au journal des gestes (le titre du descripteur) : le lecteur le relit pour l'etat.</summary>
     internal const string NomEcran = "Procedure collective";
 
+    /// <summary>Le code de processus de la modification de PC (« MPC », la demande validee sur la PC) et le parametre de la facture qu'elle
+    /// edite (LOT2_FACTURE : PROC_FACTURE.cs:240-329, DoGenererLesDemandesEditions).</summary>
+    internal const string CodeProcessus = "MPC", ParametreFacture = "LOT2_FACTURE";
+
     public string Procedure => "PROC_MPC";
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
+    // fix-ok: extension, pas un correctif (lot 30 du plan-0b5d53ce, 05/12/2026) -- cause mesuree dans le source de RIG v2 : une modification
+    // facturee (reglage MPC_TYPE_FACTURATION_* « F » ou « T », PROC_MPC.cs:482-500) etait REFUSEE par la V3 (controle 3, ancien MotifFacturee) ; RIG v2
+    // la facture (OPE_FACTU_GESTCOM.cs:875-906) : demande MPC, facture au compte de la PC, edition LOT2_FACTURE (PROC_FACTURE.cs:240-329).
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         // 1. La PC ou la prevention, verrouillee en ecriture jusqu'a la fin de la transaction.
@@ -98,42 +110,87 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
             return IssueGeste.Refuser(verrou);
 
-        // 3. Une modification facturee n'est pas reprise.
-        if (p.MotifFacturee is { } facturee) return IssueGeste.Refuser(facturee);
-
-        // 4. Le seul champ que RIG v2 laisse modifier sans facture.
-        var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
-        foreach (var cle in geste.Demande.Valeurs.Keys.Where(c => c != cleModifiable))
-            return IssueGeste.Refuser(cle == GesteEcran.Cle(SectionProcedure, ChampOuverture)
-                ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
-                : $"« {cle} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
-        if (!geste.Demande.Valeurs.TryGetValue(cleModifiable, out var saisie))
-            return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
-        DateTime? date = null;
-        if (saisie.Trim() is { Length: > 0 } texte)
+        // 3. La facturation, lue sur la PC (PROC_MPC.cs:482-500) : « F » ou « T » pour une PC hors forfait dont le reglage de son client la
+        //    facture. Ses articles (« Facturation › Articles ») se saisissent si elle est facturee, et seulement dans ce cas.
+        var facturation = p.ModeFacturation;
+        var articles = geste.Valeur(FacturationV2.Etape, FacturationV2.ChampArticles)?.Trim() is { Length: > 0 } texteArticles ? texteArticles : null;
+        var cleArticles = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles);
+        if (facturation is null && articles is not null)
         {
-            if (!DateTime.TryParseExact(texte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
-                return IssueGeste.Refuser($"« {p.ChampModifiable} » : date illisible ({texte}).");
-            date = d;
+            var pourquoi = !p.Pc ? "une prévention ne se facture pas ici"
+                : p.AuForfait ? "la PC est au forfait"
+                : $"son réglage {p.ReglageFacturation} vaut « {p.Facturation ?? "vide"} »";
+            return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
+                $"La modification de {p.EnMots} n'est pas facturée : {pourquoi}. Videz « Articles »."));
         }
+        if (facturation is not null && articles is null)
+            return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
+                $"La modification de {p.EnMots} est {(facturation == "T" ? "tarifée" : "facturée")} (réglage {p.ReglageFacturation} = « {facturation} ») : " +
+                "saisissez ses articles, un par ligne (« code » ou « code x quantité »)."));
 
-        // 5. DoVerifier de l'operation (erreurs bloquantes).
-        if (p.Pc && !p.AvecAdresse)
-            return IssueGeste.Refuser("L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
-        if (p.Pc && !p.AvecEntreprise)
-            return IssueGeste.Refuser("L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.");
-        if (!p.Pc && (!p.AvecAdresse || !p.AvecEntreprise))
-            return IssueGeste.Refuser("L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
+        // 4. Le seul champ que RIG v2 laisse modifier sans facture (la date), et les articles d'une modification facturee.
+        var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
+        foreach (var cle in geste.Demande.Valeurs.Keys.Where(c => c != cleModifiable && c != cleArticles))
+            return IssueGeste.Refuser(new ChampEnErreur(cle, cle == GesteEcran.Cle(SectionProcedure, ChampOuverture)
+                ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
+                : $"« {cle} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche."));
 
+        // 5. La date : un champ vide la retire (il n'est pas obligatoire), « yyyy-MM-dd » sinon. Absente du geste, elle reste en place.
         var avantDate = p.Pc ? p.Cessation : p.Ouverture;
-        if (avantDate == date) return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
+        var date = avantDate;
+        if (geste.Demande.Valeurs.TryGetValue(cleModifiable, out var saisie))
+        {
+            if (saisie.Trim() is { Length: > 0 } texte)
+            {
+                if (!DateTime.TryParseExact(texte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+                    return IssueGeste.Refuser(IssueGeste.Champ(SectionProcedure, p.ChampModifiable, $"« {p.ChampModifiable} » : date illisible ({texte})."));
+                date = d;
+            }
+            else date = null;
+        }
+        var dateModifiee = date != avantDate;
+        if (!dateModifiee && articles is null) return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
+
+        // 6. DoVerifier de l'operation (erreurs bloquantes) : le champ a corriger passe en rouge, avec son message.
+        if (p.Pc && !p.AvecAdresse)
+            return IssueGeste.Refuser(IssueGeste.Champ(SectionEtablissement, ChampEtablissement, "L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse."));
+        if (p.Pc && !p.AvecEntreprise)
+            return IssueGeste.Refuser(IssueGeste.Champ(SectionEntite, ChampNumero, "L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL."));
+        if (!p.Pc && (!p.AvecAdresse || !p.AvecEntreprise))
+            return IssueGeste.Refuser(IssueGeste.Champ(SectionEtablissement, ChampEtablissement, "L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse."));
+
+        // 7. La facture se PREPARE avant toute écriture (FacturationV2.PreparerAsync : client, articles tarifés, contrôles en rouge ; un refus
+        //    n'écrit rien). Son client est le compte de la PC (clientParDefaut) ; sa date de référence, celle du geste.
+        FacturationV2.Preparation? preparation = null;
+        EditionsV2.ParametreEdition? parametreFacture = null;
+        if (facturation is not null)
+        {
+            var (prep, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, [], geste.Maintenant.Date, inpi: false, ct,
+                clientParDefaut: p.IdClient);
+            if (prep is null) return refusFacture!;
+            preparation = prep;
+            if (facturation == "F")
+            {
+                parametreFacture = await EditionsV2.ParametreAsync(geste, ParametreFacture, ct);
+                if (parametreFacture is null)
+                    return IssueGeste.Refuser($"Le paramètre d'édition « {ParametreFacture} » (la facture) n'existe pas dans la base du greffe : la facture de {p.EnMots} ne peut pas être éditée.");
+            }
+        }
 
         var parametres = new List<SqlParameter>
         {
             new("@id", p.Id), new("@maintenant", geste.Maintenant), new("@date", (object?)date ?? DBNull.Value),
         };
-        var avant = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(avantDate) };
-        var apres = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(date) };
+        var avant = new Dictionary<string, string>(StringComparer.Ordinal);
+        var apres = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (dateModifiee)
+        {
+            avant[p.ChampModifiable] = FormeLigne.DateFiche(avantDate);
+            apres[p.ChampModifiable] = FormeLigne.DateFiche(date);
+        }
+        FacturationV2.Facturation? facturee = null;
+        FacturationV2.Tarification? tarifee = null;
+        int? idClientCree = null;
         void TracerMots(MotsDirecteursV2.MotsEcrits m)
         {
             if (m.Avant == m.Apres) return;
@@ -186,6 +243,33 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 }
             }
             await ActeSaisineAsync(geste, p.Id, ct);
+            // LA FACTURE DE LA MODIFICATION (PROC_MPC facture une PC hors forfait dont le reglage vaut « F » ou « T », PROC_MPC.cs:482-500 ;
+            // OPE_FACTU_GESTCOM.cs:875-906) : la demande MPC validee sur la PC (2P), puis la facture au compte de la PC (FacturationV2.EcrireAsync,
+            // son tiers payeur par EcritureFactures.TiersPayeurPcAsync), puis l'edition « Facture » (LOT2_FACTURE, PROC_FACTURE.cs:240-329) dans la
+            // file, entite source PROC_COLL (numero source de la PC). Le mode « T » tarife les articles sans facture (FacturationV2.TarifierAsync).
+            if (preparation is not null)
+            {
+                var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
+                if (demande is null) return IssueGeste.Refuser(refusDemande!);
+                await CreationV2.RattacherAsync(geste, demande, p.Nom, p.Numero, p.Numero, SequenceurPc, p.Id.ToString(CultureInfo.InvariantCulture), ct);
+                var aFacturer = new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire);
+                if (facturation == "T")
+                {
+                    (tarifee, idClientCree) = await FacturationV2.TarifierAsync(geste, preparation, aFacturer, ct);
+                }
+                else
+                {
+                    var (f, cree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct);
+                    if (f is null) return IssueGeste.Refuser(refusEcriture!);
+                    (facturee, idClientCree) = (f, cree);
+                    // Les colonnes du parametre que RIG v2 reprend (CreateDemandeEditionWithParametreEdition, DemandeEdition.cs:682-717 : maquette,
+                    // processus, libelle du document) ; la phase « E » : l'edition est generee (PHASE_TRAITEMENT_GENERE, DemandeEdition.cs:2634).
+                    var (libelleFacture, colonnesFacture) = (await EditionsV2.RepriseParametreAsync(geste, ParametreFacture, ct))!.Value;
+                    colonnesFacture["DMNED_PHASE_TRAITEMENT"] = "E";
+                    await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreFacture!, libelleFacture, "PROC_COLL", p.NumeroSource, null, null, ct,
+                        colonnesFacture);
+                }
+            }
             // Les mots directeurs de la PC, regeneres a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) : MotsDirecteursPcV2.cs.
             TracerMots(await MotsDirecteursV2.GenererPcAsync(geste, p.Id, ct));
         }
@@ -213,8 +297,21 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
-        return IssueGeste.Ecrit($"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe : « {p.ChampModifiable} ».", [idEcran],
-            new TraceGeste("affaire", p.EnMots, idEcran, "a modifie", avant, apres));
+        var message = dateModifiee
+            ? $"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe : « {p.ChampModifiable} »."
+            : $"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe.";
+        var traces = new List<TraceGeste> { new("affaire", p.EnMots, idEcran, "a modifie", avant, apres) };
+        if (facturee is not null)
+        {
+            message += " " + facturee.Message();
+            traces.AddRange(facturee.Traces(idClientCree));
+        }
+        if (tarifee is not null)
+        {
+            message += " " + tarifee.Message();
+            traces.AddRange(tarifee.Traces(idClientCree));
+        }
+        return IssueGeste.Ecrit(message, [idEcran], traces.ToArray());
     }
 
     /// <summary>MAJActeSaisine (ProcedureCollective.cs:2915-2920) : l'acte de saisine vide de la PC = celui de sa premiere instance de type 08,

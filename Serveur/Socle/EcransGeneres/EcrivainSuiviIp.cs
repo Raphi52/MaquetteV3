@@ -755,7 +755,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
         // La demande OIPE et son affaire (Affaire.CreateAffaire puis Demande.CreateDemande(false, affaire de la J, ..., "OIPE", "2J"),
         // :3110-3111, :2037-2039), validee a la fin.
-        var (demande, refusDemande) = await CreationV2.CreerDemandeAsync(geste, "OIPE", "V", ct);
+        var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "OIPE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande OIPE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return (null, null, null, refusDemande);
         var instance = new Dictionary<string, object?>
         {

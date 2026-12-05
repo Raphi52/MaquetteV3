@@ -120,7 +120,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,
                     Champ.Liste("Notification", "Accepter", "Refuser")),
-                Marche("Facturation", "Au forfait, pas de facturation ligne à ligne. Sinon, les articles suivent le paramétrage de la PC.", false,
+                Marche("Facturation", "Au forfait, la modification n'est pas facturée. Hors forfait, elle l'est si le paramétrage de la PC le veut : saisissez alors ses articles, un par ligne.", false,
                     Champ.Tableau("Articles")),
             ],
             Lignes =
