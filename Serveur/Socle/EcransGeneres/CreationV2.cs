@@ -190,9 +190,11 @@ internal static class CreationV2
     /// seul si X commence deja par la forme), « la Société X » sans forme. <paramref name="majuscule"/> : l'article en majuscule
     /// (premiereLettrePMenMajuscule). Ajoute au socle par le lot 5 du plan-0b5d53ce (03/12/2026) pour le defendeur des injonctions
     /// (PROC_ISURV.cs:300, GenererNomPartie(dossier, greffe, false)).
+    /// <paramref name="reglage"/> : le reglage de la societe lu (PRT_LA_SOCIETE pour une partie ; PCPRV_LA_SOCIETE pour le nom d'une
+    /// PC et d'une prevention, ProcedureCollective.cs:3621, Prevention.cs:821, lot 25 du plan-0b5d53ce).
     /// </summary>
     internal static async Task<string> NomAvecFormeJuridiqueAsync(GesteEnCours geste, string designation, string? formeJuridique, bool majuscule,
-        CancellationToken ct)
+        CancellationToken ct, string reglage = "PRT_LA_SOCIETE")
     {
         var genreMasculin = false;
         var estGie = false;
@@ -211,7 +213,7 @@ internal static class CreationV2
             }
         }
         string? laSociete;
-        await using (var r = await geste.LireAsync("SELECT Valeur FROM soc.Reglage WHERE Code = 'PRT_LA_SOCIETE'", ct))
+        await using (var r = await geste.LireAsync("SELECT Valeur FROM soc.Reglage WHERE Code = @code", ct, new SqlParameter("@code", reglage)))
             laSociete = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "Valeur").Trim() : null;
 
         string Article() => majuscule ? (genreMasculin ? "Le " : "La ") : (genreMasculin ? "le " : "la ");

@@ -281,6 +281,34 @@ describe('EcranCloture : le courrier aux debiteurs', () => {
     await vi.waitFor(() => expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranCloture.Affaires').length).toBe(2))
   })
 
+  it('« À imprimer en convocation » : lit les instances à convoquer, envoie les cochées au geste, la liste se relit', async () => {
+    let imprimee = false
+    const instance = {
+      idInstance: 3500201, role: '2026J35001', repertoire: '2026J35001', idPc: 3500101, numPc: 'P3500101', demandeur: 'Demandeur SA',
+      defendeur: 'Defendeur SARL', acteSaisine: 'Requête', enrolement: '2026-11-24', audience: '', heureAudience: '', chambre: '',
+      classement: '', heureAppel: '', convocation: '', dateConvocation: '', examenSurvenu: '',
+    }
+    const pont = installerFauxPont({
+      'EcranCloture.Affaires': () => ({ mode: 'serveur', message: null, lignes: [pc('')], total: 1, aujourdhui: '2026-11-28' }),
+      'EcranCloture.Enrolements': () => ({ mode: 'serveur', message: null, lignes: [], total: 0 }),
+      'EcranCloture.ConvocationsAImprimer': () => ({ mode: 'serveur', message: null, lignes: imprimee ? [] : [instance], total: imprimee ? 0 : 1 }),
+      'EcranCloture.ConvoquerRequetes': () => {
+        imprimee = true
+        return { fait: true, sansEcrivain: false, ids: ['3500201'], message: 'Convocations à imprimer : 1 instance(s) sur requête (2026J35001).' }
+      },
+    })
+    render(<EcranCloture ouvrirDossier={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Enrolement / requete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'À imprimer en convocation' }))
+    const bouton = await screen.findByRole('button', { name: 'Imprimer les convocations (0)' })
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Imprimer la convocation — 2026J35001 · P3500101' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Imprimer les convocations (1)' }))
+    expect((await screen.findByRole('status')).textContent).toContain('Convocations à imprimer : 1 instance(s) sur requête')
+    expect(pont.appels).toHaveBeenCalledWith('EcranCloture.ConvoquerRequetes', [3500201])
+    await vi.waitFor(() => expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranCloture.ConvocationsAImprimer').length).toBe(2))
+  })
+
   it('refuse par le serveur : le refus en alerte ; sans serveur : pas de bouton', async () => {
     installerFauxPont({
       'EcranCloture.Affaires': () => ({ mode: 'serveur', message: null, lignes: [pc('')], total: 1, aujourdhui: '2026-11-28' }),

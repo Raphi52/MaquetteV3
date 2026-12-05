@@ -70,7 +70,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   de l'ecrivain, rien d'ecrit (verifie comme un refus : lignes et journal inchanges)
 //          proposition: <cle> = <ligne>             facultatif, repetable (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans le
 //                                                   champ <cle> (ResultatGeste.Propositions), une ligne de sa valeur par entree ; presentes,
-//                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre)
+//                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre) ;
+//                                                   « proposition: aucune » (lot 25) : le refus ne doit rien proposer (son jumeau)
 //          ouvre: <code> = <groupe> › <id> › <nom>  facultatif (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
 //                                                   (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent, le geste n'en ouvre AUCUN
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
@@ -737,9 +738,10 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les erreurs en rouge « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }
-        if (bloc.Propositions.Count > 0)
+        if (bloc.Propositions.Count > 0 || bloc.PropositionsAucune)
         {
             // Ce que « Vérifier » pose dans les champs (lot 3 du plan-0b5d53ce) : chaque cle, chacune de ses lignes, dans l'ordre.
+            // « proposition: aucune » (lot 25) : rien ne doit etre rendu.
             var rendues = (r?.Propositions ?? new Dictionary<string, string>()).SelectMany(p => p.Value.Split('\n').Select(l => $"{p.Key} = {l}")).ToArray();
             var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {p.Ligne}").ToArray();
             Exiger(rendues.SequenceEqual(attendues),

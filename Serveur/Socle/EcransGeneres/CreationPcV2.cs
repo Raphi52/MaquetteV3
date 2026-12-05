@@ -39,9 +39,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     PC (PRCLL_ID_ADRBS n'y est ecrit que nul, :3572). Les organes, chiffres, evenements, note, facture et notification : l'ecrivain
 ///     (EcrivainNouvellesProcedures.cs) ; l'historique des etats n'est pas ecrit par une creation (Sauve :2988-3003, PROC_MPCS seulement).
 ///
-/// NON REPRIS (nomme) : le nom d'affaire PROPOSE avec la forme juridique (RecupNomAvecFormeJuridique, :3578-3590, Outils.cs:35-120) -- il se
-/// saisit, obligatoire comme dans RIG v2. Confie au lot 25 du plan-0b5d53ce, qui le branche sur CreationV2.NomAvecFormeJuridiqueAsync
-/// (socle du lot 5) : decision du chef du 03/12/2026 (msg-707bfd8e).
+/// LE NOM D'AFFAIRE PROPOSE (lot 25 du plan-0b5d53ce) : pour une personne morale, sa designation avec la forme juridique (NomProposeAsync,
+/// CreationV2.NomAvecFormeJuridiqueAsync, reglage PCPRV_LA_SOCIETE, ProcedureCollective.cs:3621 : RecupNomAvecFormeJuridique, Outils.cs:31).
+/// Posé dans le champ vide par le refus « nom obligatoire » (EcrivainNouvellesProcedures.NomVideAsync) : l'agent le valide, il reste obligatoire.
 /// </summary>
 internal static class CreationPcV2
 {
@@ -67,8 +67,28 @@ internal static class CreationPcV2
         _ => n.Etat,
     };
 
-    /// <summary>Le debiteur : l'entreprise et le dossier RCS ou le non-inscrit qui la porte.</summary>
-    internal sealed record Debiteur(bool EstDossier, int Id, string Numero, int IdEntreprise, string Civilite, string Designation, int? IdAdresse);
+    /// <summary>Le debiteur : l'entreprise et le dossier RCS ou le non-inscrit qui la porte. FormeJuridique : ENTRP_FORME_JURIDIQUE_UTI
+    /// (rec.Entreprise.FormeJuridique), vide sans forme.</summary>
+    internal sealed record Debiteur(bool EstDossier, int Id, string Numero, int IdEntreprise, string Civilite, string Designation, int? IdAdresse,
+                                    string FormeJuridique = "");
+
+    // fix-ok: ajout, pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : le nom d'affaire proposé avec la forme juridique manquait
+    // (aucun appel de NomAvecFormeJuridiqueAsync dans la création de PC, mesuré par grep ; l'ancien RIG le pose
+    // au choix du débiteur, ProcedureCollective.cs:3621, et Prevention.cs:821).
+
+    /// <summary>Le reglage de la societe qui donne la forme du NOM d'une PC et d'une prevention (ProcedureCollective.cs:3621, Prevention.cs:821).</summary>
+    internal const string ReglageNomPc = "PCPRV_LA_SOCIETE";
+
+    /// <summary>
+    /// LE NOM D'AFFAIRE PROPOSE au choix du debiteur, comme RIG v2 le pose sur la PC et la prevention : pour une PERSONNE MORALE (civilite
+    /// « PM », « ND » ou absente, ProcedureCollective.cs:3615-3616 ; Prevention.cs:818-819) dont l'entreprise a une designation, sa designation
+    /// avec la forme juridique (CreationV2.NomAvecFormeJuridiqueAsync, reglage PCPRV_LA_SOCIETE). Null pour une personne physique ou sans
+    /// designation : RIG v2 y laisse le nom vide. L'agent le valide ou le modifie, il reste obligatoire.
+    /// </summary>
+    internal static async Task<string?> NomProposeAsync(GesteEnCours geste, Debiteur d, CancellationToken ct)
+        => d.Designation.Length > 0 && d.Civilite is "PM" or "ND" or ""
+            ? await CreationV2.NomAvecFormeJuridiqueAsync(geste, d.Designation, d.FormeJuridique, majuscule: true, ct, ReglageNomPc)
+            : null;
 
     /// <summary>
     /// Le debiteur de numero <paramref name="numero"/> : un dossier RCS par son numero de gestion, sinon un non-inscrit par son
@@ -91,7 +111,7 @@ internal static class CreationPcV2
     private static async Task<Debiteur?> DossierAsync(GesteEnCours geste, string filtre, object valeur, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) d.Id, d.NumeroGestion, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse
+            SELECT TOP (1) d.Id, d.NumeroGestion, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
             FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
             WHERE {filtre} ORDER BY d.Id
             """, ct, new SqlParameter("@n", valeur));
@@ -101,7 +121,7 @@ internal static class CreationPcV2
     private static async Task<Debiteur?> NonInscritAsync(GesteEnCours geste, string filtre, object valeur, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) n.NINSC_ID_NINSC, n.NINSC_NUM_NON_INSCRIT, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse
+            SELECT TOP (1) n.NINSC_ID_NINSC, n.NINSC_NUM_NON_INSCRIT, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
             FROM v2.NON_INSCRIT AS n JOIN rec.Entreprise AS e ON e.Id = n.NINSC_ID_RPRTR
             WHERE {filtre} ORDER BY n.NINSC_ID_NINSC
             """, ct, new SqlParameter("@n", valeur));
@@ -111,7 +131,7 @@ internal static class CreationPcV2
     private static Debiteur Lire(SqlDataReader r, bool estDossier, string colonneId, string colonneNumero)
         => new(estDossier, Convert.ToInt32(r[colonneId], CultureInfo.InvariantCulture), FormeLigne.Texte(r, colonneNumero),
                Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Civilite"),
-               FormeLigne.Texte(r, "Denomination"), r["IdAdresse"] is int a ? a : null);
+               FormeLigne.Texte(r, "Denomination"), r["IdAdresse"] is int a ? a : null, FormeLigne.Texte(r, "FormeJuridique"));
 
     /// <summary>Le refus d'un numero qui ne designe aucun debiteur.</summary>
     internal static string DebiteurIntrouvable(string numero)
