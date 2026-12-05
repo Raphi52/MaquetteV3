@@ -121,7 +121,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
 /// une validation ou une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE,
 /// etapes RM0) ; les numeros de piece d'identite ; la phrase BODACC d'un dirigeant personne morale ; les beneficiaires personnes morales et les
-/// detentions indirectes, en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete) ; au
+/// detentions indirectes, en indivision ou en nue-propriete (RIG v2 les ecrit : ULT_CRIBAUD_NET\diversBE.cs:123-125, 165, 223-225 : CAP_PM_* et
+/// DV_PM_* dans BEN_EFFEC_MODAL_CTRL ; la V3 ne saisit que la detention directe en pleine propriete, MODCTRLBE) ; au
 /// refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
@@ -790,10 +791,11 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1", ["DRGNT_ENG_SEUL_STE_OUI"] = false,
                 ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = "N", ["DRGNT_NUM_INFOGREFFE"] = ordrePm, ["DRGNT_ADRESSE_OCCULTEE"] = false,
             }), ct);
+            // fix-ok: banc rouge mesuré (Apres bloc 1 : DRGPM_ETAT_INFO lu « absent ») ; DRGPM_ETAT_INFO est NOT NULL sans defaut (RigDatabase/dbo/Tables/DIRIGEANT_PM.sql:14) : "1", comme le DIRIGEANT et le DIRIGEANT_PP de cette creation (lignes 748, 757, 791).
             await InsererAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_ID_DRGPM", Present(colPm, new Dictionary<string, object?>
             {
                 ["DRGPM_ID_DRGNT"] = idDirigeantPm, ["DRGPM_DENOMINATION_USAGE"] = dirPm.Denomination, ["DRGPM_SIGLE"] = dirPm.Sigle,
-                ["DRGPM_NUM_SIREN"] = dirPm.Siren, ["DRGPM_FORME_JURIDIQUE_UTI"] = dirPm.Forme,
+                ["DRGPM_NUM_SIREN"] = dirPm.Siren, ["DRGPM_FORME_JURIDIQUE_UTI"] = dirPm.Forme, ["DRGPM_ETAT_INFO"] = "1",
             }), ct);
         }
 

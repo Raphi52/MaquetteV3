@@ -36,13 +36,19 @@ IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_ETAT_INFO') IS NULL ALTER TABLE v2.INSCRIT
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_BODACC_PUBLIER') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_BODACC_PUBLIER varchar(1) NULL;
 -- Le dirigeant personne morale (DIRIGEANT_PM : ULT_INTKABISX.cs:759-762 pour DENOMINATION_USAGE, SIGLE, FORME_JURIDIQUE_UTI ; DRGPM_NUM_SIREN
 -- cite dans l'ancien RIG). Types lus dans la copie de dev, schema v2 (rigv3_rep_RIGDEV_v3_20261204_110028, lu le 05/12/2026) : DENOMINATION_USAGE
--- varchar(max), SIGLE varchar(35), FORME_JURIDIQUE_UTI varchar(10), NUM_SIREN varchar(9) (314 SIREN non nuls, tous de 9 caracteres). Le DDL du depot
--- ne porte pas ces colonnes : le jeu les ajoute comme RIG_DEV les porte.
+-- varchar(max), SIGLE varchar(35), FORME_JURIDIQUE_UTI varchar(10), NUM_SIREN varchar(9) (314 SIREN non nuls, tous de 9 caracteres). Le depot n'a aucun DDL de
+-- cette table (son schema v2 vient de RIG v2) : le jeu l'ajoute comme RIG v2 la porte (RigDatabase/dbo/Tables/DIRIGEANT_PM.sql:5, 8-10).
+-- DRGPM_NUM_SIREN n'est dans aucune migration (Base/migrations : 0 occurrence) : il vit dans le schema v2 de RIG v2 et de la replique V3.
 IF OBJECT_ID(N'v2.DIRIGEANT_PM') IS NULL CREATE TABLE v2.DIRIGEANT_PM (DRGPM_ID_DRGPM int NOT NULL PRIMARY KEY, DRGPM_ID_DRGNT int NULL);
 IF COL_LENGTH('v2.DIRIGEANT_PM', 'DRGPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.DIRIGEANT_PM ADD DRGPM_DENOMINATION_USAGE varchar(max) NULL;
 IF COL_LENGTH('v2.DIRIGEANT_PM', 'DRGPM_SIGLE') IS NULL ALTER TABLE v2.DIRIGEANT_PM ADD DRGPM_SIGLE varchar(35) NULL;
 IF COL_LENGTH('v2.DIRIGEANT_PM', 'DRGPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.DIRIGEANT_PM ADD DRGPM_FORME_JURIDIQUE_UTI varchar(10) NULL;
 IF COL_LENGTH('v2.DIRIGEANT_PM', 'DRGPM_NUM_SIREN') IS NULL ALTER TABLE v2.DIRIGEANT_PM ADD DRGPM_NUM_SIREN varchar(9) NULL;
+-- DRGPM_ETAT_INFO : NOT NULL sans valeur par defaut dans le DDL de RIG v2 (RigDatabase/dbo/Tables/DIRIGEANT_PM.sql:14) : la base de production
+-- refuse un dirigeant personne morale ecrit sans son etat d'information. Le banc ne peut pas le rendre NOT NULL ici : sa table est partagee avec
+-- d'autres jeux deja remplis (ALTER refuse, mesure : « the table must be empty »). Le banc verifie donc la VALEUR (controle du bloc Apres).
+-- fix-ok: DRGPM_ETAT_INFO absent du banc (aucune occurrence dans le depot ; PROC_NPC.sql:159 cree v2.DIRIGEANT_PM sans elle), donc l'omission du dirigeant PM passait au vert.
+IF COL_LENGTH('v2.DIRIGEANT_PM', 'DRGPM_ETAT_INFO') IS NULL ALTER TABLE v2.DIRIGEANT_PM ADD DRGPM_ETAT_INFO varchar(1) NULL;
 IF OBJECT_ID(N'v2.CAPITAL') IS NULL
     CREATE TABLE v2.CAPITAL (CPTL_ID_CPTL int NOT NULL PRIMARY KEY, CPTL_ID_INSPM int NULL, CPTL_MONNAIE varchar(3) NULL, CPTL_MONTANT money NULL,
         CPTL_VARIABLE bit NULL, CPTL_DATE_EFFET datetime NULL);
