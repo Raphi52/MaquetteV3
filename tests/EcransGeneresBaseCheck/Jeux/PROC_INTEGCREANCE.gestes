@@ -41,6 +41,8 @@ geste: Agir Saisir l'audience
 resultat: refuse
 message: Aucune créance cochée : aucune audience n'est saisie.
 ---
+# fix-ok: ordre de la grille mesuré au banc (liste obtenue du bloc 6) : la grille trie par date de création décroissante ; les deux créances
+# du mode par lot (2202112 à 11 h, 2202113 à 12 h, le 03/12) passent juste après CONTESTE D, la plus récente d'abord.
 # 3. Quatre creances, dans l'ordre des identifiants (IntegrationCreances.cs:107) : 2202102 s'integre (creance n° 2 de la PC, creance PC
 # 2202203 -- n° 3 et 2202204 tant que « Ajouter une créance », retire de la V3 le 03/12/2026, ajoutait avant elle la creance n° 2) ; 2202103 et 2202107 echouent « PC absente en base », erreur ECRITE sur la transitoire (la V2 continue,
 # :111-516) ; 2202104 (contestation) est sautee et nommee. Des creances en erreur : le bilan part aussi en courriel a la hotline
@@ -58,6 +60,8 @@ message: 1 créance intégrée dans la base du greffe : CREANCIER ATTENTE B (cr�
 lignes:
 CREANCIER DEFAUT H | PC L12PC0001 · aucun montant admis · rejeté 300,00 € · saisie le {J-1} · à intégrer | Défauts de réponse | AFaire | []
 CREANCIER CONTESTE D | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-1} · à intégrer | Contestations | AFaire | []
+CREANCIER BATCH H | PC L12PC0001 · aucun montant admis · rejeté 80,00 € · saisie le {J-2} · à intégrer | Contestations | AFaire | []
+CREANCIER BATCH G | PC L12PC0001 · aucun montant admis · rejeté 120,00 € · saisie le {J-2} · à intégrer | Contestations | AFaire | []
 CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · saisie le {J-2} · erreur : PC absente en base | Admissions | EnCours | []
 CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
 Créance transitoire n° 2202107 | sans PC · aucun montant admis · saisie le {J-4} · erreur : PC absente en base | Admissions | EnCours | []

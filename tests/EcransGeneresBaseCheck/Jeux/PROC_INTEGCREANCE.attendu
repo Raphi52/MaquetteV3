@@ -3,6 +3,8 @@
 # jumeau retenu 2202102, meme PC, en attente. Etat : avec une erreur -> EnCours « En erreur » ; sinon AFaire.
 CREANCIER DEFAUT H | PC L12PC0001 · aucun montant admis · rejeté 300,00 € · saisie le {J-1} · à intégrer | Défauts de réponse | AFaire | []
 CREANCIER CONTESTE D | PC L12PC0001 · aucun montant admis · rejeté 500,00 € · saisie le {J-1} · à intégrer | Contestations | AFaire | []
+CREANCIER BATCH H | PC L12PC0001 · aucun montant admis · rejeté 80,00 € · saisie le {J-2} · à intégrer | Contestations | AFaire | []
+CREANCIER BATCH G | PC L12PC0001 · aucun montant admis · rejeté 120,00 € · saisie le {J-2} · à intégrer | Contestations | AFaire | []
 CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · saisie le {J-2} · erreur : PC absente en base | Admissions | EnCours | []
 CREANCIER ATTENTE B | PC L12PC0001 · admis 250,75 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
 CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []

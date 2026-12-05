@@ -107,6 +107,8 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         var sautees = new List<string>();
         var admises = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
         var instances = new List<ContestationsCreancesV2.Integree>();
+        // La convocation du debiteur part une fois pour le lot, avec la premiere contestation integree (EditionCreances.cs:1138-1157).
+        var debiteurConvoque = false;
         // Dans l'ordre des identifiants, comme la V2 (OrderBy CRTRA_ID_CRTRA, IntegrationCreances.cs:107).
         foreach (var id in ids)
         {
@@ -114,9 +116,10 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             if (t.Contestee || t.DefautReponse)
             {
                 if (!preparees.TryGetValue(id, out var prevu)) { sautees.Add($"n° {id} (non contrôlée)"); continue; }
-                var (integree, refus) = await ContestationsCreancesV2.EcrireAsync(geste, prevu, ct);
+                var (integree, refus) = await ContestationsCreancesV2.EcrireAsync(geste, prevu, editionDuDebiteur: !debiteurConvoque, ct);
                 if (refus is not null) return refus;
                 if (integree is null) continue;
+                if (!prevu.Defaut) debiteurConvoque = true;
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380) : la demande de la creance passe validee, comme l'admission.
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
                     new SqlParameter("@id", integree.Demande.Id));
@@ -161,8 +164,13 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             traces.Add(new TraceGeste("demande", $"la demande {poses.Demande.Numero} ({poses.Nom})", poses.Demande.Id.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Pc = poses.NumPc, Editions = poses.Editions }));
         }
-        var message = $"{integrees.Count} créance{(integrees.Count > 1 ? "s" : "")} intégrée{(integrees.Count > 1 ? "s" : "")} dans la base du greffe" +
-                      (integrees.Count > 0 ? " : " + string.Join(", ", integrees) : "") +
+        // fix-ok: cause mesurée sur la capture capture-C-resultat-contestation.png (lue) : la bannière ne comptait que les admissions (« integrees »),
+        // si bien qu'une contestation integree s'affichait « 0 créance intégrée » a cote de son instance. Les contestations et defauts
+        // (instances) entrent maintenant dans le compte et dans la liste.
+        var nbIntegrees = integrees.Count + instances.Count;
+        var listeIntegrees = integrees.Concat(instances.Select(i => $"{i.Nom} ({i.Mode.ToLowerInvariant()})"));
+        var message = $"{nbIntegrees} créance{(nbIntegrees > 1 ? "s" : "")} intégrée{(nbIntegrees > 1 ? "s" : "")} dans la base du greffe" +
+                      (nbIntegrees > 0 ? " : " + string.Join(", ", listeIntegrees) : "") +
                       $" ; {erreursEcrites.Count} créance{(erreursEcrites.Count > 1 ? "s" : "")} en erreur" + (erreursEcrites.Count > 0 ? " : " + string.Join(", ", erreursEcrites) : "") + ".";
         // _ShowErrorsAfterIntegration (OPE_CREANCES_BASE.cs:341-357) : des creances en erreur -> ce bilan part aussi en courriel a la hotline
         // judiciaire (« Echec intégration INTCREA », Outils.SendMailJudHL) ; la V3 n'appelle aucun service exterieur : il est nomme, non envoye.
@@ -176,7 +184,8 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         foreach (var i in instances)
         {
             message += $" {i.Mode} de {i.Nom} : instance {i.NumRole}" + (i.NumRepertoire is { Length: > 0 } rep ? $" (répertoire {rep})" : "") +
-                       $", évènements {string.Join(", ", i.Evenements)}, {i.Editions} édition{(i.Editions > 1 ? "s" : "")} dans la file des éditions, {i.Facture}" +
+                       $", évènements {string.Join(", ", i.Evenements)}, {i.Editions} édition{(i.Editions > 1 ? "s" : "")} dans la file des éditions" +
+                       (i.DebiteurSansEdition ? " (la convocation du débiteur part avec la première contestation du lot)" : "") + $", {i.Facture}" +
                        (i.Decision is { } d ? $", décision {d}" : "") + ".";
             if (i.NonRepris.Count > 0) message += $" Non repris : {string.Join(" ; ", i.NonRepris)}.";
         }

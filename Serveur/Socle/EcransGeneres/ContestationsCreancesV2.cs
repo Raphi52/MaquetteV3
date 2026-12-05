@@ -74,10 +74,11 @@ internal static class ContestationsCreancesV2
                                  DateTime? DatePrevue, string? TypeDecision, string EtatCreance, string? CodeEveDebiteur,
                                  IReadOnlyList<string> CodesEvenements);
 
-    /// <summary>Ce qu'une creance integree a produit : le role, la demande, les evenements, les editions, la facture, la decision.</summary>
+    /// <summary>Ce qu'une creance integree a produit : le role, la demande, les evenements, les editions, la facture, la decision.
+    /// DebiteurSansEdition : la convocation du debiteur n'est pas posee pour cette contestation (elle part une fois pour le lot, avec la premiere).</summary>
     internal sealed record Integree(string Mode, string Nom, int IdInstance, string NumRole, string? NumRepertoire, DemandeCreee Demande,
-                                    IReadOnlyList<string> Evenements, int Editions, IReadOnlyList<string> NonRepris, string Facture,
-                                    string? Decision, TraceGeste Trace);
+                                    IReadOnlyList<string> Evenements, int Editions, bool DebiteurSansEdition, IReadOnlyList<string> NonRepris,
+                                    string Facture, string? Decision, TraceGeste Trace);
 
     /// <summary>
     /// LA SAISIE D'AUDIENCE PAR CREANCE (geste « Saisir l'audience », lot 27) : le cabinet, l'heure, le type de classement et le lieu sont
@@ -298,12 +299,17 @@ internal static class ContestationsCreancesV2
     /// ECRIT la creance : la demande, l'instance et ses parties, l'appel, les evenements (texte et editions), la facture (contestation), la
     /// decision (defaut), les mots directeurs, la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
     /// </summary>
-    internal static async Task<(Integree? Integree, IssueGeste? Refus)> EcrireAsync(GesteEnCours geste, Prevu p, CancellationToken ct)
+    internal static async Task<(Integree? Integree, IssueGeste? Refus)> EcrireAsync(GesteEnCours geste, Prevu p, bool editionDuDebiteur,
+                                                                                    CancellationToken ct)
     {
         var t = p.T;
         var jour = geste.Maintenant.Date;
         var mode = p.Defaut ? "Défaut de réponse" : "Contestation";
         var nom = t.Nom.Length > 0 ? t.Nom : $"la créance transitoire n° {t.Id}";
+        // fix-ok: cause mesurée à la lecture de RIG v2 : la convocation du débiteur est posée UNE fois par lot, sur l'évènement débiteur de la
+        // PREMIÈRE contestation (EditionCreances.cs:1138-1157, « un évènement Débiteur pour éditions unique pour toutes les contestations ») ;
+        // ici chaque contestation la posait : N convocations pour N créances. Les évènements, eux, restent par créance (IntegrationCreances.cs:421-423).
+        var debiteurSansEdition = !p.Defaut && !editionDuDebiteur;
 
         // La demande INTCREA et son affaire (IntegrationCreances.cs:95-104, :121-139), validee par l'integration (EcrivainIntegrationCreances).
         var (demande, refusDemande) = await CreerDemandeAsync(geste, "INTCREA", "Q", ct);
@@ -382,12 +388,19 @@ internal static class ContestationsCreancesV2
             if (colEve.Contains("EVNPR_TEXTE"))
                 await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE = @t WHERE EVNPR_ID_EVNPR = @id", ct,
                     new SqlParameter("@t", DepotsPcV2.TexteSurvenu(jour, developpe)), new SqlParameter("@id", ecrit.IdSurvenu));
-            var bilan = await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct);
+            // L'edition du debiteur (son evenement 2CONCECDEB) : sautee pour une contestation suivante du lot (voir debiteurSansEdition).
+            var bilan = debiteurSansEdition && codeEve == p.CodeEveDebiteur
+                ? EditionsEvenement.Bilan.Vide
+                : await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct);
             editions += bilan.Editions.Count;
             nonRepris.AddRange(bilan.NonRepris);
             evenements.Add(codeEve);
             idsSurvenus.Add((codeEve, ecrit.IdSurvenu));
         }
+        // La liste des contestations jointe a la convocation du debiteur (EditionCreances.cs:1172-1208, selon le reglage
+        // EditionListeContestationsDebiteur) : la V3 ne la fait pas encore, nommee ici plutot que tue.
+        if (!p.Defaut && editionDuDebiteur)
+            nonRepris.Add("la liste des contestations jointe à la convocation du débiteur (RIG v2, EditionCreances.cs:1172-1208, selon le réglage EditionListeContestationsDebiteur)");
         traces.Add(new TraceGeste("affaire", $"les évènements {string.Join(", ", evenements)} de l'instance {instance.NumRole}", idInstance.ToString(CultureInfo.InvariantCulture),
             "a cree", null, new { Evenements = evenements, Editions = editions }));
 
@@ -425,6 +438,13 @@ internal static class ContestationsCreancesV2
             await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_JUG = @j, DCJDC_ID_GRASS = @g WHERE DCJDC_ID_DCJDC = @id", ct,
                 new SqlParameter("@j", (object?)p.IdJuge ?? DBNull.Value), new SqlParameter("@g", (object?)p.IdGreffier ?? DBNull.Value),
                 new SqlParameter("@id", dec.Id));
+            // L'ordonnance de la decision, rattachee a la demande de la creance (EditionCreances.cs:1266, decision.CreateDemandeEdition) :
+            // la meme edition que les chambres (EditionDecisionAsync). Sans reglage d'edition pour le type, rien n'est pose (comme la V2).
+            if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, typeDecision, dec.NumeroSource, ct) is { } editionDecision)
+            {
+                await EditionsEvenementV2.DeposerAsync(geste, demande.Id, editionDecision, ct);
+                editions++;
+            }
             decision = $"{typeDecision}" + (p.DatePrevue is { } dp ? $", prévue le {dp:dd/MM/yyyy}" : "");
             traces.Add(new TraceGeste("affaire", $"la décision {typeDecision} du rôle {instance.NumRole}", dec.Id.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Type = typeDecision, p.DatePrevue, Juge = p.IdJuge, Greffier = p.IdGreffier }));
@@ -450,8 +470,8 @@ internal static class ContestationsCreancesV2
 
         var trace = new TraceGeste("affaire", $"la créance transitoire n° {t.Id} ({nom})", t.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
             new { Mode = mode, Instance = instance.NumRole, Demande = demande.Numero });
-        return (new Integree(mode, nom, idInstance, instance.NumRole, instance.NumRepGeneral, demande, evenements, editions, nonRepris, facture, decision, trace),
-                null);
+        return (new Integree(mode, nom, idInstance, instance.NumRole, instance.NumRepGeneral, demande, evenements, editions, debiteurSansEdition,
+                             nonRepris, facture, decision, trace), null);
     }
 
     /// <summary>L'audience ecrite SUR LA CREANCE (CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT, CRTRA_LIEU_CONTEST_CREANCE) : la meme
