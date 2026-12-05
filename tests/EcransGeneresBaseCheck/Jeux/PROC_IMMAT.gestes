@@ -69,8 +69,8 @@ erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arriv�
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).
+message: La demande D2611001007 est une immatriculation de commerçant (A1_C) : elle n'est pas encore reprise par la V3 (sa facture, son événement et son annonce BODACC restent à reprendre). Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est une immatriculation de commerçant (A1_C) : elle n'est pas encore reprise par la V3 (sa facture, son événement et son annonce BODACC restent à reprendre). Rien n'est enregistré.
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer
@@ -1067,4 +1067,4 @@ valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Anc
 valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
 valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
 resultat: refuse
-message: La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à lire dans RIG_DEV. Rien n'est enregistré.
+message: La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à reprendre. Rien n'est enregistré.

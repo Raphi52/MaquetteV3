@@ -557,7 +557,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
         // fix-ok: mesuré le 04/12/2026 -- la facture et l'annonce d'un transfert (RCSIMPMT1, ITRCB) ne sont pas encore lues : les articles et le
         // titre de RIG_DEV pour la demande 7035361 manquent (question au chef, conv-687). Sans ce refus, la facture prendrait les articles d'une B1_C.
-        if (transfert) return IssueGeste.Refuser("La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à lire dans RIG_DEV. Rien n'est enregistré.");
+        if (transfert) return IssueGeste.Refuser("La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à reprendre. Rien n'est enregistré.");
         foreach (var (cle, valeur) in Propositions())
             if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
 
@@ -1234,6 +1234,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
+        if (code == "A1_C")
+            return (null, $"La demande {numero} est une immatriculation de commerçant (A1_C) : elle n'est pas encore reprise par la V3 (sa facture, son événement et son annonce BODACC restent à reprendre). Rien n'est enregistré.");
         if (code is not (CodeProcessus or CodeTransfert))
             return (null, $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).");
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
