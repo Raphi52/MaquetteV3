@@ -22,9 +22,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // ÉCART ASSUMÉ AU VB6 : le VB6 abaisse à partir du niveau affiché dans la liste ; la V3 le relit dans la transaction. Une facture relancée
 // par un autre poste entre la lecture et le geste est abaissée depuis son niveau actuel (RIG v2, lui, écarte la ligne périmée : non porté).
 //
-// NON REPRIS (nommés dans le compte rendu du lot 21) : « Relancer » (lettres de relance et passage au niveau suivant : les lettres sont des
-// éditions Crystal, sans service de rendu dans la V3, et le VB6 n'incrémente que si les lettres partent), l'historique FIMP_RELANCE_FACTURE
-// (annulation des relances du niveau retiré), l'avoir des frais de relance annulés, le passage en perte, le courriel.
+// NON REPRIS (nommés) : « Relancer » (lettres de relance et passage au niveau suivant : lot 40, les lettres sont des éditions Crystal, sans
+// service de rendu dans la V3, et le VB6 n'incrémente que si les lettres partent) ; le passage en perte (lot 22, un encaissement par facture,
+// frmRelFacImp.frm:2071) ; le courriel (services externes, à poser au chef).
+// Vérifié : le programme VB6 RIG_Factu_Expresso n'écrit nulle part dans FIMP_RELANCE (aucune occurrence dans ses .frm, .bas, .cls) : l'historique
+// des relances et l'avoir des frais de relance ne sont donc pas des écritures de l'abaissement, rien à reprendre ici.
 // ============================================================
 
 /// <summary>L'écrivain de la liste des factures impayées : ABAISSER le niveau de relance des factures cochées (Agir).</summary>
