@@ -348,3 +348,40 @@ contient: certificat de non-faillite
 contient: non facturés (absents ou en sommeil dans les tarifs du greffe)
 contient: 26-REQUI
 controle: SELECT CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN rec.Inscription AS i ON i.Id = c.CMDEND_ID_INEDT WHERE CONVERT(varchar(10), i.DateInscription, 23) = '2025-07-09' => 1
+
+---
+# 35. Le créancier PROPOSÉ en client (RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:65-78) : une location SANS « Client à facturer ».
+#    La facture va au client divers de son nom et de son adresse, créé à l'écriture (type D). Jumeau accepté : bloc 4 (abrégé L3CPT saisi).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-14
+valeur: Créancier › Nom du créancier = CREANCIER PROPOSE DU BANC
+valeur: Créancier › Adresse du créancier = 12 rue Proposee
+valeur: Créancier › Code postal = 75009
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1200
+valeur: Créance › Date d'expiration = 2030-06-14
+valeur: Bien concerné › Désignation du bien = MATERIEL PROPOSE DU BANC
+resultat: fait
+controle: SELECT COUNT(*) FROM rec.Client WHERE Nom = 'CREANCIER PROPOSE DU BANC' AND Type = 'D' => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE c.Nom = 'CREANCIER PROPOSE DU BANC' AND c.Type = 'D' AND d.DMND_CODE_PROSS = 'CINS' => 1
+controle: SELECT COUNT(*) FROM rec.ClientAdresse AS ca JOIN rec.Client AS c ON c.Id = ca.IdClient JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER PROPOSE DU BANC' AND a.NomVoie = '12 rue Proposee' => 1
+---
+# 36. Le même créancier, avec un client d'expédition INCONNU : la facture est refusée APRÈS l'écriture de l'adresse du créancier (préparation de la facture) ;
+#    la transaction du geste annule tout (EcrivainEcran.cs:627-640) : ni adresse, ni client, ni inscription. Jumeau accepté : bloc 35 (sans client inconnu).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-14
+valeur: Créancier › Nom du créancier = CREANCIER ANNULE DU BANC
+valeur: Créancier › Adresse du créancier = 13 rue Annulee
+valeur: Créancier › Code postal = 75009
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1300
+valeur: Créance › Date d'expiration = 2030-06-14
+valeur: Bien concerné › Désignation du bien = MATERIEL ANNULE DU BANC
+valeur: Facturation › Client d'expédition = CLIENTINCONNU999
+resultat: refuse
+controle: SELECT COUNT(*) FROM rec.Adresse WHERE NomVoie = '13 rue Annulee' => 0
+controle: SELECT COUNT(*) FROM rec.Client WHERE Nom = 'CREANCIER ANNULE DU BANC' => 0

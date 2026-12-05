@@ -226,7 +226,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
 
     internal const string NonRepris = "Non repris par la V3 : les éditions sur demande (certificats INPI " +
                                       "et de mention, certificat de dépôt, demande de provision, réquisition, certificat de transfert de warrant), " +
-                                      "le créancier proposé en client, plus de deux débiteurs ou de deux créanciers, les actes multiples (cardinalité 3 et 4 " +
+                                      "le créancier proposé en client pour une réclamation ou un refus (son abrégé reste requis), " +
+                                      "plus de deux débiteurs ou de deux créanciers, les actes multiples (cardinalité 3 et 4 " +
                                       "de EtatActeEnd) et l'acte projeté d'une pièce du flux RSM, les parts nanties, le nantissement judiciaire (mention NJP), " +
                                       "les inscriptions sur bateau.";
 
@@ -653,10 +654,25 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
             articles.AddRange(await ArticlesCommandeAsync(geste, debiteur2, typesEtat, kbisDeuxieme, certifDeuxieme, fraisPostaux && !EnLot(geste), ct));
         foreach (var codeFrais in new[] { "801", "802" })
             while (articles.Count(x => x.Code == codeFrais) > 1) articles.Remove(articles.First(x => x.Code == codeFrais));
-        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct);
+        // fix-ok: créancier proposé en client (lot 28) -- cause mesurée : PreparerAsync ne recevait aucun clientPropose ; sans abrégé saisi, ClientsAsync
+        // refuse « Aucun client n'est proposé » (FacturationV2.cs:466-516, lecture faite).
+        // Le créancier proposé en client (lot 28, 05/12/2026 ; RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:65-78) : sans « Client à
+        // facturer », la facture va au client divers de son nom et de son adresse. L'adresse s'écrit AVANT la préparation (elle n'existe qu'à
+        // l'écriture, et le client divers s'y rattache) : un refus qui suit annule tout (EcrivainEcran.cs:627-640, seul « Fait » valide la transaction).
+        int? idAdresseCreancier = null;
+        if (adresse.Length > 0)
+            idAdresseCreancier = await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+            {
+                ["NomVoie"] = adresse, ["CodePostal"] = codePostal, ["Localite"] = ville.ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
+            }, ct);
+        FacturationV2.ClientChoisi? clientCreancier = idAdresseCreancier is { } idAdresse && nomCreancier.Length > 0
+            ? await FacturationV2.ClientDiversAsync(geste, "PM", nomCreancier, null, idAdresse, ct)
+            : null;
+        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct,
+            clientPropose: clientCreancier);
         if (preparation is null) return refusFacture!;
 
-        // Les éditions (en-tête) et leurs paramètres, lus avant toute écriture.
+        // Les éditions (en-tête) et leurs paramètres, lus avant les écritures de l'inscription (un refus ensuite annule l'adresse ci-dessus).
         var bordereau = await FacturationV2.ReglageAsync(geste, "INS_IMPRIMER_BORDEREAU_NUM", ct) == "1";
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
         {
@@ -700,12 +716,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
             ["NumeroRegistre"] = registre,
         }, ct);
 
-        int? idAdresseCreancier = null, idDomicile = null;
-        if (adresse.Length > 0)
-            idAdresseCreancier = await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
-            {
-                ["NomVoie"] = adresse, ["CodePostal"] = codePostal, ["Localite"] = ville.ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
-            }, ct);
+        int? idDomicile = null;
         if (S(Creancier, ChampDomicile) is { Length: > 0 } domicile)
             idDomicile = await geste.InsererAsync("v2.DOMICILE_ELU", "DMCEL_ID_DMCEL", new Dictionary<string, object?>
             {
