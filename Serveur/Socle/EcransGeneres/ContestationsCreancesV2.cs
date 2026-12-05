@@ -28,10 +28,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'audience 01 … Grenoble » pour la transitoire 217409 dont le lieu est « salle d'audience n°7 »).
 /// NON REPRIS (nomme, pas ecrit) : les qualifications du code affaire absentes du banc (R_CODEAFFAIR_QUALIF_*, valeurs K/7 et CJC/PS de RIG v2 par defaut) ; le contrôle des
 /// adresses des dirigeants de la PC (OPE_CREANCES_CONTESTATION.cs:409-416).
-/// NON PROUVE AU BANC : la facture avec articles (lignes 323-346, refus rouge « Client de la facture » sans client de PC) ; le banc n'a
-/// aucun article sur 2CONCEC, il ne prouve que le cas sans facture (comme 497611 de RIG_DEV).
-/// LA SAISIE D'AUDIENCE : les Parametres de la File « Intégrer des créances » (Pont/EcransGeneres/Facturer.cs), par libelle, communs aux
-/// creances cochees (le mode par lot de la File) ; une creance seule = une saisie par creance. Ce qui manque est rouge sur son champ.
+/// LA FACTURE AVEC ARTICLES (lignes 336-347, refus rouge « Client de la facture » sans client de PC) : prouvee au banc, sur le code affaire KCC8
+/// (son evenement 2CONCEC8 porte l'article 26-2 : facture de 1,24 EUR TTC au client de la PC). KCC7 (2CONCEC, sans article) reste sans facture, comme 497611.
+/// LA SAISIE D'AUDIENCE PAR CREANCE : le geste « Saisir l'audience » de la File (Pont/EcransGeneres/Facturer.cs) ecrit cabinet, heure, classement et lieu
+/// sur chaque contestation cochee (SaisirAudienceAsync) ; l'integration les lit sur la creance (PreparerAsync). Une creance sans audience : ligne rouge.
+/// Juge, greffier et date prevue du defaut restent communs a la selection : la transitoire n'a pas de colonne pour eux.
 /// </summary>
 // fix-ok: trois corrections faites a la relecture, avant toute compilation (cause lue dans le code, a verifier par compiler.ps1) :
 // 1) Montants est celui de CreancesPcV2 (CS0103 sans qualification) ; 2) la liste des codes ne melange plus une collection vide
@@ -81,6 +82,94 @@ internal static class ContestationsCreancesV2
                                     IReadOnlyList<string> Evenements, int Editions, IReadOnlyList<string> NonRepris, string Facture,
                                     string? Decision, TraceGeste Trace);
 
+    // fix-ok: audience saisie PAR CREANCE (cause lue par le juge, lot 27 : la saisie etait commune a la selection, RIG v2 range l'audience de
+    // chaque ligne, UltDGV_Contestation.cs:894-908) ; elle s'ecrit sur la transitoire ici, l'integration la lit sur la creance.
+    /// <summary>
+    /// LA SAISIE D'AUDIENCE PAR CREANCE (geste « Saisir l'audience », lot 27) : le cabinet, l'heure, le type de classement et le lieu sont
+    /// ecrits SUR LA CREANCE (CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT, CRTRA_LIEU_CONTEST_CREANCE), comme RIG v2 : la grille de la
+    /// contestation range l'audience de chaque ligne (UltDGV_Contestation.cs:894-908, _RefreshCabinetOnRow ; le lieu par defaut,
+    /// CreanceTransitoire.cs:584-585). Les valeurs tapees (Parametres de l'ecran, communes aux creances cochees : le mode par lot) sont
+    /// controlees AVANT toute ecriture ; ce qui manque est rouge sur son champ. Une creance qui n'est pas une contestation (defaut de reponse,
+    /// admission) n'a pas d'audience : sa ligne est rouge, la selection entiere est refusee, rien n'est ecrit.
+    /// </summary>
+    internal static async Task<IssueGeste> SaisirAudienceAsync(GesteEnCours geste, IReadOnlyList<int> ids, CancellationToken ct)
+    {
+        string NomDe(CreancesPcV2.Transitoire x) => x.Nom.Length > 0 ? x.Nom : $"la créance transitoire n° {x.Id}";
+        var a = Audience.Lire(geste);
+        var erreurs = new List<ChampEnErreur>();
+        var contestations = new List<CreancesPcV2.Transitoire>();
+        foreach (var id in ids)
+        {
+            var idTexte = id.ToString(CultureInfo.InvariantCulture);
+            if (await CreancesPcV2.TransitoireAsync(geste, id, ct) is not { } t)
+                erreurs.Add(IssueGeste.Ligne(idTexte, "n'est plus à intégrer (déjà intégrée ou absente) : pas d'audience à saisir."));
+            else if (!t.Contestee || t.DefautReponse)
+                erreurs.Add(IssueGeste.Ligne(idTexte, $"{NomDe(t)} : seule une contestation a une audience (un défaut de réponse saisit son juge, son greffier et sa date prévue à l'intégration)."));
+            else contestations.Add(t);
+        }
+        var (idCabinet, heure, classement, lieu) = await AudienceControleeAsync(geste, a, erreurs, ct);
+        if (erreurs.Count > 0)
+            return IssueGeste.Refuser($"Audience non saisie : {erreurs.Count} point{(erreurs.Count > 1 ? "s" : "")} à compléter, en rouge. Rien n'est enregistré.",
+                                      erreurs.DistinctBy(e => (e.Champ, e.Id, e.Message)).ToList());
+
+        var traces = new List<TraceGeste>();
+        foreach (var t in contestations)
+        {
+            await geste.EcrireAsync("""
+                UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_ID_CAB = @cab, CRTRA_HEURE_CONVOC = @heure, CRTRA_TYPE_CLASSEMENT = @classement,
+                    CRTRA_LIEU_CONTEST_CREANCE = @lieu WHERE CRTRA_ID_CRTRA = @id
+                """, ct, new SqlParameter("@cab", idCabinet!.Value), new SqlParameter("@heure", heure), new SqlParameter("@classement", classement),
+                new SqlParameter("@lieu", lieu), new SqlParameter("@id", t.Id));
+            traces.Add(new TraceGeste("affaire", $"l'audience de la créance transitoire n° {t.Id} ({NomDe(t)})", t.Id.ToString(CultureInfo.InvariantCulture),
+                "a modifie", null, new { Cabinet = a.Cabinet, Heure = heure, Classement = classement, Lieu = lieu }));
+        }
+        var quand = a.DateCabinet!.Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var n = contestations.Count;
+        return new IssueGeste.Fait($"Audience saisie pour {n} contestation{(n > 1 ? "s" : "")} : cabinet {a.Cabinet} le {quand} à {heure}, type de classement {classement}, lieu « {lieu} ». " +
+                                   "Rien n'est intégré : « Intégrer les créances sélectionnées » intègre ces contestations.",
+                                   [.. traces], [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))]);
+    }
+
+    /// <summary>La saisie d'audience, controlee sans ecriture (cabinet trouve a sa date, heure, classement de la base, lieu par defaut) : rend
+    /// ses valeurs ; ce qui manque ou ne se trouve pas s'ajoute aux erreurs, rouge sur son champ (OPE_CREANCES_CONTESTATION.cs:429-465).</summary>
+    private static async Task<(int? IdCabinet, string Heure, string Classement, string Lieu)> AudienceControleeAsync(GesteEnCours geste, Audience a,
+        List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        int? idCabinet = null;
+        var cabinetInconnu = false;
+        var heure = a.Heure;
+        if (a.DateCabinet is null) erreurs.Add(new ChampEnErreur(ChampDateCabinet, "La date du cabinet est obligatoire pour trouver le cabinet de la contestation."));
+        if (a.Cabinet.Length == 0) erreurs.Add(new ChampEnErreur(ChampCabinet, "Un cabinet de juge est obligatoire : la contestation n'en a pas. Choisissez le code de sa chambre."));
+        else if (a.DateCabinet is { } jour)
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT TOP (1) AUDNC_ID_ADNC, AUDNC_HEURE FROM v2.AUDIENCE_CABINET
+                WHERE AUDNC_AUDIENCE = 0 AND ISNULL(AUDNC_CODE_CABINET, '') = @code AND AUDNC_DATE = @date
+                ORDER BY AUDNC_ID_ADNC
+                """, ct, new SqlParameter("@code", a.Cabinet), new SqlParameter("@date", jour));
+            if (await r.ReadAsync(ct))
+            {
+                idCabinet = Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture);
+                if (heure.Length == 0) heure = FormeLigne.Texte(r, "AUDNC_HEURE").Trim();
+            }
+            else
+            {
+                cabinetInconnu = true;
+                erreurs.Add(new ChampEnErreur(ChampCabinet, $"Aucun cabinet « {a.Cabinet} » le {jour:dd/MM/yyyy} : vérifiez le code de la chambre et la date."));
+            }
+        }
+        // Sans cabinet trouve, l'heure ne peut pas venir de lui : son erreur n'ajoute rien au refus du cabinet.
+        if (heure.Length == 0 && !cabinetInconnu) erreurs.Add(new ChampEnErreur(ChampHeure, "L'heure d'appel est obligatoire (ou celle du cabinet)."));
+        var classement = a.Classement;
+        if (classement.Length == 0) erreurs.Add(new ChampEnErreur(ChampClassement, "Le type de classement est obligatoire."));
+        else if (!await ExisteAsync(geste, "v2.TYPE_CLASSEMENT", "R_TYPECLASSE_VALEUR", classement, ct))
+            erreurs.Add(new ChampEnErreur(ChampClassement, $"« {classement} » n'est pas un type de classement de la base du greffe."));
+        var lieu = a.Lieu;
+        if (lieu.Length == 0) lieu = await CreationPcV2.ParametreAsync(geste, RegLieu, ct) ?? "";
+        if (lieu.Length == 0) erreurs.Add(new ChampEnErreur(ChampLieu, "Le lieu de l'audience est obligatoire (ou le réglage ETCREA_LIEU_CONTEST)."));
+        return (idCabinet, heure, classement, lieu);
+    }
+
     /// <summary>
     /// CONTROLES, sans ecriture (un refus n'ecrit rien). Rend ce qui s'integrera, ou les erreurs : un champ de la saisie (rouge sur le champ,
     /// le cabinet manquant d'abord) ou une ligne de creance (rouge sur sa ligne, avec son message).
@@ -108,42 +197,25 @@ internal static class ContestationsCreancesV2
             Ligne("l'adresse du mandataire est manquante.");
         if (!defaut && t.DateActe is null) Ligne("la date de l'acte introductif n'est pas renseignée.");
 
-        // La saisie d'audience : commune aux creances cochees (le mode par lot), ses messages ne nomment pas la creance.
+        // L'audience d'une CONTESTATION est celle de SA creance (transitoire : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
+        // CRTRA_LIEU_CONTEST_CREANCE), saisie par « Saisir l'audience » (AudienceControleeAsync) : l'integration la lit sur la creance, pas dans
+        // les Parametres. Sans audience complete, la ligne est rouge et rien n'est integre pour elle (UltDGV_Contestation.cs:901-908).
         int? idCabinet = null;
-        var cabinetInconnu = false;
-        var heure = a.Heure;
-        var classement = a.Classement;
-        var lieu = a.Lieu;
+        var heure = "";
+        var classement = "";
+        var lieu = "";
         int? idJuge = null, idGreffier = null;
         if (!defaut)
         {
-            if (a.DateCabinet is null) erreurs.Add(new ChampEnErreur(ChampDateCabinet, "La date du cabinet est obligatoire pour trouver le cabinet de la contestation."));
-            if (a.Cabinet.Length == 0) erreurs.Add(new ChampEnErreur(ChampCabinet, "Un cabinet de juge est obligatoire : la contestation n'en a pas. Choisissez le code de sa chambre."));
-            else if (a.DateCabinet is { } jour)
-            {
-                await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) AUDNC_ID_ADNC, AUDNC_HEURE FROM v2.AUDIENCE_CABINET
-                    WHERE AUDNC_AUDIENCE = 0 AND ISNULL(AUDNC_CODE_CABINET, '') = @code AND AUDNC_DATE = @date
-                    ORDER BY AUDNC_ID_ADNC
-                    """, ct, new SqlParameter("@code", a.Cabinet), new SqlParameter("@date", jour));
-                if (await r.ReadAsync(ct))
-                {
-                    idCabinet = Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture);
-                    if (heure.Length == 0) heure = FormeLigne.Texte(r, "AUDNC_HEURE").Trim();
-                }
-                else
-                {
-                    cabinetInconnu = true;
-                    erreurs.Add(new ChampEnErreur(ChampCabinet, $"Aucun cabinet « {a.Cabinet} » le {jour:dd/MM/yyyy} : vérifiez le code de la chambre et la date."));
-                }
-            }
-            // Sans cabinet trouve, l'heure ne peut pas venir de lui : son erreur n'ajoute rien au refus du cabinet.
-            if (heure.Length == 0 && !cabinetInconnu) erreurs.Add(new ChampEnErreur(ChampHeure, "L'heure d'appel est obligatoire (ou celle du cabinet)."));
-            if (classement.Length == 0) erreurs.Add(new ChampEnErreur(ChampClassement, "Le type de classement est obligatoire."));
-            else if (!await ExisteAsync(geste, "v2.TYPE_CLASSEMENT", "R_TYPECLASSE_VALEUR", classement, ct))
-                erreurs.Add(new ChampEnErreur(ChampClassement, $"« {classement} » n'est pas un type de classement de la base du greffe."));
-            if (lieu.Length == 0) lieu = await CreationPcV2.ParametreAsync(geste, RegLieu, ct) ?? "";
-            if (lieu.Length == 0) erreurs.Add(new ChampEnErreur(ChampLieu, "Le lieu de l'audience est obligatoire (ou le réglage ETCREA_LIEU_CONTEST)."));
+            var heureCreance = (t.Heure ?? "").Trim();
+            var classementCreance = (t.Classement ?? "").Trim();
+            var lieuCreance = (t.Lieu ?? "").Trim();
+            if (t.IdCabinet is null || heureCreance.Length == 0 || classementCreance.Length == 0 || lieuCreance.Length == 0)
+                Ligne("son audience n'est pas saisie (cabinet, heure, type de classement ou lieu). Sélectionnez-la, saisissez son audience et cliquez « Saisir l'audience ».");
+            idCabinet = t.IdCabinet;
+            heure = heureCreance;
+            classement = classementCreance;
+            lieu = lieuCreance;
         }
         else
         {

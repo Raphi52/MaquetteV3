@@ -37,10 +37,10 @@ internal sealed class LecteurIntegrationCreances : ILecteurEcran
 /// 539), appelee sur la selection de l'onglet (une procedure collective par integration, Detail OPE de proc_integcreance.md) :
 ///   - une creance a la fois ; une erreur sur l'une n'arrete pas les autres (« continue », :111-516) : son erreur est ECRITE dans
 ///     CRTRA_NATURE_ERREUR (SauveImportation, CreanceTransitoire.cs:1065-1067) et le rapport final compte reussites et erreurs ;
-///   - LA CONTESTATION ET LE DEFAUT DE REPONSE (lot 27) : la saisie d'audience de l'ecran (ses Parametres, communs a la selection : le mode par
-///     lot de la File) est CONTROLEE AVANT toute ecriture (ContestationsCreancesV2.PreparerAsync, comme OPE_CREANCES_CONTESTATION.cs:371-476) :
-///     ce qui manque est rouge sur son champ (cabinet, date du cabinet, heure, type de classement, lieu) ou sur sa ligne (acte, adresse, PC) ;
-///     un seul refus n'ecrit rien pour le lot. Puis chaque creance cree son instance (ContestationsCreancesV2.EcrireAsync) ;
+///   - LA CONTESTATION ET LE DEFAUT DE REPONSE (lot 27) : l'audience de chaque contestation s'ecrit SUR SA CREANCE par le geste « Saisir
+///     l'audience » (ContestationsCreancesV2.SaisirAudienceAsync, comme UltDGV_Contestation.cs:901-908). L'integration CONTROLE avant toute ecriture
+///     (ContestationsCreancesV2.PreparerAsync, comme OPE_CREANCES_CONTESTATION.cs:371-476) : une creance sans audience, sans acte, sans adresse ou
+///     sans PC est rouge sur sa ligne ; un seul refus n'ecrit rien pour le lot. Puis chaque creance cree son instance (ContestationsCreancesV2.EcrireAsync) ;
 ///   - ce qui cree encore une instance sans etre pris par la V3 (etat 6, PC d'avant le 15/02/2009 : InstanceACreer, CreanceTransitoire.cs:
 ///     961-965) est SAUTE et nomme dans le message, sans rien ecrire pour lui (ce n'est pas une erreur de la V2) ;
 ///   - rien d'integre ni d'erreur ecrite : refus (le socle n'ecrit rien).
@@ -72,7 +72,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
 
     /// <summary>Le geste « Supprimer le fichier » et le champ du fichier, ceux du descripteur (Pont/EcransGeneres/Facturer.cs, PROC_INTEGCREANCE) ;
     /// l'import est le geste Ajouter, l'integration tout autre geste Agir.</summary>
-    internal const string Supprimer = "Supprimer le fichier", ChampFichier = "Fichier de créances";
+    internal const string Supprimer = "Supprimer le fichier", ChampFichier = "Fichier de créances", SaisirAudience = "Saisir l'audience";
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -81,6 +81,10 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                                    .Where(n => n > 0).Distinct().Order().ToList();
         if (geste.Demande.Nom == Supprimer)
             return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucun fichier n'est supprimé.") : await ImportFichierCreances.SupprimerAsync(geste, ids, ct);
+        // fix-ok: saisie d'audience PAR CREANCE (cause lue par le juge : la saisie etait commune a la selection) : geste propre, qui ecrit l'audience
+        // de chaque contestation cochee sur sa creance, avant son integration (ContestationsCreancesV2.SaisirAudienceAsync).
+        if (geste.Demande.Nom == SaisirAudience)
+            return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucune audience n'est saisie.") : await ContestationsCreancesV2.SaisirAudienceAsync(geste, ids, ct);
         if (ids.Count == 0) return IssueGeste.Refuser("Aucune créance cochée : rien n'est intégré.");
 
         // Les controles de la contestation et du defaut AVANT toute ecriture (un refus n'ecrit rien) : la saisie d'audience de l'ecran,

@@ -162,6 +162,51 @@ IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'JCCREA
         R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_CODE_EVE_PRO_CREA)
     VALUES ('JCCREANR', 'Défaut de réponse (banc)', 'JRJC', 'JC', 1, '0A', '2DEFREP');
 
+-- LOT 27, LA FACTURE D'UNE CONTESTATION (OPE_CREANCES_CONTESTATION.cs:550-585) : un second code affaire, KCC8 (reglage ETCREA_CODE_AFFAIRE_CONTEST,
+-- pose par « reglage: » dans Jeux/Apres/PROC_INTEGCREANCE.gestes), dont l'evenement de creation 2CONCEC8 porte l'article 26-2 (1,03 EUR HT, PR, seede
+-- par PROC_DCA.sql:203 ; aucun geste ne le modifie). Un article ajoute ici decalerait les listes d'articles des autres jeux.
+-- KCC7 (2CONCEC, sans article) reste sans facture, comme 497611 de RIG_DEV : les deux cas se jouent dans la meme passe, l'un apres l'autre.
+-- LIBELLES : R_CODEEVEPRO_LIBELLE_ECRAN tient 35 caracteres (CODE_EVE_PRO.cs, RIG v2 ; le banc le confirme : une troncature fait echouer le jeu entier).
+-- Les libelles restent courts, comme KCC7 (30 caracteres).
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '2CONCEC8')
+    INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_DEVELOPPE_EDIT)
+    VALUES ('2CONCEC8', 'Contestation avec article (banc)', 'convocation devant le Juge Commissaire pour admission de créances');
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'KCC8')
+    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
+        R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_CODE_EVE_PRO_CREA)
+    VALUES ('KCC8', 'Contestation facturée (banc)', 'JRJC', 'JC', 1, '0A', '2CONCEC8');
+IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_ID_CEPAR = 2700201)
+    INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
+    VALUES (2700201, '2CONCEC8', 'I', '26-2', '1', NULL, 1);
+
+-- Le client de la PC (compte PC, PRCLL_ID_CLIEN) : la facture de la contestation part a ce client (FacturationV2.PreparerAsync, clientParDefaut).
+-- La facture de la contestation part a ce client (EcritureFactures.TiersPayeurPcAsync) : il lui faut une adresse (rec.ClientAdresse, ci-dessus).
+IF NOT EXISTS (SELECT 1 FROM rec.Client WHERE Id = 990301)
+BEGIN
+    SET IDENTITY_INSERT rec.Client ON;
+    INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, EstComptePc, EstCompteWeb, AssujettiTva) VALUES
+        (990301, '27EX0301', '41100301', N'CLIENT PC LOT 27', 'C', 'A', 'PC', 1, 0, 0);
+    SET IDENTITY_INSERT rec.Client OFF;
+    -- L'adresse du client : sans elle, la creation du tiers payeur de la PC refuse la facture (EcritureFactures.TiersPayeurPcAsync).
+    SET IDENTITY_INSERT rec.Adresse ON;
+    INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
+        (2700301, '2', NULL, NULL, 'rue du Facture', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
+    SET IDENTITY_INSERT rec.Adresse OFF;
+    SET IDENTITY_INSERT rec.ClientAdresse ON;
+    INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+        (2700302, 990301, '2 rue du Facture', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2700301);
+    SET IDENTITY_INSERT rec.ClientAdresse OFF;
+END
+IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_CLIEN') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_CLIEN int NULL;
+
+-- La contestation 2202111 (facture) : une creance de contestation de la PC L12PC0001, 250,00 EUR rejetes, avec une adresse de creancier.
+IF NOT EXISTS (SELECT 1 FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202111)
+    INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_INSERTION_RIG, CRTRA_NATURE_ERREUR, CRTRA_NUM_PC,
+        CRTRA_CIVILITE_CR, CRTRA_NOM_CR, CRTRA_REJETE, CRTRA_DATE_ACTE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE, CRTRA_NOM_FICHIER,
+        CRTRA_LIGNE_ADRESSE_CR, CRTRA_CP_CR, CRTRA_VILLE_CR)
+    VALUES (2202111, DATEADD(HOUR, 10, CAST(DATEADD(DAY, -6, CAST(GETDATE() AS date)) AS datetime)), NULL, NULL, 'L12PC0001', 'MME', 'CREANCIER FACTURE F', 250.00,
+        DATEADD(DAY, -30, CAST(GETDATE() AS date)), 1, 0, 'AMITEL', '2 RUE DU FACTURE', '38000', 'GRENOBLE');
+
 -- Le cabinet de la contestation : sa chambre CJDIV, a J+30 a 12:00 (AUDNC_AUDIENCE = 0 : un cabinet, pas une audience tenue).
 IF NOT EXISTS (SELECT 1 FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = 990101)
     INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_CODE_CABINET, AUDNC_DATE, AUDNC_HEURE)
@@ -208,4 +253,6 @@ IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_CONVOC') IS NULL ALTER TABLE
 IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_TEXTE_CONVOC') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_TEXTE_CONVOC varchar(max) NULL;
 IF OBJECT_ID(N'v2.EVENEMENT_PROCEDURE') IS NOT NULL AND COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_TEXTE_CONVOC') IS NULL
     EXEC (N'ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_TEXTE_CONVOC varchar(max) NULL');
-EXEC (N'UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_CONVOC = 1, R_CODEEVEPRO_TEXTE_CONVOC = N''Convocation du banc : la séance se déroulera dans la salle du banc.'' WHERE R_CODEEVEPRO_VALEUR IN (N''2CONCECDEB'', N''2CONCEC'')');
+EXEC (N'UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_CONVOC = 1, R_CODEEVEPRO_TEXTE_CONVOC = N''Convocation du banc : la séance se déroulera dans la salle du banc.'' WHERE R_CODEEVEPRO_VALEUR IN (N''2CONCECDEB'', N''2CONCEC'', N''2CONCEC8'')');
+-- Le client de la PC du lot 27 (facture) : la colonne est ajoutee plus haut, la mise a jour passe par EXEC (la colonne n'existe pas a la compilation du jeu).
+EXEC (N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = 990301 WHERE PRCLL_NUM_PC = ''L12PC0001''');

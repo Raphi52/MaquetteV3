@@ -1,7 +1,19 @@
 # Lot 27 (plan-0b5d53ce, 05/12/2026) : les gestes qui ecrivent une instance et une demande de plus (contestation et defaut de reponse).
 # Joues APRES les autres jeux (Jeux/Apres) : leur JGAFF, leurs demandes INTCREA et leur JRJC decalent les numeros attendus des autres benchs.
 # Le jumeau refuse (bloc 13) reste dans PROC_INTEGCREANCE.gestes : il n'ecrit rien.
-# 14. Lot 27 : la contestation AVEC son audience (valeurs communes de la File, mode par lot) : l'instance KCC7 est numerotee, avec ses 2 parties
+# 14a. Lot 27 : « Saisir l'audience » de la contestation 2202104 : cabinet CJDIV (le 15/01/2099) et type de classement CCBER ; l'heure vient du
+# cabinet (AUDNC_HEURE = 12:00) et le lieu du reglage ETCREA_LIEU_CONTEST. Ecrit SUR LA CREANCE (CRTRA_ID_CAB, CRTRA_HEURE_CONVOC,
+# CRTRA_TYPE_CLASSEMENT, CRTRA_LIEU_CONTEST_CREANCE), comme RIG v2 (UltDGV_Contestation.cs:901-908) ; rien n'est integre par ce geste.
+geste: Agir Saisir l'audience
+ids: 2202104
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CJDIV
+valeur: Type de classement = CCBER
+resultat: fait
+contient: Audience saisie pour 1 contestation : cabinet CJDIV le 15/01/2099 à 12:00
+controle: SELECT CONCAT(CRTRA_ID_CAB, '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_HEURE_CONVOC, '|', CRTRA_LIEU_CONTEST_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => 990101|CCBER|12:00|la salle d’audience du banc|non
+---
+# 14. Lot 27 : la contestation AVEC l'audience saisie sur sa creance (bloc 14a, rien d'autre) : l'instance KCC7 est numerotee, avec ses 2 parties
 # (demandeur D, defendeur F), son appel au cabinet CJDIV (12:00, classement CCBER, etat « A » a la creation, AppelAffaire.cs:684), ses 2 evenements
 # (2CONCECDEB puis 2CONCEC, texte « Le <jour>, convocation du débiteur… » comme RIG_DEV), sa demande « Contestation créance », la transitoire integree
 # (audience ecrite). Facture et editions : aucune, comme 497611 de RIG_DEV (sa demande INTCREA n'a ni facture ni edition, lu le 05/12/2026).
@@ -10,9 +22,6 @@
 # fix-ok: controles de convocation ajoutes ; cause mesuree : le socle V3 ne posait jamais EVNPR_TEXTE_CONVOC (grep TEXTE_CONVOC : aucun ecrivain).
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202104
-valeur: Date du cabinet = 2099-01-15
-valeur: Cabinet = CJDIV
-valeur: Type de classement = CCBER
 resultat: fait
 contient: Contestation de CREANCIER CONTESTE D : instance
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202104 AND INSTN_CODE_AFFAIRE = 'KCC7' AND INSTN_NATURE_AFFAIRE = 'CEC' AND INSTN_CODE_ACTE_PROCE = 'QRE' AND INSTN_ETAT_VAX = '0202' AND INSTN_QUALIF_JURIDICTION = 'K' AND INSTN_QUALIF_PROCEDURE = '7' AND INSTN_TYPE_INSTANCE = 'JC' AND INSTN_NUM_REP_GENERAL IS NOT NULL => 1
@@ -43,3 +52,28 @@ controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.INSTANCE AS i ON i.
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => 2DEFREP
 controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => 3|oui
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = '' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' => oui
+---
+# 16. Lot 27, LA FACTURE D'UNE CONTESTATION (ContestationsCreancesV2.cs, la facture ; OPE_CREANCES_CONTESTATION.cs:550-585) : le reglage passe au
+# code KCC8, dont l'evenement de creation 2CONCEC8 porte l'article 26-2 (1,03 EUR HT, PROC_DCA.sql:203, quantite 1, TVA 20 % : 1,24 EUR TTC, comme la
+# ligne 26-2 de la facture DCA). La contestation 2202111 (250,00 EUR rejetes) est saisie puis integree : instance KCC8, evenements 2CONCECDEB puis 2CONCEC8,
+# UNE facture de 1,24 EUR TTC (TVA 0,21 EUR)
+# au client de la PC (990301), et AUCUNE edition (comme 497611 : sa demande INTCREA n'en a pas). Le reglage reste KCC8 : ce bloc ferme le lot.
+reglage: ETCREA_CODE_AFFAIRE_CONTEST = KCC8
+geste: Agir Saisir l'audience
+ids: 2202111
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CJDIV
+valeur: Type de classement = CCBER
+resultat: fait
+contient: Audience saisie pour 1 contestation : cabinet CJDIV le 15/01/2099 à 12:00
+---
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202111
+resultat: fait
+contient: Contestation de CREANCIER FACTURE F : instance
+contient: facture écrite (1 article)
+controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'non' ELSE 'oui' END) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202111 => KCC8|0202|oui
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202111 => 2CONCECDEB,2CONCEC8
+controle: SELECT CONCAT(COUNT(*), '|', CAST(MIN(f.FACTU_MONTANT_TTC) AS decimal(9,2)), '|', CAST(MIN(f.FACTU_MONTANT_TVA) AS decimal(9,2)), '|', MIN(f.FACTU_ID_CLIEN)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER FACTURE F' => 1|1.24|0.21|990301
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_NOM = 'Contestation créance CREANCIER FACTURE F' => 26-2:1:1.03:20:1.24
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM = 'Contestation créance CREANCIER FACTURE F' => 0

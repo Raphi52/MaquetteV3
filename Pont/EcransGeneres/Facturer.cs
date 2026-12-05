@@ -70,11 +70,12 @@ public sealed class DomaineFacturer : IDomaineEcrans
             // Lot 8 du plan-0b5d53ce (03/12/2026) : l'import du fichier (« Importer un nouveau fichier », sans ligne cochée, le fichier
             // choisi sur le poste) et « Supprimer » un fichier importé (menu de la grille des fichiers, OPE_INTEGRER_INTEGCREANCE.cs:398-424,
             // sa question :405-408) -- EcrivainIntegrationCreances.cs, ImportFichierCreances.cs.
-            Gestes = ["Intégrer les créances sélectionnées", "Supprimer le fichier"],
+            // fix-ok: geste « Saisir l'audience » ajoute (cause lue par le juge : une audience commune a la selection, RIG v2 la range par creance).
+            Gestes = ["Intégrer les créances sélectionnées", "Saisir l'audience", "Supprimer le fichier"],
             GesteAjout = "Importer un nouveau fichier",
-            // Lot 27 (plan-0b5d53ce) : la saisie d'audience de la contestation et du defaut de reponse (ContestationsCreancesV2.cs), commune aux
-            // creances cochees (le mode par lot de la File) : la date et le code du cabinet, l'heure, le type de classement, le lieu ; le juge,
-            // le greffier et la date prevue du defaut. Le fichier ne sert qu'a l'import.
+            // Lot 27 (plan-0b5d53ce) : « Saisir l'audience » ecrit sur chaque contestation cochee son cabinet, son heure, son type de classement et son
+            // lieu (ContestationsCreancesV2.SaisirAudienceAsync, par creance, comme RIG v2) ; « Intégrer » lit cette audience sur la creance. Le juge,
+            // le greffier et la date prevue du defaut sont communs a la selection (la transitoire n'a pas de colonne pour eux). Le fichier : l'import.
             Parametres = [Champ.Fichier("Fichier de créances"), Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement",
                           "Lieu de l'audience", "Juge", "Greffier", Champ.Date("Date prévue")],
             Confirmations = new Dictionary<string, string>

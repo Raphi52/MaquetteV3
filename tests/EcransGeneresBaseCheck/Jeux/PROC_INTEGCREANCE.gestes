@@ -7,16 +7,39 @@ geste: Agir Intégrer les créances sélectionnées
 resultat: refuse
 message: Aucune créance cochée : rien n'est intégré.
 ---
-# 2. Lot 27 : une contestation SANS son audience : refus, rien d'ecrit ; la date du cabinet, le cabinet, l'heure et le type de classement
-# sont rouges sur leur champ (ContestationsCreancesV2.PreparerAsync, comme OPE_CREANCES_CONTESTATION.cs:429-465). Jumeau accepte : blocs 13 a 15.
+# 2. Lot 27 : une contestation SANS audience saisie : refus, rien d'ecrit. Son audience se saisit SUR LA CREANCE (geste « Saisir l'audience », blocs
+# 2a a 2c) ; a l'integration sa ligne est rouge (ContestationsCreancesV2.PreparerAsync). Jumeau accepte : Apres, bloc 14, apres la saisie.
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202104
 resultat: refuse
-message: Intégration impossible : 4 points à compléter, en rouge. Rien n'est intégré.
-erreur: Date du cabinet = La date du cabinet est obligatoire pour trouver le cabinet de la contestation.
+message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
+erreur: ligne 2202104 = CREANCIER CONTESTE D : son audience n'est pas saisie (cabinet, heure, type de classement ou lieu). Sélectionnez-la, saisissez son audience et cliquez « Saisir l'audience ».
+---
+# 2a. « Saisir l'audience » sans cabinet : refus, rien d'ecrit ; le cabinet est rouge (AudienceControleeAsync : « Un cabinet de juge est obligatoire »).
+geste: Agir Saisir l'audience
+ids: 2202104
+valeur: Date du cabinet = 2099-01-15
+valeur: Heure d'appel = 12:00
+valeur: Type de classement = CCBER
+resultat: refuse
+message: Audience non saisie : 1 point à compléter, en rouge. Rien n'est enregistré.
 erreur: Cabinet = Un cabinet de juge est obligatoire : la contestation n'en a pas. Choisissez le code de sa chambre.
-erreur: Heure d'appel = L'heure d'appel est obligatoire (ou celle du cabinet).
-erreur: Type de classement = Le type de classement est obligatoire.
+---
+# 2b. « Saisir l'audience » sur un DEFAUT DE REPONSE : refus par sa ligne (un defaut n'a pas d'audience), rien d'ecrit.
+geste: Agir Saisir l'audience
+ids: 2202108
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CJDIV
+valeur: Heure d'appel = 12:00
+valeur: Type de classement = CCBER
+resultat: refuse
+message: Audience non saisie : 1 point à compléter, en rouge. Rien n'est enregistré.
+erreur: ligne 2202108 = CREANCIER DEFAUT H : seule une contestation a une audience (un défaut de réponse saisit son juge, son greffier et sa date prévue à l'intégration).
+---
+# 2c. « Saisir l'audience » sans créance cochée : refus.
+geste: Agir Saisir l'audience
+resultat: refuse
+message: Aucune créance cochée : aucune audience n'est saisie.
 ---
 # 3. Quatre creances, dans l'ordre des identifiants (IntegrationCreances.cs:107) : 2202102 s'integre (creance n° 2 de la PC, creance PC
 # 2202203 -- n° 3 et 2202204 tant que « Ajouter une créance », retire de la V3 le 03/12/2026, ajoutait avant elle la creance n° 2) ; 2202103 et 2202107 echouent « PC absente en base », erreur ECRITE sur la transitoire (la V2 continue,
@@ -39,6 +62,7 @@ CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · saisie le {J-2} · erreu
 CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · saisie le {J-2} · à intégrer | Admissions | AFaire | []
 Créance transitoire n° 2202107 | sans PC · aucun montant admis · saisie le {J-4} · erreur : PC absente en base | Admissions | EnCours | []
 CREANCIER EN LIGNES F | PC L12PC0001 · admis 42,00 € · saisie le {J-5} · à intégrer | Admissions | AFaire | []
+CREANCIER FACTURE F | PC L12PC0001 · aucun montant admis · rejeté 250,00 € · saisie le {J-6} · à intégrer | Contestations | AFaire | []
 controle: SELECT CAST(CRNPC_ADMIS_CHIRO_ECHU AS decimal(19,2)) FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = 2202203 AND CRNPC_ID_PRCLL = 2202001 AND CRNPC_NUM_ORDRE = 2 AND CRNPC_NATURE_CREANCE_ADM = 'Prêt' => 250.75
 controle: SELECT CRTRA_NATURE_ERREUR FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202107 => PC absente en base
 controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202102 AND CRTRA_DATE_INSERTION_RIG IS NOT NULL => 1
@@ -170,14 +194,14 @@ controle: SELECT CONCAT(c.CREPC_MODE_PRESENTATION, '|', c.CREPC_REFERENCES_MAND,
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_CTGR, '|', ISNULL(CONVERT(varchar(10), d.DMND_ID_ARRV), '-'), '|', l.LRPGN_NUM_LIGNE, '|', ISNULL(CONVERT(varchar(20), l.LRPGN_HEURE_FIN), '-'), '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', LEFT(l.LRPGN_SERVEUR_APPLI, 6), '|', CASE WHEN CONVERT(date, l.LRPGN_DATE_EFFECTIVE) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Admission créance CREANCIER EN LIGNES F' => V|2202901|-|1|-||RIG v3|jour
 controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), c.CREPC_ID_MNDTR) THEN 'son mandataire' ELSE 'autre' END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_LOT, '-')) FROM v2.DEMANDE_EDITION AS e JOIN v2.CREANCIER_PC AS c ON c.CREPC_NOM = 'CREANCIER EN LIGNES F' WHERE e.DMNED_LIBELLE_DOCUMENT = 'Avis au créancier / mandataire' AND e.DMNED_ID_DMND = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_NOM = 'Admissions de 1 créances pour PC CREANCES ALPHA' ORDER BY DMND_ID_DMND DESC) => CREAN_MDJ|son mandataire|Me WAGNER LIGNES|5 rue des Lignes|38100 GRENOBLE|CREANCIER EN LIGNES F|AMICREANCES
 ---
-# 13. Lot 27 : jumeau accepte de 2 : un cabinet qui n'existe pas a cette date : refus, en rouge sur « Cabinet » ; rien d'ecrit (la contestation
-# reste « à intégrer » : le bloc 14 la prend apres). Le cabinet CJDIV, lui, existe a J+30 (PROC_INTEGCREANCE.sql, cabinet 990101).
-geste: Agir Intégrer les créances sélectionnées
+# 13. Lot 27 : un cabinet qui n'existe pas a cette date, saisi par « Saisir l'audience » : refus, en rouge sur « Cabinet » ; rien d'ecrit (la contestation
+# reste « à intégrer » : le bloc 14a de Apres la saisit ensuite). Le cabinet CJDIV, lui, existe a J+30 (PROC_INTEGCREANCE.sql, cabinet 990101).
+geste: Agir Saisir l'audience
 ids: 2202104
 valeur: Date du cabinet = 2099-01-16
 valeur: Cabinet = INCONNU
 valeur: Type de classement = CCBER
 resultat: refuse
-message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
+message: Audience non saisie : 1 point à compléter, en rouge. Rien n'est enregistré.
 erreur: Cabinet = Aucun cabinet « INCONNU » le 16/01/2099 : vérifiez le code de la chambre et la date.
 controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => non
