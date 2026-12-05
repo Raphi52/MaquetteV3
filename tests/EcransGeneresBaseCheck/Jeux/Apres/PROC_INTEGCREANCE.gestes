@@ -4,7 +4,8 @@
 # 14. Lot 27 : la contestation AVEC son audience (valeurs communes de la File, mode par lot) : l'instance KCC7 est numerotee, avec ses 2 parties
 # (demandeur D, defendeur F), son appel au cabinet CJDIV (12:00, classement CCBER, etat « A » a la creation, AppelAffaire.cs:684), ses 2 evenements
 # (2CONCECDEB puis 2CONCEC, texte « Le <jour>, convocation du débiteur… » comme RIG_DEV), sa demande « Contestation créance », la transitoire integree
-# (audience ecrite). Pas d'article au banc : pas de facture (« sans facture »). Les editions : socle du lot 20, aucune au banc (rien a poser).
+# (audience ecrite). Facture et editions : aucune, comme 497611 de RIG_DEV (sa demande INTCREA n'a ni facture ni edition, lu le 05/12/2026).
+# Les convocations (EVNPR_TEXTE_CONVOC) ne sont pas posees : NON REPRIS, nomme dans ContestationsCreancesV2.cs ; RIG_DEV 497611 les porte.
 geste: Agir Intégrer les créances sélectionnées
 ids: 2202104
 valeur: Date du cabinet = 2099-01-15
@@ -19,6 +20,10 @@ controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.
 controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation du débiteur devant le Juge Commissaire pour contestation de créances') THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
 controle: SELECT CONCAT(CRTRA_ID_CAB, '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_HEURE_CONVOC, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => 990101|CCBER|12:00|oui
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => V|Contestation créance CREANCIER CONTESTE D
+controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation devant le Juge Commissaire pour admission de créances') THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
+controle: SELECT CASE WHEN m.MDPCI_MOTS LIKE '%NR' + i.INSTN_NUM_ROLE + '%' THEN 'oui' ELSE 'non' END FROM v2.RIG_MOTS_DIRECTEUR_PCINST AS m JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MDPCI_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 => oui
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 0
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'INTCREA' AND d.DMND_NOM = 'Contestation créance CREANCIER CONTESTE D' => 0
 ---
 # 15. Lot 27 : le defaut de reponse (code JCCREANR) : l'instance numerotee SANS appel (pas de cabinet), sa decision « Ordo. JC non réponse rejet
 # total » (JCCRENRRJT : rien d'admis, un rejete de 300 EUR) datee de la date prevue saisie (J+15), ses evenements (2DEFREP) ; l'etat de la creance
