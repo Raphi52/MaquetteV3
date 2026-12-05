@@ -23,10 +23,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// la decision du defaut (ordonnance du juge-commissaire de non-reponse : rejet total ou partiel selon les montants, juge, greffier, date prevue),
 /// les mots directeurs, et la transitoire integree (audience saisie : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
 /// CRTRA_LIEU_CONTEST_CREANCE ; CRTRA_ETAT_CREANCE pour le defaut).
-/// NON REPRIS (nomme, pas ecrit) : EVNPR_TEXTE_CONVOC (texte de la convocation : son modele est R_CODEEVEPRO_TEXTE_CONVOC, son lieu n'est pas
-/// celui de la creance -- RIG_DEV : evenement 1716403 « salle d'audience 01 … Grenoble » pour la transitoire 217409 dont le lieu est « salle
-/// d'audience n°7 » ; aucun ecrivain V3 ne pose ce texte) ; les qualifications du code affaire absentes du banc (R_CODEAFFAIR_QUALIF_*, valeurs K/7 et CJC/PS de RIG v2 par defaut) ; le contrôle des
-/// adresses des dirigeants de la PC (OPE_CREANCES_CONTESTATION.cs:409-416) ; le client de la facture : celui de la PC, sinon refus en rouge.
+/// LA CONVOCATION (EVNPR_TEXTE_CONVOC) est posee par le socle (EvenementsProcedureV2.ConvocationAsync) : le modele du code, recopie tel quel
+/// (EvenementProcedure.Sauve, :2227-2234). Sa salle est dans ce modele, pas celle du lieu de la creance (RIG_DEV : evenement 1716403 « salle
+/// d'audience 01 … Grenoble » pour la transitoire 217409 dont le lieu est « salle d'audience n°7 »).
+/// NON REPRIS (nomme, pas ecrit) : les qualifications du code affaire absentes du banc (R_CODEAFFAIR_QUALIF_*, valeurs K/7 et CJC/PS de RIG v2 par defaut) ; le contrôle des
+/// adresses des dirigeants de la PC (OPE_CREANCES_CONTESTATION.cs:409-416).
+/// NON PROUVE AU BANC : la facture avec articles (lignes 323-346, refus rouge « Client de la facture » sans client de PC) ; le banc n'a
+/// aucun article sur 2CONCEC, il ne prouve que le cas sans facture (comme 497611 de RIG_DEV).
 /// LA SAISIE D'AUDIENCE : les Parametres de la File « Intégrer des créances » (Pont/EcransGeneres/Facturer.cs), par libelle, communs aux
 /// creances cochees (le mode par lot de la File) ; une creance seule = une saisie par creance. Ce qui manque est rouge sur son champ.
 /// </summary>
