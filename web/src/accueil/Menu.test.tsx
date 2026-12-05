@@ -2,7 +2,7 @@
 // le cachet bordeaux (wwwroot/logo/seal.svg) et le nom « Seal » en Georgia gras en tete du
 // menu, le cachet seul sur le rail reduit, et dessous un filet anime TOUJOURS la (03/12/2026).
 
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -32,7 +32,9 @@ describe('Menu : le logo Seal', () => {
     const sceau = marque(container).querySelector<HTMLImageElement>('img.rig-menu__sceau')
     expect(sceau?.getAttribute('src')).toBe('logo/seal.svg')
     expect(sceau?.getAttribute('alt')).toBe('')
-    expect(existsSync(join(wwwroot, 'logo/seal.svg'))).toBe(true)
+    const svg = readFileSync(join(wwwroot, 'logo/seal.svg'), 'utf8')
+    expect(svg).toContain('<path d="M94.91 50C95.35,53.04')
+    expect(svg).toContain('#6b1420')
     expect(marque(container).querySelector('.rig-menu__nom')?.textContent).toBe('Seal')
     expect(marque(container).nextElementSibling).toBeNull()
     expect(container.querySelector('.rig-menu__replier')).toBeNull()
