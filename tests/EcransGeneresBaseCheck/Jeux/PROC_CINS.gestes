@@ -357,3 +357,64 @@ valeur: Deuxième créancier › SIREN du 2e créancier = 512345678
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Deuxième créancier › Nom du 2e créancier = « Nom du 2e créancier » : à saisir avec le SIREN du second créancier, ou videz ce SIREN.
+
+---
+# 22. Une MISE EN ATTENTE ne se facture pas à sa saisie : des articles saisis sont refusés en rouge sur « Articles » (RIG v2 : PROC_CINS.cs:835-841
+#     n'écrit qu'une lettre, sans facture). Aucune écriture. Jumeau accepté : Apres bloc 4 (la même décision, sans article).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNRET
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+resultat: refuse
+erreur: Facturation › Articles = Une mise en attente d'inscription n'est pas facturée (RIG v2 : aucune facture sur une réclamation ni sur une attente) : seul le client à facturer sert, sa lettre lui est adressée.
+
+---
+# 23. Le PROPRIÉTAIRE AVISÉ d'un warrant ne se saisit que pour un locataire AVEC avis au propriétaire (OPE_WARRANT.cs:86-90) : refusé en rouge sur la
+#     case, qualité « Propriétaire usufruitier ». Aucune écriture. Jumeau accepté : Apres bloc 6 (qualité avec avis).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Warrant › Propriétaire avisé = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › Propriétaire avisé = « Propriétaire avisé » ne se saisit que pour un locataire avec avis au propriétaire (qualité « Locataire avec avis au propriétaire »).
+---
+# 24. Un warrant sur une LOCATION (type L : aucune étape warrant, pas de paramètre EtatWarrant) : refusé en rouge sur la qualité. Aucune écriture.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › Qualité du débiteur = « Qualité du débiteur » ne se saisit que pour un type d'inscription à warrant (paramètre du greffe EtatWarrant, OPEG_INSCRIPTION.cs:396) : videz cette section.
+---
+# 25. L'inscription INITIALE d'un warrant ne se saisit qu'avec « Par transfert » (OPE_WARRANT.cs:101-105) : refusée en rouge sur son numéro. Aucune
+#     écriture. Jumeau accepté : Apres bloc 6 (transfert coché).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire avec avis au propriétaire
+valeur: Warrant › N° de l'inscription initiale = 2024W000123
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Warrant › N° de l'inscription initiale = « N° de l'inscription initiale » ne se saisit qu'avec « Par transfert » (l'inscription initiale d'un transfert).

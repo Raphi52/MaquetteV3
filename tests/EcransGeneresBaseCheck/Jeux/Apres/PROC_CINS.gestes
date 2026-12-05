@@ -63,3 +63,76 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: au profit de PEAC (FRANCE)
 controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1|PEAC (FRANCE) / 2|BANQUE DU SECOND RANG
+
+---
+# 4. Une MISE EN ATTENTE d'une location (RIG v2 : PROC_CINS.cs:835-841) : la demande CINS passe EN ATTENTE (W), sans inscription ni facture ; son
+#    evenement attendu EIMQPIE (detail W, motif 9LIB) ; la lettre de mise en attente au client L3CPT (LOT2_ATTENTE_INS, seed du banc). Jumeau refuse :
+#    bloc 22 (PROC_CINS.gestes). Ecrit une demande : joue ici. Sa reponse : bloc 5.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Demande de pièces au client
+resultat: fait
+contient: Mise en attente de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
+contient: motif 9LIB : Demande de pièces au client ; non facturée
+controle: SELECT STRING_AGG(CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NUM_INDICATIF), ' / ') FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => W|0|sans inscription|513133010
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', dt.EVATDT_ETAT_DEMANDE, ':', m.MTFEV_CODE_MOTIF, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ' / ') FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => EIMQPIE:W:9LIB:0
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => Lettre de mise en attente - inscriptions|INSCRIPTION|-1
+---
+# 5. La REPONSE a la mise en attente du bloc 4 : sa date de reception, sans decision, valide la demande du debiteur (RIG v2 : une demande en attente
+#    se repond comme une reclamation, EcrivainImmatriculation.cs:67) : la demande passe validee (V), l'inscription est enregistree sur elle, et la date
+#    de reception est posee sur l'evenement EIMQPIE de l'attente. Aucune demande de plus : joue ici, apres le bloc 4.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Date de réception = 2025-06-20
+resultat: fait
+contient: réponse à la réclamation reçue le 20/06/2025
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = dt.EVATDT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => 1
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => V|avec inscription
+
+---
+# 6. Un WARRANT saisi avec son inscription (type W, étape visible par le paramètre EtatWarrant du banc) : un locataire AVEC avis au propriétaire (avis
+#    donné, LRAR du 10/06/2025, opposition du 12/06/2025, numéro d'ordre attribué, garde acceptée, dispense d'escompte, interdiction d'aliéner) et un
+#    TRANSFERT (inscription initiale 2024W000123 du 05/03/2024 à Lyon). Une ligne WARRANT liée à l'inscription (WARRAN_ID_INSCR), aux valeurs saisies
+#    (RIG v2 : RigBaseGreffe/GREFFE/WARRANT.cs). Jumeaux refusés : blocs 23 à 25 (PROC_CINS.gestes). Écrit une inscription : joue ici, en dernier.
+#    L'article 24-PNLM est celui de la location du banc (le type W n'a pas d'article semé) : le test porte sur le warrant, pas sur l'article.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire avec avis au propriétaire
+valeur: Warrant › Propriétaire avisé = true
+valeur: Warrant › Date d'envoi de l'avis (LRAR) = 2025-06-10
+valeur: Warrant › Date d'opposition = 2025-06-12
+valeur: Warrant › Numéro d'ordre de l'avis attribué = true
+valeur: Warrant › Dispense d'escompte = true
+valeur: Warrant › Acceptation de la garde = true
+valeur: Warrant › Interdiction d'aliéner les choses fongibles = true
+valeur: Warrant › Par transfert = true
+valeur: Warrant › N° de l'inscription initiale = 2024W000123
+valeur: Warrant › Date de l'inscription initiale = 2024-03-05
+valeur: Warrant › Lieu de l'inscription initiale = Lyon
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: fait
+contient: (Warrant) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE)
+controle: SELECT CONCAT(w.WARRAN_QUALITE_DEBITEUR, '|', CONVERT(int, w.WARRAN_IS_AVIS), '|', CONVERT(int, w.WARRAN_DISPENSE_A_ESCOMPTE), '|', CONVERT(int, w.WARRAN_NUM_ORDRE_ATTRIB), '|', CONVERT(int, w.WARRAN_ACCEPTATION_GARDE), '|', CONVERT(int, w.WARRAN_INTERDICTION_ALIENER)) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
+controle: SELECT CONCAT(CONVERT(varchar(8), w.WARRAN_DATE_ENVOI_LRAR, 112), '|', CONVERT(varchar(8), w.WARRAN_DATE_OPPOSITION, 112), '|', CONVERT(int, w.WARRAN_IS_TRANSFERT), '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(8), w.WARRAN_DATE_INITIAL, 112), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
+controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1

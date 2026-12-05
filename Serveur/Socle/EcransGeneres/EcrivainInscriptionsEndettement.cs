@@ -86,7 +86,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     demande mère CINSM D2501401438 de D2501401439. La V3 ne devine pas cet article : « Facturation › Articles » en rouge tant qu'il n'est
 ///     pas saisi. Les inscriptions saisies SEULES sont facturées à tous les types (RIG_DEV, CINS validées sans demande mère depuis 2024 :
 ///     T 4 sur 4, L 266 sur 268, C 493 sur 508) ; une ligne de saisie en masse ne l'est jamais, sa demande mère porte la facture (T 0 sur 36,
-///     C 0 sur 396) -- la V3, qui joue chaque ligne d'un lot seule, les facture une à une (NON REPRIS : la demande mère).
+///     C 0 sur 396) -- la V3, qui joue chaque ligne d'un lot seule, les tarife sur la demande mère, et la case « Facturer le lot » écrit la facture unique.
 ///   - les ÉDITIONS (PROC_CINS.DoGenererLesDemandesEditions, PROC_CINS.cs:325-350 ; PROC_INSCRIPTION_GENERIQUE._CreateDemandeEdition,
 ///     :538-557, DoGenererEditions :560-624) mises dans la file des éditions (EditionsRcsV2, lot 4), au client facturé (_AddDestinataire,
 ///     :526-536 : désignation, bloc et courriel, SANS INFO_DESTINATAIRE), immédiates, dans l'ordre du tableau des éditions : la lettre
@@ -134,11 +134,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant : PROC_CINS.cs:214-260)
 /// et le choix des éditions gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription :510-524) ; l'édition de l'état d'endettement
 /// commandé : la commande s'écrit en attente comme dans RIG v2, son PDF reste au traitement de RIG v2 (CommandeEtatEndettement.cs:284) ; la
-/// MISE EN ATTENTE (LOT2_ATTENTE_INS, état W : PROC_CINS.cs:835-841, qui ne pose qu'une lettre, sans facture) ;
-/// le client proposé (le créancier en client divers) ; les frais postaux au poids des types S et T (Article.GetArticleCourrierByPoids) ; l'adresse
-/// du second créancier (la règle « adresse ⇒ code postal et ville » ne s'exprime pas encore au descripteur) ; plus de deux créanciers ou
-/// débiteurs ; l'acte d'endettement (ACTE_ENDETTEMENT), le warrant, les parts nanties, les mentions et commentaires
-/// saisis avec l'inscription ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes (Inscription.cs:889, absente de la V3).
+/// LE CLIENT PROPOSÉ : le code d'une inscription ne propose qu'un compte, celui du DÉCLARANT RSM, et pour une formalité DÉMATÉRIALISÉE seulement
+/// (PROC_INSCRIPTION_GENERIQUE.cs:676-694) ; la V3 ne reçoit pas de formalité RSM : elle ne propose rien (le créancier n'est pas proposé par RIG v2).
+/// LES FRAIS POSTAUX AU POIDS des types S et T (PROC_CINS.cs:975-1007, Article.GetArticleCourrierByPoids, Article.cs:350) : la V3 le signale et ne
+/// calcule pas l'article, faute de lecteur de la correspondance d'article par date (Article.GetArticleCorrespondance, ARTICLE_CORRESP).
+/// L'ADRESSE du second créancier (la règle « adresse ⇒ code postal et ville » ne s'exprime pas au descripteur : socle à étendre) ; plus de deux
+/// créanciers ou débiteurs ; l'ACTEUR AVISÉ du warrant (OPEGS_ACTEUR_INSCRIPTION.cs:36-60), le certificat de transfert de warrant (OPEG_EDITIONS.cs:82-88)
+/// et l'article du transfert (formalité MM, PROC_CINS.cs:888-890) ; l'ACTE D'ENDETTEMENT (ACTE_ENDETTEMENT), les PARTS NANTIES, les MENTIONS marginales
+/// et les COMMENTAIRES saisis avec l'inscription ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes (Inscription.cs:889,
+/// absente de la V3). FAIT au lot 28 (05/12/2026) : la MISE EN ATTENTE (état W, lettre LOT2_ATTENTE_INS, sans facture) et le WARRANT (table WARRANT).
 /// </summary>
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
@@ -190,6 +194,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>La case de la DERNIÈRE ligne d'un lot (étape Facturation) : elle écrit la facture UNIQUE de la demande mère, avec les frais
     /// tarifés par toutes les lignes du lot (PROC_CINSM.cs:382-438 : une facture pour le lot, sur la mère). Hypothèse de la V3, à confirmer.</summary>
     internal const string ChampFactureLot = "Facturer le lot";
+
+    // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : OPE_WARRANT.cs (13 colonnes WARRAN_* de RigBaseGreffe/GREFFE/WARRANT.cs) et
+    // OPEG_INSCRIPTION.cs:396 (visibilité par EtatWarrant) ; la V3 n'avait pas l'étape. Le warrant : section « Warrant » du descripteur.
+    internal const string SectionWarrant = "Warrant", ChampQualiteDebiteur = "Qualité du débiteur", ChampAvisProprietaire = "Propriétaire avisé",
+                          ChampDateLrarAvis = "Date d'envoi de l'avis (LRAR)", ChampDateOpposition = "Date d'opposition",
+                          ChampNumOrdreAvis = "Numéro d'ordre de l'avis attribué", ChampDispense = "Dispense d'escompte", ChampGarde = "Acceptation de la garde",
+                          ChampInterdiction = "Interdiction d'aliéner les choses fongibles", ChampTransfert = "Par transfert",
+                          ChampNumInitial = "N° de l'inscription initiale", ChampDateInitial = "Date de l'inscription initiale",
+                          ChampLieuInitial = "Lieu de l'inscription initiale";
 
     /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
     private static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
@@ -379,6 +392,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (adresse.Length > 0 && codePostal.Length == 0) erreurs.Add(IssueGeste.Champ(Creancier, ChampCodePostal, CreationV2.Obligatoire(ChampCodePostal)));
         if (adresse.Length > 0 && ville.Length == 0) erreurs.Add(IssueGeste.Champ(Creancier, ChampVille, CreationV2.Obligatoire(ChampVille)));
 
+        // Le warrant (RIG v2 : OPE_WARRANT ; visible selon le paramètre EtatWarrant du type, OPEG_INSCRIPTION.cs:396) : lu et contrôlé ici, avant écriture.
+        var warrantVisible = type is not null && await ParametreAsync(geste, type.Code, "EtatWarrant", dateInscription, ct) is "1" or "2" or "3" or "4";
+        var warrant = LireWarrant(geste, decision.Length > 0, warrantVisible, erreurs);
+
         // La créance.
         var texteMontant = S(Creance, ChampMontant);
         decimal? montant = null;
@@ -397,7 +414,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         ReclamationRefusV2.MotifSaisi? motif = null;
         if (decision.Length > 0)
         {
-            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, ColonneMotif, ColonneMotif, ct);
+            // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : PROC_CINS.cs:835-841 pose la mise en attente (état W, lettre LOT2_ATTENTE_INS) ;
+            // la V3 ne proposait que réclamer et refuser. Le motif d'une attente est un motif de réclamation (ColonneMotif, comme RIG v2).
+            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, ColonneMotif, ColonneMotif, ct, attenteAdmise: true);
             motif = lu;
             erreurs.AddRange(erreursMotif);
         }
@@ -436,7 +455,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         DemandeReclamee? reclamee = null;
         if (reception is not null && (reclamee = await ReclameeAsync(geste, deb, ct)) is null)
             return IssueGeste.Refuser(IssueGeste.Champ(etapeDecision, ReclamationRefusV2.ChampDateReception,
-                $"Aucune demande d'inscription n'est en réclamation pour {deb.Designation} : la date de réception ne sert qu'à la réponse à une réclamation."));
+                $"Aucune demande d'inscription n'est en réclamation ni en attente pour {deb.Designation} : la date de réception ne sert qu'à la réponse à une réclamation ou à une mise en attente."));
         if (decision.Length > 0)
             return await ReclamerOuRefuserAsync(geste, deb, t, dateInscription, motif!, recommande, reception, reclamee, ct);
 
@@ -599,6 +618,16 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["DBEND_FORME_JURIDIQUE_UTI"] = Vide(deb.FormeJuridique), ["DBEND_DENOMINATION"] = pm ? Vide(deb.Denomination) : null,
             ["DBEND_PATRONYME"] = pm ? null : deb.Patronyme, ["DBEND_PRENOMS"] = pm ? null : Vide(deb.Prenom), ["DBEND_NUM_SIREN"] = Vide(deb.Siren),
         }, ct);
+        // Le warrant de l'inscription (RIG v2 : Inscription.Sauve, Inscription.cs:1876-1881 ; WARRANT.WARRAN_ID_INSCR = l'inscription).
+        if (warrant is not null)
+            await geste.InsererAsync("v2.WARRANT", "WARRAN_ID_WARRAN", new Dictionary<string, object?>
+            {
+                ["WARRAN_IS_AVIS"] = warrant.Avis, ["WARRAN_DISPENSE_A_ESCOMPTE"] = warrant.Dispense, ["WARRAN_QUALITE_DEBITEUR"] = Vide(warrant.Qualite),
+                ["WARRAN_DATE_ENVOI_LRAR"] = warrant.EnvoiLrar, ["WARRAN_DATE_OPPOSITION"] = warrant.Opposition, ["WARRAN_ID_INSCR"] = idInscription,
+                ["WARRAN_IS_TRANSFERT"] = warrant.Transfert, ["WARRAN_NUM_INITIAL"] = Vide(warrant.NumInitial), ["WARRAN_DATE_INITIAL"] = warrant.DateInitial,
+                ["WARRAN_LIEU_INITIAL"] = Vide(warrant.LieuInitial), ["WARRAN_NUM_ORDRE_ATTRIB"] = warrant.NumOrdre,
+                ["WARRAN_ACCEPTATION_GARDE"] = warrant.Garde, ["WARRAN_INTERDICTION_ALIENER"] = warrant.Interdiction,
+            }, ct);
         var idFormalite = await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
         {
             ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = dateInscription, ["FMEDT_NUM_REGISTRE"] = registre,
@@ -755,8 +784,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<IssueGeste> ReclamerOuRefuserAsync(GesteEnCours geste, DossierDebiteur deb, TypeLu t, DateTime dateInscription,
         ReclamationRefusV2.MotifSaisi motif, bool recommande, DateTime? reception, DemandeReclamee? reclamee, CancellationToken ct)
     {
-        var refus = ReclamationRefusV2.Decision(geste) == ReclamationRefusV2.Refuser;
-        var etat = refus ? "O" : "N";
+        var decision = ReclamationRefusV2.Decision(geste);
+        var (refus, attente) = (decision == ReclamationRefusV2.Refuser, decision == ReclamationRefusV2.Attendre);
+        var etat = refus ? "O" : attente ? "W" : "N";
         var dateTravail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
         var designation = deb.Designation.Length > 100 ? deb.Designation[..100] : deb.Designation;
 
@@ -774,7 +804,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             if (SaisiesFacture.FirstOrDefault(c => CreationV2.Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
-                    "Une réclamation d'inscription n'est pas facturée (RIG v2 : aucune facture sur ses réclamations) : seul le client à facturer sert, sa lettre lui est adressée."));
+                    $"{(attente ? "Une mise en attente" : "Une réclamation")} d'inscription n'est pas facturée (RIG v2 : aucune facture sur une réclamation ni sur une attente) : seul le client à facturer sert, sa lettre lui est adressée."));
             var (lu, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, CodeProcessus, ct);
             if (lu is null) return refusClient!;
             client = lu;
@@ -788,7 +818,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, string numeroDemande, EditionsRcsV2.Destinataire? destinataire)
         {
             const EditionsRcsV2.TypeEdition immediat = EditionsRcsV2.TypeEdition.Immediat;
-            yield return new(SansLettreDecision, refus ? "LOT2_REFUS_INS" : "LOT2_RECLAM_INS", idDemande, immediat, Inscriptions, destinataire) { Source = SourceInscription };
+            yield return new(SansLettreDecision, refus ? "LOT2_REFUS_INS" : attente ? "LOT2_ATTENTE_INS" : "LOT2_RECLAM_INS", idDemande, immediat, Inscriptions, destinataire) { Source = SourceInscription };
             if (refus && recommande)
             {
                 var deno = Gauche(destinataire?.Designation ?? "", 70);
@@ -847,28 +877,29 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var editions = await EditionsRcsV2.EcrireAsync(geste, null,
             [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, demande.Numero, await DestinataireAsync(geste, idClient, ct)))], parametres, "", ct);
 
-        var quoi = refus ? "Refus" : "Réclamation";
+        var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"{quoi} de l'inscription de type {t.Code} ({t.Libelle}) sur {deb.Designation} {(refus ? "enregistré" : "enregistrée")}, demande {demande.Numero}, " +
                       $"motif {motif.Code} : {motif.Texte}" + (reclamee is null ? "" : $" ; réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (facture is null ? " ; non facturée" : $" ; {facture.Message()}") + $" ; {EditionsRcsV2.Message(editions)}.";
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
-            [new TraceGeste("dossier", $"{(refus ? "le refus" : "la réclamation")} de l'inscription de {deb.Designation} (demande CINS {demande.Numero})", idTexte,
+            [new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de l'inscription de {deb.Designation} (demande CINS {demande.Numero})", idTexte,
                 reclamee is null ? "a cree" : "a modifie", reclamee is null ? null : new { Etat = "Réclamation" },
-                new { Etat = refus ? "Refus" : "Réclamation", Motif = $"{motif.Code} : {motif.Texte}", Evenement = TypeEvenement, Detail = ecrite.IdDetail,
+                new { Etat = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation", Motif = $"{motif.Code} : {motif.Texte}", Evenement = TypeEvenement, Detail = ecrite.IdDetail,
                       Retourner = retourner, Recommande = recommande ? "oui" : "non" }),
              .. (facture?.Traces(idClientCree) ?? []),
              .. EditionsRcsV2.Traces(editions)],
             [idTexte]));
     }
 
-    /// <summary>La demande CINS en réclamation du débiteur (la dernière) : son numéro indicatif est le SIREN (PROC_CINS.cs:202) ; null sans SIREN.</summary>
+    /// <summary>La demande CINS en réclamation ou en attente du débiteur (la dernière) : son numéro indicatif est le SIREN (PROC_CINS.cs:202) ; null sans SIREN.
+    /// Une mise en attente se répond comme une réclamation (même règle que EcrivainImmatriculation.cs:67).</summary>
     private static async Task<DemandeReclamee?> ReclameeAsync(GesteEnCours geste, DossierDebiteur deb, CancellationToken ct)
     {
         if (deb.Siren.Length == 0) return null;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE
-            WHERE DMND_CODE_PROSS = @p AND DMND_ETAT_DEMANDE = 'N' AND DMND_NUM_INDICATIF = @s ORDER BY DMND_ID_DMND DESC
+            WHERE DMND_CODE_PROSS = @p AND DMND_ETAT_DEMANDE IN ('N', 'W') AND DMND_NUM_INDICATIF = @s ORDER BY DMND_ID_DMND DESC
             """, ct, new SqlParameter("@p", CodeProcessus), new SqlParameter("@s", deb.Siren));
         return await r.ReadAsync(ct) && r["DMND_ID_AFFRE"] is int affaire
             ? new DemandeReclamee(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), affaire) : null;
@@ -905,6 +936,92 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>La facture d'un geste, telle que son message, ses traces et son client la donnent : celle de la demande (hors lot), celle du lot
     /// (« Facturer le lot », sur la demande mère), ou une ligne TARIFÉE sans numéro de facture (Numero null).</summary>
     private sealed record FactureDuGeste(string? Numero, int Client, string Message, IReadOnlyList<TraceGeste> Traces);
+
+    /// <summary>Le warrant saisi (RIG v2 : la table WARRANT, RigBaseGreffe/GREFFE/WARRANT.cs ; écrit par Inscription.Sauve, Inscription.cs:1876-1881).
+    /// Qualite : sa valeur de WARRAN_QUALITE_DEBITEUR (« » sans qualité). Les « » des champs texte sont absents (Vide à l'écriture).</summary>
+    private sealed record WarrantSaisi(string Qualite, bool Avis, DateTime? EnvoiLrar, DateTime? Opposition, bool NumOrdre, bool Dispense, bool Garde,
+                                       bool Interdiction, bool Transfert, string NumInitial, DateTime? DateInitial, string LieuInitial);
+
+    /// <summary>Le libellé saisi de la qualité du débiteur -> sa valeur de WARRAN_QUALITE_DEBITEUR (Warrant.QualitesDebiteur, Warrant.cs:12-33).</summary>
+    internal static readonly IReadOnlyDictionary<string, string> QualitesWarrant = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Propriétaire usufruitier"] = "PROPRIETAIRE", ["Locataire sans avis au propriétaire"] = "LOCAT_SANS_AVIS",
+        ["Locataire avec avis au propriétaire"] = "LOCAT_AVEC_AVIS",
+    };
+
+    /// <summary>Le warrant de la saisie, lu et contrôlé AVANT toute écriture. Null quand il n'y en a pas : le type n'a pas l'étape (EtatWarrant non
+    /// visible), ou la décision (réclamer, mettre en attente, refuser) n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide). Un type à warrant
+    /// sans saisie reçoit sa ligne vide, comme RIG v2 (OPE_WARRANT créé à l'ouverture de l'étape, OPEG_INSCRIPTION.cs:335-339).</summary>
+    private static WarrantSaisi? LireWarrant(GesteEnCours geste, bool decision, bool visible, List<ChampEnErreur> erreurs)
+    {
+        string Saisi(string champ) => CreationV2.Saisi(geste, SectionWarrant, champ);
+        var qualiteSaisie = Saisi(ChampQualiteDebiteur);
+        var avis = Coche(Saisi(ChampAvisProprietaire));
+        var lrar = Saisi(ChampDateLrarAvis);
+        var opposition = Saisi(ChampDateOpposition);
+        var numOrdre = Coche(Saisi(ChampNumOrdreAvis));
+        var dispense = Coche(Saisi(ChampDispense));
+        var garde = Coche(Saisi(ChampGarde));
+        var interdiction = Coche(Saisi(ChampInterdiction));
+        var transfert = Coche(Saisi(ChampTransfert));
+        var numInitial = Saisi(ChampNumInitial);
+        var dateInitial = Saisi(ChampDateInitial);
+        var lieuInitial = Saisi(ChampLieuInitial);
+        // Le premier champ saisi : c'est lui qui passe en rouge quand le warrant n'a pas à s'écrire.
+        var premier = new (string Champ, bool Saisi)[]
+        {
+            (ChampQualiteDebiteur, qualiteSaisie.Length > 0), (ChampAvisProprietaire, avis), (ChampDateLrarAvis, lrar.Length > 0),
+            (ChampDateOpposition, opposition.Length > 0), (ChampNumOrdreAvis, numOrdre), (ChampDispense, dispense), (ChampGarde, garde),
+            (ChampInterdiction, interdiction), (ChampTransfert, transfert), (ChampNumInitial, numInitial.Length > 0),
+            (ChampDateInitial, dateInitial.Length > 0), (ChampLieuInitial, lieuInitial.Length > 0),
+        }.FirstOrDefault(c => c.Saisi).Champ;
+        if (decision)
+        {
+            if (premier is not null)
+                erreurs.Add(IssueGeste.Champ(SectionWarrant, premier, $"« {premier} » : un warrant ne se saisit qu'à la validation de l'inscription ; " +
+                    "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide)."));
+            return null;
+        }
+        if (!visible)
+        {
+            if (premier is not null)
+                erreurs.Add(IssueGeste.Champ(SectionWarrant, premier, $"« {premier} » ne se saisit que pour un type d'inscription à warrant " +
+                    "(paramètre du greffe EtatWarrant, OPEG_INSCRIPTION.cs:396) : videz cette section."));
+            return null;
+        }
+
+        var qualite = "";
+        if (qualiteSaisie.Length > 0)
+        {
+            if (QualitesWarrant.TryGetValue(qualiteSaisie, out var valeur)) qualite = valeur;
+            else erreurs.Add(IssueGeste.Champ(SectionWarrant, ChampQualiteDebiteur, $"« {qualiteSaisie} » n'est pas une qualité du débiteur du warrant."));
+        }
+        // L'avis au propriétaire et sa LRAR ne valent que pour un locataire avec avis (OPE_WARRANT.cs:86-90).
+        if (qualite != "LOCAT_AVEC_AVIS")
+            foreach (var (champ, saisi) in new[] { (ChampAvisProprietaire, avis), (ChampDateLrarAvis, lrar.Length > 0), (ChampDateOpposition, opposition.Length > 0) })
+                if (saisi)
+                    erreurs.Add(IssueGeste.Champ(SectionWarrant, champ, $"« {champ} » ne se saisit que pour un locataire avec avis au propriétaire " +
+                        "(qualité « Locataire avec avis au propriétaire »)."));
+        // L'inscription initiale ne se saisit qu'avec « Par transfert » (OPE_WARRANT.cs:101-105).
+        if (!transfert)
+            foreach (var (champ, saisi) in new[] { (ChampNumInitial, numInitial.Length > 0), (ChampDateInitial, dateInitial.Length > 0), (ChampLieuInitial, lieuInitial.Length > 0) })
+                if (saisi)
+                    erreurs.Add(IssueGeste.Champ(SectionWarrant, champ, $"« {champ} » ne se saisit qu'avec « {ChampTransfert} » (l'inscription initiale d'un transfert)."));
+        DateTime? envoi = null, opposee = null, initiale = null;
+        foreach (var (champ, texte) in new[] { (ChampDateLrarAvis, lrar), (ChampDateOpposition, opposition), (ChampDateInitial, dateInitial) })
+        {
+            if (texte.Length == 0) continue;
+            var date = CreationV2.Date(texte);
+            if (date is null) { erreurs.Add(IssueGeste.Champ(SectionWarrant, champ, $"« {champ} » : date illisible ({texte}).")); continue; }
+            if (champ == ChampDateLrarAvis) envoi = date;
+            else if (champ == ChampDateOpposition) opposee = date;
+            else initiale = date;
+        }
+        // Les longueurs des colonnes : WARRAN_NUM_INITIAL varchar(32), WARRAN_LIEU_INITIAL varchar(128) (WARRANT.cs:95-111).
+        if (numInitial.Length > 32) erreurs.Add(IssueGeste.Champ(SectionWarrant, ChampNumInitial, $"« {ChampNumInitial} » : 32 caractères au plus ({numInitial.Length} saisis)."));
+        if (lieuInitial.Length > 128) erreurs.Add(IssueGeste.Champ(SectionWarrant, ChampLieuInitial, $"« {ChampLieuInitial} » : 128 caractères au plus ({lieuInitial.Length} saisis)."));
+        return new WarrantSaisi(qualite, avis, envoi, opposee, numOrdre, dispense, garde, interdiction, transfert, numInitial, initiale, lieuInitial);
+    }
 
     /// <summary>La demande MÈRE du lot du geste : celle que la 1re ligne écrite du même lot a créée. Sa trace « a cree » porte l'identifiant du lot
     /// au journal des gestes, que les lignes suivantes retrouvent (comme EcrivainDepotsPcEnMasse.LotEnCoursAsync) ; null : pas de lot, ou aucune
