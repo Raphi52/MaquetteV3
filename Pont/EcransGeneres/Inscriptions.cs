@@ -1,5 +1,8 @@
 namespace RigV3Desktop.Pont.EcransGeneres;
 
+// fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesuree : le descripteur n'offrait ni le debiteur hors RCS (PROC_CINS.cs
+// nomme le debiteur non repertorie, DebiteurEnd.cs:440-456) ni la commande d'etat d'endettement (OPEG_DEBITEUR.cs:672-680), que l'ecrivain
+// portait en « NON REPRIS » ; ajoutes ici, ecrits par EcrivainInscriptionsEndettement.
 // LES INSCRIPTIONS D'ENDETTEMENT (plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 13, 03/12/2026) :
 // la saisie d'une inscription (CINS) et sa saisie en masse (CINSM), relevees au terrain avec l'injonction de payer
 // (docs/reconstruction/operations-terrain.md), sans ecran dans la V3 jusque-la.
@@ -26,11 +29,16 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                      new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Saisie unitaire", "Saisie en masse"],
             // Par lot (CINSM) : chaque ligne est un debiteur, avec SA creance et SON bien ; le reste se saisit une fois.
-            ChampsParLigne = ["Débiteur › Numéro de gestion", "Débiteur › SIREN", "Créance › Montant total", "Bien concerné › Désignation du bien"],
+            // Le débiteur hors RCS se lit LIGNE PAR LIGNE avec sa case : une case ou un nom saisis en partie commune s'appliqueraient à
+            // toutes les lignes, y compris aux débiteurs RCS (qui les refusent, EcrivainInscriptionsEndettement.ChampsDebiteurHorsRcs).
+            ChampsParLigne = ["Débiteur › Numéro de gestion", "Débiteur › SIREN", "Débiteur › Débiteur hors RCS", "Débiteur › Dénomination du débiteur",
+                              "Débiteur › Forme juridique du débiteur", "Débiteur › Adresse du débiteur", "Débiteur › Code postal du débiteur",
+                              "Débiteur › Ville du débiteur", "Créance › Montant total", "Bien concerné › Désignation du bien"],
             Marches =
             [
-                Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié.", true,
-                    "Numéro de gestion", "SIREN"),
+                Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié. Un débiteur hors RCS (sans dossier) : cochez « Débiteur hors RCS », sans numéro de gestion ; saisissez sa dénomination (obligatoire), sa forme, son adresse et son SIREN s'il en a un. Un SIREN déjà répertorié hors RCS reprend cette entreprise.", true,
+                    "Numéro de gestion", "SIREN", Champ.Case("Débiteur hors RCS"), "Dénomination du débiteur", "Forme juridique du débiteur",
+                    "Adresse du débiteur", "Code postal du débiteur", "Ville du débiteur"),
                 Marche("Inscription", "Le type fixe la série du numéro d'inscription, la durée de validité (date de péremption), le renouvellement possible et l'article facturé, d'après les paramètres d'inscription du greffe. La date d'inscription est la date de travail des inscriptions ; une autre date se saisit ici. Un renouvellement, pour une inscription du Trésor (T) seulement, désigne l'inscription du Trésor renouvelée, prise contre le même débiteur, renouvelable et non périmée : elle est radiée, et une mention en marge est posée sur chacune. Les inscriptions sur bateau (hypothèques fluviale et maritime, actes sur bateau ou navire) ne sont pas reprises par la V3.", true,
                     Champ.Liste("Type d'inscription", TypesInscription).Requis(), "Date d'inscription", "N° de l'inscription renouvelée"),
                 // fix-ok: cause lue le 03/12/2026 dans RIG v2 -- une réclamation ou un refus ne contrôle pas l'étape de l'inscription
@@ -38,6 +46,9 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 // ici, l'écran bloquait une réclamation sans créancier que RIG v2 accepte.
                 Marche("Créancier", "Pour valider l'inscription, le nom du créancier est obligatoire, et son adresse quand le greffe l'exige pour ce type ; une réclamation ou un refus s'en passe. Le domicile élu, s'il est saisi, prend l'adresse du créancier. En saisie en masse, le créancier est le même pour toutes les inscriptions du lot.", false,
                     "Nom du créancier", "Forme juridique", "SIREN du créancier", "Ville du RCS", "Adresse du créancier", "Code postal", "Ville", "Domicile élu"),
+                // Un SECOND créancier de l'inscription (RIG v2 : une ligne CREANCIER de plus, son ordre 2, PROC_CINS). Au-delà, RIG v2.
+                Marche("Deuxième créancier", "Un second créancier de l'inscription : son nom, et son SIREN s'il en a un. Son adresse, et un troisième créancier ou plus, ne se saisissent pas encore ici : RIG v2.", false,
+                    "Nom du 2e créancier", "SIREN du 2e créancier"),
                 Marche("Créance", "Le montant total est obligatoire quand le type l'exige ; il fixe le palier de l'article facturé. La monnaie est l'euro sauf saisie contraire.", false,
                     "Montant total", "Monnaie", "Date d'expiration"),
                 Marche("Bien concerné", "Le bien grevé par l'inscription (matériel loué, fonds nanti...).", false,
@@ -51,6 +62,11 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 Marche("Éditions", "À la validation, l'inscription met dans la file des éditions de RIG v2, au client facturé : la lettre d'envoi, le récépissé d'inscription et la facture, et le bordereau de numérisation si le greffe l'imprime. Une réclamation met la lettre de réclamation ; un refus, la lettre de refus, l'imprimé recommandé s'il part en recommandé, et sa facture. Le service d'édition de RIG v2 les produit ; après « Créer », le tableau des éditions reste affiché. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans récépissé"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans facture"),
                     Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
+                // La commande d'état d'endettement de RIG v2 (OPEG_DEBITEUR.cs:672-680 : EtatEndettement, Kbis, certificat de non-faillite, types) :
+                // écrite à la validation par EcrivainInscriptionsEndettement (COMMANDE_ETAT_ENDETTEMENT, en attente, comme RIG v2 PROC_CINS.cs:288-326).
+                Marche("Commande d'état", "Commande, à la validation, le certificat d'endettement du débiteur (son état d'endettement, en attente de traitement comme dans RIG v2) : les cases Kbis et certificat de non-faillite s'y ajoutent. Les types d'inscriptions que l'état porte se saisissent ici ; à défaut, le type de la présente inscription. Sans la case « Commander », rien n'est commandé.", false,
+                    Champ.Case("Commander un certificat d'endettement"), Champ.Case("Joindre un Kbis"), Champ.Case("Certificat de non-faillite"),
+                    "Types d'inscriptions de l'état"),
                 // Les boutons « Réclamer » et « Refuser » de RIG v2 (etpReclamRefus, ETP_RECLAM_REFUS.cs) : ReclamationRefusV2.cs, au mot près ; la case
                 // du recommandé (chkLRAR d'OPE_MOTIF_EVT) : EcrivainInscriptionsEndettement.ChampRecommande.
                 Marche("Réclamation ou refus", "Décision vide : l'inscription est validée. « Réclamer » ou « Refuser » : le motif (code des motifs du greffe ouverts aux inscriptions, son texte d'office) est obligatoire, le débiteur et le type suffisent ; la demande passe réclamée ou refusée, sa lettre part au client à facturer. Une réclamation n'est pas facturée. Un refus l'est : en recommandé (case cochée), l'article du refus recommandé et la lettre recommandée avec accusé de réception ; sinon, saisissez ses frais dans « Articles ». La réponse à une réclamation se saisit avec sa date de réception : la demande en réclamation du débiteur est reprise, validée (ou de nouveau réclamée ou refusée).", false,

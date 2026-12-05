@@ -280,3 +280,80 @@ valeur: Créancier › Ville = Grenoble
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2023T000101 est radiée.
+---
+# fix-ok: cause mesuree par le banc (lot 28, 05/12/2026) -- le type L exige l'adresse du creancier (IsObliCreancierAdresse, bloc 3) ; les blocs 16 a 18
+#         l'omettaient : le refus du banc n'etait pas celui du debiteur. Adresse du creancier ajoutee aux trois blocs.
+# 16. Un debiteur HORS RCS (lot 28, 05/12/2026) : cochee, SANS denomination et AVEC un numero de gestion (qui designe un dossier RCS) --
+#     deux champs en rouge. Jumeau accepte : bloc 17 (nomme, sans numero de gestion).
+geste: Creer
+valeur: Débiteur › Débiteur hors RCS = true
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Débiteur › Numéro de gestion = « Numéro de gestion » désigne un dossier RCS : décochez « Débiteur hors RCS » ou videz ce champ.
+erreur: Débiteur › Dénomination du débiteur = « Dénomination du débiteur » est obligatoire. Un débiteur hors RCS se nomme.
+---
+# 18. Une DENOMINATION saisie SANS la case « Débiteur hors RCS » (le debiteur est le dossier 2013B13301) : elle ne sert qu'a un debiteur hors RCS,
+#     refusee en rouge. Jumeau accepte : bloc 17 (la case cochee).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Débiteur › Dénomination du débiteur = BÊTA FRIPERIE SARL HORS RCS
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Débiteur › Dénomination du débiteur = « Dénomination du débiteur » ne sert qu'à un débiteur hors RCS : cochez « Débiteur hors RCS » ou videz ce champ.
+---
+# 19. Un KBIS commande SANS la case « Commander un certificat d'endettement » : les cases de la commande se cochent avec l'etat (RIG v2 :
+#     InfosCommande, OPEG_DEBITEUR.cs:672-680). Refusee en rouge. Jumeau accepte : Apres bloc 2 (la commande cochee).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Joindre un Kbis = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Commande d'état › Commander un certificat d'endettement = « Joindre un Kbis », « Certificat de non-faillite » et les types se commandent avec l'état : cochez « Commander un certificat d'endettement ».
+---
+# 20. Un type d'inscription INCONNU dans les types de l'etat : refuse, en rouge sur ce champ. Jumeau accepte : Apres bloc 2 (types L et T).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Types d'inscriptions de l'état = L, QQ
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Commande d'état › Types d'inscriptions de l'état = « QQ » n'est pas un type d'inscription de la base du greffe (TYPE_INSCRIPTION).
+---
+# 21. Un SIREN du SECOND créancier SANS son nom : refusé, en rouge sur le nom. Jumeau accepté : Apres bloc 3 (nom et SIREN saisis).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Deuxième créancier › SIREN du 2e créancier = 512345678
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Deuxième créancier › Nom du 2e créancier = « Nom du 2e créancier » : à saisir avec le SIREN du second créancier, ou videz ce SIREN.

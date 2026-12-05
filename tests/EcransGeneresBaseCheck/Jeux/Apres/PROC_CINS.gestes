@@ -1,0 +1,65 @@
+# fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesuree : le banc n'avait aucun cas qui ecrit le debiteur hors RCS, la commande
+# d'etat ni le second createur (trois extensions) ; blocs 1 a 3 ajoutes, chacun contre-verifie en base par ses controle:.
+# Jeux/Apres/PROC_CINS.gestes (lot 28, 05/12/2026) : les gestes de PROC_CINS qui ECRIVENT une demande et une facture de plus, joues APRES les
+# autres (un numero de demande de plus decale les numeros que les jeux suivants attendent, cf. Program.cs, Jeux/Apres). Les refus restent dans
+# Jeux/PROC_CINS.gestes : ils n'ecrivent rien.
+
+# 17. Le meme debiteur HORS RCS, NOMME, sans numero de gestion : une entreprise nouvelle du repertoire (rec.Entreprise sans dossier RCS), son
+#     adresse (rec.Adresse), l'inscription de location au profit de PEAC (FRANCE) et sa demande CINS validee au client L3CPT. Jumeau : bloc 16.
+geste: Creer
+valeur: Débiteur › Débiteur hors RCS = true
+valeur: Débiteur › Dénomination du débiteur = BÊTA FRIPERIE SARL HORS RCS
+valeur: Débiteur › Forme juridique du débiteur = SARL
+valeur: Débiteur › Adresse du débiteur = 12 rue des Lilas
+valeur: Débiteur › Code postal du débiteur = 75011
+valeur: Débiteur › Ville du débiteur = Paris
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: BÊTA FRIPERIE SARL HORS RCS
+controle: SELECT COUNT(*) FROM rec.Entreprise AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS r WHERE r.IdEntreprise = e.Id) => 1
+controle: SELECT CONCAT(e.FormeJuridique, '|', a.CodePostal, '|', a.Localite) FROM rec.Entreprise AS e JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => SARL|75011|PARIS
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Entreprise AS e ON e.Id = d.DBEND_ID_RPRTR WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.DBEND_DENOMINATION = 'BÊTA FRIPERIE SARL HORS RCS' => 1
+---
+# 2. La commande d'etat d'endettement (« Commander un certificat d'endettement ») sur le debiteur du banc, avec son Kbis et ses types L et T : une
+#    ligne COMMANDE_ETAT_ENDETTEMENT EN ATTENTE (1), origine ENTREPRISE, liee a son debiteur, son entreprise et sa facture ; la pseudo-variable
+#    DATE_CERTIFICAT (la date de l'inscription). Jumeau des refus 19 et 20 (PROC_CINS.gestes). Ecrit une demande : joue ici, apres les autres.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Joindre un Kbis = true
+valeur: Commande d'état › Types d'inscriptions de l'état = L,T
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: certificat d'endettement commandé
+controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS), '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', c.CMDEND_ETAT_TRAITEMENT, '|', c.CMDEND_ORIGINE, '|', CASE WHEN LEN(c.CMDEND_NUMERO_FACTURE) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L,T|1|0|1|ENTREPRISE|facturee
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN v2.COMMANDE_ETAT_ENDETTEMENT AS c ON c.CMDEND_ID_DBEND = d.DBEND_ID_DBEND WHERE c.CMDEND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS') AND c.CMDEND_ID_ENTRP = d.DBEND_ID_RPRTR => 1
+controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => DATE_CERTIFICAT|12/06/2025
+---
+# 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN (ordre 2) : deux lignes CREANCIER
+#    sur l'inscription. Jumeau refusé : bloc 21 (PROC_CINS.gestes, SIREN du second sans nom). Ecrit une demande : joue ici.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Deuxième créancier › Nom du 2e créancier = BANQUE DU SECOND RANG
+valeur: Deuxième créancier › SIREN du 2e créancier = 512345678
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: au profit de PEAC (FRANCE)
+controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1|PEAC (FRANCE) / 2|BANQUE DU SECOND RANG
