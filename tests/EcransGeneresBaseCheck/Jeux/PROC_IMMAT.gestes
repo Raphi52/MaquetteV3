@@ -69,8 +69,8 @@ erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arriv�
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
+message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer
@@ -313,7 +313,7 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 50 ; 50
 valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 2 ; 50 ; 50
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01101 de IMMAT11 ALPHA CONSEIL (SIREN 111 001 004), demande D2611001001 validée, arrivée 2026000031, inscription F26/000001, dépôt 2026000006, 2 dirigeants (casier judiciaire à interroger : 2026CJ00001, 2026CJ00002), 2 bénéficiaires effectifs (arrivée 2026000032, inscription F26/000002) ; facture n°V3-26-000040 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01101 de IMMAT11 ALPHA CONSEIL (SIREN 111 001 004), demande D2611001001 validée, arrivée 2026000031, inscription F26/000001, dépôt 2026000006, 2 dirigeants (casier judiciaire à interroger : 2026CJ00001, 2026CJ00002), 2 bénéficiaires effectifs (arrivée 2026000032, inscription F26/000002) ; facture n°V3-26-000040 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
 # Ce que RIG v2 écrit pour A PLUS DANS LE BUS (dossier 214692), relu ici : le dossier B1 motif C, état 1, VAX 0101 ; l'entreprise PM état 3.
 controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', d.EtatInfo, '|', d.EtatVax, '|', CONVERT(int, d.Eirl), '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf, '|', e.EtatInfo, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE d.Siren = '111001004' => B1|2026B01101|111001004|C|1|1|0101|0|PM|IMMAT11 ALPHA CONSEIL|SAS|7022Z|3|de la République|38360|SASSENAGE
 # La demande validée : son dossier, son action, son numéro de gestion, ses numéros « chrono-dépôt » (« F26/009854-A2026/004017 » dans RIG_DEV).
@@ -463,7 +463,7 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 40
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01102 de IMMAT11 DELTA VOYAGES (SIREN 111 001 012), demande D2611001002 validée, arrivée 2026000033, inscription F26/000003, dépôt 2026000007, 1 dirigeant (casier judiciaire à interroger : 2026CJ00003), 2 bénéficiaires effectifs (arrivée 2026000034, inscription F26/000004) ; facture n°V3-26-000041 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01102 de IMMAT11 DELTA VOYAGES (SIREN 111 001 012), demande D2611001002 validée, arrivée 2026000033, inscription F26/000003, dépôt 2026000007, 1 dirigeant (casier judiciaire à interroger : 2026CJ00003), 2 bénéficiaires effectifs (arrivée 2026000034, inscription F26/000004) ; facture n°V3-26-000041 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
 # Le dépôt d'une demande du guichet unique : gratuit et transmis à l'INPI ; la demande garde son nom (avec le numéro de liaison).
 controle: SELECT CONCAT(CONVERT(int, p.DPTRC_GRATUIT), CONVERT(int, p.DPTRC_ENVOI_INPI), '|', dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NOM, '|', dm.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ac.IdDepot WHERE dm.DMND_NUM_DEMANDE = 'D2611001002' => 11|V|IMMAT11 DELTA VOYAGES J00261100002|2026B01102
 # Ce que l'INPI a posé, écrit : l'entreprise et son siège (l'adresse 1103504 de rec.Adresse, reprise), le capital, l'activité, le dirigeant (son domicile lu dans ses lignes).
@@ -619,7 +619,7 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Réclamation ou refus › Date de réception = 2026-12-01
 resultat: fait
-message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE (SIREN 111 001 053), demande D2611001010 validée, arrivée 2026000910, inscription F26/000005, dépôt 2026000008, 1 dirigeant (casier judiciaire à interroger : 2026CJ00004), 1 bénéficiaire effectif (arrivée 2026000036, inscription F26/000006) ; facture n°V3-26-000042 de 54,40 € TTC (dont TVA 9,07 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1, 26-RCREJ, 26-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
+message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE (SIREN 111 001 053), demande D2611001010 validée, arrivée 2026000910, inscription F26/000005, dépôt 2026000008, 1 dirigeant (casier judiciaire à interroger : 2026CJ00004), 1 bénéficiaire effectif (arrivée 2026000036, inscription F26/000006) ; facture n°V3-26-000042 de 54,40 € TTC (dont TVA 9,07 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1, 26-RCREJ, 26-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), la phrase BODACC d'un dirigeant personne morale, les pièces d'identité des dirigeants, les bénéficiaires personnes morales et les détentions indirectes, en indivision ou en nue-propriété.
 controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', ac.Id, '|', ac.NumeroArrivee, '|', CASE WHEN ac.IdDossier = d.Id THEN 'dossier' ELSE '?' END, '|', d.NumeroGestion, '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE IdDossier = d.Id)) FROM v2.DEMANDE AS dm JOIN rec.DossierRcs AS d ON d.Id = dm.DMND_ID_DSRCS JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001010' => V|1101010|2026000910|dossier|2026B01103|2
 controle: SELECT CONCAT(CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)), '|', d.EVATDT_ETAT_DEMANDE, '|', CONVERT(char(10), d.EVATDT_DATE_RECEPTION, 23), '|', CAST(d.EVATDT_FRAIS_RECLAMATION AS decimal(9,2)), '|', CONVERT(int, m.MTFEV_ETAT_SURVENU)) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 1101010 => 1.24|N|2026-12-01|1.24|1
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001010' => 26-RCIPM:1:0.00,26-42:1:22.14,26-52:1:6.05,26-BEIMM:1:0.00,26-84-1:1:16.11,26-RCREJ:1:0.00,26-1:1:1.03
@@ -738,3 +738,333 @@ controle: SELECT STRING_AGG(CONCAT(dm.DMND_NUM_DEMANDE, ':', CASE WHEN a2.IdDoss
 # arrivée (ARRIVEE) : son arrivée est celle du guichet ou du flux.
 controle: SELECT STRING_AGG(CONCAT(RIGHT(dm.DMND_NUM_DEMANDE, 2), ':', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN '?' ELSE '' END), ',') WITHIN GROUP (ORDER BY dm.DMND_NUM_DEMANDE, l.LRPGN_NUM_LIGNE) FROM v2.LIGNE_RAPP_GENE AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LRPGN_ID_DMND WHERE dm.DMND_ID_DMND BETWEEN 1101001 AND 1101013 => 01:1V,02:1V,09:1O,10:1N,10:2V,11:1N,11:2O,12:1W,13:1Q,13:2V
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND BETWEEN 1101001 AND 1101013 AND DMND_ID_ARRV IS NOT NULL => 0
+---
+# 32. Une société au dirigeant personne morale (lot 29, dirigeants personnes morales de RDPM_1C : DIRIGEANT_PM, ULT_EDIND.cls:207-233) : « Vérifier »
+# accepte la ligne « fonction ; dénomination ; SIREN ; forme ; sigle ; voie ; code postal ; commune » (SIREN 552120222, clé de Luhn juste ; sigle vide).
+# Rien n'est écrit. Jumeau : le bloc 33, le même SIREN à la clé fausse.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; HOLDING BETA ; 552120222 ; SAS ; ; 2 rue Haute ; 38000 ; Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+---
+# 33. Le jumeau refusé : le SIREN du dirigeant personne morale (552120223) n'a pas la bonne clé ; le champ « Dirigeants personnes morales » passe en rouge,
+# rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 NOUVELLE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; HOLDING BETA ; 552120223 ; SAS ; ; 2 rue Haute ; 38000 ; Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : Le numéro de Siren est non valide
+erreur: Dirigeants › Dirigeants personnes morales = Ligne 1 : Le numéro de Siren est non valide
+---
+# fix-ok: mesuré au banc le 04/12/2026 -- « les lignes de PROC_IMMAT.attendu » rouge (ECHEC, 3 lignes Validee/EnAttente/Rejetee) : le décalage des
+# marches (Transfert insérée en 4e position) changeait les étapes faites ; attendu recalé. Le libellé de refus de l'ancien B1_C seul (bloc 2) est
+# devenu « création ou transfert ». Les blocs 3 à 9 n'existaient pas : le transfert B1_T n'était pas testé.
+# 3. Transfert (B1_T, lot 29) : la case est cochée et le reste est saisi, mais le greffe d'origine manque : champ rouge, rien n'est écrit.
+#    Jumeaux : blocs 4 (greffe à quatre chiffres saisi) et 9 (transfert complet, reprise à écrire).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: « Transfert depuis un autre ressort › Greffe d'origine » est obligatoire.
+erreur: Transfert depuis un autre ressort › Greffe d'origine = « Transfert depuis un autre ressort › Greffe d'origine » est obligatoire.
+---
+# 4. Le même transfert, greffe d'origine saisi sur deux chiffres : refus en rouge sur le greffe. Jumeau : bloc 3 (greffe absent).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 26
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: Le code greffe « 26 » doit compter quatre chiffres.
+erreur: Transfert depuis un autre ressort › Greffe d'origine = Le code greffe « 26 » doit compter quatre chiffres.
+---
+# 5. Une saisie de transfert sans la case (création B1_C) : le greffe d'origine n'est pas lu, il est refusé en rouge. Jumeau : bloc 3, la case cochée.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+resultat: refuse
+message: Ce champ ne sert qu'à une immatriculation par transfert (B1_T) : cochez « Immatriculation par transfert (B1_T) », ou videz-le.
+erreur: Transfert depuis un autre ressort › Greffe d'origine = Ce champ ne sert qu'à une immatriculation par transfert (B1_T) : cochez « Immatriculation par transfert (B1_T) », ou videz-le.
+---
+# 6. Le même transfert, code postal de l'ancien siège à quatre chiffres : refus en rouge sur ce champ. Jumeau : bloc 9 (code postal à cinq chiffres).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 3800
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: Le code postal « 3800 » doit compter cinq chiffres.
+erreur: Transfert depuis un autre ressort › Ancien siège — code postal = Le code postal « 3800 » doit compter cinq chiffres.
+---
+# 7. Le transfert, l'ancien établissement principal à une autre adresse (case « une autre adresse » cochée) sans sa voie : refus en rouge sur la voie. Jumeau : bloc 9.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+valeur: Transfert depuis un autre ressort › Ancien établissement principal à une autre adresse = true
+valeur: Transfert depuis un autre ressort › Ancien établissement principal — code postal = 69003
+valeur: Transfert depuis un autre ressort › Ancien établissement principal — commune = Lyon
+resultat: refuse
+message: « Transfert depuis un autre ressort › Ancien établissement principal — voie » est obligatoire.
+erreur: Transfert depuis un autre ressort › Ancien établissement principal — voie = « Transfert depuis un autre ressort › Ancien établissement principal — voie » est obligatoire.
+---
+# 8. Le transfert sans date d'effet : refus en rouge sur cette date. Jumeau : bloc 9.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: « Transfert depuis un autre ressort › Date d'effet du transfert » est obligatoire.
+erreur: Transfert depuis un autre ressort › Date d'effet du transfert = « Transfert depuis un autre ressort › Date d'effet du transfert » est obligatoire.
+---
+# 9. (Provisoire) Le transfert complet : tous les contrôles passent, la validation reste refusée tant que la facture RCSIMPMT1 et l'annonce
+#    ITRCB ne sont pas reprises (aucune écriture). Jumeau à écrire : ce même bloc, accepté, une fois le transfert écrit (Jeux/Apres).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à lire dans RIG_DEV. Rien n'est enregistré.

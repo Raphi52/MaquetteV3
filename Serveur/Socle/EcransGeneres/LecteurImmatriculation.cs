@@ -31,18 +31,23 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// <summary>Le code processus de RIG v2 que cet ecran saisit.</summary>
     internal const string CodeProcessus = "B1_C";
 
+    // fix-ok: mesuré le 04/12/2026 -- la liste ne montrait que WHERE DMND_CODE_PROSS = 'B1_C' ; la demande de transfert 7035361 de l'extrait RIG_DEV
+    // (DMND_CODE_PROSS = B1_T, MODELE_PROCESSUS 964) n'apparaissait donc jamais. Le code B1_T est lu ici, la requête le retient.
+    /// <summary>Le code processus de RIG v2 d'une immatriculation par transfert (MODELE_PROCESSUS 964, « Immatriculation principale société commerciale avec transfert »).</summary>
+    internal const string CodeTransfert = "B1_T";
+
     /// <summary>Les groupes du descripteur, au mot pres.</summary>
     internal const string Guichet = "Guichet", GuichetUnique = "Guichet unique (INPI)";
 
     private const string Requete = """
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
-               d.DMND_DATE_VALIDATION, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
+               d.DMND_DATE_VALIDATION, d.DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        WHERE d.DMND_CODE_PROSS = 'B1_C' AND d.DMND_ETAT_DEMANDE <> 'X'
+        WHERE d.DMND_CODE_PROSS IN ('B1_C', 'B1_T') AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
                       WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
@@ -53,17 +58,25 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
 
-    /// <summary>Les marches obligatoires du descripteur (0 a 9 : de « Demande reçue » a « Facturation », « Bénéficiaires effectifs » compris).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    /// <summary>Les marches obligatoires d'une B1_C du descripteur (0 a 10 sauf la marche « Transfert » 4 : de « Demande reçue » a « Facturation »,
+    /// « Éditions » exclue, « Bénéficiaires effectifs » compris).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10];
+
+    /// <summary>La marche « Transfert depuis un autre ressort » du descripteur (B1_T) : obligatoire pour un transfert, rien pour une création.</summary>
+    internal const int MarcheTransfert = 4;
+
+    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert ».</summary>
+    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 11;
+    internal const int MarcheReclamation = 12;
 
     private static LigneLue Ligne(SqlDataReader r)
     {
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         var avecDossier = FormeLigne.Texte(r, "NumeroGestion").Length > 0;
-        var (etat, faites) = Etat(etatV2, avecDossier);
+        var transfert = FormeLigne.Texte(r, "DMND_CODE_PROSS") == CodeTransfert;
+        var (etat, faites) = Etat(etatV2, avecDossier, transfert);
         var gestion = FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"));
         var liaison = FormeLigne.Texte(r, "DMND_NUM_LIAISON");
         var creee = FormeLigne.DateDe(r, "DMND_DATE_CREATION");
@@ -78,6 +91,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         var siren = FormeLigne.Siren(FormeLigne.Texte(r, "Siren"));
         var precisions = FormeLigne.Joindre(
             gestion.Length > 0 ? $"Dossier {gestion}" : $"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}",
+            transfert ? "transfert depuis un autre ressort" : null,
             siren.Length > 0 ? $"SIREN {siren}" : null, quand);
         var nom = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } denomination ? denomination
                 : FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nomDemande ? nomDemande
@@ -88,11 +102,11 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// <summary>Le groupe : une demande du guichet unique porte le numero de liaison INPI (« J… »).</summary>
     internal static string Origine(string liaison) => liaison.StartsWith('J') ? GuichetUnique : Guichet;
 
-    /// <summary>La regle d'etat (en tete du fichier).</summary>
-    internal static (string Etat, int[] Faites) Etat(string etatV2, bool avecDossier) => etatV2 switch
+    /// <summary>La regle d'etat (en tete du fichier). Une B1_T validee a sa marche « Transfert » faite en plus des obligatoires.</summary>
+    internal static (string Etat, int[] Faites) Etat(string etatV2, bool avecDossier, bool transfert = false) => etatV2 switch
     {
         "A" or "Q" or "R" => ("AFaire", []),
-        "V" or "T" => ("Validee", Obligatoires),
+        "V" or "T" => ("Validee", transfert ? ObligatoiresTransfert : Obligatoires),
         "N" or "W" => ("EnAttente", [0, MarcheReclamation]),
         "O" => ("Rejetee", [0, MarcheReclamation]),
         _ => ("EnCours", avecDossier ? [0, 1] : [0]),

@@ -1,0 +1,40 @@
+# Joué APRES tous les autres blocs de PROC_IMMAT.gestes (Jeux/Apres, lot 16 du plan-0b5d53ce) : une validation écrit une facture et une demande
+# de plus, dont les numéros attendus par les autres blocs ne doivent pas bouger.
+#
+# Lot 29 (05/12/2026), dirigeants personnes morales de B1_C : une formalité NEUVE du guichet (sans numéro de demande, comme au menu de RIG v2 :
+# la demande naît à la validation, CreationV2.CreerDemandeAsync), d'une société au dirigeant PP (DG) et au dirigeant PM (PRPM, HOLDING BETA,
+# SIREN 552120222, clé de Luhn juste). Ce que l'écrivain écrit pour le PM : v2.DIRIGEANT (personne physique non, fonction, adresse, numéro
+# d'ordre à la suite du PP) et v2.DIRIGEANT_PM (dénomination, sigle, forme, SIREN). Le PM n'a ni casier judiciaire ni phrase BODACC (NON REPRIS).
+# Jumeau refusé : le bloc 33 (même ligne, SIREN à la clé fausse).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001079
+valeur: Entreprise › Dénomination = IMMAT11 HOLDING GROUPE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue du Holding
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-25
+valeur: Activité › Activité déclarée = Holding.
+valeur: Dirigeants › Fonction = DG
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Dupont
+valeur: Dirigeants › Prénoms = Lucas
+valeur: Dirigeants › Date de naissance = 1979-05-12
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 8 rue du Holding
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; HOLDING BETA ; 552120222 ; SAS ; ; 2 rue Haute ; 38000 ; Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-25
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: IMMAT11 HOLDING GROUPE
+contient: SIREN 111 001 079
+controle: SELECT CONVERT(varchar(10), d.Siren) + '|' + d.TypeRcs FROM rec.DossierRcs AS d WHERE d.Siren = '111001079' => 111001079|B1
+controle: SELECT dm.DMND_ETAT_DEMANDE FROM v2.DEMANDE AS dm JOIN rec.DossierRcs AS d ON d.Id = dm.DMND_ID_DSRCS WHERE d.Siren = '111001079' => V
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', ISNULL(pm.DRGPM_DENOMINATION_USAGE, '-'), ':', ISNULL(pm.DRGPM_SIGLE, '-'), ':', ISNULL(pm.DRGPM_FORME_JURIDIQUE_UTI, '-'), ':', ISNULL(pm.DRGPM_NUM_SIREN, '-'), ':', a.Localite), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN rec.Adresse AS a ON a.Id = dr.DRGNT_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001079' => 1:DG:1:-:-:-:-:GRENOBLE,2:PRPM:0:HOLDING BETA:-:SAS:552120222:GRENOBLE
