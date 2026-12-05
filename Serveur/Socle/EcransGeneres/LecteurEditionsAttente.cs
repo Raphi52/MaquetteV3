@@ -162,6 +162,32 @@ internal static class LecteurEditionsAttente
     /// <summary>Le nombre maximal de lignes rendues (celui des ecrans generes, ModuleEcransGeneres.Plafond).</summary>
     internal const int Plafond = ModuleEcransGeneres.Plafond;
 
+    /// <summary>
+    /// La base du greffe lue : la connexion de la route GET, ou le geste qui enregistre les changements du panneau (EcrivainEditionsAttente,
+    /// plan-b3b4f134 lot 3), qui relit ici ce qu'on peut ajouter et retirer DANS sa transaction -- une commande sur une connexion dont une
+    /// transaction est ouverte doit la porter (SqlCommand.Transaction), ce que fait GesteEnCours.LireAsync. LECTURE SEULE dans les deux cas.
+    /// </summary>
+    internal readonly struct BaseLue
+    {
+        private readonly SqlConnection? connexion;
+        private readonly GesteEnCours? geste;
+
+        private BaseLue(SqlConnection? connexion, GesteEnCours? geste) => (this.connexion, this.geste) = (connexion, geste);
+
+        public static implicit operator BaseLue(SqlConnection connexion) => new(connexion, null);
+        public static implicit operator BaseLue(GesteEnCours geste) => new(null, geste);
+
+        internal Task<SqlDataReader> LireAsync(string sql, CancellationToken ct, params SqlParameter[] parametres)
+            => geste is { } g ? g.LireAsync(sql, ct, parametres) : LectureV2.LireAsync(connexion!, sql, ct, parametres);
+
+        /// <summary>Une valeur seule (SELECT COUNT(*)...), null pour NULL, comme LectureV2.ValeurAsync.</summary>
+        internal async Task<object?> ValeurAsync(string sql, CancellationToken ct)
+        {
+            await using var r = await LireAsync(sql, ct);
+            return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetValue(0) : null;
+        }
+    }
+
     /// <summary>Les libelles des phases de RIG v2, au mot pres (PhaseEditionString, DemandeEditionPourServices.cs:52-86).</summary>
     internal static readonly IReadOnlyDictionary<string, string> Libelles = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -241,7 +267,7 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Les editions en attente de l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/>, ce qui s'en retire, et ce
     /// qu'on peut lui ajouter ; non rattachee (aucune ligne, le motif) si la base n'a pas ce dossier RCS.</summary>
-    internal static async Task<EditionsAttenteLues> LireAsync(SqlConnection baseGreffe, string? numero, string? siren, CancellationToken ct,
+    internal static async Task<EditionsAttenteLues> LireAsync(BaseLue baseGreffe, string? numero, string? siren, CancellationToken ct,
                                                              int plafond = Plafond)
     {
         var n = (numero ?? "").Trim();
@@ -249,7 +275,7 @@ internal static class LecteurEditionsAttente
         int? dossier = null;
         if (n.Length > 0)
         {
-            await using var r = await LectureV2.LireAsync(baseGreffe, RequeteDossier, ct, new SqlParameter("@numero", n), new SqlParameter("@siren", s));
+            await using var r = await baseGreffe.LireAsync(RequeteDossier, ct, new SqlParameter("@numero", n), new SqlParameter("@siren", s));
             if (await r.ReadAsync(ct)) dossier = r.GetInt32(0);
         }
         if (dossier is not { } id) return new EditionsAttenteLues(n, false, [], 0, MotifNonRattachee(n, s));
@@ -258,7 +284,7 @@ internal static class LecteurEditionsAttente
         var regles = Regles(colonnes);
         var lues = new List<(EditionAttenteLue Ligne, EtatSuppression Etat)>();
         var total = 0;
-        await using (var r = await LectureV2.LireAsync(baseGreffe, RequeteEditions(regles), ct, new SqlParameter("@plafond", plafond), new SqlParameter("@dossier", id)))
+        await using (var r = await baseGreffe.LireAsync(RequeteEditions(regles), ct, new SqlParameter("@plafond", plafond), new SqlParameter("@dossier", id)))
         {
             while (await r.ReadAsync(ct))
             {
@@ -278,10 +304,10 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Les colonnes que la base porte dans les tables v2.<paramref name="tables"/>, ecrites « TABLE.COLONNE » (casse ignoree) :
     /// une seule lecture pour toutes les tables cherchees.</summary>
-    private static async Task<HashSet<string>> ColonnesAsync(SqlConnection baseGreffe, CancellationToken ct, params string[] tables)
+    private static async Task<HashSet<string>> ColonnesAsync(BaseLue baseGreffe, CancellationToken ct, params string[] tables)
     {
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+        await using var r = await baseGreffe.LireAsync($"""
             SELECT o.name AS NomTable, c.name AS NomColonne FROM sys.columns AS c JOIN sys.objects AS o ON o.object_id = c.object_id
             WHERE o.object_id IN ({string.Join(", ", tables.Select(t => $"OBJECT_ID(N'v2.{t}')"))})
             """, ct);
@@ -292,9 +318,9 @@ internal static class LecteurEditionsAttente
     /// <summary>La table v2.<paramref name="table"/> porte toutes les <paramref name="colonnes"/> (table ou vue de la base). Une base qui
     /// ne les a pas toutes -- un banc dont les jeux creent la table avec d'autres colonnes -- n'en lit rien : un SELECT qui nomme une
     /// colonne ou une table absente echoue.</summary>
-    private static async Task<bool> ColonnesPresentesAsync(SqlConnection baseGreffe, CancellationToken ct, string table, params string[] colonnes)
+    private static async Task<bool> ColonnesPresentesAsync(BaseLue baseGreffe, CancellationToken ct, string table, params string[] colonnes)
     {
-        var n = await LectureV2.ValeurAsync(baseGreffe, $"""
+        var n = await baseGreffe.ValeurAsync($"""
             SELECT COUNT(*) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'v2.{table}')
               AND c.name IN ({string.Join(", ", colonnes.Select(c => $"N'{c}'"))})
             """, ct);
@@ -309,10 +335,10 @@ internal static class LecteurEditionsAttente
     /// ImprimanteLot2.cs:172-175). Sans doublon, la casse ignoree comme le controle (ToUpper). Une base sans ces tables (un banc) n'en a
     /// aucune : chacune se cherche avant d'etre lue (un SELECT qui nomme une table absente echoue).
     /// </summary>
-    internal static async Task<string[]> ImprimantesAsync(SqlConnection baseGreffe, CancellationToken ct)
+    internal static async Task<string[]> ImprimantesAsync(BaseLue baseGreffe, CancellationToken ct)
     {
         var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var r = await LectureV2.LireAsync(baseGreffe, """
+        await using (var r = await baseGreffe.LireAsync("""
             SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID('v2') AND o.type IN ('U', 'V', 'SN')
               AND o.name IN ('IMPRIMANTE_PS', 'IMPRIMANTE_EDITION')
             """, ct))
@@ -321,7 +347,7 @@ internal static class LecteurEditionsAttente
         async Task LireAsync(string table, string requete)
         {
             if (!tables.Contains(table)) return;
-            await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct);
+            await using var r = await baseGreffe.LireAsync(requete, ct);
             while (await r.ReadAsync(ct))
                 if (FormeLigne.Texte(r, "Nom") is { Length: > 0 } nom && !imprimantes.Contains(nom, StringComparer.OrdinalIgnoreCase))
                     imprimantes.Add(nom);
@@ -338,13 +364,13 @@ internal static class LecteurEditionsAttente
     /// (Judiciaire\Outils\VerifCoffreFort\frmVerifCoffre.cs:240-246). Un coffre par nom (la casse ignoree), ses titulaires sans doublon ;
     /// par nom. Une table qui n'a pas ses colonnes n'en donne aucun (ColonnesPresentesAsync).
     /// </summary>
-    internal static async Task<CoffreFortGreffe[]> CoffresFortsAsync(SqlConnection baseGreffe, CancellationToken ct)
+    internal static async Task<CoffreFortGreffe[]> CoffresFortsAsync(BaseLue baseGreffe, CancellationToken ct)
     {
         var coffres = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         async Task LireAsync(string table, string[] colonnes, string requete)
         {
             if (!await ColonnesPresentesAsync(baseGreffe, ct, table, colonnes)) return;
-            await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct);
+            await using var r = await baseGreffe.LireAsync(requete, ct);
             while (await r.ReadAsync(ct))
             {
                 if (FormeLigne.Texte(r, "Nom") is not { Length: > 0 } nom) continue;
@@ -400,12 +426,12 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Parmi les <paramref name="documents"/>, ceux qu'une ligne v2.DEMAT_CFEC porte (regle 2) : une seule lecture de la table pour
     /// toutes les editions (ecart (b) de l'en-tete).</summary>
-    private static async Task<HashSet<Guid>> DeposesAuCoffreAsync(SqlConnection baseGreffe, IEnumerable<Guid> documents, CancellationToken ct)
+    private static async Task<HashSet<Guid>> DeposesAuCoffreAsync(BaseLue baseGreffe, IEnumerable<Guid> documents, CancellationToken ct)
     {
         var deposes = new HashSet<Guid>();
         var parametres = documents.Distinct().Select((g, i) => new SqlParameter($"@g{i}", SqlDbType.UniqueIdentifier) { Value = g }).ToArray();
         if (parametres.Length == 0) return deposes;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+        await using var r = await baseGreffe.LireAsync($"""
             SELECT DISTINCT cf.CFEC_GUID_DOCUMENT FROM v2.DEMAT_CFEC AS cf
             WHERE cf.CFEC_GUID_DOCUMENT IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
             """, ct, parametres);
@@ -464,12 +490,12 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Toutes les editions (hors reeditees) des demandes du dossier <paramref name="dossier"/> qui ont une edition en attente, dans
     /// l'ordre des identifiants ([REP]). Une colonne que la base n'a pas se lit vide.</summary>
-    private static async Task<List<EditionDeLaDemande>> EditionsDesDemandesAsync(SqlConnection baseGreffe, int dossier, HashSet<string> colonnes,
+    private static async Task<List<EditionDeLaDemande>> EditionsDesDemandesAsync(BaseLue baseGreffe, int dossier, HashSet<string> colonnes,
                                                                               CancellationToken ct)
     {
         string C(string colonne) => colonnes.Contains("DEMANDE_EDITION." + colonne) ? $"e.{colonne}" : $"NULL AS {colonne}";
         var editions = new List<EditionDeLaDemande>();
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+        await using var r = await baseGreffe.LireAsync($"""
             SELECT e.DMNED_ID_DMNED, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_ADRESSE_MAIL_DESTINATAIRE,
                    e.DMNED_NOM_COFFRE_FORT, {C("DMNED_CODE_ENTITE_DESTINATAIRE")}, {C("DMNED_VALEUR_ID_DESTINATAIRE")}, {C("DMNED_CODE_ENTITE_SOURCE")}
             FROM v2.DEMANDE_EDITION AS e
@@ -497,7 +523,7 @@ internal static class LecteurEditionsAttente
     /// destinataires institutionnels ACTIFS, par type et libelle. Aucun sans edition lue (RIG v2 n'ouvre pas le tableau d'une demande qui
     /// n'en a pas) ; aucun institutionnel d'une table qui n'a pas ses colonnes.
     /// </summary>
-    private static async Task<DestinataireProposable[]> DestinatairesProposablesAsync(SqlConnection baseGreffe, IReadOnlyList<EditionDeLaDemande> editions,
+    private static async Task<DestinataireProposable[]> DestinatairesProposablesAsync(BaseLue baseGreffe, IReadOnlyList<EditionDeLaDemande> editions,
                                                                                       HashSet<string> colonnes, CancellationToken ct)
     {
         if (editions.Count == 0) return [];
@@ -521,7 +547,7 @@ internal static class LecteurEditionsAttente
                 ? "CASE WHEN DTINS_DATE_DEMARRAGE_COFFRE > CAST(CAST(GETDATE() AS date) AS datetime) THEN NULL ELSE DTINS_NOM_COFFRE END"
                 : "DTINS_NOM_COFFRE"
             : "NULL";
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+        await using var r = await baseGreffe.LireAsync($"""
             SELECT DTINS_CODE, DTINS_LIBELLE, {C("DTINS_BLOC_ADRESSE")}, DTINS_TYPE, {C("DTINS_ADRESSE_MAIL")}, {coffre} AS NomCoffre
             FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_ACTIF = 1 ORDER BY DTINS_TYPE, DTINS_LIBELLE, DTINS_CODE
             """, ct);
@@ -537,7 +563,7 @@ internal static class LecteurEditionsAttente
     /// <summary>Les documents qu'on peut envoyer ([DOC]) : les parametres d'edition FUSION_RIG affiches dont l'entite source est celle d'une
     /// des <paramref name="editions"/> (casse ignoree ; une source vide prend ceux qui n'en ont pas), par code. Aucun d'une table qui n'a
     /// pas ses colonnes.</summary>
-    private static async Task<DocumentProposable[]> DocumentsProposablesAsync(SqlConnection baseGreffe, IReadOnlyList<EditionDeLaDemande> editions,
+    private static async Task<DocumentProposable[]> DocumentsProposablesAsync(BaseLue baseGreffe, IReadOnlyList<EditionDeLaDemande> editions,
                                                                               HashSet<string> colonnes, CancellationToken ct)
     {
         var sources = editions.Select(e => e.Source.ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToArray();
@@ -546,7 +572,7 @@ internal static class LecteurEditionsAttente
             return [];
         var parametres = sources.Select((v, i) => new SqlParameter($"@s{i}", v)).ToArray();
         var documents = new List<DocumentProposable>();
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+        await using var r = await baseGreffe.LireAsync($"""
             SELECT p.PRMED_CODE, p.PRMED_LIBELLE, p.PRMED_CODE_ENTITE_SOURCE FROM v2.PARAMETRE_EDITION AS p
             WHERE p.PRMED_AFFICHER = 1 AND p.PRMED_LISTE LIKE '%TYPE[_]GENERATION="FUSION[_]RIG"%'
               AND UPPER(ISNULL(p.PRMED_CODE_ENTITE_SOURCE, '')) IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})

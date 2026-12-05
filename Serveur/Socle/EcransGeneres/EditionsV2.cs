@@ -180,7 +180,32 @@ internal static class EditionsV2
     internal static async Task<(int Id, string? Refus)> DemandeEditionWordAsync(GesteEnCours geste, int? idDemande, string code, CancellationToken ct,
         IReadOnlyDictionary<string, object?>? autres = null)
     {
+        if (await RepriseParametreAsync(geste, code, ct) is not { } reprise)
+            return (0, "Erreur CreateDemandeEditionForDocWord: Le paramètre édition ne peut être null.");
+        var (libelle, valeurs) = reprise;
+        if (!valeurs.ContainsKey("DMNED_CODE_MAQUETTE"))
+            return (0, $"Erreur CreateDemandeEditionForDocWord: Aucune maquette n'est associée au paramètre édition {code}.");
+        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
+        foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
+        var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
+            valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
+            valeurs.TryGetValue("DMNED_LOT", out var lu) ? lu as string : null, valeurs.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
+            ct, valeurs);
+        return (id, null);
+    }
+
+    /// <summary>
+    /// Ce que DemandeEdition.CreateDemandeEditionWithParametreEdition (Edition\DemandeEdition.cs:682-717) reprend du parametre d'edition
+    /// <paramref name="code"/> : le libelle du document (PRMED_LIBELLE_DOCUMENT, a defaut PRMED_LIBELLE) et les colonnes de la demande
+    /// d'edition qu'il donne, celles qu'il porte seulement (« USER » du lot remplace par le compte de l'agent, :689) ; null s'il n'existe
+    /// pas. Lue par DemandeEditionWordAsync et par l'ajout d'un document au tableau des editions (EcrivainEditionsAttente, plan-b3b4f134 lot 3).
+    /// </summary>
+    // fix-ok: pas un correctif -- extraction (plan-b3b4f134 lot 3) de la lecture que DemandeEditionWordAsync faisait sur place, pour que l'ajout
+    // d'un document la reutilise ; trois pas d'ecriture (extraire, rebrancher l'appelant, deconstruire sans motif positionnel sur un nullable).
+    internal static async Task<(string Libelle, Dictionary<string, object?> Valeurs)?> RepriseParametreAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
         var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
+        if (colonnes.Count == 0) return null;
         string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         // Le parametre de RIG v2 -> la colonne de la demande d'edition (CreateDemandeEditionWithParametreEdition, :689-714).
         (string Parametre, string Edition)[] reprises =
@@ -195,14 +220,12 @@ internal static class EditionsV2
         ];
         string libelle;
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        await using (var r = colonnes.Count == 0 ? null : await geste.LireAsync($"""
+        await using (var r = await geste.LireAsync($"""
             SELECT PRMED_CODE, PRMED_LIBELLE, {Colonne("PRMED_LIBELLE_DOCUMENT")}, {string.Join(", ", reprises.Select(x => Colonne(x.Parametre)))}
             FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
             """, ct, new SqlParameter("@code", code)))
         {
-            if (r is null || !await r.ReadAsync(ct)) return (0, "Erreur CreateDemandeEditionForDocWord: Le paramètre édition ne peut être null.");
-            if (r["PRMED_CODE_MAQUETTE"] is DBNull)
-                return (0, $"Erreur CreateDemandeEditionForDocWord: Aucune maquette n'est associée au paramètre édition {code}.");
+            if (!await r.ReadAsync(ct)) return null;
             libelle = FormeLigne.Texte(r, "PRMED_LIBELLE_DOCUMENT") is { Length: > 0 } doc ? doc : FormeLigne.Texte(r, "PRMED_LIBELLE");
             foreach (var (parametre, edition) in reprises)
                 if (r[parametre] is not DBNull) valeurs[edition] = r[parametre];
@@ -211,13 +234,7 @@ internal static class EditionsV2
             valeurs["DMNED_LOT"] = l.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
         if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
             valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
-        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
-        foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
-        var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
-            valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
-            valeurs.TryGetValue("DMNED_LOT", out var lu) ? lu as string : null, valeurs.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
-            ct, valeurs);
-        return (id, null);
+        return (libelle, valeurs);
     }
 
     /// <summary>Un identifiant en texte invariant.</summary>

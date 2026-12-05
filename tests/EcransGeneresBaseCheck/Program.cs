@@ -2235,6 +2235,206 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"editions en attente, l'edition 4100201 par son affaire 2001B88002 : ecrite, lot direct sans groupe ({(int)codeAutre} « {autreFait?.Message} », {await Edition(4100201)})");
 }
 
+// ============================================================ 9. AJOUTER ET RETIRER UN DESTINATAIRE (plan-b3b4f134, lot 3, 05/12/2026)
+// Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs (en-tete : [AJ] et [RET]) par sa route POST, sur les editions des sections 7, 7b et
+// 8 telles qu'elles les laissent ; messages ecrits en toutes lettres. Les REFUS d'abord : chacun rend son motif sur l'ajout (ajout:<rang>)
+// ou sur l'edition, et RIEN ne bouge (editions, copies des supprimees, historique, evenements, journal des gestes). Puis les jumeaux
+// acceptes : la demande d'edition creee, relue par la route GET ; l'edition retiree, absente de la relecture, sa copie dans
+// v2.DEMANDE_EDITION_SUPPRIMEE, son historique et ses evenements effaces, la reeditee qui la designait detachee. Tables de la suppression
+// aux types de RIG v2 (BaseDeDonnées\RigDatabase\dbo\Tables), creees si absentes ; l'historique porte la cle etrangere de RIG v2 vers
+// DEMANDE_EDITION : l'edition ne s'efface qu'apres lui.
+{
+    await Sql("""
+        IF OBJECT_ID(N'v2.DEMANDE_EDITION_SUPPRIMEE') IS NULL
+            CREATE TABLE v2.DEMANDE_EDITION_SUPPRIMEE (DMNES_ID_DMNES int IDENTITY (1, 1) NOT NULL PRIMARY KEY, DMNES_ID_DMNED int NOT NULL,
+                DMNES_ID_DMND int NULL, DMNES_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNES_ETAT_EMISSION varchar(5) NOT NULL,
+                DMNES_LIBELLE_DOCUMENT varchar(255) NOT NULL, DMNES_DESIGNATION_DESTINATAIRE varchar(255) NULL,
+                DMNES_AUTEUR_SUPPRESSION varchar(100) NULL, DMNES_DATE_SUPPRESSION datetime NULL);
+        IF OBJECT_ID(N'v2.DEMANDE_EDITION_HISTO') IS NULL
+            CREATE TABLE v2.DEMANDE_EDITION_HISTO (DMNEH_ID_DMNEH int IDENTITY (1, 1) NOT NULL PRIMARY KEY,
+                DMNEH_ID_DMNED int NOT NULL CONSTRAINT FK_BANC_DEMANDE_EDITION_HISTO FOREIGN KEY REFERENCES v2.DEMANDE_EDITION (DMNED_ID_DMNED));
+        IF OBJECT_ID(N'v2.JOURNAL_EVENEMENT') IS NULL
+            CREATE TABLE v2.JOURNAL_EVENEMENT (JREVT_ID_JREVT int IDENTITY (1, 1) NOT NULL PRIMARY KEY, JREVT_NOM_TABLE varchar(255) NULL,
+                JREVT_CHAMP_CLE varchar(255) NULL, JREVT_VALEUR_CLE varchar(255) NULL, JREVT_LIBELLE_EVENEMENT varchar(3000) NULL);
+        IF OBJECT_ID(N'v2.DEMANDE_EDITION_EMAIL') IS NULL
+            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY (1, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NOT NULL);
+        """);
+    // 4100414 (88003, supprimable en 7b) se retirera : son historique, son evenement, et la reeditee 4100422 qui la designe. Jumeaux qui
+    // restent : l'historique et l'evenement de 4100413, qui a un courriel prepare (refusee).
+    await Sql("""
+        INSERT INTO v2.DEMANDE_EDITION_HISTO (DMNEH_ID_DMNED) VALUES (4100414), (4100413);
+        INSERT INTO v2.JOURNAL_EVENEMENT (JREVT_NOM_TABLE, JREVT_CHAMP_CLE, JREVT_VALEUR_CLE, JREVT_LIBELLE_EVENEMENT) VALUES
+            ('DEMANDE_EDITION', 'DMNED_ID_DMNED', '4100414', 'Banc : evenement de l''edition retiree'),
+            ('DEMANDE_EDITION', 'DMNED_ID_DMNED', '4100413', 'Banc : evenement d''une edition qui reste');
+        INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMNED) VALUES (4100413);
+        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+            DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT,
+            DMNED_CODE_CFECP, DMNED_ENVOI_PAR_MAIL, DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR,
+            DMNED_MASQUER_COFFRE_FORT, DMNED_NUM_DOCUMENT_EDITION, DMNED_TYPE_DOCUMENT, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE,
+            DMNED_NUM_LRAR, DMNED_ID_EMAIL_ENVOYE, DMNED_ID_DMNED_REEDITEE, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE) VALUES
+            (4100422, 4100041, 'E', 'Rééditée de 4100414', 'REEDITEE DE 4100414', '', 'NORMAL', 1, 1, 0, NULL, NULL, 0, NULL, 0, 0, 0, 0,
+             NULL, NULL, 'DOSSIER_RCS', '88003', NULL, NULL, 4100414, NULL, NULL);
+        """);
+    const string N1 = "2001B88001", S1 = "488000001", N3 = "2001B88003", S3 = "488 000 003";
+    async Task<(HttpStatusCode Code, ResultatGeste? R)> EnvoyerEA(string numero, string siren, ChangementEditionAttente[] changements,
+                                                                  AjoutEditionAttente[]? ajouts = null, int[]? suppressions = null)
+    {
+        var reponse = await http.PostAsJsonAsync(RoutesEditionsAttente.EnregistrerPour(Greffe),
+                                                 new ChangementsEditionsAttente(numero, siren, changements, ajouts, suppressions), json);
+        return (reponse.StatusCode, reponse.StatusCode is HttpStatusCode.OK or HttpStatusCode.UnprocessableEntity
+            ? await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json) : null);
+    }
+    async Task<EditionsAttenteLues?> LuesEA(string numero, string siren)
+    {
+        var reponse = await http.GetAsync(RoutesEditionsAttente.Pour(Greffe, numero, siren));
+        return reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<EditionsAttenteLues>(json) : null;
+    }
+    // Ce qu'un envoi changerait : les editions du banc, les tables de la suppression, le journal des gestes.
+    Task<string> EtatEA() => Valeur("""
+        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ',
+                      (SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_NOMBRE_EXEMPLAIRE, CONVERT(int, DMNED_IMPRESSION),
+                                                DMNED_DESIGNATION_DESTINATAIRE, DMNED_ID_DMNED_REEDITEE), ';') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
+                       FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100499), ' / ',
+                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_SUPPRIMEE), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_HISTO), ' / ',
+                      (SELECT COUNT(*) FROM v2.JOURNAL_EVENEMENT), ' / ', (SELECT COUNT(*) FROM soc.Journal))
+        """);
+    async Task RefuseEA(string quoi, string numero, string siren, string[] attendues, ChangementEditionAttente[] changements,
+                        AjoutEditionAttente[]? ajouts = null, int[]? suppressions = null, string? motif = null)
+    {
+        var avant = await EtatEA();
+        var (code, r) = await EnvoyerEA(numero, siren, changements, ajouts, suppressions);
+        var erreurs = r?.Erreurs.Select(e => $"{e.Id}|{e.Champ}|{e.Message}").ToArray() ?? [];
+        var apres = await EtatEA();
+        Exiger(code == HttpStatusCode.UnprocessableEntity && r is { Fait: false } && (motif is null || r.Message == motif)
+               && erreurs.SequenceEqual(attendues) && apres == avant,
+            $"editions en attente, refus {quoi} : 422 [{string.Join(" / ", attendues)}]{(motif is null ? "" : $" « {motif} »")}, RIEN d'ecrit "
+            + $"(obtenu {(int)code} « {r?.Message} » [{string.Join(" / ", erreurs)}], base {(apres == avant ? "inchangee" : "CHANGEE")})");
+    }
+    static string LigneEA(EditionAttenteLue e)
+        => $"{e.Destinataire.Designation} | {e.Document} | {e.Phase} | dem {e.NumeroDemande} | imp {(e.Impression.Coche ? 1 : 0)} x{e.Impression.Exemplaires} "
+           + $"« {e.Impression.Imprimante} » | coffre {(e.CoffreFort.Coche ? 1 : 0)} « {e.CoffreFort.Cible} » | mel {(e.Courriel.Coche ? 1 : 0)} "
+           + $"« {e.Courriel.Cible} » | td {(e.TribunalDigital.Coche ? 1 : 0)}";
+    ChangementEditionAttente[] aucun = [];
+    // Les identifiants des destinataires proposables (contrat, DestinataireProposable.Id ; le lecteur est interne au serveur).
+    const string ProcureurEA = "DESTINATAIRE_INSTITUTIONNEL_EAINS1", EtudeEA = "DESTINATAIRE_INSTITUTIONNEL_EAINS4", InterneEA = "DOCUMENT_INTERNE";
+
+    // RETIRER -- les refus de RIG v2 (lus par la lecture, au mot pres) et de la phase ; chacun a son jumeau accepte plus bas (4100414).
+    await RefuseEA("suppression d'une edition deposee au coffre (regle 2)", N3, S3,
+        ["4100403||Vous ne pouvez pas supprimer cette édition car elle a été déposée dans un coffre-fort."], aucun, suppressions: [4100403]);
+    await RefuseEA("suppression d'une edition emise (E)", N3, S3,
+        ["4100410||L'édition « Minute à deux, émise » n'est plus en attente (phase « 5 - Emise / Terminée ») : elle ne se retire plus."], aucun, suppressions: [4100410]);
+    await RefuseEA("suppression d'une edition en cours (PT)", N3, S3,
+        ["4100418||Vous ne pouvez pas supprimer cette édition : le service d'édition de RIG v2 la traite en ce moment (« 4 - Impression en cours... »)."],
+        aucun, suppressions: [4100418]);
+    await RefuseEA("suppression d'une edition d'une autre affaire", N1, S1,
+        ["4100403||L'édition 4100403 n'est pas une édition de l'affaire 2001B88001 : rien n'y est modifié."], aucun, suppressions: [4100403]);
+    await RefuseEA("suppression d'une edition au courriel prepare (DemandeEdition.Delete la garde)", N3, S3,
+        ["4100413||RIG v2 ne retire pas l'édition « Recommandé non envoyé » : un courriel y est préparé, et il en garde la trace."], aucun, suppressions: [4100413]);
+    await RefuseEA("suppression demandee deux fois", N3, S3, [], aucun, suppressions: [4100414, 4100414],
+        motif: "L'édition 4100414 est retirée deux fois dans le même envoi : rien n'est enregistré.");
+    await RefuseEA("edition changee et retiree", N3, S3, [], [new ChangementEditionAttente(4100414) { Exemplaires = 2 }], suppressions: [4100414],
+        motif: "L'édition 4100414 est changée et retirée dans le même envoi : rien n'est enregistré.");
+
+    // AJOUTER -- chaque refus et son jumeau accepte plus bas (EAINS1 et le document EA_DOC_SANS sur 4100101).
+    await RefuseEA("ajout d'un destinataire non proposable (institutionnel inactif)", N1, S1,
+        ["ajout:0||« DESTINATAIRE_INSTITUTIONNEL_EAINS2 » n'est pas un destinataire qu'on peut ajouter aux éditions de l'affaire 2001B88001 : rien n'est ajouté."],
+        aucun, [new("DESTINATAIRE_INSTITUTIONNEL_EAINS2", 4100101)]);
+    await RefuseEA("ajout sur une edition d'une autre affaire, puis sur une emise", N1, S1,
+        ["ajout:0||L'édition 4100201 n'est pas une édition en attente de l'affaire 2001B88001 : aucun destinataire n'y est ajouté.",
+         "ajout:1||L'édition 4100102 n'est pas une édition en attente de l'affaire 2001B88001 : aucun destinataire n'y est ajouté."],
+        aucun, [new(ProcureurEA, 4100201), new(ProcureurEA, 4100102)]);
+    await RefuseEA("ajout d'un document d'une autre source", N3, S3,
+        ["ajout:0||Le document « EA_DOC_SANS » ne s'envoie pas depuis la source « DOSSIER_RCS » : rien n'est ajouté."],
+        aucun, [new(InterneEA, 4100402, "EA_DOC_SANS")]);
+    await RefuseEA("ajout sur un modele a imprimer sans imprimante ni file differee", N3, S3,
+        ["ajout:0|Impression|Vous n'avez pas sélectionné de file différée ni d'imprimante."], aucun, [new(InterneEA, 4100402)]);
+    await RefuseEA("ajout d'un destinataire qui a deja ce document", N1, S1, ["ajout:0||Cette édition existe déjà."],
+        aucun, [new("DEMANDE_EDITION_4100101", 4100101)]);
+    await RefuseEA("le meme ajout deux fois dans l'envoi", N1, S1, ["ajout:1||Cette édition existe déjà."], aucun, [new(EtudeEA, 4100101), new(EtudeEA, 4100101)]);
+
+    // L'ENVOI MIXTE : un changement, un ajout et un retrait valides, et un retrait refuse -- le premier refus annule tout.
+    await RefuseEA("envoi mixte (changement, ajout et retrait valides, un retrait d'une edition emise)", N1, S1,
+        ["4100102||L'édition « Publicité Trésor » n'est plus en attente (phase « 5 - Emise / Terminée ») : elle ne se retire plus."],
+        [new ChangementEditionAttente(4100101) { Exemplaires = 5 }], [new(ProcureurEA, 4100101)], [4100104, 4100102]);
+
+    // AJOUTS ACCEPTES (2001B88001) : la copie de 4100101 pour le procureur institutionnel (son coffre, son courriel decoche), et le document
+    // EA_DOC_SANS (de la source de 4100101, aucune) au document interne, sur la demande de 4100101 et avec ses reglages d'impression.
+    var journalAjout = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
+    var editionsAvant = int.Parse(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION"));
+    var modeleAvant = await Valeur("SELECT CONCAT(DMNED_DESIGNATION_DESTINATAIRE, DMNED_NOMBRE_EXEMPLAIRE, DMNED_EMAIL_TYPE, CONVERT(int, DMNED_ENVOI_PAR_MAIL)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    var (codeAjout, ajout) = await EnvoyerEA(N1, S1, aucun, [new(ProcureurEA, 4100101), new(InterneEA, 4100101, "EA_DOC_SANS")]);
+    var creees = (ajout?.Ids ?? []).Select(int.Parse).ToArray();
+    Exiger(codeAjout == HttpStatusCode.OK && ajout is { Fait: true, Message: "2 éditions ajoutées." } && creees.Length == 2 && creees.All(i => i > 0)
+           && int.Parse(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION")) == editionsAvant + 2,
+        $"editions en attente, ajout : 200, deux demandes d'edition creees ({(int)codeAjout} « {ajout?.Message} » [{string.Join(", ", creees)}])");
+    var relu = await LuesEA(N1, S1);
+    string[] ajoutees =
+    [
+        "PROCUREUR BANC EA | Publicité Procureur | C | dem 26004100011 | imp 1 x3 « IMP-GREFFE-02 » | coffre 1 « COFFRE-PARQUET » | mel 0 « parquet@banc.example » | td 0",
+        "Document interne | Courrier banc sans source | C | dem 26004100011 | imp 1 x3 « IMP-GREFFE-02 » | coffre 0 «  » | mel 0 «  » | td 0",
+    ];
+    var relues = creees.Select(i => relu?.Lignes.FirstOrDefault(l => l.Id == i) is { } l ? LigneEA(l) : $"{i} absente").ToArray();
+    Exiger(relues.SequenceEqual(ajoutees),
+        "editions en attente, ajout : les deux editions relues par la route GET -- fiche du destinataire, document, demande et reglages du modele, phase C");
+    if (!relues.SequenceEqual(ajoutees))
+    {
+        Console.WriteLine("      attendu :"); foreach (var a in ajoutees) Console.WriteLine("        " + a);
+        Console.WriteLine("      obtenu  :"); foreach (var o in relues) Console.WriteLine("        " + o);
+    }
+    var base1 = creees.Length == 2 ? await Valeur($"""
+        SELECT CONCAT(DMNED_ID_DMND, '|', DMNED_CODE_ENTITE_DESTINATAIRE, '|', DMNED_VALEUR_ID_DESTINATAIRE, '|', DMNED_EMAIL_TYPE, '|',
+                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DMNED = {creees[0]}))
+        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {creees[0]}
+        """) : "";
+    Exiger(base1 == "4100011|INST_PROC|EAINS1||0"
+           && relu?.Lignes.FirstOrDefault(l => creees.Length == 2 && l.Id == creees[1]) is { Supprimable: true }
+           && await Valeur("SELECT CONCAT(DMNED_DESIGNATION_DESTINATAIRE, DMNED_NOMBRE_EXEMPLAIRE, DMNED_EMAIL_TYPE, CONVERT(int, DMNED_ENVOI_PAR_MAIL)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101") == modeleAvant,
+        $"editions en attente, ajout : l'institutionnel par son code d'entite et sa valeur, sans modele de courriel ni ligne Tribunal digital ; le document interne se retire ; le modele 4100101 intact ({base1})");
+    var tracesAjout = await Valeur($"""
+        SELECT STRING_AGG(CONCAT(Famille, ' ', Verbe, ' : ', Objet), ' / ') WITHIN GROUP (ORDER BY Id) FROM soc.Journal
+        WHERE Verbe = 'a cree' AND IdObjet IN ('{string.Join("', '", creees)}')
+        """);
+    Exiger(int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == journalAjout + 2
+           && tracesAjout == "demande a cree : l'édition « Publicité Procureur » pour PROCUREUR BANC EA / "
+                           + "demande a cree : l'édition « Courrier banc sans source » pour Document interne",
+        $"editions en attente, ajout : une trace « demande », « a cree » par edition ({tracesAjout})");
+    // Le jumeau accepte du doublon : la meme edition, une fois creee, ne se recree pas.
+    await RefuseEA("ajout du meme destinataire au meme document, une fois cree", N1, S1, ["ajout:0||Cette édition existe déjà."], aucun, [new(ProcureurEA, 4100101)]);
+
+    // SUPPRESSION ACCEPTEE (2001B88003) : 4100414, supprimable en 7b -- absente de la relecture, sa copie dans les supprimees (etat « E »
+    // faute d'etat d'emission), son historique et son evenement effaces (ceux de 4100413 restent), la reeditee 4100422 detachee.
+    var journalRetrait = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
+    var (codeRetrait, retrait) = await EnvoyerEA(N3, S3, aucun, suppressions: [4100414]);
+    Exiger(codeRetrait == HttpStatusCode.OK && retrait is { Fait: true, Message: "1 édition retirée." } && (retrait.Ids ?? []).SequenceEqual(["4100414"]),
+        $"editions en attente, suppression : 200, 4100414 retiree ({(int)codeRetrait} « {retrait?.Message} »)");
+    var apresRetrait = await LuesEA(N3, S3);
+    Exiger(apresRetrait is { Total: 17 } && apresRetrait.Lignes.All(l => l.Id != 4100414) && apresRetrait.Lignes.Any(l => l.Id == 4100413),
+        $"editions en attente, suppression : la relecture n'a plus 4100414, et garde 4100413 ({apresRetrait?.Total} lignes)");
+    var effets = await Valeur("""
+        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100414), ' | ',
+                      (SELECT CONCAT(DMNES_ID_DMND, ' ', DMNES_PHASE_TRAITEMENT, ' ', DMNES_ETAT_EMISSION, ' ', DMNES_LIBELLE_DOCUMENT, ' ',
+                                     CASE WHEN LEN(DMNES_AUTEUR_SUPPRESSION) > 0 AND DMNES_DATE_SUPPRESSION IS NOT NULL THEN 'auteur et date' ELSE 'SANS' END)
+                       FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNED = 4100414), ' | ',
+                      (SELECT STRING_AGG(CONVERT(varchar(10), DMNEH_ID_DMNED), ',') FROM v2.DEMANDE_EDITION_HISTO), ' | ',
+                      (SELECT STRING_AGG(JREVT_VALEUR_CLE, ',') FROM v2.JOURNAL_EVENEMENT), ' | ',
+                      (SELECT CONCAT('reeditee ', ISNULL(CONVERT(varchar(10), DMNED_ID_DMNED_REEDITEE), 'detachee')) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100422))
+        """);
+    Exiger(effets == "0 | 4100041 C E Recommandé sans retour auteur et date | 4100413 | 4100413 | reeditee detachee",
+        $"editions en attente, suppression : l'edition effacee, sa copie dans v2.DEMANDE_EDITION_SUPPRIMEE, historique et evenement effaces, reeditee detachee ({effets})");
+    var traceRetrait = await Valeur("SELECT CONCAT(Famille, ' ', Verbe, ' : ', Objet) FROM soc.Journal WHERE IdObjet = '4100414' AND Verbe = 'a supprime'");
+    Exiger(int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == journalRetrait + 1
+           && traceRetrait == "demande a supprime : l'édition « Recommandé sans retour » pour GREFFE BANC SUP",
+        $"editions en attente, suppression : une trace « demande », « a supprime » ({traceRetrait})");
+
+    // AJOUT ET RETRAIT DANS LE MEME ENVOI (2001B88001) : l'etude institutionnelle sur 4100101, et 4100104 (supprimable en 7b) retiree.
+    var (codeMixte, mixte) = await EnvoyerEA(N1, S1, aucun, [new(EtudeEA, 4100101)], [4100104]);
+    var apresMixte = await LuesEA(N1, S1);
+    Exiger(codeMixte == HttpStatusCode.OK && mixte is { Fait: true, Message: "1 édition ajoutée, 1 édition retirée." }
+           && apresMixte is not null && apresMixte.Lignes.All(l => l.Id != 4100104)
+           && apresMixte.Lignes.Any(l => l.Destinataire.Designation == "ETUDE DEMARREE EA" && l.Document == "Publicité Procureur"),
+        $"editions en attente, ajout et retrait en un envoi : ecrits ensemble ({(int)codeMixte} « {mixte?.Message} »)");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");

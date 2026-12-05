@@ -6,7 +6,8 @@ namespace RigV3.Contrats.Socle;
 // Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs ; la route : ModuleEditionsAttente.cs (même dossier). Lot 2 : l'ÉCRITURE
 // des changements (RoutesEditionsAttente.Enregistrer, EcrivainEditionsAttente.cs). Plan « Éditions : ajouter et supprimer un destinataire »
 // (plan-b3b4f134, fil chef conv-2375), lot 2 : la lecture rend aussi les destinataires et les documents qu'on peut ajouter, et pour chaque
-// édition si elle peut être retirée (DestinataireProposable, DocumentProposable, EditionAttenteLue.Supprimable).
+// édition si elle peut être retirée (DestinataireProposable, DocumentProposable, EditionAttenteLue.Supprimable). Lot 3 : l'écriture porte
+// aussi les AJOUTS et les SUPPRESSIONS de destinataires (ChangementsEditionsAttente.Ajouts / Suppressions, AjoutEditionAttente).
 // fix-ok: pas un correctif -- trois ajouts du lot 2 du plan-b3b4f134 (cet en-tête, EditionsAttenteLues et ses deux records, EditionAttenteLue).
 
 /// <summary>L'adresse de la lecture des éditions en attente d'une affaire.</summary>
@@ -28,11 +29,13 @@ public static class RoutesEditionsAttente
 
     /// <summary>
     /// POST, corps <see cref="ChangementsEditionsAttente"/> (lot 2 du plan-8b84ee34) : ENREGISTRER les changements du panneau Éditions sur
-    /// des demandes d'édition en attente de l'affaire -- mise à jour des seules colonnes changées, jamais de nouvelle ligne
-    /// (Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs, ses contrôles et ses sources RIG v2). Rend un ResultatGeste
-    /// (Contrats/EcransGeneres/GesteEcran.cs) : 200 Fait, tracé au journal des gestes ; 422 refusé, RIEN d'écrit, chaque faute dans
-    /// Erreurs (Id = l'id de l'édition, Champ = la colonne du panneau, <see cref="ColonnesEditionAttente"/>, vide pour l'édition entière) ;
-    /// 403 agent inconnu de la base du greffe ; 401 / 404 / 503 comme la lecture.
+    /// des demandes d'édition en attente de l'affaire -- mise à jour des seules colonnes changées -- et, dans le même envoi (plan-b3b4f134
+    /// lot 3), les destinataires AJOUTÉS (une demande d'édition créée par ajout) et RETIRÉS (sa demande d'édition supprimée)
+    /// (Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs, ses contrôles et ses sources RIG v2). Une seule transaction : rend un
+    /// ResultatGeste (Contrats/EcransGeneres/GesteEcran.cs) : 200 Fait, tracé au journal des gestes (Ids : les éditions changées, créées
+    /// puis retirées) ; 422 refusé, RIEN d'écrit, chaque faute dans Erreurs (Id = l'id de l'édition changée ou retirée, ou
+    /// <see cref="AjoutEditionAttente.IdErreur"/> pour un ajout ; Champ = la colonne du panneau, <see cref="ColonnesEditionAttente"/>, vide
+    /// pour l'édition entière) ; 403 agent inconnu de la base du greffe ; 401 / 404 / 503 comme la lecture.
     /// </summary>
     public const string Enregistrer = Editions;
 
@@ -47,8 +50,24 @@ public static class ColonnesEditionAttente
 }
 
 /// <summary>Les changements de l'agent sur les éditions en attente de l'affaire <paramref name="Numero"/> au SIREN <paramref name="Siren"/>
-/// (le rattachement de <see cref="RoutesEditionsAttente.Editions"/>) : une entrée par édition changée.</summary>
-public sealed record ChangementsEditionsAttente(string Numero, string? Siren, ChangementEditionAttente[] Changements);
+/// (le rattachement de <see cref="RoutesEditionsAttente.Editions"/>) : une entrée par édition changée ; <paramref name="Ajouts"/>, les
+/// destinataires ajoutés, dans l'ordre du tableau (plan-b3b4f134 lot 3) ; <paramref name="Suppressions"/>, les éditions retirées
+/// (<see cref="EditionAttenteLue.Id"/>, celles que la lecture dit <see cref="EditionAttenteLue.Supprimable"/>).</summary>
+public sealed record ChangementsEditionsAttente(string Numero, string? Siren, ChangementEditionAttente[] Changements,
+                                                AjoutEditionAttente[]? Ajouts = null, int[]? Suppressions = null);
+
+/// <summary>
+/// Un destinataire ajouté : <paramref name="Destinataire"/> est un <see cref="DestinataireProposable.Id"/> de la lecture ;
+/// <paramref name="Modele"/> l'édition en attente de l'affaire (<see cref="EditionAttenteLue.Id"/>) sur laquelle la nouvelle est faite,
+/// comme la ligne choisie dans le tableau des éditions de RIG v2 : sa demande, sa source et ses réglages d'impression ;
+/// <paramref name="Document"/> un <see cref="DocumentProposable.Code"/> de la même source, ou null pour le document du modèle
+/// (« Ajouter un destinataire pour cette édition »). Refusé si ce destinataire a déjà ce document.
+/// </summary>
+public sealed record AjoutEditionAttente(string Destinataire, int Modele, string? Document = null)
+{
+    /// <summary>L'Id d'une erreur sur l'ajout de rang <paramref name="rang"/> (0 = le premier de <see cref="ChangementsEditionsAttente.Ajouts"/>).</summary>
+    public static string IdErreur(int rang) => "ajout:" + rang.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
 
 /// <summary>
 /// Ce qui change sur l'édition <paramref name="Id"/> (<see cref="EditionAttenteLue.Id"/>) ; null = inchangé. Impression : la case et le
