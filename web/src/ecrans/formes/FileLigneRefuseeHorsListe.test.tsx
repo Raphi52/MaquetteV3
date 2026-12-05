@@ -46,6 +46,9 @@ describe('File : une ligne refusée que la relecture ne rend plus reste en rouge
     // La ligne refusee reste, en rouge, avec le message du serveur.
     await waitFor(() => expect(container.querySelector('.rig-eg-ligne__erreur')?.textContent).toBe(message))
     expect(container.textContent).toContain('SLDI')
+    // La ligne refusee n'est plus « a relancer » : elle ne compte pas dans la tuile « A relancer » (son etat n'est plus AFaire).
+    const ligneRefusee = [...container.querySelectorAll('tr')].find((tr) => tr.textContent?.includes('SLDI'))!
+    expect(ligneRefusee.textContent).not.toContain('À relancer')
     // La ligne ecrite, elle, n'est plus dans la liste.
     expect(container.textContent).not.toContain('AXE SAS')
     // Le compte des lignes en rouge le dit : une ligne a corriger.

@@ -122,8 +122,10 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
       editionsDe(resultats)
       const parLigne = erreursDeLignes(resultats)
       rouges.poser(Object.assign({}, parLigne, ...resultats.map((x) => erreursDeChamps(x.resultat))))
-      // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus.
-      poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined).map((l, k) => ({ ...l, i: -(k + 1) })))
+      // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
+      // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.
+      poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined)
+        .map((l, k) => ({ ...l, i: -(k + 1), etat: '', erreur: parLigne[cleLigne(l)] ?? null })))
     })
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
