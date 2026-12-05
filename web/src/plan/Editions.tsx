@@ -26,6 +26,8 @@
 // valeurs des editions lues), filtree par ce qu'on tape ; choisir une valeur la remonte comme une frappe. La liste est
 // celle de ChampSuggere, calee sous le cadre de la case (« cet autocomplete est super moche », 04/12/2026 : le
 // <datalist> natif s'ouvrait en bulle noire). L'historique de saisie du navigateur n'y entre pas (autocomplete off).
+// Une valeur tapee qui n'y est pas s'y AJOUTE par la derniere ligne de la liste (geste « editionAjouterValeur », 05/12/2026) :
+// le C# la retient dans les preferences de l'agent (AccueilEtat.ValeursEditions) et la propose ensuite partout.
 // fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
 
 import { useRef } from 'react'
@@ -239,6 +241,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, erreur, fi
       )}
       <ChampSuggere className="rig-editions__saisie" valeur={valeur} placeholder={c.mot} spellCheck={false}
                     suggestions={figee === undefined ? suggestions : []} ancre={cadre}
+                    ajouter={figee === undefined ? (v) => plan('editionAjouterValeur', { canal: c.code, valeur: v }) : undefined}
                     aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
                     changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
     </div>

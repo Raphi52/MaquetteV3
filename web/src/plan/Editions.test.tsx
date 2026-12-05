@@ -251,7 +251,9 @@ describe('Panneau des editions : deplie', () => {
   const suggestions = { imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'],
                         mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [] }
   const liste = () => document.querySelector('[role="listbox"]')
-  const options = () => [...(liste()?.querySelectorAll('[role="option"]') ?? [])]
+  // Les suggestions de la liste, sans sa ligne « Ajouter » (ajout()).
+  const options = () => [...(liste()?.querySelectorAll('[role="option"]:not(.rig-suggestions__ajouter)') ?? [])]
+  const ajout = () => liste()?.querySelector('[role="option"].rig-suggestions__ajouter') ?? null
   const valeurs = () => options().map((o) => o.textContent)
   const saisies = (r: Element) => champs(r).map((c) => c.querySelector('.rig-editions__saisie') as HTMLInputElement)
 
@@ -259,9 +261,9 @@ describe('Panneau des editions : deplie', () => {
     const { container } = rendre(editions, false, 360, { suggestions })
     const [procureur, sivera] = rangs(container)
     expect(container.querySelector('datalist')).toBeNull()
-    // Un canal sans valeur a proposer (le Tribunal digital) reste un champ ordinaire ; aucun n'a l'historique du navigateur.
+    // Chaque canal a sa liste, meme sans valeur a proposer (le Tribunal digital : on peut y ajouter) ; aucun n'a l'historique du navigateur.
     expect(saisies(procureur!).map((s) => [s.getAttribute('role'), s.getAttribute('autocomplete'), s.getAttribute('list')]))
-      .toEqual([['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null], [null, 'off', null]])
+      .toEqual([['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null]])
     const ouvrir = (s: HTMLInputElement) => {
       fireEvent.click(s)
       const vues = liste() ? valeurs() : null
@@ -337,6 +339,57 @@ describe('Panneau des editions : deplie', () => {
     fireEvent.keyDown(imp, { key: 'Tab' })
     expect(liste()).toBeNull()
     expect(gestes()).toEqual([])
+  })
+
+  // LE BOUTON « AJOUTER » (demande du 05/12/2026, « faut un bouton pour pouvoir ajouter d'autres trucs qui sont pas proposés ») :
+  // une valeur tapée qu'aucune suggestion ne porte a la dernière ligne de la liste ; la prendre la garde dans le champ et la
+  // remonte au C# (« editionAjouterValeur »), qui la retient et la propose ensuite partout.
+  it("une valeur qui n'est pas proposée s'ajoute par la dernière ligne de la liste, au clavier ou au clic", () => {
+    const { container, gestes } = rendre(editions, false, 360, { suggestions })
+    const cof = saisies(rangs(container)[1]!)[1]!
+    fireEvent.focus(cof)
+    fireEvent.input(cof, { target: { value: '3801_HUIS' } })
+    expect(valeurs()).toEqual([])
+    expect(ajout()!.textContent).toBe('Ajouter « 3801_HUIS »')
+    expect(ajout()!.querySelector('b')!.textContent).toBe('3801_HUIS')
+    fireEvent.keyDown(cof, { key: 'ArrowDown' })
+    expect([cof.getAttribute('aria-activedescendant'), ajout()!.getAttribute('aria-selected')]).toEqual([ajout()!.id, 'true'])
+    expect(fireEvent.keyDown(cof, { key: 'Enter' })).toBe(false)
+    expect([liste(), cof.value]).toEqual([null, '3801_HUIS'])
+    // Au clic, sous les suggestions qui contiennent la frappe, separee d'elles ; la valeur est prise sans ses blancs.
+    fireEvent.input(cof, { target: { value: ' 3801 ' } })
+    expect(valeurs()).toEqual(['3801_PARQUET'])
+    expect(ajout()!.classList.contains('rig-suggestions__ajouter--apres')).toBe(true)
+    fireEvent.click(ajout()!)
+    expect([liste(), cof.value]).toEqual([null, '3801'])
+    expect(gestes()).toEqual([
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_HUIS' }],
+      ['editionAjouterValeur', { canal: 'cof', valeur: '3801_HUIS' }],
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: ' 3801 ' }],
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801' }],
+      ['editionAjouterValeur', { canal: 'cof', valeur: '3801' }],
+    ])
+  })
+
+  it("rien à ajouter pour une valeur déjà proposée (sans la casse) ; un canal sans suggestion propose l'ajout", () => {
+    const { container } = rendre(editions, false, 360, { suggestions })
+    const [procureur, sivera] = rangs(container)
+    const cof = saisies(sivera!)[1]!
+    fireEvent.focus(cof)
+    fireEvent.input(cof, { target: { value: '3801_parquet' } })
+    expect([valeurs(), ajout()]).toEqual([['3801_PARQUET'], null])
+    fireEvent.blur(cof)
+    // Au clic sur une valeur deja proposee : la liste, sans « Ajouter ».
+    const mel = saisies(procureur!)[2]!
+    fireEvent.click(mel)
+    expect([valeurs(), ajout()]).toEqual([suggestions.mel, null])
+    fireEvent.blur(mel)
+    // Le Tribunal digital ne propose rien : la frappe n'ouvre que « Ajouter ».
+    const trib = saisies(sivera!)[3]!
+    fireEvent.click(trib)
+    expect(liste()).toBeNull()
+    fireEvent.input(trib, { target: { value: 'TC LYON' } })
+    expect([valeurs(), ajout()!.textContent]).toEqual([[], 'Ajouter « TC LYON »'])
   })
 
   it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas", () => {

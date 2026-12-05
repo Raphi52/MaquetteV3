@@ -4234,6 +4234,16 @@
   flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
+/* La derniere ligne, « + Ajouter « valeur » » (05/12/2026) : une valeur tapee qui n'est pas proposee, en couleur d'accent,
+   separee des suggestions par un filet. */
+.rig-suggestions__ajouter { gap: 8px; }
+.rig-suggestions__ajouter .rig-suggestions__valeur { color: var(--rig-accent); }
+.rig-suggestions__ajouter .rig-suggestions__valeur b { color: inherit; }
+.rig-suggestions__ajouter--apres { margin-top: 3px; border-top: 1px solid var(--rig-bord-faible); border-radius: 0 0 5px 5px; }
+.rig-suggestions__plus {
+  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
+  stroke-width: 2; stroke-linecap: round;
+}
 
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }

@@ -190,7 +190,8 @@ public sealed partial class SessionPlanTravail
     /// d'editions ») : par canal, les valeurs que portent les editions de l'affaire TELLES QUE LUES -- la file de la base, ou la
     /// demonstration --, jamais la saisie en cours, dont chaque frappe se proposerait elle-meme. L'impression met en tete les imprimantes
     /// du greffe que RIG v2 accepte (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) ; le courriel propose
-    /// une adresse a la fois (une case en porte plusieurs, separees par « ; »).
+    /// une adresse a la fois (une case en porte plusieurs, separees par « ; »). S'y melent les valeurs que l'agent a AJOUTEES
+    /// (bouton « Ajouter » de la liste, AccueilEtat.ValeursEditions), sur toutes ses affaires.
     /// </summary>
     private SuggestionsEditions SuggestionsDesEditions(Dossier d)
     {
@@ -207,14 +208,31 @@ public sealed partial class SessionPlanTravail
             lues = ArbreDemo.Editions(d.Numero, d.Objet);
         }
         var destinataires = lues.Where(e => !e.EstGroupe).ToArray();
+        var ajoutees = Etat.ValeursEditions;
+        IEnumerable<string?> Ajoutees(string canal) => ajoutees.TryGetValue(canal, out var v) ? v : [];
         static string[] Valeurs(IEnumerable<string?> valeurs)
             => [.. valeurs.Select(v => (v ?? "").Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
         static IEnumerable<string?> Triees(IEnumerable<string?> valeurs) => valeurs.Order(StringComparer.OrdinalIgnoreCase);
         return new(
-            Valeurs([.. imprimantes, .. Triees(destinataires.Select(e => e.Imprimante))]),
-            Valeurs(Triees(destinataires.Select(e => e.Detail?.CoffreFort))),
-            Valeurs(Triees(destinataires.SelectMany(e => (e.Detail?.Courriel ?? "").Split(';')))),
-            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Where(t => t?.Trim() != AucunTribunal))));
+            Valeurs([.. imprimantes, .. Triees(destinataires.Select(e => e.Imprimante).Concat(Ajoutees("imp")))]),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.CoffreFort).Concat(Ajoutees("cof")))),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.Courriel).Concat(Ajoutees("mel")).SelectMany(c => (c ?? "").Split(';')))),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Concat(Ajoutees("trib")).Where(t => t?.Trim() != AucunTribunal))));
+    }
+
+    /// <summary>Les canaux du tableau des editions, tels que l'ecran les nomme (web/src/plan/Editions.tsx, CANAUX).</summary>
+    private static readonly string[] CanauxEditions = ["imp", "cof", "mel", "trib"];
+
+    /// <summary>Une valeur ajoutee aux suggestions d'un canal (geste « editionAjouterValeur », bouton « Ajouter » de la liste d'un
+    /// champ) : le canal et la valeur.</summary>
+    private sealed record GesteValeurEdition(string Canal, string Valeur);
+
+    /// <summary>Retient la valeur dans les preferences de l'agent (AccueilEtat.MemoriserValeurEdition) : elle est proposee
+    /// tout de suite, sur chaque ligne et chaque affaire, et aux prochaines sessions. Un canal inconnu ne retient rien.</summary>
+    private void AjouterValeurEdition(GesteValeurEdition g)
+    {
+        if (!CanauxEditions.Contains(g.Canal) || string.IsNullOrWhiteSpace(g.Valeur)) return;
+        Etat.ValeursEditions = AccueilEtat.MemoriserValeurEdition(g.Canal, g.Valeur);
     }
 
     /// <summary>Ce que la chaine d'edition de RIG v2 ne laisse plus changer sur l'edition de la ligne <paramref name="ligne"/>

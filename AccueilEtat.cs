@@ -621,6 +621,32 @@ public sealed class AccueilEtat
         return true;
     }
 
+    /// <summary>
+    /// Les valeurs que l'agent a AJOUTEES aux suggestions du panneau des editions (bouton « Ajouter » de la liste d'un champ,
+    /// demande du 05/12/2026 : « faut un bouton pour pouvoir ajouter d'autres trucs qui sont pas proposes »), par canal
+    /// (« imp », « cof », « mel », « trib ») et dans l'ordre d'ajout. Pont/PlanTravailEditions.cs les mele a ce que les editions
+    /// lues proposent. Elles font partie des <see cref="Preferences"/> : branchee au serveur, l'agent les retrouve ailleurs.
+    /// </summary>
+    public Dictionary<string, List<string>> ValeursEditions { get; set; } = new();
+
+    /// <summary>Au-dela, la plus ancienne valeur ajoutee d'un canal sort : sans plafond le fichier grossirait sans fin.</summary>
+    public const int PlafondValeursEdition = 50;
+
+    /// <summary>Retient une valeur ajoutee aux suggestions d'un canal, en relisant le fichier comme les autres Memoriser* :
+    /// une valeur vide, ou deja retenue (sans la casse), ne change rien. Rend les valeurs retenues apres le geste.</summary>
+    public static Dictionary<string, List<string>> MemoriserValeurEdition(string canal, string valeur)
+    {
+        var etat = Charger();
+        var v = (valeur ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(canal) || v.Length == 0) return etat.ValeursEditions;
+        if (!etat.ValeursEditions.TryGetValue(canal, out var liste)) etat.ValeursEditions[canal] = liste = [];
+        if (liste.Contains(v, StringComparer.OrdinalIgnoreCase)) return etat.ValeursEditions;
+        liste.Add(v);
+        if (liste.Count > PlafondValeursEdition) liste.RemoveRange(0, liste.Count - PlafondValeursEdition);
+        etat.Ecrire();
+        return etat.ValeursEditions;
+    }
+
     // ---------------------------------------------------------------------------------------------
     // SOC-013 : LES PREFERENCES SUIVENT L'AGENT D'UN SERVEUR RDS A L'AUTRE.
     // fix-ok: cause lue dans le code -- Chemin (plus bas) pose les reglages dans %APPDATA% du SERVEUR ou
@@ -645,7 +671,7 @@ public sealed class AccueilEtat
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),
         nameof(Alertes), nameof(CategoriesAlertes), nameof(CategoriesRepliees), nameof(ReglagesAlertes),
-        nameof(AideVue),
+        nameof(AideVue), nameof(ValeursEditions),
     ];
 
     /// <summary>Ce qui recoit les preferences a chaque ecriture du fichier ; null sans serveur (rien ne part).</summary>
@@ -757,6 +783,7 @@ public sealed class AccueilEtat
             TriClasseur = fichier.TriClasseur;
             Imprimante = fichier.Imprimante;
             AideVue = fichier.AideVue;
+            ValeursEditions = fichier.ValeursEditions;
             // Les dossiers ouverts n'appartiennent eux aussi qu'au fichier (MemoriserDossiersOuverts).
             DossiersOuverts = fichier.DossiersOuverts;
         }

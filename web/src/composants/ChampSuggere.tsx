@@ -4,7 +4,10 @@
 //   - elle s'ouvre pendant la frappe (filtree par ce qu'on tape, la partie trouvee en gras), au clic dans le champ et
 //     sur Fleche bas (toutes les valeurs, celle du champ cochee) ;
 //   - Fleches haut/bas choisissent, Entree ou un clic prend la valeur, Echap ou Tab referme sans rien changer ;
-//   - prendre une valeur la remonte par `changer`, comme une frappe.
+//   - prendre une valeur la remonte par `changer`, comme une frappe ;
+//   - avec `ajouter`, une valeur tapee qui n'est pas proposee a sa derniere ligne, « + Ajouter « valeur » » (demande du
+//     05/12/2026 : « faut un bouton pour pouvoir ajouter d'autres trucs qui sont pas proposes ») : un clic ou Entree la
+//     garde dans le champ et la remonte par `ajouter`, qui la retient pour les prochaines fois.
 // La liste est en position FIXE, calee sur `ancre` (le cadre visible du champ, sinon le champ) : le tableau qui defile
 // l'aurait coupee. Sans place dessous (panneau en bas de fenetre), elle s'ouvre au-dessus.
 // fix-ok: remplace le <datalist> natif des editions, pas un correctif.
@@ -41,9 +44,11 @@ export interface ProprietesChampSuggere extends ProprietesSaisie {
   suggestions: readonly string[]
   /** Le cadre sur lequel la liste se cale (largeur, bord bas) ; le champ lui-meme sans lui. */
   ancre?: RefObject<HTMLElement | null>
+  /** Retient une valeur qui n'etait pas proposee (ligne « Ajouter » de la liste) ; sans lui, pas de ligne « Ajouter ». */
+  ajouter?: ((valeur: string) => void) | undefined
 }
 
-export function ChampSuggere({ suggestions, ancre, changer, onKeyDown, onFocus, onBlur, onClick, ...saisie }: ProprietesChampSuggere) {
+export function ChampSuggere({ suggestions, ancre, ajouter, changer, onKeyDown, onFocus, onBlur, onClick, ...saisie }: ProprietesChampSuggere) {
   const id = useId()
   // Le champ, pris sur ses evenements : Saisie tient sa propre reference.
   const champ = useRef<HTMLInputElement | null>(null)
@@ -51,9 +56,14 @@ export function ChampSuggere({ suggestions, ancre, changer, onKeyDown, onFocus, 
   const [ouverture, poserOuverture] = useState<Ouverture | null>(null)
   const [active, poserActive] = useState(-1)
   const [place, poserPlace] = useState<CSSProperties>({})
-  const inerte = saisie.readOnly === true || saisie.disabled === true || suggestions.length === 0
+  const inerte = saisie.readOnly === true || saisie.disabled === true || (suggestions.length === 0 && ajouter === undefined)
   const proposees = ouverture === null || inerte ? [] : filtrerSuggestions(suggestions, ouverture.filtre)
-  const ouverte = proposees.length > 0
+  // La valeur du champ (tapee, ou deja la au clic) qu'aucune suggestion ne porte : la ligne « Ajouter » la propose.
+  const candidat = ouverture === null || inerte || ajouter === undefined ? '' : ouverture.courante.trim()
+  const nouveau = candidat !== '' && !suggestions.some((v) => pareil(v, candidat)) ? candidat : null
+  // Les lignes de la liste : les suggestions, puis « Ajouter » (a la place `proposees.length`).
+  const nombre = proposees.length + (nouveau === null ? 0 : 1)
+  const ouverte = nombre > 0
   const idOption = (i: number) => `${id}-${i}`
 
   // Toutes les valeurs, celle du champ cochee et choisie (clic dans le champ, fleches).
@@ -69,9 +79,19 @@ export function ChampSuggere({ suggestions, ancre, changer, onKeyDown, onFocus, 
     fermer()
     changer(v)
   }
+  // La ligne « Ajouter » : la valeur reste dans le champ (sans ses blancs), puis elle est retenue.
+  const ajouterNouveau = (v: string) => {
+    const el = champ.current
+    if (el && el.value !== v) { el.value = v; changer(v) }
+    fermer()
+    ajouter?.(v)
+  }
+  const prendreLigne = (i: number) => {
+    if (i < proposees.length) prendre(proposees[i]!)
+    else if (nouveau !== null) ajouterNouveau(nouveau)
+  }
 
   // La place de la liste, recalculee quand elle s'ouvre, change de taille, ou que la page defile dessous.
-  const nombre = proposees.length
   useLayoutEffect(() => {
     if (!ouverte) return
     const caler = () => {
@@ -115,7 +135,7 @@ export function ChampSuggere({ suggestions, ancre, changer, onKeyDown, onFocus, 
         else poserActive(active <= 0 ? nombre - 1 : active - 1)
         return
       case 'Enter':
-        if (ouverte && active >= 0) { e.preventDefault(); prendre(proposees[active]!) }
+        if (ouverte && active >= 0) { e.preventDefault(); prendreLigne(active) }
         else if (ouverte) fermer()
         return
       case 'Escape':
@@ -129,7 +149,7 @@ export function ChampSuggere({ suggestions, ancre, changer, onKeyDown, onFocus, 
 
   return (
     <>
-      {/* Sans valeur a proposer (ou fige), un champ ordinaire : rien n'annonce de liste. */}
+      {/* Sans valeur a proposer ni a ajouter (ou fige), un champ ordinaire : rien n'annonce de liste. */}
       <Saisie {...saisie} autoComplete="off"
               {...(inerte ? {} : {
                 role: 'combobox', 'aria-autocomplete': 'list' as const, 'aria-expanded': ouverte,
@@ -168,6 +188,16 @@ export function ChampSuggere({ suggestions, ancre, changer, onKeyDown, onFocus, 
               </div>
             )
           })}
+          {nouveau !== null && (
+            <div id={idOption(proposees.length)} role="option" aria-selected={active === proposees.length}
+                 className={'rig-suggestions__option rig-suggestions__ajouter'
+                            + (proposees.length > 0 ? ' rig-suggestions__ajouter--apres' : '')}
+                 title="Ajouter cette valeur aux suggestions : elle sera proposée dans toutes les éditions"
+                 onMouseEnter={() => poserActive(proposees.length)} onClick={() => ajouterNouveau(nouveau)}>
+              <svg className="rig-suggestions__plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg>
+              <span className="rig-suggestions__valeur">Ajouter « <b>{nouveau}</b> »</span>
+            </div>
+          )}
         </div>
       )}
     </>

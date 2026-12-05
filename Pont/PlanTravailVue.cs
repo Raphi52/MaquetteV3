@@ -854,6 +854,7 @@ public sealed partial class SessionPlanTravail
             case "editionsDeplier": EditionsReplie = false; break;
             case "editionsHauteur": RegleHauteurEditions(valeur.GetDouble()); break;
             case "editionModifier": ModifierEdition(Lire<GesteEdition>(valeur)); break;
+            case "editionAjouterValeur": AjouterValeurEdition(Lire<GesteValeurEdition>(valeur)); break;
             case "editionsValider": ValiderEditions(); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;

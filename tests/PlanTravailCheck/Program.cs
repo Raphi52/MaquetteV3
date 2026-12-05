@@ -1029,6 +1029,7 @@ internal static class Programme
         JouerIdentiteDeLAffaire();
         JouerParcoursDuDossier();
         JouerOeilDuDocument();
+        JouerValeursAjoutees();
         // En dernier : il remet a zero le registre des affaires ouvertes de l'etat du banc.
         JouerEditionsDeLaFile();
     }
@@ -1296,6 +1297,64 @@ internal static class Programme
             Faire("afficherDocument");
             Exiger(D().Apercu is null,
                 "jumeau : le geste n'y ouvre rien -- ni colonne vide, ni la piece d'une autre affaire");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
+            try { File.Delete(etatIci); } catch (IOException) { }
+            try { Directory.Delete(PiecesJointes.DossierPour(etatIci), recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// 21. LE BOUTON « AJOUTER » DE LA LISTE D'UN CHAMP DES EDITIONS (demande du 05/12/2026 : « faut un bouton pour pouvoir
+    /// ajouter d'autres trucs qui sont pas proposes »). La valeur ajoutee est proposee tout de suite, triee avec les autres, sur
+    /// chaque affaire, et retenue dans les preferences de l'agent : une session neuve la propose encore. Etat a part, comme 19 :
+    /// les valeurs retenues changeraient les suggestions attendues par les autres parties.
+    /// </summary>
+    private static void JouerValeursAjoutees()
+    {
+        var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
+        var etatIci = Path.Combine(Path.GetTempPath(), "rigv3-valeurs-" + Guid.NewGuid().ToString("N") + ".json");
+        Environment.SetEnvironmentVariable("RIGV3_ETAT", etatIci);
+        try
+        {
+            var s = new SessionPlanTravail(null, null);
+            s.Initialiser();
+            void Faire(string geste, object? valeur = null) => s.Agir(geste, Valeur(valeur));
+            SuggestionsEditions Sugg() => s.Vue().Dossier!.EditionsSuggestions;
+
+            Faire("ouvrirNumero", "004176");
+            Exiger(Sugg().Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_MANDATAIRE", "3801_PARQUET"]) && Sugg().Trib.Length == 0,
+                $"precondition : les coffres des editions, aucun tribunal ({string.Join(", ", Sugg().Cof)})");
+            Faire("editionAjouterValeur", new { canal = "cof", valeur = "  3801_HUISSIER  " });
+            Exiger(Sugg().Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_HUISSIER", "3801_MANDATAIRE", "3801_PARQUET"]),
+                $"la valeur ajoutee est proposee tout de suite, sans ses blancs, triee avec les autres ({string.Join(", ", Sugg().Cof)})");
+            Faire("editionAjouterValeur", new { canal = "trib", valeur = "TC LYON" });
+            Faire("editionAjouterValeur", new { canal = "mel", valeur = "huissier@etude.fr" });
+            Exiger(Sugg().Trib.SequenceEqual(["TC LYON"]) && Sugg().Mel.Contains("huissier@etude.fr"),
+                $"chaque canal a les siennes ; le Tribunal digital, qui ne proposait rien, propose la sienne ({string.Join(", ", Sugg().Trib)})");
+            Exiger(AccueilEtat.Charger().ValeursEditions is { } retenues && retenues["cof"].SequenceEqual(["3801_HUISSIER"])
+                   && retenues["trib"].SequenceEqual(["TC LYON"]),
+                "elles sont retenues dans les preferences de l'agent (accueil.json), par canal");
+
+            // Jumeaux : rien de neuf n'est retenu pour une valeur deja la (sans la casse), vide, ou d'un canal inconnu.
+            Faire("editionAjouterValeur", new { canal = "cof", valeur = "3801_huissier" });
+            Faire("editionAjouterValeur", new { canal = "cof", valeur = "   " });
+            Faire("editionAjouterValeur", new { canal = "fax", valeur = "0475000000" });
+            Exiger(AccueilEtat.Charger().ValeursEditions is { } apres && apres["cof"].Count == 1 && !apres.ContainsKey("fax"),
+                $"jumeau : une valeur deja retenue (sans la casse), vide ou d'un canal inconnu ne s'ajoute pas ({JsonSerializer.Serialize(AccueilEtat.Charger().ValeursEditions)})");
+
+            // Sur une autre affaire, puis dans une session neuve (prochain demarrage) : toujours proposee.
+            Faire("ouvrirNumero", "004151");
+            Exiger(Sugg().Cof.Contains("3801_HUISSIER"), "elle est proposee sur une autre affaire");
+            s.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            var neuve = new SessionPlanTravail(null, null);
+            neuve.Initialiser();
+            neuve.Agir("ouvrirNumero", Valeur("004176"));
+            Exiger(neuve.Vue().Dossier!.EditionsSuggestions.Cof.Contains("3801_HUISSIER"),
+                "une session neuve la propose encore (prochain demarrage)");
+            neuve.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
         finally
         {
