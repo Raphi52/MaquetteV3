@@ -71,6 +71,10 @@ public sealed record NoeudGed(string Libelle, string Icone, string Date, int Pag
 /// au coffre, tribunal digital, envoi par courriel, Ex., imprimer,
 /// imprimante, file ou imprimante, apercu avant impression, recto/verso,
 /// file differee, impression supplementaire.
+/// Puis ce que le panneau des editions en fait pendant la session (plan-b3b4f134, lot 1) : une ligne
+/// <paramref name="Nouvelle"/> vient d'« Ajouter un destinataire », une ligne <paramref name="Retiree"/>
+/// reste barree jusqu'a « Envoyer » (TreeviewDestinataire.IsSupprimee de RIG v2), et
+/// <paramref name="NonSupprimable"/> dit pourquoi RIG v2 refuse de la supprimer (null : elle se retire).
 /// </summary>
 public sealed record LigneEdition(string Destinataire, string NomDocument,
                                   bool Agrafage, bool CoffreFort, bool TribunalDigital,
@@ -78,7 +82,17 @@ public sealed record LigneEdition(string Destinataire, string NomDocument,
                                   string Imprimante, string FileImprimante,
                                   bool AffAvantImpression, bool RectoVerso,
                                   string FileDifferee, bool ImpressionSupplementaire,
-                                  int Niveau, bool EstGroupe, DetailEdition? Detail);
+                                  int Niveau, bool EstGroupe, DetailEdition? Detail,
+                                  bool Nouvelle = false, bool Retiree = false, string? NonSupprimable = null);
+
+/// <summary>
+/// Un destinataire qu'« Ajouter un destinataire » propose (OPE_ChoixDestinataire de RIG v2 : les
+/// destinataires de la source, puis les institutionnels) : ce qui l'identifie, son nom tel que la
+/// ligne ajoutee le montrera (« Nom (fonction) », comme les lignes du tableau), s'il est
+/// institutionnel, et sa fiche (adresse, courriel, coffre-fort), que la nouvelle edition reprend
+/// (DemandeEdition.IEditionSetDestinataire).
+/// </summary>
+public sealed record DestinataireEdition(string Id, string Nom, bool Institutionnel, DetailEdition Detail);
 
 /// <summary>
 /// Le detail du destinataire selectionne. Champs et libelles LUS dans
@@ -158,6 +172,20 @@ public static class ArbreDemo
 
     public static readonly string[] Imprimantes =
         [@"\\srv-print\GREFFE-01", @"\\srv-print\GREFFE-02", "Apercu PDF"];
+
+    /// <summary>Les coffres-forts que le greffe de demonstration connait (menu « Ajouter un coffre-fort » du panneau des editions),
+    /// a la forme de LecteurEditionsAttente.CoffresFortsAsync : par nom, ses titulaires. Ceux des editions de demonstration y sont.
+    /// Un tuple et non CoffreFortGreffe du contrat : ce fichier est compile seul par des bancs sans RigV3.Contrats (GedCheck,
+    /// PersistanceGedCheck) ; Pont/PlanTravailEditions.cs le convertit.</summary>
+    public static readonly (string Nom, string[] Titulaires)[] CoffresForts =
+    [
+        ("3801_BANQUE_DE_FRANCE", new[] { "Banque de France, succursale de Grenoble" }),
+        ("3801_GRENOBLE_DDFIP", new[] { "DDFIP de l'Isère", "Pôle de recouvrement spécialisé" }),
+        ("3801_GRENOBLE_Etude-AJP", new[] { "SELARL Administrateurs judiciaires partenaires" }),
+        ("3801_GRENOBLE_URSSAF", new[] { "URSSAF Rhône-Alpes" }),
+        ("3801_MANDATAIRE", new[] { "Mandataire judiciaire de démonstration" }),
+        ("3801_PARQUET", new[] { "Parquet du tribunal judiciaire de Grenoble" }),
+    ];
 
     public static readonly string[] FilesDifferees =
         ["Production (PS)", "Nuit (differe)", "Sans file"];
@@ -455,6 +483,44 @@ public static class ArbreDemo
                  new(denomination, "Service comptabilite", "12 rue des Lilas\n38000 GRENOBLE",
                      "NORMAL", "04 76 00 00 00", "109 678 235", "", "", "", "Pas de tribunal",
                      "", "compta@amitel.fr", false, ""))
+        ];
+    }
+
+    /// <summary>
+    /// Les destinataires qu'« Ajouter un destinataire » propose sur une affaire de demonstration, dans
+    /// l'ordre des deux listes d'OPE_ChoixDestinataire (RIG v2) : ceux du dossier, puis les institutionnels.
+    /// Ceux qui recoivent deja une edition de l'affaire (le debiteur, le liquidateur, le juge commissaire,
+    /// la DDFIP, le Bodacc, le Procureur) sont ceux du tableau, nom et fiche compris ; les coffres-forts des
+    /// autres sont ceux du greffe (CoffresForts).
+    /// </summary>
+    public static DestinataireEdition[] Destinataires(string numero, string denomination)
+    {
+        var lignes = Editions(numero, denomination).Where(e => !e.EstGroupe).ToArray();
+        DestinataireEdition DuTableau(string id, string debut, bool institutionnel)
+        {
+            var l = lignes.First(e => e.Destinataire.StartsWith(debut, StringComparison.Ordinal));
+            return new(id, l.Destinataire, institutionnel, l.Detail!);
+        }
+        static DetailEdition Fiche(string designation, string adresse, string coffre = "", string courriel = "")
+            => new(designation, "", adresse, "NORMAL", "", "", "", coffre, "", "Pas de tribunal", "", courriel, false, "");
+        return
+        [
+            DuTableau("DEBITEUR", denomination, false),
+            new("DIRIGEANT", "M. MARTIN Paul (Dirigeant)", false,
+                Fiche("Monsieur MARTIN Paul", "3 rue des Alpes\n38000 GRENOBLE", courriel: "p.martin@exemple.fr")),
+            DuTableau("LIQUIDATEUR", "Me SERRANO Philippe", false),
+            new("ADMINISTRATEUR", "SELARL AJP (Administrateur judiciaire)", false,
+                Fiche("SELARL Administrateurs judiciaires partenaires", "5 place Notre-Dame\n38000 GRENOBLE", "3801_GRENOBLE_Etude-AJP")),
+            DuTableau("JUGE", "Mme SIVERA Brigitte", false),
+            new("AGS", "AGS - CGEA d'Annecy (Assurance des salaires)", true,
+                Fiche("AGS - Centre de gestion et d'études AGS d'Annecy", "Immeuble Le Mercure\n74000 ANNECY")),
+            new("BANQUE_DE_FRANCE", "Banque de France, succursale de Grenoble (Banque de France)", true,
+                Fiche("Banque de France", "Place de Verdun\n38000 GRENOBLE", "3801_BANQUE_DE_FRANCE")),
+            DuTableau("DDFIP", "Monsieur le Directeur Departemental", true),
+            DuTableau("BODACC", "OFFICE SPECIAL DE PUBLICITE", true),
+            DuTableau("PARQUET", "Monsieur le Procureur", true),
+            new("URSSAF", "URSSAF Rhône-Alpes (Organisme social)", true,
+                Fiche("URSSAF Rhône-Alpes", "6 rue du 19 Mars 1962\n38000 GRENOBLE", "3801_GRENOBLE_URSSAF")),
         ];
     }
 }

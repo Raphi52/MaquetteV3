@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
 import type { ProprietesEditions } from './Editions'
-import type { DetailEdition, GestePlan, LigneEdition } from './types'
+import type { DestinataireEdition, DetailEdition, DocumentAjoutable, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 afterEach(cleanup)
 
@@ -21,6 +21,7 @@ function groupe(libelle: string, niveau: number): LigneEdition {
     destinataire: libelle, nomDocument: '', agrafage: false, coffreFort: false, tribunalDigital: false, envoiParMail: false,
     exemplaires: 0, imprimer: false, imprimante: '', fileImprimante: '', affAvantImpression: false, rectoVerso: false,
     fileDifferee: '', impressionSupplementaire: false, niveau, estGroupe: true, detail: null,
+    nouvelle: false, retiree: false, nonSupprimable: null,
   }
 }
 function edition(destinataire: string, document: string, autres: Partial<LigneEdition> = {}): LigneEdition {
@@ -248,18 +249,30 @@ describe('Panneau des editions : deplie', () => {
   // LES SUGGESTIONS (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'éditions ») : chaque champ
   // d'un canal ouvre la liste de son canal, que le C# remplit. Plus de <datalist> natif (« cet autocomplete est
   // super moche », 04/12/2026) : la liste de ChampSuggere, filtrée par la frappe, au clavier comme à la souris.
-  const suggestions = { imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'],
-                        mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [] }
-  const liste = () => document.querySelector('[role="listbox"]')
-  const options = () => [...(liste()?.querySelectorAll('[role="option"]') ?? [])]
+  // L'Impression et le Coffre-fort ont en plus le catalogue du greffe, que le bouton « Ajouter » ouvre (05/12/2026).
+  const suggestions: SuggestionsEditions = {
+    imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'], mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [],
+    catalogue: {
+      imp: [{ valeur: '\\\\srv-print\\GREFFE-01', detail: '' }, { valeur: 'IMP-GREFFE-02', detail: '' }, { valeur: 'IMP-ACCUEIL', detail: '' }],
+      cof: [{ valeur: '3801_ETUDE_MEYNET', detail: 'SCP Meynet et associés' }, { valeur: '3801_GRENOBLE_DDFIP', detail: "DDFIP de l'Isère · Trésor public" },
+            { valeur: '3801_PARQUET', detail: 'Parquet du tribunal judiciaire' }],
+    },
+  }
+  const liste = () => document.querySelector('.rig-suggestions[role="listbox"]')
+  const menu = () => document.querySelector('.rig-suggestions--menu')
+  // Les suggestions de la liste, sans son bouton « Ajouter » (bouton()).
+  const options = () => [...(liste()?.querySelectorAll('[role="option"]:not(.rig-suggestions__pied)') ?? [])]
+  const bouton = () => liste()?.querySelector('[role="option"].rig-suggestions__pied') ?? null
   const valeurs = () => options().map((o) => o.textContent)
+  const entrees = () => [...(menu()?.querySelectorAll('[role="option"]') ?? [])]
+  const recherche = () => menu()?.querySelector('input') ?? null
   const saisies = (r: Element) => champs(r).map((c) => c.querySelector('.rig-editions__saisie') as HTMLInputElement)
 
   it("chaque champ ouvre au clic les valeurs de son canal, les mêmes sur chaque ligne, sans l'historique du navigateur", () => {
     const { container } = rendre(editions, false, 360, { suggestions })
     const [procureur, sivera] = rangs(container)
     expect(container.querySelector('datalist')).toBeNull()
-    // Un canal sans valeur a proposer (le Tribunal digital) reste un champ ordinaire ; aucun n'a l'historique du navigateur.
+    // Le Tribunal digital, sans valeur ni catalogue, est un champ ordinaire ; aucun n'a l'historique du navigateur.
     expect(saisies(procureur!).map((s) => [s.getAttribute('role'), s.getAttribute('autocomplete'), s.getAttribute('list')]))
       .toEqual([['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null], [null, 'off', null]])
     const ouvrir = (s: HTMLInputElement) => {
@@ -316,30 +329,147 @@ describe('Panneau des editions : deplie', () => {
 
   it("les flèches parcourent la liste en boucle ; Échap la ferme sans fermer l'affaire, Tab sans rien prendre", () => {
     const { container, gestes } = rendre(editions, false, 360, { suggestions })
-    const imp = saisies(rangs(container)[0]!)[0]!
-    fireEvent.focus(imp)
+    const mel = saisies(rangs(container)[1]!)[2]!
+    fireEvent.focus(mel)
     // Fleche bas ouvre la liste sur la valeur du champ (la premiere), puis descend et revient en haut.
-    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
     const choisie = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true')
-    expect([valeurs(), choisie()]).toEqual([suggestions.imp, 0])
-    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    expect([valeurs(), choisie()]).toEqual([suggestions.mel, 0])
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
     expect(choisie()).toBe(1)
-    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
     expect(choisie()).toBe(0)
-    fireEvent.keyDown(imp, { key: 'ArrowUp' })
+    fireEvent.keyDown(mel, { key: 'ArrowUp' })
     expect(choisie()).toBe(1)
     // Echap est traitee (ecouterEchap la laisse alors passer) ; liste fermee, Echap repart vers l'affaire.
-    expect(fireEvent.keyDown(imp, { key: 'Escape' })).toBe(false)
+    expect(fireEvent.keyDown(mel, { key: 'Escape' })).toBe(false)
     expect(liste()).toBeNull()
-    expect(fireEvent.keyDown(imp, { key: 'Escape' })).toBe(true)
-    fireEvent.keyDown(imp, { key: 'ArrowUp' })
+    expect(fireEvent.keyDown(mel, { key: 'Escape' })).toBe(true)
+    fireEvent.keyDown(mel, { key: 'ArrowUp' })
     expect(liste()).not.toBeNull()
-    fireEvent.keyDown(imp, { key: 'Tab' })
+    fireEvent.keyDown(mel, { key: 'Tab' })
     expect(liste()).toBeNull()
     expect(gestes()).toEqual([])
   })
 
-  it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas", () => {
+  // LE BOUTON « AJOUTER » (demande du 05/12/2026 : « un bouton en bas de liste du drop down avec un bouton ajouter qui ouvrait
+  // un menu qui permettait de trouver notre imprimante ou notre coffre fort existant ») : la liste de l'Impression et du
+  // Coffre-fort finit par lui ; il ouvre le menu du catalogue du greffe, avec sa recherche. L'entree choisie va dans le champ, et
+  // le C# retient (« editionAjouterValeur ») celle que la liste n'avait pas.
+  it("l'Impression et le Coffre-fort finissent leur liste par le bouton « Ajouter » ; le courriel n'en a pas, ni une valeur libre", () => {
+    const { container } = rendre(editions, false, 360, { suggestions })
+    const [imp, cof, mel] = saisies(rangs(container)[0]!)
+    fireEvent.click(imp!)
+    expect([valeurs(), bouton()!.textContent]).toEqual([suggestions.imp, 'Ajouter une imprimante…'])
+    expect(bouton()!.classList.contains('rig-suggestions__pied--apres')).toBe(true)
+    fireEvent.blur(imp!)
+    fireEvent.click(cof!)
+    expect(bouton()!.textContent).toBe('Ajouter un coffre-fort…')
+    // Une frappe qu'aucune valeur ne porte : la liste n'a plus que le bouton, sans filet au-dessus, et plus de ligne « Ajouter « frappe » ».
+    fireEvent.input(cof!, { target: { value: 'ddfip' } })
+    expect([valeurs(), bouton()!.textContent, bouton()!.classList.contains('rig-suggestions__pied--apres')])
+      .toEqual([[], 'Ajouter un coffre-fort…', false])
+    fireEvent.blur(cof!)
+    fireEvent.click(mel!)
+    expect([valeurs(), bouton()]).toEqual([suggestions.mel, null])
+    fireEvent.input(mel!, { target: { value: 'nouveau@greffe.fr' } })
+    expect(liste()).toBeNull()
+  })
+
+  it('le bouton ouvre le menu du greffe sur la frappe ; sa recherche trouve aussi le titulaire ; choisir une entrée la met dans le champ et la retient', () => {
+    const { container, gestes } = rendre(editions, false, 360, { suggestions })
+    const cof = saisies(rangs(container)[1]!)[1]!
+    fireEvent.focus(cof)
+    fireEvent.input(cof, { target: { value: 'ddfip' } })
+    // Au clavier : fleche bas choisit le bouton, Entree ouvre le menu, qui prend le focus dans sa recherche.
+    fireEvent.keyDown(cof, { key: 'ArrowDown' })
+    expect([cof.getAttribute('aria-activedescendant'), bouton()!.getAttribute('aria-selected')]).toEqual([bouton()!.id, 'true'])
+    expect(fireEvent.keyDown(cof, { key: 'Enter' })).toBe(false)
+    expect([liste(), menu()!.getAttribute('role'), menu()!.getAttribute('aria-label')]).toEqual([null, 'dialog', 'Coffres-forts du greffe'])
+    expect(menu()!.querySelector('.rig-suggestions__compte')!.textContent).toBe('3')
+    expect([recherche()!.value, document.activeElement]).toEqual(['ddfip', recherche()])
+    expect(entrees().map((e) => e.querySelector('.rig-suggestions__valeur')!.textContent)).toEqual(['3801_GRENOBLE_DDFIP'])
+    expect(entrees()[0]!.querySelector('.rig-suggestions__detail')!.textContent).toBe("DDFIP de l'Isère · Trésor public")
+    // Le titulaire se cherche aussi, sans casse ni accents ; rien de trouve, le menu le dit.
+    fireEvent.change(recherche()!, { target: { value: 'ASSOCIES' } })
+    expect(entrees().map((e) => e.querySelector('.rig-suggestions__valeur')!.textContent)).toEqual(['3801_ETUDE_MEYNET'])
+    expect(entrees()[0]!.querySelector('.rig-suggestions__detail b')!.textContent).toBe('associés')
+    fireEvent.change(recherche()!, { target: { value: 'xyz' } })
+    expect([entrees(), menu()!.querySelector('.rig-suggestions__aucun')!.textContent]).toEqual([[], 'Aucun résultat pour « xyz »'])
+    // Une seule entree trouvee : Entree la prend. Le menu se ferme, le focus revient au champ.
+    fireEvent.change(recherche()!, { target: { value: 'meynet' } })
+    expect(fireEvent.keyDown(recherche()!, { key: 'Enter' })).toBe(false)
+    expect([menu(), liste(), cof.value, document.activeElement]).toEqual([null, null, '3801_ETUDE_MEYNET', cof])
+    expect(gestes()).toEqual([
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: 'ddfip' }],
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_ETUDE_MEYNET' }],
+      ['editionAjouterValeur', { canal: 'cof', valeur: '3801_ETUDE_MEYNET' }],
+    ])
+  })
+
+  it("une entrée déjà dans la liste est marquée et ne se retient pas ; Échap referme le menu, sa flèche revient à la liste", () => {
+    const { container, gestes } = rendre(editions, false, 360, { suggestions })
+    const imp = saisies(rangs(container)[0]!)[0]!
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    expect([recherche()!.value, recherche()!.getAttribute('placeholder')]).toEqual(['', 'Rechercher une imprimante'])
+    expect(entrees().map((e) => [e.querySelector('.rig-suggestions__valeur')!.textContent, e.querySelector('.rig-suggestions__deja')?.textContent ?? null]))
+      .toEqual([['\\\\srv-print\\GREFFE-01', 'Dans la liste'], ['IMP-GREFFE-02', 'Dans la liste'], ['IMP-ACCUEIL', null]])
+    // Les fleches parcourent les entrees ; un clic sur une entree deja proposee la prend sans la retenir.
+    fireEvent.keyDown(recherche()!, { key: 'ArrowDown' })
+    fireEvent.keyDown(recherche()!, { key: 'ArrowDown' })
+    expect(recherche()!.getAttribute('aria-activedescendant')).toBe(entrees()[1]!.id)
+    fireEvent.click(entrees()[1]!)
+    expect([menu(), imp.value]).toEqual([null, 'IMP-GREFFE-02'])
+    // Echap dans la recherche : traitee (l'affaire reste ouverte), menu ferme, focus au champ.
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    expect(fireEvent.keyDown(recherche()!, { key: 'Escape' })).toBe(false)
+    expect([menu(), liste(), document.activeElement]).toEqual([null, null, imp])
+    // La fleche du menu revient a la liste.
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    fireEvent.click(menu()!.querySelector('.rig-suggestions__retour')!)
+    expect([menu(), valeurs()]).toEqual([null, suggestions.imp])
+    expect(gestes()).toEqual([['editionModifier', { ligne: 2, canal: 'imp', valeur: 'IMP-GREFFE-02' }]])
+  })
+
+  // LE MENU S'OUVRE DU COTE DE LA LISTE (demande du 05/12/2026 : « la popup est tjrs au dessus mais elle doit etre du meme cote
+  // que la popup ou ya le bouton pour ajouter ») : une liste ouverte sous la case laisse son menu dessous, plus court s'il le
+  // faut (ses entrees defilent) ; il ne passe de l'autre cote que si ce cote-la ne lui laisse pas de quoi montrer une entree.
+  it('le menu s\'ouvre du même côté que la liste qui porte le bouton, même plus court ; trop serré, il passe de l\'autre côté', () => {
+    // La case a 570 px du haut d'une fenetre de 768 px : 190 px dessous, assez pour la liste (2 lignes), pas pour un menu entier.
+    const cadre = (haut: number) => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      { top: haut, bottom: haut + 30, left: 100, right: 300, width: 200, height: 30, x: 100, y: haut, toJSON: () => ({}) })
+    const place = (el: Element | null) => {
+      const s = (el as HTMLElement).style
+      return { top: s.top, bottom: s.bottom, maxHeight: s.maxHeight }
+    }
+    expect(window.innerHeight).toBe(768)
+    const espion = cadre(540)
+    try {
+      const { container } = rendre(editions, false, 360, { suggestions })
+      const cof = saisies(rangs(container)[1]!)[1]!
+      fireEvent.click(cof)
+      expect(place(liste())).toEqual({ top: '574px', bottom: '', maxHeight: '190px' })
+      fireEvent.click(bouton()!)
+      expect(place(menu())).toEqual({ top: '574px', bottom: '', maxHeight: '190px' })
+      // Revenu a la liste puis rouvert : toujours dessous.
+      fireEvent.click(menu()!.querySelector('.rig-suggestions__retour')!)
+      expect(place(liste())).toEqual({ top: '574px', bottom: '', maxHeight: '190px' })
+      fireEvent.blur(cof)
+      // La case tout en bas : 80 px dessous, assez pour la liste mais pas pour le menu, qui passe au-dessus (votre place, 650 px).
+      espion.mockReturnValue({ top: 650, bottom: 680, left: 100, right: 300, width: 200, height: 30, x: 100, y: 650, toJSON: () => ({}) })
+      fireEvent.click(cof)
+      expect(place(liste())).toEqual({ top: '684px', bottom: '', maxHeight: '80px' })
+      fireEvent.click(bouton()!)
+      expect(place(menu())).toEqual({ top: '', bottom: '122px', maxHeight: '340px' })
+    } finally {
+      espion.mockRestore()
+    }
+  })
+
+  it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas, ni de bouton « Ajouter »", () => {
     const figees = [{ ligne: 2, canal: 'cof', cibleSeule: false, motif: 'Non modifiable dans la phase « 4 - Impression ».' }]
     const { container, gestes } = rendre(editions, false, 360, { suggestions, figees })
     const [procureur, sivera] = rangs(container)
@@ -347,7 +477,7 @@ describe('Panneau des editions : deplie', () => {
     expect(fige.getAttribute('role')).toBeNull()
     fireEvent.click(fige)
     fireEvent.keyDown(fige, { key: 'ArrowDown' })
-    expect(liste()).toBeNull()
+    expect([liste(), menu()]).toEqual([null, null])
     fireEvent.input(saisies(sivera!)[1]!, { target: { value: '3801_PARQUET' } })
     expect(gestes()).toEqual([['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_PARQUET' }]])
   })
@@ -388,5 +518,254 @@ describe('Panneau des editions : deplie', () => {
       ['editionModifier', { ligne: 2, canal: 'mel', coche: false }],
       ['editionModifier', { ligne: 3, canal: 'trib', coche: true }],
     ])
+  })
+})
+
+// AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un destinataire aussi »,
+// plan-b3b4f134 lot 1). RIG v2 (PROC_TABLEAU_LOT3, TreeviewEditions.cs) : « Ajouter un destinataire pour cette edition » ouvre
+// OPE_ChoixDestinataire -- les destinataires de la source, puis les institutionnels, avec une recherche -- et la nouvelle
+// edition reprend le DOCUMENT d'une edition du tableau. Ici, un bouton sous le tableau ouvre le menu des destinataires (celui
+// de ChampSuggere : MenuRecherche), puis celui du document si l'affaire en a plusieurs. Une corbeille par ligne ; une ligne
+// retiree reste barree avec « Retablir » ; une ligne ajoutee porte « nouvelle ». Le C# tient tout (tests/PlanTravailCheck).
+// fix-ok: pas un correctif -- tests nouveaux de l'ajout et du retrait d'un destinataire, poses en plusieurs pas.
+describe('Panneau des editions : ajouter et retirer un destinataire', () => {
+  const adresse = (a: string) => ({ ...vide, adressePostale: a })
+  const destinataires: DestinataireEdition[] = [
+    { id: 'DIR', nom: 'M. MARTIN Paul (Dirigeant)', institutionnel: false, detail: adresse('3 rue des Alpes\n38000 GRENOBLE') },
+    { id: 'JC', nom: 'Mme SIVERA Brigitte', institutionnel: false, detail: { ...vide, attentionDe: 'Juge commissaire' } },
+    { id: 'URSSAF', nom: 'URSSAF Rhône-Alpes (Organisme social)', institutionnel: true, detail: adresse('6 rue du 19 Mars 1962\n38000 GRENOBLE') },
+  ]
+  const bouton = () => document.querySelector('.rig-editions__ajouter') as HTMLButtonElement | null
+  const menu = () => document.querySelector('.rig-suggestions--menu')
+  const recherche = () => menu()?.querySelector('input') ?? null
+  const entrees = () => [...(menu()?.querySelectorAll('[role="option"]') ?? [])]
+  const lues = () => entrees().map((e) => [
+    e.querySelector('.rig-suggestions__valeur')!.textContent, e.querySelector('.rig-suggestions__detail')?.textContent ?? null,
+    e.querySelector('.rig-suggestions__deja')?.textContent ?? null,
+  ])
+  const groupes = () => [...(menu()?.querySelectorAll('.rig-suggestions__groupe') ?? [])].map((g) => g.textContent)
+  const rangs = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__rang:not(.rig-editions__rang--tete)')]
+
+  it('le bouton « Ajouter un destinataire », SOUS le tableau, ouvre le menu : sa recherche, les destinataires du dossier puis les institutionnels', () => {
+    const { container } = rendre(editions, false, 360, { destinataires })
+    const tableau = container.querySelector('.rig-editions__tableau')!
+    // Dans le pied colle en bas du tableau qui defile (05/12/2026 : visible sans descendre).
+    expect([tableau.lastElementChild!.className, tableau.lastElementChild!.firstElementChild]).toEqual(['rig-editions__pied', bouton()])
+    expect([bouton()!.textContent, bouton()!.getAttribute('aria-haspopup'), bouton()!.getAttribute('aria-expanded')])
+      .toEqual(['Ajouter un destinataire', 'dialog', 'false'])
+    expect(bouton()!.querySelector('svg')).not.toBeNull()
+    fireEvent.click(bouton()!)
+    expect([menu()!.getAttribute('role'), menu()!.getAttribute('aria-label'), bouton()!.getAttribute('aria-expanded')])
+      .toEqual(['dialog', 'Ajouter un destinataire', 'true'])
+    // Le premier menu n'a nulle part ou revenir : pas de fleche ; son nombre, sa recherche qui prend le focus.
+    expect([menu()!.querySelector('.rig-suggestions__retour'), menu()!.querySelector('.rig-suggestions__compte')!.textContent]).toEqual([null, '3'])
+    expect([recherche()!.getAttribute('placeholder'), document.activeElement]).toEqual(['Rechercher un nom, une adresse ou une fonction', recherche()])
+    // Le nom, puis l'adresse sur une ligne ; sans adresse, la fonction (« à l'attention de »).
+    expect(groupes()).toEqual(['Destinataires du dossier', 'Destinataires institutionnels'])
+    expect(lues()).toEqual([
+      ['M. MARTIN Paul (Dirigeant)', '3 rue des Alpes, 38000 GRENOBLE', null],
+      // Elle recoit deja une edition, mais pas toutes : elle reste proposee.
+      ['Mme SIVERA Brigitte', 'Juge commissaire', null],
+      ['URSSAF Rhône-Alpes (Organisme social)', '6 rue du 19 Mars 1962, 38000 GRENOBLE', null],
+    ])
+    // La recherche, sans casse ni accents, porte sur le nom et le detail ; les groupes vides disparaissent.
+    fireEvent.change(recherche()!, { target: { value: 'rhone' } })
+    expect([lues().map((l) => l[0]), groupes()]).toEqual([['URSSAF Rhône-Alpes (Organisme social)'], ['Destinataires institutionnels']])
+    fireEvent.change(recherche()!, { target: { value: 'GRENOBLE' } })
+    expect(lues().map((l) => l[0])).toEqual(['M. MARTIN Paul (Dirigeant)', 'URSSAF Rhône-Alpes (Organisme social)'])
+    // Le bouton referme le menu ; Echap aussi, et rend le focus au bouton.
+    fireEvent.click(bouton()!)
+    expect(menu()).toBeNull()
+    fireEvent.click(bouton()!)
+    expect(fireEvent.keyDown(recherche()!, { key: 'Escape' })).toBe(false)
+    expect([menu(), document.activeElement]).toEqual([null, bouton()])
+  })
+
+  it("choisir un destinataire, puis son document quand l'affaire en a plusieurs, remonte « editionAjouterDestinataire »", () => {
+    const { gestes } = rendre(editions, false, 360, { destinataires })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    // Le second menu : le document, avec sa fleche de retour ; chaque document dit combien de destinataires il a deja.
+    expect([menu()!.getAttribute('aria-label'), menu()!.querySelector('.rig-suggestions__compte')!.textContent, recherche()!.value])
+      .toEqual(['Document pour M. MARTIN Paul (Dirigeant)', '3', ''])
+    expect(lues()).toEqual([
+      ['Publicite Procureur : 1 LIR', '1 destinataire', null],
+      ['Information par mail du JC', '1 destinataire', null],
+      ['Facture : SCI DU PARC', '1 destinataire', null],
+    ])
+    expect(gestes()).toEqual([])
+    // La fleche revient aux destinataires.
+    fireEvent.click(menu()!.querySelector('.rig-suggestions__retour')!)
+    expect([menu()!.getAttribute('aria-label'), lues().length]).toEqual(['Ajouter un destinataire', 3])
+    // Au clavier : la recherche trouve le destinataire, Entree le prend, puis le document.
+    fireEvent.change(recherche()!, { target: { value: 'urssaf' } })
+    expect(fireEvent.keyDown(recherche()!, { key: 'Enter' })).toBe(false)
+    fireEvent.change(recherche()!, { target: { value: 'facture' } })
+    fireEvent.keyDown(recherche()!, { key: 'Enter' })
+    expect([menu(), document.activeElement]).toEqual([null, bouton()])
+    expect(gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'URSSAF', document: 'Facture : SCI DU PARC' }]])
+  })
+
+  it("un seul document : choisir le destinataire l'ajoute ; un document qu'il reçoit déjà est marqué et ne se choisit pas", () => {
+    const unSeul = [edition('Mme SIVERA Brigitte', 'Doc unique'), edition('Monsieur le Procureur', 'Doc unique')]
+    const r1 = rendre(unSeul, false, 360, { destinataires })
+    fireEvent.click(bouton()!)
+    // Elle recoit deja l'unique document : marquee, et le clic ne fait rien.
+    expect(lues()[1]).toEqual(['Mme SIVERA Brigitte', 'Juge commissaire', 'Déjà destinataire'])
+    fireEvent.click(entrees()[1]!)
+    expect(menu()).not.toBeNull()
+    fireEvent.click(entrees()[2]!)
+    expect([menu(), r1.gestes()]).toEqual([null, [['editionAjouterDestinataire', { destinataire: 'URSSAF', document: 'Doc unique' }]]])
+    r1.unmount()
+    // Deux documents, dont un qu'elle recoit : le second menu le marque, et seul l'autre se choisit.
+    const r2 = rendre(editions, false, 360, { destinataires })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[1]!)
+    expect(lues()[1]).toEqual(['Information par mail du JC', '1 destinataire', 'Déjà destinataire'])
+    fireEvent.click(entrees()[1]!)
+    expect(r2.gestes()).toEqual([])
+    fireEvent.click(entrees()[0]!)
+    expect(r2.gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'JC', document: 'Publicite Procureur : 1 LIR' }]])
+  })
+
+  // plan-b3b4f134 lot 4 : pour une affaire de la base, les documents de la source que lit le serveur (DocumentsProposables,
+  // OPE_ChoixEdition de RIG v2) suivent ceux du tableau ; celui que le tableau porte deja n'est pas repete.
+  it("pour une affaire de la base, les autres documents lus suivent ceux du tableau et partent avec leur code", () => {
+    const documents: DocumentAjoutable[] = [
+      { code: 'CERT_INSC', libelle: "Certificat d'inscription" },
+      { code: 'FACT', libelle: ' facture : sci du parc' },
+    ]
+    const { gestes } = rendre(editions, false, 360, { destinataires, documents })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    expect(menu()!.querySelector('.rig-suggestions__compte')!.textContent).toBe('4')
+    expect(groupes()).toEqual(['Documents du tableau', "Autres documents de l'affaire"])
+    expect(lues()).toEqual([
+      ['Publicite Procureur : 1 LIR', '1 destinataire', null],
+      ['Information par mail du JC', '1 destinataire', null],
+      ['Facture : SCI DU PARC', '1 destinataire', null],
+      ["Certificat d'inscription", 'CERT_INSC', null],
+    ])
+    // La recherche trouve un document lu par son code, comme « Code / Libellé » de RIG v2.
+    fireEvent.change(recherche()!, { target: { value: 'cert_insc' } })
+    expect(lues().map((l) => l[0])).toEqual(["Certificat d'inscription"])
+    fireEvent.change(recherche()!, { target: { value: '' } })
+    fireEvent.click(entrees()[2]!)
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    fireEvent.click(entrees()[3]!)
+    expect(gestes()).toEqual([
+      ['editionAjouterDestinataire', { destinataire: 'DIR', document: 'Facture : SCI DU PARC' }],
+      ['editionAjouterDestinataire', { destinataire: 'DIR', document: "Certificat d'inscription", code: 'CERT_INSC' }],
+    ])
+  })
+
+  it("un seul document au tableau et un autre lu : le menu du document s'ouvre, et qui a celui du tableau reste proposé", () => {
+    const unSeul = [edition('Mme SIVERA Brigitte', 'Doc unique')]
+    const { gestes } = rendre(unSeul, false, 360, { destinataires, documents: [{ code: 'CERT_INSC', libelle: "Certificat d'inscription" }] })
+    fireEvent.click(bouton()!)
+    expect(lues()[1]).toEqual(['Mme SIVERA Brigitte', 'Juge commissaire', null])
+    fireEvent.click(entrees()[1]!)
+    expect(lues()).toEqual([['Doc unique', '1 destinataire', 'Déjà destinataire'], ["Certificat d'inscription", 'CERT_INSC', null]])
+    fireEvent.click(entrees()[0]!)
+    expect(gestes()).toEqual([])
+    fireEvent.click(entrees()[1]!)
+    expect(gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'JC', document: "Certificat d'inscription", code: 'CERT_INSC' }]])
+  })
+
+  // Deux documents lus de meme libelle (« … » et sa variante _DEMAT, comme LOT2_CDCA_CERTIF_DEP sur la base de dev) : une ligne du
+  // tableau ne dit pas lequel elle porte, les deux restent, chacun avec son code ; le doublon se juge au libelle (RIG v2, le serveur).
+  // fix-ok: cause lue -- le menu ecartait tout document lu dont le libelle figure au tableau (Editions.tsx, filtre de `autres`), les
+  // deux homonymes ensemble : sur 2024B00006, 29 entrees au lieu de toutes les variantes (controle final du 05/12/2026).
+  it("deux documents lus de même nom restent tous deux, avec leur code, même quand le tableau porte ce nom", () => {
+    const documents: DocumentAjoutable[] = [
+      { code: 'INFO_JC', libelle: 'Information par mail du JC' },
+      { code: 'INFO_JC_DEMAT', libelle: 'information par mail du JC ' },
+      { code: 'FACT', libelle: 'Facture : SCI DU PARC' },
+    ]
+    const r1 = rendre(editions, false, 360, { destinataires, documents })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    // Le nom unique que le tableau porte n'est pas repete ; les homonymes, si.
+    expect(lues()).toEqual([
+      ['Publicite Procureur : 1 LIR', '1 destinataire', null],
+      ['Information par mail du JC', '1 destinataire', null],
+      ['Facture : SCI DU PARC', '1 destinataire', null],
+      ['Information par mail du JC', 'INFO_JC', null],
+      ['information par mail du JC ', 'INFO_JC_DEMAT', null],
+    ])
+    fireEvent.click(entrees()[4]!)
+    expect(r1.gestes()).toEqual([
+      ['editionAjouterDestinataire', { destinataire: 'DIR', document: 'information par mail du JC ', code: 'INFO_JC_DEMAT' }],
+    ])
+    // Qui recoit deja ce nom : ses variantes sont marquees et ne se choisissent pas.
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[1]!)
+    expect(lues().slice(3)).toEqual([
+      ['Information par mail du JC', 'INFO_JC', 'Déjà destinataire'],
+      ['information par mail du JC ', 'INFO_JC_DEMAT', 'Déjà destinataire'],
+    ])
+    fireEvent.click(entrees()[4]!)
+    expect(r1.gestes()).toHaveLength(1)
+    r1.unmount()
+    // Qui recoit le seul nom de l'affaire, porte par deux documents lus, est marque des le premier menu.
+    const unSeul = [edition('Mme SIVERA Brigitte', 'Doc unique')]
+    rendre(unSeul, false, 360, { destinataires, documents: [{ code: 'DOC', libelle: 'Doc unique' }, { code: 'DOC_DEMAT', libelle: 'Doc unique' }] })
+    fireEvent.click(bouton()!)
+    expect(lues()[1]).toEqual(['Mme SIVERA Brigitte', 'Juge commissaire', 'Déjà destinataire'])
+  })
+
+  it('sans destinataire à proposer, ou sans édition, pas de bouton', () => {
+    rendre(editions, false, 360, {}).unmount()
+    expect(bouton()).toBeNull()
+    rendre([groupe('Processus : MPC', 0)], false, 360, { destinataires })
+    expect(bouton()).toBeNull()
+  })
+
+  it('une corbeille par ligne remonte « editionSupprimer » ; une ligne que RIG v2 refuse de supprimer n\'en a pas, le motif en infobulle', () => {
+    const motif = 'En cours de traitement par la chaîne d\'édition de RIG v2 : elle ne se supprime pas.'
+    const lignes = editions.map((e, i) => i === 3 ? { ...e, nonSupprimable: motif } : e)
+    const { container, gestes } = rendre(lignes, false, 360, { destinataires })
+    const [procureur, sivera] = rangs(container)
+    const corbeille = procureur!.querySelector('.rig-editions__retirer') as HTMLButtonElement
+    expect([corbeille.getAttribute('aria-label'), corbeille.getAttribute('title')])
+      .toEqual(['Retirer Monsieur le Procureur', 'Retirer ce destinataire'])
+    fireEvent.click(corbeille)
+    expect(sivera!.querySelector('.rig-editions__retirer')).toBeNull()
+    expect(sivera!.querySelector('.rig-editions__verrou')!.getAttribute('title')).toBe(motif)
+    expect(gestes()).toEqual([['editionSupprimer', { ligne: 2 }]])
+  })
+
+  it('une ligne retirée reste, barrée, inerte, avec « Rétablir » ; elle ne compte plus ; une ligne ajoutée porte « nouvelle »', () => {
+    const lignes = editions.map((e, i) => i === 2 ? { ...e, retiree: true } : i === 5 ? { ...e, nouvelle: true } : e)
+    const { container, gestes } = rendre(lignes, false, 360, { destinataires })
+    const [procureur, sivera, sci] = rangs(container)
+    expect(rangs(container).map((r) => r.className)).toEqual([
+      'rig-editions__rang rig-editions__rang--retiree', 'rig-editions__rang', 'rig-editions__rang rig-editions__rang--nouvelle',
+    ])
+    // Barree : ses cases sont inertes, la corbeille devient « Retablir ».
+    expect(procureur!.querySelector('.rig-editions__retirer')).toBeNull()
+    expect([...procureur!.querySelectorAll('[role="switch"]')].map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, true, true, true])
+    expect([...procureur!.querySelectorAll('.rig-editions__saisie')].every((s) => (s as HTMLInputElement).readOnly)).toBe(true)
+    fireEvent.click(procureur!.querySelector('[role="switch"]')!)
+    const retablir = procureur!.querySelector('.rig-editions__retablir') as HTMLButtonElement
+    expect([retablir.textContent, retablir.getAttribute('aria-label')]).toEqual(['Rétablir', 'Rétablir Monsieur le Procureur'])
+    fireEvent.click(retablir)
+    // Ni le nombre de la barre ni les totaux ne la comptent ; Envoyer reste possible.
+    expect(container.querySelector('.rig-editions__nombre')!.textContent).toBe('2')
+    expect([...container.querySelectorAll('.rig-editions__total')].map((t) => t.textContent)).toEqual(['1', '0', '1', '0'])
+    // La ligne ajoutee : « nouvelle » a cote de son nom, et sa corbeille.
+    expect([sci!.querySelector('.rig-editions__dest')!.textContent, sci!.querySelector('.rig-editions__nouvelle')!.textContent])
+      .toEqual(['SCI DU PARC', 'nouvelle'])
+    expect(sivera!.querySelector('.rig-editions__nouvelle')).toBeNull()
+    fireEvent.click(sci!.querySelector('.rig-editions__retirer')!)
+    expect(gestes()).toEqual([['editionRetablir', { ligne: 2 }], ['editionSupprimer', { ligne: 5 }]])
+  })
+
+  it('toutes les lignes retirées : Envoyer reste possible (les suppressions partent)', () => {
+    const lignes = editions.map((e) => e.estGroupe ? e : { ...e, retiree: true })
+    const { container } = rendre(lignes, true, 360, { destinataires })
+    expect([container.querySelector('.rig-editions__nombre'), (container.querySelector('.rig-editions__valider') as HTMLButtonElement).disabled])
+      .toEqual([null, false])
   })
 })
