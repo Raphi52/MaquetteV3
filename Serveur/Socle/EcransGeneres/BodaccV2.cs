@@ -278,11 +278,6 @@ internal static class BodaccV2
                                            IReadOnlyList<string> Administration);
 
     /// <summary>
-    /// La phrase BODACC d'un dirigeant personne physique a l'immatriculation (PublierDirigeantPP, VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:
-    /// 3229-3260) : « fonction developpee : PATRONYME Prenoms nom d'usage : X. », premiere lettre en majuscule. Lu dans RIG_DEV (BODACC
-    /// 743799 de A PLUS DANS LE BUS) : « Président : BREBION Arnaud Jean-Claude nom d'usage : BREBION. ».
-    /// </summary>
-    /// <summary>
     /// La phrase BODACC d'un dirigeant personne morale, comme RIG v2 la publie (ULT_GERBODIMR.cls, PublierDirigeantPM, lu le 05/12/2026) :
     /// « Fonction : forme dénomination représenté(e) par <représentant> », majuscule initiale et point final. <paramref name="representant"/> :
     /// le représentant permanent mis en forme (patronyme, prénoms, nom d'usage), ou null s'il n'y en a pas.
@@ -294,6 +289,11 @@ internal static class BodaccV2
         return texte.Length == 0 ? "" : char.ToUpper(texte[0], CultureInfo.GetCultureInfo("fr-FR")) + texte[1..] + ".";
     }
 
+    /// <summary>
+    /// La phrase BODACC d'un dirigeant personne physique a l'immatriculation (PublierDirigeantPP, VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:
+    /// 3229-3260) : « fonction developpee : PATRONYME Prenoms nom d'usage : X. », premiere lettre en majuscule. Lu dans RIG_DEV (BODACC
+    /// 743799 de A PLUS DANS LE BUS) : « Président : BREBION Arnaud Jean-Claude nom d'usage : BREBION. ».
+    /// </summary>
     internal static string PhraseDirigeant(string fonctionDeveloppee, string patronyme, string prenoms, string? nomUsage)
     {
         var texte = string.Join(" ", new[] { $"{fonctionDeveloppee} :", patronyme, prenoms, string.IsNullOrWhiteSpace(nomUsage) ? "" : $"nom d'usage : {nomUsage}" }
