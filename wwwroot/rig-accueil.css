@@ -4136,13 +4136,16 @@
 /* LE TABLEAU « CONFORT » (/draft du 03/12/2026, conv-2338) : une ligne par destinataire, une
    colonne par canal ; lignes de 48 px, champs de 30 px, valeurs en police normale. La carte de
    l'habillage (plus bas) lui donnerait ses 10 px : d'ou les deux classes. */
-.rig-vged__editions .rig-editions__tableau { flex: 1 1 auto; overflow: auto; padding: 0 12px 8px; }
+.rig-vged__editions .rig-editions__tableau {
+  --rig-editions-cols: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
+  flex: 1 1 auto; overflow: auto; padding: 0 12px 8px;
+}
 /* flex: none : la carte range ses rangs en colonne et les aurait serres a sa hauteur -- l'en-tete,
    sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
 .rig-editions__rang {
   flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
   /* La derniere colonne porte la corbeille, ou « Retablir » sur une ligne retiree (plan-b3b4f134 lot 1). */
-  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
+  grid-template-columns: var(--rig-editions-cols);
   border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-editions__rang--tete {
@@ -4253,14 +4256,16 @@
 .rig-editions__retirer:focus-visible, .rig-editions__retablir:focus-visible, .rig-editions__ajouter:focus-visible {
   outline: 2px solid var(--rig-accent); outline-offset: 2px;
 }
-/* Le pied du tableau, colle en bas de la zone qui defile (comme l'en-tete en haut) : le bouton reste visible sans descendre. */
+/* Derniere ligne du tableau, tout en bas de la liste (demande du 05/12/2026 : « met la tout en bas comme si c'était la derniere ligne ») :
+   elle defile avec les lignes d'edition, meme grille, meme hauteur et meme filet superieur. */
 .rig-editions__pied {
-  position: sticky; bottom: -8px; z-index: 1; display: flex; margin-bottom: -8px; padding: 8px 0;
-  background: var(--rig-surface);
+  flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
+  grid-template-columns: var(--rig-editions-cols);
+  border-top: 1px solid var(--rig-bord-faible);
 }
-/* (bottom et margin a -8px : la bande couvre aussi la marge basse du tableau, sinon une ligne y passe sous le bouton.) */
 .rig-editions__ajouter {
-  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 30px;
+  grid-column: 1 / -1; justify-self: start; margin-left: 6px;
+  display: inline-flex; align-items: center; gap: 7px; height: 30px;
   padding: 0 14px 0 10px; border: 1px dashed var(--rig-bord); border-radius: 8px; background: none;
   font: 600 12px var(--rig-font); color: var(--rig-accent); cursor: pointer;
 }
