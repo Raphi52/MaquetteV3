@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// la decision du defaut (ordonnance du juge-commissaire de non-reponse : rejet total ou partiel selon les montants, juge, greffier, date prevue),
 /// les mots directeurs, et la transitoire integree (audience saisie : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
 /// CRTRA_LIEU_CONTEST_CREANCE ; CRTRA_ETAT_CREANCE pour le defaut).
-/// LA CONVOCATION (EVNPR_TEXTE_CONVOC) est posee par le socle (EvenementsProcedureV2.ConvocationAsync) : le modele du code, recopie tel quel
+/// LA CONVOCATION (EVNPR_TEXTE_CONVOC) est posee par le socle (EvenementsProcedureV2.SurvenuAsync) : le modele du code, recopie tel quel
 /// (EvenementProcedure.Sauve, :2227-2234). Sa salle est dans ce modele, pas celle du lieu de la creance (RIG_DEV : evenement 1716403 « salle
 /// d'audience 01 … Grenoble » pour la transitoire 217409 dont le lieu est « salle d'audience n°7 »).
 /// NON REPRIS (nomme, pas ecrit) : les qualifications du code affaire absentes du banc (R_CODEAFFAIR_QUALIF_*, valeurs K/7 et CJC/PS de RIG v2 par defaut) ; le contrôle des
