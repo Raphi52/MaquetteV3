@@ -245,7 +245,7 @@ public sealed partial class SessionPlanTravail
         else
         {
             imprimantes = ArbreDemo.Imprimantes;
-            coffres = ArbreDemo.CoffresForts;
+            coffres = [.. ArbreDemo.CoffresForts.Select(c => new CoffreFortGreffe(c.Nom, c.Titulaires))];
             lues = ArbreDemo.Editions(d.Numero, d.Objet);
         }
         var destinataires = lues.Where(e => !e.EstGroupe).ToArray();

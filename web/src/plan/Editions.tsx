@@ -329,11 +329,14 @@ function AjoutDestinataire({ editions, destinataires, plan }:
   }
   return (
     <>
-      <button ref={bouton} type="button" className="rig-editions__ajouter" aria-haspopup="dialog" aria-expanded={ouvert !== null}
-              aria-controls={ouvert ? id : undefined} onClick={() => poserOuvert(ouvert ? null : { choisi: null })}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg>
-        Ajouter un destinataire
-      </button>
+      {/* Colle en bas du tableau qui defile, comme l'en-tete en haut : le bouton se voit sans descendre (05/12/2026). */}
+      <div className="rig-editions__pied">
+        <button ref={bouton} type="button" className="rig-editions__ajouter" aria-haspopup="dialog" aria-expanded={ouvert !== null}
+                aria-controls={ouvert ? id : undefined} onClick={() => poserOuvert(ouvert ? null : { choisi: null })}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg>
+          Ajouter un destinataire
+        </button>
+      </div>
       {ouvert && (
         <MenuRecherche id={id} cadre={cadre} ancre={bouton} dessous largeur={440} fermer={fermer} sortie={sortie}
                        {...etape} choisir={choisir} />

@@ -4247,8 +4247,14 @@
 .rig-editions__retirer:focus-visible, .rig-editions__retablir:focus-visible, .rig-editions__ajouter:focus-visible {
   outline: 2px solid var(--rig-accent); outline-offset: 2px;
 }
+/* Le pied du tableau, colle en bas de la zone qui defile (comme l'en-tete en haut) : le bouton reste visible sans descendre. */
+.rig-editions__pied {
+  position: sticky; bottom: -8px; z-index: 1; display: flex; margin-bottom: -8px; padding: 8px 0;
+  background: var(--rig-surface);
+}
+/* (bottom et margin a -8px : la bande couvre aussi la marge basse du tableau, sinon une ligne y passe sous le bouton.) */
 .rig-editions__ajouter {
-  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 30px; margin-top: 8px;
+  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 30px;
   padding: 0 14px 0 10px; border: 1px dashed var(--rig-bord); border-radius: 8px; background: none;
   font: 600 12px var(--rig-font); color: var(--rig-accent); cursor: pointer;
 }
