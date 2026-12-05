@@ -1,0 +1,175 @@
+# fix-ok: cause mesurée (bench-1, 05/12/2026, log : « Apres\PROC_IMMAT.gestes bloc 5 ») -- le message rend « dossier 2026 B 01105 » (FormeLigne.NumeroGestion,
+# espace entre 2026 et B) ; le « contient » attendait « dossier 2026B » (format de la colonne, LEFT(NumeroGestion, 5)). Corrigé dans le texte attendu.
+# Les personnes morales de « Immatriculation d'une société » (lot 29 du plan-0b5d53ce, 05/12/2026), joues APRES tous les autres .gestes (ils
+# creent une demande de plus : le rang des demandes des autres jeux ne bouge pas). Une formalite neuve du guichet, sans numero de demande :
+#   - le SEUL dirigeant est une personne morale (RDPM_1C : DIRIGEANT au siege, DIRIGEANT_PM, REPRESENTANT_PM au rang 1) : le premier dirigeant
+#     personne physique est facultatif ;
+#   - les beneficiaires : une personne morale a 60 % en direct (BENEFICIAIRE_EFFECTIF BENEF_DENOMINATION / BENEF_NUM_SIREN / BENEF_SIEGE, pas
+#     d'etat civil), et une personne physique a 40 %, dont 40 % par la societe DUPONT PATRIMOINE (detention indirecte IND_PM : BENMC_CAP_PM_total
+#     et DV_PM_total, identite de la societe en BENMC_DENOMINATION / NUM_SIREN / SIEGE ; sa detention directe est le total moins cette part : 0).
+# Les refus d'abord : chacun reprend la saisie juste, avec une seule faute, et n'ecrit rien (lignes et journal inchanges). Le bloc « fait »
+# (le dernier) est le jumeau de chacun. La facture et l'annonce BODACC ne changent pas par rapport au bloc 8 de PROC_IMMAT.gestes : non relues ici.
+# Le SIREN de la societe (111 001 202) et ceux des personnes morales (111 001 210, 111 001 228) sont libres dans le banc (Luhn verifie).
+
+# A. Un SIREN de dirigeant personne morale a la cle fausse (111 001 211) : le controle du SIREN de RIG v2, en rouge sur la ligne. Rien n'est ecrit.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 211 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : Le numéro de Siren est non valide
+erreur: Dirigeants › Dirigeants personnes morales = Ligne 1 : Le numéro de Siren est non valide
+---
+# B. Une detention indirecte pour un beneficiaire qui n'est pas saisi (bénéficiaire 3 : deux bénéficiaires). Jumeau : bloc E, le rang 2.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 3 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : aucun bénéficiaire n° 3 n'est saisi (2 bénéficiaires).
+erreur: Bénéficiaires effectifs › Détentions indirectes = Ligne 1 : aucun bénéficiaire n° 3 n'est saisi (2 bénéficiaires).
+---
+# C. La societe intermediaire detient 50 % du capital alors que le beneficiaire n° 2 n'en a que 40 % au total : refus, la part depasse le total.
+#    Jumeau : bloc A, 40 % (le total l'inclut).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 50 ; 40
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : la détention par cette société dépasse le total du bénéficiaire n° 2.
+erreur: Bénéficiaires effectifs › Détentions indirectes = Ligne 1 : la détention par cette société dépasse le total du bénéficiaire n° 2.
+---
+# D. Deux societes intermediaires pour le meme beneficiaire : BEN_EFFEC_MODAL_CTRL n'a qu'un jeu de colonnes IND_PM, la deuxieme ecraserait la
+#    premiere : refus de la deuxieme ligne. Jumeau : bloc A, une seule societe.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; AUTRE SOCIETE ; 111 001 236 ; 3 place Bellecour ; 69002 ; Lyon ; 10 ; 10
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 2 : le bénéficiaire n° 2 a déjà une société intermédiaire ; une seule est reprise par l'immatriculation.
+erreur: Bénéficiaires effectifs › Détentions indirectes = Ligne 2 : le bénéficiaire n° 2 a déjà une société intermédiaire ; une seule est reprise par l'immatriculation.
+---
+# E. Le fait (le jumeau des refus A a D) : une société dont le seul dirigeant est une personne morale ; son représentant permanent (REPRESENTANT_PM)
+#    et son siège, ses bénéficiaires (une personne morale à 60 % en direct, une personne physique à 40 % dont 40 % par DUPONT PATRIMOINE).
+# Ce que RIG v2 ecrit pour une B1_C validee (DIRIGEANT, DIRIGEANT_PM, REPRESENTANT_PM : BaseDeDonnées\RigDatabase\dbo\Tables) ; les rangs :
+# le dirigeant personne morale est le rang 1 (aucun dirigeant personne physique).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Immatriculation enregistrée dans la base du greffe : dossier 2026 B
+contient: IMMAT12 HOLDING ALPHA (SIREN 111 001 202)
+contient: 1 dirigeant dont 1 personne morale (représentant permanent : MR LEMAIRE Paul Henri)
+contient: 2 bénéficiaires effectifs
+# La société : une B1 motif C, état 1 (comme la B1_C de RIG_DEV), SIREN 111001202, entreprise PM.
+controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
+# Les événements de l'action : la création (CCREB) et la déclaration des bénéficiaires (BEF), comme le bloc 8.
+controle: SELECT STRING_AGG(ev.EVNRC_CODE_EVENEMENT_RCS, ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN rec.ActionRegistre AS ac ON ac.Id = ev.EVNRC_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => CCREB,BEF
+# Le dirigeant personne morale : DIRIGEANT au siège (personne morale, SIREN, rang 1), DIRIGEANT_PM (dénomination, forme, SIREN) et son
+# représentant permanent (REPRESENTANT_PM : identité, date et lieu de naissance, rang 1, domicile distinct du siège).
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', dr.DRGNT_NUM_SIREN, ':', pm.DRGPM_DENOMINATION_USAGE, ':', pm.DRGPM_FORME_JURIDIQUE_UTI, ':', pm.DRGPM_NUM_SIREN, ':', rp.RPPM_CIVILITE, ':', rp.RPPM_PATRONYME, ':', rp.RPPM_PRENOMS_ETAT_CIVIL, ':', CONVERT(char(10), rp.RPPM_DATE_NAISSANCE, 23), ':', rp.RPPM_LIEU_NAISSANCE, ':', rp.RPPM_NUM_ORDRE, ':', sg.Localite, ':', dm.Localite), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN v2.REPRESENTANT_PM AS rp ON rp.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM JOIN rec.Adresse AS sg ON sg.Id = dr.DRGNT_ID_ADRBS JOIN rec.Adresse AS dm ON dm.Id = rp.RPPM_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001202' => 1:PRPM:0:111001210:IMMAT12 HOLDING BETA:SAS:111001210:MR:LEMAIRE:Paul Henri:1969-06-17:PARIS:1:GRENOBLE:LYON
+# Les bénéficiaires : la personne morale (60 % en direct, BENEF_DENOMINATION, SIREN, siège ; pas d'état civil), puis la personne physique (40 %
+# au total, sa part par DUPONT PATRIMOINE : 40 %, sa détention directe : 0 ; identité de la société en BENMC_DENOMINATION / NUM_SIREN / SIEGE).
+controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_NUM_SIREN, '-'), ':', ISNULL(b.BENEF_SIEGE, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CONVERT(int, CASE WHEN b.BENEF_ID_DRGNT IS NULL THEN 1 ELSE 0 END), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', CAST(m.BENMC_CAP_DIRECT_plein AS int), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => IMMAT12 HOLDING BETA:111001210:4 rue des Fleurs, 38000 GRENOBLE:-:1:60/60/-1/-1:-:-:-,-:-:-:DUPONT:1:40/0/40/40:DUPONT PATRIMOINE:111001228:9 cours Vitton, 69006 LYON
