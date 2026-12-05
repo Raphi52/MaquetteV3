@@ -398,7 +398,7 @@ internal static class ContestationsCreancesV2
             idsSurvenus.Add((codeEve, ecrit.IdSurvenu));
         }
         // La liste des contestations jointe a la convocation du debiteur (EditionCreances.cs:1172-1208, selon le reglage
-        // EditionListeContestationsDebiteur) : la V3 ne la fait pas encore, nommee ici plutot que tue.
+        // EditionListeContestationsDebiteur) : la V3 ne la fait pas encore ; elle est nommee dans le message, pas passee sous silence.
         if (!p.Defaut && editionDuDebiteur)
             nonRepris.Add("la liste des contestations jointe à la convocation du débiteur (RIG v2, EditionCreances.cs:1172-1208, selon le réglage EditionListeContestationsDebiteur)");
         traces.Add(new TraceGeste("affaire", $"les évènements {string.Join(", ", evenements)} de l'instance {instance.NumRole}", idInstance.ToString(CultureInfo.InvariantCulture),
