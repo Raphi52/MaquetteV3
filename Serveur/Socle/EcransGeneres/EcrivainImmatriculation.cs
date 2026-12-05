@@ -1419,14 +1419,15 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     }
 
     /// <summary>
-    /// Le refus d'une demande qui n'est ni une B1_C ni une B1_T, dit par son nom. Une immatriculation d'un commerçant (A1_C) reste à faire :
-    /// sa configuration (étapes, facture, annonce BODACC) est à relire dans RIG_DEV (la documentation de RIG v2 en donne la définition, ni les
-    /// étapes ni le tarif). Rien n'est enregistré (lot 29, 05/12/2026).
+    /// Le refus d'une demande qui n'est ni une B1_C ni une B1_T, dit par son nom. Une immatriculation d'un commerçant (A1_C) reste à faire.
+    /// La documentation de RIG v2 n'en donne que le nombre d'étapes (35, Documentation\artifacts\data-config\adaptateur-etape.md:359) : ni leur
+    /// liste, ni la facture, ni l'annonce BODACC ne sont dans les sources. Rien n'est enregistré (lot 29, 05/12/2026).
     /// </summary>
     private static string RefusCode(string numero, string code) => code switch
     {
         "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. " +
-                  "Sa configuration (étapes, facture, annonce BODACC) est à relire dans RIG_DEV. Rien n'est enregistré.",
+                  "Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC " +
+                  "sont à relire dans RIG_DEV. Rien n'est enregistré.",
         _ => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C ou B1_T).",
     };
 

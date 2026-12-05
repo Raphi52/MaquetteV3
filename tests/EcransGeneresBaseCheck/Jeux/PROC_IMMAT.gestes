@@ -72,8 +72,8 @@ erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arriv�
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Sa configuration (étapes, facture, annonce BODACC) est à relire dans RIG_DEV. Rien n'est enregistré.
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Sa configuration (étapes, facture, annonce BODACC) est à relire dans RIG_DEV. Rien n'est enregistré.
+message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC sont à relire dans RIG_DEV. Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC sont à relire dans RIG_DEV. Rien n'est enregistré.
 ---
 # 2 bis. Une demande de transfert (B1_T, « IMMAT11 UN TRANSFERT ») : toute la saisie d'une création (bloc 8) et sa case « transfert » avec ses champs
 #    d'origine, tous valides. La validation se refuse EN ROUGE sur la case, sans rien écrire : son titre de facture RCSIMPMT1 et l'annonce BODACC de
