@@ -32,6 +32,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// :2120-2149, branche instance : la piece si le code la demande, sa nature, son type et son nom de deposant GED) ; avec la creation
 /// du futur, son propre futur lie se cree comme ci-dessus (creationEvenementFutur), lie a SON numero source.
 ///
+/// LA CONVOCATION (EVNPR_TEXTE_CONVOC) d'un survenu d'instance (EvenementProcedure.Sauve, :2227-2234) : le modele du code
+/// (R_CODEEVEPRO_TEXTE_CONVOC) recopie tel quel quand le code porte la convocation (R_CODEEVEPRO_AVEC_CONVOC), vide sinon. Ecrite par
+/// SurvenuAsync, et par PasserEnSurvenuAsync quand un futur devient survenu (ConvocationAsync). Le code n'ajoute aucune salle : elle est
+/// dans le modele (ConstructionTexteConvocation, :1401-1410).
+///
 /// NON REPRIS (nomme) : le texte de l'evenement (EVNPR_TEXTE, EvenementProcedure.ConstructionTexte) ; le courriel a la hotline quand
 /// le code futur a plusieurs delais (IEntiteJudiciaire.cs:170-182 : service externe, la priorite fixe / maxi / mini est appliquee) ;
 /// les evenements inter-entites d'une instance liee a une PC ou une prevention (OPE_EVENEMENT.cs:1534-1584 : PROC_MJUDS les cree sur
@@ -52,10 +57,14 @@ internal static class EvenementsProcedureV2
         var jour = date?.Date;
         var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
         var code = await LireCodeAsync(geste, codeEve, avecFutur, ct);
-        var (idSurvenu, rang, piece) = await InsererAsync(geste, idInstance, codeEve, code, new Dictionary<string, object?>
+        var valeurs = new Dictionary<string, object?>
         {
             ["EVNPR_DATE"] = jour, ["EVNPR_SURVENU"] = true, ["EVNPR_NUMERO_SOURCE"] = numeroSource,
-        }, ct);
+        };
+        // fix-ok: convocation absente du socle ; cause mesuree : aucun ecrivain V3 ne posait EVNPR_TEXTE_CONVOC (grep TEXTE_CONVOC),
+        // alors que RIG v2 la pose a l'enregistrement d'un survenu d'instance (EvenementProcedure.Sauve, :2227-2234). Voir ConvocationAsync.
+        if (await ConvocationAsync(geste, codeEve, ct) is { } convocation) valeurs["EVNPR_TEXTE_CONVOC"] = convocation;
+        var (idSurvenu, rang, piece) = await InsererAsync(geste, idInstance, codeEve, code, valeurs, ct);
         var survenu = new EditionsEvenementV2.Evenement(codeEve, numeroSource, jour, rang, piece);
         if (!avecFutur || jour is not { } depuis) return new Ecrits(idSurvenu, numeroSource, null, null, [survenu]);
         return await FuturLieAsync(geste, idInstance, code, depuis, numeroSource, ct) is { } futur
@@ -75,6 +84,12 @@ internal static class EvenementsProcedureV2
         var parametres = new List<SqlParameter> { new("@id", idEvenement), new("@d", jour) };
         var champs = new List<string> { "EVNPR_SURVENU = 1", "EVNPR_DATE = @d", "EVNPR_DATE_MAXI = NULL", "EVNPR_DATE_MINI = NULL", "EVNPR_DATE_FIXE = NULL" };
         if (colonnes.Contains("EVNPR_TEXTE")) champs.Add("EVNPR_TEXTE = NULL");
+        // La convocation du survenu nouveau (Sauve, :2227-2234) : meme regle qu'a la creation (ConvocationAsync).
+        if (await ConvocationAsync(geste, codeEve, ct) is { } convocation)
+        {
+            champs.Add("EVNPR_TEXTE_CONVOC = @convoc");
+            parametres.Add(new SqlParameter("@convoc", convocation));
+        }
         // GererPiecesNum (:2120-2149) : rien sans le code ; la piece seulement si le code la demande ; nature, type et nom du deposant
         // GED repris du code dans tous les cas.
         if (code is not null)
@@ -175,6 +190,25 @@ internal static class EvenementsProcedureV2
         await using var r = await geste.LireAsync("SELECT R_CODEEVEPRO_NOM_DEPOSANT_GED FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
                                                   new SqlParameter("@c", codeEve));
         return await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_CODEEVEPRO_NOM_DEPOSANT_GED") is { Length: > 0 } nom ? nom : null;
+    }
+
+    /// <summary>
+    /// La CONVOCATION d'un evenement SURVENU d'instance, comme RIG v2 la pose a son enregistrement (EvenementProcedure.Sauve,
+    /// RigMetier\JUDICIAIRE\EvenementProcedure.cs:2227-2234) : si le code porte la convocation (R_CODEEVEPRO_AVEC_CONVOC), son modele
+    /// (R_CODEEVEPRO_TEXTE_CONVOC) est recopie tel quel, sans salle ajoutee (ConstructionTexteConvocation, :1401-1410) ; sinon le texte est
+    /// vide. Null : code absent de la base, ou colonnes absentes (un schema qui n'a pas encore ces colonnes) ; un modele NULL donne NULL.
+    /// </summary>
+    private static async Task<string?> ConvocationAsync(GesteEnCours geste, string codeEve, CancellationToken ct)
+    {
+        var colonnesCode = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
+        var colonnesEvenement = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        if (!colonnesCode.Contains("R_CODEEVEPRO_AVEC_CONVOC") || !colonnesCode.Contains("R_CODEEVEPRO_TEXTE_CONVOC")
+            || !colonnesEvenement.Contains("EVNPR_TEXTE_CONVOC")) return null;
+        await using var r = await geste.LireAsync("SELECT R_CODEEVEPRO_AVEC_CONVOC, R_CODEEVEPRO_TEXTE_CONVOC FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c",
+                                                  ct, new SqlParameter("@c", codeEve));
+        if (!await r.ReadAsync(ct)) return null;
+        if (r["R_CODEEVEPRO_AVEC_CONVOC"] is not true) return "";
+        return r.IsDBNull(1) ? null : r.GetString(1);
     }
 
     /// <summary>
