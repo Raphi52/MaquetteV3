@@ -12,7 +12,8 @@
 //     l'avait pas, la remonte par `catalogue.ajouter`, qui la retient pour les prochaines fois. Echap, Tab ou un clic
 //     ailleurs le referment ; sa fleche revient a la liste.
 // La liste est en position FIXE, calee sur `ancre` (le cadre visible du champ, sinon le champ) : le tableau qui defile
-// l'aurait coupee. Sans place dessous (panneau en bas de fenetre), elle s'ouvre au-dessus.
+// l'aurait coupee. Sans place dessous (panneau en bas de fenetre), elle s'ouvre au-dessus. Son menu s'ouvre du MEME cote, plus
+// court s'il le faut (05/12/2026 : il partait au-dessus d'une liste ouverte dessous, faute de ses 340 px).
 // fix-ok: remplace le <datalist> natif des editions, pas un correctif.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
@@ -54,6 +55,8 @@ function Libelle({ valeur, texte }: { valeur: string, texte: string }) {
 const HAUTEUR_MAX = 264
 const HAUTEUR_MENU = 340
 const LARGEUR_MENU = 340
+/** Le menu reste du cote de sa liste tant que ce cote lui laisse sa tete, sa recherche et une entree ou deux (elles defilent). */
+const HAUTEUR_MENU_MIN = 140
 
 /** Une liste ouverte : ce qui la filtre (vide : tout), et la valeur du champ, cochee dans la liste. */
 interface Ouverture { filtre: string, courante: string }
@@ -92,6 +95,8 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
   const [recherche, poserRecherche] = useState('')
   const [active, poserActive] = useState(-1)
   const [place, poserPlace] = useState<CSSProperties>({})
+  // Le cote ou la liste s'est ouverte, que son menu reprend (« la popup doit etre du meme cote », 05/12/2026).
+  const listeDessous = useRef(true)
   const menu = catalogue !== undefined && catalogue.entrees.length > 0 ? catalogue : null
   const inerte = saisie.readOnly === true || saisie.disabled === true || (suggestions.length === 0 && menu === null)
   const ouvert = ouverture !== null && !inerte
@@ -157,8 +162,16 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
       const r = cadre.getBoundingClientRect()
       const dessous = window.innerHeight - r.bottom - 8
       const dessus = r.top - 8
-      const voulue = menuOuvert ? HAUTEUR_MENU : Math.min(HAUTEUR_MAX, nombre * 32 + 10)
-      const enBas = dessous >= voulue || dessous >= dessus
+      // La liste se met dessous si elle y tient (ou s'il y a plus de place) ; son menu la suit, plus court s'il le faut, sauf si
+      // ce cote ne lui laisse pas HAUTEUR_MENU_MIN et que l'autre en a plus.
+      let enBas: boolean
+      if (menuOuvert) {
+        const [memeCote, autreCote] = listeDessous.current ? [dessous, dessus] : [dessus, dessous]
+        enBas = (memeCote >= HAUTEUR_MENU_MIN || memeCote >= autreCote) === listeDessous.current
+      } else {
+        enBas = dessous >= Math.min(HAUTEUR_MAX, nombre * 32 + 10) || dessous >= dessus
+        listeDessous.current = enBas
+      }
       const haut = menuOuvert ? HAUTEUR_MENU : HAUTEUR_MAX
       // Le menu, plus large qu'une case etroite, reste dans la fenetre.
       const largeur = menuOuvert ? Math.min(Math.max(r.width, LARGEUR_MENU), window.innerWidth - 16) : 0

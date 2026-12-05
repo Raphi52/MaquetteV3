@@ -433,6 +433,41 @@ describe('Panneau des editions : deplie', () => {
     expect(gestes()).toEqual([['editionModifier', { ligne: 2, canal: 'imp', valeur: 'IMP-GREFFE-02' }]])
   })
 
+  // LE MENU S'OUVRE DU COTE DE LA LISTE (demande du 05/12/2026 : « la popup est tjrs au dessus mais elle doit etre du meme cote
+  // que la popup ou ya le bouton pour ajouter ») : une liste ouverte sous la case laisse son menu dessous, plus court s'il le
+  // faut (ses entrees defilent) ; il ne passe de l'autre cote que si ce cote-la ne lui laisse pas de quoi montrer une entree.
+  it('le menu s\'ouvre du même côté que la liste qui porte le bouton, même plus court ; trop serré, il passe de l\'autre côté', () => {
+    // La case a 570 px du haut d'une fenetre de 768 px : 190 px dessous, assez pour la liste (2 lignes), pas pour un menu entier.
+    const cadre = (haut: number) => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      { top: haut, bottom: haut + 30, left: 100, right: 300, width: 200, height: 30, x: 100, y: haut, toJSON: () => ({}) })
+    const place = (el: Element | null) => {
+      const s = (el as HTMLElement).style
+      return { top: s.top, bottom: s.bottom, maxHeight: s.maxHeight }
+    }
+    expect(window.innerHeight).toBe(768)
+    const espion = cadre(540)
+    try {
+      const { container } = rendre(editions, false, 360, { suggestions })
+      const cof = saisies(rangs(container)[1]!)[1]!
+      fireEvent.click(cof)
+      expect(place(liste())).toEqual({ top: '574px', bottom: '', maxHeight: '190px' })
+      fireEvent.click(bouton()!)
+      expect(place(menu())).toEqual({ top: '574px', bottom: '', maxHeight: '190px' })
+      // Revenu a la liste puis rouvert : toujours dessous.
+      fireEvent.click(menu()!.querySelector('.rig-suggestions__retour')!)
+      expect(place(liste())).toEqual({ top: '574px', bottom: '', maxHeight: '190px' })
+      fireEvent.blur(cof)
+      // La case tout en bas : 80 px dessous, assez pour la liste mais pas pour le menu, qui passe au-dessus (votre place, 650 px).
+      espion.mockReturnValue({ top: 650, bottom: 680, left: 100, right: 300, width: 200, height: 30, x: 100, y: 650, toJSON: () => ({}) })
+      fireEvent.click(cof)
+      expect(place(liste())).toEqual({ top: '684px', bottom: '', maxHeight: '80px' })
+      fireEvent.click(bouton()!)
+      expect(place(menu())).toEqual({ top: '', bottom: '122px', maxHeight: '340px' })
+    } finally {
+      espion.mockRestore()
+    }
+  })
+
   it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas, ni de bouton « Ajouter »", () => {
     const figees = [{ ligne: 2, canal: 'cof', cibleSeule: false, motif: 'Non modifiable dans la phase « 4 - Impression ».' }]
     const { container, gestes } = rendre(editions, false, 360, { suggestions, figees })
