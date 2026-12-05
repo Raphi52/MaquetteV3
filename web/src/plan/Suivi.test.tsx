@@ -52,15 +52,15 @@ describe('Vue du dossier : l\'arbre se replie en rail', () => {
 })
 
 describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () => {
-  it('sans onglets : le bouton de repli, le fil, puis l\'historique ; ni en cours ni reste a faire', () => {
+  it('sans onglets : le fil, puis l\'historique ; ni en cours ni reste a faire', () => {
     const { container } = rendre(dossier({ fil: [note, modif] }))
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
     expect(suivi.getAttribute('aria-label')).toBe('Fil et historique du dossier')
-    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-suivi__tete', 'rig-fil', 'rig-chrono'])
+    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-fil', 'rig-chrono'])
     expect(suivi.querySelector('[role="tab"]')).toBeNull()
     expect(suivi.querySelector('.rig-reste')).toBeNull()
     expect(suivi.querySelector('.rig-encours')).toBeNull()
-    const titre = suivi.querySelector('.rig-fil > .rig-suivi__titre')!
+    const titre = suivi.querySelector('.rig-fil__entete > .rig-suivi__titre')!
     expect(titre.textContent).toBe('Fil · 2')
     expect(titre.getAttribute('title')).toBe('2 messages')
   })
@@ -79,7 +79,7 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
 
   it('fil vide : son titre a zero, sans infobulle, il le dit ; Entree envoie la note, Maj+Entree passe a la ligne, rien de vide ne part', () => {
     const { container, gestes } = rendre()
-    const titre = container.querySelector('.rig-fil > .rig-suivi__titre')!
+    const titre = container.querySelector('.rig-fil__entete > .rig-suivi__titre')!
     expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil · 0', null])
     expect(container.querySelector('.rig-fil__vide')!.textContent).toContain('Aucun message sur ce dossier.')
     const champ = container.querySelector('.rig-fil__champ') as HTMLTextAreaElement
@@ -102,10 +102,12 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
 // Demande du 19/11/2026 : la colonne de droite se retracte, et sa largeur se glisse
 // comme celle des autres colonnes.
 describe('Vue du dossier : la colonne de droite se replie', () => {
-  it('le bouton de repli, seul dans la tete, remonte « suiviReplier »', () => {
+  it('le bouton de repli, DANS la carte du fil avant son titre (miroir de l\'arbre), remonte « suiviReplier »', () => {
     const { container, gestes } = rendre()
-    const tete = container.querySelector('.rig-suivi__tete')!
-    expect([...tete.children].map((e) => e.className)).toEqual(['rig-suivi__replier'])
+    const fil = container.querySelector('.rig-vged__suivi > .rig-fil')!
+    const tete = fil.firstElementChild!
+    expect(tete.className).toBe('rig-fil__entete')
+    expect([...tete.children].map((e) => e.className)).toEqual(['rig-suivi__replier', 'rig-suivi__titre'])
     fireEvent.click(tete.querySelector('.rig-suivi__replier')!)
     expect(gestes()).toEqual([['suiviReplier', null]])
   })

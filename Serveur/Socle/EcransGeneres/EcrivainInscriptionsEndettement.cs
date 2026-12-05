@@ -125,7 +125,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// chaque ligne écrit son inscription, sa demande FILLE (DMND_ID_DMND_MERE) et ses articles sur la mère, sans facture (EcrireArticlesAsync). La
 /// FACTURE UNIQUE et les frais postaux du lot s'écrivent au dernier paquet, une fois toutes les lignes écrites (FactureDuLotAsync,
 /// IEcrivainFactureDeLot ; LotGestes.DernierPaquet). Une décision ou une réponse à une réclamation ne s'y enregistre pas (refus de la ligne).
-/// Preuve : tests/EcransGeneresBaseCheck, section 9 (5 lignes et une décision refusée ; 26 lignes par le pont).
+/// Preuve : tests/EcransGeneresBaseCheck, section 10 (5 lignes et une décision refusée ; 26 lignes par le pont).
 ///
 /// NON REPRIS (nommés ; le message le dit) : les éditions sur demande de l'agent (certificats INPI et de mention en marge, certificat de
 /// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant) ; le choix des

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="7.5 7.5 85 85" width="256" height="256">
+<!-- Seal : le cachet de cire bordeaux au bord net.
+     Source de l'icône de l'application : make-icon.ps1 en tire rig.ico (seal-petit.svg pour 16 à 24 px). -->
+<defs>
+  <radialGradient id="cire" cx="38%" cy="32%" r="75%">
+    <stop offset="0" stop-color="#b8404c"/>
+    <stop offset=".55" stop-color="#7c1a28"/>
+    <stop offset="1" stop-color="#46101a"/>
+  </radialGradient>
+  <linearGradient id="biseau" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e48a94" stop-opacity=".8"/>
+    <stop offset=".5" stop-color="#e48a94" stop-opacity="0"/>
+    <stop offset="1" stop-color="#1e0408" stop-opacity=".7"/>
+  </linearGradient>
+</defs>
+<circle cx="50" cy="50" r="41" fill="url(#cire)"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="url(#biseau)" stroke-width="2.2"/>
+<circle cx="50" cy="50" r="30" fill="#4a0b14" fill-opacity=".5"/>
+<circle cx="50" cy="50" r="31" fill="none" stroke="#c96a75" stroke-opacity=".5" stroke-width="1"/>
+<circle cx="50" cy="50" r="27.5" fill="none" stroke="#c96a75" stroke-opacity=".5" stroke-width="1"/>
+<text x="51.2" y="64.2" text-anchor="middle" font-family="Georgia,serif" font-size="40" font-weight="700" fill="#d27b85" fill-opacity=".5">S</text>
+<text x="50" y="63" text-anchor="middle" font-family="Georgia,serif" font-size="40" font-weight="700" fill="#2a050b">S</text>
+</svg>
