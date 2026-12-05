@@ -4294,6 +4294,15 @@
 .rig-suggestions__detail b { font-weight: 700; color: var(--rig-texte-2); }
 .rig-suggestions__deja { flex: none; color: var(--rig-texte-3); font-size: 11px; }
 .rig-suggestions__aucun { padding: 10px; color: var(--rig-texte-3); }
+/* LA BARRE DE DEFILEMENT de la liste, du menu et du tableau des editions (demande du 05/12/2026 : « et une scroll bar ») : la
+   regle commune (BARRES DE DEFILEMENT, plus haut) ne montre le filet qu'au survol ; ici il est TOUJOURS la des que la zone
+   deborde, un peu plus large, pour qu'on voie qu'il reste des lignes. */
+.rig-suggestions::-webkit-scrollbar, .rig-suggestions__entrees::-webkit-scrollbar,
+.rig-vged__editions .rig-editions__tableau::-webkit-scrollbar { width: 10px; height: 10px; }
+.rig-suggestions::-webkit-scrollbar-thumb, .rig-suggestions__entrees::-webkit-scrollbar-thumb,
+.rig-vged__editions .rig-editions__tableau::-webkit-scrollbar-thumb { background: var(--rig-bord); background-clip: content-box; }
+.rig-suggestions::-webkit-scrollbar-thumb:hover, .rig-suggestions__entrees::-webkit-scrollbar-thumb:hover,
+.rig-vged__editions .rig-editions__tableau::-webkit-scrollbar-thumb:hover { background: var(--rig-texte-3); background-clip: content-box; }
 
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }
