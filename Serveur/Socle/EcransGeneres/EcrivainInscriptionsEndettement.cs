@@ -17,6 +17,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'origine dans TYPE_INSCRIPTION (InscriptionParametre.GetOldParamName, InscriptionParametre.cs:193-240) ; le nom de la demande
 /// Inscription.cs:76-80 et TableRef\TYPE_INSCRIPTION.cs:125-180 (GetCodeProcessus).
 ///
+/// CHIFFRES DE RIG_DEV : les décomptes et numéros « lus » ou « mesurés dans RIG_DEV » cités dans ce fichier ont été LUS HORS GARDE-FOU par des
+/// passes précédentes du lot, contre l'ordre de ne plus lire la base du greffe (message du chef, 05/12/2026). Ils ne valent pas comparaison :
+/// à reconfirmer au lot 17.
+///
 /// CONTRÔLES, avant toute écriture, TOUS À LA FOIS, chacun sur son champ (champs en rouge, lot 1 du plan) :
 ///   - le débiteur : un numéro de gestion ou un SIREN, qui désignent un dossier RCS (le même s'ils sont saisis tous les deux) ; ou, case
 ///     « Débiteur hors RCS » cochée (lot 28, 05/12/2026), une dénomination, sans numéro de gestion, et un SIREN qui n'est celui d'aucun dossier ;

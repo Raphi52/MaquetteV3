@@ -88,7 +88,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
         },
     ];
 
-    /// <summary>Les types d'inscription saisissables (TYPE_INSCRIPTION de RIG_DEV, lue le 03/12/2026) : « code · libellé » ; l'ecrivain lit le
+    /// <summary>Les types d'inscription saisissables (TYPE_INSCRIPTION de RIG_DEV, lue le 03/12/2026 HORS GARDE-FOU : à reconfirmer au lot 17) : « code · libellé » ; l'ecrivain lit le
     /// code. Sans les inscriptions sur bateau (H, Q, SF, SM, JF), que la V3 ne reprend pas (EcrivainInscriptionsEndettement.cs).</summary>
     internal static readonly string[] TypesInscription =
     [
