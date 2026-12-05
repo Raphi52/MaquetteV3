@@ -5,8 +5,8 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 
 // LES CLIENTS ET LES TIERS PAYEURS DE L'EXPRESSO (lot 21 du plan-0b5d53ce, « Expresso 2/6 », 05/12/2026 ; choix de l'utilisateur du 03/12 :
 // l'Expresso EN ENTIER). Source faisant foi : le programme VB6 Expresso, D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso (menu :
-// frmLeft.frm, Case « CLIGESTION », « CLIRELEVE », « CLIBALANCE », « RELFACIMP », « PAYEURLISTE »...). Rangés au menu Expresso
-// (Pont/MenuAccueil.cs, groupe « Clients »), sinon le ménage du 03/12 les retire.
+// frmLeft.frm, Case « CLIGESTION », « CLIRELEVE », « CLIBALANCE », « RELFACIMP », « PAYEURLISTE »...). Rangés au menu
+// (Pont/MenuAccueil.cs, opération « Clients », domaine comptabilité, lettre L), sinon le ménage du 03/12 les retire.
 //
 // Ecrans de ce fichier : PROC_GCLIENT (clients en compte : liste, ajout, modification, suppression), PROC_GESTTIERSPAYEURS (tiers
 // payeurs, frmPayeurListe et frmPayeurFiche), PROC_RELCLI (relevé de compte, CLIRELEVE), PROC_FIMP (factures impayées : abaissement du
@@ -22,8 +22,10 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //     FrmAddProviCliCmpte), les trop-perçus (TROPPERCU, frmGestTropPercus), les comptes mandataires (CPTEMANDATAIRE, frmCpteMandataires),
 //     la centralisation des comptes avocats (CENTRAVOC, FrmCentralisationCOmpteAvocat) et la recherche d'avocat (frmRechAvocat) ;
 //   - lot 22 (encaissements) : « Passer en perte » de frmRelFacImp, qui crée un encaissement par facture (cmdSoldePerte_Click, :2071).
-// Manque du socle, noté au chef : un Référentiel n'a pas de mode par lot (la suppression d'un client, comme la création ou la modification,
-// se fait une ligne à la fois).
+// Par lot des référentiels (clients, tiers payeurs) : fait à l'écran (ReferentielParLot.tsx), une ligne = un geste. La route /lots
+// (Pont/EcranGenere.cs:106) n'accepte que Saisie et Audience : l'étendre aux référentiels est un choix du chef (décision à noter, plan plein).
+// fix-ok: cause MESUREE (relecture du lot 21 : « un Référentiel n'a pas de mode par lot » était faux depuis be4c143 ; ReferentielParLot.tsx et son
+// test le donnent, vitest src/ecrans 584 verts) ; menu : Pont/MenuAccueil.cs:239 (opération « Clients », lettre L), pas un groupe d'Expresso.
 //
 // Les lignes d'exemple sont ANONYMES (noms fictifs) : la base du greffe les remplace quand le lecteur répond.
 public sealed class DomaineExpressoClients : IDomaineEcrans
