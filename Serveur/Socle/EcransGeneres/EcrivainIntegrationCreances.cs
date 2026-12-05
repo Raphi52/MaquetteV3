@@ -62,8 +62,7 @@ internal sealed class LecteurIntegrationCreances : ILecteurEcran
 /// de la voie, ville de la base postale, pays « ZZZ » des contestations : FIC_HEXCOM et la base Mediaposte ne sont pas dans la base
 /// V3) -- la voie reste en une ligne, comme les autres adresses saisies de la V3 (EcrivainRepertoireCreanciers).
 /// </summary>
-// fix-ok: cause mesuree au banc (lot 27) : le debiteur d'une PC se cherchait par son numero (CreationPcV2.DebiteurAsync) au lieu de ses liens
-// (PRCLL_ID_DSRCS / PRCLL_ID_NINSC) : « le débiteur de la PC L12PC0001 est introuvable ». Corrige dans ContestationsCreancesV2 et PcAsync.
+// Le débiteur d'une PC se lit par ses liens (PRCLL_ID_DSRCS / PRCLL_ID_NINSC, CreationPcV2.DebiteurDePartieAsync), pas par son numéro.
 internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
 {
     public string Procedure => "PROC_INTEGCREANCE";
@@ -81,7 +80,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                                    .Where(n => n > 0).Distinct().Order().ToList();
         if (geste.Demande.Nom == Supprimer)
             return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucun fichier n'est supprimé.") : await ImportFichierCreances.SupprimerAsync(geste, ids, ct);
-        // fix-ok: saisie d'audience PAR CREANCE (cause lue par le juge : la saisie etait commune a la selection) : geste propre, qui ecrit l'audience
+        // Saisir l'audience : geste propre, qui ecrit l'audience
         // de chaque contestation cochee sur sa creance, avant son integration (ContestationsCreancesV2.SaisirAudienceAsync).
         if (geste.Demande.Nom == SaisirAudience)
             return ids.Count == 0 ? IssueGeste.Refuser("Aucune créance cochée : aucune audience n'est saisie.") : await ContestationsCreancesV2.SaisirAudienceAsync(geste, ids, ct);

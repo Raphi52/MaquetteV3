@@ -1,7 +1,7 @@
 # Les gestes de EcrivainIntegrationCreances (« Intégrer des créances », PROC_INTEGCREANCE), sur les lignes de PROC_ADDCREANCE.sql
 # (Jeux/Retires : l'ecran « Ajouter une créance » est retire de la V3 le 03/12/2026 ; la PC 2202001 a une creance PC). Chaque refus a son jumeau accepte : bloc 3.
-# fix-ok: attendus changes par la fonctionnalité du lot 27 (la contestation et le defaut de reponse s'integrent avec leur audience) ; avant,
-# CreancesPcV2.cs:137-138 les refusait « non repris » (cause mesuree : refus sans ecrivain). Les autres attendus sont inchanges.
+# Lot 27 : la contestation et le defaut de reponse s'integrent avec leur audience (ContestationsCreancesV2.cs), d'ou les attendus de leurs blocs
+# (jeu Apres). Les autres attendus de ce fichier sont inchanges.
 # 1. Rien de coche.
 geste: Agir Intégrer les créances sélectionnées
 resultat: refuse

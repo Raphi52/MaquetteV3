@@ -68,7 +68,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     RIG_DEV DCAINJF -> 16-TDCAINJF et sa composition), TARIFES (sans facture : ORDOSIGN ou le depot qui regularise la facturent) pour le
 ///     client des parties (Client.CreateClientInstance : le dossier defendeur a l'adresse de son siege) -- FacturationV2.FacturerInstanceAsync ;
 ///   - LES MOTS DIRECTEURS de l'instance (_AfterSauve, :725-731 : Instance.GenererMotDirecteur) -- MotsDirecteursV2.GenererAsync.
-/// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5), pas encore pour SDBE (lot 7).
+/// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5) et pour SDBE (EcrivainInjonctionsBeneficiaires, lot 18).
 ///
 /// AJOUTES PAR LE LOT 5 DU PLAN-0b5d53ce (03/12/2026, objections du controle) :
 ///   - LE DEFENDEUR comme Partie.CreatePartie(numOrdre, DossierRCS) (Partie.cs:453-487) et GenererNomPartie(dossier, greffe, false)
@@ -691,9 +691,12 @@ internal static class InjonctionsIsurv
 
     /// <summary>Le message de l'ecran : « Traitements effectues » (PROC_ISURV.cs:675), les roles, l'ordonnance, la facture de chaque
     /// injonction, l'avertissement du cabinet.</summary>
-    /// <param name="recapitulatif">Vrai : l'ecrivain rend le recapitulatif des injonctions au poste (EcrivainInjonctionsComptesAnnuels,
-    /// lot 5 du plan-0b5d53ce) ; faux, le message dit qu'il n'est pas rendu (les beneficiaires, lot 7).</param>
-    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie, bool recapitulatif = false)
+    /// <summary>Le message du geste d'injonction (les deux natures) : ce qui est fait, ordonnance, facture. Le recapitulatif, rendu au poste par
+    /// l'ecrivain (EcrivainInjonctionsComptesAnnuels.FichierRecapitulatif, EcrivainInjonctionsBeneficiaires), s'ajoute dans son message.</summary>
+    // fix-ok: lot 18 (04/12/2026), cause mesuree : ce message ajoutait a tout geste SDBE une mention de recapitulatif non rendu (l'ancien
+    // parametre recapitulatif=false, EcrivainInjonctionsBeneficiaires.cs) ; le recapitulatif, que RIG v2 edite pour les
+    // deux natures (PROC_ISURV.cs:837-893, _EditionRecapitulativeInjonction), n'etait rendu que pour SDCA. Le parametre est retire.
+    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie)
     {
         var ordonnances = faites.Where(f => f.Ordonnance is not null).Select(f => f.Ordonnance!).Distinct().ToArray();
         var n = faites.Count;
@@ -704,7 +707,6 @@ internal static class InjonctionsIsurv
                    ordonnances.Length == 0 ? "aucune ordonnance, pas de paramètre d'édition pour ce type de décision dans la base du greffe"
                                            : $"ordonnance « {string.Join(" », « ", ordonnances)} » en file d'édition",
                    faites.Any(f => f.Facture is not null) ? "facture : " + string.Join(" ; ", faites.Where(f => f.Facture is not null).Select(f => $"{f.Role} {f.Facture}")) : null,
-                   saisie.Avertissement)
-               + (recapitulatif ? "." : ". Non repris par la V3 : le récapitulatif Word des injonctions.");
+                   saisie.Avertissement) + ".";
     }
 }

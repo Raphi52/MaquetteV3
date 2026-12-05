@@ -155,7 +155,9 @@ internal static class DepotsPcV2
         var (numero, refus) = await NumeroAsync(geste, code.SerieDepot, dateDepot.Year, ct);
         if (numero is null) return (null, refus);
 
-        var (demande, refusDemande) = await CreerDemandeAsync(geste, codeProcessus, "V", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : le depot PC creait sa demande sans arrivee ni ligne du rapport
+        // (CreerDemandeAsync seul, CreationV2.cs:386) ; CreerDemandeAvecArriveeAsync les pose dans le meme geste (Demande.cs:476-517).
+        var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, codeProcessus, "V", ct);
         if (demande is null) return (null, refusDemande);
         await RattacherAsync(geste, demande, pc.Nom, pc.Numero, pc.Numero, porteur == PorteurPrevention ? CreationPcV2.SequenceurPrevention : SequenceurPc,
             pc.Id.ToString(CultureInfo.InvariantCulture), ct);

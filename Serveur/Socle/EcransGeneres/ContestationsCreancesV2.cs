@@ -34,9 +34,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// sur chaque contestation cochee (SaisirAudienceAsync) ; l'integration les lit sur la creance (PreparerAsync). Une creance sans audience : ligne rouge.
 /// Juge, greffier et date prevue du defaut restent communs a la selection : la transitoire n'a pas de colonne pour eux.
 /// </summary>
-// fix-ok: trois corrections faites a la relecture, avant toute compilation (cause lue dans le code, a verifier par compiler.ps1) :
-// 1) Montants est celui de CreancesPcV2 (CS0103 sans qualification) ; 2) la liste des codes ne melange plus une collection vide
-// [] avec une List dans un ternaire (inference de type) ; 3) @rprtr ne met plus un int et DBNull dans un meme ternaire (CS0173).
 internal static class ContestationsCreancesV2
 {
     /// <summary>Les libelles des Parametres de la File « Intégrer des créances » : la saisie d'audience, comme la saisit l'agent.</summary>
@@ -82,8 +79,6 @@ internal static class ContestationsCreancesV2
                                     IReadOnlyList<string> Evenements, int Editions, IReadOnlyList<string> NonRepris, string Facture,
                                     string? Decision, TraceGeste Trace);
 
-    // fix-ok: audience saisie PAR CREANCE (cause lue par le juge, lot 27 : la saisie etait commune a la selection, RIG v2 range l'audience de
-    // chaque ligne, UltDGV_Contestation.cs:894-908) ; elle s'ecrit sur la transitoire ici, l'integration la lit sur la creance.
     /// <summary>
     /// LA SAISIE D'AUDIENCE PAR CREANCE (geste « Saisir l'audience », lot 27) : le cabinet, l'heure, le type de classement et le lieu sont
     /// ecrits SUR LA CREANCE (CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT, CRTRA_LIEU_CONTEST_CREANCE), comme RIG v2 : la grille de la
@@ -219,8 +214,14 @@ internal static class ContestationsCreancesV2
         }
         else
         {
-            if (a.Juge.Length > 0 && (idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", a.Juge, ct)) is null)
+            // Le juge du defaut est obligatoire (OPE_CREANCES_DEFAUT_REPONSE.cs:434-441 : « Un juge est obligatoire »). Il se choisit parmi les
+            // juges EN MISSION de la PC (UltDGV_DefautReponse.cs:163-174 : ETJCM_FIN_MISSION = 0, les seuls proposes par le combo).
+            if (a.Juge.Length == 0)
+                erreurs.Add(new ChampEnErreur(ChampJuge, "Un juge est obligatoire pour chaque défaut de réponse."));
+            else if ((idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", a.Juge, ct)) is null)
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » est introuvable (son abrégé, actif)."));
+            else if (!await JugeEnMissionAsync(geste, pc.Id, idJuge.Value, ct))
+                erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » n'est pas en mission sur la PC {pc.Numero} : seuls les juges en mission se choisissent."));
             if (a.Greffier.Length > 0 && (idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS",
                     "GRASS_ABREGE", "GRASS_ACTIF", a.Greffier, ct)) is null)
                 erreurs.Add(new ChampEnErreur(ChampGreffier, $"Le greffier « {a.Greffier} » est introuvable (son abrégé, actif)."));
@@ -484,5 +485,15 @@ internal static class ContestationsCreancesV2
     {
         await using var r = await geste.LireAsync($"SELECT COUNT(*) FROM {table} WHERE {colonne} = @v", ct, new SqlParameter("@v", valeur));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
+    }
+
+    /// <summary>Vrai si le juge est en mission sur la PC (v2.ETRE_JUGE_COMM, ETJCM_FIN_MISSION = 0) : le juge d'un defaut se choisit parmi eux
+    /// (UltDGV_DefautReponse.cs:163-174, le combo « Juge » ne propose que ceux-la).</summary>
+    private static async Task<bool> JugeEnMissionAsync(GesteEnCours geste, int idPc, int idJuge, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) ETJCM_ID_ETJCM FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @pc AND ETJCM_ID_JUG = @juge AND ISNULL(ETJCM_FIN_MISSION, 0) = 0
+            """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@juge", idJuge));
+        return await r.ReadAsync(ct);
     }
 }

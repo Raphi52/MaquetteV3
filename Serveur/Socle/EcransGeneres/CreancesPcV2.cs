@@ -30,8 +30,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// avec la saisie d'audience de l'ecran ; ce fichier n'en prend plus la charge (refus d'avant : IntegrerAdmissionAsync).
 /// CE QUI CREE UNE INSTANCE ET RESTE NOMME (refuse, sans rien ecrire) : une admission a l'etat 6 (ordonnance sans debat) ou sur une PC ouverte
 /// avant le 15/02/2009 (InstanceACreer, CreanceTransitoire.cs:961-965 ; EditionAvisPC :947-951) : la V2 y cree aussi une instance (lot 8, a reprendre).
-// fix-ok: extension, pas un correctif (lot 27) -- cause mesuree : contestations et defauts refuses faute d'ecrivain (CreancesPcV2.cs:137-138, avant
-// ce lot) ; PcAsync et TiersAsync sont extraits de l'admission pour etre partages avec ContestationsCreancesV2, sans changer son comportement.
+// PcAsync et TiersAsync sont extraits de l'admission pour etre partages avec ContestationsCreancesV2 ; le comportement de l'admission ne change pas.
 /// AVEC LA DEMANDE (plan-0b5d53ce, lot 8, 03/12/2026) : sa categorie et sa ligne du rapport general, ouverte (CategorieEtLigneAsync,
 /// CreateDemandeSeule et CreateLigneRappGene, IntegrationCreances.cs:131-138) ; « Intégrer des créances » la valide ensuite
 /// (_CloturerDemandes, EcrivainIntegrationCreances), « Ajouter une créance » la laisse qualifiee.
@@ -65,7 +64,7 @@ internal static class CreancesPcV2
     internal static string EchecIntegration(string erreur)
         => $"Impossible d'intégrer la créance à cause de l'erreur suivante : {erreur}. Veuillez corriger les problèmes pour pouvoir valider l'ajout de la créance.";
 
-    /// <summary>Le refus de la V3 pour une admission qui crée une instance que la V3 ne crée pas encore (état 6, PC ouverte avant le 15/02/2009) : la contestation et le défaut de réponse n'y passent plus (ContestationsCreancesV2.cs). fix-ok: phrase perimee ; cause mesuree : l'en-tete ne disait pas que la contestation et le defaut etaient sortis de ce refus (CreancesPcV2.cs:68, relu par le juge).</summary>
+    /// <summary>Le refus de la V3 pour une admission qui crée une instance que la V3 ne crée pas encore (état 6, PC ouverte avant le 15/02/2009). La contestation et le défaut de réponse n'y passent plus : ils s'intègrent par ContestationsCreancesV2.cs.</summary>
     internal static string InstanceNonReprise(string cas)
         => $"{cas} : RIG v2 crée alors une instance (numéro de rôle, parties, décision, événements), que la V3 ne crée pas encore. Rien n'est enregistré.";
 
@@ -214,6 +213,8 @@ internal static class CreancesPcV2
         if (pc.DateSauvOuv is not { } ouverture || ouverture < DebutAvis)
             return (null, InstanceNonReprise($"Une admission sur la PC {pc.Numero}, ouverte avant le 15/02/2009 (sans avis d'admission)"), null);
 
+        // Sans arrivee, comme RIG v2 : l'INTCREA est cree par Demande.CreateDemandeSeule (IntegrationCreances.cs:131, DMND_ID_ARRV nul), et
+        // sa ligne du rapport ouverte est posee plus bas (LIGNE_RAPP_GENE). Mesure par le banc PROC_INTEGCREANCE (lot 8).
         var (demande, refus) = await CreerDemandeAsync(geste, "INTCREA", "Q", ct);
         if (demande is null) return (null, refus, null);
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle WHERE AFFRE_ID_AFFRE = @id", ct,
@@ -440,14 +441,15 @@ internal static class CreancesPcV2
         ordonnes.Add(new AvisPrevu(Bordereau, Bordereau, numPc, new DestinataireAvis(null, null, "Document interne", null, null, null, null), "ETCREA_Bord.rpt",
             $"SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC IN ({ids}) ORDER BY c.CRNPC_NUM_ORDRE"));
 
-        var (demande, refus) = await CreerDemandeAsync(geste, "INTCREA", "V", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree : ce site ecrivait deja son arrivee par un appel explicite apres la mise a jour du nom
+        // (EnregistrerDemandeAsync « V ») ; CreerDemandeAvecArriveeAsync pose la meme arrivee et la meme ligne fermee « V » a la creation,
+        // sans changer le resultat. Le site 156 (Demande.CreateDemandeSeule, IntegrationCreances.cs:131) reste sans arrivee, comme RIG v2.
+        var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "INTCREA", "V", ct);
         if (demande is null) return (null, refus);
         var nom = $"Admissions de {admissions.Count} créances pour {nomPc}";
         if (nom.Length > 255) nom = nom[..255];
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_LES_NUMEROS = @num, DMND_NUM_INDICATIF = @num WHERE DMND_ID_DMND = @id", ct,
             new SqlParameter("@nom", nom), new SqlParameter("@num", numPc), new SqlParameter("@id", demande.Id));
-        var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, demande.Id, "INTCREA", "V", ct);
-        if (refusArrivee is not null) return (null, refusArrivee);
 
         foreach (var p in ordonnes)
         {

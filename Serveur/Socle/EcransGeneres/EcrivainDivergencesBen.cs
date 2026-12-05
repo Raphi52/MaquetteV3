@@ -84,7 +84,7 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@motif", codeMotif), new SqlParameter("@commentaire", commentaire),
                 new SqlParameter("@id", d.Id));
             // La demande du signalement, terminee (ETP_TERMINER.cs:71-75), au nom de PROC_DBEN.cs:705.
-            var (demande, refusDemande) = await CreationV2.CreerDemandeAsync(geste, "DBEN", "T", ct);
+            var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "DBEN", "T", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : le signalement DBEN termine n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (demande is null) return IssueGeste.Refuser(refusDemande!);
             await geste.EcrireAsync("""
                 UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_DSRCS = @dossier WHERE DMND_ID_DMND = @id

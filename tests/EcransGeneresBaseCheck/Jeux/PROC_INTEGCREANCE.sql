@@ -80,9 +80,8 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_ADMISSIONS
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL', 'Banc EcransGeneresBase lot 8', '1');
 
--- fix-ok: cause mesuree au banc (tests\EcransGeneresBaseCheck, 05/12/2026) : un INSERT dans v2.CODE_AFFAIRE nommait R_CODEAFFAIR_QUALIF_* que le
--- schema du banc ne porte pas (le depot ne les reference nulle part) ; le lot entier etait refuse (« Invalid column name ») et les ALTER ci-dessus, qui ajoutent CRTRA_ID_ADRBS_MAND et
--- CRTRA_PAYS_CR, n'etaient pas appliques. Sans ces colonnes, ContestationsCreancesV2 prend les qualifications par defaut de RIG v2 (K/7, CJC/PS).
+-- Pas de colonnes R_CODEAFFAIR_QUALIF_* dans ce jeu : le schema du banc ne les porte pas (le depot ne les reference nulle part). Sans elles,
+-- ContestationsCreancesV2 prend les qualifications par defaut de RIG v2 (K/7, CJC/PS). Un INSERT qui les nomme ferait echouer tout le jeu.
 -- Lot 27 (plan-0b5d53ce, 05/12/2026) : la contestation et le defaut de reponse (ContestationsCreancesV2.cs). Les reglages ETCREA_* de RIG_DEV
 -- (ParametrageCreance.cs:126-153) : KCC7 pour la contestation (nature CEC, acte QRE, evenement du debiteur 2CONCECDEB, evenements de creation
 -- du code affaire 2CONCEC) ; JCCREANR pour le defaut (acte SVP) ; decisions JCCRENRRJT (rejet total) et JCCRENRRJP (rejet partiel), « Ordo. JC
@@ -248,7 +247,7 @@ EXEC (N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_NINSC = 990201, PRCLL_ID_RPR
 -- le modele du code (R_CODEEVEPRO_TEXTE_CONVOC) est recopie tel quel quand le code porte la convocation (R_CODEEVEPRO_AVEC_CONVOC = 1),
 -- sinon le texte est vide. Colonnes ajoutees comme RIG_DEV (BIT NOT NULL, VARCHAR(MAX) NULL). Le UPDATE passe par EXEC : une colonne
 -- ajoutee dans ce meme lot ne se nomme pas dans une instruction compilee avec lui.
--- fix-ok: convocation absente du socle (cause mesuree : aucun ecrivain V3 ne pose EVNPR_TEXTE_CONVOC, grep TEXTE_CONVOC ; RIG v2 le pose dans Sauve).
+-- Convocation : les codes de creation la portent (R_CODEEVEPRO_AVEC_CONVOC, modele R_CODEEVEPRO_TEXTE_CONVOC) ; RIG v2 la recopie a la survenance (EvenementProcedure.cs:2227-2234).
 IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_CONVOC') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_AVEC_CONVOC bit NOT NULL DEFAULT 0;
 IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_TEXTE_CONVOC') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_TEXTE_CONVOC varchar(max) NULL;
 IF OBJECT_ID(N'v2.EVENEMENT_PROCEDURE') IS NOT NULL AND COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_TEXTE_CONVOC') IS NULL
@@ -256,3 +255,9 @@ IF OBJECT_ID(N'v2.EVENEMENT_PROCEDURE') IS NOT NULL AND COL_LENGTH('v2.EVENEMENT
 EXEC (N'UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_CONVOC = 1, R_CODEEVEPRO_TEXTE_CONVOC = N''Convocation du banc : la séance se déroulera dans la salle du banc.'' WHERE R_CODEEVEPRO_VALEUR IN (N''2CONCECDEB'', N''2CONCEC'', N''2CONCEC8'')');
 -- Le client de la PC du lot 27 (facture) : la colonne est ajoutee plus haut, la mise a jour passe par EXEC (la colonne n'existe pas a la compilation du jeu).
 EXEC (N'UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = 990301 WHERE PRCLL_NUM_PC = ''L12PC0001''');
+-- Le juge d'un defaut de reponse se choisit parmi les juges EN MISSION de la PC (RIG v2 : UltDGV_DefautReponse.cs:163-174, ETJCM_FIN_MISSION = 0).
+-- JEN27 est en mission sur L12PC0001 (juge du defaut, bloc 15) ; JMIS27 a sa mission finie sur la meme PC (refuse, bloc 14c). La table
+-- v2.ETRE_JUGE_COMM est creee par Retires/PROC_CHM.sql, joue avant ce jeu. Les INSERT passent par EXEC : la colonne JUG_ABREGE est ajoutee ci-dessus.
+IF COL_LENGTH('v2.JUGE', 'JUG_ABREGE') IS NULL ALTER TABLE v2.JUGE ADD JUG_ABREGE varchar(16) NULL;
+EXEC (N'INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (2202611, ''JEN27'', ''M.'', ''JUGE EN MISSION 27'', ''Hugo'', 1), (2202612, ''JMIS27'', ''MME'', ''JUGE MISSION FINIE 27'', ''Ida'', 1)');
+EXEC (N'INSERT INTO v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM, ETJCM_ID_JUG, ETJCM_ID_PRCLL, ETJCM_FONCTION_PC, ETJCM_FIN_MISSION) VALUES (2202621, 2202611, (SELECT PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = ''L12PC0001''), ''JC'', 0), (2202622, 2202612, (SELECT PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = ''L12PC0001''), ''JC'', 1)');

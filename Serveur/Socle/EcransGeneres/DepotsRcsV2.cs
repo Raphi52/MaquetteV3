@@ -171,7 +171,7 @@ internal static class DepotsRcsV2
 
         var (demande, refusDemande) = s.IdDemandeExistante is { } existante
             ? await ReprendreDemandeAsync(geste, existante, "V", ct)
-            : await CreerDemandeAsync(geste, s.CodeProcessus, "V", ct);
+            : await CreerDemandeAvecArriveeAsync(geste, s.CodeProcessus, "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- creation sans arrivee ni ligne mesuree (CreationV2.cs:386) ; la reprise (ReprendreDemandeAsync) garde la sienne
         if (demande is null) return (null, refusDemande);
         var idDemande = demande.Id;
 
@@ -251,7 +251,7 @@ internal static class DepotsRcsV2
         if (arrivee is null) return (null, refusArrivee);
         var (demande, refusDemande) = idDemandeExistante is { } existante
             ? await ReprendreDemandeAsync(geste, existante, etat, ct)
-            : await CreerDemandeAsync(geste, codeProcessus, etat, ct);
+            : await CreerDemandeAvecArriveeAsync(geste, codeProcessus, etat, ct);
         if (demande is null) return (null, refusDemande);
         var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
         {
