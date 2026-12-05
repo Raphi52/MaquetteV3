@@ -644,7 +644,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         if (motif.Length == 0)
             return IssueGeste.Refuser(Obligatoire($"{EtapeNotification} › {ChampMotif}"),
                 [IssueGeste.Champ(EtapeNotification, ChampMotif, "Le motif du rejet est obligatoire pour refuser la notification.")]);
-        var (demande, refus) = await CreerDemandeAsync(geste, "NPC", "O", ct);
+        var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "NPC", "O", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande NPC creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return IssueGeste.Refuser(refus!);
         var nom = $"Notification {n.Type} pour le siren {n.Siren} rejeté (Référence formalitée : {n.Reference})";
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom WHERE DMND_ID_DMND = @d", ct,

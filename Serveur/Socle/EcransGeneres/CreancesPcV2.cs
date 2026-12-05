@@ -153,6 +153,8 @@ internal static class CreancesPcV2
         if (pc.DateSauvOuv is not { } ouverture || ouverture < DebutAvis)
             return (null, InstanceNonReprise($"Une admission sur la PC {pc.Numero}, ouverte avant le 15/02/2009 (sans avis d'admission)"), null);
 
+        // Sans arrivee, comme RIG v2 : l'INTCREA est cree par Demande.CreateDemandeSeule (IntegrationCreances.cs:131, DMND_ID_ARRV nul), et
+        // sa ligne du rapport ouverte est posee plus bas (LIGNE_RAPP_GENE). Mesure par le banc PROC_INTEGCREANCE (lot 8).
         var (demande, refus) = await CreerDemandeAsync(geste, "INTCREA", "Q", ct);
         if (demande is null) return (null, refus, null);
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle WHERE AFFRE_ID_AFFRE = @id", ct,
@@ -398,14 +400,15 @@ internal static class CreancesPcV2
         ordonnes.Add(new AvisPrevu(Bordereau, Bordereau, numPc, new DestinataireAvis(null, null, "Document interne", null, null, null, null), "ETCREA_Bord.rpt",
             $"SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC IN ({ids}) ORDER BY c.CRNPC_NUM_ORDRE"));
 
-        var (demande, refus) = await CreerDemandeAsync(geste, "INTCREA", "V", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree : ce site ecrivait deja son arrivee par un appel explicite apres la mise a jour du nom
+        // (EnregistrerDemandeAsync « V ») ; CreerDemandeAvecArriveeAsync pose la meme arrivee et la meme ligne fermee « V » a la creation,
+        // sans changer le resultat. Le site 156 (Demande.CreateDemandeSeule, IntegrationCreances.cs:131) reste sans arrivee, comme RIG v2.
+        var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "INTCREA", "V", ct);
         if (demande is null) return (null, refus);
         var nom = $"Admissions de {admissions.Count} créances pour {nomPc}";
         if (nom.Length > 255) nom = nom[..255];
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_LES_NUMEROS = @num, DMND_NUM_INDICATIF = @num WHERE DMND_ID_DMND = @id", ct,
             new SqlParameter("@nom", nom), new SqlParameter("@num", numPc), new SqlParameter("@id", demande.Id));
-        var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, demande.Id, "INTCREA", "V", ct);
-        if (refusArrivee is not null) return (null, refusArrivee);
 
         foreach (var p in ordonnes)
         {

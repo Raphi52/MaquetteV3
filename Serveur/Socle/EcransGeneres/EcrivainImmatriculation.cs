@@ -127,15 +127,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ULT_LIASCFE_2.cs:2740 (BENMC_DENOMINATION porte une société dirigeante). Une seule société intermédiaire par bénéficiaire : au-delà, refus.
 ///
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
-/// une validation ou une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE,
+/// une validation ou une decision ; le passage CFE (PASSAGE_CFE,
 /// etapes RM0) ; la phrase BODACC d'un dirigeant personne morale (non tracee : la V3 ne l'ecrit pas) ; les numeros de piece d'identite des
 /// dirigeants et des representants ; les detentions en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe et la
 /// detention par une societe, en pleine propriete) ; au refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans
 /// RIG_DEV, sa regle n'est pas lue).
+/// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
+/// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
+/// Lu dans les sources RIG v2 : la regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant identifie comme une formalite
+/// d'immatriculation : ShowKbis (EtapeRCS\Rig_Etape_Dossier_Rcs\ToolsRcs.cs:112) et AttenteImmatriculation (RCS\Exe,
+/// FrmAttenteImmatriculation.cs:188-216) ne font qu'afficher le Kbis. L'etape ULT « 3MAJKBIS » (ULT_3MAJKBIS.cs:19, regeneration si la demande
+/// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
+/// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
 ///
-/// HORS DU PERIMETRE, nommes par leur refus (RefusCode) : l'immatriculation par transfert (B1_T, evenement ITRCB : son titre de facture
-/// RCSIMPMT1 et le type BODACC de ITRCB ne sont ni dans la source ni dans le depot, ils sont dans RIG_DEV) et l'immatriculation d'un commercant
-/// (A1_C, valeurs de RIG_DEV egalement). Sans ces valeurs mesurees, la V3 ne les ecrit pas a l'aveugle.
+/// HORS DU PERIMETRE, nommes par leur refus au geste (RefusCode), a relire dans RIG_DEV : l'immatriculation par transfert (B1_T, evenement
+/// ITRCB) : son titre de facture RCSIMPMT1 et le type BODACC de ITRCB ; l'immatriculation d'un commercant (A1_C) : sa configuration. La source
+/// RIG v2 ne les contient pas : sans ces valeurs, la V3 refuse ces demandes en rouge et n'ecrit rien, au lieu d'ecrire a l'aveugle.
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -213,8 +220,11 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// qu'un refus ajoute (158 refus sur 158).</summary>
     internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
+    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : « Kbis XML non repris » était une affirmation non vérifiée (la formalité
+    // PROC_IMMAT n'est pas dans D:\RigApplication\Source, et aucun appel de régénération du Kbis n'y est une formalité d'immatriculation) ;
+    // elle sort de la liste des « non repris » et passe en « à qualifier » (lot 11). Le message du jeu PROC_IMMAT suit.
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
-    internal const string NonRepris = "Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), " +
+    internal const string NonRepris = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), " +
                                       "la phrase BODACC des dirigeants personnes morales, les pièces d'identité des dirigeants et des représentants, " +
                                       "les détentions en indivision ou en nue-propriété.";
 

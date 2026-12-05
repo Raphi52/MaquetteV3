@@ -229,9 +229,23 @@ internal static class EditionsEvenement
     /// FRA. Vide si la base n'a pas la fiche, ou si l'adresse est introuvable.
     /// </summary>
     internal static async Task<string> BlocAdresseAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
+        => await LignesAdresseAsync(geste, idAdresse, ct) is { } lignes ? Compacte(string.Join("|", lignes)) : "";
+
+    // fix-ok: pas un correctif -- lot 18 (plan-0b5d53ce, 05/12/2026) : AJOUT. Cause mesurée : la liste préparatoire écrit AdresseComplete de RIG v2
+    // (ADRESSE\AdresseBase.cs:918-925 = ReturnAdresseCompleteMinouMaj(1, false), séparateur espace, :948-950) ; le socle n'avait que le bloc multi-lignes.
+    /// <summary>
+    /// L'adresse sur UNE ligne, AdresseBase.AdresseComplete (ADRESSE\AdresseBase.cs:918-925) = ReturnAdresseCompleteMinouMaj(1, false) : les
+    /// mêmes lignes que le bloc, séparées par un espace (CaractereDeSuite, :948-950), doubles espaces réduits. Null si la base n'a pas la fiche
+    /// de l'adresse : AdresseComplete n'existe alors pas, et l'appelant écrit ce que RIG v2 écrit sans adresse (ListePreparatoireXmlV2).
+    /// </summary>
+    internal static async Task<string?> AdresseSurUneLigneAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
+        => await LignesAdresseAsync(geste, idAdresse, ct) is { } lignes ? Compacte(string.Join(" ", lignes)) : null;
+
+    /// <summary>Les lignes d'une adresse (voie, BP, code postal et localité, pays s'il n'est pas FRA), ou null si la base n'a pas la fiche.</summary>
+    private static async Task<List<string>?> LignesAdresseAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
     {
         var col = await RelancesRsurv.ColonnesAsync(geste, "rec.Adresse", ct);
-        if (!col.Contains("Id") || !col.Contains("NomVoie")) return "";
+        if (!col.Contains("Id") || !col.Contains("NomVoie")) return null;
         var colVoie = await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_VOIE", ct);
         var colPays = await RelancesRsurv.ColonnesAsync(geste, "v2.PAYS", ct);
         string A(string c) => col.Contains(c) ? $"a.{c}" : "CAST(NULL AS nvarchar(100))";
@@ -246,7 +260,7 @@ internal static class EditionsEvenement
                    {A("Localite")} AS Localite, {A("Cedex")} AS Cedex, {A("Pays")} AS Pays, {pays} AS LibellePays
             FROM rec.Adresse AS a WHERE a.Id = @id
             """, ct, new SqlParameter("@id", idAdresse));
-        if (!await r.ReadAsync(ct)) return "";
+        if (!await r.ReadAsync(ct)) return null;
         string T(string c) => FormeLigne.Texte(r, c);
         var lignes = new List<string>();
         void Ligne(string texte) { if (texte.Trim().Length > 0) lignes.Add(texte.Trim()); }
@@ -259,7 +273,13 @@ internal static class EditionsEvenement
         Ligne($"{T("CodePostal")} {T("Localite")} {(cedex.Length > 0 ? "CEDEX " : "")}{(cedex != "." ? cedex : "")}");
         var codePays = T("Pays").Trim();
         if (codePays.Length > 0 && codePays != "FRA" && T("LibellePays").Length > 0) lignes.Add(T("LibellePays"));
-        var bloc = string.Join("|", lignes).Trim();
+        return lignes;
+    }
+
+    /// <summary>Le texte d'une adresse sans bord ni double espace (la compaction de RIG v2, ReturnAdresseCompleteMinouMaj :976-978).</summary>
+    private static string Compacte(string texte)
+    {
+        var bloc = texte.Trim();
         while (bloc.Contains("  ", StringComparison.Ordinal)) bloc = bloc.Replace("  ", " ", StringComparison.Ordinal);
         return bloc;
     }
