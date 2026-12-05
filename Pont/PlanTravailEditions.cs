@@ -37,8 +37,23 @@ namespace RigV3Desktop.Pont;
 // dit qu'il n'envoie rien (AvisEnvoiNonBranche).
 // La barre n'a plus « Annuler », et « Valider » s'appelle « Envoyer » (demande de l'utilisateur du
 // 04/12/2026, decision du plan-8b84ee34) ; les noms internes (editionsValider) restent.
+//
+// AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un
+// destinataire aussi », plan-b3b4f134 ; lot 1 : la demonstration). RIG v2, PROC_TABLEAU_LOT3\Processus\
+// TreeviewEditions.cs : « Ajouter un destinataire pour cette edition » (ToolStripMenuItem_AjoutDestinataire)
+// propose les destinataires de la source puis les institutionnels (OPE_ChoixDestinataire), et la nouvelle
+// edition est faite sur celle de la ligne choisie (IEditionNouvelleEdition : meme document, memes reglages
+// d'impression), avec la fiche du destinataire (IEditionSetDestinataire : son courriel et son coffre, le
+// courriel coupe, sans agrafage) ; un destinataire qui a deja ce document est ignore. « Supprimer le
+// destinataire » marque la ligne (IsSupprimee) sans la retirer, « Restaurer » la remet. ICI : le geste
+// « editionAjouterDestinataire » ajoute la ligne en fin de tableau (les lignes lues gardent leur place,
+// ChangementsEditions les apparie par rang), marquee Nouvelle ; « editionSupprimer » / « editionRetablir »
+// basculent Retiree. Le tout tient dans EditionsModifiees, comme les autres changements ; une ligne retiree
+// ne se modifie plus et ne compte pas dans les erreurs. Avec le serveur, rien ne se propose ni ne se retire
+// encore (DestinatairesProposables vide, SuppressionNonBranchee) : les lots 2 a 4 du plan le branchent.
 // fix-ok: fonction ecrite en plusieurs pas, pas un correctif ; la reponse de la file se pose sur AffaireChargee et non
 // DossierOuvert, nul quand l'agent est sur un autre onglet (SuivreOngletActif reprend AffaireChargee sans EditionsDe).
+// fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
 // ============================================================
 public sealed partial class SessionPlanTravail
 {
@@ -170,14 +185,29 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>Une edition en attente vue comme une ligne du tableau : le destinataire et le document que porte la
-    /// demande d'edition, ses quatre canaux, l'imprimante qui servira et le lot (file differee).</summary>
+    /// demande d'edition, ses quatre canaux, l'imprimante qui servira et le lot (file differee). Elle ne se retire pas
+    /// encore (NonSupprimable) : une edition en cours ou emise jamais (RIG v2), les autres tant que la suppression n'est
+    /// pas branchee sur la base (lots 2 a 4 du plan-b3b4f134).</summary>
     private static LigneEdition LigneDeLaFile(EditionAttenteLue e)
         => new(e.Destinataire.Designation, e.Document, false, e.CoffreFort.Coche, e.TribunalDigital.Coche, e.Courriel.Coche,
                e.Impression.Exemplaires ?? 0, e.Impression.Coche, e.Impression.Imprimante, "", false, false, e.Lot, false,
                2, false,
                new DetailEdition(e.Destinataire.Designation, "", e.Destinataire.BlocAdresse, e.Destinataire.TypePapier, "", "",
                                  e.CoffreFort.Nature, e.CoffreFort.Cible, e.TribunalDigital.Nature, e.TribunalDigital.Cible, "",
-                                 e.Courriel.Cible, false, ""));
+                                 e.Courriel.Cible, false, ""),
+               NonSupprimable: MotifPhase(e) ?? SuppressionNonBranchee);
+
+    /// <summary>Le motif d'une ligne de la base qui se retirerait mais que la session n'envoie pas encore (lot 4 du
+    /// plan-b3b4f134 le remplace par celui que le serveur lit, DemandeEdition.IsEditionSupprimable de RIG v2).</summary>
+    internal const string SuppressionNonBranchee =
+        "Le retrait d'une édition de la base n'est pas encore branché : il ne serait pas envoyé.";
+
+    /// <summary>Pourquoi rien ne se change plus sur une edition lue que la chaine d'edition de RIG v2 traite ou a traitee
+    /// (phase en cours, ou plus en attente) ; null tant qu'elle attend.</summary>
+    private static string? MotifPhase(EditionAttenteLue e)
+        => e.Impression.Modifiable ? null
+         : e.EnCours ? $"En cours de traitement par la chaîne d'édition de RIG v2 (phase « {e.LibellePhase} ») : rien n'y est modifiable."
+         : $"Plus en attente (phase « {e.LibellePhase} ») : rien n'y est modifiable.";
 
     /// <summary>Les cases du tableau qu'on ne peut plus changer (editions lues dans la file) ; aucune sur la demonstration.</summary>
     private EditionFigee[] FigeesEditions()
@@ -253,11 +283,8 @@ public sealed partial class SessionPlanTravail
     /// (tableau phases x canaux de Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs, refus de EcrivainEditionsAttente.cs).</summary>
     private static IEnumerable<EditionFigee> Figees(EditionAttenteLue e, int ligne)
     {
-        if (!e.Impression.Modifiable)
+        if (MotifPhase(e) is { } motif)
         {
-            var motif = e.EnCours
-                ? $"En cours de traitement par la chaîne d'édition de RIG v2 (phase « {e.LibellePhase} ») : rien n'y est modifiable."
-                : $"Plus en attente (phase « {e.LibellePhase} ») : rien n'y est modifiable.";
             foreach (var canal in new[] { "imp", "cof", "mel", "trib" }) yield return new(ligne, canal, false, motif);
             yield break;
         }
@@ -359,7 +386,8 @@ public sealed partial class SessionPlanTravail
         var erreurs = new List<EditionErreur>();
         for (var i = 0; i < Editions.Length; i++)
         {
-            if (Editions[i] is not { EstGroupe: false } e) continue;
+            // Une ligne retiree ne part pas : ses cases ne bloquent rien (TreeviewDestinataire.IsSupprimee, RIG v2).
+            if (Editions[i] is not { EstGroupe: false, Retiree: false } e) continue;
             var d = e.Detail;
             if (e.EnvoiParMail)
             {
@@ -408,9 +436,10 @@ public sealed partial class SessionPlanTravail
 
     private void ModifierEdition(GesteEdition g)
     {
-        if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false } e) return;
+        // Une ligne retiree ne se modifie plus jusqu'a « Retablir » (l'ecran montre ses cases inertes).
+        if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false, Retiree: false } e) return;
         // Une edition de la file en cours d'envoi, ou une case figee, ne bouge pas (l'ecran les montre deja inertes).
-        if (EnvoiEditions is not null && EnvoiEditions == DossierOuvert?.Numero) return;
+        if (EnvoiEnCours) return;
         if (FigeesEditions().FirstOrDefault(f => f.Ligne == g.Ligne && f.Canal == g.Canal) is { } figee
             && (!figee.CibleSeule || g.Valeur is not null)) return;
         // Une valeur saisie decide de l'interrupteur quand il n'est pas donne : une valeur allume
@@ -428,11 +457,78 @@ public sealed partial class SessionPlanTravail
             "trib" => e with { TribunalDigital = coche ?? e.TribunalDigital, Detail = g.Valeur is null ? e.Detail : detail with { TribunalDigital = g.Valeur } },
             _ => e,
         };
+        RemplacerLigne(g.Ligne, e);
+    }
+
+    /// <summary>L'envoi de l'affaire ouverte est parti : son tableau ne bouge plus jusqu'a la reponse.</summary>
+    private bool EnvoiEnCours => EnvoiEditions is not null && EnvoiEditions == DossierOuvert?.Numero;
+
+    /// <summary>La ligne <paramref name="ligne"/> devient <paramref name="e"/>, retenue pour l'affaire (PoserLignes).</summary>
+    private void RemplacerLigne(int ligne, LigneEdition e)
+    {
         var lignes = (LigneEdition[])Editions.Clone();
-        lignes[g.Ligne] = e;
+        lignes[ligne] = e;
+        PoserLignes(lignes);
+    }
+
+    /// <summary>Les lignes changees deviennent le tableau ; elles tiennent pour l'affaire pendant la session (EditionsModifiees),
+    /// et l'avis d'Envoyer, perime, s'efface.</summary>
+    private void PoserLignes(LigneEdition[] lignes)
+    {
         Editions = lignes;
         AvisEditions = null;
         if (DossierOuvert is { } dossier) EditionsModifiees[dossier.Numero] = lignes;
+    }
+
+    // ================= Ajouter et retirer un destinataire (plan-b3b4f134, lot 1) =================
+
+    /// <summary>Les destinataires qu'« Ajouter un destinataire » propose (OPE_ChoixDestinataire de RIG v2) : sur la
+    /// demonstration, ceux d'ArbreDemo.Destinataires ; avec le serveur, aucun tant que la base ne les lit pas (lot 2 du
+    /// plan-b3b4f134, branche par le lot 4) -- l'ecran n'a alors pas de bouton.</summary>
+    private DestinataireEdition[] DestinatairesProposables(Dossier d)
+        => EditionsDeLaBase ? [] : ArbreDemo.Destinataires(d.Numero, d.Objet);
+
+    /// <summary>Un destinataire ajoute (geste « editionAjouterDestinataire ») : son identifiant parmi les destinataires
+    /// proposables, et le document qu'il recevra (le NomDocument d'une edition du tableau).</summary>
+    private sealed record GesteAjoutDestinataire(string Destinataire, string Document);
+
+    /// <summary>Une ligne du tableau par sa place, groupes compris (gestes « editionSupprimer » et « editionRetablir »).</summary>
+    private sealed record GesteLigneEdition(int Ligne);
+
+    /// <summary>
+    /// Ajoute une ligne en fin de tableau, marquee Nouvelle : la nouvelle edition est faite sur la premiere edition du
+    /// document choisi (RIG v2, FormChoixDestinataire_ShowModalClosed : IEditionNouvelleEdition puis IEditionSetDestinataire),
+    /// dont elle garde le document et les reglages d'impression ; elle prend la fiche du destinataire, sans agrafage
+    /// (DMNED_AGRAFAGE &amp;= memeDestinataire), sans courriel ni Tribunal digital (remis a zero pour un autre destinataire),
+    /// et au coffre seulement si l'edition y allait et que le destinataire a un coffre. Refuse : un destinataire inconnu, un
+    /// document absent du tableau (ou dont toutes les lignes sont retirees), un destinataire qui a deja ce document
+    /// (« editionsIgnorees » de RIG v2), un envoi en cours.
+    /// </summary>
+    private void AjouterDestinataireEdition(GesteAjoutDestinataire g)
+    {
+        if (DossierOuvert is not { } d || EnvoiEnCours) return;
+        if (DestinatairesProposables(d).FirstOrDefault(x => x.Id == g.Destinataire) is not { } dest) return;
+        var actives = Editions.Where(e => e is { EstGroupe: false, Retiree: false } && e.NomDocument == g.Document).ToArray();
+        if (actives.Length == 0 || actives.Any(e => e.Destinataire == dest.Nom)) return;
+        var modele = actives[0];
+        var nouvelle = modele with
+        {
+            Destinataire = dest.Nom, Detail = dest.Detail, Agrafage = false, EnvoiParMail = false, TribunalDigital = false,
+            CoffreFort = modele.CoffreFort && dest.Detail.CoffreFort.Trim().Length > 0,
+            Nouvelle = true, Retiree = false, NonSupprimable = null,
+        };
+        PoserLignes([.. Editions, nouvelle]);
+    }
+
+    /// <summary>Retire (<paramref name="retiree"/>) ou retablit une ligne : elle reste a sa place, barree, jusqu'a Envoyer
+    /// (TreeviewEditions.cs : « Supprimer le destinataire » pose IsSupprimee, « Restaurer l'edition supprimee » l'enleve).
+    /// Une ligne que RIG v2 refuse de supprimer (NonSupprimable) ne se retire pas ; un groupe, une ligne hors du tableau
+    /// ou un envoi en cours ne changent rien.</summary>
+    private void RetirerEdition(GesteLigneEdition g, bool retiree)
+    {
+        if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false } e || e.Retiree == retiree) return;
+        if (EnvoiEnCours || (retiree && e.NonSupprimable is not null)) return;
+        RemplacerLigne(g.Ligne, e with { Retiree = retiree });
     }
 }
 

@@ -313,6 +313,17 @@ export interface DossierVue {
   editionsAvis: string | null
   /** Ce que chaque champ du tableau des editions suggere pendant la saisie, par canal. */
   editionsSuggestions: SuggestionsEditions
+  /** Les destinataires que le bouton « Ajouter un destinataire » des editions propose ; vide, pas de bouton. */
+  editionsDestinataires: DestinataireEdition[]
+}
+/** Un destinataire qu'on peut ajouter au tableau des editions (Metier/ArbreGed.cs, DestinataireEdition) : ce qui l'identifie
+ *  pour le C#, son nom tel que la ligne le montrera, s'il est institutionnel (la seconde liste d'OPE_ChoixDestinataire, RIG v2),
+ *  et sa fiche (adresse, courriel, coffre-fort). */
+export interface DestinataireEdition {
+  id: string
+  nom: string
+  institutionnel: boolean
+  detail: DetailEdition
 }
 /** Les suggestions des champs du tableau des editions (Pont/PlanTravailEditions.cs, SuggestionsEditions) : une liste
  *  par canal -- les valeurs que portent les editions lues et celles que l'agent a ajoutees -- et le catalogue du bouton
@@ -366,6 +377,12 @@ export interface LigneEdition {
   niveau: number
   estGroupe: boolean
   detail: DetailEdition | null
+  /** Ajoutee par « Ajouter un destinataire », pas encore envoyee. */
+  nouvelle: boolean
+  /** Retiree par sa corbeille : elle reste, barree, jusqu'a « Envoyer » ou « Retablir ». */
+  retiree: boolean
+  /** Pourquoi RIG v2 refuse de la supprimer (pas de corbeille) ; null quand elle se retire. */
+  nonSupprimable: string | null
 }
 /** Le destinataire d'une edition (Metier/ArbreGed.cs, DetailEdition) : champs d'OPE_DESTINATAIRE (RIG v2). */
 export interface DetailEdition {

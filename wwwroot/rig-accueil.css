@@ -4133,7 +4133,8 @@
    sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
 .rig-editions__rang {
   flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
-  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr);
+  /* La derniere colonne porte la corbeille, ou « Retablir » sur une ligne retiree (plan-b3b4f134 lot 1). */
+  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
   border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-editions__rang--tete {
@@ -4211,6 +4212,51 @@
 .rig-editions__inter:disabled { cursor: not-allowed; }
 .rig-editions__saisie:read-only, .rig-editions__ex-saisie:read-only { cursor: default; }
 
+/* AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, plan-b3b4f134 lot 1). Le nom et sa pastille « nouvelle » sur une
+   ligne ; la derniere colonne porte la corbeille (rouge au survol), « Retablir » ou le cadenas d'une ligne que RIG v2 ne laisse
+   pas supprimer. Une ligne ajoutee a un filet or a gauche ; une ligne retiree est barree, ses cases palies. Sous le tableau, le
+   bouton « + Ajouter un destinataire » en pointilles, a la couleur d'accent, comme le bouton « Ajouter » d'une liste. */
+.rig-editions__nom { min-width: 0; display: flex; align-items: center; gap: 6px; }
+.rig-editions__nouvelle {
+  flex: none; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--rig-or) 22%, transparent);
+  font: 600 10px/17px var(--rig-font-mono); letter-spacing: .04em; color: var(--rig-texte);
+}
+.rig-editions__rang--nouvelle { box-shadow: inset 3px 0 0 var(--rig-or); }
+.rig-editions__rang--retiree .rig-editions__dest, .rig-editions__rang--retiree .rig-editions__doc,
+.rig-editions__rang--retiree .rig-editions__saisie, .rig-editions__rang--retiree .rig-editions__ex {
+  text-decoration: line-through; text-decoration-color: var(--rig-texte-3);
+}
+.rig-editions__rang--retiree .rig-editions__dest { color: var(--rig-texte-3); }
+.rig-editions__rang--retiree .rig-editions__case { opacity: .7; }
+.rig-editions__geste { display: flex; justify-content: flex-end; align-items: center; min-width: 0; }
+.rig-editions__retirer, .rig-editions__verrou {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--rig-texte-3);
+}
+.rig-editions__retirer { cursor: pointer; }
+.rig-editions__retirer:hover { background: color-mix(in srgb, var(--rig-erreur) 12%, transparent); color: var(--rig-erreur); }
+.rig-editions__verrou { opacity: .7; cursor: help; }
+.rig-editions__retirer svg, .rig-editions__verrou svg { width: 16px; height: 16px; }
+.rig-editions__retablir {
+  flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rig-bord); border-radius: 999px;
+  background: var(--rig-surface); color: var(--rig-accent); font: 600 11.5px var(--rig-font); cursor: pointer;
+}
+.rig-editions__retablir:hover { border-color: var(--rig-accent); background: color-mix(in srgb, var(--rig-or) 12%, var(--rig-surface)); }
+.rig-editions__retirer:focus-visible, .rig-editions__retablir:focus-visible, .rig-editions__ajouter:focus-visible {
+  outline: 2px solid var(--rig-accent); outline-offset: 2px;
+}
+.rig-editions__ajouter {
+  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 30px; margin-top: 8px;
+  padding: 0 14px 0 10px; border: 1px dashed var(--rig-bord); border-radius: 8px; background: none;
+  font: 600 12px var(--rig-font); color: var(--rig-accent); cursor: pointer;
+}
+.rig-editions__ajouter:hover, .rig-editions__ajouter[aria-expanded="true"] {
+  border-color: var(--rig-accent); background: color-mix(in srgb, var(--rig-or) 10%, transparent);
+}
+.rig-editions__ajouter svg {
+  width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+}
+
 /* LA LISTE DES SUGGESTIONS d'un champ (composants/ChampSuggere.tsx, 04/12/2026 : le <datalist> natif s'ouvrait
    en bulle noire) : une liste deroulante classique, calee par le composant sous le cadre du champ (position fixe,
    le tableau qui defile l'aurait coupee). La ligne choisie (survol ou fleches) en fond d'accent, la partie tapee
@@ -4262,7 +4308,9 @@
 .rig-suggestions__retour svg {
   width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-.rig-suggestions__titre { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.rig-suggestions__titre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Un menu sans fleche de retour (le premier d'« Ajouter un destinataire ») : le titre s'aligne sur la recherche. */
+.rig-suggestions__titre:first-child { padding-left: 6px; }
 .rig-suggestions__compte {
   flex: none; min-width: 18px; padding: 0 6px; border-radius: 9px; text-align: center;
   background: var(--rig-fond-2); color: var(--rig-texte-2); font-size: 11px; line-height: 18px;
@@ -4294,6 +4342,16 @@
 .rig-suggestions__detail b { font-weight: 700; color: var(--rig-texte-2); }
 .rig-suggestions__deja { flex: none; color: var(--rig-texte-3); font-size: 11px; }
 .rig-suggestions__aucun { padding: 10px; color: var(--rig-texte-3); }
+/* Le titre d'un groupe d'entrees (MenuRecherche : « Destinataires du dossier », « Destinataires institutionnels »), en petites
+   capitales d'accent comme les titres de section ; une entree inactive (« Déjà destinataire ») se lit mais ne se choisit pas.
+   fix-ok: pas un correctif -- regles neuves de l'ajout et du retrait d'un destinataire (plan-b3b4f134 lot 1), posees en plusieurs pas. */
+.rig-suggestions__groupe {
+  flex: none; padding: 8px 10px 3px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .12em;
+  text-transform: uppercase; color: var(--rig-accent);
+}
+.rig-suggestions__groupe:first-child { padding-top: 4px; }
+.rig-suggestions__entree--inactive { cursor: default; }
+.rig-suggestions__entree--inactive .rig-suggestions__valeur { color: var(--rig-texte-3); }
 /* LA BARRE DE DEFILEMENT de la liste, du menu et du tableau des editions (demande du 05/12/2026 : « et une scroll bar ») : la
    regle commune (BARRES DE DEFILEMENT, plus haut) ne montre le filet qu'au survol ; ici il est TOUJOURS la des que la zone
    deborde, un peu plus large, pour qu'on voie qu'il reste des lignes. */
