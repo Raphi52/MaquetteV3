@@ -179,7 +179,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         public int? IdClient { get; init; }
 
         /// <summary>Le numero source de la PC (PRCLL_NUMERO_SOURCE) : la valeur de l'entite source « PROC_COLL » de l'edition de la facture
-        /// (DMNED_VALEUR_ID_SOURCE ; source RIG v2 : EditionsEvenementV2.cs:474 range la source d'un evenement de PC sous « PROC_COLL »).</summary>
+        /// (VALEUR_ENTITE_SOURCE ; source RIG v2 : OPE_PROCEDURE_COLLECTIVE.cs:1039-1040, CODE_ENTITE_SOURCE « PROC_COLL » et le numero source de la PC).</summary>
         public string? NumeroSource { get; init; }
 
         // Ce que ProcedureCollective.Sauve recalcule (PC seulement) : null = colonne NULL (le isNull de RIG v2).

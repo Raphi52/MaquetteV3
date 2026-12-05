@@ -71,7 +71,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     « T » (tarifer, FacturationV2.TarifierAsync) sont ecrits, mais le mode « T » n'est PAS prouve au banc (aucune PC du banc n'a ce
 ///     reglage ; auto-declare, non verifie). Les articles de la facture se saisissent a la main (RIG v2 n'en calcule aucun pour une MPC,
 ///     OPE_FACTU_GESTCOM.cs:1000-1030 : seuls les articles des evenements de la PC). Non compare a RIG_DEV (decision du chef, msg-83601644) :
-///     les ecritures sont comparees au code de RIG v2 (PROC_FACTURE.cs:240-329, OPE_FACTU_GESTCOM.cs:875-906) ;
+///     les ecritures sont comparees au code de RIG v2 (PROC_FACTURE.cs:463-474, OPE_FACTU_GESTCOM.cs:875-906) ;
 ///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
 ///     (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740), solutions, cloture, juridiction, registre des metiers... ; seule la date de
 ///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
@@ -89,7 +89,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     internal const string NomEcran = "Procedure collective";
 
     /// <summary>Le code de processus de la modification de PC (« MPC », la demande validee sur la PC) et le parametre de la facture qu'elle
-    /// edite (LOT2_FACTURE : PROC_FACTURE.cs:240-329, DoGenererLesDemandesEditions).</summary>
+    /// edite (LOT2_FACTURE : PROC_FACTURE.cs:463-474, DoGenererLesDemandesEditions).</summary>
     internal const string CodeProcessus = "MPC", ParametreFacture = "LOT2_FACTURE";
 
     public string Procedure => "PROC_MPC";
@@ -98,7 +98,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
     // fix-ok: extension, pas un correctif (lot 30 du plan-0b5d53ce, 05/12/2026) -- cause mesuree dans le source de RIG v2 : une modification
     // facturee (reglage MPC_TYPE_FACTURATION_* « F » ou « T », PROC_MPC.cs:482-500) etait REFUSEE par la V3 (controle 3, ancien MotifFacturee) ; RIG v2
-    // la facture (OPE_FACTU_GESTCOM.cs:875-906) : demande MPC, facture au compte de la PC, edition LOT2_FACTURE (PROC_FACTURE.cs:240-329).
+    // la facture (OPE_FACTU_GESTCOM.cs:875-906) : demande MPC, facture au compte de la PC, edition LOT2_FACTURE (PROC_FACTURE.cs:463-474).
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         // 1. La PC ou la prevention, verrouillee en ecriture jusqu'a la fin de la transaction.
@@ -245,7 +245,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             await ActeSaisineAsync(geste, p.Id, ct);
             // LA FACTURE DE LA MODIFICATION (PROC_MPC facture une PC hors forfait dont le reglage vaut « F » ou « T », PROC_MPC.cs:482-500 ;
             // OPE_FACTU_GESTCOM.cs:875-906) : la demande MPC validee sur la PC (2P), puis la facture au compte de la PC (FacturationV2.EcrireAsync,
-            // son tiers payeur par EcritureFactures.TiersPayeurPcAsync), puis l'edition « Facture » (LOT2_FACTURE, PROC_FACTURE.cs:240-329) dans la
+            // son tiers payeur par EcritureFactures.TiersPayeurPcAsync), puis l'edition « Facture » (LOT2_FACTURE, PROC_FACTURE.cs:463-474) dans la
             // file, entite source PROC_COLL (numero source de la PC). Le mode « T » tarife les articles sans facture (FacturationV2.TarifierAsync).
             if (preparation is not null)
             {
@@ -262,10 +262,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     var (f, cree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct);
                     if (f is null) return IssueGeste.Refuser(refusEcriture!);
                     (facturee, idClientCree) = (f, cree);
-                    // Les colonnes du parametre que RIG v2 reprend (CreateDemandeEditionWithParametreEdition, DemandeEdition.cs:682-717 : maquette,
-                    // processus, libelle du document) ; la phase « E » : l'edition est generee (PHASE_TRAITEMENT_GENERE, DemandeEdition.cs:2634).
+                    // Les colonnes du parametre que RIG v2 reprend (CreateDemandeEditionWithParametreEdition, DemandeEdition.cs:713 : maquette,
+                    // processus, libelle du document). La phase reste « C », celle d'une edition creee (DemandeEdition.cs:468, PHASE_TRAITEMENT_CREATION).
                     var (libelleFacture, colonnesFacture) = (await EditionsV2.RepriseParametreAsync(geste, ParametreFacture, ct))!.Value;
-                    colonnesFacture["DMNED_PHASE_TRAITEMENT"] = "E";
                     await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreFacture!, libelleFacture, "PROC_COLL", p.NumeroSource, null, null, ct,
                         colonnesFacture);
                 }
