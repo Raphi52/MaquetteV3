@@ -77,8 +77,12 @@ public sealed partial class SessionPlanTravail
     private readonly Dictionary<string, EditionAttenteLue[]> EditionsLues = new(StringComparer.Ordinal);
 
     /// <summary>Les imprimantes du greffe que le tableau des editions de RIG v2 accepte, rendues par la derniere lecture de la file
-    /// (EditionsAttenteLues.Imprimantes) : la liste que la colonne Impression suggere pour une affaire de la base.</summary>
+    /// (EditionsAttenteLues.Imprimantes) : le menu « Ajouter une imprimante » de la colonne Impression, pour une affaire de la base.</summary>
     private string[] ImprimantesDuGreffe = [];
+
+    /// <summary>Les coffres-forts que le greffe connait, rendus par la meme lecture (EditionsAttenteLues.CoffresForts) : le menu
+    /// « Ajouter un coffre-fort » de la colonne Coffre-fort.</summary>
+    private CoffreFortGreffe[] CoffresDuGreffe = [];
 
     /// <summary>Les lignes de l'affaire ouverte viennent de la file de la base (et non de la demonstration).</summary>
     private bool EditionsDeLaBase;
@@ -150,6 +154,7 @@ public sealed partial class SessionPlanTravail
         {
             EditionsLues[numero] = file.Lignes;
             ImprimantesDuGreffe = file.Imprimantes ?? [];
+            CoffresDuGreffe = file.CoffresForts ?? [];
             lignes = [.. file.Lignes.Select(LigneDeLaFile)];
             vide = VideAttente;
         }
@@ -187,24 +192,30 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>
     /// Ce que chaque champ du tableau suggere pendant la saisie (demande du 04/12/2026 : « faut de l'autocomplete dans mon panel
-    /// d'editions ») : par canal, les valeurs que portent les editions de l'affaire TELLES QUE LUES -- la file de la base, ou la
-    /// demonstration --, jamais la saisie en cours, dont chaque frappe se proposerait elle-meme. L'impression met en tete les imprimantes
-    /// du greffe que RIG v2 accepte (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) ; le courriel propose
-    /// une adresse a la fois (une case en porte plusieurs, separees par « ; »). S'y melent les valeurs que l'agent a AJOUTEES
-    /// (bouton « Ajouter » de la liste, AccueilEtat.ValeursEditions), sur toutes ses affaires.
+    /// d'editions ») : par canal, la liste COURTE du champ -- les valeurs que portent les editions de l'affaire TELLES QUE LUES (la file de
+    /// la base, ou la demonstration ; jamais la saisie en cours, dont chaque frappe se proposerait elle-meme) et celles que l'agent a
+    /// AJOUTEES (AccueilEtat.ValeursEditions), sur toutes ses affaires. Le courriel propose une adresse a la fois (une case en porte
+    /// plusieurs, separees par « ; »).
+    /// Puis le CATALOGUE du bouton « Ajouter » en bas de la liste (demande du 05/12/2026 : « un bouton ajouter qui ouvrait un menu qui
+    /// permettait de trouver notre imprimante ou notre coffre-fort existant ») : les imprimantes du greffe que RIG v2 accepte
+    /// (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) et ses coffres-forts (EditionsAttenteLues.CoffresForts ;
+    /// ArbreDemo.CoffresForts). Elles ne sont plus dans la liste courte : on les y AJOUTE par ce menu.
     /// </summary>
     private SuggestionsEditions SuggestionsDesEditions(Dossier d)
     {
         string[] imprimantes;
+        CoffreFortGreffe[] coffres;
         LigneEdition[] lues;
         if (EditionsDeLaBase)
         {
             imprimantes = ImprimantesDuGreffe;
+            coffres = CoffresDuGreffe;
             lues = EditionsLues.TryGetValue(d.Numero, out var file) ? [.. file.Select(LigneDeLaFile)] : [];
         }
         else
         {
             imprimantes = ArbreDemo.Imprimantes;
+            coffres = ArbreDemo.CoffresForts;
             lues = ArbreDemo.Editions(d.Numero, d.Objet);
         }
         var destinataires = lues.Where(e => !e.EstGroupe).ToArray();
@@ -214,10 +225,13 @@ public sealed partial class SessionPlanTravail
             => [.. valeurs.Select(v => (v ?? "").Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
         static IEnumerable<string?> Triees(IEnumerable<string?> valeurs) => valeurs.Order(StringComparer.OrdinalIgnoreCase);
         return new(
-            Valeurs([.. imprimantes, .. Triees(destinataires.Select(e => e.Imprimante).Concat(Ajoutees("imp")))]),
+            Valeurs(Triees(destinataires.Select(e => e.Imprimante).Concat(Ajoutees("imp")))),
             Valeurs(Triees(destinataires.Select(e => e.Detail?.CoffreFort).Concat(Ajoutees("cof")))),
             Valeurs(Triees(destinataires.Select(e => e.Detail?.Courriel).Concat(Ajoutees("mel")).SelectMany(c => (c ?? "").Split(';')))),
-            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Concat(Ajoutees("trib")).Where(t => t?.Trim() != AucunTribunal))));
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Concat(Ajoutees("trib")).Where(t => t?.Trim() != AucunTribunal))),
+            new CatalogueEditions(
+                [.. Valeurs(imprimantes).Select(i => new EntreeCatalogue(i, ""))],
+                [.. coffres.Where(c => c.Nom.Trim().Length > 0).Select(c => new EntreeCatalogue(c.Nom.Trim(), string.Join(" · ", c.Titulaires)))]));
     }
 
     /// <summary>Les canaux du tableau des editions, tels que l'ecran les nomme (web/src/plan/Editions.tsx, CANAUX).</summary>
@@ -432,5 +446,14 @@ public sealed record EditionErreur(int Ligne, string Canal, string Message);
 public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, string Motif);
 
 /// <summary>Ce que les champs du tableau des editions suggerent pendant la saisie, une liste par canal (« imp », « cof », « mel »,
-/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape.</summary>
-public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib);
+/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape ; et le <paramref name="Catalogue"/> que son
+/// bouton « Ajouter » ouvre.</summary>
+public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib, CatalogueEditions Catalogue);
+
+/// <summary>Ce que le greffe connait, dans le menu du bouton « Ajouter » en bas de la liste d'un champ : ses imprimantes et ses
+/// coffres-forts. Un canal sans catalogue (courriel, Tribunal digital) n'a pas de bouton.</summary>
+public sealed record CatalogueEditions(EntreeCatalogue[] Imp, EntreeCatalogue[] Cof);
+
+/// <summary>Une entree du menu « Ajouter » : la valeur qu'elle met dans le champ, et ce qui aide a la reconnaitre (les titulaires d'un
+/// coffre-fort ; vide pour une imprimante).</summary>
+public sealed record EntreeCatalogue(string Valeur, string Detail);

@@ -4234,16 +4234,66 @@
   flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-/* La derniere ligne, « + Ajouter « valeur » » (05/12/2026) : une valeur tapee qui n'est pas proposee, en couleur d'accent,
-   separee des suggestions par un filet. */
-.rig-suggestions__ajouter { gap: 8px; }
-.rig-suggestions__ajouter .rig-suggestions__valeur { color: var(--rig-accent); }
-.rig-suggestions__ajouter .rig-suggestions__valeur b { color: inherit; }
-.rig-suggestions__ajouter--apres { margin-top: 3px; border-top: 1px solid var(--rig-bord-faible); border-radius: 0 0 5px 5px; }
-.rig-suggestions__plus {
-  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
-  stroke-width: 2; stroke-linecap: round;
+/* LE BOUTON « + Ajouter une imprimante… » en bas de la liste (05/12/2026) : en couleur d'accent, colle au bas de la liste
+   meme quand elle defile (fond plein), separe des suggestions par un filet ; sa fleche dit qu'il ouvre un menu. */
+.rig-suggestions__pied {
+  position: sticky; bottom: -4px; gap: 8px; min-height: 32px; margin: 0 -4px -4px; padding: 0 14px;
+  border-radius: 0 0 8px 8px; background: var(--rig-surface);
 }
+.rig-suggestions__pied--apres { margin-top: 3px; border-top: 1px solid var(--rig-bord-faible); }
+.rig-suggestions__pied[aria-selected="true"] { background: color-mix(in srgb, var(--rig-or) 16%, var(--rig-surface)); }
+.rig-suggestions__pied .rig-suggestions__valeur { color: var(--rig-accent); font-weight: 600; }
+.rig-suggestions__plus, .rig-suggestions__suite {
+  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-suggestions__suite { width: 12px; height: 12px; stroke: var(--rig-texte-3); }
+
+/* LE MENU du bouton « Ajouter » : a la place de la liste, plus large qu'une case etroite. En tete, la fleche de retour, le titre
+   et le nombre d'entrees ; puis la recherche (loupe, bord d'accent quand elle a le focus) ; puis les entrees qui defilent, chacune
+   sur deux lignes (la valeur, puis son titulaire en gris), « Dans la liste » a droite d'une entree deja proposee. */
+.rig-suggestions--menu { padding: 0; gap: 0; overflow: hidden; }
+.rig-suggestions__tete { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px 4px 6px; }
+.rig-suggestions__retour {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px;
+  background: none; color: var(--rig-texte-2); cursor: pointer;
+}
+.rig-suggestions__retour:hover { background: color-mix(in srgb, var(--rig-or) 16%, transparent); color: var(--rig-texte); }
+.rig-suggestions__retour svg {
+  width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-suggestions__titre { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.rig-suggestions__compte {
+  flex: none; min-width: 18px; padding: 0 6px; border-radius: 9px; text-align: center;
+  background: var(--rig-fond-2); color: var(--rig-texte-2); font-size: 11px; line-height: 18px;
+}
+.rig-suggestions__recherche {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 2px 8px 8px; padding: 0 10px;
+  border-radius: 6px; box-shadow: inset 0 0 0 1px var(--rig-bord); cursor: text;
+}
+.rig-suggestions__recherche:focus-within { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-suggestions__recherche input {
+  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none;
+  font: inherit; color: var(--rig-texte);
+}
+.rig-suggestions__recherche input::placeholder { color: var(--rig-texte-3); }
+.rig-suggestions__recherche input::-webkit-search-cancel-button { cursor: pointer; }
+.rig-suggestions__loupe {
+  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-texte-3); stroke-width: 1.8; stroke-linecap: round;
+}
+.rig-suggestions__entrees {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 1px; padding: 4px; border-top: 1px solid var(--rig-bord-faible);
+}
+.rig-suggestions__entree { min-height: 38px; padding: 3px 10px; }
+.rig-suggestions__textes { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rig-suggestions__entree .rig-suggestions__valeur { color: var(--rig-texte); }
+.rig-suggestions__detail {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rig-texte-3); font-size: 11.5px;
+}
+.rig-suggestions__detail b { font-weight: 700; color: var(--rig-texte-2); }
+.rig-suggestions__deja { flex: none; color: var(--rig-texte-3); font-size: 11px; }
+.rig-suggestions__aucun { padding: 10px; color: var(--rig-texte-3); }
 
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }

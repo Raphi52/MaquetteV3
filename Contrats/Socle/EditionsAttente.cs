@@ -62,11 +62,16 @@ public sealed record ChangementEditionAttente(int Id, bool? Impression = null, i
 /// aucun dossier RCS de ce numéro de gestion et de ce SIREN (<paramref name="Motif"/> dit pourquoi, aucune ligne) ; sinon ses demandes
 /// d'édition en attente (au plus le plafond du lecteur, dans l'ordre des demandes puis des destinataires) et leur total.
 /// <paramref name="Imprimantes"/> (affaire rattachée seulement) : les imprimantes que le tableau des éditions de RIG v2 propose et accepte
-/// pour le greffe, que le panneau suggère pendant la saisie (LecteurEditionsAttente.ImprimantesAsync, ses sources) ; null d'un serveur
-/// qui ne les lit pas encore.
+/// pour le greffe, que le panneau propose dans son menu « Ajouter une imprimante » (LecteurEditionsAttente.ImprimantesAsync, ses sources) ;
+/// null d'un serveur qui ne les lit pas encore. <paramref name="CoffresForts"/> (idem) : les coffres-forts que le greffe connaît, menu
+/// « Ajouter un coffre-fort » (LecteurEditionsAttente.CoffresFortsAsync).
 /// </summary>
 public sealed record EditionsAttenteLues(string Numero, bool Rattachee, EditionAttenteLue[] Lignes, int Total, string? Motif,
-                                         string[]? Imprimantes = null);
+                                         string[]? Imprimantes = null, CoffreFortGreffe[]? CoffresForts = null);
+
+/// <summary>Un coffre-fort que le greffe connaît : son nom (celui que porte DMNED_NOM_COFFRE_FORT, « 3801_GRENOBLE_DDFIP ») et ses
+/// <paramref name="Titulaires"/>, les destinataires qui le désignent (un coffre en sert souvent plusieurs : la DDFIP et le Trésor).</summary>
+public sealed record CoffreFortGreffe(string Nom, string[] Titulaires);
 
 /// <summary>
 /// Une demande d'édition en attente (une ligne de v2.DEMANDE_EDITION) : son identifiant (DMNED_ID_DMNED), sa demande (id, numéro DMD,

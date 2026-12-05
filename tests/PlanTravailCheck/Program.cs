@@ -589,11 +589,16 @@ internal static class Programme
         Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
             "les changements tiennent quand on quitte l'affaire et qu'on y revient");
         // LES SUGGESTIONS des champs (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'editions ») : sur la
-        // demonstration, les imprimantes d'ArbreDemo en tete, puis par canal les valeurs des editions TELLES QUE LUES -- une adresse
-        // par courriel, jamais « Pas de tribunal » -- ; pas la saisie de la session (greffe@justice.fr, TC GRENOBLE ci-dessus).
+        // demonstration, par canal les valeurs des editions TELLES QUE LUES -- une adresse par courriel, jamais « Pas de tribunal » -- ;
+        // pas la saisie de la session (greffe@justice.fr, TC GRENOBLE ci-dessus). Les imprimantes et les coffres-forts du greffe n'y sont
+        // plus : ils sont dans le CATALOGUE du bouton « Ajouter » en bas de la liste (demande du 05/12/2026).
         var suggestions = plan.Vue().Dossier!.EditionsSuggestions;
-        Exiger(suggestions.Imp.SequenceEqual(ArbreDemo.Imprimantes),
-            $"l'impression suggere les imprimantes de la demonstration ({string.Join(", ", suggestions.Imp)})");
+        Exiger(suggestions.Imp.SequenceEqual([ArbreDemo.Imprimantes[0]]),
+            $"l'impression suggere l'imprimante des editions, pas toutes celles du greffe ({string.Join(", ", suggestions.Imp)})");
+        Exiger(suggestions.Catalogue.Imp.Select(i => i.Valeur).SequenceEqual(ArbreDemo.Imprimantes)
+               && suggestions.Catalogue.Cof.Select(c => c.Valeur).SequenceEqual(ArbreDemo.CoffresForts.Select(c => c.Nom))
+               && suggestions.Catalogue.Cof.First(c => c.Valeur == "3801_GRENOBLE_DDFIP").Detail == "DDFIP de l'Isère · Pôle de recouvrement spécialisé",
+            $"le bouton « Ajouter » propose les imprimantes et les coffres-forts de la demonstration, chaque coffre avec ses titulaires ({JsonSerializer.Serialize(suggestions.Catalogue)})");
         Exiger(suggestions.Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_MANDATAIRE", "3801_PARQUET"]),
             $"le coffre-fort suggere les coffres des editions, tries ({string.Join(", ", suggestions.Cof)})");
         Exiger(suggestions.Mel.SequenceEqual(["annonces@affiches.fr", "b.sivera@greffe.fr", "compta@amitel.fr", "parquet@justice.fr", "serrano@mandataire.fr"]),
@@ -1094,12 +1099,15 @@ internal static class Programme
         Exiger(D().EditionsFigees[2].Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
                && D().EditionsFigees[0].Motif.StartsWith("Déjà dans le groupe d'impression G12", StringComparison.Ordinal),
             "chaque case figee dit pourquoi (phase en cours, groupe d'impression)");
-        // Les suggestions des champs : les imprimantes du greffe que rend la lecture, en tete, puis celles des editions qui n'y sont
-        // pas (IMP2) ; par canal, les cibles des editions lues.
+        // Les suggestions des champs : par canal, les cibles des editions lues. Les imprimantes et les coffres-forts du greffe que rend la
+        // lecture sont dans le catalogue du bouton « Ajouter » : IMP-GREFFE-02, qu'aucune edition ne vise, n'est pas dans la liste courte.
         var suggestions = D().EditionsSuggestions;
-        Exiger(suggestions.Imp.SequenceEqual([@"\\srv-print\IMP1", "IMP-GREFFE-02", @"\\srv-print\IMP2"]) && suggestions.Cof.SequenceEqual(["3801_MANDATAIRE"])
+        Exiger(suggestions.Imp.SequenceEqual([@"\\srv-print\IMP1", @"\\srv-print\IMP2"]) && suggestions.Cof.SequenceEqual(["3801_MANDATAIRE"])
                && suggestions.Mel.SequenceEqual(["jc@greffe.fr"]) && suggestions.Trib.SequenceEqual(["429460983"]),
-            $"les champs suggerent les imprimantes du greffe et les cibles des editions lues ({JsonSerializer.Serialize(suggestions)})");
+            $"les champs suggerent les cibles des editions lues ({JsonSerializer.Serialize(suggestions)})");
+        Exiger(suggestions.Catalogue.Imp.Select(i => i.Valeur).SequenceEqual([@"\\srv-print\IMP1", "IMP-GREFFE-02"])
+               && suggestions.Catalogue.Cof.Select(c => $"{c.Valeur} = {c.Detail}").SequenceEqual(["3801_MANDATAIRE = Me SERRANO", "3801_PARQUET = Parquet · Procureur"]),
+            $"le bouton « Ajouter » propose les imprimantes et les coffres-forts que rend la lecture ({JsonSerializer.Serialize(suggestions.Catalogue)})");
 
         // --- C. Une case figee ne bouge pas ; ses jumelles libres, si.
         var avant = D().Editions;
@@ -1246,7 +1254,8 @@ internal static class Programme
             return question switch
             {
                 "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null,
-                                                                                         [@"\\srv-print\IMP1", "IMP-GREFFE-02"])),
+                                                                                         [@"\\srv-print\IMP1", "IMP-GREFFE-02"],
+                                                                                         [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])])),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),

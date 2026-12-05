@@ -26,14 +26,17 @@
 // valeurs des editions lues), filtree par ce qu'on tape ; choisir une valeur la remonte comme une frappe. La liste est
 // celle de ChampSuggere, calee sous le cadre de la case (« cet autocomplete est super moche », 04/12/2026 : le
 // <datalist> natif s'ouvrait en bulle noire). L'historique de saisie du navigateur n'y entre pas (autocomplete off).
-// Une valeur tapee qui n'y est pas s'y AJOUTE par la derniere ligne de la liste (geste « editionAjouterValeur », 05/12/2026) :
-// le C# la retient dans les preferences de l'agent (AccueilEtat.ValeursEditions) et la propose ensuite partout.
+// La liste de l'Impression et du Coffre-fort finit par un bouton « Ajouter une imprimante… » / « Ajouter un coffre-fort… »
+// (05/12/2026) : il ouvre un menu avec recherche sur les imprimantes et les coffres-forts que le greffe connait (le catalogue du
+// C#, SuggestionsEditions.Catalogue). L'entree choisie va dans le champ ; si la liste ne l'avait pas, le geste
+// « editionAjouterValeur » la retient dans les preferences de l'agent (AccueilEtat.ValeursEditions), proposee ensuite partout.
 // fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
 
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
 import { Saisie } from '../session'
+import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere'
 import type { DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 export interface ProprietesEditions {
@@ -55,7 +58,13 @@ export interface ProprietesEditions {
   plan: GestePlan
 }
 
-const SANS_SUGGESTION: SuggestionsEditions = { imp: [], cof: [], mel: [], trib: [] }
+const SANS_SUGGESTION: SuggestionsEditions = { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] } }
+
+/** Le menu du bouton « Ajouter » de chaque canal qui en a un : ses mots ; ses entrees viennent du catalogue du C#. */
+const MENUS: Partial<Record<CodeCanal, Omit<CatalogueChamp, 'entrees' | 'ajouter'>>> = {
+  imp: { bouton: 'Ajouter une imprimante', titre: 'Imprimantes du greffe', recherche: 'Rechercher une imprimante' },
+  cof: { bouton: 'Ajouter un coffre-fort', titre: 'Coffres-forts du greffe', recherche: 'Rechercher un coffre-fort ou son titulaire' },
+}
 
 /** Un canal d'envoi : son code pour le C#, son nom de colonne, le mot gris d'un champ vide. */
 type CodeCanal = 'imp' | 'cof' | 'mel' | 'trib'
@@ -188,6 +197,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                     {CANAUX.map((c) => (
                       <div key={c.code} className="rig-editions__case" role="cell">
                         <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
+                                    catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
                                     erreur={erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
                                     figee={figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
                       </div>
@@ -206,10 +216,11 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
 /** Le champ d'un canal, qui porte son interrupteur. `ligne` : la place de l'edition dans le tableau
  *  du C#, groupes compris. Fige (`figee`), il ne change plus : interrupteur et champs inertes, ou le
  *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). `suggestions` : les valeurs
- *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. */
-function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, erreur, figee }:
+ *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. `catalogue` : ce que
+ *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). */
+function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, erreur, figee }:
   { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
-    erreur: string | undefined, figee: EditionFigee | undefined }) {
+    catalogue: readonly EntreeCatalogue[], erreur: string | undefined, figee: EditionFigee | undefined }) {
   const cadre = useRef<HTMLDivElement>(null)
   const { coche, valeur } = etatCanal(e, c.code)
   // allume : le canal part ; eteint : une valeur connue, canal coupe ; vide : ni l'un ni l'autre.
@@ -217,6 +228,10 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, erreur, fi
   const toutFige = figee !== undefined && !figee.cibleSeule
   // Une erreur s'affiche sur son champ (bord rouge) ; son message ouvre l'infobulle, comme le motif d'une case figee.
   const infobulle = [erreur, figee?.motif, c.code === 'imp' ? infobulleImpression(e) : undefined].filter(Boolean).join(SAUT)
+  const mots = MENUS[c.code]
+  const menu: CatalogueChamp | undefined = figee === undefined && mots && catalogue.length > 0
+    ? { ...mots, entrees: catalogue, ajouter: (v) => plan('editionAjouterValeur', { canal: c.code, valeur: v }) }
+    : undefined
   return (
     <div ref={cadre} className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')
                     + (toutFige ? ' rig-editions__champ--fige' : '')}
@@ -241,7 +256,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, erreur, fi
       )}
       <ChampSuggere className="rig-editions__saisie" valeur={valeur} placeholder={c.mot} spellCheck={false}
                     suggestions={figee === undefined ? suggestions : []} ancre={cadre}
-                    ajouter={figee === undefined ? (v) => plan('editionAjouterValeur', { canal: c.code, valeur: v }) : undefined}
+                    catalogue={menu}
                     aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
                     changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
     </div>

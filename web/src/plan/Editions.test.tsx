@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
 import type { ProprietesEditions } from './Editions'
-import type { DetailEdition, GestePlan, LigneEdition } from './types'
+import type { DetailEdition, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 afterEach(cleanup)
 
@@ -248,22 +248,32 @@ describe('Panneau des editions : deplie', () => {
   // LES SUGGESTIONS (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'éditions ») : chaque champ
   // d'un canal ouvre la liste de son canal, que le C# remplit. Plus de <datalist> natif (« cet autocomplete est
   // super moche », 04/12/2026) : la liste de ChampSuggere, filtrée par la frappe, au clavier comme à la souris.
-  const suggestions = { imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'],
-                        mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [] }
-  const liste = () => document.querySelector('[role="listbox"]')
-  // Les suggestions de la liste, sans sa ligne « Ajouter » (ajout()).
-  const options = () => [...(liste()?.querySelectorAll('[role="option"]:not(.rig-suggestions__ajouter)') ?? [])]
-  const ajout = () => liste()?.querySelector('[role="option"].rig-suggestions__ajouter') ?? null
+  // L'Impression et le Coffre-fort ont en plus le catalogue du greffe, que le bouton « Ajouter » ouvre (05/12/2026).
+  const suggestions: SuggestionsEditions = {
+    imp: ['\\\\srv-print\\GREFFE-01', 'IMP-GREFFE-02'], cof: ['3801_PARQUET'], mel: ['b.sivera@greffe.fr', 'parquet@justice.fr'], trib: [],
+    catalogue: {
+      imp: [{ valeur: '\\\\srv-print\\GREFFE-01', detail: '' }, { valeur: 'IMP-GREFFE-02', detail: '' }, { valeur: 'IMP-ACCUEIL', detail: '' }],
+      cof: [{ valeur: '3801_ETUDE_MEYNET', detail: 'SCP Meynet et associés' }, { valeur: '3801_GRENOBLE_DDFIP', detail: "DDFIP de l'Isère · Trésor public" },
+            { valeur: '3801_PARQUET', detail: 'Parquet du tribunal judiciaire' }],
+    },
+  }
+  const liste = () => document.querySelector('.rig-suggestions[role="listbox"]')
+  const menu = () => document.querySelector('.rig-suggestions--menu')
+  // Les suggestions de la liste, sans son bouton « Ajouter » (bouton()).
+  const options = () => [...(liste()?.querySelectorAll('[role="option"]:not(.rig-suggestions__pied)') ?? [])]
+  const bouton = () => liste()?.querySelector('[role="option"].rig-suggestions__pied') ?? null
   const valeurs = () => options().map((o) => o.textContent)
+  const entrees = () => [...(menu()?.querySelectorAll('[role="option"]') ?? [])]
+  const recherche = () => menu()?.querySelector('input') ?? null
   const saisies = (r: Element) => champs(r).map((c) => c.querySelector('.rig-editions__saisie') as HTMLInputElement)
 
   it("chaque champ ouvre au clic les valeurs de son canal, les mêmes sur chaque ligne, sans l'historique du navigateur", () => {
     const { container } = rendre(editions, false, 360, { suggestions })
     const [procureur, sivera] = rangs(container)
     expect(container.querySelector('datalist')).toBeNull()
-    // Chaque canal a sa liste, meme sans valeur a proposer (le Tribunal digital : on peut y ajouter) ; aucun n'a l'historique du navigateur.
+    // Le Tribunal digital, sans valeur ni catalogue, est un champ ordinaire ; aucun n'a l'historique du navigateur.
     expect(saisies(procureur!).map((s) => [s.getAttribute('role'), s.getAttribute('autocomplete'), s.getAttribute('list')]))
-      .toEqual([['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null]])
+      .toEqual([['combobox', 'off', null], ['combobox', 'off', null], ['combobox', 'off', null], [null, 'off', null]])
     const ouvrir = (s: HTMLInputElement) => {
       fireEvent.click(s)
       const vues = liste() ? valeurs() : null
@@ -318,81 +328,112 @@ describe('Panneau des editions : deplie', () => {
 
   it("les flèches parcourent la liste en boucle ; Échap la ferme sans fermer l'affaire, Tab sans rien prendre", () => {
     const { container, gestes } = rendre(editions, false, 360, { suggestions })
-    const imp = saisies(rangs(container)[0]!)[0]!
-    fireEvent.focus(imp)
+    const mel = saisies(rangs(container)[1]!)[2]!
+    fireEvent.focus(mel)
     // Fleche bas ouvre la liste sur la valeur du champ (la premiere), puis descend et revient en haut.
-    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
     const choisie = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true')
-    expect([valeurs(), choisie()]).toEqual([suggestions.imp, 0])
-    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    expect([valeurs(), choisie()]).toEqual([suggestions.mel, 0])
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
     expect(choisie()).toBe(1)
-    fireEvent.keyDown(imp, { key: 'ArrowDown' })
+    fireEvent.keyDown(mel, { key: 'ArrowDown' })
     expect(choisie()).toBe(0)
-    fireEvent.keyDown(imp, { key: 'ArrowUp' })
+    fireEvent.keyDown(mel, { key: 'ArrowUp' })
     expect(choisie()).toBe(1)
     // Echap est traitee (ecouterEchap la laisse alors passer) ; liste fermee, Echap repart vers l'affaire.
-    expect(fireEvent.keyDown(imp, { key: 'Escape' })).toBe(false)
+    expect(fireEvent.keyDown(mel, { key: 'Escape' })).toBe(false)
     expect(liste()).toBeNull()
-    expect(fireEvent.keyDown(imp, { key: 'Escape' })).toBe(true)
-    fireEvent.keyDown(imp, { key: 'ArrowUp' })
+    expect(fireEvent.keyDown(mel, { key: 'Escape' })).toBe(true)
+    fireEvent.keyDown(mel, { key: 'ArrowUp' })
     expect(liste()).not.toBeNull()
-    fireEvent.keyDown(imp, { key: 'Tab' })
+    fireEvent.keyDown(mel, { key: 'Tab' })
     expect(liste()).toBeNull()
     expect(gestes()).toEqual([])
   })
 
-  // LE BOUTON « AJOUTER » (demande du 05/12/2026, « faut un bouton pour pouvoir ajouter d'autres trucs qui sont pas proposés ») :
-  // une valeur tapée qu'aucune suggestion ne porte a la dernière ligne de la liste ; la prendre la garde dans le champ et la
-  // remonte au C# (« editionAjouterValeur »), qui la retient et la propose ensuite partout.
-  it("une valeur qui n'est pas proposée s'ajoute par la dernière ligne de la liste, au clavier ou au clic", () => {
+  // LE BOUTON « AJOUTER » (demande du 05/12/2026 : « un bouton en bas de liste du drop down avec un bouton ajouter qui ouvrait
+  // un menu qui permettait de trouver notre imprimante ou notre coffre fort existant ») : la liste de l'Impression et du
+  // Coffre-fort finit par lui ; il ouvre le menu du catalogue du greffe, avec sa recherche. L'entree choisie va dans le champ, et
+  // le C# retient (« editionAjouterValeur ») celle que la liste n'avait pas.
+  it("l'Impression et le Coffre-fort finissent leur liste par le bouton « Ajouter » ; le courriel n'en a pas, ni une valeur libre", () => {
+    const { container } = rendre(editions, false, 360, { suggestions })
+    const [imp, cof, mel] = saisies(rangs(container)[0]!)
+    fireEvent.click(imp!)
+    expect([valeurs(), bouton()!.textContent]).toEqual([suggestions.imp, 'Ajouter une imprimante…'])
+    expect(bouton()!.classList.contains('rig-suggestions__pied--apres')).toBe(true)
+    fireEvent.blur(imp!)
+    fireEvent.click(cof!)
+    expect(bouton()!.textContent).toBe('Ajouter un coffre-fort…')
+    // Une frappe qu'aucune valeur ne porte : la liste n'a plus que le bouton, sans filet au-dessus, et plus de ligne « Ajouter « frappe » ».
+    fireEvent.input(cof!, { target: { value: 'ddfip' } })
+    expect([valeurs(), bouton()!.textContent, bouton()!.classList.contains('rig-suggestions__pied--apres')])
+      .toEqual([[], 'Ajouter un coffre-fort…', false])
+    fireEvent.blur(cof!)
+    fireEvent.click(mel!)
+    expect([valeurs(), bouton()]).toEqual([suggestions.mel, null])
+    fireEvent.input(mel!, { target: { value: 'nouveau@greffe.fr' } })
+    expect(liste()).toBeNull()
+  })
+
+  it('le bouton ouvre le menu du greffe sur la frappe ; sa recherche trouve aussi le titulaire ; choisir une entrée la met dans le champ et la retient', () => {
     const { container, gestes } = rendre(editions, false, 360, { suggestions })
     const cof = saisies(rangs(container)[1]!)[1]!
     fireEvent.focus(cof)
-    fireEvent.input(cof, { target: { value: '3801_HUIS' } })
-    expect(valeurs()).toEqual([])
-    expect(ajout()!.textContent).toBe('Ajouter « 3801_HUIS »')
-    expect(ajout()!.querySelector('b')!.textContent).toBe('3801_HUIS')
+    fireEvent.input(cof, { target: { value: 'ddfip' } })
+    // Au clavier : fleche bas choisit le bouton, Entree ouvre le menu, qui prend le focus dans sa recherche.
     fireEvent.keyDown(cof, { key: 'ArrowDown' })
-    expect([cof.getAttribute('aria-activedescendant'), ajout()!.getAttribute('aria-selected')]).toEqual([ajout()!.id, 'true'])
+    expect([cof.getAttribute('aria-activedescendant'), bouton()!.getAttribute('aria-selected')]).toEqual([bouton()!.id, 'true'])
     expect(fireEvent.keyDown(cof, { key: 'Enter' })).toBe(false)
-    expect([liste(), cof.value]).toEqual([null, '3801_HUIS'])
-    // Au clic, sous les suggestions qui contiennent la frappe, separee d'elles ; la valeur est prise sans ses blancs.
-    fireEvent.input(cof, { target: { value: ' 3801 ' } })
-    expect(valeurs()).toEqual(['3801_PARQUET'])
-    expect(ajout()!.classList.contains('rig-suggestions__ajouter--apres')).toBe(true)
-    fireEvent.click(ajout()!)
-    expect([liste(), cof.value]).toEqual([null, '3801'])
+    expect([liste(), menu()!.getAttribute('role'), menu()!.getAttribute('aria-label')]).toEqual([null, 'dialog', 'Coffres-forts du greffe'])
+    expect(menu()!.querySelector('.rig-suggestions__compte')!.textContent).toBe('3')
+    expect([recherche()!.value, document.activeElement]).toEqual(['ddfip', recherche()])
+    expect(entrees().map((e) => e.querySelector('.rig-suggestions__valeur')!.textContent)).toEqual(['3801_GRENOBLE_DDFIP'])
+    expect(entrees()[0]!.querySelector('.rig-suggestions__detail')!.textContent).toBe("DDFIP de l'Isère · Trésor public")
+    // Le titulaire se cherche aussi, sans casse ni accents ; rien de trouve, le menu le dit.
+    fireEvent.change(recherche()!, { target: { value: 'ASSOCIES' } })
+    expect(entrees().map((e) => e.querySelector('.rig-suggestions__valeur')!.textContent)).toEqual(['3801_ETUDE_MEYNET'])
+    expect(entrees()[0]!.querySelector('.rig-suggestions__detail b')!.textContent).toBe('associés')
+    fireEvent.change(recherche()!, { target: { value: 'xyz' } })
+    expect([entrees(), menu()!.querySelector('.rig-suggestions__aucun')!.textContent]).toEqual([[], 'Aucun résultat pour « xyz »'])
+    // Une seule entree trouvee : Entree la prend. Le menu se ferme, le focus revient au champ.
+    fireEvent.change(recherche()!, { target: { value: 'meynet' } })
+    expect(fireEvent.keyDown(recherche()!, { key: 'Enter' })).toBe(false)
+    expect([menu(), liste(), cof.value, document.activeElement]).toEqual([null, null, '3801_ETUDE_MEYNET', cof])
     expect(gestes()).toEqual([
-      ['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_HUIS' }],
-      ['editionAjouterValeur', { canal: 'cof', valeur: '3801_HUIS' }],
-      ['editionModifier', { ligne: 3, canal: 'cof', valeur: ' 3801 ' }],
-      ['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801' }],
-      ['editionAjouterValeur', { canal: 'cof', valeur: '3801' }],
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: 'ddfip' }],
+      ['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_ETUDE_MEYNET' }],
+      ['editionAjouterValeur', { canal: 'cof', valeur: '3801_ETUDE_MEYNET' }],
     ])
   })
 
-  it("rien à ajouter pour une valeur déjà proposée (sans la casse) ; un canal sans suggestion propose l'ajout", () => {
-    const { container } = rendre(editions, false, 360, { suggestions })
-    const [procureur, sivera] = rangs(container)
-    const cof = saisies(sivera!)[1]!
-    fireEvent.focus(cof)
-    fireEvent.input(cof, { target: { value: '3801_parquet' } })
-    expect([valeurs(), ajout()]).toEqual([['3801_PARQUET'], null])
-    fireEvent.blur(cof)
-    // Au clic sur une valeur deja proposee : la liste, sans « Ajouter ».
-    const mel = saisies(procureur!)[2]!
-    fireEvent.click(mel)
-    expect([valeurs(), ajout()]).toEqual([suggestions.mel, null])
-    fireEvent.blur(mel)
-    // Le Tribunal digital ne propose rien : la frappe n'ouvre que « Ajouter ».
-    const trib = saisies(sivera!)[3]!
-    fireEvent.click(trib)
-    expect(liste()).toBeNull()
-    fireEvent.input(trib, { target: { value: 'TC LYON' } })
-    expect([valeurs(), ajout()!.textContent]).toEqual([[], 'Ajouter « TC LYON »'])
+  it("une entrée déjà dans la liste est marquée et ne se retient pas ; Échap referme le menu, sa flèche revient à la liste", () => {
+    const { container, gestes } = rendre(editions, false, 360, { suggestions })
+    const imp = saisies(rangs(container)[0]!)[0]!
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    expect([recherche()!.value, recherche()!.getAttribute('placeholder')]).toEqual(['', 'Rechercher une imprimante'])
+    expect(entrees().map((e) => [e.querySelector('.rig-suggestions__valeur')!.textContent, e.querySelector('.rig-suggestions__deja')?.textContent ?? null]))
+      .toEqual([['\\\\srv-print\\GREFFE-01', 'Dans la liste'], ['IMP-GREFFE-02', 'Dans la liste'], ['IMP-ACCUEIL', null]])
+    // Les fleches parcourent les entrees ; un clic sur une entree deja proposee la prend sans la retenir.
+    fireEvent.keyDown(recherche()!, { key: 'ArrowDown' })
+    fireEvent.keyDown(recherche()!, { key: 'ArrowDown' })
+    expect(recherche()!.getAttribute('aria-activedescendant')).toBe(entrees()[1]!.id)
+    fireEvent.click(entrees()[1]!)
+    expect([menu(), imp.value]).toEqual([null, 'IMP-GREFFE-02'])
+    // Echap dans la recherche : traitee (l'affaire reste ouverte), menu ferme, focus au champ.
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    expect(fireEvent.keyDown(recherche()!, { key: 'Escape' })).toBe(false)
+    expect([menu(), liste(), document.activeElement]).toEqual([null, null, imp])
+    // La fleche du menu revient a la liste.
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    fireEvent.click(menu()!.querySelector('.rig-suggestions__retour')!)
+    expect([menu(), valeurs()]).toEqual([null, suggestions.imp])
+    expect(gestes()).toEqual([['editionModifier', { ligne: 2, canal: 'imp', valeur: 'IMP-GREFFE-02' }]])
   })
 
-  it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas", () => {
+  it("choisir une suggestion remonte la valeur, comme une frappe ; un champ figé n'en propose pas, ni de bouton « Ajouter »", () => {
     const figees = [{ ligne: 2, canal: 'cof', cibleSeule: false, motif: 'Non modifiable dans la phase « 4 - Impression ».' }]
     const { container, gestes } = rendre(editions, false, 360, { suggestions, figees })
     const [procureur, sivera] = rangs(container)
@@ -400,7 +441,7 @@ describe('Panneau des editions : deplie', () => {
     expect(fige.getAttribute('role')).toBeNull()
     fireEvent.click(fige)
     fireEvent.keyDown(fige, { key: 'ArrowDown' })
-    expect(liste()).toBeNull()
+    expect([liste(), menu()]).toEqual([null, null])
     fireEvent.input(saisies(sivera!)[1]!, { target: { value: '3801_PARQUET' } })
     expect(gestes()).toEqual([['editionModifier', { ligne: 3, canal: 'cof', valeur: '3801_PARQUET' }]])
   })

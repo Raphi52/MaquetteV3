@@ -1761,6 +1761,28 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
             ('IMP-PS-EA-01', '0', 1), ('IMP-PS-EA-02', '0', 1), ('IMP-PS-EA-INACTIVE', '0', 0);
         INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0);
         """);
+    // Les coffres-forts que le greffe connait (LecteurEditionsAttente.CoffresFortsAsync) : un coffre que DEUX destinataires institutionnels
+    // et un mandataire designent (casse a part) n'est lu qu'une fois, avec ses trois titulaires ; un destinataire au nom de coffre blanc
+    // n'en donne aucun. Tables aux colonnes de RIG_DEV, creees ou completees comme les jeux (PROC_DCA_INJ.sql:116-120, PROC_NPC.sql:213-216).
+    await Sql("""
+        IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
+            CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL);
+        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(100) NULL;
+        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(10) NULL;
+        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NULL;
+        IF OBJECT_ID(N'v2.MANDATAIRE_PC') IS NULL CREATE TABLE v2.MANDATAIRE_PC (MNDPC_ID_MNDPC int NOT NULL PRIMARY KEY);
+        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_CIVILITE') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_CIVILITE varchar(7) NULL;
+        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_NOM') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_NOM varchar(100) NULL;
+        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_COMPLEMENT_NOM varchar(100) NULL;
+        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_NOM_COFFRE') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_NOM_COFFRE varchar(100) NULL;
+        """);
+    await Sql("""
+        INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_NOM_COFFRE, DTINS_ACTIF) VALUES
+            ('EACOF1', 'DDFIP BANC EA', 'A', 'COFFRE-EA-DDFIP', 1), ('EACOF2', 'TRESOR BANC EA', 'A', 'coffre-ea-ddfip', 1),
+            ('EACOF3', 'SANS COFFRE EA', 'A', '  ', 1);
+        INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_NOM_COFFRE) VALUES
+            (4100991, 'ME', 'MANDATAIRE  EA', NULL, 'COFFRE-EA-DDFIP'), (4100992, 'ME', 'ETUDE EA', 'ET ASSOCIES', 'COFFRE-EA-ETUDE');
+        """);
 
     async Task<(HttpStatusCode Code, EditionsAttenteLues? Lues)> EditionsAttente(string numero, string siren, HttpClient? par = null)
     {
@@ -1811,6 +1833,15 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && !imprimantesLues.Contains("IMP-PS-EA-INACTIVE")
            && imprimantesLues.Length == imprimantesLues.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
         $"editions en attente : les imprimantes du greffe, PostScript actives puis d'edition, sans l'inactive ni le doublon de casse ({string.Join(", ", imprimantesLues)})");
+    var coffresLus = affaire?.CoffresForts ?? [];
+    var coffreDdfip = coffresLus.Where(c => c.Nom.Equals("COFFRE-EA-DDFIP", StringComparison.OrdinalIgnoreCase)).ToArray();
+    var coffreEtude = coffresLus.FirstOrDefault(c => c.Nom == "COFFRE-EA-ETUDE");
+    Exiger(coffreDdfip is [{ Titulaires: ["DDFIP BANC EA", "TRESOR BANC EA", "ME MANDATAIRE EA"] }]
+           && coffreEtude is { Titulaires: ["ME ETUDE EA ET ASSOCIES"] }
+           && coffresLus.All(c => c.Nom.Trim().Length > 0)
+           && coffresLus.Select(c => c.Nom).SequenceEqual(coffresLus.Select(c => c.Nom).Order(StringComparer.OrdinalIgnoreCase)),
+        "editions en attente : les coffres-forts du greffe, un par nom (casse a part) avec ses titulaires institutionnels puis mandataires, "
+        + $"sans nom blanc, par nom ({string.Join(" ; ", coffresLus.Select(c => $"{c.Nom} = {string.Join(" / ", c.Titulaires)}"))})");
 
     // L'AUTRE affaire : la sienne seule (le jumeau accepte de 4100201, refusee plus haut).
     var (_, autre) = await EditionsAttente("2001B88002", "488000002");

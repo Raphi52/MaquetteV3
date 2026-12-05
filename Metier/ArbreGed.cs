@@ -159,6 +159,18 @@ public static class ArbreDemo
     public static readonly string[] Imprimantes =
         [@"\\srv-print\GREFFE-01", @"\\srv-print\GREFFE-02", "Apercu PDF"];
 
+    /// <summary>Les coffres-forts que le greffe de demonstration connait (menu « Ajouter un coffre-fort » du panneau des editions),
+    /// a la forme de LecteurEditionsAttente.CoffresFortsAsync : par nom, ses titulaires. Ceux des editions de demonstration y sont.</summary>
+    public static readonly RigV3.Contrats.Socle.CoffreFortGreffe[] CoffresForts =
+    [
+        new("3801_BANQUE_DE_FRANCE", ["Banque de France, succursale de Grenoble"]),
+        new("3801_GRENOBLE_DDFIP", ["DDFIP de l'Isère", "Pôle de recouvrement spécialisé"]),
+        new("3801_GRENOBLE_Etude-AJP", ["SELARL Administrateurs judiciaires partenaires"]),
+        new("3801_GRENOBLE_URSSAF", ["URSSAF Rhône-Alpes"]),
+        new("3801_MANDATAIRE", ["Mandataire judiciaire de démonstration"]),
+        new("3801_PARQUET", ["Parquet du tribunal judiciaire de Grenoble"]),
+    ];
+
     public static readonly string[] FilesDifferees =
         ["Production (PS)", "Nuit (differe)", "Sans file"];
 

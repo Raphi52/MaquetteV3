@@ -174,7 +174,19 @@ internal static class LecteurEditionsAttente
                 lignes.Add(Ligne(r));
             }
         }
-        return new EditionsAttenteLues(n, true, [.. lignes], total, null, await ImprimantesAsync(baseGreffe, ct));
+        return new EditionsAttenteLues(n, true, [.. lignes], total, null, await ImprimantesAsync(baseGreffe, ct), await CoffresFortsAsync(baseGreffe, ct));
+    }
+
+    /// <summary>La table v2.<paramref name="table"/> porte toutes les <paramref name="colonnes"/> (table ou vue de la base). Une base qui
+    /// ne les a pas toutes -- un banc dont les jeux creent la table avec d'autres colonnes -- n'en lit rien : un SELECT qui nomme une
+    /// colonne ou une table absente echoue.</summary>
+    private static async Task<bool> ColonnesPresentesAsync(SqlConnection baseGreffe, CancellationToken ct, string table, params string[] colonnes)
+    {
+        var n = await LectureV2.ValeurAsync(baseGreffe, $"""
+            SELECT COUNT(*) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'v2.{table}')
+              AND c.name IN ({string.Join(", ", colonnes.Select(c => $"N'{c}'"))})
+            """, ct);
+        return Convert.ToInt32(n, CultureInfo.InvariantCulture) == colonnes.Length;
     }
 
     /// <summary>
@@ -205,6 +217,39 @@ internal static class LecteurEditionsAttente
         await LireAsync("IMPRIMANTE_PS", "SELECT R_IMPRIMANTE_VALEUR AS Nom FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_ACTIVATION = 1 ORDER BY R_IMPRIMANTE_VALEUR");
         await LireAsync("IMPRIMANTE_EDITION", "SELECT IMPED_NOM_LOGIQUE AS Nom FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE");
         return [.. imprimantes];
+    }
+
+    /// <summary>
+    /// Les coffres-forts que le greffe connait, proposes par le menu « Ajouter un coffre-fort » du panneau (demande du 05/12/2026) : ceux
+    /// des destinataires institutionnels (DTINS_NOM_COFFRE, titulaire DTINS_LIBELLE) et des mandataires de procedure collective
+    /// (MNDPC_NOM_COFFRE, titulaire civilite nom complement), la liste que l'outil de controle des coffres de RIG v2 relit
+    /// (Judiciaire\Outils\VerifCoffreFort\frmVerifCoffre.cs:240-246). Un coffre par nom (la casse ignoree), ses titulaires sans doublon ;
+    /// par nom. Une table qui n'a pas ses colonnes n'en donne aucun (ColonnesPresentesAsync).
+    /// </summary>
+    internal static async Task<CoffreFortGreffe[]> CoffresFortsAsync(SqlConnection baseGreffe, CancellationToken ct)
+    {
+        var coffres = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        async Task LireAsync(string table, string[] colonnes, string requete)
+        {
+            if (!await ColonnesPresentesAsync(baseGreffe, ct, table, colonnes)) return;
+            await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct);
+            while (await r.ReadAsync(ct))
+            {
+                if (FormeLigne.Texte(r, "Nom") is not { Length: > 0 } nom) continue;
+                if (!coffres.TryGetValue(nom, out var titulaires)) coffres[nom] = titulaires = [];
+                var titulaire = string.Join(' ', FormeLigne.Texte(r, "Titulaire").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                if (titulaire.Length > 0 && !titulaires.Contains(titulaire, StringComparer.OrdinalIgnoreCase)) titulaires.Add(titulaire);
+            }
+        }
+        await LireAsync("DESTINATAIRE_INSTITUTIONNEL", ["DTINS_NOM_COFFRE", "DTINS_LIBELLE"], """
+            SELECT DTINS_NOM_COFFRE AS Nom, DTINS_LIBELLE AS Titulaire FROM v2.DESTINATAIRE_INSTITUTIONNEL
+            WHERE LTRIM(RTRIM(ISNULL(DTINS_NOM_COFFRE, ''))) <> '' ORDER BY DTINS_NOM_COFFRE, DTINS_LIBELLE
+            """);
+        await LireAsync("MANDATAIRE_PC", ["MNDPC_NOM_COFFRE", "MNDPC_CIVILITE", "MNDPC_NOM", "MNDPC_COMPLEMENT_NOM"], """
+            SELECT MNDPC_NOM_COFFRE AS Nom, CONCAT(MNDPC_CIVILITE, ' ', MNDPC_NOM, ' ', MNDPC_COMPLEMENT_NOM) AS Titulaire FROM v2.MANDATAIRE_PC
+            WHERE LTRIM(RTRIM(ISNULL(MNDPC_NOM_COFFRE, ''))) <> '' ORDER BY MNDPC_NOM_COFFRE, MNDPC_NOM
+            """);
+        return [.. coffres.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => new CoffreFortGreffe(c.Key, [.. c.Value]))];
     }
 
     /// <summary>Pourquoi l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/> (ses chiffres) n'est rattachee a rien : le

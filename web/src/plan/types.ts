@@ -315,12 +315,20 @@ export interface DossierVue {
   editionsSuggestions: SuggestionsEditions
 }
 /** Les suggestions des champs du tableau des editions (Pont/PlanTravailEditions.cs, SuggestionsEditions) : une liste
- *  par canal -- les imprimantes du greffe et les valeurs que portent les editions lues. */
+ *  par canal -- les valeurs que portent les editions lues et celles que l'agent a ajoutees -- et le catalogue du bouton
+ *  « Ajouter » en bas de la liste. */
 export interface SuggestionsEditions {
   imp: string[]
   cof: string[]
   mel: string[]
   trib: string[]
+  catalogue: CatalogueEditions
+}
+/** Ce que le greffe connait (CatalogueEditions du C#) : ses imprimantes et ses coffres-forts, chacun avec ce qui aide a le
+ *  reconnaitre (les titulaires d'un coffre). */
+export interface CatalogueEditions {
+  imp: { valeur: string, detail: string }[]
+  cof: { valeur: string, detail: string }[]
 }
 /** Une case du tableau des editions qu'on ne peut plus changer (Pont/PlanTravailEditions.cs, EditionFigee) : la ligne,
  *  le canal, `cibleSeule` quand seule sa cible l'est (l'imprimante d'une edition groupee), et pourquoi. */
