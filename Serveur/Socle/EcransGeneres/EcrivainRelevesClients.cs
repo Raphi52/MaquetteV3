@@ -120,9 +120,16 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         var fin = PremierDuMois(finSaisie).AddMonths(1).AddDays(-1);
         if (debut > fin) return IssueGeste.Refuser(DatesInversees, [new ChampEnErreur(DateDebut, DatesInversees)]);
 
-        var agent = valider ? await AgentV2Async(geste, ct) : null;
-        if (valider && agent is null)
-            return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : un solde validé porte son utilisateur. Rien n'est enregistré.");
+        // L'identifiant RIG v2 de l'agent : un solde valide porte son utilisateur. Lu AVANT toute écriture, et seulement pour « Valider les soldes » (0 sinon, jamais lu).
+        // fix-ok: cause MESUREE au build (fichier touché puis compiler.ps1 : 2 x CS8629, lignes 161 et 195) : le contrôle « agent is null » était lié au seul
+        // drapeau valider, que le compilateur ne relie pas à la lecture agent.Value ; l'identifiant est désormais lu une fois, dans ce bloc.
+        var agentV2 = 0;
+        if (valider)
+        {
+            if (await AgentV2Async(geste, ct) is not { } idV2)
+                return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : un solde validé porte son utilisateur. Rien n'est enregistré.");
+            agentV2 = idV2;
+        }
 
         // 4. Les options du releve (OPE_EDITION.cs, « Options du relevé »).
         var envoi = Vrai(geste, EnvoiMail);
@@ -158,7 +165,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
             {
                 var soldes = await CompletionAsync(geste, client, ct);
                 if (soldes.Count == 0) continue;
-                await InsererSoldesAsync(geste, client.Id, soldes, agent.Value, ct);
+                await InsererSoldesAsync(geste, client.Id, soldes, agentV2, ct);
                 completes += soldes.Count;
                 traces.Add(Trace(client, soldes, "completion des soldes anterieurs"));
             }
@@ -192,7 +199,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                     if (client.Depart is not { } depart) { enErreur.Add(client.Abrege); continue; }
                     if (depart.AddMonths(1) > limite) continue;
                     var soldes = await ValidationAsync(geste, client, depart, limite, ct);
-                    await InsererSoldesAsync(geste, client.Id, soldes, agent.Value, ct);
+                    await InsererSoldesAsync(geste, client.Id, soldes, agentV2, ct);
                     valides += soldes.Count;
                     comptes++;
                     traces.Add(Trace(client, soldes, "validation de la periode"));
