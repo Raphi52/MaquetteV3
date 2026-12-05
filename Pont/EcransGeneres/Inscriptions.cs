@@ -64,6 +64,13 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                     Champ.Case("Propriétaire avisé"), "Date d'envoi de l'avis (LRAR)", "Date d'opposition", Champ.Case("Numéro d'ordre de l'avis attribué"),
                     Champ.Case("Dispense d'escompte"), Champ.Case("Acceptation de la garde"), Champ.Case("Interdiction d'aliéner les choses fongibles"),
                     Champ.Case("Par transfert"), "N° de l'inscription initiale", "Date de l'inscription initiale", "Lieu de l'inscription initiale"),
+                // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : OPEG_INSCRIPTION.Designer.cs:179 (la case « Mention / Commentaire ») ; la mention et le
+                // commentaire de l'inscription sont écrits par EcrivainInscriptionsEndettement (MENTION_MARGINALE, FORMALITE_ENDETTEMENT, ZONE_NOTE).
+                Marche("Mention et commentaire", "Une mention marginale et un commentaire saisis avec l'inscription, comme RIG v2 (la case « Mention / Commentaire » " +
+                    "les affiche). La mention se saisit avec son type (un code de la base du greffe, TYPE_MMA, par exemple ADR) ET son texte ; sa date, vide, est " +
+                    "la date de travail des inscriptions. Le commentaire se saisit seul, non publiable. Un nantissement judiciaire (NJP, NJD) n'est pas repris ici : " +
+                    "il change la date de péremption (lot 39 du plan). Le commentaire publiable n'est pas repris.", false,
+                    Champ.Case("Mention / Commentaire"), "Type de la mention", "Texte de la mention", "Date de la mention", Champ.Zone("Texte du commentaire")),
                 // L'etape de RIG v2 (etpFacturation, ETP_FACTU_RCS) ecrite par Serveur/Socle/EcransGeneres/FacturationV2.cs (lot 3), au mot pres.
                 // fix-ok: extension (lot 28 du plan-0b5d53ce, 05/12/2026) -- cause mesurée : PROC_CINSM.cs:382-438 écrit UNE facture pour le lot, sur la
                 // demande mère ; la V3 ne disposait d'aucune case de fin de lot (une transaction par ligne) : « Facturer le lot » la porte, sur la dernière ligne.

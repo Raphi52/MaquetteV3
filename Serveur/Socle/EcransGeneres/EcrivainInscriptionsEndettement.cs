@@ -133,16 +133,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommés ; le message le dit) : les éditions sur demande de l'agent (certificats INPI et de mention en marge, certificat de
 /// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant : PROC_CINS.cs:214-260)
 /// et le choix des éditions gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription :510-524) ; l'édition de l'état d'endettement
-/// commandé : la commande s'écrit en attente comme dans RIG v2, son PDF reste au traitement de RIG v2 (CommandeEtatEndettement.cs:284) ; la
+/// commandé : la commande s'écrit en attente comme dans RIG v2, son PDF reste au traitement de RIG v2 (CommandeEtatEndettement.cs:284).
 /// LE CLIENT PROPOSÉ : le code d'une inscription ne propose qu'un compte, celui du DÉCLARANT RSM, et pour une formalité DÉMATÉRIALISÉE seulement
 /// (PROC_INSCRIPTION_GENERIQUE.cs:676-694) ; la V3 ne reçoit pas de formalité RSM : elle ne propose rien (le créancier n'est pas proposé par RIG v2).
 /// LES FRAIS POSTAUX AU POIDS des types S et T (PROC_CINS.cs:975-1007, Article.GetArticleCourrierByPoids, Article.cs:350) : la V3 le signale et ne
 /// calcule pas l'article, faute de lecteur de la correspondance d'article par date (Article.GetArticleCorrespondance, ARTICLE_CORRESP).
 /// L'ADRESSE du second créancier (la règle « adresse ⇒ code postal et ville » ne s'exprime pas au descripteur : socle à étendre) ; plus de deux
 /// créanciers ou débiteurs ; l'ACTEUR AVISÉ du warrant (OPEGS_ACTEUR_INSCRIPTION.cs:36-60), le certificat de transfert de warrant (OPEG_EDITIONS.cs:82-88)
-/// et l'article du transfert (formalité MM, PROC_CINS.cs:888-890) ; l'ACTE D'ENDETTEMENT (ACTE_ENDETTEMENT), les PARTS NANTIES, les MENTIONS marginales
-/// et les COMMENTAIRES saisis avec l'inscription ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes (Inscription.cs:889,
-/// absente de la V3). FAIT au lot 28 (05/12/2026) : la MISE EN ATTENTE (état W, lettre LOT2_ATTENTE_INS, sans facture) et le WARRANT (table WARRANT).
+/// et l'article du transfert (formalité MM, PROC_CINS.cs:888-890) ; l'ACTE D'ENDETTEMENT (ACTE_ENDETTEMENT) et les PARTS NANTIES (lot 38 du plan) ;
+/// le COMMENTAIRE PUBLIABLE (sa règle « texte obligatoire » ne s'exprime pas au descripteur) ; les mentions NJP et NJD, qui changent la péremption
+/// (lot 39 du plan) ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes (Inscription.cs:889, absente de la V3).
+/// FAIT au lot 28 (05/12/2026) : la MISE EN ATTENTE (état W, lettre LOT2_ATTENTE_INS, sans facture), le WARRANT (table WARRANT), la MENTION MARGINALE
+/// et le COMMENTAIRE saisis avec l'inscription (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT au numéro EAR, ZONE_NOTE ; OPEGS_MENTION_MARGINALE.cs:150-168).
 /// </summary>
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
@@ -204,6 +206,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                           ChampNumInitial = "N° de l'inscription initiale", ChampDateInitial = "Date de l'inscription initiale",
                           ChampLieuInitial = "Lieu de l'inscription initiale";
 
+    // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : OPEG_INSCRIPTION.Designer.cs:179 (la case « Mention / Commentaire » affiche la mention
+    // et le commentaire de l'inscription) ; Inscription.Sauve, région MENTIONS MARGINALES (Inscription.cs:1844) et COMMENTAIRES (Inscription.cs:1883).
+    internal const string SectionMention = "Mention et commentaire", ChampMentionVisible = "Mention / Commentaire", ChampTypeMention = "Type de la mention",
+                          ChampTexteMention = "Texte de la mention", ChampDateMention = "Date de la mention", ChampTexteCommentaire = "Texte du commentaire";
+
+    /// <summary>Les types de mention qui changent la date de péremption (NJP, NJD : Inscription.cs:461, :482-486). La V3 ne calcule pas cette
+    /// péremption : ces types ne se saisissent pas ici (lot 39 du plan).</summary>
+    private static readonly HashSet<string> TypesMentionPeremption = new(StringComparer.Ordinal) { "NJP", "NJD" };
+
     /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
     private static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
 
@@ -226,11 +237,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         ["IsRenouvelable"] = "R_TYPEINSCRI_RENOUVELABLE", ["IsObliCreEndMontant"] = "R_TYPEINSCRI_MONTANT_OBLIGATOIRE",
     };
 
-    internal const string NonRepris = "Non repris par la V3 : la mise en attente, l'édition de la facture du lot, " +
-                                      "le créancier proposé en client, les frais postaux au poids (S, T), l'adresse du second créancier, " +
-                                      "plus de deux créanciers ou débiteurs, " +
-                                      "l'acte d'endettement, le warrant, les parts nanties, les inscriptions sur bateau (chaîne blockchain absente), " +
-                                      "les mentions et commentaires saisis avec l'inscription.";
+    internal const string NonRepris = "Non repris par la V3 : les frais postaux au poids (S, T), l'adresse du second créancier, " +
+                                      "plus de deux créanciers ou débiteurs, l'acte d'endettement, les parts nanties, le commentaire publiable, " +
+                                      "les mentions NJP et NJD (lot 39), les inscriptions sur bateau (chaîne blockchain absente).";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
     internal const string TypeTresor = "T";
@@ -395,6 +404,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // Le warrant (RIG v2 : OPE_WARRANT ; visible selon le paramètre EtatWarrant du type, OPEG_INSCRIPTION.cs:396) : lu et contrôlé ici, avant écriture.
         var warrantVisible = type is not null && await ParametreAsync(geste, type.Code, "EtatWarrant", dateInscription, ct) is "1" or "2" or "3" or "4";
         var warrant = LireWarrant(geste, decision.Length > 0, warrantVisible, erreurs);
+
+        // La mention et le commentaire saisis avec l'inscription (RIG v2 : la case « Mention / Commentaire », OPEG_INSCRIPTION.Designer.cs:179) : lus et
+        // contrôlés ici, avant toute écriture ; une réclamation, une mise en attente ou un refus n'en écrit aucun.
+        var mention = await LireMentionAsync(geste, decision.Length > 0, Coche(CreationV2.Saisi(geste, SectionMention, ChampMentionVisible)), erreurs, ct);
 
         // La créance.
         var texteMontant = S(Creance, ChampMontant);
@@ -651,6 +664,34 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 $"Cette inscription est renouvelée par celle prise le {FormeLigne.Date(dateInscription)} sous le numéro {numeroInscription}", dateInscription, ct);
             if (refusMention is not null) return IssueGeste.Refuser(refusMention);
         }
+
+        // La mention saisie avec l'inscription (RIG v2 : Inscription.Sauve, région MENTIONS MARGINALES, Inscription.cs:1844 ; la formalité de chaque mention
+        // neuve, OPEGS_MENTION_MARGINALE.cs:150-168). Sa date, saisie ou vide : la date de travail WINS ; son numéro de registre EAR de l'année ; sa formalité
+        // à la date de travail ; « ne pas éditer dans le certificat » décoché, comme l'écran des mentions en marge (EcrivainMentionsEnMarge). Le commentaire :
+        // une ligne ZONE_NOTE à la date de l'inscription, non publiable (région COMMENTAIRES, Inscription.cs:1883).
+        // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : Inscription.cs:1844 et :1883 écrivent MENTION_MARGINALE et ZONE_NOTE avec l'inscription.
+        if (mention is { Type: not null, Texte: not null })
+        {
+            var dateDeTravail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
+            var dateMention = mention.Date ?? dateDeTravail;
+            var (registreMention, refusRegistreMention) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, dateMention.Year, ct);
+            if (registreMention is null) return IssueGeste.Refuser(refusRegistreMention!);
+            var idMention = await geste.InsererAsync("v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", new Dictionary<string, object?>
+            {
+                ["MNMRG_ID_INSCR"] = idInscription, ["MNMRG_DATE"] = dateMention, ["MNMRG_TYPE_MMA"] = mention.Type, ["MNMRG_TEXTE_MENTION"] = mention.Texte,
+                ["MNMRG_NUM_REGISTRE"] = registreMention, ["MNMRG_ETAT_EDIT_C"] = false,
+            }, ct);
+            await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
+            {
+                ["FMEDT_ID_MNMRG"] = idMention, ["FMEDT_DATE_FORMALITE"] = dateDeTravail, ["FMEDT_NUM_REGISTRE"] = registreMention,
+                ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
+            }, ct);
+        }
+        if (mention?.Commentaire is { } texteCommentaire)
+            await geste.InsererAsync("v2.ZONE_NOTE", "ZNNT_ID_ZNNT", new Dictionary<string, object?>
+            {
+                ["ZNNT_ID_INSCR"] = idInscription, ["ZNNT_DATE"] = dateInscription, ["ZNNT_TEXTE"] = texteCommentaire, ["ZNNT_PUBLIABLE"] = false,
+            }, ct);
 
         // La demande CINS validée (PROC_CINS.cs:205-213) et ce que Demande.CreateDemande écrit avec elle ; la demande en réclamation reprise
         // (sa réponse) : validée, plus en cours, la date de réception sur son dernier détail et ses motifs survenus.
@@ -1021,6 +1062,69 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (numInitial.Length > 32) erreurs.Add(IssueGeste.Champ(SectionWarrant, ChampNumInitial, $"« {ChampNumInitial} » : 32 caractères au plus ({numInitial.Length} saisis)."));
         if (lieuInitial.Length > 128) erreurs.Add(IssueGeste.Champ(SectionWarrant, ChampLieuInitial, $"« {ChampLieuInitial} » : 128 caractères au plus ({lieuInitial.Length} saisis)."));
         return new WarrantSaisi(qualite, avis, envoi, opposee, numOrdre, dispense, garde, interdiction, transfert, numInitial, initiale, lieuInitial);
+    }
+
+    /// <summary>La mention et le commentaire saisis avec l'inscription (RIG v2 : OPEGS_MENTION_MARGINALE et OPEGS_COMMENTAIRE, visibles avec la case
+    /// « Mention / Commentaire » ; Inscription.Sauve écrit la mention, sa formalité et le commentaire). Lus et contrôlés AVANT toute écriture. Une mention
+    /// se saisit avec son type (un code de TYPE_MMA) ET son texte ; sa date, vide, est la date de travail. Un commentaire se saisit seul.</summary>
+    private sealed record MentionSaisie(string? Type, string? Texte, DateTime? Date, string? Commentaire);
+
+    private static async Task<MentionSaisie?> LireMentionAsync(GesteEnCours geste, bool decision, bool visible, List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        string Saisi(string champ) => CreationV2.Saisi(geste, SectionMention, champ);
+        var type = Saisi(ChampTypeMention);
+        var texte = Saisi(ChampTexteMention);
+        var dateSaisie = Saisi(ChampDateMention);
+        var commentaire = Saisi(ChampTexteCommentaire);
+        // Le premier champ saisi : c'est lui qui passe en rouge quand la mention n'a pas à s'écrire.
+        var premier = new (string Champ, bool Saisi)[]
+        {
+            (ChampTypeMention, type.Length > 0), (ChampTexteMention, texte.Length > 0), (ChampDateMention, dateSaisie.Length > 0),
+            (ChampTexteCommentaire, commentaire.Length > 0),
+        }.FirstOrDefault(c => c.Saisi).Champ;
+        if (decision)
+        {
+            if (premier is not null)
+                erreurs.Add(IssueGeste.Champ(SectionMention, premier, $"« {premier} » : une mention ou un commentaire ne se saisit qu'à la validation de l'inscription ; " +
+                    "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide)."));
+            return null;
+        }
+        if (!visible)
+        {
+            if (premier is not null)
+                erreurs.Add(IssueGeste.Champ(SectionMention, premier, $"« {premier} » ne se saisit que si la case « {ChampMentionVisible} » est cochée " +
+                    "(OPEG_INSCRIPTION.Designer.cs:179)."));
+            return null;
+        }
+
+        if (type.Length > 0 && texte.Length == 0)
+            erreurs.Add(IssueGeste.Champ(SectionMention, ChampTypeMention, $"« {ChampTypeMention} » ne se saisit qu'avec « {ChampTexteMention} » : une mention a son type et son texte."));
+        if (texte.Length > 0 && type.Length == 0)
+            erreurs.Add(IssueGeste.Champ(SectionMention, ChampTexteMention, $"« {ChampTexteMention} » ne se saisit qu'avec « {ChampTypeMention} » : une mention a son type et son texte."));
+        if (dateSaisie.Length > 0 && type.Length == 0)
+            erreurs.Add(IssueGeste.Champ(SectionMention, ChampDateMention, $"« {ChampDateMention} » ne se saisit qu'avec une mention (« {ChampTypeMention} » et « {ChampTexteMention} »)."));
+
+        string? typeValide = null;
+        if (type.Length > 0)
+        {
+            if (TypesMentionPeremption.Contains(type))
+                erreurs.Add(IssueGeste.Champ(SectionMention, ChampTypeMention, $"« {type} » change la date de péremption de l'inscription (Inscription.cs:461, :482-486) : " +
+                    "cette mention ne se saisit pas encore dans la V3 (lot 39 du plan)."));
+            else
+            {
+                await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_VALEUR FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct, new SqlParameter("@t", type)))
+                    if (await r.ReadAsync(ct)) typeValide = type;
+                if (typeValide is null)
+                    erreurs.Add(IssueGeste.Champ(SectionMention, ChampTypeMention, $"« {ChampTypeMention} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
+            }
+        }
+        DateTime? date = null;
+        if (dateSaisie.Length > 0)
+        {
+            date = CreationV2.Date(dateSaisie);
+            if (date is null) erreurs.Add(IssueGeste.Champ(SectionMention, ChampDateMention, $"« {ChampDateMention} » : date illisible ({dateSaisie})."));
+        }
+        return new MentionSaisie(typeValide, texte.Length > 0 ? texte : null, date, commentaire.Length > 0 ? commentaire : null);
     }
 
     /// <summary>La demande MÈRE du lot du geste : celle que la 1re ligne écrite du même lot a créée. Sa trace « a cree » porte l'identifiant du lot

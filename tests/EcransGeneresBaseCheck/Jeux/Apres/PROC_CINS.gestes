@@ -136,3 +136,45 @@ contient: (Warrant) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010)
 controle: SELECT CONCAT(w.WARRAN_QUALITE_DEBITEUR, '|', CONVERT(int, w.WARRAN_IS_AVIS), '|', CONVERT(int, w.WARRAN_DISPENSE_A_ESCOMPTE), '|', CONVERT(int, w.WARRAN_NUM_ORDRE_ATTRIB), '|', CONVERT(int, w.WARRAN_ACCEPTATION_GARDE), '|', CONVERT(int, w.WARRAN_INTERDICTION_ALIENER)) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
 controle: SELECT CONCAT(CONVERT(varchar(8), w.WARRAN_DATE_ENVOI_LRAR, 112), '|', CONVERT(varchar(8), w.WARRAN_DATE_OPPOSITION, 112), '|', CONVERT(int, w.WARRAN_IS_TRANSFERT), '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(8), w.WARRAN_DATE_INITIAL, 112), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
 controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+---
+# fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : Inscription.cs:1844 (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT, OPEGS_MENTION_MARGINALE.cs:150-168) et
+# Inscription.cs:1883 (ZONE_NOTE) : le banc n'avait aucun cas qui écrit une mention ou un commentaire avec une inscription. Blocs 7 et 8 : ils écrivent une inscription, joués ici.
+# 7. Un WARRANT (type W) saisi AVEC SA MENTION (type ADR, texte et date saisis) et son COMMENTAIRE : le critère « un warrant saisi avec ses mentions ». Une ligne
+#    MENTION_MARGINALE liée à l'inscription, sa FORMALITE_ENDETTEMENT liée à la mention, et une ligne ZONE_NOTE non publiable. Jumeaux refusés : blocs 26, 27, 29 et 30.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Mention et commentaire › Date de la mention = 2025-06-20
+valeur: Mention et commentaire › Texte du commentaire = Commentaire de test lot 28
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: fait
+controle: SELECT CONCAT(m.MNMRG_TYPE_MMA, '|', m.MNMRG_TEXTE_MENTION, '|', CONVERT(varchar(8), m.MNMRG_DATE, 112), '|', CASE WHEN m.MNMRG_NUM_REGISTRE IS NULL THEN 'sans' ELSE 'avec' END, '|', CONVERT(int, m.MNMRG_ETAT_EDIT_C)) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => ADR|Mention de test lot 28|20250620|avec|0
+controle: SELECT COUNT(*) FROM v2.FORMALITE_ENDETTEMENT AS f JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire de test lot 28|0
+controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+---
+# 8. Une LOCATION avec un COMMENTAIRE seul (sans mention) : une ligne ZONE_NOTE à la date de l'inscription, et AUCUNE mention marginale. Jumeau refusé : bloc 29.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Texte du commentaire = Commentaire seul lot 28
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 0
+controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(varchar(8), z.ZNNT_DATE, 112), '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire seul lot 28|20250616|0

@@ -418,3 +418,82 @@ valeur: Warrant › N° de l'inscription initiale = 2024W000123
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Warrant › N° de l'inscription initiale = « N° de l'inscription initiale » ne se saisit qu'avec « Par transfert » (l'inscription initiale d'un transfert).
+---
+# fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : OPEG_INSCRIPTION.Designer.cs:179 (la case « Mention / Commentaire »), Inscription.cs:1844 (mention)
+# et Inscription.cs:461 et :482-486 (NJP, NJD changent la péremption). Blocs 26 à 30 : refus, sans écriture ; les jumeaux acceptés sont dans Jeux/Apres/PROC_CINS.gestes.
+# 26. Une mention SANS son type (un texte seul) : refusée en rouge sur le texte. Aucune écriture.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Texte de la mention = « Texte de la mention » ne se saisit qu'avec « Type de la mention » : une mention a son type et son texte.
+---
+# 27. Un type de mention INCONNU de la base du greffe (TYPE_MMA) : refusé en rouge sur le type. Aucune écriture.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Type de la mention = ZZZ
+valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Type de la mention = « Type de la mention » : ZZZ n'est pas un type de mention de la base du greffe (TYPE_MMA).
+---
+# 28. Un nantissement judiciaire NJP : sa mention change la péremption (Inscription.cs:461) : refusée en rouge sur le type. Aucune écriture. Jumeau : bloc 7 (ADR).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Type de la mention = NJP
+valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Type de la mention = « NJP » change la date de péremption de l'inscription (Inscription.cs:461, :482-486) : cette mention ne se saisit pas encore dans la V3 (lot 39 du plan).
+---
+# 29. Une mention saisie sans la case « Mention / Commentaire » : refusée en rouge sur le type (RIG v2 ne montre pas la mention sans la case, OPEG_INSCRIPTION). Aucune écriture. Jumeau : bloc 7 (case cochée).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Type de la mention = « Type de la mention » ne se saisit que si la case « Mention / Commentaire » est cochée (OPEG_INSCRIPTION.Designer.cs:179).
+---
+# 30. Une DATE de mention sans mention (type et texte) : refusée en rouge sur la date. Aucune écriture. Jumeau : bloc 7 (date avec mention).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Date de la mention = 2025-06-20
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Date de la mention = « Date de la mention » ne se saisit qu'avec une mention (« Type de la mention » et « Texte de la mention »).
