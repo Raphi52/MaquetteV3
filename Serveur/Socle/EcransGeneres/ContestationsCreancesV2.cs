@@ -110,11 +110,7 @@ internal static class ContestationsCreancesV2
         var traces = new List<TraceGeste>();
         foreach (var t in contestations)
         {
-            await geste.EcrireAsync("""
-                UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_ID_CAB = @cab, CRTRA_HEURE_CONVOC = @heure, CRTRA_TYPE_CLASSEMENT = @classement,
-                    CRTRA_LIEU_CONTEST_CREANCE = @lieu WHERE CRTRA_ID_CRTRA = @id
-                """, ct, new SqlParameter("@cab", idCabinet!.Value), new SqlParameter("@heure", heure), new SqlParameter("@classement", classement),
-                new SqlParameter("@lieu", lieu), new SqlParameter("@id", t.Id));
+            await EcrireAudienceAsync(geste, t.Id, idCabinet!.Value, heure, classement, lieu, ct);
             traces.Add(new TraceGeste("affaire", $"l'audience de la créance transitoire n° {t.Id} ({NomDe(t)})", t.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", null, new { Cabinet = a.Cabinet, Heure = heure, Classement = classement, Lieu = lieu }));
         }
@@ -449,17 +445,25 @@ internal static class ContestationsCreancesV2
             new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresseMand", (object?)idAdresseMand ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@defaut", p.Defaut ? 1 : 0), new SqlParameter("@etat", p.EtatCreance));
-        if (!p.Defaut)
-            await geste.EcrireAsync("""
-                UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_ID_CAB = @cab, CRTRA_HEURE_CONVOC = @heure, CRTRA_TYPE_CLASSEMENT = @classement,
-                    CRTRA_LIEU_CONTEST_CREANCE = @lieu WHERE CRTRA_ID_CRTRA = @id
-                """, ct, new SqlParameter("@cab", (object?)p.IdCabinet ?? DBNull.Value), new SqlParameter("@heure", p.Heure),
-                new SqlParameter("@classement", p.Classement), new SqlParameter("@lieu", p.Lieu), new SqlParameter("@id", t.Id));
+        if (!p.Defaut && p.IdCabinet is { } idCabinetCreance)
+            await EcrireAudienceAsync(geste, t.Id, idCabinetCreance, p.Heure, p.Classement, p.Lieu, ct);
 
         var trace = new TraceGeste("affaire", $"la créance transitoire n° {t.Id} ({nom})", t.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
             new { Mode = mode, Instance = instance.NumRole, Demande = demande.Numero });
         return (new Integree(mode, nom, idInstance, instance.NumRole, instance.NumRepGeneral, demande, evenements, editions, nonRepris, facture, decision, trace),
                 null);
+    }
+
+    /// <summary>L'audience ecrite SUR LA CREANCE (CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT, CRTRA_LIEU_CONTEST_CREANCE) : la meme
+    /// ecriture pour la saisie (SaisirAudienceAsync) et pour l'integration (EcrireAsync), qui la reecrit telle que PreparerAsync l'a controlee.</summary>
+    private static async Task EcrireAudienceAsync(GesteEnCours geste, int idCreance, int idCabinet, string heure, string classement, string lieu,
+                                                  CancellationToken ct)
+    {
+        await geste.EcrireAsync("""
+            UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_ID_CAB = @cab, CRTRA_HEURE_CONVOC = @heure, CRTRA_TYPE_CLASSEMENT = @classement,
+                CRTRA_LIEU_CONTEST_CREANCE = @lieu WHERE CRTRA_ID_CRTRA = @id
+            """, ct, new SqlParameter("@cab", idCabinet), new SqlParameter("@heure", heure), new SqlParameter("@classement", classement),
+            new SqlParameter("@lieu", lieu), new SqlParameter("@id", idCreance));
     }
 
     /// <summary>Le code affaire d'admission (ETCREA_CODE_AFFAIRE) : ses qualifications servent le defaut de reponse (RIG v2 : QualifJurid).</summary>

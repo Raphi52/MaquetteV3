@@ -62,7 +62,6 @@ internal sealed class LecteurIntegrationCreances : ILecteurEcran
 /// de la voie, ville de la base postale, pays « ZZZ » des contestations : FIC_HEXCOM et la base Mediaposte ne sont pas dans la base
 /// V3) -- la voie reste en une ligne, comme les autres adresses saisies de la V3 (EcrivainRepertoireCreanciers).
 /// </summary>
-// Le débiteur d'une PC se lit par ses liens (PRCLL_ID_DSRCS / PRCLL_ID_NINSC, CreationPcV2.DebiteurDePartieAsync), pas par son numéro.
 internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
 {
     public string Procedure => "PROC_INTEGCREANCE";
@@ -104,7 +103,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
 
         var traces = new List<TraceGeste>();
         var integrees = new List<string>();
-        var erreurs2 = new List<string>();
+        var erreursEcrites = new List<string>();
         var sautees = new List<string>();
         var admises = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
         var instances = new List<ContestationsCreancesV2.Integree>();
@@ -126,7 +125,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                 continue;
             }
             var nom = t.Nom.Length > 0 ? t.Nom : $"la créance transitoire n° {id}";
-            var (creance, refus2, natureErreur) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
+            var (creance, refusAdmission, natureErreur) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
             if (creance is not null)
             {
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380, apres SauveCreancesImportees : OPE_CREANCES_ADMISSION.cs:307-308) : la demande
@@ -142,11 +141,11 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             {
                 await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = @e WHERE CRTRA_ID_CRTRA = @id", ct,
                     new SqlParameter("@e", natureErreur), new SqlParameter("@id", id));
-                erreurs2.Add($"{nom} : {natureErreur}");
+                erreursEcrites.Add($"{nom} : {natureErreur}");
                 traces.Add(new TraceGeste("affaire", $"la créance transitoire n° {id} ({nom})", id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { Erreur = (string?)null }, new { Erreur = natureErreur }));
             }
-            else sautees.Add($"{nom} : {refus2}");
+            else sautees.Add($"{nom} : {refusAdmission}");
         }
         if (traces.Count == 0)
             return IssueGeste.Refuser("Aucune créance intégrée : " + string.Join(" ; ", sautees));
@@ -164,12 +163,12 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         }
         var message = $"{integrees.Count} créance{(integrees.Count > 1 ? "s" : "")} intégrée{(integrees.Count > 1 ? "s" : "")} dans la base du greffe" +
                       (integrees.Count > 0 ? " : " + string.Join(", ", integrees) : "") +
-                      $" ; {erreurs2.Count} créance{(erreurs2.Count > 1 ? "s" : "")} en erreur" + (erreurs2.Count > 0 ? " : " + string.Join(", ", erreurs2) : "") + ".";
+                      $" ; {erreursEcrites.Count} créance{(erreursEcrites.Count > 1 ? "s" : "")} en erreur" + (erreursEcrites.Count > 0 ? " : " + string.Join(", ", erreursEcrites) : "") + ".";
         // _ShowErrorsAfterIntegration (OPE_CREANCES_BASE.cs:341-357) : des creances en erreur -> ce bilan part aussi en courriel a la hotline
         // judiciaire (« Echec intégration INTCREA », Outils.SendMailJudHL) ; la V3 n'appelle aucun service exterieur : il est nomme, non envoye.
         // fix-ok: ajouts du lot 8, pas des correctifs -- cause lue le 03/12/2026 : l'en-tete nommait comme non faits l'import du fichier, ses
         // statistiques et ce courriel, absents de cet ecrivain (grep SendMailJudHL dans INTCREA : OPE_INTEGRER_INTEGCREANCE.cs:310, OPE_CREANCES_BASE.cs:356).
-        if (erreurs2.Count > 0)
+        if (erreursEcrites.Count > 0)
             message += " Courriel « Echec intégration INTCREA » à la hotline judiciaire (ce bilan) : non envoyé, la V3 n'appelle aucun service extérieur.";
         foreach (var a in avis)
             message += $" Avis d'admission de la PC {a.NumPc} : {a.Editions - 1} avis et le bordereau dans la file des éditions (demande {a.Demande.Numero}, « {a.Nom} »).";
