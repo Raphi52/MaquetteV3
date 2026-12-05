@@ -47,7 +47,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// du 01/01/1800, DBDateTime.ValeurNull, DBObject.cs:531). La V2 traite chaque compte a part (un echec est journalise et nomme au bilan, :232-247) ;
 /// la V3 ecrit tout ou rien, dans la transaction du geste. Ordre des soldes a date egale : la V2 lit TOP 1 sans cle de departage
 /// (ClientSolde.cs:35-36, :45-46, limite nommee par proc_relcli.md:181) ; la V3 departage par CLISO_ID_CLISO.
-/// NON REPRIS (nomme) : le bouton « Édition » seul, sans valider les soldes (phase Saisie, PROC_RELCLI.cs:725 et proc_relcli.md:608) ; l'aperçu
+/// LE BOUTON « Édition » de la phase Saisie (PROC_RELCLI.cs:725) est « Éditer les relevés » : les relevés des comptes cochés, sans solde.
+/// NON REPRIS (nomme) : l'aperçu
 /// unitaire ; l'export Excel ; la question de confirmation de l'envoi par mail (proc_relcli.md:603) ; le type de relevé (par solde ou par
 /// anticipation), le relevé synthétique et la lettre, qui reglent le rendu Crystal ; le tableau d'edition de validation (la V2 persiste les
 /// impressions apres ce tableau, la V3 les ecrit avec le geste) ; le rendu du releve (service d'edition).
@@ -58,7 +59,8 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     public string Ecran => "Relevé de compte";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
-    internal const string Valider = "Valider les soldes", DateDebut = "Date de début", DateFin = "Date de fin";
+    // « Éditer les relevés » : le bouton « Édition » de la phase Saisie (PROC_RELCLI.cs:725) ; les relevés des comptes cochés, sans soldes.
+    internal const string Valider = "Valider les soldes", Editer = "Éditer les relevés", DateDebut = "Date de début", DateFin = "Date de fin";
 
     // Les cases de « Options du relevé » (OPE_EDITION.cs, _opeOptions). « Inclure les créditeurs sans mouvement » : RIG v2 la coche par defaut
     // (WillExcludeClientsCrediteurs, proc_relcli.md:548-560) ; le socle ne pose pas de case cochee au depart : la case est donc nommee dans le
@@ -83,18 +85,27 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     private static string Mois(DateTime d) => d.ToString("MMMM yyyy", Francais);
     private static DateTime PremierDuMois(DateTime d) => new(d.Year, d.Month, 1);
 
+    // fix-ok: cause MESUREE sur le lot 21 (critère « relevé d'un client » : la capture ne montrait aucun relevé) : le seul geste accepté était
+    // « Valider les soldes » (« Geste inconnu » pour tout autre nom) ; le bouton « Édition » seul de la phase Saisie (PROC_RELCLI.cs:725) manquait.
+    // Ajouté par « Éditer les relevés » : même étape de relevés, sans droit comptable, complétion ni validation des soldes.
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (geste.Demande.Nom != Valider) return IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu du relevé de compte.");
+        if (geste.Demande.Nom is not (Valider or Editer)) return IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu du relevé de compte.");
+        // « Éditer les relevés » ne pose aucun solde : il saute le droit comptable, la complétion et la validation, et l'identifiant RIG v2
+        // de l'agent (qui porte un solde). Le reste (périodes, exclusions, demandes, relevés, bilan) est celui de « Valider les soldes ».
+        var valider = geste.Demande.Nom == Valider;
 
         // 1. Le droit comptable, par les roles de l'agent (PROC_RELCLI.cs:72).
-        await using (var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM soc.CompteRole AS cr JOIN soc.RoleFonction AS rf ON rf.Role = cr.Role
-            WHERE cr.IdCompte = @agent AND rf.Fonction = 'EXPCOMPTA'
-            """, ct, new SqlParameter("@agent", geste.Agent.Id)))
+        if (valider)
         {
-            await r.ReadAsync(ct);
-            if (r.GetInt32(0) == 0) return IssueGeste.Refuser(DroitsInsuffisants);
+            await using (var r = await geste.LireAsync("""
+                SELECT COUNT(*) FROM soc.CompteRole AS cr JOIN soc.RoleFonction AS rf ON rf.Role = cr.Role
+                WHERE cr.IdCompte = @agent AND rf.Fonction = 'EXPCOMPTA'
+                """, ct, new SqlParameter("@agent", geste.Agent.Id)))
+            {
+                await r.ReadAsync(ct);
+                if (r.GetInt32(0) == 0) return IssueGeste.Refuser(DroitsInsuffisants);
+            }
         }
 
         // 2. Les comptes coches (:75-76), lus dans la base.
@@ -109,8 +120,8 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         var fin = PremierDuMois(finSaisie).AddMonths(1).AddDays(-1);
         if (debut > fin) return IssueGeste.Refuser(DatesInversees, [new ChampEnErreur(DateDebut, DatesInversees)]);
 
-        var agent = await AgentV2Async(geste, ct);
-        if (agent is null)
+        var agent = valider ? await AgentV2Async(geste, ct) : null;
+        if (valider && agent is null)
             return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : un solde validé porte son utilisateur. Rien n'est enregistré.");
 
         // 4. Les options du releve (OPE_EDITION.cs, « Options du relevé »).
@@ -139,63 +150,66 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         var traces = new List<TraceGeste>();
         var bilan = new StringBuilder();
 
-        // a. Completion des soldes anterieurs des comptes RETENUS (:165-196).
-        var completes = 0;
-        foreach (var client in retenus)
+        if (valider)
         {
-            var soldes = await CompletionAsync(geste, client, ct);
-            if (soldes.Count == 0) continue;
-            await InsererSoldesAsync(geste, client.Id, soldes, agent.Value, ct);
-            completes += soldes.Count;
-            traces.Add(Trace(client, soldes, "completion des soldes anterieurs"));
-        }
-        if (completes > 0) bilan.Append($"{completes} solde{(completes > 1 ? "s" : "")} antérieur{(completes > 1 ? "s" : "")} complété{(completes > 1 ? "s" : "")} sur les comptes cochés. ");
-
-        // b. La validation, seulement sur une periode achevee (:81-82, :198) : sinon les soldes restent en l'etat, et les releves partent quand meme.
-        if (fin >= PremierDuMois(aujourdhui))
-        {
-            bilan.Append($"{PeriodeEnCours} Les soldes ne sont pas validés. ");
-        }
-        else
-        {
-            var limite = fin;
-            var (facture, encaissement) = await PiecesBloquantesAsync(geste, fin, ct);
-            var limiteF = facture?.Date ?? aujourdhui;
-            var limiteE = encaissement?.Date ?? aujourdhui;
-            limite = new[] { limiteE, limiteF, fin }.Min();
-            var avertissement = "";
-            // :106-120 : la facture d'abord, puis l'encaissement -- la V2 compare la limite a chacune (else if).
-            if (limite == limiteF && facture is { } f)
-                avertissement = $"La facture {f.Numero} du {f.Date:dd/MM/yyyy} n'est pas comptabilisée. La validation ne pourra pas continuer après {Mois(PremierDuMois(limite).AddMonths(-1))}.";
-            else if (limite == limiteE && encaissement is { } e)
-                avertissement = $"L'encaissement numéro {e.Numero} du {e.Date:dd/MM/yyyy} n'est pas compatibilisé. La validation ne pourra pas continuer après {Mois(PremierDuMois(limite).AddMonths(-1))}.";
-            limite = PremierDuMois(limite);
-
-            var valides = 0;
-            var comptes = 0;
-            var enErreur = new List<string>();
-            foreach (var client in await ComptesAsync(geste, "cl.Type = 'C' AND cl.EstComptePc = 0 AND cl.Statut = 'A'", aujourdhui, ct))
+            // a. Completion des soldes anterieurs des comptes RETENUS (:165-196).
+            var completes = 0;
+            foreach (var client in retenus)
             {
-                if (client.Depart is not { } depart) { enErreur.Add(client.Abrege); continue; }
-                if (depart.AddMonths(1) > limite) continue;
-                var soldes = await ValidationAsync(geste, client, depart, limite, ct);
+                var soldes = await CompletionAsync(geste, client, ct);
+                if (soldes.Count == 0) continue;
                 await InsererSoldesAsync(geste, client.Id, soldes, agent.Value, ct);
-                valides += soldes.Count;
-                comptes++;
-                traces.Add(Trace(client, soldes, "validation de la periode"));
+                completes += soldes.Count;
+                traces.Add(Trace(client, soldes, "completion des soldes anterieurs"));
             }
-            if (avertissement.Length > 0) bilan.Append(avertissement).Append(' ');
-            bilan.Append(valides == 0
-                ? $"Aucun solde à valider : les comptes actifs sont déjà validés jusqu'à {Mois(limite.AddMonths(-1))}."
-                : $"{valides} solde{(valides > 1 ? "s" : "")} mensuel{(valides > 1 ? "s" : "")} validé{(valides > 1 ? "s" : "")} pour {comptes} compte{(comptes > 1 ? "s" : "")} actif{(comptes > 1 ? "s" : "")}, " +
-                  $"jusqu'à {Mois(limite.AddMonths(-1))}.");
-            // Un compte sans aucune date de depart (ni solde, ni ecriture, ni date de modification) : la V2 lit CLIEN_DATE_DERNIERE_MODIF
-            // vide comme DBDateTime.ValeurNull, le 01/01/1800 (RigTools\SQL\DBObject.cs:531), et validerait un solde a 0 par mois depuis
-            // 1800. La V3 ne reprend pas ce defaut : elle nomme ces comptes, comme le bilan des comptes en echec de la V2 (:243-247).
-            if (enErreur.Count > 0)
-                bilan.Append($" {enErreur.Count} compte{(enErreur.Count > 1 ? "s" : "")} actif{(enErreur.Count > 1 ? "s" : "")} sans aucune date de départ " +
-                             $"(ni solde, ni écriture, ni date de modification) non validé{(enErreur.Count > 1 ? "s" : "")} : {string.Join(", ", enErreur)} " +
-                             "(RIG v2 les ferait partir du 01/01/1800).");
+            if (completes > 0) bilan.Append($"{completes} solde{(completes > 1 ? "s" : "")} antérieur{(completes > 1 ? "s" : "")} complété{(completes > 1 ? "s" : "")} sur les comptes cochés. ");
+
+            // b. La validation, seulement sur une periode achevee (:81-82, :198) : sinon les soldes restent en l'etat, et les releves partent quand meme.
+            if (fin >= PremierDuMois(aujourdhui))
+            {
+                bilan.Append($"{PeriodeEnCours} Les soldes ne sont pas validés. ");
+            }
+            else
+            {
+                var limite = fin;
+                var (facture, encaissement) = await PiecesBloquantesAsync(geste, fin, ct);
+                var limiteF = facture?.Date ?? aujourdhui;
+                var limiteE = encaissement?.Date ?? aujourdhui;
+                limite = new[] { limiteE, limiteF, fin }.Min();
+                var avertissement = "";
+                // :106-120 : la facture d'abord, puis l'encaissement -- la V2 compare la limite a chacune (else if).
+                if (limite == limiteF && facture is { } f)
+                    avertissement = $"La facture {f.Numero} du {f.Date:dd/MM/yyyy} n'est pas comptabilisée. La validation ne pourra pas continuer après {Mois(PremierDuMois(limite).AddMonths(-1))}.";
+                else if (limite == limiteE && encaissement is { } e)
+                    avertissement = $"L'encaissement numéro {e.Numero} du {e.Date:dd/MM/yyyy} n'est pas compatibilisé. La validation ne pourra pas continuer après {Mois(PremierDuMois(limite).AddMonths(-1))}.";
+                limite = PremierDuMois(limite);
+
+                var valides = 0;
+                var comptes = 0;
+                var enErreur = new List<string>();
+                foreach (var client in await ComptesAsync(geste, "cl.Type = 'C' AND cl.EstComptePc = 0 AND cl.Statut = 'A'", aujourdhui, ct))
+                {
+                    if (client.Depart is not { } depart) { enErreur.Add(client.Abrege); continue; }
+                    if (depart.AddMonths(1) > limite) continue;
+                    var soldes = await ValidationAsync(geste, client, depart, limite, ct);
+                    await InsererSoldesAsync(geste, client.Id, soldes, agent.Value, ct);
+                    valides += soldes.Count;
+                    comptes++;
+                    traces.Add(Trace(client, soldes, "validation de la periode"));
+                }
+                if (avertissement.Length > 0) bilan.Append(avertissement).Append(' ');
+                bilan.Append(valides == 0
+                    ? $"Aucun solde à valider : les comptes actifs sont déjà validés jusqu'à {Mois(limite.AddMonths(-1))}."
+                    : $"{valides} solde{(valides > 1 ? "s" : "")} mensuel{(valides > 1 ? "s" : "")} validé{(valides > 1 ? "s" : "")} pour {comptes} compte{(comptes > 1 ? "s" : "")} actif{(comptes > 1 ? "s" : "")}, " +
+                      $"jusqu'à {Mois(limite.AddMonths(-1))}.");
+                // Un compte sans aucune date de depart (ni solde, ni ecriture, ni date de modification) : la V2 lit CLIEN_DATE_DERNIERE_MODIF
+                // vide comme DBDateTime.ValeurNull, le 01/01/1800 (RigTools\SQL\DBObject.cs:531), et validerait un solde a 0 par mois depuis
+                // 1800. La V3 ne reprend pas ce defaut : elle nomme ces comptes, comme le bilan des comptes en echec de la V2 (:243-247).
+                if (enErreur.Count > 0)
+                    bilan.Append($" {enErreur.Count} compte{(enErreur.Count > 1 ? "s" : "")} actif{(enErreur.Count > 1 ? "s" : "")} sans aucune date de départ " +
+                                 $"(ni solde, ni écriture, ni date de modification) non validé{(enErreur.Count > 1 ? "s" : "")} : {string.Join(", ", enErreur)} " +
+                                 "(RIG v2 les ferait partir du 01/01/1800).");
+            }
         }
 
         // c. Les releves des comptes RETENUS (PROC_RELCLI.cs:796-850) : une demande d'edition par compte. Par courriel si les trois conditions

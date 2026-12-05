@@ -195,3 +195,14 @@ message: La date de début est ultérieure à la date de fin. Veuillez corrigez 
 erreur: Date de début = La date de début est ultérieure à la date de fin. Veuillez corrigez votre saisie.
 # Deux lignes de courriel pour ce compte a ce point : celle du bloc 7 et celle du bloc 15 (un Valider par relevé, comme la V2). Le refus n'en ajoute pas.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_TO = 'releve.edition@exemple.fr' => 2
+---
+# 17. « Éditer les relevés » (phase Saisie, PROC_RELCLI.cs:725) : le relevé du compte coché (2207232, sans adresse) part pour IMPRESSION, sans
+# valider ni compléter les soldes (le geste ne passe ni par le droit comptable, ni par la complétion, ni par la validation). Sa demande s'ajoute
+# à celles des blocs 9 et 15 : trois demandes d'impression « CLI EDITION PAP » en tout.
+geste: Agir Éditer les relevés
+ids: 2207232
+valeur: Date de début = 01/01/2000
+valeur: Date de fin = 31/12/2099
+resultat: fait
+contient: 1 relevé préparé : 0 par courriel, 1 pour impression.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION PAP%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 3

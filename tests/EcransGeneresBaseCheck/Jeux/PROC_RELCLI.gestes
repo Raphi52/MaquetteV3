@@ -11,3 +11,9 @@
 geste: Agir Valider les soldes
 resultat: refuse
 message: Sélection de clients à éditer vide : aucun client n'est sélectionné dans la liste. Sélectionnez au moins un client.
+---
+# 1 bis. « Éditer les relevés » (phase Saisie, PROC_RELCLI.cs:725) sans compte coché : refus, rien n'est édité (le même message que la validation).
+# Jumeau accepte : Apres/PROC_RELCLI.gestes, bloc 17.
+geste: Agir Éditer les relevés
+resultat: refuse
+message: Sélection de clients à éditer vide : aucun client n'est sélectionné dans la liste. Sélectionnez au moins un client.

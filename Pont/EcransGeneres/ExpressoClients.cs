@@ -126,6 +126,8 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             // Action citée par la fiche (proc_relcli.md) : « valider les soldes mensuels » (PROC_RELCLI.DoValider, :161-251), suivie des relevés
             // des comptes cochés (base.DoValider, PROC_RELCLI.cs:538 : DoGenererLesEditions).
             Valider = "Valider les soldes",
+            // Le bouton « Édition » de la phase Saisie (PROC_RELCLI.cs:725) : les relevés des comptes cochés, sans solde (EcrivainRelevesClients).
+            Gestes = ["Éditer les relevés"],
             Rang = 6,
             Etats = EtatsEcran.Trois("À éditer", "Relevé édité", "Soldes validés"),
             Groupes = ["Standard", "Greffes"],
