@@ -1,0 +1,263 @@
+using System.Globalization;
+using RigV3.Contrats.EcransMain;
+
+namespace RigV3Desktop.Pont.EcransGeneres;
+
+// LES CLIENTS ET LES TIERS PAYEURS DE L'EXPRESSO (lot 21 du plan-0b5d53ce, « Expresso 2/6 », 05/12/2026 ; choix de l'utilisateur du 03/12 :
+// l'Expresso EN ENTIER). Source faisant foi : le programme VB6 Expresso, D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso (menu :
+// frmLeft.frm, Case « CLIGESTION », « CLIRELEVE », « CLIBALANCE », « RELFACIMP », « PAYEURLISTE »...). Rangés au menu Expresso
+// (Pont/MenuAccueil.cs, groupe « Clients »), sinon le ménage du 03/12 les retire.
+//
+// Ecrans de ce fichier : PROC_GCLIENT (clients en compte : liste, ajout, modification, suppression), PROC_GESTTIERSPAYEURS (tiers
+// payeurs, frmPayeurListe et frmPayeurFiche), PROC_RELCLI (relevé de compte, CLIRELEVE), PROC_FIMP (factures impayées : abaissement du
+// niveau de relance par lot, frmRelFacImp) et PROC_CLIBALANCE (balance des clients en compte, CLIBALANCE).
+// Lecteurs et écrivains : LecteurClientsExpresso.cs / EcrivainClientsExpresso.cs (clients), LecteurTiersPayeursExpresso.cs /
+// EcrivainTiersPayeursExpresso.cs (tiers payeurs), LecteurRelevesClients.cs / EcrivainRelevesClients.cs (relevé), LecteurRelancesFactures.cs
+// / EcrivainRelancesFactures.cs (relance), LecteurBalanceClients.cs / EcrivainBalanceClients.cs (balance).
+//
+// HORS DE CE LOT (décision du chef, msg-91451abf, 05/12/2026), chacun à son lot :
+//   - lot 40 : la liste imprimée des clients (CLILISTE, frmEditionListeClient), l'édition des étiquettes (CLIETIQUETTE, frmClientEtiquettes),
+//     l'évolution du CA (CLIEVOLSOLDEW, frmClientEvolSolde) et les lettres de relance (« Lettre(s) de relance » de frmRelFacImp) ;
+//   - un lot que le chef ajoutera à la réception : les clients divers (CLIDIVERS, frmGestClienDivers), la provision d'un compte (CLIPROVI,
+//     FrmAddProviCliCmpte), les trop-perçus (TROPPERCU, frmGestTropPercus), les comptes mandataires (CPTEMANDATAIRE, frmCpteMandataires),
+//     la centralisation des comptes avocats (CENTRAVOC, FrmCentralisationCOmpteAvocat) et la recherche d'avocat (frmRechAvocat) ;
+//   - lot 22 (encaissements) : « Passer en perte » de frmRelFacImp, qui crée un encaissement par facture (cmdSoldePerte_Click, :2071).
+// Manque du socle, noté au chef : un Référentiel n'a pas de mode par lot (la suppression d'un client, comme la création ou la modification,
+// se fait une ligne à la fois).
+//
+// Les lignes d'exemple sont ANONYMES (noms fictifs) : la base du greffe les remplace quand le lecteur répond.
+public sealed class DomaineExpressoClients : IDomaineEcrans
+{
+    /// <summary>Les sections de la fiche d'un client en compte (EcritureClients.cs lit ses champs par libellé ; ClesFiche les range ici).</summary>
+    private static readonly string[] SectionsFiche = ["Identité", "Communication", "Paramétrage", "Informations"];
+
+    public IEnumerable<DescripteurEcran> Ecrans() =>
+    [
+        // Clients en compte : frmListeClients.frm (la liste, ChargeList :842-930 ; « Nouveau » cmdNouveau_Click :314-369 ; la suppression
+        // cmdSupprimer_Click :566-699) et frmClient.frm (la fiche, cmdValider). Lecteur : LecteurClientsExpresso.cs ; gestes : EcrivainClientsExpresso.cs.
+        // Ajouter et Modifier joueront la fiche partagée (EcritureClients.cs) : mêmes tables, mêmes refus, un champ rouge par erreur.
+        new DescripteurEcran
+        {
+            Code = "PROC_GCLIENT", Titre = "Clients en compte", Sujet = "clients en compte",
+            Forme = FormeEcran.Referentiel,
+            // Les colonnes : les obligatoires de RIG v2 (OPE_IDENTIFICATION : abrégé, nom, groupe, état ; le numéro de compte, DoVerifier :150-152).
+            // Clé de chaque colonne : son libellé (RoutesClients.Champ*), comme la fiche partagée la lit.
+            Colonnes =
+            [
+                Champ.Requis(RoutesClients.ChampAbrege), Champ.Requis(RoutesClients.ChampNom), Champ.Requis(RoutesClients.ChampCompte),
+                Champ.Requis(RoutesClients.ChampGroupe), Champ.Liste(RoutesClients.ChampEtat, "A", "B", "S").Requis(),
+            ],
+            Recherche = "Rechercher un client, un abrégé, un compte…",
+            Criteres = [RoutesClients.ChampAbrege, RoutesClients.ChampNom, RoutesClients.ChampCompte],
+            // Bouton final de la fiche (frmClient.frm, cmdValider).
+            Valider = "Valider",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("Sans nom", "Bloqué ou en sommeil", "Actif"),
+            Groupes = ["Standard", "Compte PC"],
+            // Une ligne neuve et une ligne ouverte montrent la fiche : ses quatre parties, pour un compte standard comme pour un compte PC.
+            SectionsAjout = new Dictionary<string, string[]> { ["Standard"] = SectionsFiche, ["Compte PC"] = SectionsFiche },
+            SectionsParGroupe = new Dictionary<string, string[]> { ["Standard"] = SectionsFiche, ["Compte PC"] = SectionsFiche },
+            Sections =
+            [
+                Marche("Identité", "Le prénom et le numéro SIREN.", false, Champ.Texte("Prénom"), Champ.Texte("SIREN")),
+                Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
+                    Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
+                Marche("Paramétrage", "Le mode de paiement (CH si vide), la provision du compte (un montant : « 1500,00 » ou « 1500.00 ») et le relevé de factures.",
+                    false, Champ.Texte("Mode de paiement"), Champ.Montant("Provision"), Champ.Case("Relevé de factures")),
+                Marche("Informations", "Le bloc-notes du client.", false, Champ.Zone("Bloc-notes")),
+            ],
+            // Lignes d'exemple (6 à 15), anonymes ; le lecteur réel les remplace.
+            Lignes =
+            [
+                new LigneEcran("Client Alpha", "compte 41100001 · abrégé ALPHA · actif", "Standard", "Validee", [0, 1, 2, 3]),
+                new LigneEcran("Client Bêta", "compte 41100002 · abrégé BETA · bloqué", "Standard", "EnCours", [0, 1]),
+                new LigneEcran("Client Gamma", "compte 41100003 · abrégé GAMMA · compte PC · actif", "Compte PC", "Validee", [0, 1, 2, 3]),
+                new LigneEcran("EPSILON", "compte 41100004 · sans nom", "Standard", "AFaire", [0]),
+                new LigneEcran("Client Delta", "compte 41100005 · abrégé DELTA · actif", "Standard", "Validee", [0, 1, 2, 3]),
+                new LigneEcran("Client Êta", "compte 41100006 · abrégé ETA · en sommeil", "Standard", "EnCours", [0, 1]),
+            ],
+        },
+
+
+        new DescripteurEcran
+        {
+            // frmPayeurListe.frm (la liste, ChargeList :156-184) et frmPayeurFiche.frm (la fiche : Ajouter « Nouveau », Modifier, Supprimer).
+            Code = "PROC_GESTTIERSPAYEURS", Titre = "Tiers payeurs", Sujet = "tiers payeurs",
+            Forme = FormeEcran.Referentiel,
+            Recherche = "Rechercher un tiers payeur, un abrégé, une ville…",
+            Criteres = ["Abrégé", "Désignation", "Ville"],
+            Valider = "Valider", // frmPayeurFiche.frm, bouton « Valider » (CmdValider_Click :317).
+            Rang = 1,
+            Etats = EtatsEcran.Trois("Sans désignation", "Adresse à compléter", "Enregistré"),
+            Groupes = ["Tiers payeurs"],
+            Colonnes = ["Abrégé", "Désignation", "Mandataire PC", "Adresse", "Complément", "Code postal", "Ville", "Courriel"],
+            // La fiche d'une ligne (frmPayeurFiche.frm) : ses champs portent les libellés des colonnes, au mot près ; Utilisations se lit seulement.
+            Sections =
+            [
+                new MarcheEcran("Identité", "L'abrégé est obligatoire, 10 caractères au plus, unique parmi tous les payeurs. Le nom est obligatoire. " +
+                    "L'abrégé TPG ne se modifie pas. Le mandataire PC se désigne par son abrégé ; vide : aucun.", true,
+                    ["Abrégé", "Désignation", "Mandataire PC"]),
+                new MarcheEcran("Adresse", "La voie, le complément, le code postal, la ville et le courriel. Le code postal s'écrit comme saisi : " +
+                    "la ville ne se déduit pas de lui.", false,
+                    ["Adresse", "Complément", "Code postal", "Ville", "Courriel"]),
+                new MarcheEcran("Utilisations", "Lu, non modifiable : une suppression est refusée tant que le payeur est lié à une ventilation, " +
+                    "une facture, une procédure collective ou une prévention.", false,
+                    [Champ.Nombre("Ventilations"), Champ.Nombre("Factures")]),
+            ],
+            Lignes =
+            [
+                new LigneEcran("Tiers Alpha", "abrégé ALPHA · 75001 Paris", "Tiers payeurs", "Validee", []),
+                new LigneEcran("Tiers Bêta", "abrégé BETA · adresse à compléter", "Tiers payeurs", "EnCours", []),
+                new LigneEcran("Tiers Gamma", "abrégé GAMMA · 69001 Lyon · mandataire PC MAND1", "Tiers payeurs", "Validee", []),
+            ],
+        },
+        new DescripteurEcran
+        {
+            Code = "PROC_RELCLI", Titre = "Releve de compte", Sujet = "comptes clients",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un client, un compte…",
+            Criteres = ["Statut du compte (actifs par défaut)", "Type de compte (standard et greffes par défaut)", "Solde minimum (seuil du greffe)"],
+            // La période de l'étape Édition (OPE_EDITION.cs:96-97, :120, :126) part avec le geste : vide, le mois précédent, comme
+            // RIG v2 la pose à l'ouverture (EcrivainRelevesClients, lot 12).
+            // Les cases de « Options du relevé » (OPE_EDITION.cs, _opeOptions) : décochées, elles valent les défauts de RIG v2 (un envoi
+            // par mail se coche ; « Inclure les créditeurs sans mouvement » est coché par défaut dans la V2, donc décoché ici il exclut).
+            Parametres = [Champ.Date("Date de début"), Champ.Date("Date de fin"), Champ.Case("Envoi par mail si possible"),
+                          Champ.Case("Inclure les créditeurs sans mouvement"), Champ.Case("Exclure les soldés en fin de période")],
+            // Action citée par la fiche (proc_relcli.md) : « valider les soldes mensuels » (PROC_RELCLI.DoValider, :161-251), suivie des relevés
+            // des comptes cochés (base.DoValider, PROC_RELCLI.cs:538 : DoGenererLesEditions).
+            Valider = "Valider les soldes",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("À éditer", "Relevé édité", "Soldes validés"),
+            Groupes = ["Standard", "Greffes"],
+            Sections =
+            [
+                Marche("Critères", "Statut, type de compte et solde minimum, celui du greffe par défaut. Rien n'est calculé avant Rechercher.", true,
+                    "Statut", "Type de compte", "Solde minimum"),
+                Marche("Sélection", "Les comptes à valider se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
+                    "Case à cocher", "Client", "Compte"),
+                Marche("Validation des soldes", "Demande le droit comptable (EXPCOMPTA). Écarte d'abord les comptes qui ne remplissent pas les critères du relevé, puis complète les soldes antérieurs des comptes cochés restants ; si la période est achevée, un solde par mois pour TOUS les comptes actifs, jamais au-delà de la première pièce non comptabilisée, nommée dans l'avertissement. Une période dont la fin précède le début est refusée, le champ « Date de début » en rouge.", true,
+                    "Droit comptable", "Pièce bloquante", "Soldes mensuels"),
+                Marche("Relevés édités", "Une demande d'édition par compte retenu, comme RIG v2 : par courriel si l'adresse est valide, l'option cochée et le modèle RELCLI présent ; sinon pour impression. La V3 pose les demandes ; le PDF est rendu par le service d'édition.", false,
+                    "Pour impression", "Par courriel", "Écarté"),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL", $"Compte actif · solde débiteur {Euros(184_000)}", "Standard", "Validee", 0, 1, 2, 3),
+                Ligne("Bêta Industrie SAS", $"Compte actif · solde débiteur {Euros(73_215)}", "Standard", "EnCours", 0, 1),
+                Ligne("Gamma Conseil SARL", "Compte actif · pièce non comptabilisée le 14/03/2026", "Standard", "EnCours", 0, 1, 2),
+                Ligne("Compte greffe 01", $"Compte actif · solde {Euros(51_200)}", "Greffes", "AFaire"),
+                Ligne("Epsilon Habitat SARL", "Sous le seuil du greffe", "Standard", "AFaire"),
+                Ligne("Zêta Commerce SAS", $"Compte actif · solde débiteur {Euros(90_000)}", "Standard", "AFaire"),
+                Ligne("Compte greffe 02", $"Compte actif · solde {Euros(221_580)}", "Greffes", "Validee", 0, 1, 2, 3),
+            ],
+        },
+
+        new DescripteurEcran
+        {
+            // frmRelFacImp.frm : « Charger » (la liste, #LA :2538-2557 ; le reste dû, imputation :2714-2810) et l'abaissement du niveau
+            // (m_DecrementerNiveau :1262-1325). La liste s'ouvre vide. Lecteur : LecteurRelancesFactures.cs ; écrivain : EcrivainRelancesFactures.cs.
+            // NON REPRIS : « Relancer » (lettres de relance, éditions Crystal) et l'historique des relances : voir le compte rendu du lot 21.
+            Code = "PROC_FIMP", Titre = "Relance des factures impayées", Sujet = "factures impayées",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher une facture ou un client…",
+            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin"],
+            Valider = "Abaisser le niveau de relance des factures cochées",
+            // frmRelFacImp.frm:1358-1362 : la question avant l'abaissement ; {lignes} cite les factures cochées.
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Abaisser le niveau de relance des factures cochées"] = "Vous allez ramener {lignes} au niveau de relance précédent. Confirmez-vous ?",
+            },
+            Rang = 4,
+            Etats = EtatsEcran.Trois("Jamais relancée", "Relancée", "Mise en demeure"),
+            Groupes = ["Factures impayées"],
+            Sections =
+            [
+                Marche("Critères", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
+                    "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client. Une recherche par numéro ignore les autres " +
+                    "critères. Rien n'est lu avant Rechercher.", true, "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période"),
+                Marche("Sélection", "Les factures à abaisser se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
+                    "Case à cocher", "Facture", "Restant dû"),
+                Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
+                    "en rouge ; tant qu'une ligne est refusée, rien n'est écrit. Les lettres de relance ne sont pas produites par cet écran.", false, "Niveau"),
+            ],
+            Lignes = [],
+        },
+
+        // Balance des clients en compte (menu Expresso « Balance des clients », CLIBALANCE = frmBalanceClients.frm, type « Cptes standard »
+        // seul ; lot 21, 05/12/2026). Le calcul : LecteurBalanceClients.cs ; « Visualiser » pose l'etat dans la file des editions :
+        // EcrivainBalanceClients.cs. Les autres types de la VB6 sont NON REPRIS (voir le bandeau du fichier).
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIBALANCE", Titre = "Balance des clients", Sujet = "clients en compte",
+            Forme = FormeEcran.Etat,
+            // Les criteres de frmBalanceClients.frm (designer, cmdImprimer_Click). Les cases « Exclure les paiements PV » et « Afficher les clients
+            // soldés » sont l'INVERSE de chkPV et de chkNonSoldees : decochees (le defaut de la case), elles donnent le defaut de RIG v2.
+            Parametres =
+            [
+                Champ.Date("Date de début"), Champ.Date("Date de fin"),
+                Champ.Case("Compte attente inclus"), Champ.Case("En sommeil inclus"), Champ.Case("Exclure les paiements PV"),
+                Champ.Case("Afficher les clients soldés"), Champ.Case("Non soldées ou soldées durant la période"),
+            ],
+            // Les colonnes de la balance, dans l'ordre de frmBalanceClients (ABREGE_CLIEN, PRIX_HT ... SOLDE_FIN_CREDIT, :698).
+            Colonnes =
+            [
+                "Abrégé", Champ.Montant("Prix HT"), Champ.Montant("BODACC"), Champ.Montant("INPI"), Champ.Montant("Autres"), Champ.Montant("TVA"),
+                Champ.Montant("Total TTC"), Champ.Montant("Total provisions"), Champ.Montant("Solde débit"), Champ.Montant("Solde crédit"),
+                Champ.Montant("Solde précédent"), Champ.Montant("Solde fin débit"), Champ.Montant("Solde fin crédit"),
+            ],
+            Gestes = ["Visualiser"],
+            Recherche = "Rechercher un client, un abrégé…",
+            Criteres =
+            [
+                "Date de début", "Date de fin", "Compte attente inclus", "En sommeil inclus", "Exclure les paiements PV",
+                "Afficher les clients soldés", "Non soldées ou soldées durant la période",
+            ],
+            Valider = "Visualiser",
+            Rang = 6,
+            // Les tuiles : l'etat du solde a la fin de la periode (la balance de RIG v2 n'en a pas ; choix de la V3 pour la lecture).
+            Etats = EtatsEcran.Trois("Débiteurs", "Créditeurs", "Soldés"),
+            Groupes = ["Standard"],
+            Sections =
+            [
+                Marche("Critères", "La période : du 1er du mois à aujourd'hui par défaut. La date de fin ne peut pas précéder la date de début.", true,
+                    "Date de début", "Date de fin"),
+                Marche("Options", "Compte d'attente (99999999) et clients en sommeil : exclus par défaut. Paiements PV : inclus par défaut. Soldes nuls : écartés par défaut.",
+                    false, "Compte attente inclus", "En sommeil inclus", "Exclure les paiements PV", "Afficher les clients soldés",
+                    "Non soldées ou soldées durant la période"),
+                Marche("Visualiser", "Visualiser place la balance dans la file des éditions, avec son nombre de clients et son total TTC.", true,
+                    Champ.Nombre("Clients"), Champ.Montant("Total TTC")),
+            ],
+            // Lignes de demonstration (6 a 15) : des exemples, rien ne s'y ecrit. Leurs chiffres suivent la regle de frmBalanceClients : fin = precedent
+            // + provisions - TTC (credit si positif, debit sinon) ; debit/credit de la periode = TTC - provisions.
+            Lignes =
+            [
+                Ligne("ALPHA", "compte 41900001 · débiteur 1 200,00 €", "Standard", "AFaire", 0, 1) with
+                    { Valeurs = ["ALPHA", "1000.00", "0.00", "0.00", "0.00", "200.00", "1200.00", "0.00", "1200.00", "0.00", "0.00", "1200.00", "0.00"] },
+                Ligne("BETA", "compte 41900002 · créditeur 600,00 €", "Standard", "EnCours", 0) with
+                    { Valeurs = ["BETA", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "500.00", "0.00", "500.00", "100.00", "0.00", "600.00"] },
+                Ligne("GAMMA", "compte 41900003 · soldé", "Standard", "Validee", 0, 1, 2) with
+                    { Valeurs = ["GAMMA", "300.00", "0.00", "0.00", "0.00", "60.00", "360.00", "360.00", "0.00", "0.00", "0.00", "0.00", "0.00"] },
+                Ligne("DELTA", "compte 41900004 · créditeur 250,00 €", "Standard", "EnCours", 0) with
+                    { Valeurs = ["DELTA", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "250.00", "0.00", "250.00"] },
+                Ligne("EPSILON", "compte 41900005 · débiteur 80,00 €", "Standard", "AFaire", 0) with
+                    { Valeurs = ["EPSILON", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "-80.00", "80.00", "0.00"] },
+                Ligne("ETA", "compte 41900006 · débiteur 400,00 €", "Standard", "AFaire", 0, 1) with
+                    { Valeurs = ["ETA", "2000.00", "0.00", "0.00", "0.00", "400.00", "2400.00", "1000.00", "1400.00", "0.00", "1000.00", "400.00", "0.00"] },
+            ],
+        },
+    ];
+
+    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
+        new(titre, consigne, obligatoire, champs);
+
+    private static LigneEcran Ligne(string nom, string precisions, string groupe, string etat, params int[] faites) =>
+        new(nom, precisions, groupe, etat, faites);
+
+    /// Un montant tenu en centimes entiers (125000 = 1 250,00 €), affiché comme web/src/format.ts (euros, deux décimales).
+    private static string Euros(long centimes)
+    {
+        var signe = centimes < 0 ? "-" : "";
+        var entiers = (Math.Abs(centimes) / 100).ToString("N0", CultureInfo.InvariantCulture).Replace(',', ' ');
+        return $"{signe}{entiers},{Math.Abs(centimes) % 100:00} €";
+    }
+}

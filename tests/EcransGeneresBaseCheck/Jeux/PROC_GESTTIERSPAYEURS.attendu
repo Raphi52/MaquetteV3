@@ -1,0 +1,14 @@
+# « Tiers payeurs » (LecteurTiersPayeurs) : les payeurs PRINCIPAUX (PYEUR_IS_PRINCIPAL = 1), par abrege, comme la liste VB6
+# (frmPayeurListe.frm:161). Le payeur L14E (2400205) n'est pas principal : ecarte, comme un payeur de procedure collective.
+# Groupe unique « Tiers payeurs » (la fiche VB6 n'a pas de colonne « actif » : PYEUR_IS_ACTIF n'est pas montre).
+# Etat : sans designation -> AFaire (L14C) ; ni code postal ni ville -> EnCours (L14B) ; sinon Validee.
+# Les cellules (Abrégé, Désignation, Mandataire PC, Adresse, Complément, Code postal, Ville, Courriel) se comparent quand la derniere
+# cellule (Courriel) est renseignee : le banc compare la ligne lue sans la couper, et une cellule vide en fin de ligne n'y tient pas.
+# Les autres lignes sont comparees sur leur nom, leur precision, leur groupe et leur etat.
+TIERS BANC ALPHA | abrégé L14A · 75001 Paris · alpha@exemple.test | Tiers payeurs | Validee | [] | valeurs: L14A ; TIERS BANC ALPHA ;  ; 1 rue du Banc ;  ; 75001 ; Paris ; alpha@exemple.test
+TIERS BANC BETA | abrégé L14B · adresse à compléter | Tiers payeurs | EnCours | []
+L14C | abrégé L14C · 69001 Lyon | Tiers payeurs | AFaire | []
+TIERS BANC SUPPRIMABLE | abrégé L14D · 13001 Marseille | Tiers payeurs | Validee | []
+TIERS BANC MANDATE | abrégé L14F · 75008 Paris | Tiers payeurs | Validee | []
+TIERS BANC FACTURE | abrégé L14G · 75009 Paris | Tiers payeurs | Validee | []
+TRESOR PUBLIC BANC | abrégé TPG · 75001 Paris | Tiers payeurs | Validee | []

@@ -109,10 +109,13 @@ public static class EcritureClients
         string Texte(string c) => apres.GetValueOrDefault(c) as string ?? "";
 
         // OPE_IDENTIFICATION : les obligatoires, l'état parmi A, B, S (OPE_CRITERES.cs:53-63), le compte et l'abrégé figés.
+        // Chaque obligatoire vide se rend SUR SON CHAMP, tous ensemble (le champ rouge de l'écran, lot 21 du plan-0b5d53ce) : la clé est le libellé nu.
+        var manquants = new List<ChampEnErreur>();
         foreach (var (champ, colonne) in new[] { (RoutesClients.ChampAbrege, "Abrege"), (RoutesClients.ChampNom, "Nom"), (RoutesClients.ChampGroupe, "Groupe"),
                                                  (RoutesClients.ChampEtat, "Statut") })
-            if (Texte(colonne).Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(champ));
-        if (Texte("NumeroCompte").Length == 0) return IssueGeste.Refuser("Le numéro du compte est obligatoire");
+            if (Texte(colonne).Length == 0) manquants.Add(new ChampEnErreur(champ, CreationV2.Obligatoire(champ)));
+        if (Texte("NumeroCompte").Length == 0) manquants.Add(new ChampEnErreur(RoutesClients.ChampCompte, "Le numéro du compte est obligatoire"));
+        if (manquants.Count > 0) return IssueGeste.Refuser([.. manquants]);
         if (Texte("Statut") is not ("A" or "B" or "S")) return IssueGeste.Refuser($"État du compte inconnu : « {Texte("Statut")} » (A actif, B bloqué, S en sommeil).");
         if (id is not null && Texte("NumeroCompte") != (avant["NumeroCompte"] as string ?? ""))
             return IssueGeste.Refuser("Le numéro du compte d'un client enregistré ne se modifie pas.");

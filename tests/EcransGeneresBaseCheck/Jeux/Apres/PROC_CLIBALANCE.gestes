@@ -1,0 +1,16 @@
+# fix-ok: cause MESUREE (ParcoursCompletCheck, « PROC_CLIBALANCE [...] Etat -- geste : Agir « Visualiser » joue par le pont : démonstration », Program.cs:283
+# et Pont/EcranGenere.cs:212-215) : sans identifiant de ligne, le pont ne rend pas le geste a l'ecrivain. Le geste porte donc les six clients affiches
+# (ids:, ci-dessous) : la balance de mars 1973 entiere, comme l'ecran la montre.
+# « Balance des clients » (PROC_CLIBALANCE) : « Visualiser » pose la balance de mars 1973 dans la file des editions (EditionsEtatsV2.PoserAsync,
+# processus CLIBALANCE). Joue APRES les autres jeux (une demande d'edition decalerait les numeros que les jeux suivants attendent). Refus :
+# Jeux/PROC_CLIBALANCE.gestes. Les six clients, leur total TTC (1 200,00 + 360,00 = 1 560,00) et les soldes fin (debit 1 100 + 40 + 80 = 1 220 ;
+# credit 500 + 250 + 10 = 760) sont calcules A LA MAIN depuis frmBalanceClients.frm (voir PROC_CLIBALANCE.recherches, premier bloc).
+# Le controle relit les parametres de la demande : NOMRPT, NB_LIGNES, TOTAL et les totaux de la balance.
+geste: Agir Visualiser
+valeur: Date de début = 01/03/1973
+valeur: Date de fin = 31/03/1973
+ids: 2309001,2309002,2309003,2309004,2309005,2309013
+resultat: fait
+message: Balance des clients en compte du 01/03/1973 au 31/03/1973 : 6 clients, 1 560,00 € TTC, placé dans la file des éditions.
+controle: SELECT CONCAT(e.DMNED_CODE_PROCESSUS, '|', e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', e.p.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)'), '|', e.p.value('(/PARAMETRES/@TOTAL_SOLDE_FIN_DEBIT)[1]', 'varchar(20)'), '|', e.p.value('(/PARAMETRES/@TOTAL_SOLDE_FIN_CREDIT)[1]', 'varchar(20)')) FROM (SELECT DMNED_CODE_PROCESSUS, CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLIBALANCE') e => CLIBALANCE|Expresso_BalanceClient.rpt|6|1560.00|1220.00|760.00
+---

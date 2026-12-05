@@ -229,6 +229,18 @@ public static class MenuAccueil
                 new("Paramètres du greffe",   "rompus, Trésor, RIB, lettres-chèques","PROC_PARAM"),
                 new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
                 new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
+            ]),
+            // Les clients et les tiers payeurs d'Expresso (lot 21 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste et la fiche des
+            // clients en compte (CLIGESTION), la balance (CLIBALANCE), le relevé (CLIRELEVE), les factures impayées par lot (RELFACIMP), les tiers payeurs (PAYEURLISTE).
+            // fix-ok: cause mesurée -- PROC_GCLIENT, PROC_RELCLI et PROC_GESTTIERSPAYEURS étaient dans Retires (ménage du 03/12, 4beff5fb) : écrans hors menu,
+            // retirés de la liste des retirés ci-dessous ; leur rangement ici est la décision de l'utilisateur (« Expresso EN ENTIER », 03/12/2026).
+            new("Clients",
+            [
+                new("Clients en compte",      "la liste et la fiche des clients",   "PROC_GCLIENT"),
+                new("Balance des clients",    "le solde de chaque client en compte","PROC_CLIBALANCE"),
+                new("Relevé de compte",       "les relevés des clients en compte",  "PROC_RELCLI"),
+                new("Factures impayées",      "relancer les factures par lot",      "PROC_FIMP"),
+                new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
             ])
         ])
     ];
@@ -314,7 +326,6 @@ public static class MenuAccueil
         "PROC_STATCA", // Statistiques cour d'appel
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
-        "PROC_RELCLI", // Releve de compte
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -333,7 +344,6 @@ public static class MenuAccueil
         "PROC_GDEST_INST", // Destinataires institutionnels
         "PROC_RAPPACTEUR", // Rapprocher des acteurs
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
-        "PROC_GCLIENT", // Clients
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
         "PROC_GESTDATE", // Dates de travail
@@ -352,7 +362,6 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTTIERSPAYEURS", // Tiers payeurs
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

@@ -1,0 +1,44 @@
+# fix-ok: cause MESUREE (ParcoursCompletCheck, « Visualiser » joue par le pont : démonstration, Program.cs:283 ; Pont/EcranGenere.cs:212-215) : le
+# geste sans identifiant de ligne n'allait pas a l'ecrivain. Le refus « la liste n'est pas la balance entiere » (bloc final) fixe la regle des ids.
+# « Balance des clients » (PROC_CLIBALANCE) : les REFUS de « Visualiser » (rien n'est pose dans la file des editions). La pose, qui ajoute une
+# demande d'edition, est jouee apres les autres jeux : Jeux/Apres/PROC_CLIBALANCE.gestes. Refus : frmBalanceClients.cmdImprimer_Click :288-291 (dates)
+# et EditionsEtatsV2.AucunElement (RigCrystalReport.NbLignes == 0). Les refus de critere rougissent le critere (ChampEnErreur).
+# La fin avant le debut : le message de RIG v2, rouge sur « Date de fin ». Jumeau : la meme periode dans l'ordre (Apres).
+geste: Agir Visualiser
+valeur: Date de début = 31/03/1973
+valeur: Date de fin = 01/03/1973
+resultat: refuse
+message: La date de fin ne peut pas être inférieure à la date de début. Veuillez vérifier la période saisie.
+erreur: Date de fin = La date de fin ne peut pas être inférieure à la date de début. Veuillez vérifier la période saisie.
+---
+# Une date illisible : en rouge sur « Date de début ». Jumeau : 31/03/1973 (Apres).
+geste: Agir Visualiser
+valeur: Date de début = 31/02/1973
+resultat: refuse
+message: « Date de début » : une date (jj/mm/aaaa), « 31/02/1973 » saisi.
+erreur: Date de début = « Date de début » : une date (jj/mm/aaaa), « 31/02/1973 » saisi.
+---
+# Une case qui n'est ni oui ni non : en rouge sur la case. Jumeau : Oui (Apres).
+geste: Agir Visualiser
+valeur: Date de début = 01/03/1973
+valeur: Date de fin = 31/03/1973
+valeur: Compte attente inclus = peut-être
+resultat: refuse
+message: « Compte attente inclus » : oui ou non, « peut-être » saisi.
+erreur: Compte attente inclus = « Compte attente inclus » : oui ou non, « peut-être » saisi.
+---
+# Une periode sans mouvement ni solde (janvier 1970, avant le premier solde) : « Aucun élément trouvé » (aucune demande posee). Jumeau : mars 1973 (Apres).
+geste: Agir Visualiser
+valeur: Date de début = 01/01/1970
+valeur: Date de fin = 31/01/1970
+resultat: refuse
+message: Aucun élément trouvé
+---
+# La liste à l'écran doit être la balance ENTIÈRE : une recherche qui n'en garde qu'une ligne (BALA) ne donne pas une édition réduite (refus en
+# message, la balance entière s'édite seulement). Jumeau : les six lignes de la balance de mars (Apres).
+geste: Agir Visualiser
+ids: 2309001
+valeur: Date de début = 01/03/1973
+valeur: Date de fin = 31/03/1973
+resultat: refuse
+message: La liste à l'écran n'est pas la balance entière : effacez la recherche et les lignes masquées, puis relisez la liste.
