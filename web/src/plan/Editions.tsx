@@ -30,14 +30,24 @@
 // (05/12/2026) : il ouvre un menu avec recherche sur les imprimantes et les coffres-forts que le greffe connait (le catalogue du
 // C#, SuggestionsEditions.Catalogue). L'entree choisie va dans le champ ; si la liste ne l'avait pas, le geste
 // « editionAjouterValeur » la retient dans les preferences de l'agent (AccueilEtat.ValeursEditions), proposee ensuite partout.
+// AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un destinataire aussi »,
+// plan-b3b4f134 lot 1). RIG v2 (PROC_TABLEAU_LOT3, TreeviewEditions.cs) : « Ajouter un destinataire pour cette edition » ouvre
+// OPE_ChoixDestinataire (les destinataires de la source, puis les institutionnels, avec une recherche) et la nouvelle edition
+// reprend le DOCUMENT de l'edition choisie (IEditionNouvelleEdition). Ici, le bouton « + Ajouter un destinataire » sous le
+// tableau ouvre le menu des destinataires que le C# propose (le menu de ChampSuggere : MenuRecherche), puis celui du document
+// si l'affaire en a plusieurs (OPE_ChoixEdition) ; geste « editionAjouterDestinataire ». Chaque ligne a sa corbeille (geste
+// « editionSupprimer ») : retiree, elle reste barree, inerte, avec « Retablir » (« editionRetablir ») et ne compte plus ; une
+// ligne ajoutee porte « nouvelle ». Une ligne que RIG v2 refuse de supprimer n'a pas de corbeille, son motif en infobulle.
 // fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
+// fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
 
-import { useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
+import { MenuRecherche } from '../composants/MenuRecherche'
 import { Saisie } from '../session'
 import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere'
-import type { DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
+import type { DestinataireEdition, DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -55,6 +65,8 @@ export interface ProprietesEditions {
   avis?: string | null
   /** Ce que le champ de chaque canal suggere pendant la saisie. */
   suggestions?: SuggestionsEditions
+  /** Les destinataires que le bouton « Ajouter un destinataire » propose ; vide, pas de bouton. */
+  destinataires?: readonly DestinataireEdition[]
   plan: GestePlan
 }
 
@@ -109,14 +121,19 @@ function nombreEditions(n: number): string {
   return n + (n === 1 ? ' édition' : ' éditions')
 }
 
+/** L'infobulle des cases d'une ligne retiree, inertes jusqu'a « Retablir ». */
+const RETIREE = 'Destinataire retiré : rétablissez-le pour modifier cette case.'
+
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
-  vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, plan }: ProprietesEditions) {
+  vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], plan }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
   // meme quand il passe sur le document ou sort de la fenetre.
   const glisse = useRef<{ y: number, hauteur: number } | null>(null)
-  const nombre = editions.filter((e) => !e.estGroupe).length
+  // Les lignes du tableau (retirees comprises : elles restent jusqu'a Envoyer, qui les supprime), et celles qui partiront.
+  const lignes = editions.filter((e) => !e.estGroupe).length
+  const nombre = editions.filter((e) => !e.estGroupe && !e.retiree).length
 
   // LA BARRE, toujours en bas, repliee comme depliee : a gauche la bascule (le chevron dit dans quel
   // sens le panneau s'ouvre), a droite l'avis, les erreurs et les boutons, fixes.
@@ -138,7 +155,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
         </span>
       )}
       <span className="rig-editions__actions">
-        <button type="button" className="rig-editions__bouton rig-editions__valider" disabled={nombre === 0 || nbErreurs > 0}
+        <button type="button" className="rig-editions__bouton rig-editions__valider" disabled={lignes === 0 || nbErreurs > 0}
                 title={nbErreurs > 0 ? "Corrigez les erreurs avant d'envoyer" : 'Envoyer les éditions'}
                 onClick={() => plan('editionsValider')}>Envoyer</button>
       </span>
@@ -171,14 +188,14 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
            onLostPointerCapture={() => { glisse.current = null }}></div>
       <div className="rig-editions__panneau">
         <div className="rig-editions__carte rig-editions__tableau" role="table" aria-label="Éditions à envoyer">
-          {nombre === 0
+          {lignes === 0
             ? <div className="rig-suivi__vide">{vide}</div>
             : (
               <>
                 <div className="rig-editions__rang rig-editions__rang--tete" role="row">
                   <div className="rig-editions__titre" role="columnheader">Destinataire</div>
                   {CANAUX.map((c) => {
-                    const total = editions.filter((e) => !e.estGroupe && etatCanal(e, c.code).coche).length
+                    const total = editions.filter((e) => !e.estGroupe && !e.retiree && etatCanal(e, c.code).coche).length
                     return (
                       <div key={c.code} className="rig-editions__colonne" role="columnheader">
                         <span className="rig-editions__rond">{c.icone}</span>
@@ -187,29 +204,141 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       </div>
                     )
                   })}
+                  {/* La colonne de la corbeille (ou de « Retablir ») : sans titre. */}
+                  <div role="columnheader" aria-label="Retirer ou rétablir"></div>
                 </div>
                 {editions.map((e, ligne) => e.estGroupe ? null : (
-                  <div key={ligne} className="rig-editions__rang" role="row">
+                  <div key={ligne} role="row"
+                       className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')}>
                     <div className="rig-editions__qui" role="cell" title={infobulleDestinataire(e)}>
-                      <b className="rig-editions__dest">{e.destinataire}</b>
+                      <span className="rig-editions__nom">
+                        <b className="rig-editions__dest">{e.destinataire}</b>
+                        {e.nouvelle && !e.retiree && <span className="rig-editions__nouvelle">nouvelle</span>}
+                      </span>
                       <span className="rig-editions__doc">{e.nomDocument}</span>
                     </div>
                     {CANAUX.map((c) => (
                       <div key={c.code} className="rig-editions__case" role="cell">
                         <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
                                     catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
-                                    erreur={erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
-                                    figee={figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
+                                    erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
+                                    figee={e.retiree
+                                      ? { ligne, canal: c.code, cibleSeule: false, motif: RETIREE }
+                                      : figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
                       </div>
                     ))}
+                    <div className="rig-editions__geste" role="cell"><GesteLigne edition={e} ligne={ligne} plan={plan} /></div>
                   </div>
                 ))}
+                <AjoutDestinataire editions={editions} destinataires={destinataires} plan={plan} />
               </>
             )}
         </div>
       </div>
       {barre}
     </section>
+  )
+}
+
+/** Le geste de la ligne, dans sa derniere colonne : la corbeille ; « Retablir » sur une ligne retiree ; un cadenas, son motif en
+ *  infobulle, sur une ligne que RIG v2 refuse de supprimer (DemandeEdition.IsEditionSupprimable, edition emise ou en cours). */
+function GesteLigne({ edition: e, ligne, plan }: { edition: LigneEdition, ligne: number, plan: GestePlan }) {
+  if (e.retiree) {
+    return (
+      <button type="button" className="rig-editions__retablir" aria-label={`Rétablir ${e.destinataire}`}
+              title="Remettre ce destinataire dans les éditions" onClick={() => plan('editionRetablir', { ligne })}>Rétablir</button>
+    )
+  }
+  if (e.nonSupprimable) {
+    return (
+      <span className="rig-editions__verrou" role="img" aria-label={`${e.destinataire} ne se retire pas`} title={e.nonSupprimable}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+      </span>
+    )
+  }
+  return (
+    <button type="button" className="rig-editions__retirer" aria-label={`Retirer ${e.destinataire}`} title="Retirer ce destinataire"
+            onClick={() => plan('editionSupprimer', { ligne })}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}>
+        <path d="M4 7h16"></path><path d="M9.5 7V4.5h5V7"></path><path d="M6.5 7l1 13h9l1-13"></path><path d="M10 11v5.5M14 11v5.5"></path>
+      </svg>
+    </button>
+  )
+}
+
+/** Ce qui decrit un destinataire dans le menu : son adresse sur une ligne ; sans adresse, sa fonction (« a l'attention de »). */
+function detailDestinataire(d: DestinataireEdition): string {
+  const adresse = d.detail.adressePostale.split('\n').map((l) => l.trim()).filter((l) => l.length > 0).join(', ')
+  return adresse || d.detail.attentionDe.trim()
+}
+
+/** « 1 destinataire », « 3 destinataires ». */
+const nombreDestinataires = (n: number) => n + (n === 1 ? ' destinataire' : ' destinataires')
+
+/** LE BOUTON « + Ajouter un destinataire », sous le tableau, et son menu : le destinataire (ceux du dossier, puis les institutionnels,
+ *  comme les deux listes d'OPE_ChoixDestinataire), puis le document quand l'affaire en a plusieurs (OPE_ChoixEdition : la nouvelle
+ *  edition reprend celui d'une edition du tableau). Un destinataire qui recoit deja un document y est marque et ne s'y ajoute pas ;
+ *  celui qui les recoit tous l'est des le premier menu. Sans destinataire a proposer ni edition, pas de bouton. */
+function AjoutDestinataire({ editions, destinataires, plan }:
+  { editions: readonly LigneEdition[], destinataires: readonly DestinataireEdition[], plan: GestePlan }) {
+  const id = useId()
+  const bouton = useRef<HTMLButtonElement>(null)
+  const cadre = useRef<HTMLDivElement>(null)
+  // Ferme (null), sur les destinataires (choisi null), ou sur le document du destinataire choisi.
+  const [ouvert, poserOuvert] = useState<{ choisi: DestinataireEdition | null } | null>(null)
+  const actives = editions.filter((e) => !e.estGroupe && !e.retiree)
+  const documents = [...new Set(actives.map((e) => e.nomDocument))]
+  if (destinataires.length === 0 || documents.length === 0) return null
+
+  const recoit = (d: DestinataireEdition, doc: string) => actives.some((e) => e.destinataire === d.nom && e.nomDocument === doc)
+  const deja = { marque: 'Déjà destinataire', inactive: true }
+  const fermer = (echap: boolean) => { poserOuvert(null); if (echap) bouton.current?.focus() }
+  const ajouter = (d: DestinataireEdition, document: string) => {
+    poserOuvert(null)
+    bouton.current?.focus()
+    plan('editionAjouterDestinataire', { destinataire: d.id, document })
+  }
+  const choisi = ouvert?.choisi ?? null
+  // Le focus qui quitte la recherche pour le bouton (qui referme) ou pour le menu ne referme rien ; ailleurs, le menu se ferme.
+  const sortie = (e: { relatedTarget: EventTarget | null }) => {
+    const vers = e.relatedTarget as Node | null
+    if (vers === null || (vers !== bouton.current && cadre.current?.contains(vers) !== true)) poserOuvert(null)
+  }
+  // Un seul menu, dont le contenu change d'un pas a l'autre : sa recherche garde le focus (deux menus, l'un remplacant l'autre,
+  // l'auraient perdu, et le menu se serait referme).
+  const etape = choisi === null
+    ? {
+        titre: 'Ajouter un destinataire', recherche: 'Rechercher un nom, une adresse ou une fonction', retour: undefined,
+        entrees: [...destinataires.filter((d) => !d.institutionnel), ...destinataires.filter((d) => d.institutionnel)].map((d) => ({
+          cle: d.id, valeur: d.nom, detail: detailDestinataire(d), destinataire: d as DestinataireEdition | null,
+          groupe: d.institutionnel ? 'Destinataires institutionnels' : 'Destinataires du dossier',
+          ...(documents.every((doc) => recoit(d, doc)) ? deja : {}),
+        })),
+      }
+    : {
+        titre: `Document pour ${choisi.nom}`, recherche: 'Rechercher un document', retour: () => poserOuvert({ choisi: null }),
+        entrees: documents.map((doc) => ({
+          cle: doc, valeur: doc, detail: nombreDestinataires(actives.filter((e) => e.nomDocument === doc).length),
+          destinataire: null as DestinataireEdition | null, ...(recoit(choisi, doc) ? deja : {}),
+        })),
+      }
+  const choisir = (e: { valeur: string, destinataire: DestinataireEdition | null }) => {
+    if (choisi !== null) ajouter(choisi, e.valeur)
+    else if (e.destinataire !== null && documents.length === 1) ajouter(e.destinataire, documents[0]!)
+    else if (e.destinataire !== null) poserOuvert({ choisi: e.destinataire })
+  }
+  return (
+    <>
+      <button ref={bouton} type="button" className="rig-editions__ajouter" aria-haspopup="dialog" aria-expanded={ouvert !== null}
+              aria-controls={ouvert ? id : undefined} onClick={() => poserOuvert(ouvert ? null : { choisi: null })}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg>
+        Ajouter un destinataire
+      </button>
+      {ouvert && (
+        <MenuRecherche id={id} cadre={cadre} ancre={bouton} dessous largeur={440} fermer={fermer} sortie={sortie}
+                       {...etape} choisir={choisir} />
+      )}
+    </>
   )
 }
 

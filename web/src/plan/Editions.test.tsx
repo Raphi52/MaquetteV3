@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
 import type { ProprietesEditions } from './Editions'
-import type { DetailEdition, GestePlan, LigneEdition, SuggestionsEditions } from './types'
+import type { DestinataireEdition, DetailEdition, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 afterEach(cleanup)
 
@@ -21,6 +21,7 @@ function groupe(libelle: string, niveau: number): LigneEdition {
     destinataire: libelle, nomDocument: '', agrafage: false, coffreFort: false, tribunalDigital: false, envoiParMail: false,
     exemplaires: 0, imprimer: false, imprimante: '', fileImprimante: '', affAvantImpression: false, rectoVerso: false,
     fileDifferee: '', impressionSupplementaire: false, niveau, estGroupe: true, detail: null,
+    nouvelle: false, retiree: false, nonSupprimable: null,
   }
 }
 function edition(destinataire: string, document: string, autres: Partial<LigneEdition> = {}): LigneEdition {
@@ -517,5 +518,166 @@ describe('Panneau des editions : deplie', () => {
       ['editionModifier', { ligne: 2, canal: 'mel', coche: false }],
       ['editionModifier', { ligne: 3, canal: 'trib', coche: true }],
     ])
+  })
+})
+
+// AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un destinataire aussi »,
+// plan-b3b4f134 lot 1). RIG v2 (PROC_TABLEAU_LOT3, TreeviewEditions.cs) : « Ajouter un destinataire pour cette edition » ouvre
+// OPE_ChoixDestinataire -- les destinataires de la source, puis les institutionnels, avec une recherche -- et la nouvelle
+// edition reprend le DOCUMENT d'une edition du tableau. Ici, un bouton sous le tableau ouvre le menu des destinataires (celui
+// de ChampSuggere : MenuRecherche), puis celui du document si l'affaire en a plusieurs. Une corbeille par ligne ; une ligne
+// retiree reste barree avec « Retablir » ; une ligne ajoutee porte « nouvelle ». Le C# tient tout (tests/PlanTravailCheck).
+// fix-ok: pas un correctif -- tests nouveaux de l'ajout et du retrait d'un destinataire, poses en plusieurs pas.
+describe('Panneau des editions : ajouter et retirer un destinataire', () => {
+  const adresse = (a: string) => ({ ...vide, adressePostale: a })
+  const destinataires: DestinataireEdition[] = [
+    { id: 'DIR', nom: 'M. MARTIN Paul (Dirigeant)', institutionnel: false, detail: adresse('3 rue des Alpes\n38000 GRENOBLE') },
+    { id: 'JC', nom: 'Mme SIVERA Brigitte', institutionnel: false, detail: { ...vide, attentionDe: 'Juge commissaire' } },
+    { id: 'URSSAF', nom: 'URSSAF Rhône-Alpes (Organisme social)', institutionnel: true, detail: adresse('6 rue du 19 Mars 1962\n38000 GRENOBLE') },
+  ]
+  const bouton = () => document.querySelector('.rig-editions__ajouter') as HTMLButtonElement | null
+  const menu = () => document.querySelector('.rig-suggestions--menu')
+  const recherche = () => menu()?.querySelector('input') ?? null
+  const entrees = () => [...(menu()?.querySelectorAll('[role="option"]') ?? [])]
+  const lues = () => entrees().map((e) => [
+    e.querySelector('.rig-suggestions__valeur')!.textContent, e.querySelector('.rig-suggestions__detail')?.textContent ?? null,
+    e.querySelector('.rig-suggestions__deja')?.textContent ?? null,
+  ])
+  const groupes = () => [...(menu()?.querySelectorAll('.rig-suggestions__groupe') ?? [])].map((g) => g.textContent)
+  const rangs = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__rang:not(.rig-editions__rang--tete)')]
+
+  it('le bouton « Ajouter un destinataire », SOUS le tableau, ouvre le menu : sa recherche, les destinataires du dossier puis les institutionnels', () => {
+    const { container } = rendre(editions, false, 360, { destinataires })
+    const tableau = container.querySelector('.rig-editions__tableau')!
+    expect(tableau.lastElementChild).toBe(bouton())
+    expect([bouton()!.textContent, bouton()!.getAttribute('aria-haspopup'), bouton()!.getAttribute('aria-expanded')])
+      .toEqual(['Ajouter un destinataire', 'dialog', 'false'])
+    expect(bouton()!.querySelector('svg')).not.toBeNull()
+    fireEvent.click(bouton()!)
+    expect([menu()!.getAttribute('role'), menu()!.getAttribute('aria-label'), bouton()!.getAttribute('aria-expanded')])
+      .toEqual(['dialog', 'Ajouter un destinataire', 'true'])
+    // Le premier menu n'a nulle part ou revenir : pas de fleche ; son nombre, sa recherche qui prend le focus.
+    expect([menu()!.querySelector('.rig-suggestions__retour'), menu()!.querySelector('.rig-suggestions__compte')!.textContent]).toEqual([null, '3'])
+    expect([recherche()!.getAttribute('placeholder'), document.activeElement]).toEqual(['Rechercher un nom, une adresse ou une fonction', recherche()])
+    // Le nom, puis l'adresse sur une ligne ; sans adresse, la fonction (« à l'attention de »).
+    expect(groupes()).toEqual(['Destinataires du dossier', 'Destinataires institutionnels'])
+    expect(lues()).toEqual([
+      ['M. MARTIN Paul (Dirigeant)', '3 rue des Alpes, 38000 GRENOBLE', null],
+      // Elle recoit deja une edition, mais pas toutes : elle reste proposee.
+      ['Mme SIVERA Brigitte', 'Juge commissaire', null],
+      ['URSSAF Rhône-Alpes (Organisme social)', '6 rue du 19 Mars 1962, 38000 GRENOBLE', null],
+    ])
+    // La recherche, sans casse ni accents, porte sur le nom et le detail ; les groupes vides disparaissent.
+    fireEvent.change(recherche()!, { target: { value: 'rhone' } })
+    expect([lues().map((l) => l[0]), groupes()]).toEqual([['URSSAF Rhône-Alpes (Organisme social)'], ['Destinataires institutionnels']])
+    fireEvent.change(recherche()!, { target: { value: 'GRENOBLE' } })
+    expect(lues().map((l) => l[0])).toEqual(['M. MARTIN Paul (Dirigeant)', 'URSSAF Rhône-Alpes (Organisme social)'])
+    // Le bouton referme le menu ; Echap aussi, et rend le focus au bouton.
+    fireEvent.click(bouton()!)
+    expect(menu()).toBeNull()
+    fireEvent.click(bouton()!)
+    expect(fireEvent.keyDown(recherche()!, { key: 'Escape' })).toBe(false)
+    expect([menu(), document.activeElement]).toEqual([null, bouton()])
+  })
+
+  it("choisir un destinataire, puis son document quand l'affaire en a plusieurs, remonte « editionAjouterDestinataire »", () => {
+    const { gestes } = rendre(editions, false, 360, { destinataires })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    // Le second menu : le document, avec sa fleche de retour ; chaque document dit combien de destinataires il a deja.
+    expect([menu()!.getAttribute('aria-label'), menu()!.querySelector('.rig-suggestions__compte')!.textContent, recherche()!.value])
+      .toEqual(['Document pour M. MARTIN Paul (Dirigeant)', '3', ''])
+    expect(lues()).toEqual([
+      ['Publicite Procureur : 1 LIR', '1 destinataire', null],
+      ['Information par mail du JC', '1 destinataire', null],
+      ['Facture : SCI DU PARC', '1 destinataire', null],
+    ])
+    expect(gestes()).toEqual([])
+    // La fleche revient aux destinataires.
+    fireEvent.click(menu()!.querySelector('.rig-suggestions__retour')!)
+    expect([menu()!.getAttribute('aria-label'), lues().length]).toEqual(['Ajouter un destinataire', 3])
+    // Au clavier : la recherche trouve le destinataire, Entree le prend, puis le document.
+    fireEvent.change(recherche()!, { target: { value: 'urssaf' } })
+    expect(fireEvent.keyDown(recherche()!, { key: 'Enter' })).toBe(false)
+    fireEvent.change(recherche()!, { target: { value: 'facture' } })
+    fireEvent.keyDown(recherche()!, { key: 'Enter' })
+    expect([menu(), document.activeElement]).toEqual([null, bouton()])
+    expect(gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'URSSAF', document: 'Facture : SCI DU PARC' }]])
+  })
+
+  it("un seul document : choisir le destinataire l'ajoute ; un document qu'il reçoit déjà est marqué et ne se choisit pas", () => {
+    const unSeul = [edition('Mme SIVERA Brigitte', 'Doc unique'), edition('Monsieur le Procureur', 'Doc unique')]
+    const r1 = rendre(unSeul, false, 360, { destinataires })
+    fireEvent.click(bouton()!)
+    // Elle recoit deja l'unique document : marquee, et le clic ne fait rien.
+    expect(lues()[1]).toEqual(['Mme SIVERA Brigitte', 'Juge commissaire', 'Déjà destinataire'])
+    fireEvent.click(entrees()[1]!)
+    expect(menu()).not.toBeNull()
+    fireEvent.click(entrees()[2]!)
+    expect([menu(), r1.gestes()]).toEqual([null, [['editionAjouterDestinataire', { destinataire: 'URSSAF', document: 'Doc unique' }]]])
+    r1.unmount()
+    // Deux documents, dont un qu'elle recoit : le second menu le marque, et seul l'autre se choisit.
+    const r2 = rendre(editions, false, 360, { destinataires })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[1]!)
+    expect(lues()[1]).toEqual(['Information par mail du JC', '1 destinataire', 'Déjà destinataire'])
+    fireEvent.click(entrees()[1]!)
+    expect(r2.gestes()).toEqual([])
+    fireEvent.click(entrees()[0]!)
+    expect(r2.gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'JC', document: 'Publicite Procureur : 1 LIR' }]])
+  })
+
+  it('sans destinataire à proposer, ou sans édition, pas de bouton', () => {
+    rendre(editions, false, 360, {}).unmount()
+    expect(bouton()).toBeNull()
+    rendre([groupe('Processus : MPC', 0)], false, 360, { destinataires })
+    expect(bouton()).toBeNull()
+  })
+
+  it('une corbeille par ligne remonte « editionSupprimer » ; une ligne que RIG v2 refuse de supprimer n\'en a pas, le motif en infobulle', () => {
+    const motif = 'En cours de traitement par la chaîne d\'édition de RIG v2 : elle ne se supprime pas.'
+    const lignes = editions.map((e, i) => i === 3 ? { ...e, nonSupprimable: motif } : e)
+    const { container, gestes } = rendre(lignes, false, 360, { destinataires })
+    const [procureur, sivera] = rangs(container)
+    const corbeille = procureur!.querySelector('.rig-editions__retirer') as HTMLButtonElement
+    expect([corbeille.getAttribute('aria-label'), corbeille.getAttribute('title')])
+      .toEqual(['Retirer Monsieur le Procureur', 'Retirer ce destinataire'])
+    fireEvent.click(corbeille)
+    expect(sivera!.querySelector('.rig-editions__retirer')).toBeNull()
+    expect(sivera!.querySelector('.rig-editions__verrou')!.getAttribute('title')).toBe(motif)
+    expect(gestes()).toEqual([['editionSupprimer', { ligne: 2 }]])
+  })
+
+  it('une ligne retirée reste, barrée, inerte, avec « Rétablir » ; elle ne compte plus ; une ligne ajoutée porte « nouvelle »', () => {
+    const lignes = editions.map((e, i) => i === 2 ? { ...e, retiree: true } : i === 5 ? { ...e, nouvelle: true } : e)
+    const { container, gestes } = rendre(lignes, false, 360, { destinataires })
+    const [procureur, sivera, sci] = rangs(container)
+    expect(rangs(container).map((r) => r.className)).toEqual([
+      'rig-editions__rang rig-editions__rang--retiree', 'rig-editions__rang', 'rig-editions__rang rig-editions__rang--nouvelle',
+    ])
+    // Barree : ses cases sont inertes, la corbeille devient « Retablir ».
+    expect(procureur!.querySelector('.rig-editions__retirer')).toBeNull()
+    expect([...procureur!.querySelectorAll('[role="switch"]')].map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, true, true, true])
+    expect([...procureur!.querySelectorAll('.rig-editions__saisie')].every((s) => (s as HTMLInputElement).readOnly)).toBe(true)
+    fireEvent.click(procureur!.querySelector('[role="switch"]')!)
+    const retablir = procureur!.querySelector('.rig-editions__retablir') as HTMLButtonElement
+    expect([retablir.textContent, retablir.getAttribute('aria-label')]).toEqual(['Rétablir', 'Rétablir Monsieur le Procureur'])
+    fireEvent.click(retablir)
+    // Ni le nombre de la barre ni les totaux ne la comptent ; Envoyer reste possible.
+    expect(container.querySelector('.rig-editions__nombre')!.textContent).toBe('2')
+    expect([...container.querySelectorAll('.rig-editions__total')].map((t) => t.textContent)).toEqual(['1', '0', '1', '0'])
+    // La ligne ajoutee : « nouvelle » a cote de son nom, et sa corbeille.
+    expect([sci!.querySelector('.rig-editions__dest')!.textContent, sci!.querySelector('.rig-editions__nouvelle')!.textContent])
+      .toEqual(['SCI DU PARC', 'nouvelle'])
+    expect(sivera!.querySelector('.rig-editions__nouvelle')).toBeNull()
+    fireEvent.click(sci!.querySelector('.rig-editions__retirer')!)
+    expect(gestes()).toEqual([['editionRetablir', { ligne: 2 }], ['editionSupprimer', { ligne: 5 }]])
+  })
+
+  it('toutes les lignes retirées : Envoyer reste possible (les suppressions partent)', () => {
+    const lignes = editions.map((e) => e.estGroupe ? e : { ...e, retiree: true })
+    const { container } = rendre(lignes, true, 360, { destinataires })
+    expect([container.querySelector('.rig-editions__nombre'), (container.querySelector('.rig-editions__valider') as HTMLButtonElement).disabled])
+      .toEqual([null, false])
   })
 })
