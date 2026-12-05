@@ -16,7 +16,7 @@ controle: SELECT CONCAT(CRTRA_ID_CAB, '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_HEU
 # 14. Lot 27 : la contestation AVEC l'audience saisie sur sa creance (bloc 14a, rien d'autre) : l'instance KCC7 est numerotee, avec ses 2 parties
 # (demandeur D, defendeur F), son appel au cabinet CJDIV (12:00, classement CCBER, etat « A » a la creation, AppelAffaire.cs:684), ses 2 evenements
 # (2CONCECDEB puis 2CONCEC, texte « Le <jour>, convocation du débiteur… » comme RIG_DEV), sa demande « Contestation créance », la transitoire integree
-# (audience ecrite). Facture et editions : aucune, comme 497611 de RIG_DEV (sa demande INTCREA n'a ni facture ni edition, lu le 05/12/2026).
+# (audience ecrite). Facture et editions : aucune, comme 497611 de RIG_DEV d'apres le releve du 04/12/2026 (ARTICLE_UTILISE vide pour l'instance ; non relu depuis).
 # La convocation (EVNPR_TEXTE_CONVOC) = le modele du code (R_CODEEVEPRO_TEXTE_CONVOC) recopie tel quel quand le code la porte, sinon vide
 # (EvenementProcedure.Sauve, RigMetier\JUDICIAIRE\EvenementProcedure.cs:2227-2234 ; aucune salle ajoutee, :1401-1410). RIG_DEV 497611 la porte.
 # Controles de convocation : le socle V3 ne posait EVNPR_TEXTE_CONVOC nulle part avant le lot 27 (grep TEXTE_CONVOC : aucun ecrivain).
@@ -39,7 +39,8 @@ controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la sé
 controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
 # Nom courant = demandeur # defendeur, comme RIG v2 (Instance.cs:864-905, separateur « # » : Instance.cs:796 ; socle CreationV2.NomCourant), le
 # defendeur recevant la designation de l'entreprise debitrice (IntegrationCreances.cs:291-305, nom calcule apres son ajout, :305).
-# RIG_DEV 497611 porte « LOCAM » seul : sa designation de defendeur etait vide a l'ecriture (hypothese, releve du 04/12/2026 ; RIG_DEV non relu le 05/12).
+# RIG_DEV 497611 porte « LOCAM » seul, alors que sa partie defendeur porte « BOULANGERIE NUMIDIE » (releve du 04/12/2026, non relu) : le nom n'a pas
+# ete recalcule apres cette designation, ou elle etait vide a l'ecriture. Cause non tranchee sans relire RIG_DEV ; la V3 suit la regle RIG v2.
 controle: SELECT CASE WHEN i.INSTN_NOM_COURANT = CONCAT(pd.PRT_DESIGNATION, ' # ', pf.PRT_DESIGNATION) THEN 'oui' ELSE 'non' END FROM v2.INSTANCE AS i JOIN v2.PARTIE AS pd ON pd.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pd.PRT_QUALIF_PARTIE = 'D' JOIN v2.PARTIE AS pf ON pf.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pf.PRT_QUALIF_PARTIE = 'F' WHERE i.INSTN_ID_CRTRA = 2202104 => oui
 ---
 # 14b. Lot 27 : le juge du defaut doit etre connu et actif. « INCONNU-DEMO » est refuse en champ rouge (ContestationsCreancesV2.cs, ChampJuge), rien n'est ecrit. Jumeau accepte : bloc 15 (juge JEN27).
