@@ -37,8 +37,23 @@ namespace RigV3Desktop.Pont;
 // dit qu'il n'envoie rien (AvisEnvoiNonBranche).
 // La barre n'a plus « Annuler », et « Valider » s'appelle « Envoyer » (demande de l'utilisateur du
 // 04/12/2026, decision du plan-8b84ee34) ; les noms internes (editionsValider) restent.
+//
+// AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un
+// destinataire aussi », plan-b3b4f134 ; lot 1 : la demonstration). RIG v2, PROC_TABLEAU_LOT3\Processus\
+// TreeviewEditions.cs : « Ajouter un destinataire pour cette edition » (ToolStripMenuItem_AjoutDestinataire)
+// propose les destinataires de la source puis les institutionnels (OPE_ChoixDestinataire), et la nouvelle
+// edition est faite sur celle de la ligne choisie (IEditionNouvelleEdition : meme document, memes reglages
+// d'impression), avec la fiche du destinataire (IEditionSetDestinataire : son courriel et son coffre, le
+// courriel coupe, sans agrafage) ; un destinataire qui a deja ce document est ignore. « Supprimer le
+// destinataire » marque la ligne (IsSupprimee) sans la retirer, « Restaurer » la remet. ICI : le geste
+// « editionAjouterDestinataire » ajoute la ligne en fin de tableau (les lignes lues gardent leur place,
+// ChangementsEditions les apparie par rang), marquee Nouvelle ; « editionSupprimer » / « editionRetablir »
+// basculent Retiree. Le tout tient dans EditionsModifiees, comme les autres changements ; une ligne retiree
+// ne se modifie plus et ne compte pas dans les erreurs. Avec le serveur, rien ne se propose ni ne se retire
+// encore (DestinatairesProposables vide, SuppressionNonBranchee) : les lots 2 a 4 du plan le branchent.
 // fix-ok: fonction ecrite en plusieurs pas, pas un correctif ; la reponse de la file se pose sur AffaireChargee et non
 // DossierOuvert, nul quand l'agent est sur un autre onglet (SuivreOngletActif reprend AffaireChargee sans EditionsDe).
+// fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
 // ============================================================
 public sealed partial class SessionPlanTravail
 {
@@ -77,8 +92,12 @@ public sealed partial class SessionPlanTravail
     private readonly Dictionary<string, EditionAttenteLue[]> EditionsLues = new(StringComparer.Ordinal);
 
     /// <summary>Les imprimantes du greffe que le tableau des editions de RIG v2 accepte, rendues par la derniere lecture de la file
-    /// (EditionsAttenteLues.Imprimantes) : la liste que la colonne Impression suggere pour une affaire de la base.</summary>
+    /// (EditionsAttenteLues.Imprimantes) : le menu « Ajouter une imprimante » de la colonne Impression, pour une affaire de la base.</summary>
     private string[] ImprimantesDuGreffe = [];
+
+    /// <summary>Les coffres-forts que le greffe connait, rendus par la meme lecture (EditionsAttenteLues.CoffresForts) : le menu
+    /// « Ajouter un coffre-fort » de la colonne Coffre-fort.</summary>
+    private CoffreFortGreffe[] CoffresDuGreffe = [];
 
     /// <summary>Les lignes de l'affaire ouverte viennent de la file de la base (et non de la demonstration).</summary>
     private bool EditionsDeLaBase;
@@ -150,6 +169,7 @@ public sealed partial class SessionPlanTravail
         {
             EditionsLues[numero] = file.Lignes;
             ImprimantesDuGreffe = file.Imprimantes ?? [];
+            CoffresDuGreffe = file.CoffresForts ?? [];
             lignes = [.. file.Lignes.Select(LigneDeLaFile)];
             vide = VideAttente;
         }
@@ -165,14 +185,29 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>Une edition en attente vue comme une ligne du tableau : le destinataire et le document que porte la
-    /// demande d'edition, ses quatre canaux, l'imprimante qui servira et le lot (file differee).</summary>
+    /// demande d'edition, ses quatre canaux, l'imprimante qui servira et le lot (file differee). Elle ne se retire pas
+    /// encore (NonSupprimable) : une edition en cours ou emise jamais (RIG v2), les autres tant que la suppression n'est
+    /// pas branchee sur la base (lots 2 a 4 du plan-b3b4f134).</summary>
     private static LigneEdition LigneDeLaFile(EditionAttenteLue e)
         => new(e.Destinataire.Designation, e.Document, false, e.CoffreFort.Coche, e.TribunalDigital.Coche, e.Courriel.Coche,
                e.Impression.Exemplaires ?? 0, e.Impression.Coche, e.Impression.Imprimante, "", false, false, e.Lot, false,
                2, false,
                new DetailEdition(e.Destinataire.Designation, "", e.Destinataire.BlocAdresse, e.Destinataire.TypePapier, "", "",
                                  e.CoffreFort.Nature, e.CoffreFort.Cible, e.TribunalDigital.Nature, e.TribunalDigital.Cible, "",
-                                 e.Courriel.Cible, false, ""));
+                                 e.Courriel.Cible, false, ""),
+               NonSupprimable: MotifPhase(e) ?? SuppressionNonBranchee);
+
+    /// <summary>Le motif d'une ligne de la base qui se retirerait mais que la session n'envoie pas encore (lot 4 du
+    /// plan-b3b4f134 le remplace par celui que le serveur lit, DemandeEdition.IsEditionSupprimable de RIG v2).</summary>
+    internal const string SuppressionNonBranchee =
+        "Le retrait d'une édition de la base n'est pas encore branché : il ne serait pas envoyé.";
+
+    /// <summary>Pourquoi rien ne se change plus sur une edition lue que la chaine d'edition de RIG v2 traite ou a traitee
+    /// (phase en cours, ou plus en attente) ; null tant qu'elle attend.</summary>
+    private static string? MotifPhase(EditionAttenteLue e)
+        => e.Impression.Modifiable ? null
+         : e.EnCours ? $"En cours de traitement par la chaîne d'édition de RIG v2 (phase « {e.LibellePhase} ») : rien n'y est modifiable."
+         : $"Plus en attente (phase « {e.LibellePhase} ») : rien n'y est modifiable.";
 
     /// <summary>Les cases du tableau qu'on ne peut plus changer (editions lues dans la file) ; aucune sur la demonstration.</summary>
     private EditionFigee[] FigeesEditions()
@@ -187,45 +222,69 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>
     /// Ce que chaque champ du tableau suggere pendant la saisie (demande du 04/12/2026 : « faut de l'autocomplete dans mon panel
-    /// d'editions ») : par canal, les valeurs que portent les editions de l'affaire TELLES QUE LUES -- la file de la base, ou la
-    /// demonstration --, jamais la saisie en cours, dont chaque frappe se proposerait elle-meme. L'impression met en tete les imprimantes
-    /// du greffe que RIG v2 accepte (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) ; le courriel propose
-    /// une adresse a la fois (une case en porte plusieurs, separees par « ; »).
+    /// d'editions ») : par canal, la liste COURTE du champ -- les valeurs que portent les editions de l'affaire TELLES QUE LUES (la file de
+    /// la base, ou la demonstration ; jamais la saisie en cours, dont chaque frappe se proposerait elle-meme) et celles que l'agent a
+    /// AJOUTEES (AccueilEtat.ValeursEditions), sur toutes ses affaires. Le courriel propose une adresse a la fois (une case en porte
+    /// plusieurs, separees par « ; »).
+    /// Puis le CATALOGUE du bouton « Ajouter » en bas de la liste (demande du 05/12/2026 : « un bouton ajouter qui ouvrait un menu qui
+    /// permettait de trouver notre imprimante ou notre coffre-fort existant ») : les imprimantes du greffe que RIG v2 accepte
+    /// (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) et ses coffres-forts (EditionsAttenteLues.CoffresForts ;
+    /// ArbreDemo.CoffresForts). Elles ne sont plus dans la liste courte : on les y AJOUTE par ce menu.
     /// </summary>
     private SuggestionsEditions SuggestionsDesEditions(Dossier d)
     {
         string[] imprimantes;
+        CoffreFortGreffe[] coffres;
         LigneEdition[] lues;
         if (EditionsDeLaBase)
         {
             imprimantes = ImprimantesDuGreffe;
+            coffres = CoffresDuGreffe;
             lues = EditionsLues.TryGetValue(d.Numero, out var file) ? [.. file.Select(LigneDeLaFile)] : [];
         }
         else
         {
             imprimantes = ArbreDemo.Imprimantes;
+            coffres = [.. ArbreDemo.CoffresForts.Select(c => new CoffreFortGreffe(c.Nom, c.Titulaires))];
             lues = ArbreDemo.Editions(d.Numero, d.Objet);
         }
         var destinataires = lues.Where(e => !e.EstGroupe).ToArray();
+        var ajoutees = Etat.ValeursEditions;
+        IEnumerable<string?> Ajoutees(string canal) => ajoutees.TryGetValue(canal, out var v) ? v : [];
         static string[] Valeurs(IEnumerable<string?> valeurs)
             => [.. valeurs.Select(v => (v ?? "").Trim()).Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
         static IEnumerable<string?> Triees(IEnumerable<string?> valeurs) => valeurs.Order(StringComparer.OrdinalIgnoreCase);
         return new(
-            Valeurs([.. imprimantes, .. Triees(destinataires.Select(e => e.Imprimante))]),
-            Valeurs(Triees(destinataires.Select(e => e.Detail?.CoffreFort))),
-            Valeurs(Triees(destinataires.SelectMany(e => (e.Detail?.Courriel ?? "").Split(';')))),
-            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Where(t => t?.Trim() != AucunTribunal))));
+            Valeurs(Triees(destinataires.Select(e => e.Imprimante).Concat(Ajoutees("imp")))),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.CoffreFort).Concat(Ajoutees("cof")))),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.Courriel).Concat(Ajoutees("mel")).SelectMany(c => (c ?? "").Split(';')))),
+            Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Concat(Ajoutees("trib")).Where(t => t?.Trim() != AucunTribunal))),
+            new CatalogueEditions(
+                [.. Valeurs(imprimantes).Select(i => new EntreeCatalogue(i, ""))],
+                [.. coffres.Where(c => c.Nom.Trim().Length > 0).Select(c => new EntreeCatalogue(c.Nom.Trim(), string.Join(" · ", c.Titulaires)))]));
+    }
+
+    /// <summary>Les canaux du tableau des editions, tels que l'ecran les nomme (web/src/plan/Editions.tsx, CANAUX).</summary>
+    private static readonly string[] CanauxEditions = ["imp", "cof", "mel", "trib"];
+
+    /// <summary>Une valeur ajoutee aux suggestions d'un canal (geste « editionAjouterValeur », bouton « Ajouter » de la liste d'un
+    /// champ) : le canal et la valeur.</summary>
+    private sealed record GesteValeurEdition(string Canal, string Valeur);
+
+    /// <summary>Retient la valeur dans les preferences de l'agent (AccueilEtat.MemoriserValeurEdition) : elle est proposee
+    /// tout de suite, sur chaque ligne et chaque affaire, et aux prochaines sessions. Un canal inconnu ne retient rien.</summary>
+    private void AjouterValeurEdition(GesteValeurEdition g)
+    {
+        if (!CanauxEditions.Contains(g.Canal) || string.IsNullOrWhiteSpace(g.Valeur)) return;
+        Etat.ValeursEditions = AccueilEtat.MemoriserValeurEdition(g.Canal, g.Valeur);
     }
 
     /// <summary>Ce que la chaine d'edition de RIG v2 ne laisse plus changer sur l'edition de la ligne <paramref name="ligne"/>
     /// (tableau phases x canaux de Serveur/Socle/EcransGeneres/LecteurEditionsAttente.cs, refus de EcrivainEditionsAttente.cs).</summary>
     private static IEnumerable<EditionFigee> Figees(EditionAttenteLue e, int ligne)
     {
-        if (!e.Impression.Modifiable)
+        if (MotifPhase(e) is { } motif)
         {
-            var motif = e.EnCours
-                ? $"En cours de traitement par la chaîne d'édition de RIG v2 (phase « {e.LibellePhase} ») : rien n'y est modifiable."
-                : $"Plus en attente (phase « {e.LibellePhase} ») : rien n'y est modifiable.";
             foreach (var canal in new[] { "imp", "cof", "mel", "trib" }) yield return new(ligne, canal, false, motif);
             yield break;
         }
@@ -327,7 +386,8 @@ public sealed partial class SessionPlanTravail
         var erreurs = new List<EditionErreur>();
         for (var i = 0; i < Editions.Length; i++)
         {
-            if (Editions[i] is not { EstGroupe: false } e) continue;
+            // Une ligne retiree ne part pas : ses cases ne bloquent rien (TreeviewDestinataire.IsSupprimee, RIG v2).
+            if (Editions[i] is not { EstGroupe: false, Retiree: false } e) continue;
             var d = e.Detail;
             if (e.EnvoiParMail)
             {
@@ -376,9 +436,10 @@ public sealed partial class SessionPlanTravail
 
     private void ModifierEdition(GesteEdition g)
     {
-        if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false } e) return;
+        // Une ligne retiree ne se modifie plus jusqu'a « Retablir » (l'ecran montre ses cases inertes).
+        if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false, Retiree: false } e) return;
         // Une edition de la file en cours d'envoi, ou une case figee, ne bouge pas (l'ecran les montre deja inertes).
-        if (EnvoiEditions is not null && EnvoiEditions == DossierOuvert?.Numero) return;
+        if (EnvoiEnCours) return;
         if (FigeesEditions().FirstOrDefault(f => f.Ligne == g.Ligne && f.Canal == g.Canal) is { } figee
             && (!figee.CibleSeule || g.Valeur is not null)) return;
         // Une valeur saisie decide de l'interrupteur quand il n'est pas donne : une valeur allume
@@ -396,11 +457,78 @@ public sealed partial class SessionPlanTravail
             "trib" => e with { TribunalDigital = coche ?? e.TribunalDigital, Detail = g.Valeur is null ? e.Detail : detail with { TribunalDigital = g.Valeur } },
             _ => e,
         };
+        RemplacerLigne(g.Ligne, e);
+    }
+
+    /// <summary>L'envoi de l'affaire ouverte est parti : son tableau ne bouge plus jusqu'a la reponse.</summary>
+    private bool EnvoiEnCours => EnvoiEditions is not null && EnvoiEditions == DossierOuvert?.Numero;
+
+    /// <summary>La ligne <paramref name="ligne"/> devient <paramref name="e"/>, retenue pour l'affaire (PoserLignes).</summary>
+    private void RemplacerLigne(int ligne, LigneEdition e)
+    {
         var lignes = (LigneEdition[])Editions.Clone();
-        lignes[g.Ligne] = e;
+        lignes[ligne] = e;
+        PoserLignes(lignes);
+    }
+
+    /// <summary>Les lignes changees deviennent le tableau ; elles tiennent pour l'affaire pendant la session (EditionsModifiees),
+    /// et l'avis d'Envoyer, perime, s'efface.</summary>
+    private void PoserLignes(LigneEdition[] lignes)
+    {
         Editions = lignes;
         AvisEditions = null;
         if (DossierOuvert is { } dossier) EditionsModifiees[dossier.Numero] = lignes;
+    }
+
+    // ================= Ajouter et retirer un destinataire (plan-b3b4f134, lot 1) =================
+
+    /// <summary>Les destinataires qu'« Ajouter un destinataire » propose (OPE_ChoixDestinataire de RIG v2) : sur la
+    /// demonstration, ceux d'ArbreDemo.Destinataires ; avec le serveur, aucun tant que la base ne les lit pas (lot 2 du
+    /// plan-b3b4f134, branche par le lot 4) -- l'ecran n'a alors pas de bouton.</summary>
+    private DestinataireEdition[] DestinatairesProposables(Dossier d)
+        => EditionsDeLaBase ? [] : ArbreDemo.Destinataires(d.Numero, d.Objet);
+
+    /// <summary>Un destinataire ajoute (geste « editionAjouterDestinataire ») : son identifiant parmi les destinataires
+    /// proposables, et le document qu'il recevra (le NomDocument d'une edition du tableau).</summary>
+    private sealed record GesteAjoutDestinataire(string Destinataire, string Document);
+
+    /// <summary>Une ligne du tableau par sa place, groupes compris (gestes « editionSupprimer » et « editionRetablir »).</summary>
+    private sealed record GesteLigneEdition(int Ligne);
+
+    /// <summary>
+    /// Ajoute une ligne en fin de tableau, marquee Nouvelle : la nouvelle edition est faite sur la premiere edition du
+    /// document choisi (RIG v2, FormChoixDestinataire_ShowModalClosed : IEditionNouvelleEdition puis IEditionSetDestinataire),
+    /// dont elle garde le document et les reglages d'impression ; elle prend la fiche du destinataire, sans agrafage
+    /// (DMNED_AGRAFAGE &amp;= memeDestinataire), sans courriel ni Tribunal digital (remis a zero pour un autre destinataire),
+    /// et au coffre seulement si l'edition y allait et que le destinataire a un coffre. Refuse : un destinataire inconnu, un
+    /// document absent du tableau (ou dont toutes les lignes sont retirees), un destinataire qui a deja ce document
+    /// (« editionsIgnorees » de RIG v2), un envoi en cours.
+    /// </summary>
+    private void AjouterDestinataireEdition(GesteAjoutDestinataire g)
+    {
+        if (DossierOuvert is not { } d || EnvoiEnCours) return;
+        if (DestinatairesProposables(d).FirstOrDefault(x => x.Id == g.Destinataire) is not { } dest) return;
+        var actives = Editions.Where(e => e is { EstGroupe: false, Retiree: false } && e.NomDocument == g.Document).ToArray();
+        if (actives.Length == 0 || actives.Any(e => e.Destinataire == dest.Nom)) return;
+        var modele = actives[0];
+        var nouvelle = modele with
+        {
+            Destinataire = dest.Nom, Detail = dest.Detail, Agrafage = false, EnvoiParMail = false, TribunalDigital = false,
+            CoffreFort = modele.CoffreFort && dest.Detail.CoffreFort.Trim().Length > 0,
+            Nouvelle = true, Retiree = false, NonSupprimable = null,
+        };
+        PoserLignes([.. Editions, nouvelle]);
+    }
+
+    /// <summary>Retire (<paramref name="retiree"/>) ou retablit une ligne : elle reste a sa place, barree, jusqu'a Envoyer
+    /// (TreeviewEditions.cs : « Supprimer le destinataire » pose IsSupprimee, « Restaurer l'edition supprimee » l'enleve).
+    /// Une ligne que RIG v2 refuse de supprimer (NonSupprimable) ne se retire pas ; un groupe, une ligne hors du tableau
+    /// ou un envoi en cours ne changent rien.</summary>
+    private void RetirerEdition(GesteLigneEdition g, bool retiree)
+    {
+        if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false } e || e.Retiree == retiree) return;
+        if (EnvoiEnCours || (retiree && e.NonSupprimable is not null)) return;
+        RemplacerLigne(g.Ligne, e with { Retiree = retiree });
     }
 }
 
@@ -414,5 +542,14 @@ public sealed record EditionErreur(int Ligne, string Canal, string Message);
 public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, string Motif);
 
 /// <summary>Ce que les champs du tableau des editions suggerent pendant la saisie, une liste par canal (« imp », « cof », « mel »,
-/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape.</summary>
-public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib);
+/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape ; et le <paramref name="Catalogue"/> que son
+/// bouton « Ajouter » ouvre.</summary>
+public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib, CatalogueEditions Catalogue);
+
+/// <summary>Ce que le greffe connait, dans le menu du bouton « Ajouter » en bas de la liste d'un champ : ses imprimantes et ses
+/// coffres-forts. Un canal sans catalogue (courriel, Tribunal digital) n'a pas de bouton.</summary>
+public sealed record CatalogueEditions(EntreeCatalogue[] Imp, EntreeCatalogue[] Cof);
+
+/// <summary>Une entree du menu « Ajouter » : la valeur qu'elle met dans le champ, et ce qui aide a la reconnaitre (les titulaires d'un
+/// coffre-fort ; vide pour une imprimante).</summary>
+public sealed record EntreeCatalogue(string Valeur, string Detail);

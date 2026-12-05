@@ -589,11 +589,16 @@ internal static class Programme
         Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
             "les changements tiennent quand on quitte l'affaire et qu'on y revient");
         // LES SUGGESTIONS des champs (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'editions ») : sur la
-        // demonstration, les imprimantes d'ArbreDemo en tete, puis par canal les valeurs des editions TELLES QUE LUES -- une adresse
-        // par courriel, jamais « Pas de tribunal » -- ; pas la saisie de la session (greffe@justice.fr, TC GRENOBLE ci-dessus).
+        // demonstration, par canal les valeurs des editions TELLES QUE LUES -- une adresse par courriel, jamais « Pas de tribunal » -- ;
+        // pas la saisie de la session (greffe@justice.fr, TC GRENOBLE ci-dessus). Les imprimantes et les coffres-forts du greffe n'y sont
+        // plus : ils sont dans le CATALOGUE du bouton « Ajouter » en bas de la liste (demande du 05/12/2026).
         var suggestions = plan.Vue().Dossier!.EditionsSuggestions;
-        Exiger(suggestions.Imp.SequenceEqual(ArbreDemo.Imprimantes),
-            $"l'impression suggere les imprimantes de la demonstration ({string.Join(", ", suggestions.Imp)})");
+        Exiger(suggestions.Imp.SequenceEqual([ArbreDemo.Imprimantes[0]]),
+            $"l'impression suggere l'imprimante des editions, pas toutes celles du greffe ({string.Join(", ", suggestions.Imp)})");
+        Exiger(suggestions.Catalogue.Imp.Select(i => i.Valeur).SequenceEqual(ArbreDemo.Imprimantes)
+               && suggestions.Catalogue.Cof.Select(c => c.Valeur).SequenceEqual(ArbreDemo.CoffresForts.Select(c => c.Nom))
+               && suggestions.Catalogue.Cof.First(c => c.Valeur == "3801_GRENOBLE_DDFIP").Detail == "DDFIP de l'Isère · Pôle de recouvrement spécialisé",
+            $"le bouton « Ajouter » propose les imprimantes et les coffres-forts de la demonstration, chaque coffre avec ses titulaires ({JsonSerializer.Serialize(suggestions.Catalogue)})");
         Exiger(suggestions.Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_MANDATAIRE", "3801_PARQUET"]),
             $"le coffre-fort suggere les coffres des editions, tries ({string.Join(", ", suggestions.Cof)})");
         Exiger(suggestions.Mel.SequenceEqual(["annonces@affiches.fr", "b.sivera@greffe.fr", "compta@amitel.fr", "parquet@justice.fr", "serrano@mandataire.fr"]),
@@ -624,6 +629,81 @@ internal static class Programme
         Agir("editionsValider");
         Exiger(plan.Vue().Dossier!.EditionsAvis == NonEnvoye && Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" },
             $"sans erreur, Envoyer dit que rien n'est envoye sur la demonstration, et garde les changements ({plan.Vue().Dossier!.EditionsAvis})");
+
+        // AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un destinataire aussi »,
+        // plan-b3b4f134 lot 1), sur la demonstration. RIG v2 (TreeviewEditions.cs) : les destinataires du dossier puis les
+        // institutionnels (OPE_ChoixDestinataire) ; la nouvelle edition est faite sur une edition du document choisi
+        // (IEditionNouvelleEdition) ; « Supprimer le destinataire » marque la ligne (IsSupprimee), « Restaurer » la remet.
+        LigneEdition[] LignesEdition() => plan.Vue().Dossier!.Editions;
+        var proposes = plan.Vue().Dossier!.EditionsDestinataires;
+        Exiger(proposes.Any(p => !p.Institutionnel) && proposes.SkipWhile(p => !p.Institutionnel).All(p => p.Institutionnel)
+               && proposes.Any(p => p.Institutionnel) && proposes.Select(p => p.Id).Distinct().Count() == proposes.Length,
+            $"la demonstration propose les destinataires du dossier, puis les institutionnels, chacun une fois ({string.Join(", ", proposes.Select(p => p.Id))})");
+        Exiger(proposes.Where(p => p.Id is "JUGE" or "PARQUET").Select(p => p.Nom).Order(StringComparer.Ordinal)
+                 .SequenceEqual(LignesEdition().Where(e => e.Destinataire.StartsWith("Mme SIVERA", StringComparison.Ordinal)
+                                                     || e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal))
+                                        .Select(e => e.Destinataire).Order(StringComparer.Ordinal)),
+            "un destinataire qui recoit deja une edition est propose sous le nom de sa ligne (l'ecran le reconnait pour le marquer)");
+        var urssaf = proposes.Single(p => p.Id == "URSSAF");
+        var avantAjout = LignesEdition();
+        var iRcs = Array.FindIndex(avantAjout, e => e.Destinataire.StartsWith("Registre du Commerce", StringComparison.Ordinal));
+        var docRcs = avantAjout[iRcs].NomDocument;
+        Agir("editionAjouterDestinataire", new { destinataire = "URSSAF", document = docRcs });
+        Exiger(LignesEdition().Length == avantAjout.Length + 1 && LignesEdition()[..avantAjout.Length].SequenceEqual(avantAjout)
+               && LignesEdition()[^1] is { Nouvelle: true, Retiree: false, EstGroupe: false, NonSupprimable: null, Agrafage: false,
+                                    EnvoiParMail: false, TribunalDigital: false, CoffreFort: false } ajoutee
+               && ajoutee.Destinataire == urssaf.Nom && ajoutee.Detail == urssaf.Detail && ajoutee.NomDocument == docRcs
+               && (ajoutee.Imprimer, ajoutee.Exemplaires, ajoutee.Imprimante, ajoutee.FileDifferee)
+                  == (avantAjout[iRcs].Imprimer, avantAjout[iRcs].Exemplaires, avantAjout[iRcs].Imprimante, avantAjout[iRcs].FileDifferee),
+            $"le destinataire ajoute est une ligne « nouvelle » en FIN de tableau (les autres gardent leur place), avec le document et l'impression de l'edition choisie et sa propre fiche, sans courriel ({JsonSerializer.Serialize(LignesEdition()[^1])})");
+        Agir("editionAjouterDestinataire", new { destinataire = "URSSAF", document = docRcs });
+        Agir("editionAjouterDestinataire", new { destinataire = "INCONNU", document = docRcs });
+        Agir("editionAjouterDestinataire", new { destinataire = "URSSAF", document = "Pas un document de l'affaire" });
+        Exiger(LignesEdition().Length == avantAjout.Length + 1,
+            "jumeaux refuses : un destinataire qui a deja ce document (RIG v2 l'ignore), un destinataire inconnu, un document absent");
+        // Le coffre-fort : celui de l'edition reprise, si le destinataire en a un (DDFIP : edition au coffre).
+        var docDdfip = avantAjout.First(e => e.Destinataire.StartsWith("Monsieur le Directeur", StringComparison.Ordinal)).NomDocument;
+        Agir("editionAjouterDestinataire", new { destinataire = "BANQUE_DE_FRANCE", document = docDdfip });
+        Agir("editionAjouterDestinataire", new { destinataire = "AGS", document = docDdfip });
+        Exiger(LignesEdition()[^2] is { CoffreFort: true, Detail.CoffreFort: "3801_BANQUE_DE_FRANCE", Nouvelle: true }
+               && LignesEdition()[^1] is { CoffreFort: false, Nouvelle: true } && LignesEdition().Length == avantAjout.Length + 3,
+            "jumeau accepte : un autre document ; au coffre si l'edition reprise y allait et que le destinataire a un coffre, sinon non");
+
+        // Retirer : la ligne reste a sa place, barree, inerte, et ne compte plus dans les erreurs ; Retablir la remet.
+        var iAgs = LignesEdition().Length - 1;
+        Agir("editionModifier", new { ligne = iAgs, canal = "mel", valeur = "pas-une-adresse" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel" } errAgs] && errAgs.Ligne == iAgs,
+            "precondition : une ligne ajoutee se modifie, et son courriel incorrect est une erreur");
+        Agir("editionSupprimer", new { ligne = iAgs });
+        Exiger(LignesEdition().Length == avantAjout.Length + 3 && LignesEdition()[iAgs] is { Retiree: true, Nouvelle: true, EnvoiParMail: true }
+               && plan.Vue().Dossier!.EditionsErreurs.Length == 0,
+            "la corbeille barre la ligne sans l'enlever ; une ligne retiree ne bloque plus Envoyer");
+        var avantRetrait = LignesEdition()[iRcs];
+        Agir("editionSupprimer", new { ligne = iRcs });
+        Agir("editionModifier", new { ligne = iRcs, canal = "imp", coche = !avantRetrait.Imprimer });
+        Exiger(LignesEdition()[iRcs] == avantRetrait with { Retiree = true },
+            "une ligne lue se retire aussi, et une ligne retiree ne se modifie plus");
+        Agir("editionRetablir", new { ligne = iAgs });
+        Exiger(LignesEdition()[iAgs] is { Retiree: false, Nouvelle: true } && plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel" }],
+            "Retablir remet la ligne, avec ce qu'elle portait (son erreur revient)");
+        Agir("editionModifier", new { ligne = iAgs, canal = "mel", valeur = "" });
+        var avantJumeaux = LignesEdition();
+        Agir("editionSupprimer", new { ligne = 0 });
+        Agir("editionSupprimer", new { ligne = 99 });
+        Agir("editionRetablir", new { ligne = iAgs });
+        Agir("editionSupprimer", new { ligne = iRcs });
+        Exiger(LignesEdition().SequenceEqual(avantJumeaux),
+            "jumeaux : un groupe ou une ligne hors du tableau ne se retirent pas ; retablir une ligne presente ou retirer une retiree ne change rien");
+        Agir("editionsValider");
+        Exiger(plan.Vue().Dossier!.EditionsAvis == NonEnvoye && LignesEdition().SequenceEqual(avantJumeaux),
+            "sur la demonstration, Envoyer n'envoie rien et garde les ajouts et les retraits");
+        Agir("ouvrirNumero", "004151");
+        Exiger(LignesEdition().All(e => !e.Nouvelle && !e.Retiree) && plan.Vue().Dossier!.EditionsDestinataires.Length == proposes.Length,
+            "jumeau : les ajouts et les retraits d'une affaire ne passent pas a une autre");
+        Agir("ongletFermer", "AFFAIRE:004151");
+        Agir("ouvrirNumero", "004176");
+        Exiger(LignesEdition().SequenceEqual(avantJumeaux), "les ajouts et les retraits tiennent quand on quitte l'affaire et qu'on y revient");
+        Agir("editionRetablir", new { ligne = iRcs });
         // L'affaire a ete rouverte : la suite lit l'arbre de CETTE vue, pas celui d'avant.
         d = plan.Vue().Dossier!;
         // Ce login voit les deux domaines, sans ajout ni masque : toutes les pieces de l'arbre.
@@ -1029,6 +1109,7 @@ internal static class Programme
         JouerIdentiteDeLAffaire();
         JouerParcoursDuDossier();
         JouerOeilDuDocument();
+        JouerValeursAjoutees();
         // En dernier : il remet a zero le registre des affaires ouvertes de l'etat du banc.
         JouerEditionsDeLaFile();
     }
@@ -1047,6 +1128,9 @@ internal static class Programme
     /// <summary>Ce que la barre dit apres Envoyer sur des editions de demonstration (Pont/PlanTravailEditions.cs).</summary>
     private const string NonEnvoye =
         "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
+
+    /// <summary>Pourquoi une edition de la base ne se retire pas encore (SuppressionNonBranchee de Pont/PlanTravailEditions.cs).</summary>
+    private const string RetraitNonBranche = "Le retrait d'une édition de la base n'est pas encore branché : il ne serait pas envoyé.";
 
     private static void JouerEditionsDeLaFile()
     {
@@ -1093,12 +1177,25 @@ internal static class Programme
         Exiger(D().EditionsFigees[2].Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
                && D().EditionsFigees[0].Motif.StartsWith("Déjà dans le groupe d'impression G12", StringComparison.Ordinal),
             "chaque case figee dit pourquoi (phase en cours, groupe d'impression)");
-        // Les suggestions des champs : les imprimantes du greffe que rend la lecture, en tete, puis celles des editions qui n'y sont
-        // pas (IMP2) ; par canal, les cibles des editions lues.
+        // Ajouter et retirer un destinataire ne sont pas encore branches sur la base (lots 2 a 4 du plan-b3b4f134) : rien n'est propose
+        // (l'ecran n'a pas de bouton), aucune ligne lue ne se retire -- celle en cours de traitement dit pourquoi, comme ses cases.
+        // fix-ok: pas un correctif -- controles neufs de l'ajout et du retrait (plan-b3b4f134 lot 1) ; retouches : l'ordre des noms
+        // compares (le tableau met le Procureur avant le juge) et la syntaxe `with { Retiree = true }`.
+        var luesAvantRetrait = D().Editions;
+        Agir("editionSupprimer", new { ligne = 0 });
+        Agir("editionAjouterDestinataire", new { destinataire = "URSSAF", document = "Annonce BODACC" });
+        Exiger(D().EditionsDestinataires.Length == 0 && D().Editions.SequenceEqual(luesAvantRetrait)
+               && D().Editions.Select(e => e.NonSupprimable).SequenceEqual([RetraitNonBranche, D().EditionsFigees[2].Motif, RetraitNonBranche]),
+            $"avec la base, rien a ajouter ni a retirer encore ; chaque ligne lue dit pourquoi ({string.Join(" | ", D().Editions.Select(e => e.NonSupprimable))})");
+        // Les suggestions des champs : par canal, les cibles des editions lues. Les imprimantes et les coffres-forts du greffe que rend la
+        // lecture sont dans le catalogue du bouton « Ajouter » : IMP-GREFFE-02, qu'aucune edition ne vise, n'est pas dans la liste courte.
         var suggestions = D().EditionsSuggestions;
-        Exiger(suggestions.Imp.SequenceEqual([@"\\srv-print\IMP1", "IMP-GREFFE-02", @"\\srv-print\IMP2"]) && suggestions.Cof.SequenceEqual(["3801_MANDATAIRE"])
+        Exiger(suggestions.Imp.SequenceEqual([@"\\srv-print\IMP1", @"\\srv-print\IMP2"]) && suggestions.Cof.SequenceEqual(["3801_MANDATAIRE"])
                && suggestions.Mel.SequenceEqual(["jc@greffe.fr"]) && suggestions.Trib.SequenceEqual(["429460983"]),
-            $"les champs suggerent les imprimantes du greffe et les cibles des editions lues ({JsonSerializer.Serialize(suggestions)})");
+            $"les champs suggerent les cibles des editions lues ({JsonSerializer.Serialize(suggestions)})");
+        Exiger(suggestions.Catalogue.Imp.Select(i => i.Valeur).SequenceEqual([@"\\srv-print\IMP1", "IMP-GREFFE-02"])
+               && suggestions.Catalogue.Cof.Select(c => $"{c.Valeur} = {c.Detail}").SequenceEqual(["3801_MANDATAIRE = Me SERRANO", "3801_PARQUET = Parquet · Procureur"]),
+            $"le bouton « Ajouter » propose les imprimantes et les coffres-forts que rend la lecture ({JsonSerializer.Serialize(suggestions.Catalogue)})");
 
         // --- C. Une case figee ne bouge pas ; ses jumelles libres, si.
         var avant = D().Editions;
@@ -1245,7 +1342,8 @@ internal static class Programme
             return question switch
             {
                 "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null,
-                                                                                         [@"\\srv-print\IMP1", "IMP-GREFFE-02"])),
+                                                                                         [@"\\srv-print\IMP1", "IMP-GREFFE-02"],
+                                                                                         [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])])),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),
@@ -1296,6 +1394,64 @@ internal static class Programme
             Faire("afficherDocument");
             Exiger(D().Apercu is null,
                 "jumeau : le geste n'y ouvre rien -- ni colonne vide, ni la piece d'une autre affaire");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
+            try { File.Delete(etatIci); } catch (IOException) { }
+            try { Directory.Delete(PiecesJointes.DossierPour(etatIci), recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// 21. LE BOUTON « AJOUTER » DE LA LISTE D'UN CHAMP DES EDITIONS (demande du 05/12/2026 : « faut un bouton pour pouvoir
+    /// ajouter d'autres trucs qui sont pas proposes »). La valeur ajoutee est proposee tout de suite, triee avec les autres, sur
+    /// chaque affaire, et retenue dans les preferences de l'agent : une session neuve la propose encore. Etat a part, comme 19 :
+    /// les valeurs retenues changeraient les suggestions attendues par les autres parties.
+    /// </summary>
+    private static void JouerValeursAjoutees()
+    {
+        var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
+        var etatIci = Path.Combine(Path.GetTempPath(), "rigv3-valeurs-" + Guid.NewGuid().ToString("N") + ".json");
+        Environment.SetEnvironmentVariable("RIGV3_ETAT", etatIci);
+        try
+        {
+            var s = new SessionPlanTravail(null, null);
+            s.Initialiser();
+            void Faire(string geste, object? valeur = null) => s.Agir(geste, Valeur(valeur));
+            SuggestionsEditions Sugg() => s.Vue().Dossier!.EditionsSuggestions;
+
+            Faire("ouvrirNumero", "004176");
+            Exiger(Sugg().Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_MANDATAIRE", "3801_PARQUET"]) && Sugg().Trib.Length == 0,
+                $"precondition : les coffres des editions, aucun tribunal ({string.Join(", ", Sugg().Cof)})");
+            Faire("editionAjouterValeur", new { canal = "cof", valeur = "  3801_HUISSIER  " });
+            Exiger(Sugg().Cof.SequenceEqual(["3801_GRENOBLE_DDFIP", "3801_HUISSIER", "3801_MANDATAIRE", "3801_PARQUET"]),
+                $"la valeur ajoutee est proposee tout de suite, sans ses blancs, triee avec les autres ({string.Join(", ", Sugg().Cof)})");
+            Faire("editionAjouterValeur", new { canal = "trib", valeur = "TC LYON" });
+            Faire("editionAjouterValeur", new { canal = "mel", valeur = "huissier@etude.fr" });
+            Exiger(Sugg().Trib.SequenceEqual(["TC LYON"]) && Sugg().Mel.Contains("huissier@etude.fr"),
+                $"chaque canal a les siennes ; le Tribunal digital, qui ne proposait rien, propose la sienne ({string.Join(", ", Sugg().Trib)})");
+            Exiger(AccueilEtat.Charger().ValeursEditions is { } retenues && retenues["cof"].SequenceEqual(["3801_HUISSIER"])
+                   && retenues["trib"].SequenceEqual(["TC LYON"]),
+                "elles sont retenues dans les preferences de l'agent (accueil.json), par canal");
+
+            // Jumeaux : rien de neuf n'est retenu pour une valeur deja la (sans la casse), vide, ou d'un canal inconnu.
+            Faire("editionAjouterValeur", new { canal = "cof", valeur = "3801_huissier" });
+            Faire("editionAjouterValeur", new { canal = "cof", valeur = "   " });
+            Faire("editionAjouterValeur", new { canal = "fax", valeur = "0475000000" });
+            Exiger(AccueilEtat.Charger().ValeursEditions is { } apres && apres["cof"].Count == 1 && !apres.ContainsKey("fax"),
+                $"jumeau : une valeur deja retenue (sans la casse), vide ou d'un canal inconnu ne s'ajoute pas ({JsonSerializer.Serialize(AccueilEtat.Charger().ValeursEditions)})");
+
+            // Sur une autre affaire, puis dans une session neuve (prochain demarrage) : toujours proposee.
+            Faire("ouvrirNumero", "004151");
+            Exiger(Sugg().Cof.Contains("3801_HUISSIER"), "elle est proposee sur une autre affaire");
+            s.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            var neuve = new SessionPlanTravail(null, null);
+            neuve.Initialiser();
+            neuve.Agir("ouvrirNumero", Valeur("004176"));
+            Exiger(neuve.Vue().Dossier!.EditionsSuggestions.Cof.Contains("3801_HUISSIER"),
+                "une session neuve la propose encore (prochain demarrage)");
+            neuve.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
         finally
         {

@@ -51,13 +51,6 @@ export function SuiviDossier({ historique, fil, replie = false, plan }: Propriet
   }
   return (
     <aside className="rig-vged__suivi" aria-label="Fil et historique du dossier">
-      {/* Le bouton de repli au bord INTERIEUR, comme celui de l'arbre : en miroir. */}
-      <div className="rig-suivi__tete">
-        <button type="button" className="rig-suivi__replier" title="Replier le fil et l'historique a droite"
-                aria-label="Replier le fil et l'historique" onClick={() => plan('suiviReplier')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
-        </button>
-      </div>
       <FilDossier messages={fil} plan={plan} />
       <HistoriqueDossier pieces={historique} plan={plan} />
     </aside>
@@ -176,7 +169,10 @@ export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: Ges
   )
 }
 
-/** Le fil : son titre, les messages, puis le champ pour ecrire (Entree envoie, Maj+Entree passe a la ligne). */
+/**
+ * Le fil : son entete (replier la colonne, puis le titre), les messages, puis le
+ * champ pour ecrire (Entree envoie, Maj+Entree passe a la ligne).
+ */
 export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan: GestePlan }) {
   const [texte, setTexte] = useState('')
   const liste = useRef<HTMLOListElement>(null)
@@ -195,8 +191,17 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
   }
   return (
     <section className="rig-fil" aria-label="Fil">
-      <div className="rig-suivi__titre" title={messages.length > 0 ? titreMessages(messages.length) : undefined}>
-        Fil · {messages.length}
+      {/* Le bouton de repli DANS la carte, au bord INTERIEUR : le miroir de celui de
+          l'arbre, au bout de son entete (demande du 05/12/2026, conv-2379 : pose
+          au-dessus de la carte, il la decalait vers le bas, en escalier avec l'arbre). */}
+      <div className="rig-fil__entete">
+        <button type="button" className="rig-suivi__replier" title="Replier le fil et l'historique a droite"
+                aria-label="Replier le fil et l'historique" onClick={() => plan('suiviReplier')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
+        <div className="rig-suivi__titre" title={messages.length > 0 ? titreMessages(messages.length) : undefined}>
+          Fil · {messages.length}
+        </div>
       </div>
       {messages.length === 0
         ? <div className="rig-suivi__vide rig-fil__vide">Aucun message sur ce dossier. Une note ecrite ici reste attachee au dossier ; les valeurs changees dans le formulaire s'y ajoutent seules.</div>

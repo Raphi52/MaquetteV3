@@ -133,7 +133,7 @@ export function dossier(partiel: Partial<DossierVue> = {}): DossierVue {
     enCours: { travail: [], horsDelai: 0, activite: [] },
     editions: [], editionsReplie: true, editionsHauteur: 280, editionsErreurs: [], editionsFigees: [],
     editionsVide: 'Aucune édition sur ce dossier.', editionsAvis: null,
-    editionsSuggestions: { imp: [], cof: [], mel: [], trib: [] },
+    editionsSuggestions: { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] } }, editionsDestinataires: [],
     ...partiel,
   }
 }

@@ -110,6 +110,8 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// « Aucune édition en attente », ou le motif du serveur.</param>
 /// <param name="EditionsAvis">Ce que la barre des editions dit apres « Envoyer » ; null sinon.</param>
 /// <param name="EditionsSuggestions">Ce que chaque champ du tableau des editions suggere pendant la saisie, par canal.</param>
+/// <param name="EditionsDestinataires">Les destinataires que le bouton « Ajouter un destinataire » des editions propose ;
+/// vide, pas de bouton (Pont/PlanTravailEditions.cs, DestinatairesProposables).</param>
 public sealed record DossierVue(string Numero, string Objet, string Siren, string Type, string Statut,
                                 bool BoutonDocument, SommaireVue Sommaire, BandeauDefautsVue? Bandeau,
                                 string StyleCorps, TacheVue? Tache, string Filtre, LigneArbreVue Arbre,
@@ -120,7 +122,8 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 VerbeActionsVue[] Actions, EnCoursDossierVue EnCours,
                                 LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur,
                                 EditionErreur[] EditionsErreurs, EditionFigee[] EditionsFigees, string EditionsVide,
-                                string? EditionsAvis, SuggestionsEditions EditionsSuggestions);
+                                string? EditionsAvis, SuggestionsEditions EditionsSuggestions,
+                                DestinataireEdition[] EditionsDestinataires);
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
 public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, string? Principale);
@@ -482,7 +485,8 @@ public sealed partial class SessionPlanTravail
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
             VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
-            ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d));
+            ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d),
+            DestinatairesProposables(d));
     }
 
     /// <summary>
@@ -854,6 +858,11 @@ public sealed partial class SessionPlanTravail
             case "editionsDeplier": EditionsReplie = false; break;
             case "editionsHauteur": RegleHauteurEditions(valeur.GetDouble()); break;
             case "editionModifier": ModifierEdition(Lire<GesteEdition>(valeur)); break;
+            case "editionAjouterValeur": AjouterValeurEdition(Lire<GesteValeurEdition>(valeur)); break;
+            // fix-ok: pas un correctif -- trois gestes neufs (plan-b3b4f134 lot 1), branches avec le champ EditionsDestinataires de la vue.
+            case "editionAjouterDestinataire": AjouterDestinataireEdition(Lire<GesteAjoutDestinataire>(valeur)); break;
+            case "editionSupprimer": RetirerEdition(Lire<GesteLigneEdition>(valeur), retiree: true); break;
+            case "editionRetablir": RetirerEdition(Lire<GesteLigneEdition>(valeur), retiree: false); break;
             case "editionsValider": ValiderEditions(); break;
             // « En cours » de la colonne de suivi (PlanTravailSuivi.cs) ; « M'attribuer » y est « paletteAttribuer ».
             case "enCoursOuvrir": OuvrirTravailDuDossier(Lire<GesteTravailDossier>(valeur)); break;
