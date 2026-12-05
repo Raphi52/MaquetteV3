@@ -315,6 +315,14 @@ export interface DossierVue {
   editionsSuggestions: SuggestionsEditions
   /** Les destinataires que le bouton « Ajouter un destinataire » des editions propose ; vide, pas de bouton. */
   editionsDestinataires: DestinataireEdition[]
+  /** Les documents de l'affaire lus dans la base, que le choix du document propose apres ceux du tableau ; aucun sur la demonstration. */
+  editionsDocuments: DocumentAjoutable[]
+}
+/** Un document qu'on peut envoyer a un destinataire ajoute, lu dans la base (Pont/PlanTravailEditions.cs, DocumentAjoutable) :
+ *  son code, que le geste « editionAjouterDestinataire » porte, et son libelle, celui que la ligne montrera. */
+export interface DocumentAjoutable {
+  code: string
+  libelle: string
 }
 /** Un destinataire qu'on peut ajouter au tableau des editions (Metier/ArbreGed.cs, DestinataireEdition) : ce qui l'identifie
  *  pour le C#, son nom tel que la ligne le montrera, s'il est institutionnel (la seconde liste d'OPE_ChoixDestinataire, RIG v2),

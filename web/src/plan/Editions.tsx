@@ -44,10 +44,10 @@
 import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
-import { MenuRecherche } from '../composants/MenuRecherche'
+import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
 import { Saisie } from '../session'
 import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere'
-import type { DestinataireEdition, DetailEdition, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
+import type { DestinataireEdition, DetailEdition, DocumentAjoutable, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -67,6 +67,8 @@ export interface ProprietesEditions {
   suggestions?: SuggestionsEditions
   /** Les destinataires que le bouton « Ajouter un destinataire » propose ; vide, pas de bouton. */
   destinataires?: readonly DestinataireEdition[]
+  /** Les documents de l'affaire lus dans la base, que le choix du document propose apres ceux du tableau. */
+  documents?: readonly DocumentAjoutable[]
   plan: GestePlan
 }
 
@@ -125,7 +127,8 @@ function nombreEditions(n: number): string {
 const RETIREE = 'Destinataire retiré : rétablissez-le pour modifier cette case.'
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
-  vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], plan }: ProprietesEditions) {
+  vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
+  plan }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -230,7 +233,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                     <div className="rig-editions__geste" role="cell"><GesteLigne edition={e} ligne={ligne} plan={plan} /></div>
                   </div>
                 ))}
-                <AjoutDestinataire editions={editions} destinataires={destinataires} plan={plan} />
+                <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan} />
               </>
             )}
         </div>
@@ -277,10 +280,14 @@ const nombreDestinataires = (n: number) => n + (n === 1 ? ' destinataire' : ' de
 
 /** LE BOUTON « + Ajouter un destinataire », sous le tableau, et son menu : le destinataire (ceux du dossier, puis les institutionnels,
  *  comme les deux listes d'OPE_ChoixDestinataire), puis le document quand l'affaire en a plusieurs (OPE_ChoixEdition : la nouvelle
- *  edition reprend celui d'une edition du tableau). Un destinataire qui recoit deja un document y est marque et ne s'y ajoute pas ;
- *  celui qui les recoit tous l'est des le premier menu. Sans destinataire a proposer ni edition, pas de bouton. */
-function AjoutDestinataire({ editions, destinataires, plan }:
-  { editions: readonly LigneEdition[], destinataires: readonly DestinataireEdition[], plan: GestePlan }) {
+ *  edition reprend celui d'une edition du tableau ; pour une affaire de la base, `documents`, ceux de la source que lit le serveur et
+ *  que le tableau ne porte pas, suivent, tous ceux d'un meme nom s'il y en a plusieurs -- choisis, ils partent avec leur code). Un
+ *  destinataire qui recoit deja un document (meme nom) y est
+ *  marque et ne s'y ajoute pas ; celui qui les recoit tous l'est des le premier menu. Sans destinataire a proposer ni edition, pas
+ *  de bouton. */
+function AjoutDestinataire({ editions, destinataires, documents: lus, plan }:
+  { editions: readonly LigneEdition[], destinataires: readonly DestinataireEdition[], documents: readonly DocumentAjoutable[],
+    plan: GestePlan }) {
   const id = useId()
   const bouton = useRef<HTMLButtonElement>(null)
   const cadre = useRef<HTMLDivElement>(null)
@@ -289,14 +296,22 @@ function AjoutDestinataire({ editions, destinataires, plan }:
   const actives = editions.filter((e) => !e.estGroupe && !e.retiree)
   const documents = [...new Set(actives.map((e) => e.nomDocument))]
   if (destinataires.length === 0 || documents.length === 0) return null
+  // Les documents lus que le tableau ne porte pas deja (le libelle, sans casse ni blancs autour). Un libelle que portent plusieurs
+  // documents lus (« … » et sa variante _DEMAT) les garde tous, chacun avec son code : une ligne du tableau ne dit pas lequel elle porte.
+  // fix-ok: cause lue -- ce filtre, sur le seul libelle, ecartait les deux homonymes ensemble (controle final du 05/12/2026, 2024B00006).
+  const cleDocument = (s: string) => s.trim().toLowerCase()
+  const homonyme = (l: DocumentAjoutable) => lus.some((x) => x.code !== l.code && cleDocument(x.libelle) === cleDocument(l.libelle))
+  const autres = lus.filter((l) => homonyme(l) || !documents.some((doc) => cleDocument(doc) === cleDocument(l.libelle)))
 
-  const recoit = (d: DestinataireEdition, doc: string) => actives.some((e) => e.destinataire === d.nom && e.nomDocument === doc)
+  // Il recoit deja ce document : meme libelle, le doublon de RIG v2 (_IsEditionDejaAjoutee) et du serveur, homonymes compris.
+  const recoit = (d: DestinataireEdition, doc: string) =>
+    actives.some((e) => e.destinataire === d.nom && cleDocument(e.nomDocument) === cleDocument(doc))
   const deja = { marque: 'Déjà destinataire', inactive: true }
   const fermer = (echap: boolean) => { poserOuvert(null); if (echap) bouton.current?.focus() }
-  const ajouter = (d: DestinataireEdition, document: string) => {
+  const ajouter = (d: DestinataireEdition, document: string, code: string | null) => {
     poserOuvert(null)
     bouton.current?.focus()
-    plan('editionAjouterDestinataire', { destinataire: d.id, document })
+    plan('editionAjouterDestinataire', { destinataire: d.id, document, ...(code === null ? {} : { code }) })
   }
   const choisi = ouvert?.choisi ?? null
   // Le focus qui quitte la recherche pour le bouton (qui referme) ou pour le menu ne referme rien ; ailleurs, le menu se ferme.
@@ -305,26 +320,36 @@ function AjoutDestinataire({ editions, destinataires, plan }:
     if (vers === null || (vers !== bouton.current && cadre.current?.contains(vers) !== true)) poserOuvert(null)
   }
   // Un seul menu, dont le contenu change d'un pas a l'autre : sa recherche garde le focus (deux menus, l'un remplacant l'autre,
-  // l'auraient perdu, et le menu se serait referme).
-  const etape = choisi === null
+  // l'auraient perdu, et le menu se serait referme). Une entree porte le destinataire (premier pas) ou le code d'un document lu.
+  type Entree = EntreeMenu & { destinataire: DestinataireEdition | null, code: string | null }
+  const etape: { titre: string, recherche: string, retour: (() => void) | undefined, entrees: Entree[] } = choisi === null
     ? {
         titre: 'Ajouter un destinataire', recherche: 'Rechercher un nom, une adresse ou une fonction', retour: undefined,
         entrees: [...destinataires.filter((d) => !d.institutionnel), ...destinataires.filter((d) => d.institutionnel)].map((d) => ({
-          cle: d.id, valeur: d.nom, detail: detailDestinataire(d), destinataire: d as DestinataireEdition | null,
+          cle: d.id, valeur: d.nom, detail: detailDestinataire(d), destinataire: d, code: null,
           groupe: d.institutionnel ? 'Destinataires institutionnels' : 'Destinataires du dossier',
-          ...(documents.every((doc) => recoit(d, doc)) ? deja : {}),
+          ...([...documents, ...autres.map((l) => l.libelle)].every((doc) => recoit(d, doc)) ? deja : {}),
         })),
       }
     : {
         titre: `Document pour ${choisi.nom}`, recherche: 'Rechercher un document', retour: () => poserOuvert({ choisi: null }),
-        entrees: documents.map((doc) => ({
-          cle: doc, valeur: doc, detail: nombreDestinataires(actives.filter((e) => e.nomDocument === doc).length),
-          destinataire: null as DestinataireEdition | null, ...(recoit(choisi, doc) ? deja : {}),
-        })),
+        entrees: [
+          ...documents.map((doc) => ({
+            cle: doc, valeur: doc, detail: nombreDestinataires(actives.filter((e) => e.nomDocument === doc).length),
+            destinataire: null, code: null,
+            ...(autres.length > 0 ? { groupe: 'Documents du tableau' } : {}), ...(recoit(choisi, doc) ? deja : {}),
+          })),
+          ...autres.map((l) => ({
+            // Son code en gris, comme la colonne « Code » d'OPE_ChoixEdition (RIG v2, :59-60, :80-81) : deux documents de meme
+            // libelle (« … » et sa variante _DEMAT) s'y distinguent, et la recherche le trouve par code ou par libelle (:90).
+            cle: 'code:' + l.code, valeur: l.libelle, detail: l.code,
+            destinataire: null, code: l.code, groupe: "Autres documents de l'affaire", ...(recoit(choisi, l.libelle) ? deja : {}),
+          })),
+        ],
       }
-  const choisir = (e: { valeur: string, destinataire: DestinataireEdition | null }) => {
-    if (choisi !== null) ajouter(choisi, e.valeur)
-    else if (e.destinataire !== null && documents.length === 1) ajouter(e.destinataire, documents[0]!)
+  const choisir = (e: Entree) => {
+    if (choisi !== null) ajouter(choisi, e.valeur, e.code)
+    else if (e.destinataire !== null && documents.length === 1 && autres.length === 0) ajouter(e.destinataire, documents[0]!, null)
     else if (e.destinataire !== null) poserOuvert({ choisi: e.destinataire })
   }
   return (

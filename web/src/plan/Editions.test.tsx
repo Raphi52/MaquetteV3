@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
 import type { ProprietesEditions } from './Editions'
-import type { DestinataireEdition, DetailEdition, GestePlan, LigneEdition, SuggestionsEditions } from './types'
+import type { DestinataireEdition, DetailEdition, DocumentAjoutable, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 afterEach(cleanup)
 
@@ -626,6 +626,93 @@ describe('Panneau des editions : ajouter et retirer un destinataire', () => {
     expect(r2.gestes()).toEqual([])
     fireEvent.click(entrees()[0]!)
     expect(r2.gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'JC', document: 'Publicite Procureur : 1 LIR' }]])
+  })
+
+  // plan-b3b4f134 lot 4 : pour une affaire de la base, les documents de la source que lit le serveur (DocumentsProposables,
+  // OPE_ChoixEdition de RIG v2) suivent ceux du tableau ; celui que le tableau porte deja n'est pas repete.
+  it("pour une affaire de la base, les autres documents lus suivent ceux du tableau et partent avec leur code", () => {
+    const documents: DocumentAjoutable[] = [
+      { code: 'CERT_INSC', libelle: "Certificat d'inscription" },
+      { code: 'FACT', libelle: ' facture : sci du parc' },
+    ]
+    const { gestes } = rendre(editions, false, 360, { destinataires, documents })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    expect(menu()!.querySelector('.rig-suggestions__compte')!.textContent).toBe('4')
+    expect(groupes()).toEqual(['Documents du tableau', "Autres documents de l'affaire"])
+    expect(lues()).toEqual([
+      ['Publicite Procureur : 1 LIR', '1 destinataire', null],
+      ['Information par mail du JC', '1 destinataire', null],
+      ['Facture : SCI DU PARC', '1 destinataire', null],
+      ["Certificat d'inscription", 'CERT_INSC', null],
+    ])
+    // La recherche trouve un document lu par son code, comme « Code / Libellé » de RIG v2.
+    fireEvent.change(recherche()!, { target: { value: 'cert_insc' } })
+    expect(lues().map((l) => l[0])).toEqual(["Certificat d'inscription"])
+    fireEvent.change(recherche()!, { target: { value: '' } })
+    fireEvent.click(entrees()[2]!)
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    fireEvent.click(entrees()[3]!)
+    expect(gestes()).toEqual([
+      ['editionAjouterDestinataire', { destinataire: 'DIR', document: 'Facture : SCI DU PARC' }],
+      ['editionAjouterDestinataire', { destinataire: 'DIR', document: "Certificat d'inscription", code: 'CERT_INSC' }],
+    ])
+  })
+
+  it("un seul document au tableau et un autre lu : le menu du document s'ouvre, et qui a celui du tableau reste proposé", () => {
+    const unSeul = [edition('Mme SIVERA Brigitte', 'Doc unique')]
+    const { gestes } = rendre(unSeul, false, 360, { destinataires, documents: [{ code: 'CERT_INSC', libelle: "Certificat d'inscription" }] })
+    fireEvent.click(bouton()!)
+    expect(lues()[1]).toEqual(['Mme SIVERA Brigitte', 'Juge commissaire', null])
+    fireEvent.click(entrees()[1]!)
+    expect(lues()).toEqual([['Doc unique', '1 destinataire', 'Déjà destinataire'], ["Certificat d'inscription", 'CERT_INSC', null]])
+    fireEvent.click(entrees()[0]!)
+    expect(gestes()).toEqual([])
+    fireEvent.click(entrees()[1]!)
+    expect(gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'JC', document: "Certificat d'inscription", code: 'CERT_INSC' }]])
+  })
+
+  // Deux documents lus de meme libelle (« … » et sa variante _DEMAT, comme LOT2_CDCA_CERTIF_DEP sur la base de dev) : une ligne du
+  // tableau ne dit pas lequel elle porte, les deux restent, chacun avec son code ; le doublon se juge au libelle (RIG v2, le serveur).
+  // fix-ok: cause lue -- le menu ecartait tout document lu dont le libelle figure au tableau (Editions.tsx, filtre de `autres`), les
+  // deux homonymes ensemble : sur 2024B00006, 29 entrees au lieu de toutes les variantes (controle final du 05/12/2026).
+  it("deux documents lus de même nom restent tous deux, avec leur code, même quand le tableau porte ce nom", () => {
+    const documents: DocumentAjoutable[] = [
+      { code: 'INFO_JC', libelle: 'Information par mail du JC' },
+      { code: 'INFO_JC_DEMAT', libelle: 'information par mail du JC ' },
+      { code: 'FACT', libelle: 'Facture : SCI DU PARC' },
+    ]
+    const r1 = rendre(editions, false, 360, { destinataires, documents })
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[0]!)
+    // Le nom unique que le tableau porte n'est pas repete ; les homonymes, si.
+    expect(lues()).toEqual([
+      ['Publicite Procureur : 1 LIR', '1 destinataire', null],
+      ['Information par mail du JC', '1 destinataire', null],
+      ['Facture : SCI DU PARC', '1 destinataire', null],
+      ['Information par mail du JC', 'INFO_JC', null],
+      ['information par mail du JC ', 'INFO_JC_DEMAT', null],
+    ])
+    fireEvent.click(entrees()[4]!)
+    expect(r1.gestes()).toEqual([
+      ['editionAjouterDestinataire', { destinataire: 'DIR', document: 'information par mail du JC ', code: 'INFO_JC_DEMAT' }],
+    ])
+    // Qui recoit deja ce nom : ses variantes sont marquees et ne se choisissent pas.
+    fireEvent.click(bouton()!)
+    fireEvent.click(entrees()[1]!)
+    expect(lues().slice(3)).toEqual([
+      ['Information par mail du JC', 'INFO_JC', 'Déjà destinataire'],
+      ['information par mail du JC ', 'INFO_JC_DEMAT', 'Déjà destinataire'],
+    ])
+    fireEvent.click(entrees()[4]!)
+    expect(r1.gestes()).toHaveLength(1)
+    r1.unmount()
+    // Qui recoit le seul nom de l'affaire, porte par deux documents lus, est marque des le premier menu.
+    const unSeul = [edition('Mme SIVERA Brigitte', 'Doc unique')]
+    rendre(unSeul, false, 360, { destinataires, documents: [{ code: 'DOC', libelle: 'Doc unique' }, { code: 'DOC_DEMAT', libelle: 'Doc unique' }] })
+    fireEvent.click(bouton()!)
+    expect(lues()[1]).toEqual(['Mme SIVERA Brigitte', 'Juge commissaire', 'Déjà destinataire'])
   })
 
   it('sans destinataire à proposer, ou sans édition, pas de bouton', () => {

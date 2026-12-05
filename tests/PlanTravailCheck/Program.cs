@@ -636,6 +636,8 @@ internal static class Programme
         // (IEditionNouvelleEdition) ; « Supprimer le destinataire » marque la ligne (IsSupprimee), « Restaurer » la remet.
         LigneEdition[] LignesEdition() => plan.Vue().Dossier!.Editions;
         var proposes = plan.Vue().Dossier!.EditionsDestinataires;
+        Exiger(plan.Vue().Dossier!.EditionsDocuments.Length == 0,
+            "la demonstration ne propose que les documents de son tableau (aucune lecture de la base)");
         Exiger(proposes.Any(p => !p.Institutionnel) && proposes.SkipWhile(p => !p.Institutionnel).All(p => p.Institutionnel)
                && proposes.Any(p => p.Institutionnel) && proposes.Select(p => p.Id).Distinct().Count() == proposes.Length,
             $"la demonstration propose les destinataires du dossier, puis les institutionnels, chacun une fois ({string.Join(", ", proposes.Select(p => p.Id))})");
@@ -1129,9 +1131,6 @@ internal static class Programme
     private const string NonEnvoye =
         "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
 
-    /// <summary>Pourquoi une edition de la base ne se retire pas encore (SuppressionNonBranchee de Pont/PlanTravailEditions.cs).</summary>
-    private const string RetraitNonBranche = "Le retrait d'une édition de la base n'est pas encore branché : il ne serait pas envoyé.";
-
     private static void JouerEditionsDeLaFile()
     {
         AffairesOuvertes.Relire();
@@ -1177,16 +1176,29 @@ internal static class Programme
         Exiger(D().EditionsFigees[2].Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
                && D().EditionsFigees[0].Motif.StartsWith("Déjà dans le groupe d'impression G12", StringComparison.Ordinal),
             "chaque case figee dit pourquoi (phase en cours, groupe d'impression)");
-        // Ajouter et retirer un destinataire ne sont pas encore branches sur la base (lots 2 a 4 du plan-b3b4f134) : rien n'est propose
-        // (l'ecran n'a pas de bouton), aucune ligne lue ne se retire -- celle en cours de traitement dit pourquoi, comme ses cases.
-        // fix-ok: pas un correctif -- controles neufs de l'ajout et du retrait (plan-b3b4f134 lot 1) ; retouches : l'ordre des noms
+        // Ajouter et retirer un destinataire, branches sur la base (plan-b3b4f134 lot 4) : le bouton propose les destinataires que rend la
+        // lecture (lot 2), dans son ordre, avec leur fiche ; seule l'edition que la lecture dit Supprimable a sa corbeille, les autres
+        // disent le motif du serveur (RIG v2, IsEditionSupprimable). Le geste sur une ligne non supprimable ne retire rien.
+        // fix-ok: pas un correctif -- controles neufs de l'ajout et du retrait (plan-b3b4f134 lots 1 et 4) ; retouches : l'ordre des noms
         // compares (le tableau met le Procureur avant le juge) et la syntaxe `with { Retiree = true }`.
         var luesAvantRetrait = D().Editions;
-        Agir("editionSupprimer", new { ligne = 0 });
-        Agir("editionAjouterDestinataire", new { destinataire = "URSSAF", document = "Annonce BODACC" });
-        Exiger(D().EditionsDestinataires.Length == 0 && D().Editions.SequenceEqual(luesAvantRetrait)
-               && D().Editions.Select(e => e.NonSupprimable).SequenceEqual([RetraitNonBranche, D().EditionsFigees[2].Motif, RetraitNonBranche]),
-            $"avec la base, rien a ajouter ni a retirer encore ; chaque ligne lue dit pourquoi ({string.Join(" | ", D().Editions.Select(e => e.NonSupprimable))})");
+        Exiger(D().EditionsDestinataires.Select(x => $"{x.Id}|{x.Nom}|{x.Institutionnel}|{x.Detail.AdressePostale}|{x.Detail.CoffreFort}|{x.Detail.Courriel}")
+                 .SequenceEqual([
+                     "DOCUMENT_INTERNE|Document interne|False|||",
+                     "DEMANDE_EDITION_103|Me SERRANO Philippe|False|Adresse|3801_MANDATAIRE|",
+                     "DESTINATAIRE_INSTITUTIONNEL_URSSAF|URSSAF Rhône-Alpes|True|6 rue du 19 Mars 1962\n38000 GRENOBLE||contact@urssaf.fr",
+                 ]),
+            $"avec la base, « Ajouter un destinataire » propose ceux que rend la lecture, fiche comprise ({JsonSerializer.Serialize(D().EditionsDestinataires)})");
+        // Et les documents de la source que rend la meme lecture (DocumentsProposables, lot 2 ; OPE_ChoixEdition de RIG v2) : l'ecran les
+        // propose apres ceux du tableau, ceux qu'aucune ligne ne porte encore partant avec leur code.
+        Exiger(D().EditionsDocuments.Select(x => $"{x.Code}|{x.Libelle}").SequenceEqual(["CERT_INSC|Certificat d'inscription",
+                   "CERT_INSC_DEMAT|Certificat d'inscription", "JUGT_OUV|Jugement d'ouverture"]),
+            $"avec la base, le choix du document propose aussi ceux que rend la lecture ({JsonSerializer.Serialize(D().EditionsDocuments)})");
+        Exiger(D().Editions.Select(e => e.NonSupprimable).SequenceEqual([null, FauxServeurEditions.MotifEnCours, FauxServeurEditions.MotifCoffre]),
+            $"la corbeille sur la seule edition supprimable ; les autres disent le motif du serveur ({string.Join(" | ", D().Editions.Select(e => e.NonSupprimable))})");
+        Agir("editionSupprimer", new { ligne = 1 });
+        Agir("editionSupprimer", new { ligne = 2 });
+        Exiger(D().Editions.SequenceEqual(luesAvantRetrait), "une edition que la lecture dit non supprimable ne se retire pas (en cours, au coffre)");
         // Les suggestions des champs : par canal, les cibles des editions lues. Les imprimantes et les coffres-forts du greffe que rend la
         // lecture sont dans le catalogue du bouton « Ajouter » : IMP-GREFFE-02, qu'aucune edition ne vise, n'est pas dans la liste courte.
         var suggestions = D().EditionsSuggestions;
@@ -1241,6 +1253,83 @@ internal static class Programme
         Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 2 && D().EditionsFigees.Length == 7,
             "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient (pas de relecture)");
 
+        // --- F2. AJOUTER ET RETIRER UN DESTINATAIRE sur la base (plan-b3b4f134 lot 4) : rien n'est ecrit avant Envoyer, qui poste
+        // ENSEMBLE les changements, les ajouts et les retraits (lot 3), puis relit la file : la ligne ajoutee revient de la base.
+        Agir("editionSupprimer", new { ligne = 0 });   // 101, supprimable, porte encore son courriel decoche (non envoye)
+        Agir("editionAjouterDestinataire", new { destinataire = "DESTINATAIRE_INSTITUTIONNEL_URSSAF", document = "Jugement d'ouverture" });
+        Agir("editionAjouterDestinataire", new { destinataire = "DEMANDE_EDITION_103", document = "Jugement d'ouverture" });   // l'a deja
+        Agir("editionAjouterDestinataire", new { destinataire = "INCONNU", document = "Jugement d'ouverture" });
+        Agir("editionAjouterDestinataire", new { destinataire = "DOCUMENT_INTERNE", document = "Avis aux creanciers" });   // modele retire
+        Agir("editionAjouterDestinataire", new { destinataire = "DOCUMENT_INTERNE", document = "Annonce BODACC" });
+        Agir("editionSupprimer", new { ligne = 4 });   // l'ajout du document interne, retire avant Envoyer : il ne part pas
+        Exiger(D().Editions.Length == 5 && D().Editions[0].Retiree
+               && D().Editions[3] is { Nouvelle: true, Retiree: false, Destinataire: "URSSAF Rhône-Alpes", NomDocument: "Jugement d'ouverture", NonSupprimable: null,
+                                       CoffreFort: false, Detail.Courriel: "contact@urssaf.fr" }
+               && D().Editions[4] is { Nouvelle: true, Retiree: true, NomDocument: "Annonce BODACC" } && serveur.Envois.Count == 3,
+            $"ajoutees en fin de tableau, marquees « nouvelle », rien d'envoye ; refuses : un destinataire qui a deja ce document, un inconnu, "
+            + $"un document dont l'edition lue est retiree ({string.Join(" / ", D().Editions.Select(e => $"{e.Destinataire}:{e.NomDocument}"))})");
+        Exiger(D().EditionsFigees.Where(f => f.Ligne >= 3).Select(f => $"{f.Ligne}{f.Canal}").SequenceEqual(["3imp", "3cof", "3mel", "3trib", "4imp", "4cof", "4mel", "4trib"])
+               && D().EditionsFigees.Last().Motif == "Nouvelle édition : elle est créée à « Envoyer » ; ses cases se règlent une fois relue.",
+            $"les cases d'une ligne ajoutee sont figees jusqu'a la relecture : l'envoi ne porte que son destinataire ({D().EditionsFigees.LastOrDefault()?.Motif})");
+        var ajoutee = D().Editions[3];
+        Agir("editionModifier", new { ligne = 3, canal = "mel", valeur = "autre@urssaf.fr" });
+        Exiger(D().Editions[3] == ajoutee, "une case d'une ligne ajoutee ne change pas avant Envoyer");
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [var ajout], Suppressions: [101] }
+               && ajout == new AjoutEditionAttente("DESTINATAIRE_INSTITUTIONNEL_URSSAF", 103),
+            $"Envoyer poste ensemble : l'ajout (destinataire lu, modele = l'edition lue du document), le retrait ; ni le courriel d'une "
+            + $"edition retiree ni un ajout retire ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+        Exiger(D().EditionsAvis == "1 édition ajoutée, 1 édition retirée." && serveur.Lectures().Length == 3
+               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe", "URSSAF Rhône-Alpes"])
+               && D().Editions.All(e => !e.Nouvelle && !e.Retiree) && D().Editions[2].NonSupprimable is null
+               && D().EditionsFigees.All(f => f.Ligne < 2 || f.Canal == "trib"),
+            $"la file relue : la ligne ajoutee revient de la base, retirable, ses cases libres ; la retiree a disparu ({D().EditionsAvis} ; "
+            + $"{string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
+        Agir("editionSupprimer", new { ligne = 2 });
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [], Suppressions: [104] } && D().EditionsAvis == "1 édition retirée."
+               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]) && serveur.Lectures().Length == 4,
+            $"retiree puis Envoyer : la ligne ajoutee disparait de la file relue ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
+
+        // --- F3. UN AUTRE DOCUMENT de la source (DocumentsProposables, lot 2 ; « Ajout d'éditions » et OPE_ChoixEdition de RIG v2) : le geste
+        // porte son code, la nouvelle edition est faite sur la premiere edition lue encore active (le serveur verifie la source) et part avec
+        // ce code (AjoutEditionAttente.Document). Un document qu'une seule ligne AJOUTEE porte reprend l'ajout de cette ligne, son code
+        // compris : retrouve par son libelle, la variante _DEMAT choisie devenait le premier homonyme lu (CERT_INSC), sans rien dire.
+        // Le doublon se juge au libelle, comme RIG v2 (_IsEditionDejaAjoutee) et le serveur : l'homonyme pour le meme destinataire est refuse.
+        Agir("editionAjouterDestinataire", new { destinataire = "DESTINATAIRE_INSTITUTIONNEL_URSSAF", document = "Certificat d'inscription", code = "CERT_INSC_DEMAT" });
+        Agir("editionAjouterDestinataire", new { destinataire = "DESTINATAIRE_INSTITUTIONNEL_URSSAF", document = "Certificat d'inscription", code = "CERT_INSC_DEMAT" });
+        Agir("editionAjouterDestinataire", new { destinataire = "DESTINATAIRE_INSTITUTIONNEL_URSSAF", document = "Certificat d'inscription", code = "CERT_INSC" });
+        Agir("editionAjouterDestinataire", new { destinataire = "DOCUMENT_INTERNE", document = "Extrait Kbis", code = "KBIS" });   // pas lu
+        Agir("editionAjouterDestinataire", new { destinataire = "DEMANDE_EDITION_103", document = "Certificat d'inscription" });
+        Exiger(D().Editions.Length == 4
+               && D().Editions[2] is { Nouvelle: true, Destinataire: "URSSAF Rhône-Alpes", NomDocument: "Certificat d'inscription", CoffreFort: false, NonSupprimable: null }
+               && D().Editions[3] is { Nouvelle: true, Destinataire: "Me SERRANO Philippe", NomDocument: "Certificat d'inscription", CoffreFort: false }
+               && serveur.Envois.Count == 5,
+            $"un autre document de l'affaire s'ajoute, marque « nouvelle », rien d'envoye ; refuses : le meme deux fois, son homonyme, un code que la lecture "
+            + $"n'a pas rendu ({string.Join(" / ", D().Editions.Select(e => $"{e.Destinataire}:{e.NomDocument}"))})");
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [var autre1, var autre2], Suppressions: [] }
+               && autre1 == new AjoutEditionAttente("DESTINATAIRE_INSTITUTIONNEL_URSSAF", 102, "CERT_INSC_DEMAT")
+               && autre2 == new AjoutEditionAttente("DEMANDE_EDITION_103", 102, "CERT_INSC_DEMAT"),
+            $"Envoyer poste le code du document choisi, modele = la premiere edition lue active ; la ligne qui reprend un document ajoute "
+            + $"reprend son code, pas celui d'un homonyme ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+        Exiger(D().EditionsAvis == "2 éditions ajoutées."
+               && D().Editions.Select(e => $"{e.Destinataire}:{e.NomDocument}").SequenceEqual(["BODACC:Annonce BODACC", "Me SERRANO Philippe:Jugement d'ouverture",
+                   "URSSAF Rhône-Alpes:Certificat d'inscription", "Me SERRANO Philippe:Certificat d'inscription"])
+               && D().Editions.Skip(2).All(e => e is { Nouvelle: false, NonSupprimable: null }),
+            $"la file relue : les deux lignes du nouveau document reviennent de la base, retirables ({D().EditionsAvis} ; "
+            + $"{string.Join(" / ", D().Editions.Select(e => $"{e.Destinataire}:{e.NomDocument}"))})");
+        Agir("editionSupprimer", new { ligne = 2 });
+        Agir("editionSupprimer", new { ligne = 3 });
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [], Suppressions: [105, 106] } && D().EditionsAvis == "2 éditions retirées."
+               && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]),
+            $"retirees puis Envoyer : elles disparaissent de la file relue ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
+
         // --- G. Une affaire de la base SANS edition en attente, une non rattachee, une base muette.
         AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "1994B00167", "347841520", "CRYOPLANTES");
         Agir("ouvrirNumero", "1994B00167");
@@ -1293,20 +1382,63 @@ internal static class Programme
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
         private static EditionAttenteLue Edition(int id, string phase, string libelle, bool enCours, string dest, string doc, string groupe,
-                                                 ImpressionAttente imp, CanalAttente cof, CanalAttente mel, CanalAttente td)
+                                                 ImpressionAttente imp, CanalAttente cof, CanalAttente mel, CanalAttente td, string? nonSupprimable)
             => new(id, 9000 + id, "DMD" + id, "MPC", new DestinataireAttente(dest, "Adresse", "NORMAL"), doc, phase, libelle, enCours,
-                   groupe.Length > 0 ? "AMIJUD" : "", groupe, imp, cof, mel, td);
+                   groupe.Length > 0 ? "AMIJUD" : "", groupe, imp, cof, mel, td, nonSupprimable is null, nonSupprimable);
+
+        /// <summary>Les refus de la lecture (LecteurEditionsAttente.MotifEnCours, MotifCoffreFort : RIG v2, IsEditionSupprimable).</summary>
+        public const string MotifEnCours = "Vous ne pouvez pas supprimer cette édition : le service d'édition de RIG v2 la traite en ce moment (« 4 - Impression en cours... »).",
+                            MotifCoffre = "Vous ne pouvez pas supprimer cette édition car elle a été déposée dans un coffre-fort.";
 
         private readonly List<EditionAttenteLue> File =
         [
             Edition(101, "P", "4 - Impression", false, "Mme SIVERA Brigitte", "Avis aux creanciers", "G12",
-                    new(true, 1, @"\\srv-print\IMP1", true, false), new(false, "", "", true), new(true, "jc@greffe.fr", "", true), new(false, "", "", true)),
+                    new(true, 1, @"\\srv-print\IMP1", true, false), new(false, "", "", true), new(true, "jc@greffe.fr", "", true), new(false, "", "", true), null),
             Edition(102, "PT", "4 - Impression en cours...", true, "BODACC", "Annonce BODACC", "G12",
-                    new(true, 1, @"\\srv-print\IMP1", false, false), new(false, "", "", false), new(false, "", "", false), new(false, "", "", false)),
+                    new(true, 1, @"\\srv-print\IMP1", false, false), new(false, "", "", false), new(false, "", "", false), new(false, "", "", false), MotifEnCours),
             Edition(103, "C", "2 - Création", false, "Me SERRANO Philippe", "Jugement d'ouverture", "",
                     new(true, 2, @"\\srv-print\IMP2", true, true), new(true, "3801_MANDATAIRE", "Mandat", true), new(false, "", "", true),
-                    new(true, "429460983", "Jugement", true)),
+                    new(true, "429460983", "Jugement", true), MotifCoffre),
         ];
+
+        /// <summary>Les destinataires qu'on peut ajouter a 2000B00131 (lot 2 : le document interne, ceux des demandes, les institutionnels).</summary>
+        private static readonly DestinataireProposable[] Proposables =
+        [
+            new("DOCUMENT_INTERNE", false, "Document interne", "", "", "", "", "", ""),
+            new("DEMANDE_EDITION_103", false, "Me SERRANO Philippe", "Adresse", "", "3801_MANDATAIRE", "", "MANDATAIRE", "77"),
+            new("DESTINATAIRE_INSTITUTIONNEL_URSSAF", true, "URSSAF Rhône-Alpes", "6 rue du 19 Mars 1962\n38000 GRENOBLE", "contact@urssaf.fr", "",
+                "ORGANISME", "INST_ORGANISME", "URSSAF"),
+        ];
+
+        /// <summary>Les documents de la source de 2000B00131 (lot 2, DocumentsProposables) : un que le tableau porte deja, un autre et son
+        /// homonyme (meme libelle, autre code : « … » et sa variante _DEMAT, comme LOT2_CDCA_CERTIF_DEP sur la base de dev).</summary>
+        private static readonly DocumentProposable[] Documents =
+            [new("CERT_INSC", "Certificat d'inscription", "DOSSIER_RCS"), new("CERT_INSC_DEMAT", "Certificat d'inscription", "DOSSIER_RCS"),
+             new("JUGT_OUV", "Jugement d'ouverture", "DOSSIER_RCS")];
+
+        /// <summary>L'identifiant de la prochaine edition creee : une base n'en redonne jamais un (DMNED_ID_DMNED).</summary>
+        private int ProchainId = 104;
+
+        /// <summary>Un ajout du lot 3, comme EcrivainEditionsAttente le cree, en phase de creation hors de tout groupe : une copie du modele,
+        /// ou, avec un document (AjoutEditionAttente.Document), l'edition de ce document, jamais au coffre ; avec le destinataire choisi, le
+        /// courriel et le Tribunal digital remis a zero, au coffre seulement si le destinataire en a un ; elle se retire.</summary>
+        private EditionAttenteLue Creee(AjoutEditionAttente a)
+        {
+            var modele = File.Single(e => e.Id == a.Modele);
+            var dest = Proposables.Single(d => d.Id == a.Destinataire);
+            var document = a.Document is { } code ? Documents.Single(d => d.Code == code) : null;
+            return modele with
+            {
+                Id = ProchainId++, Document = document?.Libelle ?? modele.Document, Phase = "C", LibellePhase = "2 - Création", EnCours = false,
+                Groupe = "", Destinataire = modele.Destinataire with { Designation = dest.Designation, BlocAdresse = dest.BlocAdresse },
+                Impression = modele.Impression with { Modifiable = true, ImprimanteModifiable = true },
+                CoffreFort = modele.CoffreFort with { Coche = document is null && modele.CoffreFort.Coche && dest.NomCoffre.Length > 0, Cible = dest.NomCoffre,
+                                                      Nature = dest.NomCoffre.Length > 0 ? modele.CoffreFort.Nature : "", Modifiable = true },
+                Courriel = modele.Courriel with { Coche = false, Cible = dest.Courriel, Modifiable = true },
+                TribunalDigital = modele.TribunalDigital with { Coche = false, Cible = "", Nature = "", Modifiable = true },
+                Supprimable = true, MotifNonSupprimable = null,
+            };
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
@@ -1318,7 +1450,9 @@ internal static class Programme
             {
                 var demande = JsonSerializer.Deserialize<ChangementsEditionsAttente>(await requete.Content!.ReadAsStringAsync(ct), Json)!;
                 Envois.Add(demande);
-                if (demande.Changements.Length == 0) return Reponse(new ResultatGeste(false, "Aucun changement : rien n'est enregistré."), 422);
+                var (ajouts, retraits) = (demande.Ajouts ?? [], demande.Suppressions ?? []);
+                if (demande.Changements.Length + ajouts.Length + retraits.Length == 0)
+                    return Reponse(new ResultatGeste(false, "Aucun changement : rien n'est enregistré."), 422);
                 if (Refus is { } motif)
                     return Reponse(new ResultatGeste(false, motif) { Erreurs = [new ChampEnErreur(ColonnesEditionAttente.Impression, motif) { Id = "101" }] }, 422);
                 foreach (var c in demande.Changements)
@@ -1332,7 +1466,17 @@ internal static class Programme
                         Courriel = e.Courriel with { Coche = c.Courriel ?? e.Courriel.Coche, Cible = c.AdresseCourriel ?? e.Courriel.Cible },
                     };
                 }
-                return Reponse(new ResultatGeste(true, $"{demande.Changements.Length} éditions enregistrées."));
+                // Les ajouts sur la file telle qu'elle etait (le modele peut etre retire dans le meme envoi), puis les retraits.
+                var creees = ajouts.Select(Creee).ToArray();
+                File.AddRange(creees);
+                File.RemoveAll(e => retraits.Contains(e.Id));
+                if (ajouts.Length + retraits.Length == 0)
+                    return Reponse(new ResultatGeste(true, $"{demande.Changements.Length} éditions enregistrées."));
+                // Le message de l'ecrivain (EcrivainEditionsAttente.Message) : « 1 édition ajoutée, 2 éditions retirées. ».
+                static string Nombre(int n, string quoi) => n == 1 ? $"1 édition {quoi}" : $"{n} éditions {quoi}s";
+                return Reponse(new ResultatGeste(true, string.Join(", ", new[] { (demande.Changements.Length, "modifiée"), (ajouts.Length, "ajoutée"),
+                                                                                  (retraits.Length, "retirée") }
+                                                                             .Where(x => x.Item1 > 0).Select(x => Nombre(x.Item1, x.Item2))) + "."));
             }
             if (Retenue is { } retenue)
             {
@@ -1343,7 +1487,8 @@ internal static class Programme
             {
                 "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null,
                                                                                          [@"\\srv-print\IMP1", "IMP-GREFFE-02"],
-                                                                                         [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])])),
+                                                                                         [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])],
+                                                                                         Proposables, Documents)),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),

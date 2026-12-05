@@ -112,6 +112,8 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// <param name="EditionsSuggestions">Ce que chaque champ du tableau des editions suggere pendant la saisie, par canal.</param>
 /// <param name="EditionsDestinataires">Les destinataires que le bouton « Ajouter un destinataire » des editions propose ;
 /// vide, pas de bouton (Pont/PlanTravailEditions.cs, DestinatairesProposables).</param>
+/// <param name="EditionsDocuments">Les documents de l'affaire que la lecture de la file rend, que le choix du document propose apres
+/// ceux du tableau ; aucun sur la demonstration (Pont/PlanTravailEditions.cs, DocumentsProposables).</param>
 public sealed record DossierVue(string Numero, string Objet, string Siren, string Type, string Statut,
                                 bool BoutonDocument, SommaireVue Sommaire, BandeauDefautsVue? Bandeau,
                                 string StyleCorps, TacheVue? Tache, string Filtre, LigneArbreVue Arbre,
@@ -123,7 +125,8 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur,
                                 EditionErreur[] EditionsErreurs, EditionFigee[] EditionsFigees, string EditionsVide,
                                 string? EditionsAvis, SuggestionsEditions EditionsSuggestions,
-                                DestinataireEdition[] EditionsDestinataires);
+                                DestinataireEdition[] EditionsDestinataires, DocumentAjoutable[] EditionsDocuments);
+// fix-ok: champ neuf (EditionsDocuments), pas un correctif -- mesure (plan-b3b4f134 lot 4) : la vue ne portait pas les DocumentsProposables lus.
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
 public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, string? Principale);
@@ -486,7 +489,7 @@ public sealed partial class SessionPlanTravail
             ModeFenetreVue,
             VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
             ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d),
-            DestinatairesProposables(d));
+            DestinatairesProposables(d), DocumentsProposables(d));
     }
 
     /// <summary>
