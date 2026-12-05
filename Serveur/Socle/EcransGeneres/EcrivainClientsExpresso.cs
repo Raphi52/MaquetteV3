@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -13,9 +12,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // AJOUTER et MODIFIER (Ajouter, Modifier) : la fiche client PARTAGEE, Serveur/Socle/EcransMain/EcritureClients.cs (tables rec.Client et
 // v2.CLIENT_SOLDE, demande GCLIENT, trace « client »). Ce fichier ne recopie AUCUNE règle de cette fiche. Il fait deux choses :
 //   1. TRADUIT les clés de l'écran (« Identité › Prénom », « Paramétrage › Provision ») en libellés nus, la clé que lit EcritureClients ;
-//   2. RAMÈNE chaque refus sur le champ de l'écran qui le porte, en rouge : EcritureClients refuse par message ; le message dit le champ
-//      (« « Nom » est obligatoire. », « L'abrégé ... », « Le groupe « X » n'est pas dans la liste ») et c'est ce champ qui se met en rouge
-//      (ChampsFiche). Un refus sans champ (client inconnu, client d'attente, aucune modification) met la LIGNE du client en rouge.
+//   2. RAMÈNE chaque champ fautif sur la clé de l'écran qui le porte, en rouge : EcritureClients rend ses erreurs PAR CHAMP (un libellé nu
+//      par erreur, tous ensemble) ; ClesFiche les range sous « Section › libellé ». Un refus sans champ (client inconnu, client d'attente,
+//      aucune modification) met la LIGNE du client en rouge.
 //
 // SUPPRIMER (Supprimer, une ligne) : frmListeClients.frm, cmdSupprimer_Click (:566-699), dans son ordre :
 //   - :591 : seul un compte PC se supprime (IS_PC = rec.Client.EstComptePc), un client standard se passe en sommeil ;
@@ -61,28 +60,6 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampNotes] = GesteEcran.Cle(SectionInformations, RoutesClients.ChampNotes),
     };
 
-    /// <summary>Le libellé qu'un message de refus de EcritureClients nomme (« « Nom » est obligatoire. »). Un mot entier, sans accent
-    /// ignoré : « Nom » ne prend pas « Prénom ».</summary>
-    private static readonly (Regex Mot, string Libelle)[] MotsDesChamps =
-    [
-        (Mot("numéro du compte|n° de compte"), RoutesClients.ChampCompte),
-        (Mot("état du compte"), RoutesClients.ChampEtat),
-        (Mot("abrégé"), RoutesClients.ChampAbrege),
-        (Mot("prénom"), RoutesClients.ChampPrenom),
-        (Mot("nom"), RoutesClients.ChampNom),
-        (Mot("groupe"), RoutesClients.ChampGroupe),
-        (Mot("courriel"), RoutesClients.ChampMail),
-        (Mot("siren"), RoutesClients.ChampSiren),
-        (Mot("téléphone"), RoutesClients.ChampTelephone),
-        (Mot("portable"), RoutesClients.ChampPortable),
-        (Mot("mode de paiement"), RoutesClients.ChampModePaiement),
-        (Mot("provision"), RoutesClients.ChampProvision),
-        (Mot("relevé de factures"), RoutesClients.ChampReleveFacture),
-        (Mot("bloc-notes"), RoutesClients.ChampNotes),
-    ];
-
-    private static Regex Mot(string motifs) => new($@"\b(?:{motifs})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
     {
         TypeGeste.Supprimer => SupprimerAsync(geste, ct),
@@ -93,12 +70,8 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
     private static async Task<IssueGeste> FicheAsync(GesteEnCours geste, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (cle, valeur) in geste.Demande.Valeurs)
-        {
-            var libelle = LibelleNu(cle);
-            // La provision se saisit « 1 500,00 » comme à l'écran de Expresso : la fiche partagée lit « 1500.00 ».
-            valeurs[libelle] = libelle == RoutesClients.ChampProvision ? valeur.Trim().Replace(" ", "").Replace(' ', ' ').Replace(',', '.') : valeur;
-        }
+        // La provision se lit comme on la tape (« 1 500,00 » ou « 1500.00 ») : CriteresConsultation.Montant, dans EcritureClients.
+        foreach (var (cle, valeur) in geste.Demande.Valeurs) valeurs[LibelleNu(cle)] = valeur;
         var issue = await EcritureClients.JouerAsync(geste.Pour(geste.Demande with { Valeurs = valeurs }), ct);
         return issue is IssueGeste.Refus refus ? Rapporter(refus, geste.Demande.Ids) : issue;
     }
@@ -110,18 +83,15 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         return i < 0 ? cle : cle[(i + " › ".Length)..];
     }
 
-    /// <summary>Le refus de EcritureClients, ramené sur le champ qu'il nomme (en rouge) ; sinon sur la ligne du client.</summary>
-    // fix-ok: cause lue au code (EcritureClients.cs:112-115 rendait un seul obligatoire, sans champ ; Rapporter ne traduisait pas ses clés nues
-    // vers « Section › libellé »), MESURÉE au banc après correctif : PROC_GCLIENT.gestes blocs 1, 2, 6, 7, 8 rendent chaque erreur sur son champ
-    // (« Abrégé = … », « N° de compte = … ») et le banc EcransGeneresBaseCheck est vert (05/12/2026).
+    // fix-ok: cause MESUREE au banc EcransGeneresBaseCheck (PROC_GCLIENT.gestes, bloc 6 « deux champs fautifs ») : rouge avant correctif, le refus
+    // ne rendait que le 1er champ fautif. Cause a la source : EcritureClients s'arrêtait à sa 1re erreur, et Rapporter devinait le champ par regex
+    // sur le message. Corrigé là (EcritureClients rassemble ses erreurs par champ) ; la regex est retirée ici.
+    /// <summary>Le refus de EcritureClients, ramené sur les champs qu'il nomme (en rouge, chacun sous sa clé d'écran) ; un refus sans champ
+    /// (client d'attente, aucune modification...) met la ligne du client en rouge.</summary>
     private static IssueGeste Rapporter(IssueGeste.Refus refus, string[] ids)
     {
-        // Des champs nommés par EcritureClients (libellé nu) : chacun prend la clé de son écran (« Identité › Prénom » pour une section).
         if (refus.Erreurs.Length > 0)
             return refus with { Erreurs = [.. refus.Erreurs.Select(e => ClesFiche.TryGetValue(e.Champ, out var cle) ? e with { Champ = cle } : e)] };
-        var libelle = MotsDesChamps.FirstOrDefault(m => m.Mot.IsMatch(refus.Motif)).Libelle;
-        if (libelle is not null && ClesFiche.TryGetValue(libelle, out var cle))
-            return IssueGeste.Refuser(refus.Motif, new[] { new ChampEnErreur(cle, refus.Motif) });
         return ids is [var id]
             ? IssueGeste.Refuser(refus.Motif, new[] { IssueGeste.Ligne(id, refus.Motif) })
             : refus;

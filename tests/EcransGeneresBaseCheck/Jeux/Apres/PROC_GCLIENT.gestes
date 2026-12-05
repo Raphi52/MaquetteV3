@@ -37,6 +37,17 @@ resultat: fait
 contient: Client BCLI07 créé
 controle: SELECT CAST(SeuilCompte AS varchar(20)) + '/' + ModePaiement FROM rec.Client WHERE Abrege = 'BCLI07' => 1500.50/CH
 ---
+# Jumeau accepte du refus « prénom de 61 caractères » : un prénom de 60 caractères (la borne exacte, Prenom varchar(60)) est écrit tel quel.
+geste: Ajouter
+valeur: Abrégé = BCLI08
+valeur: Nom = PRENOM BORNE BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100108
+valeur: Identité › Prénom = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+resultat: fait
+contient: Client BCLI08 créé
+controle: SELECT CAST(LEN(Prenom) AS varchar(5)) FROM rec.Client WHERE Abrege = 'BCLI08' => 60
+---
 # Modification : le nom de BCLI01 change ; la demande « Modification du client BCLI01 » est ecrite (et la trace « a modifie »).
 geste: Modifier
 ids: 2208101
