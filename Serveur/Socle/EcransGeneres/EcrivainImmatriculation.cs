@@ -132,6 +132,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// dirigeants et des representants ; les detentions en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe et la
 /// detention par une societe, en pleine propriete) ; au refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans
 /// RIG_DEV, sa regle n'est pas lue).
+///
+/// HORS DU PERIMETRE, nommes par leur refus (RefusCode) : l'immatriculation par transfert (B1_T, evenement ITRCB : son titre de facture
+/// RCSIMPMT1 et le type BODACC de ITRCB ne sont ni dans la source ni dans le depot, ils sont dans RIG_DEV) et l'immatriculation d'un commercant
+/// (A1_C, valeurs de RIG_DEV egalement). Sans ces valeurs mesurees, la V3 ne les ecrit pas a l'aveugle.
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -1312,8 +1316,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
-        if (code != CodeProcessus)
-            return (null, $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société par création (B1_C).");
+        if (code != CodeProcessus) return (null, RefusCode(numero, code));
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : son dossier est immatriculé.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
@@ -1324,6 +1327,17 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                                  FormeLigne.DateDe(r, "DMND_DATE_CREATION"), liaison.StartsWith('J'), etat, liaison,
                                  r.IsDBNull(8) ? null : Convert.ToInt32(r.GetValue(8), CultureInfo.InvariantCulture)), null);
     }
+
+    /// <summary>
+    /// Le refus d'une demande qui n'est pas une B1_C, dit par son nom : une immatriculation par transfert (B1_T) ou d'un commerçant (A1_C)
+    /// reste a faire dans RIG v2 tant que la V3 ne la reprend pas (son titre de facture et son BODACC sont dans RIG_DEV, pas dans la source).
+    /// </summary>
+    private static string RefusCode(string numero, string code) => code switch
+    {
+        "B1_T" => $"La demande {numero} est une immatriculation par transfert (B1_T) : la V3 ne la reprend pas encore, elle reste à faire dans RIG v2.",
+        "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore, elle reste à faire dans RIG v2.",
+        _ => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société par création (B1_C).",
+    };
 
     /// <summary>
     /// CE QUE LA DEMANDE RECUE PORTE DEJA, cle « Section › Libelle » de l'ecran : sa date d'arrivee, et les valeurs que le flux du guichet

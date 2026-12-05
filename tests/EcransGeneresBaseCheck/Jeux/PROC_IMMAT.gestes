@@ -69,8 +69,15 @@ erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arriv�
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
+message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore, elle reste à faire dans RIG v2.
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore, elle reste à faire dans RIG v2.
+---
+# 2 bis. Une demande de transfert (B1_T, transfert : pas encore reprise par la V3). Jumeau : bloc 8, une B1_C.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001014
+resultat: refuse
+message: La demande D2611001014 est une immatriculation par transfert (B1_T) : la V3 ne la reprend pas encore, elle reste à faire dans RIG v2.
+erreur: Demande reçue › N° de la demande = La demande D2611001014 est une immatriculation par transfert (B1_T) : la V3 ne la reprend pas encore, elle reste à faire dans RIG v2.
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer

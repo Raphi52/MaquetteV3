@@ -9,7 +9,8 @@
 --   1101004 D2611001004  O  refusee                             « Refusée »
 --   1101005 D2611001005  N  en reclamation                      « Réclamation »
 --   1101006 D2611001006  X  supprimee                           pas de ligne (filtre)
---   1101007 D2611001007  A1_C (commercant, pas encore repris) pas de ligne ; refus « pas une immatriculation de societe »
+--   1101007 D2611001007  A1_C (commercant, pas encore repris) pas de ligne ; refus « immatriculation de commercant (A1_C), pas encore reprise par la V3 »
+--   1101014 D2611001014  B1_T (transfert, pas encore repris)  pas de ligne ; refus « immatriculation par transfert (B1_T), pas encore reprise par la V3 »
 --   1101008 D2611001008  I  interrompue                         « En cours »
 --   1101009 D2611001009  A  guichet (le lot de PROC_IMMAT.gestes) « À saisir »
 
@@ -172,7 +173,8 @@ VALUES (1101003, 1101003, ''B1'', ''2026B01100'', ''111001020'', DATEADD(day, -3
     DATEADD(day, -30, CAST(@aujourdhui AS date)), ''1'', ''1'', 0, 0, 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 
--- Les demandes B1_C (et une A1_C), creees il y a 1 a 9 jours : l''ordre de l''ecran est connu.
+-- fix-ok: cause mesuree : EcrivainImmatriculation.cs:1315-1316 (lu) rendait le meme refus generique (B1_C) pour B1_T et A1_C ; le jeu ne contenait aucune demande B1_T, donc ce refus n etait pas prouve. Demande 1101014 ajoutee ci-dessous.
+-- Les demandes B1_C (et une A1_C, une B1_T : refusees par leur nom, pas listees), creees il y a 1 a 9 jours : l''ordre de l''ecran est connu.
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
     DMND_NUM_LIAISON, DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_EN_COURS) VALUES
     (1101001, ''D2611001001'', NULL, ''A'', ''B1_C'', DATEADD(day, -1, @aujourdhui), NULL, NULL, NULL, NULL, 0),
@@ -183,7 +185,8 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
     (1101006, ''D2611001006'', ''IMMAT11 SUPPRIMEE'', ''X'', ''B1_C'', DATEADD(day, -8, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101007, ''D2611001007'', ''IMMAT11 UN COMMERCANT'', ''A'', ''A1_C'', DATEADD(day, -8, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101008, ''D2611001008'', ''IMMAT11 BETA NEGOCE'', ''I'', ''B1_C'', DATEADD(day, -9, @aujourdhui), NULL, NULL, NULL, NULL, 0),
-    (1101009, ''D2611001009'', NULL, ''A'', ''B1_C'', DATEADD(day, -3, @aujourdhui), NULL, NULL, NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
+    (1101009, ''D2611001009'', NULL, ''A'', ''B1_C'', DATEADD(day, -3, @aujourdhui), NULL, NULL, NULL, NULL, 0),
+    (1101014, ''D2611001014'', ''IMMAT11 UN TRANSFERT'', ''A'', ''B1_T'', DATEADD(day, -4, @aujourdhui), NULL, NULL, NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
 
 -- ---------------------------------------------------------------- LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS (lot 11, 2e passage)
 -- Les demandes que PROC_IMMAT.gestes reclame, met en attente ou refuse (ReclamationRefusV2 et EcrivainImmatriculation.DeciderAsync) :
