@@ -4042,8 +4042,10 @@
   min-width: 0; min-height: 0; overflow: hidden;
   padding: var(--rig-esp-3); border-left: 1px solid var(--rig-bord);
 }
-/* La tete de la colonne : le bouton de repli seul, au bord interieur. */
-.rig-suivi__tete { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* L'entete de la carte du fil : le bouton de repli au bord interieur, puis le titre ;
+   le miroir de l'entete de l'arbre (bouton a 10 px du haut et du bord de sa carte). */
+.rig-fil__entete { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 0 0 2px; }
+.rig-fil__entete > .rig-suivi__titre { padding: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* La troisieme poignee, dans la gouttiere devant la colonne de droite : placee
    d'office ; aucune autre zone ne peut ainsi tomber dans cette gouttiere. */
 .rig-vged__poignee--suivi { grid-column: -3 / -2; grid-row: 1 / -1; }
@@ -4133,7 +4135,8 @@
    sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
 .rig-editions__rang {
   flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
-  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr);
+  /* La derniere colonne porte la corbeille, ou « Retablir » sur une ligne retiree (plan-b3b4f134 lot 1). */
+  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
   border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-editions__rang--tete {
@@ -4211,6 +4214,57 @@
 .rig-editions__inter:disabled { cursor: not-allowed; }
 .rig-editions__saisie:read-only, .rig-editions__ex-saisie:read-only { cursor: default; }
 
+/* AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, plan-b3b4f134 lot 1). Le nom et sa pastille « nouvelle » sur une
+   ligne ; la derniere colonne porte la corbeille (rouge au survol), « Retablir » ou le cadenas d'une ligne que RIG v2 ne laisse
+   pas supprimer. Une ligne ajoutee a un filet or a gauche ; une ligne retiree est barree, ses cases palies. Sous le tableau, le
+   bouton « + Ajouter un destinataire » en pointilles, a la couleur d'accent, comme le bouton « Ajouter » d'une liste. */
+.rig-editions__nom { min-width: 0; display: flex; align-items: center; gap: 6px; }
+.rig-editions__nouvelle {
+  flex: none; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--rig-or) 22%, transparent);
+  font: 600 10px/17px var(--rig-font-mono); letter-spacing: .04em; color: var(--rig-texte);
+}
+.rig-editions__rang--nouvelle { box-shadow: inset 3px 0 0 var(--rig-or); }
+.rig-editions__rang--retiree .rig-editions__dest, .rig-editions__rang--retiree .rig-editions__doc,
+.rig-editions__rang--retiree .rig-editions__saisie, .rig-editions__rang--retiree .rig-editions__ex {
+  text-decoration: line-through; text-decoration-color: var(--rig-texte-3);
+}
+.rig-editions__rang--retiree .rig-editions__dest { color: var(--rig-texte-3); }
+.rig-editions__rang--retiree .rig-editions__case { opacity: .7; }
+.rig-editions__geste { display: flex; justify-content: flex-end; align-items: center; min-width: 0; }
+.rig-editions__retirer, .rig-editions__verrou {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--rig-texte-3);
+}
+.rig-editions__retirer { cursor: pointer; }
+.rig-editions__retirer:hover { background: color-mix(in srgb, var(--rig-erreur) 12%, transparent); color: var(--rig-erreur); }
+.rig-editions__verrou { opacity: .7; cursor: help; }
+.rig-editions__retirer svg, .rig-editions__verrou svg { width: 16px; height: 16px; }
+.rig-editions__retablir {
+  flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--rig-bord); border-radius: 999px;
+  background: var(--rig-surface); color: var(--rig-accent); font: 600 11.5px var(--rig-font); cursor: pointer;
+}
+.rig-editions__retablir:hover { border-color: var(--rig-accent); background: color-mix(in srgb, var(--rig-or) 12%, var(--rig-surface)); }
+.rig-editions__retirer:focus-visible, .rig-editions__retablir:focus-visible, .rig-editions__ajouter:focus-visible {
+  outline: 2px solid var(--rig-accent); outline-offset: 2px;
+}
+/* Le pied du tableau, colle en bas de la zone qui defile (comme l'en-tete en haut) : le bouton reste visible sans descendre. */
+.rig-editions__pied {
+  position: sticky; bottom: -8px; z-index: 1; display: flex; margin-bottom: -8px; padding: 8px 0;
+  background: var(--rig-surface);
+}
+/* (bottom et margin a -8px : la bande couvre aussi la marge basse du tableau, sinon une ligne y passe sous le bouton.) */
+.rig-editions__ajouter {
+  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 30px;
+  padding: 0 14px 0 10px; border: 1px dashed var(--rig-bord); border-radius: 8px; background: none;
+  font: 600 12px var(--rig-font); color: var(--rig-accent); cursor: pointer;
+}
+.rig-editions__ajouter:hover, .rig-editions__ajouter[aria-expanded="true"] {
+  border-color: var(--rig-accent); background: color-mix(in srgb, var(--rig-or) 10%, transparent);
+}
+.rig-editions__ajouter svg {
+  width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+}
+
 /* LA LISTE DES SUGGESTIONS d'un champ (composants/ChampSuggere.tsx, 04/12/2026 : le <datalist> natif s'ouvrait
    en bulle noire) : une liste deroulante classique, calee par le composant sous le cadre du champ (position fixe,
    le tableau qui defile l'aurait coupee). La ligne choisie (survol ou fleches) en fond d'accent, la partie tapee
@@ -4234,6 +4288,87 @@
   flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
+/* LE BOUTON « + Ajouter une imprimante… » en bas de la liste (05/12/2026) : en couleur d'accent, colle au bas de la liste
+   meme quand elle defile (fond plein), separe des suggestions par un filet ; sa fleche dit qu'il ouvre un menu. */
+.rig-suggestions__pied {
+  position: sticky; bottom: -4px; gap: 8px; min-height: 32px; margin: 0 -4px -4px; padding: 0 14px;
+  border-radius: 0 0 8px 8px; background: var(--rig-surface);
+}
+.rig-suggestions__pied--apres { margin-top: 3px; border-top: 1px solid var(--rig-bord-faible); }
+.rig-suggestions__pied[aria-selected="true"] { background: color-mix(in srgb, var(--rig-or) 16%, var(--rig-surface)); }
+.rig-suggestions__pied .rig-suggestions__valeur { color: var(--rig-accent); font-weight: 600; }
+.rig-suggestions__plus, .rig-suggestions__suite {
+  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-suggestions__suite { width: 12px; height: 12px; stroke: var(--rig-texte-3); }
+
+/* LE MENU du bouton « Ajouter » : a la place de la liste, plus large qu'une case etroite. En tete, la fleche de retour, le titre
+   et le nombre d'entrees ; puis la recherche (loupe, bord d'accent quand elle a le focus) ; puis les entrees qui defilent, chacune
+   sur deux lignes (la valeur, puis son titulaire en gris), « Dans la liste » a droite d'une entree deja proposee. */
+.rig-suggestions--menu { padding: 0; gap: 0; overflow: hidden; }
+.rig-suggestions__tete { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px 4px 6px; }
+.rig-suggestions__retour {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px;
+  background: none; color: var(--rig-texte-2); cursor: pointer;
+}
+.rig-suggestions__retour:hover { background: color-mix(in srgb, var(--rig-or) 16%, transparent); color: var(--rig-texte); }
+.rig-suggestions__retour svg {
+  width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-suggestions__titre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Un menu sans fleche de retour (le premier d'« Ajouter un destinataire ») : le titre s'aligne sur la recherche. */
+.rig-suggestions__titre:first-child { padding-left: 6px; }
+.rig-suggestions__compte {
+  flex: none; min-width: 18px; padding: 0 6px; border-radius: 9px; text-align: center;
+  background: var(--rig-fond-2); color: var(--rig-texte-2); font-size: 11px; line-height: 18px;
+}
+.rig-suggestions__recherche {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 2px 8px 8px; padding: 0 10px;
+  border-radius: 6px; box-shadow: inset 0 0 0 1px var(--rig-bord); cursor: text;
+}
+.rig-suggestions__recherche:focus-within { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-suggestions__recherche input {
+  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none;
+  font: inherit; color: var(--rig-texte);
+}
+.rig-suggestions__recherche input::placeholder { color: var(--rig-texte-3); }
+.rig-suggestions__recherche input::-webkit-search-cancel-button { cursor: pointer; }
+.rig-suggestions__loupe {
+  flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-texte-3); stroke-width: 1.8; stroke-linecap: round;
+}
+.rig-suggestions__entrees {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 1px; padding: 4px; border-top: 1px solid var(--rig-bord-faible);
+}
+.rig-suggestions__entree { min-height: 38px; padding: 3px 10px; }
+.rig-suggestions__textes { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rig-suggestions__entree .rig-suggestions__valeur { color: var(--rig-texte); }
+.rig-suggestions__detail {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rig-texte-3); font-size: 11.5px;
+}
+.rig-suggestions__detail b { font-weight: 700; color: var(--rig-texte-2); }
+.rig-suggestions__deja { flex: none; color: var(--rig-texte-3); font-size: 11px; }
+.rig-suggestions__aucun { padding: 10px; color: var(--rig-texte-3); }
+/* Le titre d'un groupe d'entrees (MenuRecherche : « Destinataires du dossier », « Destinataires institutionnels »), en petites
+   capitales d'accent comme les titres de section ; une entree inactive (« Déjà destinataire ») se lit mais ne se choisit pas.
+   fix-ok: pas un correctif -- regles neuves de l'ajout et du retrait d'un destinataire (plan-b3b4f134 lot 1), posees en plusieurs pas. */
+.rig-suggestions__groupe {
+  flex: none; padding: 8px 10px 3px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .12em;
+  text-transform: uppercase; color: var(--rig-accent);
+}
+.rig-suggestions__groupe:first-child { padding-top: 4px; }
+.rig-suggestions__entree--inactive { cursor: default; }
+.rig-suggestions__entree--inactive .rig-suggestions__valeur { color: var(--rig-texte-3); }
+/* LA BARRE DE DEFILEMENT de la liste, du menu et du tableau des editions (demande du 05/12/2026 : « et une scroll bar ») : la
+   regle commune (BARRES DE DEFILEMENT, plus haut) ne montre le filet qu'au survol ; ici il est TOUJOURS la des que la zone
+   deborde, un peu plus large, pour qu'on voie qu'il reste des lignes. */
+.rig-suggestions::-webkit-scrollbar, .rig-suggestions__entrees::-webkit-scrollbar,
+.rig-vged__editions .rig-editions__tableau::-webkit-scrollbar { width: 10px; height: 10px; }
+.rig-suggestions::-webkit-scrollbar-thumb, .rig-suggestions__entrees::-webkit-scrollbar-thumb,
+.rig-vged__editions .rig-editions__tableau::-webkit-scrollbar-thumb { background: var(--rig-bord); background-clip: content-box; }
+.rig-suggestions::-webkit-scrollbar-thumb:hover, .rig-suggestions__entrees::-webkit-scrollbar-thumb:hover,
+.rig-vged__editions .rig-editions__tableau::-webkit-scrollbar-thumb:hover { background: var(--rig-texte-3); background-clip: content-box; }
 
 /* RESTE A FAIRE : une ligne par etape a corriger, sa case, son nombre de points. */
 .rig-reste { flex: none; }
@@ -4611,16 +4746,19 @@
 /* Les deux outils de l'entete, « + Nouveau » et replier : meme hauteur, meme
    bord, meme survol (le premier etait une puce grise, le second un carre). */
 .rig-vged__arbre .rig-arbre__nouveau,
-.rig-vged__arbre .rig-arbre__replier {
+.rig-vged__arbre .rig-arbre__replier,
+.rig-fil__entete .rig-suivi__replier {
   height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--rig-bord-faible); border-radius: 999px;
   background: var(--rig-surface); color: var(--rig-texte-2);
   font: 600 11px var(--rig-font); letter-spacing: 0; text-transform: none;
 }
 .rig-vged__arbre .rig-arbre__nouveau { padding: 0 10px; }
-.rig-vged__arbre .rig-arbre__replier { width: 24px; padding: 0; }
+.rig-vged__arbre .rig-arbre__replier,
+.rig-fil__entete .rig-suivi__replier { width: 24px; padding: 0; }
 .rig-vged__arbre .rig-arbre__nouveau:hover,
-.rig-vged__arbre .rig-arbre__replier:hover { color: var(--rig-texte); border-color: var(--rig-accent); background: var(--rig-fond-2); }
+.rig-vged__arbre .rig-arbre__replier:hover,
+.rig-fil__entete .rig-suivi__replier:hover { color: var(--rig-texte); border-color: var(--rig-accent); background: var(--rig-fond-2); }
 /* Les deux FILTRES de la vue (l'arbre, les champs des donnees) : la meme
    pilule. Celui des donnees etait une case grise carree de 36 px. */
 .rig-vged__arbre .rig-arbre__filtre,
