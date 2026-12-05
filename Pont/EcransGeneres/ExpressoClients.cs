@@ -109,11 +109,16 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 new LigneEcran("Tiers Alpha", "abrégé ALPHA · 75001 Paris", "Tiers payeurs", "Validee", []),
                 new LigneEcran("Tiers Bêta", "abrégé BETA · adresse à compléter", "Tiers payeurs", "EnCours", []),
                 new LigneEcran("Tiers Gamma", "abrégé GAMMA · 69001 Lyon · mandataire PC MAND1", "Tiers payeurs", "Validee", []),
+                // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « 3 lignes de démonstration (6 a 15 attendues) ») : une ligne par état, de quoi tenir le seuil.
+                new LigneEcran("Tiers Delta", "abrégé DELTA · sans désignation", "Tiers payeurs", "AFaire", []),
+                new LigneEcran("Tiers Epsilon", "abrégé EPSILON · adresse à compléter", "Tiers payeurs", "EnCours", []),
+                new LigneEcran("Tiers Zêta", "abrégé ZETA · 33000 Bordeaux", "Tiers payeurs", "Validee", []),
             ],
         },
         new DescripteurEcran
         {
-            Code = "PROC_RELCLI", Titre = "Releve de compte", Sujet = "comptes clients",
+            // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : son titre « Releve de compte » n'est pas le libellé du menu « Relevé de compte ») : l'accent.
+            Code = "PROC_RELCLI", Titre = "Relevé de compte", Sujet = "comptes clients",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un client, un compte…",
             Criteres = ["Statut du compte (actifs par défaut)", "Type de compte (standard et greffes par défaut)", "Solde minimum (seuil du greffe)"],
@@ -159,11 +164,15 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             // frmRelFacImp.frm : « Charger » (la liste, #LA :2538-2557 ; le reste dû, imputation :2714-2810) et l'abaissement du niveau
             // (m_DecrementerNiveau :1262-1325). La liste s'ouvre vide. Lecteur : LecteurRelancesFactures.cs ; écrivain : EcrivainRelancesFactures.cs.
             // NON REPRIS : « Relancer » (lettres de relance, éditions Crystal) et l'historique des relances : voir le compte rendu du lot 21.
-            Code = "PROC_FIMP", Titre = "Relance des factures impayées", Sujet = "factures impayées",
+            // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : son titre n'est pas le libellé du menu « Factures impayées ») : le titre suit le menu.
+            Code = "PROC_FIMP", Titre = "Factures impayées", Sujet = "factures impayées",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une facture ou un client…",
             Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin"],
             Valider = "Abaisser le niveau de relance des factures cochées",
+            // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « question du geste … absent des gestes de l'ecran ») : la question vise un geste de Gestes.
+            // Valider ne sert de geste que si Gestes est vide (web/src/ecrans/formes/commun.tsx, gestesDe) : même bouton, même route qu'avant.
+            Gestes = ["Abaisser le niveau de relance des factures cochées"],
             // frmRelFacImp.frm:1358-1362 : la question avant l'abaissement ; {lignes} cite les factures cochées.
             Confirmations = new Dictionary<string, string>
             {
@@ -182,7 +191,18 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
                     "en rouge ; tant qu'une ligne est refusée, rien n'est écrit. Les lettres de relance ne sont pas produites par cet écran.", false, "Niveau"),
             ],
-            Lignes = [],
+            // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « aucune ligne de demonstration ») : huit exemples anonymes, un par combinaison d'état et de niveau.
+            Lignes =
+            [
+                Ligne("Facture 01", $"client Alpha · restant dû {Euros(24_000)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 02", $"client Bêta · restant dû {Euros(118_050)} · niveau 1", "Factures impayées", "EnCours"),
+                Ligne("Facture 03", $"client Gamma · restant dû {Euros(7_500)} · mise en demeure", "Factures impayées", "Validee"),
+                Ligne("Facture 04", $"client Alpha · restant dû {Euros(9_640)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 05", $"client Delta · restant dû {Euros(241_000)} · niveau 2", "Factures impayées", "EnCours"),
+                Ligne("Facture 06", $"client Epsilon · restant dû {Euros(3_839)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 07", $"client Zêta · restant dû {Euros(51_000)} · mise en demeure", "Factures impayées", "Validee"),
+                Ligne("Facture 08", $"client Bêta · restant dû {Euros(62_000)} · niveau 1", "Factures impayées", "EnCours"),
+            ],
         },
 
         // fix-ok: cause MESUREE (revue du lot 21 : « balance : les types WEB, PC, greffes et divers ne sont pas faits ») : le descripteur n'offrait aucun
