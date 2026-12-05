@@ -720,7 +720,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             await Sql("UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = @c", ("@v", valeurReglage), ("@c", reglage));
         var avant = (await Lire(code)).Lignes.Select(Texte).ToArray();
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
-        var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), bloc.Geste, json);
+        // Les identifiants du geste portent, comme les lignes attendues, les dates relatives au jour du banc ({R+0:iso} : la reference des delibéres).
+        var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(Dates).ToArray() };
+        var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
@@ -760,6 +762,31 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             var lignesFichier = classeur ?? contenu.Split(Fdl).Select(x => x.TrimEnd()).Where(x => x.Length > 0).ToArray();
             Exiger(r?.Fichier?.Nom == nomFichier && (classeur is not null || contenu.EndsWith(Fdl, StringComparison.Ordinal)) && lignesFichier.SequenceEqual(bloc.LignesFichier),
                 $"{quoi} : le fichier rendu « {nomFichier} », {bloc.LignesFichier.Count} lignes (rendu « {r?.Fichier?.Nom ?? "aucun"} » : {string.Join(" / ", lignesFichier)})");
+        }
+        // fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 05/12/2026) -- cause mesuree : aucune cle du banc ne relisait le document
+        // que le geste range en GED (« fichier: » ne lit que ce que le geste rend au poste) ; « document: » (Blocs.cs) le fait, ici.
+        if (bloc.Document is { } nomDocument)
+        {
+            // Le document Word que le geste a rangé en GED (EcrivainListeDeliberes.RangerAsync) : l'edition rendue (Ids[0]) porte son numero
+            // (DMNED_NUM_DOCUMENT_EDITION) ; l'archive de la GED porte le .docx, relu en lignes par DocumentWordLu.cs, sans le code qui l'écrit.
+            byte[]? archive = null;
+            if (r?.Ids?.FirstOrDefault() is { } idEdition)
+            {
+                await using var cn = new SqlConnection(greffe.Connexion);
+                await cn.OpenAsync();
+                await using var cmd = new SqlCommand("""
+                    SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
+                    JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+                    WHERE e.DMNED_ID_DMNED = @id
+                    """, cn);
+                cmd.Parameters.AddWithValue("@id", int.Parse(idEdition));
+                archive = await cmd.ExecuteScalarAsync() as byte[];
+            }
+            var lignesDocument = Array.Empty<string>();
+            var entree = "aucune";
+            if (archive is not null) lignesDocument = DocumentWordLu.Lignes(archive, out entree);
+            Exiger(archive is not null && entree == Dates(nomDocument) && lignesDocument.SequenceEqual(bloc.LignesDocument.Select(Dates)),
+                $"{quoi} : le document « {Dates(nomDocument)} » range en GED, {bloc.LignesDocument.Count} lignes attendues (lu « {entree} » : {string.Join(" / ", lignesDocument)})");
         }
         var apres = (await Lire(code)).Lignes;
         var journalApres = await Valeur("SELECT COUNT(*) FROM soc.Journal");
@@ -822,7 +849,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
         foreach (var (sql, attendue) in bloc.Controles)
         {
-            var lue = await Valeur(sql);
+            var lue = await Valeur(Dates(sql));
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
