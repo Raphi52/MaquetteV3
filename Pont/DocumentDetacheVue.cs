@@ -31,8 +31,7 @@ public sealed record GroupeSommaireVue(string Domaine, string Titre, PieceSommai
 /// SA fenetre (DocumentPartage, service de l'application qui ne traverse pas vers
 /// React) et, a chaque changement, passe a React la piece et la liste decrites ici.
 /// La decoupe en pages reste celle de DocumentPartage.TextePage : elle n'existe
-/// qu'une fois. L'objectif (zoom) n'est PAS ici : il est propre a chaque fenetre,
-/// donc tenu par React.
+/// qu'une fois.
 /// </summary>
 public static class DocumentDetacheVue
 {

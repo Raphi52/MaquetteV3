@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import {
-  DocumentDetacheVue, ajustementPdf, derniereDate, domainesDuSommaire, filtrerSommaire, zoomMoins, zoomPlus,
+  DocumentDetacheVue, ajustementPdf, derniereDate, domainesDuSommaire, filtrerSommaire,
   type GroupeSommaireVue, type PieceDetacheeVue,
 } from './DocumentDetacheVue'
 import { morceaux } from '../test/morceaux'
@@ -14,7 +14,7 @@ const zoneDe = (width: number, height: number) =>
 
 // La piece et la decoupe en pages viennent de Pont/DocumentDetacheVue.cs
 // (DocumentPartage.TextePage, une seule decoupe). Ici : l'apercu de la fenetre
-// detachee et son objectif PROPRE (zoom), tenu par ce composant seul.
+// detachee, sans boutons de zoom dans l'entete.
 const piece: PieceDetacheeVue = {
   extension: 'PDF', pages: 2, date: '19/11/2026', libelle: 'Kbis a jour', aPdf: false, fichier: '',
   valeurs: [{ libelle: 'SIREN', valeur: '402 118 447' }, { libelle: 'Civilite', valeur: 'M.' }],
@@ -45,24 +45,19 @@ describe('DocumentDetacheVue', () => {
     expect(morceaux(feuilles[1]!.querySelector('.rig-apercu__folio'))).toEqual(['2', ' / ', '2'])
   })
 
-  it('l\'objectif : + et - par pas de 0,25 entre 0,5 et 4, applique aux pages, 100 % remet a 1', () => {
-    const { container } = render(<DocumentDetacheVue piece={piece} />)
-    const pages = container.querySelector('.rig-apercu__pages') as HTMLElement
-    const taux = container.querySelector('.rig-zoom__taux')!
-    expect(morceaux(taux)).toEqual(['100', ' %'])
-    expect(pages.style.zoom).toBe('1')
-    fireEvent.click(screen.getByText('+'))
-    expect(taux.textContent).toBe('125 %')
-    expect(pages.style.zoom).toBe('1.25')
-    fireEvent.click(screen.getByText('−'))
-    fireEvent.click(screen.getByText('−'))
-    fireEvent.click(screen.getByText('−'))
-    expect(taux.textContent).toBe('50 %')
-    fireEvent.click(screen.getByText('100 %'))
-    expect(pages.style.zoom).toBe('1')
-    expect(zoomPlus(4)).toBe(4)
-    expect(zoomMoins(0.5)).toBe(0.5)
-    expect(zoomPlus(3.9)).toBe(4)
+  it('aucun bouton de zoom dans l\'entete de la vue document (demande du 06/12/2026)', () => {
+    const { container, rerender } = render(<DocumentDetacheVue piece={piece} />)
+    expect(container.querySelector('.rig-zoom')).toBeNull()
+    expect(container.querySelector('.rig-zoom__taux')).toBeNull()
+    expect(container.querySelector('.rig-apercu__actions')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reduire le document' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Agrandir le document' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '100 %' })).toBeNull()
+    expect((container.querySelector('.rig-apercu__pages') as HTMLElement).style.zoom).toBe('')
+    zoneDe(1600, 910)
+    rerender(<DocumentDetacheVue piece={{ ...piece, aPdf: true, fichier: 'documents/kbis.pdf' }} />)
+    expect(container.querySelector('.rig-zoom')).toBeNull()
+    expect(container.querySelector('.rig-apercu__actions')).toBeNull()
   })
 
   // La liste des pieces du dossier sur le cote (demande du 03/12/2026), rangee en

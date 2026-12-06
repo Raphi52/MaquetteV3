@@ -2255,12 +2255,6 @@
   position: absolute; right: 20px; bottom: 16px;
   font: 10px var(--rig-font-mono); color: #64748B;
 }
-/* Objectif (zoom) de la fenetre detachee : taux lisible entre les deux boutons. */
-.rig-zoom { align-items: center; }
-.rig-zoom__taux {
-  min-width: 52px; text-align: center;
-  font: 500 12px/1 var(--rig-font-mono); color: var(--rig-texte-2);
-}
 /* La fenetre detachee porte a gauche la LISTE DES PIECES du dossier (demande du
    03/12/2026) : un clic y ouvre une autre piece dans cette fenetre. La liste se
    replie (fleche) pour rendre toute la largeur au document. Elle est rangee en
