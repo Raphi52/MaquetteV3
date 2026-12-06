@@ -295,27 +295,36 @@
 /* Sur le rail, la pastille reste : c'est elle qui identifie l'operation. */
 .rig-accueil--menu-reduit .rig-menu__pastille { opacity: 1; }
 
-/* ---------- En-tete du menu et etat de rail (son bouton de repli « « » est
-   retire depuis le 03/12/2026, a la demande de l'utilisateur) ---------- */
+/* ---------- En-tete du menu et etat de rail (« Médaillon vertical », /draft conv-2394, 06/12/2026) ---------- */
 .rig-menu__entete {
+  position: relative;
   display: flex; align-items: center; justify-content: center; gap: var(--rig-esp-2);
-  padding: var(--rig-esp-2);
+  padding: 2px 6px var(--rig-esp-2);
   margin-bottom: var(--rig-esp-2);
   min-height: 40px;
 }
 
-/* ---------- Le LOGO Seal (conv-2376, 05/12/2026) ----------
-   Le cachet de cire bordeaux (wwwroot/logo/seal.svg) suivi du nom « Seal » en Georgia gras
-   (comme seal-nom.svg / seal-nom-sombre.svg), a la couleur du texte du rail (--rig-texte,
-   lisible sur rail sombre comme sur le rail blanc de « Violet pilules »), centre dans la
-   barre de gauche et sans filet anime dessous. */
+/* ---------- Le LOGO Seal « Médaillon vertical » (/draft conv-2394, 06/12/2026) ----------
+   Grand cachet de cire à double anneau perlé (wwwroot/logo/seal.svg) empilé au-dessus de
+   « — SEAL — » en Georgia capitales espacées, encadré de deux filets à la couleur d'accent
+   (--rig-or) et du texte du rail (--rig-texte, lisible sur rail sombre comme sur le rail
+   blanc de « Violet pilules »). Au survol de l'en-tête, la pastille .rig-menu__replier se
+   révèle pour replier/déplier le menu en rail. */
 .rig-menu__marque {
-  --rig-logo-h: 36px;
+  --rig-logo-h: 42px;
   display: inline-flex; flex-direction: column; align-items: center;
   min-width: 0;
+  background: none; border: 0; padding: 2px 6px;
+  border-radius: var(--rig-radius-sm);
+  cursor: pointer;
+}
+.rig-menu__marque:focus-visible {
+  outline: 2px solid var(--rig-focus);
+  outline-offset: 2px;
 }
 .rig-menu__identite {
-  display: inline-flex; align-items: center; gap: calc(var(--rig-logo-h) * .21);
+  display: inline-flex; flex-direction: column; align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 .rig-menu__sceau {
@@ -323,21 +332,77 @@
   width: var(--rig-logo-h); height: var(--rig-logo-h);
   display: block;
   user-select: none;
+  transition: transform .16s ease;
 }
+.rig-menu__marque:hover .rig-menu__sceau { transform: scale(1.03); }
+.rig-menu__titre-marque {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.rig-menu__trait {
+  flex: none;
+  width: 16px; height: 1px;
+  background: var(--rig-or);
+  opacity: .75;
+  transition: width .16s ease, opacity .16s ease;
+}
+.rig-menu__marque:hover .rig-menu__trait { width: 20px; opacity: 1; }
 .rig-menu__nom {
   color: var(--rig-texte);
-  font: 700 calc(var(--rig-logo-h) * .66)/1 Georgia, serif;
-  letter-spacing: .01em;
+  font: 600 12px/1 Georgia, serif;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  padding-left: .28em;
   white-space: nowrap;
+}
+
+/* Pastille discrète de repli en rail : masquée au repos pour laisser le médaillon centré,
+   révélée au survol de l'en-tête ou au focus clavier. */
+.rig-menu__replier {
+  position: absolute; top: 0; right: 2px;
+  width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--rig-menu-gris);
+  color: var(--rig-texte-2);
+  box-shadow: inset 0 0 0 1px var(--rig-bord-faible);
+  opacity: 0;
+  transition: opacity .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.rig-menu__replier svg {
+  fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-menu__entete:hover .rig-menu__replier,
+.rig-menu__entete:focus-within .rig-menu__replier,
+.rig-menu__replier:focus-visible {
+  opacity: 1;
+}
+.rig-menu__replier:hover {
+  background: var(--rig-fond-2);
+  color: var(--rig-texte);
+  box-shadow: inset 0 0 0 1px var(--rig-bord);
+}
+.rig-menu__replier:focus-visible {
+  outline: 2px solid var(--rig-focus);
+  outline-offset: 1px;
 }
 
 /* Sur le rail, il ne reste que le cachet du logo et les pastilles des operations :
    le texte n'aurait pas la place d'etre lu, mais rien ne disparait du
    modele — un clic sur une pastille ouvre l'operation. */
 .rig-accueil--menu-reduit .rig-menu { padding-left: 0; padding-right: 0; }
-.rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; }
-.rig-accueil--menu-reduit .rig-menu__marque { --rig-logo-h: 28px; }
+.rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; margin-bottom: 12px; }
+.rig-accueil--menu-reduit .rig-menu__marque { --rig-logo-h: 28px; padding: 0; }
+.rig-accueil--menu-reduit .rig-menu__titre-marque,
 .rig-accueil--menu-reduit .rig-menu__nom { display: none; }
+.rig-accueil--menu-reduit .rig-menu__replier {
+  top: auto; right: auto; bottom: -12px; left: 50%;
+  transform: translateX(-50%);
+  width: 20px; height: 20px;
+  background: var(--rig-rail);
+  box-shadow: inset 0 0 0 1px var(--rig-bord), 0 2px 6px rgba(0, 0, 0, .25);
+}
 .rig-accueil--menu-reduit .rig-menu__titre,
 .rig-accueil--menu-reduit .rig-menu__chevron,
 .rig-accueil--menu-reduit .rig-menu__compte,

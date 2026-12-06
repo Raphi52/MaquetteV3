@@ -49,7 +49,9 @@ function Ligne({ ecran, favori, devant, geste }: {
   )
 }
 
-export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, geste: GesteAccueil }) {
+export function Menu({ menu, reduit, geste, surAccueil }: {
+  menu: MenuVue, reduit: boolean, geste: GesteAccueil, surAccueil?: () => void
+}) {
   const [cherche, setCherche] = useState('')
   const q = plat(cherche.trim())
   const surFavoris = menu.favorisOuverts
@@ -74,19 +76,42 @@ export function Menu({ menu, reduit, geste }: { menu: MenuVue, reduit: boolean, 
     else if (ev.key === 'Enter' && q !== '' && premier) geste('ouvrir', premier)
   }
 
+  function revenirAccueil() {
+    setCherche('')
+    surAccueil?.()
+  }
+
   return (
     <nav className="rig-menu">
       <div className="rig-menu__entete">
-        {/* LE LOGO Seal (cachet bordeaux, conv-2376, 05/12/2026) : le sceau et le nom « Seal »
-            centres en tete du menu, le sceau seul sur le rail reduit (sans filet dessous). */}
-        <div className="rig-menu__marque">
-          <div className="rig-menu__identite">
+        {/* LE LOGO Seal « Médaillon vertical » (/draft conv-2394, 06/12/2026) :
+            grand cachet à double anneau perlé au-dessus de « — SEAL — » en capitales
+            espacées (cachet seul sur le rail réduit). Clic -> retour à l'accueil ;
+            survol de l'en-tête -> pastille discrète pour replier/déplier le rail. */}
+        <button type="button" className="rig-menu__marque"
+                title="Revenir à l'accueil" aria-label="Seal — Revenir à l'accueil"
+                onClick={revenirAccueil}>
+          <span className="rig-menu__identite">
             <img className="rig-menu__sceau" src="logo/seal.svg" alt={reduit ? 'Seal' : ''} draggable={false} />
-            {!reduit && <span className="rig-menu__nom">Seal</span>}
-          </div>
-        </div>
-        {/* Plus de bouton « « » de repli : retire a la demande de l'utilisateur (03/12/2026),
-            le menu reste deplie. */}
+            {!reduit && (
+              <span className="rig-menu__titre-marque">
+                <span className="rig-menu__trait" aria-hidden="true" />
+                <span className="rig-menu__nom">SEAL</span>
+                <span className="rig-menu__trait" aria-hidden="true" />
+              </span>
+            )}
+          </span>
+        </button>
+        <button type="button" className="rig-menu__replier"
+                title={reduit ? 'Déplier le menu' : 'Replier le menu en rail'}
+                aria-label={reduit ? 'Déplier le menu' : 'Replier le menu en rail'}
+                onClick={() => geste('menu')}>
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+            {reduit
+              ? <path d="M9 6l6 6-6 6" />
+              : <path d="M15 6l-6 6 6 6" />}
+          </svg>
+        </button>
       </div>
 
       {/* LES ONGLETS : « Tout » (les operations) et « Favoris » (les ecrans etoiles, leur nombre a cote).
