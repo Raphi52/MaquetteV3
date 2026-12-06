@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <Product>Seal</Product>
+    <AssemblyTitle>Seal</AssemblyTitle>
     <ApplicationIcon>rig.ico</ApplicationIcon>
     <!-- web/ (sources React et leur node_modules, des milliers de fichiers) n'est
          PAS un dossier de fichiers du projet : ni compile, ni copie, ni surveille

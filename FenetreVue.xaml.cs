@@ -35,7 +35,7 @@ public partial class FenetreVue : Window
         // fenetre sortie afficherait l'accueil au lieu de l'onglet qu'on vient
         // d'arracher.
         Racine = new Pont.RacinePlanTravail(App.Fenetre, App.Partage, modeFenetreVue: true, vueInitiale: Code);
-        Title = string.IsNullOrWhiteSpace(libelle) ? "RIG V3" : "RIG V3 - " + libelle;
+        Title = string.IsNullOrWhiteSpace(libelle) ? "Seal" : "Seal - " + libelle;
 
         // L'affaire montree ici vient d'y etre fermee (sa croix, Echap) : la fenetre
         // s'en va. Apres le geste en cours, pour ne pas fermer la page sous lui.
