@@ -69,13 +69,13 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     internal static string NonConcerne(string nature) => $"Non concerné : la surveillance {nature} n'a pas de relance.";
     internal static string SansInjonction(string nature) => $"La surveillance {nature} est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.";
     internal static string SansRadiation(string nature) => $"La surveillance {nature} n'a pas de radiation d'office.";
-    internal static string RadiationNonReprise(string nature) => $"La radiation d'office de la surveillance {nature} n'est pas encore reprise : sa liste de dossiers est une requête de la base du greffe, à relire dans RIG_DEV, et sa mention d'office CES40 non plus. Rien n'est écrit pour elle : décochez la ligne.";
+    internal static string RadiationNonReprise(string nature) => $"La radiation d'office de la surveillance {nature} n'est pas encore reprise dans RIG v3 (la mention d'office CES40 non plus) : faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
 
     /// <summary>Refus en rouge, ligne par ligne, sans rien écrire, de toute nature sans écran (SAGREM et SPERT compris, décision du chef,
     /// msg-684d8cfe) : sa recherche de dossiers est la requête de la base du greffe (NATURE_DILIGENCE_PARAM, SqlSelect), à relire dans RIG_DEV.
     /// Le filtre de RIG v2 (NatureDiligence.parametre.cs:870-1242) et ses tokens (:1183, :1193, :1203) ne sont pas portés sans cette requête.</summary>
     internal static string SansEcran(string geste, string nature)
-        => $"« {geste} » de la surveillance {nature} n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.";
+        => $"« {geste} » de la surveillance {nature} n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
     internal static string RienATraiter(string geste) => $"Aucun dossier à traiter pour « {geste} » sur les surveillances cochées : rien n'est enregistré.";
 
     private sealed record Surveillance(string Nature, string Gestion, bool SansRelance, bool SansRadiation, int NbMax);

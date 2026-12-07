@@ -19,8 +19,8 @@ erreur: ligne S123-124 = Non concerné : la surveillance S123-124 n'a pas de rel
 geste: Agir Relances
 ids: SDUREE
 resultat: refuse
-message: « Relances » de la surveillance SDUREE n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SDUREE = « Relances » de la surveillance SDUREE n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+message: « Relances » de la surveillance SDUREE n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SDUREE = « Relances » de la surveillance SDUREE n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus : une surveillance du greffe n'a pas d'injonction (le bouton n'existe que pour la gestion INJ, OPE_SURVEILLANCES.cs:44-52).
 geste: Agir Injonctions
@@ -33,23 +33,23 @@ erreur: ligne S123-125 = La surveillance S123-125 est une surveillance du greffe
 geste: Agir Relances
 ids: SAGREM
 resultat: refuse
-message: « Relances » de la surveillance SAGREM n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SAGREM = « Relances » de la surveillance SAGREM n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+message: « Relances » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SAGREM = « Relances » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus : la relance de SPERT n'est pas reprise, comme SAGREM (refus intérimaire, décision du chef). Rien n'est écrit pour elle.
 geste: Agir Relances
 ids: SPERT
 resultat: refuse
-message: « Relances » de la surveillance SPERT n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SPERT = « Relances » de la surveillance SPERT n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+message: « Relances » de la surveillance SPERT n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SPERT = « Relances » de la surveillance SPERT n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus, deux lignes en rouge : SDBE (injonction) n'a pas de radiation d'office ; celle de S123-136 n'est pas encore reprise.
 geste: Agir Radiations d'office
 ids: SDBE,S123-136
 resultat: refuse
-message: La surveillance SDBE n'a pas de radiation d'office ; La radiation d'office de la surveillance S123-136 n'est pas encore reprise : sa liste de dossiers est une requête de la base du greffe, à relire dans RIG_DEV, et sa mention d'office CES40 non plus. Rien n'est écrit pour elle : décochez la ligne.
+message: La surveillance SDBE n'a pas de radiation d'office ; La radiation d'office de la surveillance S123-136 n'est pas encore reprise dans RIG v3 (la mention d'office CES40 non plus) : faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 erreur: ligne SDBE = La surveillance SDBE n'a pas de radiation d'office.
-erreur: ligne S123-136 = La radiation d'office de la surveillance S123-136 n'est pas encore reprise : sa liste de dossiers est une requête de la base du greffe, à relire dans RIG_DEV, et sa mention d'office CES40 non plus. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne S123-136 = La radiation d'office de la surveillance S123-136 n'est pas encore reprise dans RIG v3 (la mention d'office CES40 non plus) : faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus : une ligne qui n'est pas une surveillance de la console (SNONVIS est cachee par son parametre VisibleConsole).
 geste: Agir Relances
