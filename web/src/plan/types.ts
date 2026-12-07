@@ -317,6 +317,20 @@ export interface DossierVue {
   editionsDestinataires: DestinataireEdition[]
   /** Les documents de l'affaire lus dans la base, que le choix du document propose apres ceux du tableau ; aucun sur la demonstration. */
   editionsDocuments: DocumentAjoutable[]
+  /** Compteur de dossiers valides, code greffe grave et dossier suivant a enchainer (Pont/PlanTravailScellement.cs). */
+  scellement?: ScellementVue | null
+}
+/** Prochain dossier non valide pret a monter de la pile apres scellement. */
+export interface DossierSuivantVue {
+  numero: string
+  objet: string
+  siren: string
+}
+/** Etat du scellement de cire et de l'enchainement (Pont/PlanTravailScellement.cs). */
+export interface ScellementVue {
+  valides: number
+  greffe: string
+  suivant: DossierSuivantVue | null
 }
 /** Un document qu'on peut envoyer a un destinataire ajoute, lu dans la base (Pont/PlanTravailEditions.cs, DocumentAjoutable) :
  *  son code, que le geste « editionAjouterDestinataire » porte, et son libelle, celui que la ligne montrera. */

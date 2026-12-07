@@ -125,7 +125,11 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
                                 LigneEdition[] Editions, bool EditionsReplie, double EditionsHauteur,
                                 EditionErreur[] EditionsErreurs, EditionFigee[] EditionsFigees, string EditionsVide,
                                 string? EditionsAvis, SuggestionsEditions EditionsSuggestions,
-                                DestinataireEdition[] EditionsDestinataires, DocumentAjoutable[] EditionsDocuments);
+                                DestinataireEdition[] EditionsDestinataires, DocumentAjoutable[] EditionsDocuments)
+{
+    /// <summary>Compteur de dossiers valides, code greffe grave et dossier suivant pret a enchainer (Pont/PlanTravailScellement.cs).</summary>
+    public ScellementVue? Scellement { get; init; }
+}
 // fix-ok: champ neuf (EditionsDocuments), pas un correctif -- mesure (plan-b3b4f134 lot 4) : la vue ne portait pas les DocumentsProposables lus.
 
 /// <summary>Un verbe de la barre d'actions et ses actions disponibles.</summary>
@@ -489,7 +493,10 @@ public sealed partial class SessionPlanTravail
             ModeFenetreVue,
             VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
             ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d),
-            DestinatairesProposables(d), DocumentsProposables(d));
+            DestinatairesProposables(d), DocumentsProposables(d))
+        {
+            Scellement = VueScellement(d),
+        };
     }
 
     /// <summary>
@@ -936,6 +943,7 @@ public sealed partial class SessionPlanTravail
             case "supprimerFiche": SupprimerFiche(EtapeDe(Texte(valeur))); break;
             case "valider": ValiderDossier(); break;
             case "rouvrir": RouvrirDossier(); break;
+            case "dossierSuivant": OuvrirDossierSuivant(Texte(valeur)); break;
             case "allerAuDefaut":
             {
                 var g = Lire<GesteDefaut>(valeur);

@@ -901,6 +901,17 @@ internal static class Programme
         Exiger(plan.Vue().Dossier!.Etapes!.Recap is { Valide: true },
             "revenir sur l'onglet de l'affaire la retrouve telle qu'on l'a laissee (sa saisie validee)");
 
+        // --- 6 bis. Scellement de cire & pile qui glisse (conv-2396, tour 3 prop. 1).
+        var scel = plan.Vue().Dossier!.Scellement;
+        Exiger(scel is { Valides: >= 1, Greffe.Length: > 0, Suivant: { Numero.Length: > 0 } }
+               && scel.Suivant.Numero != "004176",
+            "le scellement annonce le compteur de valides, le greffe et le dossier suivant non valide");
+        var numeroSuivant = scel!.Suivant!.Numero;
+        Agir("dossierSuivant", numeroSuivant);
+        Exiger(plan.Vue().Dossier is { Numero: var nSuiv, Etapes: not null } && nSuiv == numeroSuivant,
+            "dossierSuivant ouvre le prochain dossier directement en saisie guidee (etapes + document)");
+        Agir("fermerDossier");
+
         // --- 7. Fiches multiples : ajouter un etablissement.
         Agir("ouvrirNumero", "004176");
         Agir("arbreActiver", Ligne(plan.Vue().Dossier!.Arbre, "Statuts signes")!.Id);
