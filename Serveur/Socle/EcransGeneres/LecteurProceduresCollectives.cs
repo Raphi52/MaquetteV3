@@ -434,16 +434,19 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             // un ajout et une fin de mission se saisissent en lignes (DepotsPcV2.OrganesAsync, la grille de RIG v2).
             new SectionFiche(OrganesEtapePcV2.Section,
             [
-                new(OrganesEtapePcV2.ChampOrganes, "") { Colonnes = ["N°", "Fonction", "Abrégé", "Mission", "Fin de mission", "Date de fin"],
+                new(OrganesEtapePcV2.ChampOrganes, "") { Colonnes = ["N°", "Fonction", "Abrégé", "Mission", "Date de début", "Fin de mission", "Date de fin"],
                     Lignes = OrganesEtapePcV2.Lignes(await OrganesEtapePcV2.LireAsync(baseGreffe, null, p, ct)) },
                 new(OrganesEtapePcV2.ChampAjouter, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampTerminer, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampDate, "") { Modifiable = motif is null },
                 // La modification d'un organe déjà saisi (lot 30 du 07/12/2026) : son n° (son rang dans le tableau), la personne qui le remplace, la mission
-                // d'un administrateur, ou sa suppression (OrganesEtapePcV2.cs).
+                // d'un administrateur, ses dates et sa réouverture, ou sa suppression (OrganesEtapePcV2.cs).
                 new(OrganesEtapePcV2.ChampNumeroOrgane, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampNouvelAbrege, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampNouvelleMission, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampNouvelleDateDebut, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampNouvelleDateFin, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampReouvrir, FormeLigne.Case(false)) { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampSupprimerOrgane, FormeLigne.Case(false)) { Modifiable = motif is null },
             ]),
             // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).

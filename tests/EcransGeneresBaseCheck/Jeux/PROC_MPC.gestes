@@ -518,7 +518,7 @@ geste: Enregistrer
 ids: P-1316107
 valeur: Organes › N° de l'organe à modifier ou supprimer = 2
 resultat: refuse
-erreur: Organes › Nouvel abrégé de l'organe = « Nouvel abrégé de l'organe » : saisissez l'abrégé de la personne qui le remplace, la mission, ou cochez « Supprimer l'organe ».
+erreur: Organes › Nouvel abrégé de l'organe = « Nouvel abrégé de l'organe » : saisissez l'abrégé de la personne qui le remplace, la mission, une date, la réouverture, ou cochez « Supprimer l'organe ».
 ---
 # 56. Une même ligne ne se modifie pas et ne prend pas fin dans le même geste : rouge sur « Terminer la mission » (N° 2 : JCS MPCJCS3, la fin
 #     de mission vise la ligne de cette personne et de cette fonction). Jumeau accepté : bloc 43.
@@ -569,4 +569,112 @@ valeur: Diffusion et débiteur › Non diffusable =
 resultat: fait
 contient: informations de diffusion modifiées
 controle: SELECT CONVERT(int, PRCLL_NON_DIFFUSABLE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 0
+---
+# 62. Une date de début sur un organe en mission (N° 1, JCS MPCJCS2) : elle s'écrit sur sa ligne. Jumeau refusé : bloc 63.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Nouvelle date de début de l'organe = 2026-03-01
+resultat: fait
+contient: organe n° 1 modifié
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
+---
+# 63. Une date de début illisible (2026-13-45) : rouge sur « Nouvelle date de début de l'organe », rien n'est écrit (la date du bloc 62 reste). Jumeau accepté : bloc 62.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Nouvelle date de début de l'organe = 2026-13-45
+resultat: refuse
+erreur: Organes › Nouvelle date de début de l'organe = « Nouvelle date de début de l'organe » : date illisible (2026-13-45).
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
+---
+# 64. Une date de fin sur un organe encore en mission (N° 1) : rouge sur « Nouvelle date de fin de l'organe », rien n'est écrit. Jumeau accepté : bloc 67 (mission terminée).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Nouvelle date de fin de l'organe = 2026-03-10
+resultat: refuse
+erreur: Organes › Nouvelle date de fin de l'organe = « Nouvelle date de fin de l'organe » : la mission de cet organe n'est pas terminée. Sa date de fin ne se saisit que pour une mission terminée.
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_FIN, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => -
+---
+# 65. Réouvrir la mission d'un administrateur encore en mission (N° 3, ADJ MPCADJ) : rouge sur « Réouvrir la mission de l'organe », rien n'est écrit. Jumeau accepté : bloc 69 (mission terminée).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 3
+valeur: Organes › Réouvrir la mission de l'organe = oui
+resultat: refuse
+erreur: Organes › Réouvrir la mission de l'organe = « Réouvrir la mission de l'organe » : sa mission n'est pas terminée, il n'y a rien à rouvrir.
+controle: SELECT CONVERT(int, GRRPC_FIN_MISSION) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316956 => 0
+---
+# 66. Fin de mission de COP MPCCOP2 (N° 4) par la grille (« Terminer la mission », comme les autres fins) : la mission se termine au 15/04/2026.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › Terminer la mission = COP MPCCOP2
+valeur: Organes › Date de la mission = 2026-04-15
+resultat: fait
+contient: fins de mission : COP MPCCOP2
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-15
+---
+# 67. Une date de fin sur la mission terminée de N° 4 : elle se réécrit. Jumeau refusé : bloc 64 (mission en cours).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Nouvelle date de fin de l'organe = 2026-04-20
+resultat: fait
+contient: organe n° 4 modifié
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-20
+---
+# 68. Une date de fin et la réouverture ensemble sur N° 4 : une mission réouverte n'a pas de date de fin. Rouge sur « Nouvelle date de fin de l'organe », rien n'est écrit (la date du bloc 67 reste). Jumeaux acceptés : blocs 67 (date seule) et 69 (réouverture seule).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Nouvelle date de fin de l'organe = 2026-04-22
+valeur: Organes › Réouvrir la mission de l'organe = oui
+resultat: refuse
+erreur: Organes › Nouvelle date de fin de l'organe = « Nouvelle date de fin de l'organe » : une mission réouverte n'a pas de date de fin. Retirez l'une des deux saisies.
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-20
+---
+# 69. Réouverture de la mission terminée de N° 4 : la fin de mission est décochée, et la date de fin reste en place (RIG v2 : le champ lié se cache, il ne se vide pas). Jumeau refusé : bloc 65 (mission en cours).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Réouvrir la mission de l'organe = oui
+resultat: fait
+contient: organe n° 4 modifié
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 0|2026-04-20
+---
+# 70. Une mission déjà rouverte (N° 4, de nouveau en mission) : rien à rouvrir, rouge sur « Réouvrir la mission de l'organe ». Jumeau accepté : bloc 69.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Réouvrir la mission de l'organe = oui
+resultat: refuse
+erreur: Organes › Réouvrir la mission de l'organe = « Réouvrir la mission de l'organe » : sa mission n'est pas terminée, il n'y a rien à rouvrir.
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 0|2026-04-20
+---
+# 71. Une date de début sur un mandataire (N° 4, COP MPCCOP2) : elle s'écrit dans GRRPC_DATE_DEBUT, mission en cours ou non.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Nouvelle date de début de l'organe = 2026-03-05
+resultat: fait
+contient: organe n° 4 modifié
+controle: SELECT ISNULL(CONVERT(varchar(10), GRRPC_DATE_DEBUT, 23), '-') FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 2026-03-05
+---
+# 72. Une date de début et la suppression du même organe (N° 2) : refusées sur « Supprimer l'organe », rien n'est écrit, ni la suppression ni la date. Jumeau accepté : bloc 62 (la date seule).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 2
+valeur: Organes › Nouvelle date de début de l'organe = 2026-03-02
+valeur: Organes › Supprimer l'organe = oui
+resultat: refuse
+erreur: Organes › Supprimer l'organe = « Supprimer l'organe » : supprimez cet organe, ou modifiez-le, pas les deux.
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(CONVERT(varchar(10), MAX(ETJCM_DATE_DEBUT), 23), '-')) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316966 => 1|-
+---
+# 73. Une saisie de date sans n° d'organe : rouge sur « N° de l'organe à modifier ou supprimer », rien n'est écrit. Jumeau accepté : bloc 62 (avec son n°).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › Nouvelle date de début de l'organe = 2026-03-06
+resultat: refuse
+erreur: Organes › N° de l'organe à modifier ou supprimer = « N° de l'organe à modifier ou supprimer » : indiquez l'organe à modifier ou à supprimer.
 ---

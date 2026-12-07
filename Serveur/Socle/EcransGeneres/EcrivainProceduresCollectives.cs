@@ -87,6 +87,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LA DEVISE (CHFPC_MONNAIE, les chiffres, lot 30, 07/12/2026) : trois lettres au plus, sans contrôle de liste (RIG v2 ne le fait pas) ;
 ///   - LES ORGANES MODIFIÉS OU SUPPRIMÉS (lot 30, 07/12/2026) : la personne (son abrégé actif) et la mission d'un administrateur d'un organe déjà saisi, et sa
 ///     suppression (un mandataire renuméroté 1..n dans sa fonction, un juge non : OPE_MANDATAIRE_PC.cs:370-381, OPE_JUGE.cs:596-606) : OrganesEtapePcV2.cs ;
+///   - LES DATES D'UN ORGANE DÉJÀ SAISI ET SA RÉOUVERTURE (lot 30, 07/12/2026) : la date de début (libre), la date de fin (une mission terminée seulement)
+///     et la réouverture d'une mission terminée (fin de mission décochée ; sa date de fin reste liée, comme RIG v2 : OPE_JUGE.cs:308-317, :512-514 ;
+///     OPE_MANDATAIRE_PC.cs:212-215) : OrganesEtapePcV2.cs ;
 ///   - LES INFORMATIONS DE DIFFUSION DE LA PC (lot 30, 07/12/2026) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
 ///     (PRCLL_NON_DIFFUSABLE, PRCLL_DIFFUSION_MINITEL, PRCLL_NOM_DEBITEUR_PRINCIPAL ; OPE_PROCEDURE_COLLECTIVE.cs:179-205) : DiffusionPcV2.cs ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
@@ -114,9 +117,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     fiche, car elles peuvent rendre la modification facturée ;
 ///   - L'INTERVENANT DE LA PC (ETP_INTERVENANT_PC, OPE_INTERVENANT_PC.cs, 703 lignes ; INTERVENANT_PC) : son identité reprise d'un répertoire
 ///     (NINSC, ENTRP, dossier RCS), son adresse, sa fonction ;
-///   - LES DATES D'UN ORGANE DÉJÀ SAISI ET LA RÉOUVERTURE D'UNE MISSION TERMINÉE : la date de début ou de fin d'un organe (ETJCM_DATE_DEBUT,
-///     ETJCM_DATE_FIN, GRRPC_DATE_DEBUT, GRRPC_DATE_FIN ; OPE_JUGE.cs:311-317) et la fin de mission annulée (ultCBFinMission) ne sont pas reprises. La
-///     personne, la mission et la suppression d'un organe le sont (OrganesEtapePcV2.cs) ;
+///   - UNE DATE D'ORGANE NE S'EFFACE PAS ici : une saisie vide laisse la date en place (RIG v2 la vide : champ lié, OPE_JUGE.cs:315-317) ;
 ///   - LES ÉTABLISSEMENTS (ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs, 265 lignes ; ETABLISSEMENT_PC) : type d'adresse, activité, code NAF, origine
 ///     des fonds, mode d'exploitation, dates, salariés, NIC, enseigne ; leur adresse (ADRESSE, copiée à la PC par le premier établissement,
 ///     OPE_ETABLISSEMENT_PC.cs, UpdateAdressePC). Le nombre d'établissements reste recompté à la sauvegarde ;

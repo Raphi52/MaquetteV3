@@ -114,9 +114,12 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // (OrganesEtapePcV2.cs). La date de la mission vaut début (ajout) et fin (fin de mission).
                 Marche("Organes", "Juges, mandataires et administrateur de la PC ou de la prévention. Un ajout : « FONCTION ABREGE » (« ADJ ABREGE ASS » pour une mission). " +
                     "Une fin de mission : « FONCTION ABREGE » pour un organe en mission. La date de la mission vaut début (ajout) et fin (fin de mission). " +
-                    "Pour modifier un organe : son n° dans le tableau, puis son nouvel abrégé et/ou sa mission ; « Supprimer l'organe » le retire.", false,
+                    "Pour modifier un organe : son n° dans le tableau, puis son nouvel abrégé, sa mission, ses dates (début ; fin pour une mission terminée) ou sa " +
+                    "réouverture. « Supprimer l'organe » le retire.", false,
                     Champ.Tableau("Organes de la procédure"), Champ.Zone("Ajouter un organe"), Champ.Zone("Terminer la mission"), Champ.Date("Date de la mission"),
-                    "N° de l'organe à modifier ou supprimer", "Nouvel abrégé de l'organe", "Nouvelle mission de l'administrateur", Champ.Case("Supprimer l'organe")),
+                    "N° de l'organe à modifier ou supprimer", "Nouvel abrégé de l'organe", "Nouvelle mission de l'administrateur",
+                    Champ.Date("Nouvelle date de début de l'organe"), Champ.Date("Nouvelle date de fin de l'organe"),
+                    Champ.Case("Réouvrir la mission de l'organe"), Champ.Case("Supprimer l'organe")),
                 Marche("Parties et appels", "Parties de l'instance liée, appels d'affaire, décision judiciaire, chef de demande et réponse du défendeur.", false,
                     Champ.Tableau("Parties"), Champ.Tableau("Appels d'affaire"), Champ.Tableau("Décision judiciaire"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
                 // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec
