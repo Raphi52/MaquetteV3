@@ -88,7 +88,7 @@ Procédure › Date d'ouverture = 2026-03-03
 controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 AND PRCLL_DATE_CESS_PAIEMENT = '20260220' AND PRCLL_COMPTEUR_MAJ = 1 AND PRCLL_DATE_MAJ > '20250101' AND PRCLL_DEPARTEMENT_RM = '62' AND PRCLL_NUM_RM = 'RM6' AND PRCLL_JURIDICTION_EXTERIEURE = 'JUREX' AND PRCLL_ETAT_INFO = '2' AND PRCLL_ETAT_PC = '1' AND PRCLL_TYPE_PC = '1' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316106' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
 controle: SELECT CONVERT(varchar(5), PRCLL_NOMBRE_ETABLISSEMENT) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => 2
-controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => NP2027p16106 SE412000001 DEalpha DEbanc DEsarl NAmpc NAzeta NAmpczeta|20260303|-|-|-|-|-
+controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => NP2027p16106 SE412000001 DEalpha DEbanc DEsarl NAmpc NAzeta NAmpczeta JUjuge JUbanc|20260303|-|-|-|-|-
 ---
 # 11. PC hors forfait mais NON facturee (client en compte, reglage « N ») : ecrite. Comme DoPreparerSauvegarde puis Sauve :
 #     registre des metiers et juridiction exterieure vides (cases decochees), etat 9 -> 1 et type 0 -> 1 (recalcules), etat
@@ -235,3 +235,175 @@ valeur: Procédure › Date de cessation des paiements = 2026-01-20
 valeur: Facturation › Articles = 99-MPC9
 resultat: refuse
 erreur: Facturation › Articles = Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (99-MPC9).
+---
+# 23. Un élément d'actif ajouté (n° vide, date seule) : il prend le n° 1 (ETP_ELEMENTS_ACTIFS, AddElementActif). Jumeau refusé : bloc 24.
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › Date limite de l'offre = 2026-06-30
+resultat: fait
+contient: élément actif n° 1 ajouté
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CONVERT(varchar(10), ELMAC_DATE_LIMITE, 23)), '|', MAX(ELMAC_NUM_ORDRE)) FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = 1316106 => 1|2026-06-30|1
+---
+# 24. Aucun changement (n° 1 à la même date) : rien ne s'écrit, le geste garde les valeurs de la PC. Jumeau accepté : bloc 25.
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › N° de l'élément actif = 1
+valeur: Éléments actifs › Date limite de l'offre = 2026-06-30
+resultat: refuse
+message: Aucun champ n'est modifié : la PC 2027P16106 garde ses valeurs.
+---
+# 25. Le n° 1 change de date limite : la ligne reste la même (ELMAC_DATE_LIMITE). Jumeau refusé : bloc 24 (même date).
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › N° de l'élément actif = 1
+valeur: Éléments actifs › Date limite de l'offre = 2026-07-01
+resultat: fait
+contient: élément actif n° 1 modifié
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CONVERT(varchar(10), ELMAC_DATE_LIMITE, 23))) FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = 1316106 => 1|2026-07-01
+---
+# 26. Un n° qui n'existe pas (la PC n'a que le n° 1) : rouge sur « N° de l'élément actif ». Jumeau accepté : bloc 25 (n° 1).
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › N° de l'élément actif = 5
+valeur: Éléments actifs › Date limite de l'offre = 2026-07-02
+resultat: refuse
+erreur: Éléments actifs › N° de l'élément actif = « N° de l'élément actif » : la PC 2027P16106 n'a pas d'élément actif n° 5.
+message: « N° de l'élément actif » : la PC 2027P16106 n'a pas d'élément actif n° 5.
+---
+# 27. Une date illisible (format jj/mm/aaaa, pas celui de la fiche) : rouge sur « Date limite de l'offre ». Jumeau accepté : bloc 25.
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › N° de l'élément actif = 1
+valeur: Éléments actifs › Date limite de l'offre = 31/12/2026
+resultat: refuse
+erreur: Éléments actifs › Date limite de l'offre = « Date limite de l'offre » : date illisible (31/12/2026).
+message: « Date limite de l'offre » : date illisible (31/12/2026).
+---
+# 28. Une prévention n'a pas d'éléments d'actif (PROC_MPC.cs:396) : refus, rien n'est écrit. Jumeau accepté : bloc 25 (une PC).
+geste: Enregistrer
+ids: R-1316201
+valeur: Éléments actifs › Date limite de l'offre = 2026-07-01
+resultat: refuse
+contient: ne se modifient que sur une procédure collective
+---
+# 29. Un 2e élément s'ajoute à la suite (n° 2). Jumeau : bloc 30 (la suppression du n° 1 renumérote).
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › Date limite de l'offre = 2026-08-01
+resultat: fait
+contient: élément actif n° 2 ajouté
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ELMAC_NUM_ORDRE)) FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = 1316106 => 2|2
+---
+# 30. Le n° 1 est supprimé : le n° 2 reprend le n° 1 (renumérotation 1..n, ETP_ELEMENTS_ACTIFS.cs ChangementNumOrdre). Jumeau : bloc 29.
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › N° de l'élément actif = 1
+valeur: Éléments actifs › Supprimer l'élément actif = oui
+resultat: fait
+contient: élément actif n° 1 supprimé
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CONVERT(varchar(10), ELMAC_DATE_LIMITE, 23)), '|', MAX(ELMAC_NUM_ORDRE)) FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = 1316106 => 1|2026-08-01|1
+---
+# 31. Supprimer sans dire lequel : rouge sur « N° de l'élément actif ». Jumeau accepté : bloc 30 (n° 1).
+geste: Enregistrer
+ids: P-1316106
+valeur: Éléments actifs › Supprimer l'élément actif = oui
+resultat: refuse
+erreur: Éléments actifs › N° de l'élément actif = « N° de l'élément actif » : indiquez l'élément à supprimer.
+message: « N° de l'élément actif » : indiquez l'élément à supprimer.
+---
+# 32. La devise seule (3 lettres) crée la ligne de chiffres avec cette devise (ComboDevise, CHFPC_MONNAIE). Jumeau refusé : bloc 33.
+geste: Enregistrer
+ids: P-1316106
+valeur: Chiffres économiques › Devise = USD
+resultat: fait
+contient: chiffres économiques : 1 enregistré
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_MONNAIE)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106 => 1|USD
+---
+# 33. Une devise de plus de 3 lettres : rouge sur « Devise », rien n'est écrit (CHFPC_MONNAIE varchar(3)). Jumeau accepté : bloc 32 (USD).
+geste: Enregistrer
+ids: P-1316106
+valeur: Chiffres économiques › Devise = DOLLARS
+resultat: refuse
+erreur: Chiffres économiques › Devise = « Devise » : 3 lettres au plus (DOLLARS).
+message: « Devise » : 3 lettres au plus (DOLLARS).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_MONNAIE)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106 => 1|USD
+---
+# 34. Un ajout d'organe : le mandataire actif MPCLQJ est LQJ de la PC, la date vaut son debut (GRRPC_DATE_DEBUT, la grille de RIG v2).
+#     Jumeaux refuses : blocs 35 (mandataire inactif), 36 (mission hors ADJ), 38 (date absente).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Ajouter un organe = LQJ MPCLQJ
+valeur: Organes › Date de la mission = 2026-06-01
+resultat: fait
+contient: organes ajoutés : LQJ MPCLQJ
+controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_NUM_ORDRE), '|', MAX(CONVERT(varchar(10), GRRPC_DATE_DEBUT, 23))) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316106 AND GRRPC_FONCTION_PC = 'LQJ' => 1|1|2026-06-01
+---
+# 35. Un mandataire inactif (MPCINACT) n'entre pas au repertoire actif : rouge sur « Ajouter un organe ». Jumeau accepte : bloc 34 (MPCLQJ actif).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Ajouter un organe = LQJ MPCINACT
+valeur: Organes › Date de la mission = 2026-06-01
+resultat: refuse
+erreur: Organes › Ajouter un organe = Aucun mandataire actif n'a l'abrégé « MPCINACT » dans le répertoire du greffe (MANDATAIRE_PC).
+message: Aucun mandataire actif n'a l'abrégé « MPCINACT » dans le répertoire du greffe (MANDATAIRE_PC).
+---
+# 36. Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : refus, rien n'est ecrit. Jumeau accepte : bloc 34 (sans mission).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Ajouter un organe = LQJ MPCLQJ ASS
+valeur: Organes › Date de la mission = 2026-06-01
+resultat: refuse
+erreur: Organes › Ajouter un organe = Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : « LQJ MPCLQJ ASS ».
+message: Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : « LQJ MPCLQJ ASS ».
+---
+# 37. Un juge suppleant (JCS) actif s'ajoute a la PC (ETRE_JUGE_COMM, JUGE). Pas de qualite JCS dans le banc : seul l'abrege compte.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Ajouter un organe = JCS MPCJCT
+valeur: Organes › Date de la mission = 2026-06-02
+resultat: fait
+contient: organes ajoutés : JCS MPCJCT
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ETJCM_NUM_ORDRE)) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = 1316106 AND ETJCM_FONCTION_PC = 'JCS' => 1|1
+---
+# 38. Un ajout sans date de mission : rouge sur « Date de la mission ». Jumeau accepte : bloc 34 (avec sa date).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Ajouter un organe = LQJ MPCLQJ
+resultat: refuse
+erreur: Organes › Date de la mission = « Date de la mission » : saisissez la date de la mission (son début pour un ajout, sa fin pour une fin de mission).
+message: « Date de la mission » : saisissez la date de la mission (son début pour un ajout, sa fin pour une fin de mission).
+---
+# 39. La fin de mission du liquidateur en mission (LIQ MPCLIQ) : GRRPC_FIN_MISSION = 1 et GRRPC_DATE_FIN = 15/06/2026. Jumeau refuse : bloc 40.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Terminer la mission = LIQ MPCLIQ
+valeur: Organes › Date de la mission = 2026-06-15
+resultat: fait
+contient: fins de mission : LIQ MPCLIQ
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316951 => 1|2026-06-15
+---
+# 40. Le meme liquidateur n'est plus en mission : sa fin de mission est refusee sur « Terminer la mission », rien n'est ecrit. Jumeau accepte : bloc 39.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Terminer la mission = LIQ MPCLIQ
+valeur: Organes › Date de la mission = 2026-06-16
+resultat: refuse
+erreur: Organes › Terminer la mission = « LIQ MPCLIQ » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.
+message: « LIQ MPCLIQ » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.
+---
+# 41. Une fin de mission sans date : rouge sur « Date de la mission ». Jumeau accepte : bloc 39 (avec sa date).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Terminer la mission = LQJ MPCLQJ
+resultat: refuse
+erreur: Organes › Date de la mission = « Date de la mission » : saisissez la date de la mission (son début pour un ajout, sa fin pour une fin de mission).
+message: « Date de la mission » : saisissez la date de la mission (son début pour un ajout, sa fin pour une fin de mission).
+---
+# 42. Une prevention a ses organes (GERER_PC.GRRPC_ID_PREVE, la grille de RIG v2 pour le porteur PREVE) : un ajout MAH sur R-1316201.
+geste: Enregistrer
+ids: R-1316201
+valeur: Organes › Ajouter un organe = MAH MPCLQJ
+valeur: Organes › Date de la mission = 2026-06-03
+resultat: fait
+contient: organes ajoutés : MAH MPCLQJ
+controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_FONCTION_PC)) FROM v2.GERER_PC WHERE GRRPC_ID_PREVE = 1316201 => 1|MAH

@@ -38,7 +38,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (ProcedureLue.Facturable) s'ouvre en saisie : son etape Facturation se remplit (articles, client au compte de la PC).
 ///
 /// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, la modification FACTUREE ou TARIFEE d'une PC, l'ajout d'un
-/// evenement (survenu, a venir, annonce BODACC) et d'une note (lot 30 du plan-0b5d53ce, 07/12/2026). fix-ok: mesure le 26/11/2026 -- le
+/// evenement (survenu, a venir, annonce BODACC), d'une note, des chiffres (devise comprise), des elements d'actif et des organes (ajout, fin
+/// de mission) (lot 30 du plan-0b5d53ce, 07/12/2026). fix-ok: mesure le 26/11/2026 -- le
 /// premier jet disait toute modification de PC facturee ; PROC_MPC.cs:482-503 ne facture qu'une PC hors forfait dont le reglage
 /// MPC_TYPE_FACTURATION_* vaut F ou T, jamais une PC au forfait ni une prevention (RIG_DEV : 10 272 PC au forfait sur 28 423,
 /// 2 338 preventions, les deux reglages a « F »).
@@ -79,12 +80,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
     /// <summary>La section « Chiffres économiques » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les chiffres de la PC ou de la prévention, une
     /// ligne de v2.CHIFFRES_PC (CHFPC_ID_PRCLL ou CHFPC_ID_PREVE). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
-    /// La devise (ComboDevise) et la liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) ne sont pas reprises ici : NON REPRIS de l'écrivain.</summary>
+    /// La liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) n'est pas reprise ici : NON REPRIS de l'écrivain. La devise l'est (type Texte, ci-dessous).</summary>
     internal const string SectionChiffres = "Chiffres économiques";
 
     /// <summary>Comment un chiffre se saisit et se lit : un entier (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:26-47 ; smallint pour l'âge, BASE CHIFFRES_PC.cs:153),
     /// un montant (Ult_Montant pour le CA ; les totaux, Ult_Text, sont des colonnes money : OPE_CHIFFRES_PC.Designer.cs:46), une case (bit : « oui » ou vide).</summary>
-    internal enum TypeChiffre { Entier, Montant, Case }
+    internal enum TypeChiffre { Entier, Montant, Case, Texte }
 
     /// <summary>Un chiffre : son libellé de RIG v2 (le champ de la fiche), sa colonne de v2.CHIFFRES_PC, son type.</summary>
     internal sealed record ChiffreChamp(string Libelle, string Colonne, TypeChiffre Type);
@@ -112,6 +113,9 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         new("Comité des créanciers", "CHFPC_COMITE_CREANCIER", TypeChiffre.Case),
         new("Délégué du personnel", "CHFPC_DELEGUES_PERSONNEL", TypeChiffre.Case),
         new("Débiteur demande la LJ", "CHFPC_DEMANDE_LJ", TypeChiffre.Case),
+        // La devise (ComboDevise, OPE_CHIFFRES_PC.Designer.cs:190-197 ; CHFPC_MONNAIE varchar(3), BASE CHIFFRES_PC.cs:76) : une saisie de 3 lettres
+        // au plus. RIG v2 ne contrôle pas son existence (MetierValeurInexistanteErreur = false) : la V3 ne la contrôle pas non plus.
+        new("Devise", "CHFPC_MONNAIE", TypeChiffre.Texte),
     ];
 
     /// <summary>La ligne de v2.CHIFFRES_PC de la PC ou de la prévention : son identifiant (CHFPC_ID_CHFFP) et ses valeurs, par colonne de <see cref="Chiffres"/>
@@ -389,6 +393,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         (_, null) => "",
         (TypeChiffre.Case, _) => FormeLigne.Case(valeur is true),
         (TypeChiffre.Entier, _) => Convert.ToInt64(valeur, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+        (TypeChiffre.Texte, _) => Convert.ToString(valeur, CultureInfo.InvariantCulture) ?? "",
         _ => Convert.ToDecimal(valeur, CultureInfo.InvariantCulture).ToString("0.##", Francais),
     };
 
@@ -415,6 +420,16 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
             ]),
+            // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : juges et mandataires de la PC ou de la prévention (OrganesEtapePcV2.cs), lus en tableau ;
+            // un ajout et une fin de mission se saisissent en lignes (DepotsPcV2.OrganesAsync, la grille de RIG v2).
+            new SectionFiche(OrganesEtapePcV2.Section,
+            [
+                new(OrganesEtapePcV2.ChampOrganes, "") { Colonnes = ["N°", "Fonction", "Abrégé", "Mission", "Fin de mission", "Date de fin"],
+                    Lignes = OrganesEtapePcV2.Lignes(await OrganesEtapePcV2.LireAsync(baseGreffe, null, p, ct)) },
+                new(OrganesEtapePcV2.ChampAjouter, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampTerminer, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampDate, "") { Modifiable = motif is null },
+            ]),
             // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
             new SectionFiche(SectionChiffres,
             [
@@ -431,6 +446,15 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 // Une note à la fois (comme la note de l'instance, LecteurInstanceJudiciaire.cs) : n° vide pour en ajouter une, son n° pour la modifier ou la supprimer.
                 .. new[] { ChampNumNote, ChampDateNote, ChampOrigineNote, ChampTexteNote, ChampSupprimerNote }
                     .Select(c => new ChampFiche(c, c == ChampSupprimerNote ? FormeLigne.Case(false) : "") { Modifiable = motif is null }),
+            ]),
+            // Les éléments d'actif de la PC (lot 30 du plan-0b5d53ce, 07/12/2026) : une ligne de v2.ELEMENT_ACTIF par élément, ses saisies une à la fois
+            // (ElementsActifsPcV2.cs ; RIG v2 : ETP_ELEMENTS_ACTIFS, PROC_MPC.cs:332-336). Une prévention n'en a pas : rien n'est modifiable.
+            new SectionFiche(ElementsActifsPcV2.Section,
+            [
+                new(ElementsActifsPcV2.ChampTableau, "") { Colonnes = ["N°", "Date limite de l'offre"], Lignes = ElementsActifsPcV2.Lignes(await ElementsActifsPcV2.LireAsync(baseGreffe, null, p, ct)) },
+                new(ElementsActifsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
+                new(ElementsActifsPcV2.ChampDate, "") { Modifiable = motif is null && p.Pc },
+                new(ElementsActifsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null && p.Pc },
             ]),
             new SectionFiche(SectionFacturation,
             [

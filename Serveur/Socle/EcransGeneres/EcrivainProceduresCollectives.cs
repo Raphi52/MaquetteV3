@@ -80,6 +80,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     seules les colonnes qui changent s'ecrivent ; une ligne se CREE a la premiere saisie (la devise EUR, les cases non saisies a faux), comme RIG v2
 ///     (ProcedureCollective.cs:3156 : chiffres enregistres seulement s'ils sont modifies). Un montant « 1250 » ou « 1250,5 » ; un entier « 12 » ;
 ///     une case « oui » ou vide. Un refus (entier ou montant illisible, hors limites) passe en rouge au champ et n'ecrit rien ;
+///   - LES ÉLÉMENTS D'ACTIF (ELEMENT_ACTIF, lot 30, 07/12/2026) : un ajout (n° vide, date), la date limite d'un élément (son n°), sa suppression
+///     (les suivants se renumérotent 1..n) : ElementsActifsPcV2.cs (ETP_ELEMENTS_ACTIFS, OPE_ELEMENTS_ACTIFS.cs) ;
+///   - LES ORGANES (GERER_PC, ETRE_JUGE_COMM, lot 30, 07/12/2026) : un ajout « FONCTION ABRÉGÉ [MISSION] » et une fin de mission « FONCTION ABRÉGÉ »,
+///     par la grille de RIG v2 (DepotsPcV2.OrganesAsync, EcrireOrganesAsync) : OrganesEtapePcV2.cs (PROC_MPC.cs:322-386 ; ETP_ORGANES_PC) ;
+///   - LA DEVISE (CHFPC_MONNAIE, les chiffres, lot 30, 07/12/2026) : trois lettres au plus, sans contrôle de liste (RIG v2 ne le fait pas) ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
@@ -96,26 +101,36 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// 07/12/2026), pose l'annonce comme DepotsPcV2.AnnonceAsync et EcrireAnnonceEvenementAsync (PC non exterieure seulement). La colonne « BODACC »
 /// de l'onglet des articles (ARTUT_MONTANT_BODACC, OPE_FACTURE_ARTICLES.cs:82-91, :200-202) est un debours lu sur l'article : elle reste vide ici.
 ///
-/// NON REPRIS (nommes ; la modification complete d'une PC reste confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du 04/12/2026) :
-///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
-///     (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740), solutions, cloture, juridiction, registre des metiers... ; seule la date de
-///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
-///   - LES AUTRES ETAPES DE PROC_MPC, chargees sur la PC (PROC_MPC.cs:322-386) ou la prevention (:387-450) : organes (ETP_ORGANES_PC,
-///     PROC_MPC.Designer.cs:56) et leurs fins de mission (:36), etablissements (:54), dirigeants (:55), elements d'actif
-///     (:52), notification dematerialisee (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), coffre-fort (:43) et courrier de reclamation (:42) ;
-///   - LES EVENEMENTS de la PC (EtapePcEvenementSurvenu/Futur, :48-49 ; prevention, :46-47), repris EN PART (lot 30, 07/12/2026) : l'AJOUT
-///     d'un evenement SURVENU (son code, sa date, son annonce BODACC si le code en porte une) et d'evenements A VENIR (une ligne par evenement)
-///     est fait ; NON REPRIS : la MODIFICATION et la SUPPRESSION d'un evenement, son depot (OPE_DEPOT.cs), sa publicite JAL (Mentions\OPE_PUBLICITE.cs)
-///     et son casier judiciaire (Mentions\OPE_CASIER_JUDICIAIRE.cs), et l'annonce d'un evenement de PREVENTION (la V3 ne la redige pas) ;
-///   - LES NOTES de la PC ou de la prevention (ETP_NOTE_PC, :44) : repris (lot 30, 07/12/2026) : l'AJOUT, la MODIFICATION et la SUPPRESSION par
-///     leur n° (une note a la fois, comme l'instance ; les suivantes se renumerotent, OPE_NOTE.cs:108-150) et la liste des notes (NotesProcedureAsync) ;
-///   - LA MODIFICATION D'UNE INSTANCE DE LA PC (PROC_MPC.cs:194-290) : instance (:68), demandeur, defendeur, intervenant (:65-67),
-///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
-///   - LA TARIFICATION EXISTANTE DU CLIENT : RIG v2 propose de reprendre les articles tarifés non facturés du client (OPE_FACTU_GESTCOM.cs:1010-1024,
-///     boîte « Voulez-vous récupérer la tarification existante ») ; la V3 ne le propose pas ;
-///   - LA LISTE « AUTRE CHIFFRE » des chiffres economiques (OPE_AUTRE_CHIFFRE, colonnes ACHFF_ ; OPE_CHIFFRES_PC.cs:61-71) et LA DEVISE (ComboDevise,
-///     CHFPC_MONNAIE : la ligne garde sa devise, EUR a sa creation) : NON REPRIS, lot 30 ;
-///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
+/// NON REPRIS (nommés ; la modification complète d'une PC reste confiée au lot 30 par le chef, msg-bd8ea140 du 04/12/2026). Passe partielle au
+/// 07/12/2026 : chaque reste a sa source RIG v2, et il est dit au chef, jamais en silence.
+///   - LES AUTRES CHAMPS DE L'ÉTAPE PC (OPE_PROCEDURE_COLLECTIVE.cs, 1 310 lignes ; PROC_MPC.Designer.cs:58) : régime, procédure et modalité
+///     d'insolvabilité, TAE et TC spécialisé, type de patrimoine EI, diffusion (minitel, non diffusable), nom du TGI et du débiteur principal,
+///     catégories juridique et TAE, dates de sauvegarde, de rétablissement et de sortie de crise, juridiction extérieure et registre des métiers.
+///     La date d'ouverture et le forfait (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740) restent refusés sur la fiche : la date d'ouverture
+///     relance la facturation de la modification ;
+///   - L'INTERVENANT DE LA PC (ETP_INTERVENANT_PC, OPE_INTERVENANT_PC.cs, 703 lignes ; INTERVENANT_PC) : son identité reprise d'un répertoire
+///     (NINSC, ENTRP, dossier RCS), son adresse, sa fonction ;
+///   - LES ORGANES AU-DELÀ DE L'AJOUT ET DE LA FIN DE MISSION : la modification d'une ligne d'organe et sa suppression (OPE_MANDATAIRE_PC*.cs,
+///     OPE_JUGE_JC*.cs) ne sont pas reprises ; l'ajout et la fin de mission le sont (OrganesEtapePcV2.cs) ;
+///   - LES ÉTABLISSEMENTS (ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs, 265 lignes ; ETABLISSEMENT_PC) : type d'adresse, activité, code NAF, origine
+///     des fonds, mode d'exploitation, dates, salariés, NIC, enseigne ; leur adresse (ADRESSE, copiée à la PC par le premier établissement,
+///     OPE_ETABLISSEMENT_PC.cs, UpdateAdressePC). Le nombre d'établissements reste recompté à la sauvegarde ;
+///   - LES DIRIGEANTS (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC.cs, 467 lignes, et OPE_DIRI_ENTOU_PC.cs ; DIRIGEANT_PC) : identité, naissance (commune),
+///     nationalité, fonction, adresse ;
+///   - LES ÉVÉNEMENTS DÉJÀ SAISIS : leur modification et leur suppression (OPE_EVENEMENT.cs, 2 538 lignes : dates fixe, mini et maxi, GED,
+///     convocations), leur dépôt (OPE_DEPOT.cs), leur publicité JAL (Mentions\OPE_PUBLICITE.cs) et leur casier judiciaire (Mentions\OPE_CASIER_JUDICIAIRE.cs) ;
+///     l'annonce d'un événement de PRÉVENTION (la V3 ne la rédige pas) ;
+///   - LA NOTIFICATION DÉMATÉRIALISÉE (ETP_NOTIF_JUD_INFO, OPE_NOTIF_JUD_INFO.cs, 459 lignes ; DEMAT_NOTIF, PROC_MPC.cs:85, :376-378) : elle suppose le
+///     lien VNOTIF (l'identifiant de la notification), absent de la V3, puis la visualisation de chaque pièce jointe (DoVerifier, :111-125) et sa GED.
+///     La section « Notification » de la fiche refuse sa saisie, sans l'écrire ;
+///   - LE COFFRE-FORT ET LA RÉCLAMATION DE L'INSTANCE LIÉE (ETP_COFFRE_FORT, ETP_COURRIER_RECLAMATION ; PROC_MPC.cs:274-282, instance) ;
+///   - LE COURRIER JUDICIAIRE DE LA PC (OPE_COURRIER_RECLAMATION.cs, 436 lignes ; COURRIER_JUDICIAIRE) : absent de la V3 ;
+///   - LA LISTE « AUTRE CHIFFRE » (OPE_AUTRE_CHIFFRE.cs, 191 lignes ; AUTRE_CHIFFRE, ACHFF_*) : ses codes (R_CODECHIFFR, taxe et acompte) ne sont pas
+///     lus par la V3, et le contenu de cette table n'est pas vérifiable sur ce poste (pas d'accès SQL à RIG_DEV) ;
+///   - L'INSTANCE LIÉE (PROC_MPC.cs:194-290, en affichage réduit :622-640) : parties, appels d'affaire, décision, chef de demande, réponse du défendeur,
+///     évènements et note de l'instance. Même périmètre que le « MJUD complet » reporté par le chef (msg-cda97c86) : question posée (msg-e13af18d) ;
+///   - LA TARIFICATION EXISTANTE DU CLIENT (OPE_FACTU_GESTCOM.cs:1010-1024, « Voulez-vous récupérer la tarification existante ») : non reprise ;
+///   - la demande MPC / MODPR non facturée elle-même : une trace remplacée par le journal des gestes (décision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 {
@@ -288,6 +303,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 valeur = texte.Length > 0;
             }
             else if (texte.Length == 0) valeur = null;
+            else if (c.Type == TypeChiffre.Texte)
+            {
+                // La devise, 3 lettres au plus (CHFPC_MONNAIE varchar(3)). RIG v2 ne vérifie pas qu'elle existe (ComboDevise, MetierValeurInexistanteErreur = false).
+                if (texte.Length > 3) return (null, Rouge(cle, $"« {c.Libelle} » : 3 lettres au plus ({texte})."));
+                valeur = texte;
+            }
             else if (c.Type == TypeChiffre.Entier)
             {
                 if (!int.TryParse(texte, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
@@ -319,6 +340,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     private static bool MemeValeur(ChiffreChamp c, object? nouvelle, object? actuelle)
     {
         if (c.Type == TypeChiffre.Case) return (nouvelle is true) == (actuelle is true);
+        if (c.Type == TypeChiffre.Texte) return (nouvelle as string) == (actuelle as string);
         if (nouvelle is null || actuelle is null) return nouvelle is null && actuelle is null;
         return Convert.ToDecimal(nouvelle, CultureInfo.InvariantCulture) == Convert.ToDecimal(actuelle, CultureInfo.InvariantCulture);
     }
@@ -343,7 +365,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
         var saisies = geste.Demande.Valeurs.Where(v => v.Value.Trim().Length > 0).Select(v => v.Key).ToList();
         if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
-                                        && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)) is { } nonLue)
+                                        && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)
+                                        && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == GesteEcran.Cle(SectionProcedure, ChampOuverture)
                 ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
                 : $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
@@ -429,7 +452,35 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var (chiffresPrevus, refusChiffres) = PreparerChiffres(geste, await ChiffresAsync(geste.Base, geste.Transaction, p, ct));
         if (refusChiffres is not null) return refusChiffres;
 
-        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null)
+        // 4 quinquies. Les éléments d'actif (lot 30) : une ligne à la fois, par son n° (ElementsActifsPcV2.cs, ETP_ELEMENTS_ACTIFS).
+        var elementsLus = await ElementsActifsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
+        var (elementPrevu, refusElement) = ElementsActifsPcV2.Preparer(geste, p, elementsLus);
+        if (refusElement is not null) return refusElement;
+
+        // 4 sexies. Les organes (lot 30) : la grille de RIG v2 (DepotsPcV2.OrganesAsync) : un ajout « FONCTION ABREGE [MISSION] » par ligne, une fin
+        //    de mission « FONCTION ABREGE » par ligne, controles AVANT toute ecriture. La date saisie vaut debut (ajout) et fin (fin de mission).
+        DepotsPcV2.OrganesDuDepot? organesPrevus = null;
+        DateTime? dateMission = null;
+        var ajoutsOrganes = (geste.Valeur(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampAjouter) ?? "").Trim();
+        var finsOrganes = (geste.Valeur(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampTerminer) ?? "").Trim();
+        if (ajoutsOrganes.Length + finsOrganes.Length > 0)
+        {
+            var cleDateMission = GesteEcran.Cle(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampDate);
+            var texteDateMission = (geste.Valeur(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampDate) ?? "").Trim();
+            if (texteDateMission.Length == 0)
+                return Rouge(cleDateMission, "« Date de la mission » : saisissez la date de la mission (son début pour un ajout, sa fin pour une fin de mission).");
+            if (!DateTime.TryParseExact(texteDateMission, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateMissionLue))
+                return Rouge(cleDateMission, $"« {OrganesEtapePcV2.ChampDate} » : date illisible ({texteDateMission}).");
+            var cleAjout = GesteEcran.Cle(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampAjouter);
+            var (organesLus, refusOrganes, champOrganes) = await DepotsPcV2.OrganesAsync(geste, p.Pc ? "PRCLL" : "PREVE", p.Id, ajoutsOrganes, finsOrganes,
+                cleAjout, GesteEcran.Cle(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampTerminer), ct);
+            if (refusOrganes is not null) return Rouge(champOrganes ?? cleAjout, refusOrganes);
+            organesPrevus = organesLus;
+            dateMission = dateMissionLue;
+        }
+
+        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
+            && elementPrevu is null && organesPrevus is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -676,6 +727,22 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     ValeursChiffres(cp.Modifies, cp.Nouveaux)));
             }
             messagesAjouts.Add($"chiffres économiques : {nombre} enregistré{(nombre > 1 ? "s" : "")}");
+        }
+
+        // Les éléments d'actif (lot 30) : ajouté, modifié ou supprimé, les suivants renumérotés (ElementsActifsPcV2.EcrireAsync), avec sa trace.
+        if (elementPrevu is { } prevuElement)
+        {
+            var (tracesElement, libelleElement) = await ElementsActifsPcV2.EcrireAsync(geste, p, prevuElement, elementsLus, ct);
+            tracesAjouts.AddRange(tracesElement);
+            messagesAjouts.Add(libelleElement);
+        }
+
+        // Les organes (lot 30) : les ajouts et les fins de mission, écrits comme la grille de RIG v2 (DepotsPcV2.EcrireOrganesAsync : fin de mission,
+        // puis chaque organe ajouté, numéroté après ceux de sa fonction). Le message et les traces sont ceux du dépôt d'un évènement.
+        if (organesPrevus is { } organesEcrits && dateMission is { } dateDeMission)
+        {
+            tracesAjouts.AddRange(await DepotsPcV2.EcrireOrganesAsync(geste, p.Pc ? "PRCLL" : "PREVE", p.Id, p.Numero, organesEcrits, dateDeMission, ct));
+            messagesAjouts.Add(DepotsPcV2.MessageOrganes(organesEcrits));
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
