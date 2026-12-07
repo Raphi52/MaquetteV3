@@ -1,0 +1,103 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Greffes;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// « Clients en compte » (PROC_GCLIENT) : la liste des clients en compte (CLIEN_TYPE = 'C') et la fiche d'un client. Lot 21 du
+/// plan-0b5d53ce (05/12/2026). Ajouter et modifier : EcrivainClientsExpresso.cs, qui délègue à EcritureClients.
+/// SOURCE (RIG v2 / Expresso) : frmListeClients.frm (la liste, cmdRechercheClt, optStd / optPC) ; frmClient.frm (la fiche, ChargeIdentification,
+/// ChargeParametres) ; l'ancien PROC_GCLIENT (OPE_CRITERES.cs:42-123, la requête ; DgvRow.cs:21-37, le type du client).
+/// LA LISTE : les mêmes clients que LectureClients.LireAsync (EcransMain), avec les critères de recherche en plus. La colonne Groupe montre
+/// le CODE du groupe, celui que la fiche écrit ; le libellé de CLIENT_GROUPE_REF n'est pas encore affiché (écart à noter au compte rendu).
+/// GROUPES : « Standard » et « Compte PC » (EstComptePc), comme les deux options de la liste (optStd / optPC).
+/// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
+/// LA FICHE : les champs hors colonnes, par section (Identité, Communication, Paramétrage, Informations) ; les colonnes (abrégé, nom,
+/// compte, groupe, état) sont dans la ligne. Adresses et contacts : NON REPRIS (voir EcrivainClientsExpresso.cs).
+/// </summary>
+internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
+{
+    public string Procedure => "PROC_GCLIENT";
+
+    internal const string Standard = "Standard", ComptePc = "Compte PC";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [RoutesClients.ChampAbrege, RoutesClients.ChampNom, RoutesClients.ChampCompte];
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => Lire(baseGreffe, new FiltresRecherche(), plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+            f.Ajouter("(c.Abrege LIKE @texte OR c.Nom LIKE @texte OR c.NumeroCompte LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(RoutesClients.ChampAbrege) is { } abrege) f.Ajouter("c.Abrege LIKE @abrege", ("@abrege", FormeLigne.Contient(abrege)));
+        if (recherche.Critere(RoutesClients.ChampNom) is { } nom) f.Ajouter("c.Nom LIKE @nom", ("@nom", FormeLigne.Contient(nom)));
+        if (recherche.Critere(RoutesClients.ChampCompte) is { } compte) f.Ajouter("c.NumeroCompte LIKE @compte", ("@compte", FormeLigne.Contient(compte)));
+        return Lire(baseGreffe, f, plafond, ct);
+    }
+
+    private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, $"""
+            SELECT TOP (@plafond) c.Id, c.NumeroCompte, c.Abrege, c.Nom, c.Prenom, c.Groupe, c.Statut, c.EstCompteWeb, c.EstComptePc, c.CodeGreffe,
+                   COUNT(*) OVER () AS Total
+            FROM rec.Client AS c
+            WHERE c.Type = 'C' {f.EnSuite}
+            ORDER BY c.Abrege, c.Id
+            """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var abrege = FormeLigne.Texte(r, "Abrege");
+        var nom = FormeLigne.Texte(r, "Nom");
+        var prenom = FormeLigne.Texte(r, "Prenom");
+        var compte = FormeLigne.Texte(r, "NumeroCompte");
+        var groupe = FormeLigne.Texte(r, "Groupe");
+        var statut = FormeLigne.Texte(r, "Statut");
+        var pc = r["EstComptePc"] is true;
+        var type = LectureClients.TypeClient(r["EstCompteWeb"] is true, pc, FormeLigne.Texte(r, "CodeGreffe"), groupe);
+        var etat = nom.Length == 0 ? "AFaire" : statut == "A" ? "Validee" : "EnCours";
+        var affiche = $"{nom} {prenom}".Trim();
+        var precisions = FormeLigne.Joindre($"compte {compte}", $"abrégé {abrege}", type.Length > 0 ? type : null,
+            statut switch { "A" => "actif", "B" => "bloqué", "S" => "en sommeil", _ => null });
+        return new LigneLue(affiche.Length > 0 ? affiche : abrege, precisions, pc ? ComptePc : Standard, etat, [])
+        {
+            Id = FormeLigne.Texte(r, "Id"),
+            // Dans l'ordre des Colonnes du descripteur : abrégé, nom, compte, groupe (code), état.
+            Valeurs = [abrege, nom, compte, groupe, statut],
+        };
+    }
+
+    public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
+    {
+        if (CriteresConsultation.Entier(id) is not { } n) return null;
+        await using var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
+                   c.BlocNotes
+            FROM rec.Client AS c
+            WHERE c.Id = @id AND c.Type = 'C'
+            """, ct, new SqlParameter("@id", n));
+        if (!await r.ReadAsync(ct)) return null;
+        static ChampFiche M(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };
+        var nom = FormeLigne.Texte(r, "Nom");
+        var prenom = FormeLigne.Texte(r, "Prenom");
+        var abrege = FormeLigne.Texte(r, "Abrege");
+        var provision = r["SeuilCompte"] is decimal p ? p.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")) : "";
+        return new FicheEcran(Procedure, id, $"{nom} {prenom}".Trim() is { Length: > 0 } titre ? titre : abrege,
+        [
+            new("Identité", [M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
+            new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
+                                  M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),
+            new("Paramétrage", [M(RoutesClients.ChampModePaiement, FormeLigne.Texte(r, "ModePaiement")), M(RoutesClients.ChampProvision, provision),
+                                M(RoutesClients.ChampReleveFacture, FormeLigne.Case(r["ReleveFacture"] is true))]),
+            // fix-ok: cause MESURÉE au banc EcransGeneresBaseCheck (section 4, « fiche ... fautifs : Informations > Dernière modification » sur les
+            // fiches 2606625, 1516201, 2606627) : le contrôle exige que chaque champ de la fiche figure au descripteur, et la date de dernière
+            // modification (sans écrivain) n'y figure pas. Retirée de la fiche, pas du descripteur (un champ affiché sans saisie y serait faux).
+            new("Informations", [M(RoutesClients.ChampNotes, FormeLigne.Texte(r, "BlocNotes"))]),
+        ]);
+    }
+}

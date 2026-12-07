@@ -38,8 +38,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// choix des CLIENTS facturé et destinataire (lettre d'envoi EFORMA1_3_IMP, INFO_DESTINATAIRE :1914-1949) : RIG v3 ne facture pas, seule
 /// une commande non facturable remise au guichet se termine ; le certificat de non-inscription RCS (établissement du dossier :2083-2099),
 /// les états d'inscriptions (SELECTION, PRECISER_SELECTION, ELEMENT_ID :2240-2330) et les documents absents de la commande de RIG v2
-/// (non-opposition, décisions, navires, bénéficiaires effectifs de la V3) refusent. Ni l'ARRIVÉE ni la ligne du rapport général que
-/// CreateDemande crée en plus (Demande.cs:480, :512), ni la catégorie (DMND_ID_CTGR) : comme CreationV2.CreerDemandeAsync. L'IMPRESSION
+/// (non-opposition, décisions, navires, bénéficiaires effectifs de la V3) refusent. L'ARRIVÉE et la ligne du rapport général que
+/// CreateDemande crée avec la demande (Demande.cs:480, :512) sont posées par CreationV2.InsererDemandeAvecArriveeAsync (lot 18) ; la catégorie
+/// (DMND_ID_CTGR) suit EnregistrerDemandeAsync. L'IMPRESSION
 /// (RIG_Print_Demande.exe :2346-2380) est hors du périmètre du plan : les lignes d'édition attendent le service d'édition.
 /// TRACE : famille « demande », « a cree ».
 /// </summary>
@@ -203,13 +204,15 @@ public static partial class EcritureRequisitions
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
+        // Demande.CreateDemande : qualifiee « Q », en cours -- son arrivee et sa ligne ouverte avec elle (CreationV2.InsererDemandeAvecArriveeAsync).
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, codeProcessus, "Q", new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "Q", ["DMND_EN_COURS"] = true, ["DMND_ID_AFFRE"] = affaire,
             ["DMND_NOM"] = nom, ["DMND_NUM_INDICATIF"] = "", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
-        return ((id, numero), null);
+        if (id is null) return (null, refusArrivee);
+        return ((id.Value, numero), null);
     }
 
     /// <summary>Le dossier, l'entreprise et le numéro de gestion de la commande sur la demande (frmREQUI.cs:1968-1990).</summary>

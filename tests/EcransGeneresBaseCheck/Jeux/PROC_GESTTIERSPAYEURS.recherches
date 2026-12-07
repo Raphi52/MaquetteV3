@@ -1,0 +1,28 @@
+# La recherche des « Tiers payeurs » (LecteurTiersPayeurs.ChercherAsync) : le champ cherche l'abrege, la designation ou la ville ;
+# les criteres « Abrégé », « Désignation », « Ville » (LIKE). Le payeur non principal L14E est ecarte de toute recherche.
+# « lyon » : la ville de L14C seul.
+texte: lyon
+lignes:
+L14C | abrégé L14C · 69001 Lyon | Tiers payeurs | AFaire | []
+---
+# Le texte qui ne correspond a rien : aucune ligne (le jumeau de la recherche qui trouve).
+texte: zzzz
+lignes:
+---
+# « Désignation » : les designations qui contiennent « banc » (L14C, sans designation, est ecarte ; L14E, non principal, aussi).
+critere: Désignation = banc
+lignes:
+TIERS BANC ALPHA | abrégé L14A · 75001 Paris · alpha@exemple.test | Tiers payeurs | Validee | []
+TIERS BANC BETA | abrégé L14B · adresse à compléter | Tiers payeurs | EnCours | []
+TIERS BANC SUPPRIMABLE | abrégé L14D · 13001 Marseille | Tiers payeurs | Validee | []
+TIERS BANC MANDATE | abrégé L14F · 75008 Paris | Tiers payeurs | Validee | []
+TIERS BANC FACTURE | abrégé L14G · 75009 Paris | Tiers payeurs | Validee | []
+TRESOR PUBLIC BANC | abrégé TPG · 75001 Paris | Tiers payeurs | Validee | []
+---
+# « Ville » : les payeurs de Paris (jumeau : L14C, Lyon, est ecarte).
+critere: Ville = Paris
+lignes:
+TIERS BANC ALPHA | abrégé L14A · 75001 Paris · alpha@exemple.test | Tiers payeurs | Validee | []
+TIERS BANC MANDATE | abrégé L14F · 75008 Paris | Tiers payeurs | Validee | []
+TIERS BANC FACTURE | abrégé L14G · 75009 Paris | Tiers payeurs | Validee | []
+TRESOR PUBLIC BANC | abrégé TPG · 75001 Paris | Tiers payeurs | Validee | []

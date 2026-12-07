@@ -1,0 +1,142 @@
+# « Tiers payeurs » (EcrivainTiersPayeursExpresso), en grille : « Ajouter », « Modifier », « Supprimer ». Source : frmPayeurFiche.frm
+# (CmdValider_Click :317-384) et frmPayeurListe.frm (cmdSupprimer_Click :200-288). Messages VB6 au mot pres, RIG v2 pour DEBITEUR.
+# Lignes du jeu : PROC_GESTTIERSPAYEURS.sql. Chaque refus a son jumeau accepte (le bloc suivant, ou le meme champ avec une valeur libre).
+
+# Refus : l'abrege est obligatoire (frmPayeurFiche.frm:322-331), le champ « Abrégé » en rouge. Jumeau accepte : bloc 7.
+geste: Ajouter
+valeur: Désignation = TIERS BANC NOUVEAU
+resultat: refuse
+message: Le nom abrégé du mandataire doit être saisi.
+erreur: Abrégé = Le nom abrégé du mandataire doit être saisi.
+---
+# Refus : la designation est obligatoire (frmPayeurFiche.frm:334). Jumeau accepte : bloc 7.
+geste: Ajouter
+valeur: Abrégé = L14N
+resultat: refuse
+message: Le nom du mandataire doit être saisi.
+erreur: Désignation = Le nom du mandataire doit être saisi.
+---
+# Refus : l'abrege tient en 10 caracteres (MaxLength 10 de txtAbrege). Jumeau accepte : bloc 7 (L14N, 5 caracteres).
+geste: Ajouter
+valeur: Abrégé = ABCDEFGHIJK
+valeur: Désignation = TIERS BANC NOUVEAU
+resultat: refuse
+message: 10 caractères au plus.
+erreur: Abrégé = 10 caractères au plus.
+---
+# Refus : l'abrege « débiteur » (DEBITEUR ou DÉBITEUR, toute casse ; OPE_TIERSPAYEURSDETAIL.cs:197-198, message de la V2). Jumeau : bloc 7.
+geste: Ajouter
+valeur: Abrégé = débiteur
+valeur: Désignation = TIERS BANC NOUVEAU
+resultat: refuse
+message: L'abrégé débiteur n'est pas valable
+erreur: Abrégé = L'abrégé débiteur n'est pas valable
+---
+# Refus : un abrege deja porte par un AUTRE payeur (frmPayeurFiche.frm:346). Jumeau accepte : bloc 7 (un abrege libre).
+geste: Ajouter
+valeur: Abrégé = L14A
+valeur: Désignation = TIERS BANC NOUVEAU
+resultat: refuse
+message: Un mandataire ayant cet abrégé existe déjà.
+erreur: Abrégé = Un mandataire ayant cet abrégé existe déjà.
+---
+# Refus : le mandataire PC saisi n'existe pas dans MANDATAIRE_PC (la combo VB6 ne propose que ceux-la). Jumeau accepte : bloc 7 (L14MND).
+geste: Ajouter
+valeur: Abrégé = L14N
+valeur: Désignation = TIERS BANC NOUVEAU
+valeur: Mandataire PC = INCONNU
+resultat: refuse
+message: Ce mandataire PC n'existe pas.
+erreur: Mandataire PC = Ce mandataire PC n'existe pas.
+---
+# Un tiers payeur principal (frmPayeurFiche.frm:360-362) : l'abrege en majuscules (UCase), le code postal SANS nettoyage (la fiche VB6
+# n'en fait pas), le mandataire PC L14MND (2400361), la date de creation = maintenant, PYEUR_IS_PRINCIPAL = 1.
+geste: Ajouter
+valeur: Abrégé = l14n
+valeur: Désignation = TIERS BANC NOUVEAU
+valeur: Code postal = 75-002
+valeur: Ville = Paris
+valeur: Mandataire PC = L14MND
+resultat: fait
+message: Tiers payeur L14N créé : TIERS BANC NOUVEAU.
+controle: SELECT CONCAT(PYEUR_CODE_POSTAL, '/', CAST(PYEUR_IS_PRINCIPAL AS int), '/', CAST(PYEUR_ID_MNDPC AS varchar(12))) FROM v2.PAYEUR WHERE PYEUR_ABREGE = 'L14N' => 75-002/1/2400361
+---
+# Refus : l'abrege reserve TPG ne se modifie pas (verrouille, frmPayeurFiche.frm:407). Jumeau accepte : bloc 12 (L14A, un abrege ordinaire).
+geste: Modifier
+ids: 2400206
+valeur: Abrégé = TPG2
+resultat: refuse
+message: L'abrégé TPG est réservé : il ne se modifie pas.
+erreur: Abrégé = L'abrégé TPG est réservé : il ne se modifie pas.
+---
+# Refus en modification : « débiteur », au message de la V2 en modification (« abregé », OPE_TIERSPAYEURSDETAIL.cs:221-222). Jumeau : bloc 12.
+geste: Modifier
+ids: 2400201
+valeur: Abrégé = DEBITEUR
+resultat: refuse
+message: L'abregé débiteur n'est pas valable
+erreur: Abrégé = L'abregé débiteur n'est pas valable
+---
+# Refus : l'abrege change vers un abrege deja porte par L14B (frmPayeurFiche.frm:346). Jumeau accepte : bloc 12 (abrege inchange).
+geste: Modifier
+ids: 2400201
+valeur: Abrégé = L14B
+resultat: refuse
+message: Un mandataire ayant cet abrégé existe déjà.
+erreur: Abrégé = Un mandataire ayant cet abrégé existe déjà.
+---
+# Refus : rien ne change -- aucune valeur n'est enregistree (comme la fiche client, EcritureClients.cs « Aucune modification »).
+geste: Modifier
+ids: 2400201
+valeur: Abrégé = L14A
+resultat: refuse
+message: Rien à enregistrer : aucune valeur ne change.
+---
+# L14A demenage a Lyon (CP et ville) : UPDATE des colonnes de la fiche (frmPayeurFiche.frm:364-377). La date de creation ne bouge pas (VB6 ne
+# la reecrit pas ; RIG v2 la reecrit, Payeur.cs:242-245 : ecart nomme dans l'en-tete de l'ecrivain).
+geste: Modifier
+ids: 2400201
+valeur: Code postal = 69002
+valeur: Ville = Lyon
+resultat: fait
+message: Tiers payeur L14A enregistré.
+controle: SELECT CONCAT(PYEUR_CODE_POSTAL, '/', PYEUR_LOCALITE_POSTALE, '/', CONVERT(varchar(8), PYEUR_DATE_CREATION, 112)) FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = 2400201 => 69002/Lyon/20240101
+---
+# Refus : L14B a une ventilation -- frmPayeurListe.frm:261-270. Jumeau accepte : bloc 17 (L14D, rien ne le lie).
+geste: Supprimer
+ids: 2400202
+resultat: refuse
+message: Impossible de supprimer ce mandataire car il est associée à au moins une ventilation.
+---
+# Refus : L14G a une facture -- frmPayeurListe.frm:247-256. Jumeau accepte : bloc 17.
+geste: Supprimer
+ids: 2400208
+resultat: refuse
+message: Impossible de supprimer ce mandataire car il est associé à au moins une facture.
+---
+# Refus : le TPG ne se supprime pas (frmPayeurListe.frm:209-213). Jumeau accepte : bloc 17.
+geste: Supprimer
+ids: 2400206
+resultat: refuse
+message: Il est impossible de supprimer le mandataire 'TPG'.
+---
+# Refus : un payeur non principal n'est pas dans la liste (frmPayeurListe.frm:161) : il est introuvable pour ce geste. Jumeau : bloc 17.
+geste: Supprimer
+ids: 2400205
+resultat: refuse
+message: Tiers payeur introuvable dans la base du greffe (2400205).
+---
+# L14D, rien ne le lie : supprime (frmPayeurListe.frm:281, DELETE PAYEUR). Puis la liste relue : L14A demenage, L14N cree, L14D disparu.
+geste: Supprimer
+ids: 2400204
+resultat: fait
+message: Suppression réussie : le tiers payeur L14D (TIERS BANC SUPPRIMABLE) est supprimé.
+controle: SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = 2400204 => 0
+lignes:
+TIERS BANC ALPHA | abrégé L14A · 69002 Lyon · alpha@exemple.test | Tiers payeurs | Validee | [] | valeurs: L14A ; TIERS BANC ALPHA ;  ; 1 rue du Banc ;  ; 69002 ; Lyon ; alpha@exemple.test
+TIERS BANC BETA | abrégé L14B · adresse à compléter | Tiers payeurs | EnCours | []
+L14C | abrégé L14C · 69001 Lyon | Tiers payeurs | AFaire | []
+TIERS BANC MANDATE | abrégé L14F · 75008 Paris | Tiers payeurs | Validee | []
+TIERS BANC FACTURE | abrégé L14G · 75009 Paris | Tiers payeurs | Validee | []
+TIERS BANC NOUVEAU | abrégé L14N · 75-002 Paris | Tiers payeurs | Validee | []
+TRESOR PUBLIC BANC | abrégé TPG · 75001 Paris | Tiers payeurs | Validee | []

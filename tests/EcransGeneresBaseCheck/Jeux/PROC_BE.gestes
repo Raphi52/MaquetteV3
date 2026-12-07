@@ -31,7 +31,7 @@ ids: 1314102
 valeur: Identité › Nom d'usage = MARTIN-DURAND
 valeur: Identité › Département de naissance = 69
 resultat: fait
-message: Bénéficiaire MARTIN Anne du dossier 2027 B 14001 enregistré dans la base du greffe : « Nom d'usage », « Département de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+message: Bénéficiaire MARTIN Anne du dossier 2027 B 14001 enregistré dans la base du greffe : « Nom d'usage », « Département de naissance » ; demande BE validée.
 lignes:
 ROSSI Luca (15/06/1990) | Dossier RCS 2027 B 14002 · BE PLACEMENT SICAV | Placement collectif | AFaire | []
 DUPONT Jean Marc (01/02/1980) | Dossier RCS 2027 B 14001 · BE ALPHA SAS | Déclaration standard | AFaire | []
@@ -51,7 +51,7 @@ valeur: Identité › Pays de naissance = FRA
 valeur: Identité › Département de naissance = 06
 valeur: Identité › Date de naissance = 1990-06-16
 resultat: fait
-message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Date de naissance », « Département de naissance », « Pays de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Date de naissance », « Département de naissance », « Pays de naissance » ; demande BE validée.
 fiche: 1314103
 Identité › Date de naissance = 1990-06-16
 Identité › Pays de naissance = FRA
@@ -100,7 +100,7 @@ geste: Enregistrer
 ids: 1314101
 valeur: Identité › Lieu de naissance = Nice
 resultat: fait
-message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée.
 fiche: 1314101
 Identité › Département de naissance = 06
 Identité › Lieu de naissance = NICE
@@ -113,7 +113,7 @@ ids: 1314101
 valeur: Identité › Lieu de naissance = Saint-Denis
 valeur: Identité › Département de naissance = 974
 resultat: fait
-message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Département de naissance », « Lieu de naissance » ; demande BE validée.
 controle: SELECT BENEF_DEPARTEMENT_NAISS + '/' + BENEF_LIEU_NAISSANCE FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1314101 => 974/SAINT DENIS
 ---
 # 13. Ne a l'etranger : le lieu est un texte libre, sans recherche de commune (ultLieuNaissanceEtranger, OPE_IDENTITE.cs:126-128).
@@ -123,7 +123,7 @@ valeur: Identité › Pays de naissance = ITA
 valeur: Identité › Département de naissance =
 valeur: Identité › Lieu de naissance = Turin
 resultat: fait
-message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Département de naissance », « Pays de naissance », « Lieu de naissance » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+message: Bénéficiaire ROSSI Luca du dossier 2027 B 14002 enregistré dans la base du greffe : « Département de naissance », « Pays de naissance », « Lieu de naissance » ; demande BE validée.
 fiche: 1314103
 Identité › Pays de naissance = ITA
 Identité › Lieu de naissance = Turin
@@ -142,7 +142,7 @@ geste: Enregistrer
 ids: 1314101
 valeur: Identité › Nationalité = ITA
 resultat: fait
-message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Nationalité » ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+message: Bénéficiaire DUPONT Jean Marc du dossier 2027 B 14001 enregistré dans la base du greffe : « Nationalité » ; demande BE validée.
 fiche: 1314101
 Identité › Nationalité = ITA
 Identité › Adresse = 12 rue du Banc · 75001 PARIS
@@ -176,9 +176,21 @@ valeur: Identité › Date de naissance = 1985-04-12
 valeur: Identité › Pays de naissance = ITA
 valeur: Identité › Lieu de naissance = Rome
 resultat: fait
-message: Bénéficiaire LEBLANC Marie ajouté au dossier 2027 B 14001 dans la base du greffe, à l'adresse de DUPONT Jean Marc ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+contient: Bénéficiaire LEBLANC Marie ajouté au dossier 2027 B 14001 dans la base du greffe, à l'adresse de DUPONT Jean Marc ; demande BE validée
+contient: le Kbis XML du dossier est demandé à RIG v2 (message batch n°
+contient: recomposition par KBisXML2PDF)
+# fix-ok: lot 18 (04/12/2026), cause mesuree : l'ancien attendu fixait le message « le Kbis XML du dossier n'est pas recompose » (le stub
+# KbisNonRegenere du geste) ; l'ajout et la suppression posent desormais un message dans la file du greffe (rec.FileMessageBatch). Le numero
+# de ce message (une identite) ne se fige pas dans le texte : « contient: » ; le banc le relit dans la file (controles ci-dessous).
+# Le numero du message est celui de la file (rec.FileMessageBatch) : le banc le lit dans les controles, pas dans le texte.
 controle: SELECT CONCAT(BENEF_ID_BENEF, '|', BENEF_ID_DSRCS, '|', CONVERT(int, BENEF_SUPPRIME), '|', BENEF_PAYS, '|', BENEF_LIEU_NAISSANCE) FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_PATRONYME = 'LEBLANC' => 1600115|1314001|0|ITA|Rome
 controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS) FROM v2.DEMANDE WHERE DMND_NOM = 'Ajout bénéficiaire effectif BE ALPHA SAS' => BEV|2027B14001|1314001
+# La demande BE de l'ajout a son arrivee et sa ligne du rapport general (Demande.CreateDemande, Demande.cs:479-517 ; lot 18 du plan) : arrivee AUT,
+# paiement joint 0, numero ARRD de 11 caracteres (A2633000103, RIG_DEV), datee du jour (dbo.ARRIVEE de la copie RIG_DEV du 04/12/2026).
+controle: SELECT a.ARRV_MODE_ARRIVEE + '/' + CAST(a.ARRV_PAIEMENT_JOINT AS varchar(1)) + '/' + CAST(LEN(a.ARRV_NUM_ARRIVEE) AS varchar(3)) + '/' + LEFT(a.ARRV_NUM_ARRIVEE, 1) + '/' + CASE WHEN CAST(a.ARRV_DATEHEURE AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre jour' END FROM v2.ARRIVEE AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_ARRV = a.ARRV_ID_ARRV WHERE d.DMND_NOM = 'Ajout bénéficiaire effectif BE ALPHA SAS' => AUT/0/11/A/du jour
+# Le Kbis XML de l'ajout pose dans la file du greffe (rec.FileMessageBatch, REC-014) : « Regeneration KBIS de <dossier> », KBisXML2PDF, parametres
+# CodeGreffe, IdDossier, travail=KBIS (DossierRCS.GenererKBisXml, DossierRCS.cs:2838-2852 ; AmiSystem.ListeParametre : « cle=valeur » joints par « ; »).
+controle: SELECT CONCAT(m.CodeGreffe, '|', m.Programme, '|', m.Libelle, '|', m.Parametres, '|', m.Etat, '|', m.Priorite, '|', m.Auteur) FROM rec.FileMessageBatch AS m WHERE m.Libelle = 'Regeneration KBIS de 1314001' => 9201|KBisXML2PDF|Regeneration KBIS de 1314001|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|en attente|1|banc.ecrans
 ---
 # 19. « Supprimer le bénéficiaire » (ListBe, OPE_BE.cs:158-160) : MARTIN Anne est citee par une divergence (DIVERGENCE_DETAIL 1600141,
 #     cle etrangere NO ACTION de RIG_DEV) : refuse, rien d'ecrit. Jumeau accepte : bloc 20.
@@ -191,6 +203,11 @@ erreur: Identité › Patronyme = Le bénéficiaire MARTIN Anne ne peut pas êtr
 geste: Enregistrer Supprimer le bénéficiaire
 ids: 1600115
 resultat: fait
-message: Bénéficiaire LEBLANC Marie supprimé du dossier 2027 B 14001 dans la base du greffe ; demande BE validée ; le Kbis XML du dossier n'est pas recomposé : RIG v3 ne pose pas encore la demande au service de RIG v2 qui le recompose.
+contient: Bénéficiaire LEBLANC Marie supprimé du dossier 2027 B 14001 dans la base du greffe ; demande BE validée ; le Kbis XML du dossier est demandé à RIG v2 (message batch n°
+contient: recomposition par KBisXML2PDF)
 controle: SELECT COUNT(*) FROM v2.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_BENEF = 1600115 => 0
 controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE) FROM v2.DEMANDE WHERE DMND_NOM = 'Bénéficiaires effectifs BE ALPHA SAS' => BEV
+# La suppression pose son propre Kbis dans la file : le second message de ce dossier (le premier, celui de l'ajout du bloc 18). Le refus du
+# bloc 19 n'a rien posé : le compte est bien 2.
+controle: SELECT CAST(COUNT(*) AS varchar(3)) FROM rec.FileMessageBatch AS m WHERE m.Libelle = 'Regeneration KBIS de 1314001' => 2
+controle: SELECT CONCAT(m.Programme, '|', m.Parametres, '|', m.Etat) FROM rec.FileMessageBatch AS m WHERE m.Libelle = 'Regeneration KBIS de 1314001' AND m.Id = (SELECT MAX(x.Id) FROM rec.FileMessageBatch AS x WHERE x.Libelle = 'Regeneration KBIS de 1314001') => KBisXML2PDF|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|en attente

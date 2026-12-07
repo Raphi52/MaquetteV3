@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
+using static RigV3.Serveur.Socle.EcransGeneres.PaquetOoxml;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -505,15 +506,6 @@ internal static class ClasseurExcel
             foreach (var (id, type, cible) in relations) Vide(x, "Relationship", ("Id", id), ("Type", TypeRel + type), ("Target", cible));
             x.WriteEndElement();
         });
-
-    private static void Partie(ZipArchive zip, string chemin, Action<XmlWriter> ecrire)
-    {
-        using var flux = zip.CreateEntry(chemin, CompressionLevel.Optimal).Open();
-        using var x = XmlWriter.Create(flux, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = false });
-        x.WriteStartDocument(standalone: true);
-        ecrire(x);
-        x.WriteEndDocument();
-    }
 
     /// <summary>Un caractere que XML n'admet pas (un caractere de controle lu en base) s'ecrit « _xHHHH_ », comme Excel l'enregistre
     /// (ECMA-376 Part 1, 22.9.2.19, ST_Xstring).</summary>
