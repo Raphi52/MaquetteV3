@@ -80,8 +80,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ProcedureCollective.cs:2984-2998) n'est pose que si NouveauPCEtat l'est, ce que seul PROC_MPCS fait (OPE_PC_LIVAUD.cs, le suivi
 /// d'audience) ; les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
 /// AUCUNE ANNONCE BODACC n'est posee par la modification elle-meme (lu le 07/12/2026 : aucune occurrence de « BODACC » dans PROC_MPC,
-/// ni dans ETP_FACTU_GESTCOM, ni dans OPE_PROCEDURE_COLLECTIVE.cs ni OPE_PREVENTION.cs) ; une annonce ne naît que d'un evenement ajoute
-/// par l'etape Evenements (OPE_EVENEMENT.cs:579-589), qui n'est pas reprise ici (NON REPRIS ci-dessous).
+/// ni dans ETP_FACTU_GESTCOM, ni dans OPE_PROCEDURE_COLLECTIVE.cs ni OPE_PREVENTION.cs). Une annonce se rattache a un evenement SURVENU
+/// dont le code est « avec BODACC » (R_CODEEVEPRO_AVEC_BODACC, OPE_EVENEMENT.cs:579-589), ajoute par l'etape Evenements, non reprise ici
+/// (NON REPRIS ci-dessous). La colonne « BODACC » de l'onglet des articles (ARTUT_MONTANT_BODACC, OPE_FACTURE_ARTICLES.cs:82-91, :200-202)
+/// est un debours lu sur l'article : elle reste vide ici, faute d'annonce.
 ///
 /// NON REPRIS (nommes ; la modification complete d'une PC reste confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du 04/12/2026) :
 ///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
