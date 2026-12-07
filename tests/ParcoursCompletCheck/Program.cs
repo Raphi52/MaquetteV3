@@ -427,7 +427,10 @@ try
             return ecarts.Count == 0 && relus.Count > 0
                 ? (true, $"{quoi} fait, relu ({string.Join(", ", relus.Distinct())})")
                 : (false, $"{quoi} fait, mais {(ecarts.Count > 0 ? string.Join(" ; ", ecarts) : "rien de relu")}");
-        if (relus.Count > 0) return (true, $"{quoi} fait, relu ({string.Join(", ", relus.Distinct())})");
+        // fix-ok: cause mesurée (07/12/2026) -- le premier geste d'un écran est « relu » dès qu'UNE vérification passe, et les écarts des autres
+        // étaient jetés sans être écrits (un numéro de facture ou d'arrivée qui dépend de la séquence). Le verdict ne change pas : l'écart s'affiche.
+        if (relus.Count > 0) return (true, $"{quoi} fait, relu ({string.Join(", ", relus.Distinct())})" +
+            (ecarts.Count > 0 ? $" ; écarts non bloquants (premier geste) : {string.Join(" ; ", ecarts)}" : ""));
         return ecarts.Count > 0
             ? (false, $"{quoi} fait, mais rien de relu : lignes inchangées à l'écran, et {string.Join(" ; ", ecarts)}")
             : (false, $"{quoi} fait, mais rien de relu : le bloc ne déclare ni « lignes: », ni « fiche: », ni « controle: », et les lignes n'ont pas changé");
