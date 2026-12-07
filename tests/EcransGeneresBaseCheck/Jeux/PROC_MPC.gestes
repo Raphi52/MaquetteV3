@@ -28,13 +28,14 @@ resultat: refuse
 erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
 message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
 ---
-# 4. La date d'ouverture d'une PC relance le forfait dans RIG v2 (OPE_PROCEDURE_COLLECTIVE.cs:141-152, MAJForfait :690-740).
-#    Jumeau accepte : bloc 12, la date d'ouverture d'une prevention.
+# 4. Une date d'ouverture illisible (« 03/03/2026 ») passe en rouge au champ ; rien n'est ecrit. La date valide d'une PC s'ecrit et relance son forfait :
+#    blocs 45 a 49 d'Apres/PROC_MPC.gestes (OPE_PROCEDURE_COLLECTIVE.cs:141-165 ; la prevention garde sa date d'ouverture, bloc 12).
 geste: Enregistrer
 ids: P-1316106
-valeur: Procédure › Date d'ouverture = 2026-03-04
+valeur: Procédure › Date d'ouverture = 03/03/2026
 resultat: refuse
-message: La date d'ouverture de la PC 2027P16106 ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation.
+message: « Date d'ouverture » : date illisible (03/03/2026).
+erreur: Procédure › Date d'ouverture = « Date d'ouverture » : date illisible (03/03/2026).
 ---
 # 5. La date de cessation n'est pas un champ d'OPE_PREVENTION. Jumeau accepte : bloc 10, la cessation d'une PC.
 geste: Enregistrer
@@ -121,6 +122,9 @@ lignes:
 PC VERROUILLEE GAMMA | PC L12PC0003 · ouverte le 04/01/2016 · bloquée par la demande 26220000401 | Procédure collective (PC) | EnAttente | []
 PC CREANCES BETA | PC L12PC0002 · ouverte le 01/06/2005 | Procédure collective (PC) | AFaire | []
 PC CREANCES ALPHA | PC L12PC0001 · redressement judiciaire · ouverte le 10/03/2015 | Procédure collective (PC) | AFaire | []
+MPC LIJI | PC 2027P16109 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
+MPC LJ TARDIVE | PC 2027P16108 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
+MPC OUVERTURE | PC 2027P16107 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
 MPC ZETA | PC 2027P16106 · redressement judiciaire · ouverte le 03/03/2026 | Procédure collective (PC) | Validee | []
 MPC EPSILON | PC 2027P16105 · redressement judiciaire · ouverte le 02/03/2026 | Procédure collective (PC) | AFaire | []
 MPC DELTA | PC 2027P16104 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []

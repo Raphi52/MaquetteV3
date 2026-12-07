@@ -4,6 +4,9 @@
 # 1. Le champ de recherche : le numero OU le nom de l'affaire.
 texte: mpc
 lignes:
+MPC LIJI | PC 2027P16109 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
+MPC LJ TARDIVE | PC 2027P16108 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
+MPC OUVERTURE | PC 2027P16107 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
 MPC ZETA | PC 2027P16106 · redressement judiciaire · ouverte le 03/03/2026 | Procédure collective (PC) | AFaire | []
 MPC EPSILON | PC 2027P16105 · redressement judiciaire · ouverte le 02/03/2026 | Procédure collective (PC) | AFaire | []
 MPC DELTA | PC 2027P16104 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
