@@ -106,10 +106,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Numéro de PC", "Instance liée"),
                 // La date d'ouverture (ultDateOuverture : OPE_PROCEDURE_COLLECTIVE.cs:196, OPE_PREVENTION.cs:86) et celle de
                 // cessation des paiements (ultDateCessationPaiement, OPE_PROCEDURE_COLLECTIVE.cs:202) ont leur champ ; lues et
-                // enregistrees sans facture (lot 3) : LecteurProceduresCollectives.cs, EcrivainProceduresCollectives.cs.
+                // enregistrees sans facture (lot 3) ; la date d'ouverture d'une PC recalcule son forfait (lot 30) : LecteurProceduresCollectives.cs, EcrivainProceduresCollectives.cs.
                 Marche("Procédure", "Données de la PC, ou de la prévention selon le mode d'entrée. Les dates clés se renseignent ici.", true,
                     Champ.Tableau("Dates clés"), Champ.Date("Date d'ouverture"), Champ.Date("Date de cessation des paiements"),
-                    Champ.Liste("Mode (PC ou prévention)", "PC", "Prévention")),
+                    Champ.Liste("Mode (PC ou prévention)", "PC", "Prévention"), Champ.Case("PC facturée au forfait")),
                 // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : la grille de RIG v2 (DepotsPcV2.OrganesAsync) : un ajout ou une fin de mission par ligne
                 // (OrganesEtapePcV2.cs). La date de la mission vaut début (ajout) et fin (fin de mission).
                 Marche("Organes", "Juges, mandataires et administrateur de la PC ou de la prévention. Un ajout : « FONCTION ABREGE » (« ADJ ABREGE ASS » pour une mission). " +

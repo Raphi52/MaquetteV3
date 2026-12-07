@@ -16,10 +16,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// prevention dans OPE_PREVENTION (Rig_Etape_Instance\PREVENTION\Saisie), sauvee par Prevention.Sauve.
 ///
 /// CE QUI SE MODIFIE ICI, ET POURQUOI CELA SEUL :
-///   - PC : la date de cessation des paiements (ultDateCessationPaiement, OPE_PROCEDURE_COLLECTIVE.cs:202). La date
-///     d'ouverture d'une PC NE se modifie PAS ici : dans RIG v2 elle relance le calcul du forfait (abonnement
-///     OPE_PROCEDURE_COLLECTIVE.cs:141-152, MAJForfait :690-740), qui peut decocher « PC facturee au forfait » et rendre la
-///     modification facturee ;
+///   - PC : la date de cessation des paiements (ultDateCessationPaiement, OPE_PROCEDURE_COLLECTIVE.cs:202) ; LA DATE D'OUVERTURE ET LE FORFAIT
+///     (lot 30, 07/12/2026) : la date d'ouverture relance le calcul du forfait (abonnement OPE_PROCEDURE_COLLECTIVE.cs:141-165, MAJForfait :693-733),
+///     qui peut decocher « PC facturee au forfait », la recocher d'office, ou avertir (CalculerForfait) ; la case se lit et s'ecrit ici ;
 ///   - prevention : la date d'ouverture (ultDateOuverture, OPE_PREVENTION.cs:86) ; la date de cessation n'est pas un champ
 ///     d'OPE_PREVENTION (seulement d'OPE_PREVENTION_READONLY.cs:122) ;
 ///   - PC FACTUREE OU TARIFEE (hors forfait, reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE ou _DIVERS « F » ou « T ») : l'etape
@@ -374,13 +373,65 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         //    tarifee seulement). Une saisie vide ne compte pas ; une saisie que l'ecrivain ne lit pas passe en rouge.
         var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
         var saisies = geste.Demande.Valeurs.Where(v => v.Value.Trim().Length > 0).Select(v => v.Key).ToList();
-        if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
+        var cleOuverture = GesteEcran.Cle(SectionProcedure, ChampOuverture);
+        var cleForfait = GesteEcran.Cle(SectionProcedure, ChampForfait);
+        if (saisies.FirstOrDefault(c => c != cleModifiable && c != cleOuverture && c != cleForfait && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
                                         && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)
                                         && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c) && !IntervenantsPcV2.Saisies.Contains(c)
                                         && !DiffusionPcV2.Saisies.Contains(c)) is { } nonLue)
-            return Rouge(nonLue, nonLue == GesteEcran.Cle(SectionProcedure, ChampOuverture)
-                ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
-                : $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
+            return Rouge(nonLue, nonLue == cleForfait
+                ? $"« {ChampForfait} » ne concerne que les procédures collectives : {p.EnMots} n'a pas de forfait."
+                : !p.Pc && nonLue == GesteEcran.Cle(SectionProcedure, ChampCessation)
+                    ? $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche."
+                    // Les autres champs de la fiche (NON REPRIS : établissements, dirigeants, notification...) ne sont pas encore repris par la V3 :
+                    // le message ne dit pas que RIG v2 les refuse, puisqu'elle les modifie.
+                    : $"« {nonLue} » n'est pas encore repris par la V3 pour {p.EnMots} : cette modification se fait dans RIG v2.");
+        // 3 bis. L'ouverture et le forfait d'une PC (lot 30, famille « autres champs de la PC ») : RIG v2 recalcule le forfait a chaque changement de la
+        //    date d'ouverture ou du forfait (ForRefreshForfait, OPE_PROCEDURE_COLLECTIVE.cs:667 ; MAJForfait :693-733). Tout est calcule AVANT toute ecriture ;
+        //    la PC qui suit est la copie a l'etat resultant : la facturation, la tarification et l'ecriture en tiennent compte. Une prevention n'a ni forfait
+        //    ni recalcul : sa date d'ouverture reste la date modifiable (ChampModifiable).
+        var pAvant = p;
+        var ouvertureChange = false;
+        var forfaitChange = false;
+        var messagesForfait = new List<string>();
+        if (p.Pc)
+        {
+            DateTime? ouvertureNouvelle = p.Ouverture;
+            if (geste.Demande.Valeurs.TryGetValue(cleOuverture, out var ouvertureSaisie))
+            {
+                ouvertureNouvelle = null;
+                if (ouvertureSaisie.Trim() is { Length: > 0 } ouvertureTexte)
+                {
+                    if (!DateTime.TryParseExact(ouvertureTexte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ouvertureLue))
+                        return Rouge(cleOuverture, $"« {ChampOuverture} » : date illisible ({ouvertureTexte}).");
+                    ouvertureNouvelle = ouvertureLue;
+                }
+            }
+            var forfaitNouveau = p.AuForfait;
+            if (geste.Demande.Valeurs.TryGetValue(cleForfait, out var forfaitTexte))
+            {
+                var ft = forfaitTexte.Trim();
+                if (ft.Length > 0 && ft != FormeLigne.Case(true))
+                    return Rouge(cleForfait, $"« {ChampForfait} » : cochez la case, ou laissez-la vide ({ft}).");
+                forfaitNouveau = ft.Length > 0;
+            }
+            // Les parametres du forfait (FORFAIT_PC_LJ_NB_MOIS, FORFAIT_PC_LJ_NB_JOURS) : absents, 0 (int.TryParse rate, recupForfaitPC).
+            var nbMois = int.TryParse(await CreationPcV2.ParametreAsync(geste, "FORFAIT_PC_LJ_NB_MOIS", ct), NumberStyles.Integer, CultureInfo.InvariantCulture, out var mois) ? mois : 0;
+            var nbJours = int.TryParse(await CreationPcV2.ParametreAsync(geste, "FORFAIT_PC_LJ_NB_JOURS", ct), NumberStyles.Integer, CultureInfo.InvariantCulture, out var jours) ? jours : 0;
+            ouvertureChange = ouvertureNouvelle != p.Ouverture;
+            // RIG v2 ne recalcule le forfait qu'à un changement de la date d'ouverture ou du forfait (ForRefreshForfait, OPE_PROCEDURE_COLLECTIVE.cs:667) :
+            // une sauvegarde qui ne les touche pas ne produit ni décochage, ni recochage, ni avertissement.
+            if (ouvertureChange || forfaitNouveau != p.AuForfait)
+            {
+                var calcul = CalculerForfait(p with { Ouverture = ouvertureNouvelle }, forfaitNouveau, nbMois, nbJours);
+                if (calcul.Decochee) messagesForfait.Add($"Vu les informations de la procédure, elle ne devrait pas être facturée au forfait : « {ChampForfait} » est décochée.");
+                if (calcul.CocheOffice) messagesForfait.Add($"« {ChampForfait} » est cochée d'office : la procédure y est au forfait (solution LIJI ou rétablissement) et elle n'a pas de clôture.");
+                if (calcul.Avertir) messagesForfait.Add("Vu les informations de la procédure, elle ne devrait pas être facturée au forfait : vérifiez votre saisie, ou décochez « " + ChampForfait + " ».");
+                forfaitNouveau = calcul.Forfait;
+            }
+            forfaitChange = forfaitNouveau != p.AuForfait;
+            p = p with { Ouverture = ouvertureNouvelle, AuForfait = forfaitNouveau };
+        }
         var facturees = saisies.Where(c => SaisiesFacturation.Contains(c)).ToList();
         if (facturees.Count > 0 && !p.Facturable)
             return Rouge(facturees[0], $"Cette modification n'est pas facturée : {p.PourquoiPasFacturee}. Videz l'étape Facturation.");
@@ -514,7 +565,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
         // fix-ok: la condition « aucun champ » ne comptait pas l'intervenant préparé (banc : bloc 72 refusé « Aucun champ n'est modifié »).
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
-            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null)
+            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null
+            && !ouvertureChange && !forfaitChange)
+            // fix-ok: la condition « aucun champ » ne comptait ni l'ouverture ni le forfait recalcule (banc : 1316107, « Aucun champ » sur un forfait decoche).
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -550,6 +603,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         };
         var avant = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(avantDate) };
         var apres = new Dictionary<string, string>(StringComparer.Ordinal) { [p.ChampModifiable] = FormeLigne.DateFiche(date) };
+        if (ouvertureChange) { avant[ChampOuverture] = FormeLigne.DateFiche(pAvant.Ouverture); apres[ChampOuverture] = FormeLigne.DateFiche(p.Ouverture); }
+        if (forfaitChange) { avant[ChampForfait] = FormeLigne.Case(pAvant.AuForfait); apres[ChampForfait] = FormeLigne.Case(p.AuForfait); }
         void TracerMots(MotsDirecteursV2.MotsEcrits m)
         {
             if (m.Avant == m.Apres) return;
@@ -569,9 +624,15 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             if (type != (p.TypePc ?? "")) { avant["Type PC"] = p.TypePc ?? ""; apres["Type PC"] = type; }
             parametres.Add(new SqlParameter("@etat", etat));
             parametres.Add(new SqlParameter("@type", type));
+            parametres.Add(new SqlParameter("@ouvChange", ouvertureChange ? 1 : 0));
+            parametres.Add(new SqlParameter("@ouv", (object?)p.Ouverture ?? DBNull.Value));
+            parametres.Add(new SqlParameter("@forfChange", forfaitChange ? 1 : 0));
+            parametres.Add(new SqlParameter("@forf", p.AuForfait));
             var touchees = await geste.EcrireAsync("""
                 UPDATE v2.PROCEDURE_COLLECTIVE SET
                     PRCLL_DATE_CESS_PAIEMENT = @date,
+                    PRCLL_DATE_OUVERTURE = CASE WHEN @ouvChange = 1 THEN @ouv ELSE PRCLL_DATE_OUVERTURE END,
+                    PRCLL_FORFAIT_FACTURE = CASE WHEN @forfChange = 1 THEN @forf ELSE PRCLL_FORFAIT_FACTURE END,
                     PRCLL_DEPARTEMENT_RM = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_DEPARTEMENT_RM END,
                     PRCLL_NUM_RM = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_NUM_RM END,
                     PRCLL_RM_DEPENDANT = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_RM_DEPENDANT END,
@@ -806,7 +867,13 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
-        var message = $"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe : « {p.ChampModifiable} »";
+        // Les champs ecrits : la date modifiable, sauf quand seuls l'ouverture ou le forfait d'une PC changent (sa date de cessation n'est pas saisie).
+        var champs = new List<string>();
+        if (!(p.Pc && (ouvertureChange || forfaitChange) && !geste.Demande.Valeurs.ContainsKey(cleModifiable))) champs.Add(p.ChampModifiable);
+        if (ouvertureChange) champs.Add(ChampOuverture);
+        if (forfaitChange) champs.Add(ChampForfait);
+        var message = $"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe : {string.Join(" et ", champs.Select(c => $"« {c} »"))}";
+        if (messagesForfait.Count > 0) message += " ; " + string.Join(" ", messagesForfait);
         var trace = new TraceGeste("affaire", p.EnMots, idEcran, "a modifie", avant, apres);
         if (messagesAjouts.Count == 0)
         {
@@ -841,6 +908,51 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         {
             Editions = await EditionsV2.DuGesteAsync(geste, [demande.Id], ct),
         };
+    }
+
+    /// <summary>Le resultat du recalcul du forfait : le forfait resultant, et ce que RIG v2 dit a l'agent (une case decochee, une case recochee d'office,
+    /// un avertissement non bloquant).</summary>
+    internal sealed record ForfaitCalcule(bool Forfait, bool Decochee, bool CocheOffice, bool Avertir);
+
+    /// <summary>
+    /// Le forfait d'une PC, recalcule comme RIG v2 le fait a chaque changement de sa date d'ouverture ou de son forfait : MAJForfait
+    /// (OPE_PROCEDURE_COLLECTIVE.cs:693-733) et recupForfaitPC (ProcedureCollective.cs:3310-3352). Une PC en retablissement, ou dont une solution LIJI
+    /// date d'apres 2006, est au forfait. Une liquidation (solution LJ, ouverture d'apres 2006) tombant dans les mois et jours du parametrage
+    /// (FORFAIT_PC_LJ_NB_MOIS, FORFAIT_PC_LJ_NB_JOURS, 0 si absent) est au forfait ; au-dela de quatre mois, elle n'y est plus (decochee si elle y
+    /// etait). Une PC sans cloture ni sauvegarde, que la regle met au forfait, est recochee d'office. Sans regle, le forfait reste celui de l'agent.
+    /// </summary>
+    internal static ForfaitCalcule CalculerForfait(ProcedureLue p, bool forfaitSaisi, int nbMois, int nbJours)
+    {
+        var debut2006 = new DateTime(2006, 1, 1);
+        var isForfait = false;
+        var isForfaitPossible = false;
+        if (p.RetablissementProfessionnel is not null) isForfait = true;
+        else if (p.CodeSolution?.StartsWith("LIJI", StringComparison.Ordinal) == true && p.Solution is { } s1 && s1 >= debut2006) isForfait = true;
+        else if (p.CodeSolution2?.StartsWith("LIJI", StringComparison.Ordinal) == true && p.Solution2 is { } s2 && s2 >= debut2006) isForfait = true;
+
+        var decochee = false;
+        // recupForfaitPC (ProcedureCollective.cs:3312) : une PC sauvegardee n'est pas recalculee ; une solution LJ se lit seule (sinon la seconde).
+        if (p.Sauvegarde is null && p.Ouverture is { } ouverture && ouverture >= debut2006)
+        {
+            var solution = p.CodeSolution?.StartsWith("LJ", StringComparison.Ordinal) == true ? p.Solution
+                : p.CodeSolution2?.StartsWith("LJ", StringComparison.Ordinal) == true ? p.Solution2 : null;
+            var liquidee = p.CodeSolution?.StartsWith("LJ", StringComparison.Ordinal) == true || p.CodeSolution2?.StartsWith("LJ", StringComparison.Ordinal) == true;
+            if (liquidee && solution is { } date)
+            {
+                // Au-dela de quatre mois : hors forfait, et « PC facturée au forfait » se decoche (ProcedureCollective.cs:3327-3333).
+                if (date >= ouverture.AddMonths(4)) { isForfait = false; isForfaitPossible = false; decochee = forfaitSaisi; }
+                else if (date <= ouverture.AddDays(nbJours).AddMonths(nbMois)) isForfait = true;
+                else isForfaitPossible = true;
+            }
+        }
+
+        // MAJForfait (OPE_PROCEDURE_COLLECTIVE.cs:715-733) : une case decochee par la regle, une case recochee d'office, un avertissement.
+        var forfait = forfaitSaisi;
+        var cocheOffice = false;
+        if (decochee) forfait = false;
+        else if (isForfait && !forfait && p.CodeCloture is null) { forfait = true; cocheOffice = true; }
+        var avertir = !isForfaitPossible && !isForfait && forfait;
+        return new ForfaitCalcule(forfait, decochee, cocheOffice, avertir);
     }
 
     /// <summary>MAJActeSaisine (ProcedureCollective.cs:2915-2920) : l'acte de saisine vide de la PC = celui de sa premiere instance de type 08,

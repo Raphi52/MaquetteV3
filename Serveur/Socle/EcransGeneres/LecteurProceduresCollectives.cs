@@ -58,7 +58,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal const string SectionEntite = "Entité judiciaire", SectionProcedure = "Procédure", SectionFacturation = "Facturation";
 
     internal const string ChampNumero = "Numéro de PC", ChampInstance = "Instance liée", ChampDates = "Dates clés", ChampMode = "Mode (PC ou prévention)",
-                          ChampOuverture = "Date d'ouverture", ChampCessation = "Date de cessation des paiements";
+                          ChampOuverture = "Date d'ouverture", ChampCessation = "Date de cessation des paiements",
+                          ChampForfait = "PC facturée au forfait";
 
     /// <summary>La ligne d'information de l'étape Facturation : facturée ou non, et pourquoi (PROC_MPC.cs:382-386, :482-503).</summary>
     internal const string ChampFacturation = "Facturation de la modification";
@@ -262,6 +263,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         public DateTime? RetablissementProfessionnel { get; init; }
         public DateTime? Sauvegarde { get; init; }
         public DateTime? SortieDeCrise { get; init; }
+        /// <summary>PRCLL_DATE_SOLUTION_2 : la seconde solution, que recupForfaitPC et MAJForfait lisent (ProcedureCollective.cs:3310-3352).</summary>
+        public DateTime? Solution2 { get; init; }
 
         /// <summary>Le reglage qui decide de la facturation d'une PC hors forfait, selon son client (PROC_MPC.cs:485-491).</summary>
         public string ReglageFacturation => ClientEnCompte ? "MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE" : "MPC_TYPE_FACTURATION_CLIENT_DIVERS";
@@ -298,7 +301,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     // PARAMETRAGE) qui decident de la facturation, comme PROC_MPC.cs:482-500.
     private const string FichePc = """
         SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom, p.PRCLL_DATE_CREATION AS Creation, p.PRCLL_DATE_OUVERTURE AS Ouverture,
-               p.PRCLL_DATE_CESS_PAIEMENT AS Cessation, p.PRCLL_DATE_SOLUTION AS Solution, p.PRCLL_DATE_CLOTURE AS Cloture,
+               p.PRCLL_DATE_CESS_PAIEMENT AS Cessation, p.PRCLL_DATE_SOLUTION AS Solution, p.PRCLL_DATE_SOLUTION_2 AS Solution2, p.PRCLL_DATE_CLOTURE AS Cloture,
                p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient, p.PRCLL_NUMERO_SOURCE AS NumeroSource,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
@@ -360,6 +363,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             CodeCloture = Code("CodeCloture"), CodeSolution = Code("CodeSolution"), CodeSolution2 = Code("CodeSolution2"),
             RetablissementProfessionnel = FormeLigne.DateDe(r, "Retablissement"), Sauvegarde = FormeLigne.DateDe(r, "Sauvegarde"),
             SortieDeCrise = FormeLigne.DateDe(r, "SortieDeCrise"),
+            Solution2 = FormeLigne.DateDe(r, "Solution2"),
         };
     }
 
@@ -428,6 +432,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             [
                 new(ChampDates, "") { Colonnes = ["Date", "Valeur"], Lignes = dates },
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
+                .. (p.Pc ? new ChampFiche[] { new(ChampForfait, FormeLigne.Case(p.AuForfait)) { Modifiable = motif is null } } : Array.Empty<ChampFiche>()),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
             ]),
             // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : juges et mandataires de la PC ou de la prévention (OrganesEtapePcV2.cs), lus en tableau ;
