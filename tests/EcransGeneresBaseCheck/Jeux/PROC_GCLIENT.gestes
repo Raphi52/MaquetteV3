@@ -1,0 +1,141 @@
+# « Clients en compte » (EcrivainClientsExpresso, qui joue la fiche partagee EcritureClients), lot 21 du plan-0b5d53ce. CE FICHIER : les REFUS
+# (ils n'ecrivent ni demande ni trace). Les ECRITURES REUSSIES sont dans Jeux/Apres/PROC_GCLIENT.gestes : elles ecrivent une demande GCLIENT,
+# qui decalerait le rang des demandes des jeux joues apres (lot 16 du plan-0b5d53ce).
+# Un refus range CHAQUE champ fautif en rouge, tous ensemble (erreur: <cle> = <message>). La cle est le libelle nu pour une colonne
+# (Abrégé, Nom, N° de compte, Groupe, État du compte) et « Section › libelle » pour un champ de section (Identité, Communication,
+# Paramétrage, Informations). Les messages sont ceux de la V2 (OPE_IDENTIFICATION, DoVerifier, Client.Sauve).
+
+# Refus : rien saisi. Quatre champs obligatoires en rouge d'un coup (abrege, nom, groupe, numero de compte ; l'etat est A par defaut).
+# Jumeau accepte : Apres/PROC_GCLIENT.gestes, creation complete (BCLI06).
+geste: Ajouter
+resultat: refuse
+message: « Abrégé » est obligatoire ; « Nom » est obligatoire ; « Groupe » est obligatoire ; Le numéro du compte est obligatoire.
+erreur: Abrégé = « Abrégé » est obligatoire.
+erreur: Nom = « Nom » est obligatoire.
+erreur: Groupe = « Groupe » est obligatoire.
+erreur: N° de compte = Le numéro du compte est obligatoire
+---
+# Refus : un abrege deja porte par BCLI02 (OPE_IDENTIFICATION.cs:176-183). Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI06 (abrege libre).
+geste: Ajouter
+valeur: Abrégé = BCLI02
+valeur: Nom = DOUBLON BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100199
+resultat: refuse
+message: Veuillez choisir un abrégé différent.
+erreur: Abrégé = Veuillez choisir un abrégé différent.
+---
+# Refus : un groupe absent de CLIENT_GROUPE_REF. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI06 (groupe GR).
+geste: Ajouter
+valeur: Abrégé = BCLI07
+valeur: Nom = GROUPE INCONNU
+valeur: Groupe = ZZ
+valeur: N° de compte = 41100107
+resultat: refuse
+message: Le groupe « ZZ » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF).
+erreur: Groupe = Le groupe « ZZ » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF).
+---
+# Refus : une provision qui n'est pas un montant, en champ rouge de la section Paramétrage. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI07.
+geste: Ajouter
+valeur: Abrégé = BCLI07
+valeur: Nom = PROVISION BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100107
+valeur: Paramétrage › Provision = abc
+resultat: refuse
+message: « Provision » n'est pas un montant : abc.
+erreur: Paramétrage › Provision = « Provision » n'est pas un montant : abc.
+---
+# Refus : un prenom de plus de 60 caracteres (Prenom varchar(60)), en champ rouge de la section Identité. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI06.
+geste: Ajouter
+valeur: Abrégé = BCLI07
+valeur: Nom = PRENOM BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100107
+valeur: Identité › Prénom = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+resultat: refuse
+message: « Prénom » : 60 caractères au plus.
+erreur: Identité › Prénom = « Prénom » : 60 caractères au plus.
+---
+# Refus : DEUX champs fautifs de sections a la fois (prénom de 61 caractères ET provision en texte) : rouges TOUS LES DEUX, dans l'ordre des
+# champs (lot 21 du plan-0b5d53ce, 05/12/2026 : le refus s'arrêtait au premier). Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI08 (prénom de 60).
+geste: Ajouter
+valeur: Abrégé = BCLI07
+valeur: Nom = DEUX ROUGES BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100107
+valeur: Identité › Prénom = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+valeur: Paramétrage › Provision = abc
+resultat: refuse
+message: « Prénom » : 60 caractères au plus ; « Provision » n'est pas un montant : abc.
+erreur: Identité › Prénom = « Prénom » : 60 caractères au plus.
+erreur: Paramétrage › Provision = « Provision » n'est pas un montant : abc.
+---
+# Refus en modification : le numero de compte d'un client enregistre ne se modifie pas (OPE_IDENTIFICATION.cs:95). Jumeau accepte : Apres, BCLI01 nom.
+geste: Modifier
+ids: 2208101
+valeur: N° de compte = 41100999
+resultat: refuse
+message: Le numéro du compte d'un client enregistré ne se modifie pas.
+erreur: N° de compte = Le numéro du compte d'un client enregistré ne se modifie pas.
+---
+# Refus en modification : un abrege deja porte par BCLI02. Jumeau accepte : Apres, BCLI01 nom.
+geste: Modifier
+ids: 2208101
+valeur: Abrégé = BCLI02
+resultat: refuse
+message: Veuillez choisir un abrégé différent.
+erreur: Abrégé = Veuillez choisir un abrégé différent.
+---
+# Refus en modification : l'abrege d'un client transmis a Infogreffe (EtatEdi « 2 ») ne se change plus. Jumeau accepte : Apres, BCLI05 nom.
+geste: Modifier
+ids: 2208105
+valeur: Abrégé = DELTA2
+resultat: refuse
+message: L'abrégé d'un client transmis à Infogreffe ne se modifie pas.
+erreur: Abrégé = L'abrégé d'un client transmis à Infogreffe ne se modifie pas.
+---
+# Refus en modification : un groupe inconnu. Jumeau accepte : Apres, BCLI01 nom.
+geste: Modifier
+ids: 2208101
+valeur: Groupe = ZZ
+resultat: refuse
+message: Le groupe « ZZ » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF).
+erreur: Groupe = Le groupe « ZZ » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF).
+---
+# Refus en modification : un etat de compte hors A, B, S (OPE_CRITERES.cs:53-63). Jumeau accepte : Apres, BCLI01 nom.
+geste: Modifier
+ids: 2208101
+valeur: État du compte = X
+resultat: refuse
+message: État du compte inconnu : « X » (A actif, B bloqué, S en sommeil).
+erreur: État du compte = État du compte inconnu : « X » (A actif, B bloqué, S en sommeil).
+---
+# Refus en modification : une provision en texte, en champ rouge de Paramétrage. Jumeau accepte : Apres, BCLI01 nom.
+geste: Modifier
+ids: 2208101
+valeur: Paramétrage › Provision = abc
+resultat: refuse
+message: « Provision » n'est pas un montant : abc.
+erreur: Paramétrage › Provision = « Provision » n'est pas un montant : abc.
+---
+# Refus en modification : rien ne change (le nom est encore celui de la base AVANT Apres/). Aucun champ rouge : la base reste intacte.
+geste: Modifier
+ids: 2208101
+valeur: Nom = ALPHA SERVICES
+resultat: refuse
+message: Aucune modification : rien n'est enregistré.
+---
+# Refus en modification : BCLIX est un debiteur (type D), pas un client en compte : la fiche ne le modifie pas (EcritureClients « Seuls les clients »).
+geste: Modifier
+ids: 2208106
+valeur: Nom = DEBITEUR MODIFIE
+resultat: refuse
+message: Seuls les clients en compte (type C) se modifient par cette fiche.
+---
+# Refus : un client standard ne se supprime pas, il passe en sommeil (frmListeClients.frm:591-596). Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLIPC9 (compte PC).
+geste: Supprimer
+ids: 2208101
+resultat: refuse
+message: Ce client n'est pas un compte PC. Il ne peut être supprimé. Passez ce client en sommeil pour le rendre inactif.
+erreur: ligne 2208101 = Ce client n'est pas un compte PC. Il ne peut être supprimé. Passez ce client en sommeil pour le rendre inactif.

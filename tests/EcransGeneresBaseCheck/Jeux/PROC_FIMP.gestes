@@ -1,0 +1,69 @@
+# Les gestes de EcrivainRelancesFactures (« Abaisser le niveau de relance des factures cochées », lot 21, 04/12/2026). Source : frmRelFacImp.frm,
+# m_DecrementerNiveau (:1262-1325) : 1 -> 0, 2 -> 1, 3 -> 2. Les factures sont celles de PROC_FIMP.sql : FIMPF8 (niveau 3), FIMPF9 (niveau 1),
+# FIMPF10 (niveau 0). Chaque refus a son jumeau accepté, et chaque écriture est relue par un contrôle SQL.
+# Un lot qui contient une ligne refusée n'écrit RIEN (tout ou rien) : les blocs 2 et 4 le prouvent par le contrôle de la facture acceptée.
+
+# 1. Rien de coché : le VB6 ne fait rien (« Aucune facture n'est sélectionnée. »). Jumeau : bloc 3 (une facture cochée).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids:
+resultat: refuse
+message: Sélection vide : aucune facture n'est cochée. Cochez au moins une facture.
+
+---
+# 2. Un lot avec une facture au niveau 0 (FIMPF10) : elle est refusée en rouge, et FIMPF9 (niveau 1) n'est pas abaissée. Le contrôle prouve que rien n'a été écrit.
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF10,FIMPF9
+resultat: refuse
+message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
+erreur: ligne FIMPF10 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF9' => 1
+
+---
+# 3. Jumeau du bloc 2 : FIMPF9 seule passe du niveau 1 au niveau 0 (VB6 : 1 -> 0).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF9
+resultat: fait
+message: Niveau de relance abaissé pour la facture FIMPF9.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF9' => 0
+
+---
+# 4. Un lot avec une facture inexistante (FIMPF99) : refusée en rouge ; FIMPF8 (niveau 3) n'est pas abaissée.
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF8,FIMPF99
+resultat: refuse
+message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
+erreur: ligne FIMPF99 = Cette facture n'existe plus : elle ne peut pas être relancée.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 3
+
+---
+# 5. Jumeau du bloc 4 : FIMPF8 passe du niveau 3 au niveau 2 (VB6 : 3 -> 2).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF8
+resultat: fait
+message: Niveau de relance abaissé pour la facture FIMPF8.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 2
+
+---
+# 6. FIMPF8 passe du niveau 2 au niveau 1 (VB6 : 2 -> 1).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF8
+resultat: fait
+message: Niveau de relance abaissé pour la facture FIMPF8.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 1
+
+---
+# 7. FIMPF8 passe du niveau 1 au niveau 0 (VB6 : 1 -> 0).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF8
+resultat: fait
+message: Niveau de relance abaissé pour la facture FIMPF8.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 0
+
+---
+# 8. FIMPF8 est à 0 : rien à abaisser, refusé en rouge (le jumeau est le bloc 7, qui l'a fait passer de 1 à 0).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPF8
+resultat: refuse
+message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
+erreur: ligne FIMPF8 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 0

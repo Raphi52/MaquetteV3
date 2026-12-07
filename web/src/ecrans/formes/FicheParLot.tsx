@@ -23,7 +23,7 @@ import {
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
 /** Ce qu'une ligne laisse saisir : les cles « Section › Libelle » des champs que sa fiche dit modifiables, ou tous les champs. */
-type Modifiables = ReadonlySet<string> | 'tous'
+export type Modifiables = ReadonlySet<string> | 'tous'
 
 // Comme la fiche d'un seul objet (FormeFiche, Sections) : une fiche lue en lecture seule ne laisse rien saisir, sinon ses champs
 // modifiables ; sans fiche lue (ecran sans lecteur, lecture en erreur, ligne d'exemple), tout champ, sauf sur une ligne figee.
@@ -37,8 +37,13 @@ const modifiablesDe = (fiche: FicheVue | null, etat: string): Modifiables =>
  * et ne lit pas « Frais postaux » : l'agent les tapait, l'ecrivain les ignorait sans rien dire ; FicheParLot.test, rouge puis vert).
  * La fiche de chaque ligne cochee de la base est lue une fois (EcranGenere.Fiche) ; un champ se saisit si une fiche au moins le laisse
  * modifier. enLecture : des fiches cochees ne sont pas encore lues. oublier : apres une ecriture, les fiches se relisent.
+ * fix-ok: cause MESUREE (revue du lot 21 : « une fiche client ou tiers payeur ne passe pas par le lot ») : ce calcul ne lisait que les SECTIONS
+ * d'une Fiche ; un Referentiel (clients, tiers payeurs) porte ses champs en COLONNES, lues autrement (FormeReferentiel.champDeColonne). Rendu
+ * paramétrable (lireModifiables) : ReferentielParLot.tsx s'en sert sans le recopier.
+ * lireModifiables : ce que la fiche lue laisse modifier, selon la forme (une Fiche : ses sections ; un Referentiel : ses colonnes, ReferentielParLot).
  */
-function useModifiables(d: DescripteurEcranVue, vue: VueLignesEcran | null, choisies: LigneTenue[]) {
+export function useModifiables(d: DescripteurEcranVue, vue: VueLignesEcran | null, choisies: LigneTenue[],
+                               lireModifiables: (fiche: FicheVue | null, etat: string) => Modifiables = modifiablesDe) {
   const [lues, poserLues] = useState<Record<string, Modifiables>>({})
   // Les fiches demandees, et la generation qui les a demandees : une lecture d'avant « oublier » ne compte plus.
   const suivi = useRef({ generation: 0, demandees: new Set<string>(), monte: true })
@@ -53,13 +58,13 @@ function useModifiables(d: DescripteurEcranVue, vue: VueLignesEcran | null, choi
       s.demandees.add(cle)
       const generation = s.generation
       appeler<VueFicheEcran>('EcranGenere.Fiche', d.code, l.groupe, l.id).then((v) => v?.fiche ?? null, () => null).then((fiche) => {
-        if (s.monte && s.generation === generation) poserLues((avant) => ({ ...avant, [cle]: modifiablesDe(fiche, l.etat) }))
+        if (s.monte && s.generation === generation) poserLues((avant) => ({ ...avant, [cle]: lireModifiables(fiche, l.etat) }))
       })
     }
     // enBase : ses cles suffisent (un redessin rend des lignes neuves de memes cles, qui ne relisent pas leur fiche).
   }, [d.code, cles.join('\u0001')])
   // Une ligne d'exemple n'a pas de fiche lue : elle laisse saisir ce que sa fiche montre, tout champ.
-  const parLigne = choisies.map((l) => deLaBase(vue, l) ? lues[cleLigne(l)] : modifiablesDe(null, l.etat))
+  const parLigne = choisies.map((l) => deLaBase(vue, l) ? lues[cleLigne(l)] : lireModifiables(null, l.etat))
   const oublier = () => { suivi.current.generation++; suivi.current.demandees.clear(); poserLues({}) }
   return {
     saisit: (cle: string) => parLigne.some((m) => m === 'tous' || (m !== undefined && m.has(cle))),
