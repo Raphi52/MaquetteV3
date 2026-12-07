@@ -201,3 +201,26 @@ resultat: refuse
 message: « Date de la note » : date illisible (2026-13-45).
 erreur: Notes › Date de la note = « Date de la note » : date illisible (2026-13-45).
 controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+---
+# 28. LOT 30 (MPC) : une NOTE de PREVENTION (NTPRC_ID_PREVE, NoteProcedure.Sauve, OPE_NOTE : prevention.AddNoteProcedure) sur R-1316201 : premiere note de la
+#     prevention, numero d'ordre 1 ; aucune demande (une prevention n'est jamais facturee a la modification, PROC_MPC.cs:501-502).
+geste: Enregistrer
+ids: R-1316201
+valeur: Notes › Date de la note = 2026-02-22
+valeur: Notes › Origine de la note = Banc lot 30 prevention
+valeur: Notes › Texte de la note = Note de test prevention
+resultat: fait
+message: Prévention 2027V16201 enregistrée dans la base du greffe ; note n° 1 ajoutée.
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PREVE = 1316201 AND NTPRC_TEXTE_NOTE = 'Note de test prevention' => 2026-02-22|Note de test prevention|1
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316201 => 0
+---
+# 29. LOT 30 (MPC) : un evenement SURVENU sans annonce, sur une PREVENTION (EVNPR_ID_PREVE, porteur de la prevention ; D15FAC, sans type BODACC) : l'evenement
+#     est ajoute, AUCUNE annonce BODACC (OPE_EVENEMENT.cs:579-589 : PC non exterieure seulement).
+geste: Enregistrer
+ids: R-1316201
+valeur: Événements › Code de l'évènement survenu = D15FAC
+valeur: Événements › Date de l'évènement survenu = 2026-02-22
+resultat: fait
+message: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évènement D15FAC du 22/02/2026.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15FAC' AND EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 => 0
