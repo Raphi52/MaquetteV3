@@ -18,13 +18,15 @@ valeur: Procédure › Date d'ouverture = 2026-01-20
 resultat: refuse
 message: Prévention bloquée (27016000003), demande "En attente" : MODPR par M. AUTRE BANC
 ---
-# 3. PC hors forfait, client divers, reglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F » : modification facturee
-#    (PROC_MPC.cs:482-500), non reprise. Jumeau accepte : bloc 11, PC hors forfait au reglage « N » (client en compte).
+# 3. PC hors forfait, client divers, reglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F » : la modification est FACTUREE (PROC_MPC.cs:482-500)
+#    et son tableau n'a aucun article : RIG v2 refuse « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110), le champ Articles en rouge.
+#    Jumeau accepte : bloc 16 (la meme date, avec ses articles).
 geste: Enregistrer
 ids: P-1316102
 valeur: Procédure › Date de cessation des paiements = 2026-01-20
 resultat: refuse
-message: La modification de la PC 2027P16102 est facturée dans RIG v2 (PC hors forfait, réglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F ») : la V3 ne reprend pas la facturation, elle ne se modifie donc pas ici
+erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
 ---
 # 4. La date d'ouverture d'une PC relance le forfait dans RIG v2 (OPE_PROCEDURE_COLLECTIVE.cs:141-152, MAJForfait :690-740).
 #    Jumeau accepte : bloc 12, la date d'ouverture d'une prevention.
@@ -86,7 +88,7 @@ Procédure › Date d'ouverture = 2026-03-03
 controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 AND PRCLL_DATE_CESS_PAIEMENT = '20260220' AND PRCLL_COMPTEUR_MAJ = 1 AND PRCLL_DATE_MAJ > '20250101' AND PRCLL_DEPARTEMENT_RM = '62' AND PRCLL_NUM_RM = 'RM6' AND PRCLL_JURIDICTION_EXTERIEURE = 'JUREX' AND PRCLL_ETAT_INFO = '2' AND PRCLL_ETAT_PC = '1' AND PRCLL_TYPE_PC = '1' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316106' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
 controle: SELECT CONVERT(varchar(5), PRCLL_NOMBRE_ETABLISSEMENT) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => 2
-controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => NP2027p16106 SE412000001 DEalpha DEbanc DEsarl NAmpc NAzeta NAmpczeta|20260303|-|-|-|-|-
+controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => NP2027p16106 SE412000001 DEalpha DEbanc DEsarl NAmpc NAzeta NAmpczeta JUjuge JUbanc|20260303|-|-|-|-|-
 ---
 # 11. PC hors forfait mais NON facturee (client en compte, reglage « N ») : ecrite. Comme DoPreparerSauvegarde puis Sauve :
 #     registre des metiers et juridiction exterieure vides (cases decochees), etat 9 -> 1 et type 0 -> 1 (recalcules), etat
@@ -185,3 +187,135 @@ ids: P-9999999
 valeur: Procédure › Date de cessation des paiements = 2026-01-20
 resultat: refuse
 message: Procédure collective introuvable dans la base du greffe (P-9999999).
+---
+# Les blocs 16 et 17 (la modification facturee : sa demande, sa facture, son « Vérifier ») sont dans Jeux/Apres/PROC_MPC.gestes, joues apres
+# tous les autres : ils ecrivent une demande et une facture de plus.
+# fix-ok: cause mesuree au banc du 05/12/2026 -- ces blocs decalaient les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC dans la sortie du banc).
+# 18. Jumeau de la facturation : PC 1316103, client en compte, reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE = « N » : la modification n'est pas
+#     facturee (PROC_MPC.cs:482-500) ; des articles saisis passent en rouge sur Facturation, rien n'est ecrit (la date reste 2026-01-31).
+geste: Enregistrer
+ids: P-1316103
+valeur: Procédure › Date de cessation des paiements = 2026-02-01
+valeur: Facturation › Articles = 21-42
+resultat: refuse
+erreur: Facturation › Articles = Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
+message: Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103 => 20260131
+---
+# 19. Jumeau : PC AU FORFAIT (1316106), jamais facturee (PROC_MPC.cs:483-484) : des articles passent en rouge sur Facturation.
+geste: Enregistrer
+ids: P-1316106
+valeur: Procédure › Date de cessation des paiements = 2026-03-01
+valeur: Facturation › Articles = 21-42
+resultat: refuse
+erreur: Facturation › Articles = Cette modification n'est pas facturée : la PC est au forfait (PROC_MPC.cs:483-484). Videz l'étape Facturation.
+message: Cette modification n'est pas facturée : la PC est au forfait (PROC_MPC.cs:483-484). Videz l'étape Facturation.
+---
+# 20. Jumeau : une PREVENTION n'est jamais facturee a la modification (PROC_MPC.cs:501-502) : des articles passent en rouge sur Facturation.
+geste: Enregistrer
+ids: R-1316201
+valeur: Procédure › Date d'ouverture = 2026-01-20
+valeur: Facturation › Articles = 21-42
+resultat: refuse
+erreur: Facturation › Articles = Cette modification n'est pas facturée : une prévention n'est jamais facturée à la modification (PROC_MPC.cs:501-502). Videz l'étape Facturation.
+message: Cette modification n'est pas facturée : une prévention n'est jamais facturée à la modification (PROC_MPC.cs:501-502). Videz l'étape Facturation.
+---
+# 21. Une saisie que la fiche ne lit pas (le numero de PC) passe en rouge, rien n'est ecrit : controle 0 du geste.
+geste: Enregistrer
+ids: P-1316102
+valeur: Entité judiciaire › Numéro de PC = 2027P99999
+resultat: refuse
+erreur: Entité judiciaire › Numéro de PC = « Entité judiciaire › Numéro de PC » ne se modifie pas sur la PC 2027P16102 dans RIG v2 depuis cette fiche.
+message: « Entité judiciaire › Numéro de PC » ne se modifie pas sur la PC 2027P16102 dans RIG v2 depuis cette fiche.
+---
+# 22. Un article que les tarifs du greffe n'ont pas : rouge sur « Articles » (FacturationV2.Erreur), rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-01-20
+valeur: Facturation › Articles = 99-MPC9
+resultat: refuse
+erreur: Facturation › Articles = Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (99-MPC9).
+---
+# 23. ORGANES DE LA PC (lot 30, ETP_ORGANES_PC) : un mandataire qui n'est pas au repertoire (MANDATAIRE_PC) : refus, la grille « Organes ajoutés »
+#     en rouge (DepotsPcV2.OrganesAsync : « Aucun mandataire actif... ») ; rien n'est ecrit. Jumeau accepte : bloc 24, ADJ ADJBANC.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Organes ajoutés = MDJ INCONNU
+resultat: refuse
+erreur: Organes › Organes ajoutés = Aucun mandataire actif n'a l'abrégé « INCONNU » dans le répertoire du greffe (MANDATAIRE_PC).
+message: Aucun mandataire actif n'a l'abrégé « INCONNU » dans le répertoire du greffe (MANDATAIRE_PC).
+# (le compte des ADJ seulement : le jeu RETIRE PROC_TAXESETTOURS, joue avant, pose deja un MDJ en mission sur 1316106 ; un compte total serait faux)
+controle: SELECT COUNT(*) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316106 AND GRRPC_FONCTION_PC = 'ADJ' => 0
+---
+# 24. Jumeau du bloc 23 : un ADJ au repertoire (ADJBANC) entre en mission avec la mission ASS et sa date de debut « 2026-02-25 » en fin de ligne
+#     (OPE_MANDATAIRE_PC.cs:212-218) : la ligne GERER_PC est creee, numerotee 1 (MAX + 1 pour sa fonction), en mission, DATE_DEBUT ecrite.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Organes ajoutés = ADJ ADJBANC ASS 2026-02-25
+resultat: fait
+message: PC 2027P16106 enregistrée dans la base du greffe ; ADJ ADJBANC ASS ajouté depuis le 25/02/2026.
+controle: SELECT COUNT(*) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316106 AND GRRPC_FONCTION_PC = 'ADJ' AND GRRPC_ID_MNDPC = 1316812 AND GRRPC_CODE_MISSION = 'ASS' AND GRRPC_FIN_MISSION = 0 AND GRRPC_NUM_ORDRE = 1 AND CONVERT(varchar(8), GRRPC_DATE_DEBUT, 112) = '20260225' => 1
+---
+# 25. Jumeau : une MISSION ne se saisit que pour un administrateur (ADJ) : « MDJ MDJBANC ASS » est refusee, la grille en rouge ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Organes ajoutés = MDJ MDJBANC ASS
+resultat: refuse
+erreur: Organes › Organes ajoutés = Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : « MDJ MDJBANC ASS ».
+message: Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : « MDJ MDJBANC ASS ».
+controle: SELECT COUNT(*) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316106 AND GRRPC_FONCTION_PC = 'ADJ' => 1
+---
+# 26. Jumeau : une mission qui n'est pas une mission d'administrateur (EcrivainNouvellesProcedures.Missions) : « XYZ » est refusee au champ, rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Organes ajoutés = ADJ ADJBANC XYZ
+resultat: refuse
+erreur: Organes › Organes ajoutés = « XYZ » n'est pas une mission d'administrateur (ASS, SUR, ADM, GER, ASP).
+message: « XYZ » n'est pas une mission d'administrateur (ASS, SUR, ADM, GER, ASP).
+---
+# 27. Une DATE qui n'existe pas (« 2026-02-30 ») : refus, la ligne en rouge avec sa date ; rien n'est ecrit. Jumeau : bloc 24 (« 2026-02-25 », valide).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Organes ajoutés = MDJ MDJBANC 2026-02-30
+resultat: refuse
+erreur: Organes › Organes ajoutés = « 2026-02-30 » n'est pas une date du calendrier (AAAA-MM-JJ) : « MDJ MDJBANC 2026-02-30 ».
+message: « 2026-02-30 » n'est pas une date du calendrier (AAAA-MM-JJ) : « MDJ MDJBANC 2026-02-30 ».
+---
+# 28. Une FIN DE MISSION vise un juge ACTIF au repertoire (JugeActifAsync, qualite JUGE) : JUGINACT est inactif : refus, « Fins de mission » en rouge.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Fins de mission = JCT JUGINACT
+resultat: refuse
+erreur: Organes › Fins de mission = Aucun juge actif n'a l'abrégé « JUGINACT » avec la qualité de JCT (JUGE).
+message: Aucun juge actif n'a l'abrégé « JUGINACT » avec la qualité de JCT (JUGE).
+---
+# 29. FIN DE MISSION d'un mandataire EN mission (GERER_PC, GRRPC_FIN_MISSION = 1) avec sa date de fin « 2026-03-01 » (OPE_MANDATAIRE_PC.cs:213, ultDateFin) :
+#     la ligne passe hors mission, sa date de fin est ecrite. Jumeau : bloc 30.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Fins de mission = MDJ MDJBANC 2026-03-01
+resultat: fait
+message: PC 2027P16106 enregistrée dans la base du greffe ; fin de mission de MDJ MDJBANC le 01/03/2026.
+controle: SELECT CONCAT(CAST(GRRPC_FIN_MISSION AS int), '|', ISNULL(CONVERT(varchar(8), GRRPC_DATE_FIN, 112), '-')) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316821 => 1|20260301
+# La fiche relue apres le bloc 29 : la fin du MDJ est la seule fin de mission (le juge JCT est encore en mission) : la ligne 1 de « en fin de mission ».
+fiche: P-1316106
+Organes › Organes en fin de mission › 1 = MDJ | MDJBANC | 01/03/2026
+---
+# 30. Jumeau du bloc 29 : le meme mandataire n'est plus EN mission (sa fin est ecrite) : la fin est refusee (« n'est pas en mission »), rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Fins de mission = MDJ MDJBANC
+resultat: refuse
+erreur: Organes › Fins de mission = « MDJ MDJBANC » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.
+message: « MDJ MDJBANC » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.
+---
+# 31. La fin de mission d'un JUGE (ETRE_JUGE_COMM, ETJCM_FIN_MISSION = 1) SANS date : la date est facultative, elle reste vide (RIG v2 : ultDateFin non saisie).
+geste: Enregistrer
+ids: P-1316106
+valeur: Organes › Fins de mission = JCT JUGBANC
+resultat: fait
+message: PC 2027P16106 enregistrée dans la base du greffe ; fin de mission de JCT JUGBANC.
+controle: SELECT CONCAT(CAST(ETJCM_FIN_MISSION AS int), '|', ISNULL(CONVERT(varchar(8), ETJCM_DATE_FIN, 112), '-')) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316831 => 1|-
+# La fiche relue apres le bloc 31 : l'administrateur du bloc 24 est la ligne 1 de « Organes de la procédure » (ses lignes ne dependent que de lui).
+fiche: P-1316106
+Organes › Organes de la procédure › 1 = ADJ | ADJBANC | ASS | 25/02/2026

@@ -110,18 +110,51 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Procédure", "Données de la PC, ou de la prévention selon le mode d'entrée. Les dates clés se renseignent ici.", true,
                     Champ.Tableau("Dates clés"), Champ.Date("Date d'ouverture"), Champ.Date("Date de cessation des paiements"),
                     Champ.Liste("Mode (PC ou prévention)", "PC", "Prévention")),
-                Marche("Organes", "Organes de la PC ou de la prévention, et les organes en fin de mission.", false,
-                    Champ.Tableau("Organes de la procédure"), Champ.Tableau("Fin de mission")),
+                // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : la grille de RIG v2 (ETP_ORGANES_PC). Une ligne par organe, « FONCTION ABREGE »
+                // (un ajout : et la mission d'un administrateur, « ADJ ABREGE ASS »), suivie de sa date facultative « AAAA-MM-JJ » : date de début
+                // d'un ajout, date de fin d'une fin de mission (OPE_MANDATAIRE_PC.cs:212-218). Ecrits par EcrivainProceduresCollectives.cs.
+                Marche("Organes", "Organes de la PC ou de la prévention, et les organes en fin de mission. Un organe par ligne : « LIQ ABREGE » pour une fin de mission, " +
+                    "« MDJ ABREGE » ou « ADJ ABREGE ASS » pour un ajout ; une date « AAAA-MM-JJ » en fin de ligne est facultative.", false,
+                    Champ.Tableau("Organes de la procédure"), Champ.Tableau("Organes en fin de mission"),
+                    Champ.Zone("Organes ajoutés"), Champ.Zone("Fins de mission")),
                 Marche("Parties et appels", "Parties de l'instance liée, appels d'affaire, décision judiciaire, chef de demande et réponse du défendeur.", false,
                     Champ.Tableau("Parties"), Champ.Tableau("Appels d'affaire"), Champ.Tableau("Décision judiciaire"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
-                Marche("Événements", "Événements de l'instance et de la PC ou de la prévention.", false,
-                    Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure")),
-                Marche("Établissement et chiffres", "Établissement, dirigeants, chiffres économiques et éléments actifs (mode PC seulement).", false,
-                    "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
+                // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec
+                // son annonce BODACC quand son code en porte une (OPE_EVENEMENT.cs:579-589), et des evenements A VENIR s'ajoutent une ligne par
+                // evenement (« code jj/mm/aaaa »). Ecrits par EcrivainProceduresCollectives.cs (ProcedureLue : PC, pas instance).
+                Marche("Événements", "Événements de l'instance et de la PC ou de la prévention. Pour ajouter un évènement survenu, saisissez son code et sa date " +
+                    "(un code « avec BODACC » ajoute son annonce). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ».", false,
+                    Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure"),
+                    Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Zone("Évènements à venir")),
+                // Les notes de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : une note à la fois, comme celle de l'instance (lot 16) :
+                // n° vide pour en ajouter une à la suite, son n° pour la modifier ou la supprimer (OPE_NOTE.cs:108-130, les suivantes se renumerotent).
+                Marche("Notes", "Une note à la fois : n° vide pour en ajouter une à la suite des autres, son n° pour la modifier ou la supprimer. Date vide : sans date. " +
+                    "Origine et texte facultatifs ; une note vide ne s'enregistre pas (pour l'effacer, cochez « Supprimer la note »).", false,
+                    Champ.Tableau("Notes existantes"), "N° de la note", Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note"),
+                    Champ.Case("Supprimer la note")),
+                Marche("Établissement et chiffres", "Établissement, dirigeants et éléments actifs (mode PC seulement). Les chiffres économiques ont leur étape.", false,
+                    "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Éléments actifs")),
+                // Les chiffres économiques de la PC ou de la prévention (lot 30 du plan-0b5d53ce, 07/12/2026) : ETP_CHIFFRES_PC, libellés et types de
+                // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans v2.CHIFFRES_PC par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
+                // La liste « Autre chiffre » et la devise ne sont pas reprises (NON REPRIS).
+                Marche("Chiffres économiques", "Les chiffres de la PC ou de la prévention. Un montant s'écrit « 1250 » ou « 1250,5 » ; un nombre entier s'écrit « 12 ».", false,
+                    Champ.Nombre("Salariés à l'ouverture"), Champ.Nombre("Salariés repris (plan ou liquidation)"), Champ.Montant("CA en K€"),
+                    Champ.Nombre("Age de l'entreprise"), Champ.Nombre("Nombre de créances"),
+                    Champ.Montant("Total actif déclaré"), Champ.Montant("Total actif vérifié"),
+                    Champ.Montant("Total passif déclaré"), Champ.Montant("Total passif vérifié"),
+                    Champ.Montant("Passif superprivil. déclaré"), Champ.Montant("Passif superprivil. vérifié"),
+                    Champ.Montant("Passif privilégié déclaré"), Champ.Montant("Passif privilégié vérifié"),
+                    Champ.Montant("Passif chirographaire déclaré"), Champ.Montant("Passif chirographaire vérifié"),
+                    Champ.Case("Poursuite de l'activité"), Champ.Case("Comité d'entreprise"), Champ.Case("Comité des créanciers"),
+                    Champ.Case("Délégué du personnel"), Champ.Case("Débiteur demande la LJ")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,
                     Champ.Liste("Notification", "Accepter", "Refuser")),
-                Marche("Facturation", "Au forfait, pas de facturation ligne à ligne. Sinon, les articles suivent le paramétrage de la PC.", false,
-                    Champ.Tableau("Articles")),
+                // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte
+                // de la PC, ses articles se saisissent ici (EcrivainProceduresCollectives.cs). Au forfait, ou au reglage « N », rien n'est facturé.
+                Marche("Facturation", "Une PC hors forfait au réglage « F » ou « T » passe au compte de la PC : au réglage « F » elle est facturée, au réglage « T » " +
+                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé.", false,
+                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition",
+                    Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"), "Banque", "Payeur", Champ.Case("Éditer un reçu")),
             ],
             Lignes =
             [

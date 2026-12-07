@@ -32,11 +32,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// de role d'une instance rattachee, INSTN_ID_PRCLL / INSTN_ID_PREVE), « Débiteur » (le nom de l'affaire, PRCLL_NOM_AFFAIRE /
 /// PREVE_NOM_AFFAIRE) ; le champ de recherche cherche le numero OU le nom.
 ///
-/// FICHE (IFicheEcran) : Entité judiciaire (numero, instance liee) et Procédure (dates cles, date d'ouverture, date de cessation
-/// des paiements, mode). Lecture seule, motif a l'appui : tenue par une autre demande (RIG v2 n'entre pas en saisie,
-/// PROC_MPC.cs:141-151 ; message OPE_SELECT_ENTITE_JUDICIAIRE.cs:122), ou PC dont la modification est FACTUREE (ProcedureLue).
+/// FICHE (IFicheEcran) : Entité judiciaire (numero, instance liee), Procédure (dates cles, date d'ouverture, date de cessation
+/// des paiements, mode) et Facturation (les champs de l'etape de RIG v2, lot 30). Lecture seule, motif a l'appui : tenue par une
+/// autre demande (RIG v2 n'entre pas en saisie, PROC_MPC.cs:141-151 ; message OPE_SELECT_ENTITE_JUDICIAIRE.cs:122). Une PC FACTUREE
+/// (ProcedureLue.Facturable) s'ouvre en saisie : son etape Facturation se remplit (articles, client au compte de la PC).
 ///
-/// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie SANS FACTURE. fix-ok: mesure le 26/11/2026 -- le
+/// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, la modification FACTUREE ou TARIFEE d'une PC, l'ajout d'un
+/// evenement (survenu, a venir, annonce BODACC), d'une note, des chiffres et des organes (ajout, fin de mission) (lot 30 du plan-0b5d53ce, 07/12/2026).
+/// La fiche liste les organes (en mission, en fin de mission) et les evenements de la PC ou de la prevention. fix-ok: mesure le 26/11/2026 -- le
 /// premier jet disait toute modification de PC facturee ; PROC_MPC.cs:482-503 ne facture qu'une PC hors forfait dont le reglage
 /// MPC_TYPE_FACTURATION_* vaut F ou T, jamais une PC au forfait ni une prevention (RIG_DEV : 10 272 PC au forfait sur 28 423,
 /// 2 338 preventions, les deux reglages a « F »).
@@ -52,10 +55,85 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal const string CritereNumero = "Numéro de PC ou de prévention", CritereInstance = "Instance liée", CritereDebiteur = "Débiteur";
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
-    internal const string SectionEntite = "Entité judiciaire", SectionProcedure = "Procédure";
+    internal const string SectionEntite = "Entité judiciaire", SectionProcedure = "Procédure", SectionFacturation = "Facturation";
 
     internal const string ChampNumero = "Numéro de PC", ChampInstance = "Instance liée", ChampDates = "Dates clés", ChampMode = "Mode (PC ou prévention)",
                           ChampOuverture = "Date d'ouverture", ChampCessation = "Date de cessation des paiements";
+
+    /// <summary>La ligne d'information de l'étape Facturation : facturée ou non, et pourquoi (PROC_MPC.cs:382-386, :482-503).</summary>
+    internal const string ChampFacturation = "Facturation de la modification";
+
+    /// <summary>La section « Événements » de la fiche : un évènement survenu (son code, sa date ; un code « avec BODACC » ajoute son annonce, comme
+    /// RIG v2, OPE_EVENEMENT.cs:579-589) et les évènements à venir, une ligne par évènement (« code jj/mm/aaaa », au plus tard le). Lot 30.</summary>
+    internal const string SectionEvenements = "Événements", ChampEvenementSurvenu = "Code de l'évènement survenu",
+                          ChampDateEvenement = "Date de l'évènement survenu", ChampEvenementsAVenir = "Évènements à venir";
+
+    /// <summary>La section « Notes » de la fiche : les notes de la PC ou de la prévention (NOTE_PROCEDURE, NTPRC_ID_PRCLL / NTPRC_ID_PREVE), listées
+    /// ici ; une note se modifie ou se supprime par son n° (RIG v2 : OPE_NOTE.cs:108-130, renumerotation 1..n), une nouvelle s'ajoute à la suite
+    /// (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120). Lot 30 du plan-0b5d53ce, 07/12/2026.</summary>
+    internal const string SectionNotes = "Notes", ChampNotesExistantes = "Notes existantes", ChampNumNote = "N° de la note",
+                          ChampDateNote = "Date de la note", ChampOrigineNote = "Origine de la note", ChampTexteNote = "Texte de la note",
+                          ChampSupprimerNote = "Supprimer la note";
+
+    /// <summary>La section « Organes » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les organes en mission (« Organes de la procédure »)
+    /// et ceux dont la mission a pris fin (« Organes en fin de mission »), lus sur v2.ETRE_JUGE_COMM (juges) et v2.GERER_PC (mandataires) ; les
+    /// saisies « Organes ajoutés » et « Fins de mission » (une ligne par organe, sa date facultative en fin de ligne). Comme la grille de
+    /// l'etape « Organes » de RIG v2 : PROC_MPC.Designer.cs:56, OPE_MANDATAIRE_PC.cs:212-218 (une date de debut, une date de fin).</summary>
+    internal const string SectionOrganes = "Organes", ChampOrganesPc = "Organes de la procédure", ChampOrganesEnFin = "Organes en fin de mission",
+                          ChampOrganesAjoutes = "Organes ajoutés", ChampFinsMission = "Fins de mission";
+
+    /// <summary>Le tableau « Événements de la procédure » de la section Événements : les évènements survenus et à venir de la PC ou de la prévention
+    /// (v2.EVENEMENT_PROCEDURE, EVNPR_ID_PRCLL / EVNPR_ID_PREVE), ceux que la saisie ajoute (EcrireSurvenuAsync, EcrireAVenirAsync).</summary>
+    internal const string ChampEvenementsProcedure = "Événements de la procédure";
+
+    /// <summary>Un organe de la fiche : sa fonction, son abrégé, sa mission (administrateur), ses dates de début et de fin, et son ordre.</summary>
+    internal sealed record OrganeLu(string Fonction, string Abrege, string? Mission, DateTime? Debut, DateTime? Fin, bool EnFin, int Ordre);
+
+    /// <summary>Une note de la PC ou de la prevention, dans son ordre (NTPRC_NUM_ORDRE) : son n° est sa place dans la liste.</summary>
+    internal sealed record NoteProcedureLue(int Id, DateTime? Date, string Origine, string Texte);
+
+    /// <summary>La section « Chiffres économiques » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les chiffres de la PC ou de la prévention, une
+    /// ligne de v2.CHIFFRES_PC (CHFPC_ID_PRCLL ou CHFPC_ID_PREVE). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
+    /// La devise (ComboDevise) et la liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) ne sont pas reprises ici : NON REPRIS de l'écrivain.</summary>
+    internal const string SectionChiffres = "Chiffres économiques";
+
+    /// <summary>Comment un chiffre se saisit et se lit : un entier (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:26-47 ; smallint pour l'âge, BASE CHIFFRES_PC.cs:153),
+    /// un montant (Ult_Montant pour le CA ; les totaux, Ult_Text, sont des colonnes money : OPE_CHIFFRES_PC.Designer.cs:46), une case (bit : « oui » ou vide).</summary>
+    internal enum TypeChiffre { Entier, Montant, Case }
+
+    /// <summary>Un chiffre : son libellé de RIG v2 (le champ de la fiche), sa colonne de v2.CHIFFRES_PC, son type.</summary>
+    internal sealed record ChiffreChamp(string Libelle, string Colonne, TypeChiffre Type);
+
+    /// <summary>Les chiffres de l'étape ETP_CHIFFRES_PC que la fiche lit et écrit (correspondance champ → colonne : OPE_CHIFFRES_PC.cs:83-108).</summary>
+    internal static readonly ChiffreChamp[] Chiffres =
+    [
+        new("Salariés à l'ouverture", "CHFPC_SALARIES_OUVERTURE", TypeChiffre.Entier),
+        new("Salariés repris (plan ou liquidation)", "CHFPC_SALARIES_PLAN", TypeChiffre.Entier),
+        new("CA en K€", "CHFPC_CHIFFRE_AFFAIRE", TypeChiffre.Montant),
+        new("Age de l'entreprise", "CHFPC_AGE_ENTREPRISE", TypeChiffre.Entier),
+        new("Nombre de créances", "CHFPC_NB_CREANCES", TypeChiffre.Entier),
+        new("Total actif déclaré", "CHFPC_ACTIF_DECLARE", TypeChiffre.Montant),
+        new("Total actif vérifié", "CHFPC_ACTIF_VERIFIE", TypeChiffre.Montant),
+        new("Total passif déclaré", "CHFPC_DECLARE_TOTAL", TypeChiffre.Montant),
+        new("Total passif vérifié", "CHFPC_VERIFIE_TOTAL", TypeChiffre.Montant),
+        new("Passif superprivil. déclaré", "CHFPC_DECLARE_SUPERPRIVI", TypeChiffre.Montant),
+        new("Passif superprivil. vérifié", "CHFPC_VERIFIE_SUPERPRIVI", TypeChiffre.Montant),
+        new("Passif privilégié déclaré", "CHFPC_DECLARE_PRIVI", TypeChiffre.Montant),
+        new("Passif privilégié vérifié", "CHFPC_VERIFIE_PRIVI", TypeChiffre.Montant),
+        new("Passif chirographaire déclaré", "CHFPC_DECLARE_CHIRO", TypeChiffre.Montant),
+        new("Passif chirographaire vérifié", "CHFPC_VERIFIE_CHIRO", TypeChiffre.Montant),
+        new("Poursuite de l'activité", "CHFPC_POURSUITE_ACTIVITE", TypeChiffre.Case),
+        new("Comité d'entreprise", "CHFPC_COMITE_ENTREPRISE", TypeChiffre.Case),
+        new("Comité des créanciers", "CHFPC_COMITE_CREANCIER", TypeChiffre.Case),
+        new("Délégué du personnel", "CHFPC_DELEGUES_PERSONNEL", TypeChiffre.Case),
+        new("Débiteur demande la LJ", "CHFPC_DEMANDE_LJ", TypeChiffre.Case),
+    ];
+
+    /// <summary>La ligne de v2.CHIFFRES_PC de la PC ou de la prévention : son identifiant (CHFPC_ID_CHFFP) et ses valeurs, par colonne de <see cref="Chiffres"/>
+    /// (null si vide).</summary>
+    internal sealed record ChiffresLus(int Id, IReadOnlyDictionary<string, object?> Valeurs);
+
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
 
     /// <summary>Les codes sequenceurs de RIG v2 (ProcedureCollective.cs:23, Prevention.cs:23).</summary>
     internal const string SequenceurPc = "2P", SequenceurPrevention = "2R";
@@ -168,9 +246,17 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
         public bool AuForfait { get; init; }
         public bool ClientEnCompte { get; init; }
+        /// <summary>PRCLL_NUMERO_SOURCE : la source de la PC que son edition Facture porte (DMNED_VALEUR_ID_SOURCE, ProcedureCollective.cs:230 et
+        /// OPE_FACTU_GESTCOM.cs, GenererEditionFacture :1555-1575) ; vide si la PC n'en a pas.</summary>
+        // fix-ok: cause mesuree au banc du 07/12/2026 -- PRCLL_NUMERO_SOURCE n'etait pas lu par FichePc : l'edition ne pouvait pas porter la
+        // source de la PC (banc Apres/PROC_MPC.gestes, bloc 16, controle source-PC).
+        public string NumeroSource { get; init; } = "";
         public string? Facturation { get; init; }
         public bool AvecAdresse { get; init; }
         public bool AvecEntreprise { get; init; }
+
+        /// <summary>Le compte client de la PC (PRCLL_ID_CLIEN) : le client propose par l'etape Facturation (PROC_MPC.cs:474-478).</summary>
+        public int? IdClient { get; init; }
 
         // Ce que ProcedureCollective.Sauve recalcule (PC seulement) : null = colonne NULL (le isNull de RIG v2).
         public string? EtatPc { get; init; }
@@ -186,15 +272,26 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         public string ReglageFacturation => ClientEnCompte ? "MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE" : "MPC_TYPE_FACTURATION_CLIENT_DIVERS";
 
         /// <summary>
-        /// Pourquoi la V3 ne la modifie pas : sa modification est FACTUREE dans RIG v2 -- une PC hors forfait dont le reglage
-        /// vaut « F » ou « T » (PROC_MPC.cs:482-500) ; une PC au forfait (:483-484) et une prevention (:501-502) ne le sont
-        /// jamais. Null : pas facturee. Sans point final, comme le message de verrou : la fiche ajoute le sien
-        /// (FormeFiche.tsx:81, « Fiche en lecture seule : {motif}. »).
+        /// Sa modification est FACTUREE dans RIG v2 : une PC hors forfait dont le reglage vaut « F » ou « T » (PROC_MPC.cs:482-500,
+        /// MetierFacture = true). Une PC au forfait (:483-484) et une prevention (:501-502) ne le sont jamais.
         /// </summary>
-        public string? MotifFacturee => Pc && !AuForfait && Facturation is "F" or "T"
-            ? $"La modification de {EnMots} est facturée dans RIG v2 (PC hors forfait, réglage {ReglageFacturation} = « {Facturation} ») : " +
-              "la V3 ne reprend pas la facturation, elle ne se modifie donc pas ici"
-            : null;
+        public bool Facturable => Pc && !AuForfait && Facturation is "F" or "T";
+
+        /// <summary>Sa modification est TARIFEE (reglage « T » : le mode par defaut de l'etape est « Tarifer », OPE_FACTU_GESTCOM.cs:887-897 ;
+        /// OPE_FACTURE_MODE.cs:33-44) : ses articles restent sur le compte de la PC, sans numero de facture ; une facture ulterieure les
+        /// reprend (OPE_FACTU_GESTCOM.cs:1012-1017).</summary>
+        public bool Tarifee => Pc && !AuForfait && Facturation == "T";
+
+        /// <summary>Ce que la fiche affiche pour une modification facturable : facturee ou tarifee au compte de la PC, avec son reglage.</summary>
+        public string InfoFacturable => Tarifee
+            ? $"Tarifée au compte de la PC ({ReglageFacturation} = « T ») : ses articles restent sur le compte, sans facture."
+            : $"Facturée au compte de la PC ({ReglageFacturation} = « F »).";
+
+        /// <summary>Pourquoi sa modification n'est pas facturee, sans point final ; null si elle l'est.</summary>
+        public string? PourquoiPasFacturee => Facturable ? null
+            : !Pc ? "une prévention n'est jamais facturée à la modification (PROC_MPC.cs:501-502)"
+            : AuForfait ? "la PC est au forfait (PROC_MPC.cs:483-484)"
+            : $"le réglage {ReglageFacturation} vaut « {Facturation ?? "vide"} » (PROC_MPC.cs:482-500)";
 
         /// <summary>Le champ de la section Procedure que RIG v2 laisse modifier sans facture ni forfait recalcule : la date
         /// de cessation des paiements d'une PC (OPE_PROCEDURE_COLLECTIVE.cs:202), la date d'ouverture d'une prevention
@@ -207,7 +304,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     private const string FichePc = """
         SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom, p.PRCLL_DATE_CREATION AS Creation, p.PRCLL_DATE_OUVERTURE AS Ouverture,
                p.PRCLL_DATE_CESS_PAIEMENT AS Cessation, p.PRCLL_DATE_SOLUTION AS Solution, p.PRCLL_DATE_CLOTURE AS Cloture,
-               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient,
+               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient, p.PRCLL_NUMERO_SOURCE AS NumeroSource,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
                CASE WHEN p.PRCLL_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
@@ -257,6 +354,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         {
             AuForfait = r["Forfait"] is true,
             ClientEnCompte = FormeLigne.Texte(r, "TypeClient") == "C",
+            NumeroSource = FormeLigne.Texte(r, "NumeroSource"),
+            IdClient = r["IdClient"] is int idClient ? idClient : null,
             Facturation = Code("Facturation"),
             EtatPc = Code("EtatPc"), TypePc = Code("TypePc"),
             CodeCloture = Code("CodeCloture"), CodeSolution = Code("CodeSolution"), CodeSolution2 = Code("CodeSolution2"),
@@ -265,17 +364,131 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         };
     }
 
+    /// <summary>Les notes de la PC ou de la prevention, dans leur ordre (NOTE_PROCEDURE, NTPRC_NUM_ORDRE puis Id) : la liste de la fiche, et la
+    /// cible d'une modification ou d'une suppression par son n° (le lecteur de l'instance, LecteurInstanceJudiciaire.NotesAsync, pour la PC).</summary>
+    internal static async Task<IReadOnlyList<NoteProcedureLue>> NotesProcedureAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
+    {
+        var porteur = p.Pc ? "NTPRC_ID_PRCLL" : "NTPRC_ID_PREVE";
+        var sql = $"""
+            SELECT NTPRC_ID_NTPRC, NTPRC_DATE, NTPRC_ORIGINE_NOTE, NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE
+            WHERE {porteur} = @id ORDER BY NTPRC_NUM_ORDRE, NTPRC_ID_NTPRC
+            """;
+        LectureV2.ExigerLecture(sql);
+        var notes = new List<NoteProcedureLue>();
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "NTPRC_DATE"), FormeLigne.Texte(r, "NTPRC_ORIGINE_NOTE"), FormeLigne.Texte(r, "NTPRC_TEXTE_NOTE")));
+        return notes;
+    }
+
+    /// <summary>La ligne de v2.CHIFFRES_PC de la PC (CHFPC_ID_PRCLL) ou de la prévention (CHFPC_ID_PREVE), lue dans la transaction du geste si elle y est ;
+    /// null si elle n'existe pas : RIG v2 n'en crée une qu'à la première saisie (ProcedureCollective.cs:3156, « isChanged »).</summary>
+    internal static async Task<ChiffresLus?> ChiffresAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
+    {
+        var porteur = p.Pc ? "CHFPC_ID_PRCLL" : "CHFPC_ID_PREVE";
+        var sql = $"SELECT TOP (1) CHFPC_ID_CHFFP, {string.Join(", ", Chiffres.Select(c => c.Colonne))} FROM v2.CHIFFRES_PC WHERE {porteur} = @id ORDER BY CHFPC_ID_CHFFP";
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        var valeurs = Chiffres.ToDictionary(c => c.Colonne, c => r[c.Colonne] is DBNull ? null : r[c.Colonne]);
+        return new(r.GetInt32(0), valeurs);
+    }
+
+    /// <summary>Un chiffre tel que la fiche le montre : un entier, un montant en francais (« 1250,5 »), une case (« oui » ou vide) ; vide si rien n'est lu.</summary>
+    internal static string ChiffreAffiche(ChiffreChamp c, object? valeur) => (c.Type, valeur) switch
+    {
+        (_, null) => "",
+        (TypeChiffre.Case, _) => FormeLigne.Case(valeur is true),
+        (TypeChiffre.Entier, _) => Convert.ToInt64(valeur, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+        _ => Convert.ToDecimal(valeur, CultureInfo.InvariantCulture).ToString("0.##", Francais),
+    };
+
+    /// <summary>
+    /// Les organes de la PC ou de la prevention, comme la grille de RIG v2 les liste (ETP_ORGANES_PC) : les juges (v2.ETRE_JUGE_COMM, v2.JUGE) et
+    /// les mandataires (v2.GERER_PC, v2.MANDATAIRE_PC) de la procedure, en mission ou dont la mission a pris fin. Les dates de debut et de fin ne sont
+    /// lues que si la base les porte (ETJCM_DATE_DEBUT, GRRPC_DATE_FIN... : PROC_DEP.sql) ; sans elles, la date est vide.
+    /// </summary>
+    internal static async Task<List<OrganeLu>> OrganesLusAsync(SqlConnection cn, ProcedureLue p, CancellationToken ct)
+    {
+        var porteur = p.Pc ? "PRCLL" : "PREVE";
+        var colonnes = new HashSet<string>(StringComparer.Ordinal);
+        await using (var cmdCol = new SqlCommand("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'v2' AND TABLE_NAME IN ('ETRE_JUGE_COMM', 'GERER_PC')", cn))
+        await using (var rc = await cmdCol.ExecuteReaderAsync(ct))
+            while (await rc.ReadAsync(ct)) colonnes.Add(rc.GetString(0));
+        string Date(string colonne) => colonnes.Contains(colonne) ? colonne : "CAST(NULL AS datetime)";
+        var sql = $"""
+            SELECT x.Fonction, x.Abrege, x.Mission, x.Debut, x.Fin, x.EnFin, x.Ordre FROM (
+                SELECT e.ETJCM_FONCTION_PC AS Fonction, ISNULL(j.JUG_ABREGE, '') AS Abrege, CAST(NULL AS varchar(5)) AS Mission,
+                       {Date("ETJCM_DATE_DEBUT")} AS Debut, {Date("ETJCM_DATE_FIN")} AS Fin,
+                       CAST(ISNULL(e.ETJCM_FIN_MISSION, 0) AS bit) AS EnFin, e.ETJCM_NUM_ORDRE AS Ordre
+                FROM v2.ETRE_JUGE_COMM AS e JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG
+                WHERE e.ETJCM_ID_{porteur} = @id
+                UNION ALL
+                SELECT g.GRRPC_FONCTION_PC, ISNULL(m.MNDPC_ABREGE, ''), g.GRRPC_CODE_MISSION,
+                       {Date("GRRPC_DATE_DEBUT")}, {Date("GRRPC_DATE_FIN")},
+                       CAST(ISNULL(g.GRRPC_FIN_MISSION, 0) AS bit), g.GRRPC_NUM_ORDRE
+                FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
+                WHERE g.GRRPC_ID_{porteur} = @id
+            ) AS x
+            ORDER BY x.EnFin, x.Fonction, x.Ordre
+            """;
+        LectureV2.ExigerLecture(sql);
+        var organes = new List<OrganeLu>();
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            organes.Add(new(r.IsDBNull(0) ? "" : r.GetString(0).Trim(), r.IsDBNull(1) ? "" : r.GetString(1).Trim(),
+                r.IsDBNull(2) || r.GetString(2).Trim().Length == 0 ? null : r.GetString(2).Trim(),
+                r.IsDBNull(3) ? null : r.GetDateTime(3), r.IsDBNull(4) ? null : r.GetDateTime(4), r.GetBoolean(5),
+                r.IsDBNull(6) ? 0 : Convert.ToInt32(r.GetValue(6), CultureInfo.InvariantCulture)));
+        return organes;
+    }
+
+    /// <summary>Les évènements de la PC ou de la prévention, une ligne par évènement : « Code », « Survenu » (« Survenu » ou « À venir »), « Date »
+    /// (la date de survenance, sinon la date au plus tard, fixe ou minimale de l'évènement à venir). Plus récent d'abord pour les survenus.</summary>
+    internal static async Task<string[][]> EvenementsLusAsync(SqlConnection cn, ProcedureLue p, CancellationToken ct)
+    {
+        var porteur = p.Pc ? "EVNPR_ID_PRCLL" : "EVNPR_ID_PREVE";
+        const string sql = """
+            SELECT ev.EVNPR_CODE_EVE_PRO, CAST(ISNULL(ev.EVNPR_SURVENU, 0) AS bit),
+                   COALESCE(ev.EVNPR_DATE, ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_FIXE, ev.EVNPR_DATE_MINI)
+            FROM v2.EVENEMENT_PROCEDURE AS ev
+            WHERE ev.{porteur} = @id AND ev.EVNPR_CODE_EVE_PRO IS NOT NULL
+            ORDER BY ISNULL(ev.EVNPR_SURVENU, 0) DESC, COALESCE(ev.EVNPR_DATE, ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_FIXE, ev.EVNPR_DATE_MINI), ev.EVNPR_ID_EVNPR
+            """;
+        var sqlPorteur = sql.Replace("{porteur}", porteur, StringComparison.Ordinal);
+        LectureV2.ExigerLecture(sqlPorteur);
+        var lignes = new List<string[]>();
+        await using var cmd = new SqlCommand(sqlPorteur, cn);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            lignes.Add([r.IsDBNull(0) ? "" : r.GetString(0).Trim(), r.GetBoolean(1) ? "Survenu" : "À venir",
+                r.IsDBNull(2) ? "" : FormeLigne.Date(r.GetDateTime(2))]);
+        return [.. lignes];
+    }
+
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (await LireProcedureAsync(baseGreffe, null, id, ct) is not { } p) return null;
-        // Tenue par une autre demande (PROC_MPC.cs:141-151), puis facturee (PROC_MPC.cs:482-500) : lecture seule, avec le motif.
+        // Tenue par une autre demande (PROC_MPC.cs:141-151) : lecture seule, avec le motif. Une PC facturee s'ouvre en saisie (lot 30).
         var motif = await VerrouDemandeV2.MotifAsync(baseGreffe, null, p.Pc ? "Procédure collective" : "Prévention",
-                                                     p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct)
-                    ?? p.MotifFacturee;
+                                                     p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct);
+        // Les champs de l'etape Facturation (PROC_MPC.cs:382-386) : saisissables seulement si la modification est facturee.
+        var facturable = motif is null && p.Facturable;
+        ChampFiche Saisie(string libelle) => new(libelle, "") { Modifiable = facturable };
         ChampFiche Date(string libelle, DateTime? valeur)
             => new(libelle, FormeLigne.DateFiche(valeur)) { Modifiable = motif is null && libelle == p.ChampModifiable };
         // La date d'ouverture et celle de cessation ont leur champ ; le tableau garde les autres dates cles.
         string[][] dates = [["Création", FormeLigne.Date(p.Creation)], ["Solution", FormeLigne.Date(p.Solution)], ["Clôture", FormeLigne.Date(p.Cloture)]];
+        var chiffres = await ChiffresAsync(baseGreffe, null, p, ct);
+        var organes = await OrganesLusAsync(baseGreffe, p, ct);
+        var evenements = await EvenementsLusAsync(baseGreffe, p, ct);
         return new FicheEcran(Procedure, id, p.Nom.Length > 0 ? p.Nom : $"{(p.Pc ? "PC" : "Prévention")} n° {p.Numero}",
         [
             new SectionFiche(SectionEntite, [new(ChampNumero, p.Numero), new(ChampInstance, p.Instance)]),
@@ -284,6 +497,48 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ChampDates, "") { Colonnes = ["Date", "Valeur"], Lignes = dates },
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
+            ]),
+            // Les évènements (lot 30) : ceux de la PC ou de la prévention, et les saisies de l'évènement survenu (code, date) et des évènements à venir.
+            new SectionFiche(SectionEvenements,
+            [
+                new(ChampEvenementsProcedure, "") { Colonnes = ["Code", "Nature", "Date"], Lignes = evenements },
+                new(ChampEvenementSurvenu, "") { Modifiable = motif is null },
+                new(ChampDateEvenement, "") { Modifiable = motif is null },
+                new(ChampEvenementsAVenir, "") { Modifiable = motif is null },
+            ]),
+            // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
+            new SectionFiche(SectionChiffres,
+            [
+                .. Chiffres.Select(c => new ChampFiche(c.Libelle, ChiffreAffiche(c, chiffres?.Valeurs.GetValueOrDefault(c.Colonne))) { Modifiable = motif is null }),
+            ]),
+            new SectionFiche(SectionNotes,
+            [
+                new(ChampNotesExistantes, "")
+                {
+                    Colonnes = ["N°", "Date", "Origine", "Texte"],
+                    Lignes = [.. (await NotesProcedureAsync(baseGreffe, null, p, ct)).Select((x, k) => new[]
+                        { (k + 1).ToString(CultureInfo.InvariantCulture), FormeLigne.Date(x.Date), x.Origine, x.Texte })],
+                },
+                // Une note à la fois (comme la note de l'instance, LecteurInstanceJudiciaire.cs) : n° vide pour en ajouter une, son n° pour la modifier ou la supprimer.
+                .. new[] { ChampNumNote, ChampDateNote, ChampOrigineNote, ChampTexteNote, ChampSupprimerNote }
+                    .Select(c => new ChampFiche(c, c == ChampSupprimerNote ? FormeLigne.Case(false) : "") { Modifiable = motif is null }),
+            ]),
+            // Les organes (lot 30) : en mission, puis ceux dont la mission a pris fin ; leurs saisies, une ligne par organe, date facultative.
+            new SectionFiche(SectionOrganes,
+            [
+                new(ChampOrganesPc, "") { Colonnes = ["Fonction", "Abrégé", "Mission", "Date de début"],
+                    Lignes = [.. organes.Where(o => !o.EnFin).Select(o => new[] { o.Fonction, o.Abrege, o.Mission ?? "", FormeLigne.Date(o.Debut) })] },
+                new(ChampOrganesEnFin, "") { Colonnes = ["Fonction", "Abrégé", "Date de fin"],
+                    Lignes = [.. organes.Where(o => o.EnFin).Select(o => new[] { o.Fonction, o.Abrege, FormeLigne.Date(o.Fin) })] },
+                new(ChampOrganesAjoutes, "") { Modifiable = motif is null },
+                new(ChampFinsMission, "") { Modifiable = motif is null },
+            ]),
+            new SectionFiche(SectionFacturation,
+            [
+                new(ChampFacturation, p.Facturable ? p.InfoFacturable : $"Non facturée : {p.PourquoiPasFacturee}."),
+                Saisie(FacturationV2.ChampModeFacturation), Saisie(FacturationV2.ChampClient), Saisie(FacturationV2.ChampExpedition),
+                Saisie(FacturationV2.ChampArticles), Saisie(FacturationV2.ChampMode), Saisie(FacturationV2.ChampMontant),
+                Saisie(FacturationV2.ChampBanque), Saisie(FacturationV2.ChampPayeur), Saisie(FacturationV2.ChampRecu),
             ]),
         ])
         {
