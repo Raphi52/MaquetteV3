@@ -94,12 +94,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
     /// <summary>La section « Chiffres économiques » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les chiffres de la PC ou de la prévention, une
     /// ligne de v2.CHIFFRES_PC (CHFPC_ID_PRCLL ou CHFPC_ID_PREVE). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
-    /// La devise (ComboDevise) et la liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) ne sont pas reprises ici : NON REPRIS de l'écrivain.</summary>
+    /// La devise (ComboDevise, CHFPC_MONNAIE) se lit et s'écrit ici ; la liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) reste NON REPRISE par l'écrivain.</summary>
     internal const string SectionChiffres = "Chiffres économiques";
 
     /// <summary>Comment un chiffre se saisit et se lit : un entier (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:26-47 ; smallint pour l'âge, BASE CHIFFRES_PC.cs:153),
     /// un montant (Ult_Montant pour le CA ; les totaux, Ult_Text, sont des colonnes money : OPE_CHIFFRES_PC.Designer.cs:46), une case (bit : « oui » ou vide).</summary>
-    internal enum TypeChiffre { Entier, Montant, Case }
+    internal enum TypeChiffre { Entier, Montant, Case, Devise }
 
     /// <summary>Un chiffre : son libellé de RIG v2 (le champ de la fiche), sa colonne de v2.CHIFFRES_PC, son type.</summary>
     internal sealed record ChiffreChamp(string Libelle, string Colonne, TypeChiffre Type);
@@ -110,6 +110,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         new("Salariés à l'ouverture", "CHFPC_SALARIES_OUVERTURE", TypeChiffre.Entier),
         new("Salariés repris (plan ou liquidation)", "CHFPC_SALARIES_PLAN", TypeChiffre.Entier),
         new("CA en K€", "CHFPC_CHIFFRE_AFFAIRE", TypeChiffre.Montant),
+        new("Devise", "CHFPC_MONNAIE", TypeChiffre.Devise),
         new("Age de l'entreprise", "CHFPC_AGE_ENTREPRISE", TypeChiffre.Entier),
         new("Nombre de créances", "CHFPC_NB_CREANCES", TypeChiffre.Entier),
         new("Total actif déclaré", "CHFPC_ACTIF_DECLARE", TypeChiffre.Montant),
@@ -403,6 +404,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     {
         (_, null) => "",
         (TypeChiffre.Case, _) => FormeLigne.Case(valeur is true),
+        (TypeChiffre.Devise, _) => Convert.ToString(valeur, CultureInfo.InvariantCulture)?.Trim() ?? "",
         (TypeChiffre.Entier, _) => Convert.ToInt64(valeur, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
         _ => Convert.ToDecimal(valeur, CultureInfo.InvariantCulture).ToString("0.##", Francais),
     };

@@ -136,9 +136,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Éléments actifs")),
                 // Les chiffres économiques de la PC ou de la prévention (lot 30 du plan-0b5d53ce, 07/12/2026) : ETP_CHIFFRES_PC, libellés et types de
                 // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans v2.CHIFFRES_PC par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
-                // La liste « Autre chiffre » et la devise ne sont pas reprises (NON REPRIS).
-                Marche("Chiffres économiques", "Les chiffres de la PC ou de la prévention. Un montant s'écrit « 1250 » ou « 1250,5 » ; un nombre entier s'écrit « 12 ».", false,
-                    Champ.Nombre("Salariés à l'ouverture"), Champ.Nombre("Salariés repris (plan ou liquidation)"), Champ.Montant("CA en K€"),
+                // La devise se lit et s'écrit ici (référentiel MONNAIE) ; la liste « Autre chiffre » reste NON REPRISE.
+                Marche("Chiffres économiques", "Les chiffres de la PC ou de la prévention. Un montant s'écrit « 1250 » ou « 1250,5 » ; un nombre entier s'écrit « 12 ». La devise, un code du référentiel MONNAIE (« EUR ») ; vide : sans devise.", false,
+                    Champ.Nombre("Salariés à l'ouverture"), Champ.Nombre("Salariés repris (plan ou liquidation)"), Champ.Montant("CA en K€"), Champ.Texte("Devise"),
                     Champ.Nombre("Age de l'entreprise"), Champ.Nombre("Nombre de créances"),
                     Champ.Montant("Total actif déclaré"), Champ.Montant("Total actif vérifié"),
                     Champ.Montant("Total passif déclaré"), Champ.Montant("Total passif vérifié"),

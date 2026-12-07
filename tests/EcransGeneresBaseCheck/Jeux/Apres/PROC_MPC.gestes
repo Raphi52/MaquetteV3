@@ -297,7 +297,7 @@ erreur: Notes › Texte de la note = « Texte de la note » : une note vide ne s
 controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
 ---
 # 36. LES CHIFFRES ECONOMIQUES d'une PC qui n'en a pas (ETP_CHIFFRES_PC) : la fiche les ecrit dans v2.CHIFFRES_PC, une ligne CREEE a la premiere saisie
-#     (RIG v2 n'enregistre les chiffres que modifies, ProcedureCollective.cs:3156), devise EUR, cases non saisies a faux (NOT NULL dans RIG_DEV).
+#     (RIG v2 n'enregistre les chiffres que modifies, ProcedureCollective.cs:3156), devise du greffe (CHF : v2.CODE_GREFFE du banc, ChiffresPc.Sauve), cases non saisies a faux (NOT NULL dans RIG_DEV).
 geste: Enregistrer
 ids: P-1316103
 valeur: Chiffres économiques › Salariés à l'ouverture = 12
@@ -305,7 +305,7 @@ valeur: Chiffres économiques › CA en K€ = 1250,5
 valeur: Chiffres économiques › Total actif déclaré = 100000
 valeur: Chiffres économiques › Poursuite de l'activité = oui
 resultat: fait
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|EUR|1|0
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|CHF|1|0
 ---
 # 37. Refus : un nombre de salaries ne se saisit pas avec une virgule (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:114) : « 12,5 » est refuse AU CHAMP, en rouge.
 #     Rien n'est ecrit : la ligne garde 12 et son CA.
@@ -349,3 +349,29 @@ valeur: Chiffres économiques › Nombre de créances = 7
 valeur: Chiffres économiques › Débiteur demande la LJ = oui
 resultat: fait
 controle: SELECT CONCAT(CHFPC_ID_PREVE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_DEMANDE_LJ AS int), '|', ISNULL(CONVERT(varchar(12), CHFPC_ID_PRCLL), 'sans-pc')) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PREVE = 1316201 => 1316201|7|1|sans-pc
+---
+# 42. DEVISE HORS REFERENTIEL (ULT_COMBO_MONNAIE : R_MONNAIE_UTILISABLE_SAISIE = 0) : « ZZZ » n'est pas saisissable. La devise passe en rouge au champ,
+#     rien n'est ecrit : la ligne garde CHF (bloc 36).
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Devise = ZZZ
+resultat: refuse
+message: « Devise » : « ZZZ » n'est pas une devise saisissable du greffe (un code à 3 lettres du référentiel MONNAIE).
+erreur: Chiffres économiques › Devise = « Devise » : « ZZZ » n'est pas une devise saisissable du greffe (un code à 3 lettres du référentiel MONNAIE).
+controle: SELECT ISNULL(CHFPC_MONNAIE, '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => CHF
+---
+# 43. Jumeau : « eur » en minuscules est accepte. Le code est lu en majuscules ; la devise de la ligne devient EUR, et la fiche la montre.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Devise = eur
+resultat: fait
+controle: SELECT ISNULL(CHFPC_MONNAIE, '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => EUR
+fiche: P-1316103
+Chiffres économiques › Devise = EUR
+---
+# 44. Devise videe : une saisie vide efface la devise (RIG v2 : ComboDevise peut rester vide, OPE_CHIFFRES_PC.cs:87-121) ; les autres chiffres restent.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Devise =
+resultat: fait
+controle: SELECT ISNULL(CHFPC_MONNAIE, '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => -
