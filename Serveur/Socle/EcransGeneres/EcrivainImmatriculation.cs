@@ -160,6 +160,23 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// <summary>Les cases de l'etape « Éditions ».</summary>
     internal const string SansLettre = "Sans lettre d'envoi", SansFacture = "Sans facture", SansKbis = "Sans Kbis", SansCertificat = "Sans certificat de dépôt";
 
+    // fix-ok: mesuré le 04/12/2026 -- l'extrait RIG_DEV (demande B1_T 7035361, MODELE_PROCESSUS 964) porte un transfert que l'écrivain ne lisait pas :
+    // HORS_RESSORT (2RIHR_1 : CODE_GREFFE, NUM_GESTION, DATE_IMMAT, ANCIEN_SIEGE), ETABLISSEMENT ASM (ancien siège, ETB_SIEGE occurrence 1) et AEPM
+    // (ancien principal, ETB_PCPEC occurrence 1), événements ITRCB, TEPMH, MBE (REVN_1A). Libellés du descripteur, à l'identique (Formalites.cs).
+    /// <summary>La demande de transfert (B1_T) : son code, son étape « Transfert depuis un autre ressort » et ses champs.</summary>
+    internal const string CodeTransfert = LecteurImmatriculation.CodeTransfert;
+    internal const string EtapeTransfert = "Transfert depuis un autre ressort", ChampTransfert = "Immatriculation par transfert (B1_T)",
+                          ChampGreffeOrigine = "Greffe d'origine", ChampGestionOrigine = "N° de gestion hors ressort",
+                          ChampImmatOrigine = "Date d'immatriculation hors ressort", ChampEffetTransfert = "Date d'effet du transfert",
+                          ChampAncienVoie = "Ancien siège — voie", ChampAncienCp = "Ancien siège — code postal", ChampAncienCommune = "Ancien siège — commune",
+                          ChampAutreAdresse = "Ancien établissement principal à une autre adresse", ChampPrincipalVoie = "Ancien établissement principal — voie",
+                          ChampPrincipalCp = "Ancien établissement principal — code postal", ChampPrincipalCommune = "Ancien établissement principal — commune";
+
+    /// <summary>Les champs de l'étape « Transfert depuis un autre ressort » (hors la case) : lus seulement pour un B1_T, refusés sinon.</summary>
+    private static readonly string[] ChampsTransfert =
+        [ChampGreffeOrigine, ChampGestionOrigine, ChampImmatOrigine, ChampEffetTransfert, ChampAncienVoie, ChampAncienCp, ChampAncienCommune,
+         ChampAutreAdresse, ChampPrincipalVoie, ChampPrincipalCp, ChampPrincipalCommune];
+
     private static readonly string[] Facturation =
         [FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant,
          FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
@@ -179,6 +196,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                    ChampNationalite, ChampDomVoie, ChampDomCp, ChampDomCommune, ChampAutres, ChampAutresPm }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)),
         .. new[] { ChampStatuts, ChampFonds, ChampSouscripteurs }.Select(c => GesteEcran.Cle(EtapeActes, c)),
         GesteEcran.Cle(EtapeExercice, ChampCloture),
+        .. new[] { ChampTransfert }.Concat(ChampsTransfert).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
         .. new[] { ChampDateEffet, ChampBeneficiaires }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
@@ -221,7 +239,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// liaison (J... de l'INPI), et l'action du registre que son arrivee a creee (DMND_ID_ACTRC : une demande de l'INPI l'a des son arrivee,
     /// avec son numero RA1 -- demande 7035482, action 1550492, arrivee 26r019503).</summary>
     private sealed record DemandeRecue(int Id, string Numero, string Nom, int? IdAffaire, DateTime? Creation, bool Inpi, string Etat = "A",
-                                       string Liaison = "", int? IdAction = null);
+                                       string Liaison = "", int? IdAction = null, string Code = CodeProcessus);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -251,6 +269,14 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
                 $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
         if (demande is not null) reprises = await RepriseAsync(geste, demande, ct);
+        // fix-ok: mesuré le 04/12/2026 -- une demande B1_T (DMND_CODE_PROSS = B1_T, extrait RIG_DEV de 7035361) était traitée comme une B1_C : sa case
+        // « transfert » n'existait pas et ses champs d'origine n'étaient pas lus. Le type vient du code de la demande ; une formalité neuve le dit la case.
+        if (demande?.Code == CodeTransfert) reprises[GesteEcran.Cle(EtapeTransfert, ChampTransfert)] = "true";
+        if (demande?.Code == CodeProcessus && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)))
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampTransfert,
+                "La demande est une création (B1_C) : décochez « Immatriculation par transfert (B1_T) », ou validez une demande de transfert."));
+        var transfert = demande?.Code == CodeTransfert || (demande is null && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)));
+        var codeFormalite = transfert ? CodeTransfert : CodeProcessus;
         if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
                 $"Un motif est saisi sans décision : choisissez « {ReclamationRefusV2.Reclamer} », « {ReclamationRefusV2.Refuser} » ou « {ReclamationRefusV2.Attendre} », ou videz le motif pour valider la formalité."));
@@ -336,6 +362,44 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var commune = Requis(EtapeSiege, ChampCommune);
         var debut = LireDate(EtapeSiege, ChampDebut, true);
         var activite = Requis(EtapeActivite, ChampActivite);
+
+        // 4 bis. Le transfert (B1_T) : l'immatriculation d'origine (HORS_RESSORT : greffe, numéro, date), l'ancien siège (ASM) et l'ancien établissement
+        //        principal (AEPM), la date d'effet (ITRCB, TEPMH). Sans transfert, aucun de ces champs n'est lu : une saisie refuse, en rouge.
+        // fix-ok: mesuré le 04/12/2026 -- les contrôles B1_T manquaient : HORS_RESSORT et les ETABLISSEMENT ASM/AEPM de la demande 7035361 (ULT de
+        // l'extrait RIG_DEV) n'avaient pas de champ pour leur greffe, leur numéro, leur date et leur adresse ; un champ vide ou une saisie sans case passaient.
+        string? greffeOrigine = null, gestionOrigine = null, voieAncien = null, cpAncien = null, communeAncien = null;
+        string? voiePrincipal = null, cpPrincipal = null, communePrincipal = null;
+        DateTime? immatOrigine = null, effetTransfert = null;
+        // fix-ok: mesuré le 04/12/2026 -- EcransGeneresCheck (regle des champs exiges) : les champs que l'écrivain refuse vides doivent être
+        // exigés à l'écran ; la case « autre adresse » remplace « même adresse » pour que l'adresse du principal ne soit exigée que si elle sert.
+        var autreAdresse = false;
+        if (transfert)
+        {
+            greffeOrigine = Requis(EtapeTransfert, ChampGreffeOrigine);
+            if (greffeOrigine.Length > 0 && !(greffeOrigine.Length == 4 && greffeOrigine.All(char.IsAsciiDigit)))
+                Rouge(EtapeTransfert, ChampGreffeOrigine, $"Le code greffe « {greffeOrigine} » doit compter quatre chiffres.");
+            gestionOrigine = Requis(EtapeTransfert, ChampGestionOrigine);
+            if (gestionOrigine.Length > 10) Rouge(EtapeTransfert, ChampGestionOrigine, "Le numéro de gestion hors ressort compte au plus dix caractères.");
+            immatOrigine = LireDate(EtapeTransfert, ChampImmatOrigine, true);
+            if (immatOrigine > jour) Rouge(EtapeTransfert, ChampImmatOrigine, "La date d'immatriculation hors ressort doit être antérieure ou égale à la date du jour.");
+            effetTransfert = LireDate(EtapeTransfert, ChampEffetTransfert, true);
+            if (effetTransfert > jour) Rouge(EtapeTransfert, ChampEffetTransfert, "La date d'effet du transfert doit être antérieure ou égale à la date du jour.");
+            voieAncien = Requis(EtapeTransfert, ChampAncienVoie);
+            cpAncien = Requis(EtapeTransfert, ChampAncienCp);
+            if (cpAncien.Length > 0 && !CodePostalFrancais(cpAncien)) Rouge(EtapeTransfert, ChampAncienCp, $"Le code postal « {cpAncien} » doit compter cinq chiffres.");
+            communeAncien = Requis(EtapeTransfert, ChampAncienCommune);
+            autreAdresse = Coche(S(EtapeTransfert, ChampAutreAdresse));
+            if (autreAdresse)
+            {
+                voiePrincipal = Requis(EtapeTransfert, ChampPrincipalVoie);
+                cpPrincipal = Requis(EtapeTransfert, ChampPrincipalCp);
+                if (cpPrincipal.Length > 0 && !CodePostalFrancais(cpPrincipal)) Rouge(EtapeTransfert, ChampPrincipalCp, $"Le code postal « {cpPrincipal} » doit compter cinq chiffres.");
+                communePrincipal = Requis(EtapeTransfert, ChampPrincipalCommune);
+            }
+        }
+        else
+            foreach (var champ in ChampsTransfert.Where(c => Saisi(geste, EtapeTransfert, c).Length > 0))
+                Rouge(EtapeTransfert, champ, "Ce champ ne sert qu'à une immatriculation par transfert (B1_T) : cochez « Immatriculation par transfert (B1_T) », ou videz-le.");
 
         // 5. Les dirigeants.
         var avertissements = new List<string>();
@@ -491,6 +555,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
         // Un refus rend aussi ce que la demande porte (les champs vides que l'ecran remplit en quittant la premiere etape).
         if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
+        // fix-ok: mesuré le 04/12/2026 -- la facture et l'annonce d'un transfert (RCSIMPMT1, ITRCB) ne sont pas encore lues : les articles et le
+        // titre de RIG_DEV pour la demande 7035361 manquent (question au chef, conv-687). Sans ce refus, la facture prendrait les articles d'une B1_C.
+        if (transfert) return IssueGeste.Refuser("La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à lire dans RIG_DEV. Rien n'est enregistré.");
         foreach (var (cle, valeur) in Propositions())
             if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
 
@@ -1167,8 +1234,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
-        if (code != CodeProcessus)
-            return (null, $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société par création (B1_C).");
+        if (code is not (CodeProcessus or CodeTransfert))
+            return (null, $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).");
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : son dossier est immatriculé.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
@@ -1177,7 +1244,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         return (new DemandeRecue(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"),
                                  r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture),
                                  FormeLigne.DateDe(r, "DMND_DATE_CREATION"), liaison.StartsWith('J'), etat, liaison,
-                                 r.IsDBNull(8) ? null : Convert.ToInt32(r.GetValue(8), CultureInfo.InvariantCulture)), null);
+                                 r.IsDBNull(8) ? null : Convert.ToInt32(r.GetValue(8), CultureInfo.InvariantCulture), code), null);
     }
 
     /// <summary>

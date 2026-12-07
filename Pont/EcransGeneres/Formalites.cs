@@ -32,6 +32,14 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // branche lot12-brouillon-formalites-dossier (1ad51a15) pour les lots qui les reprendront.
 public sealed class DomaineFormalites : IDomaineEcrans
 {
+    /// <summary>La case qui fait d'une immatriculation un transfert (B1_T) : ses champs d'origine ne s'affichent que case cochée (VisibleSi).
+    /// Le libellé est celui de l'écrivain (EcrivainImmatriculation.ChampTransfert), à l'identique.</summary>
+    private const string CaseTransfert = "Immatriculation par transfert (B1_T)";
+
+    /// <summary>La case, sous le transfert, qui sort l'ancien établissement principal de l'adresse de l'ancien siège (ses champs ne
+    /// s'affichent que case cochée, VisibleSi).</summary>
+    private const string CaseAutreAdresse = "Ancien établissement principal à une autre adresse";
+
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
         // B1_C « Immatriculation principale société commerciale - Création » (MODELE_PROCESSUS 962, categorie 842, famille B1,
@@ -53,7 +61,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).
-                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C, ou B1_T pour un transfert) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
                     "N° de la demande", Champ.Requis("Date d'arrivée")),
                 // RDOS_1C « créer le dossier RCS » : SIREN (G1SIR02), date d'immatriculation (5DTW, le jour), motif C, type B1.
                 Marche("Dossier RCS", "Le dossier naît de la formalité : type B1, motif « création », numéro de gestion attribué à la validation. Le SIREN compte neuf chiffres et sa clé est contrôlée ; un SIREN déjà porté par un dossier du greffe est refusé. Vide, la date d'immatriculation est celle du jour.", true,
@@ -65,6 +73,27 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // ETB_SIEGE et ETB_PCPEC : le siège (SPM) et l'établissement principal (EPM), a la meme adresse (ADRESSE_BASE).
                 Marche("Siège et établissement", "L'adresse du siège, où s'exploite aussi l'établissement principal (création, exploitation directe). La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires, comme la date de début d'activité.", true,
                     "N° de voie", "Type de voie", Champ.Requis("Voie"), "Complément d'adresse", Champ.Requis("Code postal"), Champ.Requis("Commune"), Champ.Requis("Date de début d'activité"), "Enseigne"),
+                // fix-ok: B1_T absent de l'écran : l'extrait RIG_DEV du chef (conv-687, 04/12/2026, demande 7035361, ETAPE) porte ETB_SIEGE et
+                // ETB_PCPEC en deux occurrences (ancien, nouveau), 2RIHR_1, REVN_1A, 2RMOB_1 -- aucune n'existait dans PROC_IMMAT. Marche
+                // « Transfert » insérée en 4e position : les index des marches (Obligatoires, MarcheReclamation, Lignes) sont décalés en conséquence.
+                // B1_T « Immatriculation principale société commerciale avec transfert » (MODELE_PROCESSUS 964, famille B1) : le siège et
+                // l'établissement principal viennent d'un autre ressort. Lu dans RIG_DEV le 04/12/2026 (extrait du chef, conv-687, demande
+                // 7035361) : HORS_RESSORT (2RIHR_1), ETABLISSEMENT ASM (ETB_SIEGE occurrence 1) et AEPM (ETB_PCPEC occurrence 1), événements
+                // ITRCB, TEPMH et MBE (REVN_1A), mentions ITRCB, TEPPM et MBE (2RMOB_1). Ces champs ne s'affichent que case cochée ; une demande
+                // de transfert venue de l'INPI la coche d'office. Ce qui est obligatoire quand la case est cochée est contrôlé par l'écrivain.
+                Marche("Transfert depuis un autre ressort", "Une société venue d'un autre ressort : cochez la case, puis saisissez son immatriculation d'origine (greffe, numéro de gestion, date), la date d'effet du transfert et son ancien siège. Son ancien établissement principal est à l'adresse de l'ancien siège, sauf si vous cochez « une autre adresse ». Sans case cochée, ces champs ne sont pas lus.", false,
+                    Champ.Case(CaseTransfert),
+                    Champ.Texte("Greffe d'origine").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Texte("N° de gestion hors ressort").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Date("Date d'immatriculation hors ressort").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Date("Date d'effet du transfert").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Texte("Ancien siège — voie").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Texte("Ancien siège — code postal").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Texte("Ancien siège — commune").Requis() with { VisibleSi = CaseTransfert },
+                    Champ.Case(CaseAutreAdresse) with { VisibleSi = CaseTransfert },
+                    Champ.Texte("Ancien établissement principal — voie").Requis() with { VisibleSi = CaseAutreAdresse },
+                    Champ.Texte("Ancien établissement principal — code postal").Requis() with { VisibleSi = CaseAutreAdresse },
+                    Champ.Texte("Ancien établissement principal — commune").Requis() with { VisibleSi = CaseAutreAdresse }),
                 // 2RPAC_2 « principales activités » (RPAC_1C) et RAEE_1C « activité » de l'établissement.
                 Marche("Activité", "L'activité déclarée, telle qu'elle figurera sur le Kbis, et son code NAF.", true,
                     Champ.Zone("Activité déclarée").Requis(), "Code NAF"),
@@ -101,11 +130,12 @@ public sealed class DomaineFormalites : IDomaineEcrans
             [
                 Ligne("Alpha Conseil SAS", "Demande D2633700001 · arrivée au guichet", "Guichet", "AFaire"),
                 Ligne("Bêta Négoce SARL", "Demande D2633700002 · SIREN et forme saisis", "Guichet", "EnCours", 0, 1, 2),
-                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
                 Ligne("Delta Voyages SAS J00261778740", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
-                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 11),
-                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
-                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 11),
+                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 12),
+                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
+                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 12),
+                Ligne("Thêta Transfert SAS J00261760412", "Guichet unique · transfert, immatriculée le 13/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
             ],
         },
     ];

@@ -69,8 +69,8 @@ erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arriv�
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société par création (B1_C).
+message: La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est une formalité « A1_C », pas une immatriculation principale de société (B1_C, création, ou B1_T, transfert).
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer
@@ -804,3 +804,267 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: Ligne 1 : Le numéro de Siren est non valide
 erreur: Dirigeants › Dirigeants personnes morales = Ligne 1 : Le numéro de Siren est non valide
+---
+# fix-ok: mesuré au banc le 04/12/2026 -- « les lignes de PROC_IMMAT.attendu » rouge (ECHEC, 3 lignes Validee/EnAttente/Rejetee) : le décalage des
+# marches (Transfert insérée en 4e position) changeait les étapes faites ; attendu recalé. Le libellé de refus de l'ancien B1_C seul (bloc 2) est
+# devenu « création ou transfert ». Les blocs 3 à 9 n'existaient pas : le transfert B1_T n'était pas testé.
+# 3. Transfert (B1_T, lot 29) : la case est cochée et le reste est saisi, mais le greffe d'origine manque : champ rouge, rien n'est écrit.
+#    Jumeaux : blocs 4 (greffe à quatre chiffres saisi) et 9 (transfert complet, reprise à écrire).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: « Transfert depuis un autre ressort › Greffe d'origine » est obligatoire.
+erreur: Transfert depuis un autre ressort › Greffe d'origine = « Transfert depuis un autre ressort › Greffe d'origine » est obligatoire.
+---
+# 4. Le même transfert, greffe d'origine saisi sur deux chiffres : refus en rouge sur le greffe. Jumeau : bloc 3 (greffe absent).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 26
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: Le code greffe « 26 » doit compter quatre chiffres.
+erreur: Transfert depuis un autre ressort › Greffe d'origine = Le code greffe « 26 » doit compter quatre chiffres.
+---
+# 5. Une saisie de transfert sans la case (création B1_C) : le greffe d'origine n'est pas lu, il est refusé en rouge. Jumeau : bloc 3, la case cochée.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+resultat: refuse
+message: Ce champ ne sert qu'à une immatriculation par transfert (B1_T) : cochez « Immatriculation par transfert (B1_T) », ou videz-le.
+erreur: Transfert depuis un autre ressort › Greffe d'origine = Ce champ ne sert qu'à une immatriculation par transfert (B1_T) : cochez « Immatriculation par transfert (B1_T) », ou videz-le.
+---
+# 6. Le même transfert, code postal de l'ancien siège à quatre chiffres : refus en rouge sur ce champ. Jumeau : bloc 9 (code postal à cinq chiffres).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 3800
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: Le code postal « 3800 » doit compter cinq chiffres.
+erreur: Transfert depuis un autre ressort › Ancien siège — code postal = Le code postal « 3800 » doit compter cinq chiffres.
+---
+# 7. Le transfert, l'ancien établissement principal à une autre adresse (case « une autre adresse » cochée) sans sa voie : refus en rouge sur la voie. Jumeau : bloc 9.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+valeur: Transfert depuis un autre ressort › Ancien établissement principal à une autre adresse = true
+valeur: Transfert depuis un autre ressort › Ancien établissement principal — code postal = 69003
+valeur: Transfert depuis un autre ressort › Ancien établissement principal — commune = Lyon
+resultat: refuse
+message: « Transfert depuis un autre ressort › Ancien établissement principal — voie » est obligatoire.
+erreur: Transfert depuis un autre ressort › Ancien établissement principal — voie = « Transfert depuis un autre ressort › Ancien établissement principal — voie » est obligatoire.
+---
+# 8. Le transfert sans date d'effet : refus en rouge sur cette date. Jumeau : bloc 9.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: « Transfert depuis un autre ressort › Date d'effet du transfert » est obligatoire.
+erreur: Transfert depuis un autre ressort › Date d'effet du transfert = « Transfert depuis un autre ressort › Date d'effet du transfert » est obligatoire.
+---
+# 9. (Provisoire) Le transfert complet : tous les contrôles passent, la validation reste refusée tant que la facture RCSIMPMT1 et l'annonce
+#    ITRCB ne sont pas reprises (aucune écriture). Jumeau à écrire : ce même bloc, accepté, une fois le transfert écrit (Jeux/Apres).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111001046
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 1000
+valeur: Siège et établissement › Voie = rue Neuve
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Neuf
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1980-01-01
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Domicile — voie = 1 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 0026
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = B 123456
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2015-03-10
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 5 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: refuse
+message: La validation d'un transfert (B1_T) n'est pas encore reprise par la V3 : sa facture (RCSIMPMT1) et son annonce BODACC (ITRCB) restent à lire dans RIG_DEV. Rien n'est enregistré.
