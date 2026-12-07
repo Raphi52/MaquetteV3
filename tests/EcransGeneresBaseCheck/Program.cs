@@ -1,8 +1,11 @@
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
@@ -756,8 +759,17 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             var contenu = r?.Fichier?.Contenu ?? "";
             var classeur = r?.Fichier is { EnBase64: true } ? ClasseurLu.Lignes(Convert.FromBase64String(contenu)) : null;
             var lignesFichier = classeur ?? contenu.Split(Fdl).Select(x => x.TrimEnd()).Where(x => x.Length > 0).ToArray();
-            Exiger(r?.Fichier?.Nom == nomFichier && (classeur is not null || contenu.EndsWith(Fdl, StringComparison.Ordinal)) && lignesFichier.SequenceEqual(bloc.LignesFichier),
-                $"{quoi} : le fichier rendu « {nomFichier} », {bloc.LignesFichier.Count} lignes (rendu « {r?.Fichier?.Nom ?? "aucun"} » : {string.Join(" / ", lignesFichier)})");
+            // Le nom : exact, ou avec des « * » (un horodatage du jour, lot 18 du plan-0b5d53ce). Sans ligne attendue, seul le nom est compare.
+            // fix-ok: ajout, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : l'ancien contrôle exigeait le nom a
+            // l'identique et des lignes dans tous les cas (Program.cs:760 avant ce passage), or le recapitulatif BE porte la date et l'heure du jour.
+            var nomRendu = r?.Fichier?.Nom ?? "aucun";
+            Exiger(Regex.IsMatch(nomRendu, "^" + Regex.Escape(nomFichier).Replace("\\*", ".*", StringComparison.Ordinal) + "$"),
+                $"{quoi} : le fichier rendu « {nomFichier} » (rendu « {nomRendu} »)");
+            if (bloc.LignesFichier.Count > 0)
+                Exiger((classeur is not null || contenu.EndsWith(Fdl, StringComparison.Ordinal)) && lignesFichier.SequenceEqual(bloc.LignesFichier),
+                    $"{quoi} : le fichier rendu « {nomRendu} », {bloc.LignesFichier.Count} lignes (rendu : {string.Join(" / ", lignesFichier)})");
+            foreach (var morceau in bloc.FichierContient)
+                Exiger(contenu.Contains(morceau, StringComparison.Ordinal), $"{quoi} : le fichier rendu « {nomRendu} » porte « {morceau} »");
         }
         var apres = (await Lire(code)).Lignes;
         var journalApres = await Valeur("SELECT COUNT(*) FROM soc.Journal");
@@ -1967,6 +1979,113 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     Exiger(codeAutre == HttpStatusCode.OK && autreFait is { Fait: true }
            && await Edition(4100201) == "4100201|C|imp 1 x2 «  » lot « DIRECT_BANC_EA » groupe «  »|coffre 0 «  »|mel 0 «  »",
         $"editions en attente, l'edition 4100201 par son affaire 2001B88002 : ecrite, lot direct sans groupe ({(int)codeAutre} « {autreFait?.Message} », {await Edition(4100201)})");
+}
+
+// ============================================================ 9. LA FILE DES MESSAGES BATCH DE RIG v2 (lot 18 du plan-0b5d53ce, 04/12/2026)
+// Les gestes BE (Ajouter, Supprimer) ont pose le message « Regeneration KBIS » dans rec.FileMessageBatch, dans leur transaction. Le relais
+// (MessagesBatchV2.TransfererAsync) le recopie dans COMMUN_RIG.dbo.AMIMESSAGE : une base commune jetable, avec les colonnes AMIMS_* que RIG v2
+// pose (RigTools\SQL\COMMON\AMIMESSAGE.cs ; RigMessageBatch.cs:13, RigMessage.cs:62-67).
+async Task<string> ScalaireDe(string connexion, string sql)
+{
+    await using var cn = new SqlConnection(connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand(sql, cn);
+    return Convert.ToString(await cmd.ExecuteScalarAsync()) ?? "";
+}
+await using (var rigCommun = await BaseJetable.CreerAsync("EcrGenRigCommun"))
+{
+    await Executer(rigCommun.Connexion, """
+        CREATE TABLE dbo.AMIMESSAGE (
+            AMIMS_ID_AMIMS bigint IDENTITY(1, 1) NOT NULL CONSTRAINT PK_AMIMESSAGE PRIMARY KEY,
+            AMIMS_CODEGREFFE varchar(20) NOT NULL, AMIMS_TYPE varchar(40) NOT NULL, AMIMS_ETAT varchar(40) NOT NULL,
+            AMIMS_LIBELLE varchar(200) NULL, AMIMS_PROGRAMME_EXEC varchar(100) NULL, AMIMS_PARAMETRES varchar(1000) NULL,
+            AMIMS_PROGRAMME_APPELANT varchar(100) NULL, AMIMS_DATE_CREATION datetime NULL, AMIMS_DATE_SOUHAITEE datetime NULL,
+            AMIMS_PRIORITE int NOT NULL, AMIMS_TIMEOUT int NULL);
+        """);
+    var enAttente = int.Parse(await Valeur("SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Etat = 'A'"), CultureInfo.InvariantCulture);
+    Exiger(enAttente >= 1, $"file des messages batch : les gestes BE ont posé un message Kbis en attente ({enAttente})");
+    var premier = await Valeur("SELECT TOP (1) CONCAT(Programme, '|', LEFT(Libelle, 21), '|', Priorite, '|', CASE WHEN Parametres LIKE 'CodeGreffe=%;IdDossier=%;travail=KBIS' THEN 'params KBIS' ELSE Parametres END) FROM rec.FileMessageBatch ORDER BY Id");
+    Exiger(premier.StartsWith("KBisXML2PDF|Regeneration KBIS de |1|params KBIS", StringComparison.Ordinal),
+        $"file des messages batch : le message est « Regeneration KBIS » pour KBisXML2PDF, priorite 1, sans demande ni FORCE ({premier})");
+
+    var bilan = await MessagesBatchV2.TransfererAsync(greffe.Connexion, rigCommun.Connexion, 50, CancellationToken.None);
+    Exiger(bilan.Reclamees == enAttente && bilan.Transmises == enAttente && bilan.Suspendues == 0 && bilan.Erreurs.Count == 0,
+        $"relais : les {enAttente} message(s) sont recopiés vers COMMUN_RIG ({bilan.Reclamees} réclamé(s), {bilan.Transmises} transmis, {bilan.Suspendues} suspendu(s))");
+    Exiger(await ScalaireDe(rigCommun.Connexion, "SELECT COUNT(*) FROM dbo.AMIMESSAGE") == enAttente.ToString(CultureInfo.InvariantCulture),
+        "relais : COMMUN_RIG.dbo.AMIMESSAGE porte une ligne par message recopié");
+    var ligne = await ScalaireDe(rigCommun.Connexion,
+        "SELECT TOP (1) CONCAT(AMIMS_CODEGREFFE, '|', AMIMS_TYPE, '|', AMIMS_ETAT, '|', AMIMS_PROGRAMME_EXEC, '|', AMIMS_PRIORITE, '|', AMIMS_TIMEOUT, '|', LEFT(AMIMS_LIBELLE, 21), '|', AMIMS_PROGRAMME_APPELANT, '|', AMIMS_PARAMETRES) FROM dbo.AMIMESSAGE ORDER BY AMIMS_ID_AMIMS");
+    var codeGreffe = await Valeur("SELECT TOP (1) CodeGreffe FROM rec.FileMessageBatch ORDER BY Id");
+    Exiger(ligne.StartsWith($"{codeGreffe}|BATCH|NonTraite|KBisXML2PDF|1|600|Regeneration KBIS de |RIG v3|CodeGreffe={codeGreffe};IdDossier=", StringComparison.Ordinal),
+        $"relais : la ligne de COMMUN_RIG est un batch « NonTraite » de KBisXML2PDF, priorité 1, délai 600 s, appelant RIG v3 ({ligne})");
+    Exiger(await Valeur("SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Etat = 'T' AND IdCommun IS NOT NULL") == enAttente.ToString(CultureInfo.InvariantCulture)
+           && await Valeur("SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Etat <> 'T'") == "0",
+        "relais : chaque message de la file est 'T' avec son identifiant de COMMUN_RIG");
+    var second = await MessagesBatchV2.TransfererAsync(greffe.Connexion, rigCommun.Connexion, 50, CancellationToken.None);
+    Exiger(second.Reclamees == 0 && await ScalaireDe(rigCommun.Connexion, "SELECT COUNT(*) FROM dbo.AMIMESSAGE") == enAttente.ToString(CultureInfo.InvariantCulture),
+        "relais : un second passage ne réclame ni ne renvoie rien (au plus une fois par message)");
+}
+
+// ============================================================ 10. LES LISTES WORD DES RELANCES (lot 18 du plan-0b5d53ce, 04/12/2026)
+// La liste des dossiers relances, fusionnee par le service d'edition de RIG v2 (DemandeEdition.CreateDemandeEditionForDocWord,
+// RigMetier\Edition\DemandeEdition.cs:728-761) : son FLUX XML (AsposeHelper.ToXML) est zippe dans la GED (v2.GED_RIG) et nomme par la
+// demande (DMNED_NUM_DOCUMENT_FLUX), en phase « I » (PHASE_TRAITEMENT_INITIAL, :757). Une ligne du XML par dossier ; le libelle source
+// « <nombre> occurence(s) » donne ce nombre. Le banc lit chaque liste posee par ses jeux : DCA (PROC_DCA_RELANCE), BE (PROC_DBE_RELANCE)
+// et RBE (PROC_SRBE_RAPPEL).
+async Task<List<string[]>> LignesDe(string connexion, string sql)
+{
+    await using var cn = new SqlConnection(connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand(sql, cn);
+    await using var r = await cmd.ExecuteReaderAsync();
+    var lignes = new List<string[]>();
+    while (await r.ReadAsync()) lignes.Add(Enumerable.Range(0, r.FieldCount).Select(i => Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture) ?? "").ToArray());
+    return lignes;
+}
+async Task<string> FluxXmlDe(string connexion, string numero)
+{
+    await using var cn = new SqlConnection(connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand("SELECT GDRG_FICHIER FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @numero", cn);
+    cmd.Parameters.AddWithValue("@numero", numero);
+    if (await cmd.ExecuteScalarAsync() is not byte[] octets) return "";
+    using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(octets), System.IO.Compression.ZipArchiveMode.Read);
+    using var lecteur = new StreamReader(zip.Entries.Single().Open(), Encoding.Latin1);
+    return await lecteur.ReadToEndAsync();
+}
+{
+    var listes = await LignesDe(greffe.Connexion, """
+        SELECT de.DMNED_LIBELLE_SOURCE, ISNULL(de.DMNED_NUM_DOCUMENT_FLUX, ''), ISNULL(de.DMNED_PHASE_TRAITEMENT, ''), ISNULL(de.DMNED_TYPE_GENERATION, '')
+        FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_LIBELLE_SOURCE LIKE '%occurence(s)%' ORDER BY de.DMNED_ID_DMNED
+        """);
+    Exiger(listes.Any(l => l[0].StartsWith("SDBE. ", StringComparison.Ordinal)), "listes Word : la liste des dossiers relancés BE (« SDBE. n occurence(s) ») est posée");
+    var xmls = new List<string>();
+    foreach (var l in listes)
+    {
+        var (libelle, flux, phase, type) = (l[0], l[1], l[2], l[3]);
+        var nombre = int.Parse(System.Text.RegularExpressions.Regex.Match(libelle, @"(\d+) occurence").Groups[1].Value, CultureInfo.InvariantCulture);
+        Exiger(flux.Length > 0 && phase == "I" && type == "FUSION_ASPOSE",
+            $"liste « {libelle} » : flux XML {(flux.Length > 0 ? "posé" : "absent")}, phase « {phase} » (« I » attendue), type « {type} » (FUSION_ASPOSE attendu)");
+        var xml = flux.Length > 0 ? await FluxXmlDe(greffe.Connexion, flux) : "";
+        xmls.Add(xml);
+        var lignes = System.Text.RegularExpressions.Regex.Matches(xml, "<DossierRcsAspose ").Count;
+        Exiger(xml.StartsWith("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>", StringComparison.Ordinal) && lignes == nombre,
+            $"liste « {libelle} » : le XML porte {lignes} ligne(s) de dossier, {nombre} attendue(s) (en-tête ISO-8859-1 : {xml.StartsWith("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>", StringComparison.Ordinal)})");
+    }
+    // La liste BE : le titre de RIG v2 (PROC_RSURV.cs:829-833, « Surveillance des SDBE ») et une ligne par dossier, NumGestion, Denomination
+    // et DateImmat (jj/mm/aaaa), l'ordre des attributs de la classe DossierRcsAspose (Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs).
+    var xmlBe = xmls.FirstOrDefault(x => x.Contains("<item key=\"Titre\" value=\"Surveillance des SDBE", StringComparison.Ordinal));
+    Exiger(xmlBe is not null && System.Text.RegularExpressions.Regex.IsMatch(xmlBe,
+            @"<DossierRcsAspose NumGestion=""[^""]+"" Denomination=""[^""]*"" DateImmat=""\d{2}/\d{2}/\d{4}"" />"),
+        "liste BE : titre « Surveillance des SDBE » et une ligne par dossier relancé (NumGestion, Denomination, DateImmat jj/mm/aaaa)");
+    // La liste RBE (PROC_SRBE_RAPPEL.cs:182-190 et :223-245) : son entête « GREFFE DU TRIBUNAL DE COMMERCE », une ligne par courrier, avec
+    // son type de lettre (Courrier), et le titre « Surveillance des dépôts relatifs au bénéficiaire effectif » (le texte accentué est
+    // encode par Encode : le banc cherche la partie sans accent).
+    var xmlRbe = xmls.FirstOrDefault(x => x.Contains("relatifs au b", StringComparison.Ordinal));
+    Exiger(xmlRbe is not null && xmlRbe.Contains("<item key=\"EntetePage\" value=\"GREFFE DU TRIBUNAL DE COMMERCE ", StringComparison.Ordinal)
+           && System.Text.RegularExpressions.Regex.IsMatch(xmlRbe,
+               @"<DossierRcsAspose NumGestion=""[^""]+"" Denomination=""[^""]*"" DateImmat=""\d{2}/\d{2}/\d{4}"" Courrier=""(Rappel|Relance 1)"" />"),
+        "liste RBE : entête « GREFFE DU TRIBUNAL DE COMMERCE », une ligne par courrier (NumGestion, Denomination, DateImmat, Courrier)");
 }
 
 await app.StopAsync();

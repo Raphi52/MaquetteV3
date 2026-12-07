@@ -25,6 +25,8 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
         var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ModuleEcransGeneres).Assembly);
         foreach (var regle in ecrivains.ParProcedure.Values.OfType<IEcrivainRegle>()) regle.Regler(configuration);
         services.AddSingleton(ecrivains);
+        // Le relais de la file des messages batch de RIG v2 (lot 18) : il ecrit dans COMMUN_RIG ; il ne tourne qu'une fois regle (MessagesBatch:Relais).
+        if (configuration.GetValue(RelaisMessagesBatch.Reglage, false)) services.AddHostedService<RelaisMessagesBatch>();
     }
 
     public void Brancher(IEndpointRouteBuilder routes)

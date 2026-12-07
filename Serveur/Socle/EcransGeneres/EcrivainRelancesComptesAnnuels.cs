@@ -365,7 +365,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
             var liste = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, "SDCA", g.Key,
                 [.. g.Select(x => new RelancesRsurv.LigneListe(x.NumeroGestion.Trim(), denominations.GetValueOrDefault(x.IdDossier, ""),
                                                                x.Cloture, limites.GetValueOrDefault(x.Id)))], ct);
-            if (liste is not null) listes.Add(liste);
+            if (liste is not null) listes.Add(liste.Libelle);
         }
         var message = Message(faites, courriers) + (listes.Count == 0 ? "" : $" Liste des dossiers relancés : {string.Join(", ", listes)}.");
         return IssueGeste.Ecrit(avertissements.Count == 0 ? message : $"{message} {string.Join(" ", avertissements)}", [.. idsFaits], [.. traces]);

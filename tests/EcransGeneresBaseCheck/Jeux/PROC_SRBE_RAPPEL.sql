@@ -62,3 +62,14 @@ FROM (VALUES (''LOT1_LRNRBE_3_IMP'', N''Courrier de rappel pour dépôt RBE'', '
              (''LRNRBE_1_LIST_IMP'', N''Liste des dossiers pour relance pour non dépôt RBE'', ''LOT2_SRBE_1_LST_DOSS'', ''FUSION_ASPOSE'', 0, NULL, NULL))
      AS v (Code, Libelle, Maquette, TypeGen, Recto, Entite, Processus)
 WHERE v.Code NOT IN (SELECT PRMED_CODE FROM v2.PARAMETRE_EDITION);';
+
+-- ===== Lot 18 du plan-0b5d53ce (04/12/2026) : l'en-tete de la liste des rappels RBE (PROC_SRBE_RAPPEL.cs:223-245, « GREFFE DU TRIBUNAL DE
+-- COMMERCE » + DeVilleMaj, PRMED_DE_VILLE_MAJ de v2.PARAM_EDITIONS, RigTools\TOOLS\RigGreffe.cs:1651). La valeur du banc est une fixture de la
+-- V3 (« DE PARIS »), non relue sur RIG_DEV : le banc ne lit que le debut de l'en-tete, « GREFFE DU TRIBUNAL DE COMMERCE ».
+EXEC sp_executesql N'
+IF OBJECT_ID(N''v2.PARAM_EDITIONS'') IS NULL CREATE TABLE v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ varchar(128) NULL, PRMED_ADRESSE_MIN varchar(255) NULL);
+IF COL_LENGTH(N''v2.PARAM_EDITIONS'', N''PRMED_DE_VILLE_MAJ'') IS NULL ALTER TABLE v2.PARAM_EDITIONS ADD PRMED_DE_VILLE_MAJ varchar(128) NULL;';
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM v2.PARAM_EDITIONS WHERE PRMED_DE_VILLE_MAJ IS NOT NULL)
+    INSERT INTO v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ, PRMED_ADRESSE_MIN, PRMED_DE_VILLE_MAJ)
+    VALUES (N''TRIBUNAL DE COMMERCE DE PARIS'', N''1 rue du Greffe|75000 PARIS'', N''DE PARIS'');';

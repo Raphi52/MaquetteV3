@@ -54,15 +54,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     libelle source (l. 357) ;
 ///   - LA LISTE DES DOSSIERS RELANCES (_AjouterLigneListeEditee, CreateDemandeEditionListeDossierRcs, l. 289-318, 459-500) : si le reglage
 ///     EditionListAspose vaut « 1 », la demande d'edition Word du parametre CodeParamEditionListAspose (LRNRBE_1_LIST_IMP dans RIG_DEV) sur
-///     la demande du lot, libelle source « SDBE. n occurence(s) », non imprimee (EditionsV2.DemandeEditionWordAsync) ; un parametre absent
-///     de la base : pas de liste, comme RIG v2 (« if (paramEdition != null) »).
-/// NON REPRIS (nommes ; deux manques du socle, communs a toutes les relances) :
-///   - le fichier de donnees XML de la fusion Word de la liste (NON REPRIS aussi dans EditionsV2.DemandeEditionWordAsync, EditionsV2.cs:176) ;
-///   - l'arrivee (v2.ARRIVEE) et la ligne de rapprochement (v2.LIGNE_RAPP_GENE) que Demande.CreateDemande cree avec chaque demande
-///     (Demande.cs:479-517) : la demande d'une relance vient de RelancesRsurv.DemandeAsync, qui ne les ecrit pas. Le socle sait ecrire
-///     ces deux tables pour d'autres gestes (EcritureArrivee.cs:81, EcritureDemandes.cs:77), pas a la creation d'une demande ; manque
-///     note au plan par le lot 5 (« ARRIVEE + LIGNE_RAPP_GENE des demandes V3 »), a ecrire dans RelancesRsurv.cs (en cours au lot 5).
-/// Une ligne refusee passe en rouge (IssueGeste.Ligne, lot 1 du plan) ; rien n'est ecrit.
+///     la demande du lot, libelle source « SDBE. n occurence(s) », non imprimee, phase « I », AVEC SON FLUX XML dans la GED
+///     (RelancesRsurv.ListeDossiersAsync -> EditionsV2.EcrireFluxAsync, lot 18 du plan-0b5d53ce) ; un parametre absent de la base : pas de
+///     liste, comme RIG v2 (« if (paramEdition != null) »). Elle ne porte que les dossiers qui ont leur courrier. Les deux reglages de la
+///     nature (EditionListAspose = 1, CodeParamEditionListAspose) sont ceux du banc : NON RELUS sur RIG_DEV (le banc ne lit pas la base de
+///     production depuis ce poste).
+/// L'ARRIVEE (v2.ARRIVEE) et la LIGNE DE RAPPROCHEMENT (v2.LIGNE_RAPP_GENE) de la demande de chaque relance et de la demande du lot
+/// (Demande.cs:479-517) : ecrites par RelancesRsurv.DemandeAsync -> CreationV2.EnregistrerDemandeAsync (lot 5 du plan-0b5d53ce) ; le banc
+/// PROC_DBE_RELANCE les controle.
+/// Une ligne refusee passe en rouge (IssueGeste.Ligne, lot 1 du plan) ; les autres s'ecrivent (lot 18 : une ligne refusee n'annule plus
+/// le lot). Rien n'est ecrit pour la ligne refusee.
 /// </summary>
 internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
 {
@@ -77,7 +78,7 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
 
     // Le dossier coche, s'il est encore a relancer (la regle du lecteur).
     private const string Dossier = $"""
-        SELECT s.Id, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination,
+        SELECT s.Id, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination, s.DateImmatriculation,
                CASE WHEN {DossierARelancerSql} THEN 1 ELSE 0 END AS ARelancer
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
@@ -95,8 +96,8 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
         """;
 
     /// <summary>Le dossier a relancer : son nom a l'ecran, et la designation de RIG v2 (civilite et denomination,
-    /// DossierRCS.DesignationShortAvecCivilite) pour la demande et le courrier.</summary>
-    private sealed record Ligne(int IdDossier, string NumeroGestion, string Nom, string Designation);
+    /// DossierRCS.DesignationShortAvecCivilite) pour la demande, le courrier et la liste ; sa date d'immatriculation, pour la liste.</summary>
+    private sealed record Ligne(int IdDossier, string NumeroGestion, string Nom, string Designation, DateTime? Immatriculation);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -109,7 +110,10 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
         if (ids.Length > EcrivainRelancesComptesAnnuels.RelancesMax) return IssueGeste.Refuser(EcrivainRelancesComptesAnnuels.MessageVolume);
         var jour = geste.Maintenant.Date;
 
-        // 2. Chaque ligne : un dossier encore a relancer ; une ligne refusee passe en rouge, aucune n'est ecrite.
+        // 2. Chaque ligne : un dossier encore a relancer. Une ligne refusee passe en rouge (son message), les autres s'ecrivent : une ligne
+        // refusee n'annule plus le lot (lot 18 du plan-0b5d53ce, comme la route /lots). Rien n'est ecrit pour une ligne refusee.
+        // fix-ok: cause mesuree (lue avant ce passage, ancienne ligne « if (refus.Count > 0) return IssueGeste.Refuser(...) ») : une seule
+        // ligne refusee refusait tout le geste, que web/src/ecrans/formes/commun.tsx envoie avec tous les ids cochés (useGesteEnLot).
         var lignes = new List<Ligne>();
         var refus = new List<ChampEnErreur>();
         foreach (var id in ids)
@@ -118,8 +122,18 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
             if (ligne is null) refus.Add(IssueGeste.Ligne(id, motif!));
             else lignes.Add(ligne);
         }
-        if (refus.Count > 0) return IssueGeste.Refuser([.. refus]);
-        return await EcrireAsync(geste, lignes, ecarter, jour, ct);
+        if (lignes.Count == 0) return IssueGeste.Refuser([.. refus]);
+        var issue = await EcrireAsync(geste, lignes, ecarter, jour, ct);
+        return issue switch
+        {
+            IssueGeste.Fait f when refus.Count > 0 => f with
+            {
+                Message = $"{f.Message} {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} refusée{(refus.Count > 1 ? "s" : "")} en rouge : rien n'est écrit pour {(refus.Count > 1 ? "elles" : "elle")}.",
+                Erreurs = [.. refus],
+            },
+            IssueGeste.Refus r => IssueGeste.Refuser(r.Motif, [.. refus, .. r.Erreurs]),
+            _ => issue,
+        };
     }
 
     /// <summary>La ligne <paramref name="id"/> si elle est encore un dossier a relancer (la regle du lecteur), sinon le motif de son refus.</summary>
@@ -143,7 +157,8 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
                 if (await r.ReadAsync(ct))
                 {
                     l = new Ligne(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r),
-                                  string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)));
+                                  string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)),
+                                  FormeLigne.DateDe(r, "DateImmatriculation"));
                     aRelancer = r["ARelancer"] is int a && a == 1;
                 }
             if (l is null) return (null, $"Relance introuvable dans la base du greffe ({id}).");
@@ -167,7 +182,7 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
         var auPremierDirigeant = await ParametreAsync(geste, "DestinataireRelance", ct, 1) == "D";
         var traces = new List<TraceGeste>();
         var courriers = new List<string>();
-        var listees = 0;
+        var relancees = new List<RelancesRsurv.LigneListe>();
         var diligences = new List<string>();
         foreach (var l in lignes)
         {
@@ -208,7 +223,8 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
                     await DestinataireAsync(geste, fille.Id!.Value, destinataire, l.NumeroGestion, ct);
                 }
             }
-            if (courrier is not null || ecarter) listees++;
+            // La liste ne porte que les dossiers qui ont leur courrier (un dossier ecarte n'est pas relance).
+            if (courrier is not null) relancees.Add(new RelancesRsurv.LigneListe(l.NumeroGestion, l.Designation, Immat: l.Immatriculation));
             diligences.Add(idDiligence.ToString(CultureInfo.InvariantCulture));
             traces.Add(new TraceGeste("dossier", $"le dossier {l.NumeroGestion}", l.IdDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new Dictionary<string, string>
@@ -220,20 +236,14 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
                 }));
         }
 
-        // La liste des dossiers relances (l. 289-318, 459-500), sur la demande du lot.
+        // La liste des dossiers relances, sur la demande du lot (PROC_RSURV.cs:459-500) : son flux XML (RelancesRsurv.ListeDossiersAsync, qui
+        // lit les reglages EditionListAspose et CodeParamEditionListAspose de la nature ; sans eux, pas de liste). Une ligne par dossier relance.
         string? liste = null;
-        if (listees > 0 && await ParametreAsync(geste, "EditionListAspose", ct) == "1"
-            && await ParametreAsync(geste, "CodeParamEditionListAspose", ct) is { Length: > 0 } codeListe
-            && await EditionsV2.ParametreAsync(geste, codeListe, ct) is not null)
+        if (relancees.Count > 0 && await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, Nature, 1, relancees, ct) is { } ecrite)
         {
-            var (idListe, refusListe) = await EditionsV2.DemandeEditionWordAsync(geste, lot.Id, codeListe, ct, new Dictionary<string, object?>
-            {
-                ["DMNED_LIBELLE_SOURCE"] = $"{Nature}. {listees} occurence(s)", ["DMNED_IMPRESSION"] = false,
-            });
-            if (refusListe is not null) return IssueGeste.Refuser(refusListe);
-            liste = codeListe;
-            traces.Add(new TraceGeste("demande", $"la liste des {listees} dossier(s) relancé(s)", EditionsV2.Texte(idListe), "a cree", null,
-                new { Demande = lot.Numero, Parametre = codeListe }));
+            liste = await ParametreAsync(geste, "CodeParamEditionListAspose", ct);
+            traces.Add(new TraceGeste("demande", $"la liste des {relancees.Count} dossier{(relancees.Count > 1 ? "s" : "")} relancé{(relancees.Count > 1 ? "s" : "")}",
+                EditionsV2.Texte(ecrite.Id), "a cree", null, new { Demande = lot.Numero, Parametre = liste }));
         }
 
         var message = ecarter

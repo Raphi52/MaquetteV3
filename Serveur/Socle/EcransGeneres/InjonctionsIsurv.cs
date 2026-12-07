@@ -68,7 +68,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     RIG_DEV DCAINJF -> 16-TDCAINJF et sa composition), TARIFES (sans facture : ORDOSIGN ou le depot qui regularise la facturent) pour le
 ///     client des parties (Client.CreateClientInstance : le dossier defendeur a l'adresse de son siege) -- FacturationV2.FacturerInstanceAsync ;
 ///   - LES MOTS DIRECTEURS de l'instance (_AfterSauve, :725-731 : Instance.GenererMotDirecteur) -- MotsDirecteursV2.GenererAsync.
-/// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5), pas encore pour SDBE (lot 7).
+/// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5) et pour SDBE
+/// (EcrivainInjonctionsBeneficiaires, lot 18 du plan-0b5d53ce) : le meme RTF, cinq colonnes pour SDBE (sans la date de cloture).
 ///
 /// AJOUTES PAR LE LOT 5 DU PLAN-0b5d53ce (03/12/2026, objections du controle) :
 ///   - LE DEFENDEUR comme Partie.CreatePartie(numOrdre, DossierRCS) (Partie.cs:453-487) et GenererNomPartie(dossier, greffe, false)
@@ -100,7 +101,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal static class InjonctionsIsurv
 {
     // fix-ok: ajouts, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : le controle a releve sept manques
-    // nommes « NON REPRIS » dans l'en-tete de ce fichier (lignes 71-81 avant ce passage : editions du code affaire, destinataires et LOT de
+    // nommes comme manques dans l'en-tete de ce fichier (lignes 71-81 avant ce passage : editions du code affaire, destinataires et LOT de
     // l'ordonnance, nom du defendeur avec sa forme juridique, adresse du referent, ligne du rapport general, creation du cabinet), lus
     // dans PROC_ISURV.cs:287-473 et :577-655 ; chacun est ecrit ici depuis cette source, prouve au banc PROC_DCA_INJ.gestes. Les destinataires
     // et le LOT de l'ordonnance, ecrits d'apres le code au passage precedent, sont retires : RIG_DEV n'en porte aucun (mesure au site d'ecriture).
@@ -691,9 +692,7 @@ internal static class InjonctionsIsurv
 
     /// <summary>Le message de l'ecran : « Traitements effectues » (PROC_ISURV.cs:675), les roles, l'ordonnance, la facture de chaque
     /// injonction, l'avertissement du cabinet.</summary>
-    /// <param name="recapitulatif">Vrai : l'ecrivain rend le recapitulatif des injonctions au poste (EcrivainInjonctionsComptesAnnuels,
-    /// lot 5 du plan-0b5d53ce) ; faux, le message dit qu'il n'est pas rendu (les beneficiaires, lot 7).</param>
-    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie, bool recapitulatif = false)
+    internal static string Message(IReadOnlyCollection<Enjointe> faites, int dossiers, Saisie saisie)
     {
         var ordonnances = faites.Where(f => f.Ordonnance is not null).Select(f => f.Ordonnance!).Distinct().ToArray();
         var n = faites.Count;
@@ -705,6 +704,52 @@ internal static class InjonctionsIsurv
                                            : $"ordonnance « {string.Join(" », « ", ordonnances)} » en file d'édition",
                    faites.Any(f => f.Facture is not null) ? "facture : " + string.Join(" ; ", faites.Where(f => f.Facture is not null).Select(f => $"{f.Role} {f.Facture}")) : null,
                    saisie.Avertissement)
-               + (recapitulatif ? "." : ". Non repris par la V3 : le récapitulatif Word des injonctions.");
+               + ".";
+    }
+
+    // fix-ok: correctif mesure (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause : le banc (PROC_DBE_INJ.gestes, bloc 14, sortie rouge du 04/12/2026)
+    // lisait « le fichier rendu aucun » ; Message annoncait pour SDBE que le récapitulatif n'etait pas rendu (avant ce passage).
+    /// <summary>Les colonnes du recapitulatif des injonctions SDCA (PROC_ISURV.cs:853-870) : « Numéro d'instance », « Numéro de gestion »,
+    /// « Numéro de Siren », « Désignation », la date de cloture des exercices, « Numéro facture ».</summary>
+    internal static readonly string[] ColonnesRecapitulatifSdca =
+        ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Date clôture exercice(s)", "Numéro facture"];
+
+    /// <summary>Les colonnes du recapitulatif des injonctions SDBE : celles de SDCA sans la date de cloture (PROC_ISURV.cs:862-866, « hasSdca »).</summary>
+    internal static readonly string[] ColonnesRecapitulatifSdbe =
+        ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Numéro facture"];
+
+    /// <summary>Le recapitulatif des injonctions du <paramref name="jour"/> en RTF, le document que RIG v2 range dans le repertoire commun du greffe
+    /// (PROC_ISURV.cs:837-908) : page en paysage, titre gras souligne centre en-tete, puis le tableau (en-tete gras centre, une ligne par
+    /// injonction). <paramref name="colonnes"/> : celles de SDCA ou de SDBE ; les colonnes se partagent la largeur d'une page (15 600 twips).</summary>
+    internal static string Recapitulatif(DateTime jour, IReadOnlyList<string> colonnes, IReadOnlyList<string[]> lignes)
+    {
+        static string Rtf(string texte)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var c in texte)
+                sb.Append(c switch
+                {
+                    '\\' => @"\\", '{' => @"\{", '}' => @"\}",
+                    _ when c > 126 => $@"\u{(short)c}?",
+                    _ => c.ToString(),
+                });
+            return sb.ToString();
+        }
+        var largeur = 15600 / colonnes.Count;
+        string Ligne(IEnumerable<string> cellules, bool entete)
+        {
+            var sb = new System.Text.StringBuilder(@"\trowd\trgaph70");
+            for (var i = 1; i <= colonnes.Count; i++)
+                sb.Append($@"\clbrdrt\brdrs\clbrdrl\brdrs\clbrdrb\brdrs\clbrdrr\brdrs\cellx{i * largeur}");
+            foreach (var cellule in cellules)
+                sb.Append(entete ? $@"\pard\intbl\qc\b {Rtf(cellule)}\b0\cell" : $@"\pard\intbl {Rtf(cellule)}\cell");
+            return sb.Append(@"\row").ToString();
+        }
+        var rtf = new System.Text.StringBuilder(@"{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\paperw16838\paperh11906\landscape\margl720\margr720\fs20");
+        rtf.Append($@"{{\header\pard\qc\b\ul {Rtf($"RECAPITULATIF DES INJONCTIONS DU {FormeLigne.Date(jour)}")}\ul0\b0\par}}");
+        rtf.Append(@"\pard\par\par\par");
+        rtf.Append(Ligne(colonnes, entete: true));
+        foreach (var l in lignes) rtf.Append(Ligne(l, entete: false));
+        return rtf.Append(@"\pard\par}").ToString();
     }
 }

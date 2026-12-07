@@ -26,15 +26,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - les reglages (ParametrageRBE.cs, PARAMETRAGE repris dans soc.Reglage) : SRBE_EDITION_RAPPEL_AMITEL (defaut « 1 »),
 ///     SRBE_EDITION_FILE_AMITEL (defaut vide), SRBE_EDITION_LISTE_DOSSIERS (defaut « 1 ») ;
 ///   - la liste des dossiers relances, si ce dernier reglage le veut et qu'au moins un courrier part (:181-202) : un document Word du
-///     parametre LRNRBE_1_LIST_IMP sur la demande DU PROCESSUS (CreateDemandeEditionListeDossierRcs, :223-245 ;
-///     EditionsV2.DemandeEditionWordAsync, dont le refus est celui de RIG v2 quand le parametre manque).
+///     parametre LRNRBE_1_LIST_IMP sur la demande DU PROCESSUS (CreateDemandeEditionListeDossierRcs, :223-245), avec son flux XML
+///     (EditionsV2.DemandeEditionWordAsync et son FluxFusion : entete, pied, titre, une ligne par courrier), phase « I » ; sans le parametre,
+///     le refus est celui de RIG v2.
 /// LA LISTE DE LA V3 N'EST PAS CELLE DE RIG v2 (dit dans LecteurRappelsRbe.cs) : les requetes qui proposaient les dossiers A ENVOYER
 /// n'existent plus dans l'ancien RIG ; la V3 montre les demandes SRBE passees. Le geste, lui, est celui de RIG v2, applique aux dossiers des
 /// lignes cochees (un dossier coche deux fois recoit un courrier).
 /// LE BLOC ADRESSE du destinataire (EtablissementReferent.Adresse.AdresseMultiLignesPourEdition, :176) : l'adresse de l'etablissement referent
 /// du dossier (DestinataireDossierV2.AdresseReferentAsync, lot 7 du plan-0b5d53ce, 03/12/2026) ; vide sans etablissement adresse.
-/// NON REPRIS (nomme ; manque du socle, NON REPRIS aussi dans EditionsV2.DemandeEditionWordAsync) : le fichier de donnees XML de la
-/// fusion Word de la liste.
+/// NON REPRIS (nomme, un seul ecart du titre de la liste) : sa ligne « Critères » (la recherche RBE de RIG v2, etP_RECHERCHE_CRITERES.
+/// OperationCriteres.Criteres, PROC_SRBE_RAPPEL.cs:229) : la V3 n'a pas cette recherche ; le flux XML de la liste est ecrit (lot 18).
 /// Traces : famille « demande », chaque demande SRBE creee (et la liste), « a cree ».
 /// </summary>
 internal sealed class EcrivainRappelsRbe : IEcrivainEcran
@@ -53,7 +54,9 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
 
     internal static string Disparue(string id) => $"La demande SRBE n° {id} n'est plus dans la base du greffe : relisez la liste.";
 
-    private sealed record Dossier(int Id, string NumeroGestion, DateTime Immatriculation, string Designation);
+    /// <summary>Le dossier d'une ligne : sa designation (civilite et denomination, pour la demande et le courrier), sa denomination seule (la
+    /// liste de RIG v2 : InscritPM.Denomination, PROC_SRBE_RAPPEL.cs:186) et sa date d'immatriculation.</summary>
+    private sealed record Dossier(int Id, string NumeroGestion, DateTime Immatriculation, string Designation, string Denomination);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -76,6 +79,10 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         var traces = new List<TraceGeste>();
         var crees = new List<string>();
         var editions = 0;
+        // Les lignes de la liste : un dossier par courrier (PROC_SRBE_RAPPEL.cs:182-190, ajoutees avec la demande d'edition du courrier).
+        // fix-ok: correctif mesure (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause : le banc (sortie rouge du 04/12/2026) lisait « liste RBE :
+        // entête absent » ; la liste partait sans flux (EditionsV2.DemandeEditionWordAsync sans donnees, avant ce passage).
+        var lignesListe = new List<IReadOnlyList<(string Nom, string? Valeur)>>();
         var (rappels, relances) = (0, 0);
         foreach (var d in dossiers.OrderBy(x => x.NumeroGestion, StringComparer.Ordinal))
         {
@@ -101,6 +108,8 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
                         ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_CODE_MAQUETTE"] = maquette,
                     });
                 editions++;
+                lignesListe.Add([("NumGestion", d.NumeroGestion), ("Denomination", d.Denomination),
+                                 ("DateImmat", FormeLigne.Date(d.Immatriculation)), ("Courrier", typeLettre)]);
             }
             crees.Add(EditionsV2.Texte(demande.Id));
             traces.Add(new TraceGeste("demande", $"le courrier « {typeLettre} RBE » du dossier {d.NumeroGestion}", EditionsV2.Texte(demande.Id), "a cree", null,
@@ -108,15 +117,24 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         }
 
         // La liste des dossiers relances, sur la demande du processus (:181-202) : seulement si un courrier part.
+        // Son flux XML (AsposeHelper.ToXML, PROC_SRBE_RAPPEL.cs:223-245) : l'entete « GREFFE DU TRIBUNAL DE COMMERCE » et la ville du greffe, le pied, le
+        // titre (« Relance 1 », la date, le nombre de dossiers, la demande), une ligne par courrier. Le titre de RIG v2 porte aussi la ligne
+        // « Critères » de sa recherche RBE, que la V3 n'a pas : elle liste les demandes SRBE passees (LecteurRappelsRbe.cs) -- ecart nomme.
         string? numeroListe = null;
-        if (liste && editions > 0)
+        if (liste && lignesListe.Count > 0)
         {
             var (idProcessus, numero, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, "SRBE", null, ct);
             if (refus is not null) return IssueGeste.Refuser(refus);
-            var (idListe, refusListe) = await EditionsV2.DemandeEditionWordAsync(geste, idProcessus, ParametreListe, ct);
+            var titre = "Surveillance des dépôts relatifs au bénéficiaire effectif\r\nRelance 1 en date du " + FormeLigne.Date(geste.Maintenant)
+                      + $"\r\nNombre de dossiers : {lignesListe.Count}\r\nNuméro de la demande : {numero}";
+            var flux = new EditionsV2.FluxFusion(
+                [("EntetePage", await EnteteAsync(geste, ct)), ("PiedPage", await RelancesRsurv.PiedEditionAsync(geste, ct)), ("Titre", titre)],
+                "DossierRcsAspose", lignesListe);
+            var (idListe, refusListe) = await EditionsV2.DemandeEditionWordAsync(geste, idProcessus, ParametreListe, ct,
+                new Dictionary<string, object?> { ["DMNED_LIBELLE_SOURCE"] = $"{lignesListe.Count} occurence(s)" }, flux);
             if (refusListe is not null) return IssueGeste.Refuser(refusListe);
             numeroListe = numero;
-            traces.Add(new TraceGeste("demande", $"la liste des {dossiers.Count} dossier{(dossiers.Count > 1 ? "s" : "")} relancé{(dossiers.Count > 1 ? "s" : "")}",
+            traces.Add(new TraceGeste("demande", $"la liste des {lignesListe.Count} dossier{(lignesListe.Count > 1 ? "s" : "")} relancé{(lignesListe.Count > 1 ? "s" : "")}",
                 EditionsV2.Texte(idListe), "a cree", null, new { Demande = numero, Parametre = ParametreListe }));
         }
 
@@ -146,7 +164,17 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         // DesignationShortAvecCivilite : la civilite devant la denomination quand il y en a une.
         var designation = $"{FormeLigne.Texte(r, "Civilite")} {FormeLigne.Texte(r, "Denomination")}".Trim();
         return new Dossier(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroGestion"),
-            FormeLigne.DateDe(r, "DateImmatriculation") ?? DateTime.MinValue, designation);
+            FormeLigne.DateDe(r, "DateImmatriculation") ?? DateTime.MinValue, designation, FormeLigne.Texte(r, "Denomination"));
+    }
+
+    /// <summary>L'entete de la liste (PROC_SRBE_RAPPEL.cs:226) : « GREFFE DU TRIBUNAL DE COMMERCE » et la ville du greffe, en majuscules
+    /// (PARAM_EDITIONS.PRMED_DE_VILLE_MAJ, « | » devenu « &lt;BR&gt; » : RigTools\TOOLS\RigGreffe.cs:1651, :1670). Vide sans la colonne (une base de banc).</summary>
+    private static async Task<string> EnteteAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var ville = await RelancesRsurv.Scalaire(geste, "SELECT CASE WHEN COL_LENGTH(N'v2.PARAM_EDITIONS', N'PRMED_DE_VILLE_MAJ') IS NULL THEN NULL ELSE 1 END", ct)
+                        is DBNull or null ? ""
+                  : await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) REPLACE(PRMED_DE_VILLE_MAJ, '|', '<BR>') FROM v2.PARAM_EDITIONS", ct) as string ?? "";
+        return $"GREFFE DU TRIBUNAL DE COMMERCE {ville}";
     }
 
     /// <summary>Un reglage du greffe (PARAMETRAGE de RIG v2, repris dans soc.Reglage) ; null s'il n'existe pas ou s'il est vide

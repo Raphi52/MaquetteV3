@@ -117,7 +117,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// session), close a son etat de sortie (V, N, W ou O).
 ///
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
-/// une validation ou une decision ; le KBIS_XML que le service Kbis lit (le message batch de RIG v2 : lot 18) ; le passage CFE (PASSAGE_CFE,
+/// une validation ou une decision ; le passage CFE (PASSAGE_CFE,
 /// etapes RM0) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; les beneficiaires personnes morales et les
 /// detentions indirectes, en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete) ; au
 /// refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
@@ -125,6 +125,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
 // la demande. Et « Réclamation ou refus » etait refuse faute du socle ReclamationRefusV2 (reuni sur main par le lot 5) : il est branche.
+// Le Kbis (constat du 04/12/2026, source RIG v2) : l'immatriculation n'y pose aucun message de regeneration. Le message
+// Regeneration KBIS n'est pose que par les appels de DossierRCS.GenererKBisXml (PROC_RSURV.cs:203, PROC_ROFSURV.cs:555, ULT_3MAJKBIS.cs:19) ;
+// le Kbis se recompose a son affichage, si le reglage MiseAjourKBisXml est pose (FrmAttenteImmatriculation.cs:213-216) : rien a
+// ecrire dans ce geste.
+// fix-ok: cause mesuree dans la source RIG v2 (recherche des appels, 04/12/2026) : l'ancienne phrase sur le Kbis etait fausse.
 internal sealed class EcrivainImmatriculation : IEcrivainEcran
 {
     internal const string NomEcran = "Immatriculation d'une société";
@@ -190,7 +195,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
-    internal const string NonRepris = "Non repris par la V3 : le Kbis XML du service Kbis, le passage CFE, la réponse au guichet unique (INPI), " +
+    internal const string NonRepris = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), " +
                                       "les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales " +
                                       "et les détentions indirectes, en indivision ou en nue-propriété.";
 

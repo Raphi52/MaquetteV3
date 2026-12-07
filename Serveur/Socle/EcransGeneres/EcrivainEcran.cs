@@ -116,6 +116,14 @@ public abstract record IssueGeste
         /// <summary>L'ecran que l'ecran ouvre apres le geste, comme RIG v2 ouvre un autre processus depuis une ligne (ResultatGeste.Ouvrir ;
         /// <see cref="OuvrirEcran"/>). Lot 19 du plan-0b5d53ce.</summary>
         public OuvertureEcran? Ouvrir { get; init; }
+
+        /// <summary>Ecrit EN PARTIE : les lignes que le geste refuse (rouges, avec leur message ; ResultatGeste.Erreurs). Les autres
+        /// lignes sont ecrites et tracees. Vide : tout est ecrit. Lot 18 du plan-0b5d53ce (04/12/2026) : une ligne refusee n'annule
+        /// plus les autres, comme la route /lots.
+        /// fix-ok: cause mesuree (lue : EcrivainRelancesBeneficiaires.cs:119-121 et web/src/ecrans/formes/commun.tsx, useGesteEnLot) : la
+        /// liste cochee part en UN geste portant tous ses ids, et IssueGeste n'avait pas de forme « ecrit en partie » -- une ligne refusee
+        /// refusait donc le geste entier, sans rien ecrire pour les autres.</summary>
+        public ChampEnErreur[] Erreurs { get; init; } = [];
     }
 
     /// <summary>Refuse par un controle de RIG v2 : son message ; le socle annule la transaction. <see cref="Erreurs"/> : ce que l'agent doit
@@ -560,7 +568,11 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
             issue = await jouer(enCours, ct);
             // « Vérifier » : un ecrivain qui rend son geste sans avoir rien ecrit (un export) a passe ses controles, comme celui qui
             // arrive a sa premiere ecriture (ControlesPasses) ; ni journal, ni fichier, ni validation.
-            if (demande.Verifier && issue is IssueGeste.Fait) throw new ControlesPasses();
+            if (demande.Verifier && issue is IssueGeste.Fait { Erreurs.Length: 0 }) throw new ControlesPasses();
+            // « Vérifier » sur un geste ECRIT EN PARTIE : rien n'est ecrit (la transaction est annulee), les lignes refusees sont rendues en
+            // rouge comme un refus (lot 18 du plan-0b5d53ce).
+            if (demande.Verifier && issue is IssueGeste.Fait partiel)
+                issue = new IssueGeste.Refus(partiel.Message) { Erreurs = partiel.Erreurs };
             if (issue is IssueGeste.Fait fait)
             {
                 if (fait.Traces.Length == 0)
@@ -588,7 +600,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir };
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };

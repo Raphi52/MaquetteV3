@@ -18,10 +18,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     produit pas de classeur : refuse, dit -- comme « Éditer les détails » du suivi de dematerialisation (EcrivainSuiviDematerialisation.cs).
 /// LA V3 : une edition de RIG v3 est une demande dans la file des editions (decision du plan, EditionsV2.SansParametre) -- le document
 /// Word de RIG v2 devient une demande d'edition FUSION_ASPOSE au titre de RIG v2, sans demande V2 (RIG v2 n'en cree pas), le titre de la
-/// fenetre en libelle source (« Liste des délibérés », :32). NON REPRIS (nommes) : le CONTENU du document Word -- le tableau des lignes,
-/// les colonnes cochees (lstEdit), les sous-titres « Juge de l'affaire : » et « (Affaires enrôlées après le ...) » (:278-286). RIG v2 le
-/// fabrique sur le poste (RigWord, :263-327), sans file ni donnees posees ; la V3 n'ecrit encore aucun document : il revient au socle
-/// « Word des listes » du lot 18 du plan-0b5d53ce (recense au lot 16).
+/// fenetre en libelle source (« Liste des délibérés », :32). NON REPRIS (nommes, HORS du lot 18 du plan-0b5d53ce : RIG v2 fabrique ce document
+/// Word sur le poste, par RigWord, sans fusion de donnees ; la V3 n'a pas de generateur Word cote serveur) : le CONTENU du document -- le
+/// tableau des lignes, les colonnes cochees (lstEdit), les sous-titres « Juge de l'affaire : » et « (Affaires enrôlées après le ...) »
+/// (:278-286, :263-327). La V3 n'ecrit encore aucun document pour cette liste.
 /// Trace : famille « demande », l'edition creee, « a cree ».
 /// </summary>
 internal sealed class EcrivainListeDeliberes : IEcrivainEcran

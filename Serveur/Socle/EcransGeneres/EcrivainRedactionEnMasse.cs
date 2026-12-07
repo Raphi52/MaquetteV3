@@ -57,9 +57,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// BATCH « REDA » pour le programme REDA_GenererDoc.exe (REDAGenererDoc.CreateDocument, RegenererDocument, GenererEdition,
 /// Outils\DLL\RigReda\Internal\REDAGenererDoc.cs:210-318 : BatchMessage.SendDemande, COMMUN_RIG.dbo.AMIMESSAGE, attendu par .Wait()),
 /// qui compose le Word avec les maquettes .dot du serveur (REDA_TEMPLATES_PATH) et ses macros, puis le range en GED (GED_RIG). La V3
-/// ne peut pas poser ce message : manque du socle deja nomme au plan (lot 7, EcrivainBeneficiairesDossier.cs:65-78 -- aucune table
-/// AMIMESSAGE dans la base V3, aucun transport vers COMMUN_RIG) ; decision du chef du 03/12/2026 : cette file est faite UNE fois, au
-/// lot 18, pour le Kbis XML et pour REDA. Le COURRIEL d'attribution et d'annulation de la minute
+/// ne peut pas poser ce message : manque du socle deja nomme au plan (lot 7, EcrivainBeneficiairesDossier.cs:65-78 -- la file de la V3 existe depuis le lot 18 : MessagesBatchV2.cs, rec.FileMessageBatch, recopiée vers COMMUN_RIG) ; REDA n'y pose pas
+/// encore son message : ce reste est au lot 10. Le COURRIEL d'attribution et d'annulation de la minute
 /// (Outils.GestionEnvoiMailMinuteAttributionOuAnnulation, JUDICIAIRE\Fonctions diverses\Outils.cs:246-288) : RIG v2 l'envoie lui-meme
 /// en SMTP (RigGreffe.SendMail, RigTools\TOOLS\RigGreffe.cs:1135-1140) a l'adresse REDA_MAIL_NUM_MINUTE_TO, sans file que la V3
 /// pourrait remplir ; le socle des courriels de la V3 (ServiceCourriels) ne part qu'APRES la transaction, ce que la route des ecrans

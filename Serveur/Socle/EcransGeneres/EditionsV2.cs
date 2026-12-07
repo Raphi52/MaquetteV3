@@ -173,12 +173,14 @@ internal static class EditionsV2
     /// RIG v2 leve -- ses deux messages, au mot pres (:730, :738), sont rendus en refus. La demande reprend le parametre
     /// (CreateDemandeEditionWithParametreEdition, :682-717 : libelle, lot, affichage avant impression, agrafage, entite source, maquette,
     /// processus, groupage, impression, imprimante, nature, exemplaires, non supprimable, lecture seule, recto verso, papier, nature
-    /// Tribunal digital ; « USER » du lot remplace par le compte de l'agent, :689), puis FUSION_ASPOSE, sans courriel, phase C (:756-758).
-    /// NON REPRIS (nomme) : le fichier de donnees XML de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), que le service d'edition
-    /// lit -- RIG v3 n'ecrit aucun fichier sur le partage des editions ; il reste a ecrire quand la V3 aura sa fusion de documents.
+    /// Tribunal digital ; « USER » du lot remplace par le compte de l'agent, :689), puis FUSION_ASPOSE, sans courriel, et la phase INITIALE
+    /// « I » (:756-758 : DMNED_PHASE_TRAITEMENT = PHASE_TRAITEMENT_INITIAL, DemandeEditionPourServices.cs:17).
+    /// <paramref name="flux"/> : les donnees de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), ecrites dans la GED et nommees par la
+    /// demande (DMNED_NUM_DOCUMENT_FLUX) : le service d'edition fusionne la maquette avec elles (lot 18 du plan-0b5d53ce). Sans donnees, la
+    /// demande part sans flux, comme avant ce lot : c'est le cas de la liste de cloture (CLOT_RECAP, EcritureCloture.cs:614), a reprendre au lot 25.
     /// </summary>
     internal static async Task<(int Id, string? Refus)> DemandeEditionWordAsync(GesteEnCours geste, int? idDemande, string code, CancellationToken ct,
-        IReadOnlyDictionary<string, object?>? autres = null)
+        IReadOnlyDictionary<string, object?>? autres = null, FluxFusion? flux = null)
     {
         var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
@@ -212,12 +214,84 @@ internal static class EditionsV2
         if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
             valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
         valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
+        if (flux is not null)
+        {
+            valeurs["DMNED_NUM_DOCUMENT_FLUX"] = await EcrireFluxAsync(geste, flux, ct);
+            valeurs["DMNED_PHASE_TRAITEMENT"] = PhaseInitiale;
+        }
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
             valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
             valeurs.TryGetValue("DMNED_LOT", out var lu) ? lu as string : null, valeurs.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
             ct, valeurs);
         return (id, null);
+    }
+
+    // fix-ok: correctif mesure (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause : le banc EcransGeneresBaseCheck (sortie rouge du 04/12/2026)
+    // lisait « flux XML absent, phase C (I attendue) » sur la liste SDBE ; DemandeEditionWordAsync ne posait ni flux ni phase initiale (RIG v2 :
+    // DemandeEdition.cs:757 pose PHASE_TRAITEMENT_INITIAL pour un Word de donnees, avec son flux, :743-750).
+    /// <summary>La phase INITIALE d'une demande d'edition de fusion (DemandeEdition.PHASE_TRAITEMENT_INITIAL, DemandeEditionPourServices.cs:17) :
+    /// celle que RIG v2 pose a un document Word de donnees (DemandeEdition.cs:757), que le service d'edition prend en charge.</summary>
+    internal const string PhaseInitiale = "I";
+
+    /// <summary>Le flux d'une fusion Word de donnees (AsposeHelper.ToXML, RIG v2) : les champs simples (EntetePage, PiedPage, Titre...) et les
+    /// lignes du tableau. <paramref name="NomLigne"/> : le nom de leur classe chez RIG v2, l'element de chaque ligne et l'attribut « name » de
+    /// son « items ». Une ligne : ses attributs, dans l'ordre des proprietes de la classe ; une valeur nulle est omise.</summary>
+    internal sealed record FluxFusion(IReadOnlyList<(string Cle, string Valeur)> ChampsSimples, string NomLigne,
+        IReadOnlyList<IReadOnlyList<(string Nom, string? Valeur)>> Lignes);
+
+    /// <summary>
+    /// Ecrit le flux d'une fusion dans la GED (v2.GED_RIG, reference DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX) et rend son numero. Le XML est celui
+    /// d'AsposeHelper.ToXML au format de RIG v2 : en-tete ISO-8859-1 (declare), fins de ligne Windows, les lignes de dossiers sans saut entre elles
+    /// (ObjectToXml, AsposeHelper.cs:134-146), un « items » seulement s'il y a des lignes (ListToXML). Zippe sous un nom temporaire, comme RIG v2
+    /// (GedRig.CreateGedRig puis ZipFile, DemandeEdition.cs:840-850).
+    /// </summary>
+    internal static async Task<string> EcrireFluxAsync(GesteEnCours geste, FluxFusion flux, CancellationToken ct)
+    {
+        var xml = new System.Text.StringBuilder("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<DemandeEditionAspose>\r\n<ChampsSimples>\r\n");
+        foreach (var (cle, valeur) in flux.ChampsSimples)
+            xml.Append($"<item key=\"{Encode(cle)}\" value=\"{Encode(valeur)}\" />\r\n");
+        xml.Append("</ChampsSimples>\r\n<ChampsTableaux>\r\n");
+        if (flux.Lignes.Count > 0)
+        {
+            xml.Append($"<items name=\"{flux.NomLigne}\">\r\n");
+            foreach (var ligne in flux.Lignes)
+            {
+                xml.Append($"<{flux.NomLigne}");
+                foreach (var (nom, valeur) in ligne)
+                    if (valeur is not null) xml.Append($" {nom}=\"{Encode(valeur)}\"");
+                xml.Append(" />");
+            }
+            xml.Append("</items>\r\n");
+        }
+        xml.Append("</ChampsTableaux>\r\n</DemandeEditionAspose>\r\n");
+
+        var numero = Guid.NewGuid().ToString().ToUpperInvariant();
+        var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            using (var entree = zip.CreateEntry(nomFichier).Open())
+                entree.Write(System.Text.Encoding.Latin1.GetBytes(xml.ToString()));
+            archive = memoire.ToArray();
+        }
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numero, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
+            ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+        return numero;
+    }
+
+    // HttpUtility.HtmlEncode de RIG v2 : < > " & ' et les caracteres 160 a 255 en entites ; au-dela de 255, l'entite numerique aussi.
+    internal static string Encode(string texte)
+    {
+        var e = System.Net.WebUtility.HtmlEncode(texte);
+        var sb = new System.Text.StringBuilder(e.Length);
+        foreach (var c in e) sb.Append(c > 255 ? $"&#{(int)c};" : c.ToString());
+        return sb.ToString();
     }
 
     /// <summary>Un identifiant en texte invariant.</summary>

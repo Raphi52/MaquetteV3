@@ -8,21 +8,38 @@ ids: 1100202
 resultat: refuse
 message: BENEF BETA SAS · SIREN 511 000 202 : aucune relance n'est due (RIG v2 ne relance que les dossiers sans relance des bénéficiaires en cours).
 ---
-# Refus : le dossier 1800213 n'est pas a relancer (sa diligence SDBE en cours, etat relance 1, l'ecarte de la recherche de
-# RIG v2, NatureDiligence.parametre.cs:798-806) ; coche avec 1800201, il fait refuser tout le lot : rien n'est ecrit pour
-# 1800201 non plus. Jumeau accepte : 1800214 (diligence d'etat relance 0), bloc 3.
+# Refus de DEUX lignes, toutes deux non dues, chacune en rouge avec son message : 1800213 (sa diligence SDBE en cours, etat
+# relance 1, l'ecarte de la recherche de RIG v2, NatureDiligence.parametre.cs:798-806) et 1800203 (type A1, ecarte). Aucune ligne
+# n'est valide : rien n'est ecrit. Jumeau accepte : 1800214 (diligence d'etat relance 0), bloc 3 ; 1800201 seul, bloc 4.
+# fix-ok: cause mesuree au banc (sortie du 04/12/2026) : le nom du dossier 1800203 est « RBE TROIS SAS · SIREN 518 002 203 » (lu dans la
+# reponse du serveur, pas « BENEF GAMMA » suppose) ; le refus de deux lignes n'ecrit rien, donc aucun numero d'arrivee ne decale.
 geste: Agir Générer les courriers de relance
-ids: dossier:1800201,dossier:1800213
+ids: dossier:1800213,dossier:1800203
 resultat: refuse
-message: RBE TREIZE SAS · SIREN 518 002 213 : aucune relance n'est due (le dossier n'est plus dans la recherche des bénéficiaires à relancer).
+message: RBE TREIZE SAS · SIREN 518 002 213 : aucune relance n'est due (le dossier n'est plus dans la recherche des bénéficiaires à relancer) ; RBE TROIS SAS · SIREN 518 002 203 : aucune relance n'est due (le dossier n'est plus dans la recherche des bénéficiaires à relancer).
+erreur: ligne dossier:1800213 = RBE TREIZE SAS · SIREN 518 002 213 : aucune relance n'est due (le dossier n'est plus dans la recherche des bénéficiaires à relancer).
+erreur: ligne dossier:1800203 = RBE TROIS SAS · SIREN 518 002 203 : aucune relance n'est due (le dossier n'est plus dans la recherche des bénéficiaires à relancer).
 ---
 # La relance en lot sur DEUX lignes : 1800201 et 1800214 passent de « A relancer » a « Relancee » (relance 1 du jour,
 # limite a un mois : reglage DelaiRelance « Mois=1 » ; type S sans reglage TypeRelance) ; ils ne sont plus a relancer (leur
 # diligence en cours d'etat relance 2 les ecarte). Les autres lignes ne bougent pas.
+# LA LISTE DES DOSSIERS RELANCES (lot 18 du plan-0b5d53ce) : une ligne par dossier qui a son courrier, sur la demande du lot, avec son
+# flux XML dans la GED (RelancesRsurv.ListeDossiersAsync) ; son libelle est dans le message ci-dessous, son contenu se controle a la
+# section 10 de Program.cs. Les reglages de la liste (EditionListAspose, CodeParamEditionListAspose) sont ceux du banc, non relus sur RIG_DEV.
+# Comparaison a RIG_DEV : NON FAITE par cet agent. La lecture de RIG_DEV est refusee au terminal (garde-fou) sans l'accord de
+# l'utilisateur ; les chiffres qu'un autre fil dit avoir lus ne sont pas une preuve ici et ne sont pas recopies. Ce que le banc prouve :
+# l'arrivee AUT/0 et la ligne de rapprochement V/1/close, comparees a la source de RIG v2 (Demande.cs:479-517 ; LigneRappGene.cs:53-92 ;
+# Arrivee.cs:28-42).
+# fix-ok: cause mesuree (04/12/2026) : le releve de RIG_DEV recopie ici n'etait pas lu par cet agent (garde-fou du terminal) ; retire.
 geste: Agir Générer les courriers de relance
-ids: dossier:1800201,dossier:1800214
+# Lot de TROIS lignes, une refusee (lot 18 du plan-0b5d53ce) : 1800213 (non due, bloc 2) passe en rouge avec son message et n'ecrit rien ;
+# 1800201 et 1800214 s'ecrivent comme avant, sans decaler les numeros d'arrivee des jeux suivants. Chaque demande ecrite porte son ARRIVEE
+# (AUT, liee a la demande) et sa LIGNE DE RAPPROCHEMENT (ligne 1, close « V ») : CreationV2.EnregistrerDemandeAsync, comme RIG v2
+# (Demande.cs:479-517 ; LigneRappGene.cs:53-92 ; Arrivee.cs:28-42).
+ids: dossier:1800201,dossier:1800213,dossier:1800214
 resultat: fait
-message: Relance 1 faite pour 2 dossiers : 2 courriers « Relance Greffe DBE SDBE » en file d'édition.
+message: Relance 1 faite pour 2 dossiers : 2 courriers « Relance Greffe DBE SDBE » en file d'édition. Liste des dossiers relancés dans la file des éditions (LRNRBE_1_LIST_IMP). 1 ligne refusée en rouge : rien n'est écrit pour elle.
+erreur: ligne dossier:1800213 = RBE TREIZE SAS · SIREN 518 002 213 : aucune relance n'est due (le dossier n'est plus dans la recherche des bénéficiaires à relancer).
 lignes:
 RBE DEUX SARL · SIREN 518 002 202 | Relance 1 due | DBE non déposée | AFaire | []
 RBE SEPT SAS · SIREN 518 002 207 | Relance 1 due | DBE non déposée | AFaire | []
@@ -60,6 +77,10 @@ controle: SELECT d.DMND_ETAT_DEMANDE + '/' + d.DMND_NOM + '/' + d.DMND_NUM_INDIC
 controle: SELECT CASE WHEN d.DMND_TEXTE_PARAMETRE = 'NumRelance=1;NatureDiligence=SDBE;IdDiligenceRcs=' + CAST(g.DLGRC_ID_DLGRC AS varchar(10)) AND d.DMND_ID_ACTRC = g.DLGRC_ID_ACTRC THEN 'parametres et action de la diligence' ELSE d.DMND_TEXTE_PARAMETRE END FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.IdDossier = d.DMND_ID_DSRCS JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_ACTRC = a.Id AND g.DLGRC_ETAT_RELANCE = '2' WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800214 => parametres et action de la diligence
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS m WHERE m.DMND_CODE_PROSS = 'RSURV' AND m.DMND_ETAT_DEMANDE = 'V' AND m.DMND_NOM = 'Relances du groupe Surveillances Président - 2 occurence(s)' AND (SELECT COUNT(*) FROM v2.DEMANDE AS f WHERE f.DMND_ID_DMND_MERE = m.DMND_ID_DMND) = 2 => 1
 controle: SELECT de.DMNED_LIBELLE_DOCUMENT + '/' + de.DMNED_PHASE_TRAITEMENT + '/' + ISNULL(de.DMNED_LOT, '') FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1800214 AND d.DMND_CODE_PROSS = 'RSURV' => Relance Greffe DBE SDBE/C/AMIRCSRBE
+controle: SELECT a.ARRV_MODE_ARRIVEE + '/' + CAST(a.ARRV_PAIEMENT_JOINT AS varchar(1)) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800201 AND d.DMND_NOM LIKE 'Relance 1 SDBE%' => AUT/0
+controle: SELECT a.ARRV_MODE_ARRIVEE + '/' + CAST(a.ARRV_PAIEMENT_JOINT AS varchar(1)) FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800214 AND d.DMND_NOM LIKE 'Relance 1 SDBE%' => AUT/0
+controle: SELECT l.LRPGN_ETAT_DEMANDE_SORTIE + '/' + CAST(l.LRPGN_NUM_LIGNE AS varchar(3)) + '/' + CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END FROM v2.LIGNE_RAPP_GENE AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LRPGN_ID_DMND WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800201 AND d.DMND_NOM LIKE 'Relance 1 SDBE%' => V/1/close
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800213 AND d.DMND_NOM LIKE 'Relance 1 SDBE%' => 0
 ---
 # Rejoue la relance de 1800201 : il n'est plus a relancer (sa diligence en cours d'etat relance 2) -- refuse, rien d'ecrit.
 geste: Agir Générer les courriers de relance

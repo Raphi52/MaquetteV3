@@ -139,7 +139,11 @@ valeur: Cabinet = CB18
 valeur: Heure d'appel = 09:45
 valeur: Date prévue = 2099-01-15
 resultat: fait
-message: Traitements effectués : 2 injonctions pour 2 dossiers, rôles 2026OP00001, 2026OP00002 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « Ordonnance d injonction DBE » en file d'édition. Non repris par la V3 : le récapitulatif Word des injonctions. Relance RBE créée d'abord pour 1 dossier(s) sans relance enregistrée.
+message: Traitements effectués : 2 injonctions pour 2 dossiers, rôles 2026OP00001, 2026OP00002 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « Ordonnance d injonction DBE » en file d'édition. Relance RBE créée d'abord pour 1 dossier(s) sans relance enregistrée. Récapitulatif des injonctions enregistré sur le poste.
+fichier: Injonctions traitées le * par *.doc
+fichier-contient: ENJOINDRE ALPHA SARL
+fichier-contient: 2018B00101
+fichier-contient: ENJOINDRE SANS RELANCE SAS
 lignes:
 ENJOINDRE SANS GERANT SAS · SIREN 518 000 101 | Relance du {J-40} · délai expiré le {J-10} | Relance restée sans effet | AFaire | []
 ENJOINDRE BETA SAS · SIREN 511 000 102 | Relance du {J-90} · délai expiré le {J-60} | Relance restée sans effet | AFaire | []

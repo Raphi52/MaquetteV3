@@ -35,6 +35,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Reglage absent ou autre que « 1 » : la ligne est refusee, comme la recherche de RIG v2 qui ne la proposerait pas.
 /// Une ligne refusee passe en rouge (IssueGeste.Ligne, lot 1 du plan) ; rien n'est ecrit.
 /// Traces : famille « affaire », « a cree », une par instance ; la relance creee, famille « dossier ».
+/// LE RECAPITULATIF (lot 18 du plan-0b5d53ce, 04/12/2026) : le meme RTF que SDCA (InjonctionsIsurv.Recapitulatif, PROC_ISURV.cs:837-908), rendu
+/// au poste, « Injonctions traitées le <date> par <compte>.doc », cinq colonnes (numero d'instance, gestion, SIREN, designation, facture),
+/// sans la date de cloture des exercices, qui ne concerne que SDCA. Il ne compte que les injonctions faites dans ce geste.
 /// </summary>
 internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
 {
@@ -114,15 +117,26 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
             relancesCreees.Add(trace!);
         }
         var faites = new List<InjonctionsIsurv.Enjointe>();
+        var recapitulatif = new List<string[]>();
         foreach (var (dossier, diligence) in lignes)
         {
             var (faite, refusInjonction) = await InjonctionsIsurv.EnjoindreAsync(geste, contexte, dossier, diligence, null, null, lot.Value, ct);
             if (faite is null) return IssueGeste.Refuser(refusInjonction!);
             faites.Add(faite);
+            recapitulatif.Add([faite.Role, dossier.NumeroGestion, dossier.Siren ?? "", dossier.Designation, faite.NumeroFacture]);
         }
-        return IssueGeste.Ecrit(InjonctionsIsurv.Message(faites, lignes.Count, contexte.Saisie) +
-                                (relancesCreees.Count == 0 ? "" : $" Relance RBE créée d'abord pour {relancesCreees.Count} dossier(s) sans relance enregistrée."),
-                                [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))], [.. relancesCreees, .. faites.Select(f => f.Trace)]);
+        // fix-ok: ajout, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree au banc (PROC_DBE_INJ.gestes bloc 14, sortie rouge
+        // du 04/12/2026) : « le fichier rendu aucun » ; ce geste ne rendait aucun recapitulatif, et son message annonçait que le récapitulatif n'était pas rendu.
+        // Le recapitulatif des injonctions, rendu au poste comme pour SDCA (PROC_ISURV.cs:837-908 : le meme document pour les deux natures) :
+        // cinq colonnes pour SDBE, sans la date de cloture des exercices.
+        var maintenant = geste.Maintenant;
+        var horodatage = maintenant.ToString(CultureInfo.GetCultureInfo("fr-FR")).Replace("/", "-").Replace(":", "-");
+        var fichier = $"Injonctions traitées le {horodatage} par {geste.Agent.CompteWindows}.doc";
+        return new IssueGeste.Fait(InjonctionsIsurv.Message(faites, lignes.Count, contexte.Saisie) +
+                                   (relancesCreees.Count == 0 ? "" : $" Relance RBE créée d'abord pour {relancesCreees.Count} dossier(s) sans relance enregistrée.") +
+                                   " Récapitulatif des injonctions enregistré sur le poste.",
+                                   [.. relancesCreees, .. faites.Select(f => f.Trace)], [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))])
+        { Fichier = new FichierGeste(fichier, InjonctionsIsurv.Recapitulatif(maintenant, InjonctionsIsurv.ColonnesRecapitulatifSdbe, recapitulatif)) };
     }
 
     /// <summary>Le reglage IgnorerExistenceRelance de la nature SDBE pour ISURV (NATURE_DILIGENCE_PARAM, sans numero) vaut « 1 ».</summary>

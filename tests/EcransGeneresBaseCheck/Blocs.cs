@@ -20,9 +20,16 @@ sealed class Bloc
     public string? Fiche { get; set; }
     public List<(string Cle, string Valeur)> ValeursFiche { get; } = [];
     public List<(string Sql, string Attendu)> Controles { get; } = [];
-    /// <summary>« fichier: » : le nom du fichier que le geste rend, et ses lignes attendues (non vides, sans blancs de fin).</summary>
+    /// <summary>« fichier: » : le nom du fichier que le geste rend (un « * » y tient lieu de n'importe quoi : un horodatage du jour), et ses
+    /// lignes attendues (non vides, sans blancs de fin) ; sans ligne, seul le nom est compare.</summary>
     public string? Fichier { get; set; }
     public List<string> LignesFichier { get; } = [];
+    /// <summary>« fichier-contient: » (lot 18 du plan-0b5d53ce) : des morceaux que le CONTENU du fichier rendu doit porter, un par ligne
+    /// (le recapitulatif des injonctions porte la date du jour dans son titre : ses lignes ne se figent pas).</summary>
+    // fix-ok: ajout, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : Program.cs:760 comparait le nom du fichier rendu
+    // a l'identique et ses lignes en entier ; le recapitulatif des injonctions BE porte « Injonctions traitées le <date et heure> », donc
+    // ni son nom ni son contenu ne se figeaient dans un jeu. Les clés « * » dans « fichier: » et « fichier-contient: » le permettent.
+    public List<string> FichierContient { get; } = [];
     public string? Agent { get; set; }
     /// <summary>« reglage: CODE = valeur » (lot 5 du plan-0b5d53ce) : un reglage du greffe (soc.Reglage) pose AVANT le geste, et garde
     /// pour les blocs suivants -- un geste qui depend d'un reglage (le refus DCA en recommande, DCA_LRAR_REFUS) et son jumeau.</summary>
@@ -44,7 +51,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "ouvre:", "fichier-contient:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -101,6 +108,7 @@ static class Blocs
                 case "lignes:": b.Lignes = []; suite = "lignes"; break;
                 case "fiche:": b.Fiche = v; suite = "fiche"; break;
                 case "fichier:": b.Fichier = v; suite = "fichier"; break;
+                case "fichier-contient:": b.FichierContient.Add(v); break;
                 case "controle:":
                     var i = v.LastIndexOf(" => ", StringComparison.Ordinal);
                     b.Controles.Add((v[..i].Trim(), v[(i + 4)..].Trim()));
