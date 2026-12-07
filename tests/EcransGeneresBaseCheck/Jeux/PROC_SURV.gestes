@@ -15,12 +15,12 @@ resultat: refuse
 message: Non concerné : la surveillance S123-124 n'a pas de relance.
 erreur: ligne S123-124 = Non concerné : la surveillance S123-124 n'a pas de relance.
 ---
-# Refus : la relance de SDUREE n'a pas encore d'ecran dans RIG v3 (seules SDCA et SDBE l'ont).
+# Refus : la relance de SDUREE n'est pas encore reprise (sa recherche est une requete de la base du greffe, RIG_DEV) ; rien n'est ecrit.
 geste: Agir Relances
 ids: SDUREE
 resultat: refuse
-message: « Relances » de la surveillance SDUREE n'a pas encore d'écran dans RIG v3 (seules SDCA et SDBE l'ont) : décochez la ligne.
-erreur: ligne SDUREE = « Relances » de la surveillance SDUREE n'a pas encore d'écran dans RIG v3 (seules SDCA et SDBE l'ont) : décochez la ligne.
+message: « Relances » de la surveillance SDUREE n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SDUREE = « Relances » de la surveillance SDUREE n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus : une surveillance du greffe n'a pas d'injonction (le bouton n'existe que pour la gestion INJ, OPE_SURVEILLANCES.cs:44-52).
 geste: Agir Injonctions
@@ -29,13 +29,27 @@ resultat: refuse
 message: La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
 erreur: ligne S123-125 = La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
 ---
+# Refus : la relance de SAGREM n'est pas reprise. Sa recherche de dossiers est une requete de la base du greffe, a relire dans RIG_DEV : refus verifie sans ecriture.
+geste: Agir Relances
+ids: SAGREM
+resultat: refuse
+message: « Relances » de la surveillance SAGREM n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SAGREM = « Relances » de la surveillance SAGREM n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+---
+# Refus : la relance de SPERT n'est pas reprise, comme SAGREM (refus intérimaire, décision du chef). Rien n'est écrit pour elle.
+geste: Agir Relances
+ids: SPERT
+resultat: refuse
+message: « Relances » de la surveillance SPERT n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SPERT = « Relances » de la surveillance SPERT n'est pas encore reprise : sa recherche de dossiers est une requête de la base du greffe, à relire dans RIG_DEV. Rien n'est écrit pour elle : décochez la ligne.
+---
 # Refus, deux lignes en rouge : SDBE (injonction) n'a pas de radiation d'office ; celle de S123-136 n'est pas encore reprise.
 geste: Agir Radiations d'office
 ids: SDBE,S123-136
 resultat: refuse
-message: La surveillance SDBE n'a pas de radiation d'office ; La radiation d'office des surveillances (S123-136) n'est pas encore reprise par RIG v3 : décochez la ligne.
+message: La surveillance SDBE n'a pas de radiation d'office ; La radiation d'office de la surveillance S123-136 n'est pas encore reprise : sa liste de dossiers est une requête de la base du greffe, à relire dans RIG_DEV, et sa mention d'office CES40 non plus. Rien n'est écrit pour elle : décochez la ligne.
 erreur: ligne SDBE = La surveillance SDBE n'a pas de radiation d'office.
-erreur: ligne S123-136 = La radiation d'office des surveillances (S123-136) n'est pas encore reprise par RIG v3 : décochez la ligne.
+erreur: ligne S123-136 = La radiation d'office de la surveillance S123-136 n'est pas encore reprise : sa liste de dossiers est une requête de la base du greffe, à relire dans RIG_DEV, et sa mention d'office CES40 non plus. Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus : une ligne qui n'est pas une surveillance de la console (SNONVIS est cachee par son parametre VisibleConsole).
 geste: Agir Relances

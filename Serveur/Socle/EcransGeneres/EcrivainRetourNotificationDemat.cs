@@ -50,10 +50,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - une surveillance R123-125 recue (:282-285, CloreDiligence) : les relances non facturees hors injonction passent facturees
 ///     (RLCRC_FACTURE = 1), la diligence close regularisee (DLGRC_DATE_REGULARISATION = maintenant, DLGRC_ETAT_DILIGENCE « 9 »).
 /// Trace : famille « affaire », « a modifie », le pli avant et apres.
-/// NON REPRIS (nomme, refuse en rouge) : le NPAI -- retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole,
-/// sa decision et ses editions), mention d'office de cessation d'activite CES40 (une formalite d'office : action RCS, mention, etablissements
-/// fermes, liasse EDI CFE), et leurs factures (GenererFacture, GenererFactureMOF) ; les editions de la validation (GenererLesEditions :
-/// retrait du role). Le NPAI part au LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV
+/// NON REPRIS (nomme, refuse en rouge, rien n'est ecrit pour le pli) : le NPAI, qui a deux branches dans RIG v2 :
+///   - pli d'une INJONCTION (instance) : le retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole,
+///     Instance.cs:4934 ; OPE_RETOURLRAR_SURVEILLANCES.cs:308-328), la mention CES40 si la nature le prevoit, et la facture (GenererFacture, :87-130) ;
+///   - pli d'une SURVEILLANCE sans injonction (S123-125...) : la mention d'office de cessation CES40 (Surveillances.cs:439-514 : mention, action MOF,
+///     inscription, evenement, passage CFE, etablissements fermes) et sa facture MOF au client divers (:518-535) ; OPE_RETOURLRAR_SURVEILLANCES.cs:341-356.
+/// Ces formalites demandent du socle que la V3 n'a pas : aucun geste n'ecrit PASSAGE_CFE, OBSERVATION_RCS ni la fermeture des etablissements
+/// (le client divers, lui, existe : FacturationV2.ClientDiversAsync). Les editions de la validation (GenererLesEditions) restent a reprendre.
+/// Le NPAI part au LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV
 /// (30 %, mesure le 04/12/2026). Le renvoi manuel d'un pli perdu (clic droit « Renvoyer le pli perdu », FT 926,
 /// TreeViewInstancesInjonction.cs:104-108, pour une nature au parametre RenvoiPliPerduManuel) : sans usage dans RIG_DEV (mesure le
 /// 04/12/2026 : RenvoiPliPerduManuel pose sur aucune nature, aucun pli des surveillances renvoye, LRARI_NUM_LRAR_RENVOYE vide).
@@ -79,7 +83,10 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
 
     internal const string AucunPli = "Vous devez sélectionner au moins un dossier à traiter.";
     internal const string PlusAValider = "Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.";
-    internal const string NpaiNonRepris = "NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.";
+    /// <summary>NPAI d'une injonction (instance) : le retrait du rôle, la mention CES40 selon la nature, et leurs factures (OPE_RETOURLRAR_SURVEILLANCES.cs:308-328).</summary>
+    internal const string NpaiInjonctionNonRepris = "NPAI d'une injonction : le retrait du rôle (par ordonnance ou par mention), la mention d'office CES40 selon la nature et leurs factures ne sont pas encore repris par RIG v3 : décochez la ligne.";
+    /// <summary>NPAI d'une surveillance sans injonction (S123-125...) : la mention d'office CES40 et sa facture MOF (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356).</summary>
+    internal const string NpaiSurveillanceNonRepris = "NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.";
 
     /// <summary>La saisie de l'action : la modalite choisie a la main a la place de celle de La Poste (vide : celle de La Poste).</summary>
     internal const string ModaliteSaisie = "Modalité de réception";
@@ -124,7 +131,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             if (pli is not null && modalite is not null && modalite != pli.TypeDate) pli = await ChangerModaliteAsync(geste, pli, modalite, ct);
             if (pli is null) erreurs.Add(IssueGeste.Ligne(id, PlusAValider));
             else if (pli.Erreur is { } erreur) erreurs.Add(IssueGeste.Ligne(id, erreur));
-            else if (pli.TypeDate == "NPAI") erreurs.Add(IssueGeste.Ligne(id, NpaiNonRepris));
+            else if (pli.TypeDate == "NPAI") erreurs.Add(IssueGeste.Ligne(id, pli.Injonction ? NpaiInjonctionNonRepris : NpaiSurveillanceNonRepris));
             else plis.Add(pli);
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
