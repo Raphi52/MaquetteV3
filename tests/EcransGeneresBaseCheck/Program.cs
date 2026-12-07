@@ -594,7 +594,10 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
 // commune, son greffe et son agent, puis attend que ce fichier disparaisse. Un serveur lance a part sur cette base commune
 // (ConnectionStrings__RigV3) sert alors a l'application les lignes des jeux, pour y jouer un geste a l'ecran. Le fichier supprime,
 // le banc s'arrete (code 3, gestes et section 4 non joues) et SUPPRIME ses bases (await using). Sans la variable : rien ne change.
-if (Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
+// RIGV3_BANC_GARDER_AVANT=<PROCEDURE> (lot 29 du plan-0b5d53ce) : la garde se prend AVANT les gestes de ce jeu, dans la boucle des gestes
+// (plus bas), et non ici : les jeux et les gestes qui le precedent sont joues comme dans le banc complet.
+var gardeAvant = Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER_AVANT");
+if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
 {
     await File.WriteAllTextAsync(garde, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\n");
     Console.WriteLine($"Bases gardees pour une preuve a l'ecran (commune {commune.Nom}) : supprimer {garde} pour les rendre.");
@@ -708,6 +711,17 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
              .Concat(Directory.Exists(dossierApres) ? Directory.GetFiles(dossierApres, "*.gestes").Order(StringComparer.Ordinal) : []))
 {
     var code = Path.GetFileNameWithoutExtension(fichier);
+    // RIGV3_BANC_GARDER_AVANT (lot 29, 07/12/2026) : les gestes de ce jeu ne sont PAS joues ; la base est gardee ici, comme plus haut. Une
+    // partie du parcours (ParcoursCompletCheck, « immat ») la sert, et y joue cette procedure bloc par bloc, a l'etat exact de ce banc : ses
+    // numeros de dossier, d'arrivee et de facture viennent de la sequence entiere qui la precede.
+    var fichierGardeAvant = Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER");
+    if (!string.IsNullOrEmpty(gardeAvant) && code == gardeAvant && !string.IsNullOrEmpty(fichierGardeAvant))
+    {
+        await File.WriteAllTextAsync(fichierGardeAvant, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\n");
+        Console.WriteLine($"Bases gardees avant les gestes de {code} (commune {commune.Nom}) : supprimer {fichierGardeAvant} pour les rendre.");
+        while (File.Exists(fichierGardeAvant)) await Task.Delay(1000);
+        return 3;
+    }
     if (!ecrivains.ParProcedure.ContainsKey(code)) { Exiger(false, $"jeu {code}.gestes : aucun ecrivain pour cette procedure"); continue; }
     var rang = 0;
     foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -72,6 +73,13 @@ var jour = DateTime.Today;
 var dossierJeux = Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "Jeux");
 var filtre = (Environment.GetEnvironmentVariable("RIGV3_PARCOURS") ?? "")
     .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+// LA PARTIE « IMMAT » (lot 29, 07/12/2026). Le banc lance CE programme une seconde fois pour PROC_IMMAT seul, sur une base dont le banc
+// de jeux a joue TOUT ce qui precede PROC_IMMAT (RIGV3_BANC_GARDER_AVANT) : ses numeros de dossier, d'arrivee et de facture, et ses montants,
+// viennent de cette sequence. Dans le menu, la base n'a joue que le premier bloc de chaque ecran : ces chiffres n'y sont pas ceux du banc.
+// Le banc principal range les lignes de cette partie dans son tableau ; la partie ecrit les siennes dans RIGV3_PARCOURS_LIGNES.
+var partieImmat = Environment.GetEnvironmentVariable("RIGV3_PARCOURS_PARTIE") == "immat";
+var fichierLignesImmat = Environment.GetEnvironmentVariable("RIGV3_PARCOURS_LIGNES");
+const string ProcedureImmat = "PROC_IMMAT";
 
 // ============================================================ 1. LES BASES DES JEUX (EcransGeneresBaseCheck, mode garde)
 
@@ -93,6 +101,8 @@ var infoJeux = new ProcessStartInfo(Path.Combine(sortieJeux, "EcransGeneresBaseC
     RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
 };
 infoJeux.Environment["RIGV3_BANC_GARDER"] = garde;
+// La partie « immat » garde la base AVANT les gestes de PROC_IMMAT (voir plus haut) ; le banc principal garde la sienne apres ses jeux.
+if (partieImmat) infoJeux.Environment["RIGV3_BANC_GARDER_AVANT"] = ProcedureImmat;
 var journalJeux = new StringBuilder();
 using var bancJeux = new Process { StartInfo = infoJeux };
 bancJeux.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (journalJeux) journalJeux.AppendLine(e.Data); };
@@ -251,6 +261,8 @@ try
         .SelectMany(m => m.Sous.SelectMany(s => s.Entrees.Select(e => (Chemin: $"{m.Titre} › {e.Libelle}", e.Code))))
         .Concat(MenuAccueil.HorsOperations.Select(e => (Chemin: $"Hors opération › {e.Libelle}", e.Code)))
         .OrderBy(x => ecrivains.ParProcedure.ContainsKey(x.Code) ? 1 : 0)
+        // La partie « immat » ne mesure que PROC_IMMAT ; le banc principal mesure le reste (PROC_IMMAT vient de la partie, voir plus haut).
+        .Where(x => partieImmat ? x.Code == ProcedureImmat : x.Code != ProcedureImmat)
         .ToList();
     // fix-ok: cause mesurée (07/12/2026) -- le premier bloc « fait » de PROC_ARTTVA (« Ajouter L15N25 », taux applicable AUJOURD'HUI) est
     // rejoué par le pont et reste en base ; c'est alors le taux le plus récent des factures : les parcours PROC_IMMAT facturent à 25,5 % au
@@ -283,8 +295,9 @@ try
         ("PROC_IMMAT", "commerçant (A1_C) : refusé au numéro de demande",
             [new("La demande D2611001007 est l'immatriculation d'un commerçant", true)]),
     };
-    // Apres tous les ecrans : leurs ecritures ne changent aucune ligne mesuree avant elles.
-    foreach (var (parcoursCode, parcoursNom, etapes) in parcoursGeneres)
+    // Apres tous les ecrans : leurs ecritures ne changent aucune ligne mesuree avant elles. Les parcours de PROC_IMMAT ne sont pas ici :
+    // ils se jouent dans l'ordre de son jeu, sur la base de la partie « immat » (ParcoursImmatDansOrdre).
+    foreach (var (parcoursCode, parcoursNom, etapes) in parcoursGeneres.Where(p => !partieImmat && p.Code != ProcedureImmat))
     {
         var generique = parCode.GetValueOrDefault(parcoursCode);
         var d = CatalogueGenere.Descripteur(parcoursCode);
@@ -296,6 +309,8 @@ try
         }
         lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
     }
+    // La partie « immat » joue les parcours de PROC_IMMAT dans l'ordre de son jeu, sur sa base (voir ParcoursImmatDansOrdre).
+    if (partieImmat) lignes.AddRange(await ParcoursImmatDansOrdre(parcoursGeneres.Where(p => p.Code == ProcedureImmat).ToArray()));
     // Le taux du jour (PROC_ARTTVA) n'est mesuré qu'ici, après les parcours qui facturent (cause : voir plus haut).
     foreach (var (chemin, code) in tauxDuJour) await Mesurer(code, chemin);
 
@@ -496,6 +511,98 @@ try
         return new LigneParcours(chemin, d.Code, fichier, d.Forme.ToString(), donneesOk, donnees, tient, string.Join(" ; ", textes));
     }
 
+    // LES PARCOURS DE PROC_IMMAT DANS L'ORDRE DE SON JEU (partie « immat », lot 29, 07/12/2026). Une etape se joue par JouerBloc / JouerRefus,
+    // avec les memes attendus que dans un parcours du menu. Mais la base de cette partie a deja joue tout ce qui precede PROC_IMMAT dans
+    // Jeux/ (RIGV3_BANC_GARDER_AVANT) : les numeros de dossier, d'arrivee et de facture, et les montants, sont ceux du banc. Entre deux
+    // etapes, chaque bloc « fait » qui les separe est joue sans etre verifie (il ecrit ce que la suite attend) ; un refus ou une verification
+    // n'ecrit rien et ne se joue pas. Un parcours s'arrete a sa premiere etape qui ne tient pas ; un rejeu qui echoue arrete les suivants.
+    async Task<LigneParcours[]> ParcoursImmatDansOrdre((string Code, string Nom, EtapeParcours[] Etapes)[] parcours)
+    {
+        var generique = parCode.GetValueOrDefault(ProcedureImmat);
+        var d = CatalogueGenere.Descripteur(ProcedureImmat);
+        if (generique is null || d is null)
+            return parcours.Select(p => new LigneParcours($"{ProcedureImmat} › parcours : {p.Nom}", ProcedureImmat, "?", "?", false,
+                "écran absent du menu : parcours non joué", false, "non mesuré")).ToArray();
+
+        var blocs = BlocsDuJeu(ProcedureImmat);
+        var (donneesOk, donnees) = await DonneesGenere(ProcedureImmat, d);
+        var textes = parcours.Select(_ => new List<string>()).ToArray();
+        var faute = new string?[parcours.Length];
+        var arrete = new bool[parcours.Length];
+        var executees = new int[parcours.Length];
+        // Le bloc de chaque etape, a sa place dans le jeu : le meme repere que BlocDeEtape, mais par indice (chaque appel relit le jeu).
+        var aJouer = new Dictionary<int, (int Parcours, EtapeParcours Etape)>();
+        for (var k = 0; k < parcours.Length; k++)
+            foreach (var etape in parcours[k].Etapes)
+            {
+                var indice = blocs.FindIndex(b => b.Geste is { Verifier: false }
+                    && b.Resultat == (etape.Refus ? "refuse" : "fait")
+                    && ((b.Message?.Contains(etape.Repere, StringComparison.Ordinal) ?? false) || b.Contient.Any(c => c.Contains(etape.Repere, StringComparison.Ordinal))));
+                if (indice < 0 || aJouer.ContainsKey(indice))
+                {
+                    faute[k] = $"étape « {etape.Repere} » : " + (indice < 0 ? $"aucun bloc {(etape.Refus ? "refusé" : "fait")} du jeu ne la porte" : "même bloc qu'une autre étape");
+                    break;
+                }
+                aJouer[indice] = (k, etape);
+            }
+
+        // Le premier bloc « fait » a deja ete joue par la mesure de l'ecran (Mesurer) : il ne se rejoue pas.
+        var joues = new HashSet<int>();
+        var premier = blocs.FindIndex(b => b.Resultat == "fait" && b.Geste is not null);
+        if (premier >= 0) joues.Add(premier);
+        var derniere = aJouer.Count > 0 ? aJouer.Keys.Max() : -1;
+        string? rejeuRate = null;
+        try
+        {
+            for (var j = 0; j <= derniere; j++)
+            {
+                var bloc = blocs[j];
+                if (aJouer.TryGetValue(j, out var pas))
+                {
+                    if (!arrete[pas.Parcours])
+                    {
+                        executees[pas.Parcours]++;
+                        var (ok, texte) = pas.Etape.Refus
+                            ? await JouerRefus(ProcedureImmat, d, bloc)
+                            : await JouerBloc(ProcedureImmat, d, bloc, enParcours: true);
+                        textes[pas.Parcours].Add(texte);
+                        if (!ok) arrete[pas.Parcours] = true;
+                    }
+                }
+                else if (!joues.Contains(j) && bloc is { Resultat: "fait", Geste: { Verifier: false } geste })
+                {
+                    var gesteJoue = geste with { Ids = geste.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+                    var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ProcedureImmat, d.Titre, gesteJoue);
+                    if (!r.Fait) throw new InvalidOperationException($"le bloc {j + 1} du jeu, joué sans être vérifié, est refusé : « {r.Message} »");
+                }
+                joues.Add(j);
+            }
+        }
+        catch (InvalidOperationException e)
+        {
+            rejeuRate = e.Message;
+        }
+        // Un rejeu qui echoue : les parcours qui n'ont pas joue toutes leurs etapes tombent avec sa cause.
+        for (var k = 0; k < parcours.Length; k++)
+            if (rejeuRate is not null && !arrete[k] && faute[k] is null && executees[k] < parcours[k].Etapes.Length)
+            {
+                textes[k].Add($"rejeu de {ProcedureImmat} interrompu : {rejeuRate}");
+                arrete[k] = true;
+            }
+
+        var fichier = domaineDe.GetValueOrDefault(ProcedureImmat, "Pont/EcransGeneres/?");
+        var rendues = new LigneParcours[parcours.Length];
+        for (var k = 0; k < parcours.Length; k++)
+        {
+            var morceaux = new List<string>(textes[k]);
+            if (faute[k] is not null) morceaux.Add(faute[k]!);
+            var tient = !arrete[k] && faute[k] is null && executees[k] == parcours[k].Etapes.Length;
+            rendues[k] = new LigneParcours($"{generique.Chemin} › parcours : {parcours[k].Nom}", ProcedureImmat, fichier, d.Forme.ToString(),
+                donneesOk, donnees, tient, string.Join(" ; ", morceaux));
+        }
+        return rendues;
+    }
+
     // Une forme sans geste d'ecriture : sa recherche (bloc 1 du .recherches) ou une fiche, lue par le pont.
     async Task<(bool, string)> LectureSeule(DescripteurEcran d)
     {
@@ -645,6 +752,40 @@ static string Premiere(string[] obtenues, string[] voulues)
     return "";
 }
 
+// LA PARTIE « IMMAT » (lot 29, 07/12/2026) : le banc principal la relance sur sa propre base (RIGV3_BANC_GARDER_AVANT=PROC_IMMAT), et range
+// ses lignes dans son tableau. La partie elle-meme ecrit ses lignes dans RIGV3_PARCOURS_LIGNES, sans tableau ni autre sortie.
+if (partieImmat)
+{
+    if (fichierLignesImmat is { Length: > 0 })
+        File.WriteAllText(fichierLignesImmat, JsonSerializer.Serialize(lignes.Select(LigneJson.De).ToArray()));
+    return lignes.All(l => l.Verte) ? 0 : 1;
+}
+var fichierImmat = Path.Combine(Path.GetTempPath(), $"rigv3-parcours-immat-{Guid.NewGuid():N}.json");
+var exeParcours = Path.Combine(AppContext.BaseDirectory, "ParcoursCompletCheck.exe");
+var infoImmat = File.Exists(exeParcours)
+    ? new ProcessStartInfo(exeParcours)
+    : new ProcessStartInfo("dotnet") { ArgumentList = { Path.Combine(AppContext.BaseDirectory, "ParcoursCompletCheck.dll") } };
+infoImmat.RedirectStandardOutput = true;
+infoImmat.RedirectStandardError = true;
+infoImmat.UseShellExecute = false;
+infoImmat.CreateNoWindow = true;
+infoImmat.Environment["RIGV3_PARCOURS_PARTIE"] = "immat";
+infoImmat.Environment["RIGV3_PARCOURS_LIGNES"] = fichierImmat;
+Console.WriteLine($"Partie {ProcedureImmat} : ses parcours sont joués sur leur propre base, après tout ce qui le précède dans le banc des jeux…");
+using var processusImmat = Process.Start(infoImmat)!;
+var sortieImmat = processusImmat.StandardOutput.ReadToEndAsync();
+var erreursImmat = processusImmat.StandardError.ReadToEndAsync();
+await processusImmat.WaitForExitAsync();
+Console.WriteLine(await sortieImmat + await erreursImmat);
+var rendues = File.Exists(fichierImmat)
+    ? JsonSerializer.Deserialize<LigneJson[]>(File.ReadAllText(fichierImmat)) ?? Array.Empty<LigneJson>()
+    : Array.Empty<LigneJson>();
+try { File.Delete(fichierImmat); } catch (IOException) { }
+if (rendues.Length == 0)
+    lignes.Add(new LigneParcours(ProcedureImmat, ProcedureImmat, "?", "?", false,
+        $"la partie {ProcedureImmat} n'a rendu aucune ligne (code {processusImmat.ExitCode})", false, "non mesuré"));
+lignes.AddRange(rendues.Select(j => j.Vers()));
+
 bool Retenue(LigneParcours l) => filtre.Length == 0
     || filtre.Any(f => string.Equals(f, l.Code, StringComparison.Ordinal) || l.Fichier.Contains(f, StringComparison.OrdinalIgnoreCase));
 
@@ -701,6 +842,14 @@ sealed record LigneParcours(string Chemin, string Code, string Fichier, string F
     public bool Verte => DonneesOk && GesteOk;
     /// <summary>Les autres places de cet ecran dans le menu (un ecran range dans deux groupes, MenuAccueil.cs).</summary>
     public List<string> Aussi { get; } = [];
+}
+
+/// <summary>Une ligne de la partie « immat » (lot 29), rendue au banc principal en JSON (RIGV3_PARCOURS_LIGNES). Sans la liste « Aussi » :
+/// PROC_IMMAT n'est qu'une fois dans le menu.</summary>
+sealed record LigneJson(string Chemin, string Code, string Fichier, string Forme, bool DonneesOk, string Donnees, bool GesteOk, string Geste)
+{
+    public static LigneJson De(LigneParcours l) => new(l.Chemin, l.Code, l.Fichier, l.Forme, l.DonneesOk, l.Donnees, l.GesteOk, l.Geste);
+    public LigneParcours Vers() => new(Chemin, Code, Fichier, Forme, DonneesOk, Donnees, GesteOk, Geste);
 }
 
 /// <summary>La derniere exception que le serveur en memoire a journalisee (un 500 et sa cause : « Nom d'objet non valide »).</summary>
