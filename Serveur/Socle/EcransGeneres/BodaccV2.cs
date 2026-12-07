@@ -246,13 +246,7 @@ internal static class BodaccV2
     internal static async Task<int> EcrireAsync(GesteEnCours geste, Annonce a, int idAction, DateTime? dateCloture, string? descriptif,
         CancellationToken ct)
     {
-        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
-        {
-            ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
-            ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
-            ["BDCCR_AP_SUR_NI"] = a.SurNonInscrit, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
-        }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await EnteteAsync(geste, a, a.SurNonInscrit, ct);
         var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
         if (detail.Count > 0)
             await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
@@ -310,13 +304,7 @@ internal static class BodaccV2
     /// </summary>
     internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct)
     {
-        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
-        {
-            ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
-            ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
-            ["BDCCR_AP_SUR_NI"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
-        }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await EnteteAsync(geste, a, false, ct);
         var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
         if (detail.Count > 0)
         {
@@ -331,6 +319,82 @@ internal static class BodaccV2
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))
                 foreach (var phrase in i.Administration.Where(p => p.Length > 0))
+                    await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+                    {
+                        ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "DIRI", ["BDCRCXD_ADMINISTRATION"] = phrase,
+                        ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
+                    }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        }
+        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
+            new SqlParameter("@b", id), new SqlParameter("@a", idAction));
+        return id;
+    }
+
+    /// <summary>L'en-tete v2.BODACC d'une annonce « a envoyer » (ActionRcs.cs:257-333) : type, cout, monnaie, tarif, etat, annonce C, cases a 0 ;
+    /// <paramref name="surNonInscrit"/> : BDCCR_AP_SUR_NI. Commun au DCA, a l'immatriculation et a la modification (lot 32 : extrait tel quel).</summary>
+    private static async Task<int> EnteteAsync(GesteEnCours geste, Annonce a, bool surNonInscrit, CancellationToken ct)
+    {
+        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
+        return await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        {
+            ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
+            ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
+            ["BDCCR_AP_SUR_NI"] = surNonInscrit, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+        }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+    }
+
+    /// <summary>
+    /// L'article de la TAXE BODACC d'une annonce preparee : celui de son tarif quand le montant est positif (CODE_TARIF_BODACC.CodeArticle :
+    /// 2 -> 832, 3 -> 833, 4 -> 834, 5 -> 830, 6 -> 835 -- la table de EcrivainComptesAnnuels.TaxeBodaccAsync) ; null sans taxe. Lu dans RIG_DEV
+    /// le 07/12/2026 (lot 32) : une MB1 avec annonce B0003 (tarif 3, 116 EUR) porte l'article 833 sous son titre RCMPM (1 361 des 1 362 DSTE,
+    /// TSSEP et CAPI seuls validés depuis 2025 avec annonce), une MB1 sans annonce ne le porte jamais (0 sur 271).
+    /// </summary>
+    internal static string? ArticleTaxe(Annonce a) => a.Cout is > 0
+        ? a.Tarif switch { "2" => "832", "3" => "833", "4" => "834", "5" => "830", "6" => "835", _ => null }
+        : null;
+
+    /// <summary>Ce que l'annonce d'une MODIFICATION publie en plus de l'en-tete (lot 32 du plan-0b5d53ce, MB1 ; VB6\Bin Ult\ULT_CPETIOT\
+    /// ULT_GERBODIMR.cls) : le descriptif de chaque evenement, dans l'ordre (« Modification de l'administration. » :2426, « Nouveau siège. » :2310,
+    /// « Modification du capital. » :1993), le capital modifie (:1996-2010), l'adresse du nouveau siege (BodaccTransfertEtab :2338-2343) et une
+    /// phrase par dirigeant modifie (BodaccDirigeantPP :2490-2525, <see cref="PhraseModificationDirigeant"/>).</summary>
+    internal sealed record Modification(string Descriptif, decimal? Capital, string? Monnaie, bool CapitalVariable, int? NouveauSiege,
+                                        IReadOnlyList<string> Administration);
+
+    /// <summary>
+    /// La phrase BODACC d'un dirigeant personne physique qui part ou arrive (BodaccDirigeantPP, ULT_GERBODIMR.cls:2490-2525) : « PATRONYME
+    /// Prenoms nom d'usage : X n'est plus <fonction developpee>. » (partant, type P) ou « ... devient <fonction developpee>. » (nouveau, type N),
+    /// sans majuscule ajoutee. Lu dans RIG_DEV (action 1537853) : « MATHIEU Sylvie Lucienne nom d'usage : GIRARD n'est plus président. ».
+    /// </summary>
+    internal static string PhraseModificationDirigeant(string patronyme, string prenoms, string? nomUsage, bool part, string fonctionDeveloppee)
+    {
+        var texte = string.Join(" ", new[] { patronyme, prenoms, string.IsNullOrWhiteSpace(nomUsage) ? "" : $"nom d'usage : {nomUsage.Trim()}",
+                                             part ? "n'est plus" : "devient", fonctionDeveloppee }
+            .Where(m => m.Trim().Length > 0).Select(m => m.Trim()));
+        return texte + ".";
+    }
+
+    /// <summary>
+    /// ECRIT l'annonce d'une MODIFICATION (le type BODACC des evenements, B0003 « MODIF » pour DSTE, TSSEP et CAPI dans RIG_DEV) : l'en-tete
+    /// v2.BODACC, le detail v2.BODACC_RCS_XML (statut, denomination, forme, sigle, descriptif, categorie, code greffe ; le capital s'il est
+    /// modifie, le nouveau siege s'il est transfere -- ni l'un ni l'autre sinon, comme les BODACC 743830 et 743764 de RIG_DEV) et un detail
+    /// « DIRI » par dirigeant modifie, puis le lien de l'action. Rend l'id de l'annonce.
+    /// </summary>
+    internal static async Task<int> EcrireModificationAsync(GesteEnCours geste, Annonce a, int idAction, Modification m, CancellationToken ct)
+    {
+        var id = await EnteteAsync(geste, a, false, ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        if (detail.Count > 0)
+        {
+            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            {
+                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
+                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = m.NouveauSiege,
+                ["BDCRCX_MONTANT"] = m.Capital, ["BDCRCX_MONNAIE"] = m.Capital is null ? null : m.Monnaie, ["BDCRCX_VARIABLE"] = m.Capital is not null && m.CapitalVariable,
+                ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
+            if (det.Contains("BDCRCXD_ID_BDCRCX"))
+                foreach (var phrase in m.Administration.Where(p => p.Length > 0))
                     await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
                     {
                         ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "DIRI", ["BDCRCXD_ADMINISTRATION"] = phrase,

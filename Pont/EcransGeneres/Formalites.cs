@@ -132,6 +132,89 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Ligne("Thêta Transfert SAS J00261760412", "Guichet unique · transfert, immatriculée le 13/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
             ],
         },
+        // MB1 « Modification société commerciale principale » (MODELE_PROCESSUS 1181, 44 étapes : extrait RIG_DEV du chef conv-687 du 07/12/2026 ;
+        // lot 32 du plan-0b5d53ce). Les trois évènements les plus demandés que la V3 sait écrire (DSTE 3 826, TSSEP 1 252, CAPI 1 040 des MB1
+        // validées depuis 2025) ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/EcrivainModificationRcs.cs, NON REPRIS).
+        new DescripteurEcran
+        {
+            Code = "PROC_MB1", Titre = "Modification d'une société", Sujet = "modifications de sociétés",
+            Forme = FormeEcran.Saisie,
+            Recherche = "Rechercher une demande, une dénomination, un SIREN…",
+            Criteres = ["N° de la demande", "Dénomination ou SIREN", "Origine : guichet, guichet unique (INPI)"],
+            Valider = "Valider la modification", // étapes 4R1 « finir une formalité inscription RCS », 4RBOD, 9VAL_RCS.
+            Rang = 1,
+            Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Modifiée"),
+                     new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
+            Groupes = ["Guichet", "Guichet unique (INPI)"],
+            Marches =
+            [
+                // 1GDMN1 « demande » : la demande MB1 reçue (guichet ou guichet unique), son dossier posé dès l'arrivée.
+                Marche("Demande reçue", "La modification part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI). Saisissez son numéro (D…) ; la demande doit être une modification de société (MB1) qui n'est ni validée, ni refusée, ni supprimée. Vide, la date d'arrivée est celle de la demande ; elle ne peut pas être après le jour.", true,
+                    Champ.Requis("N° de la demande"), Champ.Date("Date d'arrivée")),
+                // 1RMABCD « configurer une modification de personne » : le dossier modifié, une société commerciale immatriculée à titre principal (B1).
+                Marche("Dossier RCS", "Le dossier modifié : celui que la demande porte (vide), sinon son numéro de gestion. Ce doit être une société commerciale immatriculée à titre principal (type B1).", false,
+                    "Numéro de gestion"),
+                // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
+                // sa section (Dirigeants, Nouveau siège, Capital), qui montre alors ses champs.
+                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital. Chaque évènement est inscrit, mentionné et publié au BODACC. Les autres modifications (dissolution, cessation, adresse d'un dirigeant, statuts…) ne se valident pas encore dans la V3.", true,
+                    Champ.Date("Date d'effet").Requis()),
+                // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P ») et le nouveau (« N »).
+                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) ». Un dirigeant qui part : une ligne par dirigeant, « fonction ; nom » (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), tel qu'il est inscrit au dossier. Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou plus de 90 ans est signalé. Chaque nouveau dirigeant part au casier judiciaire.", false,
+                    Champ.Case("Modification des dirigeants (DSTE)"),
+                    Champ.Zone("Dirigeants qui partent") with { VisibleSi = "Modification des dirigeants (DSTE)" },
+                    Champ.Case("Nouveau dirigeant") with { VisibleSi = "Modification des dirigeants (DSTE)" },
+                    Champ.Texte("Fonction").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Civilité").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Nom").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Prénoms").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Nom d'usage") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Date("Date de naissance").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Lieu de naissance").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Département de naissance") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Pays de naissance") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Nationalité") with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Domicile — voie").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Domicile — code postal").Requis() with { VisibleSi = "Nouveau dirigeant" },
+                    Champ.Texte("Domicile — commune").Requis() with { VisibleSi = "Nouveau dirigeant" }),
+                // ETB_SIEGE et ETB_PCPEC : le nouveau siège (SPM) et l'établissement principal (EPM) à la même adresse ; l'ancien passe ASM et AEPM.
+                Marche("Nouveau siège", "Cochez « Transfert du siège (TSSEP) », puis la nouvelle adresse du siège, où s'exploite aussi l'établissement principal. La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires ; le NIC est celui du nouvel établissement (vide : celui de l'ancien).", false,
+                    Champ.Case("Transfert du siège (TSSEP)"),
+                    Champ.Texte("N° de voie") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Type de voie") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Voie").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Complément d'adresse") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Code postal").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Commune").Requis() with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("NIC") with { VisibleSi = "Transfert du siège (TSSEP)" }),
+                // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, v2.CAPITAL modifié sur place).
+                Marche("Capital", "Cochez « Modification du capital (CAPI) », puis le nouveau capital : numérique et positif, différent du capital inscrit, sauf capital variable.", false,
+                    Champ.Case("Modification du capital (CAPI)"),
+                    Champ.Montant("Nouveau capital") with { VisibleSi = "Modification du capital (CAPI)" },
+                    Champ.Texte("Monnaie") with { VisibleSi = "Modification du capital (CAPI)" },
+                    Champ.Case("Capital variable") with { VisibleSi = "Modification du capital (CAPI)" }),
+                // RCSMOPMP22 « Facturation sur modification PM principale » : écrite par FacturationV2.cs (lot 3).
+                Marche("Facturation", "Une modification est toujours facturée au client choisi (son abrégé). Articles : « Vérifier » les calcule comme RIG v2 (modification d'une personne morale, inscription modificative, dépôt des actes, taxe BODACC si l'annonce est publiée) et les pose ici, modifiables avant « Valider ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client.", true,
+                    Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
+                // Les éditions « lot un » d'une MB1 validée dans RIG_DEV et l'annonce BODACC (4RBOD, étape conditionnelle).
+                Marche("Éditions", "À la validation, la modification met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (trois exemplaires) et le certificat de dépôt des actes. L'annonce BODACC de la modification est posée pour le flux BODACC de RIG v2. Cochez « Sans … » pour en retirer une.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt"),
+                    Champ.Case("Sans annonce BODACC")),
+                // 5RCR_1 « éléments attendus, avis de rejet » et 9RMJ21 « traiter décision rejet attendre formalité », REJETRCS et RCSMOPMR22.
+                Marche("Réclamation ou refus", "Décision vide : la modification est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe) est obligatoire, la modification n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client ». Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse.", false,
+                    Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), Champ.Date("Date de réception"),
+                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
+            ],
+            Lignes =
+            [
+                Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
+                Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 6),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 8),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 8),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 6),
+            ],
+        },
     ];
 
     private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>

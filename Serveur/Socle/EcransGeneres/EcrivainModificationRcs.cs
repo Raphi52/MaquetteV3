@@ -1,0 +1,1023 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
+using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// « Modification d'une société » (PROC_MB1) : « Valider la modification » d'une société commerciale immatriculée à titre principal (processus
+/// MB1 de RIG v2, MODELE_PROCESSUS 1181 « Modification société commerciale principale ») DEPUIS UNE DEMANDE REÇUE (guichet ou guichet unique) ;
+/// la réclamation, la mise en attente et le refus de cette demande. Mode d'emploi des écrivains : EcrivainEcran.cs. Plan-0b5d53ce, lot 32
+/// (07/12/2026).
+///
+/// SOURCE (ancien RIG) : le MODÈLE du processus MB1 du moteur VB6, 44 étapes (extrait RIG_DEV du chef conv-687, etapes-processus-1181-964-875.txt :
+/// E_RCS, 1GDMN1, 1CLIENTN, 1RMABCD, 2RDAS, 2RACT, 2RIPM_1, 2RDIR_S1, BEEFFECTIF, ETB_SIEGE, 2RMOB_1, RM0, 4R1, 4RBOD, 4RLRAR, 5RCR_1, 9RMJ21,
+/// RCSMOPMP22, REJETRCS, RCSMOPMR22, FactuBE…) ; l'annonce BODACC de D:\RigApplication\Source\VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls (CAPI
+/// :753-760, TSSEP :850-858, DSTE :951-971 ; BodaccCapital :1950-2010, BodaccTransfertSiege :2296-2314, BodaccDirigeant :2350-2436,
+/// BodaccDirigeantPP :2450-2531) ; et ce qu'une MB1 VALIDÉE a écrit dans RIG_DEV, table par table (lu le 07/12/2026, SELECT seul) : DSTE
+/// D2608301583 (demande 7030115, action 1549904), TSSEP D2604900963 (6990824, action 1542442), CAPI D2605101633 (6994912, action 1543005),
+/// DSTE avec départ et arrivée de l'action 1537853. Le DÉCOMPTE des évènements des 11 597 MB1 validées depuis 2025 est en tête du NON REPRIS.
+///
+/// CE QUE « Valider la modification » CONTRÔLE (avant toute écriture ; chaque erreur met son champ en rouge, toutes à la fois) :
+///   1. la demande : une MB1 du greffe, ni validée, ni refusée, ni supprimée ; la date d'arrivée (vide : la création de la demande) pas après le jour ;
+///   2. le dossier : celui de la demande (DMND_ID_DSRCS), ou le numéro de gestion saisi, de type B1 (MB1 modifie une société principale) ;
+///   3. les évènements : au moins un ; la date d'effet obligatoire, pas après le jour ; un champ d'un évènement non coché est refusé ;
+///   4. DSTE (2RDIR_S1) : chaque dirigeant qui part est un dirigeant actif du dossier, désigné par sa fonction et son nom ; le nouveau dirigeant
+///      personne physique : fonction connue de FONCTION_DIRIGEANT, civilité, nom, prénoms, date et lieu de naissance, domicile ; la naissance
+///      avant le jour (ULT_CPETIOT\ULT_VRFAGEPP.cls:67-71) -- moins de 18 ou plus de 90 ans est signalé sans bloquer (:73-80) ;
+///   5. TSSEP (ETB_SIEGE, ETB_PCPEC) : voie, code postal (cinq chiffres) et commune ; le dossier a un siège ; l'adresse n'est pas déjà la sienne
+///      (BodaccTransfertEtab ne publie qu'une adresse changée, :2336) ; le NIC, s'il est saisi, a cinq chiffres ;
+///   6. CAPI (RCAP_1C) : le capital numérique, positif, différent de l'inscrit (BodaccCapital ne publie qu'un capital changé, :1985-1989) ;
+///   7. la facturation : le client obligatoire (1CLIENTN), puis FacturationV2.PreparerAsync -- les articles de RCSMOPMP22 lus sur les factures de
+///      RIG_DEV (26-019364, 26-018563, 26-019169) : le titre RCMPM « Modification d'une personne morale » (commentaire : la dénomination ; titre
+///      sans composition dans les tarifs de RIG_DEV), l'inscription modificative 44, le dépôt d'actes 52, la taxe BODACC de l'annonce
+///      (BodaccV2.ArticleTaxe : 833 pour B0003) ; RCREJ en plus pour la réponse à une réclamation (facture 26-018563 : 24-RCREJ x 4) ;
+///   8. l'annonce BODACC (4RBOD, conditionnelle ; « Sans annonce BODACC ») : le type de l'évènement (B0003, catégorie MODIF) -- BodaccV2.PreparerAsync.
+///
+/// CE QUE LA VALIDATION ÉCRIT (4R1, 4RBOD, 9VAL_RCS ; colonnes et valeurs des MB1 lues) :
+///   - les numéros : arrivée RA1 (seulement si la demande n'a pas d'action), chronologique RC1 (l'inscription, la mention), dépôt RD1 ;
+///   - l'INSCRIPTION_RCS de type M (F26/009921), le DÉPÔT (DEPOT_RCS catégorie A, saisie simplifiée, état VAX 0101 : A2026/004024), l'ACTION de
+///     la demande complétée (dossier, dépôt, inscription) ou créée ;
+///   - un EVENEMENT_RCS par évènement (rang 1, 2…, date d'effet, objet du dépôt, texte « <libellé développé de CODE_EVENEMENT_RCS> du <date> » :
+///     « Modification relative aux dirigeants d'une société du 08/11/2024 ») et sa MENTION_OBSERVATION (code = l'évènement, numéro = le
+///     chronologique, rang suivant du dossier) ;
+///   - DSTE : le dirigeant qui part (DRGNT_SUPPRIME 1, fin à la date d'effet, MODIF_DIRIGEANT_CFE « P », action, rang + 100000 : 315445 de
+///     l'action 1537853) ; le nouveau (DIRIGEANT « N », entrée et effet à la date d'effet, rang suivant ; DIRIGEANT_PP ; CASIER_JUDICIAIRE motif
+///     IRC : 1 205 sur 1 205 des MB1 validées depuis 2025) ;
+///   - TSSEP : l'ancien siège et l'ancien établissement principal passent ASM et AEPM, supprimés à l'instant du geste, rang + 100000 (516348,
+///     516349) ; le nouveau siège SPM et le nouvel établissement principal EPM, copies des anciens à la nouvelle adresse (rec.Adresse), avec
+///     l'action, rang 1, le NIC saisi (00025), l'activité de l'établissement recopiée (452920 -> 459554) ;
+///   - CAPI : le capital de l'inscrit PM modifié sur place (v2.CAPITAL 118075 : une ligne, 139 776 EUR) ;
+///   - la DEMANDE validée (V, dossier, action, numéro indicatif = le numéro de gestion, numéros « chrono-dépôt », date de validation) et la ligne
+///     de la session au rapport général ; la réponse à une réclamation (réception, motifs survenus, frais RCREJ) ;
+///   - la FACTURE ; les ÉDITIONS « lot un » différées d'une MB1 validée (11 597 MB1 depuis 2025) : EFORMA1_1_IMP rang 1 (11 597), FACT_3_IMP
+///     rang 2 (11 588), KBISXML_1_PDF rang 3 en trois exemplaires (10 234), CDAS_1_IMP rang 6 (8 264) ;
+///   - l'ANNONCE BODACC (BodaccV2.EcrireModificationAsync) : descriptif « Modification de l'administration. », « Nouveau siège. »,
+///     « Modification du capital. », le capital modifié, le nouveau siège, une phrase « DIRI » par dirigeant qui part ou arrive.
+///
+/// CE QU'ÉCRIT UNE DÉCISION (5RCR_1, 9RMJ21 ; MB1 de RIG_DEV depuis 2025 : 6 157 évènements RINFO, 1 535 refus et autant de RETOURNER) : comme
+/// l'immatriculation (EcrivainImmatriculation.DeciderAsync, même étape du moteur), aux valeurs mesurées sur les MB1 -- l'évènement attendu RINFO,
+/// son détail N, W ou O et le motif (ReclamationRefusV2) ; la demande N, W ou O et sa ligne au rapport ; la lettre de réclamation
+/// ARECLAREJ_9_IMP ; au refus : RETOURNER, la facture (RCSMOPMR22 : le titre RCRET, commentaire la dénomination, et REJETRCS : RCREJ après une
+/// réclamation -- 1 495 et 1 404 refus), la lettre choisie (ARECLARET_23_IMP rang 1 : 1 087, _22_ rang 3 : 361, _24_ rang 5 : 92), la facture
+/// FACT_3_IMP rang 8 (1 535) et la lettre recommandée ILRARRET_1_IMP rang 7 (1 528) avec sa LETTRE_RECOMMANDEE.
+///
+/// NON REPRIS (nommés, le message du geste les répète). DÉCOMPTE des 11 597 MB1 validées depuis 2025 dans RIG_DEV : un évènement au moins par
+/// demande, DSTE 3 826, MSTA 1 761, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251, CAPI 1 040, MBE 856 (puis FORM, AACT, DENO…). FAITS ici :
+/// DSTE, TSSEP, CAPI (6 118 évènements). NON FAITS, refusés par leur nom : DOMID (adresse d'un dirigeant), CESM (cessation d'activité), DISS
+/// (dissolution), MSTA et MBE (hors plan : à préciser au greffe), et les autres codes. Pour les trois faits : le passage CFE (RM0, PASSAGE_CFE),
+/// la réponse au guichet unique (DEMAT_MAJFO), les bénéficiaires effectifs de la modification (BEEFFECTIF, FORMALBE, FactuBE : titre BEEMOD),
+/// un dirigeant personne morale ou un dirigeant modifié sans départ (types M, C, F, Z, X), le second Kbis KBISXML_2_PDF (3 846 sur 11 597, sa
+/// règle n'est pas lue), l'observation liée à la mention (MNTOB_ID_OBSRC), l'adresse de la fiche entreprise après un transfert, les actes
+/// déposés (2RDAS, 2RACT) ; au refus, la notification ARECLARET_33_IMP (rang 2, 739 refus) et la copie CFE ARECLARET_34_IMP (30).
+/// </summary>
+internal sealed class EcrivainModificationRcs : IEcrivainEcran
+{
+    internal const string NomEcran = "Modification d'une société";
+    internal const string CodeProcessus = LecteurModificationRcs.CodeProcessus;
+
+    // Les étapes et champs du descripteur PROC_MB1 (Pont/EcransGeneres/Formalites.cs), au mot près.
+    internal const string EtapeDemande = "Demande reçue", EtapeDossier = "Dossier RCS", EtapeEvenements = "Évènements", EtapeDirigeants = "Dirigeants",
+                          EtapeSiege = "Nouveau siège", EtapeCapital = "Capital", EtapeReclamation = ReclamationRefusV2.Etape;
+
+    internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampGestion = "Numéro de gestion",
+                          ChampDste = "Modification des dirigeants (DSTE)", ChampTssep = "Transfert du siège (TSSEP)", ChampCapi = "Modification du capital (CAPI)",
+                          ChampNouveau = "Nouveau dirigeant",
+                          ChampEffet = "Date d'effet", ChampPartants = "Dirigeants qui partent", ChampFonction = "Fonction", ChampCivilite = "Civilité",
+                          ChampNom = "Nom", ChampPrenoms = "Prénoms", ChampNomUsage = "Nom d'usage", ChampNaissance = "Date de naissance",
+                          ChampLieu = "Lieu de naissance", ChampDepartement = "Département de naissance", ChampPays = "Pays de naissance",
+                          ChampNationalite = "Nationalité", ChampDomVoie = "Domicile — voie", ChampDomCp = "Domicile — code postal",
+                          ChampDomCommune = "Domicile — commune", ChampNumeroVoie = "N° de voie", ChampTypeVoie = "Type de voie", ChampVoie = "Voie",
+                          ChampComplement = "Complément d'adresse", ChampCodePostal = "Code postal", ChampCommune = "Commune", ChampNic = "NIC",
+                          ChampCapital = "Nouveau capital", ChampMonnaie = "Monnaie", ChampVariable = "Capital variable",
+                          ChampLettreRefus = "Lettre de refus", LettreNonRegularisee = "Réclamation non régularisée", LettreNonConformite = "Non-conformité",
+                          LettreDemandeClient = "Demande du client";
+
+    /// <summary>Les cases de l'étape « Éditions ».</summary>
+    internal const string SansLettre = "Sans lettre d'envoi", SansFacture = "Sans facture", SansKbis = "Sans Kbis", SansCertificat = "Sans certificat de dépôt",
+                          SansBodacc = "Sans annonce BODACC";
+
+    private static readonly string[] ChampsNouveau =
+        [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
+         ChampDomVoie, ChampDomCp, ChampDomCommune];
+
+    private static readonly string[] ChampsSiege = [ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic];
+    private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable];
+
+    private static readonly string[] Facturation =
+        [FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant,
+         FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
+
+    /// <summary>Les seules saisies que « Valider la modification » lit : toute autre saisie remplie refuse le geste.</summary>
+    private static readonly HashSet<string> SaisiesLues =
+    [
+        .. new[] { ChampDemande, ChampArrivee }.Select(c => GesteEcran.Cle(EtapeDemande, c)),
+        GesteEcran.Cle(EtapeDossier, ChampGestion),
+        GesteEcran.Cle(EtapeEvenements, ChampEffet),
+        .. new[] { ChampDste, ChampPartants, ChampNouveau }.Concat(ChampsNouveau).Select(c => GesteEcran.Cle(EtapeDirigeants, c)),
+        .. ChampsSiege.Prepend(ChampTssep).Select(c => GesteEcran.Cle(EtapeSiege, c)),
+        .. ChampsCapital.Prepend(ChampCapi).Select(c => GesteEcran.Cle(EtapeCapital, c)),
+        .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
+        .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat, SansBodacc]),
+        .. ReclamationRefusV2.Saisies,
+        GesteEcran.Cle(EtapeReclamation, ChampLettreRefus),
+    ];
+
+    /// <summary>L'évènement attendu d'une demande réclamée, mise en attente ou refusée (RINFO : 6 157 des MB1 de RIG_DEV depuis 2025) et celui
+    /// qu'un refus ajoute (RETOURNER : 1 535 sur 1 535 refus).</summary>
+    internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
+
+    /// <summary>Ce que le message d'une validation rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
+    internal const string NonRepris = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), les bénéficiaires effectifs " +
+                                      "de la modification, le second Kbis et les actes déposés.";
+
+    /// <summary>Les codes d'évènement que la V3 écrit, dans l'ordre de l'écran, avec leur phrase du descriptif BODACC (ULT_GERBODIMR.cls).</summary>
+    private static readonly (string Code, string Etape, string Champ, string Descriptif)[] Evenements =
+    [
+        ("DSTE", EtapeDirigeants, ChampDste, "Modification de l'administration."), ("TSSEP", EtapeSiege, ChampTssep, "Nouveau siège."),
+        ("CAPI", EtapeCapital, ChampCapi, "Modification du capital."),
+    ];
+
+    public string Procedure => "PROC_MB1";
+    public string Ecran => NomEcran;
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
+
+    private static bool Coche(string valeur) => valeur is "true" or "1" or "oui" or "Oui";
+    private static string? NulSiVide(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    private static Dictionary<string, object?> Present(HashSet<string> colonnes, Dictionary<string, object?> valeurs)
+        => valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
+
+    /// <summary>Un montant à la française, espace simple entre les milliers (« 10 000,00 ») : le séparateur de fr-FR (espace fine insécable
+    /// selon la version d'ICU) ne rendrait pas le même message d'un poste à l'autre.</summary>
+    private static string Montant(decimal m) => m.ToString("#,##0.00", new NumberFormatInfo { NumberGroupSeparator = " ", NumberDecimalSeparator = "," });
+
+    /// <summary>La demande reçue : son id, son numéro, son nom, son affaire, sa création, le guichet unique, son état, son numéro de liaison,
+    /// l'action de son arrivée et son dossier (posé dès l'arrivée d'une MB1).</summary>
+    private sealed record DemandeRecue(int Id, string Numero, string Nom, int? IdAffaire, DateTime? Creation, bool Inpi, string Etat, string Liaison,
+                                       int? IdAction, int? IdDossier);
+
+    /// <summary>Le dossier modifié : son id, son numéro de gestion, son type, sa dénomination.</summary>
+    private sealed record DossierModifie(int Id, string Gestion, string TypeRcs, string Denomination)
+    {
+        public DepotsRcsV2.EntiteRcs Entite => new(true, Id, Gestion, TypeRcs, false, false, Denomination, null);
+    }
+
+    /// <summary>Un dirigeant actif du dossier (DIRIGEANT, DIRIGEANT_PP) : son id, sa fonction, son identité.</summary>
+    private sealed record DirigeantInscrit(int Id, string Fonction, string Patronyme, string Prenoms, string? NomUsage);
+
+    /// <summary>Le nouveau dirigeant personne physique saisi (RDIR_1S, RDPP_1C, RCJU_1C).</summary>
+    private sealed record NouveauDirigeant(string Fonction, string Civilite, string Nom, string Prenoms, string? NomUsage, DateTime Naissance, string Lieu,
+                                           string? Departement, string? Pays, string? Nationalite, string Voie, string CodePostal, string Commune);
+
+    /// <summary>Un établissement actif du dossier (SPM, EPM) et son adresse.</summary>
+    private sealed record Etablissement(int Id, string Type, int? IdAdresse, string Voie, string CodePostal, string Commune, int? IdActivite);
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        // 0. Une saisie non lue.
+        if (geste.Demande.Valeurs.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value) && !SaisiesLues.Contains(v.Key)) is { Key: { } nonLue })
+            return IssueGeste.Refuser($"« {nonLue} » n'est pas lu par « Valider la modification » de la V3 : la modification l'ignorerait, rien n'est enregistré.");
+
+        // 1. La demande reçue (une MB1 arrive toujours en demande : 12 795 des 13 318 depuis 2025 par le guichet unique, le reste au guichet).
+        var numeroDemande = S(EtapeDemande, ChampDemande);
+        if (numeroDemande.Length == 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, Obligatoire($"{EtapeDemande} › {ChampDemande}")));
+        var (demande, refusDemande) = await DemandeAsync(geste, numeroDemande, ct);
+        if (demande is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
+        // 2. Le dossier modifié.
+        var (dossier, refusDossier) = await DossierAsync(geste, demande, S(EtapeDossier, ChampGestion), ct);
+        if (dossier is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, refusDossier!));
+        // La décision de l'étape « Réclamation ou refus » : la modification n'est pas validée.
+        if (ReclamationRefusV2.Decision(geste).Length > 0) return await DeciderAsync(geste, demande, dossier, ct);
+        if (S(EtapeReclamation, ChampLettreRefus).Length > 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la modification."));
+        if (S(EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || S(EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
+                $"Un motif est saisi sans décision : choisissez « {ReclamationRefusV2.Reclamer} », « {ReclamationRefusV2.Refuser} » ou « {ReclamationRefusV2.Attendre} », ou videz le motif pour valider la modification."));
+        // La réponse à une réclamation (ou à une mise en attente) : la date de réception est obligatoire, les motifs passent survenus.
+        var evenementEnAttente = demande is { Etat: "N" or "W" } ? await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenementAttendu, ct) : null;
+        var jour = geste.Maintenant.Date;
+        DateTime? reception = null;
+        if (S(EtapeReclamation, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
+        {
+            if (evenementEnAttente is null)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    "La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+            if (Date(texteReception) is not { } lueReception || lueReception.Date > jour)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+            reception = lueReception.Date;
+        }
+        else if (evenementEnAttente is not null)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                $"La demande {demande.Numero} est {(demande.Etat == "N" ? "en réclamation" : "en attente")} : la date de réception de la réponse est obligatoire pour valider la modification."));
+
+        var erreurs = new List<ChampEnErreur>();
+        var avertissements = new List<string>();
+        void Rouge(string etape, string champ, string message) => erreurs.Add(IssueGeste.Champ(etape, champ, message));
+        DateTime? LireDate(string etape, string champ, bool obligatoire)
+        {
+            var texte = S(etape, champ);
+            if (texte.Length == 0) { if (obligatoire) Rouge(etape, champ, Obligatoire($"{etape} › {champ}")); return null; }
+            if (Date(texte) is { } d) return d.Date;
+            Rouge(etape, champ, $"« {etape} › {champ} » : date illisible ({texte}).");
+            return null;
+        }
+        string Requis(string etape, string champ)
+        {
+            var v = S(etape, champ);
+            if (v.Length == 0) Rouge(etape, champ, Obligatoire($"{etape} › {champ}"));
+            return v;
+        }
+
+        var arrivee = S(EtapeDemande, ChampArrivee).Length > 0 ? LireDate(EtapeDemande, ChampArrivee, false) : demande.Creation?.Date ?? jour;
+        if (arrivee > jour) Rouge(EtapeDemande, ChampArrivee, "La date d'arrivée doit être antérieure ou égale à la date du jour.");
+
+        // 3. Les évènements et leur date d'effet ; un champ d'un évènement non coché est refusé (il serait ignoré).
+        var (dste, tssep, capi) = (Coche(S(EtapeDirigeants, ChampDste)), Coche(S(EtapeSiege, ChampTssep)), Coche(S(EtapeCapital, ChampCapi)));
+        if (!dste && !tssep && !capi)
+            Rouge(EtapeDirigeants, ChampDste, "Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP) " +
+                                              "et la modification du capital (CAPI). Les autres modifications ne se valident pas encore dans la V3.");
+        var effet = LireDate(EtapeEvenements, ChampEffet, true);
+        if (effet > jour) Rouge(EtapeEvenements, ChampEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
+        foreach (var (coche, etape, champs, libelle) in new[] { (dste, EtapeDirigeants, ChampsNouveau.Prepend(ChampNouveau).Prepend(ChampPartants).ToArray(), ChampDste),
+                                                                (tssep, EtapeSiege, ChampsSiege, ChampTssep), (capi, EtapeCapital, ChampsCapital, ChampCapi) })
+            if (!coche && champs.FirstOrDefault(c => S(etape, c).Length > 0) is { } rempli)
+                Rouge(etape, rempli, $"« {libelle} » n'est pas cochée : cochez-la, ou videz ce champ.");
+
+        // 4. DSTE : les dirigeants qui partent, le nouveau dirigeant.
+        var partants = new List<DirigeantInscrit>();
+        NouveauDirigeant? nouveau = null;
+        if (dste)
+        {
+            var lignes = S(EtapeDirigeants, ChampPartants).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var ligne in lignes)
+            {
+                var morceaux = ligne.Split(';', StringSplitOptions.TrimEntries);
+                if (morceaux is not [{ Length: > 0 } fonctionPartant, { Length: > 0 } nomPartant])
+                {
+                    Rouge(EtapeDirigeants, ChampPartants, $"La ligne « {ligne} » est illisible : « fonction ; nom » (DG ; DUPONT).");
+                    continue;
+                }
+                var trouves = await DirigeantsAsync(geste, dossier.Id, fonctionPartant.ToUpperInvariant(), nomPartant, ct);
+                if (trouves.Count == 0)
+                    Rouge(EtapeDirigeants, ChampPartants, $"Aucun dirigeant actif « {fonctionPartant.ToUpperInvariant()} » nommé « {nomPartant} » n'est inscrit au dossier " +
+                                                         $"{FormeLigne.NumeroGestion(dossier.Gestion)} : saisissez sa fonction et son nom tels qu'ils sont inscrits.");
+                else if (trouves.Count > 1)
+                    Rouge(EtapeDirigeants, ChampPartants, $"Deux dirigeants actifs « {fonctionPartant.ToUpperInvariant()} » s'appellent « {nomPartant} » au dossier : " +
+                                                         "la V3 ne sait pas lequel part.");
+                else if (partants.Any(p => p.Id == trouves[0].Id))
+                    Rouge(EtapeDirigeants, ChampPartants, $"« {ligne} » est saisi deux fois.");
+                else partants.Add(trouves[0]);
+            }
+            // Le nouveau dirigeant se saisit case « Nouveau dirigeant » cochée (ses champs ne s'affichent qu'alors) ; un champ rempli sans elle
+            // serait ignoré.
+            var avecNouveau = Coche(S(EtapeDirigeants, ChampNouveau));
+            if (!avecNouveau && ChampsNouveau.FirstOrDefault(c => S(EtapeDirigeants, c).Length > 0) is { } sansCase)
+                Rouge(EtapeDirigeants, sansCase, $"« {ChampNouveau} » n'est pas cochée : cochez-la, ou videz ce champ.");
+            if (avecNouveau)
+            {
+                var fonction = Requis(EtapeDirigeants, ChampFonction).ToUpperInvariant();
+                if (fonction.Length > 0 && await FonctionAsync(geste, fonction, ct) is null)
+                    Rouge(EtapeDirigeants, ChampFonction, $"La fonction « {fonction} » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (PRPM, DG, GER…).");
+                var civilite = Requis(EtapeDirigeants, ChampCivilite).ToUpperInvariant();
+                var nom = Requis(EtapeDirigeants, ChampNom).ToUpperInvariant();
+                var prenoms = Requis(EtapeDirigeants, ChampPrenoms);
+                var naissance = LireDate(EtapeDirigeants, ChampNaissance, true);
+                if (naissance >= jour)
+                    Rouge(EtapeDirigeants, ChampNaissance, "La date de naissance doit être antérieure à la date du jour.");
+                else if (naissance is { } n && (n.AddYears(18) > jour || n.AddYears(90) < jour))
+                    avertissements.Add($"le nouveau dirigeant a {(n.AddYears(18) > jour ? "moins de 18" : "plus de 90")} ans (ULT_VRFAGEPP).");
+                var lieu = Requis(EtapeDirigeants, ChampLieu);
+                var domVoie = Requis(EtapeDirigeants, ChampDomVoie);
+                var domCp = Requis(EtapeDirigeants, ChampDomCp);
+                var domCommune = Requis(EtapeDirigeants, ChampDomCommune);
+                if (naissance is { } ne && fonction.Length > 0 && civilite.Length > 0 && nom.Length > 0 && prenoms.Length > 0 && lieu.Length > 0
+                    && domVoie.Length > 0 && domCp.Length > 0 && domCommune.Length > 0)
+                    nouveau = new NouveauDirigeant(fonction, civilite, nom, prenoms, NulSiVide(S(EtapeDirigeants, ChampNomUsage)), ne, lieu,
+                        NulSiVide(S(EtapeDirigeants, ChampDepartement)), NulSiVide(S(EtapeDirigeants, ChampPays)?.ToUpperInvariant()),
+                        NulSiVide(S(EtapeDirigeants, ChampNationalite)?.ToUpperInvariant()), domVoie, domCp, domCommune);
+            }
+            else if (lignes.Length == 0 && ChampsNouveau.All(c => S(EtapeDirigeants, c).Length == 0))
+                Rouge(EtapeDirigeants, ChampPartants, "Une modification des dirigeants nomme au moins un dirigeant qui part, ou un nouveau dirigeant.");
+        }
+
+        // 5. TSSEP : la nouvelle adresse du siège.
+        Etablissement? siegeActuel = null, principalActuel = null;
+        string voie = "", codePostal = "", commune = "", nic = "";
+        if (tssep)
+        {
+            voie = Requis(EtapeSiege, ChampVoie);
+            codePostal = Requis(EtapeSiege, ChampCodePostal);
+            commune = Requis(EtapeSiege, ChampCommune);
+            if (codePostal.Length > 0 && !(codePostal.Length == 5 && codePostal.All(char.IsAsciiDigit)))
+                Rouge(EtapeSiege, ChampCodePostal, $"« {codePostal} » n'est pas un code postal : cinq chiffres.");
+            nic = S(EtapeSiege, ChampNic);
+            if (nic.Length > 0 && !(nic.Length == 5 && nic.All(char.IsAsciiDigit)))
+                Rouge(EtapeSiege, ChampNic, $"« {nic} » n'est pas un NIC : cinq chiffres.");
+            var etablissements = await EtablissementsAsync(geste, dossier.Id, ct);
+            siegeActuel = etablissements.FirstOrDefault(e => e.Type == "SPM");
+            principalActuel = etablissements.FirstOrDefault(e => e.Type == "EPM");
+            if (siegeActuel is null)
+                Rouge(EtapeSiege, ChampVoie, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas de siège inscrit (SPM) : son transfert ne peut pas être enregistré.");
+            else if (voie.Length > 0 && string.Equals(siegeActuel.Voie, voie, StringComparison.OrdinalIgnoreCase) && siegeActuel.CodePostal == codePostal
+                     && string.Equals(siegeActuel.Commune, commune, StringComparison.OrdinalIgnoreCase)
+                     && string.Equals((await AdresseLueAsync(geste, siegeActuel.IdAdresse, ct)).Numero, S(EtapeSiege, ChampNumeroVoie), StringComparison.OrdinalIgnoreCase))
+                Rouge(EtapeSiege, ChampVoie, "Le siège est déjà à cette adresse : un transfert change l'adresse du siège.");
+        }
+
+        // 6. CAPI : le nouveau capital.
+        (int? IdInscrit, int? IdCapital, decimal? Montant, string? Monnaie, bool Variable) capitalActuel = (null, null, null, null, false);
+        decimal? capital = null;
+        var variable = Coche(S(EtapeCapital, ChampVariable));
+        var monnaie = S(EtapeCapital, ChampMonnaie).ToUpperInvariant();
+        if (capi)
+        {
+            capitalActuel = await CapitalAsync(geste, dossier.Id, ct);
+            if (monnaie.Length == 0) monnaie = capitalActuel.Monnaie ?? "EUR";
+            if (S(EtapeCapital, ChampCapital) is { Length: > 0 } texteCapital)
+            {
+                if (!decimal.TryParse(texteCapital.Replace(" ", "", StringComparison.Ordinal).Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var c))
+                    Rouge(EtapeCapital, ChampCapital, $"« {texteCapital} » n'est pas un montant.");
+                else if (c <= 0) Rouge(EtapeCapital, ChampCapital, "Le capital doit être positif.");
+                else capital = decimal.Round(c, 2);
+            }
+            else if (!variable) Rouge(EtapeCapital, ChampCapital, Obligatoire($"{EtapeCapital} › {ChampCapital}"));
+            if (capitalActuel.IdInscrit is null)
+                Rouge(EtapeCapital, ChampCapital, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas d'inscrit personne morale (INSCRIT_PM) : son capital ne peut pas être modifié.");
+            else if (capital is not null && capital == capitalActuel.Montant && variable == capitalActuel.Variable && monnaie == (capitalActuel.Monnaie ?? monnaie))
+                Rouge(EtapeCapital, ChampCapital, $"Le capital inscrit est déjà de {Montant(capital.Value)} {monnaie} : une modification du capital le change.");
+        }
+
+        // 7. Le client à facturer (étape 1CLIENTN « Sélection du client », obligatoire).
+        if (S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
+            Rouge(FacturationV2.Etape, FacturationV2.ChampClient,
+                "Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).");
+        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+
+        // 8. L'annonce BODACC (4RBOD) et le texte de chaque évènement, avant toute écriture.
+        var codes = Evenements.Where(e => e.Code switch { "DSTE" => dste, "TSSEP" => tssep, _ => capi }).ToList();
+        var textes = new List<(string Code, string Texte, bool ObjetDepot)>();
+        foreach (var e in codes)
+        {
+            var (developpe, objetDepot) = await CodeEvenementAsync(geste, e.Code, ct);
+            if (developpe is null)
+                return IssueGeste.Refuser(IssueGeste.Champ(e.Etape, e.Champ,
+                    $"L'événement RCS « {e.Code} » n'existe pas dans la base du greffe (CODE_EVENEMENT_RCS) : RIG v2 ne peut pas l'inscrire, rien n'est enregistré."));
+            textes.Add((e.Code, $"{developpe} du {effet!.Value:dd/MM/yyyy}", objetDepot));
+        }
+        BodaccV2.Annonce? annonce = null;
+        if (!Coche(S(EditionsRcsV2.Etape, SansBodacc)))
+        {
+            var (preparee, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier.Entite, codes[0].Code, ct);
+            if (preparee is null) return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansBodacc, refusBodacc!));
+            annonce = preparee;
+        }
+        // 9. La facture (RCSMOPMP22), tarifée à la date d'arrivée.
+        var taxe = annonce is null ? null : BodaccV2.ArticleTaxe(annonce);
+        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier.Entite, CodeProcessus,
+        [
+            new FacturationV2.ArticleDemande("21-RCMPM", 1, dossier.Denomination), new FacturationV2.ArticleDemande("21-44", 1),
+            .. taxe is null ? Array.Empty<FacturationV2.ArticleDemande>() : [new FacturationV2.ArticleDemande(taxe, 1) { SansPrix = true }],
+            new FacturationV2.ArticleDemande("21-52", 1),
+            .. demande.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
+        ], arrivee!.Value, demande.Inpi, ct);
+        if (facturation is null) return refusFacturation!;
+
+        // ------------------------------------------------ LES ÉCRITURES (4R1, 9VAL_RCS)
+        var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
+                                                                     : await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
+        if (numArrivee is null) return IssueGeste.Refuser(r1 ?? $"L'action du registre {demande.IdAction} de la demande {demande.Numero} est introuvable.");
+        var (chrono, r2) = await NumeroAsync(geste, "RC1", jour.Year, ct);
+        if (chrono is null) return IssueGeste.Refuser(r2!);
+        var (numDepot, r3) = await NumeroAsync(geste, "RD1", jour.Year, ct);
+        if (numDepot is null) return IssueGeste.Refuser(r3!);
+
+        var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+            new Dictionary<string, object?>
+            {
+                ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "M", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
+                ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+            }), ct);
+        var idDepot = await InsererAsync(geste, "v2.DEPOT_RCS", "DPTRC_ID_DPTRC", new Dictionary<string, object?>
+        {
+            ["DPTRC_NUM_DEPOT"] = numDepot, ["DPTRC_DATE"] = jour, ["DPTRC_CATEGORIE_DEPOT"] = "A", ["DPTRC_NUMERISE"] = false,
+            ["DPTRC_SAISIE_SIMPLIFIEE"] = true, ["DPTRC_ENVOI_INPI"] = demande.Inpi, ["DPTRC_GRATUIT"] = demande.Inpi, ["DPTRC_ETAT_INFO"] = "1",
+            ["DPTRC_ETAT_VAX"] = "0101", ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
+            ["DPTRC_SANS_BODACC"] = annonce is null,
+        }, ct);
+        int idAction;
+        if (demande.IdAction is { } actionExistante)
+        {
+            idAction = actionExistante;
+            await geste.EcrireAsync("""
+                UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1'
+                WHERE Id = @id
+                """, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@depot", idDepot), new SqlParameter("@inscription", idInscription),
+                new SqlParameter("@id", idAction));
+        }
+        else
+            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            {
+                ["IdDossier"] = dossier.Id, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
+                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+            }, ct);
+        // Les évènements et leurs mentions (rang suivant du dossier : 9, 4 et 6 dans les MB1 lues).
+        short rangMention;
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(MNTOB_NUM_ORDRE), 0) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @d", ct,
+                         new SqlParameter("@d", dossier.Id)))
+            rangMention = await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)0;
+        var colMention = await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct);
+        for (var i = 0; i < textes.Count; i++)
+        {
+            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            {
+                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)(i + 1), ["EVNRC_CODE_EVENEMENT_RCS"] = textes[i].Code, ["EVNRC_DATE_EFFET"] = effet,
+                ["EVNRC_OBJET_DEPOT"] = textes[i].ObjetDepot, ["EVNRC_TEXTE_EVENEMENT"] = textes[i].Texte,
+            }, ct);
+            await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(colMention, new Dictionary<string, object?>
+            {
+                ["MNTOB_ID_DSRCS"] = dossier.Id, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)(rangMention + i + 1),
+                ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = textes[i].Code, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
+                ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+            }), ct);
+        }
+
+        // DSTE : le départ, l'arrivée, le casier judiciaire du nouveau ; la phrase BODACC de chacun.
+        var administration = new List<string>();
+        string? numCasier = null;
+        var colDir = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct);
+        foreach (var p in partants)
+        {
+            var sets = new List<string> { "DRGNT_SUPPRIME = 1", "DRGNT_ID_ACTRC = @action" };
+            if (colDir.Contains("DRGNT_SUPPRIM_DATE_FIN")) sets.Add("DRGNT_SUPPRIM_DATE_FIN = @effet");
+            if (colDir.Contains("DRGNT_MODIF_DIRIGEANT_CFE")) sets.Add("DRGNT_MODIF_DIRIGEANT_CFE = 'P'");
+            if (colDir.Contains("DRGNT_NUM_ORDRE")) sets.Add("DRGNT_NUM_ORDRE = ISNULL(DRGNT_NUM_ORDRE, 0) + 100000");
+            await geste.EcrireAsync($"UPDATE v2.DIRIGEANT SET {string.Join(", ", sets)} WHERE DRGNT_ID_DRGNT = @id", ct,
+                new SqlParameter("@action", idAction), new SqlParameter("@effet", effet!.Value), new SqlParameter("@id", p.Id));
+            administration.Add(BodaccV2.PhraseModificationDirigeant(p.Patronyme, p.Prenoms, p.NomUsage, part: true, await FonctionAsync(geste, p.Fonction, ct) ?? p.Fonction));
+        }
+        if (nouveau is { } d)
+        {
+            int ordre, infogreffe;
+            await using (var r = await geste.LireAsync($"""
+                SELECT ISNULL(MAX(CASE WHEN {(colDir.Contains("DRGNT_NUM_ORDRE") ? "DRGNT_NUM_ORDRE" : "0")} < 100000 THEN {(colDir.Contains("DRGNT_NUM_ORDRE") ? "DRGNT_NUM_ORDRE" : "0")} END), 0) + 1,
+                       ISNULL(MAX({(colDir.Contains("DRGNT_NUM_INFOGREFFE") ? "DRGNT_NUM_INFOGREFFE" : "0")}), 0) + 1
+                FROM v2.DIRIGEANT WHERE DRGNT_ID_DSRCS = @d
+                """, ct, new SqlParameter("@d", dossier.Id)))
+            {
+                await r.ReadAsync(ct);
+                (ordre, infogreffe) = (Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture));
+            }
+            var domicile = await AdresseAsync(geste, "", "", d.Voie, "", d.CodePostal, d.Commune, ct);
+            var idDirigeant = await InsererAsync(geste, "v2.DIRIGEANT", "DRGNT_ID_DRGNT", Present(colDir, new Dictionary<string, object?>
+            {
+                ["DRGNT_ID_ADRBS"] = domicile, ["DRGNT_ID_DSRCS"] = dossier.Id, ["DRGNT_ID_ACTRC"] = idAction, ["DRGNT_NUM_ORDRE"] = ordre,
+                ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = d.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = true,
+                ["DRGNT_ASSOCIE_ISR"] = false, ["DRGNT_DIRECTION_ADMINI"] = false, ["DRGNT_SURVEILLANCE"] = false, ["DRGNT_CONTROLE_EXTERNE"] = false,
+                ["DRGNT_DATE_ENTREE"] = effet, ["DRGNT_DATE_EFFET_MODIF"] = effet, ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false,
+                ["DRGNT_ETAT_INFO"] = "1", ["DRGNT_ENG_SEUL_STE_OUI"] = false, ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = "N",
+                ["DRGNT_NUM_INFOGREFFE"] = infogreffe, ["DRGNT_ADRESSE_OCCULTEE"] = false,
+            }), ct);
+            await InsererAsync(geste, "v2.DIRIGEANT_PP", "DRGPP_ID_DRGPP", Present(await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct), new Dictionary<string, object?>
+            {
+                ["DRGPP_ID_DRGNT"] = idDirigeant, ["DRGPP_CIVILITE"] = d.Civilite, ["DRGPP_PATRONYME"] = d.Nom, ["DRGPP_PRENOMS_ETAT_CIVIL"] = d.Prenoms,
+                ["DRGPP_NOM_USAGE"] = d.NomUsage ?? d.Nom, ["DRGPP_PRENOM_USAGE"] = d.Prenoms.Split(' ')[0], ["DRGPP_DATE_NAISSANCE"] = d.Naissance,
+                ["DRGPP_LIEU_NAISSANCE"] = d.Lieu, ["DRGPP_DEPARTEMENT_NAISS"] = d.Departement, ["DRGPP_PAYS"] = d.Pays, ["DRGPP_NATIONALITE"] = d.Nationalite,
+                ["DRGPP_ETAT_INFO"] = "1", ["DRGPP_TUTELLE"] = false, ["DRGPP_CURATELLE"] = false,
+            }), ct);
+            var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
+            if (colCasier.Contains("CSRJD_ID_ACTRC"))
+            {
+                var (numero, r5) = await NumeroAsync(geste, "RCJN", jour.Year, ct);
+                if (numero is null) return IssueGeste.Refuser(r5!);
+                numCasier = numero;
+                await InsererAsync(geste, "v2.CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", Present(colCasier, new Dictionary<string, object?>
+                {
+                    ["CSRJD_ID_ACTRC"] = idAction, ["CSRJD_NUM_ORDRE"] = (short)1, ["CSRJD_SEXE"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
+                    ["CSRJD_PATRONYME"] = d.Nom, ["CSRJD_PRENOMS_ETAT_CIVIL"] = d.Prenoms, ["CSRJD_NOM_USAGE"] = d.NomUsage ?? d.Nom,
+                    ["CSRJD_DATE_NAISSANCE"] = d.Naissance, ["CSRJD_DATE_NAISS_FORCEE"] = false, ["CSRJD_LIEU_NAISSANCE"] = d.Lieu,
+                    ["CSRJD_DEPARTEMENT_NAISS"] = d.Departement, ["CSRJD_PAYS"] = d.Pays, ["CSRJD_NOM_PERE"] = d.Nom, ["CSRJD_ETAT_CJN"] = "1",
+                    ["CSRJD_ETAT_INFO"] = "1", ["CSRJD_NATIONALITE"] = d.Nationalite, ["CSRJD_NUM_CHRONO"] = numero,
+                    ["CSRJD_DATE_HEURE_CREATION"] = geste.Maintenant, ["CSRJD_CODE_MOTIF"] = "IRC",
+                }), ct);
+            }
+            administration.Add(BodaccV2.PhraseModificationDirigeant(d.Nom, d.Prenoms, d.NomUsage ?? d.Nom, part: false, await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction));
+        }
+
+        // TSSEP : l'ancien siège et l'ancien établissement principal deviennent ASM et AEPM ; les nouveaux sont leurs copies à la nouvelle adresse.
+        int? nouveauSiege = null;
+        if (tssep && siegeActuel is not null)
+        {
+            nouveauSiege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct);
+            var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+            foreach (var ancien in new[] { siegeActuel, principalActuel }.OfType<Etablissement>())
+            {
+                var sets = new List<string> { $"ETBLS_TYPE_ADRESSE = '{(ancien.Type == "SPM" ? "ASM" : "AEPM")}'", "ETBLS_SUPPRIME = 1" };
+                if (colEtab.Contains("ETBLS_SUPPRIM_DATE_FIN")) sets.Add("ETBLS_SUPPRIM_DATE_FIN = @maintenant");
+                if (colEtab.Contains("ETBLS_NUM_ORDRE")) sets.Add("ETBLS_NUM_ORDRE = ISNULL(ETBLS_NUM_ORDRE, 0) + 100000");
+                await geste.EcrireAsync($"UPDATE v2.ETABLISSEMENT SET {string.Join(", ", sets)} WHERE ETBLS_ID_ETBLS = @id", ct,
+                    new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", ancien.Id));
+                int? activite = null;
+                if (ancien.IdActivite is { } idActivite && colEtab.Contains("ETBLS_ID_ACTVT"))
+                    activite = await CopierAsync(geste, "v2.ACTIVITE", "ACTVT_ID_ACTVT", idActivite, new Dictionary<string, object?>(), ct);
+                var remplace = new Dictionary<string, object?>
+                {
+                    ["ETBLS_ID_ADRBS"] = nouveauSiege, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_TYPE_ADRESSE"] = ancien.Type,
+                    ["ETBLS_SUPPRIME"] = false, ["ETBLS_SUPPRIM_DATE_FIN"] = null,
+                };
+                if (nic.Length > 0) remplace["ETBLS_NIC"] = nic;
+                if (activite is not null) remplace["ETBLS_ID_ACTVT"] = activite;
+                await CopierAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", ancien.Id, Present(colEtab, remplace), ct);
+            }
+        }
+
+        // CAPI : le capital de l'inscrit PM, modifié sur place (ou créé s'il n'en a pas).
+        if (capi && capitalActuel.IdInscrit is { } idInscrit)
+        {
+            var colCapital = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
+            if (capitalActuel.IdCapital is { } idCapital)
+                await geste.EcrireAsync($"""
+                    UPDATE v2.CAPITAL SET CPTL_MONTANT = @m, CPTL_MONNAIE = @mo{(colCapital.Contains("CPTL_VARIABLE") ? ", CPTL_VARIABLE = @v" : "")}
+                    WHERE CPTL_ID_CPTL = @id
+                    """, ct, new SqlParameter("@m", (object?)capital ?? DBNull.Value), new SqlParameter("@mo", monnaie), new SqlParameter("@v", variable),
+                    new SqlParameter("@id", idCapital));
+            else
+                await geste.InsererAsync("v2.CAPITAL", "CPTL_ID_CPTL", Present(colCapital, new Dictionary<string, object?>
+                {
+                    ["CPTL_ID_INSPM"] = idInscrit, ["CPTL_MONNAIE"] = monnaie, ["CPTL_MONTANT"] = capital, ["CPTL_VARIABLE"] = variable,
+                    ["CPTL_PARTIEL_LIBERE"] = false, ["CPTL_APPORTS_NATURE"] = false, ["CPTL_APPORT_INDUSTRIE"] = false, ["CPTL_ETAT_INFO"] = "1",
+                }), ct);
+        }
+
+        // La demande validée, son affaire, sa ligne au rapport général ; la réponse à la réclamation.
+        var idAffaire = await AffaireAsync(geste, demande, ct);
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
+                   DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant
+            WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@action", idAction), new SqlParameter("@gestion", dossier.Gestion),
+            new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
+        await LigneRapportAsync(geste, demande.Id, "V", ct);
+        if (evenementEnAttente is { } evenementRepondu)
+            await ReclamationRefusV2.ReceptionAsync(geste, evenementRepondu, reception!.Value, survenus: true, ct);
+
+        // La facture, les éditions « lot un », l'annonce BODACC.
+        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
+        if (facture is null) return IssueGeste.Refuser(refusFacture!);
+        if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame)
+            await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
+        var editions = new List<string>();
+        foreach (var (code, rang, nombre, sceau, bac, sans, libelle) in EditionsValidation())
+            if (!Coche(S(EditionsRcsV2.Etape, sans)))
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, code, rang, null, sceau, ct, nombre, bac, rectoVerso: true, differe: true);
+                editions.Add(libelle);
+            }
+        int? idAnnonce = null;
+        if (annonce is not null)
+            idAnnonce = await BodaccV2.EcrireModificationAsync(geste, annonce, idAction, new BodaccV2.Modification(
+                string.Join(" ", codes.Select(c => c.Descriptif)), capi ? capital : null, monnaie, capi && variable, nouveauSiege, administration), ct);
+
+        var faits = new List<string>();
+        if (partants.Count > 0) faits.Add($"départ de {string.Join(", ", partants.Select(p => $"{p.Patronyme} {p.Prenoms} ({p.Fonction})"))}");
+        if (nouveau is not null) faits.Add($"arrivée de {nouveau.Nom} {nouveau.Prenoms} ({nouveau.Fonction}){(numCasier is null ? "" : $", casier judiciaire à interroger : {numCasier}")}");
+        if (tssep) faits.Add($"nouveau siège {string.Join(" ", new[] { S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie }.Where(m => m.Length > 0))}, {codePostal} {commune.ToUpperInvariant()}");
+        if (capi) faits.Add($"capital {(capital is null ? "variable" : $"{Montant(capital.Value)} {monnaie}")}{(variable && capital is not null ? " variable" : "")}");
+        var message = $"Modification enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination}, " +
+                      $"demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, dépôt {numDepot}, évènement{(codes.Count > 1 ? "s" : "")} " +
+                      $"{string.Join(", ", codes.Select(c => c.Code))} ({string.Join(" ; ", faits)}) ; {facture.Message()} ; éditions mises dans la file : " +
+                      $"{(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
+                      $"{(annonce is null ? "sans annonce BODACC" : BodaccV2.Message(annonce))}. {NonRepris}";
+        if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
+        return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
+        [
+            new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(dossier.Gestion)}", dossier.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
+                new { Demande = demande.Numero, Arrivee = numArrivee, Chrono = chrono, Depot = numDepot, Evenements = codes.Select(c => c.Code).ToArray(),
+                      Partants = partants.Select(p => $"{p.Fonction} {p.Patronyme} {p.Prenoms}").ToArray(),
+                      Nouveau = nouveau is null ? null : $"{nouveau.Fonction} {nouveau.Nom} {nouveau.Prenoms}", NouveauSiege = nouveauSiege, Capital = capi ? capital : null }),
+            .. facture.Traces(idClientCree),
+            .. idAnnonce is { } ida
+                ? [new TraceGeste("dossier", $"l'annonce BODACC {annonce!.Type} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}", ida.ToString(CultureInfo.InvariantCulture),
+                    "a cree", null, new { annonce.Type, annonce.Etat, Action = idAction })]
+                : Array.Empty<TraceGeste>(),
+        ]);
+    }
+
+    /// <summary>
+    /// LA RÉCLAMATION, LA MISE EN ATTENTE ET LE REFUS d'une modification (voir l'en-tête, « CE QU'ÉCRIT UNE DÉCISION ») : la modification n'est
+    /// pas enregistrée ; la demande passe réclamée (N), en attente (W) ou refusée (O), avec son évènement attendu, son motif, sa lettre et, pour
+    /// un refus, sa facture et sa lettre recommandée.
+    /// </summary>
+    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue demande, DossierModifie dossier, CancellationToken ct)
+    {
+        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        var jour = geste.Maintenant.Date;
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_RCS_RECL", "R_CODEMOTIF_RCS_REF", ct, attenteAdmise: true);
+        var erreurs = new List<ChampEnErreur>(erreursMotif);
+        var decision = ReclamationRefusV2.Decision(geste);
+        var (refus, attente) = (decision == ReclamationRefusV2.Refuser, decision == ReclamationRefusV2.Attendre);
+        var etat = refus ? "O" : attente ? "W" : "N";
+        DateTime? arrivee = demande.Creation?.Date ?? jour;
+        if (S(EtapeDemande, ChampArrivee) is { Length: > 0 } texteArrivee)
+        {
+            if (Date(texteArrivee) is { } lue) arrivee = lue.Date;
+            else erreurs.Add(IssueGeste.Champ(EtapeDemande, ChampArrivee, $"« {EtapeDemande} › {ChampArrivee} » : date illisible ({texteArrivee})."));
+        }
+        if (arrivee > jour) erreurs.Add(IssueGeste.Champ(EtapeDemande, ChampArrivee, "La date d'arrivée doit être antérieure ou égale à la date du jour."));
+        var evenement = await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenementAttendu, ct);
+        var reclamee = evenement is { } ev && await ReclameeAsync(geste, ev, ct);
+        // La lettre d'un refus (MODELE_LI_EDITION ARECRET22, 23, 24) : même règle que l'immatriculation (EcrivainImmatriculation.DeciderAsync).
+        var lettre = S(EtapeReclamation, ChampLettreRefus);
+        var sansLettre = Coche(S(EditionsRcsV2.Etape, SansLettre));
+        if (!refus && lettre.Length > 0)
+            erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus, $"La lettre de refus ne sert qu'à un refus : videz-la pour « {decision} »."));
+        else if (refus && !sansLettre)
+        {
+            if (lettre.Length == 0)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"La lettre de refus est obligatoire : « {LettreNonRegularisee} », « {LettreNonConformite} » ou « {LettreDemandeClient} » (les notifications de refus de RIG v2)."));
+            else if (lettre is not (LettreNonRegularisee or LettreNonConformite or LettreDemandeClient))
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"« {lettre} » n'est pas une lettre de refus : « {LettreNonRegularisee} », « {LettreNonConformite} » ou « {LettreDemandeClient} »."));
+            else if (lettre == LettreNonRegularisee && !reclamee)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"« {LettreNonRegularisee} » notifie le refus d'une demande réclamée : celle-ci ne l'a jamais été. Choisissez « {LettreNonConformite} » ou « {LettreDemandeClient} »."));
+            else if (lettre == LettreNonConformite && reclamee)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"« {LettreNonConformite} » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « {LettreNonRegularisee} » ou « {LettreDemandeClient} »."));
+        }
+        DateTime? reception = null;
+        if (S(EtapeReclamation, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
+        {
+            if (evenement is null)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    "La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+            else if (Date(texteReception) is not { } lue || lue.Date > jour)
+                erreurs.Add(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+            else reception = lue.Date;
+        }
+        var client = S(FacturationV2.Etape, FacturationV2.ChampClient);
+        if (refus && client.Length == 0)
+            erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
+                "Le client à facturer est obligatoire : un refus de modification est facturé (décision de refus, avec la réclamation qui l'a précédé)."));
+        if (!refus && Facturation.Skip(2).FirstOrDefault(c => S(FacturationV2.Etape, c).Length > 0) is { } champFacture)
+            erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, champFacture,
+                $"{(attente ? "Une mise en attente" : "Une réclamation")} n'est pas facturée à sa saisie : ses frais le sont avec le refus ou la validation qui suit. Videz ce champ."));
+        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+
+        // La facture du refus (REJETRCS : RCREJ après une réclamation, puis RCSMOPMR22 : RCRET), chaque titre avec sa composition.
+        FacturationV2.Preparation? facturation = null;
+        FacturationV2.ClientChoisi? clientLettre = null;
+        if (refus)
+        {
+            List<FacturationV2.ArticleDemande> articles = reclamee
+                ? [new("21-RCREJ", 1, dossier.Denomination), new("21-RCRET", 1, dossier.Denomination)]
+                : [new("21-RCRET", 1, dossier.Denomination)];
+            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier.Entite, CodeProcessus, articles, arrivee!.Value, demande.Inpi, ct);
+            if (preparee is null) return refusFacturation!;
+            facturation = preparee;
+        }
+        else if (client.Length > 0)
+        {
+            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, dossier.Entite, CodeProcessus, ct);
+            if (lu is null) return refusClient!;
+            clientLettre = expedition ?? lu;
+        }
+
+        // ------------------------------------------------ LES ÉCRITURES (9RMJ21 « rejet attendre formalité »)
+        string? numArrivee = null;
+        var idAction = demande.IdAction;
+        if (idAction is null)
+        {
+            var (numero, refusNumero) = await NumeroAsync(geste, "RA1", arrivee!.Value.Year, ct);
+            if (numero is null) return IssueGeste.Refuser(refusNumero!);
+            numArrivee = numero;
+            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            {
+                ["IdDossier"] = dossier.Id, ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1",
+                ["EtatAction"] = "1", ["SurNotification"] = false,
+            }, ct);
+        }
+        int? idExpedition = null;
+        if (clientLettre is not null) idExpedition = (await FacturationV2.ClientAsync(geste, clientLettre, ct)).Id;
+        var expeditionEcrite = idExpedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct);
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_ACTRC = @action, DMND_ID_DSRCS = @dossier
+                   {(expeditionEcrite ? ", DMND_ID_CLIENT_EXPEDITION = @expedition" : "")}
+            WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@etat", etat), new SqlParameter("@action", idAction), new SqlParameter("@dossier", dossier.Id),
+            new SqlParameter("@expedition", (object?)idExpedition ?? DBNull.Value), new SqlParameter("@id", demande.Id));
+        await LigneRapportAsync(geste, demande.Id, etat, ct);
+        var ecrite = await ReclamationRefusV2.EcrireAsync(geste, demande.Id, TypeEvenementAttendu, etat, motif!, reception, ct);
+        FacturationV2.Facturation? facture = null;
+        int? idClientCree = null;
+        if (refus)
+        {
+            await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+            {
+                ["EVNAT_ID_DMND"] = demande.Id, ["EVNAT_TYPE_EVENEMENT"] = TypeEvenementRetour, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
+            }, ct);
+            var (ecriteFacture, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation!,
+                new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, await AffaireAsync(geste, demande, ct)), ct);
+            if (ecriteFacture is null) return IssueGeste.Refuser(refusFacture!);
+            (facture, idClientCree) = (ecriteFacture, cree);
+            await FraisReclamationAsync(geste, ecrite.IdEvenement, ecriteFacture.Articles, ct);
+            await ReclamationRefusV2.FraisRefusAsync(geste, ecrite.IdEvenement, ecriteFacture.Facture.Ttc, ct);
+        }
+
+        // Les lettres « lot un », immédiates, aux rangs des MB1 de RIG_DEV (la lettre recommandée au rang 7, pas 9 comme une B1_C).
+        var editions = new List<string>();
+        if (!refus && !sansLettre)
+        {
+            await LignesEditionV2.AjouterAsync(geste, demande.Id, "ARECLAREJ_9_IMP", 1, null, "signature", ct, rectoVerso: true);
+            editions.Add("lettre de réclamation");
+        }
+        if (refus)
+        {
+            if (!sansLettre)
+            {
+                var (codeLettre, rangLettre) = lettre switch
+                {
+                    LettreNonRegularisee => ("ARECLARET_23_IMP", (short)1),
+                    LettreDemandeClient => ("ARECLARET_22_IMP", (short)3),
+                    _ => ("ARECLARET_24_IMP", (short)5),
+                };
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, codeLettre, rangLettre, null, "sceau-et-signature", ct, rectoVerso: true);
+                editions.Add("lettre de refus");
+            }
+            if (!Coche(S(EditionsRcsV2.Etape, SansFacture)))
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, "FACT_3_IMP", 8, null, "sceau-et-signature", ct, rectoVerso: true);
+                editions.Add("facture");
+            }
+            if (!sansLettre)
+            {
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, "ILRARRET_1_IMP", 7, null, "sceau-et-signature", ct, bac: "SB3");
+                if (await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
+                {
+                    var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
+                    var reference = demande.Liaison.Length > 0 ? demande.Liaison : demande.Numero;
+                    await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC", new Dictionary<string, object?>
+                    {
+                        ["LTREC_ID_ACTRC"] = idAction, ["LTREC_DATE"] = jour, ["LTREC_REFERENCES_1"] = reference.Length > 15 ? reference[..15] : reference,
+                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
+                    }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                }
+                editions.Add("lettre recommandée avec accusé de réception");
+            }
+        }
+
+        var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
+        var message = $"{quoi} de la modification du dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination} {(refus ? "enregistré" : "enregistrée")} " +
+                      $"dans la base du greffe : demande {demande.Numero} {(refus ? "refusée" : attente ? "en attente" : "en réclamation")}" +
+                      (numArrivee is null ? "" : $", arrivée {numArrivee}") + $", motif {motif!.Code} : {motif.Texte}" +
+                      (facture is not null ? $" ; {facture.Message()}" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
+                      $" ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))}." +
+                      (demande.Inpi || refus
+                          ? " Non repris par la V3 : " + string.Join(", ", new[]
+                          {
+                              demande.Inpi ? "la réponse au guichet unique (INPI)" : null,
+                              refus ? "la notification ARECLARET_33_IMP et la copie CFE de la notification de refus" : null,
+                          }.OfType<string>()) + "."
+                          : "");
+        return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
+        [
+            new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de la modification du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}",
+                demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null, new Dictionary<string, string>
+                {
+                    ["Demande"] = demande.Numero, ["État"] = etat, ["Motif"] = $"{motif.Code} : {motif.Texte}", ["Événement attendu"] = TypeEvenementAttendu,
+                }),
+            .. (facture?.Traces(idClientCree) ?? []),
+        ]);
+    }
+
+    /// <summary>Les éditions « lot un » d'une MB1 validée (11 597 MB1 validées depuis 2025 dans RIG_DEV) : modèle, rang, exemplaires, sceau, bac,
+    /// la case qui la retire, son libellé au message.</summary>
+    private static IEnumerable<(string Code, short Rang, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> EditionsValidation() =>
+    [
+        ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
+        ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
+        ("KBISXML_1_PDF", 3, 3, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+        ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
+    ];
+
+    /// <summary>La demande reçue de numéro <paramref name="numero"/>, verrouillée pour le geste ; null et le refus sinon.</summary>
+    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
+                   d.DMND_NUM_LIAISON, d.DMND_ID_ACTRC, d.DMND_ID_DSRCS
+            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n ORDER BY d.DMND_ID_DMND DESC
+            """, ct, new SqlParameter("@n", numero));
+        if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
+        var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
+        if (code != CodeProcessus)
+            return (null, $"La demande {numero} est une formalité « {code} », pas une modification de société commerciale principale (MB1).");
+        var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
+        if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : sa modification est inscrite.");
+        if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
+        if (etat == "X") return (null, $"La demande {numero} est supprimée.");
+        var liaison = FormeLigne.Texte(r, "DMND_NUM_LIAISON");
+        int? Entier(int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);
+        return (new DemandeRecue(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"), Entier(3),
+                                 FormeLigne.DateDe(r, "DMND_DATE_CREATION"), liaison.StartsWith('J'), etat, liaison, Entier(8), Entier(9)), null);
+    }
+
+    /// <summary>Le dossier modifié : celui de la demande, ou le numéro de gestion saisi (qui doit être le sien si elle en porte un) ; de type B1.</summary>
+    private static async Task<(DossierModifie? Dossier, string? Refus)> DossierAsync(GesteEnCours geste, DemandeRecue demande, string gestion, CancellationToken ct)
+    {
+        if (demande.IdDossier is null && gestion.Length == 0)
+            return (null, $"La demande {demande.Numero} ne porte pas de dossier : saisissez le numéro de gestion du dossier modifié.");
+        DossierModifie? dossier = null;
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) d.Id, d.NumeroGestion, ISNULL(d.TypeRcs, ''), ISNULL(e.Denomination, '')
+            FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            WHERE {(gestion.Length > 0 ? "REPLACE(d.NumeroGestion, ' ', '') = @g" : "d.Id = @id")}
+            ORDER BY d.Id
+            """, ct, new SqlParameter("@g", gestion.Replace(" ", "", StringComparison.Ordinal)), new SqlParameter("@id", (object?)demande.IdDossier ?? DBNull.Value)))
+            if (await r.ReadAsync(ct))
+                dossier = new DossierModifie(r.GetInt32(0), FormeLigne.Texte(r, "NumeroGestion"), r.GetString(2).Trim(), r.GetString(3).Trim());
+        if (dossier is null)
+            return (null, gestion.Length > 0 ? DepotsRcsV2.Introuvable(gestion) : $"Le dossier {demande.IdDossier} de la demande {demande.Numero} est introuvable.");
+        if (demande.IdDossier is { } porte && porte != dossier.Id)
+            return (null, $"La demande {demande.Numero} porte un autre dossier : videz le numéro de gestion, ou saisissez celui de la demande.");
+        if (dossier.TypeRcs != "B1")
+            return (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une MB1 modifie une société commerciale immatriculée à titre principal (B1).");
+        return (dossier, null);
+    }
+
+    /// <summary>Les dirigeants actifs (non supprimés, personnes physiques) du dossier de fonction <paramref name="fonction"/> et de patronyme
+    /// <paramref name="nom"/>, sans tenir compte de la casse.</summary>
+    private static async Task<List<DirigeantInscrit>> DirigeantsAsync(GesteEnCours geste, int dossier, string fonction, string nom, CancellationToken ct)
+    {
+        var supprime = await DemandeClotureeV2.ColonneAsync(geste, "v2.DIRIGEANT", "DRGNT_SUPPRIME", ct);
+        var liste = new List<DirigeantInscrit>();
+        await using var r = await geste.LireAsync($"""
+            SELECT g.DRGNT_ID_DRGNT, RTRIM(g.DRGNT_FONCTION_DIRIGEANT), RTRIM(p.DRGPP_PATRONYME), ISNULL(RTRIM(p.DRGPP_PRENOMS_ETAT_CIVIL), ''), RTRIM(p.DRGPP_NOM_USAGE)
+            FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT
+            WHERE g.DRGNT_ID_DSRCS = @d {(supprime ? "AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0" : "")} AND RTRIM(g.DRGNT_FONCTION_DIRIGEANT) = @f
+                  AND UPPER(RTRIM(p.DRGPP_PATRONYME)) = UPPER(@n)
+            ORDER BY g.DRGNT_ID_DRGNT
+            """, ct, new SqlParameter("@d", dossier), new SqlParameter("@f", fonction), new SqlParameter("@n", nom.Trim()));
+        while (await r.ReadAsync(ct))
+            liste.Add(new DirigeantInscrit(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4)));
+        return liste;
+    }
+
+    /// <summary>Le siège (SPM) et l'établissement principal (EPM) actifs du dossier, avec leur adresse.</summary>
+    private static async Task<List<Etablissement>> EtablissementsAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+        var liste = new List<Etablissement>();
+        await using var r = await geste.LireAsync($"""
+            SELECT e.ETBLS_ID_ETBLS, RTRIM(e.ETBLS_TYPE_ADRESSE), e.ETBLS_ID_ADRBS, ISNULL(RTRIM(a.NomVoie), ''), ISNULL(RTRIM(a.CodePostal), ''),
+                   ISNULL(RTRIM(a.Localite), ''), {(colonnes.Contains("ETBLS_ID_ACTVT") ? "e.ETBLS_ID_ACTVT" : "CAST(NULL AS int)")}
+            FROM v2.ETABLISSEMENT AS e LEFT JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
+            WHERE e.ETBLS_ID_DSRCS = @d AND e.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPM'){(colonnes.Contains("ETBLS_SUPPRIME") ? " AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0" : "")}
+            ORDER BY e.ETBLS_ID_ETBLS
+            """, ct, new SqlParameter("@d", dossier));
+        while (await r.ReadAsync(ct))
+            liste.Add(new Etablissement(r.GetInt32(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.GetString(3), r.GetString(4), r.GetString(5),
+                                        r.IsDBNull(6) ? null : r.GetInt32(6)));
+        return liste;
+    }
+
+    /// <summary>Le numéro de voie de l'adresse <paramref name="id"/> (rec.Adresse).</summary>
+    private static async Task<(string Numero, bool Trouvee)> AdresseLueAsync(GesteEnCours geste, int? id, CancellationToken ct)
+    {
+        if (id is null) return ("", false);
+        await using var r = await geste.LireAsync("SELECT ISNULL(RTRIM(NumeroVoie), '') FROM rec.Adresse WHERE Id = @a", ct, new SqlParameter("@a", id));
+        return await r.ReadAsync(ct) ? (r.GetString(0), true) : ("", false);
+    }
+
+    /// <summary>Le capital de l'inscrit PM du dossier : l'inscrit, la ligne v2.CAPITAL (la première), son montant, sa monnaie, s'il est variable.</summary>
+    private static async Task<(int? IdInscrit, int? IdCapital, decimal? Montant, string? Monnaie, bool Variable)> CapitalAsync(GesteEnCours geste, int dossier,
+        CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct)) return (null, null, null, null, false);
+        var cptl = await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct);
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL, c.CPTL_MONTANT, {(cptl.Contains("CPTL_MONNAIE") ? "RTRIM(c.CPTL_MONNAIE)" : "NULL")},
+                   {(cptl.Contains("CPTL_VARIABLE") ? "CONVERT(bit, ISNULL(c.CPTL_VARIABLE, 0))" : "CONVERT(bit, 0)")}
+            FROM v2.INSCRIT_PM AS pm LEFT JOIN v2.CAPITAL AS c ON c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM
+            WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM, c.CPTL_ID_CPTL
+            """, ct, new SqlParameter("@d", dossier));
+        if (!await r.ReadAsync(ct)) return (null, null, null, null, false);
+        return (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : Convert.ToDecimal(r.GetValue(2), CultureInfo.InvariantCulture),
+                r.IsDBNull(3) ? null : r.GetString(3), !r.IsDBNull(4) && r.GetBoolean(4));
+    }
+
+    /// <summary>Le libellé développé d'un code d'évènement RCS (R_CODEEVENEM_DEVELOPPE_EDIT, le texte de l'évènement) et son objet du dépôt
+    /// (R_CODEEVENEM_OBJET_DEPOT) ; null s'il n'existe pas. Une base sans libellé développé prend le libellé d'écran.</summary>
+    private static async Task<(string? Developpe, bool ObjetDepot)> CodeEvenementAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.CODE_EVENEMENT_RCS", ct)) return (null, false);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
+        string C(string nom) => colonnes.Contains(nom) ? $"NULLIF(RTRIM({nom}), '')" : "NULL";
+        await using var r = await geste.LireAsync($"""
+            SELECT COALESCE({C("R_CODEEVENEM_DEVELOPPE_EDIT")}, {C("R_CODEEVENEM_LIBELLE_ECRAN")}, R_CODEEVENEM_VALEUR),
+                   {(colonnes.Contains("R_CODEEVENEM_OBJET_DEPOT") ? "CONVERT(bit, ISNULL(R_CODEEVENEM_OBJET_DEPOT, 1))" : "CONVERT(bit, 1)")}
+            FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c
+            """, ct, new SqlParameter("@c", code));
+        return await r.ReadAsync(ct) ? (r.GetString(0).Trim(), r.GetBoolean(1)) : (null, false);
+    }
+
+    /// <summary>La fonction de dirigeant de RIG v2 : son libellé développé (celui de la phrase BODACC), sinon son libellé d'écran, sinon son code ;
+    /// null si elle n'existe pas (comme EcrivainImmatriculation.FonctionAsync).</summary>
+    private static async Task<string?> FonctionAsync(GesteEnCours geste, string fonction, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct)) return fonction;
+        var developpe = await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_DEVELOPPE_EDIT", ct);
+        var ecran = await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_LIBELLE_ECRAN", ct);
+        await using var r = await geste.LireAsync($"""
+            SELECT COALESCE({(developpe ? "NULLIF(RTRIM(R_FONCTIONDI_DEVELOPPE_EDIT), ''), " : "")}{(ecran ? "NULLIF(RTRIM(R_FONCTIONDI_LIBELLE_ECRAN), ''), " : "")}R_FONCTIONDI_VALEUR)
+            FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = @f
+            """, ct, new SqlParameter("@f", fonction));
+        return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
+    }
+
+    /// <summary>Une ligne de <paramref name="table"/> recopiée (toutes ses colonnes sauf son identifiant), <paramref name="remplace"/> remplaçant
+    /// les valeurs nommées : l'établissement transféré et son activité, comme RIG v2 les recrée à la nouvelle adresse. Rend l'id de la copie.</summary>
+    private static async Task<int> CopierAsync(GesteEnCours geste, string table, string colonneId, int id, IReadOnlyDictionary<string, object?> remplace,
+        CancellationToken ct)
+    {
+        var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        await using (var r = await geste.LireAsync($"SELECT * FROM {table} WHERE {colonneId} = @id", ct, new SqlParameter("@id", id)))
+            if (await r.ReadAsync(ct))
+                for (var i = 0; i < r.FieldCount; i++)
+                    if (!string.Equals(r.GetName(i), colonneId, StringComparison.OrdinalIgnoreCase)) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+        foreach (var (cle, valeur) in remplace) valeurs[cle] = valeur;
+        return await geste.InsererAsync(table, colonneId, valeurs, ct);
+    }
+
+    /// <summary>Vrai si l'évènement attendu <paramref name="evenement"/> a déjà été réclamé (un détail N).</summary>
+    private static async Task<bool> ReclameeAsync(GesteEnCours geste, int evenement, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N'", ct,
+            new SqlParameter("@e", evenement));
+        return await r.ReadAsync(ct);
+    }
+
+    /// <summary>Les frais de la réclamation facturée (le titre RCREJ et sa composition, jusqu'au titre suivant) : sur l'évènement attendu et son
+    /// dernier détail réclamé (EcrivainImmatriculation.FraisReclamationAsync, même règle).</summary>
+    private static async Task FraisReclamationAsync(GesteEnCours geste, int evenement, IReadOnlyList<FacturationV2.ArticleEcrit> articles, CancellationToken ct)
+    {
+        decimal frais = 0;
+        var dans = false;
+        foreach (var a in articles)
+        {
+            if (a.Code.EndsWith("-RCREJ", StringComparison.Ordinal)) dans = true;
+            else if (a.Code.EndsWith("-RCRET", StringComparison.Ordinal) || a.Code.EndsWith("-RCMPM", StringComparison.Ordinal)) dans = false;
+            if (dans) frais += a.Ttc;
+        }
+        if (frais == 0) return;
+        await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_FRAIS_RECLAMATION = @f WHERE EVNAT_ID_EVNAT = @e", ct,
+            new SqlParameter("@f", frais), new SqlParameter("@e", evenement));
+        await geste.EcrireAsync("""
+            UPDATE v2.EVENEMENT_ATTENDU_DETAIL SET EVATDT_FRAIS_RECLAMATION = @f
+            WHERE EVATDT_ID_EVATDT = (SELECT MAX(EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N')
+            """, ct, new SqlParameter("@f", frais), new SqlParameter("@e", evenement));
+    }
+
+    /// <summary>L'affaire de la demande ; créée et liée si elle n'en a pas (Demande.cs:493).</summary>
+    private static async Task<int> AffaireAsync(GesteEnCours geste, DemandeRecue demande, CancellationToken ct)
+    {
+        if (demande.IdAffaire is { } existante) return existante;
+        var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+            new SqlParameter("@a", idAffaire), new SqlParameter("@id", demande.Id));
+        return idAffaire;
+    }
+
+    /// <summary>Le numéro d'arrivée (RA1) de l'action du registre <paramref name="idAction"/> ; null si elle n'existe pas.</summary>
+    private static async Task<string?> NumeroArriveeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT NumeroArrivee FROM rec.ActionRegistre WHERE Id = @a", ct, new SqlParameter("@a", idAction));
+        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroArrivee") : null;
+    }
+
+    /// <summary>Une adresse en France (rec.Adresse = ADRESSE_BASE) : une adresse identique est reprise, sinon créée (EcrivainImmatriculation.AdresseAsync).</summary>
+    private static async Task<int> AdresseAsync(GesteEnCours geste, string numero, string typeVoie, string voie, string complement, string codePostal,
+                                                string commune, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) Id FROM rec.Adresse
+            WHERE ISNULL(RTRIM(NumeroVoie), '') = @num AND ISNULL(RTRIM(TypeVoie), '') = @type AND RTRIM(NomVoie) = @voie
+                  AND ISNULL(RTRIM(SuiteAdresse), '') = @suite AND RTRIM(CodePostal) = @cp AND RTRIM(Localite) = @ville
+            ORDER BY Id DESC
+            """, ct, new SqlParameter("@num", numero.Trim()), new SqlParameter("@type", typeVoie.Trim()), new SqlParameter("@voie", voie.Trim()),
+            new SqlParameter("@suite", complement.Trim()), new SqlParameter("@cp", codePostal.Trim()), new SqlParameter("@ville", commune.Trim().ToUpperInvariant())))
+            if (await r.ReadAsync(ct)) return r.GetInt32(0);
+        return await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        {
+            ["NumeroVoie"] = NulSiVide(numero), ["TypeVoie"] = NulSiVide(typeVoie), ["NomVoie"] = voie.Trim(), ["SuiteAdresse"] = NulSiVide(complement),
+            ["CodePostal"] = codePostal.Trim(), ["Localite"] = commune.Trim().ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
+        }, ct);
+    }
+}
