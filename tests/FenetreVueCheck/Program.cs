@@ -97,7 +97,28 @@ internal static class Programme
                 .GetMethod("RestaurerPose", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .Invoke(autre, null)!;
             Exiger(!restauree1, "la fenetre 1 garde SA place : rien de memorise, placement par defaut");
+            Exiger(autre.Title == "Seal - Document", $"fenetre document 1 : titre taskbar « {autre.Title} »");
             autre.Close();
+
+            // --- Titres de fenetre dans la barre des taches Windows : « Seal » (conv-2394, 06/12/2026).
+            var principale = new MainWindow();
+            Exiger(principale.Title == "Seal", $"fenetre principale : titre taskbar « {principale.Title} »");
+            principale.Close();
+
+            var doc2 = new FenetreDocument(2);
+            Exiger(doc2.Title == "Seal - Document 2", $"fenetre document 2 : titre taskbar « {doc2.Title} »");
+            doc2.Close();
+
+            var vueNommee = new FenetreVue("PROC_XAFF", "Nouvelle instance");
+            Exiger(vueNommee.Title == "Seal - Nouvelle instance", $"fenetre vue nommee : titre « {vueNommee.Title} »");
+            vueNommee.Close();
+
+            var vueVide = new FenetreVue("PROC_XAFF", "");
+            Exiger(vueVide.Title == "Seal", $"fenetre vue sans libelle : titre « {vueVide.Title} »");
+            vueVide.Close();
+
+            var indexHtml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../wwwroot/index.html"));
+            Exiger(indexHtml.Contains("<title>Seal</title>"), "wwwroot/index.html porte le titre « Seal »");
         }
         finally
         {

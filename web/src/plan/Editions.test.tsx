@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
@@ -549,8 +551,13 @@ describe('Panneau des editions : ajouter et retirer un destinataire', () => {
   it('le bouton « Ajouter un destinataire », SOUS le tableau, ouvre le menu : sa recherche, les destinataires du dossier puis les institutionnels', () => {
     const { container } = rendre(editions, false, 360, { destinataires })
     const tableau = container.querySelector('.rig-editions__tableau')!
-    // Dans le pied colle en bas du tableau qui defile (05/12/2026 : visible sans descendre).
+    // Tout en bas du tableau, comme la derniere ligne (demande du 05/12/2026) : plus colle en bas de la fenetre.
     expect([tableau.lastElementChild!.className, tableau.lastElementChild!.firstElementChild]).toEqual(['rig-editions__pied', bouton()])
+    const css = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+    const pied = /(?:^|\n)\.rig-editions__pied\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(pied).not.toMatch(/\bposition\s*:\s*sticky\b/)
+    expect(pied).toMatch(/\bmin-height\s*:\s*48px\b/)
+    expect(pied).toMatch(/\bborder-top\s*:\s*1px solid var\(--rig-bord-faible\)/)
     expect([bouton()!.textContent, bouton()!.getAttribute('aria-haspopup'), bouton()!.getAttribute('aria-expanded')])
       .toEqual(['Ajouter un destinataire', 'dialog', 'false'])
     expect(bouton()!.querySelector('svg')).not.toBeNull()

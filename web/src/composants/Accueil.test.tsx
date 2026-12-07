@@ -35,10 +35,21 @@ describe('Accueil : la coquille et le menu', () => {
     expect(container.firstElementChild!.className).toBe('rig-accueil rig-accueil--menu-reduit')
   })
 
-  it('le menu n\'a plus de bouton de repli (retire a la demande de l\'utilisateur, 03/12/2026)', () => {
-    const { container } = rendre()
-    expect(container.querySelector('.rig-menu__replier')).toBeNull()
-    expect(container.querySelector('[title="Reduire le menu"]')).toBeNull()
+  it('le logo Seal ramene a l\'accueil et la pastille de survol replie le menu en rail (conv-2394)', () => {
+    const plan = vi.fn()
+    const geste = vi.fn<(g: GesteIle) => void>()
+    const vue = vuePlan()
+    vue.chiffres.deplie = 1
+    vue.entete.panneauOuvert = true
+    const { container } = render(<Accueil vue={vue} geste={geste} plan={plan} />)
+    fireEvent.click(container.querySelector('.rig-menu__replier')!)
+    fireEvent.click(container.querySelector('.rig-menu__marque')!)
+    expect(geste.mock.calls.map(([g]) => [g.nom, g.valeur])).toEqual([
+      ['menu', null],
+      ['chiffre', 1],
+      ['fermerPanneauTuiles', null],
+    ])
+    expect(plan).toHaveBeenCalledWith('accueil')
   })
 
   it('une operation se deplie en accordeon : chevron, pastille (rail reduit), titre, compte ; un clic la deplie ou la replie', () => {

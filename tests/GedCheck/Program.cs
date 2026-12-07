@@ -260,30 +260,21 @@ var racineDetachee = Regex.Match(racinesFenetres, @"public sealed class RacineDo
 Exiger(racineDetachee.Contains("public override string Composant => \"DocumentDetacheVue\";")
        && fenDoc.Contains("Racine = new Pont.RacineDocumentDetache(App.Partage, rang);"),
     "la fenetre detachee monte la vue React du document (RacineDocumentDetache)");
-// L'objectif (zoom) du document detache doit etre MODULABLE et INDIVIDUEL :
-// boutons +/- dans la vue detachee, applique au document, et etat garde DANS la
-// vue (jamais dans DocumentPartage, sinon les fenetres zoomeraient ensemble).
-// PORTE EN REACT (lot 6) : la coquille reste la racine de FenetreDocument ; la
-// vue est web/src/composants/DocumentDetacheVue.tsx, la piece vient de
-// Pont/DocumentDetacheVue.cs. L'objectif est un etat React de CETTE fenetre.
+// La fenetre detachee (portee en React au lot 6) est web/src/composants/DocumentDetacheVue.tsx,
+// la piece vient de Pont/DocumentDetacheVue.cs. Les boutons de zoom en haut a droite ont ete
+// retires a la demande du 06/12/2026 (la visionneuse PDF embarque deja les siens).
 var tsxDetachee = LireSource("web/src/composants/DocumentDetacheVue.tsx");
 var pontDetachee = LireSource("Pont/DocumentDetacheVue.cs");
 var texteDetachee = racineDetachee + Environment.NewLine + tsxDetachee + Environment.NewLine + pontDetachee;
 Exiger(racineDetachee.Contains("Emplacement.Change += Changer")
        && racineDetachee.Contains("DocumentDetacheVue.Vue(Emplacement)"),
     "la racine de la fenetre detachee suit SON emplacement et re-rend la vue React");
-Exiger(Regex.IsMatch(tsxDetachee, @"onClick=\{\(\) => setZoom\(zoomPlus\)\}")
-       && Regex.IsMatch(tsxDetachee, @"onClick=\{\(\) => setZoom\(zoomMoins\)\}"),
-    "la fenetre detachee porte les boutons d'objectif (zoom + et -)");
-Exiger(Regex.IsMatch(tsxDetachee, @"rig-apercu__pages""[^>]{0,120}?zoom"),
-    "l'objectif s'applique aux pages du document detache");
+Exiger(!tsxDetachee.Contains("rig-zoom") && !tsxDetachee.Contains("setZoom")
+       && !css.Contains(".rig-zoom"),
+    "la fenetre detachee n'affiche plus de boutons de zoom en haut a droite");
 Exiger(racineDetachee.Contains("public int Rang => rang;")
        && racineDetachee.Contains("Emplacement = partage.Emplacement(rang);"),
     "la vue detachee sait QUEL document elle affiche (son rang)");
-Exiger(Regex.IsMatch(tsxDetachee, @"const \[zoom, setZoom\] = useState\(1\.0\)")
-       && !Regex.IsMatch(pontDetachee + racineDetachee, @"Zoom")
-       && !Regex.IsMatch(File.ReadAllText(Path.Combine(racine, "Metier/DocumentPartage.cs")), @"Zoom"),
-    "l'objectif est propre a CHAQUE fenetre detachee (etat local, pas partage)");
 Exiger(Regex.Matches(File.ReadAllText(Path.Combine(racine, "Metier/DocumentPartage.cs")),
         @"public static string TextePage").Count == 1 &&
        !Regex.IsMatch(texteDetachee, @"parPage") && pontDetachee.Contains("DocumentPartage.TextePage(piece, f)"),

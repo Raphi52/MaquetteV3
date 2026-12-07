@@ -354,7 +354,7 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan }:
   }
   return (
     <>
-      {/* Colle en bas du tableau qui defile, comme l'en-tete en haut : le bouton se voit sans descendre (05/12/2026). */}
+      {/* Tout en bas du tableau, comme la derniere ligne : defile avec les lignes (05/12/2026). */}
       <div className="rig-editions__pied">
         <button ref={bouton} type="button" className="rig-editions__ajouter" aria-haspopup="dialog" aria-expanded={ouvert !== null}
                 aria-controls={ouvert ? id : undefined} onClick={() => poserOuvert(ouvert ? null : { choisi: null })}>

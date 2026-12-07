@@ -22,6 +22,7 @@ import { RaccourcisDossier } from './AideClavier'
 import { Apercu } from './Apercu'
 import { EditionsDossier } from './Editions'
 import { Bilan, Etapes } from './Etapes'
+import { CompteurScellement, SceauCire, useScellementCire } from './ScellementCire'
 import { EnCoursDossier, ResteAFaire, SuiviDossier, titreEnCours } from './Suivi'
 import { TacheDossier } from './Tache'
 import type { DefilementVue, DossierVue, GestePlan } from './types'
@@ -88,8 +89,20 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   const puceTache = d.tache && (
     <span className="rig-vged__defauts-tache" title={'Tache ouverte : ' + d.tache.titre}>{d.tache.code}</span>
   )
+  const scellement = useScellementCire({
+    numero: d.numero,
+    valide: d.etapes?.recap.valide ?? false,
+    scellement: d.scellement ?? null,
+    plan,
+  })
+  const classeScellement =
+    scellement.phase === 'frappe' ? ' rig-vged--scelle-frappe'
+      : scellement.phase === 'glisse' ? ' rig-vged--scelle-glisse'
+        : scellement.phase === 'entree' ? ' rig-vged--scelle-entree'
+          : ''
+  const statutFilet = scellement.afficherSceau || d.etapes?.recap.valide ? 'ok' : d.statut
   return (
-    <div className="rig-vged">
+    <div className={'rig-vged' + classeScellement}>
       <div className="rig-vged__entete">
         {/* La fleche ramene a l'accueil comme la maison : l'onglet de l'affaire
             reste dans la barre (19/11/2026). La croix, a droite, la ferme.
@@ -100,7 +113,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
           </button>
         )}{' '}
-        <span className={'rig-filet-v rig-filet-v--' + d.statut}></span>{' '}
+        <span className={'rig-filet-v rig-filet-v--' + statutFilet}></span>{' '}
         {/* IDENTITE (proposition 5 du /draft du 19/11/2026) : le numero et l'objet
             en titre, la FICHE SOMMAIRE en puces dessous -- les champs d'identite
             que RIG v2 affiche au-dessus du treeview (PROC_VDOSSIER). UN SEUL
@@ -188,6 +201,11 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
               </div>
             </details>
           </div>
+        )}
+        {scellement.afficherCompteur && (
+          <CompteurScellement avant={scellement.avant} apres={scellement.apres}
+                              roule={scellement.roule} cle={scellement.cle}
+                              suivant={d.scellement?.suivant ?? null} />
         )}
         <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'affaire" aria-label="Fermer l'affaire" onClick={() => plan('fermerDossier')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
@@ -281,7 +299,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             )}
             {d.etapes && (
               <Etapes key="etapes" etapes={d.etapes} pagination={pagination} defilement={defilement}
-                      defilementJoue={defilementJoue} plan={plan} />
+                      defilementJoue={defilementJoue} plan={plan}
+                      onValider={scellement.declencher} enFrappe={scellement.phase === 'frappe'} />
             )}
           </div>
         )}
@@ -316,6 +335,12 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                        destinataires={d.editionsDestinataires} documents={d.editionsDocuments} plan={plan} />
       {/* LES RACCOURCIS d'une lettre et leur aide « ? » (lot 5, AideClavier.tsx). */}
       <RaccourcisDossier verbes={d.actions} numero={d.numero} plan={plan} copier={copier} actif={clavier} />
+      {scellement.afficherSceau && (
+        <SceauCire phase={scellement.phase} cle={scellement.cle}
+                   numero={d.numero} objet={d.objet}
+                   greffe={d.scellement?.greffe ?? ''}
+                   suivant={scellement.suivant} avecDocument={d.apercu !== null} />
+      )}
     </div>
   )
 }

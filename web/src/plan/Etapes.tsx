@@ -29,9 +29,13 @@ export interface ProprietesEtapes {
   /** Le numero du dernier defilement joue : tenu par l'application, il survit a la fermeture des etapes. */
   defilementJoue: MutableRefObject<number>
   plan: GestePlan
+  /** Rappel pose par la visionneuse pour declencher le scellement de cire au clic sur Valider. */
+  onValider?: () => void
+  /** Vrai pendant la frappe du sceau (onde dorée sur le bouton). */
+  enFrappe?: boolean
 }
 
-export function Etapes({ etapes, pagination, defilement, defilementJoue, plan }: ProprietesEtapes) {
+export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, onValider, enFrappe = false }: ProprietesEtapes) {
   const zone = useRef<HTMLDivElement>(null)
   const planCourant = useRef(plan)
   useEffect(() => { planCourant.current = plan }, [plan])
@@ -66,7 +70,7 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan }:
           })}
         </div>
       </div>{' '}
-      <Pied etapes={etapes} plan={plan} />
+      <Pied etapes={etapes} plan={plan} onValider={onValider} enFrappe={enFrappe} />
     </div>
   )
 }
@@ -160,10 +164,11 @@ function Corps({ page, plan }: { page: PageEtapeVue, plan: GestePlan }) {
  * et le bilan se deroule sous la pastille de l'entete. L'ordre du balisage est
  * celui de la tabulation (champs, Valider, outils).
  */
-function Pied({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
+function Pied({ etapes, plan, onValider, enFrappe }: { etapes: EtapesVue, plan: GestePlan, onValider?: (() => void) | undefined, enFrappe: boolean }) {
   const { recap } = etapes
   const etat = recap.valide ? 'valide' : recap.nombre > 0 ? 'bloque' : 'pret'
   const n = recap.nombre
+  const classeFrappe = enFrappe ? ' rig-guide__valider--frappe' : ''
   return (
     <div className={'rig-guide__controle rig-guide__controle--' + etat}>
       <div className="rig-guide__validation">
@@ -172,10 +177,10 @@ function Pied({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
       {/* Valider n'est possible que sans aucun defaut -- l'etat du dossier
           « Conforme » compris -- et le C# le reverifie. */}
       {recap.valide
-        ? <button className="rig-bouton rig-guide__valider" onClick={() => plan('rouvrir')}>Rouvrir la saisie</button>
-        : <button className="rig-bouton rig-bouton--fort rig-guide__valider"
+        ? <button className={'rig-bouton rig-guide__valider' + classeFrappe} onClick={() => plan('rouvrir')}>Rouvrir la saisie</button>
+        : <button className={'rig-bouton rig-bouton--fort rig-guide__valider' + classeFrappe}
                   disabled={n > 0}
-                  onClick={() => plan('valider')}>Valider le dossier</button>}{' '}
+                  onClick={() => (onValider ? onValider() : plan('valider'))}>Valider le dossier</button>}{' '}
       <div className="rig-guide__outils">
         {/* Oeil : rouvre le document, au centre, depuis le pied des etapes. */}
         {etapes.oeil && (
