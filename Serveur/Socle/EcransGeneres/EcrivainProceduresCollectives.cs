@@ -57,7 +57,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - PC FACTUREE (mode « Facturer ») : la demande de code MPC validee sur la PC (DMND_CODE_PROSS « MPC », DOSSIER_DEMANDE sur le
 ///     sequenceur 2P, CreationV2.CreerDemandeAsync et RattacherAsync, comme DepotsPcV2.EcrireAsync), puis sa facture au compte de la PC
 ///     (FacturationV2.EcrireAsync : articles, facture, tiers payeur EcritureFactures.TiersPayeurPcAsync, encaissement, reçu s'il est
-///     demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture ;
+///     demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture, source PROC_COLL et PRCLL_NUMERO_SOURCE ;
 ///     OPE_FACTU_GESTCOM.cs:1441 et :1555-1575) ; le tableau des editions de la demande (EditionsV2.DuGesteAsync) ;
 ///   - PC TARIFEE (mode « Tarifer ») : la demande MPC validee, puis les articles tarifés sans numéro de facture
 ///     (FacturationV2.TarifierAsync, comme RIG v2 : Facture.isTarife, OPE_FACTURE_MODE.cs). Aucune facture, aucune édition
@@ -100,8 +100,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     boîte « Voulez-vous récupérer la tarification existante ») ; la V3 ne le propose pas ;
 ///   - L'IMPRESSION AUTOMATIQUE de la facture d'une PC au compte d'un client en compte : RIG v2 lit le parametre du greffe
 ///     GRPAR_EDIT_FACT_COMPTE_PC (OPE_FACTU_GESTCOM.cs:1537-1546) ; la V3 prend le reglage de l'edition (Imprimer non pose) ;
-///   - LA SOURCE « PC » de l'edition Facture (DMNED_CODE_ENTITE_SOURCE, OPE_FACTU_GESTCOM.cs:1566-1567) : le socle n'a pas de source PC ;
-///     l'edition est creee sans source (comme la facture d'une inscription, PROC_INSCRIPTION_GENERIQUE.cs:727-732) ;
 ///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
@@ -146,9 +144,13 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// Imprimee d'office (:1548), sauf au compte d'un client en compte, ou le parametre du greffe decide (:1537-1546, non lu : reglage par defaut).
     /// </summary>
     private static EditionsRcsV2.EditionPrevue EditionFacture(int idDemande, ProcedureLue p, EditionsRcsV2.Destinataire? client)
-        => new("", "LOT2_FACTURE", idDemande, EditionsRcsV2.TypeEdition.Immediat, p.Nom.Length > 0 ? p.Nom : p.Numero, client)
+        => new("", "LOT2_FACTURE", idDemande, EditionsRcsV2.TypeEdition.Immediat, p.Nom, client)
         {
-            Source = new EditionsRcsV2.SourceEdition(null, null),
+            // Sa source (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1575) : l'entite PROC_COLL de la PC (ProcedureCollective.cs:228),
+            // son numero source (PRCLL_NUMERO_SOURCE, ProcedureCollective.cs:230) et son libelle (PRCLL_NOM_AFFAIRE, NomDemande :539-544).
+            // fix-ok: cause mesuree au banc du 07/12/2026 -- la source etait vide (SourceEdition(null, null)) : le controle source-PC de
+            // Apres/PROC_MPC.gestes (bloc 16) tombait en ECHEC ; corrige a la source de RIG v2.
+            Source = new EditionsRcsV2.SourceEdition("PROC_COLL", p.NumeroSource),
             Imprimer = p.ClientEnCompte ? null : true,
         };
 

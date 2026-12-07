@@ -32,6 +32,9 @@ controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' 
 # Son EDITION Facture (LOT2_FACTURE, generee maintenant en mode Facturer : OPE_FACTU_GESTCOM.cs:1441, GenererEditionFacture :1555-1575) : une
 # seule, au client facture, imprimee d'office (client divers : OPE_FACTU_GESTCOM.cs:1546-1548), libelle du document = celui du parametre.
 controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 1|1|Facture
+# Sa SOURCE (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1575) : entite PROC_COLL (ProcedureCollective.cs:228), numero source
+# PRCLL_NUMERO_SOURCE (:230) et libelle PRCLL_NOM_AFFAIRE (NomDemande, :539-544) de la PC 1316102 : l'edition les porte, comme RIG v2.
+controle: SELECT CASE WHEN COUNT(*) = 1 AND MAX(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'PROC_COLL' AND ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(pc.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(pc.PRCLL_NOM_AFFAIRE, '') THEN 1 ELSE 0 END) = 1 THEN 'source-PC' ELSE 'source-ecart' END FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316102 WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => source-PC
 ---
 # 17. « Vérifier » la modification facturee (une autre date, un article) : ses controles passent, rien n'est ecrit (ni facture, ni demande, ni date).
 geste: Enregistrer

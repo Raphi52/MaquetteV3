@@ -172,6 +172,11 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
         public bool AuForfait { get; init; }
         public bool ClientEnCompte { get; init; }
+        /// <summary>PRCLL_NUMERO_SOURCE : la source de la PC que son edition Facture porte (DMNED_VALEUR_ID_SOURCE, ProcedureCollective.cs:230 et
+        /// OPE_FACTU_GESTCOM.cs, GenererEditionFacture :1555-1575) ; vide si la PC n'en a pas.</summary>
+        // fix-ok: cause mesuree au banc du 07/12/2026 -- PRCLL_NUMERO_SOURCE n'etait pas lu par FichePc : l'edition ne pouvait pas porter la
+        // source de la PC (banc Apres/PROC_MPC.gestes, bloc 16, controle source-PC).
+        public string NumeroSource { get; init; } = "";
         public string? Facturation { get; init; }
         public bool AvecAdresse { get; init; }
         public bool AvecEntreprise { get; init; }
@@ -225,7 +230,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     private const string FichePc = """
         SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom, p.PRCLL_DATE_CREATION AS Creation, p.PRCLL_DATE_OUVERTURE AS Ouverture,
                p.PRCLL_DATE_CESS_PAIEMENT AS Cessation, p.PRCLL_DATE_SOLUTION AS Solution, p.PRCLL_DATE_CLOTURE AS Cloture,
-               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient,
+               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient, p.PRCLL_NUMERO_SOURCE AS NumeroSource,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
                CASE WHEN p.PRCLL_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
@@ -275,6 +280,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         {
             AuForfait = r["Forfait"] is true,
             ClientEnCompte = FormeLigne.Texte(r, "TypeClient") == "C",
+            NumeroSource = FormeLigne.Texte(r, "NumeroSource"),
             IdClient = r["IdClient"] is int idClient ? idClient : null,
             Facturation = Code("Facturation"),
             EtatPc = Code("EtatPc"), TypePc = Code("TypePc"),
