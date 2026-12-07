@@ -230,3 +230,35 @@ resultat: fait
 contient: Frais postaux au poids du type T : 801 facturé.
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE c.Nom = 'BANQUE TEST LOT28' AND a.ARTUT_CODE_ARTICLE = '801' => 1
 ---
+# CNF-A1. Le certificat de non-faillite d'un débiteur SANS procédure collective ni mention (LOCATAIRE DU BANC, 2013B13301) : accepté, la commande
+#     EN ATTENTE porte le certificat. Jumeau des refus CNF-1 et CNF-4 (PROC_CINS.gestes). Écrit une demande : joué ici.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_CERTIF_NON_FAILLITE = 1 AND c.CMDEND_ID_ENTRP = 1313301 => 1
+---
+# CNF-A2. Le certificat de non-faillite du dossier X2 le PLUS RÉCENT (2014B13304, X2 DU BANC, sans mention) : accepté (le dossier courant n'est pas
+#     « un autre » X2, et aucune mention ne le bloque). Jumeau des refus CNF-3 et CNF-5 (PROC_CINS.gestes). Écrit une demande : joué ici.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2014B13304
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_CERTIF_NON_FAILLITE = 1 AND c.CMDEND_ID_ENTRP = 1313303 => 1
+---

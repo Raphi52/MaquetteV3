@@ -308,3 +308,51 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPP
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('INS_MAX_FEUILLES_ENVELOPPE_DL', 'Feuilles maximum dans une enveloppe DL (banc)', '2');
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPPE_C5')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('INS_MAX_FEUILLES_ENVELOPPE_C5', 'Feuilles maximum dans une enveloppe C5 (banc)', '4');
+
+-- Le CERTIFICAT DE NON-FAILLITE BLOQUE (lot 28, 07/12/2026 ; CertificatBloqueAsync, CommandeEtatEndettement.BlocageCNF, RIG v2 :470-560) : des
+-- entreprises, dossiers et mentions que les refus CNF-1, CNF-3, CNF-4, CNF-5 (Jeux/PROC_CINS.gestes) et leurs jumeaux acceptes (Jeux/Apres/PROC_CINS.gestes,
+-- CNF-A1 et CNF-A2) lisent. Valeurs de BANC, non lues sur RIG_DEV (interdit) : identifiants 1 313 303 a 1 313 306 ; SIREN 513133080, 513133090 ;
+-- numeros de gestion 2013B13303, 2013B13304, 2015B13305, 2010B13306 (libres). Le motif « PC en cours » n'a PAS de fixture ici : une PC ajoutee
+-- changerait la liste de toutes les PC de PROC_MPC.attendu (fichier d'un autre lot) ; il reste au code, non prouve au banc.
+-- Les colonnes que RIG v2 lit et que le banc n'a pas encore (PRCLL_NON_DIFFUSABLE, R_CODECLOTUR_ARRET_DIFF_INFO) sont ajoutees ici, comme PROC_DEP.sql
+-- le fait pour les siennes (IF COL_LENGTH) : le certificat lit la PC de chaque debiteur (le contrôle PC passe avant les autres motifs).
+IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NON_DIFFUSABLE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NON_DIFFUSABLE bit NULL;
+IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_ARRET_DIFF_INFO') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_ARRET_DIFF_INFO bit NULL;
+-- X2 DU BANC (1 313 303) : un B1 (2013B13303) et un B2 PLUS RECENT (2014B13304) ; MENTION DU BANC (1 313 305) : un B1 (2015B13305, le plus recent)
+-- et un B2 plus ancien (2010B13306).
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire) VALUES
+    (1313303, '513133080', 'PM', 'X2 DU BANC', 'SARL', NULL, 'C', 0),
+    (1313305, '513133090', 'PM', 'MENTION DU BANC', 'SARL', NULL, 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
+    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
+    (1313303, 1313303, 'B1', '2013B13303', '513133080', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+    (1313304, 1313303, 'B2', '2014B13304', '513133080', '20140101', 'C', 0, 0, '20140101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+    (1313305, 1313305, 'B1', '2015B13305', '513133090', '20150101', 'C', 0, 0, '20150101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+    (1313306, 1313305, 'B2', '2010B13306', '513133090', '20100101', 'C', 0, 0, '20100101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+-- Le dossier MENTION DU BANC 2010B13306 a un lien DEBITEUR_AUTRE (il est debiteur d'une PC ; la PC elle-meme n'est pas posee, voir plus haut) : sa mention PC
+-- ne le bloque pas (CommandeEtatEndettement.cs:503-512) ;
+-- celle de son Kbis le bloque, parce qu'il est un X2 (CNF-5). Tables creees si elles manquent, colonnes de RIG v2 ; les INSERT passent par EXEC (ils
+-- referencent une table ou une colonne creee dans ce meme lot).
+-- DEBITEUR_AUTRE a la definition de RIG_DEV de Retires/PROC_DEBITEURS_MULTIPLES.sql (jouee ensuite : sa creation est sautee si la table existe, et
+-- ses lignes ont TOUTES ces colonnes). Le lien de ce dossier : une extension de la PC 1313990, identifiant sans PC posee (seul le lien compte ici).
+IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL
+    CREATE TABLE v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT int NOT NULL PRIMARY KEY, DBTAT_ID_PRCLL int NOT NULL, DBTAT_ID_NINSC int NULL,
+        DBTAT_ID_DSRCS int NULL, DBTAT_ID_RPRTR int NOT NULL, DBTAT_NUM_ORDRE int NOT NULL, DBTAT_NOM_DEBITEUR varchar(250) NOT NULL,
+        DBTAT_ID_ADRBS int NOT NULL, DBTAT_DATE_EXTENSION datetime NOT NULL, DBTAT_LIEN_PRINCIPALE varchar(3) NULL,
+        DBTAT_INSCRIT_REGISTRE_METIER bit NOT NULL, DBTAT_NUM_RM varchar(10) NULL, DBTAT_DEPARTEMENT_RM varchar(3) NULL,
+        DBTAT_RM_DEPENDANT varchar(10) NULL);
+EXEC('INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS, DBTAT_DATE_EXTENSION,
+    DBTAT_INSCRIT_REGISTRE_METIER, DBTAT_ID_DSRCS) VALUES (1313991, 1313990, 1313305, 1, ''MENTION DU BANC'', 1, ''20100101'', 0, 1313306);');
+IF OBJECT_ID(N'v2.CODE_MENTION') IS NULL
+    CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMENTIO_TYPE_MENTION varchar(1) NOT NULL);
+EXEC('IF NOT EXISTS (SELECT 1 FROM v2.CODE_MENTION WHERE R_CODEMENTIO_VALEUR = ''PCVEC'') INSERT INTO v2.CODE_MENTION (R_CODEMENTIO_VALEUR, R_CODEMENTIO_TYPE_MENTION) VALUES (''PCVEC'', ''P'');');
+IF OBJECT_ID(N'v2.MENTION_OBSERVATION') IS NULL
+    CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_MNTOB int IDENTITY(1,1) NOT NULL PRIMARY KEY, MNTOB_ID_DSRCS int NULL, MNTOB_CODE_MENTION varchar(5) NULL, MNTOB_DIFFUSABLE bit NULL);
+IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_ID_DSRCS') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_ID_DSRCS int NULL;
+IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_CODE_MENTION') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_CODE_MENTION varchar(5) NULL;
+IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_DIFFUSABLE') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_DIFFUSABLE bit NULL;
+EXEC('INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE) VALUES (1313305, ''PCVEC'', 1), (1313306, ''PCVEC'', 1);');

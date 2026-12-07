@@ -150,7 +150,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// FAIT au lot 28 : la MISE EN ATTENTE (état W, lettre LOT2_ATTENTE_INS, sans facture), le WARRANT (table WARRANT), la MENTION MARGINALE et le COMMENTAIRE
 /// saisis avec l'inscription (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT au numéro EAR, ZONE_NOTE ; OPEGS_MENTION_MARGINALE.cs:150-168), l'ACTE
 /// D'ENDETTEMENT unique (ACTE_ENDETTEMENT, OPE_ACTE_ENDETTEMENT.cs : code, compatibilité au type, date, auteur), le DEUXIÈME DÉBITEUR (dossier RCS, ordre 2,
-/// à la validation), le client proposé et le poids d'une inscription seule.
+/// à la validation), le client proposé, le poids d'une inscription seule et le certificat de non-faillite bloqué (PC en cours, X2 plus récent,
+/// mention PC diffusable, hors RCS : CertificatBloqueAsync, CommandeEtatEndettement.BlocageCNF ; le refus va au champ « Certificat de non-faillite »).
 /// </summary>
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
@@ -258,7 +259,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     // créancier » ; ETP_FACTU_INS.cs:105-120 et :174 le proposent, PROC_CINS.cs:984-1007 calcule le poids. Ces points sont repris ici, et seuls les restes au lot 38 ou 39 restent.
     internal const string NonRepris = "Non repris par la V3 : les frais postaux au poids d'un lot (S, T), l'adresse du second créancier, " +
                                       "plus de deux créanciers ou débiteurs, les actes multiples, les parts nanties (lot 38), le commentaire publiable, " +
-                                      "les mentions NJP et NJD et les éditions sur demande (lot 39), les inscriptions sur bateau (chaîne blockchain absente).";
+                                      "les mentions NJP et NJD et les éditions sur demande (lot 39), les inscriptions sur bateau (chaîne blockchain absente), " +
+                                      "les avertissements du certificat de non-faillite (hors ressort, dossier secondaire, radiation : RIG v2 les affiche sans bloquer).";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
     internal const string TypeTresor = "T";
@@ -296,7 +298,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     private sealed record DossierDebiteur(int IdEntreprise, string NumeroGestion, string Civilite, string Denomination, string Patronyme,
                                           string Prenom, string FormeJuridique, string Siren, int? IdAdresse,
-                                          bool Nouveau = false)
+                                          bool Nouveau = false, int IdDossier = 0)
     {
         /// <summary>Inscription.DesignationDebiteursSansCivilite (Inscription.cs:571-578) : la dénomination, sinon le nom, et « (SIREN) ».</summary>
         public string Designation => (Denomination.Length > 0 ? Denomination : $"{Patronyme} {Prenom}".Trim()) + (Siren.Length > 0 ? $" ({Siren})" : "");
@@ -389,6 +391,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         foreach (var typeSaisi in typesSaisis)
             if (await TypeAsync(geste, typeSaisi, ct) is null)
                 erreurs.Add(IssueGeste.Champ(SectionCommande, ChampTypesEtat, $"« {typeSaisi} » n'est pas un type d'inscription de la base du greffe (TYPE_INSCRIPTION)."));
+        // fix-ok: extension (lot 28, 07/12/2026) -- cause mesurée : le certificat de non-faillite se commandait sur un débiteur que RIG v2 bloque (PC en cours,
+        // dossier X2 plus récent, mention PC diffusable, hors RCS) ; OPE_COMMANDE_ETAT.TesterNonFaillite (:172-200) le refuse. Le motif va au champ, rien n'est écrit.
+        if (commander && certificat && debiteur is not null && await CertificatBloqueAsync(geste, debiteur, ct) is { } motifCnf)
+            erreurs.Add(IssueGeste.Champ(SectionCommande, ChampCertificat, motifCnf));
 
         // Le type d'inscription (« code · libellé » de la liste de l'écran).
         var saisiType = S(Inscription, ChampType);
@@ -1418,7 +1424,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<DossierDebiteur?> DossierAsync(GesteEnCours geste, string condition, string valeur, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.Siren, d.Siren) AS Siren, e.IdAdresse
+            SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.Siren, d.Siren) AS Siren, e.IdAdresse, d.Id AS IdDossier
             FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
             WHERE {condition}
             ORDER BY d.Id DESC
@@ -1426,7 +1432,83 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return null;
         return new DossierDebiteur(r.GetInt32(0), FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"),
             FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenom"), FormeLigne.Texte(r, "FormeJuridique"), FormeLigne.Texte(r, "Siren"),
-            r["IdAdresse"] is int a ? a : null);
+            r["IdAdresse"] is int a ? a : null, IdDossier: r.GetInt32(r.GetOrdinal("IdDossier")));
+    }
+
+    // Les motifs qui bloquent le certificat de non-faillite (RIG v2 : CommandeEtatEndettement.BlocageCNF) : le texte est celui de l'écran.
+    private const string MotifCnfHorsRcs = "Bloqué — le débiteur n'a pas de dossier RCS : pas de certificat de non-faillite hors RCS.",
+                         MotifCnfPc = "Bloqué — procédure collective en cours et diffusable sur l'entreprise (ou plusieurs).",
+                         MotifCnfX2 = "Bloqué — il existe un dossier plus récent de type X2 pour cette entreprise.",
+                         MotifCnfMention = "Bloqué — une mention de procédure collective diffusable est inscrite sur ce dossier.",
+                         MotifCnfKbis = "Bloqué — une mention de procédure collective diffusable figure sur le Kbis de ce dossier secondaire (X2).";
+
+    /// <summary>Le motif qui bloque le certificat de non-faillite du premier débiteur, ou nul quand il se délivre. Porté de RIG v2
+    /// (CommandeEtatEndettement.BlocageCNF, :470-560, appelé par OPE_COMMANDE_ETAT.TesterNonFaillite, :172-200), dans son ordre : une PC en cours et
+    /// diffusable sur l'entreprise, ou deux PC ou plus (VerifSiPC « ENTR », même fichier ; la règle de LectureEntreprisesRequi.cs:52-57) ; un dossier plus
+    /// récent de type X2 avant tout X1 ; une mention PC diffusable sur le dossier, sauf s'il est débiteur d'une PC ou porte une PC ; pour un X2, une mention
+    /// PC diffusable sur son Kbis. Un débiteur hors RCS n'a pas de dossier : pas de certificat. Les avertissements de RIG v2 (hors ressort, dossier
+    /// secondaire, radiation) ne bloquent pas : ils ne sont pas repris (NON REPRIS).</summary>
+    private static async Task<string?> CertificatBloqueAsync(GesteEnCours geste, DossierDebiteur deb, CancellationToken ct)
+    {
+        if (deb.NumeroGestion.Length == 0) return MotifCnfHorsRcs;
+        await using (var r = await geste.LireAsync("""
+            SELECT (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = @e) AS Nombre,
+                   CASE WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
+                                     LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
+                                     WHERE p.PRCLL_ID_RPRTR = @e
+                                       AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
+                                       AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N')
+                        THEN 1 ELSE 0 END AS Diffusable
+            """, ct, new SqlParameter("@e", deb.IdEntreprise)))
+        {
+            if (await r.ReadAsync(ct) && (r.GetInt32(0) >= 2 || r.GetInt32(1) == 1)) return MotifCnfPc;
+        }
+
+        // Les dossiers non radiés de l'entreprise, le plus récent d'abord : un X2 (secondaire) qui n'est pas celui-ci, avant tout X1, bloque.
+        var dossiers = new List<(int Id, string Type)>();
+        await using (var r = await geste.LireAsync("""
+            SELECT d.Id, d.TypeRcs FROM rec.DossierRcs AS d
+            WHERE d.IdEntreprise = @e AND d.DateRadiation IS NULL
+            ORDER BY d.DateImmatriculation DESC
+            """, ct, new SqlParameter("@e", deb.IdEntreprise)))
+        {
+            while (await r.ReadAsync(ct)) dossiers.Add((r.GetInt32(0), FormeLigne.Texte(r, "TypeRcs").Trim()));
+        }
+        var x1Trouve = false;
+        foreach (var (id, type) in dossiers)
+        {
+            if (type.Length == 2 && type[1] == '2' && !x1Trouve && id != deb.IdDossier) return MotifCnfX2;
+            if (type.Length == 2 && type[1] == '1') x1Trouve = true;
+        }
+
+        // Une mention PC diffusable sur le dossier, sauf s'il est débiteur d'une PC ou porte une PC (CommandeEtatEndettement.cs:500-518).
+        await using (var r = await geste.LireAsync("""
+            SELECT 1 FROM v2.MENTION_OBSERVATION AS mo
+            JOIN v2.CODE_MENTION AS cm ON cm.R_CODEMENTIO_VALEUR = mo.MNTOB_CODE_MENTION
+            WHERE mo.MNTOB_ID_DSRCS = @d AND cm.R_CODEMENTIO_TYPE_MENTION = 'P' AND mo.MNTOB_DIFFUSABLE = 1
+              AND NOT EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_DSRCS = @d)
+              AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = @d)
+            """, ct, new SqlParameter("@d", deb.IdDossier)))
+        {
+            if (await r.ReadAsync(ct)) return MotifCnfMention;
+        }
+
+        // Pour un dossier X2 : une mention PC diffusable sur son Kbis (CommandeEtatEndettement.cs:519-534).
+        string typeDossier = "";
+        await using (var r = await geste.LireAsync("SELECT TypeRcs FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", deb.IdDossier)))
+        {
+            if (await r.ReadAsync(ct)) typeDossier = FormeLigne.Texte(r, "TypeRcs").Trim();
+        }
+        if (typeDossier.Length == 2 && typeDossier[1] == '2')
+        {
+            await using var kbis = await geste.LireAsync("""
+                SELECT 1 FROM v2.MENTION_OBSERVATION AS mo
+                JOIN v2.CODE_MENTION AS cm ON cm.R_CODEMENTIO_VALEUR = mo.MNTOB_CODE_MENTION
+                WHERE mo.MNTOB_ID_DSRCS = @d AND cm.R_CODEMENTIO_TYPE_MENTION = 'P' AND mo.MNTOB_DIFFUSABLE = 1
+                """, ct, new SqlParameter("@d", deb.IdDossier));
+            if (await kbis.ReadAsync(ct)) return MotifCnfKbis;
+        }
+        return null;
     }
 
     /// <summary>L'inscription à renouveler, lue comme la grille de RIG v2 la filtre (GetInscriptionsDuTresorARenouveler, Inscription.cs:1365-1386).</summary>

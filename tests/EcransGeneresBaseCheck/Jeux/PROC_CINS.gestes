@@ -564,3 +564,69 @@ valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
 resultat: refuse
 erreur: Inscription › Date d'inscription = « Date d'inscription » : date illisible (2025-13-45).
 ---
+# CNF-1. Le certificat de non-faillite d'un debiteur HORS RCS (sans dossier) : refuse en rouge au champ « Certificat de non-faillite » (RIG v2 :
+#     TesterNonFaillite, OPE_COMMANDE_ETAT.cs:184-191). Rien n'est ecrit. Jumeaux acceptes : Apres bloc 17 (le meme debiteur hors RCS, sans certificat)
+#     et Apres bloc CNF-A1 (un debiteur RCS, certificat coche).
+geste: Creer
+valeur: Débiteur › Débiteur hors RCS = true
+valeur: Débiteur › Dénomination du débiteur = BÊTA FRIPERIE SARL HORS RCS
+valeur: Débiteur › Forme juridique du débiteur = SARL
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+resultat: refuse
+erreur: Commande d'état › Certificat de non-faillite = Bloqué — le débiteur n'a pas de dossier RCS : pas de certificat de non-faillite hors RCS.
+---
+# CNF-2 (motif « PC en cours et diffusable », CommandeEtatEndettement.cs:481-484) : NON JOUE au banc. Une PC ajoutée ici changerait la liste de toutes
+#     les PC de PROC_MPC.attendu (fichier du lot 30) ; le motif reste au code (CertificatBloqueAsync), sans preuve banc pour l'instant.
+# CNF-3. Le certificat de non-faillite du dossier B1 2013B13303 (X2 DU BANC) : un dossier X2 PLUS RÉCENT (2014B13304) existe pour la même entreprise,
+#     avant tout X1 : refusé en rouge (BlocageCNF, :487-500). Rien n'est écrit. Jumeau accepté : Apres bloc CNF-A2 (le X2 2014B13304 lui-même).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13303
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+resultat: refuse
+erreur: Commande d'état › Certificat de non-faillite = Bloqué — il existe un dossier plus récent de type X2 pour cette entreprise.
+---
+# CNF-4. Le certificat de non-faillite du dossier B1 2015B13305 (MENTION DU BANC) : une MENTION PC DIFFUSABLE est inscrite sur ce dossier, qui n'est
+#     débiteur d'aucune PC et n'en porte aucune : refusé en rouge (BlocageCNF, :500-518). Rien n'est écrit. Jumeau accepté : Apres bloc CNF-A1 (LOCATAIRE).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2015B13305
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+resultat: refuse
+erreur: Commande d'état › Certificat de non-faillite = Bloqué — une mention de procédure collective diffusable est inscrite sur ce dossier.
+---
+# CNF-5. Le certificat de non-faillite du dossier X2 2010B13306 (MENTION DU BANC) : sa mention PC diffusable est sur son KBIS (dossier secondaire),
+#     et il est débiteur d'une PC (DEBITEUR_AUTRE) : la règle de la mention du dossier ne le bloque pas, celle du Kbis du X2 si (BlocageCNF, :519-534).
+#     Refusé en rouge. Rien n'est écrit. Jumeau accepté : Apres bloc CNF-A2 (le X2 PC 2014B13304, sans mention).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2010B13306
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+resultat: refuse
+erreur: Commande d'état › Certificat de non-faillite = Bloqué — une mention de procédure collective diffusable figure sur le Kbis de ce dossier secondaire (X2).
+---
