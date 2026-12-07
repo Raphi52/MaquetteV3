@@ -31,7 +31,9 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 public sealed class DomaineExpressoClients : IDomaineEcrans
 {
     /// <summary>Les sections de la fiche d'un client en compte (EcritureClients.cs lit ses champs par libellé ; ClesFiche les range ici).</summary>
-    private static readonly string[] SectionsFiche = ["Identité", "Adresse", "Procédure", "Communication", "Paramétrage", "Informations"];
+    // fix-ok: cause MESUREE (EcransGeneresBaseCheck, section 4 : chaque champ de la fiche doit figurer au descripteur, cf. LecteurClientsExpresso.cs:113) :
+    // la fiche lit désormais les sections Toque et Boîte greffe (lot 21) ; le descripteur les déclare, ci-dessous.
+    private static readonly string[] SectionsFiche = ["Identité", "Adresse", "Toque", "Boîte greffe", "Procédure", "Communication", "Paramétrage", "Informations"];
 
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
@@ -62,12 +64,19 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Sections =
             [
                 Marche("Identité", "Le prénom et le numéro SIREN.", false, Champ.Texte("Prénom"), Champ.Texte("SIREN")),
-                // L'adresse PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141). Les autres adresses
-                // du client (lvwAdresse) ne sont pas gérées ici : NON REPRIS, voir EcrivainClientsExpresso.cs.
+                // L'adresse PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141).
                 Marche("Adresse", "L'adresse par défaut, celle que prennent les factures du client. La ligne est obligatoire dès qu'une autre case de " +
                     "l'adresse est remplie, et une adresse existante ne se vide pas.", false,
                     Champ.Texte(RoutesClients.ChampLigneAdresse), Champ.Texte(RoutesClients.ChampComplementAdresse),
                     Champ.Texte(RoutesClients.ChampCodePostal), Champ.Texte(RoutesClients.ChampVille)),
+                // La TOQUE et la BOÎTE GREFFE (rec.ClientAdresse, types T et B, ParDefaut = 0 ; frmClient.frm, lvwAdresse) : une par type, facultatives.
+                // « Supprimer » retire l'adresse (cmdAdresse(2)) ; sans adresse à retirer, c'est un refus en rouge.
+                Marche("Toque", "L'adresse de la toque, facultative. Si une case est remplie, la ligne l'est aussi. Cocher « Supprimer la toque » retire l'adresse.",
+                    false, Champ.Texte(RoutesClients.ChampLigneToque), Champ.Texte(RoutesClients.ChampComplementToque),
+                    Champ.Texte(RoutesClients.ChampCodePostalToque), Champ.Texte(RoutesClients.ChampVilleToque), Champ.Case(RoutesClients.ChampSupprimerToque)),
+                Marche("Boîte greffe", "L'adresse de la boîte greffe, facultative. Mêmes règles que la toque : cocher « Supprimer la boîte greffe » la retire.",
+                    false, Champ.Texte(RoutesClients.ChampLigneBoite), Champ.Texte(RoutesClients.ChampComplementBoite),
+                    Champ.Texte(RoutesClients.ChampCodePostalBoite), Champ.Texte(RoutesClients.ChampVilleBoite), Champ.Case(RoutesClients.ChampSupprimerBoite)),
                 // frmClient.frm : la case du compte PC et le numéro de la procédure (ou de la prévention, groupe PR) qu'il relie. Un compte PC
                 // n'a pas de solde ; son abrégé est les 8 derniers caractères du numéro. Relié, il ne repasse pas en compte standard.
                 Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +

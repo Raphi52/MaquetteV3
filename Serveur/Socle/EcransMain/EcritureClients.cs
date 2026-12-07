@@ -41,11 +41,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// ADRESSE PAR DÉFAUT (lot 21, 07/12/2026) : la ligne, le complément, le code postal et la ville de rec.ClientAdresse ParDefaut = 1, celle que la
 /// facture prend (EcritureFactures.cs:141). Contrôlée en rouge AVANT toute écriture, écrite dans la transaction du client (type P, comme la
 /// principale de frmClient.frm). Pays : non saisi par cette fiche. Lien à rec.Adresse (IdAdresse, le dialogue oAdresse) : non fait, écart nommé.
-/// NON REPRIS (décisions à prendre, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ;
-/// aucune colonne de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les AUTRES adresses (lvwAdresse : types « Toque » et « Boîte Greffe »,
-/// dialogue oAdresse.Saisir_3) et les contacts (lvwContacts : une sous-liste de fiche n'est que lue, Pont/EcransGeneres/Descripteur.cs,
-/// TypeChamp.Tableau : un écran dédié, à confier au chef) ; la proposition d'un numéro de compte (« Compléter », cmdCompleteCompte :2006 : le
-/// socle ne remplit qu'un champ vide, EcrivainEcran.cs:201, il ne remplace pas le préfixe tapé).
+/// ADRESSES SECONDAIRES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de rec.ClientAdresse, ParDefaut = 0, une par type
+/// (lvwAdresse, frmClient.frm:1463 « Toq », :1525 « Bg ») : mêmes contrôles en rouge que l'adresse par défaut, écrites dans la transaction du client ;
+/// « Supprimer » retire l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.
+/// NON REPRIS (décisions, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ; aucune colonne
+/// de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les CONTACTS (lvwContacts, frmClient.frm:699 : une sous-liste de fiche n'est que lue,
+/// Pont/EcransGeneres/Descripteur.cs, TypeChamp.Tableau : à ajouter au socle) ; la proposition d'un numéro de compte (« Compléter »,
+/// cmdCompleteCompte :2006 : le socle ne remplit qu'un champ vide, EcrivainEcran.cs:201, il ne remplace pas le préfixe tapé : à ajouter au socle).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
@@ -191,6 +193,13 @@ public static class EcritureClients
         var adresse = AdresseDemandee(geste, adresseAvant, erreurs);
         var adresseChangee = adresse is not null && (adresseAvant is null || adresse.Ligne != adresseAvant.Ligne
             || adresse.Complement != adresseAvant.Complement || adresse.CodePostal != adresseAvant.CodePostal || adresse.Ville != adresseAvant.Ville);
+        // fix-ok: cause MESUREE (fiche client) : la fiche n'écrit que l'adresse par défaut ; les types T (toque) et B (boîte greffe) de rec.ClientAdresse
+        // n'ont aucun écrivain (GuichetCommandesWeb.cs:643 les lit). Lues et contrôlées ici, une par type, AVANT toute écriture.
+        var toqueAvant = id is { } idToque ? await SecondaireAsync(geste, idToque, CasesToque, ct) : null;
+        var toque = SecondaireDemandee(geste, CasesToque, toqueAvant, erreurs);
+        var boiteAvant = id is { } idBoite ? await SecondaireAsync(geste, idBoite, CasesBoite, ct) : null;
+        var boite = SecondaireDemandee(geste, CasesBoite, boiteAvant, erreurs);
+        var secondairesChangees = toque?.Modifie is true || boite?.Modifie is true;
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
@@ -199,7 +208,7 @@ public static class EcritureClients
         if (apres.GetValueOrDefault("ModePaiement") is null) apres["ModePaiement"] = "CH";
         if (apres.GetValueOrDefault("Civilite") is null) apres["Civilite"] = "PM";
         var changees = colonnes.Where(c => !Equals(apres.GetValueOrDefault(c), avant.GetValueOrDefault(c))).ToList();
-        if (id is not null && changees.Count == 0 && !adresseChangee) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
+        if (id is not null && changees.Count == 0 && !adresseChangee && !secondairesChangees) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
         if ((id is null || changees.Contains("Nom") || changees.Contains("Statut")) && apres["EstComptePc"] is false && Texte("Groupe") != "GR")
             apres["EtatEdi"] = "1";
 
@@ -255,6 +264,10 @@ public static class EcritureClients
                 }, ct);
         }
 
+        // Les adresses secondaires (toque, boîte greffe), une par type, dans la transaction du client (frmClient.frm, lvwAdresse).
+        if (toque?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesToque, toque, ct);
+        if (boite?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesBoite, boite, ct);
+
         var abrege = Texte("Abrege");
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
             verbe == "a cree" ? $"Création de client {abrege}" : $"Modification du client {abrege}", null, ct);
@@ -262,7 +275,8 @@ public static class EcritureClients
 
         var idTexte = id.Value.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Client {abrege} {(verbe == "a cree" ? "créé" : "modifié")} (demande n°{demande.Numero}).", [idTexte],
-            new TraceGeste("client", $"le client {abrege}", idTexte, verbe, verbe == "a cree" ? null : AvecAdresse(avant, adresseAvant), AvecAdresse(ecrites, adresse)));
+            new TraceGeste("client", $"le client {abrege}", idTexte, verbe, verbe == "a cree" ? null : AvecSecondaire(AvecSecondaire(AvecAdresse(avant, adresseAvant), CasesToque, toqueAvant), CasesBoite, boiteAvant),
+                AvecSecondaire(AvecSecondaire(AvecAdresse(ecrites, adresse), CasesToque, toque), CasesBoite, boite)));
     }
 
     /// <summary>Une case cochée : « oui », « 1 » ou « true » (la fiche de RIG v2 et la liste la passent ainsi).</summary>
@@ -353,6 +367,98 @@ public static class EcritureClients
         if (codePostal.Length > 32) erreurs.Add(new ChampEnErreur(RoutesClients.ChampCodePostal, $"« {RoutesClients.ChampCodePostal} » : 32 caractères au plus."));
         if (ville.Length > 255) erreurs.Add(new ChampEnErreur(RoutesClients.ChampVille, $"« {RoutesClients.ChampVille} » : 255 caractères au plus."));
         return new AdresseDefaut(avant?.Id, ligne, complement, codePostal, ville);
+    }
+
+    /// <summary>Une adresse secondaire du client telle que la demande la porte : Id = sa ligne de rec.ClientAdresse (null : pas encore écrite) ;
+    /// Supprimer = la case « Supprimer » ; Modifie = à écrire ou à retirer (adresse neuve, champ changé, case cochée).</summary>
+    private sealed record AdresseSecondaire(int? Id, string Ligne, string Complement, string CodePostal, string Ville, bool Supprimer, bool Modifie);
+
+    /// <summary>Les libellés de la fiche d'une adresse secondaire, et son type dans rec.ClientAdresse (TypeAdresse, ParDefaut = 0).</summary>
+    private sealed record CasesSecondaire(string Type, string Nom, string Ligne, string Complement, string CodePostal, string Ville, string Supprimer);
+
+    /// <summary>La toque : TypeAdresse « T » (GuichetCommandesWeb.cs:74 et :643 ; frmClient.frm:1463, « Toq »).</summary>
+    private static readonly CasesSecondaire CasesToque = new("T", "toque", RoutesClients.ChampLigneToque, RoutesClients.ChampComplementToque,
+        RoutesClients.ChampCodePostalToque, RoutesClients.ChampVilleToque, RoutesClients.ChampSupprimerToque);
+
+    /// <summary>La boîte greffe : TypeAdresse « B » (GuichetCommandesWeb.cs:74 et :643 ; frmClient.frm:1525, « Bg »).</summary>
+    private static readonly CasesSecondaire CasesBoite = new("B", "boîte greffe", RoutesClients.ChampLigneBoite, RoutesClients.ChampComplementBoite,
+        RoutesClients.ChampCodePostalBoite, RoutesClients.ChampVilleBoite, RoutesClients.ChampSupprimerBoite);
+
+    /// <summary>L'adresse secondaire de ce type, lue (null : le client n'en a pas) ; ni à retirer ni à écrire.</summary>
+    private static async Task<AdresseSecondaire?> SecondaireAsync(GesteEnCours geste, int idClient, CasesSecondaire cases, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
+            FROM rec.ClientAdresse AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse = @type ORDER BY a.Id
+            """, ct, new SqlParameter("@id", idClient), new SqlParameter("@type", cases.Type));
+        if (!await r.ReadAsync(ct)) return null;
+        return new AdresseSecondaire(r.GetInt32(0), FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"),
+            FormeLigne.Texte(r, "CodePostal"), FormeLigne.Texte(r, "Localite"), false, false);
+    }
+
+    /// <summary>L'adresse secondaire que la demande porte, champ par champ (un champ absent garde la base). Contrôles en rouge, avant toute écriture.
+    /// « Supprimer » retire une adresse existante ; sans adresse à retirer, c'est un refus. La ligne est obligatoire (rec.ClientAdresse.LigneAdresse,
+    /// NOT NULL) ; une adresse existante ne se vide pas sans « Supprimer ». Longueurs de la table : 255, 255, 32, 255.</summary>
+    private static AdresseSecondaire? SecondaireDemandee(GesteEnCours geste, CasesSecondaire cases, AdresseSecondaire? avant, List<ChampEnErreur> erreurs)
+    {
+        if (DemandeClotureeV2.Saisi(geste, cases.Supprimer) is { } coche && EstOui(coche))
+        {
+            if (avant is null)
+            {
+                erreurs.Add(new ChampEnErreur(cases.Supprimer, $"Il n'y a pas de {cases.Nom} à supprimer."));
+                return null;
+            }
+            return avant with { Supprimer = true, Modifie = true };
+        }
+        var ligne = DemandeClotureeV2.Saisi(geste, cases.Ligne) ?? avant?.Ligne ?? "";
+        var complement = DemandeClotureeV2.Saisi(geste, cases.Complement) ?? avant?.Complement ?? "";
+        var codePostal = DemandeClotureeV2.Saisi(geste, cases.CodePostal) ?? avant?.CodePostal ?? "";
+        var ville = DemandeClotureeV2.Saisi(geste, cases.Ville) ?? avant?.Ville ?? "";
+        if (ligne.Length == 0)
+        {
+            if (avant is not null)
+                erreurs.Add(new ChampEnErreur(cases.Ligne, $"« {cases.Ligne} » est obligatoire : pour retirer cette adresse, cochez « {cases.Supprimer} »."));
+            else if (complement.Length + codePostal.Length + ville.Length > 0)
+                erreurs.Add(new ChampEnErreur(cases.Ligne, $"« {cases.Ligne} » est obligatoire dès qu'une autre case de l'adresse est remplie."));
+            return null;
+        }
+        if (ligne.Length > 255) erreurs.Add(new ChampEnErreur(cases.Ligne, $"« {cases.Ligne} » : 255 caractères au plus."));
+        if (complement.Length > 255) erreurs.Add(new ChampEnErreur(cases.Complement, $"« {cases.Complement} » : 255 caractères au plus."));
+        if (codePostal.Length > 32) erreurs.Add(new ChampEnErreur(cases.CodePostal, $"« {cases.CodePostal} » : 32 caractères au plus."));
+        if (ville.Length > 255) erreurs.Add(new ChampEnErreur(cases.Ville, $"« {cases.Ville} » : 255 caractères au plus."));
+        var modifie = avant is null || ligne != avant.Ligne || complement != avant.Complement || codePostal != avant.CodePostal || ville != avant.Ville;
+        return new AdresseSecondaire(avant?.Id, ligne, complement, codePostal, ville, false, modifie);
+    }
+
+    /// <summary>Écrit une adresse secondaire dans la transaction du client : retirée si « Supprimer », corrigée si elle existe, sinon ajoutée
+    /// (ParDefaut = 0, le type de sa case).</summary>
+    private static async Task EcrireSecondaireAsync(GesteEnCours geste, int idClient, CasesSecondaire cases, AdresseSecondaire adresse, CancellationToken ct)
+    {
+        if (adresse.Supprimer)
+            await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE Id = @id", ct, new SqlParameter("@id", adresse.Id!.Value));
+        else if (adresse.Id is { } idLigne)
+            await geste.EcrireAsync("UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @complement, CodePostal = @cp, Localite = @ville WHERE Id = @id", ct,
+                new SqlParameter("@ligne", adresse.Ligne), new SqlParameter("@complement", (object?)Vide(adresse.Complement) ?? DBNull.Value),
+                new SqlParameter("@cp", (object?)Vide(adresse.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Vide(adresse.Ville) ?? DBNull.Value),
+                new SqlParameter("@id", idLigne));
+        else
+            await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+            {
+                ["IdClient"] = idClient, ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
+                ["CodePostal"] = Vide(adresse.CodePostal), ["Localite"] = Vide(adresse.Ville), ["ParDefaut"] = false, ["TypeAdresse"] = cases.Type,
+            }, ct);
+    }
+
+    /// <summary>La trace porte l'adresse secondaire avec la fiche ; une adresse retirée y figure vide.</summary>
+    private static Dictionary<string, object?> AvecSecondaire(Dictionary<string, object?> fiche, CasesSecondaire cases, AdresseSecondaire? adresse)
+    {
+        var copie = new Dictionary<string, object?>(fiche, StringComparer.Ordinal);
+        if (adresse is null) return copie;
+        copie[cases.Ligne] = adresse.Supprimer ? null : adresse.Ligne;
+        copie[cases.Complement] = adresse.Supprimer ? null : Vide(adresse.Complement);
+        copie[cases.CodePostal] = adresse.Supprimer ? null : Vide(adresse.CodePostal);
+        copie[cases.Ville] = adresse.Supprimer ? null : Vide(adresse.Ville);
+        return copie;
     }
 
     /// <summary>Une valeur vide s'écrit NULL (seule la ligne de l'adresse est obligatoire).</summary>

@@ -31,10 +31,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // lot. ReferentielParLot.tsx le donne (ReferentielParLot.test.tsx : 4 tests verts ; FormeReferentiel sans le mode, 3 tests sur 4 rouges).
 //
 // FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs) ; l'adresse PAR
-// DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs).
+// DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs) ; la TOQUE
+// et la BOÎTE GREFFE, sections « Toque » et « Boîte greffe » (types T et B, ParDefaut = 0 ; « Supprimer » retire l'adresse).
 // NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
-// et l'indicateur « client WEB » qui le conditionne ; les AUTRES adresses (lvwAdresse : « Toque », « Boîte Greffe ») et les contacts (lvwContacts :
-// un écran dédié, à confier au chef) ; la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide).
+// et l'indicateur « client WEB » qui le conditionne ; les contacts (lvwContacts : une sous-liste de fiche n'est que lue : à ajouter au socle, noté
+// (à ajouter au socle) ; la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide : à ajouter au socle).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 
@@ -46,7 +47,8 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer];
 
     private const string SectionIdentite = "Identité", SectionCommunication = "Communication", SectionParametrage = "Paramétrage",
-        SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse";
+        SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse", SectionToque = "Toque",
+        SectionBoite = "Boîte greffe";
 
     /// <summary>Chaque libellé de la fiche et la clé d'écran qui le porte : une colonne a sa clé nue, un champ de section « Section › libellé ».</summary>
     internal static readonly IReadOnlyDictionary<string, string> ClesFiche = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -73,6 +75,17 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampComplementAdresse] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampComplementAdresse),
         [RoutesClients.ChampCodePostal] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampCodePostal),
         [RoutesClients.ChampVille] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampVille),
+        // Les adresses secondaires (lot 21) : la toque (type T) et la boîte greffe (type B), chacune sous sa section.
+        [RoutesClients.ChampLigneToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampLigneToque),
+        [RoutesClients.ChampComplementToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampComplementToque),
+        [RoutesClients.ChampCodePostalToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampCodePostalToque),
+        [RoutesClients.ChampVilleToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampVilleToque),
+        [RoutesClients.ChampSupprimerToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampSupprimerToque),
+        [RoutesClients.ChampLigneBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampLigneBoite),
+        [RoutesClients.ChampComplementBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampComplementBoite),
+        [RoutesClients.ChampCodePostalBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampCodePostalBoite),
+        [RoutesClients.ChampVilleBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampVilleBoite),
+        [RoutesClients.ChampSupprimerBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampSupprimerBoite),
     };
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch

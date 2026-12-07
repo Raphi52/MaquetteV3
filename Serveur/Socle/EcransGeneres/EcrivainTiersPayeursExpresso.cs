@@ -32,7 +32,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - la ville déduite du code postal (frmPayeurFiche.frm:455-478, txtCpAdress_Validate, qui appelle RigChargerCodePostal) : cette procédure
 //     lit la table FIC_HEXCOM de la base MediaPoste (RigDatabase/dbo/Stored Procedures/RigChargerCodePostal.sql), que la base V3 ne porte pas
 //     (EcrivainIntegrationCreances.cs:62). Sans ce référentiel postal, il n'y a aucune ville à déduire : à décider (l'importer, ou garder la saisie) ;
-//   - le pré-remplissage depuis un mandataire PC (la liste de frmPayeurFiche) : la V3 demande l'abrégé d'un mandataire qui existe, en rouge sinon.
+//   - hors périmètre, rien à reprendre : la VB6 ne pré-remplit RIEN depuis un mandataire. frmPayeurFiche.frm:438-451 charge la liste
+//     MANDATAIRE_PC dans cboPayeur (« - Aucun - » en tête) et :402-403 relie le payeur à son mandataire ; la V3 fait ce lien par l'abrégé, en rouge sinon.
 // ÉCARTS À LA V2, hors VB6 (la fiche VB6 ne fait pas ces gestes, voulu) : le nettoyage du code postal (OPE_TIERSPAYEURSDETAIL.cs:296) et la date
 // de création réécrite à chaque enregistrement (Payeur.Sauve, Payeur.cs:242-245).
 // REMPLACÉ : la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la remplace (décision du plan).

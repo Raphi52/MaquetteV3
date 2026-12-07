@@ -202,3 +202,46 @@ valeur: Adresse › Ville = PARIS
 resultat: refuse
 message: « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
 erreur: Adresse › Ligne d'adresse = « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
+---
+# ADRESSE TOQUE saisie sans sa ligne (lot 21, EcritureClients : la ligne est obligatoire dès qu'une autre case de l'adresse est remplie), en champ
+# rouge de la section Toque, sans rien écrire. Jumeau accepté : Apres/PROC_GCLIENT.gestes, BCLI11 (toque complète à la création).
+geste: Ajouter
+valeur: Abrégé = BCLI12
+valeur: Nom = TOQUE SANS LIGNE
+valeur: Groupe = STD
+valeur: N° de compte = 41100112
+valeur: Toque › Complément de la toque = BP 12
+valeur: Toque › Ville de la toque = NANTES
+resultat: refuse
+message: « Ligne de la toque » est obligatoire dès qu'une autre case de l'adresse est remplie.
+erreur: Toque › Ligne de la toque = « Ligne de la toque » est obligatoire dès qu'une autre case de l'adresse est remplie.
+---
+# BOÎTE GREFFE saisie sans sa ligne : même refus, en champ rouge de la section Boîte greffe. Rien n'est écrit.
+geste: Ajouter
+valeur: Abrégé = BCLI12
+valeur: Nom = BOITE SANS LIGNE
+valeur: Groupe = STD
+valeur: N° de compte = 41100112
+valeur: Boîte greffe › Code postal de la boîte greffe = 75008
+resultat: refuse
+message: « Ligne de la boîte greffe » est obligatoire dès qu'une autre case de l'adresse est remplie.
+erreur: Boîte greffe › Ligne de la boîte greffe = « Ligne de la boîte greffe » est obligatoire dès qu'une autre case de l'adresse est remplie.
+---
+# Refus : « Supprimer la boîte greffe » coché sur BCLI01, qui n'en a pas : rien à retirer, en champ rouge (rien n'est écrit).
+geste: Modifier
+ids: 2208101
+valeur: Boîte greffe › Supprimer la boîte greffe = oui
+resultat: refuse
+message: Il n'y a pas de boîte greffe à supprimer.
+erreur: Boîte greffe › Supprimer la boîte greffe = Il n'y a pas de boîte greffe à supprimer.
+---
+# Refus : « Supprimer la toque » coché à la création : il n'y a aucune toque à retirer (champ rouge, rien n'est écrit).
+geste: Ajouter
+valeur: Abrégé = BCLI12
+valeur: Nom = TOQUE A SUPPRIMER
+valeur: Groupe = STD
+valeur: N° de compte = 41100112
+valeur: Toque › Supprimer la toque = oui
+resultat: refuse
+message: Il n'y a pas de toque à supprimer.
+erreur: Toque › Supprimer la toque = Il n'y a pas de toque à supprimer.
