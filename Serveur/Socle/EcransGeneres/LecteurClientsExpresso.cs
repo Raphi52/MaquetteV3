@@ -16,9 +16,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le CODE du groupe, celui que la fiche écrit ; le libellé de CLIENT_GROUPE_REF n'est pas encore affiché (écart à noter au compte rendu).
 /// GROUPES : « Standard » et « Compte PC » (EstComptePc), comme les deux options de la liste (optStd / optPC).
 /// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
-/// LA FICHE : les champs hors colonnes, par section (Identité, Procédure, Communication, Paramétrage, Informations) ; les colonnes (abrégé,
-/// nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée. Adresses et
-/// contacts : NON REPRIS (voir EcrivainClientsExpresso.cs).
+/// LA FICHE : les champs hors colonnes, par section (Identité, Adresse, Procédure, Communication, Paramétrage, Informations) ; les colonnes
+/// (abrégé, nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée. Adresse :
+/// la PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 ; lot 21). Autres adresses et contacts : NON REPRIS (voir EcrivainClientsExpresso.cs).
 /// </summary>
 internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
 {
@@ -82,7 +82,11 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
                    c.BlocNotes, c.EstComptePc, c.Groupe,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.PRCLL_NUM_PC)), ''), '*NA*') FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = c.Id) AS NumeroProcedure,
-                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention
+                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention,
+                   (SELECT TOP (1) a.LigneAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
+                   (SELECT TOP (1) a.SuiteAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseSuite,
+                   (SELECT TOP (1) a.CodePostal FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseCodePostal,
+                   (SELECT TOP (1) a.Localite FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLocalite
             FROM rec.Client AS c
             WHERE c.Id = @id AND c.Type = 'C'
             """, ct, new SqlParameter("@id", n));
@@ -97,6 +101,10 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         return new FicheEcran(Procedure, id, $"{nom} {prenom}".Trim() is { Length: > 0 } titre ? titre : abrege,
         [
             new("Identité", [M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
+            // fix-ok: cause MESUREE (lecture de LireFicheAsync avant ce lot : la fiche n'avait aucune section Adresse et sa requête ne lisait pas
+            // rec.ClientAdresse) : l'adresse PAR DÉFAUT (ParDefaut = 1) est lue ici, comme EcritureClients l'écrit.
+            new("Adresse", [M(RoutesClients.ChampLigneAdresse, FormeLigne.Texte(r, "AdresseLigne")), M(RoutesClients.ChampComplementAdresse, FormeLigne.Texte(r, "AdresseSuite")),
+                            M(RoutesClients.ChampCodePostal, FormeLigne.Texte(r, "AdresseCodePostal")), M(RoutesClients.ChampVille, FormeLigne.Texte(r, "AdresseLocalite"))]),
             new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampNumeroPc, numeroPc)]),
             new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
                                   M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),

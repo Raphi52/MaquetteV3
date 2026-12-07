@@ -38,10 +38,14 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// la montre en rouge ; (c) le numéro se saisit tel quel : la mise en forme automatique (ModGeneral.bas:1267, m_AutoCreeNumPC) n'est pas
 /// portée ; (d) le groupe PR désigne une prévention : VB6 le teste à l'ouverture (frmClient.frm:2973) et à la sauvegarde (m_MAJ_PC), la V3 le
 /// teste partout.
+/// ADRESSE PAR DÉFAUT (lot 21, 07/12/2026) : la ligne, le complément, le code postal et la ville de rec.ClientAdresse ParDefaut = 1, celle que la
+/// facture prend (EcritureFactures.cs:141). Contrôlée en rouge AVANT toute écriture, écrite dans la transaction du client (type P, comme la
+/// principale de frmClient.frm). Pays : non saisi par cette fiche. Lien à rec.Adresse (IdAdresse, le dialogue oAdresse) : non fait, écart nommé.
 /// NON REPRIS (décisions à prendre, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ;
-/// aucune colonne de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les adresses et les contacts de la fiche (lvwAdresse, lvwContacts :
-/// une sous-liste de fiche n'est que lue, Pont/EcransGeneres/Descripteur.cs, TypeChamp.Tableau : un écran dédié, à confier au chef) ; la
-/// proposition d'un numéro de compte (« Compléter », cmdCompleteCompte :2006 : le socle n'a pas d'action propre à un champ).
+/// aucune colonne de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les AUTRES adresses (lvwAdresse : types « Toque » et « Boîte Greffe »,
+/// dialogue oAdresse.Saisir_3) et les contacts (lvwContacts : une sous-liste de fiche n'est que lue, Pont/EcransGeneres/Descripteur.cs,
+/// TypeChamp.Tableau : un écran dédié, à confier au chef) ; la proposition d'un numéro de compte (« Compléter », cmdCompleteCompte :2006 : le
+/// socle ne remplit qu'un champ vide, EcrivainEcran.cs:201, il ne remplace pas le préfixe tapé).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
@@ -182,6 +186,11 @@ public static class EcritureClients
             if (!string.Equals(huit, Texte("Abrege"), StringComparison.OrdinalIgnoreCase))
                 erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, $"Le nom abrégé d'un compte PC est les 8 derniers caractères de son numéro de PC : « {huit} »."));
         }
+        // L'adresse par défaut (rec.ClientAdresse, ParDefaut = 1) : lue et contrôlée AVANT toute écriture, comme le reste de la fiche.
+        var adresseAvant = id is { } idAdresse ? await AdresseParDefautAsync(geste, idAdresse, ct) : null;
+        var adresse = AdresseDemandee(geste, adresseAvant, erreurs);
+        var adresseChangee = adresse is not null && (adresseAvant is null || adresse.Ligne != adresseAvant.Ligne
+            || adresse.Complement != adresseAvant.Complement || adresse.CodePostal != adresseAvant.CodePostal || adresse.Ville != adresseAvant.Ville);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
@@ -190,7 +199,7 @@ public static class EcritureClients
         if (apres.GetValueOrDefault("ModePaiement") is null) apres["ModePaiement"] = "CH";
         if (apres.GetValueOrDefault("Civilite") is null) apres["Civilite"] = "PM";
         var changees = colonnes.Where(c => !Equals(apres.GetValueOrDefault(c), avant.GetValueOrDefault(c))).ToList();
-        if (id is not null && changees.Count == 0) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
+        if (id is not null && changees.Count == 0 && !adresseChangee) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
         if ((id is null || changees.Contains("Nom") || changees.Contains("Statut")) && apres["EstComptePc"] is false && Texte("Groupe") != "GR")
             apres["EtatEdi"] = "1";
 
@@ -198,7 +207,8 @@ public static class EcritureClients
         foreach (var c in colonnes) ecrites[c] = apres.GetValueOrDefault(c);
         ecrites["DateDerniereModification"] = geste.Maintenant;
         ecrites["IdCompteRattachement"] = geste.Agent.Id;
-        string verbe;
+        // Une adresse seule qui change ne touche pas rec.Client : pas de UPDATE, mais la fiche est modifiée (verbe, demande, trace).
+        var verbe = "a modifie";
         if (id is null)
         {
             // Client.Sauve (:534-560) : le premier solde d'un client en compte, à son utilisateur RIG v2. Un compte PC n'en reçoit pas
@@ -216,17 +226,34 @@ public static class EcritureClients
                 }, ct);
             verbe = "a cree";
         }
-        else
+        else if (changees.Count > 0)
         {
             var modifiees = ecrites.Keys.Where(c => c is "DateDerniereModification" or "IdCompteRattachement" || !Equals(ecrites[c], avant.GetValueOrDefault(c))).ToArray();
             await geste.EcrireAsync($"UPDATE rec.Client SET {string.Join(", ", modifiees.Select(c => $"{c} = @{c}"))} WHERE Id = @id", ct,
                 [.. modifiees.Select(c => new SqlParameter("@" + c, ecrites[c] ?? DBNull.Value)), new SqlParameter("@id", id.Value)]);
-            verbe = "a modifie";
         }
 
         // m_MAJ_PC (frmClient.frm:6291-6312) : la procédure ou la prévention saisie se relie au client, une fois, à la création ou au passage en compte PC.
         if (estPc && pcLie is null && numeroPc.Length > 0 && numeroPc != SansProcedure)
             await LierProcedureAsync(geste, id.Value, numeroPc, Texte("Groupe"), ct);
+
+        // fix-ok: cause MESUREE (lecture de la fiche, Textes plus haut : seules les colonnes de rec.Client y sont écrites) : l'adresse par défaut
+        // (rec.ClientAdresse, ParDefaut = 1, lue par la facture à EcritureFactures.cs:141) n'était ni lue ni écrite par la fiche. Écrite ici, dans
+        // la transaction du client : la ligne existante se corrige, sinon une ligne neuve (type P, ParDefaut).
+        if (adresseChangee && adresse is not null)
+        {
+            if (adresse.Id is { } idLigne)
+                await geste.EcrireAsync("UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @complement, CodePostal = @cp, Localite = @ville WHERE Id = @id", ct,
+                    new SqlParameter("@ligne", adresse.Ligne), new SqlParameter("@complement", (object?)Vide(adresse.Complement) ?? DBNull.Value),
+                    new SqlParameter("@cp", (object?)Vide(adresse.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Vide(adresse.Ville) ?? DBNull.Value),
+                    new SqlParameter("@id", idLigne));
+            else
+                await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+                {
+                    ["IdClient"] = id.Value, ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
+                    ["CodePostal"] = Vide(adresse.CodePostal), ["Localite"] = Vide(adresse.Ville), ["ParDefaut"] = true, ["TypeAdresse"] = "P",
+                }, ct);
+        }
 
         var abrege = Texte("Abrege");
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
@@ -235,7 +262,7 @@ public static class EcritureClients
 
         var idTexte = id.Value.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Client {abrege} {(verbe == "a cree" ? "créé" : "modifié")} (demande n°{demande.Numero}).", [idTexte],
-            new TraceGeste("client", $"le client {abrege}", idTexte, verbe, verbe == "a cree" ? null : avant, ecrites));
+            new TraceGeste("client", $"le client {abrege}", idTexte, verbe, verbe == "a cree" ? null : AvecAdresse(avant, adresseAvant), AvecAdresse(ecrites, adresse)));
     }
 
     /// <summary>Une case cochée : « oui », « 1 » ou « true » (la fiche de RIG v2 et la liste la passent ainsi).</summary>
@@ -288,4 +315,58 @@ public static class EcritureClients
 
     /// <summary>La procédure ou la prévention d'un numéro de PC et son client : IdClient null = libre ; CompteClient = le compte d'attente est libre aussi.</summary>
     internal sealed record ProcedureDuClient(int? IdClient, string AbregeClient, string CompteClient);
+
+    /// <summary>L'adresse par défaut d'un client : Id = sa ligne de rec.ClientAdresse (null : le client n'en a pas encore une).</summary>
+    private sealed record AdresseDefaut(int? Id, string Ligne, string Complement, string CodePostal, string Ville);
+
+    /// <summary>L'adresse par défaut du client (ParDefaut = 1), null s'il n'en a pas.</summary>
+    private static async Task<AdresseDefaut?> AdresseParDefautAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
+            FROM rec.ClientAdresse AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 1 ORDER BY a.Id
+            """, ct, new SqlParameter("@id", idClient));
+        if (!await r.ReadAsync(ct)) return null;
+        return new AdresseDefaut(r.GetInt32(0), FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"),
+            FormeLigne.Texte(r, "CodePostal"), FormeLigne.Texte(r, "Localite"));
+    }
+
+    /// <summary>L'adresse que la demande porte, champ par champ (un champ absent garde la base) ; null : ni saisie ni existante. Contrôles en
+    /// rouge, avant toute écriture : la ligne est obligatoire (rec.ClientAdresse.LigneAdresse, NOT NULL) et une adresse existante ne se vide pas ;
+    /// longueurs de la table (ligne 255, complément 255, code postal 32, ville 255).</summary>
+    private static AdresseDefaut? AdresseDemandee(GesteEnCours geste, AdresseDefaut? avant, List<ChampEnErreur> erreurs)
+    {
+        var ligne = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampLigneAdresse) ?? avant?.Ligne ?? "";
+        var complement = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampComplementAdresse) ?? avant?.Complement ?? "";
+        var codePostal = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampCodePostal) ?? avant?.CodePostal ?? "";
+        var ville = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampVille) ?? avant?.Ville ?? "";
+        if (ligne.Length == 0)
+        {
+            if (avant is not null)
+                erreurs.Add(new ChampEnErreur(RoutesClients.ChampLigneAdresse, $"« {RoutesClients.ChampLigneAdresse} » est obligatoire : l'adresse du client ne se vide pas."));
+            else if (complement.Length + codePostal.Length + ville.Length > 0)
+                erreurs.Add(new ChampEnErreur(RoutesClients.ChampLigneAdresse, $"« {RoutesClients.ChampLigneAdresse} » est obligatoire dès qu'une autre case de l'adresse est remplie."));
+            return null;
+        }
+        if (ligne.Length > 255) erreurs.Add(new ChampEnErreur(RoutesClients.ChampLigneAdresse, $"« {RoutesClients.ChampLigneAdresse} » : 255 caractères au plus."));
+        if (complement.Length > 255) erreurs.Add(new ChampEnErreur(RoutesClients.ChampComplementAdresse, $"« {RoutesClients.ChampComplementAdresse} » : 255 caractères au plus."));
+        if (codePostal.Length > 32) erreurs.Add(new ChampEnErreur(RoutesClients.ChampCodePostal, $"« {RoutesClients.ChampCodePostal} » : 32 caractères au plus."));
+        if (ville.Length > 255) erreurs.Add(new ChampEnErreur(RoutesClients.ChampVille, $"« {RoutesClients.ChampVille} » : 255 caractères au plus."));
+        return new AdresseDefaut(avant?.Id, ligne, complement, codePostal, ville);
+    }
+
+    /// <summary>Une valeur vide s'écrit NULL (seule la ligne de l'adresse est obligatoire).</summary>
+    private static string? Vide(string texte) => texte.Length == 0 ? null : texte;
+
+    /// <summary>La trace porte l'adresse par défaut avec la fiche ; sans adresse, la fiche seule.</summary>
+    private static Dictionary<string, object?> AvecAdresse(Dictionary<string, object?> fiche, AdresseDefaut? adresse)
+    {
+        var copie = new Dictionary<string, object?>(fiche, StringComparer.Ordinal);
+        if (adresse is null) return copie;
+        copie[RoutesClients.ChampLigneAdresse] = adresse.Ligne;
+        copie[RoutesClients.ChampComplementAdresse] = Vide(adresse.Complement);
+        copie[RoutesClients.ChampCodePostal] = Vide(adresse.CodePostal);
+        copie[RoutesClients.ChampVille] = Vide(adresse.Ville);
+        return copie;
+    }
 }

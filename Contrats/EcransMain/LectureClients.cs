@@ -36,6 +36,12 @@ public static class RoutesClients
     /// <summary>Le relevé de factures : « 1 » ou « 0 ».</summary>
     public const string ChampReleveFacture = "Relevé de factures";
     public const string ChampNotes = "Bloc-notes";
+    // L'adresse PAR DÉFAUT du client (rec.ClientAdresse, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141). Pas des colonnes de
+    // rec.Client : un champ que l'écran n'envoie pas garde l'adresse de la base (EcritureClients.cs).
+    public const string ChampLigneAdresse = "Ligne d'adresse";
+    public const string ChampComplementAdresse = "Complément d'adresse";
+    public const string ChampCodePostal = "Code postal";
+    public const string ChampVille = "Ville";
     /// <summary>Le type de compte : coché pour un compte PC (frmClient.frm, chkCptePC ; rec.Client.EstComptePc).</summary>
     public const string ChampComptePc = "Compte PC";
     /// <summary>Le numéro de la procédure collective (groupe autre que PR) ou de la prévention (groupe PR) reliée au compte (frmClient.frm, txtNumPC) ;

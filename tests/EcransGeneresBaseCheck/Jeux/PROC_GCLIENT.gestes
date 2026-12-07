@@ -190,3 +190,15 @@ valeur: Procédure › N° de PC = 1990P19501
 resultat: refuse
 message: Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
 erreur: Procédure › N° de PC = Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
+---
+# Refus : une adresse saisie sans sa ligne (« Ligne d'adresse » obligatoire, rec.ClientAdresse.LigneAdresse NOT NULL), en champ rouge de la
+# section Adresse, sans rien ecrire. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI09 (ligne et ville saisies).
+geste: Ajouter
+valeur: Abrégé = BCLI10
+valeur: Nom = ADRESSE SANS LIGNE
+valeur: Groupe = STD
+valeur: N° de compte = 41100110
+valeur: Adresse › Ville = PARIS
+resultat: refuse
+message: « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
+erreur: Adresse › Ligne d'adresse = « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.

@@ -30,10 +30,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // fix-ok: cause MESUREE (revue du lot 21 : « la saisie par lot n'existe pas pour la fiche client ») : un Référentiel n'avait aucun mode par
 // lot. ReferentielParLot.tsx le donne (ReferentielParLot.test.tsx : 4 tests verts ; FormeReferentiel sans le mode, 3 tests sur 4 rouges).
 //
-// FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs).
+// FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs) ; l'adresse PAR
+// DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs).
 // NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
-// et l'indicateur « client WEB » qui le conditionne ; les adresses et les contacts (lvwAdresse, lvwContacts : un écran dédié, à confier au chef) ;
-// la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006).
+// et l'indicateur « client WEB » qui le conditionne ; les AUTRES adresses (lvwAdresse : « Toque », « Boîte Greffe ») et les contacts (lvwContacts :
+// un écran dédié, à confier au chef) ; la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 
@@ -45,7 +46,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer];
 
     private const string SectionIdentite = "Identité", SectionCommunication = "Communication", SectionParametrage = "Paramétrage",
-        SectionInformations = "Informations", SectionProcedure = "Procédure";
+        SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse";
 
     /// <summary>Chaque libellé de la fiche et la clé d'écran qui le porte : une colonne a sa clé nue, un champ de section « Section › libellé ».</summary>
     internal static readonly IReadOnlyDictionary<string, string> ClesFiche = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -66,6 +67,12 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampNotes] = GesteEcran.Cle(SectionInformations, RoutesClients.ChampNotes),
         [RoutesClients.ChampComptePc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampComptePc),
         [RoutesClients.ChampNumeroPc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampNumeroPc),
+        // fix-ok: cause MESUREE (EcritureClients.cs, adresse par défaut) : ses refus sur l'adresse portent ces clés nues ; sans elles, Rapporter ne
+        // les rangeait sur aucun champ de la section « Adresse » et le refus tombait sans champ rouge.
+        [RoutesClients.ChampLigneAdresse] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampLigneAdresse),
+        [RoutesClients.ChampComplementAdresse] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampComplementAdresse),
+        [RoutesClients.ChampCodePostal] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampCodePostal),
+        [RoutesClients.ChampVille] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampVille),
     };
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
