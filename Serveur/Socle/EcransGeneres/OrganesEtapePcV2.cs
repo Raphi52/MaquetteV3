@@ -22,12 +22,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class OrganesEtapePcV2
 {
-    /// <summary>La section de la fiche, son tableau (une ligne par organe) et ses saisies.</summary>
+    /// <summary>La section de la fiche, son tableau (une ligne par organe) et ses saisies : l'ajout, la fin de mission et leur date (lot 30), puis la
+    /// modification et la suppression d'un organe déjà saisi (lot 30 du 07/12/2026).</summary>
     internal const string Section = "Organes", ChampOrganes = "Organes de la procédure", ChampAjouter = "Ajouter un organe",
                           ChampTerminer = "Terminer la mission", ChampDate = "Date de la mission";
 
-    /// <summary>Les trois saisies de la section, comme clés « Section › Libellé » (GesteEcran.Cle).</summary>
-    internal static readonly string[] Saisies = [GesteEcran.Cle(Section, ChampAjouter), GesteEcran.Cle(Section, ChampTerminer), GesteEcran.Cle(Section, ChampDate)];
+    /// <summary>La modification d'un organe déjà saisi : son n° dans le tableau (le rang de <see cref="LireAsync"/>), la personne qui le remplace (son
+    /// abrégé), la mission d'un administrateur, ou sa suppression. RIG v2 : OPE_MANDATAIRE_PC.cs:308 (la personne), :390-392 (la suppression) ;
+    /// OPE_JUGE.cs:583-612 (le juge : la personne, la suppression).</summary>
+    internal const string ChampNumeroOrgane = "N° de l'organe à modifier ou supprimer", ChampNouvelAbrege = "Nouvel abrégé de l'organe",
+                          ChampNouvelleMission = "Nouvelle mission de l'administrateur", ChampSupprimerOrgane = "Supprimer l'organe";
+
+    /// <summary>Les saisies de la section, comme clés « Section › Libellé » (GesteEcran.Cle) : l'ajout, la fin de mission et leur date, puis la modification.</summary>
+    internal static readonly string[] Saisies =
+    [
+        GesteEcran.Cle(Section, ChampAjouter), GesteEcran.Cle(Section, ChampTerminer), GesteEcran.Cle(Section, ChampDate),
+        GesteEcran.Cle(Section, ChampNumeroOrgane), GesteEcran.Cle(Section, ChampNouvelAbrege), GesteEcran.Cle(Section, ChampNouvelleMission),
+        GesteEcran.Cle(Section, ChampSupprimerOrgane),
+    ];
 
     /// <summary>Un organe de la PC ou de la prévention : son identifiant (ETJCM_ID_ETJCM ou GRRPC_ID_GRRPC), sa fonction, l'abrégé de la personne,
     /// sa mission (administrateur seulement), sa fin de mission et sa date de fin.</summary>
@@ -70,4 +82,117 @@ internal static class OrganesEtapePcV2
         {
             (k + 1).ToString(CultureInfo.InvariantCulture), o.Fonction, o.Abrege, o.Mission ?? "", FormeLigne.Case(o.FinMission), FormeLigne.Date(o.DateFin),
         })];
+
+    /// <summary>La modification prévue d'un organe : la ligne (Cible), son n° dans le tableau (Rang), sa suppression, ou ce qui change : la personne qui le
+    /// remplace (NouvelId, NouvelAbrege) et la mission (NouvelleMission ; null : inchangée).</summary>
+    internal sealed record ModificationOrgane(Organe Cible, int Rang, bool Supprimer, int? NouvelId, string? NouvelAbrege, string? NouvelleMission);
+
+    /// <summary>Un refus qui met en rouge le champ « Organes › Libellé » et son message.</summary>
+    private static IssueGeste Rouge(string libelle, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, libelle, message)]);
+
+    /// <summary>
+    /// La modification ou la suppression saisie, contrôlée AVANT toute écriture (un refus n'écrit rien ; le champ fautif passe en rouge). Null (sans refus) si
+    /// rien ne change. Le n° est le rang de l'organe dans le tableau de la fiche. Une personne se cherche comme la grille de RIG v2 (DepotsPcV2 : un juge
+    /// actif avec la qualité de sa fonction, un mandataire actif au répertoire) ; une mission ne se saisit que pour un administrateur (ADJ).
+    /// </summary>
+    internal static async Task<(ModificationOrgane? Prevue, IssueGeste? Refus)> PreparerModificationAsync(GesteEnCours geste, ProcedureLue p,
+        IReadOnlyList<Organe> organes, CancellationToken ct)
+    {
+        var numero = (geste.Valeur(Section, ChampNumeroOrgane) ?? "").Trim();
+        var abregeSaisi = (geste.Valeur(Section, ChampNouvelAbrege) ?? "").Trim();
+        var missionSaisie = (geste.Valeur(Section, ChampNouvelleMission) ?? "").Trim().ToUpperInvariant();
+        var supprimer = geste.Valeur(Section, ChampSupprimerOrgane) == FormeLigne.Case(true);
+        var saisi = abregeSaisi.Length + missionSaisie.Length > 0 || supprimer;
+        if (numero.Length == 0)
+            return (null, saisi ? Rouge(ChampNumeroOrgane, $"« {ChampNumeroOrgane} » : indiquez l'organe à modifier ou à supprimer.") : null);
+        if (!int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var k) || k < 1 || k > organes.Count)
+            return (null, Rouge(ChampNumeroOrgane, $"« {ChampNumeroOrgane} » : {p.EnMots} n'a pas d'organe n° {numero}."));
+        var cible = organes[k - 1];
+        if (supprimer)
+        {
+            if (abregeSaisi.Length + missionSaisie.Length > 0)
+                return (null, Rouge(ChampSupprimerOrgane, "« Supprimer l'organe » : supprimez cet organe, ou modifiez-le, pas les deux."));
+            return (new(cible, k, true, null, null, null), null);
+        }
+        if (!saisi)
+            return (null, Rouge(ChampNouvelAbrege, $"« {ChampNouvelAbrege} » : saisissez l'abrégé de la personne qui le remplace, la mission, " +
+                                                   $"ou cochez « {ChampSupprimerOrgane} »."));
+
+        int? nouvelId = null;
+        string? nouvelAbrege = null;
+        if (abregeSaisi.Length > 0 && abregeSaisi != cible.Abrege)
+        {
+            nouvelId = cible.Juge ? await DepotsPcV2.JugeActifAsync(geste, abregeSaisi, cible.Fonction, ct)
+                                  : await DepotsPcV2.MandataireActifAsync(geste, abregeSaisi, ct);
+            if (nouvelId is null)
+                return (null, Rouge(ChampNouvelAbrege, cible.Juge
+                    ? $"Aucun juge actif n'a l'abrégé « {abregeSaisi} » avec la qualité de {cible.Fonction} (JUGE)."
+                    : $"Aucun mandataire actif n'a l'abrégé « {abregeSaisi} » dans le répertoire du greffe (MANDATAIRE_PC)."));
+            nouvelAbrege = abregeSaisi;
+        }
+        string? nouvelleMission = null;
+        if (missionSaisie.Length > 0 && missionSaisie != (cible.Mission ?? ""))
+        {
+            if (cible.Fonction != "ADJ")
+                return (null, Rouge(ChampNouvelleMission, $"Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : {cible.Fonction} n'en a pas."));
+            if (!EcrivainNouvellesProcedures.Missions.Contains(missionSaisie))
+                return (null, Rouge(ChampNouvelleMission, $"« {missionSaisie} » n'est pas une mission d'administrateur " +
+                                                          $"({string.Join(", ", EcrivainNouvellesProcedures.Missions)})."));
+            nouvelleMission = missionSaisie;
+        }
+        if (nouvelId is null && nouvelleMission is null) return (null, null);
+        return (new(cible, k, false, nouvelId, nouvelAbrege, nouvelleMission), null);
+    }
+
+    /// <summary>
+    /// Écrit la modification ou la suppression prévue (dans la transaction du geste) et rend ses traces et son message. La personne et la mission
+    /// s'écrivent comme la grille de RIG v2 (GERER_PC.GRRPC_ID_MNDPC et GRRPC_CODE_MISSION ; ETRE_JUGE_COMM.ETJCM_ID_JUG). Une suppression efface la
+    /// ligne ; les mandataires de sa fonction reprennent 1..n (RIG v2, OPE_MANDATAIRE_PC.cs:370-381, une classe par fonction), les juges non
+    /// (OPE_JUGE.cs:596-606 est commenté : leur rang laisse un trou).
+    /// </summary>
+    internal static async Task<(List<TraceGeste> Traces, string Message)> EcrireModificationAsync(GesteEnCours geste, ProcedureLue p,
+        ModificationOrgane prevu, IReadOnlyList<Organe> organes, CancellationToken ct)
+    {
+        var traces = new List<TraceGeste>();
+        var cible = prevu.Cible;
+        var (table, cle) = cible.Juge ? ("v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM") : ("v2.GERER_PC", "GRRPC_ID_GRRPC");
+        var objet = $"l'organe n° {prevu.Rang} de {p.EnMots}";
+        var ligne = cible.Id.ToString(CultureInfo.InvariantCulture);
+        if (prevu.Supprimer)
+        {
+            await geste.EcrireAsync($"DELETE FROM {table} WHERE {cle} = @id", ct, new SqlParameter("@id", cible.Id));
+            if (!cible.Juge)
+            {
+                var restants = organes.Where(o => !o.Juge && o.Fonction == cible.Fonction && o.Id != cible.Id).ToList();
+                for (var i = 0; i < restants.Count; i++)
+                    await geste.EcrireAsync("UPDATE v2.GERER_PC SET GRRPC_NUM_ORDRE = @o WHERE GRRPC_ID_GRRPC = @id AND ISNULL(GRRPC_NUM_ORDRE, 0) <> @o", ct,
+                        new SqlParameter("@o", (short)(i + 1)), new SqlParameter("@id", restants[i].Id));
+            }
+            traces.Add(new TraceGeste("affaire", objet, ligne, "a supprime", new Dictionary<string, string>(StringComparer.Ordinal)
+                { ["Fonction"] = cible.Fonction, ["Abrégé"] = cible.Abrege }, null));
+            return (traces, $"organe n° {prevu.Rang} supprimé");
+        }
+
+        var sets = new List<string>();
+        var parametres = new List<SqlParameter> { new("@id", cible.Id) };
+        var avant = new Dictionary<string, string>(StringComparer.Ordinal);
+        var apres = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (prevu.NouvelId is { } personne && prevu.NouvelAbrege is { } abrege)
+        {
+            sets.Add(cible.Juge ? "ETJCM_ID_JUG = @personne" : "GRRPC_ID_MNDPC = @personne");
+            parametres.Add(new SqlParameter("@personne", personne));
+            avant["Abrégé"] = cible.Abrege;
+            apres["Abrégé"] = abrege;
+        }
+        if (prevu.NouvelleMission is { } mission)
+        {
+            sets.Add("GRRPC_CODE_MISSION = @mission");
+            parametres.Add(new SqlParameter("@mission", mission));
+            avant["Mission"] = cible.Mission ?? "";
+            apres["Mission"] = mission;
+        }
+        await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", sets)} WHERE {cle} = @id", ct, [.. parametres]);
+        traces.Add(new TraceGeste("affaire", objet, ligne, "a modifie", avant, apres));
+        return (traces, $"organe n° {prevu.Rang} modifié");
+    }
 }

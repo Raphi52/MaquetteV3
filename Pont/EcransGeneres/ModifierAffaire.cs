@@ -113,8 +113,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : la grille de RIG v2 (DepotsPcV2.OrganesAsync) : un ajout ou une fin de mission par ligne
                 // (OrganesEtapePcV2.cs). La date de la mission vaut début (ajout) et fin (fin de mission).
                 Marche("Organes", "Juges, mandataires et administrateur de la PC ou de la prévention. Un ajout : « FONCTION ABREGE » (« ADJ ABREGE ASS » pour une mission). " +
-                    "Une fin de mission : « FONCTION ABREGE » pour un organe en mission. La date de la mission vaut début (ajout) et fin (fin de mission).", false,
-                    Champ.Tableau("Organes de la procédure"), Champ.Zone("Ajouter un organe"), Champ.Zone("Terminer la mission"), Champ.Date("Date de la mission")),
+                    "Une fin de mission : « FONCTION ABREGE » pour un organe en mission. La date de la mission vaut début (ajout) et fin (fin de mission). " +
+                    "Pour modifier un organe : son n° dans le tableau, puis son nouvel abrégé et/ou sa mission ; « Supprimer l'organe » le retire.", false,
+                    Champ.Tableau("Organes de la procédure"), Champ.Zone("Ajouter un organe"), Champ.Zone("Terminer la mission"), Champ.Date("Date de la mission"),
+                    "N° de l'organe à modifier ou supprimer", "Nouvel abrégé de l'organe", "Nouvelle mission de l'administrateur", Champ.Case("Supprimer l'organe")),
                 Marche("Parties et appels", "Parties de l'instance liée, appels d'affaire, décision judiciaire, chef de demande et réponse du défendeur.", false,
                     Champ.Tableau("Parties"), Champ.Tableau("Appels d'affaire"), Champ.Tableau("Décision judiciaire"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
                 // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec
@@ -137,6 +139,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Éléments actifs", "Éléments d'actif de la PC (mode PC seulement). Pour en ajouter un, saisissez sa date limite de l'offre sans n°. " +
                     "Son n° pour modifier sa date, ou « Supprimer l'élément actif » pour le retirer.", false,
                     Champ.Tableau("Éléments actifs"), "N° de l'élément actif", Champ.Date("Date limite de l'offre"), Champ.Case("Supprimer l'élément actif")),
+                // Les informations de diffusion de la PC (lot 30 du 07/12/2026 ; DiffusionPcV2.cs) : non diffusable, informations complémentaires (Minitel) et
+                // nom du débiteur principal, écrites par la modification (mode PC seulement).
+                Marche("Diffusion et débiteur", "Informations de diffusion de la PC (mode PC seulement) : non diffusable, informations complémentaires " +
+                    "(diffusion Minitel), nom du débiteur principal.", false,
+                    Champ.Case("Non diffusable"), Champ.Zone("Informations complémentaires"), Champ.Zone("Nom débiteur principal")),
                 // Les chiffres économiques de la PC ou de la prévention (lot 30 du plan-0b5d53ce, 07/12/2026) : ETP_CHIFFRES_PC, libellés et types de
                 // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans v2.CHIFFRES_PC par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
                 // La liste « Autre chiffre » n'est pas reprise (NON REPRIS) ; la devise l'est.

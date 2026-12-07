@@ -85,6 +85,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LES ORGANES (GERER_PC, ETRE_JUGE_COMM, lot 30, 07/12/2026) : un ajout « FONCTION ABRÉGÉ [MISSION] » et une fin de mission « FONCTION ABRÉGÉ »,
 ///     par la grille de RIG v2 (DepotsPcV2.OrganesAsync, EcrireOrganesAsync) : OrganesEtapePcV2.cs (PROC_MPC.cs:322-386 ; ETP_ORGANES_PC) ;
 ///   - LA DEVISE (CHFPC_MONNAIE, les chiffres, lot 30, 07/12/2026) : trois lettres au plus, sans contrôle de liste (RIG v2 ne le fait pas) ;
+///   - LES ORGANES MODIFIÉS OU SUPPRIMÉS (lot 30, 07/12/2026) : la personne (son abrégé actif) et la mission d'un administrateur d'un organe déjà saisi, et sa
+///     suppression (un mandataire renuméroté 1..n dans sa fonction, un juge non : OPE_MANDATAIRE_PC.cs:370-381, OPE_JUGE.cs:596-606) : OrganesEtapePcV2.cs ;
+///   - LES INFORMATIONS DE DIFFUSION DE LA PC (lot 30, 07/12/2026) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
+///     (PRCLL_NON_DIFFUSABLE, PRCLL_DIFFUSION_MINITEL, PRCLL_NOM_DEBITEUR_PRINCIPAL ; OPE_PROCEDURE_COLLECTIVE.cs:179-205) : DiffusionPcV2.cs ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
@@ -104,14 +108,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommés ; la modification complète d'une PC reste confiée au lot 30 par le chef, msg-bd8ea140 du 04/12/2026). Passe partielle au
 /// 07/12/2026 : chaque reste a sa source RIG v2, et il est dit au chef, jamais en silence.
 ///   - LES AUTRES CHAMPS DE L'ÉTAPE PC (OPE_PROCEDURE_COLLECTIVE.cs, 1 310 lignes ; PROC_MPC.Designer.cs:58) : régime, procédure et modalité
-///     d'insolvabilité, TAE et TC spécialisé, type de patrimoine EI, diffusion (minitel, non diffusable), nom du TGI et du débiteur principal,
-///     catégories juridique et TAE, dates de sauvegarde, de rétablissement et de sortie de crise, juridiction extérieure et registre des métiers.
-///     La date d'ouverture et le forfait (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740) restent refusés sur la fiche : la date d'ouverture
-///     relance la facturation de la modification ;
+///     d'insolvabilité, TAE et TC spécialisé, type de patrimoine EI, nom du TGI (et sa reprise), catégories juridique et TAE, juridiction extérieure
+///     et registre des métiers (listes de référence, non reprises). Les dates de sauvegarde, de rétablissement et de sortie de crise, comme la date
+///     d'ouverture, relancent le forfait (ForRefreshForfait, OPE_PROCEDURE_COLLECTIVE.cs:141-158 ; MAJForfait, :690-740) : elles restent refusées sur la
+///     fiche, car elles peuvent rendre la modification facturée ;
 ///   - L'INTERVENANT DE LA PC (ETP_INTERVENANT_PC, OPE_INTERVENANT_PC.cs, 703 lignes ; INTERVENANT_PC) : son identité reprise d'un répertoire
 ///     (NINSC, ENTRP, dossier RCS), son adresse, sa fonction ;
-///   - LES ORGANES AU-DELÀ DE L'AJOUT ET DE LA FIN DE MISSION : la modification d'une ligne d'organe et sa suppression (OPE_MANDATAIRE_PC*.cs,
-///     OPE_JUGE_JC*.cs) ne sont pas reprises ; l'ajout et la fin de mission le sont (OrganesEtapePcV2.cs) ;
+///   - LES DATES D'UN ORGANE DÉJÀ SAISI ET LA RÉOUVERTURE D'UNE MISSION TERMINÉE : la date de début ou de fin d'un organe (ETJCM_DATE_DEBUT,
+///     ETJCM_DATE_FIN, GRRPC_DATE_DEBUT, GRRPC_DATE_FIN ; OPE_JUGE.cs:311-317) et la fin de mission annulée (ultCBFinMission) ne sont pas reprises. La
+///     personne, la mission et la suppression d'un organe le sont (OrganesEtapePcV2.cs) ;
 ///   - LES ÉTABLISSEMENTS (ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs, 265 lignes ; ETABLISSEMENT_PC) : type d'adresse, activité, code NAF, origine
 ///     des fonds, mode d'exploitation, dates, salariés, NIC, enseigne ; leur adresse (ADRESSE, copiée à la PC par le premier établissement,
 ///     OPE_ETABLISSEMENT_PC.cs, UpdateAdressePC). Le nombre d'établissements reste recompté à la sauvegarde ;
@@ -366,7 +371,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var saisies = geste.Demande.Valeurs.Where(v => v.Value.Trim().Length > 0).Select(v => v.Key).ToList();
         if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
                                         && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)
-                                        && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c)) is { } nonLue)
+                                        && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c)
+                                        && !DiffusionPcV2.Saisies.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == GesteEcran.Cle(SectionProcedure, ChampOuverture)
                 ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
                 : $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
@@ -479,8 +485,24 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             dateMission = dateMissionLue;
         }
 
+        // 4 sexies bis. La modification ou la suppression d'un organe déjà saisi (lot 30 du 07/12/2026) : son n° est son rang dans le tableau de la fiche
+        //    (OrganesEtapePcV2.LireAsync), contrôlé AVANT toute écriture. Une ligne qui se modifie ou se supprime ne prend pas fin dans le même geste.
+        var organesEtape = await OrganesEtapePcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
+        var (modification, refusModification) = await OrganesEtapePcV2.PreparerModificationAsync(geste, p, organesEtape, ct);
+        if (refusModification is not null) return refusModification;
+        if (modification is not null && organesPrevus is not null
+            && organesPrevus.Fins.Any(f => f.Organe.Juge == modification.Cible.Juge && f.IdLigne == modification.Cible.Id))
+            return Rouge(GesteEcran.Cle(OrganesEtapePcV2.Section, OrganesEtapePcV2.ChampTerminer),
+                $"« {modification.Cible.Fonction} {modification.Cible.Abrege} » se modifie ou se supprime dans ce geste : terminez sa mission " +
+                "dans un autre geste, ou retirez la modification.");
+
+        // 4 septies. Les informations de diffusion de la PC (lot 30) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
+        //    (DiffusionPcV2.cs ; RIG v2 : OPE_PROCEDURE_COLLECTIVE.cs:179-205). Contrôlées ici ; une prévention ne les porte pas.
+        var (diffusion, refusDiffusion) = DiffusionPcV2.Preparer(geste, p);
+        if (refusDiffusion is not null) return refusDiffusion;
+
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
-            && elementPrevu is null && organesPrevus is null)
+            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -737,12 +759,30 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             messagesAjouts.Add(libelleElement);
         }
 
+        // Les organes modifiés ou supprimés (lot 30 du 07/12/2026), AVANT les ajouts : une suppression de mandataire renumérote les suivants de sa fonction,
+        // et l'ajout suivant prend le n° qui suit (DepotsPcV2.EcrireOrganesAsync, MAX + 1).
+        if (modification is { } prevuOrgane)
+        {
+            var (tracesModification, messageModification) = await OrganesEtapePcV2.EcrireModificationAsync(geste, p, prevuOrgane, organesEtape, ct);
+            tracesAjouts.AddRange(tracesModification);
+            messagesAjouts.Add(messageModification);
+        }
+
         // Les organes (lot 30) : les ajouts et les fins de mission, écrits comme la grille de RIG v2 (DepotsPcV2.EcrireOrganesAsync : fin de mission,
         // puis chaque organe ajouté, numéroté après ceux de sa fonction). Le message et les traces sont ceux du dépôt d'un évènement.
         if (organesPrevus is { } organesEcrits && dateMission is { } dateDeMission)
         {
             tracesAjouts.AddRange(await DepotsPcV2.EcrireOrganesAsync(geste, p.Pc ? "PRCLL" : "PREVE", p.Id, p.Numero, organesEcrits, dateDeMission, ct));
             messagesAjouts.Add(DepotsPcV2.MessageOrganes(organesEcrits));
+        }
+
+        // Les informations de diffusion de la PC (lot 30 du 07/12/2026) : seules les colonnes qui changent s'écrivent (DiffusionPcV2.EcrireAsync), avec leur trace.
+        if (diffusion is { } diffusionEcrite)
+        {
+            await DiffusionPcV2.EcrireAsync(geste, p, diffusionEcrite, ct);
+            tracesAjouts.Add(new TraceGeste("affaire", p.EnMots, $"P-{p.Id.ToString(CultureInfo.InvariantCulture)}", "a modifie",
+                diffusionEcrite.Avant, diffusionEcrite.Apres));
+            messagesAjouts.Add("informations de diffusion modifiées");
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";

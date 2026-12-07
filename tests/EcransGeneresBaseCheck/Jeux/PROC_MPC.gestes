@@ -123,6 +123,7 @@ lignes:
 PC VERROUILLEE GAMMA | PC L12PC0003 · ouverte le 04/01/2016 · bloquée par la demande 26220000401 | Procédure collective (PC) | EnAttente | []
 PC CREANCES BETA | PC L12PC0002 · ouverte le 01/06/2005 | Procédure collective (PC) | AFaire | []
 PC CREANCES ALPHA | PC L12PC0001 · redressement judiciaire · ouverte le 10/03/2015 | Procédure collective (PC) | AFaire | []
+MPC ETA | PC 2027P16107 · redressement judiciaire · ouverte le 04/03/2026 | Procédure collective (PC) | AFaire | []
 MPC ZETA | PC 2027P16106 · redressement judiciaire · ouverte le 03/03/2026 | Procédure collective (PC) | Validee | []
 MPC EPSILON | PC 2027P16105 · redressement judiciaire · ouverte le 02/03/2026 | Procédure collective (PC) | AFaire | []
 MPC DELTA | PC 2027P16104 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
@@ -409,3 +410,163 @@ valeur: Organes › Date de la mission = 2026-06-03
 resultat: fait
 contient: organes ajoutés : MAH MPCLQJ
 controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_FONCTION_PC)) FROM v2.GERER_PC WHERE GRRPC_ID_PREVE = 1316201 => 1|MAH
+---
+# 43. Un juge (JCS, N° 1 du tableau de la fiche : MPCJCT) remplacé par MPCJCS2, juge suppléant actif : la ligne garde son rang, sa fonction et son id
+#     (OPE_JUGE.cs:314, la personne). Jumeaux refusés : blocs 44 (abrégé qui n'est pas un juge JCS), 45 (N° hors du tableau).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Nouvel abrégé de l'organe = MPCJCS2
+resultat: fait
+contient: organe n° 1 modifié
+controle: SELECT CONCAT(ETJCM_ID_JUG, '|', ETJCM_NUM_ORDRE, '|', ETJCM_FONCTION_PC) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 1316912|1|JCS
+---
+# 44. Un abrégé qui n'est pas un juge actif avec la qualité JCS (MPCLIQ est un mandataire) : rouge sur « Nouvel abrégé de l'organe ». Jumeau accepté : bloc 43.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Nouvel abrégé de l'organe = MPCLIQ
+resultat: refuse
+erreur: Organes › Nouvel abrégé de l'organe = Aucun juge actif n'a l'abrégé « MPCLIQ » avec la qualité de JCS (JUGE).
+---
+# 45. Un N° hors du tableau (7 organes) : rouge sur le N°. Jumeau accepté : bloc 43 (N° 1).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 99
+valeur: Organes › Nouvel abrégé de l'organe = MPCJCS2
+resultat: refuse
+erreur: Organes › N° de l'organe à modifier ou supprimer = « N° de l'organe à modifier ou supprimer » : la PC 2027P16107 n'a pas d'organe n° 99.
+---
+# 46. Une mission d'administrateur changée (ADJ, N° 4 : MPCADJ, ASS devient SUR) : la personne, le rang et la fonction restent. Jumeaux refusés : blocs 47 (mission d'un COP), 48 (mission hors liste).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Nouvelle mission de l'administrateur = SUR
+resultat: fait
+contient: organe n° 4 modifié
+controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_CODE_MISSION, '|', GRRPC_NUM_ORDRE, '|', GRRPC_FONCTION_PC) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316956 => 1316907|SUR|1|ADJ
+---
+# 47. Une mission sur un COP (N° 5), qui n'est pas administrateur : rouge sur la mission. Jumeau accepté : bloc 46 (ADJ).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 5
+valeur: Organes › Nouvelle mission de l'administrateur = SUR
+resultat: refuse
+erreur: Organes › Nouvelle mission de l'administrateur = Une mission ne se saisit que pour un administrateur judiciaire (ADJ) : COP n'en a pas.
+---
+# 48. Une mission hors de la liste des missions d'administrateur : rouge sur la mission. Jumeau accepté : bloc 46.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 4
+valeur: Organes › Nouvelle mission de l'administrateur = XYZ
+resultat: refuse
+erreur: Organes › Nouvelle mission de l'administrateur = « XYZ » n'est pas une mission d'administrateur (ASS, SUR, ADM, GER, ASP).
+---
+# 49. Un mandataire actif (MPCLIQ) remplace le COP N° 5 : la ligne garde son rang (1), sa fonction (COP) et son id. Jumeau accepté des blocs 50 et 51.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 5
+valeur: Organes › Nouvel abrégé de l'organe = MPCLIQ
+resultat: fait
+contient: organe n° 5 modifié
+controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_NUM_ORDRE, '|', GRRPC_FONCTION_PC) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316953 => 1316901|1|COP
+---
+# 50. Un mandataire inactif (MPCINACT, MNDPC_ACTIF = 0) n'entre pas au répertoire actif : rouge sur le nouvel abrégé. Jumeau accepté : bloc 49.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 6
+valeur: Organes › Nouvel abrégé de l'organe = MPCINACT
+resultat: refuse
+erreur: Organes › Nouvel abrégé de l'organe = Aucun mandataire actif n'a l'abrégé « MPCINACT » dans le répertoire du greffe (MANDATAIRE_PC).
+---
+# 51. Une suppression et un nouvel abrégé dans le même geste : refusés sur « Supprimer l'organe ». Jumeau accepté : bloc 52 (suppression seule).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 6
+valeur: Organes › Nouvel abrégé de l'organe = MPCLIQ
+valeur: Organes › Supprimer l'organe = oui
+resultat: refuse
+erreur: Organes › Supprimer l'organe = « Supprimer l'organe » : supprimez cet organe, ou modifiez-le, pas les deux.
+---
+# 52. Le COP N° 5 supprimé : les COP qui suivent reprennent 1..n dans leur fonction (RIG v2 : OPE_MANDATAIRE_PC.cs:370-381) ; l'ADJ n'est pas touché.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 5
+valeur: Organes › Supprimer l'organe = oui
+resultat: fait
+contient: organe n° 5 supprimé
+controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_NUM_ORDRE), '|', MIN(GRRPC_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316953), '|', (SELECT GRRPC_NUM_ORDRE FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316956)) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316107 AND GRRPC_FONCTION_PC = 'COP' => 2|2|1|0|1
+---
+# 53. Un juge supprimé (JCS, N° 2 : MPCJCT) : la ligne disparaît, les juges qui suivent gardent leur rang (RIG v2 ne renumérote pas les juges, OPE_JUGE.cs:596-606).
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 2
+valeur: Organes › Supprimer l'organe = oui
+resultat: fait
+contient: organe n° 2 supprimé
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ETJCM_NUM_ORDRE), '|', (SELECT ETJCM_NUM_ORDRE FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316966)) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = 1316107 => 2|3|3
+---
+# 54. Une modification sans N° : rouge sur le N°. Jumeau accepté : bloc 43.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › Supprimer l'organe = oui
+resultat: refuse
+erreur: Organes › N° de l'organe à modifier ou supprimer = « N° de l'organe à modifier ou supprimer » : indiquez l'organe à modifier ou à supprimer.
+---
+# 55. Un N° sans rien à changer (ni abrégé, ni mission, ni suppression) : rouge sur le nouvel abrégé. Jumeau accepté : bloc 43.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 2
+resultat: refuse
+erreur: Organes › Nouvel abrégé de l'organe = « Nouvel abrégé de l'organe » : saisissez l'abrégé de la personne qui le remplace, la mission, ou cochez « Supprimer l'organe ».
+---
+# 56. Une même ligne ne se modifie pas et ne prend pas fin dans le même geste : rouge sur « Terminer la mission » (N° 2 : JCS MPCJCS3, la fin
+#     de mission vise la ligne de cette personne et de cette fonction). Jumeau accepté : bloc 43.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 2
+valeur: Organes › Nouvel abrégé de l'organe = MPCJCT
+valeur: Organes › Terminer la mission = JCS MPCJCS3
+valeur: Organes › Date de la mission = 2026-07-01
+resultat: refuse
+erreur: Organes › Terminer la mission = « JCS MPCJCS3 » se modifie ou se supprime dans ce geste : terminez sa mission dans un autre geste, ou retirez la modification.
+---
+# 57. Une PC non diffusable : « Non diffusable » s'écrit, les autres informations ne bougent pas. Jumeau refusé : bloc 59 (une prévention).
+geste: Enregistrer
+ids: P-1316107
+valeur: Diffusion et débiteur › Non diffusable = oui
+resultat: fait
+contient: informations de diffusion modifiées
+controle: SELECT CONCAT(CONVERT(int, PRCLL_NON_DIFFUSABLE), '|', ISNULL(PRCLL_NOM_DEBITEUR_PRINCIPAL, '-')) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|-
+---
+# 58. Les informations complémentaires (diffusion Minitel) et le nom du débiteur principal s'écrivent ensemble ; la case cochée au bloc 57 reste cochée.
+geste: Enregistrer
+ids: P-1316107
+valeur: Diffusion et débiteur › Informations complémentaires = Diffusion Minitel du banc
+valeur: Diffusion et débiteur › Nom débiteur principal = MPC ETA DEBITEUR
+resultat: fait
+contient: informations de diffusion modifiées
+controle: SELECT CONCAT(PRCLL_DIFFUSION_MINITEL, '|', PRCLL_NOM_DEBITEUR_PRINCIPAL, '|', CONVERT(int, PRCLL_NON_DIFFUSABLE)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => Diffusion Minitel du banc|MPC ETA DEBITEUR|1
+---
+# 59. Une prévention n'a pas d'informations de diffusion : rouge sur « Non diffusable ». Jumeau accepté : bloc 57 (une PC).
+geste: Enregistrer
+ids: R-1316201
+valeur: Diffusion et débiteur › Non diffusable = oui
+resultat: refuse
+erreur: Diffusion et débiteur › Non diffusable = « Non diffusable » : les informations de diffusion ne se modifient que sur une procédure collective, pas sur la prévention 2027V16201.
+---
+# 60. Un nom du débiteur principal de 251 caractères : rouge sur le nom (250 au plus, PRCLL_NOM_DEBITEUR_PRINCIPAL). Jumeau accepté : bloc 58.
+geste: Enregistrer
+ids: P-1316107
+valeur: Diffusion et débiteur › Nom débiteur principal = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+resultat: refuse
+erreur: Diffusion et débiteur › Nom débiteur principal = « Nom débiteur principal » : 250 caractères au plus (251).
+---
+# 61. Non diffusable décoché (saisie vide) : la colonne repasse à faux. Jumeau accepté : bloc 57 (coché).
+geste: Enregistrer
+ids: P-1316107
+valeur: Diffusion et débiteur › Non diffusable =
+resultat: fait
+contient: informations de diffusion modifiées
+controle: SELECT CONVERT(int, PRCLL_NON_DIFFUSABLE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 0
+---

@@ -38,8 +38,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (ProcedureLue.Facturable) s'ouvre en saisie : son etape Facturation se remplit (articles, client au compte de la PC).
 ///
 /// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, la modification FACTUREE ou TARIFEE d'une PC, l'ajout d'un
-/// evenement (survenu, a venir, annonce BODACC), d'une note, des chiffres (devise comprise), des elements d'actif et des organes (ajout, fin
-/// de mission) (lot 30 du plan-0b5d53ce, 07/12/2026). fix-ok: mesure le 26/11/2026 -- le
+/// evenement (survenu, a venir, annonce BODACC), d'une note, des chiffres (devise comprise), des elements d'actif, des organes (ajout, fin de
+/// mission, personne, mission, suppression) et les informations de diffusion de la PC (lot 30 du plan-0b5d53ce, 07/12/2026). fix-ok: mesure le 26/11/2026 -- le
 /// premier jet disait toute modification de PC facturee ; PROC_MPC.cs:482-503 ne facture qu'une PC hors forfait dont le reglage
 /// MPC_TYPE_FACTURATION_* vaut F ou T, jamais une PC au forfait ni une prevention (RIG_DEV : 10 272 PC au forfait sur 28 423,
 /// 2 338 preventions, les deux reglages a « F »).
@@ -240,6 +240,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         // fix-ok: cause mesuree au banc du 07/12/2026 -- PRCLL_NUMERO_SOURCE n'etait pas lu par FichePc : l'edition ne pouvait pas porter la
         // source de la PC (banc Apres/PROC_MPC.gestes, bloc 16, controle source-PC).
         public string NumeroSource { get; init; } = "";
+
+        /// <summary>Les informations de diffusion de la PC (lot 30 du 07/12/2026, DiffusionPcV2.cs) : non diffusable, informations complémentaires (Minitel),
+        /// nom du débiteur principal. Une prévention ne les porte pas.</summary>
+        public bool NonDiffusable { get; init; }
+        public string InfoMinitel { get; init; } = "";
+        public string NomDebiteurPrincipal { get; init; } = "";
         public string? Facturation { get; init; }
         public bool AvecAdresse { get; init; }
         public bool AvecEntreprise { get; init; }
@@ -296,6 +302,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient, p.PRCLL_NUMERO_SOURCE AS NumeroSource,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
+               p.PRCLL_NON_DIFFUSABLE AS NonDiffusable, p.PRCLL_DIFFUSION_MINITEL AS InfoMinitel, p.PRCLL_NOM_DEBITEUR_PRINCIPAL AS NomDebiteur,
                CASE WHEN p.PRCLL_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
                CASE WHEN p.PRCLL_ID_RPRTR IS NULL THEN 0 ELSE 1 END AS AvecEntreprise,
                p.PRCLL_ETAT_PC AS EtatPc, p.PRCLL_TYPE_PC AS TypePc, p.PRCLL_CODE_CLOTURE AS CodeCloture,
@@ -344,6 +351,9 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             AuForfait = r["Forfait"] is true,
             ClientEnCompte = FormeLigne.Texte(r, "TypeClient") == "C",
             NumeroSource = FormeLigne.Texte(r, "NumeroSource"),
+            NonDiffusable = r["NonDiffusable"] is true,
+            InfoMinitel = FormeLigne.Texte(r, "InfoMinitel"),
+            NomDebiteurPrincipal = FormeLigne.Texte(r, "NomDebiteur"),
             IdClient = r["IdClient"] is int idClient ? idClient : null,
             Facturation = Code("Facturation"),
             EtatPc = Code("EtatPc"), TypePc = Code("TypePc"),
@@ -429,6 +439,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(OrganesEtapePcV2.ChampAjouter, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampTerminer, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampDate, "") { Modifiable = motif is null },
+                // La modification d'un organe déjà saisi (lot 30 du 07/12/2026) : son n° (son rang dans le tableau), la personne qui le remplace, la mission
+                // d'un administrateur, ou sa suppression (OrganesEtapePcV2.cs).
+                new(OrganesEtapePcV2.ChampNumeroOrgane, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampNouvelAbrege, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampNouvelleMission, "") { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampSupprimerOrgane, FormeLigne.Case(false)) { Modifiable = motif is null },
             ]),
             // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
             new SectionFiche(SectionChiffres,
@@ -455,6 +471,14 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ElementsActifsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
                 new(ElementsActifsPcV2.ChampDate, "") { Modifiable = motif is null && p.Pc },
                 new(ElementsActifsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null && p.Pc },
+            ]),
+            // Les informations de diffusion de la PC (lot 30 du 07/12/2026 ; DiffusionPcV2.cs, RIG v2 : OPE_PROCEDURE_COLLECTIVE.cs:179-205). Une prévention
+            // ne les porte pas : rien n'y est modifiable.
+            new SectionFiche(DiffusionPcV2.Section,
+            [
+                new(DiffusionPcV2.ChampNonDiffusable, FormeLigne.Case(p.NonDiffusable)) { Modifiable = motif is null && p.Pc },
+                new(DiffusionPcV2.ChampMinitel, p.InfoMinitel) { Modifiable = motif is null && p.Pc },
+                new(DiffusionPcV2.ChampNomDebiteur, p.NomDebiteurPrincipal) { Modifiable = motif is null && p.Pc },
             ]),
             new SectionFiche(SectionFacturation,
             [
