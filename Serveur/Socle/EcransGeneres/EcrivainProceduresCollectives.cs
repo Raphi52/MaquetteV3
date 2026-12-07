@@ -105,33 +105,26 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// 07/12/2026), pose l'annonce comme DepotsPcV2.AnnonceAsync et EcrireAnnonceEvenementAsync (PC non exterieure seulement). La colonne « BODACC »
 /// de l'onglet des articles (ARTUT_MONTANT_BODACC, OPE_FACTURE_ARTICLES.cs:82-91, :200-202) est un debours lu sur l'article : elle reste vide ici.
 ///
-/// NON REPRIS AU 07/12/2026 (nommes ; la modification complete d'une PC reste confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du
-/// 04/12/2026 : CE LOT N'EST PAS FINI tant que cette liste n'est pas vide) :
-///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : solutions, cloture, juridiction,
-///     registre des metiers, dates de sauvegarde, de retablissement et de sortie de crise, acte de saisine... ; NON REPRIS (famille a suivre) ;
-///     la prevention : ETP_PREVENTION, :57, seule la date d'ouverture (reprise) ;
-///   - LES ETABLISSEMENTS (ETP_ETABLISSEMENT_PC, PROC_MPC.Designer.cs:54), LES DIRIGEANTS (ETP_DIRIGEANTS_PC, :55) et LES ELEMENTS D'ACTIF
-///     (ETP_ELEMENTS_ACTIFS, :52) : ni lus par la fiche ni modifiables ici (seul le nombre d'etablissements est recompte, PROC_MPC.cs:326-327) ;
-///   - LA NOTIFICATION DEMATERIALISEE (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), LE COFFRE-FORT (ETP_COFFRE_FORT, :43) et LE COURRIER DE
-///     RECLAMATION (ETP_COURRIER_RECLAMATION, :42) : non repris ;
-///   - LES ORGANES (ETP_ORGANES_PC, PROC_MPC.Designer.cs:56) : REPRIS en partie (lot 30) : l'AJOUT d'un organe en mission (juge, mandataire,
-///     administrateur avec sa mission) et la FIN DE MISSION, une date facultative par ligne (OPE_MANDATAIRE_PC.cs:212-218). NON REPRIS : la
-///     CORRECTION d'un organe deja saisi (sa date de debut, sa mission, son mandataire) ;
-///   - LES EVENEMENTS (EtapePcEvenementSurvenu/Futur, :48-49 ; prevention, :46-47) : REPRIS en partie (lot 30) : l'AJOUT d'un evenement SURVENU (son
-///     code, sa date, son annonce BODACC si le code en porte une) et d'evenements A VENIR ; la fiche les liste. NON REPRIS : la MODIFICATION et la
-///     SUPPRESSION d'un evenement, son depot (OPE_DEPOT.cs), sa publicite JAL (Mentions\OPE_PUBLICITE.cs), son casier judiciaire
-///     (Mentions\OPE_CASIER_JUDICIAIRE.cs), et l'annonce d'un evenement de PREVENTION (la V3 ne la redige pas) ;
-///   - LES NOTES de la PC ou de la prevention (ETP_NOTE_PC, :44) : REPRIS (lot 30, 07/12/2026) : l'AJOUT, la MODIFICATION et la SUPPRESSION par
-///     leur n° (une note a la fois, comme l'instance ; les suivantes se renumerotent, OPE_NOTE.cs:108-150) et la liste des notes ;
-///   - LA MODIFICATION D'UNE INSTANCE DE LA PC (PROC_MPC.cs:194-290) : instance (:68), demandeur, defendeur, intervenant (:65-67),
-///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
-///   - LA TARIFICATION EXISTANTE DU CLIENT : RIG v2 propose de reprendre les articles tarifes non factures du client (OPE_FACTU_GESTCOM.cs:1010-1024,
-///     boite « Voulez-vous recuperer la tarification existante ») ; la V3 ne le propose pas ;
-///   - LA LISTE « AUTRE CHIFFRE » des chiffres economiques (OPE_AUTRE_CHIFFRE, table AUTRE_CHIFFRE, colonnes ACHFF_ ; OPE_CHIFFRES_PC.cs:61-71) : NON REPRIS ;
-///   - LA DEVISE (ComboDevise, CHFPC_MONNAIE) : REPRISE (lot 30, 07/12/2026) : saisie dans « Chiffres économiques », validee contre le referentiel
-///     MONNAIE (ULT_COMBO_MONNAIE : SAISIE = R_MONNAIE_UTILISABLE_SAISIE) ; a la creation d'une ligne, la devise du greffe (v2.CODE_GREFFE.R_CODEGREFFE_MONNAIE,
-///     ChiffresPc.Sauve, Outils\DLL\RigMetier\JUDICIAIRE\ChiffresPc.cs:235-238), sinon vide comme RIG v2 ;
-///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
+/// NON REPRIS AU 07/12/2026 (nommes ; décisions du chef du plan-0b5d53ce, msg-2a0804ca : le découpage 30a-30f est refusé, les familles se font dans ce lot) :
+///   - FAIT DANS CE LOT : la devise (a2c6017) ; l'ouverture et le forfait de la PC (8061f1e, CalculerForfait) ; la liste « Autre chiffre » et la tarification existante
+///     restent NON REPRISES (ci-dessous), ainsi que les familles b a e ;
+///   - FAMILLE b (chef) : LES ORGANES, la CORRECTION d'un organe déjà saisi (sa date de début, sa mission, son mandataire) et sa SUPPRESSION ; et L'INTERVENANT.
+///     NON REPRIS : la grille « Organes » ne sait que l'ajout et la fin de mission (commit a5d2531) ;
+///   - FAMILLE c (chef) : LES ETABLISSEMENTS (ETP_ETABLISSEMENT_PC, PROC_MPC.Designer.cs:54) et LES DIRIGEANTS (ETP_DIRIGEANTS_PC, :55) : NON REPRIS ;
+///     LES ELEMENTS D'ACTIF (ETP_ELEMENTS_ACTIFS, :52) : NON REPRIS (pas de table connue en V3 ; seul le nombre d'établissements est recompté, PROC_MPC.cs:326-327) ;
+///   - FAMILLE d (chef) : LES EVENEMENTS déjà saisis (EtapePcEvenementSurvenu/Futur, :48-49) : la MODIFICATION et la SUPPRESSION d'un évènement, son dépôt
+///     (OPE_DEPOT.cs) : NON REPRIS ; sa publicité JAL (MentionsOPE_PUBLICITE.cs) : lot 37 ; son casier judiciaire (MentionsOPE_CASIER_JUDICIAIRE.cs) : NON REPRIS ;
+///     l'annonce d'un évènement de PREVENTION : NON REPRIS (la V3 ne la rédige pas) ;
+///   - FAMILLE e (chef) : LA TARIFICATION EXISTANTE DU CLIENT (OPE_FACTU_GESTCOM.cs:1010-1024, « Voulez-vous récupérer la tarification existante ») : NON REPRIS ;
+///     LA LISTE « AUTRE CHIFFRE » (OPE_AUTRE_CHIFFRE, table AUTRE_CHIFFRE, colonnes ACHFF_ ; OPE_CHIFFRES_PC.cs:61-71) : NON REPRIS ;
+///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE, PROC_MPC.Designer.cs:58) : solutions, clôture, juridiction, registre des métiers, dates de
+///     sauvegarde, de rétablissement et de sortie de crise, acte de saisine : NON REPRIS (cause : la fiche ne les lit ni ne les écrit encore) ;
+///   - L'INSTANCE LIEE (PROC_MPC.cs:194-290 : parties, appels d'affaire, décision, chef de demande, réponse du défendeur, note et évènements de l'instance) :
+///     NON REPRIS, renvoyé au LOT 42 « Instances judiciaires complètes MJUD et XAFF » (décision du chef). Le coffre-fort (ETP_COFFRE_FORT, PROC_MPC.cs:274-282),
+///     lu avec l'instance, suit le même lot (lecture à confirmer par le chef) ;
+///   - LA NOTIFICATION DEMATERIALISEE (ETP_NOTIF_JUD_INFO, PROC_MPC.cs:375-380) : NON REPRIS, cause : le lien VNOTIF n'existe pas dans la V3 (décision du chef) ;
+///   - LE COURRIER JUDICIAIRE DE LA PC (ETP_COURRIER_RECLAMATION, PROC_MPC.Designer.cs:42 ; PROC_MPC.cs:645, :707) : NON REPRIS, absent de la V3 (décision du chef) ;
+///   - la demande MPC / MODPR non facturée elle-même : une trace remplacée par le journal des gestes (décision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 {
