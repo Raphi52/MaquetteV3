@@ -163,3 +163,60 @@ valeur: Créancier › Ville = Paris
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 controle: SELECT STRING_AGG(CONCAT(db.DBEND_NUM_ORDRE, '|', db.DBEND_ID_RPRTR, '|', ISNULL(db.DBEND_DENOMINATION, ''), '|', ISNULL(db.DBEND_NUM_SIREN, '')), ' / ') WITHIN GROUP (ORDER BY db.DBEND_NUM_ORDRE) FROM v2.DEBITEUR_END AS db JOIN rec.Inscription AS i ON i.Id = db.DBEND_ID_INSCR WHERE i.DateInscription = '2025-06-26' => 1|1313301|LOCATAIRE DU BANC|513133010 / 2|1313371|NON-INSCRIT DU BANC|513133071
+---
+# Warrant (lot 28, 04/12/2026) : un warrant de type W, propriétaire usufruitier, dispensé d'escompte, garde acceptée, aliénation interdite, numéro d'ordre attribué :
+# la table WARRANT (v2.WARRANT, colonnes WARRAN_ de OPE_WARRANT.cs) est écrite, liée à l'inscription (WARRAN_ID_INSCR). Jumeaux refusés : PROC_CINS, blocs « Warrant ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Warrant › Dispense à escompteur = true
+valeur: Warrant › Acceptation de la garde des objets engagés = true
+valeur: Warrant › Interdiction d'aliéner les choses fongibles = true
+valeur: Warrant › Numéro d'ordre attribué à la lettre d'avis = true
+valeur: Facturation › Articles = 24-PNLM
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT CONCAT(ISNULL(w.WARRAN_QUALITE_DEBITEUR, '-'), '|', w.WARRAN_IS_AVIS, '|', w.WARRAN_DISPENSE_A_ESCOMPTE, '|', w.WARRAN_ACCEPTATION_GARDE, '|', w.WARRAN_INTERDICTION_ALIENER, '|', w.WARRAN_NUM_ORDRE_ATTRIB, '|', ISNULL(w.WARRAN_IS_TRANSFERT, 0)) FROM v2.WARRANT AS w JOIN rec.Inscription AS i ON i.Id = w.WARRAN_ID_INSCR WHERE i.TypeInscription = 'W' => PROPRIETAIRE|0|1|1|1|1|0
+---
+# Warrant agricole transféré (WA) : la même saisie que le refus de PROC_CINS, avec son article saisi (24-PNLM) : la table WARRANT porte le transfert et l'inscription initiale.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = WA · Warrants agricoles
+valeur: Inscription › Date d'inscription = 2025-06-23
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire sans avis au propriétaire
+valeur: Warrant › Par transfert d'un warrant pris ailleurs = true
+valeur: Warrant › N° de l'inscription initiale = INIT-AG-7781
+valeur: Warrant › Date de l'inscription initiale = 2019-03-04
+valeur: Warrant › Lieu de l'inscription initiale = TRIBUNAL DE GRENOBLE
+valeur: Facturation › Articles = 24-PNLM
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT CONCAT(ISNULL(w.WARRAN_QUALITE_DEBITEUR, '-'), '|', w.WARRAN_IS_TRANSFERT, '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(10), w.WARRAN_DATE_INITIAL, 23), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w JOIN rec.Inscription AS i ON i.Id = w.WARRAN_ID_INSCR WHERE i.TypeInscription = 'WA' => LOCAT_SANS_AVIS|1|INIT-AG-7781|2019-03-04|TRIBUNAL DE GRENOBLE
+---
+# Deuxième débiteur commandé (lot 28, 04/12/2026) : RIG v2 commande l'état par débiteur (PROC_CINS.cs:293-311). Ici le premier débiteur et le deuxième (hors RCS)
+# ont chacun une commande d'état de type L, sans Kbis : deux lignes, une par débiteur, rattachées à leur débiteur (DBEND_NUM_ORDRE 1 et 2).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Deuxième débiteur › Numéro de non-inscrit du deuxième débiteur (hors RCS) = NI13371
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-27
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Éditions › Commander l'état d'endettement = true
+valeur: Éditions › Types d'inscriptions de l'état = L
+valeur: Éditions › Commander l'état d'endettement du deuxième débiteur = true
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(db.DBEND_NUM_ORDRE, '|', c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS)), ' / ') WITHIN GROUP (ORDER BY db.DBEND_NUM_ORDRE) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN v2.DEBITEUR_END AS db ON db.DBEND_ID_DBEND = c.CMDEND_ID_DBEND JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDEND_ID_DMND JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR WHERE CONVERT(varchar(10), i.DateInscription, 23) = '2025-06-27' => 1|L|0 / 2|L|0

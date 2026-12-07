@@ -171,6 +171,26 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
     internal const string Debiteur2 = "Deuxième débiteur", ChampGestion2 = "Numéro de gestion du deuxième débiteur",
                           ChampSiren2Debiteur = "SIREN du deuxième débiteur", ChampNonInscrit2 = "Numéro de non-inscrit du deuxième débiteur (hors RCS)";
 
+    /// <summary>Le warrant (RIG v2 : OPE_WARRANT.cs, la table WARRANT liée par WARRAN_ID_INSCR, Inscription.cs:1876-1881). Ses champs se saisissent pour
+    /// un type dont le paramètre EtatWarrant est saisi (OPEG_INSCRIPTION.cs:335-340, :395-396), W et WA. La qualité prend les valeurs de la classe
+    /// Warrant (QualitesDebiteur) ; un locataire avec avis exige son propriétaire avisé, acteur de l'inscription, que la V3 ne reprend pas : refusé.</summary>
+    // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree au banc (tests.ps1 EcransGeneresBaseCheck, code 1 : PROC_CINS blocs 27 à 31 et Apres blocs 9-10,
+    // un warrant saisi était accepté sans rien écrire) : la V3 n'avait ni champ ni table du warrant.
+    internal const string Warrant = "Warrant", ChampQualite = "Qualité du débiteur", ChampDispense = "Dispense à escompteur",
+                          ChampAvise = "Propriétaire avisé", ChampLrar = "Date d'envoi du LRAR", ChampOpposition = "Date d'opposition",
+                          ChampGarde = "Acceptation de la garde des objets engagés", ChampAliener = "Interdiction d'aliéner les choses fongibles",
+                          ChampOrdre = "Numéro d'ordre attribué à la lettre d'avis", ChampTransfert = "Par transfert d'un warrant pris ailleurs",
+                          ChampNumInitial = "N° de l'inscription initiale", ChampDateInitiale = "Date de l'inscription initiale",
+                          ChampLieuInitial = "Lieu de l'inscription initiale";
+
+    /// <summary>Les qualités du débiteur du warrant, comme la fiche les montre, et leur code de la table WARRANT (Warrant.QualitesDebiteur).</summary>
+    private static readonly IReadOnlyDictionary<string, string> QualitesWarrant = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Propriétaire usufruitier"] = "PROPRIETAIRE", ["Locataire sans avis au propriétaire"] = "LOCAT_SANS_AVIS",
+        ["Locataire avec avis au propriétaire"] = QualiteAvecAvis,
+    };
+    private const string QualiteAvecAvis = "LOCAT_AVEC_AVIS";
+
     /// <summary>Le code processus de la demande et des factures (DMND_CODE_PROSS).</summary>
     internal const string CodeProcessus = "CINS";
 
@@ -216,6 +236,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
     /// figurant dans l'état (« C, L »), la case du Kbis joint.</summary>
     internal const string ChampCommande = "Commander l'état d'endettement", ChampTypesEtat = "Types d'inscriptions de l'état", ChampKbis = "Joindre le Kbis";
 
+    /// <summary>La commande d'état du DEUXIÈME débiteur (RIG v2 commande par débiteur, PROC_CINS.cs:293-311) : sa case, avec les types et le Kbis de la
+    /// commande du premier. Elle ne se coche qu'avec un deuxième débiteur saisi.</summary>
+    internal const string ChampCommandeDeuxieme = "Commander l'état d'endettement du deuxième débiteur";
+
     /// <summary>L'état de traitement d'une commande en attente (CommandeEtatEndettement.eEtatTraitement.EnAttente = 1, CommandeEtatEndettement.cs:16).</summary>
     internal const string EtatEnAttenteCommande = "1";
 
@@ -241,6 +265,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
 
     /// <summary>Une demande CINS en réclamation du débiteur, que la réponse reprend.</summary>
     private sealed record DemandeReclamee(int Id, string Numero, int IdAffaire);
+
+    /// <summary>Le warrant saisi et contrôlé : ce que la table WARRANT reçoit (les dates lues, les cases cochées ; la qualité, son code).</summary>
+    private sealed record WarrantSaisi(string? Qualite, bool Dispense, bool Avise, DateTime? Lrar, DateTime? Opposition, bool Garde, bool Aliener,
+                                      bool Ordre, bool Transfert, string? NumInitial, DateTime? DateInitiale, string? LieuInitial);
 
     private sealed record DossierDebiteur(int IdEntreprise, string NumeroGestion, string Civilite, string Denomination, string Patronyme,
                                           string Prenom, string FormeJuridique, string Siren, int? IdAdresse)
@@ -393,13 +421,21 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
         // La commande d'état d'endettement (OPE_COMMANDE_ETAT.DoVerifier, OPE_COMMANDE_ETAT.cs:85-93) : cochée, elle se passe à la validation, avec au
         // moins un type d'inscription connu du greffe ; le Kbis ne se commande pas pour un non-inscrit. Le certificat de non-faillite n'est pas repris.
         var commande = Coche(geste.Valeur(EditionsRcsV2.Etape, ChampCommande));
-        var kbis = commande && Coche(geste.Valeur(EditionsRcsV2.Etape, ChampKbis));
+        // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree au banc (PROC_CINS bloc 32 : la case du deuxième débiteur, sans deuxième débiteur, était
+        // acceptée et ne commandait rien ; Apres bloc 11 : aucune commande n'était écrite pour lui). RIG v2 commande par débiteur (PROC_CINS.cs:293-311).
+        var commandeDeuxieme = Coche(geste.Valeur(EditionsRcsV2.Etape, ChampCommandeDeuxieme));
+        var kbisCoche = Coche(geste.Valeur(EditionsRcsV2.Etape, ChampKbis));
+        var kbis = commande && kbisCoche;
+        var kbisDeuxieme = commandeDeuxieme && kbisCoche;
         var typesEtat = CodesTypes(S(EditionsRcsV2.Etape, ChampTypesEtat));
-        if (commande && decision.Length > 0)
-            erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampCommande, "La commande d'état d'endettement ne se passe qu'à la validation de l'inscription : " +
-                                                                              "décochez-la pour une réclamation, un refus ou une mise en attente."));
-        else if (commande)
+        if ((commande || commandeDeuxieme) && decision.Length > 0)
+            erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, commande ? ChampCommande : ChampCommandeDeuxieme,
+                "La commande d'état d'endettement ne se passe qu'à la validation de l'inscription : décochez-la pour une réclamation, un refus ou une mise en attente."));
+        else if (commande || commandeDeuxieme)
         {
+            if (commandeDeuxieme && debiteur2 is null)
+                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampCommandeDeuxieme,
+                    "Il n'y a pas de deuxième débiteur à commander : saisissez-le dans « Deuxième débiteur », ou décochez cette case."));
             if (typesEtat.Count == 0)
                 erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampTypesEtat, "Il est obligatoire de sélectionner au moins un type d'inscription " +
                                                                                   "(codes séparés par des virgules, ex. C, L)."));
@@ -408,7 +444,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
                 if (await TypeAsync(geste, codeType, ct) is null) inconnus.Add(codeType);
             if (inconnus.Count > 0)
                 erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampTypesEtat, $"{string.Join(", ", inconnus)} : type(s) absent(s) de la base du greffe (TYPE_INSCRIPTION)."));
-            if (kbis && debiteur is { } dk && await EstNonInscritAsync(geste, dk.IdEntreprise, ct))
+            var kbisNonInscrit = (kbis && debiteur is { } dk && await EstNonInscritAsync(geste, dk.IdEntreprise, ct))
+                                 || (kbisDeuxieme && debiteur2 is { } dk2 && await EstNonInscritAsync(geste, dk2.IdEntreprise, ct));
+            if (kbisNonInscrit)
                 erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, ChampKbis, "Impossible de commander un kbis pour un non inscrit."));
         }
 
@@ -418,6 +456,21 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
         if (EnLot(geste) && decision.Length > 0)
             erreurs.Add(IssueGeste.Champ(etapeDecision, ReclamationRefusV2.ChampDecision,
                 "Une réclamation ou un refus ne s'enregistre pas en saisie en masse : faites-le unitairement, la demande mère n'en reçoit pas."));
+        // Le warrant (lot 28, 04/12/2026 ; OPE_WARRANT.cs) : visible pour un type dont le paramètre EtatWarrant est saisi (W, WA) ; à la validation seulement
+        // (RIG v2 l'ajoute à l'inscription, OPEG_INSCRIPTION.cs:335-338). Ses champs se contrôlent ici, avant toute écriture, chacun sur son champ.
+        // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree au banc (PROC_CINS blocs 27, 31 et 32 : un warrant saisi pour un type L, ou sa case sans
+        // qualité, était accepté et rien n'était écrit) ; la visibilité vient du paramètre EtatWarrant (INSCRIPTION_PARAMETRE), comme RIG v2 (InscriptionParametre.cs).
+        var warrantVisible = type is not null && await ParametreAsync(geste, type.Code, "EtatWarrant", dateInscription, ct) is "1" or "2" or "3" or "4";
+        var warrantSaisi = new[] { S(Warrant, ChampQualite), S(Warrant, ChampLrar), S(Warrant, ChampOpposition), S(Warrant, ChampNumInitial),
+                                   S(Warrant, ChampDateInitiale), S(Warrant, ChampLieuInitial) }.Any(v => v.Length > 0)
+                          || new[] { ChampDispense, ChampAvise, ChampGarde, ChampAliener, ChampOrdre, ChampTransfert }.Any(c => Coche(S(Warrant, c)));
+        WarrantSaisi? warrant = null;
+        if (warrantSaisi && decision.Length > 0)
+            erreurs.Add(IssueGeste.Champ(Warrant, ChampQualite, "Le warrant ne s'enregistre qu'à la validation de l'inscription : retirez-le pour une réclamation, un refus ou une mise en attente."));
+        else if (warrantSaisi && type is not null && !warrantVisible)
+            erreurs.Add(IssueGeste.Champ(Warrant, ChampQualite, $"Le warrant ne se saisit que pour un type de warrant (W ou WA) : {type.Code} n'en est pas un (paramètre EtatWarrant du greffe)."));
+        else if (warrantVisible && decision.Length == 0)
+            warrant = LireWarrant(geste, erreurs);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var t = type!;
         var deb = debiteur!;
@@ -451,7 +504,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
         var articles = new List<FacturationV2.ArticleDemande>();
         // Un renouvellement : RIG v2 lit son article dans RIG_PARAMETRE (formalité REN, PROC_CINS.cs:424-437), que la V3 n'a pas -- la colonne
         // R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER est l'« ancien traitement », en commentaire (PROC_CINS.cs:412-413, 441-445) : l'agent le saisit.
-        var codeArticle = precedente is not null ? null : t.SansPalier ?? Palier(t, monnaie == monnaieParDefaut ? montant ?? 0 : 0);
+        // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree au banc (PROC_CINS bloc 30 : un WA transféré était refusé avec l'article du seul type) : la
+        // formalité MM du transfert (OPEG_INSCRIPTION.cs:884-891) a un article de RIG_PARAMETRE que la V3 ne reprend pas ; l'agent le saisit, comme un renouvellement.
+        var transfertWA = warrant is { Transfert: true } && t.Code == "WA";
+        var codeArticle = precedente is not null || transfertWA ? null : t.SansPalier ?? Palier(t, monnaie == monnaieParDefaut ? montant ?? 0 : 0);
         var designation = deb.Designation.Length > 100 ? deb.Designation[..100] : deb.Designation;
         if (codeArticle is not null) articles.Add(new FacturationV2.ArticleDemande(codeArticle, 1, $"| : {designation}"));
         var caseFrais = geste.Valeur(FacturationV2.Etape, ChampFraisPostaux)?.Trim();
@@ -466,6 +522,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, precedente is not null
                 ? "L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : " +
                   "saisissez l'article du renouvellement (« code » ou « code x quantité »)."
+                : transfertWA ? "Le transfert d'un warrant pris ailleurs (formalité MM) dépend d'un article de la table commune RIG_PARAMETRE, que la V3 ne reprend pas : " +
+                  "saisissez l'article du transfert (« code » ou « code x quantité »)."
                 : $"L'article du type {t.Code} ({t.Libelle}) dépend d'un tarif que la V3 ne reprend pas (catégorie du bien, table commune RIG_PARAMETRE) : " +
                   "saisissez l'article de l'inscription (« code » ou « code x quantité »)."));
         var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct);
@@ -547,8 +605,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
                 ["BNCNC_FACT_ANNEXEE"] = false, ["BNCNC_DIMINUTION_PART_STOCKS"] = false, ["BNCNC_NUM_ORDRE"] = (short)1,
             }, ct);
         var idDebiteur = await EcrireDebiteurAsync(geste, idInscription, deb, 1, ct);
-        // Le deuxième débiteur (DEBITEUR_END d'ordre 2), à la validation seule, comme le deuxième créancier ; sa commande d'état n'est pas reprise.
-        if (debiteur2 is not null) await EcrireDebiteurAsync(geste, idInscription, debiteur2, 2, ct);
+        // Le deuxième débiteur (DEBITEUR_END d'ordre 2), à la validation seule, comme le deuxième créancier ; sa commande d'état se passe plus bas.
+        int? idDebiteur2 = debiteur2 is null ? null : await EcrireDebiteurAsync(geste, idInscription, debiteur2, 2, ct);
+        // Le warrant (lot 28) : la ligne WARRANT de l'inscription, pour un type de warrant (RIG v2 : AddWarrant, OPEG_INSCRIPTION.cs:335-338).
+        if (warrant is not null) await EcrireWarrantAsync(geste, idInscription, warrant, ct);
         var idFormalite = await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
         {
             ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = dateInscription, ["FMEDT_NUM_REGISTRE"] = registre,
@@ -636,6 +696,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
         // facture unique, écrite plus tard, le renseigne).
         int? idCommande = commande ? await EcrireCommandeEtatAsync(geste, idDebiteur, deb, idInscription, demande.Id, facture?.Facture.Numero ?? "",
                                                                   typesEtat, kbis, dateInscription, ct) : null;
+        // La commande du deuxième débiteur (lot 28, 04/12/2026) : sa ligne, rattachée à son débiteur d'ordre 2 (RIG v2 : une par débiteur, PROC_CINS.cs:293-311).
+        int? idCommandeDeuxieme = commandeDeuxieme && idDebiteur2 is { } id2 && debiteur2 is not null
+            ? await EcrireCommandeEtatAsync(geste, id2, debiteur2, idInscription, demande.Id, facture?.Facture.Numero ?? "", typesEtat, kbisDeuxieme, dateInscription, ct)
+            : null;
 
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"Inscription {numeroInscription} ({t.Libelle}) du {FormeLigne.Date(dateInscription)} enregistrée sur {deb.Designation} au profit de " +
@@ -645,6 +709,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
                                                  "renouvelable, une mention en marge sur chacune") +
                       $" ; {(facture is null ? "la facture de la saisie en masse est écrite à la fin du lot" : facture.Message())} ; {EditionsRcsV2.Message(editions)}" +
                       (idCommande is not null ? $" ; état d'endettement commandé ({string.Join(", ", typesEtat)}{(kbis ? ", Kbis joint" : "")}), en attente de RIG v2" : "") +
+                      (idCommandeDeuxieme is not null ? " ; état du deuxième débiteur commandé, en attente de RIG v2" : "") +
+                      (warrant is null ? "" : " ; warrant écrit") +
                       $". {NonRepris}";
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"l'inscription {numeroInscription} ({t.Code}) de {deb.Designation}", idInscription.ToString(CultureInfo.InvariantCulture), "a cree",
@@ -658,6 +724,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
              .. (facture?.Traces(idClientCree) ?? Array.Empty<TraceGeste>()),
              .. tracesDuLot,
              .. EditionsRcsV2.Traces(editions),
+             .. (warrant is null ? Array.Empty<TraceGeste>() : [new TraceGeste("dossier", $"le warrant de l'inscription {numeroInscription}", idInscription.ToString(CultureInfo.InvariantCulture),
+                 "a cree", null, new { Qualite = warrant.Qualite, Transfert = warrant.Transfert, Garde = warrant.Garde, Aliener = warrant.Aliener, Ordre = warrant.Ordre })]),
+             .. (idCommandeDeuxieme is { } idCmd2 ? [new TraceGeste("dossier", $"la commande d'état d'endettement de {debiteur2!.Designation}", idCmd2.ToString(CultureInfo.InvariantCulture),
+                 "a cree", null, new { Types = string.Join(",", typesEtat), Kbis = kbisDeuxieme, Etat = "En attente" })] : Array.Empty<TraceGeste>()),
              .. (idCommande is { } idCmd ? [new TraceGeste("dossier", $"la commande d'état d'endettement de {deb.Designation}", idCmd.ToString(CultureInfo.InvariantCulture),
                  "a cree", null, new { Types = string.Join(",", typesEtat), Kbis = kbis, Etat = "En attente" })] : Array.Empty<TraceGeste>())],
             [idTexte]));
@@ -1017,6 +1087,76 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainFactureDeLot
             [new TraceGeste("facture", $"la facture unique de la demande de lot {numero}", facture.Numero, "a cree", null,
                             new { Demande = numero, Inscriptions = filles, Frais = frais })],
             [idMere.ToString(CultureInfo.InvariantCulture)]);
+    }
+
+    /// <summary>
+    /// Le warrant saisi, lu et contrôlé comme RIG v2 le contrôle (OPE_WARRANT.cs) : un locataire avec avis est refusé, son propriétaire avisé (un acteur
+    /// de l'inscription, table ACTEUR_INSCRIPTION) n'étant pas repris ; le propriétaire avisé et les dates d'envoi du LRAR et d'opposition ne se saisissent
+    /// que pour un locataire avec avis ; l'inscription initiale ne se saisit que pour un transfert. Chaque refus va sur son champ, dans
+    /// <paramref name="erreurs"/> ; rend le warrant à écrire.
+    /// </summary>
+    private static WarrantSaisi LireWarrant(GesteEnCours geste, List<ChampEnErreur> erreurs)
+    {
+        string S(string champ) => CreationV2.Saisi(geste, Warrant, champ);
+        DateTime? Date(string champ)
+        {
+            var texte = S(champ);
+            if (texte.Length == 0) return null;
+            if (CreationV2.Date(texte) is { } d) return d;
+            erreurs.Add(IssueGeste.Champ(Warrant, champ, $"« {champ} » : date illisible ({texte})."));
+            return null;
+        }
+        var texteQualite = S(ChampQualite);
+        string? qualite = null;
+        if (texteQualite.Length > 0)
+        {
+            if (QualitesWarrant.TryGetValue(texteQualite, out var code)) qualite = code;
+            else erreurs.Add(IssueGeste.Champ(Warrant, ChampQualite, $"« {texteQualite} » n'est pas une qualité du débiteur d'un warrant."));
+        }
+        var avise = Coche(S(ChampAvise));
+        var lrar = Date(ChampLrar);
+        var opposition = Date(ChampOpposition);
+        var transfert = Coche(S(ChampTransfert));
+        var dateInitiale = Date(ChampDateInitiale);
+        var texteDateInitiale = S(ChampDateInitiale);
+        var numInitial = S(ChampNumInitial);
+        var lieuInitial = S(ChampLieuInitial);
+
+        if (qualite == QualiteAvecAvis)
+            erreurs.Add(IssueGeste.Champ(Warrant, ChampQualite, "« Locataire avec avis au propriétaire » exige le propriétaire avisé, acteur de l'inscription " +
+                "(table ACTEUR_INSCRIPTION), que la V3 ne saisit pas encore : inscrivez ce warrant dans RIG v2, ou choisissez une autre qualité."));
+        else
+        {
+            if (avise) erreurs.Add(IssueGeste.Champ(Warrant, ChampAvise, $"« {ChampAvise} » ne se saisit que pour un locataire avec avis au propriétaire."));
+            if (lrar is not null) erreurs.Add(IssueGeste.Champ(Warrant, ChampLrar, $"« {ChampLrar} » ne se saisit que pour un locataire avec avis au propriétaire."));
+            if (opposition is not null)
+                erreurs.Add(IssueGeste.Champ(Warrant, ChampOpposition, $"« {ChampOpposition} » ne se saisit que pour un locataire avec avis au propriétaire."));
+        }
+        if (!transfert)
+            foreach (var (champ, valeur) in new[] { (ChampNumInitial, numInitial), (ChampDateInitiale, texteDateInitiale), (ChampLieuInitial, lieuInitial) })
+                if (valeur.Length > 0)
+                    erreurs.Add(IssueGeste.Champ(Warrant, champ, $"« {champ} » ne se saisit que pour un transfert d'un warrant pris ailleurs (« {ChampTransfert} »)."));
+        if (numInitial.Length > 32) erreurs.Add(IssueGeste.Champ(Warrant, ChampNumInitial, $"« {ChampNumInitial} » : 32 caractères au plus (WARRAN_NUM_INITIAL)."));
+        if (lieuInitial.Length > 128) erreurs.Add(IssueGeste.Champ(Warrant, ChampLieuInitial, $"« {ChampLieuInitial} » : 128 caractères au plus (WARRAN_LIEU_INITIAL)."));
+
+        return new WarrantSaisi(qualite, Coche(S(ChampDispense)), avise, lrar, opposition, Coche(S(ChampGarde)), Coche(S(ChampAliener)),
+                                Coche(S(ChampOrdre)), transfert, Vide(numInitial), dateInitiale, Vide(lieuInitial));
+    }
+
+    /// <summary>
+    /// La ligne WARRANT de l'inscription (RIG v2 : WARRAN_ID_INSCR, Inscription.cs:1876-1881) : écrite à la validation d'un type de warrant, avec ses champs.
+    /// Une case non cochée s'écrit à faux, comme RIG v2 la garde à son défaut.
+    /// </summary>
+    private static async Task EcrireWarrantAsync(GesteEnCours geste, int idInscription, WarrantSaisi w, CancellationToken ct)
+    {
+        await geste.InsererAsync("v2.WARRANT", "WARRAN_ID_WARRAN", new Dictionary<string, object?>
+        {
+            ["WARRAN_ID_INSCR"] = idInscription, ["WARRAN_IS_AVIS"] = w.Avise, ["WARRAN_DISPENSE_A_ESCOMPTE"] = w.Dispense,
+            ["WARRAN_QUALITE_DEBITEUR"] = w.Qualite, ["WARRAN_DATE_ENVOI_LRAR"] = w.Lrar, ["WARRAN_DATE_OPPOSITION"] = w.Opposition,
+            ["WARRAN_IS_TRANSFERT"] = w.Transfert, ["WARRAN_NUM_INITIAL"] = w.NumInitial, ["WARRAN_DATE_INITIAL"] = w.DateInitiale,
+            ["WARRAN_LIEU_INITIAL"] = w.LieuInitial, ["WARRAN_NUM_ORDRE_ATTRIB"] = w.Ordre, ["WARRAN_ACCEPTATION_GARDE"] = w.Garde,
+            ["WARRAN_INTERDICTION_ALIENER"] = w.Aliener,
+        }, ct);
     }
 
     /// <summary>Le NON-INSCRIT (débiteur hors RCS) qui porte le numéro <paramref name="numero"/> : son entreprise est DBEND_ID_RPRTR (RIG v2 pose

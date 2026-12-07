@@ -54,6 +54,22 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                     "Montant total", "Monnaie", "Date d'expiration"),
                 Marche("Bien concerné", "Le bien grevé par l'inscription (matériel loué, fonds nanti...).", false,
                     Champ.Zone("Désignation du bien")),
+                // fix-ok: extension (lot 28, 04/12/2026) -- cause mesuree au banc (tests.ps1 EcransGeneresBaseCheck, code 1 : PROC_CINS blocs 27 à 32 et
+                // Apres blocs 9 et 10) : la V3 n'avait aucun champ du warrant (table WARRANT, OPE_WARRANT.cs de RIG v2) ; une saisie W était acceptée sans
+                // rien écrire du warrant. Les cases et dates ne se saisissent que pour un type de warrant : l'écrivain le contrôle (EcrivainInscriptionsEndettement).
+                Marche("Warrant", "Pour un warrant (types W et WA : la fiche de RIG v2 ne l'affiche que pour les types dont le paramètre EtatWarrant est saisi). " +
+                    "La qualité du débiteur. Un locataire avec avis au propriétaire exige son propriétaire avisé, acteur de l'inscription que la V3 ne reprend pas : " +
+                    "ce cas se refuse en rouge, et se saisit dans RIG v2. Le propriétaire avisé et les dates d'envoi du LRAR et d'opposition ne se saisissent que " +
+                    "pour un locataire avec avis. La garde, l'interdiction d'aliéner et le numéro d'ordre s'écrivent avec le warrant. Un transfert d'un warrant pris " +
+                    "ailleurs saisit l'inscription initiale ; son article (formalité MM, table commune RIG_PARAMETRE non reprise) se saisit dans « Articles ». " +
+                    "Ces champs ne se saisissent que pour un warrant, et qu'à la validation de l'inscription.", false,
+                    Champ.Liste("Qualité du débiteur", "Propriétaire usufruitier", "Locataire sans avis au propriétaire", "Locataire avec avis au propriétaire"),
+                    Champ.Case("Dispense à escompteur"), Champ.Case("Propriétaire avisé"), "Date d'envoi du LRAR", "Date d'opposition",
+                    Champ.Case("Acceptation de la garde des objets engagés"), Champ.Case("Interdiction d'aliéner les choses fongibles"),
+                    Champ.Case("Numéro d'ordre attribué à la lettre d'avis"), Champ.Case("Par transfert d'un warrant pris ailleurs"),
+                    new ChampEcran("N° de l'inscription initiale") { VisibleSi = "Par transfert d'un warrant pris ailleurs" },
+                    new ChampEcran("Date de l'inscription initiale") { VisibleSi = "Par transfert d'un warrant pris ailleurs" },
+                    new ChampEcran("Lieu de l'inscription initiale") { VisibleSi = "Par transfert d'un warrant pris ailleurs" }),
                 // L'etape de RIG v2 (etpFacturation, ETP_FACTU_RCS) ecrite par Serveur/Socle/EcransGeneres/FacturationV2.cs (lot 3), au mot pres.
                 Marche("Facturation", "Une inscription validée est facturée. Client à facturer : son abrégé, obligatoire (RIG v2 propose le créancier en client divers, la V3 ne le propose pas). Articles : « Vérifier » les calcule comme RIG v2 -- l'article du type et de son palier de montant (renouvellement : l'article de renouvellement), sa composition en lignes « ↳ », et les frais postaux d'envoi des documents (801 pour un crédit-bail ou une location, 802 sinon) quand le greffe les facture pour ce type ou que « Facturer les frais postaux » est coché -- et les pose ici, modifiables avant « Créer ». Un gage, un nantissement de parts ou un type dont l'article dépend d'un tarif que la V3 n'a pas : saisissez l'article. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total), le titre, la banque, le payeur.", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux"), "Mode de paiement",
@@ -61,10 +77,12 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 // Le tableau des éditions de RIG v2 (PROC_CINS.DoGenererLesDemandesEditions), écrit par Serveur/Socle/EcransGeneres/EditionsRcsV2.cs
                 // (lot 4) ; une case « Sans … » par édition, au mot près de EcrivainInscriptionsEndettement.Sans*.
                 Marche("Éditions", "À la validation, l'inscription met dans la file des éditions de RIG v2, au client facturé : la lettre d'envoi, le récépissé d'inscription et la facture, et le bordereau de numérisation si le greffe l'imprime. Une réclamation met la lettre de réclamation ; un refus, la lettre de refus, l'imprimé recommandé s'il part en recommandé, et sa facture. Le service d'édition de RIG v2 les produit ; après « Créer », le tableau des éditions reste affiché. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une. Commande d'état d'endettement : cochée à la validation, elle met l'état " +
-                    "du débiteur en attente au service des états de RIG v2, pour les types saisis (« C, L » : au moins un) ; le Kbis s'y joint, sauf pour un non-inscrit.", false,
+                    "du débiteur en attente au service des états de RIG v2, pour les types saisis (« C, L » : au moins un) ; le Kbis s'y joint, sauf pour un non-inscrit. " +
+                    "Le deuxième débiteur se commande par sa propre case (RIG v2 commande par débiteur) : mêmes types, même Kbis, et il faut un deuxième débiteur saisi.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans récépissé"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans facture"),
                     Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée"),
-                    Champ.Case("Commander l'état d'endettement"), "Types d'inscriptions de l'état", Champ.Case("Joindre le Kbis")),
+                    Champ.Case("Commander l'état d'endettement"), Champ.Case("Commander l'état d'endettement du deuxième débiteur"),
+                    "Types d'inscriptions de l'état", Champ.Case("Joindre le Kbis")),
                 // Les boutons « Réclamer » et « Refuser » de RIG v2 (etpReclamRefus, ETP_RECLAM_REFUS.cs) : ReclamationRefusV2.cs, au mot près ; la case
                 // du recommandé (chkLRAR d'OPE_MOTIF_EVT) : EcrivainInscriptionsEndettement.ChampRecommande.
                 Marche("Réclamation ou refus", "Décision vide : l'inscription est validée. « Réclamer », « Refuser » ou « Mettre en attente » : le motif (code des motifs du greffe ouverts aux inscriptions, son texte d'office) est obligatoire, le débiteur et le type suffisent ; la demande passe réclamée, refusée ou en attente, sa lettre part au client à facturer. « Mettre en attente » ne crée ni inscription ni facture. Une réclamation n'est pas facturée. Un refus l'est : en recommandé (case cochée), l'article du refus recommandé et la lettre recommandée avec accusé de réception ; sinon, saisissez ses frais dans « Articles ». La réponse à une réclamation se saisit avec sa date de réception : la demande en réclamation du débiteur est reprise, validée (ou de nouveau réclamée ou refusée).", false,
