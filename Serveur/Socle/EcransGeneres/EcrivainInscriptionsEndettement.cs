@@ -152,6 +152,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// D'ENDETTEMENT unique (ACTE_ENDETTEMENT, OPE_ACTE_ENDETTEMENT.cs : code, compatibilité au type, date, auteur), le DEUXIÈME DÉBITEUR (dossier RCS, ordre 2,
 /// à la validation), le client proposé, le poids d'une inscription seule et le certificat de non-faillite bloqué (PC en cours, X2 plus récent,
 /// mention PC diffusable, hors RCS : CertificatBloqueAsync, CommandeEtatEndettement.BlocageCNF ; le refus va au champ « Certificat de non-faillite »).
+/// NON PROUVÉ AU BANC : le motif « PC en cours » (choix de l'utilisateur, 07/12/2026) -- une PC de banc changerait PROC_MPC.attendu, qui liste
+/// toutes les PC ; les autres motifs sont prouvés (tests/EcransGeneresBaseCheck/Jeux/PROC_CINS.gestes).
 /// </summary>
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
