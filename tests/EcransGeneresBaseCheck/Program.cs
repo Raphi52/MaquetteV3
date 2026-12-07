@@ -70,7 +70,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //                                                   de l'ecrivain, rien d'ecrit (verifie comme un refus : lignes et journal inchanges)
 //          proposition: <cle> = <ligne>             facultatif, repetable (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans le
 //                                                   champ <cle> (ResultatGeste.Propositions), une ligne de sa valeur par entree ; presentes,
-//                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre)
+//                                                   TOUTES les propositions rendues sont comparees (cles et lignes, dans l'ordre) ;
+//                                                   « proposition: aucune » (lot 25) : le refus ne doit rien proposer (son jumeau)
 //          ouvre: <code> = <groupe> › <id> › <nom>  facultatif (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
 //                                                   (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent, le geste n'en ouvre AUCUN
 //          lignes:                                  facultatif (fait) : puis TOUTES les lignes relues, format .attendu
@@ -719,7 +720,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             await Sql("UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = @c", ("@v", valeurReglage), ("@c", reglage));
         var avant = (await Lire(code)).Lignes.Select(Texte).ToArray();
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
-        var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), bloc.Geste, json);
+        // Les identifiants du geste portent, comme les lignes attendues, les dates relatives au jour du banc ({R+0:iso} : la reference des delibéres).
+        var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(Dates).ToArray() };
+        var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
         var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
@@ -737,9 +740,10 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les erreurs en rouge « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }
-        if (bloc.Propositions.Count > 0)
+        if (bloc.Propositions.Count > 0 || bloc.PropositionsAucune)
         {
             // Ce que « Vérifier » pose dans les champs (lot 3 du plan-0b5d53ce) : chaque cle, chacune de ses lignes, dans l'ordre.
+            // « proposition: aucune » (lot 25) : rien ne doit etre rendu.
             var rendues = (r?.Propositions ?? new Dictionary<string, string>()).SelectMany(p => p.Value.Split('\n').Select(l => $"{p.Key} = {l}")).ToArray();
             var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {p.Ligne}").ToArray();
             Exiger(rendues.SequenceEqual(attendues),
@@ -759,6 +763,31 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             Exiger(r?.Fichier?.Nom == nomFichier && (classeur is not null || contenu.EndsWith(Fdl, StringComparison.Ordinal)) && lignesFichier.SequenceEqual(bloc.LignesFichier),
                 $"{quoi} : le fichier rendu « {nomFichier} », {bloc.LignesFichier.Count} lignes (rendu « {r?.Fichier?.Nom ?? "aucun"} » : {string.Join(" / ", lignesFichier)})");
         }
+        // fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 05/12/2026) -- cause mesuree : aucune cle du banc ne relisait le document
+        // que le geste range en GED (« fichier: » ne lit que ce que le geste rend au poste) ; « document: » (Blocs.cs) le fait, ici.
+        if (bloc.Document is { } nomDocument)
+        {
+            // Le document Word que le geste a rangé en GED (EcrivainListeDeliberes.RangerAsync) : l'edition rendue (Ids[0]) porte son numero
+            // (DMNED_NUM_DOCUMENT_EDITION) ; l'archive de la GED porte le .docx, relu en lignes par DocumentWordLu.cs, sans le code qui l'écrit.
+            byte[]? archive = null;
+            if (r?.Ids?.FirstOrDefault() is { } idEdition)
+            {
+                await using var cn = new SqlConnection(greffe.Connexion);
+                await cn.OpenAsync();
+                await using var cmd = new SqlCommand("""
+                    SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
+                    JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+                    WHERE e.DMNED_ID_DMNED = @id
+                    """, cn);
+                cmd.Parameters.AddWithValue("@id", int.Parse(idEdition));
+                archive = await cmd.ExecuteScalarAsync() as byte[];
+            }
+            var lignesDocument = Array.Empty<string>();
+            var entree = "aucune";
+            if (archive is not null) lignesDocument = DocumentWordLu.Lignes(archive, out entree);
+            Exiger(archive is not null && entree == Dates(nomDocument) && lignesDocument.SequenceEqual(bloc.LignesDocument.Select(Dates)),
+                $"{quoi} : le document « {Dates(nomDocument)} » range en GED, {bloc.LignesDocument.Count} lignes attendues (lu « {entree} » : {string.Join(" / ", lignesDocument)})");
+        }
         var apres = (await Lire(code)).Lignes;
         var journalApres = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         if (bloc.Resultat == "fait")
@@ -769,6 +798,41 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         else
             Exiger(journalApres == journalAvant && apres.Select(Texte).SequenceEqual(avant),
                 $"{quoi} : {bloc.Resultat}, RIEN d'ecrit (lignes relues identiques, journal des gestes inchange : {journalAvant} -> {journalApres})");
+        // Le recapitulatif rendu au poste (lot 18) : son nom commence par « Injonctions traitées le », son contenu RTF porte les morceaux attendus.
+        foreach (var morceau in bloc.FichierContient)
+            Exiger(r?.Fichier is { } fichierRendu && fichierRendu.Nom.StartsWith("Injonctions traitées le ", StringComparison.Ordinal)
+                   && fichierRendu.Contenu.Contains(morceau, StringComparison.Ordinal),
+                $"{quoi} : le fichier rendu au poste (« {r?.Fichier?.Nom ?? "aucun"} ») porte « {morceau} »");
+        // La derniere liste SRBE rangee en GED (lot 18, EditionsV2.FluxAsync) : son archive ZIP porte un XML (EditionsV2.XmlListeAspose) qui contient les morceaux attendus.
+        foreach (var morceau in bloc.FluxListeContient)
+        {
+            byte[]? archive;
+            await using (var cn = new SqlConnection(greffe.Connexion))
+            {
+                await cn.OpenAsync();
+                await using var cmd = new SqlCommand("""
+                    SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
+                    JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT
+                    JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+                    WHERE d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS IS NULL AND e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE'
+                    ORDER BY e.DMNED_ID_DMNED DESC
+                    """, cn);
+                archive = await cmd.ExecuteScalarAsync() as byte[];
+            }
+            var xmlLu = "";
+            if (archive is not null)
+            {
+                using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(archive));
+                if (zip.Entries.Count == 1)
+                {
+                    using var lecteur = new StreamReader(zip.Entries[0].Open(), System.Text.Encoding.Latin1);
+                    xmlLu = lecteur.ReadToEnd();
+                }
+            }
+            // fix-ok: libellé corrigé (lot 18) -- cause mesurée : le texte d'échec « ne porte pas » s'imprimait en « OK » (Exiger imprime le libellé dans les deux issues, Program.cs:106-109).
+            Exiger(xmlLu.Contains(morceau, StringComparison.Ordinal),
+                $"{quoi} : la liste SRBE rangée en GED doit porter « {morceau} » (archive : {(archive is null ? "aucune" : archive.Length + " octets")}, XML lu : {xmlLu.Length} caractères)");
+        }
         if (bloc.Fiche is { } ficheId)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -785,12 +849,78 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
         foreach (var (sql, attendue) in bloc.Controles)
         {
-            var lue = await Valeur(sql);
+            var lue = await Valeur(Dates(sql));
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
 }
 
+// fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : aucun banc ne prouvait l'acheminement vers COMMUN_RIG ;
+// la recopie ne va que vers la base V2 du greffe (Base\migrations\REC-002_recopie.sql:28-29), jamais vers COMMUN_RIG, et la file n'existait pas.
+// LA FILE DES MESSAGES BATCH ACHEMINEE VERS COMMUN_RIG (lot 18 du plan-0b5d53ce, MessagesBatchV2.cs ; REC-014) : les deux messages « Regeneration
+// KBIS de 1314001 » que PROC_BE.gestes (blocs 18 et 20) a poses dans la file du greffe partent dans dbo.AMIMESSAGE d'une COMMUN_RIG jetable, avec
+// les colonnes AMIMS_* de RIG v2 (RigTools\SQL\COMMON\AMIMESSAGE.cs). Un message que la base commune refuse (« REFUSE banc », une contrainte) compte
+// un essai ; au troisieme il est mis de cote et le message suivant part. Un passage refait ne double rien (la marque AMIMS_PROGRAMME_APPELANT).
+{
+    await using var communRig = await BaseJetable.CreerAsync("EcrGenCommunRig");
+    await Executer(communRig.Connexion, """
+        CREATE TABLE dbo.AMIMESSAGE (AMIMS_ID_AMIMS bigint IDENTITY(1,1) NOT NULL PRIMARY KEY, AMIMS_CODEGREFFE varchar(20) NOT NULL,
+            AMIMS_TYPE varchar(40) NOT NULL, AMIMS_ETAT varchar(40) NOT NULL, AMIMS_LIBELLE varchar(200) NULL, AMIMS_PROGRAMME_EXEC varchar(100) NULL,
+            AMIMS_PARAMETRES varchar(1000) NULL, AMIMS_PROGRAMME_APPELANT varchar(100) NULL, AMIMS_DATE_CREATION datetime NULL,
+            AMIMS_DATE_SOUHAITEE datetime NULL, AMIMS_SERVEUR_TRAITEMENT varchar(100) NULL, AMIMS_SERVEUR_SOURCE varchar(100) NULL,
+            AMIMS_PRIORITE int NOT NULL, AMIMS_FICHIER_ATTENDRE varchar(200) NULL, AMIMS_GROUPE_ATTENDRE varchar(200) NULL,
+            AMIMS_GROUPE_BLOQUER varchar(200) NULL, AMIMS_TIMEOUT int NULL, AMIMS_UTILISATEUR varchar(200) NULL,
+            AMIMS_CODE_DERNIERE_ERREUR int NOT NULL, AMIMS_TEXTE_DERNIERE_ERREUR varchar(1000) NULL, AMIMS_PID int NULL, AMIMS_RAM int NULL,
+            AMIMS_CPU int NULL, AMIMS_DATE_DEBUT datetime NULL, AMIMS_DATE_DUREE time NULL, AMIMS_FULLTEXT varchar(max) NULL, AMIMS_PROCESSUS varchar(40) NULL);
+        ALTER TABLE dbo.AMIMESSAGE ADD CONSTRAINT CK_AMIMESSAGE_banc CHECK (AMIMS_LIBELLE <> 'REFUSE banc');
+        """);
+    async Task<string?> ValeurDe(string connexion, string sql)
+    {
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, cn);
+        return (await cmd.ExecuteScalarAsync())?.ToString();
+    }
+    const string Kbis = "Regeneration KBIS de 1314001";
+    await Sql("""
+        INSERT INTO rec.FileMessageBatch (CodeGreffe, Libelle, Programme, Parametres, Priorite, TimeOut, Auteur)
+        VALUES ('9201', 'REFUSE banc', 'KBisXML2PDF', 'travail=KBIS', 1, 600, 'banc.ecrans'),
+               ('9201', 'Regeneration KBIS de 1314002', 'KBisXML2PDF', 'CodeGreffe=9201;IdDossier=1314002;travail=KBIS', 1, 600, 'banc.ecrans');
+        """);
+    var passe1 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe1.Envoyes == 2 && passe1.MisesDeCote == 0 && passe1.Erreur is not null,
+        $"acheminement, 1er passage : les 2 messages du Kbis de 1314001 partent, la base commune refuse « REFUSE banc » (envoyes {passe1.Envoyes}, mises de cote {passe1.MisesDeCote}, erreur {(passe1.Erreur is null ? "aucune" : "refus")})");
+    var ligne = await ValeurDe(communRig.Connexion, $"SELECT CONCAT(AMIMS_CODEGREFFE, '|', AMIMS_TYPE, '|', AMIMS_ETAT, '|', AMIMS_LIBELLE, '|', AMIMS_PROGRAMME_EXEC, '|', AMIMS_PARAMETRES, '|', AMIMS_PRIORITE, '|', AMIMS_TIMEOUT, '|', AMIMS_UTILISATEUR, '|', AMIMS_SERVEUR_SOURCE, '|', AMIMS_CODE_DERNIERE_ERREUR, '|', CASE WHEN AMIMS_PROGRAMME_APPELANT LIKE 'RigV3:9201:%' THEN 'marque' ELSE 'sans marque' END) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}' ORDER BY AMIMS_ID_AMIMS");
+    Exiger(ligne == "9201|BATCH|NonTraite|Regeneration KBIS de 1314001|KBisXML2PDF|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|1|600|banc.ecrans|RIG v3|0|marque",
+        $"acheminement : le message du Kbis est dans COMMUN_RIG.dbo.AMIMESSAGE comme RIG v2 le pose (type BATCH, NonTraite, KBisXML2PDF, parametres, priorite 1, timeout 600, agent, marque) : « {ligne} »");
+    Exiger(await ValeurDe(communRig.Connexion, $"SELECT CAST(COUNT(*) AS varchar(3)) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}'") == "2",
+        "acheminement : les 2 messages du Kbis de 1314001 (ajout et suppression) sont recopies, un seul par geste");
+    Exiger(await Valeur("SELECT CAST(COUNT(*) AS varchar(3)) FROM rec.FileMessageBatch WHERE Etat = 'envoye' AND IdCommun IS NOT NULL") == "2",
+        "acheminement : les deux messages envoyes portent l'identifiant de leur ligne dans COMMUN_RIG (IdCommun)");
+    // La base commune refuse « REFUSE banc » : 1 essai au 1er passage (ci-dessus), 2 au 2e (il reste en tete, rien ne le depasse), le 3e le met
+    // de cote et le message suivant part.
+    var passe2 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe2.Envoyes == 0 && passe2.Erreur is not null && passe2.MisesDeCote == 0
+           && await Valeur("SELECT CAST(Essais AS varchar(3)) FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "2"
+           && await Valeur("SELECT Etat FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "en attente",
+        "acheminement, 2e passage : « REFUSE banc » a 2 essais, toujours en tete de file, le message suivant attend derriere lui");
+    var passe3 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe3.Envoyes == 1 && passe3.MisesDeCote == 1 && passe3.Erreur is null
+           && await Valeur("SELECT Etat FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "mise de cote"
+           && await Valeur("SELECT Etat FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 1314002'") == "envoye",
+        $"acheminement, 3e passage : « REFUSE banc » est mis de cote au troisieme essai, et le message suivant part (envoyes {passe3.Envoyes}, mises {passe3.MisesDeCote})");
+    // Un passage refait apres un arret : la ligne de l'ajout repasse « en attente » ; sa marque la retrouve dans COMMUN_RIG, elle est seulement
+    // rendue envoyee, rien n'est ajoute, et la ligne mise de cote ne repart pas (ni n'essaie plus).
+    await Sql($"UPDATE rec.FileMessageBatch SET Etat = 'en attente' WHERE Libelle = '{Kbis}' AND Id = (SELECT MIN(Id) FROM rec.FileMessageBatch WHERE Libelle = '{Kbis}')");
+    var refait = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(refait.Envoyes == 1 && refait.MisesDeCote == 0 && refait.Erreur is null
+           && await ValeurDe(communRig.Connexion, $"SELECT CAST(COUNT(*) AS varchar(3)) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}'") == "2"
+           && await Valeur("SELECT CAST(Essais AS varchar(3)) FROM rec.FileMessageBatch WHERE Libelle = 'REFUSE banc'") == "3",
+        $"acheminement refait : la marque retrouve le message deja pose (rendu envoye), rien n'est ajoute a COMMUN_RIG, la ligne mise de cote n'essaie plus (envoyes {refait.Envoyes})");
+    var passe4 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
+    Exiger(passe4.Envoyes == 0 && passe4.MisesDeCote == 0 && passe4.Erreur is null,
+        "acheminement, file vide : rien ne reste en attente, une ligne mise de cote ne repart pas");
+}
 // LA LISTE LUE AU NOM DE L'AGENT (ILectureDeLAgent, lot 16 du plan-0b5d53ce, 04/12/2026) : « Requêtes métier » par la ROUTE des lignes, que
 // les .attendu ne lisent pas (Lire lit sans appelant). Apres PROC_REQUETES.gestes, l'agent du banc a deux favoris, 300002 puis 300001 :
 // marques « (★) » dans la liste de son greffe (_DoChargerRequetes, OPE_REQUETE.cs:307-310), seuls et dans leur ordre avec « Favoris »
@@ -1198,6 +1328,37 @@ File.Delete(supportVidiged);
                && await Valeur($"SELECT EXRCC_ETAT_INFO FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = {EcrivainQuiCasse.Exercice}") == "1"
                && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalAvantCasse) + 2,
             $"lot, une ligne dont l'ecrivain leve : annulee seule (son ecriture n'est pas restee), signalee, les autres ecrites -- {Lignes(casse)}");
+    }
+
+    // (g) Le mode par lot de l'IMMATRICULATION (PROC_IMMAT, lot 29 du plan-0b5d53ce, 05/12/2026) : trois demandes qui ne s'immatriculent pas
+    // (B1_T au transfert, A1_C pas encore repris, une demande deja validee) jouees en lot. Chaque ligne rend ce que rend son geste unitaire
+    // « Verifier » ; « Valider le lot » refuse les trois, chacune par son nom sur sa ligne, et n'ecrit rien (ni journal, ni facture). Une creation
+    // qui s'ecrit par lot n'est pas prouvee ici : son ecriture est celle du geste unitaire (PROC_IMMAT.gestes, blocs 8 et 10).
+    {
+        const string CleDemandeImmat = "Demande reçue › N° de la demande";
+        var communesImmat = new Dictionary<string, string> { ["Facturation › Client à facturer"] = "L11DEPOT" };
+        LigneLot LigneImmat(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeImmat] = numero });
+        var lotImmat = new LotGestes(TypeGeste.Creer, communesImmat,
+            [LigneImmat("L1", "D2611001014"), LigneImmat("L2", "D2611001007"), LigneImmat("L3", "D2611001003")]);
+        var journalAvantImmat = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+        var facturesAvantImmat = await Valeur("SELECT COUNT(*) FROM v2.FACTURE");
+        var (statutVerifImmat, verifImmat) = await JouerLot(lotImmat with { Verifier = true }, "PROC_IMMAT");
+        var unitairesImmat = new List<ResultatGeste?>();
+        foreach (var l in lotImmat.Lignes)
+            unitairesImmat.Add(await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_IMMAT"), lotImmat.GesteDe(l) with { Verifier = true }, json))
+                .Content.ReadFromJsonAsync<ResultatGeste>(json));
+        Exiger(statutVerifImmat == HttpStatusCode.OK && verifImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && verifImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(unitairesImmat.Select(Resume))
+               && verifImmat.Lignes.All(l => l.Resultat is { Fait: false })
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+            $"PROC_IMMAT, « Vérifier » le lot : chaque ligne rend ce que rend son geste unitaire, rien d'écrit -- {Lignes(verifImmat)}");
+
+        var (statutEcritImmat, ecritImmat) = await JouerLot(lotImmat, "PROC_IMMAT");
+        Exiger(statutEcritImmat == HttpStatusCode.OK && ecritImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && ecritImmat.Lignes.All(l => l.Resultat is { Fait: false })
+               && ecritImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(verifImmat!.Lignes.Select(l => Resume(l.Resultat)))
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+            $"PROC_IMMAT, « Valider le lot » : trois refus, chacun nommé sur sa ligne, rien d'écrit (journal et factures inchangés) -- {Lignes(ecritImmat)}");
     }
 
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
@@ -2485,6 +2646,68 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && apresMixte is not null && apresMixte.Lignes.All(l => l.Id != 4100104)
            && apresMixte.Lignes.Any(l => l.Destinataire.Designation == "ETUDE DEMARREE EA" && l.Document == "Publicité Procureur"),
         $"editions en attente, ajout et retrait en un envoi : ecrits ensemble ({(int)codeMixte} « {mixte?.Message} »)");
+}
+
+// fix-ok: conflit de fusion avec main (cause : deux ajouts en fin de fichier) -- marqueurs retires, le bloc 3h de main garde tel quel ; rien de la copie perdu.
+// ============================================================ 3h. LE LOT D'INSCRIPTIONS D'ENDETTEMENT (PROC_CINS, lot 28 du plan-0b5d53ce, 05/12/2026)
+// Une saisie PAR LOT d'inscriptions (RIG v2 : PROC_CINSM, une demande MÈRE CINSM et UNE facture pour le lot, PROC_CINSM.cs:382-438) : la 1re ligne
+// écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE), ses frais sont TARIFÉS sur la mère, et la case
+// « Facturer le lot » de la dernière ligne écrit la facture unique. Sept lignes, par la route POST /lots : L1 crée la mère ; L2 vise un autre
+// client (refusée au champ) ; L3, même client (accepté : le jumeau) ; L4 et L5 ont les frais d'envoi, un seul 801 sur la facture ; L6 coche
+// « Facturer le lot » : la facture unique, six articles (cinq tarifs et un envoi) ; L7 arrive après la facture (refusée, rien n'est écrit).
+// fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesurée : aucun cas du banc ne jouait un lot PROC_CINS (la route /lots n'a
+// jamais écrit une inscription) ; ce bloc couvre la mère, les filles, la tarification, la facture unique et ses refus.
+{
+    var communesCins = new Dictionary<string, string>
+    {
+        ["Débiteur › Numéro de gestion"] = "2013B13301", ["Inscription › Type d'inscription"] = "L · Location",
+        ["Inscription › Date d'inscription"] = "2025-06-12", ["Créancier › Nom du créancier"] = "PEAC (FRANCE)",
+        ["Créancier › Adresse du créancier"] = "29 rue du Louvre", ["Créancier › Code postal"] = "75002", ["Créancier › Ville"] = "Paris",
+        ["Créance › Montant total"] = "1000", ["Facturation › Client à facturer"] = "L3CPT",
+    };
+    const string Envoi = "Facturation › Facturer les frais postaux", DernierLot = "Facturation › Facturer le lot";
+    var lot = new LotGestes(TypeGeste.Creer, communesCins,
+        [new("L1", [], new Dictionary<string, string>()),
+         new("L2", [], new Dictionary<string, string> { ["Facturation › Client à facturer"] = "L11DEPOT" }),
+         new("L3", [], new Dictionary<string, string>()),
+         new("L4", [], new Dictionary<string, string> { [Envoi] = "true" }),
+         new("L5", [], new Dictionary<string, string> { [Envoi] = "true" }),
+         new("L6", [], new Dictionary<string, string> { [DernierLot] = "true" }),
+         new("L7", [], new Dictionary<string, string>())]) { Identifiant = "lot28-" + Guid.NewGuid().ToString("N") };
+    static string ResumeCins(ResultatGeste r) => (r.Fait ? "fait" : "refusé") + $" « {r.Message} »"
+        + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    var cinsAvant = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
+
+    var reponseCins = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"), lot, json);
+    var resultatCins = reponseCins.IsSuccessStatusCode ? await reponseCins.Content.ReadFromJsonAsync<ResultatLot>(json) : null;
+    var lignesCins = resultatCins?.Lignes;
+    var detailCins = lignesCins is null ? "illisible" : string.Join(" | ", lignesCins.Select(l => $"{l.Cle} {ResumeCins(l.Resultat)}"));
+
+    // Ce que le lot a écrit, relu en base : la mère (son identifiant de lot est au journal), ses filles, sa facture et ses articles.
+    var idMere = int.TryParse(await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{lot.Identifiant}'"), out var lueMere) ? lueMere : 0;
+    var numeroMere = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    var filles = await Valeur($"SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}");
+    var factures = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
+    var facture = await Valeur($"SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
+    var articles = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_NUMERO_FACTURE = '{facture}'");
+    var envois = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE IN ('801', '802')");
+    // Une inscription de type L se facture en son TITRE (24-PNLM) et sa COMPOSITION (24-121-1), comme sa facture seule (PROC_CINS.gestes:45) :
+    // cinq inscriptions donnent cinq titres, cinq compositions, et l'envoi unique du lot -- onze articles.
+    var titres = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var compositions = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-121-1'");
+    var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND_MERE = {idMere}");
+    var cinsApres = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
+    Exiger(reponseCins.IsSuccessStatusCode && lignesCins is { Length: 7 } && idMere > 0
+           && lignesCins[0].Resultat.Fait && !lignesCins[1].Resultat.Fait
+           && lignesCins[1].Resultat.Erreurs.Any(e => e.Message.Contains("Ce lot est facturé au client", StringComparison.Ordinal))
+           && lignesCins[2].Resultat.Fait && lignesCins[3].Resultat.Fait && lignesCins[4].Resultat.Fait
+           && lignesCins[5].Resultat.Fait && lignesCins[5].Resultat.Message.Contains("facture unique du lot", StringComparison.Ordinal)
+           && !lignesCins[6].Resultat.Fait && lignesCins[6].Resultat.Message.Contains("déjà facturé", StringComparison.Ordinal)
+           && filles == "5" && factures == "1" && facturesDesFilles == "0" && envois == "1" && titres == "5" && compositions == "5" && articles == "11"
+           && int.Parse(cinsApres, System.Globalization.CultureInfo.InvariantCulture) == int.Parse(cinsAvant, System.Globalization.CultureInfo.InvariantCulture) + 5,
+        $"PROC_CINS, un lot de 7 lignes : mère {idMere} (CINSM {numeroMere}), 5 filles rattachées ({filles}), 1 facture n° {facture} " +
+        $"({factures}) avec {articles} articles (titres {titres}, compositions {compositions}, envois {envois}), 0 facture par fille " +
+        $"({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- {detailCins}");
 }
 
 await app.StopAsync();

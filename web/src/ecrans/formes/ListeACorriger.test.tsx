@@ -38,6 +38,24 @@ describe('File : le nombre de lignes en rouge en tête de la liste', () => {
     await waitFor(() => expect(container.textContent).toContain('À corriger : 2'))
   })
 
+  // Lot 18 du plan-0b5d53ce : un geste FAIT dont une ligne est refusee (la relance a 3 lignes, 1 rouge et 2 ecrites) : la ligne refusee passe
+  // en rouge avec son message, la liste dit ce qui a ete ecrit, et les autres lignes ne sont pas touchees.
+  it('un geste fait qui refuse une ligne : la ligne refusée est en rouge, le message dit ce qui est écrit', async () => {
+    const autre: LigneEcranVue = { nom: 'IP C', precisions: 'Rôle 2010IP01210', groupe: 'Pour le juge', etat: 'AFaire', faites: [], id: '3' }
+    installerFauxPont({
+      'EcranGenere.Lignes': () => base([saine, autre]),
+      'EcranGenere.Geste': () => ({ fait: true, message: 'Relance 1 faite pour 1 dossier. 1 ligne refusée en rouge : rien n’est écrit pour elle.',
+        sansEcrivain: false, ids: ['3'], erreurs: [{ champ: '', message: 'Pas de mail pour le juge', id: '2' }] }),
+    })
+    const { container } = render(<EcranGenere descripteur={file} />)
+    await waitFor(() => expect(container.querySelectorAll('tbody input[type="checkbox"]:not([disabled])').length).toBe(2))
+    container.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]:not([disabled])').forEach((c) => fireEvent.click(c))
+    fireEvent.click(bouton(container, 'Envoyer au juge'))
+    await waitFor(() => expect(container.textContent).toContain('À corriger : 1'))
+    expect(container.textContent).toContain('1 ligne refusée en rouge')
+    expect(container.textContent).toContain('Pas de mail pour le juge')
+  })
+
   it('jumeau : sans ligne en erreur, la liste ne dit rien à corriger', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': () => base([saine]) })
     const { container } = render(<EcranGenere descripteur={file} />)

@@ -37,8 +37,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - le texte : le numero de role ou le nom de l'affaire.
 ///
 /// LES GESTES (EcrivainListeDeliberes.cs, lot 1 du plan-f4fb097f) : « Editer le résultat » (le document Word de RIG v2, AfficherWord,
-/// :263-322) est une demande dans la file des editions ; « Délibérés repoussés non rendus » (un classeur Excel sur le poste,
-/// _GenererExcelDeliberer, :568-590) n'est pas produit par la V3.
+/// :263-322) est écrit par la V3 (DocumentWord.cs), rangé en GED et mis dans la file des editions ; « Délibérés repoussés non rendus »
+/// (un classeur Excel sur le poste, _GenererExcelDeliberer, :568-590) n'est pas produit par la V3.
 /// </summary>
 internal sealed class LecteurListeDeliberes : IRechercheEcran
 {
@@ -116,31 +116,84 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
         var filtres = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
             filtres.Ajouter("i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(CritereJuge) is { } juge)
+        // Le juge et la date d'enrolement minimale : l'en-tête du document de « Editer le résultat » les écrit (frmListeDelibere.cs:266-296),
+        // et chaque ligne les porte dans son identifiant (IdLigne), pour que le geste n'ait que ses lignes.
+        var juge = recherche.Critere(CritereJuge);
+        if (juge is not null)
             filtres.Ajouter("i.INSTN_ID_JUG IN (SELECT JUG_ID_JUG FROM v2.JUGE WHERE JUG_ACTIF = 1 AND JUG_NOM + ISNULL(' ' + JUG_PRENOM, '') = @juge)",
                             ("@juge", juge));
-        if (CriteresConsultation.Date(recherche.Critere(CritereEnrolement)) is { } enrolement)
-            filtres.Ajouter("i.INSTN_DATE_ENROLEMENT >= @enrolement", ("@enrolement", enrolement.Date));
+        var enrolement = CriteresConsultation.Date(recherche.Critere(CritereEnrolement));
+        if (enrolement is { } depuis)
+            filtres.Ajouter("i.INSTN_DATE_ENROLEMENT >= @enrolement", ("@enrolement", depuis.Date));
         var sql = Requete.Replace("/*types*/", string.Join(", ", types.Select((_, k) => $"@type{k}")), StringComparison.Ordinal)
                          .Replace("/*filtres*/", filtres.EnSuite, StringComparison.Ordinal);
-        return LectureEcran.LireAsync(baseGreffe, sql, r => Ligne(r, reference.Date, duree, types), ct, filtres.Parametres(
+        return LectureEcran.LireAsync(baseGreffe, sql, r => Ligne(r, reference.Date, duree, types, enrolement?.Date, juge), ct, filtres.Parametres(
             [new SqlParameter("@plafond", plafond), new SqlParameter("@ref", reference.Date), new SqlParameter("@duree", duree),
              .. types.Select((t, k) => new SqlParameter($"@type{k}", t))]));
     }
 
     /// <summary>
-    /// L'identifiant d'une ligne : « instance|aaaammjj|duree|types » -- l'instance, puis la date de reference, la duree et les types
-    /// d'instance de la recherche qui l'a trouvee. La forme Etat n'envoie au geste que les identifiants des lignes affichees, pas ses
-    /// parametres (FormeEtat.tsx, useGesteEnLot) : « Editer le résultat » titre son document avec eux, comme RIG v2 (frmListeDelibere.cs:277,
-    /// EcrivainListeDeliberes.cs).
+    /// L'identifiant d'une ligne : « instance|aaaammjj|duree|types|aaaammjj|juge » -- l'instance, puis la date de reference, la duree et les
+    /// types d'instance de la recherche qui l'a trouvee, puis sa date d'enrolement minimale et son juge (vides sans critere). « Editer le résultat »
+    /// en tire l'en-tête de son document et ses lignes, comme RIG v2 (frmListeDelibere.cs:266-296, EcrivainListeDeliberes.cs).
     /// </summary>
-    internal static string IdLigne(string instance, DateTime reference, int duree, IEnumerable<string> types)
-        => FormattableString.Invariant($"{instance}|{reference:yyyyMMdd}|{duree}|{string.Join(",", types)}");
+    // fix-ok: extension, pas un correctif -- mesure dans web/src/ecrans/formes/FormeEtat.tsx:84 : la forme Etat envoie au geste les identifiants
+    // des lignes affichees ET ses parametres (valeurs) ; l'en-tete doit suivre la recherche qui a produit ces lignes, pas la saisie courante,
+    // donc le juge et la date d'enrolement sont portes par chaque identifiant.
+    internal static string IdLigne(string instance, DateTime reference, int duree, IEnumerable<string> types, DateTime? enrolement, string? juge)
+    {
+        var depuis = enrolement is { } d ? d.ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "";
+        return FormattableString.Invariant($"{instance}|{reference:yyyyMMdd}|{duree}|{string.Join(",", types)}|{depuis}|{juge}");
+    }
 
     /// <summary>Les types d'instance de RIG v2 et le libelle de leur case (frmListeDelibere.Designer.cs:491-521), pour le titre Word.</summary>
     internal static string LibelleType(string type) => Types.FirstOrDefault(t => t.Type == type).Case ?? type;
 
-    private static LigneLue Ligne(SqlDataReader r, DateTime reference, int dureeCherchee, IEnumerable<string> types)
+    /// <summary>
+    /// La requête du DOCUMENT (« Editer le résultat ») : la même que celle de la liste (<see cref="Requete"/>), restreinte aux affaires des
+    /// lignes du geste, avec la date de référence, la durée et les types de leur recherche. Une ligne de plus ou de moins que les identifiants
+    /// veut dire que la base a changé depuis l'affichage : le geste refuse (EcrivainListeDeliberes).
+    /// </summary>
+    internal static (string Sql, SqlParameter[] Parametres) RequeteDocument(DateTime reference, int duree, string types, IReadOnlyList<int> instances)
+    {
+        var typesCherches = types.Split(',');
+        var parametres = new List<SqlParameter>
+        {
+            new("@plafond", instances.Count), new("@ref", reference.Date), new("@duree", duree),
+        };
+        parametres.AddRange(typesCherches.Select((t, k) => new SqlParameter($"@type{k}", t)));
+        var noms = new List<string>();
+        for (var k = 0; k < instances.Count; k++)
+        {
+            noms.Add($"@instance{k}");
+            parametres.Add(new SqlParameter($"@instance{k}", instances[k]));
+        }
+        var sql = Requete.Replace("/*types*/", string.Join(", ", typesCherches.Select((_, k) => $"@type{k}")), StringComparison.Ordinal)
+                         .Replace("/*filtres*/", $" AND i.INSTN_ID_INSTN IN ({string.Join(", ", noms)})", StringComparison.Ordinal);
+        return (sql, parametres.ToArray());
+    }
+
+    /// <summary>
+    /// Les cellules d'une ligne du document, dans l'ordre des colonnes de la grille de RIG v2 (frmListeDelibere.Designer.cs:120-205) : le
+    /// numéro de ligne (numLigne), puis les valeurs de NewTraitement (:154-262) : rôle, n° joints, nom, date du délibéré, code plumitif, durée,
+    /// type et date de la décision prévue (sinon la dernière audience, sans type ni localisation), juge, localisation. Un nom vide reste vide :
+    /// RIG v2 n'écrit pas « Instance n° … » (la liste de la V3 le fait pour qu'une ligne ait un titre).
+    /// </summary>
+    internal static string[] CellulesDocument(SqlDataReader r, int numero)
+    {
+        var avecDj = Convert.ToInt32(r["AvecDj"], CultureInfo.InvariantCulture) == 1;
+        return
+        [
+            numero.ToString(CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Role"), FormeLigne.Texte(r, "Joints"),
+            FormeLigne.Texte(r, "NomAffaire"), FormeLigne.Date(FormeLigne.DateDe(r, "DateDelib")), FormeLigne.Texte(r, "CodePlumitif"),
+            Convert.ToInt32(r["Duree"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+            avecDj ? FormeLigne.Texte(r, "TypeDj") : "",
+            FormeLigne.Date(avecDj ? FormeLigne.DateDe(r, "DateDj") : FormeLigne.DateDe(r, "DerniereAudience")),
+            FormeLigne.Texte(r, "Juge"), avecDj ? FormeLigne.Texte(r, "Localisation") : "",
+        ];
+    }
+
+    private static LigneLue Ligne(SqlDataReader r, DateTime reference, int dureeCherchee, IEnumerable<string> types, DateTime? enrolement, string? juge)
     {
         var role = FormeLigne.Texte(r, "Role");
         var dateDelib = FormeLigne.DateDe(r, "DateDelib");
@@ -157,7 +210,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
             FormeLigne.Texte(r, "Juge") is { Length: > 0 } j ? $"juge {j}" : null);
         return new LigneLue(nom, precisions, Groupe, "AFaire", [])
         {
-            Id = IdLigne(FormeLigne.Texte(r, "Id"), reference, dureeCherchee, types),
+            Id = IdLigne(FormeLigne.Texte(r, "Id"), reference, dureeCherchee, types, enrolement, juge),
             Valeurs =
             [
                 role, FormeLigne.Texte(r, "Joints"), nom, FormeLigne.DateFiche(dateDelib), FormeLigne.Texte(r, "CodePlumitif"),

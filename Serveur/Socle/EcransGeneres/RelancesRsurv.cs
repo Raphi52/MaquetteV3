@@ -145,12 +145,11 @@ internal static class RelancesRsurv
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         };
         if (idAction is not null) valeurs["DMND_ID_ACTRC"] = idAction;
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
         // L'arrivee, la categorie et la ligne du rapport general que Demande.CreateDemande cree avec elle (Demande.cs:476-517), la ligne
-        // close a la validation (Cloturer(Validee)) -- CreationV2.EnregistrerDemandeAsync, lot 5 du plan-0b5d53ce (03/12/2026).
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, processus, "V", ct);
-        if (refusArrivee is not null) return (null, null, refusArrivee);
-        return (id, numero, null);
+        // close a la validation (Cloturer(Validee)) : CreationV2.InsererDemandeAvecArriveeAsync (lot 5, puis lot 18 du plan-0b5d53ce).
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, "V", valeurs, ct);
+        if (id is null) return (null, null, refusArrivee);
+        return (id.Value, numero, null);
     }
 
     /// <summary>Le courrier de la relance (v2.DEMANDE_EDITION) du dossier <paramref name="idDossier"/>, si le parametre d'edition
@@ -259,9 +258,14 @@ internal static class RelancesRsurv
 
     /// <summary>Une ligne de la liste des dossiers relances (DossierRcsAspose, Rig_Etape_Surveillance\Classes\DossierRcsAspose.cs) : un
     /// exercice relance -- numero de gestion, denomination (InscritPM.Denomination), cloture et limite de depot.</summary>
-    internal sealed record LigneListe(string NumGestion, string Denomination, DateTime Cloture, DateTime? Limite);
+    // fix-ok: extension, pas un correctif (lot 18, plan-0b5d53ce, 04/12/2026) -- cause mesuree : le constructeur de la liste n'ecrivait que
+    // DateCloture, donc aucun dossier SANS exercice (liste SDBE) ne pouvait sortir comme RIG v2 le fait (PROC_RSURV.cs:611-620, branche sans
+    // exercice : DateImmat seule) ; le XML et le flux sont desormais la meme chose pour les deux natures.
+    /// <summary>Une ligne de la liste : un exercice (<paramref name="Cloture"/> et sa limite de depot), ou un dossier SANS exercice (la relance
+    /// des beneficiaires, sa date d'immatriculation : RIG v2 _AjouterLigneListeEditee, PROC_RSURV.cs:616-620, DossierRcsAspose.DateImmat).</summary>
+    internal sealed record LigneListe(string NumGestion, string Denomination, DateTime? Cloture, DateTime? Limite, DateTime? Immatriculation = null);
 
-    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la liste des dossiers relances etait NON REPRISE
+    // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la liste des dossiers relances etait absente de la V3
     // (EcrivainRelancesComptesAnnuels, « un document produit sur le poste ») : RIG v2 la pose en DEMANDE_EDITION a fusionner par son
     // service, ses donnees dans la GED (mesure sur RIG_DEV, demandes d'edition 4448594 et 4427164) ; la V3 pose la meme.
     /// <summary>
@@ -314,40 +318,27 @@ internal static class RelancesRsurv
 
         // Les champs simples (PROC_RSURV.cs:474-483) et le titre, critères compris (CriteresRechercheSurveillance.ToString, :455-505).
         var entete = await GreffeNomAsync(geste, ct) ?? "";
-        var pied = await Scalaire(geste, "SELECT CASE WHEN OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN NULL ELSE 1 END", ct) is DBNull or null ? ""
-                 : await Scalaire(geste, "SELECT TOP (1) PRMED_ADRESSE_MIN FROM v2.PARAM_EDITIONS", ct) as string ?? "";
+        var pied = await PiedListeAsync(geste, ct);
         var titre = $"Surveillance des {nature}\r\nRelance {relance} en date du {FormeLigne.Date(geste.Maintenant)}\r\n"
                   + $"Nombre de dossiers : {lignes.Count}\r\nNuméro de la demande mère : {numeroLot}\r\nCritères : {CriteresTexte(criteres)}";
-        var xml = new System.Text.StringBuilder();
-        xml.Append("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<DemandeEditionAspose>\r\n<ChampsSimples>\r\n");
-        foreach (var (cle, valeur) in new[] { ("EntetePage", entete), ("PiedPage", pied.Replace("|", " - ").Replace("<BR>", " - ")), ("Titre", titre) })
-            xml.Append($"<item key=\"{cle}\" value=\"{Encode(valeur)}\" />\r\n");
-        xml.Append("</ChampsSimples>\r\n<ChampsTableaux>\r\n<items name=\"DossierRcsAspose\">\r\n");
+        // Les attributs dans l'ordre des proprietes de DossierRcsAspose (NumGestion, Denomination, DateImmat, ..., DateCloture, DateLimite) :
+        // une ligne sans exercice porte sa date d'immatriculation (vide si elle n'en a pas), une ligne d'exercice sa cloture et sa limite.
+        var lignesXml = new List<IReadOnlyList<(string Nom, string Valeur)>>();
         foreach (var l in lignes)
-            xml.Append($"<DossierRcsAspose NumGestion=\"{Encode(l.NumGestion)}\" Denomination=\"{Encode(l.Denomination)}\" DateCloture=\"{FormeLigne.Date(l.Cloture)}\"")
-               .Append(l.Limite is { } limite ? $" DateLimite=\"{FormeLigne.Date(limite)}\"" : "").Append(" />");
-        xml.Append("</items>\r\n</ChampsTableaux>\r\n</DemandeEditionAspose>\r\n");
-
-        // Le flux dans la GED (GedRig.CreateGedRig, ZipFile) : le XML zippe sous un nom de fichier temporaire, comme RIG v2.
-        var numeroFlux = Guid.NewGuid().ToString().ToUpperInvariant();
-        var nomFichier = $"{Guid.NewGuid().ToString().ToUpperInvariant()}.xml";
-        byte[] archive;
-        using (var memoire = new MemoryStream())
         {
-            using (var zip = new System.IO.Compression.ZipArchive(memoire, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
-            using (var flux = zip.CreateEntry(nomFichier).Open())
+            var attributs = new List<(string Nom, string Valeur)> { ("NumGestion", l.NumGestion), ("Denomination", l.Denomination) };
+            if (l.Cloture is { } cloture)
             {
-                var octets = System.Text.Encoding.Latin1.GetBytes(xml.ToString());
-                flux.Write(octets);
+                attributs.Add(("DateCloture", FormeLigne.Date(cloture)));
+                if (l.Limite is { } limite) attributs.Add(("DateLimite", FormeLigne.Date(limite)));
             }
-            archive = memoire.ToArray();
+            else attributs.Add(("DateImmat", FormeLigne.Date(l.Immatriculation)));
+            lignesXml.Add(attributs);
         }
-        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
-        {
-            ["GDRG_NUM_DOCUMENT"] = numeroFlux, ["GDRG_EXTENSION"] = "xml", ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
-            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX",
-            ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
-        }, ct);
+        var xml = EditionsV2.XmlListeAspose([("EntetePage", entete), ("PiedPage", pied), ("Titre", titre)], lignesXml);
+
+        // Le flux dans la GED (GedRig.CreateGedRig, ZipFile), comme RIG v2 : EditionsV2.FluxAsync.
+        var numeroFlux = await EditionsV2.FluxAsync(geste, xml, ct);
 
         var valeurs = ValeursEdition(geste, idDemandeLot);
         valeurs["DMNED_TYPE_GENERATION"] = "FUSION_ASPOSE";
@@ -373,17 +364,25 @@ internal static class RelancesRsurv
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
             valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-        return $"« {libelle} » ({lignes.Count} exercice{(lignes.Count > 1 ? "s" : "")})";
-
-        // HttpUtility.HtmlEncode de RIG v2 : < > " & ' et les caracteres 160 a 255 en entites ; au-dela de 255, l'entite numerique aussi.
-        static string Encode(string texte)
-        {
-            var e = System.Net.WebUtility.HtmlEncode(texte);
-            var sb = new System.Text.StringBuilder(e.Length);
-            foreach (var c in e) sb.Append(c > 255 ? $"&#{(int)c};" : c.ToString());
-            return sb.ToString();
-        }
+        // Une ligne d'exercice se compte en exercices (SDCA), une ligne de dossier sans exercice en dossiers (SDBE).
+        var unite = lignes.All(x => x.Cloture is null) ? "dossier" : "exercice";
+        return $"« {libelle} » ({lignes.Count} {unite}{(lignes.Count > 1 ? "s" : "")})";
     }
+
+    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : le pied de page et le XML de la liste SDBE étaient seuls ici ; la liste SRBE
+    // (EcrivainRappelsRbe.cs:36) a besoin des mêmes ; le constructeur XML est passé à EditionsV2.XmlListeAspose, le pied à PiedListeAsync.
+    /// <summary>Une colonne de l'unique ligne de PARAM_EDITIONS, les parametres d'edition du greffe (RIG v2 : ParametresEdition, RigGreffe.cs:1650-1669) ;
+    /// vide sans la table.</summary>
+    internal static async Task<string> ParamEditionAsync(GesteEnCours geste, string colonne, CancellationToken ct)
+    {
+        return await Scalaire(geste, "SELECT CASE WHEN OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN NULL ELSE 1 END", ct) is DBNull or null ? ""
+             : await Scalaire(geste, $"SELECT TOP (1) {colonne} FROM v2.PARAM_EDITIONS", ct) as string ?? "";
+    }
+
+    /// <summary>Le pied de page d'une liste : l'adresse minimale des editions (PRMED_ADRESSE_MIN), « | » et « &lt;BR&gt; » devenus « - »
+    /// (PROC_RSURV.cs:474-483 ; PROC_SRBE_RAPPEL.cs:227).</summary>
+    internal static async Task<string> PiedListeAsync(GesteEnCours geste, CancellationToken ct) =>
+        (await ParamEditionAsync(geste, "PRMED_ADRESSE_MIN", ct)).Replace("|", " - ").Replace("<BR>", " - ");
 
     /// <summary>RigGreffe.ParametresEdition.TypeEtNomGreffeMaj (RigTools\TOOLS\RigGreffe.cs:1576-1586) : le type du greffe en majuscules
     /// (TYPE_GREFFE.R_TYPEGREFFE_NOM_GREFFE_MAJ du CODE_GREFFE du greffe), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MAJ (« | » devenus

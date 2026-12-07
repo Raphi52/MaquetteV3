@@ -160,7 +160,9 @@ message: « Notification CFEC › Motif du rejet » est obligatoire.
 erreur: Notification CFEC › Motif du rejet = Le motif du rejet est obligatoire pour refuser la notification.
 ---
 # 13. La notification refusee (PROC_NPC.DoValider → Refuser ; OPE_NOTIF_JUD_INFO.cs:151-156) : la demande NPC refusee (O) a son nom, la
-#     notification traitee (etat 2) avec son motif ; aucune PC.
+#     notification traitee (etat 2) avec son motif ; aucune PC. Sans nom de l'affaire : un refus n'enregistre pas la procedure
+#     (EcrivainNouvellesProcedures.cs:180 rend avant), l'ecran ne l'exige pas (FormeSaisie.tsx, decisionPrise) ni le banc
+#     EcransGeneresCheck (meme dispense) : decision du chef, msg-c2e4667a. Jumeaux : blocs 25-26 (sans refus de notification, nom vide : en rouge).
 geste: Creer
 valeur: Notification CFEC › Notification = 1516392
 valeur: Notification CFEC › Décision = Refuser
@@ -401,3 +403,41 @@ valeur: Événements › Événements survenus = N15PA 21/11/2026
 valeur: Événements › Texte de la mention d'office = Jugement du Tribunal de Commerce du Banc en date du 21/11/2026 autorisant la poursuite d'activité jusqu'au 21/05/2027.
 resultat: fait
 controle: SELECT CONCAT(m.EDIMOF_TEXTE_MOF, '|', m.EDIMOF_NUM_GESTION, '|', CASE WHEN e.EVNPR_TEXTE_NARRATIF = m.EDIMOF_TEXTE_MOF THEN 'meme texte' ELSE 'autre' END) FROM v2.EDI_MOF AS m JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '2026EX0005' => Jugement du Tribunal de Commerce du Banc en date du 21/11/2026 autorisant la poursuite d'activité jusqu'au 21/05/2027.|1990B16101|meme texte
+---
+# 25. Lot 25 : sans nom de l'affaire, pour une PERSONNE MORALE (NPC ALPHA SAS, 1990B16101) : RIG v2 pose le nom au choix du debiteur
+#     (ProcedureCollective.cs:3621) avec le reglage PCPRV_LA_SOCIETE (« 1 » -> « La société X »). Le refus porte ce nom PROPOSE dans le
+#     champ vide ; « Vérifier » : rien n'est ecrit. Jumeau : bloc 26 (une personne physique, aucune proposition).
+geste: Creer
+verifier: oui
+reglage: PCPRV_LA_SOCIETE = 1
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Procédure › Juridiction extérieure = J15EX
+resultat: refuse
+message: « Procédure › Nom de l'affaire » est obligatoire.
+erreur: Procédure › Nom de l'affaire = « Procédure › Nom de l'affaire » est obligatoire.
+proposition: Procédure › Nom de l'affaire = La société NPC ALPHA SAS
+---
+# 26. Lot 25, jumeau du bloc 25 : sans nom de l'affaire, pour une PERSONNE PHYSIQUE (le non-inscrit NI16102, civilite M.) : RIG v2 ne
+#     pose aucun nom au choix du debiteur (ProcedureCollective.cs:3615-3616) ; le refus ne propose RIEN.
+geste: Creer
+verifier: oui
+reglage: PCPRV_LA_SOCIETE = 1
+valeur: Procédure › Débiteur = NI16102
+valeur: Procédure › Juridiction extérieure = J15EX
+resultat: refuse
+message: « Procédure › Nom de l'affaire » est obligatoire.
+erreur: Procédure › Nom de l'affaire = « Procédure › Nom de l'affaire » est obligatoire.
+proposition: aucune
+---
+# 27. Lot 25 : la PREVENTION sans nom de l'affaire (mode NPR, Prevention.cs:818-821) : la meme proposition que pour la PC, sur le meme
+#     debiteur PM. « Vérifier » : rien n'est ecrit (ni prevention, ni numero consomme).
+geste: Creer
+verifier: oui
+reglage: PCPRV_LA_SOCIETE = 1
+valeur: Prévention › Prévention (NPR) = true
+valeur: Procédure › Débiteur = 1990B16101
+valeur: Prévention › Type de prévention = Conciliation
+resultat: refuse
+message: « Procédure › Nom de l'affaire » est obligatoire.
+erreur: Procédure › Nom de l'affaire = « Procédure › Nom de l'affaire » est obligatoire.
+proposition: Procédure › Nom de l'affaire = La société NPC ALPHA SAS

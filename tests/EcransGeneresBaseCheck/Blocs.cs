@@ -16,6 +16,14 @@ sealed class Bloc
     /// <summary>« contient: » (lot 10 du plan-0b5d53ce) : des morceaux que le message doit porter, quand le message entier ne se fige pas
     /// (un numero de demande date du jour).</summary>
     public List<string> Contient { get; } = [];
+    // fix-ok: extension, pas un correctif (lot 18, plan-0b5d53ce, 04/12/2026) -- cause mesuree : le recapitulatif SDBE est un fichier rendu au poste
+    // dont le NOM porte l'horodatage ; « fichier: » (nom exact) ne peut pas le prouver, et le banc n'avait aucune clé pour son contenu.
+    /// <summary>« fichier-contient: » (lot 18 du plan-0b5d53ce) : un morceau que le fichier rendu au poste porte (son contenu, RTF compris), le nom
+    /// commence par « Injonctions traitées le » -- un nom date du jour ne se fige pas. Repetable.</summary>
+    public List<string> FichierContient { get; } = [];
+    /// <summary>« flux-liste-contient: » (lot 18 du plan-0b5d53ce, 04/12/2026) : un morceau que le XML de la derniere liste SRBE rangee en GED porte
+    /// (EditionsV2.XmlListeAspose, dans l'archive de EditionsV2.FluxAsync). Repetable.</summary>
+    public List<string> FluxListeContient { get; } = [];
     public List<string>? Lignes { get; set; }
     public string? Fiche { get; set; }
     public List<(string Cle, string Valeur)> ValeursFiche { get; } = [];
@@ -23,6 +31,11 @@ sealed class Bloc
     /// <summary>« fichier: » : le nom du fichier que le geste rend, et ses lignes attendues (non vides, sans blancs de fin).</summary>
     public string? Fichier { get; set; }
     public List<string> LignesFichier { get; } = [];
+    /// <summary>« document: <nom> » (lot 18 du plan-0b5d53ce) : le document Word que le geste range en GED, rendu par l'edition (Ids[0]) ; son nom
+    /// de fichier dans l'archive, et ses lignes attendues : chaque paragraphe de l'en-tete de page, puis du corps, puis chaque ligne du tableau
+    /// (cellules séparées par « | »), relues par DocumentWordLu.cs.</summary>
+    public string? Document { get; set; }
+    public List<string> LignesDocument { get; } = [];
     public string? Agent { get; set; }
     /// <summary>« reglage: CODE = valeur » (lot 5 du plan-0b5d53ce) : un reglage du greffe (soc.Reglage) pose AVANT le geste, et garde
     /// pour les blocs suivants -- un geste qui depend d'un reglage (le refus DCA en recommande, DCA_LRAR_REFUS) et son jumeau.</summary>
@@ -33,6 +46,9 @@ sealed class Bloc
     /// <summary>« proposition: » (lot 3 du plan-0b5d53ce) : ce qu'un « Vérifier » pose dans les champs (ResultatGeste.Propositions), une ligne
     /// de valeur par entree, dans l'ordre ; aucune entree : les propositions ne sont pas comparees.</summary>
     public List<(string Cle, string Ligne)> Propositions { get; } = [];
+    /// <summary>« proposition: aucune » (lot 25 du plan-0b5d53ce) : le refus ne propose RIEN (son jumeau, sans proposition attendue) ;
+    /// sans cette ligne, l'absence de proposition n'est pas comparee.</summary>
+    public bool PropositionsAucune { get; set; }
     /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
     /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
     public (string Code, string Fiche)? Ouvre { get; set; }
@@ -41,10 +57,13 @@ sealed class Bloc
 }
 
 /// <summary>La lecture des jeux .gestes et .recherches : des blocs separes par « --- », des lignes « cle: valeur ».</summary>
+// fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 05/12/2026) -- cause mesuree : le banc ne relisait pas le Word range en GED
+// (aucune cle « document: » dans Cles) et ses dates ne disaient pas la date de reference des delibéres (Dates ne connaissait que J, M, A, D, F,
+// et aucune forme aaaammjj pour un identifiant de geste). Les deux s'ajoutent ici ; les cles et les jetons existants ne changent pas.
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -80,6 +99,7 @@ static class Blocs
                 if (suite == "lignes") b.Lignes!.Add(l);
                 else if (suite == "fiche") b.ValeursFiche.Add(Paire(l));
                 else if (suite == "fichier") b.LignesFichier.Add(l);
+                else if (suite == "document") b.LignesDocument.Add(l);
                 else throw new InvalidOperationException($"Ligne hors bloc : « {l} »");
                 continue;
             }
@@ -98,9 +118,12 @@ static class Blocs
                 case "resultat:": b.Resultat = v; break;
                 case "message:": b.Message = v; break;
                 case "contient:": b.Contient.Add(v); break;
+                case "fichier-contient:": b.FichierContient.Add(v); break;
+                case "flux-liste-contient:": b.FluxListeContient.Add(v); break;
                 case "lignes:": b.Lignes = []; suite = "lignes"; break;
                 case "fiche:": b.Fiche = v; suite = "fiche"; break;
                 case "fichier:": b.Fichier = v; suite = "fichier"; break;
+                case "document:": b.Document = v; suite = "document"; break;
                 case "controle:":
                     var i = v.LastIndexOf(" => ", StringComparison.Ordinal);
                     b.Controles.Add((v[..i].Trim(), v[(i + 4)..].Trim()));
@@ -110,7 +133,10 @@ static class Blocs
                 case "texte:": b.Texte = v; break;
                 case "critere:": var (c, y) = Paire(v); b.Criteres[c] = y; break;
                 case "verifier:": verifier = v == "oui"; break;
-                case "proposition:": b.Propositions.Add(Paire(v)); break;
+                case "proposition:":
+                    if (v == "aucune") b.PropositionsAucune = true;
+                    else b.Propositions.Add(Paire(v));
+                    break;
                 case "ouvre:": b.Ouvre = Paire(v); break;
                 case "erreur:":
                     var (champ, message) = Paire(v);
@@ -129,15 +155,19 @@ static class Blocs
     /// <summary>Une date relative au jour du banc dans une ligne attendue : {J-5}, {M-16}, {A+1} (jours, mois, annees), le premier
     /// ou le dernier jour d'un mois {D-1}, {F-1} (lot 9 : « le mois precedent complet » de PROC_STATCA, OPE_RECHERCHE.cs:37-58).
     /// {QUANTIEME} : l'annee sur deux chiffres et le jour de l'annee sur trois, comme dans les numeros de demande « D26338xxxxx »
-    /// (plan-0b5d53ce, 04/12/2026 : ecrits en dur au 337, ces numeros rendaient le banc rouge des minuit).</summary>
+    /// (plan-0b5d53ce, 04/12/2026 : ecrits en dur au 337, ces numeros rendaient le banc rouge des minuit).
+    /// {R+0} = la date de reference de « Délibérés » (le dernier jour du mois precedent, frmListeDelibere.cs:61-63), {R-90} = 90 jours avant ;
+    /// le suffixe :iso rend la date en aaaammjj, comme un identifiant de ligne (LecteurListeDeliberes.IdLigne), {R+0:iso}.</summary>
     public static string Dates(string ligne, DateTime jour) => Regex.Replace(
-        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADF])([+-]\d+)\}", m =>
+        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)(:iso)?\}", m =>
     {
         var n = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
         var mois = new DateTime(jour.Year, jour.Month, 1).AddMonths(n);
-        return FormeLigne.Date(m.Groups[1].Value switch
+        var date = m.Groups[1].Value switch
         {
-            "J" => jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1), _ => jour.AddYears(n),
-        });
+            "J" => jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1),
+            "R" => new DateTime(jour.Year, jour.Month, 1).AddDays(n - 1), _ => jour.AddYears(n),
+        };
+        return m.Groups[3].Success ? date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) : FormeLigne.Date(date);
     });
 }
