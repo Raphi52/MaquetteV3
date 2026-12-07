@@ -293,3 +293,57 @@ resultat: refuse
 message: « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
 erreur: Notes › Texte de la note = « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
 controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+---
+# 36. LES CHIFFRES ECONOMIQUES d'une PC qui n'en a pas (ETP_CHIFFRES_PC) : la fiche les ecrit dans v2.CHIFFRES_PC, une ligne CREEE a la premiere saisie
+#     (RIG v2 n'enregistre les chiffres que modifies, ProcedureCollective.cs:3156), devise EUR, cases non saisies a faux (NOT NULL dans RIG_DEV).
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Salariés à l'ouverture = 12
+valeur: Chiffres économiques › CA en K€ = 1250,5
+valeur: Chiffres économiques › Total actif déclaré = 100000
+valeur: Chiffres économiques › Poursuite de l'activité = oui
+resultat: fait
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|EUR|1|0
+---
+# 37. Refus : un nombre de salaries ne se saisit pas avec une virgule (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:114) : « 12,5 » est refuse AU CHAMP, en rouge.
+#     Rien n'est ecrit : la ligne garde 12 et son CA.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Salariés à l'ouverture = 12,5
+resultat: refuse
+message: « Salariés à l'ouverture » : un nombre entier est attendu (12,5).
+erreur: Chiffres économiques › Salariés à l'ouverture = « Salariés à l'ouverture » : un nombre entier est attendu (12,5).
+controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12|1250.50
+---
+# 38. Jumeau du bloc 37 : « 12 » s'ecrit (c'est le meme salarie) et le nombre de creances (« 4 ») aussi. Seules les colonnes saisies changent : le CA reste 1250,50.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Salariés à l'ouverture = 12
+valeur: Chiffres économiques › Nombre de créances = 4
+resultat: fait
+controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2)), '|', (SELECT COUNT(*) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12|4|1250.50|1
+---
+# 39. Refus d'un montant illisible : « 12x » n'est pas un montant. Le total d'actif est refuse AU CHAMP, en rouge ; rien n'est ecrit (il garde 100000).
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Total actif déclaré = 12x
+resultat: refuse
+message: « Total actif déclaré » : un montant est attendu (12x).
+erreur: Chiffres économiques › Total actif déclaré = « Total actif déclaré » : un montant est attendu (12x).
+controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 100000.00
+---
+# 40. Jumeau du bloc 39 : « 12,50 » s'ecrit, et le total d'actif devient 12,50.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Total actif déclaré = 12,50
+resultat: fait
+controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12.50
+---
+# 41. LES CHIFFRES D'UNE PREVENTION (CHFPC_ID_PREVE ; RIG v2 les pose aussi en MODPR, OPE_CHIFFRES_PC.cs:73-75) : la prevention R-1316201 en recoit une ligne,
+#     sans PC (CHFPC_ID_PRCLL vide). « Débiteur demande la LJ » est coche, « Nombre de créances » = 7.
+geste: Enregistrer
+ids: R-1316201
+valeur: Chiffres économiques › Nombre de créances = 7
+valeur: Chiffres économiques › Débiteur demande la LJ = oui
+resultat: fait
+controle: SELECT CONCAT(CHFPC_ID_PREVE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_DEMANDE_LJ AS int), '|', ISNULL(CONVERT(varchar(12), CHFPC_ID_PRCLL), 'sans-pc')) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PREVE = 1316201 => 1316201|7|1|sans-pc

@@ -127,8 +127,21 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Origine et texte facultatifs ; une note vide ne s'enregistre pas (pour l'effacer, cochez « Supprimer la note »).", false,
                     Champ.Tableau("Notes existantes"), "N° de la note", Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note"),
                     Champ.Case("Supprimer la note")),
-                Marche("Établissement et chiffres", "Établissement, dirigeants, chiffres économiques et éléments actifs (mode PC seulement).", false,
-                    "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
+                Marche("Établissement et chiffres", "Établissement, dirigeants et éléments actifs (mode PC seulement). Les chiffres économiques ont leur étape.", false,
+                    "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Éléments actifs")),
+                // Les chiffres économiques de la PC ou de la prévention (lot 30 du plan-0b5d53ce, 07/12/2026) : ETP_CHIFFRES_PC, libellés et types de
+                // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans v2.CHIFFRES_PC par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
+                // La liste « Autre chiffre » et la devise ne sont pas reprises (NON REPRIS).
+                Marche("Chiffres économiques", "Les chiffres de la PC ou de la prévention. Un montant s'écrit « 1250 » ou « 1250,5 » ; un nombre entier s'écrit « 12 ».", false,
+                    Champ.Nombre("Salariés à l'ouverture"), Champ.Nombre("Salariés repris (plan ou liquidation)"), Champ.Montant("CA en K€"),
+                    Champ.Nombre("Age de l'entreprise"), Champ.Nombre("Nombre de créances"),
+                    Champ.Montant("Total actif déclaré"), Champ.Montant("Total actif vérifié"),
+                    Champ.Montant("Total passif déclaré"), Champ.Montant("Total passif vérifié"),
+                    Champ.Montant("Passif superprivil. déclaré"), Champ.Montant("Passif superprivil. vérifié"),
+                    Champ.Montant("Passif privilégié déclaré"), Champ.Montant("Passif privilégié vérifié"),
+                    Champ.Montant("Passif chirographaire déclaré"), Champ.Montant("Passif chirographaire vérifié"),
+                    Champ.Case("Poursuite de l'activité"), Champ.Case("Comité d'entreprise"), Champ.Case("Comité des créanciers"),
+                    Champ.Case("Délégué du personnel"), Champ.Case("Débiteur demande la LJ")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,
                     Champ.Liste("Notification", "Accepter", "Refuser")),
                 // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte

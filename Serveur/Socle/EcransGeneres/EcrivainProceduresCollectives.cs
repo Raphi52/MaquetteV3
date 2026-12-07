@@ -75,6 +75,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (EcrireAVenirAsync), lot 30 du plan-0b5d53ce, 07/12/2026 ; sans demande, sans facture (un evenement n'a pas d'article ici) ;
 ///   - les NOTES (NOTE_PROCEDURE, NTPRC_ID_PRCLL ou NTPRC_ID_PREVE) : ajoutee au numero suivant, non diffusable ; modifiee ou supprimee par son n°
 ///     (PreparerNote, RenumeroterNotesAsync), lot 30 (NoteProcedure.Sauve, OPE_NOTE.cs) ;
+///   - LES CHIFFRES ECONOMIQUES (ETP_CHIFFRES_PC, lot 30, 07/12/2026) : les 19 chiffres de l'etape (libelles et types : OPE_CHIFFRES_PC.Designer.cs:114-298),
+///     saisis dans la section « Chiffres économiques » de la fiche, ecrits dans v2.CHIFFRES_PC (CHFPC_ID_PRCLL, ou CHFPC_ID_PREVE pour une prevention) :
+///     seules les colonnes qui changent s'ecrivent ; une ligne se CREE a la premiere saisie (la devise EUR, les cases non saisies a faux), comme RIG v2
+///     (ProcedureCollective.cs:3156 : chiffres enregistres seulement s'ils sont modifies). Un montant « 1250 » ou « 1250,5 » ; un entier « 12 » ;
+///     une case « oui » ou vide. Un refus (entier ou montant illisible, hors limites) passe en rouge au champ et n'ecrit rien ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
@@ -96,7 +101,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (MAJForfait, OPE_PROCEDURE_COLLECTIVE.cs:690-740), solutions, cloture, juridiction, registre des metiers... ; seule la date de
 ///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
 ///   - LES AUTRES ETAPES DE PROC_MPC, chargees sur la PC (PROC_MPC.cs:322-386) ou la prevention (:387-450) : organes (ETP_ORGANES_PC,
-///     PROC_MPC.Designer.cs:56) et leurs fins de mission (:36), etablissements (:54), dirigeants (:55), chiffres (:53), elements d'actif
+///     PROC_MPC.Designer.cs:56) et leurs fins de mission (:36), etablissements (:54), dirigeants (:55), elements d'actif
 ///     (:52), notification dematerialisee (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), coffre-fort (:43) et courrier de reclamation (:42) ;
 ///   - LES EVENEMENTS de la PC (EtapePcEvenementSurvenu/Futur, :48-49 ; prevention, :46-47), repris EN PART (lot 30, 07/12/2026) : l'AJOUT
 ///     d'un evenement SURVENU (son code, sa date, son annonce BODACC si le code en porte une) et d'evenements A VENIR (une ligne par evenement)
@@ -108,6 +113,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
 ///   - LA TARIFICATION EXISTANTE DU CLIENT : RIG v2 propose de reprendre les articles tarifés non facturés du client (OPE_FACTU_GESTCOM.cs:1010-1024,
 ///     boîte « Voulez-vous récupérer la tarification existante ») ; la V3 ne le propose pas ;
+///   - LA LISTE « AUTRE CHIFFRE » des chiffres economiques (OPE_AUTRE_CHIFFRE, colonnes ACHFF_ ; OPE_CHIFFRES_PC.cs:61-71) et LA DEVISE (ComboDevise,
+///     CHFPC_MONNAIE : la ligne garde sa devise, EUR a sa creation) : NON REPRIS, lot 30 ;
 ///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
@@ -150,6 +157,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
     /// <summary>La cellule « Établissement » de la section « Établissement et chiffres » : là où l'agent corrige l'adresse.</summary>
     private static readonly string ClefEtablissement = GesteEcran.Cle("Établissement et chiffres", "Établissement");
+
+    /// <summary>Les saisies de la section « Chiffres économiques » (lot 30) : chacun des chiffres de l'étape ETP_CHIFFRES_PC, écrit dans v2.CHIFFRES_PC.</summary>
+    private static readonly string[] SaisiesChiffres = [.. Chiffres.Select(c => GesteEcran.Cle(SectionChiffres, c.Libelle))];
+
+    /// <summary>Le plus grand montant qu'une colonne money de SQL Server accepte (922 337 203 685 477,5807).</summary>
+    private const decimal MontantMaximum = 922337203685477.5807m;
 
     public string Procedure => "PROC_MPC";
     public string Ecran => NomEcran;
@@ -250,6 +263,70 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         ["Date"] = date is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "", ["Origine"] = origine, ["Texte"] = texte,
     };
 
+    /// <summary>Les chiffres a ecrire : les seules colonnes qui CHANGENT (<see cref="Nouveaux"/>), et la ligne existante (<see cref="Cible"/> ; null : a creer).</summary>
+    private sealed record ChiffresPrevus(ChiffresLus? Cible, IReadOnlyDictionary<string, object?> Nouveaux, IReadOnlyList<ChiffreChamp> Modifies);
+
+    /// <summary>
+    /// Les chiffres saisis, controles AVANT toute ecriture (un refus n'ecrit rien). Un entier se lit comme RIG v2 (Ult_Int) ; un montant, « 1250 » ou
+    /// « 1250,5 » (une colonne money). Une case : « oui » ou vide. Une saisie absente ne change rien ; une saisie vide efface le chiffre. Null si aucun
+    /// chiffre ne change : RIG v2 n'enregistre les chiffres que modifies (ProcedureCollective.cs:3156).
+    /// </summary>
+    private static (ChiffresPrevus? Prevus, IssueGeste? Refus) PreparerChiffres(GesteEnCours geste, ChiffresLus? actuels)
+    {
+        var nouveaux = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var modifies = new List<ChiffreChamp>();
+        foreach (var c in Chiffres)
+        {
+            var cle = GesteEcran.Cle(SectionChiffres, c.Libelle);
+            if (!geste.Demande.Valeurs.TryGetValue(cle, out var saisie)) continue;
+            var texte = saisie.Trim();
+            object? valeur;
+            if (c.Type == TypeChiffre.Case)
+            {
+                if (texte.Length > 0 && texte != FormeLigne.Case(true))
+                    return (null, Rouge(cle, $"« {c.Libelle} » : cochez la case, ou laissez-la vide ({texte})."));
+                valeur = texte.Length > 0;
+            }
+            else if (texte.Length == 0) valeur = null;
+            else if (c.Type == TypeChiffre.Entier)
+            {
+                if (!int.TryParse(texte, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
+                    return (null, Rouge(cle, $"« {c.Libelle} » : un nombre entier est attendu ({texte})."));
+                // L'âge est un smallint (BASE CHIFFRES_PC.cs:153) : hors de ses bornes, SQL refuserait l'écriture.
+                if (c.Colonne == "CHFPC_AGE_ENTREPRISE" && n is < short.MinValue or > short.MaxValue)
+                    return (null, Rouge(cle, $"« {c.Libelle} » : {texte} est hors limites (de {short.MinValue} à {short.MaxValue})."));
+                valeur = n;
+            }
+            else
+            {
+                if (!decimal.TryParse(texte.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                        CultureInfo.InvariantCulture, out var m))
+                    return (null, Rouge(cle, $"« {c.Libelle} » : un montant est attendu ({texte})."));
+                if (Math.Abs(m) > MontantMaximum)
+                    return (null, Rouge(cle, $"« {c.Libelle} » : {texte} est hors limites."));
+                valeur = m;
+            }
+            if (!MemeValeur(c, valeur, actuels?.Valeurs.GetValueOrDefault(c.Colonne)))
+            {
+                nouveaux[c.Colonne] = valeur;
+                modifies.Add(c);
+            }
+        }
+        return modifies.Count == 0 ? (null, null) : (new ChiffresPrevus(actuels, nouveaux, modifies), null);
+    }
+
+    /// <summary>La valeur saisie est celle qui est lue : une case compare vrai et faux (vide = faux), un nombre compare sa valeur, vide compare vide.</summary>
+    private static bool MemeValeur(ChiffreChamp c, object? nouvelle, object? actuelle)
+    {
+        if (c.Type == TypeChiffre.Case) return (nouvelle is true) == (actuelle is true);
+        if (nouvelle is null || actuelle is null) return nouvelle is null && actuelle is null;
+        return Convert.ToDecimal(nouvelle, CultureInfo.InvariantCulture) == Convert.ToDecimal(actuelle, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Les valeurs d'un ensemble de chiffres, pour la trace du journal (le libellé de la fiche, la valeur lue).</summary>
+    private static Dictionary<string, string> ValeursChiffres(IEnumerable<ChiffreChamp> champs, IReadOnlyDictionary<string, object?> valeurs)
+        => champs.ToDictionary(c => c.Libelle, c => ChiffreAffiche(c, valeurs.GetValueOrDefault(c.Colonne)), StringComparer.Ordinal);
+
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         // 1. La PC ou la prevention, verrouillee en ecriture jusqu'a la fin de la transaction.
@@ -266,7 +343,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
         var saisies = geste.Demande.Valeurs.Where(v => v.Value.Trim().Length > 0).Select(v => v.Key).ToList();
         if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
-                                        && !SaisiesNotes.Contains(c)) is { } nonLue)
+                                        && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == GesteEcran.Cle(SectionProcedure, ChampOuverture)
                 ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
                 : $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
@@ -348,7 +425,11 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var (notePrevue, refusNote) = PreparerNote(geste, p, notesExistantes);
         if (refusNote is not null) return refusNote;
 
-        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null)
+        // 4 quater. Les chiffres economiques (lot 30, ETP_CHIFFRES_PC) : controles ici, avant toute ecriture ; seules les colonnes qui changent partent.
+        var (chiffresPrevus, refusChiffres) = PreparerChiffres(geste, await ChiffresAsync(geste.Base, geste.Transaction, p, ct));
+        if (refusChiffres is not null) return refusChiffres;
+
+        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -567,6 +648,34 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     ValeursNote(np.Date, np.Origine, np.Texte)));
                 messagesAjouts.Add($"note n° {np.Numero} ajoutée");
             }
+        }
+
+        // Les chiffres (lot 30) : la ligne de v2.CHIFFRES_PC est mise a jour (seules ses colonnes qui changent), ou creee a la premiere saisie.
+        // Une case est NOT NULL dans RIG_DEV (BASE CHIFFRES_PC.cs:160-181, defaut faux) : non saisie a la creation, elle vaut faux. La devise EUR
+        // comme la creation de PC (EcrivainNouvellesProcedures.cs:451-455) ; RIG v2 la prend du greffe (BASE CHIFFRES_PC.cs:76).
+        if (chiffresPrevus is { } cp)
+        {
+            var porteurChiffres = p.Pc ? "CHFPC_ID_PRCLL" : "CHFPC_ID_PREVE";
+            var objetChiffres = $"les chiffres économiques de {p.EnMots}";
+            var nombre = cp.Modifies.Count;
+            if (cp.Cible is { } lus)
+            {
+                var pares = cp.Nouveaux.ToList();
+                await geste.EcrireAsync($"UPDATE v2.CHIFFRES_PC SET {string.Join(", ", pares.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE CHFPC_ID_CHFFP = @id",
+                    ct, [.. pares.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", lus.Id)]);
+                tracesAjouts.Add(new TraceGeste("affaire", objetChiffres, lus.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                    ValeursChiffres(cp.Modifies, lus.Valeurs), ValeursChiffres(cp.Modifies, cp.Nouveaux)));
+            }
+            else
+            {
+                var valeurs = new Dictionary<string, object?> { [porteurChiffres] = p.Id, ["CHFPC_MONNAIE"] = "EUR" };
+                foreach (var c in Chiffres.Where(x => x.Type == TypeChiffre.Case)) valeurs[c.Colonne] = false;
+                foreach (var (colonne, valeur) in cp.Nouveaux) valeurs[colonne] = valeur;
+                var idChiffres = await geste.InsererAsync("v2.CHIFFRES_PC", "CHFPC_ID_CHFFP", valeurs, ct);
+                tracesAjouts.Add(new TraceGeste("affaire", objetChiffres, idChiffres.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    ValeursChiffres(cp.Modifies, cp.Nouveaux)));
+            }
+            messagesAjouts.Add($"chiffres économiques : {nombre} enregistré{(nombre > 1 ? "s" : "")}");
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";

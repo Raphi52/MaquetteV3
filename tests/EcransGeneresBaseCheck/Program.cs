@@ -1449,7 +1449,7 @@ File.Delete(supportVidiged);
     var lotMpc = new LotGestes(TypeGeste.Enregistrer, communesMpc,
     [
         LigneMpc("A", "P-1316104"),                                                       // au forfait, sans adresse : refuse
-        LigneMpc("B", "P-1316106"),                                                       // au forfait, complete : ecrit (son jumeau)
+        LigneMpc("B", "P-1316106", new Dictionary<string, string> { ["Chiffres économiques › Nombre de créances"] = "5" }), // au forfait, complete : ecrit, avec son chiffre propre (lot 30)
         LigneMpc("C", "P-1316105"),                                                       // au forfait, sans entreprise : refuse
         LigneMpc("D", "P-1316102", new Dictionary<string, string> { [CleArticlesMpc] = "21-42" }), // hors forfait, facturee : ecrite, sa facture
     ]);
@@ -1464,7 +1464,8 @@ File.Delete(supportVidiged);
            && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissement et chiffres › Établissement", Message: AdresseMpc }]
            && ecritMpc.Lignes[2].Resultat.Erreurs is [{ Champ: "Entité judiciaire › Numéro de PC", Message: EntrepriseMpc }]
            && ecritMpc.Lignes[3].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
-           && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == "2",
+           && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == "2"
+           && await Valeur("SELECT ISNULL(CONVERT(varchar(10), CHFPC_NB_CREANCES), '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106") == "5",
         $"PC par lot (le jeu pose les valeurs communes « {Date} ») : {LignesMpc(ecritMpc)} ; cessations relues A {dateA}, B {dateB}, C {dateC}, D {dateD} ; " +
         $"factures au compte MPCDIV : {facturesD}");
 

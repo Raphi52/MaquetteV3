@@ -77,6 +77,49 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     /// <summary>Une note de la PC ou de la prevention, dans son ordre (NTPRC_NUM_ORDRE) : son n° est sa place dans la liste.</summary>
     internal sealed record NoteProcedureLue(int Id, DateTime? Date, string Origine, string Texte);
 
+    /// <summary>La section « Chiffres économiques » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les chiffres de la PC ou de la prévention, une
+    /// ligne de v2.CHIFFRES_PC (CHFPC_ID_PRCLL ou CHFPC_ID_PREVE). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
+    /// La devise (ComboDevise) et la liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) ne sont pas reprises ici : NON REPRIS de l'écrivain.</summary>
+    internal const string SectionChiffres = "Chiffres économiques";
+
+    /// <summary>Comment un chiffre se saisit et se lit : un entier (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:26-47 ; smallint pour l'âge, BASE CHIFFRES_PC.cs:153),
+    /// un montant (Ult_Montant pour le CA ; les totaux, Ult_Text, sont des colonnes money : OPE_CHIFFRES_PC.Designer.cs:46), une case (bit : « oui » ou vide).</summary>
+    internal enum TypeChiffre { Entier, Montant, Case }
+
+    /// <summary>Un chiffre : son libellé de RIG v2 (le champ de la fiche), sa colonne de v2.CHIFFRES_PC, son type.</summary>
+    internal sealed record ChiffreChamp(string Libelle, string Colonne, TypeChiffre Type);
+
+    /// <summary>Les chiffres de l'étape ETP_CHIFFRES_PC que la fiche lit et écrit (correspondance champ → colonne : OPE_CHIFFRES_PC.cs:83-108).</summary>
+    internal static readonly ChiffreChamp[] Chiffres =
+    [
+        new("Salariés à l'ouverture", "CHFPC_SALARIES_OUVERTURE", TypeChiffre.Entier),
+        new("Salariés repris (plan ou liquidation)", "CHFPC_SALARIES_PLAN", TypeChiffre.Entier),
+        new("CA en K€", "CHFPC_CHIFFRE_AFFAIRE", TypeChiffre.Montant),
+        new("Age de l'entreprise", "CHFPC_AGE_ENTREPRISE", TypeChiffre.Entier),
+        new("Nombre de créances", "CHFPC_NB_CREANCES", TypeChiffre.Entier),
+        new("Total actif déclaré", "CHFPC_ACTIF_DECLARE", TypeChiffre.Montant),
+        new("Total actif vérifié", "CHFPC_ACTIF_VERIFIE", TypeChiffre.Montant),
+        new("Total passif déclaré", "CHFPC_DECLARE_TOTAL", TypeChiffre.Montant),
+        new("Total passif vérifié", "CHFPC_VERIFIE_TOTAL", TypeChiffre.Montant),
+        new("Passif superprivil. déclaré", "CHFPC_DECLARE_SUPERPRIVI", TypeChiffre.Montant),
+        new("Passif superprivil. vérifié", "CHFPC_VERIFIE_SUPERPRIVI", TypeChiffre.Montant),
+        new("Passif privilégié déclaré", "CHFPC_DECLARE_PRIVI", TypeChiffre.Montant),
+        new("Passif privilégié vérifié", "CHFPC_VERIFIE_PRIVI", TypeChiffre.Montant),
+        new("Passif chirographaire déclaré", "CHFPC_DECLARE_CHIRO", TypeChiffre.Montant),
+        new("Passif chirographaire vérifié", "CHFPC_VERIFIE_CHIRO", TypeChiffre.Montant),
+        new("Poursuite de l'activité", "CHFPC_POURSUITE_ACTIVITE", TypeChiffre.Case),
+        new("Comité d'entreprise", "CHFPC_COMITE_ENTREPRISE", TypeChiffre.Case),
+        new("Comité des créanciers", "CHFPC_COMITE_CREANCIER", TypeChiffre.Case),
+        new("Délégué du personnel", "CHFPC_DELEGUES_PERSONNEL", TypeChiffre.Case),
+        new("Débiteur demande la LJ", "CHFPC_DEMANDE_LJ", TypeChiffre.Case),
+    ];
+
+    /// <summary>La ligne de v2.CHIFFRES_PC de la PC ou de la prévention : son identifiant (CHFPC_ID_CHFFP) et ses valeurs, par colonne de <see cref="Chiffres"/>
+    /// (null si vide).</summary>
+    internal sealed record ChiffresLus(int Id, IReadOnlyDictionary<string, object?> Valeurs);
+
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+
     /// <summary>Les codes sequenceurs de RIG v2 (ProcedureCollective.cs:23, Prevention.cs:23).</summary>
     internal const string SequenceurPc = "2P", SequenceurPrevention = "2R";
 
@@ -325,6 +368,30 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         return notes;
     }
 
+    /// <summary>La ligne de v2.CHIFFRES_PC de la PC (CHFPC_ID_PRCLL) ou de la prévention (CHFPC_ID_PREVE), lue dans la transaction du geste si elle y est ;
+    /// null si elle n'existe pas : RIG v2 n'en crée une qu'à la première saisie (ProcedureCollective.cs:3156, « isChanged »).</summary>
+    internal static async Task<ChiffresLus?> ChiffresAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
+    {
+        var porteur = p.Pc ? "CHFPC_ID_PRCLL" : "CHFPC_ID_PREVE";
+        var sql = $"SELECT TOP (1) CHFPC_ID_CHFFP, {string.Join(", ", Chiffres.Select(c => c.Colonne))} FROM v2.CHIFFRES_PC WHERE {porteur} = @id ORDER BY CHFPC_ID_CHFFP";
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        var valeurs = Chiffres.ToDictionary(c => c.Colonne, c => r[c.Colonne] is DBNull ? null : r[c.Colonne]);
+        return new(r.GetInt32(0), valeurs);
+    }
+
+    /// <summary>Un chiffre tel que la fiche le montre : un entier, un montant en francais (« 1250,5 »), une case (« oui » ou vide) ; vide si rien n'est lu.</summary>
+    internal static string ChiffreAffiche(ChiffreChamp c, object? valeur) => (c.Type, valeur) switch
+    {
+        (_, null) => "",
+        (TypeChiffre.Case, _) => FormeLigne.Case(valeur is true),
+        (TypeChiffre.Entier, _) => Convert.ToInt64(valeur, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+        _ => Convert.ToDecimal(valeur, CultureInfo.InvariantCulture).ToString("0.##", Francais),
+    };
+
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (await LireProcedureAsync(baseGreffe, null, id, ct) is not { } p) return null;
@@ -338,6 +405,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             => new(libelle, FormeLigne.DateFiche(valeur)) { Modifiable = motif is null && libelle == p.ChampModifiable };
         // La date d'ouverture et celle de cessation ont leur champ ; le tableau garde les autres dates cles.
         string[][] dates = [["Création", FormeLigne.Date(p.Creation)], ["Solution", FormeLigne.Date(p.Solution)], ["Clôture", FormeLigne.Date(p.Cloture)]];
+        var chiffres = await ChiffresAsync(baseGreffe, null, p, ct);
         return new FicheEcran(Procedure, id, p.Nom.Length > 0 ? p.Nom : $"{(p.Pc ? "PC" : "Prévention")} n° {p.Numero}",
         [
             new SectionFiche(SectionEntite, [new(ChampNumero, p.Numero), new(ChampInstance, p.Instance)]),
@@ -346,6 +414,11 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ChampDates, "") { Colonnes = ["Date", "Valeur"], Lignes = dates },
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
+            ]),
+            // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
+            new SectionFiche(SectionChiffres,
+            [
+                .. Chiffres.Select(c => new ChampFiche(c.Libelle, ChiffreAffiche(c, chiffres?.Valeurs.GetValueOrDefault(c.Colonne))) { Modifiable = motif is null }),
             ]),
             new SectionFiche(SectionNotes,
             [
