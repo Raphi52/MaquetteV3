@@ -18,13 +18,15 @@ valeur: Procédure › Date d'ouverture = 2026-01-20
 resultat: refuse
 message: Prévention bloquée (27016000003), demande "En attente" : MODPR par M. AUTRE BANC
 ---
-# 3. PC hors forfait, client divers, reglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F » : modification facturee
-#    (PROC_MPC.cs:482-500), non reprise. Jumeau accepte : bloc 11, PC hors forfait au reglage « N » (client en compte).
+# 3. PC hors forfait, client divers, reglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F » : la modification est FACTUREE (PROC_MPC.cs:482-500)
+#    et son tableau n'a aucun article : RIG v2 refuse « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110), le champ Articles en rouge.
+#    Jumeau accepte : bloc 16 (la meme date, avec ses articles).
 geste: Enregistrer
 ids: P-1316102
 valeur: Procédure › Date de cessation des paiements = 2026-01-20
 resultat: refuse
-message: La modification de la PC 2027P16102 est facturée dans RIG v2 (PC hors forfait, réglage MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F ») : la V3 ne reprend pas la facturation, elle ne se modifie donc pas ici
+erreur: Facturation › Articles = Aucun article facturé : cette modification est facturée au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+message: Aucun article facturé : cette modification est facturée au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
 ---
 # 4. La date d'ouverture d'une PC relance le forfait dans RIG v2 (OPE_PROCEDURE_COLLECTIVE.cs:141-152, MAJForfait :690-740).
 #    Jumeau accepte : bloc 12, la date d'ouverture d'une prevention.
@@ -185,3 +187,51 @@ ids: P-9999999
 valeur: Procédure › Date de cessation des paiements = 2026-01-20
 resultat: refuse
 message: Procédure collective introuvable dans la base du greffe (P-9999999).
+---
+# Les blocs 16 et 17 (la modification facturee : sa demande, sa facture, son « Vérifier ») sont dans Jeux/Apres/PROC_MPC.gestes, joues apres
+# tous les autres : ils ecrivent une demande et une facture de plus.
+# fix-ok: cause mesuree au banc du 05/12/2026 -- ces blocs decalaient les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC dans la sortie du banc).
+# 18. Jumeau de la facturation : PC 1316103, client en compte, reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE = « N » : la modification n'est pas
+#     facturee (PROC_MPC.cs:482-500) ; des articles saisis passent en rouge sur Facturation, rien n'est ecrit (la date reste 2026-01-31).
+geste: Enregistrer
+ids: P-1316103
+valeur: Procédure › Date de cessation des paiements = 2026-02-01
+valeur: Facturation › Articles = 21-42
+resultat: refuse
+erreur: Facturation › Articles = Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
+message: Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103 => 20260131
+---
+# 19. Jumeau : PC AU FORFAIT (1316106), jamais facturee (PROC_MPC.cs:483-484) : des articles passent en rouge sur Facturation.
+geste: Enregistrer
+ids: P-1316106
+valeur: Procédure › Date de cessation des paiements = 2026-03-01
+valeur: Facturation › Articles = 21-42
+resultat: refuse
+erreur: Facturation › Articles = Cette modification n'est pas facturée : la PC est au forfait (PROC_MPC.cs:483-484). Videz l'étape Facturation.
+message: Cette modification n'est pas facturée : la PC est au forfait (PROC_MPC.cs:483-484). Videz l'étape Facturation.
+---
+# 20. Jumeau : une PREVENTION n'est jamais facturee a la modification (PROC_MPC.cs:501-502) : des articles passent en rouge sur Facturation.
+geste: Enregistrer
+ids: R-1316201
+valeur: Procédure › Date d'ouverture = 2026-01-20
+valeur: Facturation › Articles = 21-42
+resultat: refuse
+erreur: Facturation › Articles = Cette modification n'est pas facturée : une prévention n'est jamais facturée à la modification (PROC_MPC.cs:501-502). Videz l'étape Facturation.
+message: Cette modification n'est pas facturée : une prévention n'est jamais facturée à la modification (PROC_MPC.cs:501-502). Videz l'étape Facturation.
+---
+# 21. Une saisie que la fiche ne lit pas (le numero de PC) passe en rouge, rien n'est ecrit : controle 0 du geste.
+geste: Enregistrer
+ids: P-1316102
+valeur: Entité judiciaire › Numéro de PC = 2027P99999
+resultat: refuse
+erreur: Entité judiciaire › Numéro de PC = « Entité judiciaire › Numéro de PC » ne se modifie pas sur la PC 2027P16102 dans RIG v2 depuis cette fiche.
+message: « Entité judiciaire › Numéro de PC » ne se modifie pas sur la PC 2027P16102 dans RIG v2 depuis cette fiche.
+---
+# 22. Un article que les tarifs du greffe n'ont pas : rouge sur « Articles » (FacturationV2.Erreur), rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-01-20
+valeur: Facturation › Articles = 99-MPC9
+resultat: refuse
+erreur: Facturation › Articles = Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (99-MPC9).

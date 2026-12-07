@@ -1,0 +1,37 @@
+# Jeux/Apres/PROC_MPC.gestes (lot 30 du plan-0b5d53ce, 05/12/2026) : la modification FACTUREE d'une PC ecrit une demande et une facture de plus.
+# Joue APRES tous les autres .gestes (convention de Program.cs, section 3c) : fix-ok: cause mesuree au banc du 05/12/2026 -- la demande de la facture,
+# decalait les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC : PROC_XAFF.gestes blocs 4, 7, 11 et 12 de la sortie du banc).
+
+# 16. La modification FACTUREE (PROC_MPC.cs:482-500) : PC hors forfait au compte de la PC (client 1316601, EstComptePc = 1), reglage « F ».
+#     Sa demande MPC validee (DOSSIER_DEMANDE 2P), sa facture au compte de la PC (FACTU_ID_CLIEN = 1316601, tiers payeur FACTU_ID_PYEUR :
+#     EcritureFactures.TiersPayeurPcAsync), ses articles tarifes (21-42 x 2 -> 26-42 a 22,14 ; 21-52 -> 26-52 a 6,05, PROC_IMMAT.sql), TVA 20 % :
+#     50,33 HT, 10,07 de TVA, 60,40 TTC. Jumeau du bloc 3 (la meme date, sans article). La PC passe « Modifiée » (journal des gestes).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-01-20
+valeur: Facturation › Articles = 21-42 x 2
+valeur: Facturation › Articles = 21-52
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
+contient: pour le client MPCDIV, articles 26-42 x 2, 26-52
+fiche: P-1316102
+Procédure › Date de cessation des paiements = 2026-01-20
+Facturation › Facturation de la modification = Facturée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F »).
+# fix-ok: cause mesuree au banc du 05/12/2026 -- le controle de ce bloc portait « CONVERT(int, … IS NOT NULL) » : SQL invalide (« Incorrect syntax
+#     near the keyword 'IS' », exception non geree, le banc s'arrete avant les jeux suivants) ; corrige en CASE WHEN. Les articles 26-MPC1/26-MPC2
+#     (ARTICLE ajoutes par PROC_MPC.sql) sont remplaces par 26-42/26-52 de PROC_IMMAT.sql (ajouter un ARTICLE casse PROC_ARTICLE.attendu).
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 0 ELSE 1 END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' AND f.FACTU_ID_CLIEN = 1316601 => 60.40|10.07|1316601|1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' => 26-42 x2 22.14, 26-52 x1 6.05
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 2
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316102' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
+---
+# 17. « Vérifier » la modification facturee (une autre date, un article) : ses controles passent, rien n'est ecrit (ni facture, ni demande, ni date).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-02
+valeur: Facturation › Articles = 21-42
+verifier: oui
+resultat: verifie
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1

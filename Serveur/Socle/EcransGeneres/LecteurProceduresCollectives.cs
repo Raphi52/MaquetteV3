@@ -32,11 +32,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// de role d'une instance rattachee, INSTN_ID_PRCLL / INSTN_ID_PREVE), « Débiteur » (le nom de l'affaire, PRCLL_NOM_AFFAIRE /
 /// PREVE_NOM_AFFAIRE) ; le champ de recherche cherche le numero OU le nom.
 ///
-/// FICHE (IFicheEcran) : Entité judiciaire (numero, instance liee) et Procédure (dates cles, date d'ouverture, date de cessation
-/// des paiements, mode). Lecture seule, motif a l'appui : tenue par une autre demande (RIG v2 n'entre pas en saisie,
-/// PROC_MPC.cs:141-151 ; message OPE_SELECT_ENTITE_JUDICIAIRE.cs:122), ou PC dont la modification est FACTUREE (ProcedureLue).
+/// FICHE (IFicheEcran) : Entité judiciaire (numero, instance liee), Procédure (dates cles, date d'ouverture, date de cessation
+/// des paiements, mode) et Facturation (les champs de l'etape de RIG v2, lot 30). Lecture seule, motif a l'appui : tenue par une
+/// autre demande (RIG v2 n'entre pas en saisie, PROC_MPC.cs:141-151 ; message OPE_SELECT_ENTITE_JUDICIAIRE.cs:122). Une PC FACTUREE
+/// (ProcedureLue.Facturable) s'ouvre en saisie : son etape Facturation se remplit (articles, client au compte de la PC).
 ///
-/// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie SANS FACTURE. fix-ok: mesure le 26/11/2026 -- le
+/// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, et la modification FACTUREE d'une PC. fix-ok: mesure le 26/11/2026 -- le
 /// premier jet disait toute modification de PC facturee ; PROC_MPC.cs:482-503 ne facture qu'une PC hors forfait dont le reglage
 /// MPC_TYPE_FACTURATION_* vaut F ou T, jamais une PC au forfait ni une prevention (RIG_DEV : 10 272 PC au forfait sur 28 423,
 /// 2 338 preventions, les deux reglages a « F »).
@@ -52,10 +53,13 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal const string CritereNumero = "Numéro de PC ou de prévention", CritereInstance = "Instance liée", CritereDebiteur = "Débiteur";
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
-    internal const string SectionEntite = "Entité judiciaire", SectionProcedure = "Procédure";
+    internal const string SectionEntite = "Entité judiciaire", SectionProcedure = "Procédure", SectionFacturation = "Facturation";
 
     internal const string ChampNumero = "Numéro de PC", ChampInstance = "Instance liée", ChampDates = "Dates clés", ChampMode = "Mode (PC ou prévention)",
                           ChampOuverture = "Date d'ouverture", ChampCessation = "Date de cessation des paiements";
+
+    /// <summary>La ligne d'information de l'étape Facturation : facturée ou non, et pourquoi (PROC_MPC.cs:382-386, :482-503).</summary>
+    internal const string ChampFacturation = "Facturation de la modification";
 
     /// <summary>Les codes sequenceurs de RIG v2 (ProcedureCollective.cs:23, Prevention.cs:23).</summary>
     internal const string SequenceurPc = "2P", SequenceurPrevention = "2R";
@@ -172,6 +176,9 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         public bool AvecAdresse { get; init; }
         public bool AvecEntreprise { get; init; }
 
+        /// <summary>Le compte client de la PC (PRCLL_ID_CLIEN) : le client propose par l'etape Facturation (PROC_MPC.cs:474-478).</summary>
+        public int? IdClient { get; init; }
+
         // Ce que ProcedureCollective.Sauve recalcule (PC seulement) : null = colonne NULL (le isNull de RIG v2).
         public string? EtatPc { get; init; }
         public string? TypePc { get; init; }
@@ -186,15 +193,20 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         public string ReglageFacturation => ClientEnCompte ? "MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE" : "MPC_TYPE_FACTURATION_CLIENT_DIVERS";
 
         /// <summary>
-        /// Pourquoi la V3 ne la modifie pas : sa modification est FACTUREE dans RIG v2 -- une PC hors forfait dont le reglage
-        /// vaut « F » ou « T » (PROC_MPC.cs:482-500) ; une PC au forfait (:483-484) et une prevention (:501-502) ne le sont
-        /// jamais. Null : pas facturee. Sans point final, comme le message de verrou : la fiche ajoute le sien
-        /// (FormeFiche.tsx:81, « Fiche en lecture seule : {motif}. »).
+        /// Sa modification est FACTUREE dans RIG v2 : une PC hors forfait dont le reglage vaut « F » ou « T » (PROC_MPC.cs:482-500,
+        /// MetierFacture = true). Une PC au forfait (:483-484) et une prevention (:501-502) ne le sont jamais.
         /// </summary>
-        public string? MotifFacturee => Pc && !AuForfait && Facturation is "F" or "T"
-            ? $"La modification de {EnMots} est facturée dans RIG v2 (PC hors forfait, réglage {ReglageFacturation} = « {Facturation} ») : " +
-              "la V3 ne reprend pas la facturation, elle ne se modifie donc pas ici"
-            : null;
+        public bool Facturable => Pc && !AuForfait && Facturation is "F" or "T";
+
+        /// <summary>Sa modification est seulement TARIFEE (reglage « T », mode Tarifer de RIG v2, OPE_FACTURE_MODE.cs) : ses articles
+        /// restent en attente sur le compte de la PC, sans facture ; une facture ulterieure les reprend (OPE_FACTURE_ARTICLES.cs:57-58).</summary>
+        public bool Tarifee => Pc && !AuForfait && Facturation == "T";
+
+        /// <summary>Pourquoi sa modification n'est pas facturee, sans point final ; null si elle l'est.</summary>
+        public string? PourquoiPasFacturee => Facturable ? null
+            : !Pc ? "une prévention n'est jamais facturée à la modification (PROC_MPC.cs:501-502)"
+            : AuForfait ? "la PC est au forfait (PROC_MPC.cs:483-484)"
+            : $"le réglage {ReglageFacturation} vaut « {Facturation ?? "vide"} » (PROC_MPC.cs:482-500)";
 
         /// <summary>Le champ de la section Procedure que RIG v2 laisse modifier sans facture ni forfait recalcule : la date
         /// de cessation des paiements d'une PC (OPE_PROCEDURE_COLLECTIVE.cs:202), la date d'ouverture d'une prevention
@@ -207,7 +219,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     private const string FichePc = """
         SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom, p.PRCLL_DATE_CREATION AS Creation, p.PRCLL_DATE_OUVERTURE AS Ouverture,
                p.PRCLL_DATE_CESS_PAIEMENT AS Cessation, p.PRCLL_DATE_SOLUTION AS Solution, p.PRCLL_DATE_CLOTURE AS Cloture,
-               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient,
+               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
                CASE WHEN p.PRCLL_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
@@ -257,6 +269,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         {
             AuForfait = r["Forfait"] is true,
             ClientEnCompte = FormeLigne.Texte(r, "TypeClient") == "C",
+            IdClient = r["IdClient"] is int idClient ? idClient : null,
             Facturation = Code("Facturation"),
             EtatPc = Code("EtatPc"), TypePc = Code("TypePc"),
             CodeCloture = Code("CodeCloture"), CodeSolution = Code("CodeSolution"), CodeSolution2 = Code("CodeSolution2"),
@@ -268,10 +281,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (await LireProcedureAsync(baseGreffe, null, id, ct) is not { } p) return null;
-        // Tenue par une autre demande (PROC_MPC.cs:141-151), puis facturee (PROC_MPC.cs:482-500) : lecture seule, avec le motif.
+        // Tenue par une autre demande (PROC_MPC.cs:141-151) : lecture seule, avec le motif. Une PC facturee s'ouvre en saisie (lot 30).
         var motif = await VerrouDemandeV2.MotifAsync(baseGreffe, null, p.Pc ? "Procédure collective" : "Prévention",
-                                                     p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct)
-                    ?? p.MotifFacturee;
+                                                     p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct);
+        // Les champs de l'etape Facturation (PROC_MPC.cs:382-386) : saisissables seulement si la modification est facturee.
+        var facturable = motif is null && p.Facturable;
+        ChampFiche Saisie(string libelle) => new(libelle, "") { Modifiable = facturable };
         ChampFiche Date(string libelle, DateTime? valeur)
             => new(libelle, FormeLigne.DateFiche(valeur)) { Modifiable = motif is null && libelle == p.ChampModifiable };
         // La date d'ouverture et celle de cessation ont leur champ ; le tableau garde les autres dates cles.
@@ -284,6 +299,14 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ChampDates, "") { Colonnes = ["Date", "Valeur"], Lignes = dates },
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
+            ]),
+            new SectionFiche(SectionFacturation,
+            [
+                new(ChampFacturation, p.Facturable ? $"Facturée au compte de la PC ({p.ReglageFacturation} = « {p.Facturation} »)."
+                                                  : $"Non facturée : {p.PourquoiPasFacturee}."),
+                Saisie(FacturationV2.ChampClient), Saisie(FacturationV2.ChampExpedition), Saisie(FacturationV2.ChampArticles),
+                Saisie(FacturationV2.ChampMode), Saisie(FacturationV2.ChampMontant), Saisie(FacturationV2.ChampBanque),
+                Saisie(FacturationV2.ChampPayeur), Saisie(FacturationV2.ChampRecu),
             ]),
         ])
         {
