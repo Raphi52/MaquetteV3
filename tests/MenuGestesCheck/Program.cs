@@ -235,8 +235,11 @@ sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // PROC_GESTDROITSEXP (« Droits Expresso », fonction GESTDROITSEXP, PROCF_TYPE EXE ; frmDroitsGestion.frm) et PROC_ARTCAT (« Catégories
 // d'articles », l'outil ARTCAT, frmArticleCatGestion.frm), PROC_ARTGROUPE (« Groupes d'articles », l'outil ARTGROUPE, frmGrArticle.frm) et
 // PROC_ARTEDITTARIF (« Édition des tarifs », l'outil ARTEDITTARIF, frmEditionTarif.frm).
+// PROC_CLIBALANCE (« Balance des clients », l'outil CLIBALANCE, frmBalanceClients.frm ; lot 21 du plan-0b5d53ce) : meme cas que PROC_ARTEDITTARIF.
 // fix-ok: ajout d'un code, pas un correctif -- chaque ecran Expresso range au menu par le lot 15 s'inscrit ici (son outil VB6 n'a pas de fiche).
-sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP", "PROC_ARTCAT", "PROC_ARTGROUPE", "PROC_ARTEDITTARIF"];
+// Cause MESUREE : MenuGestesCheck (« « Balance des clients » (PROC_CLIBALANCE) existe bien dans RIG v2 » rouge) : aucun docs/**/proc_clibalance.md.
+sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP", "PROC_ARTCAT", "PROC_ARTGROUPE", "PROC_ARTEDITTARIF",
+    "PROC_CLIBALANCE"];
 
 if (Directory.Exists(fiches))
 {

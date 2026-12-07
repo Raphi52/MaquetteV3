@@ -1,4 +1,4 @@
--- Jeu de LecteurTiersPayeurs / EcrivainTiersPayeurs (« Tiers payeurs », PROC_GESTTIERSPAYEURS), lot 14 du plan-676a4b19. Identifiants
+-- Jeu de LecteurTiersPayeursExpresso / EcrivainTiersPayeursExpresso (restauré au lot 21 du plan-0b5d53ce, 05/12/2026) (« Tiers payeurs », PROC_GESTTIERSPAYEURS), lot 14 du plan-676a4b19. Identifiants
 -- 24002xx (payeurs) et 24002 9x (ventilation), abreges « L14... ». Ce qui est retenu ou ecarte, et pourquoi : .attendu, .recherches, .gestes.
 -- Les tables aux types de RIG_DEV (PAYEUR.cs et VENTILATION.cs de RigBaseGreffe). Ce jeu est joue AVANT ceux qui creent PAYEUR
 -- (PROC_RECHENC) et VENTILATION (PROC_JCAISSE, le premier) : PAYEUR recoit des DEFAULT sur ses colonnes NOT NULL (PROC_RECHENC y insere

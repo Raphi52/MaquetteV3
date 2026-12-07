@@ -1,0 +1,54 @@
+# « Clients en compte » (EcrivainClientsExpresso), lot 21 du plan-0b5d53ce : les ECRITURES REUSSIES. Elles ecrivent une demande GCLIENT et une
+# trace ; elles sont jouees APRES les autres jeux (lot 16), pour que le rang des demandes des jeux voisins ne bouge pas. Les refus sont dans
+# Jeux/PROC_GCLIENT.gestes. Chaque ecriture est relue dans la base (controle:) : colonnes, solde du premier mois, demande.
+
+# Creation complete d'un client en compte : les colonnes et les quatre sections de la fiche. Le solde du premier mois (0), la demande
+# GCLIENT « Création de client BCLI06 » et la trace sont ecrits. Le montant « 1 500,00 » se lit comme on le tape.
+geste: Ajouter
+valeur: Abrégé = BCLI06
+valeur: Nom = DELTA BANC
+valeur: Groupe = GR
+valeur: N° de compte = 41100106
+valeur: État du compte = A
+valeur: Identité › Prénom = Léa
+valeur: Identité › SIREN = 987654321
+valeur: Communication › Courriel = delta@exemple.test
+valeur: Communication › Téléphone = 0102030405
+valeur: Communication › Portable = 0607080910
+valeur: Paramétrage › Mode de paiement = VIR
+valeur: Paramétrage › Provision = 1 500,00
+valeur: Paramétrage › Relevé de factures = oui
+valeur: Informations › Bloc-notes = Note du banc
+resultat: fait
+contient: Client BCLI06 créé
+controle: SELECT CONCAT(Nom, '/', Prenom, '/', Groupe, '/', Statut, '/', Siren, '/', Email, '/', Telephone, '/', TelephonePortable, '/', ModePaiement, '/', CAST(SeuilCompte AS varchar(20)), '/', CAST(ReleveFacture AS int), '/', BlocNotes) FROM rec.Client WHERE Abrege = 'BCLI06' => DELTA BANC/Léa/GR/A/987654321/delta@exemple.test/0102030405/0607080910/VIR/1500.00/1/Note du banc
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI06') => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client BCLI06' => 1
+---
+# Jumeau accepte de la provision : un montant avec point (« 1500.50 ») est lu aussi, et sans mode de paiement la fiche prend CH (EcritureClients :
+# « ModePaiement » = CH).
+geste: Ajouter
+valeur: Abrégé = BCLI07
+valeur: Nom = PROVISION POINT
+valeur: Groupe = STD
+valeur: N° de compte = 41100107
+valeur: Paramétrage › Provision = 1500.50
+resultat: fait
+contient: Client BCLI07 créé
+controle: SELECT CAST(SeuilCompte AS varchar(20)) + '/' + ModePaiement FROM rec.Client WHERE Abrege = 'BCLI07' => 1500.50/CH
+---
+# Modification : le nom de BCLI01 change ; la demande « Modification du client BCLI01 » est ecrite (et la trace « a modifie »).
+geste: Modifier
+ids: 2208101
+valeur: Nom = ALPHA SERVICES SARL
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT Nom FROM rec.Client WHERE Id = 2208101 => ALPHA SERVICES SARL
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client BCLI01' => 1
+---
+# Jumeau accepte : BCLI05 transmis a Infogreffe, seul son NOM change (son abrege ne bouge pas).
+geste: Modifier
+ids: 2208105
+valeur: Nom = DELTA SARL MODIFIE
+resultat: fait
+contient: Client BCLI05 modifié

@@ -228,7 +228,21 @@ public static class MenuAccueil
                 new("Modes de paiement",      "codes, types et banques",            "PROC_GESTMODEPAIEMENT"),
                 new("Paramètres du greffe",   "rompus, Trésor, RIB, lettres-chèques","PROC_PARAM"),
                 new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
-                new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
+                new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP"),
+                // Clients en compte (lot 21 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs ; menu CLIGESTION de frmLeft.frm:671-677) :
+                // rangé ici, hors du ménage du 03/12 (retiré de Retires). Même liste que les autres entrées de l'Expresso (EcransGeneresCheck).
+                new("Clients en compte",      "la liste et la fiche des clients",   "PROC_GCLIENT"),
+                // Tiers payeurs (lot 21 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs ; menu PAYEURLISTE de frmLeft.frm:622-625) :
+                // rangé ici, donc hors du ménage du 03/12 (Retires). Une seule liste par opération (EcransGeneresCheck).
+                // fix-ok: ajout d'écran (lot 21, 05/12/2026) — cause mesurée au banc EcransGeneresCheck : son Program.cs:66 refuse un code
+                // à la fois atteignable et dans Retires (PROC_GESTTIERSPAYEURS retiré de Retires), son Program.cs:69-70 exige une seule liste
+                // sans titre par opération (ma 1re version ajoutait une 2e liste : ECHEC « 13 operations du terrain au menu, une liste chacune »).
+                new("Tiers payeurs",          "les payeurs et leur adresse",        "PROC_GESTTIERSPAYEURS"),
+                // Relevé de compte d'un client (lot 21 : PROC_RELCLI, restauré du ménage du 03/12 ; frmLeft.frm:658-660 CLIRELEVE)
+                new("Relevé de compte",       "le relevé d'un client et les soldes",  "PROC_RELCLI"),
+                // Balance des clients (lot 21 : PROC_CLIBALANCE, type « Cptes standard » ; frmLeft.frm:1273 CLIBALANCE). Même liste que les autres
+                // entrées de l'Expresso : une seule liste sans titre par opération (EcransGeneresCheck, Program.cs:69-70).
+                new("Balance des clients",    "la balance des comptes clients en compte", "PROC_CLIBALANCE")
             ])
         ])
     ];
@@ -314,7 +328,6 @@ public static class MenuAccueil
         "PROC_STATCA", // Statistiques cour d'appel
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
-        "PROC_RELCLI", // Releve de compte
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -333,7 +346,6 @@ public static class MenuAccueil
         "PROC_GDEST_INST", // Destinataires institutionnels
         "PROC_RAPPACTEUR", // Rapprocher des acteurs
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
-        "PROC_GCLIENT", // Clients
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
         "PROC_GESTDATE", // Dates de travail
@@ -352,7 +364,6 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTTIERSPAYEURS", // Tiers payeurs
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET
