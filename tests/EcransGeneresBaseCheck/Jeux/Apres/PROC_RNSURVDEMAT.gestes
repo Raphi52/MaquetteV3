@@ -1,0 +1,16 @@
+# Joue APRES les autres .gestes (Jeux/Apres) : ce bloc valide une demande RETOURLRAR, qui consomme un numero de demande et decalerait PROC_XAFF (lot 16).
+# NPAI d'une surveillance dont le dossier porte deja sa mention d'office CES40 diffusable (1400408) : RIG v2 n'ecrit ni CES40 ni facture
+# (OPE_RETOURLRAR_SURVEILLANCES.cs:366-373) : le pli se valide comme un retour ordinaire, sans demande MOF. Jumeau refuse, meme nature
+# et dossier sans CES40 : le bloc « Refus : un pli recu change a la main en NPAI » (2C1400000005, 1400425).
+geste: Agir
+ids: 2C1400000010:1400428
+valeur: Modalité de réception = NPAI
+resultat: fait
+contient: Pli 2C1400000010 (NPAI reçu le
+contient: ) validé, demande
+contient: : modalité changée de « Réception » en « NPAI ».
+controle: SELECT LRARI_TYPE_DATE + '|' + CAST(CASE WHEN LRARI_DATE_VALIDATION_RIG IS NULL THEN 0 ELSE 1 END AS varchar(1)) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000010' => NPAI|1
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MOF' AND DMND_ID_DSRCS = 1400408 => 0
+controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1400408 => 1
+controle: SELECT MAX(DMND_NOM + '|' + DMND_ETAT_DEMANDE) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400408 => LRAR NPAI 2C1400000010|V
+controle: SELECT DLGRC_ETAT_DILIGENCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1400428 => 1

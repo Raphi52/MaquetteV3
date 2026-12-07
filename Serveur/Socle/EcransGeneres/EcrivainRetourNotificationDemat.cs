@@ -50,10 +50,20 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - une surveillance R123-125 recue (:282-285, CloreDiligence) : les relances non facturees hors injonction passent facturees
 ///     (RLCRC_FACTURE = 1), la diligence close regularisee (DLGRC_DATE_REGULARISATION = maintenant, DLGRC_ETAT_DILIGENCE « 9 »).
 /// Trace : famille « affaire », « a modifie », le pli avant et apres.
-/// NON REPRIS (nomme, refuse en rouge) : le NPAI -- retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole,
-/// sa decision et ses editions), mention d'office de cessation d'activite CES40 (une formalite d'office : action RCS, mention, etablissements
-/// fermes, liasse EDI CFE), et leurs factures (GenererFacture, GenererFactureMOF) ; les editions de la validation (GenererLesEditions :
-/// retrait du role). Le NPAI part au LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV
+/// NPAI d'une SURVEILLANCE sans injonction (S123-125...) : RIG v2 n'ecrit la mention d'office de cessation CES40 et sa facture MOF
+/// (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356) que si le dossier n'a ni mention CES40 diffusable ni date de cessation
+/// (Surveillances.CanGenererMentionCessation, Surveillances.cs:436-439 ; doitGenererMentionSurDossier, OPE:366-373). Ici, ce cas est REFUSE
+/// en rouge et rien n'est ecrit. Le pli d'un dossier qui porte deja la CES40 ou la cessation SE VALIDE comme un retour ordinaire, sans
+/// mention ni facture, comme RIG v2. Banc : PROC_RNSURVDEMAT.gestes, 2C1400000010 (accepte, dossier 1400408 a CES40 diffusable) et
+/// 2C1400000005 (refuse, dossier 1400405 sans CES40).
+/// NON REPRIS (nomme, refuse en rouge, rien n'est ecrit pour le pli) :
+///   - le NPAI d'une INJONCTION (instance) : le retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole,
+///     Instance.cs:4934 ; OPE_RETOURLRAR_SURVEILLANCES.cs:308-328), la mention CES40 selon la nature, et la facture (GenererFacture, :87-130) ;
+///   - la formalite d'office CES40 elle-meme (Surveillances.cs:456-507 : observation, action MOF, inscription, evenement, passage CFE,
+///     InfoCfe du greffe, dossier en cessation, etablissements fermes ; demande MOF fille, :443-451) et sa facture MOF au client divers (:511-528).
+/// Aucun geste de la V3 n'ecrit OBSERVATION_RCS, PASSAGE_CFE ni INFO_CFE, ni ne ferme les etablissements. Le client divers existe
+/// (FacturationV2.ClientDiversAsync). Les editions de la validation (GenererLesEditions) restent a reprendre.
+/// Le NPAI part au LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV
 /// (30 %, mesure le 04/12/2026). Le renvoi manuel d'un pli perdu (clic droit « Renvoyer le pli perdu », FT 926,
 /// TreeViewInstancesInjonction.cs:104-108, pour une nature au parametre RenvoiPliPerduManuel) : sans usage dans RIG_DEV (mesure le
 /// 04/12/2026 : RenvoiPliPerduManuel pose sur aucune nature, aucun pli des surveillances renvoye, LRARI_NUM_LRAR_RENVOYE vide).
@@ -79,7 +89,10 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
 
     internal const string AucunPli = "Vous devez sélectionner au moins un dossier à traiter.";
     internal const string PlusAValider = "Ce recommandé n'est plus à valider : il est déjà validé, ou ce n'est pas une notification démat d'une surveillance.";
-    internal const string NpaiNonRepris = "NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.";
+    /// <summary>NPAI d'une injonction (instance) : le retrait du rôle, la mention CES40 selon la nature, et leurs factures (OPE_RETOURLRAR_SURVEILLANCES.cs:308-328).</summary>
+    internal const string NpaiInjonctionNonRepris = "NPAI d'une injonction : le retrait du rôle (par ordonnance ou par mention), la mention d'office CES40 selon la nature et leurs factures ne sont pas encore repris par RIG v3 : décochez la ligne.";
+    /// <summary>NPAI d'une surveillance sans injonction (S123-125...) : la mention d'office CES40 et sa facture MOF (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356).</summary>
+    internal const string NpaiSurveillanceNonRepris = "NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.";
 
     /// <summary>La saisie de l'action : la modalite choisie a la main a la place de celle de La Poste (vide : celle de La Poste).</summary>
     internal const string ModaliteSaisie = "Modalité de réception";
@@ -124,7 +137,8 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             if (pli is not null && modalite is not null && modalite != pli.TypeDate) pli = await ChangerModaliteAsync(geste, pli, modalite, ct);
             if (pli is null) erreurs.Add(IssueGeste.Ligne(id, PlusAValider));
             else if (pli.Erreur is { } erreur) erreurs.Add(IssueGeste.Ligne(id, erreur));
-            else if (pli.TypeDate == "NPAI") erreurs.Add(IssueGeste.Ligne(id, NpaiNonRepris));
+            else if (pli.TypeDate == "NPAI" && (pli.Injonction || await MentionCessationAFaireAsync(geste, pli.IdDossier, ct)))
+                erreurs.Add(IssueGeste.Ligne(id, pli.Injonction ? NpaiInjonctionNonRepris : NpaiSurveillanceNonRepris));
             else plis.Add(pli);
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
@@ -236,6 +250,19 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
         return await r.ReadAsync(ct)
             ? $"{FormeLigne.Texte(r, "Nom")} {FormeLigne.Texte(r, "Prenom")} ({FormeLigne.Texte(r, "Abrege")})"
             : geste.Agent.NomAffiche;
+    }
+
+    /// <summary>Vrai si la formalite d'office de cessation CES40 reste a faire sur ce dossier : ni date de cessation, ni mention CES40
+    /// diffusable (Surveillances.CanGenererMentionCessation, Surveillances.cs:436-439 ; HasMentionCessationCES40Diffusable, DossierRCS.cs:2061).
+    /// Un dossier introuvable compte comme « a faire » : le refus est la seule issue sure.</summary>
+    private static async Task<bool> MentionCessationAFaireAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT CASE WHEN d.DateCessation IS NULL AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS m
+                WHERE m.MNTOB_ID_DSRCS = d.Id AND m.MNTOB_CODE_MENTION = 'CES40' AND m.MNTOB_DIFFUSABLE = 1) THEN 1 ELSE 0 END
+            FROM rec.DossierRcs AS d WHERE d.Id = @dossier
+            """, ct, new SqlParameter("@dossier", idDossier));
+        return !await r.ReadAsync(ct) || Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
     }
 
     /// <summary>L'instance a deja un evenement de date limite de depot (« s'il existe deja un INJLIMITE c'est que l'injonction a ete generee
