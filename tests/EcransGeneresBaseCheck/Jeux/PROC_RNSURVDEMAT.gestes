@@ -47,6 +47,17 @@ message: NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa fa
 erreur: ligne 2C1400000005:1400425 = NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.
 controle: SELECT LRARI_TYPE_DATE + '|' + ISNULL(LRARI_UTIL_MODIF, 'aucune') FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000005' => RECEPTION|aucune
 ---
+# Refus : un pli de S123-125 recu, change a la main en « Incomplet ». RIG v2 traite ce retour comme un NPAI (NodeRetourLRAR.cs:66-72) :
+# mention d'office CES40 ; pas encore reprise, refus en rouge sans rien ecrire, meme dossier sans CES40 (1400408). Jumeau accepte : le
+# bloc « Valider quatre plis » (2C1400000005, S123-125 recu, valide en Reception).
+geste: Agir
+ids: 2C1400000010:1400428
+valeur: Modalité de réception = Incomplet
+resultat: refuse
+message: Retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 le traite comme un NPAI (mention d'office CES40), pas encore repris par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000010:1400428 = Retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 le traite comme un NPAI (mention d'office CES40), pas encore repris par RIG v3 : décochez la ligne.
+controle: SELECT LRARI_TYPE_DATE + '|' + CASE WHEN LRARI_DATE_VALIDATION_RIG IS NULL THEN 'aucune' ELSE 'validee' END FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000010' => RECEPTION|aucune
+---
 # Valider quatre plis. 2C1400000001 (injonction recue) : l'evenement RETOURNOT survenu a la reception, son texte, signification a
 # personne, et la date limite de depot INJLIMITE a un mois, liee. 2C1400000002 (non reclame, citation) : RETOURNOT, la citation notee
 # sur le pli, pas de date limite. 2C1400000005 (S123-125 recu) : la diligence close regularisee, sa relance facturee. 2C1400000006 (non

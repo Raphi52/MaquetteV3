@@ -50,19 +50,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - une surveillance R123-125 recue (:282-285, CloreDiligence) : les relances non facturees hors injonction passent facturees
 ///     (RLCRC_FACTURE = 1), la diligence close regularisee (DLGRC_DATE_REGULARISATION = maintenant, DLGRC_ETAT_DILIGENCE « 9 »).
 /// Trace : famille « affaire », « a modifie », le pli avant et apres.
-/// NPAI d'une SURVEILLANCE sans injonction (S123-125...) : RIG v2 n'ecrit la mention d'office de cessation CES40 et sa facture MOF
-/// (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356) que si le dossier n'a ni mention CES40 diffusable ni date de cessation
-/// (Surveillances.CanGenererMentionCessation, Surveillances.cs:436-439 ; doitGenererMentionSurDossier, OPE:366-373). Ici, ce cas est REFUSE
-/// en rouge et rien n'est ecrit. Le pli d'un dossier qui porte deja la CES40 ou la cessation SE VALIDE comme un retour ordinaire, sans
-/// mention ni facture, comme RIG v2. Banc : PROC_RNSURVDEMAT.gestes, 2C1400000010 (accepte, dossier 1400408 a CES40 diffusable) et
-/// 2C1400000005 (refuse, dossier 1400405 sans CES40).
-/// NON REPRIS (nomme, refuse en rouge, rien n'est ecrit pour le pli) :
-///   - le NPAI d'une INJONCTION (instance) : le retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole,
-///     Instance.cs:4934 ; OPE_RETOURLRAR_SURVEILLANCES.cs:308-328), la mention CES40 selon la nature, et la facture (GenererFacture, :87-130) ;
-///   - la formalite d'office CES40 elle-meme (Surveillances.cs:456-507 : observation, action MOF, inscription, evenement, passage CFE,
-///     InfoCfe du greffe, dossier en cessation, etablissements fermes ; demande MOF fille, :443-451) et sa facture MOF au client divers (:511-528).
+/// NON REPRIS (nomme, refuse en rouge sur sa ligne, rien n'est ecrit pour le pli) : tout NPAI, et le retour « Incomplet » ou « Non
+/// reclame » d'une S123-125, que RIG v2 traite comme un NPAI (NodeRetourLRAR.EstRetourAssimileNpai, NodeRetourLRAR.cs:66-72) :
+///   - le NPAI d'une INJONCTION (instance) : le retrait du role par ordonnance ou par mention (Instance.TraitementModaliteRetraitDeRole ;
+///     OPE_RETOURLRAR_SURVEILLANCES.cs:308-328 et :386-399), la mention CES40 selon la nature, et la facture (GenererFacture, :87-130) ;
+///   - le NPAI d'une surveillance sans injonction, et le retour assimile d'une S123-125 : la mention d'office de cessation CES40
+///     (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356, doitGenererMentionSurDossier :363-373, Surveillances.CanGenererMentionCessation
+///     Surveillances.cs:436-439) et sa facture MOF (:350-351) ;
+///   - la formalite d'office CES40 elle-meme : Demande.CreerFormaliteOfficeRcs (RIG v2, Outils/DLL/RigMetier/Demande/Demande.cs:1216)
+///     n'a pas d'equivalent V3 : observation, action MOF, inscription, evenement, passage CFE, dossier en cessation, etablissements fermes.
 /// Aucun geste de la V3 n'ecrit OBSERVATION_RCS, PASSAGE_CFE ni INFO_CFE, ni ne ferme les etablissements. Le client divers existe
 /// (FacturationV2.ClientDiversAsync). Les editions de la validation (GenererLesEditions) restent a reprendre.
+/// Banc : PROC_RNSURVDEMAT.gestes (NPAI d'injonction, NPAI d'une surveillance, S123-125 incomplet : refus, rien d'ecrit) ; jumeaux
+/// acceptes : « Non reclame » d'une injonction, « Reception » d'une S123-125.
+/// Ecart connu, NON repris (choix b du chef, 07/12) : un NPAI d'une surveillance dont le dossier porte deja sa CES40 n'ecrit ni mention
+/// ni facture pour RIG v2 (:366-373) ; il pourrait donc se valider comme un retour ordinaire. Reste a verifier pour une S123-125 (cloture
+/// de la diligence). Essai du run precedent : commit 6c0f915, branche autowin/recovery/run-ec7834aa96a7-1.
 /// Le NPAI part au LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026) : 178 des 589 plis a valider de RIG_DEV
 /// (30 %, mesure le 04/12/2026). Le renvoi manuel d'un pli perdu (clic droit « Renvoyer le pli perdu », FT 926,
 /// TreeViewInstancesInjonction.cs:104-108, pour une nature au parametre RenvoiPliPerduManuel) : sans usage dans RIG_DEV (mesure le
@@ -93,6 +96,8 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     internal const string NpaiInjonctionNonRepris = "NPAI d'une injonction : le retrait du rôle (par ordonnance ou par mention), la mention d'office CES40 selon la nature et leurs factures ne sont pas encore repris par RIG v3 : décochez la ligne.";
     /// <summary>NPAI d'une surveillance sans injonction (S123-125...) : la mention d'office CES40 et sa facture MOF (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356).</summary>
     internal const string NpaiSurveillanceNonRepris = "NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.";
+    /// <summary>Retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 le traite comme un NPAI (NodeRetourLRAR.cs:66-72), donc la mention CES40.</summary>
+    internal const string RetourSansRemiseNonRepris = "Retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 le traite comme un NPAI (mention d'office CES40), pas encore repris par RIG v3 : décochez la ligne.";
 
     /// <summary>La saisie de l'action : la modalite choisie a la main a la place de celle de La Poste (vide : celle de La Poste).</summary>
     internal const string ModaliteSaisie = "Modalité de réception";
@@ -137,8 +142,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             if (pli is not null && modalite is not null && modalite != pli.TypeDate) pli = await ChangerModaliteAsync(geste, pli, modalite, ct);
             if (pli is null) erreurs.Add(IssueGeste.Ligne(id, PlusAValider));
             else if (pli.Erreur is { } erreur) erreurs.Add(IssueGeste.Ligne(id, erreur));
-            else if (pli.TypeDate == "NPAI" && (pli.Injonction || await MentionCessationAFaireAsync(geste, pli.IdDossier, ct)))
-                erreurs.Add(IssueGeste.Ligne(id, pli.Injonction ? NpaiInjonctionNonRepris : NpaiSurveillanceNonRepris));
+            else if (EstNpaiNonRepris(pli)) erreurs.Add(IssueGeste.Ligne(id, MessageNpaiNonRepris(pli)));
             else plis.Add(pli);
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
@@ -252,18 +256,15 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             : geste.Agent.NomAffiche;
     }
 
-    /// <summary>Vrai si la formalite d'office de cessation CES40 reste a faire sur ce dossier : ni date de cessation, ni mention CES40
-    /// diffusable (Surveillances.CanGenererMentionCessation, Surveillances.cs:436-439 ; HasMentionCessationCES40Diffusable, DossierRCS.cs:2061).
-    /// Un dossier introuvable compte comme « a faire » : le refus est la seule issue sure.</summary>
-    private static async Task<bool> MentionCessationAFaireAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("""
-            SELECT CASE WHEN d.DateCessation IS NULL AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS m
-                WHERE m.MNTOB_ID_DSRCS = d.Id AND m.MNTOB_CODE_MENTION = 'CES40' AND m.MNTOB_DIFFUSABLE = 1) THEN 1 ELSE 0 END
-            FROM rec.DossierRcs AS d WHERE d.Id = @dossier
-            """, ct, new SqlParameter("@dossier", idDossier));
-        return !await r.ReadAsync(ct) || Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
-    }
+    /// <summary>Vrai pour un NPAI, et pour le retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 les traite comme un NPAI
+    /// (NodeRetourLRAR.EstRetourAssimileNpai, NodeRetourLRAR.cs:66-72), donc avec sa mention d'office CES40, et pour une injonction avec
+    /// le retrait du rôle. Refusé en rouge, sans rien écrire, quel que soit le dossier (CES40 présente ou non).</summary>
+    internal static bool EstNpaiNonRepris(Pli pli)
+        => pli.TypeDate == "NPAI" || (pli.Nature == "S123-125" && (pli.TypeDate == "INCOMPLET" || pli.TypeDate == "NON_RECLAME"));
+
+    /// <summary>Le message du refus en rouge du pli : l'une des trois branches NON REPRIS de l'en-tête.</summary>
+    internal static string MessageNpaiNonRepris(Pli pli)
+        => pli.Injonction ? NpaiInjonctionNonRepris : pli.TypeDate == "NPAI" ? NpaiSurveillanceNonRepris : RetourSansRemiseNonRepris;
 
     /// <summary>L'instance a deja un evenement de date limite de depot (« s'il existe deja un INJLIMITE c'est que l'injonction a ete generee
     /// avec la saisie manuelle de cette date », :248-251).</summary>

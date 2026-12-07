@@ -121,8 +121,6 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
     (1400475, ''01014004750'', ''V'', ''RSURV'', 0, 1400415, 1400405, NULL),
     (1400476, ''01014004760'', ''V'', ''RSURV'', 0, NULL, 1400406, ''NumRelance=1;NatureDiligence=S123-136;IdDiligenceRcs=1400426''),
     (1400478, ''01014004780'', ''V'', ''RSURV'', 0, 1400418, 1400408, NULL);
--- Le dossier 1400408 porte deja sa mention d''office de cessation CES40 diffusable : son NPAI se valide sans nouvelle formalite (RIG v2, OPE:366-373).
-INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE) VALUES (1400408, ''CES40'', 1);
 -- Les plis (lettres electroniques des surveillances, suivies par La Poste). 2C1400000007 est deja valide, 2C1400000008 n''est pas en
 -- mode SURV, 2C1400000009 n''a pas de suivi demat (LRAR_DEMAT) : ecartes -- jumeau retenu 2C1400000001.
 INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION, LRARI_MODE_TRAITEMENT, LRARI_DATE_VALIDATION_RIG) VALUES

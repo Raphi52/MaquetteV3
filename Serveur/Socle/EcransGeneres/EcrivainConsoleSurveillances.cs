@@ -34,8 +34,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   3. la surveillance a son ecran dans RIG v3 pour ce geste (ci-dessus) -- sinon la ligne le dit.
 /// NON REPRIS, refuse en rouge sur sa ligne, sans rien ecrire. Cause commune : la requete de recherche d'une surveillance est une requete
 /// de la base du greffe (NATURE_DILIGENCE_PARAM, SqlSelect, lue par RIG v2 a NatureDiligence.parametre.cs:876), ecrite en noms V2 (DOSSIER_RCS,
-/// DSSRC_*, ACTION_RCS) que la base V3 n'a pas (rec.DossierRcs, rec.ActionRegistre). Elle n'est ni dans le depot ni dans la source de RIG v2 :
-/// seule RIG_DEV la detient. Sans cette population :
+/// DSSRC_*, ACTION_RCS), alors que les fiches partagees sont en rec.* (REC-012 : rec.DossierRcs, rec.ActionRegistre). Son texte n'est ni dans
+/// le depot ni dans la source de RIG v2 (recherche SAGREM : aucun fichier texte le porte) : seule la base du greffe (RIG_DEV) le detient. Sans cette population :
 ///   - la radiation d'office (MOFSURV, PROC_ROFSURV) : sa liste (RADIATION, repli sur la requete RSURV, NatureDiligence.parametre.cs:876-880)
 ///     et la mention d'office CES40 (Surveillances.cs:439-514) ;
 ///   - les relances des surveillances autres que SDCA et SDBE (SAGREM, SPERT, SDEADPM, SDIVBE47-1, S123-130, SSAC2A, SDUREE...) : le filtre de
