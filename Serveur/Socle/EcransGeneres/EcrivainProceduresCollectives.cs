@@ -75,7 +75,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (EcrireAVenirAsync), lot 30 du plan-0b5d53ce, 07/12/2026 ; sans demande, sans facture (un evenement n'a pas d'article ici) ;
 ///   - les NOTES (NOTE_PROCEDURE, NTPRC_ID_PRCLL ou NTPRC_ID_PREVE) : ajoutee au numero suivant, non diffusable ; modifiee ou supprimee par son n°
 ///     (PreparerNote, RenumeroterNotesAsync), lot 30 (NoteProcedure.Sauve, OPE_NOTE.cs) ;
-///   - LES CHIFFRES ECONOMIQUES (ETP_CHIFFRES_PC, lot 30, 07/12/2026) : les 19 chiffres de l'etape (libelles et types : OPE_CHIFFRES_PC.Designer.cs:114-298),
+///   - LES CHIFFRES ECONOMIQUES (ETP_CHIFFRES_PC, lot 30, 07/12/2026) : les 20 chiffres de l'etape (libelles et types : OPE_CHIFFRES_PC.Designer.cs:114-298),
 ///     saisis dans la section « Chiffres économiques » de la fiche, ecrits dans v2.CHIFFRES_PC (CHFPC_ID_PRCLL, ou CHFPC_ID_PREVE pour une prevention) :
 ///     seules les colonnes qui changent s'ecrivent ; une ligne se CREE a la premiere saisie (la devise EUR, les cases non saisies a faux), comme RIG v2
 ///     (ProcedureCollective.cs:3156 : chiffres enregistres seulement s'ils sont modifies). Un montant « 1250 » ou « 1250,5 » ; un entier « 12 » ;
