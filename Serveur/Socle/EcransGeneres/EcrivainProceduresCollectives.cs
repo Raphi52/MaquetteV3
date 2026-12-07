@@ -130,7 +130,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     convocations), leur dépôt (OPE_DEPOT.cs), leur publicité JAL (Mentions\OPE_PUBLICITE.cs) et leur casier judiciaire (Mentions\OPE_CASIER_JUDICIAIRE.cs) ;
 ///     l'annonce d'un événement de PRÉVENTION (la V3 ne la rédige pas) ;
 ///   - LA NOTIFICATION DÉMATÉRIALISÉE (ETP_NOTIF_JUD_INFO, OPE_NOTIF_JUD_INFO.cs, 459 lignes ; DEMAT_NOTIF, PROC_MPC.cs:85, :376-378) : elle suppose le
-///     lien VNOTIF (l'identifiant de la notification), absent de la V3, puis la visualisation de chaque pièce jointe (DoVerifier, :111-125) et sa GED.
+///     lien VNOTIF (l'identifiant de la notification, idDematNotif) : la V3 lit la liste PROC_VNOTIF (LecteurNotifications.cs) et crée la PC depuis une notification CFEC
+///     (EcrivainNouvellesProcedures.cs), mais n'écrit pas ce lien pour la notification de la PC ; puis la visualisation de chaque pièce jointe (DoVerifier, :111-125) et sa GED.
 ///     La section « Notification » de la fiche refuse sa saisie, sans l'écrire ;
 ///   - LE COFFRE-FORT ET LA RÉCLAMATION DE L'INSTANCE LIÉE (ETP_COFFRE_FORT, ETP_COURRIER_RECLAMATION ; PROC_MPC.cs:274-282, instance) : lot 42 (MJUD) ;
 ///   - LE COURRIER JUDICIAIRE DE LA PC (OPE_COURRIER_RECLAMATION.cs, 436 lignes ; COURRIER_JUDICIAIRE) : absent de la V3 ;
