@@ -120,6 +120,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "N° de l'organe à modifier ou supprimer", "Nouvel abrégé de l'organe", "Nouvelle mission de l'administrateur",
                     Champ.Date("Nouvelle date de début de l'organe"), Champ.Date("Nouvelle date de fin de l'organe"),
                     Champ.Case("Réouvrir la mission de l'organe"), Champ.Case("Supprimer l'organe")),
+                Marche("Intervenant de la PC", "Intervenants de la procédure (PC seulement) : un intervenant du répertoire, par son abrégé, avec sa fonction. " +
+                    "Pour modifier : son n° dans le tableau, puis sa nouvelle fonction ; « Supprimer l'intervenant » le retire. Son identité et ses dates viennent du répertoire.", false,
+                    Champ.Tableau("Intervenants de la procédure"), Champ.Zone("Ajouter un intervenant"), Champ.Zone("Fonction de l'intervenant"),
+                    "N° de l'intervenant à modifier ou supprimer", "Nouvelle fonction de l'intervenant", Champ.Case("Supprimer l'intervenant")),
                 Marche("Parties et appels", "Parties de l'instance liée, appels d'affaire, décision judiciaire, chef de demande et réponse du défendeur.", false,
                     Champ.Tableau("Parties"), Champ.Tableau("Appels d'affaire"), Champ.Tableau("Décision judiciaire"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
                 // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec

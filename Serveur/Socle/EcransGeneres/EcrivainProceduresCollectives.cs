@@ -90,6 +90,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LES DATES D'UN ORGANE DÉJÀ SAISI ET SA RÉOUVERTURE (lot 30, 07/12/2026) : la date de début (libre), la date de fin (une mission terminée seulement)
 ///     et la réouverture d'une mission terminée (fin de mission décochée ; sa date de fin reste liée, comme RIG v2 : OPE_JUGE.cs:308-317, :512-514 ;
 ///     OPE_MANDATAIRE_PC.cs:212-215) : OrganesEtapePcV2.cs ;
+///   - L'INTERVENANT DE LA PC, depuis le répertoire (lot 30, 07/12/2026) : l'ajout (abrégé du répertoire, fonction de FONCTION_PC, rang « nombre + 1 »),
+///     la fonction modifiée, la suppression avec renumérotation 1..n (OPE_INTERVENANT_PC.cs:569-606, :658 ; ProcedureCollective.cs:918, :3059-3062) :
+///     IntervenantsPcV2.cs ;
 ///   - LES INFORMATIONS DE DIFFUSION DE LA PC (lot 30, 07/12/2026) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
 ///     (PRCLL_NON_DIFFUSABLE, PRCLL_DIFFUSION_MINITEL, PRCLL_NOM_DEBITEUR_PRINCIPAL ; OPE_PROCEDURE_COLLECTIVE.cs:179-205) : DiffusionPcV2.cs ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
@@ -115,8 +118,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     et registre des métiers (listes de référence, non reprises). Les dates de sauvegarde, de rétablissement et de sortie de crise, comme la date
 ///     d'ouverture, relancent le forfait (ForRefreshForfait, OPE_PROCEDURE_COLLECTIVE.cs:141-158 ; MAJForfait, :690-740) : elles restent refusées sur la
 ///     fiche, car elles peuvent rendre la modification facturée ;
-///   - L'INTERVENANT DE LA PC (ETP_INTERVENANT_PC, OPE_INTERVENANT_PC.cs, 703 lignes ; INTERVENANT_PC) : son identité reprise d'un répertoire
-///     (NINSC, ENTRP, dossier RCS), son adresse, sa fonction ;
+///   - L'INTERVENANT DE LA PC HORS RÉPERTOIRE (ETP_INTERVENANT_PC, OPE_INTERVENANT_PC.cs, 703 lignes) : sa recherche par SIREN (NINSC, ENTRP, dossier RCS,
+///     chez Infogreffe, un service externe que la V3 n'appelle pas) et sa saisie manuelle d'identité et d'adresse (la V3 ne crée pas d'adresse) ;
 ///   - UNE DATE D'ORGANE NE S'EFFACE PAS ici : une saisie vide laisse la date en place (RIG v2 la vide : champ lié, OPE_JUGE.cs:315-317) ;
 ///   - LES ÉTABLISSEMENTS (ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs, 265 lignes ; ETABLISSEMENT_PC) : type d'adresse, activité, code NAF, origine
 ///     des fonds, mode d'exploitation, dates, salariés, NIC, enseigne ; leur adresse (ADRESSE, copiée à la PC par le premier établissement,
@@ -129,12 +132,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LA NOTIFICATION DÉMATÉRIALISÉE (ETP_NOTIF_JUD_INFO, OPE_NOTIF_JUD_INFO.cs, 459 lignes ; DEMAT_NOTIF, PROC_MPC.cs:85, :376-378) : elle suppose le
 ///     lien VNOTIF (l'identifiant de la notification), absent de la V3, puis la visualisation de chaque pièce jointe (DoVerifier, :111-125) et sa GED.
 ///     La section « Notification » de la fiche refuse sa saisie, sans l'écrire ;
-///   - LE COFFRE-FORT ET LA RÉCLAMATION DE L'INSTANCE LIÉE (ETP_COFFRE_FORT, ETP_COURRIER_RECLAMATION ; PROC_MPC.cs:274-282, instance) ;
+///   - LE COFFRE-FORT ET LA RÉCLAMATION DE L'INSTANCE LIÉE (ETP_COFFRE_FORT, ETP_COURRIER_RECLAMATION ; PROC_MPC.cs:274-282, instance) : lot 42 (MJUD) ;
 ///   - LE COURRIER JUDICIAIRE DE LA PC (OPE_COURRIER_RECLAMATION.cs, 436 lignes ; COURRIER_JUDICIAIRE) : absent de la V3 ;
 ///   - LA LISTE « AUTRE CHIFFRE » (OPE_AUTRE_CHIFFRE.cs, 191 lignes ; AUTRE_CHIFFRE, ACHFF_*) : ses codes (R_CODECHIFFR, taxe et acompte) ne sont pas
 ///     lus par la V3, et le contenu de cette table n'est pas vérifiable sur ce poste (pas d'accès SQL à RIG_DEV) ;
 ///   - L'INSTANCE LIÉE (PROC_MPC.cs:194-290, en affichage réduit :622-640) : parties, appels d'affaire, décision, chef de demande, réponse du défendeur,
-///     évènements et note de l'instance. Même périmètre que le « MJUD complet » reporté par le chef (msg-cda97c86) : question posée (msg-e13af18d) ;
+///     évènements et note de l'instance. Même périmètre que le « MJUD complet » reporté par le chef (msg-cda97c86) : décidé par le chef (msg-2a0804ca) : lot 42, « Instances judiciaires complètes MJUD et XAFF » ;
 ///   - LA TARIFICATION EXISTANTE DU CLIENT (OPE_FACTU_GESTCOM.cs:1010-1024, « Voulez-vous récupérer la tarification existante ») : non reprise ;
 ///   - la demande MPC / MODPR non facturée elle-même : une trace remplacée par le journal des gestes (décision du chef).
 /// </summary>
@@ -372,7 +375,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var saisies = geste.Demande.Valeurs.Where(v => v.Value.Trim().Length > 0).Select(v => v.Key).ToList();
         if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
                                         && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)
-                                        && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c)
+                                        && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c) && !IntervenantsPcV2.Saisies.Contains(c)
                                         && !DiffusionPcV2.Saisies.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == GesteEcran.Cle(SectionProcedure, ChampOuverture)
                 ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
@@ -497,13 +500,20 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 $"« {modification.Cible.Fonction} {modification.Cible.Abrege} » se modifie ou se supprime dans ce geste : terminez sa mission " +
                 "dans un autre geste, ou retirez la modification.");
 
+        // 4 sexies ter. L'intervenant de la PC (lot 30, 07/12/2026) : un ajout depuis le répertoire (abrégé et fonction), une fonction modifiée, ou un
+        //    intervenant supprimé (IntervenantsPcV2.cs ; RIG v2 : OPE_INTERVENANT_PC.cs:569-606, :658). Lu et contrôlé AVANT toute écriture.
+        var intervenantsLus = await IntervenantsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
+        var (intervenantsPrevus, refusIntervenants) = await IntervenantsPcV2.PreparerAsync(geste, p, intervenantsLus, ct);
+        if (refusIntervenants is not null) return refusIntervenants;
+
         // 4 septies. Les informations de diffusion de la PC (lot 30) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
         //    (DiffusionPcV2.cs ; RIG v2 : OPE_PROCEDURE_COLLECTIVE.cs:179-205). Contrôlées ici ; une prévention ne les porte pas.
         var (diffusion, refusDiffusion) = DiffusionPcV2.Preparer(geste, p);
         if (refusDiffusion is not null) return refusDiffusion;
 
+        // fix-ok: la condition « aucun champ » ne comptait pas l'intervenant préparé (banc : bloc 72 refusé « Aucun champ n'est modifié »).
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
-            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null)
+            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -767,6 +777,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             var (tracesModification, messageModification) = await OrganesEtapePcV2.EcrireModificationAsync(geste, p, prevuOrgane, organesEtape, ct);
             tracesAjouts.AddRange(tracesModification);
             messagesAjouts.Add(messageModification);
+        }
+
+        // L'intervenant de la PC (lot 30, 07/12/2026) : écrit après les organes, dans la transaction du geste (IntervenantsPcV2.EcrireAsync).
+        if (intervenantsPrevus is { } prevuIntervenant)
+        {
+            var (tracesIntervenant, messageIntervenant) = await IntervenantsPcV2.EcrireAsync(geste, p, prevuIntervenant, intervenantsLus, ct);
+            tracesAjouts.AddRange(tracesIntervenant);
+            messagesAjouts.Add(messageIntervenant);
         }
 
         // Les organes (lot 30) : les ajouts et les fins de mission, écrits comme la grille de RIG v2 (DepotsPcV2.EcrireOrganesAsync : fin de mission,

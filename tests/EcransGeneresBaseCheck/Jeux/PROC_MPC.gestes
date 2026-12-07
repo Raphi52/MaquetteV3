@@ -678,3 +678,108 @@ valeur: Organes › Nouvelle date de début de l'organe = 2026-03-06
 resultat: refuse
 erreur: Organes › N° de l'organe à modifier ou supprimer = « N° de l'organe à modifier ou supprimer » : indiquez l'organe à modifier ou à supprimer.
 ---
+# 74. Un intervenant du répertoire (MPCEXP, EXP) s'ajoute au rang 1 : sa civilité, son nom et ses coordonnées sont copiés du répertoire. Jumeaux acceptés : blocs 75 (second), puis les refus 76 à 79 se comparent à celui-ci.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › Ajouter un intervenant = MPCEXP
+valeur: Intervenant de la PC › Fonction de l'intervenant = EXP
+resultat: fait
+contient: intervenant MPCEXP (EXP) ajouté
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(INTRP_NUM_ORDRE), 0), '|', MAX(INTRP_FONCTION_PC), '|', MAX(INTRP_NOM), '|', MAX(INTRP_ID_INTRPR)) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 1|1|EXP|EXPERT DU BANC|1316981
+---
+# 75. Un second intervenant du répertoire (MPCCTRL, CTRL) s'ajoute au rang 2 : son rang est le nombre d'intervenants + 1.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › Ajouter un intervenant = MPCCTRL
+valeur: Intervenant de la PC › Fonction de l'intervenant = CTRL
+resultat: fait
+contient: intervenant MPCCTRL (CTRL) ajouté
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(INTRP_NUM_ORDRE), 0)) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 2|2
+---
+# 76. Un abrégé du répertoire sans fonction : rouge sur « Fonction de l'intervenant », rien n'est écrit. Jumeau accepté : bloc 74.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › Ajouter un intervenant = MPCEXP
+resultat: refuse
+erreur: Intervenant de la PC › Fonction de l'intervenant = « Fonction de l'intervenant » : saisissez la fonction de l'intervenant (FONCTION_PC).
+controle: SELECT COUNT(*) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 2
+---
+# 77. Un abrégé qui n'est pas au répertoire : rouge sur « Ajouter un intervenant », rien n'est écrit. Jumeau accepté : bloc 74.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › Ajouter un intervenant = MPCINCONNU
+valeur: Intervenant de la PC › Fonction de l'intervenant = EXP
+resultat: refuse
+erreur: Intervenant de la PC › Ajouter un intervenant = Aucun intervenant du répertoire n'a l'abrégé « MPCINCONNU » (INTERVENANT_PC_REPER).
+controle: SELECT COUNT(*) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 2
+---
+# 78. Une fonction absente de FONCTION_PC (ZZZ) : rouge sur « Fonction de l'intervenant », rien n'est écrit. Jumeau accepté : bloc 74.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › Ajouter un intervenant = MPCEXP
+valeur: Intervenant de la PC › Fonction de l'intervenant = ZZZ
+resultat: refuse
+erreur: Intervenant de la PC › Fonction de l'intervenant = « ZZZ » n'est pas une fonction de la liste FONCTION_PC.
+controle: SELECT COUNT(*) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 2
+---
+# 79. Un intervenant sur une prévention (R-1316201) : rouge sur « Ajouter un intervenant », car une prévention n'en a pas. Jumeau accepté : bloc 74 (une PC).
+geste: Enregistrer
+ids: R-1316201
+valeur: Intervenant de la PC › Ajouter un intervenant = MPCEXP
+valeur: Intervenant de la PC › Fonction de l'intervenant = EXP
+resultat: refuse
+erreur: Intervenant de la PC › Ajouter un intervenant = « Ajouter un intervenant » : la prévention 2027V16201 n'a pas d'intervenant (un intervenant ne se rattache qu'à une procédure collective).
+---
+# 80. Une fonction modifiée : l'intervenant n° 1 (MPCEXP) passe de EXP à CTRL, et son identité ne change pas.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = 1
+valeur: Intervenant de la PC › Nouvelle fonction de l'intervenant = CTRL
+resultat: fait
+contient: intervenant n° 1 modifié
+controle: SELECT CONCAT(INTRP_FONCTION_PC, '|', INTRP_ID_INTRPR, '|', INTRP_NOM) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 AND INTRP_NUM_ORDRE = 1 => CTRL|1316981|EXPERT DU BANC
+---
+# 81. Une modification sans nouvelle fonction : rouge sur « Nouvelle fonction de l'intervenant ». Jumeau accepté : bloc 80.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = 1
+resultat: refuse
+erreur: Intervenant de la PC › Nouvelle fonction de l'intervenant = « Nouvelle fonction de l'intervenant » : saisissez la nouvelle fonction, ou cochez « Supprimer l'intervenant ».
+controle: SELECT CONCAT(INTRP_FONCTION_PC, '|', INTRP_ID_INTRPR) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 AND INTRP_NUM_ORDRE = 1 => CTRL|1316981
+---
+# 82. Une fonction absente de FONCTION_PC à la modification (ZZZ) : rouge sur « Nouvelle fonction de l'intervenant », rien n'est écrit. Jumeau accepté : bloc 80.
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = 1
+valeur: Intervenant de la PC › Nouvelle fonction de l'intervenant = ZZZ
+resultat: refuse
+erreur: Intervenant de la PC › Nouvelle fonction de l'intervenant = « ZZZ » n'est pas une fonction de la liste FONCTION_PC.
+controle: SELECT CONCAT(INTRP_FONCTION_PC, '|', INTRP_ID_INTRPR) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 AND INTRP_NUM_ORDRE = 1 => CTRL|1316981
+---
+# 83. Un n° d'intervenant hors tableau (5) : rouge sur « N° de l'intervenant à modifier ou supprimer ». Jumeau accepté : bloc 85 (le n° 1 existe).
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = 5
+valeur: Intervenant de la PC › Nouvelle fonction de l'intervenant = EXP
+resultat: refuse
+erreur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = « N° de l'intervenant à modifier ou supprimer » : la PC 2027P16107 n'a pas d'intervenant n° 5.
+---
+# 84. Une suppression et une nouvelle fonction dans le même geste : refusées sur « Supprimer l'intervenant », rien n'est écrit. Jumeau accepté : bloc 85 (suppression seule).
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = 1
+valeur: Intervenant de la PC › Nouvelle fonction de l'intervenant = EXP
+valeur: Intervenant de la PC › Supprimer l'intervenant = oui
+resultat: refuse
+erreur: Intervenant de la PC › Supprimer l'intervenant = « Supprimer l'intervenant » : supprimez cet intervenant, ou modifiez-le, pas les deux.
+controle: SELECT COUNT(*) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 2
+---
+# 85. Suppression de l'intervenant n° 1 : la ligne s'efface, et l'intervenant n° 2 (MPCCTRL) prend le rang 1 (renumérotation 1..n, comme RIG v2).
+geste: Enregistrer
+ids: P-1316107
+valeur: Intervenant de la PC › N° de l'intervenant à modifier ou supprimer = 1
+valeur: Intervenant de la PC › Supprimer l'intervenant = oui
+resultat: fait
+contient: intervenant n° 1 supprimé
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(INTRP_NUM_ORDRE), 0), '|', MAX(INTRP_ID_INTRPR)) FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = 1316107 => 1|1|1316982
+---

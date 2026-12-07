@@ -449,6 +449,17 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(OrganesEtapePcV2.ChampReouvrir, FormeLigne.Case(false)) { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampSupprimerOrgane, FormeLigne.Case(false)) { Modifiable = motif is null },
             ]),
+            // L'intervenant de la PC (lot 30, 07/12/2026) : le tableau des intervenants du répertoire et leurs saisies (IntervenantsPcV2.cs). Une prévention n'en a pas.
+            new SectionFiche(IntervenantsPcV2.Section,
+            [
+                new(IntervenantsPcV2.ChampIntervenants, "") { Colonnes = ["N°", "Fonction", "Abrégé", "Nom", "Date de début", "Date de fin"],
+                    Lignes = IntervenantsPcV2.Lignes(await IntervenantsPcV2.LireAsync(baseGreffe, null, p, ct)) },
+                new(IntervenantsPcV2.ChampAjouter, "") { Modifiable = motif is null && p.Pc },
+                new(IntervenantsPcV2.ChampFonction, "") { Modifiable = motif is null && p.Pc },
+                new(IntervenantsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
+                new(IntervenantsPcV2.ChampNouvelleFonction, "") { Modifiable = motif is null && p.Pc },
+                new(IntervenantsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null && p.Pc },
+            ]),
             // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
             new SectionFiche(SectionChiffres,
             [
