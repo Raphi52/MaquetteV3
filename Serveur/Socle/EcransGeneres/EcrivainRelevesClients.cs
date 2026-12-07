@@ -52,6 +52,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// unitaire ; l'export Excel ; la question de confirmation de l'envoi par mail (proc_relcli.md:603) ; le type de relevé (par solde ou par
 /// anticipation), le relevé synthétique et la lettre, qui reglent le rendu Crystal ; le tableau d'edition de validation (la V2 persiste les
 /// impressions apres ce tableau, la V3 les ecrit avec le geste) ; le rendu du releve (service d'edition).
+/// « Solde Retro » (frmReleveCompte.frm:1815 : recalcul des douze derniers mois de CLIENT_SOLDE, visible du seul super-administrateur,
+/// frmReleveCompte.frm:2077) : non repris, a confier au chef.
 /// </summary>
 internal sealed class EcrivainRelevesClients : IEcrivainEcran
 {
