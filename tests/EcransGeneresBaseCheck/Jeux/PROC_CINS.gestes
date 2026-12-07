@@ -257,7 +257,7 @@ valeur: Facturation › Articles = 24-PNPTRS · commentaire : | : LOCATAIRE DU B
 resultat: fait
 contient: Inscription 2025T000001 (Privilège du trésor) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de POLE DE RECOUVREMENT SPECIALISE DE L'ISERE (registre 25e0000003, péremption le 16/06/2029)
 contient: elle renouvelle l'inscription 2023T000101, radiée le 16/06/2025 et devenue non renouvelable, une mention en marge sur chacune
-contient: Frais postaux au poids du type T non calculés par la V3.
+contient: Frais postaux au poids du type T : le greffe facture 801
 controle: SELECT CONCAT(n.TypeInscription, '|', n.NumeroRegistre, '|', CONVERT(varchar(8), n.DatePeremption, 112), '|', CONVERT(int, n.Renouvelable), '|', CASE WHEN n.IdInscriptionPrecedente = 1313104 THEN 'renouvelle 1313104' ELSE 'sans lien' END) FROM rec.Inscription AS n WHERE n.NumeroInscription = '2025T000001' => T|25e0000003|20290616|1|renouvelle 1313104
 controle: SELECT CONCAT(CONVERT(int, o.Renouvelable), '|', CASE WHEN o.DateMaj = CAST(GETDATE() AS date) THEN 'maj du jour' ELSE 'pas mise a jour' END) FROM rec.Inscription AS o WHERE o.Id = 1313104 => 0|maj du jour
 controle: SELECT STRING_AGG(CONCAT(r.RDTTL_ID_INSCR, '|', CONVERT(varchar(8), r.RDTTL_DATE_RADIATION, 112), '|', r.RDTTL_NUM_REGISTRE, '|', ISNULL(r.RDTTL_TEXTE_RADIATION, 'sans texte')), ' / ') FROM v2.RADIATION_TOTALE AS r WHERE r.RDTTL_ID_INSCR = 1313104 => 1313104|20250616|23e0000101|sans texte
@@ -497,3 +497,70 @@ valeur: Mention et commentaire › Date de la mention = 2025-06-20
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Mention et commentaire › Date de la mention = « Date de la mention » ne se saisit qu'avec une mention (« Type de la mention » et « Texte de la mention »).
+---
+# Lot 28 (A1). Un acte NOT (type L : EtatActeEnd = 2, facultatif) sans AUTEUR : l'auteur est exige par la compatibilite du type (CPBTA_COMPATIBLE_AUTEUR) : EN ROUGE sur
+#   l'auteur, rien d'ecrit. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (A2).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+valeur: Bien concerné › Désignation du bien = MATERIEL DU BANC LOT 28
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+resultat: refuse
+erreur: Acte d'endettement › Auteur de l'acte = « Auteur de l'acte » est obligatoire pour l'acte NOT.
+---
+# Lot 28 (B1). Un DEUXIEME debiteur qui est le MEME dossier que le premier : EN ROUGE sur son numero de gestion, rien d'ecrit. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (B2).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = CREANCIER DEUX LOT28
+valeur: Créancier › Adresse du créancier = 4 avenue du Test
+valeur: Créancier › Code postal = 75008
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+resultat: refuse
+erreur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = Ce dossier est celui du premier débiteur : saisissez un autre débiteur.
+---
+# Lot 28 (C1). Un acte d'endettement sur un type SANS acte (T : pas de EtatActeEnd au greffe) : EN ROUGE sur le code, rien d'ecrit. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (C2).
+#   = le bloc (B2) de la saisie du privilege du Tresor sans acte, le bloc « Facturer les frais postaux » ci-dessous.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-07-06
+valeur: Créancier › Nom du créancier = BANQUE TEST LOT28
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Créance › Montant total = 1234,56
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
+resultat: refuse
+erreur: Acte d'endettement › Code de l'acte = Le type T n'a pas d'acte d'endettement (paramètre EtatActeEnd du greffe) : retirez l'acte.
+---
+# Lot 28 (D1). Une date d'inscription ILLISIBLE : EN ROUGE sur la date, rien d'ecrit, et PAS une erreur technique (500) : les parametres du type (EtatActeEnd,
+#   EtatWarrant...) se lisent a une date que la saisie n'a pas donnee. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (A2) (la meme saisie, date lisible).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-13-45
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+valeur: Bien concerné › Désignation du bien = MATERIEL DU BANC LOT 28
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
+resultat: refuse
+erreur: Inscription › Date d'inscription = « Date d'inscription » : date illisible (2025-13-45).
+---

@@ -259,3 +259,52 @@ INSERT INTO rec.Inscription (Id, IdCreance, NumeroInscription, TypeInscription, 
 SET IDENTITY_INSERT rec.Inscription OFF;
 INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_CIVILITE, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
     (1313163, 1313301, 1313104, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010'');';
+
+-- L'acte d'endettement (lot 28, 05/12/2026 ; OPE_ACTE_ENDETTEMENT.cs) : les tables ACTE_ENDETTEMENT, CODE_ACTE_END et COMPATIBILITE_TYPEINS_ACTEEND, aux colonnes
+-- des classes generees de RIG v2 (RigBaseGreffe\GREFFE\ACTE_ENDETTEMENT.cs, CODE_ACTE_END.cs, COMPATIBILITE_TYPEINS_ACTEEND.cs). Aucun jeu ne les creait : la lecture
+-- de l'acte echouait sur une table absente. Les codes du banc (NOT, SSP, CPT) sont des donnees de test, pas des lectures de RIG_DEV.
+IF OBJECT_ID(N'v2.ACTE_ENDETTEMENT') IS NULL
+    CREATE TABLE v2.ACTE_ENDETTEMENT (ACEND_ID_ACEND int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ACEND_ID_MNMRG int NULL, ACEND_ID_RDTTL int NULL,
+        ACEND_ID_INSCR int NULL, ACEND_ID_DMCOPJ int NULL, ACEND_DATE_ACTE datetime NULL, ACEND_AUTEUR varchar(128) NULL, ACEND_QUALIF_PROFESSION varchar(5) NULL,
+        ACEND_LOCALISATION_AUTEUR varchar(128) NULL, ACEND_LIEU_ENREGISTREMENT varchar(35) NULL, ACEND_DATE_ENREGISTREMENT datetime NULL,
+        ACEND_REFERENCES_ENREGIST varchar(35) NULL, ACEND_REPONSE_IMPAYE varchar(35) NULL, ACEND_CODE_ACTE_END varchar(5) NULL,
+        ACEND_DESIGNATION varchar(max) NULL, ACEND_ETAT_EDIT_C bit NOT NULL DEFAULT 0, ACEND_CERTIFICAT_DEPOT bit NOT NULL DEFAULT 0,
+        ACEND_DUREE_VALIDITE varchar(2) NULL);
+IF OBJECT_ID(N'v2.CODE_ACTE_END') IS NULL
+    CREATE TABLE v2.CODE_ACTE_END (R_CODEACTEEN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEACTEEN_LIBELLE_ECRAN varchar(60) NULL,
+        R_CODEACTEEN_SYNONYME varchar(16) NULL, R_CODEACTEEN_TEXTE_PAR_DEFAUT varchar(max) NULL, R_CODEACTEEN_DATE_PIECE_OBLIG bit NOT NULL DEFAULT 0,
+        R_CODEACTEEN_CERTIFICAT_DEPOT bit NOT NULL DEFAULT 0, R_CODEACTEEN_CATEGORIE varchar(3) NULL);
+IF OBJECT_ID(N'v2.COMPATIBILITE_TYPEINS_ACTEEND') IS NULL
+    CREATE TABLE v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_ID_CPBTA_COMPATIBILITE_TYPEINS_ACTEEND int IDENTITY(1, 1) NOT NULL PRIMARY KEY,
+        CPBTA_TYPE_INSCRIPTION varchar(5) NOT NULL, CPBTA_CODE_ACTE_ENDETTEMENT varchar(5) NOT NULL, CPBTA_COMPATIBLE_INS bit NULL,
+        CPBTA_COMPATIBLE_RAD bit NULL, CPBTA_COMPATIBLE_AUTEUR bit NULL);
+-- Donnees du banc : NOT (acte notarie : date obligatoire, auteur exige pour L), SSP (sous seing prive : ni date ni auteur), CPT (contrat, compatible avec aucun type
+-- ici). Le type E exige un acte (EtatActeEnd = 1), L en accepte un (2). Le type E est ajoute : sa péremption part de la date de l'acte.
+EXEC sp_executesql N'
+INSERT INTO v2.CODE_ACTE_END (R_CODEACTEEN_VALEUR, R_CODEACTEEN_LIBELLE_ECRAN, R_CODEACTEEN_SYNONYME, R_CODEACTEEN_TEXTE_PAR_DEFAUT, R_CODEACTEEN_DATE_PIECE_OBLIG, R_CODEACTEEN_CERTIFICAT_DEPOT, R_CODEACTEEN_CATEGORIE)
+SELECT v.Valeur, v.Libelle, v.Valeur, v.Texte, v.DateOblig, 0, ''ACT'' FROM (VALUES (''NOT'', ''Acte notarié'', ''acte notarié de prêt'', 1), (''SSP'', ''Acte sous seing privé'', ''acte sous seing privé'', 0), (''CPT'', ''Contrat de prêt'', ''contrat de prêt'', 0))
+    AS v (Valeur, Libelle, Texte, DateOblig)
+WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_ACTE_END AS c WHERE c.R_CODEACTEEN_VALEUR = v.Valeur);
+INSERT INTO v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_TYPE_INSCRIPTION, CPBTA_CODE_ACTE_ENDETTEMENT, CPBTA_COMPATIBLE_INS, CPBTA_COMPATIBLE_RAD, CPBTA_COMPATIBLE_AUTEUR)
+SELECT v.TypeIns, v.Code, v.Ins, 0, v.Auteur FROM (VALUES (''L'', ''NOT'', 1, 1), (''L'', ''SSP'', 1, 0), (''L'', ''CPT'', 0, 0), (''E'', ''SSP'', 1, 0))
+    AS v (TypeIns, Code, Ins, Auteur)
+WHERE NOT EXISTS (SELECT 1 FROM v2.COMPATIBILITE_TYPEINS_ACTEEND AS p WHERE p.CPBTA_TYPE_INSCRIPTION = v.TypeIns AND p.CPBTA_CODE_ACTE_ENDETTEMENT = v.Code);';
+-- Le type E (« Certificat de non paiement ») : absent du jeu ; sa série EFE et son compteur 2025.
+EXEC sp_executesql N'
+INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
+    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_INS_PALIER1,
+    R_TYPEINSCRI_ARTICLE_INS_PALIER2, R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
+SELECT ''E'', ''Certificat de non paiement'', ''EFE'', 5, 0, 0, ''16-PNLM'', NULL, NULL, NULL, NULL, NULL
+WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = ''E'');
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFE'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EFE'', 2025, ''ALC'', 4, ''E'', 6, 1);';
+-- Les paramètres du type : l'acte visible (2) pour L, obligatoire (1) pour E ; la série de E.
+INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
+    (1313960, 'L', 'EtatActeEnd', '2', '18000101'), (1313961, 'E', 'EtatActeEnd', '1', '18000101'), (1313962, 'E', 'TypeNumeroMetier', 'EFE', '18000101');
+
+-- Les reglages du poids des inscriptions (lot 28, 07/12/2026 ; PROC_CINS.cs:984-1007) : feuilles admises par enveloppe, valeurs de BANC (non lues sur RIG_DEV).
+-- 2 feuilles dans une enveloppe DL -> 15 g -> 801 (Article.GetArticleCourrierByPoids, Article.cs:350-362).
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPPE_DL')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('INS_MAX_FEUILLES_ENVELOPPE_DL', 'Feuilles maximum dans une enveloppe DL (banc)', '2');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPPE_C5')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('INS_MAX_FEUILLES_ENVELOPPE_C5', 'Feuilles maximum dans une enveloppe C5 (banc)', '4');

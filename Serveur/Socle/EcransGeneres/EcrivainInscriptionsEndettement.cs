@@ -134,17 +134,23 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant : PROC_CINS.cs:214-260)
 /// et le choix des éditions gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription :510-524) ; l'édition de l'état d'endettement
 /// commandé : la commande s'écrit en attente comme dans RIG v2, son PDF reste au traitement de RIG v2 (CommandeEtatEndettement.cs:284).
-/// LE CLIENT PROPOSÉ : le code d'une inscription ne propose qu'un compte, celui du DÉCLARANT RSM, et pour une formalité DÉMATÉRIALISÉE seulement
-/// (PROC_INSCRIPTION_GENERIQUE.cs:676-694) ; la V3 ne reçoit pas de formalité RSM : elle ne propose rien (le créancier n'est pas proposé par RIG v2).
-/// LES FRAIS POSTAUX AU POIDS des types S et T (PROC_CINS.cs:975-1007, Article.GetArticleCourrierByPoids, Article.cs:350) : la V3 le signale et ne
-/// calcule pas l'article, faute de lecteur de la correspondance d'article par date (Article.GetArticleCorrespondance, ARTICLE_CORRESP).
-/// L'ADRESSE du second créancier (la règle « adresse ⇒ code postal et ville » ne s'exprime pas au descripteur : socle à étendre) ; plus de deux
-/// créanciers ou débiteurs ; l'ACTEUR AVISÉ du warrant (OPEGS_ACTEUR_INSCRIPTION.cs:36-60), le certificat de transfert de warrant (OPEG_EDITIONS.cs:82-88)
-/// et l'article du transfert (formalité MM, PROC_CINS.cs:888-890) ; l'ACTE D'ENDETTEMENT (ACTE_ENDETTEMENT) et les PARTS NANTIES (lot 38 du plan) ;
-/// le COMMENTAIRE PUBLIABLE (sa règle « texte obligatoire » ne s'exprime pas au descripteur) ; les mentions NJP et NJD, qui changent la péremption
-/// (lot 39 du plan) ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes (Inscription.cs:889, absente de la V3).
-/// FAIT au lot 28 (05/12/2026) : la MISE EN ATTENTE (état W, lettre LOT2_ATTENTE_INS, sans facture), le WARRANT (table WARRANT), la MENTION MARGINALE
-/// et le COMMENTAIRE saisis avec l'inscription (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT au numéro EAR, ZONE_NOTE ; OPEGS_MENTION_MARGINALE.cs:150-168).
+/// LE CLIENT PROPOSÉ (lot 28, 07/12/2026) : sans « Client à facturer », la facture de l'inscription va à son CRÉANCIER, proposé en client divers de son nom
+/// et de son adresse (ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174 ; FacturationV2.ClientDiversAsync). RIG v2 ne propose ce client
+/// que dans cette étape de facturation : une réclamation ou un refus ne le retient pas. Le code d'une inscription ne propose par ailleurs qu'un compte, celui
+/// du DÉCLARANT RSM, pour une formalité DÉMATÉRIALISÉE (PROC_INSCRIPTION_GENERIQUE.cs:676-694) : la V3 ne reçoit pas de formalité RSM.
+/// LES FRAIS POSTAUX AU POIDS des types S et T : pour une inscription seule, la V3 calcule l'article du poids (PROC_CINS.cs:984-1007 ; Article.cs:350-362 ;
+/// correspondance à la date, ARTICLE_CORRESP). Des articles saisis par l'agent remplacent ce calcul (FacturationV2.PreparerAsync) : la V3 le dit alors dans
+/// le message. Par lot, l'envoi se calcule sur le nombre de lignes du lot (PROC_CINSM.cs:636-651) : non repris, la V3 le signale.
+/// L'ADRESSE du second créancier (la règle « adresse, code postal et ville » ne s'exprime pas au descripteur : socle à étendre) ; plus de deux créanciers
+/// ou débiteurs, les actes multiples et les PARTS NANTIES (PARTS_NANTIES, OPEGS_BIEN_CONCERNE) : lot 38 du plan ; l'ACTEUR AVISÉ du warrant
+/// (OPEGS_ACTEUR_INSCRIPTION.cs:36-60), le certificat de transfert de warrant (OPEG_EDITIONS.cs:82-88) et l'article du transfert (formalité MM,
+/// PROC_CINS.cs:888-890) ; le COMMENTAIRE PUBLIABLE (sa règle « texte obligatoire » ne s'exprime pas au descripteur) ; les mentions NJP et NJD, qui changent
+/// la péremption (lot 39 du plan) ; les éditions sur demande (lot 39) ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes
+/// (Inscription.cs:889, absente de la V3). La commande d'état de chaque débiteur n'est écrite que pour le premier débiteur (lot 38).
+/// FAIT au lot 28 : la MISE EN ATTENTE (état W, lettre LOT2_ATTENTE_INS, sans facture), le WARRANT (table WARRANT), la MENTION MARGINALE et le COMMENTAIRE
+/// saisis avec l'inscription (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT au numéro EAR, ZONE_NOTE ; OPEGS_MENTION_MARGINALE.cs:150-168), l'ACTE
+/// D'ENDETTEMENT unique (ACTE_ENDETTEMENT, OPE_ACTE_ENDETTEMENT.cs : code, compatibilité au type, date, auteur), le DEUXIÈME DÉBITEUR (dossier RCS, ordre 2,
+/// à la validation), le client proposé et le poids d'une inscription seule.
 /// </summary>
 internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
@@ -168,6 +174,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                           ChampCodePostalDebiteur = "Code postal du débiteur", ChampVilleDebiteur = "Ville du débiteur";
 
     /// <summary>Les champs qui ne servent qu'à un débiteur hors RCS : saisis sans la case, ils sont refusés (en rouge), pas ignorés.</summary>
+    /// <summary>Le DEUXIÈME débiteur (lot 28 du plan-0b5d53ce ; RIG v2 tient une liste de débiteurs, PROC_CINS.cs:293-311) : un dossier RCS par son numéro de
+    /// gestion ou son SIREN, écrit à la validation seule, en DEBITEUR_END d'ordre 2.</summary>
+    internal const string Debiteur2 = "Deuxième débiteur", ChampGestion2 = "Numéro de gestion du deuxième débiteur", ChampSiren2 = "SIREN du deuxième débiteur";
     internal static readonly string[] ChampsDebiteurHorsRcs =
         [ChampDenominationDebiteur, ChampFormeDebiteur, ChampAdresseDebiteur, ChampCodePostalDebiteur, ChampVilleDebiteur];
 
@@ -196,6 +205,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>La case de la DERNIÈRE ligne d'un lot (étape Facturation) : elle écrit la facture UNIQUE de la demande mère, avec les frais
     /// tarifés par toutes les lignes du lot (PROC_CINSM.cs:382-438 : une facture pour le lot, sur la mère). Hypothèse de la V3, à confirmer.</summary>
     internal const string ChampFactureLot = "Facturer le lot";
+
+    // L'acte d'endettement (lot 28 du plan-0b5d53ce, 07/12/2026 ; OPE_ACTE_ENDETTEMENT.cs ; paramètre EtatActeEnd du type, Inscription.parametre.cs:523-532) :
+    // visible pour un type dont EtatActeEnd vaut 1 à 4 (0 : masqué), obligatoire pour 1 et 3. UN seul acte : la cardinalité 3 et 4 (plusieurs actes) reste au lot 38.
+    internal const string Acte = "Acte d'endettement", ChampCodeActe = "Code de l'acte", ChampDateActe = "Date de l'acte", ChampAuteur = "Auteur de l'acte",
+                          ChampLocalisation = "Localisation de l'auteur", ChampDateEnregistrement = "Date d'enregistrement", ChampLieuEnregistrement = "Lieu d'enregistrement",
+                          ChampReponseImpaye = "Réponse à l'impayé", ChampDuree = "Durée de validité de l'acte";
+    private sealed record ActeSaisi(string Code, DateTime? DateActe, string? Auteur, string? Localisation, DateTime? DateEnregistrement,
+                                    string? LieuEnregistrement, string? ReponseImpaye, string? Duree, string? Designation);
 
     // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : OPE_WARRANT.cs (13 colonnes WARRAN_* de RigBaseGreffe/GREFFE/WARRANT.cs) et
     // OPEG_INSCRIPTION.cs:396 (visibilité par EtatWarrant) ; la V3 n'avait pas l'étape. Le warrant : section « Warrant » du descripteur.
@@ -237,9 +254,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         ["IsRenouvelable"] = "R_TYPEINSCRI_RENOUVELABLE", ["IsObliCreEndMontant"] = "R_TYPEINSCRI_MONTANT_OBLIGATOIRE",
     };
 
-    internal const string NonRepris = "Non repris par la V3 : les frais postaux au poids (S, T), l'adresse du second créancier, " +
-                                      "plus de deux créanciers ou débiteurs, l'acte d'endettement, les parts nanties, le commentaire publiable, " +
-                                      "les mentions NJP et NJD (lot 39), les inscriptions sur bateau (chaîne blockchain absente).";
+    // fix-ok: correction (lot 28, 07/12/2026) -- cause mesurée : l'ancienne liste disait l'acte et le poids non repris, et « RIG v2 ne propose pas le
+    // créancier » ; ETP_FACTU_INS.cs:105-120 et :174 le proposent, PROC_CINS.cs:984-1007 calcule le poids. Ces points sont repris ici, et seuls les restes au lot 38 ou 39 restent.
+    internal const string NonRepris = "Non repris par la V3 : les frais postaux au poids d'un lot (S, T), l'adresse du second créancier, " +
+                                      "plus de deux créanciers ou débiteurs, les actes multiples, les parts nanties (lot 38), le commentaire publiable, " +
+                                      "les mentions NJP et NJD et les éditions sur demande (lot 39), les inscriptions sur bateau (chaîne blockchain absente).";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
     internal const string TypeTresor = "T";
@@ -327,6 +346,31 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 "Une réclamation ou un refus ne se saisit pas encore pour un débiteur hors RCS (RIG v2 le fait ; la V3 ne le reprend pas) : videz « Décision » pour valider l'inscription."));
 
         // Le SECOND créancier : son nom, et son SIREN s'il en a un (RIG v2 : une ligne CREANCIER de plus, ordre 2). Un SIREN sans nom ne s'écrit pas.
+        // Le deuxième débiteur : un dossier RCS, résolu comme le premier, et écrit à la validation seule (une réclamation ou un refus ne le retient pas).
+        // fix-ok: extension (lot 28, 07/12/2026) -- cause mesurée : aucun DEBITEUR_END d'ordre 2 n'était écrit ; RIG v2 tient une liste de débiteurs
+        // (PROC_CINS.cs:293-311 ; OPEG_DEBITEUR.cs).
+        var gestion2 = S(Debiteur2, ChampGestion2);
+        var siren2 = S(Debiteur2, ChampSiren2).Replace(" ", "", StringComparison.Ordinal);
+        DossierDebiteur? debiteur2 = null;
+        if (gestion2.Length > 0 || siren2.Length > 0)
+        {
+            if (decision.Length > 0)
+                erreurs.Add(IssueGeste.Champ(Debiteur2, ChampGestion2, "Le deuxième débiteur ne s'enregistre qu'à la validation : videz-le pour une réclamation ou un refus."));
+            var parGestion2 = gestion2.Length > 0 ? await DossierAsync(geste, "d.NumeroGestion = @v", gestion2, ct) : null;
+            var parSiren2 = siren2.Length > 0 ? await DossierAsync(geste, "d.Siren = @v", siren2, ct) : null;
+            if (gestion2.Length > 0 && parGestion2 is null)
+                erreurs.Add(IssueGeste.Champ(Debiteur2, ChampGestion2, $"Aucun dossier RCS ne porte le numéro de gestion {gestion2}."));
+            else if (siren2.Length > 0 && parSiren2 is null)
+                erreurs.Add(IssueGeste.Champ(Debiteur2, ChampSiren2, $"Aucun dossier RCS ne porte le SIREN {siren2}."));
+            else if (parGestion2 is not null && parSiren2 is not null && parGestion2.IdEntreprise != parSiren2.IdEntreprise)
+                erreurs.Add(IssueGeste.Champ(Debiteur2, ChampSiren2, $"Le SIREN {siren2} n'est pas celui du dossier {gestion2}."));
+            else
+            {
+                debiteur2 = parGestion2 ?? parSiren2;
+                if (debiteur2 is not null && debiteur is not null && debiteur2.IdEntreprise == debiteur.IdEntreprise)
+                    erreurs.Add(IssueGeste.Champ(Debiteur2, ChampGestion2, "Ce dossier est celui du premier débiteur : saisissez un autre débiteur."));
+            }
+        }
         var nomCreancier2 = S(SectionCreancier2, ChampNomCreancier2);
         if (nomCreancier2.Length == 0 && S(SectionCreancier2, ChampSirenCreancier2).Length > 0)
             erreurs.Add(IssueGeste.Champ(SectionCreancier2, ChampNomCreancier2,
@@ -363,7 +407,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (texteDate.Length > 0)
         {
             if (CreationV2.Date(texteDate) is { } d) dateInscription = d;
-            else erreurs.Add(IssueGeste.Champ(Inscription, ChampDate, $"« {ChampDate} » : date illisible ({texteDate})."));
+            else
+            {
+                // fix-ok: correction (lot 28, 07/12/2026) -- cause mesurée : banc PROC_CINS bloc 34 (date illisible) : « Erreur technique » 500, SqlDateTime overflow
+                // dans ParametreAsync, qui recevait DateTime.MinValue au lieu du champ rouge. Les lectures qui suivent se font à la date du jour ; le geste est refusé
+                // par le champ en rouge, rien n'est écrit.
+                erreurs.Add(IssueGeste.Champ(Inscription, ChampDate, $"« {ChampDate} » : date illisible ({texteDate})."));
+                dateInscription = geste.Maintenant.Date;
+            }
         }
         else dateInscription = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
 
@@ -404,6 +455,22 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // Le warrant (RIG v2 : OPE_WARRANT ; visible selon le paramètre EtatWarrant du type, OPEG_INSCRIPTION.cs:396) : lu et contrôlé ici, avant écriture.
         var warrantVisible = type is not null && await ParametreAsync(geste, type.Code, "EtatWarrant", dateInscription, ct) is "1" or "2" or "3" or "4";
         var warrant = LireWarrant(geste, decision.Length > 0, warrantVisible, erreurs);
+        // L'acte d'endettement : lu et contrôlé ici, avant toute écriture. Une réclamation, un refus ou une mise en attente ne le prend pas (RIG v2 : PROC_CINS).
+        // fix-ok: extension (lot 28, 07/12/2026) -- cause mesurée : grep ACTE_ENDETTEMENT dans cet écrivain : aucune écriture de l'acte ; RIG v2 l'écrit
+        // (OPE_ACTE_ENDETTEMENT.cs ; paramètre EtatActeEnd, Inscription.parametre.cs:523-532).
+        ActeSaisi? acte = null;
+        var etatActe = type is null ? null : await ParametreAsync(geste, type.Code, "EtatActeEnd", dateInscription, ct);
+        var acteVisible = etatActe is "1" or "2" or "3" or "4";
+        var acteObligatoire = etatActe is "1" or "3";
+        var acteSaisi = new[] { ChampCodeActe, ChampDateActe, ChampAuteur, ChampLocalisation, ChampDateEnregistrement, ChampLieuEnregistrement,
+                                ChampReponseImpaye, ChampDuree }.Any(c => S(Acte, c).Length > 0);
+        if (decision.Length > 0 && acteSaisi)
+            erreurs.Add(IssueGeste.Champ(Acte, ChampCodeActe, "L'acte d'endettement ne s'enregistre qu'à la validation de l'inscription : " +
+                                                              "retirez-le pour une réclamation, un refus ou une mise en attente."));
+        else if (acteSaisi && type is not null && !acteVisible)
+            erreurs.Add(IssueGeste.Champ(Acte, ChampCodeActe, $"Le type {type.Code} n'a pas d'acte d'endettement (paramètre EtatActeEnd du greffe) : retirez l'acte."));
+        else if (decision.Length == 0 && type is not null && acteVisible && (acteSaisi || acteObligatoire))
+            acte = await LireActeAsync(geste, type.Code, acteObligatoire, erreurs, ct);
 
         // La mention et le commentaire saisis avec l'inscription (RIG v2 : la case « Mention / Commentaire », OPEG_INSCRIPTION.Designer.cs:179) : lus et
         // contrôlés ici, avant toute écriture ; une réclamation, une mise en attente ou un refus n'en écrit aucun.
@@ -514,8 +581,40 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                   "saisissez l'article du renouvellement (« code » ou « code x quantité »)."
                 : $"L'article du type {t.Code} ({t.Libelle}) dépend d'un tarif que la V3 ne reprend pas (catégorie du bien, table commune RIG_PARAMETRE) : " +
                   "saisissez l'article de l'inscription (« code » ou « code x quantité »)."));
-        if (fraisAuPoids) geste.Calculer($"Frais postaux au poids du type {t.Code} non calculés par la V3 : ajoutez l'article courrier dans « Facturation › Articles ».");
-        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct);
+        // Les frais postaux au poids d'un S ou d'un T (PROC_CINS.cs:984-1007) : deux feuilles et leur enveloppe, puis l'article du poids à la date de l'inscription.
+        // Articles saisis par l'agent : ils remplacent le calcul (FacturationV2.PreparerAsync) ; la V3 le dit donc au lieu de le taire.
+        // Saisie par lot : l'envoi du lot se calcule sur son nombre de lignes (PROC_CINSM.cs:636-651), non repris ici : la V3 le signale.
+        // Ce qui se dit du poids dans le message du geste (une seule phrase, selon ce qui est fait) : facturé, remplacé par les articles saisis, ou non calculé.
+        string avisPoids = "";
+        if (fraisPostaux && fraisAuPoids && !envoiDejaDuLot && !enLot)
+        {
+            var codePoids = await CodeFraisAuPoidsAsync(geste, dateInscription, ct);
+            if (CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
+            {
+                articles.Add(new FacturationV2.ArticleDemande(codePoids, 1, "Envoi des documents"));
+                avisPoids = $" Frais postaux au poids du type {t.Code} : {codePoids} facturé.";
+            }
+            else
+                avisPoids = $" Frais postaux au poids du type {t.Code} : le greffe facture {codePoids} ; vos articles saisis le remplacent, " +
+                            $"ajoutez « {codePoids} » dans « Facturation › Articles » s'il est dû.";
+        }
+        else if (fraisPostaux && fraisAuPoids && enLot && !envoiDejaDuLot)
+            avisPoids = $" Frais postaux au poids du type {t.Code} d'un lot non calculés par la V3 : ajoutez l'article courrier dans « Facturation › Articles ».";
+        // Le créancier proposé en client (RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174) : sans « Client à facturer », la facture
+        // va à son client divers, de son nom et de son adresse, créés à l'écriture. L'adresse s'écrit AVANT la préparation : un refus qui suit annule tout.
+        // fix-ok: correction (lot 28, 07/12/2026) -- cause mesurée : ETP_FACTU_INS.cs:105-120 et :174 proposent le créancier en client divers ; la V3 ne le
+        // proposait pas (PreparerAsync sans clientPropose) et sa note « RIG v2 ne propose rien » était fausse.
+        int? idAdresseCreancier = null;
+        if (adresse.Length > 0)
+            idAdresseCreancier = await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+            {
+                ["NomVoie"] = adresse, ["CodePostal"] = codePostal, ["Localite"] = ville.ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
+            }, ct);
+        FacturationV2.ClientChoisi? clientCreancier = idAdresseCreancier is { } idAdresse && nomCreancier.Length > 0
+            ? await FacturationV2.ClientDiversAsync(geste, "PM", nomCreancier, null, idAdresse, ct)
+            : null;
+        var (preparation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, dateInscription, false, ct,
+            clientPropose: clientCreancier);
         if (preparation is null) return refusFacture!;
 
         // Les gardes du lot, avant toute écriture : un lot déjà facturé ne reçoit plus de ligne ; un lot ne facture qu'à un client ; un encaissement
@@ -568,12 +667,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["NumeroRegistre"] = registre,
         }, ct);
 
-        int? idAdresseCreancier = null, idDomicile = null;
-        if (adresse.Length > 0)
-            idAdresseCreancier = await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
-            {
-                ["NomVoie"] = adresse, ["CodePostal"] = codePostal, ["Localite"] = ville.ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
-            }, ct);
+        int? idDomicile = null;
         if (S(Creancier, ChampDomicile) is { Length: > 0 } domicile)
             idDomicile = await geste.InsererAsync("v2.DOMICILE_ELU", "DMCEL_ID_DMCEL", new Dictionary<string, object?>
             {
@@ -632,6 +726,18 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["DBEND_PATRONYME"] = pm ? null : deb.Patronyme, ["DBEND_PRENOMS"] = pm ? null : Vide(deb.Prenom), ["DBEND_NUM_SIREN"] = Vide(deb.Siren),
         }, ct);
         // Le warrant de l'inscription (RIG v2 : Inscription.Sauve, Inscription.cs:1876-1881 ; WARRANT.WARRAN_ID_INSCR = l'inscription).
+        // Le deuxième débiteur, d'ordre 2 (DEBITEUR_END, comme le premier : Inscription.cs:1792-1827), écrit à la validation seule.
+        if (debiteur2 is not null)
+        {
+            var pm2 = debiteur2.Patronyme.Length == 0;
+            await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", new Dictionary<string, object?>
+            {
+                ["DBEND_ID_RPRTR"] = debiteur2.IdEntreprise, ["DBEND_ID_INSCR"] = idInscription, ["DBEND_ID_ADRBS"] = debiteur2.IdAdresse, ["DBEND_NUM_ORDRE"] = (short)2,
+                ["DBEND_CIVILITE"] = debiteur2.Civilite.Length > 0 ? debiteur2.Civilite : pm2 ? "PM" : null, ["DBEND_DATE_NAISS_FORCEE"] = false,
+                ["DBEND_FORME_JURIDIQUE_UTI"] = Vide(debiteur2.FormeJuridique), ["DBEND_DENOMINATION"] = pm2 ? Vide(debiteur2.Denomination) : null,
+                ["DBEND_PATRONYME"] = pm2 ? null : debiteur2.Patronyme, ["DBEND_PRENOMS"] = pm2 ? null : Vide(debiteur2.Prenom), ["DBEND_NUM_SIREN"] = Vide(debiteur2.Siren),
+            }, ct);
+        }
         if (warrant is not null)
             await geste.InsererAsync("v2.WARRANT", "WARRAN_ID_WARRAN", new Dictionary<string, object?>
             {
@@ -641,6 +747,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 ["WARRAN_LIEU_INITIAL"] = Vide(warrant.LieuInitial), ["WARRAN_NUM_ORDRE_ATTRIB"] = warrant.NumOrdre,
                 ["WARRAN_ACCEPTATION_GARDE"] = warrant.Garde, ["WARRAN_INTERDICTION_ALIENER"] = warrant.Interdiction,
             }, ct);
+        // L'acte d'endettement de l'inscription (ACTE_ENDETTEMENT, OPE_ACTE_ENDETTEMENT.cs), écrit avec elle.
+        if (acte is not null) await EcrireActeAsync(geste, idInscription, acte, ct);
         var idFormalite = await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
         {
             ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = dateInscription, ["FMEDT_NUM_REGISTRE"] = registre,
@@ -792,7 +900,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                       (reclamee is null ? "" : $", réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (precedente is null ? "" : $" ; elle renouvelle l'inscription {precedente.Numero}, radiée le {FormeLigne.Date(dateInscription)} et devenue non " +
                                                  "renouvelable, une mention en marge sur chacune") +
-                      $" ; {facture.Message} ; {EditionsRcsV2.Message(editions)}{(idCommande is null ? "" : " ; certificat d'endettement commandé, en attente de traitement")}.{(fraisAuPoids ? $" Frais postaux au poids du type {t.Code} non calculés par la V3." : "")} {NonRepris}";
+                      $" ; {facture.Message} ; {EditionsRcsV2.Message(editions)}{(idCommande is null ? "" : " ; certificat d'endettement commandé, en attente de traitement")}.{avisPoids} {NonRepris}";
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"l'inscription {numeroInscription} ({t.Code}) de {deb.Designation}", idInscription.ToString(CultureInfo.InvariantCulture), "a cree",
                 null, new { Inscription = numeroInscription, Type = t.Code, Registre = registre, Date = FormeLigne.Date(dateInscription), Debiteur = deb.NumeroGestion,
@@ -1125,6 +1233,99 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (date is null) erreurs.Add(IssueGeste.Champ(SectionMention, ChampDateMention, $"« {ChampDateMention} » : date illisible ({dateSaisie})."));
         }
         return new MentionSaisie(typeValide, texte.Length > 0 ? texte : null, date, commentaire.Length > 0 ? commentaire : null);
+    }
+
+    /// <summary>L'acte d'endettement saisi (lot 28) : son code doit être un acte compatible avec le type (CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND, RIG v2
+    /// OPE_ACTE_ENDETTEMENT.cs) ; la date et l'auteur sont exigés selon le code ; les longueurs des colonnes ACTE_ENDETTEMENT sont contrôlées avant écriture.</summary>
+    private static async Task<ActeSaisi?> LireActeAsync(GesteEnCours geste, string type, bool obligatoire, List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        string Lu(string champ) => CreationV2.Saisi(geste, Acte, champ);
+        var code = Lu(ChampCodeActe);
+        if (code.Length == 0)
+        {
+            erreurs.Add(IssueGeste.Champ(Acte, ChampCodeActe, obligatoire
+                ? $"« {ChampCodeActe} » est obligatoire pour le type {type} (paramètre EtatActeEnd du greffe)."
+                : CreationV2.Obligatoire(ChampCodeActe)));
+            return null;
+        }
+        string? codeTable = null, designation = null;
+        var dateExigee = false;
+        var auteurExige = false;
+        await using (var r = await geste.LireAsync("""
+            SELECT c.R_CODEACTEEN_VALEUR, c.R_CODEACTEEN_DATE_PIECE_OBLIG, c.R_CODEACTEEN_TEXTE_PAR_DEFAUT, p.CPBTA_COMPATIBLE_AUTEUR
+            FROM v2.CODE_ACTE_END AS c
+            JOIN v2.COMPATIBILITE_TYPEINS_ACTEEND AS p ON p.CPBTA_CODE_ACTE_ENDETTEMENT = c.R_CODEACTEEN_VALEUR
+            WHERE c.R_CODEACTEEN_VALEUR = @c AND p.CPBTA_TYPE_INSCRIPTION = @t AND p.CPBTA_COMPATIBLE_INS = 1
+            """, ct, new SqlParameter("@c", code), new SqlParameter("@t", type)))
+        {
+            if (await r.ReadAsync(ct))
+            {
+                codeTable = r.GetString(0).Trim();
+                dateExigee = !r.IsDBNull(1) && r.GetBoolean(1);
+                designation = r.IsDBNull(2) ? null : Vide(r.GetString(2).Trim());
+                auteurExige = !r.IsDBNull(3) && r.GetBoolean(3);
+            }
+        }
+        if (codeTable is null)
+        {
+            erreurs.Add(IssueGeste.Champ(Acte, ChampCodeActe, $"« {ChampCodeActe} » : {code} n'est pas un acte d'endettement compatible avec le type {type} " +
+                                                              "(CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND)."));
+            return null;
+        }
+
+        var dateTexte = Lu(ChampDateActe);
+        DateTime? dateActe = null;
+        if (dateTexte.Length > 0)
+        {
+            dateActe = CreationV2.Date(dateTexte);
+            if (dateActe is null) erreurs.Add(IssueGeste.Champ(Acte, ChampDateActe, $"« {ChampDateActe} » : date illisible ({dateTexte})."));
+        }
+        else if (dateExigee) erreurs.Add(IssueGeste.Champ(Acte, ChampDateActe, $"« {ChampDateActe} » est obligatoire pour l'acte {codeTable}."));
+        var auteur = Lu(ChampAuteur);
+        if (auteur.Length == 0 && auteurExige) erreurs.Add(IssueGeste.Champ(Acte, ChampAuteur, $"« {ChampAuteur} » est obligatoire pour l'acte {codeTable}."));
+        var dateEnregistrementTexte = Lu(ChampDateEnregistrement);
+        DateTime? dateEnregistrement = null;
+        if (dateEnregistrementTexte.Length > 0)
+        {
+            dateEnregistrement = CreationV2.Date(dateEnregistrementTexte);
+            if (dateEnregistrement is null)
+                erreurs.Add(IssueGeste.Champ(Acte, ChampDateEnregistrement, $"« {ChampDateEnregistrement} » : date illisible ({dateEnregistrementTexte})."));
+        }
+        var localisation = Lu(ChampLocalisation);
+        var lieu = Lu(ChampLieuEnregistrement);
+        var reponse = Lu(ChampReponseImpaye);
+        var duree = Lu(ChampDuree);
+        if (auteur.Length > 128) erreurs.Add(IssueGeste.Champ(Acte, ChampAuteur, $"« {ChampAuteur} » : 128 caractères au plus (ACEND_AUTEUR)."));
+        if (localisation.Length > 128) erreurs.Add(IssueGeste.Champ(Acte, ChampLocalisation, $"« {ChampLocalisation} » : 128 caractères au plus (ACEND_LOCALISATION_AUTEUR)."));
+        if (lieu.Length > 35) erreurs.Add(IssueGeste.Champ(Acte, ChampLieuEnregistrement, $"« {ChampLieuEnregistrement} » : 35 caractères au plus (ACEND_LIEU_ENREGISTREMENT)."));
+        if (reponse.Length > 35) erreurs.Add(IssueGeste.Champ(Acte, ChampReponseImpaye, $"« {ChampReponseImpaye} » : 35 caractères au plus (ACEND_REPONSE_IMPAYE)."));
+        if (duree.Length > 2) erreurs.Add(IssueGeste.Champ(Acte, ChampDuree, $"« {ChampDuree} » : 2 caractères au plus (ACEND_DUREE_VALIDITE)."));
+        return new ActeSaisi(codeTable, dateActe, Vide(auteur), Vide(localisation), dateEnregistrement, Vide(lieu), Vide(reponse), Vide(duree), designation);
+    }
+
+    /// <summary>La ligne ACTE_ENDETTEMENT de l'inscription (ActeEndettement.cs) : ses dates, son auteur, sa réponse à l'impayé, sa durée de validité. Le certificat
+    /// de dépôt et l'état d'édition restent à faux : les éditions de l'acte ne sont pas reprises. Renvoie l'identifiant de la ligne.</summary>
+    private static Task<int> EcrireActeAsync(GesteEnCours geste, int idInscription, ActeSaisi a, CancellationToken ct) =>
+        geste.InsererAsync("v2.ACTE_ENDETTEMENT", "ACEND_ID_ACEND", new Dictionary<string, object?>
+        {
+            ["ACEND_ID_INSCR"] = idInscription, ["ACEND_CODE_ACTE_END"] = a.Code, ["ACEND_DATE_ACTE"] = a.DateActe, ["ACEND_AUTEUR"] = a.Auteur,
+            ["ACEND_LOCALISATION_AUTEUR"] = a.Localisation, ["ACEND_DATE_ENREGISTREMENT"] = a.DateEnregistrement, ["ACEND_LIEU_ENREGISTREMENT"] = a.LieuEnregistrement,
+            ["ACEND_REPONSE_IMPAYE"] = a.ReponseImpaye, ["ACEND_DUREE_VALIDITE"] = a.Duree, ["ACEND_DESIGNATION"] = a.Designation,
+            ["ACEND_ETAT_EDIT_C"] = false, ["ACEND_CERTIFICAT_DEPOT"] = false,
+        }, ct);
+
+    /// <summary>Le courrier au poids de l'envoi d'un S ou d'un T (PROC_CINS.cs:984-1007) : deux feuilles (l'inscription et la facture) à 5 g chacune, et une
+    /// enveloppe de 5, 7 ou 15 g selon le nombre de feuilles que les réglages du greffe admettent (INS_MAX_FEUILLES_ENVELOPPE_DL, _C5, lus à 0 quand ils
+    /// manquent, comme RIG v2). Le code 801 jusqu'à 20 g, 802 jusqu'à 50 g, 803, 804, 805 (Article.GetArticleCourrierByPoids, Article.cs:350-362), puis sa
+    /// correspondance à la date de l'inscription (ARTICLE_CORRESP).</summary>
+    private static async Task<string> CodeFraisAuPoidsAsync(GesteEnCours geste, DateTime date, CancellationToken ct, int feuilles = 2)
+    {
+        var maxDl = Entier(await FacturationV2.ReglageAsync(geste, "INS_MAX_FEUILLES_ENVELOPPE_DL", ct));
+        var maxC5 = Entier(await FacturationV2.ReglageAsync(geste, "INS_MAX_FEUILLES_ENVELOPPE_C5", ct));
+        var enveloppe = feuilles <= maxDl ? 5 : feuilles <= maxC5 ? 7 : 15;
+        var poids = 5 * feuilles + enveloppe;
+        var code = poids <= 20 ? "801" : poids <= 50 ? "802" : poids <= 100 ? "803" : poids <= 250 ? "804" : "805";
+        return await FacturationV2.CorrespondanceAsync(geste, code, date, ct) ?? code;
     }
 
     /// <summary>La demande MÈRE du lot du geste : celle que la 1re ligne écrite du même lot a créée. Sa trace « a cree » porte l'identifiant du lot

@@ -178,3 +178,55 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 controle: SELECT COUNT(*) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 0
 controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(varchar(8), z.ZNNT_DATE, 112), '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire seul lot 28|20250616|0
+---
+# Lot 28 (A2). Jumeau accepte de (A1) : le meme acte NOT AVEC son auteur, SANS « Client à facturer » : l'acte est ecrit avec l'inscription (ACTE_ENDETTEMENT),
+#   et la facture va au CREANCIER PROPOSE EN CLIENT DIVERS (PEAC (FRANCE), ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+valeur: Bien concerné › Désignation du bien = MATERIEL DU BANC LOT 28
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.ACTE_ENDETTEMENT AS a JOIN rec.Inscription AS i ON i.Id = a.ACEND_ID_INSCR WHERE i.TypeInscription = 'L' AND a.ACEND_CODE_ACTE_END = 'NOT' AND a.ACEND_AUTEUR = 'Maître DUPONT' AND CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112) = '20250701' => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.DMND_CODE_PROSS = 'CINS' AND c.Nom = 'PEAC (FRANCE)' => 1
+---
+# Lot 28 (B2). Jumeau accepte de (B1) : un DEUXIEME debiteur, un autre dossier RCS (2013B60001, SIREN 523006010), ecrit a la validation en DEBITEUR_END d'ordre 2
+#   (Inscription.cs:1792-1827), avec le premier d'ordre 1 (2013B13301).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = 2013B60001
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-05
+valeur: Créancier › Nom du créancier = CREANCIER DEUX LOT28
+valeur: Créancier › Adresse du créancier = 4 avenue du Test
+valeur: Créancier › Code postal = 75008
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR WHERE i.TypeInscription = 'L' AND d.DBEND_NUM_ORDRE = 2 AND d.DBEND_NUM_SIREN = '523006010' => 1
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR WHERE i.TypeInscription = 'L' AND d.DBEND_NUM_ORDRE = 1 AND d.DBEND_NUM_SIREN = '513133010' AND i.Id IN (SELECT dd.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS dd WHERE dd.DBEND_NUM_ORDRE = 2 AND dd.DBEND_NUM_SIREN = '523006010') => 1
+---
+# Lot 28 (C2). Jumeau accepte de (C1) : un privilège du Trésor (T) SANS acte, SANS article saisi, « Facturer les frais postaux » coché : la facture prend le courrier
+#   AU POIDS (801 : deux feuilles de 5 g et une enveloppe DL de 5 g = 15 g, PROC_CINS.cs:984-1007, Article.cs:350-362) au créancier proposé en client divers.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-07-06
+valeur: Créancier › Nom du créancier = BANQUE TEST LOT28
+valeur: Créancier › Adresse du créancier = 8 rue de Belgrade
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Créance › Montant total = 1234,56
+valeur: Facturation › Facturer les frais postaux = true
+resultat: fait
+contient: Frais postaux au poids du type T : 801 facturé.
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE c.Nom = 'BANQUE TEST LOT28' AND a.ARTUT_CODE_ARTICLE = '801' => 1
+---
