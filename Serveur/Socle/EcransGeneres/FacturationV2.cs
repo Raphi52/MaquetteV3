@@ -844,8 +844,10 @@ internal static class FacturationV2
     /// <param name="tarifesRattaches">Les articles TARIFES (sans facture) d'une injonction que ce depot regularise et que sa facture
     /// emporte (le reglage SURV_NO_FACT_BY_TYPE_DEC, FT 18040 : DoAvantTableauEdition, OPE_EXERCICES.cs:466-475, leur donne le client de la
     /// facture ; Facture.ConvertArticleDataToArticleUtilise, Facture.cs:688, les prend dans l'affaire). Lot 5 du plan-0b5d53ce.</param>
+    /// <param name="payeurFacture">Le tiers payeur CHOISI pour la facture (lot 30, plan-0b5d53ce) : un identifiant, 0 pour le débiteur (pas de
+    /// payeur), absent pour celui de la PC (EcritureFactures.TiersPayeurPcAsync). Ne sert qu'à un client en compte.</param>
     internal static async Task<(Facturation? Facturation, int? IdClientCree, string? Refus)> EcrireAsync(GesteEnCours geste, Preparation p,
-        DemandeAFacturer d, CancellationToken ct, IReadOnlyCollection<int>? tarifesRattaches = null)
+        DemandeAFacturer d, CancellationToken ct, IReadOnlyCollection<int>? tarifesRattaches = null, int? payeurFacture = null)
     {
         // Le client divers du siège (Client.Sauve : abrégé TEMPO, puis « DI » + identifiant sur 8 chiffres).
         var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
@@ -858,7 +860,7 @@ internal static class FacturationV2
                 new SqlParameter("@c", idClient), new SqlParameter("@id", tarife));
 
         // La facture (PROC_FACTURE par le moteur : les règles de Facture.Sauve).
-        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct);
+        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture);
         if (facture is null) return (null, null, refus);
 
         // Les refus et réclamations non facturés du dossier (RRAFA_NUMERO_FACTURE), case « Ajout frais refus » cochée ou non

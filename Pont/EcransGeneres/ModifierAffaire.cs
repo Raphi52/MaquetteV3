@@ -152,8 +152,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte
                 // de la PC, ses articles se saisissent ici (EcrivainProceduresCollectives.cs). Au forfait, ou au reglage « N », rien n'est facturé.
                 Marche("Facturation", "Une PC hors forfait au réglage « F » ou « T » passe au compte de la PC : au réglage « F » elle est facturée, au réglage « T » " +
-                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé.", false,
-                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition",
+                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé. " +
+                    "Le tiers payeur de la facture se choisit par son abrégé ; vide, c'est celui de la PC.", false,
+                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition", "Tiers-payeur de la facture",
                     Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"), "Banque", "Payeur", Champ.Case("Éditer un reçu")),
             ],
             Lignes =

@@ -407,3 +407,56 @@ resultat: refuse
 erreur: Éléments actifs › N° de l'élément = « N° de l'élément » : indiquez l'élément à supprimer.
 message: « N° de l'élément » : indiquez l'élément à supprimer.
 controle: SELECT STRING_AGG(CONVERT(varchar(3), ELMAC_NUM_ORDRE) + ':' + ISNULL(CONVERT(varchar(10), ELMAC_DATE_LIMITE, 23), '-') + ':' + CAST(ELMAC_AREPRENDRE AS varchar(1)) + CAST(ELMAC_CEDE AS varchar(1)) + ':' + ELMAC_MONNAIE, ' ') WITHIN GROUP (ORDER BY ELMAC_NUM_ORDRE) FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = 1316103 => 1:2026-07-15:00:EUR
+---
+# 49. Le tiers payeur de la FACTURE se choisit a l'etape Facturation (RIG v2 : la liste « Tiers-payeur » d'OPE_FACTURE_INFOS.cs, :53-70, ne propose
+#     que les payeurs principaux et le debiteur, ULT_COMBO_PAYEUR.cs:16-17). Choisi TPG (principal, 2400206) : la facture le porte ; la PC garde L14A (2400201).
+#     Les articles et la demande sont ceux du bloc 16 (meme client 1316601, reglage « F »).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-05
+valeur: Facturation › Articles = 21-42 x 2
+valeur: Facturation › Articles = 21-52
+valeur: Facturation › Tiers-payeur de la facture = TPG
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe
+contient: facture n°
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 50. Jumeau refuse : « L14E » existe mais n'est pas un payeur principal (RIG v2 ne le propose pas, ULT_COMBO_PAYEUR.cs:16) : refus, le champ
+#     « Tiers-payeur de la facture » passe en rouge ; rien n'est ecrit : la date reste celle du bloc 49 et la derniere facture garde TPG.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-06
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = L14E
+resultat: refuse
+erreur: Facturation › Tiers-payeur de la facture = « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+message: « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 51. Jumeau refuse : « INCONNU » n'existe pas parmi les payeurs du greffe : refus au meme champ, meme message ; rien n'est ecrit (bloc 49 inchange).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-07
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = INCONNU
+resultat: refuse
+erreur: Facturation › Tiers-payeur de la facture = « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+message: « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 52. « DEBITEUR » (le « * DEBITEUR * » de RIG v2, valeur 0 du combo) : la facture n'a pas de tiers payeur (NULL : RIG_DEV n'a jamais FACTU_ID_PYEUR = 0) ;
+#     la PC garde L14A et sa date passe au 08/03/2026.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-08
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = DEBITEUR
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => NULL
+controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201

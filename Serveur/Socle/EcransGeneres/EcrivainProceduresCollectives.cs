@@ -56,7 +56,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (MAJActeSaisine, :2915-2920), compteur de mises a jour + 1, date de mise a jour, etat info ramene a 1 ou 2 ;
 ///   - PC FACTUREE (mode « Facturer ») : la demande de code MPC validee sur la PC (DMND_CODE_PROSS « MPC », DOSSIER_DEMANDE sur le
 ///     sequenceur 2P, CreationV2.CreerDemandeAsync et RattacherAsync, comme DepotsPcV2.EcrireAsync), puis sa facture au compte de la PC
-///     (FacturationV2.EcrireAsync : articles, facture, tiers payeur EcritureFactures.TiersPayeurPcAsync, encaissement, reçu s'il est
+///     (FacturationV2.EcrireAsync : articles, facture, son tiers payeur -- celui saisi « Tiers-payeur de la facture », OPE_FACTURE_INFOS.cs:53-70,
+///     sinon celui de la PC par EcritureFactures.TiersPayeurPcAsync --, encaissement, reçu s'il est
 ///     demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture, source PROC_COLL et PRCLL_NUMERO_SOURCE ;
 ///     OPE_FACTU_GESTCOM.cs:1441 et :1555-1575), imprimee d'office, ou selon GRPAR_EDIT_FACT_COMPTE_PC au compte d'un client en compte (:1537-1548,
 ///     ImpressionFactureAsync) ; le tableau des editions de la demande (EditionsV2.DuGesteAsync) ;
@@ -139,10 +140,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles), GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampMode),
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampMontant), GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampBanque),
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampPayeur), GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampRecu),
+        GesteEcran.Cle(FacturationV2.Etape, ChampTiersPayeurFacture),
     ];
 
     private static readonly string ClefModeFacturation = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation);
     private static readonly string ClefArticles = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles);
+
+    /// <summary>Le tiers payeur de la FACTURE (lot 30, 07/12/2026) : le choix de l'étape Facturation (RIG v2 : combo « Tiers-payeur »,
+    /// OPE_FACTURE_INFOS.cs:53-70, défaut = celui de la PC ; liste = payeurs principaux + « * DEBITEUR * », ULT_COMBO_PAYEUR.cs:16-17).
+    /// Un abrégé saisi ; vide : celui de la PC. Distinct du « Payeur » de l'encaissement (FacturationV2.ChampPayeur).</summary>
+    private const string ChampTiersPayeurFacture = "Tiers-payeur de la facture";
+    private static readonly string ClefTiersPayeurFacture = GesteEcran.Cle(FacturationV2.Etape, ChampTiersPayeurFacture);
 
     /// <summary>Les saisies de la section « Événements » (lot 30) : un évènement survenu (son code, sa date) et les évènements à venir.</summary>
     private static readonly string ClefCodeSurvenu = GesteEcran.Cle(SectionEvenements, ChampEvenementSurvenu);
@@ -508,6 +516,30 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             return Rouge(ClefArticles, "Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, " +
                                        "un par ligne (« 26-42 » ou « 801 x 2 »).");
 
+        // 5 bis. Le tiers payeur de la FACTURE, saisi comme RIG v2 (combo « Tiers-payeur », OPE_FACTURE_INFOS.cs:53-70) : un abrege de payeur
+        //    PRINCIPAL du greffe (ULT_COMBO_PAYEUR.cs:16), ou « DEBITEUR » (valeur 0 du combo : la facture n'a pas de payeur). Resolu AVANT toute
+        //    ecriture : un refus n'ecrit rien. Une tarification n'a pas de facture : le champ y est refuse, il ne s'y appliquerait pas.
+        int? payeurFacture = null;
+        var tiersSaisi = (geste.Valeur(FacturationV2.Etape, ChampTiersPayeurFacture) ?? "").Trim();
+        if (tiersSaisi.Length > 0)
+        {
+            if (tarifer)
+                return Rouge(ClefTiersPayeurFacture, "Une tarification n'a pas de facture : ce tiers payeur ne s'applique qu'à une facture. Videz-le.");
+            if (tiersSaisi is "DEBITEUR" or "* DEBITEUR *") payeurFacture = 0;
+            else
+            {
+                var principaux = new List<int>();
+                await using (var r = await geste.LireAsync("SELECT TOP (2) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_IS_PRINCIPAL = 1 AND PYEUR_ABREGE = @a ORDER BY PYEUR_ID_PYEUR",
+                                 ct, new SqlParameter("@a", tiersSaisi)))
+                    while (await r.ReadAsync(ct)) principaux.Add(r.GetInt32(0));
+                if (principaux.Count == 0)
+                    return Rouge(ClefTiersPayeurFacture, $"« {tiersSaisi} » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.");
+                if (principaux.Count > 1)
+                    return Rouge(ClefTiersPayeurFacture, $"« {tiersSaisi} » désigne plusieurs tiers payeurs principaux du greffe : leur abrégé doit être unique.");
+                payeurFacture = principaux[0];
+            }
+        }
+
         // 6. La facture (ou la tarification) preparee AVANT toute ecriture (comme DepotsPcV2.PreparerFactureAsync) : le client propose
         //    est le compte de la PC (PROC_MPC.cs:474-478), la date de reference celle de la PC (DateReferenceFacturation). Les articles sont
         //    ceux que l'agent saisit : RIG v2 n'en calcule pas pour une modification (PROC_MPC.cs:550, DoGenererLesArticles, sans effet).
@@ -611,7 +643,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 }
                 else
                 {
-                    var (facturation, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct);
+                    var (facturation, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct, payeurFacture: payeurFacture);
                     if (facturation is null) return IssueGeste.Refuser(refusEcriture!);
                     messageFacture = facturation.Message();
                     tracesFacture.AddRange(facturation.Traces(idClientCree));

@@ -1453,6 +1453,9 @@ File.Delete(supportVidiged);
         LigneMpc("C", "P-1316105"),                                                       // au forfait, sans entreprise : refuse
         LigneMpc("D", "P-1316102", new Dictionary<string, string> { [CleArticlesMpc] = "21-42" }), // hors forfait, facturee : ecrite, sa facture
     ]);
+    // Les factures du client 1316601 AVANT le lot : les blocs 49 et 52 de Apres/PROC_MPC.gestes (lot 30, tiers payeur) en ajoutent, joues avant
+    // cette section. Le lot doit en ecrire UNE de plus : la regle est « avant + 1 », pas un nombre fixe.
+    var facturesAvantLot = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
     var (statutMpc, ecritMpc) = await JouerLotMpc(lotMpc);
     var dateA = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316104");
     var dateB = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106");
@@ -1464,10 +1467,10 @@ File.Delete(supportVidiged);
            && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissement et chiffres › Établissement", Message: AdresseMpc }]
            && ecritMpc.Lignes[2].Resultat.Erreurs is [{ Champ: "Entité judiciaire › Numéro de PC", Message: EntrepriseMpc }]
            && ecritMpc.Lignes[3].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
-           && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == "2"
+           && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == (int.Parse(facturesAvantLot) + 1).ToString()
            && await Valeur("SELECT ISNULL(CONVERT(varchar(10), CHFPC_NB_CREANCES), '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106") == "5",
         $"PC par lot (le jeu pose les valeurs communes « {Date} ») : {LignesMpc(ecritMpc)} ; cessations relues A {dateA}, B {dateB}, C {dateC}, D {dateD} ; " +
-        $"factures au compte MPCDIV : {facturesD}");
+        $"factures au compte MPCDIV : {facturesD} (avant le lot : {facturesAvantLot})");
 
     // (b) « Vérifier » le meme lot, une AUTRE date : ses controles passent ligne par ligne, et rien n'est ecrit (B reste au 25/02).
     var (statutVerif, verif) = await JouerLotMpc(new LotGestes(TypeGeste.Enregistrer, new Dictionary<string, string> { [CleDateMpc] = "2026-02-26" },
