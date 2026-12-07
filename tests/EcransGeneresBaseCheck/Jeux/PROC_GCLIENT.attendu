@@ -4,6 +4,7 @@
 # Ligne : compte · abrege · type · statut | groupe | etat. Le groupe « Compte PC » = EstComptePc ; l'etat : sans nom AFaire, statut A
 # Validee, autre EnCours ; sans statut connu (NULL) pas de mot (LETTRAGE ATTENTE, L13LATT).
 NPC CLIENT EXISTANT | compte 41100199 · abrégé 26EX0002 · PC · actif | Compte PC | Validee | []
+CLIENT PC LOT 27 | compte 41100301 · abrégé 27EX0301 · PC · actif | Compte PC | Validee | []
 CLIENT EN COMPTE AUD | compte 1700961 · abrégé AUD17C · En compte · actif | Standard | Validee | []
 BANC9 COMPTE | compte 411B9COMPTE · abrégé B9COMPTE · En compte | Standard | EnCours | []
 ALPHA BALANCE | compte 41973001 · abrégé BALA · En compte · actif | Standard | Validee | []
