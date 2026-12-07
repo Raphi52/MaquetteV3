@@ -98,7 +98,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"], // NDILGRP_LIBELLE de RIG_DEV
             Sections =
             [
-                Marche("Indicateurs", "Les nombres de dossiers et les dates viennent du calcul de nuit des surveillances (sa date est dans la ligne). Une date de dernière relance ou d'injonction plus vieille que le délai du groupe (90 jours dans RIG_DEV) est signalée « délai dépassé ». « NC » : la surveillance n'a pas de relance ou de radiation.", true,
+                Marche("Indicateurs", "Les nombres de dossiers et les dates viennent du calcul de nuit des surveillances (sa date est dans la ligne). Une date de dernière relance ou d'injonction plus vieille que le délai de son groupe est signalée « délai dépassé ». « NC » : la surveillance n'a pas de relance ou de radiation.", true,
                     "Type", "Libellé", Champ.Nombre("Nb dossiers à relancer"), Champ.Date("Date dernière relance"), Champ.Nombre("Nb dossiers à enjoindre"),
                     Champ.Date("Date dernière injonction"), Champ.Nombre("Nb dossiers à radier"), Champ.Date("Date dernière radiation")),
                 Marche("Relances", "« Relances » relance d'un coup tous les dossiers à relancer des surveillances cochées, avec la recherche de leur écran (Relances comptes annuels, Relances bénéficiaires) : ses courriers, ses demandes, son contrôle des 1 500 relances. Une surveillance sans relance (« NC »), ou dont la relance n'a pas encore d'écran dans RIG v3, est refusée en rouge : décochez-la.", false,

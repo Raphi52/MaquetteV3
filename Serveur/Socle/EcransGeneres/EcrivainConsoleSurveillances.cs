@@ -32,16 +32,21 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      _AddSurveillance via OPE_SURVEILLANCES.cs:170-178) ; « Injonctions » : une gestion a injonction (seule INJ montre le bouton,
 ///      OPE_SURVEILLANCES.cs:44-52) ; « Radiations d'office » : une gestion relance et radiation (RELROF, :53-60), pas sans radiation ;
 ///   3. la surveillance a son ecran dans RIG v3 pour ce geste (ci-dessus) -- sinon la ligne le dit.
-/// NON REPRIS (nomme, refuse en rouge sur sa ligne) : la radiation et la mention d'office des surveillances du greffe (MOFSURV,
-/// PROC_ROFSURV.dll) ; les relances et injonctions des surveillances autres que SDCA et SDBE (SAGREM, SASSOSCI, SDUREE, S123-xxx...),
-/// dont la V3 n'a pas encore l'ecran ; le parametrage (SURV_PARAM), le suivi (SUIVI_SURV, un export Excel) et la documentation (PDF) de
-/// la barre de la console ; les « Notifications » (ORDOSIGN), « Citations » (GCONV), retours de citation (RSIG) et de cabinet (RETCAB) du
-/// groupe, qui sont des ecrans a eux (Ordonnances a signer, Convocations...), et le retour de notification (RNSURV/RNSURVDEMAT : l'ecran
-/// « Retour de notification démat », a cote de celui-ci dans le menu).
-/// LOT 31 du plan-0b5d53ce (decision du chef, 04/12/2026, msg-2b98936a) : les relances et injonctions des 20 autres natures (2 622
-/// relances dans RIG_DEV depuis le 01/01/2025 : SAGREM 829, SPERT 696, SDEADPM 586, SDIVBE47-1 216, SDIVBE47 126, S123-130 74...,
-/// chacune avec sa recherche, PROC_RSURV.cs:75-180) et la radiation ou mention d'office MOFSURV (4 demandes ROFSURV). L'injonction de
-/// payer n'est pas dans cette console (OPE_GROUPE_SURVEILLANCE.cs:89-112 ; aucune nature IP dans RIG_DEV) : c'est l'ecran PROC_SURVIP.
+/// NON REPRIS, refuse en rouge sur sa ligne, sans rien ecrire. Cause commune : la requete de recherche d'une surveillance est une requete
+/// de la base du greffe (NATURE_DILIGENCE_PARAM, SqlSelect, lue par RIG v2 a NatureDiligence.parametre.cs:876), ecrite en noms V2 (DOSSIER_RCS,
+/// DSSRC_*, ACTION_RCS), alors que les fiches partagees sont en rec.* (REC-012 : rec.DossierRcs, rec.ActionRegistre). Son texte n'est ni dans
+/// le depot ni dans la source de RIG v2 (recherche SAGREM : aucun fichier texte le porte) : seule la base du greffe (RIG_DEV) le detient. Sans cette population :
+///   - la radiation d'office (MOFSURV, PROC_ROFSURV) : sa liste (RADIATION, repli sur la requete RSURV, NatureDiligence.parametre.cs:876-880)
+///     et la mention d'office CES40 (Surveillances.cs:439-514) ;
+///   - les relances des surveillances autres que SDCA et SDBE (SAGREM, SPERT, SDEADPM, SDIVBE47-1, S123-130, SSAC2A, SDUREE...) : le filtre de
+///     RIG v2 (NatureDiligence.parametre.cs:870-1242) n'a de sens qu'avec cette population ; il n'est pas porte sans elle.
+/// Restent aussi NON REPRIS : le parametrage (SURV_PARAM), le suivi (SUIVI_SURV, un export Excel) et la documentation (PDF) de la barre de la
+/// console ; les « Notifications » (ORDOSIGN), « Citations » (GCONV), retours de citation (RSIG) et de cabinet (RETCAB), qui sont des ecrans a
+/// eux ; le retour de notification (RNSURVDEMAT, a cote dans le menu : EcrivainRetourNotificationDemat.cs, NPAI).
+/// LOT 31 du plan-0b5d53ce (decision du chef, msg-2b98936a et msg-684d8cfe du 07/12) : la radiation et les relances des 20 autres natures
+/// (2 622 relances dans RIG_DEV depuis le 01/01/2025, PROC_RSURV.cs:75-180) restent a reprendre quand leur population sera lisible.
+/// Injonctions : la console ne les ouvre que pour une gestion INJ (OPE_SURVEILLANCES.cs:44-52, SDCA et SDBE) ; une autre nature est refusee
+/// « sans injonction ». L'injonction de payer n'est pas dans cette console (OPE_GROUPE_SURVEILLANCE.cs:89-112) : c'est l'ecran PROC_SURVIP.
 /// </summary>
 internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
 {
@@ -64,8 +69,13 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     internal static string NonConcerne(string nature) => $"Non concerné : la surveillance {nature} n'a pas de relance.";
     internal static string SansInjonction(string nature) => $"La surveillance {nature} est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.";
     internal static string SansRadiation(string nature) => $"La surveillance {nature} n'a pas de radiation d'office.";
-    internal static string RadiationNonReprise(string nature) => $"La radiation d'office des surveillances ({nature}) n'est pas encore reprise par RIG v3 : décochez la ligne.";
-    internal static string SansEcran(string geste, string nature) => $"« {geste} » de la surveillance {nature} n'a pas encore d'écran dans RIG v3 (seules SDCA et SDBE l'ont) : décochez la ligne.";
+    internal static string RadiationNonReprise(string nature) => $"La radiation d'office de la surveillance {nature} n'est pas encore reprise dans RIG v3 (la mention d'office CES40 non plus) : faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
+
+    /// <summary>Refus en rouge, ligne par ligne, sans rien écrire, de toute nature sans écran (SAGREM et SPERT compris, décision du chef,
+    /// msg-684d8cfe) : sa recherche de dossiers est la requête de la base du greffe (NATURE_DILIGENCE_PARAM, SqlSelect), à relire dans RIG_DEV.
+    /// Le filtre de RIG v2 (NatureDiligence.parametre.cs:870-1242) et ses tokens (:1183, :1193, :1203) ne sont pas portés sans cette requête.</summary>
+    internal static string SansEcran(string geste, string nature)
+        => $"« {geste} » de la surveillance {nature} n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.";
     internal static string RienATraiter(string geste) => $"Aucun dossier à traiter pour « {geste} » sur les surveillances cochées : rien n'est enregistré.";
 
     private sealed record Surveillance(string Nature, string Gestion, bool SansRelance, bool SansRadiation, int NbMax);
