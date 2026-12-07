@@ -37,16 +37,6 @@ resultat: refuse
 message: « Distribué » n'est pas une modalité de réception : Réception, NPAI, Non réclamé, Refusé, Incomplet, Pli perdu, Pli non envoyé.
 erreur: Modalité de réception = « Distribué » n'est pas une modalité de réception : Réception, NPAI, Non réclamé, Refusé, Incomplet, Pli perdu, Pli non envoyé.
 ---
-# Refus : un pli recu change a la main en NPAI prend le traitement du NPAI, pas encore repris (2C1400000005 reste a valider, recu, au
-# bloc suivant). Jumeau accepte : le dernier bloc, un NPAI change en « Non réclamé ».
-geste: Agir
-ids: 2C1400000005:1400425
-valeur: Modalité de réception = NPAI
-resultat: refuse
-message: NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.
-erreur: ligne 2C1400000005:1400425 = NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.
-controle: SELECT LRARI_TYPE_DATE + '|' + ISNULL(LRARI_UTIL_MODIF, 'aucune') FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000005' => RECEPTION|aucune
----
 # Valider quatre plis. 2C1400000001 (injonction recue) : l'evenement RETOURNOT survenu a la reception, son texte, signification a
 # personne, et la date limite de depot INJLIMITE a un mois, liee. 2C1400000002 (non reclame, citation) : RETOURNOT, la citation notee
 # sur le pli, pas de date limite. 2C1400000005 (S123-125 recu) : la diligence close regularisee, sa relance facturee. 2C1400000006 (non
@@ -72,7 +62,7 @@ controle: SELECT CAST(LRARI_SLN_CITATION AS int) FROM v2.LRAR_INFOS WHERE LRARI_
 controle: SELECT DLGRC_ETAT_DILIGENCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1400425 AND DLGRC_DATE_REGULARISATION IS NOT NULL => 9
 controle: SELECT CAST(RLCRC_FACTURE AS int) FROM v2.RELANCE_RCS WHERE RLCRC_ID_RLCRC = 1400435 => 1
 controle: SELECT DMNED_PHASE_TRAITEMENT FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1400466 => E
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM LIKE 'LRAR % 2C14%' => 4
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM LIKE 'LRAR % 2C14%' AND DMND_NOM NOT LIKE '%2C1400000011' => 4
 controle: SELECT MAX(DMND_NOM) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400401 => LRAR Réception 2C1400000001
 controle: SELECT MAX(DMND_NUM_INDICATIF + '|' + DMND_LES_NUMEROS) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400401 => 1999SV00441|2C1400000001;1999B00401;1999SV00441
 controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400405 => 1999B00405
@@ -80,6 +70,8 @@ lignes:
 Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
 Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
+Pli 2C1400000011 · SURV ZETA SAS | Reçu le {J-8} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
+Pli 2C1400000012 · SURV ETA SARL | Reçu le {J-9} · S123-136 · Aucune | Reçu | AFaire | []
 ---
 # La modalite changee a la main (FT 622, OPE_RETOURLRAR_SURVEILLANCES.cs:219-221) : 2C1400000003, NPAI de La Poste, valide en « Non
 # réclamé » -- la solution de RIG v2 pour un non reclame d'une injonction SAGREM (ApresAvise CITA) : citation. Le pli garde la modalite
@@ -99,3 +91,5 @@ controle: SELECT MAX(DMND_NOM + '|' + DMND_ETAT_DEMANDE + '|' + DMND_NUM_INDICAT
 lignes:
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
 Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
+Pli 2C1400000011 · SURV ZETA SAS | Reçu le {J-8} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
+Pli 2C1400000012 · SURV ETA SARL | Reçu le {J-9} · S123-136 · Aucune | Reçu | AFaire | []

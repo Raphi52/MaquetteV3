@@ -143,9 +143,9 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             [
                 Marche("Retour", "Chaque pli est revenu par La Poste : sa modalité et sa date sont celles du suivi électronique. La solution est celle de RIG v2 : réception (et clôture de la surveillance R123-125), citation, lettre simple au dirigeant, ou aucune. Une modalité fausse se corrige par « Modalité de réception » avant de valider (les plis cochés) : le pli la garde, avec sa solution, et note qui l'a changée et la modalité de La Poste.", true,
                     "N° de recommandé", "Modalité de réception", Champ.Date("Date de réception"), "Solution"),
-                Marche("Contrôles", "Ne se cochent pas, en rouge avec leur motif : une diligence de comptes annuels sans exercice ou à plusieurs exercices, une affaire déjà retirée du rôle. Un NPAI, dont le retrait du rôle et la mention d'office de cessation ne sont pas encore repris par RIG v3, est refusé en rouge à la validation.", true,
+                Marche("Contrôles", "Ne se cochent pas, en rouge avec leur motif : une diligence de comptes annuels sans exercice ou à plusieurs exercices, une affaire déjà retirée du rôle, un NPAI d'injonction (son retrait du rôle n'est pas encore repris par RIG v3), un NPAI dont la nature facture sa mention d'office (la facture n'est pas encore reprise). Ces lignes sont refusées en rouge à la validation.", true,
                     "Dossier RCS", "N° de rôle", "Type de surveillance"),
-                Marche("Validation", "Valider enregistre la date de validation du pli et sa demande de retour ; pour une injonction, l'évènement de retour de notification de l'affaire et, à réception, la date limite de dépôt à un mois ; une citation se note sur le pli ; une modalité « pas à gérer » remet ses éditions en file d'émission.", true,
+                Marche("Validation", "Valider enregistre la date de validation du pli et sa demande de retour ; pour une injonction, l'évènement de retour de notification de l'affaire et, à réception, la date limite de dépôt à un mois ; une citation se note sur le pli ; un NPAI de surveillance écrit sa mention d'office de cessation CES40 et sa demande MOF ; une modalité « pas à gérer » remet ses éditions en file d'émission.", true,
                     "Évènement de retour", "Date limite de dépôt"),
             ],
             Lignes =

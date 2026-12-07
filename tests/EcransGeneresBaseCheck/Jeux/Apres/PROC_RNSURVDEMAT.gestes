@@ -14,3 +14,38 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MOF' AND DMND
 controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1400408 => 1
 controle: SELECT MAX(DMND_NOM + '|' + DMND_ETAT_DEMANDE) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400408 => LRAR NPAI 2C1400000010|V
 controle: SELECT DLGRC_ETAT_DILIGENCE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1400428 => 1
+---
+# Refus : NPAI d'une surveillance dont la nature facture sa mention d'office (FacturerMofNpai = 1 pour S123-136, dossier 1400407 sans CES40) :
+# la facture MOF n'est pas reprise, et RIG v2 ecrit la mention CES40 avec elle (OPE_RETOURLRAR_SURVEILLANCES.cs:347-363) : rien n'est ecrit pour
+# le pli. Jumeau accepte, la meme condition sauf la nature qui ne facture pas (S123-125) : le bloc suivant, 2C1400000011.
+geste: Agir
+ids: 2C1400000012:1400510
+valeur: Modalité de réception = NPAI
+resultat: refuse
+message: NPAI : la facture MOF de la mention d'office CES40 (nature qui facture son NPAI) n'est pas encore reprise par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000012:1400510 = NPAI : la facture MOF de la mention d'office CES40 (nature qui facture son NPAI) n'est pas encore reprise par RIG v3 : décochez la ligne.
+controle: SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000012' AND LRARI_TYPE_DATE = 'RECEPTION' AND LRARI_DATE_VALIDATION_RIG IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1400407 => 0
+---
+# NPAI d'une surveillance sans CES40 (2C1400000011, S123-125 recu, dossier 1400406) : RIG v2 ecrit la mention d'office de cessation CES40
+# (OPE_RETOURLRAR_SURVEILLANCES.cs:347-363) : la mention diffusable (Surveillances.cs:456-507), l'action MOF avec son inscription (type M),
+# son evenement CES40 a la date de reception, son passage CFE (liasse O, EDI) et l'info CFE signee par le greffe, le dossier en cessation
+# (etat 2), l'etablissement principal ferme (le siege SPM reste), la demande MOF fille « NPAI - Mention d'office » validee. Chaque ecriture
+# est relue en SQL. Le libelle de la CES40 est celui du banc, les series LIAI et RC1 ne sont pas comparees a RIG_DEV.
+geste: Agir
+ids: 2C1400000011:1400429
+valeur: Modalité de réception = NPAI
+resultat: fait
+contient: Pli 2C1400000011 (NPAI reçu le
+contient: ) validé, demande
+contient: : modalité changée de « Réception » en « NPAI », mention d'office de cessation CES40 (formalité
+controle: SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000011' AND LRARI_TYPE_DATE = 'NPAI' AND LRARI_DATE_VALIDATION_RIG IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1400406 AND MNTOB_CODE_MENTION = 'CES40' AND MNTOB_DIFFUSABLE = 1 AND MNTOB_DIFFUSABLE_HISTO = 1 AND MNTOB_NUM_ORDRE = 1 AND MNTOB_NUM_MENTION IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM v2.OBSERVATION_RCS AS o JOIN v2.MENTION_OBSERVATION AS m ON m.MNTOB_ID_OBSRC = o.OBSRC_ID_OBSRC WHERE m.MNTOB_ID_DSRCS = 1400406 AND m.MNTOB_CODE_MENTION = 'CES40' AND o.OBSRC_TEXTE_MENTION LIKE 'Cessation d%le __/__/____' => 1
+controle: SELECT COUNT(*) FROM rec.ActionRegistre AS a JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdDossier = 1400406 AND a.CodeProcessus = 'MOF' AND i.INSRC_TYPE_INS_RCS = 'M' AND p.PSSGC_CFE = 'G' AND p.PSSGC_EMISSION_EDI = 1 AND LEN(p.PSSGC_NUM_LIAISON) = 12 AND p.PSSGC_NUM_LIAISON LIKE 'L9201%' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_RCS AS e JOIN rec.ActionRegistre AS a ON a.Id = e.EVNRC_ID_ACTRC WHERE a.IdDossier = 1400406 AND a.CodeProcessus = 'MOF' AND e.EVNRC_CODE_EVENEMENT_RCS = 'CES40' AND e.EVNRC_DATE_EFFET = (SELECT LRARI_DATE_RECEPTION FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000011') => 1
+controle: SELECT TOP (1) CONCAT(ISNULL(f.INFCF_SIGNATAIRE, '-'), '|', ISNULL(ad.NomVoie, '-'), '|', ISNULL(ad.CodePostal, '-')) FROM v2.PASSAGE_CFE AS p JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF LEFT JOIN rec.Adresse AS ad ON ad.Id = f.INFCF_ID_ADRBS_SIGNATAIRE WHERE p.PSSGC_NUM_LIAISON LIKE 'L9201%' => Greffe du banc|RUE DU BANC|75001
+controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN DateCessation IS NULL THEN 'non' ELSE 'oui' END, '|', CASE WHEN DateFormaliteCessation IS NULL THEN 'non' ELSE 'oui' END) FROM rec.DossierRcs WHERE Id = 1400406 => 2|oui|oui
+controle: SELECT CONCAT(ETBLS_TYPE_ADRESSE, '|', CONVERT(varchar(1), ETBLS_SUPPRIME), '|', ETBLS_DESTINATION_ETBLS_CFE, '|', ETBLS_NUM_ORDRE) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS = 1400471 => AEPM|1|F|100001
+controle: SELECT CONCAT(ETBLS_TYPE_ADRESSE, '|', CONVERT(varchar(1), ETBLS_SUPPRIME), '|', ETBLS_NUM_ORDRE) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS = 1400472 => SPM|0|2
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS m JOIN v2.DEMANDE AS r ON r.DMND_ID_DMND = m.DMND_ID_DMND_MERE WHERE m.DMND_CODE_PROSS = 'MOF' AND m.DMND_ETAT_DEMANDE = 'V' AND m.DMND_NOM = 'NPAI - Mention d''office' AND m.DMND_LES_NUMEROS = '2C1400000011;1999B00406' AND m.DMND_ID_DSRCS = 1400406 AND m.DMND_ID_ACTRC IS NOT NULL AND r.DMND_CODE_PROSS = 'RETOURLRAR' AND r.DMND_NOM = 'LRAR NPAI 2C1400000011' => 1
