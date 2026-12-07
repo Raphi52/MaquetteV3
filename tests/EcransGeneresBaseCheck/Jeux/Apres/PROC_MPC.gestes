@@ -1,0 +1,97 @@
+# Jeux/Apres/PROC_MPC.gestes (lot 30 du plan-0b5d53ce, 05/12/2026 ; blocs 3 a 6 : 07/12/2026) : la modification FACTUREE d'une PC ecrit une
+# demande et une facture de plus ; la modification TARIFEE n'ecrit ni facture ni edition.
+# Joue APRES tous les autres .gestes (convention de Program.cs, section 3c) : fix-ok: cause mesuree au banc du 05/12/2026 -- la demande de la facture,
+# decalait les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC : PROC_XAFF.gestes blocs 4, 7, 11 et 12 de la sortie du banc).
+# fix-ok: cause mesuree au banc du 07/12/2026 -- les blocs 3 et 4 visaient P-1316103 (ouverte le 10/02/2026) : son article 21-42 se corrige en 24-42
+# (v2.ARTICLE_CORRESP du 20240501, PROC_IMMAT.sql:142), et 26-42 n'a de tarif qu'a partir du 02/03/2026 (PROC_IMMAT.sql:138) : rien n'est tarifable a
+# cette date, le refus « Aucun article a facturer ... (24-42) » est juste. Les blocs 3 a 6 passent sur P-1316102, dont la date de reference est posterieure.
+
+# 16. La modification FACTUREE (PROC_MPC.cs:482-500) : PC hors forfait au compte de la PC (client 1316601, EstComptePc = 1), reglage « F ».
+#     Sa demande MPC validee (DOSSIER_DEMANDE 2P), sa facture au compte de la PC (FACTU_ID_CLIEN = 1316601, tiers payeur FACTU_ID_PYEUR :
+#     EcritureFactures.TiersPayeurPcAsync), ses articles tarifes (21-42 x 2 -> 26-42 a 22,14 ; 21-52 -> 26-52 a 6,05, PROC_IMMAT.sql), TVA 20 % :
+#     50,33 HT, 10,07 de TVA, 60,40 TTC. Jumeau du bloc 3 (la meme date, sans article). La PC passe « Modifiée » (journal des gestes).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-01-20
+valeur: Facturation › Articles = 21-42 x 2
+valeur: Facturation › Articles = 21-52
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
+contient: pour le client MPCDIV, articles 26-42 x 2, 26-52
+fiche: P-1316102
+Procédure › Date de cessation des paiements = 2026-01-20
+Facturation › Facturation de la modification = Facturée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F »).
+# fix-ok: cause mesuree au banc du 05/12/2026 -- le controle de ce bloc portait « CONVERT(int, … IS NOT NULL) » : SQL invalide (« Incorrect syntax
+#     near the keyword 'IS' », exception non geree, le banc s'arrete avant les jeux suivants) ; corrige en CASE WHEN. Les articles 26-MPC1/26-MPC2
+#     (ARTICLE ajoutes par PROC_MPC.sql) sont remplaces par 26-42/26-52 de PROC_IMMAT.sql (ajouter un ARTICLE casse PROC_ARTICLE.attendu).
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 0 ELSE 1 END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' AND f.FACTU_ID_CLIEN = 1316601 => 60.40|10.07|1316601|1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' => 26-42 x2 22.14, 26-52 x1 6.05
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 2
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316102' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
+# Son EDITION Facture (LOT2_FACTURE, generee maintenant en mode Facturer : OPE_FACTU_GESTCOM.cs:1441, GenererEditionFacture :1555-1575) : une
+# seule, au client facture, imprimee d'office (client divers : OPE_FACTU_GESTCOM.cs:1546-1548), libelle du document = celui du parametre.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 1|1|Facture
+---
+# 17. « Vérifier » la modification facturee (une autre date, un article) : ses controles passent, rien n'est ecrit (ni facture, ni demande, ni date).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-02
+valeur: Facturation › Articles = 21-42
+verifier: oui
+resultat: verifie
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+---
+# 3. TARIFEE par le reglage (« T » : PROC_MPC.cs:496 active l'etape ; OPE_FACTU_GESTCOM.cs:887-897 : son mode par defaut est « Tarifer »). Le reglage
+#    DIVERS passe a « T » pour ce bloc seulement (le bloc 5 le remet a « F ») : la PC 1316102 (client 1316601) voit ses articles 21-42 x 2 TARIFES sur son
+#    compte, SANS numero de facture (FacturationV2.TarifierAsync ; Facture.isTarife, OPE_FACTURE_MODE.cs:33-44), sans nouvelle facture ni edition
+#    Facture (OPE_FACTU_GESTCOM.cs:1441). Sa demande MPC validee est rattachee a la PC (sequenceur 2P).
+reglage: MPC_TYPE_FACTURATION_CLIENT_DIVERS = T
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-07
+valeur: Facturation › Articles = 21-42 x 2
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements »
+contient: frais tarifés
+fiche: P-1316102
+Procédure › Date de cessation des paiements = 2026-02-07
+Facturation › Facturation de la modification = Tarifée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « T ») : ses articles restent sur le compte, sans facture.
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' => 1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', ISNULL(a.ARTUT_NUMERO_FACTURE, '-'), ' ', a.ARTUT_ID_CLIEN), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.ARTUT_ID_AFFRE WHERE d.DMND_ID_DMND = (SELECT MAX(d2.DMND_ID_DMND) FROM v2.DEMANDE AS d2 JOIN v2.DOSSIER_DEMANDE AS dd2 ON dd2.DSSDM_ID_DMND = d2.DMND_ID_DMND WHERE dd2.DSSDM_CODE_SEQUENCEUR = '2P' AND dd2.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d2.DMND_CODE_PROSS = 'MPC') => 26-42 x2 - 1316601
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260207
+---
+# 4. Jumeau du bloc 3 : la meme PC tarifee, SANS article. RIG v2 refuse « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110) pour la tarification
+#    comme pour la facture : le champ Articles en rouge ; la date n'est pas ecrite (le refus n'ecrit rien).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-08
+resultat: refuse
+erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260207
+---
+# 5. LE MODE CHOISI PAR L'AGENT l'emporte sur le reglage : le reglage DIVERS revient a « F » (facturee par defaut), et l'agent saisit « Tarifer » :
+#    la modification est tarifee, SANS nouvelle facture (OPE_FACTU_GESTCOM.cs:887-897 : le mode par defaut, que l'etape laisse changer).
+reglage: MPC_TYPE_FACTURATION_CLIENT_DIVERS = F
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-09
+valeur: Facturation › Mode de facturation = Tarifer
+valeur: Facturation › Articles = 21-52
+resultat: fait
+contient: frais tarifés
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+---
+# 6. Un mode qui n'existe pas (« Gratuit ») : refus, le champ « Mode de facturation » en rouge ; rien n'est ecrit (son jumeau : le bloc 5, « Tarifer »).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-10
+valeur: Facturation › Mode de facturation = Gratuit
+valeur: Facturation › Articles = 21-52
+resultat: refuse
+erreur: Facturation › Mode de facturation = « Gratuit » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+message: « Gratuit » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260209

@@ -120,8 +120,12 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,
                     Champ.Liste("Notification", "Accepter", "Refuser")),
-                Marche("Facturation", "Au forfait, pas de facturation ligne à ligne. Sinon, les articles suivent le paramétrage de la PC.", false,
-                    Champ.Tableau("Articles")),
+                // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte
+                // de la PC, ses articles se saisissent ici (EcrivainProceduresCollectives.cs). Au forfait, ou au reglage « N », rien n'est facturé.
+                Marche("Facturation", "Une PC hors forfait au réglage « F » ou « T » passe au compte de la PC : au réglage « F » elle est facturée, au réglage « T » " +
+                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé.", false,
+                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition",
+                    Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"), "Banque", "Payeur", Champ.Case("Éditer un reçu")),
             ],
             Lignes =
             [

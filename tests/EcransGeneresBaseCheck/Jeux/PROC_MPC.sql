@@ -87,7 +87,8 @@ INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES
     ('MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE', 'Banc EcransGeneresBase lot 3', 'N');
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
-    (1316601, 'MPCDIV', '1316601', 'CLIENT DIVERS MPC', 'D', 0, 0),
+    -- Le compte de la PC 1316102 (EstComptePc = 1 : la facture de sa modification porte son tiers payeur, TiersPayeurPcAsync, lot 30).
+    (1316601, 'MPCDIV', '1316601', 'CLIENT DIVERS MPC', 'D', 1, 0),
     (1316602, 'MPCCPT', '1316602', 'CLIENT EN COMPTE MPC', 'C', 0, 0);
 SET IDENTITY_INSERT rec.Client OFF;
 
@@ -163,3 +164,17 @@ EXEC (N'INSERT INTO v2.RIG_MOTS_DIRECTEUR_PCINST (MDPCI_ID_MDPCI, MDPCI_ID_PRCLL
     MDPCI_PCDATE_SOL2, MDPCI_PCDATE_SAUV, MDPCI_PCDATE_RETABL_PROF) VALUES
     (1316702, 1316103, ''NP2027p16103 NAancien'', ''19990101'', ''19990101'', ''19990101'', ''19990101'', ''19990101'', ''19990101'');
 INSERT INTO v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE (MDAUD_ID_MDAUD, MDAUD_ID_MDPCI) VALUES (1316711, 1316702);');
+
+-- Lot 30 du plan-0b5d53ce (05/12/2026) : la MODIFICATION FACTUREE d'une PC (PROC_MPC.cs:474-503). Ses articles sont ceux de PROC_IMMAT.sql
+-- (26-42 et 26-52, groupe de TVA 2300191, correspondances 21 -> 24 -> 26) : aucun article n'est ajoute ici.
+-- fix-ok: cause mesuree au banc du 05/12/2026 -- PROC_ARTICLE.attendu et PROC_ARTGROUPE.attendu comptent chaque ligne ARTICLE du greffe : 78 attendues,
+-- 80 lues (ECHEC de la sortie du banc) avec les deux articles qu'ajoutait ce jeu. Le compte de la PC (1316601, EstComptePc = 1) porte la facture :
+-- EcritureFactures.TiersPayeurPcAsync ne pose le payeur d'une PC que pour un compte PC (EcritureFactures.cs:124-135), et sa facture refuse sans adresse.
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
+    (1316611, '3', NULL, 'rue de la Procédure', '38000', 'GRENOBLE', 'FRA', 'C');
+SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rec.ClientAdresse ON;
+INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+    (1316621, 1316601, '3 rue de la Procédure', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316611);
+SET IDENTITY_INSERT rec.ClientAdresse OFF;
