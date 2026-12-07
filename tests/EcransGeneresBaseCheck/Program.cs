@@ -2649,7 +2649,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"editions en attente, ajout et retrait en un envoi : ecrits ensemble ({(int)codeMixte} « {mixte?.Message} »)");
 }
 
-// fix-ok: conflit de fusion avec main (cause : deux ajouts en fin de fichier) -- marqueurs retires, le bloc 3h de main garde tel quel ; rien de la copie perdu.
 // ============================================================ 3h. LE LOT D'INSCRIPTIONS D'ENDETTEMENT (PROC_CINS, lot 28 du plan-0b5d53ce, 05/12/2026)
 // Une saisie PAR LOT d'inscriptions (RIG v2 : PROC_CINSM, une demande MÈRE CINSM et UNE facture pour le lot, PROC_CINSM.cs:382-438) : la 1re ligne
 // écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE), ses frais sont TARIFÉS sur la mère, et la case
