@@ -19,11 +19,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // Une recherche par numéro de facture ignore la période, le niveau, le client, les montants et le texte (VB6 :2546-2551) : le seuil
 // passe à 0,01 € et tout reste dû du couple est retenu (RIG v2 : « le numéro est le seul critère »).
 //
-// NON REPRIS (nommés dans le compte rendu du lot 21) : les factures de frais de relance (articles TFREL, RIG v2 #TF / #FR / #PF),
-// le filtre INPI / Classique, le filtre utilisateur, le mode Créances, la complétion des numéros (« 650 » -> « 26-000650 »), la
-// préférence du numéro de demande qui porte une arrivée (RIG v2 DemandeRetenue : ici la plus petite affaire), les lettres de relance,
-// l'historique FIMP_RELANCE_FACTURE et le passage en perte. Une date de début après la date de fin, ou un critère qui ne se lit pas,
-// rend une liste vide (VB6 demande d'inverser les dates : la V3 ne pose pas la question).
+// NON REPRIS (à porter, pas encore lu) : les filtres « INPI », « Classique » et « Utilisateur » de frmRelFacImp (chkINPI :302, chkListeINPI
+// :156, la relance classique :319, CboUtilisateur :434 : leur requête VB6 n'est pas encore portée) ; le mode Créances, la complétion des numéros
+// (« 650 » -> « 26-000650 ») et la préférence du numéro de demande qui porte une arrivée (RIG v2 DemandeRetenue : ici la plus petite affaire) ;
+// les lettres de relance (lot 40) et le passage en perte (lot 22).
+// HORS VB6 (vérifié) : les factures de frais de relance (articles TFREL, RIG v2 #TF / #FR / #PF) n'existent pas dans RIG_Factu_Expresso (aucune
+// occurrence de TFREL ni de « frais » dans frmRelFacImp.frm) : pas un geste de cet écran. Le VB6 n'écrit pas d'historique de relance (voir
+// EcrivainRelancesFactures.cs). Une date de début après la date de fin, ou un critère qui ne se lit pas, rend une liste vide (VB6 demande
+// d'inverser les dates : la V3 ne pose pas la question).
 // ============================================================
 
 /// <summary>Une facture d'un couple affaire / client (clients autres que « C »), avec la ventilation du couple.</summary>

@@ -51,3 +51,15 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, S
                         EstComptePc, EstCompteWeb, Siren, Email, BlocNotes, EtatEdi, CodeGreffe, DateDerniereModification) VALUES
     (2208107, 'BCLIPC9', '41100109', 'PC SANS LIEN', NULL, 'C', 'PM', 'A', 'PC', 'VIR', NULL, 0, 1, 0, NULL, NULL, NULL, NULL, NULL, '2026-11-07');
 SET IDENTITY_INSERT rec.Client OFF;
+
+-- Compte PC : deux procedures collectives SANS CLIENT, fermees (solution S14 et evenement 4CLO, comme les CLOT de Program.cs) : la liste
+-- MPC ne les rend pas (PROC_MPC.attendu ne les nomme pas). 1990P19501 : le numero d'un compte PC cree au banc ; 1990P19502 : le numero
+-- du compte BCLI04, passe en compte PC. Le rattachement (frmClient.frm, m_MAJ_PC :6291-6312) les prend tant qu'elles n'ont pas de client.
+SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
+INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
+    PRCLL_CODE_SOLUTION, PRCLL_DATE_SOLUTION, PRCLL_CODE_CLOTURE) VALUES
+    (1521001, '1990P19501', 'PC BANC COMPTE PC', 0, 0, NULL, 'S14', '20260115', NULL),
+    (1521002, '1990P19502', 'PC BANC PASSAGE PC', 0, 0, NULL, 'S14', '20260115', NULL);
+SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
+INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI)
+    VALUES (1521011, 1521001, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE())), (1521012, 1521002, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE()));

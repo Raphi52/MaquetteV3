@@ -139,3 +139,109 @@ ids: 2208101
 resultat: refuse
 message: Ce client n'est pas un compte PC. Il ne peut être supprimé. Passez ce client en sommeil pour le rendre inactif.
 erreur: ligne 2208101 = Ce client n'est pas un compte PC. Il ne peut être supprimé. Passez ce client en sommeil pour le rendre inactif.
+---
+# Compte PC (lot 21, frmClient.frm:2172-2176) : un compte PC sans numero de procedure est refuse, le champ en rouge. Jumeau accepte :
+# Apres/PROC_GCLIENT.gestes, creation du compte 90P19501 avec son numero.
+geste: Ajouter
+valeur: Abrégé = PCBNC1
+valeur: Nom = PC SANS NUMERO
+valeur: Groupe = PC
+valeur: N° de compte = 41100201
+valeur: Procédure › Compte PC = oui
+resultat: refuse
+message: Il est obligatoire de relier ce compte PC à une procédure collective.
+erreur: Procédure › N° de PC = Il est obligatoire de relier ce compte PC à une procédure collective.
+---
+# Compte PC (frmClient.frm:2960-3006, txtNumPC_Validate) : un numero qui ne designe ni une procedure ni une prevention est refuse. Jumeau
+# accepte : Apres/PROC_GCLIENT.gestes (1990P19501 existe).
+geste: Ajouter
+valeur: Abrégé = 90P99999
+valeur: Nom = PC INCONNUE
+valeur: Groupe = PC
+valeur: N° de compte = 41100202
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P99999
+resultat: refuse
+message: Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
+erreur: Procédure › N° de PC = Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
+---
+# Compte PC : l'abrégé est les 8 derniers caracteres du numero de PC (frmClient.frm:2180-2190 ; VB6 propose la correction, la V3 la montre
+# en rouge). Le numero 1990P19501 existe et n'est lié à aucun client à ce stade : seul l'abrégé est fautif. Jumeau accepte : Apres.
+geste: Ajouter
+valeur: Abrégé = PCBNC3
+valeur: Nom = PC ABREGE FAUX
+valeur: Groupe = PC
+valeur: N° de compte = 41100203
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: refuse
+message: Le nom abrégé d'un compte PC est les 8 derniers caractères de son numéro de PC : « 90P19501 ».
+erreur: Abrégé = Le nom abrégé d'un compte PC est les 8 derniers caractères de son numéro de PC : « 90P19501 ».
+---
+# Compte PC du groupe PR (une prevention) : le numero 1990P19501 est une PROCEDURE, il est introuvable comme prevention (frmClient.frm:2974,
+# groupe « Préventions »). Sans ce contrôle, la liaison irait a la mauvaise table.
+geste: Ajouter
+valeur: Abrégé = 90P19501
+valeur: Nom = PRV PAS PC
+valeur: Groupe = PR
+valeur: N° de compte = 41100204
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: refuse
+message: Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
+erreur: Procédure › N° de PC = Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
+---
+# Refus : une adresse saisie sans sa ligne (« Ligne d'adresse » obligatoire, rec.ClientAdresse.LigneAdresse NOT NULL), en champ rouge de la
+# section Adresse, sans rien ecrire. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI09 (ligne et ville saisies).
+geste: Ajouter
+valeur: Abrégé = BCLI10
+valeur: Nom = ADRESSE SANS LIGNE
+valeur: Groupe = STD
+valeur: N° de compte = 41100110
+valeur: Adresse › Ville = PARIS
+resultat: refuse
+message: « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
+erreur: Adresse › Ligne d'adresse = « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
+---
+# ADRESSE TOQUE saisie sans sa ligne (lot 21, EcritureClients : la ligne est obligatoire dès qu'une autre case de l'adresse est remplie), en champ
+# rouge de la section Toque, sans rien écrire. Jumeau accepté : Apres/PROC_GCLIENT.gestes, BCLI11 (toque complète à la création).
+geste: Ajouter
+valeur: Abrégé = BCLI12
+valeur: Nom = TOQUE SANS LIGNE
+valeur: Groupe = STD
+valeur: N° de compte = 41100112
+valeur: Toque › Complément de la toque = BP 12
+valeur: Toque › Ville de la toque = NANTES
+resultat: refuse
+message: « Ligne de la toque » est obligatoire dès qu'une autre case de l'adresse est remplie.
+erreur: Toque › Ligne de la toque = « Ligne de la toque » est obligatoire dès qu'une autre case de l'adresse est remplie.
+---
+# BOÎTE GREFFE saisie sans sa ligne : même refus, en champ rouge de la section Boîte greffe. Rien n'est écrit.
+geste: Ajouter
+valeur: Abrégé = BCLI12
+valeur: Nom = BOITE SANS LIGNE
+valeur: Groupe = STD
+valeur: N° de compte = 41100112
+valeur: Boîte greffe › Code postal de la boîte greffe = 75008
+resultat: refuse
+message: « Ligne de la boîte greffe » est obligatoire dès qu'une autre case de l'adresse est remplie.
+erreur: Boîte greffe › Ligne de la boîte greffe = « Ligne de la boîte greffe » est obligatoire dès qu'une autre case de l'adresse est remplie.
+---
+# Refus : « Supprimer la boîte greffe » coché sur BCLI01, qui n'en a pas : rien à retirer, en champ rouge (rien n'est écrit).
+geste: Modifier
+ids: 2208101
+valeur: Boîte greffe › Supprimer la boîte greffe = oui
+resultat: refuse
+message: Il n'y a pas de boîte greffe à supprimer.
+erreur: Boîte greffe › Supprimer la boîte greffe = Il n'y a pas de boîte greffe à supprimer.
+---
+# Refus : « Supprimer la toque » coché à la création : il n'y a aucune toque à retirer (champ rouge, rien n'est écrit).
+geste: Ajouter
+valeur: Abrégé = BCLI12
+valeur: Nom = TOQUE A SUPPRIMER
+valeur: Groupe = STD
+valeur: N° de compte = 41100112
+valeur: Toque › Supprimer la toque = oui
+resultat: refuse
+message: Il n'y a pas de toque à supprimer.
+erreur: Toque › Supprimer la toque = Il n'y a pas de toque à supprimer.

@@ -70,3 +70,173 @@ ids: 2208107
 resultat: fait
 message: Suppression réussie : le client BCLIPC9 (PC SANS LIEN) est supprimé.
 controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2208107 => 0
+---
+# Creation d'un compte PC relie a sa procedure (frmClient.frm, m_MAJ_PC :6291-6299) : la colonne EstComptePc, le lien PRCLL_ID_CLIEN, la
+# demande GCLIENT ; PAS de premier solde (txtSolde masque pour un compte PC, frmClient.frm:1650-1654 ; Client.Sauve :534-560).
+geste: Ajouter
+valeur: Abrégé = 90P19501
+valeur: Nom = PC BANC LIEN
+valeur: Groupe = PC
+valeur: N° de compte = 41100150
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: fait
+contient: Client 90P19501 créé
+controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Abrege = '90P19501' => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 0
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19501' AND PRCLL_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client 90P19501' => 1
+---
+# La procedure 1990P19501 est reliee au compte 90P19501 : un autre client ne la prend pas (frmClient.frm:2996-2998). Son abrege est deja porte.
+geste: Ajouter
+valeur: Abrégé = 90P19501
+valeur: Nom = PC BANC DOUBLON
+valeur: Groupe = PC
+valeur: N° de compte = 41100151
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: refuse
+erreur: Abrégé = Veuillez choisir un abrégé différent.
+erreur: Procédure › N° de PC = Cette procédure est déjà liée à un autre client (90P19501).
+---
+# Passage d'un compte standard en compte PC (frmClient.frm : chkCptePC :1616-1648, puis m_MAJ_PC :6291-6299) : le numero 1990P19502 est relie
+# au client BCLI04 (2208104) et son abrege devient les 8 derniers caracteres du numero.
+geste: Modifier
+ids: 2208104
+valeur: Abrégé = 90P19502
+valeur: Nom = BCLI04 PASSE PC
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19502
+resultat: fait
+contient: Client 90P19502 modifié
+controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Id = 2208104 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19502' AND PRCLL_ID_CLIEN = 2208104 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client 90P19502' => 1
+---
+# Un compte PC relie a sa procedure ne repasse pas en compte standard (frmClient.frm:1620-1626 : « Vous ne pouvez changer un compte PC vers un
+# compte standard »). Le client 2208104 est celui du bloc precedent.
+geste: Modifier
+ids: 2208104
+valeur: Procédure › Compte PC = non
+resultat: refuse
+erreur: Procédure › Compte PC = Vous ne pouvez changer un compte PC vers un compte standard.
+---
+# ADRESSE PAR DEFAUT, creation (lot 21, EcritureClients : rec.ClientAdresse ParDefaut = 1, type P, dans la transaction du client). La facture
+# prend cette adresse (EcritureFactures.cs:141). Les quatre champs de la section Adresse s'ecrivent.
+geste: Ajouter
+valeur: Abrégé = BCLI09
+valeur: Nom = ADRESSE BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100109
+valeur: Adresse › Ligne d'adresse = 12 RUE DU BANC
+valeur: Adresse › Complément d'adresse = BAT B
+valeur: Adresse › Code postal = 75015
+valeur: Adresse › Ville = PARIS
+resultat: fait
+contient: Client BCLI09 créé
+controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI09') => 12 RUE DU BANC|BAT B|75015|PARIS|1|P
+---
+# ADRESSE PAR DEFAUT, seule modifiee : BCLI01 n'a pas d'adresse en base, la ligne par defaut est ECRITE ; rec.Client n'est pas touche (son nom reste).
+geste: Modifier
+ids: 2208101
+valeur: Adresse › Ligne d'adresse = 3 AVENUE DES TESTS
+valeur: Adresse › Code postal = 69002
+valeur: Adresse › Ville = LYON
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND ParDefaut = 1 => 3 AVENUE DES TESTS||69002|LYON|1
+controle: SELECT Nom FROM rec.Client WHERE Id = 2208101 => ALPHA SERVICES SARL
+---
+# ADRESSE PAR DEFAUT, deja en base : la ville se corrige (UPDATE de la ligne, pas une seconde ligne par defaut).
+geste: Modifier
+ids: 2208101
+valeur: Adresse › Ville = MARSEILLE
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND ParDefaut = 1 => 1
+controle: SELECT Localite FROM rec.ClientAdresse WHERE IdClient = 2208101 AND ParDefaut = 1 => MARSEILLE
+---
+# Refus : une adresse existante ne se vide pas (sa ligne effacee est refusee en rouge, rien n'est ecrit).
+geste: Modifier
+ids: 2208101
+valeur: Adresse › Ligne d'adresse =
+resultat: refuse
+message: « Ligne d'adresse » est obligatoire : l'adresse du client ne se vide pas.
+erreur: Adresse › Ligne d'adresse = « Ligne d'adresse » est obligatoire : l'adresse du client ne se vide pas.
+---
+# ADRESSES TOQUE ET BOÎTE GREFFE sur un client existant (lot 21, EcritureClients : rec.ClientAdresse, types T et B, ParDefaut = 0, dans la transaction
+# du client ; frmClient.frm, lvwAdresse : une adresse par type). BCLI01 n'en avait aucune.
+geste: Modifier
+ids: 2208101
+valeur: Toque › Ligne de la toque = 4 RUE DES TOQUES
+valeur: Toque › Complément de la toque = CS 10
+valeur: Toque › Code postal de la toque = 33000
+valeur: Toque › Ville de la toque = BORDEAUX
+valeur: Boîte greffe › Ligne de la boîte greffe = BOITE 42
+valeur: Boîte greffe › Code postal de la boîte greffe = 75008
+valeur: Boîte greffe › Ville de la boîte greffe = PARIS
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'T' => 4 RUE DES TOQUES|CS 10|33000|BORDEAUX|0|T
+controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'B' => BOITE 42||75008|PARIS|0|B
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND ParDefaut = 0 => 2
+---
+# TOQUE corrigée : la ville change, la ligne T existante se met à jour (pas une seconde ligne T).
+geste: Modifier
+ids: 2208101
+valeur: Toque › Ville de la toque = LYON
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'T' => 1
+controle: SELECT Localite FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'T' => LYON
+---
+# Refus : une toque existante ne se vide pas sans « Supprimer » : sa ligne effacée est refusée en rouge, rien n'est écrit.
+geste: Modifier
+ids: 2208101
+valeur: Toque › Ligne de la toque =
+resultat: refuse
+message: « Ligne de la toque » est obligatoire : pour retirer cette adresse, cochez « Supprimer la toque ».
+erreur: Toque › Ligne de la toque = « Ligne de la toque » est obligatoire : pour retirer cette adresse, cochez « Supprimer la toque ».
+---
+# La boîte greffe se retire par sa case : sa ligne disparaît (rec.ClientAdresse), la toque reste.
+geste: Modifier
+ids: 2208101
+valeur: Boîte greffe › Supprimer la boîte greffe = oui
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'B' => 0
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'T' => 1
+---
+# Refus : la même case une fois la boîte retirée : il n'y a plus rien à supprimer (champ rouge, rien n'est écrit).
+geste: Modifier
+ids: 2208101
+valeur: Boîte greffe › Supprimer la boîte greffe = oui
+resultat: refuse
+message: Il n'y a pas de boîte greffe à supprimer.
+erreur: Boîte greffe › Supprimer la boîte greffe = Il n'y a pas de boîte greffe à supprimer.
+---
+# La toque se retire par sa case : aucune ligne T ne reste ; l'adresse par défaut (ParDefaut = 1) n'est pas touchée.
+geste: Modifier
+ids: 2208101
+valeur: Toque › Supprimer la toque = oui
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND TypeAdresse = 'T' => 0
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208101 AND ParDefaut = 1 => 1
+---
+# ADRESSES SECONDAIRES À LA CRÉATION : un client neuf reçoit sa toque et sa boîte greffe dans sa transaction (BCLI11 ; BCLI12 est refusé plus haut).
+geste: Ajouter
+valeur: Abrégé = BCLI11
+valeur: Nom = TOQUE ET BOITE BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100111
+valeur: Toque › Ligne de la toque = 9 PLACE DU PALAIS
+valeur: Toque › Ville de la toque = NANTES
+valeur: Boîte greffe › Ligne de la boîte greffe = BOITE 7
+valeur: Boîte greffe › Code postal de la boîte greffe = 44000
+valeur: Boîte greffe › Ville de la boîte greffe = NANTES
+resultat: fait
+contient: Client BCLI11 créé
+controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI11') AND TypeAdresse = 'T' => 9 PLACE DU PALAIS|||NANTES|0|T
+controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI11') AND TypeAdresse = 'B' => BOITE 7||44000|NANTES|0|B
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI11') => 2
