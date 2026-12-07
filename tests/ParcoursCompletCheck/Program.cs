@@ -252,7 +252,11 @@ try
         .Concat(MenuAccueil.HorsOperations.Select(e => (Chemin: $"Hors opération › {e.Libelle}", e.Code)))
         .OrderBy(x => ecrivains.ParProcedure.ContainsKey(x.Code) ? 1 : 0)
         .ToList();
-    foreach (var (chemin, code) in aMesurer) await Mesurer(code, chemin);
+    // fix-ok: cause mesurée (lot 29, 07/12/2026) -- la mesure de PROC_ARTTVA crée le taux L15N25, applicable le jour même (PROC_ARTTVA.gestes:46) ;
+    // sa suppression (gestes:115) n'est pas jouée ici : ce taux devient celui des factures des parcours PROC_IMMAT, 25,5 % au lieu de 20 %
+    // (TVA 2,53 au lieu de 1,98 : parcours-complet, lignes des demandes IOTA et LAMBDA). Il se mesure donc APRÈS les parcours, comme toute écriture.
+    var tauxTva = aMesurer.Where(x => x.Code == "PROC_ARTTVA").ToList();
+    foreach (var (chemin, code) in aMesurer.Except(tauxTva)) await Mesurer(code, chemin);
 
     // fix-ok: cause mesurée (lot 29) -- le banc ne jouait qu'UN bloc « fait » par écran généré : PROC_IMMAT n'avait que sa ligne 1/1, aucun
     // enchaînement (réclamation puis réponse, refus d'un transfert) n'était prouvé. Les parcours ci-dessous les ajoutent ; quatre enchaînements
@@ -291,6 +295,8 @@ try
         }
         lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
     }
+    // Le taux de PROC_ARTTVA (voir plus haut) : mesuré après les parcours qu'il fausserait.
+    foreach (var (chemin, code) in tauxTva) await Mesurer(code, chemin);
 
     async Task Mesurer(string code, string chemin)
     {
