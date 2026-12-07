@@ -51,6 +51,11 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, S
                         EstComptePc, EstCompteWeb, Siren, Email, BlocNotes, EtatEdi, CodeGreffe, DateDerniereModification) VALUES
     (2208107, 'BCLIPC9', '41100109', 'PC SANS LIEN', NULL, 'C', 'PM', 'A', 'PC', 'VIR', NULL, 0, 1, 0, NULL, NULL, NULL, NULL, NULL, '2026-11-07');
 SET IDENTITY_INSERT rec.Client OFF;
+-- Un contact de BCLI01 (lot 21, 07/12/2026) : la liste « Personnes de contact » le lit, le corrige et le retire (Jeux/Apres/PROC_GCLIENT.gestes).
+SET IDENTITY_INSERT rec.ClientContact ON;
+INSERT INTO rec.ClientContact (Id, IdClient, Nom, Prenom, Telephone, Fonction, Service, Fax, Email, Portable) VALUES
+    (930001, 2208101, 'Martin', 'Paul', '0102030405', 'Comptable', 'Compta', NULL, 'martin@exemple.test', NULL);
+SET IDENTITY_INSERT rec.ClientContact OFF;
 
 -- Compte PC : deux procedures collectives SANS CLIENT, fermees (solution S14 et evenement 4CLO, comme les CLOT de Program.cs) : la liste
 -- MPC ne les rend pas (PROC_MPC.attendu ne les nomme pas). 1990P19501 : le numero d'un compte PC cree au banc ; 1990P19502 : le numero

@@ -34,8 +34,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs) ; la TOQUE
 // et la BOÎTE GREFFE, sections « Toque » et « Boîte greffe » (types T et B, ParDefaut = 0 ; « Supprimer » retire l'adresse).
 // NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
-// et l'indicateur « client WEB » qui le conditionne ; les contacts (lvwContacts : une sous-liste de fiche n'est que lue : à ajouter au socle, noté
-// (à ajouter au socle) ; la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide : à ajouter au socle).
+// et l'indicateur « client WEB » qui le conditionne. FAIT ensuite : les CONTACTS, section « Contacts » (liste éditable, EcritureClients.cs).
+// NON REPRIS : la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide, EcrivainEcran.cs:203).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 
@@ -48,7 +48,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
 
     private const string SectionIdentite = "Identité", SectionCommunication = "Communication", SectionParametrage = "Paramétrage",
         SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse", SectionToque = "Toque",
-        SectionBoite = "Boîte greffe";
+        SectionBoite = "Boîte greffe", SectionContacts = "Contacts";
 
     /// <summary>Chaque libellé de la fiche et la clé d'écran qui le porte : une colonne a sa clé nue, un champ de section « Section › libellé ».</summary>
     internal static readonly IReadOnlyDictionary<string, string> ClesFiche = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -85,6 +85,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampComplementBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampComplementBoite),
         [RoutesClients.ChampCodePostalBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampCodePostalBoite),
         [RoutesClients.ChampVilleBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampVilleBoite),
+        [RoutesClients.ChampContacts] = GesteEcran.Cle(SectionContacts, RoutesClients.ChampContacts),
         [RoutesClients.ChampSupprimerBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampSupprimerBoite),
     };
 

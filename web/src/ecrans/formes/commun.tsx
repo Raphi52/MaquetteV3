@@ -33,6 +33,7 @@ import {
   CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { ListeEditable } from './ListeEditable'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -691,6 +692,10 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     case 'Tableau':
       controle = <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
       break
+    case 'ListeEditable':
+      // Une liste de lignes saisie (TypeChamp.ListeEditable, les contacts d'un client) : son tableau JSON se lit et s'écrit par ListeEditable.tsx.
+      controle = <ListeEditable champ={champ} valeur={valeur} changer={changer} lecture={lecture} />
+      break
     case 'Fichier': {
       // Un fichier du poste (TypeChamp.Fichier) : « nom|contenu en base64 » ; vide (Effacer), le choix du poste se remet a zero.
       const nom = valeur.includes('|') ? valeur.slice(0, valeur.indexOf('|')) : ''
@@ -707,6 +712,16 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
       controle = <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
   if (compact) return <>{controle}</>
+  // Une liste editable porte plusieurs commandes (ses cellules, « Ajouter une ligne ») : elle ne se met pas dans un <label>, qui lierait
+  // toutes ces commandes a son libelle (le bouton prendrait le libelle pour nom).
+  if (champ.type === 'ListeEditable')
+    return (
+      <div className={`rig-saisie-champ rig-saisie-champ--pleine${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+        <span className="rig-saisie-champ__libelle">{champ.libelle}</span>
+        {controle}
+        {message}
+      </div>
+    )
   return (
     <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
       <span className="rig-saisie-champ__libelle">

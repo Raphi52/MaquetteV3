@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -18,7 +19,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
 /// LA FICHE : les champs hors colonnes, par section (Identité, Adresse, Toque, Boîte greffe, Procédure, Communication, Paramétrage, Informations) ;
 /// les colonnes (abrégé, nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée.
-/// Adresse : la PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 ; lot 21). Toque et boîte greffe : les types T et B (ParDefaut = 0). Contacts : NON REPRIS.
+/// Adresse : la PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 ; lot 21). Toque et boîte greffe : les types T et B (ParDefaut = 0). Contacts : rec.ClientContact,
+/// une liste éditable (section Contacts), lue ici en JSON comme EcritureClients l'attend (lot 21, 07/12/2026).
 /// </summary>
 internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
 {
@@ -79,6 +81,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         // fix-ok: cause MESUREE (fiche client) : la toque (type T) et la boîte greffe (type B) de rec.ClientAdresse n'étaient pas lues. Lues AVANT la
         // fiche : une connexion n'ouvre qu'un lecteur à la fois.
         var secondaires = await LireSecondairesAsync(baseGreffe, n, ct);
+        var contacts = await LireContactsAsync(baseGreffe, n, ct);
         // Les deux numéros sont la procédure (PC) et la prévention (groupe PR) reliées au client : « *NA* » si elle n'a pas de numéro, NULL si
         // aucune n'est reliée (frmClient.frm:5517-5528). Le commentaire reste hors de la requête : LectureV2 n'accepte qu'un SELECT pur.
         await using var r = await LectureV2.LireAsync(baseGreffe, """
@@ -120,6 +123,8 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampNumeroPc, numeroPc)]),
             new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
                                   M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),
+            // Les contacts (frmClient.frm, « Informations Contacts ») : une liste éditable, lue en JSON (LireContactsAsync).
+            new("Contacts", [M(RoutesClients.ChampContacts, contacts)]),
             new("Paramétrage", [M(RoutesClients.ChampModePaiement, FormeLigne.Texte(r, "ModePaiement")), M(RoutesClients.ChampProvision, provision),
                                 M(RoutesClients.ChampReleveFacture, FormeLigne.Case(r["ReleveFacture"] is true))]),
             // fix-ok: cause MESURÉE au banc EcransGeneresBaseCheck (section 4, « fiche ... fautifs : Informations > Dernière modification » sur les
@@ -127,6 +132,29 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             // modification (sans écrivain) n'y figure pas. Retirée de la fiche, pas du descripteur (un champ affiché sans saisie y serait faux).
             new("Informations", [M(RoutesClients.ChampNotes, FormeLigne.Texte(r, "BlocNotes"))]),
         ]);
+    }
+
+    /// <summary>
+    /// Les contacts du client (rec.ClientContact) en JSON, la forme que lit EcritureClients (LireContactsSaisisAsync) : une ligne par contact, une
+    /// clé par titre de colonne (RoutesClients.ColonnesContacts, même ordre que les colonnes SQL ci-dessous) et « id » pour la ligne enregistrée.
+    /// Lue AVANT la fiche : une connexion n'ouvre qu'un lecteur à la fois.
+    /// </summary>
+    private static async Task<string> LireContactsAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
+    {
+        var lignes = new List<Dictionary<string, string>>();
+        await using (var r = await LectureV2.LireAsync(baseGreffe,
+            "SELECT Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM rec.ClientContact WHERE IdClient = @id ORDER BY Id",
+            ct, new SqlParameter("@id", id)))
+        {
+            string[] colonnesSql = ["Nom", "Prenom", "Fonction", "Service", "Telephone", "Fax", "Email", "Portable"];
+            while (await r.ReadAsync(ct))
+            {
+                var ligne = new Dictionary<string, string> { ["id"] = r.GetInt32(0).ToString(CultureInfo.InvariantCulture) };
+                for (var i = 0; i < colonnesSql.Length; i++) ligne[RoutesClients.ColonnesContacts[i]] = FormeLigne.Texte(r, colonnesSql[i]);
+                lignes.Add(ligne);
+            }
+        }
+        return JsonSerializer.Serialize(lignes, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 
     /// <summary>Une adresse secondaire lue : la ligne, le complément, le code postal et la ville de rec.ClientAdresse.</summary>

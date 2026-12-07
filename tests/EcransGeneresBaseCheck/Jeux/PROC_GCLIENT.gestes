@@ -245,3 +245,37 @@ valeur: Toque › Supprimer la toque = oui
 resultat: refuse
 message: Il n'y a pas de toque à supprimer.
 erreur: Toque › Supprimer la toque = Il n'y a pas de toque à supprimer.
+
+---
+# fix-ok: cause MESUREE (banc EcransGeneresBaseCheck, 11 échecs sur les blocs des contacts) : le fichier se terminait sans « --- » ; le bloc
+# ajouté était lu comme la suite du bloc « Toque » (ses valeurs et son erreur y restaient). Séparateur posé avant le bloc.
+# Refus : une ligne de contact sans nom NI prénom (frmClient.frm:1797) : le champ « Personnes de contact » est rouge, rien n'est écrit.
+geste: Ajouter
+valeur: Abrégé = BCLI14
+valeur: Nom = CONTACT SANS NOM
+valeur: Groupe = STD
+valeur: N° de compte = 41100114
+valeur: Contacts › Personnes de contact = [{"Nom":"","Prénom":"","Fonction":"Directeur"}]
+resultat: refuse
+message: Aucune donnée obligatoire n'a été saisie pour un contact : un nom ou un prénom.
+erreur: Contacts › Personnes de contact = Aucune donnée obligatoire n'a été saisie pour un contact : un nom ou un prénom.
+---
+# Refus : un contact qui n'appartient pas à CE client (l'identifiant 999999 n'existe pas chez BCLI01) : rien n'est écrit.
+geste: Modifier
+ids: 2208101
+valeur: Contacts › Personnes de contact = [{"id":"999999","Nom":"Inconnu","Prénom":"Personne"}]
+resultat: refuse
+message: Un contact n'appartient pas à ce client : le rafraîchir et recommencer.
+erreur: Contacts › Personnes de contact = Un contact n'appartient pas à ce client : le rafraîchir et recommencer.
+---
+# Refus : une fonction de 51 caractères (la colonne en accepte 50) : rien n'est écrit. Son jumeau accepté (50 caractères) est dans Jeux/Apres/PROC_GCLIENT.gestes.
+geste: Ajouter
+valeur: Abrégé = BCLI16
+valeur: Nom = CONTACT TROP LONG
+valeur: Groupe = STD
+valeur: N° de compte = 41100116
+valeur: Contacts › Personnes de contact = [{"Nom":"Lefèvre","Fonction":"ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJK"}]
+resultat: refuse
+message: Contact « Fonction » : 50 caractères au plus.
+erreur: Contacts › Personnes de contact = Contact « Fonction » : 50 caractères au plus.
+---

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -44,9 +45,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// ADRESSES SECONDAIRES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de rec.ClientAdresse, ParDefaut = 0, une par type
 /// (lvwAdresse, frmClient.frm:1463 « Toq », :1525 « Bg ») : mêmes contrôles en rouge que l'adresse par défaut, écrites dans la transaction du client ;
 /// « Supprimer » retire l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.
+/// CONTACTS (lot 21, 07/12/2026 ; frmClient.frm, lvwContacts :699, cmdAddContact_Click :1769) : rec.ClientContact, une liste saisie
+/// (TypeChamp.ListeEditable, socle) : ajout, correction, retrait ; un nom ou un prénom par contact (:1797) ; écrits dans la transaction du client.
 /// NON REPRIS (décisions, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ; aucune colonne
-/// de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les CONTACTS (lvwContacts, frmClient.frm:699 : une sous-liste de fiche n'est que lue,
-/// Pont/EcransGeneres/Descripteur.cs, TypeChamp.Tableau : à ajouter au socle) ; la proposition d'un numéro de compte (« Compléter »,
+/// de mot de passe dans la V3, SOC-001 CA08 : un secret, décision à prendre) ; la proposition d'un numéro de compte (« Compléter »,
 /// cmdCompleteCompte :2006 : le socle ne remplit qu'un champ vide, EcrivainEcran.cs:201, il ne remplace pas le préfixe tapé : à ajouter au socle).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
@@ -134,6 +136,8 @@ public static class EcritureClients
             else erreurs.Add(new ChampEnErreur(RoutesClients.ChampProvision, $"« {RoutesClients.ChampProvision} » n'est pas un montant : {provision}."));
         }
         if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampReleveFacture) is { } releve) apres["ReleveFacture"] = releve is "1" or "true" or "True" or "oui";
+        // Les CONTACTS (lot 21, 07/12/2026) : contrôlés ici, AVANT toute écriture ; écrits après le client, dans sa transaction.
+        var (contacts, contactsModifies) = await LireContactsSaisisAsync(geste, id, erreurs, ct);
         string Texte(string c) => apres.GetValueOrDefault(c) as string ?? "";
 
         // OPE_IDENTIFICATION : les obligatoires, l'état parmi A, B, S (OPE_CRITERES.cs:53-63), le compte et l'abrégé figés. Chaque contrôle qui
@@ -208,7 +212,7 @@ public static class EcritureClients
         if (apres.GetValueOrDefault("ModePaiement") is null) apres["ModePaiement"] = "CH";
         if (apres.GetValueOrDefault("Civilite") is null) apres["Civilite"] = "PM";
         var changees = colonnes.Where(c => !Equals(apres.GetValueOrDefault(c), avant.GetValueOrDefault(c))).ToList();
-        if (id is not null && changees.Count == 0 && !adresseChangee && !secondairesChangees) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
+        if (id is not null && changees.Count == 0 && !adresseChangee && !secondairesChangees && !contactsModifies) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
         if ((id is null || changees.Contains("Nom") || changees.Contains("Statut")) && apres["EstComptePc"] is false && Texte("Groupe") != "GR")
             apres["EtatEdi"] = "1";
 
@@ -264,6 +268,9 @@ public static class EcritureClients
                 }, ct);
         }
 
+        // Les contacts (frmClient.frm, lvwContacts) : la liste saisie remplace ceux de la base (ajout, correction, retrait), dans la transaction du client.
+        if (contacts is not null) await EcrireContactsAsync(geste, id.Value, contacts, ct);
+
         // Les adresses secondaires (toque, boîte greffe), une par type, dans la transaction du client (frmClient.frm, lvwAdresse).
         if (toque?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesToque, toque, ct);
         if (boite?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesBoite, boite, ct);
@@ -280,6 +287,105 @@ public static class EcritureClients
     }
 
     /// <summary>Une case cochée : « oui », « 1 » ou « true » (la fiche de RIG v2 et la liste la passent ainsi).</summary>
+    /// <summary>Un contact saisi : son Id (null pour une ligne neuve) et ses huit colonnes, dans l'ordre de <see cref="RoutesClients.ColonnesContacts"/>.</summary>
+    internal sealed record ContactSaisi(int? Id, string Nom, string Prenom, string Fonction, string Service, string Telephone, string Fax, string Email, string Portable);
+
+    /// <summary>Longueur maximale de chaque colonne de rec.ClientContact (REC-012), dans l'ordre de <see cref="RoutesClients.ColonnesContacts"/>.</summary>
+    private static readonly int[] LongueursContacts = [100, 100, 50, 50, 20, 20, 100, 20];
+
+    /// <summary>
+    /// Les contacts saisis (RoutesClients.ChampContacts : un tableau JSON, une clé par titre de colonne, « id » pour une ligne enregistrée).
+    /// Contrôlés comme frmClient.frm : une ligne sans nom NI prénom est refusée (cmdAddContact_Click, :1797-1800) ; une ligne vide et neuve est
+    /// ignorée ; un « id » qui n'est pas un contact de CE client est refusé ; la longueur de chaque colonne est celle de la table. Null si
+    /// l'écran n'envoie pas la liste (une fiche n'envoie que ce qui change). Chaque erreur va sous la clé du champ, avant toute écriture.
+    /// </summary>
+    internal static async Task<(IReadOnlyList<ContactSaisi>? Lignes, bool Modifie)> LireContactsSaisisAsync(GesteEnCours geste, int? idClient, List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampContacts) is not { } texte) return (null, false);
+        List<Dictionary<string, JsonElement>>? lignes;
+        try { lignes = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(texte, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+        catch (JsonException) { erreurs.Add(new ChampEnErreur(RoutesClients.ChampContacts, "La liste des contacts est illisible.")); return (null, false); }
+
+        // Les contacts enregistrés, colonne par colonne (même ordre que RoutesClients.ColonnesContacts) : ce qui les distingue de la liste saisie.
+        var existants = new Dictionary<int, string[]>();
+        if (idClient is { } client)
+        {
+            await using var r = await geste.LireAsync("SELECT Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM rec.ClientContact WHERE IdClient = @id", ct,
+                new SqlParameter("@id", client));
+            while (await r.ReadAsync(ct))
+                existants[r.GetInt32(0)] = Enumerable.Range(1, 8).Select(i => r.IsDBNull(i) ? "" : r.GetString(i).Trim()).ToArray();
+        }
+
+        var voulus = new List<ContactSaisi>();
+        foreach (var ligne in lignes ?? [])
+        {
+            var cellules = RoutesClients.ColonnesContacts.Select(titre => CelluleContact(ligne, titre)).ToArray();
+            int? idLigne = null;
+            var idTexte = CelluleContact(ligne, "id");
+            if (idTexte.Length > 0)
+            {
+                if (!int.TryParse(idTexte, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lu) || !existants.ContainsKey(lu))
+                {
+                    erreurs.Add(new ChampEnErreur(RoutesClients.ChampContacts, "Un contact n'appartient pas à ce client : le rafraîchir et recommencer."));
+                    continue;
+                }
+                idLigne = lu;
+            }
+            if (idLigne is null && cellules.All(c => c.Length == 0)) continue;
+            if (cellules[0].Length == 0 && cellules[1].Length == 0)
+            {
+                erreurs.Add(new ChampEnErreur(RoutesClients.ChampContacts, "Aucune donnée obligatoire n'a été saisie pour un contact : un nom ou un prénom."));
+                continue;
+            }
+            for (var i = 0; i < cellules.Length; i++)
+                if (cellules[i].Length > LongueursContacts[i])
+                    erreurs.Add(new ChampEnErreur(RoutesClients.ChampContacts, $"Contact « {RoutesClients.ColonnesContacts[i]} » : {LongueursContacts[i]} caractères au plus."));
+            voulus.Add(new ContactSaisi(idLigne, cellules[0], cellules[1], cellules[2], cellules[3], cellules[4], cellules[5], cellules[6], cellules[7]));
+        }
+        // La liste modifie la base si une ligne neuve a du contenu, si une ligne enregistrée change, ou si une ligne enregistrée disparaît.
+        var modifie = existants.Keys.Any(k => voulus.All(v => v.Id != k))
+            || voulus.Any(v => v.Id is not { } k || !existants[k].SequenceEqual(new[] { v.Nom, v.Prenom, v.Fonction, v.Service, v.Telephone, v.Fax, v.Email, v.Portable }));
+        return (voulus, modifie);
+    }
+
+    /// <summary>Une cellule de la liste des contacts, rognée ; un nombre JSON (un « id » écrit sans guillemets) se lit comme son texte.</summary>
+    private static string CelluleContact(Dictionary<string, JsonElement> ligne, string titre) =>
+        !ligne.TryGetValue(titre, out var e) ? "" : e.ValueKind switch
+        {
+            JsonValueKind.String => e.GetString()?.Trim() ?? "",
+            JsonValueKind.Number => e.ToString(),
+            _ => "",
+        };
+
+    /// <summary>
+    /// Écrit la liste des contacts du client dans la transaction du geste : une ligne retirée est supprimée (DELETE rec.ClientContact), une ligne
+    /// avec un « id » est corrigée, une ligne neuve est insérée (rec.ClientContact, IdClient). Les colonnes vides s'écrivent NULL, comme la fiche V2.
+    /// </summary>
+    internal static async Task EcrireContactsAsync(GesteEnCours geste, int idClient, IReadOnlyList<ContactSaisi> voulus, CancellationToken ct)
+    {
+        var existants = new List<int>();
+        await using (var r = await geste.LireAsync("SELECT Id FROM rec.ClientContact WHERE IdClient = @id", ct, new SqlParameter("@id", idClient)))
+            while (await r.ReadAsync(ct)) existants.Add(r.GetInt32(0));
+        var gardes = voulus.Where(v => v.Id is not null).Select(v => v.Id!.Value).ToHashSet();
+        foreach (var retire in existants.Where(e => !gardes.Contains(e)))
+            await geste.EcrireAsync("DELETE FROM rec.ClientContact WHERE Id = @id AND IdClient = @client", ct,
+                new SqlParameter("@id", retire), new SqlParameter("@client", idClient));
+        foreach (var v in voulus)
+        {
+            var colonnes = new (string Colonne, string Valeur)[] { ("Nom", v.Nom), ("Prenom", v.Prenom), ("Fonction", v.Fonction), ("Service", v.Service),
+                ("Telephone", v.Telephone), ("Fax", v.Fax), ("Email", v.Email), ("Portable", v.Portable) };
+            if (v.Id is { } idContact)
+                await geste.EcrireAsync($"UPDATE rec.ClientContact SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE Id = @id AND IdClient = @client", ct,
+                    [.. colonnes.Select(c => new SqlParameter("@" + c.Colonne, (object?)Vide(c.Valeur) ?? DBNull.Value)), new SqlParameter("@id", idContact), new SqlParameter("@client", idClient)]);
+            else
+            {
+                var donnees = new Dictionary<string, object?> { ["IdClient"] = idClient };
+                foreach (var c in colonnes) donnees[c.Colonne] = Vide(c.Valeur);
+                await geste.InsererAsync("rec.ClientContact", "Id", donnees, ct);
+            }
+        }
+    }
+
     internal static bool EstOui(string valeur) => valeur.Trim().ToLowerInvariant() is "oui" or "1" or "true";
 
     /// <summary>La procédure (groupe autre que PR) ou la prévention (PR) reliée au client, « *NA* » si elle n'a pas de numéro ; null si le client

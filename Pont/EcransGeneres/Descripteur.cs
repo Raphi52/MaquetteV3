@@ -92,6 +92,10 @@ public enum TypeChamp
     /// (web/src/ecrans/formes/commun.tsx, ChampSaisie). « Importer un nouveau fichier » de PROC_INTEGCREANCE (OPE_INTEGRER_INTEGCREANCE.cs:
     /// 254-260). Lot 8 du plan-0b5d53ce (03/12/2026).</summary>
     Fichier,
+    /// <summary>Une liste de lignes SAISIE (les contacts d'un client, frmClient.frm « Informations Contacts ») : une ligne par personne, ses
+    /// colonnes dans <see cref="ChampEcran.Colonnes"/>. L'ecran envoie un tableau JSON d'objets, une cle par colonne (son titre) et « id »
+    /// pour une ligne deja enregistree ; la ligne retiree disparait. Lot 21 du plan-0b5d53ce (07/12/2026) : manque du socle, ajoute ici.</summary>
+    ListeEditable,
 }
 
 /// <summary>Un champ nomme par la fiche RIG v2 : son libelle, son type, et les valeurs d'une liste.
@@ -101,6 +105,9 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
 {
     /// <summary>Les valeurs d'une <see cref="TypeChamp.Liste"/>, dans l'ordre de la fiche ; vide sinon.</summary>
     public string[] Options { get; init; } = [];
+
+    /// <summary>Les titres des colonnes d'une <see cref="TypeChamp.ListeEditable"/>, dans l'ordre ; vide sinon.</summary>
+    public string[] Colonnes { get; init; } = [];
 
     /// <summary>Un champ que la fiche RIG v2 ne MONTRE que quand une case de SA section est cochee : le libelle de cette case ;
     /// null sinon. La case decochee, le champ disparait et se vide, comme dans la V2. PROC_GTABREF, un etat de PC : « Résolution du
@@ -173,6 +180,8 @@ public static class Champ
     public static ChampEcran Case(string libelle) => new(libelle, TypeChamp.Case);
     public static ChampEcran Liste(string libelle, params string[] options) => new(libelle, TypeChamp.Liste) { Options = options };
     public static ChampEcran Tableau(string libelle) => new(libelle, TypeChamp.Tableau);
+    /// <summary>Une liste de lignes saisies (TypeChamp.ListeEditable) : ses colonnes, dans l'ordre (leurs titres).</summary>
+    public static ChampEcran ListeEditable(string libelle, params string[] colonnes) => new(libelle, TypeChamp.ListeEditable) { Colonnes = colonnes };
     public static ChampEcran Fichier(string libelle) => new(libelle, TypeChamp.Fichier);
     /// <summary>Un champ exige par la fiche RIG v2, du type que son libelle annonce (<see cref="ChampEcran.Deviner"/>).</summary>
     public static ChampEcran Requis(string libelle) => ((ChampEcran)libelle).Requis();

@@ -53,6 +53,10 @@ public static class RoutesClients
     public const string ChampComplementBoite = "Complément de la boîte greffe";
     public const string ChampCodePostalBoite = "Code postal de la boîte greffe";
     public const string ChampVilleBoite = "Ville de la boîte greffe";
+    // Les CONTACTS du client (rec.ClientContact ; frmClient.frm, « Informations Contacts », lvwContacts) : UNE liste de lignes saisie
+    // (TypeChamp.ListeEditable). Ses colonnes, dans l'ordre de la fiche VB6 : une clé JSON par titre (EcritureClients.cs lit les mêmes titres).
+    public const string ChampContacts = "Personnes de contact";
+    public static readonly string[] ColonnesContacts = ["Nom", "Prénom", "Fonction", "Service", "Téléphone", "Fax", "E-mail", "Portable"];
     public const string ChampSupprimerBoite = "Supprimer la boîte greffe";
     /// <summary>Le type de compte : coché pour un compte PC (frmClient.frm, chkCptePC ; rec.Client.EstComptePc).</summary>
     public const string ChampComptePc = "Compte PC";

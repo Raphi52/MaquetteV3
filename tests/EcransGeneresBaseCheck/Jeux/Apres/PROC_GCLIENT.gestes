@@ -240,3 +240,41 @@ contient: Client BCLI11 créé
 controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI11') AND TypeAdresse = 'T' => 9 PLACE DU PALAIS|||NANTES|0|T
 controle: SELECT CONCAT(LigneAdresse, '|', SuiteAdresse, '|', CodePostal, '|', Localite, '|', CAST(ParDefaut AS int), '|', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI11') AND TypeAdresse = 'B' => BOITE 7||44000|NANTES|0|B
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI11') => 2
+
+---
+# fix-ok: cause MESUREE (même banc, bloc 21) : le fichier se terminait sans « --- » ; le bloc des contacts était lu comme la suite du bloc BCLI11.
+# Création avec des contacts (lot 21, 07/12/2026) : un contact complet, un contact au seul prénom (ligne neuve, sans identifiant) et une fonction de
+# 50 caractères (la limite ; son jumeau refusé à 51 est dans Jeux/PROC_GCLIENT.gestes). Les trois sont écrits dans rec.ClientContact, dans la transaction.
+geste: Ajouter
+valeur: Abrégé = BCLI15
+valeur: Nom = CONTACTS BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100115
+valeur: Contacts › Personnes de contact = [{"Nom":"Dupont","Prénom":"Jean","Fonction":"Gérant","Téléphone":"0102030405","E-mail":"jean@exemple.test"},{"Prénom":"Marie","Portable":"0607080910"},{"Prénom":"Léon","Fonction":"ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ"}]
+resultat: fait
+contient: Client BCLI15 créé
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI15') => 3
+controle: SELECT CONCAT(Nom, '|', Fonction, '|', Telephone, '|', Email) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI15') AND Prenom = 'Jean' => Dupont|Gérant|0102030405|jean@exemple.test
+controle: SELECT CAST(LEN(Fonction) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI15') AND Prenom = 'Léon' => 50
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client BCLI15' => 1
+---
+# Modification des contacts de BCLI01 (lot 21, 07/12/2026) : le contact 930001 est corrigé (fonction, service), un contact neuf s'ajoute. Rien d'autre ne
+# change : la liste seule doit suffire à enregistrer (sans cela, « Aucune modification » refuserait). Le refus de l'identifiant 999999 est dans PROC_GCLIENT.gestes.
+geste: Modifier
+ids: 2208101
+valeur: Contacts › Personnes de contact = [{"id":"930001","Nom":"Martin","Prénom":"Paul","Fonction":"Directeur","Service":"Direction"},{"Nom":"Durand","Prénom":"Anne"}]
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT Fonction FROM rec.ClientContact WHERE Id = 930001 => Directeur
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = 2208101 => 2
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = 2208101 AND Nom = 'Durand' => 1
+---
+# Retrait : une liste vide retire TOUS les contacts de BCLI01 (frmClient.frm:6113, Suppression) ; le client reste enregistré.
+geste: Modifier
+ids: 2208101
+valeur: Contacts › Personnes de contact = []
+resultat: fait
+contient: Client BCLI01 modifié
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientContact WHERE IdClient = 2208101 => 0
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.Client WHERE Id = 2208101 => 1
+---
