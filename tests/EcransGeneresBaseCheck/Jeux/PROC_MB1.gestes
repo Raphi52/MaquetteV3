@@ -1,0 +1,135 @@
+# Les gestes de EcrivainModificationRcs (« Modification d'une société », PROC_MB1 : « Valider la modification » d'une MB1 depuis une demande
+# reçue), joués par la route POST sur les demandes de PROC_MB1.sql. Format : en tête de tests/EcransGeneresBaseCheck/Program.cs. Ici les REFUS
+# et les « Vérifier » : rien n'est écrit (lignes et journal inchangés). Les validations et les décisions, qui facturent ou numérotent, sont dans
+# Apres/PROC_MB1.gestes (lot 16 : un jeu qui écrit une facture ou une demande de plus est joué après les autres). Chaque refus a son jumeau
+# accepté dans Apres/PROC_MB1.gestes (même champ, autre côté de la borne).
+
+# La demande est obligatoire (jumeau : D2632001001 validée, Apres).
+geste: Creer
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Demande reçue › N° de la demande » est obligatoire.
+erreur: Demande reçue › N° de la demande = « Demande reçue › N° de la demande » est obligatoire.
+---
+# Une demande déjà validée ne se valide plus (jumeau : les demandes A et Q, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001004
+resultat: refuse
+message: La demande D2632001004 est déjà validée : sa modification est inscrite.
+erreur: Demande reçue › N° de la demande = La demande D2632001004 est déjà validée : sa modification est inscrite.
+---
+# Une demande d'un autre processus (une immatriculation B1_C de PROC_IMMAT.sql) n'est pas une MB1 (jumeau : toute demande MB1).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001001
+resultat: refuse
+message: La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1).
+erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1).
+---
+# Le dossier d'une MB1 est une société principale B1 : le dossier 3201002 est un B2 (jumeau : le dossier 3201001, B1, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001009
+resultat: refuse
+message: Le dossier 2021 B 03202 est de type « B2 » : une MB1 modifie une société commerciale immatriculée à titre principal (B1).
+erreur: Dossier RCS › Numéro de gestion = Le dossier 2021 B 03202 est de type « B2 » : une MB1 modifie une société commerciale immatriculée à titre principal (B1).
+---
+# LES CHAMPS EN ROUGE, tous à la fois : aucun évènement coché, pas de date d'effet, pas de client (jumeaux : les validations d'Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001001
+resultat: refuse
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP) et la modification du capital (CAPI). Les autres modifications ne se valident pas encore dans la V3.
+erreur: Évènements › Date d'effet = « Évènements › Date d'effet » est obligatoire.
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+---
+# Un dirigeant qui part doit être inscrit au dossier (jumeau : « DG ; durand », Apres, sans tenir compte de la casse).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001001
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Dirigeants › Dirigeants qui partent = DG ; INCONNU
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Aucun dirigeant actif « DG » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+erreur: Dirigeants › Dirigeants qui partent = Aucun dirigeant actif « DG » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+---
+# Le nouveau dirigeant : son identité, sa naissance et son domicile sont obligatoires (jumeau : NOUVEAU Jean Marc, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001001
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Dirigeants › Nouveau dirigeant = true
+valeur: Dirigeants › Fonction = DG
+valeur: Dirigeants › Nom = Nouveau
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Civilité = « Dirigeants › Civilité » est obligatoire.
+erreur: Dirigeants › Prénoms = « Dirigeants › Prénoms » est obligatoire.
+erreur: Dirigeants › Date de naissance = « Dirigeants › Date de naissance » est obligatoire.
+erreur: Dirigeants › Lieu de naissance = « Dirigeants › Lieu de naissance » est obligatoire.
+erreur: Dirigeants › Domicile — voie = « Dirigeants › Domicile — voie » est obligatoire.
+erreur: Dirigeants › Domicile — code postal = « Dirigeants › Domicile — code postal » est obligatoire.
+erreur: Dirigeants › Domicile — commune = « Dirigeants › Domicile — commune » est obligatoire.
+---
+# Un transfert change l'adresse du siège : la même adresse est refusée (jumeau : 12 avenue du Nouveau Siège, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001002
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Évènements › Date d'effet = 2026-11-20
+valeur: Nouveau siège › N° de voie = 1
+valeur: Nouveau siège › Type de voie = R
+valeur: Nouveau siège › Voie = de l'Ancien Siège
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le siège est déjà à cette adresse : un transfert change l'adresse du siège.
+erreur: Nouveau siège › Voie = Le siège est déjà à cette adresse : un transfert change l'adresse du siège.
+---
+# Une modification du capital le change : le capital inscrit (10 000 EUR) est refusé (jumeau : 25 000, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Capital › Nouveau capital = 10000
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le capital inscrit est déjà de 10 000,00 EUR : une modification du capital le change.
+erreur: Capital › Nouveau capital = Le capital inscrit est déjà de 10 000,00 EUR : une modification du capital le change.
+---
+# Un champ d'un évènement non coché est refusé : il serait ignoré (jumeau : le même capital avec la case cochée, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Dirigeants › Dirigeants qui partent = PRPM ; MARTIN
+valeur: Capital › Nouveau capital = 25000
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Modification du capital (CAPI) » n'est pas cochée : cochez-la, ou videz ce champ.
+erreur: Capital › Nouveau capital = « Modification du capital (CAPI) » n'est pas cochée : cochez-la, ou videz ce champ.
+---
+# « Vérifier » d'une modification des dirigeants : la facture de RIG v2 (26-RCMPM, 26-44, 833, 26-52 = 173,97 TTC, la facture 26-019364 de
+# la DSTE D2608301583 de RIG_DEV), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001001
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Dirigeants › Dirigeants qui partent = DG ; Durand
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 4 articles, 173,97
+---
+# « Vérifier » d'un transfert sans annonce BODACC : ni taxe 833 ni annonce (3 articles, 57,97 TTC : 271 MB1 seules sans annonce dans RIG_DEV,
+# aucune avec la taxe).
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001002
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Évènements › Date d'effet = 2026-11-20
+valeur: Nouveau siège › Voie = rue Provisoire
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Éditions › Sans annonce BODACC = true
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 3 articles, 57,97
