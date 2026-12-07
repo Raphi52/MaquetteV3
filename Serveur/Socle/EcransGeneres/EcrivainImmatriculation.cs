@@ -140,7 +140,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
 /// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
 ///
-/// HORS DU PERIMETRE, nommes par leur refus au geste, a relire dans RIG_DEV (lot 29, 05/12/2026). L'immatriculation par transfert (B1_T) :
+/// HORS DU PERIMETRE, nommes par leur refus au geste (decision du 07/12, lot 29 : B1_T et A1_C gardent ce refus ; leurs releves RIG_DEV vont au lot 17). L'immatriculation par transfert (B1_T) :
 /// son titre de facture RCSIMPMT1 (dans la documentation de RIG v2, Documentation\artifacts\data-config\modele-etape.md:2224, sans son tarif) et
 /// l'annonce BODACC de son evenement ITRCB (son texte est dans Source\VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:622 et 1295-1298, son type
 /// d'annonce n'y est pas). L'immatriculation d'un commercant (A1_C) : sa configuration d'etapes, sa facture et son annonce (sa definition seule
@@ -1429,8 +1429,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>
     /// Le refus d'une demande qui n'est ni une B1_C ni une B1_T, dit par son nom. Une immatriculation d'un commerçant (A1_C) reste à faire.
-    /// La documentation de RIG v2 n'en donne que le nombre d'étapes (35, Documentation\artifacts\data-config\adaptateur-etape.md:359) : ni leur
-    /// liste, ni la facture, ni l'annonce BODACC ne sont dans les sources. Rien n'est enregistré (lot 29, 05/12/2026).
+    /// La documentation de RIG v2 n'en donne que le nombre d'étapes (35, Documentation\artifacts\data-config\adaptateur-etape.md:359) : leur
+    /// liste n'est pas dans les sources. Sa facture et son annonce BODACC restent à vérifier (lot 17). Rien n'est enregistré (décision du 07/12, lot 29).
     /// </summary>
     private static string RefusCode(string numero, string code) => code switch
     {
