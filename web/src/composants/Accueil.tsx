@@ -26,9 +26,15 @@ export interface ProprietesAccueil {
 
 export function Accueil({ vue, geste, palette = null, plan }: ProprietesAccueil) {
   const agir: GesteAccueil = (nom, valeur) => { geste({ nom, valeur: valeur ?? null }) }
+  function revenirAccueil() {
+    if (vue.chiffres.deplie !== null) agir('chiffre', vue.chiffres.deplie)
+    if (vue.entete.panneauOuvert) agir('fermerPanneauTuiles')
+    if (vue.entete.profil?.ouvert) agir('fermerProfil')
+    plan?.('accueil')
+  }
   return (
     <div className={'rig-accueil ' + (vue.menuReduit ? 'rig-accueil--menu-reduit' : '')}>
-      <Menu menu={vue.menu} reduit={vue.menuReduit} geste={agir} />
+      <Menu menu={vue.menu} reduit={vue.menuReduit} geste={agir} surAccueil={revenirAccueil} />
       {' '}
       <div className="rig-plan">
         {/* La tete du plan : le bandeau noir du theme sombre (« En-tete noir »,

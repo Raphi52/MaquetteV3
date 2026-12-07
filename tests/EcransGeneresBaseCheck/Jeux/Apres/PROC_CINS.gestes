@@ -1,0 +1,180 @@
+# fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesuree : le banc n'avait aucun cas qui ecrit le debiteur hors RCS, la commande
+# d'etat ni le second createur (trois extensions) ; blocs 1 a 3 ajoutes, chacun contre-verifie en base par ses controle:.
+# Jeux/Apres/PROC_CINS.gestes (lot 28, 05/12/2026) : les gestes de PROC_CINS qui ECRIVENT une demande et une facture de plus, joues APRES les
+# autres (un numero de demande de plus decale les numeros que les jeux suivants attendent, cf. Program.cs, Jeux/Apres). Les refus restent dans
+# Jeux/PROC_CINS.gestes : ils n'ecrivent rien.
+
+# 17. Le meme debiteur HORS RCS, NOMME, sans numero de gestion : une entreprise nouvelle du repertoire (rec.Entreprise sans dossier RCS), son
+#     adresse (rec.Adresse), l'inscription de location au profit de PEAC (FRANCE) et sa demande CINS validee au client L3CPT. Jumeau : bloc 16.
+geste: Creer
+valeur: Débiteur › Débiteur hors RCS = true
+valeur: Débiteur › Dénomination du débiteur = BÊTA FRIPERIE SARL HORS RCS
+valeur: Débiteur › Forme juridique du débiteur = SARL
+valeur: Débiteur › Adresse du débiteur = 12 rue des Lilas
+valeur: Débiteur › Code postal du débiteur = 75011
+valeur: Débiteur › Ville du débiteur = Paris
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: BÊTA FRIPERIE SARL HORS RCS
+controle: SELECT COUNT(*) FROM rec.Entreprise AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS r WHERE r.IdEntreprise = e.Id) => 1
+controle: SELECT CONCAT(e.FormeJuridique, '|', a.CodePostal, '|', a.Localite) FROM rec.Entreprise AS e JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => SARL|75011|PARIS
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Entreprise AS e ON e.Id = d.DBEND_ID_RPRTR WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.DBEND_DENOMINATION = 'BÊTA FRIPERIE SARL HORS RCS' => 1
+---
+# 2. La commande d'etat d'endettement (« Commander un certificat d'endettement ») sur le debiteur du banc, avec son Kbis et ses types L et T : une
+#    ligne COMMANDE_ETAT_ENDETTEMENT EN ATTENTE (1), origine ENTREPRISE, liee a son debiteur, son entreprise et sa facture ; la pseudo-variable
+#    DATE_CERTIFICAT (la date de l'inscription). Jumeau des refus 19 et 20 (PROC_CINS.gestes). Ecrit une demande : joue ici, apres les autres.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Joindre un Kbis = true
+valeur: Commande d'état › Types d'inscriptions de l'état = L,T
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: certificat d'endettement commandé
+controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS), '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', c.CMDEND_ETAT_TRAITEMENT, '|', c.CMDEND_ORIGINE, '|', CASE WHEN LEN(c.CMDEND_NUMERO_FACTURE) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L,T|1|0|1|ENTREPRISE|facturee
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN v2.COMMANDE_ETAT_ENDETTEMENT AS c ON c.CMDEND_ID_DBEND = d.DBEND_ID_DBEND WHERE c.CMDEND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS') AND c.CMDEND_ID_ENTRP = d.DBEND_ID_RPRTR => 1
+controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => DATE_CERTIFICAT|12/06/2025
+---
+# 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN (ordre 2) : deux lignes CREANCIER
+#    sur l'inscription. Jumeau refusé : bloc 21 (PROC_CINS.gestes, SIREN du second sans nom). Ecrit une demande : joue ici.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Deuxième créancier › Nom du 2e créancier = BANQUE DU SECOND RANG
+valeur: Deuxième créancier › SIREN du 2e créancier = 512345678
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: au profit de PEAC (FRANCE)
+controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1|PEAC (FRANCE) / 2|BANQUE DU SECOND RANG
+
+---
+# 4. Une MISE EN ATTENTE d'une location (RIG v2 : PROC_CINS.cs:835-841) : la demande CINS passe EN ATTENTE (W), sans inscription ni facture ; son
+#    evenement attendu EIMQPIE (detail W, motif 9LIB) ; la lettre de mise en attente au client L3CPT (LOT2_ATTENTE_INS, seed du banc). Jumeau refuse :
+#    bloc 22 (PROC_CINS.gestes). Ecrit une demande : joue ici. Sa reponse : bloc 5.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Demande de pièces au client
+resultat: fait
+contient: Mise en attente de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
+contient: motif 9LIB : Demande de pièces au client ; non facturée
+controle: SELECT STRING_AGG(CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NUM_INDICATIF), ' / ') FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => W|0|sans inscription|513133010
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', dt.EVATDT_ETAT_DEMANDE, ':', m.MTFEV_CODE_MOTIF, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ' / ') FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => EIMQPIE:W:9LIB:0
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => Lettre de mise en attente - inscriptions|INSCRIPTION|-1
+---
+# 5. La REPONSE a la mise en attente du bloc 4 : sa date de reception, sans decision, valide la demande du debiteur (RIG v2 : une demande en attente
+#    se repond comme une reclamation, EcrivainImmatriculation.cs:67) : la demande passe validee (V), l'inscription est enregistree sur elle, et la date
+#    de reception est posee sur l'evenement EIMQPIE de l'attente. Aucune demande de plus : joue ici, apres le bloc 4.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Date de réception = 2025-06-20
+resultat: fait
+contient: réponse à la réclamation reçue le 20/06/2025
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE = 'W' => 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = dt.EVATDT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE d.DMND_CODE_PROSS = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => 1
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'CINS' AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' AND m.MTFEV_TEXTE_MOTIF = 'Demande de pièces au client' AND CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112) = '20250620' => V|avec inscription
+
+---
+# 6. Un WARRANT saisi avec son inscription (type W, étape visible par le paramètre EtatWarrant du banc) : un locataire AVEC avis au propriétaire (avis
+#    donné, LRAR du 10/06/2025, opposition du 12/06/2025, numéro d'ordre attribué, garde acceptée, dispense d'escompte, interdiction d'aliéner) et un
+#    TRANSFERT (inscription initiale 2024W000123 du 05/03/2024 à Lyon). Une ligne WARRANT liée à l'inscription (WARRAN_ID_INSCR), aux valeurs saisies
+#    (RIG v2 : RigBaseGreffe/GREFFE/WARRANT.cs). Jumeaux refusés : blocs 23 à 25 (PROC_CINS.gestes). Écrit une inscription : joue ici, en dernier.
+#    L'article 24-PNLM est celui de la location du banc (le type W n'a pas d'article semé) : le test porte sur le warrant, pas sur l'article.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Locataire avec avis au propriétaire
+valeur: Warrant › Propriétaire avisé = true
+valeur: Warrant › Date d'envoi de l'avis (LRAR) = 2025-06-10
+valeur: Warrant › Date d'opposition = 2025-06-12
+valeur: Warrant › Numéro d'ordre de l'avis attribué = true
+valeur: Warrant › Dispense d'escompte = true
+valeur: Warrant › Acceptation de la garde = true
+valeur: Warrant › Interdiction d'aliéner les choses fongibles = true
+valeur: Warrant › Par transfert = true
+valeur: Warrant › N° de l'inscription initiale = 2024W000123
+valeur: Warrant › Date de l'inscription initiale = 2024-03-05
+valeur: Warrant › Lieu de l'inscription initiale = Lyon
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: fait
+contient: (Warrant) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE)
+controle: SELECT CONCAT(w.WARRAN_QUALITE_DEBITEUR, '|', CONVERT(int, w.WARRAN_IS_AVIS), '|', CONVERT(int, w.WARRAN_DISPENSE_A_ESCOMPTE), '|', CONVERT(int, w.WARRAN_NUM_ORDRE_ATTRIB), '|', CONVERT(int, w.WARRAN_ACCEPTATION_GARDE), '|', CONVERT(int, w.WARRAN_INTERDICTION_ALIENER)) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
+controle: SELECT CONCAT(CONVERT(varchar(8), w.WARRAN_DATE_ENVOI_LRAR, 112), '|', CONVERT(varchar(8), w.WARRAN_DATE_OPPOSITION, 112), '|', CONVERT(int, w.WARRAN_IS_TRANSFERT), '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(8), w.WARRAN_DATE_INITIAL, 112), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
+controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+---
+# fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : Inscription.cs:1844 (MENTION_MARGINALE et sa FORMALITE_ENDETTEMENT, OPEGS_MENTION_MARGINALE.cs:150-168) et
+# Inscription.cs:1883 (ZONE_NOTE) : le banc n'avait aucun cas qui écrit une mention ou un commentaire avec une inscription. Blocs 7 et 8 : ils écrivent une inscription, joués ici.
+# 7. Un WARRANT (type W) saisi AVEC SA MENTION (type ADR, texte et date saisis) et son COMMENTAIRE : le critère « un warrant saisi avec ses mentions ». Une ligne
+#    MENTION_MARGINALE liée à l'inscription, sa FORMALITE_ENDETTEMENT liée à la mention, et une ligne ZONE_NOTE non publiable. Jumeaux refusés : blocs 26, 27, 29 et 30.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Mention et commentaire › Date de la mention = 2025-06-20
+valeur: Mention et commentaire › Texte du commentaire = Commentaire de test lot 28
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: fait
+controle: SELECT CONCAT(m.MNMRG_TYPE_MMA, '|', m.MNMRG_TEXTE_MENTION, '|', CONVERT(varchar(8), m.MNMRG_DATE, 112), '|', CASE WHEN m.MNMRG_NUM_REGISTRE IS NULL THEN 'sans' ELSE 'avec' END, '|', CONVERT(int, m.MNMRG_ETAT_EDIT_C)) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => ADR|Mention de test lot 28|20250620|avec|0
+controle: SELECT COUNT(*) FROM v2.FORMALITE_ENDETTEMENT AS f JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire de test lot 28|0
+controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
+---
+# 8. Une LOCATION avec un COMMENTAIRE seul (sans mention) : une ligne ZONE_NOTE à la date de l'inscription, et AUCUNE mention marginale. Jumeau refusé : bloc 29.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Texte du commentaire = Commentaire seul lot 28
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT COUNT(*) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 0
+controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(varchar(8), z.ZNNT_DATE, 112), '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire seul lot 28|20250616|0

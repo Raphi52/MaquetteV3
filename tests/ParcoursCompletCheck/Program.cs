@@ -54,6 +54,13 @@ using RigV3Desktop.Pont.EcransGeneres;
 //     qu'il relit) dans tests/EcransGeneresBaseCheck/Jeux ;
 //   - ecran fait main : sa lecture au serveur (Serveur/Socle/EcransMain/, sur le modele du lot 17) et sa sonde.
 //
+// LES PARCOURS (lot 29 du plan-0b5d53ce) : une ligne de plus par enchainement de blocs d'un jeu, que le premier geste d'un ecran ne
+// montre pas (une reclamation puis sa reponse, un transfert refuse en rouge, une societe a dirigeant personne morale). Une etape « fait »
+// est jouee puis relue : tous ses controles SQL et sa fiche doivent passer. Une etape « refuse » doit etre refusee en rouge, champ par
+// champ, sans rien ecrire. LIMITE : les valeurs chiffrees d'un bloc (numeros de dossier, d'arrivee, de facture, montants) viennent de la
+// sequence ENTIERE du banc ; un parcours qui ne la rejoue pas les voit differer. Ces lignes restent ROUGES, l'ecart est ecrit dans la
+// ligne, et le contenu exact reste prouve par EcransGeneresBaseCheck.
+//
 // LANCER : .\tests.ps1 Parcours (le tableau est ecrit a cote de l'exe, parcours-complet.md, et dans RIGV3_PARCOURS_TABLEAU
 // si elle est posee). RIGV3_PARCOURS = « PROC_MJUD,PROC_MPC » ou « Surveiller.cs » : seules ces lignes (codes, ou fichier de
 // pont) decident du code de sortie -- un lot prouve SES lignes ; toutes restent mesurees et affichees.
@@ -247,6 +254,44 @@ try
         .ToList();
     foreach (var (chemin, code) in aMesurer) await Mesurer(code, chemin);
 
+    // fix-ok: cause mesurée (lot 29) -- le banc ne jouait qu'UN bloc « fait » par écran généré : PROC_IMMAT n'avait que sa ligne 1/1, aucun
+    // enchaînement (réclamation puis réponse, refus d'un transfert) n'était prouvé. Les parcours ci-dessous les ajoutent ; quatre enchaînements
+    // restent rouges (voir l'en-tête : la séquence du banc n'est pas rejouée).
+    // LES PARCOURS D'UN ECRAN GENERE (lot 29 du plan-0b5d53ce, voir l'en-tete) : ce que son premier geste ne montre pas. Chaque etape
+    // repere son bloc du jeu par un morceau de son message attendu (ou de « contient: ») et par son resultat (« fait » ou « refuse »).
+    var parcoursGeneres = new (string Code, string Nom, EtapeParcours[] Etapes)[]
+    {
+        ("PROC_IMMAT", "réclamation puis réponse validée (dossier créé)",
+            [new("Réclamation de l'immatriculation de IMMAT11 THETA LOGISTIQUE", false), new("dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE", false)]),
+        ("PROC_IMMAT", "réclamation puis refus",
+            [new("Réclamation de l'immatriculation de IMMAT11 IOTA TRANSPORTS", false), new("Refus de l'immatriculation de IMMAT11 IOTA TRANSPORTS", false)]),
+        ("PROC_IMMAT", "mise en attente",
+            [new("Mise en attente de l'immatriculation de IMMAT11 KAPPA RESTAURATION", false)]),
+        ("PROC_IMMAT", "refus direct, sans réclamation",
+            [new("Refus de l'immatriculation de IMMAT11 LAMBDA REFUSEE", false)]),
+        ("PROC_IMMAT", "société dont le seul dirigeant est une personne morale",
+            [new("IMMAT12 HOLDING ALPHA", false)]),
+        ("PROC_IMMAT", "transfert (B1_T) : validation refusée en rouge sur la case",
+            [new("Immatriculation par transfert (B1_T) : son titre de facture", true)]),
+        ("PROC_IMMAT", "transfert (B1_T) : décision refusée en rouge",
+            [new("Réclamation, mise en attente ou refus d'une immatriculation par transfert", true)]),
+        ("PROC_IMMAT", "commerçant (A1_C) : refusé au numéro de demande",
+            [new("La demande D2611001007 est l'immatriculation d'un commerçant", true)]),
+    };
+    // Apres tous les ecrans : leurs ecritures ne changent aucune ligne mesuree avant elles.
+    foreach (var (parcoursCode, parcoursNom, etapes) in parcoursGeneres)
+    {
+        var generique = parCode.GetValueOrDefault(parcoursCode);
+        var d = CatalogueGenere.Descripteur(parcoursCode);
+        if (generique is null || d is null)
+        {
+            lignes.Add(new LigneParcours($"{parcoursCode} › parcours : {parcoursNom}", parcoursCode, "?", "?", false,
+                "écran absent du menu : parcours non joué", false, "non mesuré"));
+            continue;
+        }
+        lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
+    }
+
     async Task Mesurer(string code, string chemin)
     {
         // Un ecran range dans deux groupes du menu (c'est voulu, MenuAccueil.cs) n'est mesure qu'une fois : son geste ecrit.
@@ -273,17 +318,23 @@ try
     {
         var fichier = domaineDe.GetValueOrDefault(code, "Pont/EcransGeneres/?");
         var forme = d.Forme.ToString();
+        var (donneesOk, donnees) = await DonneesGenere(code, d);
+        var (gesteOk, geste) = await GesteGenere(code, d);
+        return new LigneParcours(chemin, code, fichier, forme, donneesOk, donnees, gesteOk, geste);
+    }
+
+    // Les donnees d'un ecran genere : ses lignes lues au serveur (« base »), ou l'exemple et sa cause.
+    async Task<(bool, string)> DonneesGenere(string code, DescripteurEcran d)
+    {
         var vue = await EcranGenere.LignesAsync(client, greffe, code);
         // La procedure est en exemple quand la vue n'est pas « base ». Branchee sans ligne : son titre est dans Vides
         // (Pont/EcranGenere.cs, LignesAsync).
         var enExemple = vue.Mode != "base";
         var lues = vue.Lignes.Length;
-        var (donneesOk, donnees) = vue.Mode == "erreur" ? (false, $"erreur du serveur : {vue.Message}")
+        return vue.Mode == "erreur" ? (false, $"erreur du serveur : {vue.Message}")
             : enExemple ? (false, $"exemple : aucun lecteur au serveur pour {code} (Serveur/Socle/EcransGeneres/)")
             : vue.Vides.Contains(d.Titre) ? (true, "base (0 ligne dans les jeux du banc)")
             : (true, $"base ({lues} ligne{(lues > 1 ? "s" : "")})");
-        var (gesteOk, geste) = await GesteGenere(code, d);
-        return new LigneParcours(chemin, code, fichier, forme, donneesOk, donnees, gesteOk, geste);
     }
 
     // Le geste d'un ecran genere, joue par le pont (Pont/EcranGenere.cs, GesteAsync) puis relu.
@@ -297,15 +348,30 @@ try
                 return (false, $"aucun écrivain au serveur : les gestes de l'écran ({Gestes(d)}) répondent « Démonstration »");
             return await LectureSeule(d);
         }
-        var jeu = Path.Combine(dossierJeux, d.Code + ".gestes");
-        if (!File.Exists(jeu)) return (false, $"un écrivain, mais aucun jeu {d.Code}.gestes : aucun geste prouvé");
-        // Jeux/Apres/<code>.gestes (decision du chef, plan-0b5d53ce, lot 16) : les blocs qu'EcransGeneresBaseCheck joue APRES les autres jeux,
-        // parce qu'ils ecrivent une facture ou une demande de plus -- souvent les seuls « fait » d'un ecrivain (lot 15 : chaque geste des
-        // articles, des modes de paiement et de « Facturation Expresso » ecrit la demande close de RIG v2). Ils suivent ceux du premier niveau.
-        var jeuApres = Path.Combine(dossierJeux, "Apres", d.Code + ".gestes");
-        var bloc = Blocs.Lire(File.ReadAllLines(jeu)).Concat(File.Exists(jeuApres) ? Blocs.Lire(File.ReadAllLines(jeuApres)) : [])
-            .FirstOrDefault(b => b.Resultat == "fait" && b.Geste is not null);
+        if (!File.Exists(Path.Combine(dossierJeux, d.Code + ".gestes"))) return (false, $"un écrivain, mais aucun jeu {d.Code}.gestes : aucun geste prouvé");
+        var bloc = BlocsDuJeu(d.Code).FirstOrDefault(b => b.Resultat == "fait" && b.Geste is not null);
         if (bloc is null) return (false, $"{d.Code}.gestes n'a aucun bloc « resultat: fait » : aucun geste écrit n'est prouvé");
+        return await JouerBloc(ecran, d, bloc, enParcours: false);
+    }
+
+    // Les blocs d'un ecran genere : Jeux/<code>.gestes, puis Jeux/Apres/<code>.gestes (decision du chef, plan-0b5d53ce, lot 16) : les blocs
+    // qu'EcransGeneresBaseCheck joue APRES les autres jeux, parce qu'ils ecrivent une facture ou une demande de plus -- souvent les seuls
+    // « fait » d'un ecrivain (lot 15 : chaque geste des articles, des modes de paiement et de « Facturation Expresso » ecrit la demande close
+    // de RIG v2). Ils suivent ceux du premier niveau.
+    List<Bloc> BlocsDuJeu(string code)
+    {
+        var blocs = new List<Bloc>(Blocs.Lire(File.ReadAllLines(Path.Combine(dossierJeux, code + ".gestes"))));
+        var jeuApres = Path.Combine(dossierJeux, "Apres", code + ".gestes");
+        if (File.Exists(jeuApres)) blocs.AddRange(Blocs.Lire(File.ReadAllLines(jeuApres)));
+        return blocs;
+    }
+
+    // Un bloc « fait » d'un ecran genere, joue par le pont puis relu. Le premier geste de l'ecran (enParcours: false) se relit comme avant :
+    // une de ses verifications suffit. Une etape de parcours (enParcours: true) n'a pas l'ordre du banc, donc ses lignes ne se comparent
+    // pas ; mais TOUS ses controles SQL et sa fiche declares doivent passer, et une lecture doit confirmer le geste (lignes changees, ou un
+    // controle relu).
+    async Task<(bool, string)> JouerBloc(string ecran, DescripteurEcran d, Bloc bloc, bool enParcours)
+    {
         var quoi = $"{bloc.Geste!.Type}{(bloc.Geste.Nom is { } nom ? " « " + nom + " »" : "")}";
 
         var avant = await Lignes(d.Code);
@@ -320,7 +386,7 @@ try
 
         var relus = new List<string>();
         var ecarts = new List<string>();
-        if (bloc.Lignes is { } attendues)
+        if (bloc.Lignes is { } attendues && !enParcours)
         {
             var apres = await Lignes(d.Code);
             var voulues = attendues.Select(a => Blocs.Dates(a, jour)).ToArray();
@@ -350,10 +416,74 @@ try
         // celui d'EcransGeneresBaseCheck, dont l'ordre de jeu differe).
         var relues = await Lignes(d.Code);
         if (!relues.Select(l => l.Texte).SequenceEqual(avant.Select(l => l.Texte))) relus.Insert(0, "les lignes de l'écran ont changé");
+        if (enParcours)
+            return ecarts.Count == 0 && relus.Count > 0
+                ? (true, $"{quoi} fait, relu ({string.Join(", ", relus.Distinct())})")
+                : (false, $"{quoi} fait, mais {(ecarts.Count > 0 ? string.Join(" ; ", ecarts) : "rien de relu")}");
         if (relus.Count > 0) return (true, $"{quoi} fait, relu ({string.Join(", ", relus.Distinct())})");
         return ecarts.Count > 0
             ? (false, $"{quoi} fait, mais rien de relu : lignes inchangées à l'écran, et {string.Join(" ; ", ecarts)}")
             : (false, $"{quoi} fait, mais rien de relu : le bloc ne déclare ni « lignes: », ni « fiche: », ni « controle: », et les lignes n'ont pas changé");
+    }
+
+    // Une etape « refuse » d'un parcours : le pont refuse le geste comme son bloc le dit (son message, ses champs en rouge), et rien n'est
+    // ecrit (journal des gestes et lignes inchanges). Le refus est la reponse attendue : le parcours le prouve.
+    async Task<(bool, string)> JouerRefus(string ecran, DescripteurEcran d, Bloc bloc)
+    {
+        var quoi = $"{bloc.Geste!.Type}{(bloc.Geste.Nom is { } nom ? " « " + nom + " »" : "")}";
+        string Rouge(string champ, string? id, string message) => id is null ? $"{champ} = {message}" : $"ligne {id} = {message}";
+
+        var avant = await Lignes(d.Code);
+        var journalAvant = await Journal();
+        var gesteJoue = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+        var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
+        var journalApres = await Journal();
+        var apres = await Lignes(d.Code);
+
+        var ecarts = new List<string>();
+        if (r.Fait || r.ControlesPasses || r.SansEcrivain)
+            ecarts.Add($"le geste n'est pas refusé ({(r.SansEcrivain ? "démonstration" : r.Fait ? "fait" : "vérifié")})");
+        if (bloc.Message is { } message && r.Message != Blocs.Dates(message, jour))
+            ecarts.Add($"message « {r.Message} » au lieu de « {Blocs.Dates(message, jour)} »");
+        var rendues = r.Erreurs.Select(e => Rouge(e.Champ, e.Id, e.Message)).ToArray();
+        var attendues = bloc.Erreurs.Select(e => Rouge(e.Champ, e.Id, e.Message)).ToArray();
+        if (bloc.Erreurs.Count > 0 && !rendues.SequenceEqual(attendues))
+            ecarts.Add($"champs en rouge « {string.Join(" / ", rendues)} » au lieu de « {string.Join(" / ", attendues)} »");
+        if (journalApres != journalAvant) ecarts.Add($"trace au journal des gestes ({journalAvant} -> {journalApres})");
+        if (!apres.Select(l => l.Texte).SequenceEqual(avant.Select(l => l.Texte))) ecarts.Add("des lignes de l'écran ont changé");
+        return ecarts.Count == 0
+            ? (true, $"{quoi} refusé, {attendues.Length} champ(s) en rouge, rien d'écrit")
+            : (false, $"{quoi} : {string.Join(" ; ", ecarts)}");
+    }
+
+    // Le bloc d'une etape : le premier du jeu (Jeux, puis Jeux/Apres) dont le message attendu, ou un « contient: », porte le repere, et dont le
+    // geste est « Valider » (pas « Vérifier ») et le resultat celui de l'etape.
+    Bloc? BlocDeEtape(string code, EtapeParcours etape) => BlocsDuJeu(code).FirstOrDefault(b => b.Geste is { Verifier: false }
+        && b.Resultat == (etape.Refus ? "refuse" : "fait")
+        && ((b.Message?.Contains(etape.Repere, StringComparison.Ordinal) ?? false) || b.Contient.Any(c => c.Contains(etape.Repere, StringComparison.Ordinal))));
+
+    // Un parcours d'un ecran genere : ses etapes dans l'ordre, chacune jouee par le pont (JouerBloc ou JouerRefus). La premiere etape qui
+    // ne tient pas arrete le parcours : il est rouge, avec son motif.
+    async Task<LigneParcours> ParcoursGenere(DescripteurEcran d, string chemin, EtapeParcours[] etapes)
+    {
+        var fichier = domaineDe.GetValueOrDefault(d.Code, "Pont/EcransGeneres/?");
+        var (donneesOk, donnees) = await DonneesGenere(d.Code, d);
+        var textes = new List<string>();
+        var tient = true;
+        foreach (var etape in etapes)
+        {
+            var bloc = BlocDeEtape(d.Code, etape);
+            if (bloc is null)
+            {
+                textes.Add($"étape « {etape.Repere} » : aucun bloc {(etape.Refus ? "refusé" : "fait")} du jeu ne la porte");
+                tient = false;
+                break;
+            }
+            var (ok, texte) = etape.Refus ? await JouerRefus(d.Code, d, bloc) : await JouerBloc(d.Code, d, bloc, enParcours: true);
+            textes.Add(texte);
+            if (!ok) { tient = false; break; }
+        }
+        return new LigneParcours(chemin, d.Code, fichier, d.Forme.ToString(), donneesOk, donnees, tient, string.Join(" ; ", textes));
     }
 
     // Une forme sans geste d'ecriture : sa recherche (bloc 1 du .recherches) ou une fiche, lue par le pont.
@@ -550,6 +680,10 @@ static async Task<(int Code, string Sortie)> Executer(string programme, string[]
     await p.WaitForExitAsync();
     return (p.ExitCode, await sortie + await erreurs);
 }
+
+/// <summary>Une etape d'un parcours d'ecran genere (lot 29) : le bloc du jeu qu'elle joue, repere par un morceau de son message attendu (ou de
+/// « contient: »), et « refuse » (le pont le refuse en rouge, sans rien ecrire) ou « fait » (le geste est joue, puis relu).</summary>
+sealed record EtapeParcours(string Repere, bool Refus);
 
 /// <summary>Une ligne du parcours : un ecran d'une operation ou hors operation, et ce que le banc en a mesure.</summary>
 sealed record LigneParcours(string Chemin, string Code, string Fichier, string Forme, bool DonneesOk, string Donnees, bool GesteOk, string Geste)

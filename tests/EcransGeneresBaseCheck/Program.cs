@@ -1330,6 +1330,37 @@ File.Delete(supportVidiged);
             $"lot, une ligne dont l'ecrivain leve : annulee seule (son ecriture n'est pas restee), signalee, les autres ecrites -- {Lignes(casse)}");
     }
 
+    // (g) Le mode par lot de l'IMMATRICULATION (PROC_IMMAT, lot 29 du plan-0b5d53ce, 05/12/2026) : trois demandes qui ne s'immatriculent pas
+    // (B1_T au transfert, A1_C pas encore repris, une demande deja validee) jouees en lot. Chaque ligne rend ce que rend son geste unitaire
+    // « Verifier » ; « Valider le lot » refuse les trois, chacune par son nom sur sa ligne, et n'ecrit rien (ni journal, ni facture). Une creation
+    // qui s'ecrit par lot n'est pas prouvee ici : son ecriture est celle du geste unitaire (PROC_IMMAT.gestes, blocs 8 et 10).
+    {
+        const string CleDemandeImmat = "Demande reçue › N° de la demande";
+        var communesImmat = new Dictionary<string, string> { ["Facturation › Client à facturer"] = "L11DEPOT" };
+        LigneLot LigneImmat(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeImmat] = numero });
+        var lotImmat = new LotGestes(TypeGeste.Creer, communesImmat,
+            [LigneImmat("L1", "D2611001014"), LigneImmat("L2", "D2611001007"), LigneImmat("L3", "D2611001003")]);
+        var journalAvantImmat = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+        var facturesAvantImmat = await Valeur("SELECT COUNT(*) FROM v2.FACTURE");
+        var (statutVerifImmat, verifImmat) = await JouerLot(lotImmat with { Verifier = true }, "PROC_IMMAT");
+        var unitairesImmat = new List<ResultatGeste?>();
+        foreach (var l in lotImmat.Lignes)
+            unitairesImmat.Add(await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_IMMAT"), lotImmat.GesteDe(l) with { Verifier = true }, json))
+                .Content.ReadFromJsonAsync<ResultatGeste>(json));
+        Exiger(statutVerifImmat == HttpStatusCode.OK && verifImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && verifImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(unitairesImmat.Select(Resume))
+               && verifImmat.Lignes.All(l => l.Resultat is { Fait: false })
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+            $"PROC_IMMAT, « Vérifier » le lot : chaque ligne rend ce que rend son geste unitaire, rien d'écrit -- {Lignes(verifImmat)}");
+
+        var (statutEcritImmat, ecritImmat) = await JouerLot(lotImmat, "PROC_IMMAT");
+        Exiger(statutEcritImmat == HttpStatusCode.OK && ecritImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && ecritImmat.Lignes.All(l => l.Resultat is { Fait: false })
+               && ecritImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(verifImmat!.Lignes.Select(l => Resume(l.Resultat)))
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+            $"PROC_IMMAT, « Valider le lot » : trois refus, chacun nommé sur sa ligne, rien d'écrit (journal et factures inchangés) -- {Lignes(ecritImmat)}");
+    }
+
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
     // demonstration ; un ecran qui n'est pas une Saisie ne se traite pas par lot. Les lignes paires : ALPHA, facturable (son depot de (c) a
     // un client), sur un exercice 2022 qu'elle n'a pas -- pas DELTA, que la facture d'un depot (lot 3) refuse faute de client.
@@ -2563,6 +2594,67 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && apresMixte is not null && apresMixte.Lignes.All(l => l.Id != 4100104)
            && apresMixte.Lignes.Any(l => l.Destinataire.Designation == "ETUDE DEMARREE EA" && l.Document == "Publicité Procureur"),
         $"editions en attente, ajout et retrait en un envoi : ecrits ensemble ({(int)codeMixte} « {mixte?.Message} »)");
+}
+
+// ============================================================ 3h. LE LOT D'INSCRIPTIONS D'ENDETTEMENT (PROC_CINS, lot 28 du plan-0b5d53ce, 05/12/2026)
+// Une saisie PAR LOT d'inscriptions (RIG v2 : PROC_CINSM, une demande MÈRE CINSM et UNE facture pour le lot, PROC_CINSM.cs:382-438) : la 1re ligne
+// écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE), ses frais sont TARIFÉS sur la mère, et la case
+// « Facturer le lot » de la dernière ligne écrit la facture unique. Sept lignes, par la route POST /lots : L1 crée la mère ; L2 vise un autre
+// client (refusée au champ) ; L3, même client (accepté : le jumeau) ; L4 et L5 ont les frais d'envoi, un seul 801 sur la facture ; L6 coche
+// « Facturer le lot » : la facture unique, six articles (cinq tarifs et un envoi) ; L7 arrive après la facture (refusée, rien n'est écrit).
+// fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesurée : aucun cas du banc ne jouait un lot PROC_CINS (la route /lots n'a
+// jamais écrit une inscription) ; ce bloc couvre la mère, les filles, la tarification, la facture unique et ses refus.
+{
+    var communesCins = new Dictionary<string, string>
+    {
+        ["Débiteur › Numéro de gestion"] = "2013B13301", ["Inscription › Type d'inscription"] = "L · Location",
+        ["Inscription › Date d'inscription"] = "2025-06-12", ["Créancier › Nom du créancier"] = "PEAC (FRANCE)",
+        ["Créancier › Adresse du créancier"] = "29 rue du Louvre", ["Créancier › Code postal"] = "75002", ["Créancier › Ville"] = "Paris",
+        ["Créance › Montant total"] = "1000", ["Facturation › Client à facturer"] = "L3CPT",
+    };
+    const string Envoi = "Facturation › Facturer les frais postaux", DernierLot = "Facturation › Facturer le lot";
+    var lot = new LotGestes(TypeGeste.Creer, communesCins,
+        [new("L1", [], new Dictionary<string, string>()),
+         new("L2", [], new Dictionary<string, string> { ["Facturation › Client à facturer"] = "L11DEPOT" }),
+         new("L3", [], new Dictionary<string, string>()),
+         new("L4", [], new Dictionary<string, string> { [Envoi] = "true" }),
+         new("L5", [], new Dictionary<string, string> { [Envoi] = "true" }),
+         new("L6", [], new Dictionary<string, string> { [DernierLot] = "true" }),
+         new("L7", [], new Dictionary<string, string>())]) { Identifiant = "lot28-" + Guid.NewGuid().ToString("N") };
+    static string ResumeCins(ResultatGeste r) => (r.Fait ? "fait" : "refusé") + $" « {r.Message} »"
+        + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    var cinsAvant = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
+
+    var reponseCins = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"), lot, json);
+    var resultatCins = reponseCins.IsSuccessStatusCode ? await reponseCins.Content.ReadFromJsonAsync<ResultatLot>(json) : null;
+    var lignesCins = resultatCins?.Lignes;
+    var detailCins = lignesCins is null ? "illisible" : string.Join(" | ", lignesCins.Select(l => $"{l.Cle} {ResumeCins(l.Resultat)}"));
+
+    // Ce que le lot a écrit, relu en base : la mère (son identifiant de lot est au journal), ses filles, sa facture et ses articles.
+    var idMere = int.TryParse(await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{lot.Identifiant}'"), out var lueMere) ? lueMere : 0;
+    var numeroMere = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    var filles = await Valeur($"SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}");
+    var factures = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
+    var facture = await Valeur($"SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
+    var articles = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_NUMERO_FACTURE = '{facture}'");
+    var envois = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE IN ('801', '802')");
+    // Une inscription de type L se facture en son TITRE (24-PNLM) et sa COMPOSITION (24-121-1), comme sa facture seule (PROC_CINS.gestes:45) :
+    // cinq inscriptions donnent cinq titres, cinq compositions, et l'envoi unique du lot -- onze articles.
+    var titres = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var compositions = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-121-1'");
+    var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND_MERE = {idMere}");
+    var cinsApres = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
+    Exiger(reponseCins.IsSuccessStatusCode && lignesCins is { Length: 7 } && idMere > 0
+           && lignesCins[0].Resultat.Fait && !lignesCins[1].Resultat.Fait
+           && lignesCins[1].Resultat.Erreurs.Any(e => e.Message.Contains("Ce lot est facturé au client", StringComparison.Ordinal))
+           && lignesCins[2].Resultat.Fait && lignesCins[3].Resultat.Fait && lignesCins[4].Resultat.Fait
+           && lignesCins[5].Resultat.Fait && lignesCins[5].Resultat.Message.Contains("facture unique du lot", StringComparison.Ordinal)
+           && !lignesCins[6].Resultat.Fait && lignesCins[6].Resultat.Message.Contains("déjà facturé", StringComparison.Ordinal)
+           && filles == "5" && factures == "1" && facturesDesFilles == "0" && envois == "1" && titres == "5" && compositions == "5" && articles == "11"
+           && int.Parse(cinsApres, System.Globalization.CultureInfo.InvariantCulture) == int.Parse(cinsAvant, System.Globalization.CultureInfo.InvariantCulture) + 5,
+        $"PROC_CINS, un lot de 7 lignes : mère {idMere} (CINSM {numeroMere}), 5 filles rattachées ({filles}), 1 facture n° {facture} " +
+        $"({factures}) avec {articles} articles (titres {titres}, compositions {compositions}, envois {envois}), 0 facture par fille " +
+        $"({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- {detailCins}");
 }
 
 await app.StopAsync();

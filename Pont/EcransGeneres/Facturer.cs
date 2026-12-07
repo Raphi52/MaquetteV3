@@ -81,10 +81,11 @@ public sealed class DomaineFacturer : IDomaineEcrans
             {
                 ["Supprimer le fichier"] = "Les créances en attente du fichier de : {lignes} seront supprimées.",
             },
-            // Une créance en attente ; en erreur (CRTRA_NATURE_ERREUR), elle se ré-intègre ; intégrée, elle sort de la liste. Donc deux états, pas
-            // trois : une tuile « Intégrée » ne compterait jamais rien et contredirait la bannière. fix-ok: la liste ne rend jamais l'état « Validee »
-            // (LecteurIntegrationCreances : AFaire ou EnCours seulement) ; la tuile « Intégrée » était morte, lue sur la capture (« Intégrée 0 sur 5 »).
-            Etats = [new EtatEcran("AFaire", "À intégrer", "a-traiter"), new EtatEcran("EnCours", "En erreur", "saisie-manuelle")],
+            // Une créance en attente ; en erreur (CRTRA_NATURE_ERREUR), elle se ré-intègre ; intégrée, elle sort de la liste. Les trois états restent
+            // (EcransGeneresCheck : AFaire, EnCours, Validee sur chaque écran). RESTE (07/12/2026, chef du plan-0b5d53ce) : la tuile « Intégrée » vaut
+            // toujours 0 (LecteurIntegrationCreances ne rend que AFaire ou EnCours ; capture du lot 27 : « Intégrée 0 sur 5 »). Le lot 27 l'avait
+            // retirée (70ba6ca), ce qui rougissait EcransGeneresCheck ; à trancher dans le socle des tuiles d'une File, pas écran par écran.
+            Etats = EtatsEcran.Trois("À intégrer", "En erreur", "Intégrée"),
             Groupes = ["Admissions", "Contestations", "Défauts de réponse"],
             Sections =
             [

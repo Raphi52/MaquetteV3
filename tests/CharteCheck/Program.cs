@@ -106,10 +106,13 @@ foreach (var (nom, texte) in feuilles)
            && pont.Contains("new VuePlanAccueil(MenuReduit,"),
         "l'accueil applique la classe de reduction sur .rig-accueil");
 
-    // Le bouton « « » de repli a ete retire a la demande de l'utilisateur (03/12/2026) :
-    // le menu de gauche reste deplie.
-    Exiger(!menuTsx.Contains("rig-menu__replier"),
-        "le menu de gauche n'a plus de bouton de repli");
+    // « 3 · Médaillon vertical » (/draft conv-2394, 06/12/2026) : la pastille de repli en rail
+    // est masquée au repos et révélée au survol de l'en-tête du menu ; son clic bascule le rail.
+    Exiger(Regex.IsMatch(menuTsx, @"className=""rig-menu__replier""[\s\S]*?onClick=\{\(\) => geste\('menu'\)\}"),
+        "le menu de gauche porte la pastille de repli en rail (geste « menu »)");
+    Exiger(Regex.IsMatch(accueil, @"\.rig-menu__replier\s*\{[^{}]*opacity:\s*0\b")
+           && Regex.IsMatch(accueil, @"\.rig-menu__entete:hover\s+\.rig-menu__replier[\s\S]*?opacity:\s*1\b"),
+        "la pastille de repli reste masquee au repos et se revele au survol de l'en-tete");
     Exiger(!home.Contains("rig-menu__replier") && !home.Contains("bool MenuReduit"),
         "le plan de travail ne tient pas de copie du menu de gauche");
 }

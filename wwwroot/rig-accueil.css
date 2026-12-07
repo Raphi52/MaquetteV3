@@ -295,61 +295,113 @@
 /* Sur le rail, la pastille reste : c'est elle qui identifie l'operation. */
 .rig-accueil--menu-reduit .rig-menu__pastille { opacity: 1; }
 
-/* ---------- En-tete du menu et etat de rail (son bouton de repli « « » est
-   retire depuis le 03/12/2026, a la demande de l'utilisateur) ---------- */
+/* ---------- En-tete du menu et etat de rail (« Médaillon vertical », /draft conv-2394, 06/12/2026) ---------- */
 .rig-menu__entete {
-  display: flex; align-items: center; gap: var(--rig-esp-2);
-  padding: var(--rig-esp-2);
+  position: relative;
+  display: flex; align-items: center; justify-content: center; gap: var(--rig-esp-2);
+  padding: 2px 6px var(--rig-esp-2);
   margin-bottom: var(--rig-esp-2);
   min-height: 40px;
 }
 
-/* ---------- Le LOGO NeoRIG (« Filet fantome », /draft conv-2323, 03/12/2026) ----------
-   Le nom seul, en demi-gras, a la couleur du texte du rail. Dessous, un filet de
-   2 px au degrade de la marque du theme (--rig-grad-marque, celui de
-   .rig-filet-marque), TOUJOURS la, son reflet courant en boucle. D'abord
-   reserve aux chargements, il ne se voyait qu'une fois : l'utilisateur l'a
-   voulu permanent (03/12/2026).
-   --rig-logo-h regle la taille du logo : 36 px, choisis au /draft. */
+/* ---------- Le LOGO Seal « Médaillon vertical » (/draft conv-2394, 06/12/2026) ----------
+   Grand cachet de cire à double anneau perlé (wwwroot/logo/seal.svg) empilé au-dessus de
+   « — SEAL — » en Georgia capitales espacées, encadré de deux filets à la couleur d'accent
+   (--rig-or) et du texte du rail (--rig-texte, lisible sur rail sombre comme sur le rail
+   blanc de « Violet pilules »). Au survol de l'en-tête, la pastille .rig-menu__replier se
+   révèle pour replier/déplier le menu en rail. */
 .rig-menu__marque {
-  --rig-logo-h: 36px;
-  display: inline-flex; flex-direction: column; align-items: stretch;
+  --rig-logo-h: 42px;
+  display: inline-flex; flex-direction: column; align-items: center;
+  min-width: 0;
+  background: none; border: 0; padding: 2px 6px;
+  border-radius: var(--rig-radius-sm);
+  cursor: pointer;
+}
+.rig-menu__marque:focus-visible {
+  outline: 2px solid var(--rig-focus);
+  outline-offset: 2px;
+}
+.rig-menu__identite {
+  display: inline-flex; flex-direction: column; align-items: center;
+  gap: 8px;
   min-width: 0;
 }
+.rig-menu__sceau {
+  flex: none;
+  width: var(--rig-logo-h); height: var(--rig-logo-h);
+  display: block;
+  user-select: none;
+  transition: transform .16s ease;
+}
+.rig-menu__marque:hover .rig-menu__sceau { transform: scale(1.03); }
+.rig-menu__titre-marque {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.rig-menu__trait {
+  flex: none;
+  width: 16px; height: 1px;
+  background: var(--rig-or);
+  opacity: .75;
+  transition: width .16s ease, opacity .16s ease;
+}
+.rig-menu__marque:hover .rig-menu__trait { width: 20px; opacity: 1; }
 .rig-menu__nom {
   color: var(--rig-texte);
-  font: 600 calc(var(--rig-logo-h) * .54)/1.1 var(--rig-font);
-  letter-spacing: .01em;
+  font: 600 12px/1 Georgia, serif;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  padding-left: .28em;
   white-space: nowrap;
 }
-.rig-menu__filet-marque {
-  display: block;
-  height: 2px; margin-top: 5px; border-radius: 1px;
-  /* Un reflet blanc qui court sur le degrade, comme dans le /draft. */
-  background:
-    linear-gradient(90deg, transparent 0, transparent 35%, rgba(255, 255, 255, .75) 50%, transparent 65%, transparent 100%),
-    var(--rig-grad-marque);
-  background-size: 300% 100%, 100% 100%;
-  background-repeat: no-repeat;
-  animation: rig-marque-court 1.2s linear infinite;
+
+/* Pastille discrète de repli en rail : masquée au repos pour laisser le médaillon centré,
+   révélée au survol de l'en-tête ou au focus clavier. */
+.rig-menu__replier {
+  position: absolute; top: 0; right: 2px;
+  width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--rig-menu-gris);
+  color: var(--rig-texte-2);
+  box-shadow: inset 0 0 0 1px var(--rig-bord-faible);
+  opacity: 0;
+  transition: opacity .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
-/* Pas de garde « prefers-reduced-motion » : le reflet qui court FAIT partie du
-   choix (« le liseré animé ») et le poste de l'utilisateur a ce reglage actif,
-   il ne le verrait jamais (meme choix que les anneaux). */
-@keyframes rig-marque-court {
-  from { background-position: 100% 0, 0 0; }
-  to   { background-position: 0% 0, 0 0; }
+.rig-menu__replier svg {
+  fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-menu__entete:hover .rig-menu__replier,
+.rig-menu__entete:focus-within .rig-menu__replier,
+.rig-menu__replier:focus-visible {
+  opacity: 1;
+}
+.rig-menu__replier:hover {
+  background: var(--rig-fond-2);
+  color: var(--rig-texte);
+  box-shadow: inset 0 0 0 1px var(--rig-bord);
+}
+.rig-menu__replier:focus-visible {
+  outline: 2px solid var(--rig-focus);
+  outline-offset: 1px;
 }
 
-/* Sur le rail, il ne reste que le N du logo et les pastilles des operations :
+/* Sur le rail, il ne reste que le cachet du logo et les pastilles des operations :
    le texte n'aurait pas la place d'etre lu, mais rien ne disparait du
    modele — un clic sur une pastille ouvre l'operation. */
 .rig-accueil--menu-reduit .rig-menu { padding-left: 0; padding-right: 0; }
-.rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; }
-.rig-accueil--menu-reduit .rig-menu__marque { width: calc(var(--rig-logo-h) * .8); }
-.rig-accueil--menu-reduit .rig-menu__nom {
-  font-weight: 800; font-size: calc(var(--rig-logo-h) * .6); line-height: 1;
-  text-align: center;
+.rig-accueil--menu-reduit .rig-menu__entete { flex-direction: column; gap: 6px; padding: var(--rig-esp-2) 0; margin-bottom: 12px; }
+.rig-accueil--menu-reduit .rig-menu__marque { --rig-logo-h: 28px; padding: 0; }
+.rig-accueil--menu-reduit .rig-menu__titre-marque,
+.rig-accueil--menu-reduit .rig-menu__nom { display: none; }
+.rig-accueil--menu-reduit .rig-menu__replier {
+  top: auto; right: auto; bottom: -12px; left: 50%;
+  transform: translateX(-50%);
+  width: 20px; height: 20px;
+  background: var(--rig-rail);
+  box-shadow: inset 0 0 0 1px var(--rig-bord), 0 2px 6px rgba(0, 0, 0, .25);
 }
 .rig-accueil--menu-reduit .rig-menu__titre,
 .rig-accueil--menu-reduit .rig-menu__chevron,
@@ -2202,12 +2254,6 @@
 .rig-apercu__folio {
   position: absolute; right: 20px; bottom: 16px;
   font: 10px var(--rig-font-mono); color: #64748B;
-}
-/* Objectif (zoom) de la fenetre detachee : taux lisible entre les deux boutons. */
-.rig-zoom { align-items: center; }
-.rig-zoom__taux {
-  min-width: 52px; text-align: center;
-  font: 500 12px/1 var(--rig-font-mono); color: var(--rig-texte-2);
 }
 /* La fenetre detachee porte a gauche la LISTE DES PIECES du dossier (demande du
    03/12/2026) : un clic y ouvre une autre piece dans cette fenetre. La liste se
@@ -4130,13 +4176,16 @@
 /* LE TABLEAU « CONFORT » (/draft du 03/12/2026, conv-2338) : une ligne par destinataire, une
    colonne par canal ; lignes de 48 px, champs de 30 px, valeurs en police normale. La carte de
    l'habillage (plus bas) lui donnerait ses 10 px : d'ou les deux classes. */
-.rig-vged__editions .rig-editions__tableau { flex: 1 1 auto; overflow: auto; padding: 0 12px 8px; }
+.rig-vged__editions .rig-editions__tableau {
+  --rig-editions-cols: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
+  flex: 1 1 auto; overflow: auto; padding: 0 12px 8px;
+}
 /* flex: none : la carte range ses rangs en colonne et les aurait serres a sa hauteur -- l'en-tete,
    sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
 .rig-editions__rang {
   flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
   /* La derniere colonne porte la corbeille, ou « Retablir » sur une ligne retiree (plan-b3b4f134 lot 1). */
-  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
+  grid-template-columns: var(--rig-editions-cols);
   border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-editions__rang--tete {
@@ -4247,14 +4296,16 @@
 .rig-editions__retirer:focus-visible, .rig-editions__retablir:focus-visible, .rig-editions__ajouter:focus-visible {
   outline: 2px solid var(--rig-accent); outline-offset: 2px;
 }
-/* Le pied du tableau, colle en bas de la zone qui defile (comme l'en-tete en haut) : le bouton reste visible sans descendre. */
+/* Derniere ligne du tableau, tout en bas de la liste (demande du 05/12/2026 : « met la tout en bas comme si c'était la derniere ligne ») :
+   elle defile avec les lignes d'edition, meme grille, meme hauteur et meme filet superieur. */
 .rig-editions__pied {
-  position: sticky; bottom: -8px; z-index: 1; display: flex; margin-bottom: -8px; padding: 8px 0;
-  background: var(--rig-surface);
+  flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
+  grid-template-columns: var(--rig-editions-cols);
+  border-top: 1px solid var(--rig-bord-faible);
 }
-/* (bottom et margin a -8px : la bande couvre aussi la marge basse du tableau, sinon une ligne y passe sous le bouton.) */
 .rig-editions__ajouter {
-  flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 30px;
+  grid-column: 1 / -1; justify-self: start; margin-left: 6px;
+  display: inline-flex; align-items: center; gap: 7px; height: 30px;
   padding: 0 14px 0 10px; border: 1px dashed var(--rig-bord); border-radius: 8px; background: none;
   font: 600 12px var(--rig-font); color: var(--rig-accent); cursor: pointer;
 }
@@ -5128,3 +5179,416 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-tcw__case { display: inline-flex; align-items: center; gap: var(--rig-esp-1); }
 .rig-tcw__ligne-active > td { background: var(--rig-surface-active, var(--rig-surface)); font-weight: 600; }
 .rig-tcw__table tr[aria-selected] { cursor: pointer; }
+
+/* ============================================================
+   SCELLEMENT DE CIRE & PILE QUI GLISSE
+   /draft conv-2396 (06/12/2026), tour 3 proposition 1 « Goutte
+   coulee & poincon » (web/src/plan/ScellementCire.tsx).
+   Pas de garde prefers-reduced-motion : le poste reel l'a actif
+   et cette animation declenchee au clic a ete choisie pour etre vue.
+   ============================================================ */
+
+/* .rig-vged est deja position: fixed (ligne 803) : bloc englobant natif des couches absolues. */
+.rig-vged--scelle-glisse { overflow: hidden; }
+
+/* --- Pastille laiton « N valides » dans la proue sombre --- */
+.rig-sceau-compteur {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, .22), rgba(180, 83, 9, .18));
+  border: 1px solid rgba(251, 191, 36, .55);
+  font: 700 11.5px/1.2 var(--rig-font-mono);
+  color: #FDE68A;
+  white-space: nowrap;
+}
+[data-rig-theme="violet"] .rig-sceau-compteur {
+  background: linear-gradient(135deg, rgba(95, 75, 234, .12), rgba(95, 75, 234, .06));
+  border-color: rgba(95, 75, 234, .45);
+  color: var(--rig-accent);
+}
+.rig-sceau-compteur__ico { width: 13px; height: 13px; display: block; flex: none; }
+.rig-sceau-compteur__chiffres { display: inline-flex; align-items: baseline; gap: 0; }
+.rig-sceau-compteur__rouleau {
+  display: inline-flex;
+  align-items: baseline;
+  overflow: hidden;
+  height: 1.2em;
+  line-height: 1.2;
+  vertical-align: top;
+}
+.rig-sceau-compteur__col {
+  display: flex;
+  flex-direction: column;
+  animation: rigSceauRouleau 340ms 260ms cubic-bezier(.22, 1.25, .36, 1) forwards;
+}
+.rig-sceau-compteur__col > span { height: 1.2em; display: block; }
+.rig-sceau-compteur--pop {
+  animation: rigSceauCompteurPop 420ms 240ms cubic-bezier(.22, 1.3, .36, 1) both;
+}
+
+/* --- Appui tactile + onde doree sur le bouton Valider --- */
+.rig-guide__valider--frappe {
+  position: relative;
+  animation: rigSceauBtnAppui 280ms ease both;
+}
+.rig-guide__valider--frappe::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 2px solid var(--rig-or);
+  pointer-events: none;
+  animation: rigSceauOndeClic 420ms ease-out forwards;
+}
+
+/* --- Recul tactile du dossier, glissement a gauche et remontee de la pile --- */
+.rig-vged--scelle-frappe .rig-vged__corps {
+  position: relative;
+  z-index: 2;
+  background: var(--rig-fond);
+  animation: rigSceauRecul 320ms 220ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.rig-vged--scelle-glisse .rig-vged__corps {
+  position: relative;
+  z-index: 2;
+  background: var(--rig-fond);
+  transform-origin: 35% 75%;
+  animation: rigSceauGlisseGauche 380ms cubic-bezier(.32, 0, .2, 1) forwards;
+}
+.rig-vged--scelle-entree .rig-vged__corps {
+  animation: rigSceauEntreePile 300ms cubic-bezier(.22, 1.15, .36, 1) both;
+}
+
+/* --- Cascade domino 1->N sur la colonne de numeros et les pastilles OK --- */
+.rig-vged--scelle-frappe .rig-accordeon__numero,
+.rig-vged--scelle-frappe .rig-accordeon__pastille {
+  animation: rigSceauDomino 420ms ease both;
+}
+.rig-vged--scelle-frappe .rig-accordeon__numero:nth-child(1),
+.rig-vged--scelle-frappe .rig-accordeon__etape:nth-child(1) .rig-accordeon__pastille { animation-delay: 190ms; }
+.rig-vged--scelle-frappe .rig-accordeon__numero:nth-child(2),
+.rig-vged--scelle-frappe .rig-accordeon__etape:nth-child(2) .rig-accordeon__pastille { animation-delay: 245ms; }
+.rig-vged--scelle-frappe .rig-accordeon__numero:nth-child(3),
+.rig-vged--scelle-frappe .rig-accordeon__etape:nth-child(3) .rig-accordeon__pastille { animation-delay: 300ms; }
+.rig-vged--scelle-frappe .rig-accordeon__numero:nth-child(4),
+.rig-vged--scelle-frappe .rig-accordeon__etape:nth-child(4) .rig-accordeon__pastille { animation-delay: 355ms; }
+.rig-vged--scelle-frappe .rig-accordeon__numero:nth-child(5),
+.rig-vged--scelle-frappe .rig-accordeon__etape:nth-child(5) .rig-accordeon__pastille { animation-delay: 410ms; }
+.rig-vged--scelle-frappe .rig-accordeon__numero:nth-child(6),
+.rig-vged--scelle-frappe .rig-accordeon__etape:nth-child(6) .rig-accordeon__pastille { animation-delay: 465ms; }
+.rig-vged--scelle-frappe .rig-accordeon__numero:last-child,
+.rig-vged--scelle-frappe .rig-accordeon__etape:last-child .rig-accordeon__pastille {
+  animation-name: rigSceauDominoOr;
+}
+
+/* --- Carte du dossier suivant qui attend sous la pile --- */
+.rig-sceau-pile {
+  position: absolute;
+  grid-row: -3 / -2;
+  grid-column: 1 / 2;
+  inset: 12px 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(10px, 12px) scale(.96);
+  transition: opacity 260ms ease, transform 360ms cubic-bezier(.22, 1.15, .36, 1);
+}
+.rig-sceau-pile--monte {
+  opacity: 1;
+  transform: translate(0, 0) scale(1);
+}
+.rig-sceau-pile__carte {
+  width: min(520px, 90%);
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: var(--rig-surface);
+  border: 1px solid var(--rig-bord);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rig-sceau-pile__entete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rig-sceau-pile__kicker {
+  font: 700 10px/1.2 var(--rig-font-mono);
+  letter-spacing: .14em;
+  color: var(--rig-accent);
+}
+.rig-sceau-pile__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #141418;
+  border: 1px solid rgba(251, 191, 36, .65);
+  color: #FDE68A;
+  font: 700 9.5px/1.3 var(--rig-font-mono);
+  letter-spacing: .08em;
+}
+.rig-sceau-pile__titre { display: flex; align-items: baseline; gap: 10px; font-size: 16px; }
+.rig-sceau-pile__num { font: 700 15px var(--rig-font-mono); color: var(--rig-focus); flex: none; }
+.rig-sceau-pile__obj { font-weight: 700; color: var(--rig-texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rig-sceau-pile__meta { font: 12px var(--rig-font-mono); color: var(--rig-texte-2); }
+
+/* --- Voile fume et barre noire de scellement a double filet or --- */
+.rig-sceau-voile {
+  position: absolute;
+  grid-row: -3 / -2;
+  grid-column: 1 / 2;
+  inset: 0;
+  z-index: 4;
+  background: rgba(14, 16, 22, .28);
+  pointer-events: none;
+  opacity: 0;
+}
+.rig-sceau-voile--frappe {
+  animation: rigSceauVoile 220ms ease forwards;
+}
+.rig-sceau-voile--glisse,
+.rig-sceau-voile--pose {
+  animation: rigSceauVoileSortie 260ms ease forwards;
+}
+.rig-sceau-barre {
+  position: absolute;
+  grid-row: -3 / -2;
+  grid-column: 1 / 2;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 5;
+  min-height: 58px;
+  padding: 10px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 156px;
+  background: rgba(14, 15, 20, .94);
+  border-top: 2px solid #D9A03C;
+  border-bottom: 2px solid #D9A03C;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .42);
+  pointer-events: none;
+  transform: translateY(-50%) scaleX(0);
+  opacity: 0;
+}
+.rig-sceau-barre--frappe {
+  animation: rigSceauBarreEntree 220ms cubic-bezier(.2, .85, .25, 1) forwards;
+}
+.rig-sceau-barre--glisse {
+  transform-origin: 35% 50%;
+  animation: rigSceauBarreGlisse 380ms cubic-bezier(.32, 0, .2, 1) forwards;
+}
+.rig-sceau-barre--pose {
+  animation: rigSceauBarreRepli 300ms ease forwards;
+}
+.rig-sceau-barre__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: calc(50% - 88px);
+}
+.rig-sceau-barre__meta--droite {
+  text-align: right;
+  align-items: flex-end;
+}
+.rig-sceau-barre__titre {
+  font: 700 10.5px/1.25 var(--rig-font-mono);
+  letter-spacing: .1em;
+  color: #E4BE76;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rig-sceau-barre__sous {
+  font: 500 12px/1.3 var(--rig-font);
+  color: #E2E8F0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.rig-sceau-barre__meta--droite .rig-sceau-barre__sous {
+  font-family: var(--rig-font-mono);
+  font-size: 11px;
+  color: #CBD5E1;
+}
+
+/* --- Sceau « Goutte coulee & poincon » (brique-terracotta vernie + blason or) --- */
+.rig-sceau-zone {
+  position: absolute;
+  grid-row: -3 / -2;
+  grid-column: 1 / 2;
+  z-index: 6;
+  pointer-events: none;
+}
+.rig-sceau-zone--barre { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.rig-sceau-zone--doc { left: 42%; bottom: 26px; transform: translateX(-50%); }
+.rig-sceau-zone--centre { left: 50%; bottom: 28px; transform: translateX(-50%); }
+.rig-sceau-zone--glisse {
+  animation: rigSceauZoneBarreGlisse 380ms cubic-bezier(.32, 0, .2, 1) forwards;
+}
+.rig-sceau-zone--pose {
+  animation: rigSceauPoseCoin 260ms cubic-bezier(.22, 1.15, .36, 1) both;
+}
+.rig-sceau-pose { transform: rotate(-9deg); transform-origin: center; }
+.rig-sceau-medaille { position: relative; width: 108px; height: 108px; }
+.rig-sceau-zone--pose .rig-sceau-medaille { width: 96px; height: 96px; }
+.rig-sceau-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.rig-sceau-flaque,
+.rig-sceau-poincon { position: absolute; inset: 0; }
+.rig-sceau-flaque {
+  filter: drop-shadow(0 6px 12px rgba(45, 14, 4, .44));
+  animation: rigSceauFlaque 420ms 40ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.rig-sceau-poincon {
+  animation: rigSceauPoincon 380ms 210ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.rig-sceau-zone--pose .rig-sceau-flaque,
+.rig-sceau-zone--pose .rig-sceau-poincon {
+  animation: none;
+  opacity: 1;
+  transform: scale(1);
+}
+.rig-sceau-reflet {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.rig-sceau-reflet::after {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 248, 220, .75) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: rigSceauReflet 520ms 520ms ease-in-out forwards;
+}
+.rig-sceau-anneau {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 108px;
+  height: 108px;
+  margin: -54px 0 0 -54px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2.5px #FBBF24;
+  opacity: 0;
+  animation: rigSceauAnneau 480ms 230ms ease-out forwards;
+}
+.rig-sceau-eclat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(#FDE68A, #D97706);
+  opacity: 0;
+  animation: rigSceauEclat 480ms 230ms ease-out forwards;
+}
+.rig-sceau-eclat--cire { background: linear-gradient(#E27D4B, #A84222); border-radius: 50%; }
+.rig-sceau-eclat--1 { --rig-dx: -70px; --rig-dy: -42px; }
+.rig-sceau-eclat--2 { --rig-dx: 66px; --rig-dy: -50px; }
+.rig-sceau-eclat--3 { --rig-dx: -78px; --rig-dy: 20px; }
+.rig-sceau-eclat--4 { --rig-dx: 72px; --rig-dy: 22px; }
+.rig-sceau-eclat--5 { --rig-dx: -32px; --rig-dy: -66px; }
+.rig-sceau-eclat--6 { --rig-dx: 30px; --rig-dy: 58px; }
+
+@keyframes rigSceauFlaque {
+  0% { opacity: 0; transform: scale(.15) translateY(-24px); }
+  45% { opacity: 1; transform: scale(1.07, .91) translateY(0); }
+  75% { opacity: 1; transform: scale(1.1, .95) translateY(1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes rigSceauPoincon {
+  0% { opacity: 0; transform: scale(2.35) translateY(-34px); }
+  46% { opacity: 1; transform: scale(.9) translateY(2px); }
+  74% { opacity: 1; transform: scale(1.04) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes rigSceauReflet {
+  0% { transform: translateX(-130%); }
+  100% { transform: translateX(140%); }
+}
+@keyframes rigSceauAnneau {
+  0% { opacity: 0; transform: scale(.6); }
+  25% { opacity: .95; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.78); }
+}
+@keyframes rigSceauEclat {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(0deg); }
+  30% { opacity: 1; transform: translate(calc(-50% + var(--rig-dx) * .55), calc(-50% + var(--rig-dy) * .55)) scale(1.1) rotate(45deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--rig-dx)), calc(-50% + var(--rig-dy))) scale(.2) rotate(110deg); }
+}
+@keyframes rigSceauBtnAppui {
+  0%, 100% { transform: scale(1); }
+  38% { transform: scale(.91); box-shadow: 0 0 0 4px rgba(245, 158, 11, .35); }
+}
+@keyframes rigSceauOndeClic {
+  0% { opacity: .95; transform: scale(.35); }
+  100% { opacity: 0; transform: scale(3.2); }
+}
+@keyframes rigSceauRecul {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  36% { transform: translate(0, 3.5px) scale(.992); }
+}
+@keyframes rigSceauGlisseGauche {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(-106%, -6px) rotate(-3deg) scale(.94); opacity: 0; }
+}
+@keyframes rigSceauVoile {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes rigSceauVoileSortie {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes rigSceauBarreEntree {
+  0% { opacity: 0; transform: translateY(-50%) scaleX(0); }
+  100% { opacity: 1; transform: translateY(-50%) scaleX(1); }
+}
+@keyframes rigSceauBarreGlisse {
+  0% { opacity: 1; transform: translate(0, -50%) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate(-106%, calc(-50% - 6px)) rotate(-3deg) scale(.94); }
+}
+@keyframes rigSceauBarreRepli {
+  0% { opacity: 1; transform: translateY(-50%) scaleX(1); }
+  100% { opacity: 0; transform: translateY(-50%) scaleX(.12); }
+}
+@keyframes rigSceauZoneBarreGlisse {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% - 52vw), calc(-50% - 6px)) rotate(-3deg) scale(.94); opacity: 0; }
+}
+@keyframes rigSceauPoseCoin {
+  0% { opacity: .65; transform: translateX(-50%) scale(.82); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+@keyframes rigSceauEntreePile {
+  0% { transform: translate(8px, 10px) scale(.97); opacity: .72; }
+  100% { transform: translate(0, 0) scale(1); opacity: 1; }
+}
+@keyframes rigSceauDomino {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.24); background: linear-gradient(#10B981, #059669); border-color: #10B981; color: #FFFFFF; }
+}
+@keyframes rigSceauDominoOr {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.26); background: linear-gradient(#F59E0B, #D97706); border-color: #F59E0B; color: #141416; }
+}
+@keyframes rigSceauRouleau {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-50%); }
+}
+@keyframes rigSceauCompteurPop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.18); box-shadow: 0 0 14px rgba(251, 191, 36, .48); }
+}

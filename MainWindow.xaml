@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:local="clr-namespace:RigV3Desktop"
-        Title="RIG V3"
+        Title="Seal"
         Icon="rig.ico"
         Height="900" Width="1500"
         WindowStyle="None"

@@ -77,12 +77,6 @@ export interface ProprietesDocumentDetacheVue {
 
 const FOND = { background: 'var(--rig-fond)', color: 'var(--rig-texte)', height: '100vh', overflow: 'auto' }
 
-/** L'objectif suivant, borne a 4,0 et arrondi au centieme (Math.Round(x, 2) du .razor). */
-export const zoomPlus = (zoom: number) => Math.min(4.0, Math.round((zoom + 0.25) * 100) / 100)
-
-/** L'objectif precedent, borne a 0,5. */
-export const zoomMoins = (zoom: number) => Math.max(0.5, Math.round((zoom - 0.25) * 100) / 100)
-
 /** Le texte compare par le filtre : sans casse ni accents (« piece » trouve « Pièce »). */
 export const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -289,10 +283,6 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
 }
 
 export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir }: ProprietesDocumentDetacheVue) {
-  // Objectif (zoom) PROPRE a cette fenetre : il vit dans CE composant, il n'est
-  // PAS dans DocumentPartage, donc chaque fenetre detachee grossit le document
-  // independamment de la principale (0,5 a 4,0).
-  const [zoom, setZoom] = useState(1.0)
   // La liste laterale se replie pour rendre toute la largeur au document.
   const [listeVisible, setListeVisible] = useState(true)
 
@@ -311,21 +301,11 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
           <div className="rig-kicker">{piece.extension} &middot; {piece.pages} page(s) &middot; {piece.date}</div>
           <div className="rig-apercu__titre">{piece.libelle}</div>
         </div>
-        {/* Les boutons « - » et « + » ont un nom (title, aria-label) : le .razor
-            n'en avait pas, et tests/AriaCheck refuse un bouton-icone muet. */}
-        <div className="rig-apercu__actions rig-zoom">
-          <button className="rig-bouton" title="Reduire le document" aria-label="Reduire le document"
-                  onClick={() => setZoom(zoomMoins)}>&minus;</button>
-          <span className="rig-zoom__taux">{Math.round(zoom * 100)} %</span>
-          <button className="rig-bouton" title="Agrandir le document" aria-label="Agrandir le document"
-                  onClick={() => setZoom(zoomPlus)}>+</button>
-          <button className="rig-bouton rig-bouton--plat" onClick={() => setZoom(1.0)}>100 %</button>
-        </div>
       </div>
       {piece.aPdf ? (
         <CadrePdf key={piece.fichier} fichier={piece.fichier} titre={piece.libelle} />
       ) : (
-        <div className="rig-apercu__pages" style={{ zoom }}>
+        <div className="rig-apercu__pages">
           {piece.feuilles.map((feuille) => (
             <div key={feuille.numero} className="rig-apercu__feuille">
               {feuille.numero === 1 && (

@@ -1,6 +1,6 @@
 ﻿# Fabrique rig.ico (l'icône de l'application : ApplicationIcon des .csproj, Icon= des fenêtres) à partir
 # du logo Seal en SVG : wwwroot\logo\seal.svg, et wwwroot\logo\seal-petit.svg pour 16 à 24 px
-# (sans les deux anneaux fins qui se confondent à cette taille). Le SVG reste la seule source du dessin.
+# (sans l'anneau fin qui se confond à cette taille). Le SVG reste la seule source du dessin.
 #
 # Rendu par Chrome sans fenêtre, sur fond transparent, chaque taille à sa dimension exacte : un
 # 16 px dessiné à 16 px est plus net qu'un 256 px réduit. Les images sont rangées en PNG dans le .ico

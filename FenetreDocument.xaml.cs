@@ -27,7 +27,7 @@ public partial class FenetreDocument : Window
         // Le rang est passe a la racine de la page : sans lui, toutes les
         // fenetres liraient le meme emplacement et montreraient le meme document.
         Racine = new Pont.RacineDocumentDetache(App.Partage, rang);
-        Title = rang > 1 ? $"RIG V3 - Document {rang}" : "RIG V3 - Document";
+        Title = rang > 1 ? $"Seal - Document {rang}" : "Seal - Document";
 
         // Meme reglages que la fenetre principale (PageWeb) : la liste
         // deroulante d'un <select> suit la preference de couleur du navigateur hote.
@@ -53,7 +53,7 @@ public partial class FenetreDocument : Window
     {
         var rang = App.Partage.RangLibre(RangsOuverts());
         App.Partage.Publier(rang, piece, valeurs);
-        var fenetre = new FenetreDocument(rang) { Title = "RIG V3 - " + piece.Libelle };
+        var fenetre = new FenetreDocument(rang) { Title = "Seal - " + piece.Libelle };
         fenetre.Closed += (_, _) => App.Partage.Liberer(fenetre.Rang);
         fenetre.Show();
         return fenetre;

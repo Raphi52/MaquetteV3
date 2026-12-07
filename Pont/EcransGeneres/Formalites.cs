@@ -53,7 +53,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).
-                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C, ou B1_T pour un transfert) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
                     "N° de la demande", Champ.Requis("Date d'arrivée")),
                 // RDOS_1C « créer le dossier RCS » : SIREN (G1SIR02), date d'immatriculation (5DTW, le jour), motif C, type B1.
                 Marche("Dossier RCS", "Le dossier naît de la formalité : type B1, motif « création », numéro de gestion attribué à la validation. Le SIREN compte neuf chiffres et sa clé est contrôlée ; un SIREN déjà porté par un dossier du greffe est refusé. Vide, la date d'immatriculation est celle du jour.", true,
@@ -65,17 +65,40 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // ETB_SIEGE et ETB_PCPEC : le siège (SPM) et l'établissement principal (EPM), a la meme adresse (ADRESSE_BASE).
                 Marche("Siège et établissement", "L'adresse du siège, où s'exploite aussi l'établissement principal (création, exploitation directe). La voie, le code postal (cinq chiffres en France) et la commune sont obligatoires, comme la date de début d'activité.", true,
                     "N° de voie", "Type de voie", Champ.Requis("Voie"), "Complément d'adresse", Champ.Requis("Code postal"), Champ.Requis("Commune"), Champ.Requis("Date de début d'activité"), "Enseigne"),
+                // fix-ok: cause mesurée (lot 29, 05/12/2026) -- le descripteur n'a aucune marche de transfert (0 occurrence de « transfert » ni de
+                // HORS_RESSORT / ASM dans la version lot29-immat-pm) : une demande B1_T (banc, Jeux/PROC_IMMAT.sql, demande 1101014) ne pouvait ni
+                // être saisie ni voir ses champs d'origine ; sa refus était générique, sans champ rouge.
+                // B1_T « Immatriculation principale société commerciale avec transfert » (MODELE_PROCESSUS 964, famille B1) : le siège et
+                // l'établissement principal viennent d'un autre ressort. Lu dans l'extrait RIG_DEV du chef (conv-687, 04/12/2026, demande
+                // 7035361) : HORS_RESSORT (2RIHR_1), ETABLISSEMENT ASM (ETB_SIEGE occurrence 1) et AEPM (ETB_PCPEC occurrence 1), événements
+                // ITRCB, TEPMH et MBE (REVN_1A). Ces champs ne s'affichent que case cochée ; ce qui est obligatoire quand elle l'est est
+                // contrôlé par l'écrivain. Les index des marches qui suivent sont décalés d'un rang (LecteurImmatriculation.MarcheTransfert = 4).
+                Marche("Transfert depuis un autre ressort", "Une société venue d'un autre ressort (B1_T) : cochez la case, puis saisissez son immatriculation d'origine (greffe, numéro de gestion, date), la date d'effet du transfert et son ancien siège. Son ancien établissement principal est à l'adresse de l'ancien siège, sauf si vous cochez « une autre adresse ». Sans case cochée, ces champs ne sont pas lus. Un transfert ne se valide pas encore dans la V3 : son titre de facture et son annonce BODACC sont à relire dans RIG_DEV.", false,
+                    Champ.Case("Immatriculation par transfert (B1_T)"),
+                    Champ.Texte("Greffe d'origine").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Texte("N° de gestion hors ressort").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Date("Date d'immatriculation hors ressort").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Date("Date d'effet du transfert").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Texte("Ancien siège — voie").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Texte("Ancien siège — code postal").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Texte("Ancien siège — commune").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Case("Ancien établissement principal à une autre adresse") with { VisibleSi = "Immatriculation par transfert (B1_T)" },
+                    Champ.Texte("Ancien établissement principal — voie").Requis() with { VisibleSi = "Ancien établissement principal à une autre adresse" },
+                    Champ.Texte("Ancien établissement principal — code postal").Requis() with { VisibleSi = "Ancien établissement principal à une autre adresse" },
+                    Champ.Texte("Ancien établissement principal — commune").Requis() with { VisibleSi = "Ancien établissement principal à une autre adresse" }),
                 // 2RPAC_2 « principales activités » (RPAC_1C) et RAEE_1C « activité » de l'établissement.
                 Marche("Activité", "L'activité déclarée, telle qu'elle figurera sur le Kbis, et son code NAF.", true,
                     Champ.Zone("Activité déclarée").Requis(), "Code NAF"),
                 // 2RDIR_S1 : RDIR_1S « typer dirigeant », RDPP_1C « saisir dirigeant PP » (VRFAGEPP), RCJU_1C « casier judiciaire ».
-                Marche("Dirigeants", "Le premier dirigeant, personne physique : sa fonction (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), son identité, sa naissance et son domicile. Il a au moins 18 ans ; au-delà de 90 ans, c'est signalé. D'autres dirigeants, un par ligne : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ». Chaque dirigeant part au casier judiciaire.", true,
-                    Champ.Requis("Fonction"), Champ.Requis("Civilité"), Champ.Requis("Nom"), Champ.Requis("Prénoms"), "Nom d'usage", Champ.Requis("Date de naissance"), Champ.Requis("Lieu de naissance"), "Département de naissance",
-                    "Pays de naissance", "Nationalité", Champ.Requis("Domicile — voie"), Champ.Requis("Domicile — code postal"), Champ.Requis("Domicile — commune"), Champ.Zone("Autres dirigeants")),
+                Marche("Dirigeants", "Le premier dirigeant, personne physique : sa fonction (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), son identité, sa naissance et son domicile. Il a au moins 18 ans ; au-delà de 90 ans, c'est signalé. D'autres dirigeants, un par ligne : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ». Chaque dirigeant part au casier judiciaire. Une personne morale dirigeante (président, directeur général…) se saisit à part, une ligne par personne morale : « fonction ; dénomination ; forme juridique ; SIREN (facultatif) ; voie ; code postal ; commune ; civilité du représentant ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu de naissance ; nationalité (facultative) ; voie, code postal et commune du domicile du représentant ». Une personne morale peut être seule dirigeante : le premier dirigeant personne physique est alors facultatif.", true,
+                    // Pas « Requis » : l'interface bloquerait l'envoi d'un dirigeant personne morale seul ; l'écrivain met en rouge ce qui manque, sans personne morale.
+                    "Fonction", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance", "Département de naissance",
+                    "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", Champ.Zone("Autres dirigeants"),
+                    Champ.Zone("Dirigeants personnes morales")),
                 // BEEFFECTIF « Bénéficiaire Effectif » (obligatoire, une occurrence au moins par beneficiaire : INFIDBEEFF l'identite et
                 // l'adresse, MODCTRLBE les modalites de controle) et FORMALBE « Traitement formalité BE » : la deuxieme action, la mention BEF.
-                Marche("Bénéficiaires effectifs", "La déclaration des bénéficiaires effectifs jointe à l'immatriculation, obligatoire comme dans RIG v2 : sa date d'effet, puis un bénéficiaire par ligne. Un dirigeant saisi : « dirigeant N ; % du capital ; % des droits de vote » (1 : celui de l'étape « Dirigeants », 2 et suivants : les autres dirigeants), son identité et son domicile sont repris. Une autre personne : « civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ; % du capital ; % des droits de vote ». La déclaration est inscrite (mention BEF) et facturée avec l'immatriculation.", true,
-                    Champ.Requis("Date d'effet"), Champ.Zone("Bénéficiaires").Requis()),
+                Marche("Bénéficiaires effectifs", "La déclaration des bénéficiaires effectifs jointe à l'immatriculation, obligatoire comme dans RIG v2 : sa date d'effet, puis un bénéficiaire par ligne. Un dirigeant saisi : « dirigeant N ; % du capital ; % des droits de vote » (1 : celui de l'étape « Dirigeants », 2 et suivants : les autres dirigeants), son identité et son domicile sont repris. Une autre personne : « civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ; % du capital ; % des droits de vote ». Une personne morale bénéficiaire : « PM ; dénomination ; SIREN (facultatif) ; voie ; code postal ; commune ; % du capital ; % des droits de vote ». Une détention indirecte, par une société intermédiaire, se saisit à part (zone « Détentions indirectes ») : « bénéficiaire N ; dénomination ; SIREN ; voie ; code postal ; commune ; % du capital détenu par cette société ; % des droits de vote détenus par cette société » (N : le rang de la ligne du bénéficiaire ; son total l'inclut). La déclaration est inscrite (mention BEF) et facturée avec l'immatriculation.", true,
+                    Champ.Requis("Date d'effet"), Champ.Zone("Bénéficiaires").Requis(), Champ.Zone("Détentions indirectes")),
                 // 2RDAS « dépôt d'actes d'une société » et 2RACT_S : les statuts (STC), l'attestation de depot des fonds (BANQ), la liste des
                 // souscripteurs (LSOU), chacun « <piece> du <date> ».
                 Marche("Actes déposés", "Les statuts constitutifs sont obligatoires ; l'attestation de dépôt des fonds et la liste des souscripteurs se déposent avec leur date.", true,
@@ -101,11 +124,12 @@ public sealed class DomaineFormalites : IDomaineEcrans
             [
                 Ligne("Alpha Conseil SAS", "Demande D2633700001 · arrivée au guichet", "Guichet", "AFaire"),
                 Ligne("Bêta Négoce SARL", "Demande D2633700002 · SIREN et forme saisis", "Guichet", "EnCours", 0, 1, 2),
-                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
                 Ligne("Delta Voyages SAS J00261778740", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
-                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 11),
-                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
-                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 11),
+                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 12),
+                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
+                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 12),
+                Ligne("Thêta Transfert SAS J00261760412", "Guichet unique · transfert, immatriculée le 13/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
             ],
         },
     ];
