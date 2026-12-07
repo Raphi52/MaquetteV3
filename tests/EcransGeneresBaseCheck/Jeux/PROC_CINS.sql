@@ -259,3 +259,100 @@ INSERT INTO rec.Inscription (Id, IdCreance, NumeroInscription, TypeInscription, 
 SET IDENTITY_INSERT rec.Inscription OFF;
 INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_CIVILITE, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
     (1313163, 1313301, 1313104, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010'');';
+
+-- L'acte d'endettement (lot 28, 05/12/2026 ; OPE_ACTE_ENDETTEMENT.cs) : les tables ACTE_ENDETTEMENT, CODE_ACTE_END et COMPATIBILITE_TYPEINS_ACTEEND, aux colonnes
+-- des classes generees de RIG v2 (RigBaseGreffe\GREFFE\ACTE_ENDETTEMENT.cs, CODE_ACTE_END.cs, COMPATIBILITE_TYPEINS_ACTEEND.cs). Aucun jeu ne les creait : la lecture
+-- de l'acte echouait sur une table absente. Les codes du banc (NOT, SSP, CPT) sont des donnees de test, pas des lectures de RIG_DEV.
+IF OBJECT_ID(N'v2.ACTE_ENDETTEMENT') IS NULL
+    CREATE TABLE v2.ACTE_ENDETTEMENT (ACEND_ID_ACEND int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ACEND_ID_MNMRG int NULL, ACEND_ID_RDTTL int NULL,
+        ACEND_ID_INSCR int NULL, ACEND_ID_DMCOPJ int NULL, ACEND_DATE_ACTE datetime NULL, ACEND_AUTEUR varchar(128) NULL, ACEND_QUALIF_PROFESSION varchar(5) NULL,
+        ACEND_LOCALISATION_AUTEUR varchar(128) NULL, ACEND_LIEU_ENREGISTREMENT varchar(35) NULL, ACEND_DATE_ENREGISTREMENT datetime NULL,
+        ACEND_REFERENCES_ENREGIST varchar(35) NULL, ACEND_REPONSE_IMPAYE varchar(35) NULL, ACEND_CODE_ACTE_END varchar(5) NULL,
+        ACEND_DESIGNATION varchar(max) NULL, ACEND_ETAT_EDIT_C bit NOT NULL DEFAULT 0, ACEND_CERTIFICAT_DEPOT bit NOT NULL DEFAULT 0,
+        ACEND_DUREE_VALIDITE varchar(2) NULL);
+IF OBJECT_ID(N'v2.CODE_ACTE_END') IS NULL
+    CREATE TABLE v2.CODE_ACTE_END (R_CODEACTEEN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEACTEEN_LIBELLE_ECRAN varchar(60) NULL,
+        R_CODEACTEEN_SYNONYME varchar(16) NULL, R_CODEACTEEN_TEXTE_PAR_DEFAUT varchar(max) NULL, R_CODEACTEEN_DATE_PIECE_OBLIG bit NOT NULL DEFAULT 0,
+        R_CODEACTEEN_CERTIFICAT_DEPOT bit NOT NULL DEFAULT 0, R_CODEACTEEN_CATEGORIE varchar(3) NULL);
+IF OBJECT_ID(N'v2.COMPATIBILITE_TYPEINS_ACTEEND') IS NULL
+    CREATE TABLE v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_ID_CPBTA_COMPATIBILITE_TYPEINS_ACTEEND int IDENTITY(1, 1) NOT NULL PRIMARY KEY,
+        CPBTA_TYPE_INSCRIPTION varchar(5) NOT NULL, CPBTA_CODE_ACTE_ENDETTEMENT varchar(5) NOT NULL, CPBTA_COMPATIBLE_INS bit NULL,
+        CPBTA_COMPATIBLE_RAD bit NULL, CPBTA_COMPATIBLE_AUTEUR bit NULL);
+-- Donnees du banc : NOT (acte notarie : date obligatoire, auteur exige pour L), SSP (sous seing prive : ni date ni auteur), CPT (contrat, compatible avec aucun type
+-- ici). Le type E exige un acte (EtatActeEnd = 1), L en accepte un (2). Le type E est ajoute : sa péremption part de la date de l'acte.
+EXEC sp_executesql N'
+INSERT INTO v2.CODE_ACTE_END (R_CODEACTEEN_VALEUR, R_CODEACTEEN_LIBELLE_ECRAN, R_CODEACTEEN_SYNONYME, R_CODEACTEEN_TEXTE_PAR_DEFAUT, R_CODEACTEEN_DATE_PIECE_OBLIG, R_CODEACTEEN_CERTIFICAT_DEPOT, R_CODEACTEEN_CATEGORIE)
+SELECT v.Valeur, v.Libelle, v.Valeur, v.Texte, v.DateOblig, 0, ''ACT'' FROM (VALUES (''NOT'', ''Acte notarié'', ''acte notarié de prêt'', 1), (''SSP'', ''Acte sous seing privé'', ''acte sous seing privé'', 0), (''CPT'', ''Contrat de prêt'', ''contrat de prêt'', 0))
+    AS v (Valeur, Libelle, Texte, DateOblig)
+WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_ACTE_END AS c WHERE c.R_CODEACTEEN_VALEUR = v.Valeur);
+INSERT INTO v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_TYPE_INSCRIPTION, CPBTA_CODE_ACTE_ENDETTEMENT, CPBTA_COMPATIBLE_INS, CPBTA_COMPATIBLE_RAD, CPBTA_COMPATIBLE_AUTEUR)
+SELECT v.TypeIns, v.Code, v.Ins, 0, v.Auteur FROM (VALUES (''L'', ''NOT'', 1, 1), (''L'', ''SSP'', 1, 0), (''L'', ''CPT'', 0, 0), (''E'', ''SSP'', 1, 0))
+    AS v (TypeIns, Code, Ins, Auteur)
+WHERE NOT EXISTS (SELECT 1 FROM v2.COMPATIBILITE_TYPEINS_ACTEEND AS p WHERE p.CPBTA_TYPE_INSCRIPTION = v.TypeIns AND p.CPBTA_CODE_ACTE_ENDETTEMENT = v.Code);';
+-- Le type E (« Certificat de non paiement ») : absent du jeu ; sa série EFE et son compteur 2025.
+EXEC sp_executesql N'
+INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
+    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_INS_PALIER1,
+    R_TYPEINSCRI_ARTICLE_INS_PALIER2, R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
+SELECT ''E'', ''Certificat de non paiement'', ''EFE'', 5, 0, 0, ''16-PNLM'', NULL, NULL, NULL, NULL, NULL
+WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = ''E'');
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFE'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EFE'', 2025, ''ALC'', 4, ''E'', 6, 1);';
+-- Les paramètres du type : l'acte visible (2) pour L, obligatoire (1) pour E ; la série de E.
+INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
+    (1313960, 'L', 'EtatActeEnd', '2', '18000101'), (1313961, 'E', 'EtatActeEnd', '1', '18000101'), (1313962, 'E', 'TypeNumeroMetier', 'EFE', '18000101');
+
+-- Les reglages du poids des inscriptions (lot 28, 07/12/2026 ; PROC_CINS.cs:984-1007) : feuilles admises par enveloppe, valeurs de BANC (non lues sur RIG_DEV).
+-- 2 feuilles dans une enveloppe DL -> 15 g -> 801 (Article.GetArticleCourrierByPoids, Article.cs:350-362).
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPPE_DL')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('INS_MAX_FEUILLES_ENVELOPPE_DL', 'Feuilles maximum dans une enveloppe DL (banc)', '2');
+IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPPE_C5')
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('INS_MAX_FEUILLES_ENVELOPPE_C5', 'Feuilles maximum dans une enveloppe C5 (banc)', '4');
+
+-- Le CERTIFICAT DE NON-FAILLITE BLOQUE (lot 28, 07/12/2026 ; CertificatBloqueAsync, CommandeEtatEndettement.BlocageCNF, RIG v2 :470-560) : des
+-- entreprises, dossiers et mentions que les refus CNF-1, CNF-3, CNF-4, CNF-5 (Jeux/PROC_CINS.gestes) et leurs jumeaux acceptes (Jeux/Apres/PROC_CINS.gestes,
+-- CNF-A1 et CNF-A2) lisent. Valeurs de BANC, non lues sur RIG_DEV (interdit) : identifiants 1 313 303 a 1 313 306 ; SIREN 513133080, 513133090 ;
+-- numeros de gestion 2013B13303, 2013B13304, 2015B13305, 2010B13306 (libres). Le motif « PC en cours » n'a PAS de fixture ici : une PC ajoutee
+-- changerait la liste de toutes les PC de PROC_MPC.attendu (fichier d'un autre lot) ; il reste au code, non prouve au banc.
+-- Les colonnes que RIG v2 lit et que le banc n'a pas encore (PRCLL_NON_DIFFUSABLE, R_CODECLOTUR_ARRET_DIFF_INFO) sont ajoutees ici, comme PROC_DEP.sql
+-- le fait pour les siennes (IF COL_LENGTH) : le certificat lit la PC de chaque debiteur (le contrôle PC passe avant les autres motifs).
+IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NON_DIFFUSABLE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NON_DIFFUSABLE bit NULL;
+IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_ARRET_DIFF_INFO') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_ARRET_DIFF_INFO bit NULL;
+-- X2 DU BANC (1 313 303) : un B1 (2013B13303) et un B2 PLUS RECENT (2014B13304) ; MENTION DU BANC (1 313 305) : un B1 (2015B13305, le plus recent)
+-- et un B2 plus ancien (2010B13306).
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire) VALUES
+    (1313303, '513133080', 'PM', 'X2 DU BANC', 'SARL', NULL, 'C', 0),
+    (1313305, '513133090', 'PM', 'MENTION DU BANC', 'SARL', NULL, 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
+    DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
+    (1313303, 1313303, 'B1', '2013B13303', '513133080', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+    (1313304, 1313303, 'B2', '2014B13304', '513133080', '20140101', 'C', 0, 0, '20140101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+    (1313305, 1313305, 'B1', '2015B13305', '513133090', '20150101', 'C', 0, 0, '20150101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+    (1313306, 1313305, 'B2', '2010B13306', '513133090', '20100101', 'C', 0, 0, '20100101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+-- Le dossier MENTION DU BANC 2010B13306 a un lien DEBITEUR_AUTRE (il est debiteur d'une PC ; la PC elle-meme n'est pas posee, voir plus haut) : sa mention PC
+-- ne le bloque pas (CommandeEtatEndettement.cs:503-512) ;
+-- celle de son Kbis le bloque, parce qu'il est un X2 (CNF-5). Tables creees si elles manquent, colonnes de RIG v2 ; les INSERT passent par EXEC (ils
+-- referencent une table ou une colonne creee dans ce meme lot).
+-- DEBITEUR_AUTRE a la definition de RIG_DEV de Retires/PROC_DEBITEURS_MULTIPLES.sql (jouee ensuite : sa creation est sautee si la table existe, et
+-- ses lignes ont TOUTES ces colonnes). Le lien de ce dossier : une extension de la PC 1313990, identifiant sans PC posee (seul le lien compte ici).
+IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL
+    CREATE TABLE v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT int NOT NULL PRIMARY KEY, DBTAT_ID_PRCLL int NOT NULL, DBTAT_ID_NINSC int NULL,
+        DBTAT_ID_DSRCS int NULL, DBTAT_ID_RPRTR int NOT NULL, DBTAT_NUM_ORDRE int NOT NULL, DBTAT_NOM_DEBITEUR varchar(250) NOT NULL,
+        DBTAT_ID_ADRBS int NOT NULL, DBTAT_DATE_EXTENSION datetime NOT NULL, DBTAT_LIEN_PRINCIPALE varchar(3) NULL,
+        DBTAT_INSCRIT_REGISTRE_METIER bit NOT NULL, DBTAT_NUM_RM varchar(10) NULL, DBTAT_DEPARTEMENT_RM varchar(3) NULL,
+        DBTAT_RM_DEPENDANT varchar(10) NULL);
+EXEC('INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS, DBTAT_DATE_EXTENSION,
+    DBTAT_INSCRIT_REGISTRE_METIER, DBTAT_ID_DSRCS) VALUES (1313991, 1313990, 1313305, 1, ''MENTION DU BANC'', 1, ''20100101'', 0, 1313306);');
+IF OBJECT_ID(N'v2.CODE_MENTION') IS NULL
+    CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMENTIO_TYPE_MENTION varchar(1) NOT NULL);
+EXEC('IF NOT EXISTS (SELECT 1 FROM v2.CODE_MENTION WHERE R_CODEMENTIO_VALEUR = ''PCVEC'') INSERT INTO v2.CODE_MENTION (R_CODEMENTIO_VALEUR, R_CODEMENTIO_TYPE_MENTION) VALUES (''PCVEC'', ''P'');');
+IF OBJECT_ID(N'v2.MENTION_OBSERVATION') IS NULL
+    CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_MNTOB int IDENTITY(1,1) NOT NULL PRIMARY KEY, MNTOB_ID_DSRCS int NULL, MNTOB_CODE_MENTION varchar(5) NULL, MNTOB_DIFFUSABLE bit NULL);
+IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_ID_DSRCS') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_ID_DSRCS int NULL;
+IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_CODE_MENTION') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_CODE_MENTION varchar(5) NULL;
+IF COL_LENGTH('v2.MENTION_OBSERVATION', 'MNTOB_DIFFUSABLE') IS NULL ALTER TABLE v2.MENTION_OBSERVATION ADD MNTOB_DIFFUSABLE bit NULL;
+EXEC('INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE) VALUES (1313305, ''PCVEC'', 1), (1313306, ''PCVEC'', 1);');
