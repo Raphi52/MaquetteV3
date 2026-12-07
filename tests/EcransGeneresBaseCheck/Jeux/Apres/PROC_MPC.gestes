@@ -303,7 +303,7 @@ valeur: Chiffres économiques › CA en K€ = 1250,5
 valeur: Chiffres économiques › Total actif déclaré = 100000
 valeur: Chiffres économiques › Poursuite de l'activité = oui
 resultat: fait
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|EUR|1|0
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|CHF|1|0
 ---
 # 37. Refus : un nombre de salaries ne se saisit pas avec une virgule (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:114) : « 12,5 » est refuse AU CHAMP, en rouge.
 #     Rien n'est ecrit : la ligne garde 12 et son CA.
@@ -347,3 +347,55 @@ valeur: Chiffres économiques › Nombre de créances = 7
 valeur: Chiffres économiques › Débiteur demande la LJ = oui
 resultat: fait
 controle: SELECT CONCAT(CHFPC_ID_PREVE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_DEMANDE_LJ AS int), '|', ISNULL(CONVERT(varchar(12), CHFPC_ID_PRCLL), 'sans-pc')) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PREVE = 1316201 => 1316201|7|1|sans-pc
+
+---
+# 45. OUVERTURE d'une PC HORS FORFAIT : sa modification est FACTUREE (reglage « F », client divers, PROC_MPC.cs:482-500) : sans article, RIG v2 la refuse
+#     (« Aucun article facturé », OPE_FACTURE_ARTICLES.cs:110). Rien n'est écrit : PC 1316171, ouverte le 01/03/2026, hors forfait.
+geste: Enregistrer
+ids: P-1316171
+valeur: Procédure › Date d'ouverture = 2026-03-05
+resultat: refuse
+message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+controle: SELECT CONCAT(CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112), '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 => 20260301|0
+---
+# 46. OUVERTURE et FORFAIT ensemble : la PC passe au forfait (cochée ; pas de solution : RIG v2 l'écrit et avertit, OPE_PROCEDURE_COLLECTIVE.cs:728-733).
+#     Au forfait, elle n'est plus facturée : l'ouverture et le forfait s'écrivent sans article. PC 1316171.
+geste: Enregistrer
+ids: P-1316171
+valeur: Procédure › Date d'ouverture = 2026-03-05
+valeur: Procédure › PC facturée au forfait = oui
+resultat: fait
+contient: ne devrait pas être facturée au forfait
+controle: SELECT CONCAT(CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112), '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 => 20260305|1
+fiche: P-1316171
+Procédure › Date d'ouverture = 2026-03-05
+Procédure › PC facturée au forfait = oui
+---
+# 47. Date d'ouverture illisible (« 03/03/2026 ») : rouge au champ, rien n'est écrit ; la date reste 2026-03-05 (bloc 46).
+geste: Enregistrer
+ids: P-1316171
+valeur: Procédure › Date d'ouverture = 03/03/2026
+resultat: refuse
+message: « Date d'ouverture » : date illisible (03/03/2026).
+erreur: Procédure › Date d'ouverture = « Date d'ouverture » : date illisible (03/03/2026).
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 => 20260305
+---
+# 48. LJ ouverte le 10/01/2026, solution le 01/06/2026 (plus de quatre mois) : au forfait, la PC ne peut plus l'être. Son client est EN COMPTE (réglage « N » :
+#     pas facturée, donc pas d'article à saisir). Le changement de son ouverture (11/01/2026) relance le calcul : elle est DÉCOCHÉE (« va être décochée »,
+#     OPE_PROCEDURE_COLLECTIVE.cs:715-720 ; recupForfaitPC, ProcedureCollective.cs:3310-3352). PC 1316172.
+geste: Enregistrer
+ids: P-1316172
+valeur: Procédure › Date d'ouverture = 2026-01-11
+resultat: fait
+contient: est décochée
+controle: SELECT CAST(PRCLL_FORFAIT_FACTURE AS int) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316172 => 0
+---
+# 49. LIJI (solution du 01/02/2026) : la PC est au forfait. Le changement de son ouverture (12/01/2026) relance le calcul, qui la RECOCHE d'office
+#     (OPE_PROCEDURE_COLLECTIVE.cs:721-726 : RIG v2 la recoche sans rien dire ; la V3 le dit). PC 1316173, hors forfait à l'origine.
+geste: Enregistrer
+ids: P-1316173
+valeur: Procédure › Date d'ouverture = 2026-01-12
+resultat: fait
+contient: cochée d'office
+controle: SELECT CAST(PRCLL_FORFAIT_FACTURE AS int) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316173 => 1

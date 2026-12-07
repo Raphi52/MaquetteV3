@@ -381,7 +381,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                                         && !DiffusionPcV2.Saisies.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == cleForfait
                 ? $"« {ChampForfait} » ne concerne que les procédures collectives : {p.EnMots} n'a pas de forfait."
-                : !p.Pc && nonLue == GesteEcran.Cle(SectionProcedure, ChampCessation)
+                // Le numéro de la PC et la cessation d'une prévention ne se modifient pas dans RIG v2 (ETP_PROCEDURE_COLLECTIVE : numéro en lecture seule ;
+                // OPE_PREVENTION sans cessation) : le message le dit. Les autres champs non repris ont un autre message, plus bas.
+                : nonLue == GesteEcran.Cle(SectionEntite, ChampNumero) || (!p.Pc && nonLue == GesteEcran.Cle(SectionProcedure, ChampCessation))
                     ? $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche."
                     // Les autres champs de la fiche (NON REPRIS : établissements, dirigeants, notification...) ne sont pas encore repris par la V3 :
                     // le message ne dit pas que RIG v2 les refuse, puisqu'elle les modifie.
@@ -814,7 +816,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             }
             else
             {
-                var valeurs = new Dictionary<string, object?> { [porteurChiffres] = p.Id, ["CHFPC_MONNAIE"] = "EUR" };
+                // Une ligne créée prend la devise du greffe (ChiffresPc.Sauve, Outils\DLL\RigMetier\JUDICIAIRE\ChiffresPc.cs:235-238), jamais « EUR » en dur.
+                var valeurs = new Dictionary<string, object?> { [porteurChiffres] = p.Id, ["CHFPC_MONNAIE"] = await DeviseGreffeAsync(geste, ct) };
                 foreach (var c in Chiffres.Where(x => x.Type == TypeChiffre.Case)) valeurs[c.Colonne] = false;
                 foreach (var (colonne, valeur) in cp.Nouveaux) valeurs[colonne] = valeur;
                 var idChiffres = await geste.InsererAsync("v2.CHIFFRES_PC", "CHFPC_ID_CHFFP", valeurs, ct);
@@ -908,6 +911,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         {
             Editions = await EditionsV2.DuGesteAsync(geste, [demande.Id], ct),
         };
+    }
+
+    /// <summary>La devise du greffe (v2.CODE_GREFFE.R_CODEGREFFE_MONNAIE) : celle d'une ligne de chiffres créée sans devise (ChiffresPc.Sauve, :235-238).
+    /// Vide si le greffe n'en a pas ou si la colonne manque, comme RIG v2.</summary>
+    private static async Task<string?> DeviseGreffeAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (await BodaccV2.CodeGreffeAsync(geste, ct) is not { } greffe) return null;
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_MONNAIE")) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) R_CODEGREFFE_MONNAIE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @g", ct,
+            new SqlParameter("@g", greffe));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : null;
     }
 
     /// <summary>Le resultat du recalcul du forfait : le forfait resultant, et ce que RIG v2 dit a l'agent (une case decochee, une case recochee d'office,
