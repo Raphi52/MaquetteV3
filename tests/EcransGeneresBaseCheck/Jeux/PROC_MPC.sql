@@ -178,3 +178,14 @@ SET IDENTITY_INSERT rec.ClientAdresse ON;
 INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1316621, 1316601, '3 rue de la Procédure', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316611);
 SET IDENTITY_INSERT rec.ClientAdresse OFF;
+-- Le client EN COMPTE MPCCPT (1316602) peut etre choisi comme client facture d'une modification (Apres/PROC_MPC.gestes, bloc 30) : son
+-- adresse, sans laquelle sa facture refuse. GRPAR_EDIT_FACT_COMPTE_PC n'est PAS pose ici : absent, il vaut faux (OPE_FACTU_GESTCOM.cs:1537-1546),
+-- et PROC_PARAMEXPRESSO.attendu attend « non renseigne ».
+SET IDENTITY_INSERT rec.Adresse ON;
+INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
+    (1316612, '5', NULL, 'rue du Compte en compte', '38000', 'GRENOBLE', 'FRA', 'C');
+SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rec.ClientAdresse ON;
+INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+    (1316622, 1316602, '5 rue du Compte en compte', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316612);
+SET IDENTITY_INSERT rec.ClientAdresse OFF;

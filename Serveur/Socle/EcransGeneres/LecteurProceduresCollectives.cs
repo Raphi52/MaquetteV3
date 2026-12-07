@@ -67,9 +67,15 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal const string SectionEvenements = "Événements", ChampEvenementSurvenu = "Code de l'évènement survenu",
                           ChampDateEvenement = "Date de l'évènement survenu", ChampEvenementsAVenir = "Évènements à venir";
 
-    /// <summary>La section « Notes » de la fiche : une note de la PC ou de la prévention, ajoutée à la suite de ses notes (NOTE_PROCEDURE,
-    /// NTPRC_ID_PRCLL / NTPRC_ID_PREVE ; RIG v2 : NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120). Lot 30 du plan-0b5d53ce, 07/12/2026.</summary>
-    internal const string SectionNotes = "Notes", ChampDateNote = "Date de la note", ChampOrigineNote = "Origine de la note", ChampTexteNote = "Texte de la note";
+    /// <summary>La section « Notes » de la fiche : les notes de la PC ou de la prévention (NOTE_PROCEDURE, NTPRC_ID_PRCLL / NTPRC_ID_PREVE), listées
+    /// ici ; une note se modifie ou se supprime par son n° (RIG v2 : OPE_NOTE.cs:108-130, renumerotation 1..n), une nouvelle s'ajoute à la suite
+    /// (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120). Lot 30 du plan-0b5d53ce, 07/12/2026.</summary>
+    internal const string SectionNotes = "Notes", ChampNotesExistantes = "Notes existantes", ChampNumNote = "N° de la note",
+                          ChampDateNote = "Date de la note", ChampOrigineNote = "Origine de la note", ChampTexteNote = "Texte de la note",
+                          ChampSupprimerNote = "Supprimer la note";
+
+    /// <summary>Une note de la PC ou de la prevention, dans son ordre (NTPRC_NUM_ORDRE) : son n° est sa place dans la liste.</summary>
+    internal sealed record NoteProcedureLue(int Id, DateTime? Date, string Origine, string Texte);
 
     /// <summary>Les codes sequenceurs de RIG v2 (ProcedureCollective.cs:23, Prevention.cs:23).</summary>
     internal const string SequenceurPc = "2P", SequenceurPrevention = "2R";
@@ -300,6 +306,25 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         };
     }
 
+    /// <summary>Les notes de la PC ou de la prevention, dans leur ordre (NOTE_PROCEDURE, NTPRC_NUM_ORDRE puis Id) : la liste de la fiche, et la
+    /// cible d'une modification ou d'une suppression par son n° (le lecteur de l'instance, LecteurInstanceJudiciaire.NotesAsync, pour la PC).</summary>
+    internal static async Task<IReadOnlyList<NoteProcedureLue>> NotesProcedureAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
+    {
+        var porteur = p.Pc ? "NTPRC_ID_PRCLL" : "NTPRC_ID_PREVE";
+        var sql = $"""
+            SELECT NTPRC_ID_NTPRC, NTPRC_DATE, NTPRC_ORIGINE_NOTE, NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE
+            WHERE {porteur} = @id ORDER BY NTPRC_NUM_ORDRE, NTPRC_ID_NTPRC
+            """;
+        LectureV2.ExigerLecture(sql);
+        var notes = new List<NoteProcedureLue>();
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "NTPRC_DATE"), FormeLigne.Texte(r, "NTPRC_ORIGINE_NOTE"), FormeLigne.Texte(r, "NTPRC_TEXTE_NOTE")));
+        return notes;
+    }
+
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (await LireProcedureAsync(baseGreffe, null, id, ct) is not { } p) return null;
@@ -321,6 +346,18 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ChampDates, "") { Colonnes = ["Date", "Valeur"], Lignes = dates },
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
+            ]),
+            new SectionFiche(SectionNotes,
+            [
+                new(ChampNotesExistantes, "")
+                {
+                    Colonnes = ["N°", "Date", "Origine", "Texte"],
+                    Lignes = [.. (await NotesProcedureAsync(baseGreffe, null, p, ct)).Select((x, k) => new[]
+                        { (k + 1).ToString(CultureInfo.InvariantCulture), FormeLigne.Date(x.Date), x.Origine, x.Texte })],
+                },
+                // Une note à la fois (comme la note de l'instance, LecteurInstanceJudiciaire.cs) : n° vide pour en ajouter une, son n° pour la modifier ou la supprimer.
+                .. new[] { ChampNumNote, ChampDateNote, ChampOrigineNote, ChampTexteNote, ChampSupprimerNote }
+                    .Select(c => new ChampFiche(c, c == ChampSupprimerNote ? FormeLigne.Case(false) : "") { Modifiable = motif is null }),
             ]),
             new SectionFiche(SectionFacturation,
             [

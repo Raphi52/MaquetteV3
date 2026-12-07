@@ -121,9 +121,12 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "(un code « avec BODACC » ajoute son annonce). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ».", false,
                     Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure"),
                     Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Zone("Évènements à venir")),
-                // La note de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : ajoutee a la suite de ses notes (NoteProcedure.Sauve).
-                Marche("Notes", "Ajoute une note à la suite de celles de la procédure ou de la prévention. Date vide : sans date. Origine et texte facultatifs.", false,
-                    Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note")),
+                // Les notes de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : une note à la fois, comme celle de l'instance (lot 16) :
+                // n° vide pour en ajouter une à la suite, son n° pour la modifier ou la supprimer (OPE_NOTE.cs:108-130, les suivantes se renumerotent).
+                Marche("Notes", "Une note à la fois : n° vide pour en ajouter une à la suite des autres, son n° pour la modifier ou la supprimer. Date vide : sans date. " +
+                    "Origine et texte facultatifs ; une note vide ne s'enregistre pas (pour l'effacer, cochez « Supprimer la note »).", false,
+                    Champ.Tableau("Notes existantes"), "N° de la note", Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note"),
+                    Champ.Case("Supprimer la note")),
                 Marche("Établissement et chiffres", "Établissement, dirigeants, chiffres économiques et éléments actifs (mode PC seulement).", false,
                     "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,

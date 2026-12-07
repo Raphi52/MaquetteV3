@@ -224,3 +224,72 @@ resultat: fait
 message: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évènement D15FAC du 22/02/2026.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15FAC' AND EVNPR_SURVENU = 1 => 1
 controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 => 0
+---
+# 30. LOT 30 (MPC) : l'edition Facture d'une modification FACTUREE dont le client facture est un CLIENT EN COMPTE (CLIEN_TYPE « C », MPCCPT 1316602,
+#     choisi a « Client à facturer ») n'est PAS imprimee d'office : son impression suit le parametre du greffe GRPAR_EDIT_FACT_COMPTE_PC, absent du
+#     banc donc faux (OPE_FACTU_GESTCOM.cs:1537-1546 ; GreffeParametre null). Le jumeau, client divers, est imprime d'office (bloc 16, :1548).
+#     La demande est la plus recente MPC de P-1316102 : aucun autre bloc n'ecrit apres lui.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-11
+valeur: Facturation › Client à facturer = MPCCPT
+valeur: Facturation › Articles = 21-42
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
+contient: pour le client MPCCPT
+controle: SELECT CONCAT(CAST(f.FACTU_ID_CLIEN AS varchar(12)), '|', COUNT(*)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') GROUP BY f.FACTU_ID_CLIEN => 1316602|1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 1|0|Facture
+---
+# 31. LOT 30 (MPC) : la note n° 2 de P-1316103 se MODIFIE par son n° (une note a la fois, comme l'instance) : seul le texte saisi change ;
+#     la date et l'origine restent, et la note n° 1 n'est pas touchee (OPE_NOTE.cs : seules les valeurs saisies s'ecrivent).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 2
+valeur: Notes › Texte de la note = Deuxieme note MPC modifiee
+resultat: fait
+contient: note n° 2 modifiée
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', NTPRC_ORIGINE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC modifiee|2|Banc lot 30 bis
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Note de test MPC
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+---
+# 32. LOT 30 (MPC) : la note n° 1 se SUPPRIME (« Supprimer la note ») ; la note n° 2 prend le n° 1 (OPE_NOTE.cs:121-130 : renumerotation 1..n).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 1
+valeur: Notes › Supprimer la note = oui
+resultat: fait
+contient: note n° 1 supprimée
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 1
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+---
+# 33. Jumeau : « Supprimer la note » SANS n° : refus, le n° en rouge ; rien n'est ecrit (la note reste).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Supprimer la note = oui
+resultat: refuse
+message: « N° de la note » : indiquez la note à supprimer.
+erreur: Notes › N° de la note = « N° de la note » : indiquez la note à supprimer.
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 1
+---
+# 34. Jumeau : un n° de note qui n'existe pas (5, la PC n'en a qu'une) : refus, le n° en rouge ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 5
+valeur: Notes › Texte de la note = Note inconnue
+resultat: refuse
+message: « N° de la note » : la PC 2027P16103 n'a pas de note n° 5.
+erreur: Notes › N° de la note = « N° de la note » : la PC 2027P16103 n'a pas de note n° 5.
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+---
+# 35. Jumeau : la note restante VIDEE de sa date, de son origine et de son texte : refus (une note vide ne s'enregistre pas ; pour l'effacer, on coche
+#     « Supprimer la note ») ; le texte en rouge ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 1
+valeur: Notes › Date de la note =
+valeur: Notes › Origine de la note =
+valeur: Notes › Texte de la note =
+resultat: refuse
+message: « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
+erreur: Notes › Texte de la note = « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1

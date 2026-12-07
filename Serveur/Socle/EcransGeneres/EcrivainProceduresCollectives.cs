@@ -58,7 +58,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     sequenceur 2P, CreationV2.CreerDemandeAsync et RattacherAsync, comme DepotsPcV2.EcrireAsync), puis sa facture au compte de la PC
 ///     (FacturationV2.EcrireAsync : articles, facture, tiers payeur EcritureFactures.TiersPayeurPcAsync, encaissement, reçu s'il est
 ///     demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture, source PROC_COLL et PRCLL_NUMERO_SOURCE ;
-///     OPE_FACTU_GESTCOM.cs:1441 et :1555-1575) ; le tableau des editions de la demande (EditionsV2.DuGesteAsync) ;
+///     OPE_FACTU_GESTCOM.cs:1441 et :1555-1575), imprimee d'office, ou selon GRPAR_EDIT_FACT_COMPTE_PC au compte d'un client en compte (:1537-1548,
+///     ImpressionFactureAsync) ; le tableau des editions de la demande (EditionsV2.DuGesteAsync) ;
 ///   - PC TARIFEE (mode « Tarifer ») : la demande MPC validee, puis les articles tarifés sans numéro de facture
 ///     (FacturationV2.TarifierAsync, comme RIG v2 : Facture.isTarife, OPE_FACTURE_MODE.cs). Aucune facture, aucune édition
 ///     Facture : RIG v2 n'en génère qu'en mode Facturer (OPE_FACTU_GESTCOM.cs:1441) ;
@@ -72,7 +73,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - L'EVENEMENT SURVENU (EVENEMENT_PROCEDURE, son code et sa date, EcrireSurvenuAsync : son texte, l'evenement a venir que son code porte,
 ///     la renumerotation), son ANNONCE BODACC (BODACC, BDCCR_ID_EVNPR = l'evenement : EcrireAnnonceEvenementAsync), et ses EVENEMENTS A VENIR
 ///     (EcrireAVenirAsync), lot 30 du plan-0b5d53ce, 07/12/2026 ; sans demande, sans facture (un evenement n'a pas d'article ici) ;
-///   - la NOTE (NOTE_PROCEDURE, NTPRC_ID_PRCLL ou NTPRC_ID_PREVE, numero d'ordre suivant, non diffusable), lot 30 (NoteProcedure.Sauve) ;
+///   - les NOTES (NOTE_PROCEDURE, NTPRC_ID_PRCLL ou NTPRC_ID_PREVE) : ajoutee au numero suivant, non diffusable ; modifiee ou supprimee par son n°
+///     (PreparerNote, RenumeroterNotesAsync), lot 30 (NoteProcedure.Sauve, OPE_NOTE.cs) ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
@@ -100,14 +102,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     d'un evenement SURVENU (son code, sa date, son annonce BODACC si le code en porte une) et d'evenements A VENIR (une ligne par evenement)
 ///     est fait ; NON REPRIS : la MODIFICATION et la SUPPRESSION d'un evenement, son depot (OPE_DEPOT.cs), sa publicite JAL (Mentions\OPE_PUBLICITE.cs)
 ///     et son casier judiciaire (Mentions\OPE_CASIER_JUDICIAIRE.cs), et l'annonce d'un evenement de PREVENTION (la V3 ne la redige pas) ;
-///   - LA NOTE de la PC ou de la prevention (ETP_NOTE_PC, :44), repris EN PART : l'AJOUT d'une note (NOTE_PROCEDURE) est fait ; NON REPRIS : la
-///     MODIFICATION et la SUPPRESSION d'une note, et la liste des notes existantes (non lue par la fiche) ;
+///   - LES NOTES de la PC ou de la prevention (ETP_NOTE_PC, :44) : repris (lot 30, 07/12/2026) : l'AJOUT, la MODIFICATION et la SUPPRESSION par
+///     leur n° (une note a la fois, comme l'instance ; les suivantes se renumerotent, OPE_NOTE.cs:108-150) et la liste des notes (NotesProcedureAsync) ;
 ///   - LA MODIFICATION D'UNE INSTANCE DE LA PC (PROC_MPC.cs:194-290) : instance (:68), demandeur, defendeur, intervenant (:65-67),
 ///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
 ///   - LA TARIFICATION EXISTANTE DU CLIENT : RIG v2 propose de reprendre les articles tarifés non facturés du client (OPE_FACTU_GESTCOM.cs:1010-1024,
 ///     boîte « Voulez-vous récupérer la tarification existante ») ; la V3 ne le propose pas ;
-///   - L'IMPRESSION AUTOMATIQUE de la facture d'une PC au compte d'un client en compte : RIG v2 lit le parametre du greffe
-///     GRPAR_EDIT_FACT_COMPTE_PC (OPE_FACTU_GESTCOM.cs:1537-1546) ; la V3 prend le reglage de l'edition (Imprimer non pose) ;
 ///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
@@ -139,11 +139,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     private static readonly string ClefAVenir = GesteEcran.Cle(SectionEvenements, ChampEvenementsAVenir);
     private static readonly string[] SaisiesEvenements = [ClefCodeSurvenu, ClefDateSurvenu, ClefAVenir];
 
-    /// <summary>Les saisies de la section « Notes » (lot 30) : une note de la PC ou de la prevention, ajoutee a la suite de ses notes.</summary>
+    /// <summary>Les saisies de la section « Notes » (lot 30) : une note de la PC ou de la prevention, ajoutee a la suite de ses notes, ou
+    /// modifiee / supprimee par son n° (une note a la fois, comme l'instance).</summary>
+    private static readonly string ClefNumNote = GesteEcran.Cle(SectionNotes, ChampNumNote);
     private static readonly string ClefDateNote = GesteEcran.Cle(SectionNotes, ChampDateNote);
     private static readonly string ClefOrigineNote = GesteEcran.Cle(SectionNotes, ChampOrigineNote);
     private static readonly string ClefTexteNote = GesteEcran.Cle(SectionNotes, ChampTexteNote);
-    private static readonly string[] SaisiesNotes = [ClefDateNote, ClefOrigineNote, ClefTexteNote];
+    private static readonly string ClefSupprimerNote = GesteEcran.Cle(SectionNotes, ChampSupprimerNote);
+    private static readonly string[] SaisiesNotes = [ClefNumNote, ClefDateNote, ClefOrigineNote, ClefTexteNote, ClefSupprimerNote];
 
     /// <summary>La cellule « Établissement » de la section « Établissement et chiffres » : là où l'agent corrige l'adresse.</summary>
     private static readonly string ClefEtablissement = GesteEcran.Cle("Établissement et chiffres", "Établissement");
@@ -161,9 +164,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// <summary>
     /// L'edition « Facture » de RIG v2 (OPE_FACTU_GESTCOM.cs:1441 : seulement en mode Facturer ; :1555-1575, GenererEditionFacture) :
     /// LOT2_FACTURE, generee maintenant (RIG_LOT_UN, d'ou « Immédiat »), au client facture, libelle source = le nom de la PC.
-    /// Imprimee d'office (:1548), sauf au compte d'un client en compte, ou le parametre du greffe decide (:1537-1546, non lu : reglage par defaut).
+    /// Son impression : ImpressionFactureAsync (:1537-1548), lue sur le client facture et non sur le compte de la PC.
     /// </summary>
-    private static EditionsRcsV2.EditionPrevue EditionFacture(int idDemande, ProcedureLue p, EditionsRcsV2.Destinataire? client)
+    private static EditionsRcsV2.EditionPrevue EditionFacture(int idDemande, ProcedureLue p, EditionsRcsV2.Destinataire? client, bool imprimer)
         => new("", "LOT2_FACTURE", idDemande, EditionsRcsV2.TypeEdition.Immediat, p.Nom, client)
         {
             // Sa source (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1575) : l'entite PROC_COLL de la PC (ProcedureCollective.cs:228),
@@ -171,8 +174,81 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // fix-ok: cause mesuree au banc du 07/12/2026 -- la source etait vide (SourceEdition(null, null)) : le controle source-PC de
             // Apres/PROC_MPC.gestes (bloc 16) tombait en ECHEC ; corrige a la source de RIG v2.
             Source = new EditionsRcsV2.SourceEdition("PROC_COLL", p.NumeroSource),
-            Imprimer = p.ClientEnCompte ? null : true,
+            Imprimer = imprimer,
         };
+
+    /// <summary>L'impression d'office de l'edition Facture (OPE_FACTU_GESTCOM.cs:1537-1548), lue sur le client FACTURE (RIG v2 :
+    /// PseudoClientSelected.ClientEnCompte, CLIEN_TYPE « C ») : un client divers est imprime d'office (:1548) ; au compte d'un client en
+    /// compte, le parametre du greffe GRPAR_EDIT_FACT_COMPTE_PC decide, et absent il vaut faux (GreffeParametre null, :1537-1546).
+    /// Le parametre se lit comme EcrivainOrdonnancesASigner (la reedition de facture, :2828-2849).</summary>
+    private static async Task<bool> ImpressionFactureAsync(GesteEnCours geste, FacturationV2.ClientChoisi client, CancellationToken ct)
+    {
+        if (client.Type != "C") return true;
+        return await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) CONVERT(nvarchar(20), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_EDIT_FACT_COMPTE_PC'", ct)
+            is string v && v.Trim() is "1" or "True" or "true";
+    }
+
+    /// <summary>La note a ecrire : ajoutee (Cible null), modifiee (Cible), ou supprimee (Supprimer). Numero = son rang dans la liste.</summary>
+    private sealed record NotePrevue(NoteProcedureLue? Cible, bool Supprimer, int Numero, DateTime? Date, string Origine, string Texte,
+                                     IReadOnlyList<NoteProcedureLue> Toutes);
+
+    /// <summary>La note saisie, controlee AVANT toute ecriture (un refus n'ecrit rien). Sans n°, une note s'ajoute a la suite (NoteProcedure.Sauve,
+    /// NOTE_PROCEDURE.cs:120). Avec son n°, elle se modifie (seuls les champs saisis changent) ou se supprime (« Supprimer la note », OPE_NOTE.cs:138-150).
+    /// Rien a ecrire : (null, null). Un n° inconnu, une date illisible ou une note vide passent en rouge.</summary>
+    private static (NotePrevue? Prevue, IssueGeste? Refus) PreparerNote(GesteEnCours geste, ProcedureLue p, IReadOnlyList<NoteProcedureLue> notes)
+    {
+        var numero = (geste.Valeur(SectionNotes, ChampNumNote) ?? "").Trim();
+        var supprimer = geste.Valeur(SectionNotes, ChampSupprimerNote) == FormeLigne.Case(true);
+        NoteProcedureLue? cible = null;
+        var rang = notes.Count + 1;
+        if (numero.Length > 0)
+        {
+            if (!int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var k) || k < 1 || k > notes.Count)
+                return (null, Rouge(ClefNumNote, $"« {ChampNumNote} » : {p.EnMots} n'a pas de note n° {numero}."));
+            cible = notes[k - 1];
+            rang = k;
+        }
+        else if (supprimer)
+            return (null, Rouge(ClefNumNote, $"« {ChampNumNote} » : indiquez la note à supprimer."));
+        if (supprimer) return (new(cible, true, rang, cible!.Date, cible.Origine, cible.Texte, notes), null);
+
+        // La date saisie (vide : sans date) ; absente de la saisie, celle de la note modifiee. Illisible : en rouge.
+        DateTime? date = cible?.Date;
+        if (geste.Valeur(SectionNotes, ChampDateNote) is { } dateSaisie)
+        {
+            date = null;
+            if (dateSaisie.Trim() is { Length: > 0 } t)
+            {
+                if (!DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lue))
+                    return (null, Rouge(ClefDateNote, $"« {ChampDateNote} » : date illisible ({t})."));
+                date = lue;
+            }
+        }
+        var origine = geste.Valeur(SectionNotes, ChampOrigineNote) is { } o ? o.Trim() : cible?.Origine ?? "";
+        var texte = geste.Valeur(SectionNotes, ChampTexteNote) is { } x ? x.Trim() : cible?.Texte ?? "";
+        if (date is null && origine.Length == 0 && texte.Length == 0)
+        {
+            if (cible is null) return (null, null);   // une note vide ne s'ajoute pas
+            return (null, Rouge(ClefTexteNote, $"« {ChampTexteNote} » : une note vide ne s'enregistre pas (pour en effacer une, cochez « {ChampSupprimerNote} »)."));
+        }
+        if (cible is not null && date == cible.Date && origine == cible.Origine && texte == cible.Texte) return (null, null);
+        return (new(cible, false, rang, date, origine, texte, notes), null);
+    }
+
+    /// <summary>Les notes restantes reprennent 1..n dans leur ordre (OPE_NOTE.cs:121-130, ChangementNumOrdre), apres une suppression.</summary>
+    private static async Task RenumeroterNotesAsync(GesteEnCours geste, IEnumerable<NoteProcedureLue> notes, CancellationToken ct)
+    {
+        foreach (var (note, k) in notes.Select((x, k) => (x, k)))
+            await geste.EcrireAsync("""
+                UPDATE v2.NOTE_PROCEDURE SET NTPRC_NUM_ORDRE = @o WHERE NTPRC_ID_NTPRC = @id AND (NTPRC_NUM_ORDRE IS NULL OR NTPRC_NUM_ORDRE <> @o)
+                """, ct, new SqlParameter("@o", (short)(k + 1)), new SqlParameter("@id", note.Id));
+    }
+
+    /// <summary>Les valeurs d'une note, pour la trace du journal (date au format fiche, origine, texte).</summary>
+    private static Dictionary<string, string> ValeursNote(DateTime? date, string origine, string texte) => new(StringComparer.Ordinal)
+    {
+        ["Date"] = date is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "", ["Origine"] = origine, ["Texte"] = texte,
+    };
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -266,21 +342,13 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             aVenir.Add((codeAVenir!, maxi!.Value));
         }
 
-        // 4 ter. La note (lot 30) : ajoutee a la suite des notes de la PC ou de la prevention (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120 ; non
-        //    diffusable, comme EcrireNoteAsync de l'instance). Une date illisible passe en rouge ; une note vide n'est pas ecrite.
-        var dateNoteSaisie = (geste.Valeur(SectionNotes, ChampDateNote) ?? "").Trim();
-        var origineNote = (geste.Valeur(SectionNotes, ChampOrigineNote) ?? "").Trim();
-        var texteNote = (geste.Valeur(SectionNotes, ChampTexteNote) ?? "").Trim();
-        DateTime? dateNote = null;
-        if (dateNoteSaisie.Length > 0)
-        {
-            if (!DateTime.TryParseExact(dateNoteSaisie, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateNoteLue))
-                return Rouge(ClefDateNote, $"« {ChampDateNote} » : date illisible ({dateNoteSaisie}).");
-            dateNote = dateNoteLue;
-        }
-        var ecrireNote = dateNote is not null || origineNote.Length > 0 || texteNote.Length > 0;
+        // 4 ter. La note (lot 30), une a la fois, comme l'instance : sans n°, elle s'ajoute a la suite (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120) ;
+        //    avec son n°, elle se modifie ou se supprime (OPE_NOTE.cs:108-150). Controlee ici, avant toute ecriture (PreparerNote).
+        var notesExistantes = await NotesProcedureAsync(geste.Base, geste.Transaction, p, ct);
+        var (notePrevue, refusNote) = PreparerNote(geste, p, notesExistantes);
+        if (refusNote is not null) return refusNote;
 
-        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && !ecrireNote)
+        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -305,7 +373,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         IReadOnlyDictionary<string, EditionsRcsV2.ParametreLu>? parametresFacture = null;
         if (preparation is not null && !tarifer)
         {
-            var (lus, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, [EditionFacture(0, p, null)]), ct);
+            var (lus, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, [EditionFacture(0, p, null, true)]), ct);
             if (lus is null) return refusEdition!;
             parametresFacture = lus;
         }
@@ -397,7 +465,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     tracesFacture.AddRange(facturation.Traces(idClientCree));
                     // L'edition Facture (LOT2_FACTURE), au client facture (OPE_FACTU_GESTCOM.cs:1441, :1555-1575).
                     var destinataire = await EditionsRcsV2.DestinataireAsync(geste, facturation.Facture.Client, null, ct);
-                    await EditionsRcsV2.EcrireAsync(geste, null, [EditionFacture(cree.Id, p, destinataire)], parametresFacture!, "", ct);
+                    // fix-ok: cause mesuree au banc du 07/12/2026 (Apres/PROC_MPC bloc 19, client en compte MPCCPT) : l'impression suivait le compte
+                    // de la PC et non le client facture, et sans GRPAR_EDIT_FACT_COMPTE_PC ; defaut reinjecte : 1|1|Facture au lieu de 1|0|Facture.
+                    var imprimer = await ImpressionFactureAsync(geste, preparation.Client, ct);
+                    await EditionsRcsV2.EcrireAsync(geste, null, [EditionFacture(cree.Id, p, destinataire, imprimer)], parametresFacture!, "", ct);
                     messageFacture += ", son édition Facture dans la liste des éditions";
                 }
             }
@@ -458,28 +529,44 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         }
         if (aVenir.Count > 0) messagesAjouts.Add($"{aVenir.Count} évènement{(aVenir.Count > 1 ? "s" : "")} à venir");
 
-        // La note (lot 30), ajoutee a la suite des notes de l'entite (NoteProcedure.Sauve) : son numero d'ordre = le suivant (NTPRC_NUM_ORDRE),
-        // non diffusable (EcrireNoteAsync de l'instance, EcrivainInstanceJudiciaire.cs). Le porteur : la PC (NTPRC_ID_PRCLL) ou la prevention (NTPRC_ID_PREVE).
-        if (ecrireNote)
+        // La note (lot 30), comme l'instance (EcrivainInstanceJudiciaire.EcrireNoteAsync) : ajoutee a la suite (NoteProcedure.Sauve, son numero =
+        // le suivant, non diffusable), modifiee, ou supprimee avec renumerotation des suivantes (OPE_NOTE.cs:108-150). Le porteur : la PC ou la prevention.
+        if (notePrevue is { } np)
         {
             var porteurNote = p.Pc ? "NTPRC_ID_PRCLL" : "NTPRC_ID_PREVE";
-            var numeroNote = 1;
-            await using (var r = await geste.LireAsync($"SELECT ISNULL(MAX(NTPRC_NUM_ORDRE), 0) + 1 FROM v2.NOTE_PROCEDURE WHERE {porteurNote} = @id", ct,
-                             new SqlParameter("@id", p.Id)))
-                if (await r.ReadAsync(ct)) numeroNote = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
-            var idNote = await geste.InsererAsync("v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
+            var objetNote = $"la note n° {np.Numero} de {p.EnMots}";
+            if (np.Supprimer)
             {
-                [porteurNote] = p.Id, ["NTPRC_NUM_ORDRE"] = (short)numeroNote, ["NTPRC_DATE"] = dateNote?.Date,
-                ["NTPRC_ORIGINE_NOTE"] = origineNote.Length == 0 ? null : origineNote, ["NTPRC_TEXTE_NOTE"] = texteNote.Length == 0 ? null : texteNote,
-                ["NTPRC_DIFFUSABLE"] = false,
-            }, ct);
-            tracesAjouts.Add(new TraceGeste("affaire", $"la note n° {numeroNote} de {p.EnMots}", idNote.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                new Dictionary<string, string>(StringComparer.Ordinal)
+                await geste.EcrireAsync("DELETE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_NTPRC = @id", ct, new SqlParameter("@id", np.Cible!.Id));
+                // fix-ok: cause mesuree au banc du 07/12/2026 (Apres/PROC_MPC bloc 21 : la note n° 2 devait prendre le n° 1) : sans cette renumerotation
+                // (OPE_NOTE.cs:121-130), la note restante gardait NTPRC_NUM_ORDRE = 2 ; defaut reinjecte : blocs 21, 23 et 24 en ECHEC (exit 1).
+                await RenumeroterNotesAsync(geste, np.Toutes.Where(x => x.Id != np.Cible.Id), ct);
+                tracesAjouts.Add(new TraceGeste("affaire", objetNote, np.Cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
+                    ValeursNote(np.Cible.Date, np.Cible.Origine, np.Cible.Texte), null));
+                messagesAjouts.Add($"note n° {np.Numero} supprimée");
+            }
+            else if (np.Cible is { } cibleNote)
+            {
+                await geste.EcrireAsync("""
+                    UPDATE v2.NOTE_PROCEDURE SET NTPRC_DATE = @d, NTPRC_ORIGINE_NOTE = @o, NTPRC_TEXTE_NOTE = @t WHERE NTPRC_ID_NTPRC = @id
+                    """, ct, new SqlParameter("@d", (object?)np.Date?.Date ?? DBNull.Value), new SqlParameter("@o", np.Origine.Length == 0 ? DBNull.Value : np.Origine),
+                    new SqlParameter("@t", np.Texte.Length == 0 ? DBNull.Value : np.Texte), new SqlParameter("@id", cibleNote.Id));
+                tracesAjouts.Add(new TraceGeste("affaire", objetNote, cibleNote.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                    ValeursNote(cibleNote.Date, cibleNote.Origine, cibleNote.Texte), ValeursNote(np.Date, np.Origine, np.Texte)));
+                messagesAjouts.Add($"note n° {np.Numero} modifiée");
+            }
+            else
+            {
+                var idNote = await geste.InsererAsync("v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
                 {
-                    ["Date"] = dateNote is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
-                    ["Origine"] = origineNote, ["Texte"] = texteNote,
-                }));
-            messagesAjouts.Add($"note n° {numeroNote} ajoutée");
+                    [porteurNote] = p.Id, ["NTPRC_NUM_ORDRE"] = (short)np.Numero, ["NTPRC_DATE"] = np.Date?.Date,
+                    ["NTPRC_ORIGINE_NOTE"] = np.Origine.Length == 0 ? null : np.Origine, ["NTPRC_TEXTE_NOTE"] = np.Texte.Length == 0 ? null : np.Texte,
+                    ["NTPRC_DIFFUSABLE"] = false,
+                }, ct);
+                tracesAjouts.Add(new TraceGeste("affaire", objetNote, idNote.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    ValeursNote(np.Date, np.Origine, np.Texte)));
+                messagesAjouts.Add($"note n° {np.Numero} ajoutée");
+            }
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
