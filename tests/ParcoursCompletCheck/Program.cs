@@ -279,7 +279,7 @@ try
             [new("La demande D2611001007 est l'immatriculation d'un commerçant", true)]),
         // PROC_MPC (lot 30 du plan-0b5d53ce, 07/12/2026) : la grille « Organes » enchaîne un ajout (un administrateur entre en mission) puis une fin
         // de mission (un juge sort, sans date) ; un mandataire absent du répertoire est refusé au champ ; l'évènement survenu ajouté (son annonce
-        // BODACC, PC non exterieure) est celui que la fiche liste (Événements de la procédure, Apres/PROC_MPC bloc 42).
+        // BODACC, PC non exterieure) est celui que la fiche liste (Événements de la procédure, Apres/PROC_MPC bloc 22).
         ("PROC_MPC", "organes : un administrateur entre en mission, puis un juge sort sans date",
             [new("ADJ ADJBANC ASS ajouté depuis le 25/02/2026", false), new("fin de mission de JCT JUGBANC", false)]),
         ("PROC_MPC", "organes : un mandataire absent du répertoire, refusé en rouge",

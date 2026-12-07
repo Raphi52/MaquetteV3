@@ -61,6 +61,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture, source PROC_COLL et PRCLL_NUMERO_SOURCE ;
 ///     OPE_FACTU_GESTCOM.cs:1441 et :1555-1575), imprimee d'office, ou selon GRPAR_EDIT_FACT_COMPTE_PC au compte d'un client en compte (:1537-1548,
 ///     ImpressionFactureAsync) ; le tableau des editions de la demande (EditionsV2.DuGesteAsync) ;
+///     LES EDITIONS QUE RIG v2 POSE POUR UNE MODIFICATION FACTUREE (lu le 07/12/2026) : la facture (LOT2_FACTURE, ci-dessus) et le reçu de provision
+///     (« recu_prov », source ENCAISSEMENT) de chaque encaissement dont « Éditer un reçu » est coché (OPE_FACTU_GESTCOM.cs:1413-1433 ; ici : FacturationV2,
+///     section 3j de tests/EcransGeneresBaseCheck/Program.cs). Aucune autre : aucun CreateDemandeEdition dans Processus\PROC_MPC, et la facturation de RIG v2 ne
+///     propose les frais de refus et de réclamation qu'au DCA (OPE_FACTU_GESTCOM.cs:338-342). Une modification TARIFEE n'a ni facture ni édition
+///     (OPE_FACTU_GESTCOM.cs:1441). Les éditions de l'étape Courrier de réclamation et de l'étape Coffre-fort restent NON REPRIS (ci-dessous).
 ///   - PC TARIFEE (mode « Tarifer ») : la demande MPC validee, puis les articles tarifés sans numéro de facture
 ///     (FacturationV2.TarifierAsync, comme RIG v2 : Facture.isTarife, OPE_FACTURE_MODE.cs). Aucune facture, aucune édition
 ///     Facture : RIG v2 n'en génère qu'en mode Facturer (OPE_FACTU_GESTCOM.cs:1441) ;
@@ -123,8 +128,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
 ///   - LA TARIFICATION EXISTANTE DU CLIENT : RIG v2 propose de reprendre les articles tarifes non factures du client (OPE_FACTU_GESTCOM.cs:1010-1024,
 ///     boite « Voulez-vous recuperer la tarification existante ») ; la V3 ne le propose pas ;
-///   - LA LISTE « AUTRE CHIFFRE » des chiffres economiques (OPE_AUTRE_CHIFFRE, colonnes ACHFF_ ; OPE_CHIFFRES_PC.cs:61-71) et LA DEVISE (ComboDevise,
-///     CHFPC_MONNAIE : la ligne garde sa devise, EUR a sa creation) : NON REPRIS ;
+///   - LA LISTE « AUTRE CHIFFRE » des chiffres economiques (OPE_AUTRE_CHIFFRE, colonnes ACHFF_ ; OPE_CHIFFRES_PC.cs:61-71 ; aucune table de ce nom dans Base\migrations) et LA DEVISE (ComboDevise,
+///     CHFPC_MONNAIE : la ligne garde sa devise ; EUR a sa creation, alors que RIG v2 prend la monnaie du greffe, OPE_CHIFFRES_PC.cs:87-121, R_MONNAIE,
+///     absente du schema V3) : NON REPRIS ;
 ///   - la demande MPC / MODPR non facturee elle-meme : une trace remplacee par le journal des gestes (decision du chef).
 /// </summary>
 internal sealed class EcrivainProceduresCollectives : IEcrivainEcran

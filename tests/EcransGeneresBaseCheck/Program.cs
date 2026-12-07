@@ -2710,6 +2710,92 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- {detailCins}");
 }
 
+// ============================================================ 3i. LE LOT DE MODIFICATIONS DE PC (PROC_MPC, lot 30 du plan-0b5d53ce, 07/12/2026)
+// La fiche de modification se joue PAR LOT (route /lots, la meme ecrivain que la saisie unitaire, une transaction par ligne) : quatre lignes,
+// une par PC. L1 : une PC absente (refusee, « introuvable ») ; L2 : la date de cessation de 1316106 (ecrite : son adresse et son entreprise sont
+// posees, au forfait, donc sans facture) ; L3 : une date illisible sur 1316103 (refusee au champ, rien n'est ecrit) ; L4 : 1316101, tenue par une
+// demande MPC en cours (verrou, refusee). Une ligne refusee n'arrete pas le lot : L2 s'ecrit apres L1.
+{
+    const string DateCessation30 = "Procédure › Date de cessation des paiements";
+    const string JournalPc30 = "SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316106' AND Famille = 'affaire' AND Verbe = 'a modifie'";
+    var lot30 = new LotGestes(TypeGeste.Enregistrer, new Dictionary<string, string>(),
+        [new("L1", ["P-9999999"], new Dictionary<string, string> { [DateCessation30] = "2026-02-21" }),
+         new("L2", ["P-1316106"], new Dictionary<string, string> { [DateCessation30] = "2026-02-21" }),
+         new("L3", ["P-1316103"], new Dictionary<string, string> { [DateCessation30] = "2026-02-30" }),
+         new("L4", ["P-1316101"], new Dictionary<string, string> { [DateCessation30] = "2026-02-22" })])
+    { Identifiant = "lot30-" + Guid.NewGuid().ToString("N") };
+    static string ResumeMpc30(ResultatGeste r) => (r.Fait ? "fait" : "refusé") + $" « {r.Message} »"
+        + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    var cessation1316103Avant30 = await Valeur("SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103");
+    var cessation1316101Avant30 = await Valeur("SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316101");
+    var journalAvant30 = int.Parse(await Valeur(JournalPc30), System.Globalization.CultureInfo.InvariantCulture);
+
+    var reponse30 = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_MPC"), lot30, json);
+    var resultat30 = reponse30.IsSuccessStatusCode ? await reponse30.Content.ReadFromJsonAsync<ResultatLot>(json) : null;
+    var lignes30 = resultat30?.Lignes;
+    var detail30 = lignes30 is null ? "illisible" : string.Join(" | ", lignes30.Select(l => $"{l.Cle} {ResumeMpc30(l.Resultat)}"));
+
+    var cessation1316106Apres30 = await Valeur("SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106");
+    var journalApres30 = int.Parse(await Valeur(JournalPc30), System.Globalization.CultureInfo.InvariantCulture);
+    var cessation1316103Apres30 = await Valeur("SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103");
+    var cessation1316101Apres30 = await Valeur("SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316101");
+    Exiger(reponse30.IsSuccessStatusCode && lignes30 is { Length: 4 }
+           && !lignes30[0].Resultat.Fait && lignes30[0].Resultat.Message.Contains("introuvable", StringComparison.Ordinal)
+           && lignes30[1].Resultat.Fait
+           && !lignes30[2].Resultat.Fait && lignes30[2].Resultat.Erreurs.Any(e => e.Message.Contains("date illisible", StringComparison.Ordinal))
+           && !lignes30[3].Resultat.Fait
+           && cessation1316106Apres30 == "20260221" && journalApres30 == journalAvant30 + 1
+           && cessation1316103Apres30 == cessation1316103Avant30 && cessation1316101Apres30 == cessation1316101Avant30,
+        $"PROC_MPC par lot, 4 lignes : PC absente refusée, 1316106 écrite ({cessation1316106Apres30}, journal {journalAvant30} -> {journalApres30}), " +
+        $"date illisible refusée au champ (1316103 reste {cessation1316103Apres30}), PC tenue refusée (1316101 reste {cessation1316101Apres30}) -- {detail30}");
+}
+
+// ============================================================ 3j. LE REÇU D'UNE MODIFICATION FACTUREE (PROC_MPC, lot 30 du plan-0b5d53ce, 07/12/2026)
+// RIG v2 pose un reçu de provision (« recu_prov », source ENCAISSEMENT) pour chaque encaissement dont « Éditer un reçu » est coché
+// (OPE_FACTU_GESTCOM.cs:1413-1433). Ce bloc vient APRES le reçu DCA (« aucun reçu d'encaissement avant », section 3e) et APRES le lot « PC par
+// lot » (deux factures exactement pour le client 1316601) : une facture ou un reçu écrit dans Jeux/Apres casserait ces compteurs (verifie le 07/12/2026).
+// Deux lignes sur P-1316102 (hors forfait, client divers 1316601, réglage « F ») : R1, « Éditer un reçu » sans mode de paiement, est refusée au
+// champ (FacturationV2 : « Un reçu se rattache à un encaissement ») ; R2, la même modification avec le mode L12ESP et 60,40 encaissés, écrit sa
+// facture (la 3e de 1316601) et son reçu, et sa demande porte deux éditions : la facture (PROC_COLL) et le reçu (ENCAISSEMENT).
+{
+    const string Articles30 = "Facturation › Articles", Recu30 = "Facturation › Éditer un reçu";
+    static string ResumeRecu30(ResultatGeste r) => (r.Fait ? "fait" : "refusé") + $" « {r.Message} »"
+        + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    const string FacturesClient30 = "SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601";
+    const string RecusEncaissement30 = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT'";
+    var lot30 = new LotGestes(TypeGeste.Enregistrer, new Dictionary<string, string>(),
+        [new("R1", ["P-1316102"], new Dictionary<string, string> { [Articles30] = "21-42 x 2\n21-52", [Recu30] = "oui" }),
+         new("R2", ["P-1316102"], new Dictionary<string, string>
+         {
+             [Articles30] = "21-42 x 2\n21-52", [Recu30] = "oui",
+             ["Facturation › Mode de paiement"] = "L12ESP", ["Facturation › Montant encaissé"] = "60,40",
+         })])
+    { Identifiant = "lot30-recu-" + Guid.NewGuid().ToString("N") };
+    var factures30Avant = int.Parse(await Valeur(FacturesClient30), System.Globalization.CultureInfo.InvariantCulture);
+    var recus30Avant = int.Parse(await Valeur(RecusEncaissement30), System.Globalization.CultureInfo.InvariantCulture);
+
+    var reponse30 = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_MPC"), lot30, json);
+    var resultat30 = reponse30.IsSuccessStatusCode ? await reponse30.Content.ReadFromJsonAsync<ResultatLot>(json) : null;
+    var lignes30 = resultat30?.Lignes;
+    var detail30 = lignes30 is null ? "illisible" : string.Join(" | ", lignes30.Select(l => $"{l.Cle} {ResumeRecu30(l.Resultat)}"));
+
+    var factures30Apres = int.Parse(await Valeur(FacturesClient30), System.Globalization.CultureInfo.InvariantCulture);
+    var recus30Apres = int.Parse(await Valeur(RecusEncaissement30), System.Globalization.CultureInfo.InvariantCulture);
+    var editions30 = await Valeur("""
+        SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'PROC_COLL' THEN 1 ELSE 0 END))
+        FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m
+          JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND
+          WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC')
+        """);
+    Exiger(reponse30.IsSuccessStatusCode && lignes30 is { Length: 2 }
+           && !lignes30[0].Resultat.Fait && lignes30[0].Resultat.Erreurs.Any(e => e.Message.Contains("Un reçu se rattache à un encaissement", StringComparison.Ordinal))
+           && lignes30[1].Resultat.Fait && lignes30[1].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
+           && factures30Apres == factures30Avant + 1 && recus30Apres == recus30Avant + 1 && editions30 == "2|1|1",
+        $"PROC_MPC, reçu d'une modification facturée : sans mode, « Éditer un reçu » refusé au champ ; avec L12ESP et 60,40, facture de 1316601 " +
+        $"{factures30Avant} -> {factures30Apres}, reçus d'encaissement {recus30Avant} -> {recus30Apres}, éditions de la demande (total|reçu|facture) " +
+        $"{editions30} -- {detail30}");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
