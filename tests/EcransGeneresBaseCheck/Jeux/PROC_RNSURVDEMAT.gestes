@@ -79,6 +79,7 @@ controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS =
 lignes:
 Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
 ---
 # La modalite changee a la main (FT 622, OPE_RETOURLRAR_SURVEILLANCES.cs:219-221) : 2C1400000003, NPAI de La Poste, valide en « Non
 # réclamé » -- la solution de RIG v2 pour un non reclame d'une injonction SAGREM (ApresAvise CITA) : citation. Le pli garde la modalite
@@ -97,3 +98,4 @@ controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 140
 controle: SELECT MAX(DMND_NOM + '|' + DMND_ETAT_DEMANDE + '|' + DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400403 => LRAR Non réclamé 2C1400000003|V|1999SV00443
 lignes:
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
