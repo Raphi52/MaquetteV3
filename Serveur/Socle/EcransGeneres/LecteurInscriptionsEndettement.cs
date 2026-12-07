@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le SIREN et la désignation du débiteur (DesignationDebiteursSansCivilite), le montant de la créance, la date de péremption, le numéro et
 /// l'état de la demande. Groupes : « Saisie en masse » pour une demande fille d'une saisie en masse (DMND_ID_DMND_MERE, PROC_CINSM.cs:325-326),
 /// « Saisie unitaire » sinon. États : A, Q, R (arrivée, qualifiée, à reprendre) -> À saisir ; V, T -> Inscrite ; N -> Réclamation ; O -> Refusée ;
-/// les autres (interrompue I, en attente W) -> En cours. Les demandes à traiter d'abord, puis les plus récentes.
+/// W (mise en attente) -> En attente ; les autres (interrompue I) -> En cours. Les demandes à traiter d'abord, puis les plus récentes.
 /// </summary>
 internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
 {
@@ -50,6 +50,9 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
             "A" or "Q" or "R" => ("AFaire", Array.Empty<int>()),
             "V" or "T" => ("Validee", [0, 1, 2, 3, 4, 5]),
             "N" => ("EnAttente", [0, 1, 2]),
+            // fix-ok: lot 28 -- cause mesuree au banc (run du 04/12/2026, tests.ps1 EcransGeneresBaseCheck, code 1) : sans ce bras, W tombait sur le repli _ => EnCours ;
+            // la ligne attendue « mise en attente le {J+0} | MisEnAttente | [0,1,2] » lisait « reçue le … | EnCours | [0] » (ECHEC Apres\PROC_CINS bloc 2). Reference : RigMetier/Demande/Demande.cs:27, W = EnAttente.
+            "W" => ("MisEnAttente", [0, 1, 2]),
             "O" => ("Rejetee", [0, 1]),
             _ => ("EnCours", [0]),
         };
@@ -68,6 +71,9 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
         {
             "Validee" => FormeLigne.DateDe(r, "DateInscription") is { } d ? $"inscrite le {FormeLigne.Date(d)}" : "inscrite",
             "EnAttente" => $"réclamation du {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") ?? FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
+            // fix-ok: lot 28 -- cause mesuree au banc (run du 04/12/2026, tests.ps1 EcransGeneresBaseCheck, code 1) : sans ce bras, la demande en attente lisait « reçue le … » (repli _)
+            // au lieu de « mise en attente le … » (ECHEC Apres\PROC_CINS bloc 2 : état MisEnAttente juste, libellé faux).
+            "MisEnAttente" => $"mise en attente le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") ?? FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
             "Rejetee" => $"refusée le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") ?? FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
             _ => $"reçue le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
         };
