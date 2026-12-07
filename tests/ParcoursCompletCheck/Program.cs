@@ -252,7 +252,12 @@ try
         .Concat(MenuAccueil.HorsOperations.Select(e => (Chemin: $"Hors opération › {e.Libelle}", e.Code)))
         .OrderBy(x => ecrivains.ParProcedure.ContainsKey(x.Code) ? 1 : 0)
         .ToList();
-    foreach (var (chemin, code) in aMesurer) await Mesurer(code, chemin);
+    // fix-ok: cause mesurée (07/12/2026) -- le premier bloc « fait » de PROC_ARTTVA (« Ajouter L15N25 », taux applicable AUJOURD'HUI) est
+    // rejoué par le pont et reste en base ; c'est alors le taux le plus récent des factures : les parcours PROC_IMMAT facturent à 25,5 % au
+    // lieu de 20 % (« réclamation puis refus » : 12,44 € au lieu de 11,89 €). Le ménage de ce taux (son bloc « Supprimer ») n'est pas rejoué ici.
+    // PROC_ARTTVA est donc mesuré APRÈS les parcours : son taux ne fuit dans aucun montant. Ses attendus ne changent pas.
+    var tauxDuJour = aMesurer.Where(x => x.Code == "PROC_ARTTVA").ToList();
+    foreach (var (chemin, code) in aMesurer.Where(x => x.Code != "PROC_ARTTVA")) await Mesurer(code, chemin);
 
     // fix-ok: cause mesurée (lot 29) -- le banc ne jouait qu'UN bloc « fait » par écran généré : PROC_IMMAT n'avait que sa ligne 1/1, aucun
     // enchaînement (réclamation puis réponse, refus d'un transfert) n'était prouvé. Les parcours ci-dessous les ajoutent ; quatre enchaînements
@@ -291,6 +296,8 @@ try
         }
         lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
     }
+    // Le taux du jour (PROC_ARTTVA) n'est mesuré qu'ici, après les parcours qui facturent (cause : voir plus haut).
+    foreach (var (chemin, code) in tauxDuJour) await Mesurer(code, chemin);
 
     async Task Mesurer(string code, string chemin)
     {

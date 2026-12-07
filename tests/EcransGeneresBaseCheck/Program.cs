@@ -2657,6 +2657,34 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- {detailCins}");
 }
 
+// ============================================================ 3i. LE LOT D'IMMATRICULATIONS (PROC_IMMAT, lot 29 du plan-0b5d53ce, 07/12/2026)
+// Une saisie PAR LOT (la route /lots joue l'ECRIVAIN de la saisie unitaire, ligne par ligne, chacune dans sa transaction) : trois demandes, trois
+// refus, chacun rendu sur SA ligne avec son champ « N° de la demande » en rouge, et rien d'écrit. L1 : un commerçant (A1_C, refus nommé) ;
+// L2 : une demande déjà validée (D2611001003, jeu PROC_IMMAT, bloc « déjà validée ») ; L3 : un numéro qui n'existe pas.
+// fix-ok: extension, pas un correctif (lot 29, 07/12/2026) -- cause mesurée : aucun cas du banc ne joue un lot PROC_IMMAT (RoutesEcransGeneres.LotsPour
+// ne vise que PROC_DCA et PROC_CINS) ; ce bloc prouve la route par lot de l'immatriculation et ses refus champ par champ.
+{
+    const string CleDemandeImmat = "Demande reçue › N° de la demande";
+    LigneLot LigneImmat(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeImmat] = numero });
+    var lotImmat = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+        [LigneImmat("L1", "D2611001007"), LigneImmat("L2", "D2611001003"), LigneImmat("L3", "D2699999999")]);
+    var demandesAvantImmat = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE");
+    var reponseImmat = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_IMMAT"), lotImmat, json);
+    var lignesImmat = reponseImmat.IsSuccessStatusCode ? (await reponseImmat.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
+    var demandesApresImmat = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE");
+    static bool RefusSurChamp(ResultatGeste r, string message) =>
+        r.Erreurs.Any(e => e.Champ == CleDemandeImmat && e.Message.Contains(message, StringComparison.Ordinal));
+    var detailImmat = lignesImmat is null ? "illisible"
+        : string.Join(" | ", lignesImmat.Select(l => $"{l.Cle} {(l.Resultat.Fait ? "fait" : "refusé")} « {l.Resultat.Message} » [{string.Join(" / ", l.Resultat.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]"));
+    Exiger(reponseImmat.IsSuccessStatusCode && lignesImmat is { Length: 3 }
+           && !lignesImmat[0].Resultat.Fait && RefusSurChamp(lignesImmat[0].Resultat, "est l'immatriculation d'un commerçant (A1_C)")
+           && !lignesImmat[1].Resultat.Fait && RefusSurChamp(lignesImmat[1].Resultat, "est déjà validée : son dossier est immatriculé.")
+           && !lignesImmat[2].Resultat.Fait && RefusSurChamp(lignesImmat[2].Resultat, "Aucune demande ne porte le numéro « D2699999999 »")
+           && demandesApresImmat == demandesAvantImmat,
+        $"PROC_IMMAT, un lot de 3 lignes (A1_C, déjà validée, numéro inconnu) : chaque refus sur sa ligne, champ rouge, rien d'écrit " +
+        $"(demandes {demandesAvantImmat} -> {demandesApresImmat}) -- {detailImmat}");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
