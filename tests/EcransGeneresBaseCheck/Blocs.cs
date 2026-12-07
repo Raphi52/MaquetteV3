@@ -49,6 +49,10 @@ sealed class Bloc
     /// <summary>« proposition: aucune » (lot 25 du plan-0b5d53ce) : le refus ne propose RIEN (son jumeau, sans proposition attendue) ;
     /// sans cette ligne, l'absence de proposition n'est pas comparee.</summary>
     public bool PropositionsAucune { get; set; }
+    /// <summary>« remplace: » (lot 21 du plan-0b5d53ce, 07/12/2026) : ce que le refus remplace dans un champ saisi (ResultatGeste.Remplacements), une
+    /// ligne par entree, dans l'ordre ; « remplace: aucun » : rien n'est remplace (le jumeau).</summary>
+    public List<(string Cle, string Valeur)> Remplacements { get; } = [];
+    public bool RemplacementsAucun { get; set; }
     /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
     /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
     public (string Code, string Fiche)? Ouvre { get; set; }
@@ -63,7 +67,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "remplace:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -136,6 +140,11 @@ static class Blocs
                 case "proposition:":
                     if (v == "aucune") b.PropositionsAucune = true;
                     else b.Propositions.Add(Paire(v));
+                    break;
+                // « remplace: » (lot 21 du plan-0b5d53ce, 07/12/2026) : ce que le refus REMPLACE dans un champ saisi (ResultatGeste.Remplacements).
+                case "remplace:":
+                    if (v == "aucun") b.RemplacementsAucun = true;
+                    else b.Remplacements.Add(Paire(v));
                     break;
                 case "ouvre:": b.Ouvre = Paire(v); break;
                 case "erreur:":

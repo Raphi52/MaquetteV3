@@ -1,0 +1,8 @@
+# Le geste « Visualiser » de l'état des créances (EcrivainCreancesClientsDivers, lot 21 du plan-0b5d53ce, 07/12/2026) : l'édition de la liste
+# (cmdImprimer, Crystal) n'est pas portée dans la V3 (lot 40). Il refuse en le DISANT et n'écrit rien. L'écran n'a que ce geste : pas de jumeau accepté.
+geste: Agir Visualiser
+ids:
+resultat: refuse
+message: L'édition de la liste (« Visualiser », frmRelFacImp cmdImprimer) n'est pas encore portée dans la V3 (lot 40). Rien n'est écrit.
+
+---

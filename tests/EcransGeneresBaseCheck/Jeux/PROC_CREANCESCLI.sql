@@ -1,0 +1,2 @@
+-- Jeu de LecteurCreancesClientsDivers (PROC_CREANCESCLI, lot 21 du plan-0b5d53ce, 07/12/2026) : aucune donnée propre. La liste lit les
+-- factures de PROC_FIMP.sql, que la base de banc porte pour tous les jeux (Jeux/*.sql), et le geste « Visualiser » n'écrit rien.

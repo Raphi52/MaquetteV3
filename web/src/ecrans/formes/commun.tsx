@@ -90,6 +90,9 @@ export interface ResultatGesteVue {
   controlesPasses?: boolean
   /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
   propositions?: Record<string, string>
+  /** Ce que le refus REMPLACE dans un champ saisi, par cle « Section › Libelle » (Contrats ResultatGeste.Remplacements, « Compléter ») :
+   * la valeur est posee meme si le champ n'est pas vide. */
+  remplacements?: Record<string, string>
   /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
   editions?: EditionGesteVue[]
   /** L'ecran qu'un geste fait ouvre dans son onglet, sur une fiche (Contrats ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce). */

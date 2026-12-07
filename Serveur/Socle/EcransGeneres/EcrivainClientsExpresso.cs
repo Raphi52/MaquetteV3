@@ -35,7 +35,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // et la BOÎTE GREFFE, sections « Toque » et « Boîte greffe » (types T et B, ParDefaut = 0 ; « Supprimer » retire l'adresse).
 // NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
 // et l'indicateur « client WEB » qui le conditionne. FAIT ensuite : les CONTACTS, section « Contacts » (liste éditable, EcritureClients.cs).
-// NON REPRIS : la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide, EcrivainEcran.cs:203).
+// FAIT (07/12/2026) : la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006) : un préfixe de moins de 8 chiffres est refusé en
+// rouge, et le refus remplace le préfixe par le numéro proposé (ResultatGeste.Remplacements, EcritureClients.cs : CompleterCompteAsync).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 

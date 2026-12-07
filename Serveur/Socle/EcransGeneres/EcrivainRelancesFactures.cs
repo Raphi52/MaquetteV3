@@ -104,3 +104,20 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         return IssueGeste.Ecrit(message, aAbaisser.Select(a => a.Numero).ToArray(), traces.ToArray());
     }
 }
+
+/// <summary>
+/// Le geste « Visualiser » de l'état des créances « clients divers » (PROC_CREANCESCLI, frmRelFacImp en mode Creances) : le bouton imprime
+/// les listes de frmRelFacImp (cmdImprimer, éditions Crystal), non portées dans la V3 (lot 40). Il ne lit ni n'écrit rien : il le dit.
+/// </summary>
+internal sealed class EcrivainCreancesClientsDivers : IEcrivainEcran
+{
+    public string Procedure => "PROC_CREANCESCLI";
+    public string Ecran => "Créances clients";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
+
+    /// <summary>Le message de ce refus : l'édition n'existe pas dans la V3 ; rien n'est écrit.</summary>
+    internal const string EditionNonPortee = "L'édition de la liste (« Visualiser », frmRelFacImp cmdImprimer) n'est pas encore portée dans la V3 "
+                                           + "(lot 40). Rien n'est écrit.";
+
+    public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => Task.FromResult(IssueGeste.Refuser(EditionNonPortee));
+}

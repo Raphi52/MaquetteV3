@@ -196,7 +196,8 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Code = "PROC_FIMP", Titre = "Factures impayées", Sujet = "factures impayées",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une facture ou un client…",
-            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin"],
+            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
+                        "INPI", "Autres", "Utilisateur"],
             Valider = "Abaisser le niveau de relance des factures cochées",
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « question du geste … absent des gestes de l'ecran ») : la question vise un geste de Gestes.
             // Valider ne sert de geste que si Gestes est vide (web/src/ecrans/formes/commun.tsx, gestesDe) : même bouton, même route qu'avant.
@@ -212,14 +213,52 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Sections =
             [
                 Marche("Critères", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
-                    "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client. Une recherche par numéro ignore les autres " +
-                    "critères. Rien n'est lu avant Rechercher.", true, "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période"),
+                    "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client, utilisateur qui a créé la facture. " +
+                    "« INPI » et « Autres » filtrent les affaires en attente de paiement INPI : vide ou « oui » = coché, « non » = décoché. Un numéro de " +
+                    "moins de 9 caractères se complète (« 650 » devient 26-000650). Une recherche par numéro ignore la période, le niveau, le client et " +
+                    "les montants ; les types et l'utilisateur s'y appliquent. Rien n'est lu avant Rechercher.", true,
+                    "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
                 Marche("Sélection", "Les factures à abaisser se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
                     "Case à cocher", "Facture", "Restant dû"),
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
                     "en rouge ; tant qu'une ligne est refusée, rien n'est écrit. Les lettres de relance ne sont pas produites par cet écran.", false, "Niveau"),
             ],
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « aucune ligne de demonstration ») : huit exemples anonymes, un par combinaison d'état et de niveau.
+            Lignes =
+            [
+                Ligne("Facture 01", $"client Alpha · restant dû {Euros(24_000)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 02", $"client Bêta · restant dû {Euros(118_050)} · niveau 1", "Factures impayées", "EnCours"),
+                Ligne("Facture 03", $"client Gamma · restant dû {Euros(7_500)} · mise en demeure", "Factures impayées", "Validee"),
+                Ligne("Facture 04", $"client Alpha · restant dû {Euros(9_640)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 05", $"client Delta · restant dû {Euros(241_000)} · niveau 2", "Factures impayées", "EnCours"),
+                Ligne("Facture 06", $"client Epsilon · restant dû {Euros(3_839)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 07", $"client Zêta · restant dû {Euros(51_000)} · mise en demeure", "Factures impayées", "Validee"),
+                Ligne("Facture 08", $"client Bêta · restant dû {Euros(62_000)} · niveau 1", "Factures impayées", "EnCours"),
+            ],
+        },
+
+        new DescripteurEcran
+        {
+            // frmRelFacImp.frm en mode « Creances » (menu CREANCESCLI, frmLeft.frm:919-923 ; caption VB6 « Etat des créances - clients divers ») : la
+            // liste des impayés SANS l'abaissement ni les lettres (cmdDecrementer, ChkLettres et chkMail masqués, Form_Activate :2198-2207).
+            // Lecteur : LecteurCreancesClientsDivers (LecteurRelancesFactures.cs). Aucun geste : rien n'est écrit.
+            // Son seul geste, « Visualiser » (cmdImprimer, les listes Crystal), n'est pas porté : EcrivainCreancesClientsDivers le refuse en le disant.
+            Code = "PROC_CREANCESCLI", Titre = "Créances clients", Sujet = "créances clients",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher une facture ou un client…",
+            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
+                        "INPI", "Autres", "Utilisateur"],
+            Valider = "Visualiser",
+            Gestes = ["Visualiser"],
+            Rang = 5,
+            Etats = EtatsEcran.Trois("Jamais relancée", "Relancée", "Mise en demeure"),
+            Groupes = ["Factures impayées"],
+            Sections =
+            [
+                Marche("Critères", "Mode « créances » : les critères des factures impayées, sans abaissement ni lettres. Les ventilations ne comptent " +
+                    "qu'à la date de fin de période. « INPI » et « Autres » : vide ou « oui » = coché, « non » = décoché. Rien n'est lu avant Rechercher.", true,
+                    "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
+            ],
             Lignes =
             [
                 Ligne("Facture 01", $"client Alpha · restant dû {Euros(24_000)} · niveau 0", "Factures impayées", "AFaire"),

@@ -279,3 +279,37 @@ resultat: refuse
 message: Contact « Fonction » : 50 caractères au plus.
 erreur: Contacts › Personnes de contact = Contact « Fonction » : 50 caractères au plus.
 ---
+# « Compléter » (frmClient.frm cmdCompleteCompte :2006) : un préfixe de compte de moins de 8 chiffres (« 7777 ») est refusé en rouge, et le refus
+# REMPLACE le préfixe par le numéro proposé. Aucun compte ne commence par 7777 (graines du banc et RIG_DEV) : le préfixe complété de zéros, 77770000.
+geste: Ajouter
+valeur: Abrégé = BCLI20
+valeur: Nom = COMPLETE BANC
+valeur: Groupe = STD
+valeur: N° de compte = 7777
+resultat: refuse
+message: Numéro de compte incomplet : « 7777 » (8 chiffres attendus). Aucun compte ne commence par ce préfixe : « Compléter » propose « 77770000 ». Vérifiez-le, puis Créer.
+erreur: N° de compte = Numéro de compte incomplet : « 7777 » (8 chiffres attendus). Aucun compte ne commence par ce préfixe : « Compléter » propose « 77770000 ». Vérifiez-le, puis Créer.
+remplace: N° de compte = 77770000
+---
+# Jumeau : un numéro déjà à 8 chiffres n'est pas complété. Le refus (abrégé BCLI02 déjà pris) ne remplace donc rien.
+geste: Ajouter
+valeur: Abrégé = BCLI02
+valeur: Nom = DOUBLON BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100199
+resultat: refuse
+message: Veuillez choisir un abrégé différent.
+erreur: Abrégé = Veuillez choisir un abrégé différent.
+remplace: aucun
+---
+# Régression (lot 21, 07/12/2026, constaté à l'écran) : une ligne NEUVE envoie sa liste de contacts VIDE (non « [] ») : elle n'est pas lue comme
+# « illisible ». Le seul refus est le nom absent. Jumeau : les blocs de contacts ci-dessus (une liste JSON réelle est lue).
+geste: Ajouter
+valeur: Abrégé = BCLI14
+valeur: Groupe = STD
+valeur: N° de compte = 41100114
+valeur: Contacts › Personnes de contact =
+resultat: refuse
+message: « Nom » est obligatoire.
+erreur: Nom = « Nom » est obligatoire.
+---

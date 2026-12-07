@@ -47,9 +47,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// « Supprimer » retire l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.
 /// CONTACTS (lot 21, 07/12/2026 ; frmClient.frm, lvwContacts :699, cmdAddContact_Click :1769) : rec.ClientContact, une liste saisie
 /// (TypeChamp.ListeEditable, socle) : ajout, correction, retrait ; un nom ou un prénom par contact (:1797) ; écrits dans la transaction du client.
+/// COMPLÉTER (lot 21, 07/12/2026 ; cmdCompleteCompte :2006) : le numéro d'un NOUVEAU client se complète à 8 chiffres. Un préfixe plus court
+/// est refusé en rouge, et le refus REMPLACE le préfixe par le numéro proposé (ResultatGeste.Remplacements, socle) : il n'est jamais enregistré.
 /// NON REPRIS (décisions, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ; aucune colonne
-/// de mot de passe dans la V3, SOC-001 CA08 : un secret, décision à prendre) ; la proposition d'un numéro de compte (« Compléter »,
-/// cmdCompleteCompte :2006 : le socle ne remplit qu'un champ vide, EcrivainEcran.cs:201, il ne remplace pas le préfixe tapé : à ajouter au socle).
+/// de mot de passe dans la V3, SOC-001 CA08 : un secret, décision à prendre).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
@@ -63,6 +64,31 @@ public static class EcritureClients
 
     /// <summary>Le numéro de compte du client d'attente (RigMetier\Facture\Client.cs:22).</summary>
     public const string CompteClientAttente = "99999999";
+
+    /// <summary>La largeur d'un numéro de compte d'un client en compte (RIG_DEV : les 21 380 comptes C ont 8 caractères).</summary>
+    public const int LongueurCompte = 8;
+
+    /// <summary>« Compléter » (frmClient.frm cmdCompleteCompte :2006) : le plus grand numéro de compte en compte (type C, à 8 chiffres) qui commence
+    /// par le préfixe, plus 1. Sans compte sous ce préfixe, le préfixe complété de zéros (VB6 : préfixe + « 00000 », soit 8 chiffres pour un
+    /// préfixe de 3). Rend null s'il ne reste aucun numéro à 8 chiffres.</summary>
+    private static async Task<(string? Numero, string Motif)> CompleterCompteAsync(GesteEnCours geste, string prefixe, CancellationToken ct)
+    {
+        string? plusGrand = null;
+        await using (var r = await geste.LireAsync(
+            "SELECT MAX(NumeroCompte) FROM rec.Client WHERE Type = 'C' AND LEN(NumeroCompte) = @largeur AND NumeroCompte NOT LIKE '%[^0-9]%' AND NumeroCompte LIKE @prefixe + '%'",
+            ct, new SqlParameter("@largeur", LongueurCompte), new SqlParameter("@prefixe", prefixe)))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) plusGrand = r.GetString(0);
+        if (plusGrand is null)
+        {
+            var defaut = prefixe.PadRight(LongueurCompte, '0');
+            return (defaut, $"Numéro de compte incomplet : « {prefixe} » ({LongueurCompte} chiffres attendus). Aucun compte ne commence par ce préfixe : « Compléter » propose « {defaut} ». Vérifiez-le, puis Créer.");
+        }
+        var suivant = (long.Parse(plusGrand, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
+        if (suivant.Length > LongueurCompte)
+            return (null, $"Numéro de compte incomplet : « {prefixe} ». Il ne reste aucun numéro libre à {LongueurCompte} chiffres sous ce préfixe.");
+        suivant = suivant.PadLeft(LongueurCompte, '0');
+        return (suivant, $"Numéro de compte incomplet : « {prefixe} » ({LongueurCompte} chiffres attendus). « Compléter » propose « {suivant} » (le plus grand compte sous ce préfixe, plus 1). Vérifiez-le, puis Créer.");
+    }
 
     /// <summary>Le numéro de PC d'un compte PC sans procédure reliée (frmClient.frm:5526, « *NA* ») : rien à chercher, rien à relier.</summary>
     public const string SansProcedure = "*NA*";
@@ -204,7 +230,17 @@ public static class EcritureClients
         var boiteAvant = id is { } idBoite ? await SecondaireAsync(geste, idBoite, CasesBoite, ct) : null;
         var boite = SecondaireDemandee(geste, CasesBoite, boiteAvant, erreurs);
         var secondairesChangees = toque?.Modifie is true || boite?.Modifie is true;
-        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+        // « Compléter » (frmClient.frm cmdCompleteCompte :2006) : le numéro d'un NOUVEAU client se complète à 8 chiffres (RIG_DEV : les 21 380
+        // comptes C ont 8 caractères). Le préfixe tapé n'est pas enregistré : le refus le remplace par le numéro proposé (ResultatGeste.Remplacements).
+        Dictionary<string, string>? remplacements = null;
+        if (id is null && Texte("NumeroCompte") is { Length: > 0 } prefixe && prefixe.Length < LongueurCompte && prefixe.All(char.IsAsciiDigit))
+        {
+            var (numero, motif) = await CompleterCompteAsync(geste, prefixe, ct);
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampCompte, motif));
+            if (numero is not null) remplacements = new Dictionary<string, string> { [RoutesClients.ChampCompte] = numero };
+        }
+        if (erreurs.Count > 0)
+            return remplacements is null ? IssueGeste.Refuser([.. erreurs]) : (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Remplacements = remplacements };
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
         // fix-ok: mesure au banc le 28/11/2026 (sonde PROC_GCLIENT, exception remontee) : « KeyNotFoundException : The given key 'ModePaiement'
@@ -301,7 +337,9 @@ public static class EcritureClients
     /// </summary>
     internal static async Task<(IReadOnlyList<ContactSaisi>? Lignes, bool Modifie)> LireContactsSaisisAsync(GesteEnCours geste, int? idClient, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
-        if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampContacts) is not { } texte) return (null, false);
+        // Une valeur VIDE n'est pas une liste : l'écran la renvoie vide pour une ligne neuve dont la liste n'a jamais été touchée. Rien à lire, rien à écrire
+        // (sinon JsonSerializer refuse « " » et la fiche dit « illisible » à tout client créé sans contact : constaté à l'écran, lot 21, 07/12/2026).
+        if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampContacts) is not { } texte || string.IsNullOrWhiteSpace(texte)) return (null, false);
         List<Dictionary<string, JsonElement>>? lignes;
         try { lignes = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(texte, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
         catch (JsonException) { erreurs.Add(new ChampEnErreur(RoutesClients.ChampContacts, "La liste des contacts est illisible.")); return (null, false); }

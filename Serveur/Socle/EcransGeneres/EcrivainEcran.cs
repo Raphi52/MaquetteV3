@@ -131,6 +131,9 @@ public abstract record IssueGeste
 
         /// <summary>Ce que RIG v2 pre-remplit pour les champs restes vides (ResultatGeste.Propositions).</summary>
         public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
+
+        /// <summary>Ce que le refus REMPLACE dans les champs saisis (ResultatGeste.Remplacements, « Compléter » : le numéro proposé).</summary>
+        public IReadOnlyDictionary<string, string> Remplacements { get; init; } = new Dictionary<string, string>();
     }
 
     /// <summary>Un controle de RIG v2 refuse : <paramref name="motif"/>, au mot pres de la V2.</summary>
@@ -596,7 +599,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                 return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
-                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };
+                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions, Remplacements = r.Remplacements };
             default:
                 await tx.RollbackAsync(CancellationToken.None);
                 throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");
