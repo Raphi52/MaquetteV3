@@ -70,10 +70,20 @@ public static class MenuAccueil
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
                 new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
-                new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
-                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
                 new("Édition interne d'un Kbis", "extrait Kbis a usage interne",     "PROC_XEX")
+            ])
+        ]),
+        // MB1 (lot 32 du plan-0b5d53ce, 07/12/2026) : « Formalités » etait a huit ecrans, le maximum de MenuGestesCheck, et une operation n'a
+        // qu'une liste (EcransGeneresCheck) ; comme les Surveillances du lot 14, une operation a elles : les ecrans d'un dossier deja
+        // immatricule -- le voir, le modifier (MB1), ses diligences. Les Mentions en marge restent aux Formalites (EcransGeneresCheck).
+        new("Dossiers RCS", "rcs", "M",
+        [
+            new("",
+            [
+                new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
+                new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL")
             ])
         ]),
         // DCA, DCADEMAT.

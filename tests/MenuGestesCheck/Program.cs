@@ -221,8 +221,10 @@ foreach (var (libelle, code) in toutesProcedures)
 // (PROCESSUS_ET_FONCTIONALITE.PROCF_TYPE = PROCVB6) : ni dossier PROC_* ni fiche proc_*.md, son modele est MODELE_PROCESSUS (Pont/EcransGeneres/Formalites.cs).
 // PROC_CINS (« Inscriptions d'endettement », plan-0b5d53ce lot 13) existe dans RIG v2 sans fiche : ses sources sont
 // D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_CINS (et PROC_CINSM pour la saisie en masse, meme ecran).
+// PROC_MB1 (« Modification d'une société », plan-0b5d53ce lot 32) saisit le processus MB1, formalite du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS 1181
+// de RIG_DEV, 44 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
-                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS" };
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
