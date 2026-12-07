@@ -41,6 +41,22 @@ public static class RoutesCloture
     /// « Enrôlement / requête » de l'écran -- les colonnes de l'étape « Résultats » de RIG v2 (OPE_RESULTATS.cs:267-299).</summary>
     public const string Enrolements = "/ecrans-main/{greffe}/cloture/enrolements";
 
+    /// <summary>
+    /// POST <see cref="RechercheCloture"/> : les instances À IMPRIMER EN CONVOCATION (mode « Convocations à imprimer » de RIG v2,
+    /// eModeCloture.CONVOCATIONS_TO_PRINT, OPE_RESULTATS.cs:546-600) : les instances sur requête (CLOT_CODE_AFFAIRE, CLOT_CODE_AFFAIRE_AV2006),
+    /// enrôlées depuis la date de livraison (CLOT_DATE_LIV), sans évènement de convocation CLOT_EVE_PRO_CONV. Rend <see cref="EnrolementsClotureLus"/>.
+    /// </summary>
+    public const string ConvocationsAImprimer = "/ecrans-main/{greffe}/cloture/convocations-a-imprimer";
+
+    /// <summary>
+    /// POST un geste (<c>GesteEcran</c>, Type = Agir, Ids = les INSTANCES cochées dans <see cref="ConvocationsAImprimer"/>) : le mode
+    /// « Convocations à imprimer » de RIG v2 (OPE_RESULTATS.cs:600-700, DoPreparerTableauEditionEtClientPourFacturation) : par instance, une demande
+    /// « Impr. Convocs : <nom> » (processus CLOT), l'évènement de convocation CLOT_EVE_PRO_CONV survenu à la date d'enrôlement (avec son futur lié),
+    /// et ses éditions dans la file. Rend un <c>ResultatGeste</c> dont Ids = les instances (422 : le refus de RIG v2). Écriture :
+    /// Serveur/Socle/EcransMain/EcritureCloture.ConvoquerRequetesAsync.
+    /// </summary>
+    public const string ConvocationsRequete = "/ecrans-main/{greffe}/cloture/convocations-requete";
+
     /// <summary>Les champs de la ligne du liquidateur dans la grille d'enrôlement de RIG v2 (colDateAudience, colHeureAudience,
     /// colTypeClassement, colHeureAppel : OPE_SELECT_PC.cs:345-397).</summary>
     public const string ChampDateAudience = "Date d'audience", ChampHeureAudience = "Heure d'audience", ChampClassement = "Type de classement",

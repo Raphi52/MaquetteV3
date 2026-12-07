@@ -191,6 +191,41 @@ public static class LectureCloture
     internal static readonly LectureReglage ConvocationLrar = new("CLOT_EVE_PRO_CONVSO_LRAR", "", "PROC_CLOT.cs:178");
     internal static readonly LectureReglage ConvocationHuissier = new("CLOT_EVE_PRO_CONVSO_HUI", "", "PROC_CLOT.cs:183");
 
+    /// <summary>La date de livraison de la clôture (ParamCLOT_DateLivraisonCLOT, PROC_CLOT.cs:257-266) : les instances enrôlées avant elle ne sont pas à convoquer.</summary>
+    internal static readonly LectureReglage DateLivraison = new("CLOT_DATE_LIV", "", "PROC_CLOT.cs:259");
+
+    /// <summary>
+    /// Le filtre du mode « Convocations à imprimer » (OPE_RESULTATS.cs:546-600, liste lue à sa ligne 588) : une instance SUR REQUÊTE (CLOT_CODE_AFFAIRE
+    /// et _AV2006, @code2 et @code3), enrôlée depuis la date de livraison (@liv), sans évènement de convocation (CLOT_EVE_PRO_CONV, @conv1), et NON
+    /// JUGÉE ET TERMINÉE : RIG v2 (Instance.cs:1662, JugéeEtTerminée) n'exclut une instance qu'à partir de DEUX décisions hors expertise et hors
+    /// avant dire droit (DCJDC_AVANT_DIRE_DROIT = '1'). Une seule décision ne sort pas l'instance de la liste.
+    /// </summary>
+    internal const string FiltreConvocations = """
+          AND i.INSTN_CODE_AFFAIRE IN (@code2, @code3)
+          AND i.INSTN_DATE_ENROLEMENT >= @liv
+          AND NOT EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO IN (@conv1))
+          AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj
+               LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
+               WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND ISNULL(td.R_TYPEDECISI_ADD_EXPERTISE, 0) = 0
+                 AND ISNULL(dj.DCJDC_AVANT_DIRE_DROIT, '') <> '1') <= 1
+        """;
+
+    /// <summary>
+    /// La date de livraison lue : absente, pas de borne (1753, le plus petit jour SQL) ; présente mais illisible, une ERREUR (RIG v2 lève à sa lecture).
+    /// </summary>
+    internal static async Task<(DateTime Date, string? Erreur)> DateLivraisonAsync(SqlConnection baseGreffe, CancellationToken ct)
+        => Livraison(await DateLivraison.LireTexteAsync(baseGreffe, ct));
+
+    /// <summary>La date de livraison lue dans le texte de son réglage (vide = pas de borne) ; <c>Erreur</c> si le texte n'est pas une date.</summary>
+    internal static (DateTime Date, string? Erreur) Livraison(string texte)
+    {
+        texte = texte.Trim();
+        if (texte.Length == 0) return (new DateTime(1753, 1, 1), null);
+        return DateTime.TryParse(texte, CultureInfo.GetCultureInfo("fr-FR"), DateTimeStyles.None, out var date)
+            ? (date.Date, null)
+            : (DateTime.MinValue, $"Le réglage CLOT_DATE_LIV « {texte} » n'est pas une date : les convocations à imprimer ne peuvent pas être lues.");
+    }
+
     /// <summary>
     /// Les instances de clôture enrôlées : celles des codes d'affaire de clôture (@code1 à @code3, ParamCLOT_AllCodeAffaire), sur une PC,
     /// dont l'enrôlement est entre @du et @au (sans borne : toutes), les plus récentes d'abord. Les colonnes de l'étape « Résultats » de
@@ -200,7 +235,7 @@ public static class LectureCloture
     /// de la PC. La V2 ne liste à cette étape que les enrôlements sur requête ; la V3 y montre les trois codes, pour relire aussi ceux sur
     /// saisine d'office. <paramref name="huissier"/> : l'huissier de la convocation (<see cref="HuissierConvocation"/>).
     /// </summary>
-    private static string RequeteEnrolements(string huissier) => $"""
+    private static string RequeteEnrolements(string huissier, string filtre) => $"""
         SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, i.INSTN_DATE_ENROLEMENT,
                ISNULL(ap.R_CODEACTEPR_LIBELLE_ECRAN, ISNULL(i.INSTN_CODE_ACTE_PROCE, '')) AS Acte, dem.Designation AS Demandeur,
                CASE WHEN def.Nombre > 1 THEN '[' + CONVERT(varchar(10), def.Nombre) + '] ' ELSE '' END + ISNULL(def.Designation, '') AS Defendeur,
@@ -224,12 +259,34 @@ public static class LectureCloture
                      ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS conv
         WHERE i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3)
           AND (@du IS NULL OR i.INSTN_DATE_ENROLEMENT >= @du) AND (@au IS NULL OR i.INSTN_DATE_ENROLEMENT < DATEADD(day, 1, @au))
+          {filtre}
         ORDER BY i.INSTN_DATE_ENROLEMENT DESC, i.INSTN_ID_INSTN DESC
         """;
 
     /// <summary>Les instances de clôture enrôlées (<see cref="RequeteEnrolements"/>), au plus <paramref name="plafond"/>.</summary>
-    public static async Task<EnrolementsClotureLus> EnrolementsAsync(SqlConnection baseGreffe, RechercheCloture recherche, CancellationToken ct,
-                                                                    int plafond = Plafond)
+    public static Task<EnrolementsClotureLus> EnrolementsAsync(SqlConnection baseGreffe, RechercheCloture recherche, CancellationToken ct,
+                                                              int plafond = Plafond)
+        => LireAsync(baseGreffe, recherche, ct, plafond, "", new DateTime(1753, 1, 1));
+
+    // fix-ok: ajout, pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : le mode 3 « Convocations à imprimer » n'existait pas (NON REPRIS
+    // de EcritureCloture, modes 2 à 4 confiés au lot 25 ; mesuré par grep : aucune route de convocation dans RoutesCloture) ; la lecture de
+    // l'onglet « Enrôlement / requête » est factorisée (LireAsync) pour servir aussi ces convocations.
+    /// <summary>
+    /// Les instances À IMPRIMER EN CONVOCATION (mode 3 de RIG v2, OPE_RESULTATS.cs:546-600 ; route <see cref="RoutesCloture.ConvocationsAImprimer"/>) :
+    /// <see cref="FiltreConvocations"/> sur la lecture de l'onglet. Vide si le réglage CLOT_EVE_PRO_CONV n'est pas posé (aucun évènement à compter).
+    /// </summary>
+    public static async Task<(EnrolementsClotureLus? Lus, string? Erreur)> ConvocationsAImprimerAsync(SqlConnection baseGreffe, CancellationToken ct,
+                                                                                                    int plafond = Plafond)
+    {
+        if (await ConvocationRequete.LireTexteAsync(baseGreffe, ct) is not { Length: > 0 }) return (new EnrolementsClotureLus([], 0), null);
+        var (livraison, erreur) = await DateLivraisonAsync(baseGreffe, ct);
+        if (erreur is not null) return (null, erreur);
+        return (await LireAsync(baseGreffe, new RechercheCloture(null, null), ct, plafond, FiltreConvocations, livraison), null);
+    }
+
+    /// <summary>La lecture commune de l'onglet et des convocations : <paramref name="filtre"/> s'ajoute à la requête (<see cref="RequeteEnrolements"/>).</summary>
+    private static async Task<EnrolementsClotureLus> LireAsync(SqlConnection baseGreffe, RechercheCloture recherche, CancellationToken ct, int plafond,
+                                                              string filtre, DateTime livraison)
     {
         async Task<SqlParameter> Code(string nom, LectureReglage r)
             => new(nom, SqlDbType.VarChar, 40) { Value = await r.LireTexteAsync(baseGreffe, ct) is { Length: > 0 } c ? c.Trim() : DBNull.Value };
@@ -237,12 +294,13 @@ public static class LectureCloture
         var lignes = new List<EnrolementClotureLu>();
         var total = 0;
         var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.EVENEMENT_PROCEDURE", "v2.DEMANDE_EDITION");
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEnrolements(HuissierConvocation(colonnes)), ct,
+        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEnrolements(HuissierConvocation(colonnes), filtre), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
             new SqlParameter("@au", SqlDbType.DateTime) { Value = Jour(recherche.Au) },
             await Code("@code1", CodeAffaireSo), await Code("@code2", CodeAffaire), await Code("@code3", CodeAffaireAv2006),
-            await Code("@conv1", ConvocationRequete), await Code("@conv2", ConvocationLrar), await Code("@conv3", ConvocationHuissier));
+            await Code("@conv1", ConvocationRequete), await Code("@conv2", ConvocationLrar), await Code("@conv3", ConvocationHuissier),
+            new SqlParameter("@liv", SqlDbType.DateTime) { Value = livraison });
         while (await r.ReadAsync(ct))
         {
             total = Convert.ToInt32(r["Total"], CultureInfo.InvariantCulture);
