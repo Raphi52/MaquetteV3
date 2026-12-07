@@ -70,3 +70,53 @@ ids: 2208107
 resultat: fait
 message: Suppression réussie : le client BCLIPC9 (PC SANS LIEN) est supprimé.
 controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2208107 => 0
+---
+# Creation d'un compte PC relie a sa procedure (frmClient.frm, m_MAJ_PC :6291-6299) : la colonne EstComptePc, le lien PRCLL_ID_CLIEN, la
+# demande GCLIENT ; PAS de premier solde (txtSolde masque pour un compte PC, frmClient.frm:1650-1654 ; Client.Sauve :534-560).
+geste: Ajouter
+valeur: Abrégé = 90P19501
+valeur: Nom = PC BANC LIEN
+valeur: Groupe = PC
+valeur: N° de compte = 41100150
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: fait
+contient: Client 90P19501 créé
+controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Abrege = '90P19501' => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 0
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19501' AND PRCLL_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client 90P19501' => 1
+---
+# La procedure 1990P19501 est reliee au compte 90P19501 : un autre client ne la prend pas (frmClient.frm:2996-2998). Son abrege est deja porte.
+geste: Ajouter
+valeur: Abrégé = 90P19501
+valeur: Nom = PC BANC DOUBLON
+valeur: Groupe = PC
+valeur: N° de compte = 41100151
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: refuse
+erreur: Abrégé = Veuillez choisir un abrégé différent.
+erreur: Procédure › N° de PC = Cette procédure est déjà liée à un autre client (90P19501).
+---
+# Passage d'un compte standard en compte PC (frmClient.frm : chkCptePC :1616-1648, puis m_MAJ_PC :6291-6299) : le numero 1990P19502 est relie
+# au client BCLI04 (2208104) et son abrege devient les 8 derniers caracteres du numero.
+geste: Modifier
+ids: 2208104
+valeur: Abrégé = 90P19502
+valeur: Nom = BCLI04 PASSE PC
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19502
+resultat: fait
+contient: Client 90P19502 modifié
+controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Id = 2208104 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19502' AND PRCLL_ID_CLIEN = 2208104 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client 90P19502' => 1
+---
+# Un compte PC relie a sa procedure ne repasse pas en compte standard (frmClient.frm:1620-1626 : « Vous ne pouvez changer un compte PC vers un
+# compte standard »). Le client 2208104 est celui du bloc precedent.
+geste: Modifier
+ids: 2208104
+valeur: Procédure › Compte PC = non
+resultat: refuse
+erreur: Procédure › Compte PC = Vous ne pouvez changer un compte PC vers un compte standard.

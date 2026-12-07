@@ -16,8 +16,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le CODE du groupe, celui que la fiche écrit ; le libellé de CLIENT_GROUPE_REF n'est pas encore affiché (écart à noter au compte rendu).
 /// GROUPES : « Standard » et « Compte PC » (EstComptePc), comme les deux options de la liste (optStd / optPC).
 /// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
-/// LA FICHE : les champs hors colonnes, par section (Identité, Communication, Paramétrage, Informations) ; les colonnes (abrégé, nom,
-/// compte, groupe, état) sont dans la ligne. Adresses et contacts : NON REPRIS (voir EcrivainClientsExpresso.cs).
+/// LA FICHE : les champs hors colonnes, par section (Identité, Procédure, Communication, Paramétrage, Informations) ; les colonnes (abrégé,
+/// nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée. Adresses et
+/// contacts : NON REPRIS (voir EcrivainClientsExpresso.cs).
 /// </summary>
 internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
 {
@@ -75,9 +76,13 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (CriteresConsultation.Entier(id) is not { } n) return null;
+        // Les deux numéros sont la procédure (PC) et la prévention (groupe PR) reliées au client : « *NA* » si elle n'a pas de numéro, NULL si
+        // aucune n'est reliée (frmClient.frm:5517-5528). Le commentaire reste hors de la requête : LectureV2 n'accepte qu'un SELECT pur.
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
-                   c.BlocNotes
+                   c.BlocNotes, c.EstComptePc, c.Groupe,
+                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.PRCLL_NUM_PC)), ''), '*NA*') FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = c.Id) AS NumeroProcedure,
+                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention
             FROM rec.Client AS c
             WHERE c.Id = @id AND c.Type = 'C'
             """, ct, new SqlParameter("@id", n));
@@ -87,9 +92,12 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         var prenom = FormeLigne.Texte(r, "Prenom");
         var abrege = FormeLigne.Texte(r, "Abrege");
         var provision = r["SeuilCompte"] is decimal p ? p.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")) : "";
+        // Le type et le numéro de PC : la procédure de la prévention (groupe PR) n'est pas celle d'une procédure collective (frmClient.frm:5517-5528).
+        var numeroPc = FormeLigne.Texte(r, FormeLigne.Texte(r, "Groupe") == EcritureClients.GroupePrevention ? "NumeroPrevention" : "NumeroProcedure");
         return new FicheEcran(Procedure, id, $"{nom} {prenom}".Trim() is { Length: > 0 } titre ? titre : abrege,
         [
             new("Identité", [M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
+            new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampNumeroPc, numeroPc)]),
             new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
                                   M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),
             new("Paramétrage", [M(RoutesClients.ChampModePaiement, FormeLigne.Texte(r, "ModePaiement")), M(RoutesClients.ChampProvision, provision),

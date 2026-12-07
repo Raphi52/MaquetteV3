@@ -31,7 +31,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 public sealed class DomaineExpressoClients : IDomaineEcrans
 {
     /// <summary>Les sections de la fiche d'un client en compte (EcritureClients.cs lit ses champs par libellé ; ClesFiche les range ici).</summary>
-    private static readonly string[] SectionsFiche = ["Identité", "Communication", "Paramétrage", "Informations"];
+    private static readonly string[] SectionsFiche = ["Identité", "Procédure", "Communication", "Paramétrage", "Informations"];
 
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
@@ -62,6 +62,11 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Sections =
             [
                 Marche("Identité", "Le prénom et le numéro SIREN.", false, Champ.Texte("Prénom"), Champ.Texte("SIREN")),
+                // frmClient.frm : la case du compte PC et le numéro de la procédure (ou de la prévention, groupe PR) qu'il relie. Un compte PC
+                // n'a pas de solde ; son abrégé est les 8 derniers caractères du numéro. Relié, il ne repasse pas en compte standard.
+                Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +
+                    "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard.", false,
+                    Champ.Case("Compte PC"), Champ.Texte("N° de PC")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
                 Marche("Paramétrage", "Le mode de paiement (CH si vide), la provision du compte (un montant : « 1500,00 » ou « 1500.00 ») et le relevé de factures.",

@@ -36,6 +36,11 @@ public static class RoutesClients
     /// <summary>Le relevé de factures : « 1 » ou « 0 ».</summary>
     public const string ChampReleveFacture = "Relevé de factures";
     public const string ChampNotes = "Bloc-notes";
+    /// <summary>Le type de compte : coché pour un compte PC (frmClient.frm, chkCptePC ; rec.Client.EstComptePc).</summary>
+    public const string ChampComptePc = "Compte PC";
+    /// <summary>Le numéro de la procédure collective (groupe autre que PR) ou de la prévention (groupe PR) reliée au compte (frmClient.frm, txtNumPC) ;
+    /// « *NA* » : compte PC sans numéro de procédure (VB6).</summary>
+    public const string ChampNumeroPc = "N° de PC";
 }
 
 /// <summary>Un client en compte (la grille d'OPE_RESULTAT de PROC_GCLIENT) : id, compte, abrégé, nom, groupe, statut (A, B, S) et type.</summary>

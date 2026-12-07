@@ -28,15 +28,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // les contrôles de champ sont joués avant de refuser. Aucune écriture avant la fin des contrôles (EcrivainEcran.cs, point 4).
 // LIGNE REFUSEE (suppression) : un refus sans champ met la ligne en rouge.
 //
-// NON REPRIS (nommés) :
-//   - la ville remplie depuis le code postal (frmPayeurFiche.frm:455-478, RigChargerCodePostal, procédure stockée de la base que le
-//     socle n'appelle pas) : la ville se saisit ;
-//   - le nettoyage du code postal de la V2 (OPE_TIERSPAYEURSDETAIL.cs:296) : la fiche VB6 ne nettoie rien, la valeur saisie est écrite ;
-//   - la date de création réécrite à chaque enregistrement de la V2 (Payeur.Sauve, Payeur.cs:242-245) : la fiche VB6 ne la touche pas
-//     à la modification, la V3 non plus ;
-//   - la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la
-//     remplace (décision du plan) ;
-//   - le pré-remplissage depuis un mandataire PC (la combo VB6) : le mandataire se saisit par son abrégé, il doit exister.
+// NON REPRIS (décision à prendre) :
+//   - la ville déduite du code postal (frmPayeurFiche.frm:455-478, txtCpAdress_Validate, qui appelle RigChargerCodePostal) : cette procédure
+//     lit la table FIC_HEXCOM de la base MediaPoste (RigDatabase/dbo/Stored Procedures/RigChargerCodePostal.sql), que la base V3 ne porte pas
+//     (EcrivainIntegrationCreances.cs:62). Sans ce référentiel postal, il n'y a aucune ville à déduire : à décider (l'importer, ou garder la saisie) ;
+//   - le pré-remplissage depuis un mandataire PC (la liste de frmPayeurFiche) : la V3 demande l'abrégé d'un mandataire qui existe, en rouge sinon.
+// ÉCARTS À LA V2, hors VB6 (la fiche VB6 ne fait pas ces gestes, voulu) : le nettoyage du code postal (OPE_TIERSPAYEURSDETAIL.cs:296) et la date
+// de création réécrite à chaque enregistrement (Payeur.Sauve, Payeur.cs:242-245).
+// REMPLACÉ : la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la remplace (décision du plan).
 // TRACE : famille « client », « a cree », « a modifie », « a supprime ».
 // ============================================================
 

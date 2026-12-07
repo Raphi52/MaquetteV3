@@ -30,10 +30,19 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     = le compte de l'agent, REC-013 CA02) ; un client « C » hors PC NEUF reçoit un premier solde à 0 au premier jour du mois
 ///     (:534-560, v2.CLIENT_SOLDE, son utilisateur V2 : soc.Compte.IdV2 ; un agent sans identifiant V2 est refusé, comme
 ///     EcrivainRelevesClients.cs).
-/// NON REPRIS (nommés, compte rendu du lot 12) : le type de compte PC ou prévention et son lien à la PC (OPE_IDENTIFICATION.cs:114-136,
-/// :219-293 : le client créé est un compte standard) ; le mot de passe web (aucune colonne dans la V3, SOC-001 CA08) ; les adresses et
-/// les contacts de la fiche (OPE_ADRESSE, OPE_CONTACT : autres opérations) ; la proposition d'un numéro de compte (« Compléter »,
-/// :157-168) et le remplissage par une entreprise du registre (:195-212).
+/// COMPTE PC (lot 21 ; frmClient.frm : chkCptePC_Click :1616-1648, m_MAJ_PC :6291-6312) : la case, le numéro de la procédure ou de la
+/// prévention, son lien (PRCLL_ID_CLIEN / PREVE_ID_CLIEN) et les payeurs par défaut des factures et ventilations sans payeur. Un compte PC
+/// ne reçoit pas de premier solde (txtSolde masqué, :1650-1654).
+/// ÉCARTS À LA VB6, nommés : (a) la confirmation du changement de type (chkCptePC_Click) n'est pas posée : la V3 ne demande pas de
+/// confirmation par champ ; (b) un abrégé qui n'est pas les 8 derniers caractères du numéro : VB6 propose la correction (:2180-2190), la V3
+/// la montre en rouge ; (c) le numéro se saisit tel quel : la mise en forme automatique (ModGeneral.bas:1267, m_AutoCreeNumPC) n'est pas
+/// portée ; (d) le groupe PR désigne une prévention : VB6 le teste à l'ouverture (frmClient.frm:2973) et à la sauvegarde (m_MAJ_PC), la V3 le
+/// teste partout.
+/// NON REPRIS (décisions à prendre, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ;
+/// aucune colonne de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les adresses et les contacts de la fiche (lvwAdresse, lvwContacts :
+/// une sous-liste de fiche n'est que lue, Pont/EcransGeneres/Descripteur.cs, TypeChamp.Tableau : un écran dédié, à confier au chef) ; la
+/// proposition d'un numéro de compte (« Compléter », cmdCompleteCompte :2006 : le socle n'a pas d'action propre à un champ).
+/// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
 public static class EcritureClients
@@ -46,6 +55,15 @@ public static class EcritureClients
 
     /// <summary>Le numéro de compte du client d'attente (RigMetier\Facture\Client.cs:22).</summary>
     public const string CompteClientAttente = "99999999";
+
+    /// <summary>Le numéro de PC d'un compte PC sans procédure reliée (frmClient.frm:5526, « *NA* ») : rien à chercher, rien à relier.</summary>
+    public const string SansProcedure = "*NA*";
+
+    /// <summary>Le groupe des comptes reliés à une PRÉVENTION (frmClient.frm:2974, groupe « Préventions » ; tout autre groupe relie une procédure collective).</summary>
+    public const string GroupePrevention = "PR";
+
+    /// <summary>Le message de VB6 pour un numéro de PC qui ne désigne ni une procédure ni une prévention (frmClient.frm:2987-3004).</summary>
+    public const string PcIntrouvable = "Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.";
 
     /// <summary>Le message de RIG v2 sur un abrégé déjà porté (OPE_IDENTIFICATION.cs:179).</summary>
     public const string AbregeDejaPris = "Veuillez choisir un abrégé différent.";
@@ -131,6 +149,39 @@ public static class EcritureClients
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a AND (@id IS NULL OR Id <> @id)", ct,
                              new SqlParameter("@a", Texte("Abrege")), new SqlParameter("@id", (object?)id ?? DBNull.Value)))
                 if (await r.ReadAsync(ct)) erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, AbregeDejaPris));
+
+        // COMPTE PC (lot 21 ; frmClient.frm : chkCptePC_Click :1616-1648, cmdValider :2172-2190, txtNumPC_Validate :2960-3006, m_MAJ_PC :6291-6312).
+        // Une demande sans la case « Compte PC » garde le type du compte : un client neuf est standard.
+        var estPcAvant = avant.GetValueOrDefault("EstComptePc") is true;
+        var estPc = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampComptePc) is { } casePc ? EstOui(casePc) : estPcAvant;
+        apres["EstComptePc"] = estPc;
+        var numeroPc = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampNumeroPc) ?? "";
+        // Le lien existant du client (null : aucune procédure ni prévention reliée ; « *NA* » : reliée sans numéro).
+        var pcLie = id is { } lie && (estPc || estPcAvant) ? await NumeroPcLieAsync(geste, lie, Texte("Groupe"), ct) : null;
+        if (estPcAvant && !estPc && pcLie is not null)
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampComptePc, "Vous ne pouvez changer un compte PC vers un compte standard."));
+        if (estPc && pcLie is null)
+        {
+            if (numeroPc.Length == 0)
+                erreurs.Add(new ChampEnErreur(RoutesClients.ChampNumeroPc, "Il est obligatoire de relier ce compte PC à une procédure collective."));
+            else if (numeroPc != SansProcedure)
+            {
+                var procedure = await ProcedureDuNumeroAsync(geste, numeroPc, Texte("Groupe"), ct);
+                if (procedure is null)
+                    erreurs.Add(new ChampEnErreur(RoutesClients.ChampNumeroPc, PcIntrouvable));
+                else if (procedure.IdClient is { } autre && autre != id && procedure.CompteClient != CompteClientAttente)
+                    erreurs.Add(new ChampEnErreur(RoutesClients.ChampNumeroPc, $"Cette procédure est déjà liée à un autre client ({procedure.AbregeClient})."));
+            }
+        }
+        else if (estPc && numeroPc.Length > 0 && numeroPc != pcLie)
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampNumeroPc, "Le numéro de PC d'un compte déjà relié ne se modifie pas."));
+        if (estPc && numeroPc.Length > 0 && numeroPc != SansProcedure && Texte("Abrege").Length > 0)
+        {
+            // frmClient.frm:2180-2190 : l'abrégé est les 8 derniers caractères du numéro de PC. VB6 propose de le changer ; la V3 le montre en rouge.
+            var huit = numeroPc[^Math.Min(8, numeroPc.Length)..];
+            if (!string.Equals(huit, Texte("Abrege"), StringComparison.OrdinalIgnoreCase))
+                erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, $"Le nom abrégé d'un compte PC est les 8 derniers caractères de son numéro de PC : « {huit} »."));
+        }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
@@ -144,23 +195,25 @@ public static class EcritureClients
             apres["EtatEdi"] = "1";
 
         var ecrites = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var c in colonnes.Where(c => c != "EstComptePc" || id is null)) ecrites[c] = apres.GetValueOrDefault(c);
+        foreach (var c in colonnes) ecrites[c] = apres.GetValueOrDefault(c);
         ecrites["DateDerniereModification"] = geste.Maintenant;
         ecrites["IdCompteRattachement"] = geste.Agent.Id;
         string verbe;
         if (id is null)
         {
-            // Client.Sauve (:534-560) : le premier solde d'un client en compte, à son utilisateur RIG v2.
-            if (await DemandeClotureeV2.UtilisateurV2Async(geste, ct) is not { } utilisateur)
+            // Client.Sauve (:534-560) : le premier solde d'un client en compte, à son utilisateur RIG v2. Un compte PC n'en reçoit pas
+            // (frmClient.frm:1650-1654 : txtSolde est masqué quand la case « Compte PC » est cochée).
+            var utilisateur = estPc ? null : await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+            if (!estPc && utilisateur is null)
                 return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : le premier solde du client porte son utilisateur. Rien n'est enregistré.");
             ecrites["EstCompteWeb"] = false;
-            ecrites["EstComptePc"] = false;
             id = await geste.InsererAsync("rec.Client", "Id", ecrites, ct);
-            await geste.InsererAsync("v2.CLIENT_SOLDE", "CLISO_ID_CLISO", new Dictionary<string, object?>
-            {
-                ["CLISO_DATE_SOLDE"] = new DateTime(geste.Maintenant.Year, geste.Maintenant.Month, 1), ["CLISO_MONTANT"] = 0m,
-                ["CLISO_ID_CLIEN"] = id.Value, ["CLISO_ID_UTLST"] = utilisateur,
-            }, ct);
+            if (utilisateur is { } utilisateurV2)
+                await geste.InsererAsync("v2.CLIENT_SOLDE", "CLISO_ID_CLISO", new Dictionary<string, object?>
+                {
+                    ["CLISO_DATE_SOLDE"] = new DateTime(geste.Maintenant.Year, geste.Maintenant.Month, 1), ["CLISO_MONTANT"] = 0m,
+                    ["CLISO_ID_CLIEN"] = id.Value, ["CLISO_ID_UTLST"] = utilisateurV2,
+                }, ct);
             verbe = "a cree";
         }
         else
@@ -171,6 +224,10 @@ public static class EcritureClients
             verbe = "a modifie";
         }
 
+        // m_MAJ_PC (frmClient.frm:6291-6312) : la procédure ou la prévention saisie se relie au client, une fois, à la création ou au passage en compte PC.
+        if (estPc && pcLie is null && numeroPc.Length > 0 && numeroPc != SansProcedure)
+            await LierProcedureAsync(geste, id.Value, numeroPc, Texte("Groupe"), ct);
+
         var abrege = Texte("Abrege");
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
             verbe == "a cree" ? $"Création de client {abrege}" : $"Modification du client {abrege}", null, ct);
@@ -180,4 +237,55 @@ public static class EcritureClients
         return IssueGeste.Ecrit($"Client {abrege} {(verbe == "a cree" ? "créé" : "modifié")} (demande n°{demande.Numero}).", [idTexte],
             new TraceGeste("client", $"le client {abrege}", idTexte, verbe, verbe == "a cree" ? null : avant, ecrites));
     }
+
+    /// <summary>Une case cochée : « oui », « 1 » ou « true » (la fiche de RIG v2 et la liste la passent ainsi).</summary>
+    internal static bool EstOui(string valeur) => valeur.Trim().ToLowerInvariant() is "oui" or "1" or "true";
+
+    /// <summary>La procédure (groupe autre que PR) ou la prévention (PR) reliée au client, « *NA* » si elle n'a pas de numéro ; null si le client
+    /// n'en a aucune (frmClient.frm:5517-5528, à l'ouverture de la fiche).</summary>
+    internal static async Task<string?> NumeroPcLieAsync(GesteEnCours geste, int idClient, string groupe, CancellationToken ct)
+    {
+        var sql = groupe == GroupePrevention
+            ? "SELECT TOP (1) ISNULL(PREVE_NUM_PRV, '') FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @id"
+            : "SELECT TOP (1) ISNULL(PRCLL_NUM_PC, '') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @id";
+        await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", idClient));
+        if (!await r.ReadAsync(ct)) return null;
+        var numero = r.GetString(0).Trim();
+        return numero.Length == 0 ? SansProcedure : numero;
+    }
+
+    /// <summary>La procédure (ou la prévention, groupe PR) de ce numéro, avec son client ; null si elle n'existe pas (frmClient.frm:2974-2987).</summary>
+    internal static async Task<ProcedureDuClient?> ProcedureDuNumeroAsync(GesteEnCours geste, string numero, string groupe, CancellationToken ct)
+    {
+        var sql = groupe == GroupePrevention
+            ? "SELECT p.PREVE_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM v2.PREVENTION AS p LEFT JOIN rec.Client AS c ON c.Id = p.PREVE_ID_CLIEN WHERE p.PREVE_NUM_PRV = @numero"
+            : "SELECT p.PRCLL_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN WHERE p.PRCLL_NUM_PC = @numero";
+        await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@numero", numero));
+        if (!await r.ReadAsync(ct)) return null;
+        return new ProcedureDuClient(r.IsDBNull(0) ? null : r.GetInt32(0), r.GetString(1), r.GetString(2));
+    }
+
+    /// <summary>Relie la procédure ou la prévention au client (frmClient.frm:6292-6304), puis pose le payeur par défaut du greffe sur les factures et
+    /// les ventilations du client qui n'en ont pas (frmClient.frm:6309-6311 ; GRPAR_ID_PAYEUR_DEFAUT, soc.ParametreGreffe comme EcritureFactures.cs:230).
+    /// Sans payeur par défaut au greffe, rien n'est posé (VB6 écrirait NULL sur des lignes déjà sans payeur).</summary>
+    internal static async Task LierProcedureAsync(GesteEnCours geste, int idClient, string numero, string groupe, CancellationToken ct)
+    {
+        if (groupe == GroupePrevention)
+            await geste.EcrireAsync("UPDATE v2.PREVENTION SET PREVE_ID_CLIEN = @client WHERE PREVE_NUM_PRV = @numero", ct,
+                new SqlParameter("@client", idClient), new SqlParameter("@numero", numero));
+        else
+            await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = @client WHERE PRCLL_NUM_PC = @numero", ct,
+                new SqlParameter("@client", idClient), new SqlParameter("@numero", numero));
+
+        var lu = await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_ID_PAYEUR_DEFAUT", ct);
+        if (lu is null || !int.TryParse(Convert.ToString(lu, CultureInfo.InvariantCulture)?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var payeur))
+            return;
+        await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @payeur WHERE FACTU_ID_CLIEN = @client AND FACTU_ID_PYEUR IS NULL", ct,
+            new SqlParameter("@payeur", payeur), new SqlParameter("@client", idClient));
+        await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_PYEUR = @payeur WHERE VENTI_ID_CLIEN = @client AND VENTI_ID_PYEUR IS NULL", ct,
+            new SqlParameter("@payeur", payeur), new SqlParameter("@client", idClient));
+    }
+
+    /// <summary>La procédure ou la prévention d'un numéro de PC et son client : IdClient null = libre ; CompteClient = le compte d'attente est libre aussi.</summary>
+    internal sealed record ProcedureDuClient(int? IdClient, string AbregeClient, string CompteClient);
 }

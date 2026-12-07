@@ -30,9 +30,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // fix-ok: cause MESUREE (revue du lot 21 : « la saisie par lot n'existe pas pour la fiche client ») : un Référentiel n'avait aucun mode par
 // lot. ReferentielParLot.tsx le donne (ReferentielParLot.test.tsx : 4 tests verts ; FormeReferentiel sans le mode, 3 tests sur 4 rouges).
 //
-// NON REPRIS (nommés) : « Générer les mots de passe » (cmdGenrereMdps_Click, :709 ; écrit un secret, aucune colonne de mot de passe dans
-// la V3, SOC-001 CA08 : décision à prendre) ; le compte PC et prévention (chkCptePC, frmClient.frm:1616) ; la proposition d'un numéro de
-// compte (cmdCompleteCompte, :2006) ; les adresses et les contacts de la fiche (lvwAdresse, lvwContacts : autres gestes, à confier au chef).
+// FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs).
+// NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
+// et l'indicateur « client WEB » qui le conditionne ; les adresses et les contacts (lvwAdresse, lvwContacts : un écran dédié, à confier au chef) ;
+// la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 
@@ -44,7 +45,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer];
 
     private const string SectionIdentite = "Identité", SectionCommunication = "Communication", SectionParametrage = "Paramétrage",
-        SectionInformations = "Informations";
+        SectionInformations = "Informations", SectionProcedure = "Procédure";
 
     /// <summary>Chaque libellé de la fiche et la clé d'écran qui le porte : une colonne a sa clé nue, un champ de section « Section › libellé ».</summary>
     internal static readonly IReadOnlyDictionary<string, string> ClesFiche = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -63,6 +64,8 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampProvision] = GesteEcran.Cle(SectionParametrage, RoutesClients.ChampProvision),
         [RoutesClients.ChampReleveFacture] = GesteEcran.Cle(SectionParametrage, RoutesClients.ChampReleveFacture),
         [RoutesClients.ChampNotes] = GesteEcran.Cle(SectionInformations, RoutesClients.ChampNotes),
+        [RoutesClients.ChampComptePc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampComptePc),
+        [RoutesClients.ChampNumeroPc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampNumeroPc),
     };
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
