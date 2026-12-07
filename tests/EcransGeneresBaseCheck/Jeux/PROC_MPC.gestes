@@ -76,7 +76,9 @@ message: L'adresse de la prévention n'est pas renseignée. Veuillez saisir au m
 #     « 2 » garde, etat et type recalcules identiques (« 1 »). La ligne passe « Modifiée » (journal des gestes).
 #     Ses MOTS DIRECTEURS, regeneres a la validation (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) : la PC n'en avait pas, l'enregistrement est
 #     cree (MotsDirecteursPcV2.cs) -- le numero (NP), le SIREN et la designation de l'entreprise 1 (SE, DE), le nom d'affaire sans dossier
-#     RCS (NA) et sa chaine unique ; ses dates = celles de la PC, une date vide NULL.
+#     RCS (NA) et sa chaine unique ; ses dates = celles de la PC, une date vide NULL. Ses JUGES (JU + nom complet, ajoute par la fixture
+#     du juge JCS) y entrent aussi : RIG v2 ProcedureCollective.cs:5728-5729 (ListeJuges_PC), V3 MotsDirecteursPcV2.cs:63. Preuve : retire
+#     en reinjection (if (false)), le banc echoue ici et sur PROC_NPC bloc 11, PROC_DEP blocs 14 et 20, et sur le RIG_DEV de 2025RJ0700 (07/12/2026).
 geste: Enregistrer
 ids: P-1316106
 valeur: Procédure › Date de cessation des paiements = 2026-02-20
