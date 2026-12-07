@@ -136,7 +136,10 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             // Le bouton « Édition » de la phase Saisie (PROC_RELCLI.cs:725) : les relevés des comptes cochés, sans solde (EcrivainRelevesClients).
             Gestes = ["Éditer les relevés"],
             Rang = 6,
-            Etats = EtatsEcran.Trois("À éditer", "Relevé édité", "Soldes validés"),
+            // fix-ok: cause mesurée sur la capture d03 : « Soldes validés 0 sur 4 » et « Relevé édité 0 sur 4 » ne bougeaient jamais (aucun
+            // état lu). « Relevé édité » vient maintenant du journal (LecteurRelevesClients.cs). « En cours » n'a pas de source : RIG v2 ne
+            // garde aucun état intermédiaire pour un relevé, et la validation des soldes n'a pas d'état par compte.
+            Etats = EtatsEcran.Trois("À éditer", "En cours", "Relevé édité"),
             Groupes = ["Standard", "Greffes"],
             Sections =
             [

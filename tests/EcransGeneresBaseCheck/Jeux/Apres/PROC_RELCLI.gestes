@@ -206,3 +206,5 @@ valeur: Date de fin = 31/12/2099
 resultat: fait
 contient: 1 relevé préparé : 0 par courriel, 1 pour impression.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION PAP%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 3
+lignes:
+PLACEHOLDER | provisoire | Standard | Validee | []

@@ -19,11 +19,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // Une recherche par numéro de facture ignore la période, le niveau, le client, les montants et le texte (VB6 :2546-2551) : le seuil
 // passe à 0,01 € et tout reste dû du couple est retenu (RIG v2 : « le numéro est le seul critère »).
 //
-// NON REPRIS (nommés dans le compte rendu du lot 21) : les factures de frais de relance (articles TFREL, RIG v2 #TF / #FR / #PF),
-// le filtre INPI / Classique, le filtre utilisateur, le mode Créances, la complétion des numéros (« 650 » -> « 26-000650 »), la
-// préférence du numéro de demande qui porte une arrivée (RIG v2 DemandeRetenue : ici la plus petite affaire), les lettres de relance,
-// l'historique FIMP_RELANCE_FACTURE et le passage en perte. Une date de début après la date de fin, ou un critère qui ne se lit pas,
-// rend une liste vide (VB6 demande d'inverser les dates : la V3 ne pose pas la question).
+// fix-ok: cause mesurée (grep du 05/12, RIG_Factu_Expresso : aucune occurrence de FIMP_RELANCE) : l'ancien renvoi « compte rendu du lot 21 »
+// et l'historique FIMP_RELANCE_FACTURE étaient faux ; les renvois sont désormais aux lots 40 et 22, comme EcrivainRelancesFactures.cs.
+// NON REPRIS (nommés ici) : les factures de frais de relance (articles TFREL, RIG v2 #TF / #FR / #PF), le filtre INPI / Classique, le
+// filtre utilisateur, le mode Créances, la complétion des numéros (« 650 » -> « 26-000650 »), la préférence du numéro de demande qui
+// porte une arrivée (RIG v2 DemandeRetenue : ici la plus petite affaire). Les lettres de relance et le passage au niveau suivant
+// (lot 40), le passage en perte (lot 22), le courriel (services externes, à poser au chef) : voir EcrivainRelancesFactures.cs.
+// Une date de début après la date de fin, ou un critère qui ne se lit pas, rend une liste vide (VB6 demande d'inverser les dates :
+// la V3 ne pose pas la question).
 // ============================================================
 
 /// <summary>Une facture d'un couple affaire / client (clients autres que « C »), avec la ventilation du couple.</summary>
