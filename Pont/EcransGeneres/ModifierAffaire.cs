@@ -114,8 +114,16 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     Champ.Tableau("Organes de la procédure"), Champ.Tableau("Fin de mission")),
                 Marche("Parties et appels", "Parties de l'instance liée, appels d'affaire, décision judiciaire, chef de demande et réponse du défendeur.", false,
                     Champ.Tableau("Parties"), Champ.Tableau("Appels d'affaire"), Champ.Tableau("Décision judiciaire"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
-                Marche("Événements", "Événements de l'instance et de la PC ou de la prévention.", false,
-                    Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure")),
+                // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec
+                // son annonce BODACC quand son code en porte une (OPE_EVENEMENT.cs:579-589), et des evenements A VENIR s'ajoutent une ligne par
+                // evenement (« code jj/mm/aaaa »). Ecrits par EcrivainProceduresCollectives.cs (ProcedureLue : PC, pas instance).
+                Marche("Événements", "Événements de l'instance et de la PC ou de la prévention. Pour ajouter un évènement survenu, saisissez son code et sa date " +
+                    "(un code « avec BODACC » ajoute son annonce). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ».", false,
+                    Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure"),
+                    Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Zone("Évènements à venir")),
+                // La note de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : ajoutee a la suite de ses notes (NoteProcedure.Sauve).
+                Marche("Notes", "Ajoute une note à la suite de celles de la procédure ou de la prévention. Date vide : sans date. Origine et texte facultatifs.", false,
+                    Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note")),
                 Marche("Établissement et chiffres", "Établissement, dirigeants, chiffres économiques et éléments actifs (mode PC seulement).", false,
                     "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,

@@ -98,3 +98,106 @@ resultat: refuse
 erreur: Facturation › Mode de facturation = « Gratuit » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
 message: « Gratuit » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260209
+
+---
+# 18. LOT 30 (MPC) : l'AJOUT d'un evenement SURVENU avec son annonce BODACC, sur P-1316103 : PC non exterieure (PRCLL_EXTERIEUR = 0), client en
+#     compte reglé « N » (non facturee, donc sans article). RIG v2 ajoute l'annonce a l'evenement (OPE_EVENEMENT.cs:579-589, GestionMentions
+#     :1101-1104) : type PB015 du code D15BOD (PROC_DEP), annonce C, etat 1, etat XML 1, monnaie EUR. Aucune demande (rien n'est facture).
+#     Jumeaux : blocs 19 (code sans type), 20 (date manquante), 21 (prevention), 22 (PC exterieure : pas d'annonce).
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = D15BOD
+valeur: Événements › Date de l'évènement survenu = 2026-02-20
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; l'évènement D15BOD du 20/02/2026, son annonce BODACC PB015.
+controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316103' AND d.DMND_CODE_PROSS = 'MPC' => 0
+---
+# 19. Jumeau du bloc 18 : un code « avec BODACC » SANS type BODACC (D15BSANS, PROC_DEP) : RIG v2 ne redige ni le texte ni le flux ; le code
+#     passe en rouge, rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = D15BSANS
+valeur: Événements › Date de l'évènement survenu = 2026-02-20
+resultat: refuse
+message: Le code D15BSANS demande une annonce BODACC mais n'a pas de type BODACC dans la base du greffe : RIG v2 ne peut ni rédiger ni envoyer l'annonce. Faites compléter le code (tables de référence).
+erreur: Événements › Code de l'évènement survenu = Le code D15BSANS demande une annonce BODACC mais n'a pas de type BODACC dans la base du greffe : RIG v2 ne peut ni rédiger ni envoyer l'annonce. Faites compléter le code (tables de référence).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'D15BSANS' => 0
+---
+# 20. Un code d'evenement saisi SANS sa date : refus, la date en rouge (« videz son code » ou saisissez la date) ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = D15BOD
+resultat: refuse
+message: La date de l'évènement survenu manque : saisissez-la, ou videz son code.
+erreur: Événements › Date de l'évènement survenu = La date de l'évènement survenu manque : saisissez-la, ou videz son code.
+---
+# 21. Jumeau pour une PREVENTION : D15BOD (annonce BODACC) sur R-1316201 (prevention 2027V16201) : la V3 ne redige pas l'annonce d'une prevention
+#     (RIG_DEV : aucun code de depot sur prevention n'en porte) ; le code passe en rouge, rien n'est ecrit.
+geste: Enregistrer
+ids: R-1316201
+valeur: Événements › Code de l'évènement survenu = D15BOD
+valeur: Événements › Date de l'évènement survenu = 2026-02-20
+resultat: refuse
+message: Le code D15BOD demande une annonce BODACC sur la prévention 2027V16201 : la V3 ne rédige pas l'annonce d'un événement de prévention, rien n'est enregistré. Faites cet évènement dans RIG v2.
+erreur: Événements › Code de l'évènement survenu = Le code D15BOD demande une annonce BODACC sur la prévention 2027V16201 : la V3 ne rédige pas l'annonce d'un événement de prévention, rien n'est enregistré. Faites cet évènement dans RIG v2.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15BOD' => 0
+---
+# 22. Jumeau du bloc 18 pour une PC EXTERIEURE (PRCLL_EXTERIEUR = 1, P-1316106, au forfait) : l'evenement est ajoute, SANS annonce BODACC
+#     (OPE_EVENEMENT.cs:579-589 : PC non exterieure seulement ; AnnonceAsync rend null).
+geste: Enregistrer
+ids: P-1316106
+valeur: Événements › Code de l'évènement survenu = D15BOD
+valeur: Événements › Date de l'évènement survenu = 2026-03-10
+resultat: fait
+message: PC 2027P16106 enregistrée dans la base du greffe ; l'évènement D15BOD du 10/03/2026.
+controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 0
+---
+# 23. L'AJOUT d'un evenement A VENIR (une ligne « code jj/mm/aaaa », au plus tard le), sur P-1316103 : EcrireAVenirAsync (EVNPR_SURVENU = 0,
+#     EVNPR_DATE_MAXI = la date saisie).
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Évènements à venir = D15FUT 31/12/2026
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; 1 évènement à venir.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'D15FUT' AND EVNPR_SURVENU = 0 AND CONVERT(varchar(10), EVNPR_DATE_MAXI, 23) = '2026-12-31' => 1
+---
+# 24. Jumeau du bloc 23 : un code d'evenement A VENIR qui n'existe pas dans CODE_EVE_PRO : refus, la zone « Evenements a venir » en rouge.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Évènements à venir = ZZZNOCODE 31/12/2026
+resultat: refuse
+message: Le code d'événement « ZZZNOCODE » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+erreur: Événements › Évènements à venir = Le code d'événement « ZZZNOCODE » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+---
+# 25. LOT 30 (MPC) : une NOTE de la PC ajoutee a la suite de ses notes (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120 ; NTPRC_ID_PRCLL) : la
+#     premiere note de P-1316103 (aucune avant), numero d'ordre 1, non diffusable (comme EcrireNoteAsync de l'instance). Aucune demande.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Date de la note = 2026-02-21
+valeur: Notes › Origine de la note = Banc lot 30
+valeur: Notes › Texte de la note = Note de test MPC
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; note n° 1 ajoutée.
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', CAST(NTPRC_DIFFUSABLE AS int)) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Banc lot 30|Note de test MPC|1|0
+---
+# 26. Deuxieme note de la meme PC : elle s'ajoute A LA SUITE (numero d'ordre 2), sans renumeroter la premiere.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Origine de la note = Banc lot 30 bis
+valeur: Notes › Texte de la note = Deuxieme note MPC
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; note n° 2 ajoutée.
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC|2
+---
+# 27. Jumeau : une date de note ILLISIBLE : refus, la date en rouge ; rien n'est ecrit (toujours deux notes sur la PC).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Date de la note = 2026-13-45
+valeur: Notes › Texte de la note = Note refusee
+resultat: refuse
+message: « Date de la note » : date illisible (2026-13-45).
+erreur: Notes › Date de la note = « Date de la note » : date illisible (2026-13-45).
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2

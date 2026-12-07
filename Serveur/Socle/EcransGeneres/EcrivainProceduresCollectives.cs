@@ -69,8 +69,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ProcedureCollective.GenererMotDirecteur :5626-5768 ; OPE_PREVENTION.cs:523-529, Prevention.GenererMotDirecteur :2536-2694) :
 ///     MotsDirecteursPcV2.cs (la chaine completee, les dates reecrites -- une date vide s'ecrit NULL, comme sur RIG_DEV --, les dates
 ///     d'audience supprimees ; un enregistrement absent est cree). Lot 8 du plan-0b5d53ce, 04/12/2026.
+///   - L'EVENEMENT SURVENU (EVENEMENT_PROCEDURE, son code et sa date, EcrireSurvenuAsync : son texte, l'evenement a venir que son code porte,
+///     la renumerotation), son ANNONCE BODACC (BODACC, BDCCR_ID_EVNPR = l'evenement : EcrireAnnonceEvenementAsync), et ses EVENEMENTS A VENIR
+///     (EcrireAVenirAsync), lot 30 du plan-0b5d53ce, 07/12/2026 ; sans demande, sans facture (un evenement n'a pas d'article ici) ;
+///   - la NOTE (NOTE_PROCEDURE, NTPRC_ID_PRCLL ou NTPRC_ID_PREVE, numero d'ordre suivant, non diffusable), lot 30 (NoteProcedure.Sauve) ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
-///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee.
+///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
 ///   - PC : le NOMBRE D'ETABLISSEMENTS, recompte a la sauvegarde parce que l'etape « Etablissements de la procédure » de PROC_MPC
 ///     charge leur liste (PROC_MPC.cs:326-327 ; ProcedureCollective.cs:2971, ListeEtablissementsPC :945-951 : ceux qui ont un type
@@ -79,11 +83,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// CE QUE RIG v2 N'ECRIT PAS PAR CETTE FICHE (lu dans la source, lot 8 du plan-0b5d53ce) : l'historique d'etat PC (PC_ETAT_HISTO,
 /// ProcedureCollective.cs:2984-2998) n'est pose que si NouveauPCEtat l'est, ce que seul PROC_MPCS fait (OPE_PC_LIVAUD.cs, le suivi
 /// d'audience) ; les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
-/// AUCUNE ANNONCE BODACC n'est posee par la modification elle-meme (lu le 07/12/2026 : aucune occurrence de « BODACC » dans PROC_MPC,
-/// ni dans ETP_FACTU_GESTCOM, ni dans OPE_PROCEDURE_COLLECTIVE.cs ni OPE_PREVENTION.cs). Une annonce se rattache a un evenement SURVENU
-/// dont le code est « avec BODACC » (R_CODEEVEPRO_AVEC_BODACC, OPE_EVENEMENT.cs:579-589), ajoute par l'etape Evenements, non reprise ici
-/// (NON REPRIS ci-dessous). La colonne « BODACC » de l'onglet des articles (ARTUT_MONTANT_BODACC, OPE_FACTURE_ARTICLES.cs:82-91, :200-202)
-/// est un debours lu sur l'article : elle reste vide ici, faute d'annonce.
+/// LA MODIFICATION DATE ELLE-MEME ne pose aucune annonce BODACC (lu le 07/12/2026 : aucune occurrence de « BODACC » dans PROC_MPC, ni dans
+/// ETP_FACTU_GESTCOM, ni dans OPE_PROCEDURE_COLLECTIVE.cs ni OPE_PREVENTION.cs). L'annonce se rattache a un evenement SURVENU dont le code
+/// est « avec BODACC » (R_CODEEVEPRO_AVEC_BODACC, OPE_EVENEMENT.cs:579-589) : l'AJOUT d'un tel evenement, ici (CONTROLES 4 bis, ECRITURE, lot 30 du
+/// 07/12/2026), pose l'annonce comme DepotsPcV2.AnnonceAsync et EcrireAnnonceEvenementAsync (PC non exterieure seulement). La colonne « BODACC »
+/// de l'onglet des articles (ARTUT_MONTANT_BODACC, OPE_FACTURE_ARTICLES.cs:82-91, :200-202) est un debours lu sur l'article : elle reste vide ici.
 ///
 /// NON REPRIS (nommes ; la modification complete d'une PC reste confiee au LOT 30 par le chef du plan-0b5d53ce, msg-bd8ea140 du 04/12/2026) :
 ///   - LES AUTRES CHAMPS DE L'ETAPE PC (ETP_PROCEDURE_COLLECTIVE en saisie, PROC_MPC.Designer.cs:58, PROC_MPC.cs:320) : ouverture et forfait
@@ -91,9 +95,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     cessation se modifie ici (prevention : ETP_PREVENTION, :57, seule la date d'ouverture) ;
 ///   - LES AUTRES ETAPES DE PROC_MPC, chargees sur la PC (PROC_MPC.cs:322-386) ou la prevention (:387-450) : organes (ETP_ORGANES_PC,
 ///     PROC_MPC.Designer.cs:56) et leurs fins de mission (:36), etablissements (:54), dirigeants (:55), chiffres (:53), elements d'actif
-///     (:52), evenements survenus et a venir de la PC (:48-49) ou de la prevention (:46-47), note (:44), notification dematerialisee
-///     (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), coffre-fort (:43) et courrier de reclamation (:42) ;
-///   - LES EVENEMENTS de la PC et leur ANNONCE BODACC (OPE_EVENEMENT.cs:579-589) : l'etape Evenements de PROC_MPC (:46-49) ;
+///     (:52), notification dematerialisee (ETP_NOTIF_JUD_INFO, :72, PROC_MPC.cs:375-380), coffre-fort (:43) et courrier de reclamation (:42) ;
+///   - LES EVENEMENTS de la PC (EtapePcEvenementSurvenu/Futur, :48-49 ; prevention, :46-47), repris EN PART (lot 30, 07/12/2026) : l'AJOUT
+///     d'un evenement SURVENU (son code, sa date, son annonce BODACC si le code en porte une) et d'evenements A VENIR (une ligne par evenement)
+///     est fait ; NON REPRIS : la MODIFICATION et la SUPPRESSION d'un evenement, son depot (OPE_DEPOT.cs), sa publicite JAL (Mentions\OPE_PUBLICITE.cs)
+///     et son casier judiciaire (Mentions\OPE_CASIER_JUDICIAIRE.cs), et l'annonce d'un evenement de PREVENTION (la V3 ne la redige pas) ;
+///   - LA NOTE de la PC ou de la prevention (ETP_NOTE_PC, :44), repris EN PART : l'AJOUT d'une note (NOTE_PROCEDURE) est fait ; NON REPRIS : la
+///     MODIFICATION et la SUPPRESSION d'une note, et la liste des notes existantes (non lue par la fiche) ;
 ///   - LA MODIFICATION D'UNE INSTANCE DE LA PC (PROC_MPC.cs:194-290) : instance (:68), demandeur, defendeur, intervenant (:65-67),
 ///     appels d'affaire (:62-64), decision (:61), evenements et note de l'instance (:45, :50-51) ;
 ///   - LA TARIFICATION EXISTANTE DU CLIENT : RIG v2 propose de reprendre les articles tarifés non facturés du client (OPE_FACTU_GESTCOM.cs:1010-1024,
@@ -124,6 +132,18 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
     private static readonly string ClefModeFacturation = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation);
     private static readonly string ClefArticles = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles);
+
+    /// <summary>Les saisies de la section « Événements » (lot 30) : un évènement survenu (son code, sa date) et les évènements à venir.</summary>
+    private static readonly string ClefCodeSurvenu = GesteEcran.Cle(SectionEvenements, ChampEvenementSurvenu);
+    private static readonly string ClefDateSurvenu = GesteEcran.Cle(SectionEvenements, ChampDateEvenement);
+    private static readonly string ClefAVenir = GesteEcran.Cle(SectionEvenements, ChampEvenementsAVenir);
+    private static readonly string[] SaisiesEvenements = [ClefCodeSurvenu, ClefDateSurvenu, ClefAVenir];
+
+    /// <summary>Les saisies de la section « Notes » (lot 30) : une note de la PC ou de la prevention, ajoutee a la suite de ses notes.</summary>
+    private static readonly string ClefDateNote = GesteEcran.Cle(SectionNotes, ChampDateNote);
+    private static readonly string ClefOrigineNote = GesteEcran.Cle(SectionNotes, ChampOrigineNote);
+    private static readonly string ClefTexteNote = GesteEcran.Cle(SectionNotes, ChampTexteNote);
+    private static readonly string[] SaisiesNotes = [ClefDateNote, ClefOrigineNote, ClefTexteNote];
 
     /// <summary>La cellule « Établissement » de la section « Établissement et chiffres » : là où l'agent corrige l'adresse.</summary>
     private static readonly string ClefEtablissement = GesteEcran.Cle("Établissement et chiffres", "Établissement");
@@ -169,7 +189,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         //    tarifee seulement). Une saisie vide ne compte pas ; une saisie que l'ecrivain ne lit pas passe en rouge.
         var cleModifiable = GesteEcran.Cle(SectionProcedure, p.ChampModifiable);
         var saisies = geste.Demande.Valeurs.Where(v => v.Value.Trim().Length > 0).Select(v => v.Key).ToList();
-        if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c)) is { } nonLue)
+        if (saisies.FirstOrDefault(c => c != cleModifiable && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
+                                        && !SaisiesNotes.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == GesteEcran.Cle(SectionProcedure, ChampOuverture)
                 ? $"La date d'ouverture de {p.EnMots} ne se modifie pas ici : dans RIG v2, elle recalcule le forfait de la PC, donc sa facturation."
                 : $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche.");
@@ -205,7 +226,61 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (!p.Pc && (!p.AvecAdresse || !p.AvecEntreprise))
             return Rouge(ClefEtablissement, "L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
 
-        if (avantDate == date && facturees.Count == 0)
+        // 4 bis. Les evenements saisis (lot 30) : un evenement SURVENU (son code, sa date) et les evenements A VENIR (une ligne par evenement),
+        //    comme RIG v2 les pose (OPE_EVENEMENT). Tout est controle AVANT toute ecriture : le code existe (CODE_EVE_PRO), la date se lit ; une
+        //    annonce BODACC se prepare (DepotsPcV2.AnnonceAsync : PC non exterieure, type BODACC du code, OPE_EVENEMENT.cs:579-589) ; une
+        //    prevention n'en recoit pas (la V3 ne la redige pas, comme le depot d'evenement, EcrivainDepotsEvenementPc.cs).
+        var codeSurvenuSaisi = (geste.Valeur(SectionEvenements, ChampEvenementSurvenu) ?? "").Trim();
+        var dateSurvenuSaisie = (geste.Valeur(SectionEvenements, ChampDateEvenement) ?? "").Trim();
+        DepotsPcV2.CodeAvecDepot? codeSurvenu = null;
+        DateTime? dateSurvenu = null;
+        DepotsPcV2.AnnoncePc? annonceSurvenu = null;
+        if (codeSurvenuSaisi.Length > 0 || dateSurvenuSaisie.Length > 0)
+        {
+            if (codeSurvenuSaisi.Length == 0)
+                return Rouge(ClefCodeSurvenu, "Le code de l'évènement survenu manque : saisissez-le, ou videz sa date.");
+            if (dateSurvenuSaisie.Length == 0)
+                return Rouge(ClefDateSurvenu, "La date de l'évènement survenu manque : saisissez-la, ou videz son code.");
+            if (!DateTime.TryParseExact(dateSurvenuSaisie, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateLue))
+                return Rouge(ClefDateSurvenu, $"« {ChampDateEvenement} » : date illisible ({dateSurvenuSaisie}).");
+            if (await DepotsPcV2.CodeAsync(geste, codeSurvenuSaisi, ct, avecDepot: false) is not { } codeLu)
+                return Rouge(ClefCodeSurvenu, DepotsPcV2.CodeNonPropose(codeSurvenuSaisi));
+            if (!p.Pc && codeLu.AvecBodacc)
+                return Rouge(ClefCodeSurvenu, $"Le code {codeLu.Code} demande une annonce BODACC sur la prévention {p.Numero} : la V3 ne rédige pas " +
+                                              "l'annonce d'un événement de prévention, rien n'est enregistré. Faites cet évènement dans RIG v2.");
+            if (p.Pc)
+            {
+                var (annonce, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient),
+                    codeLu, SectionEvenements, ChampEvenementSurvenu, ct);
+                if (refusAnnonce is not null) return refusAnnonce;
+                annonceSurvenu = annonce;
+            }
+            codeSurvenu = codeLu;
+            dateSurvenu = dateLue;
+        }
+        var aVenir = new List<(DepotsPcV2.CodeAvecDepot Code, DateTime Maxi)>();
+        foreach (var ligne in DepotsPcV2.Lignes(geste.Valeur(SectionEvenements, ChampEvenementsAVenir) ?? ""))
+        {
+            var (codeAVenir, maxi, refusAVenir) = await DepotsPcV2.LigneEvenementAsync(geste, ligne, ct);
+            if (refusAVenir is not null) return Rouge(ClefAVenir, refusAVenir);
+            aVenir.Add((codeAVenir!, maxi!.Value));
+        }
+
+        // 4 ter. La note (lot 30) : ajoutee a la suite des notes de la PC ou de la prevention (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120 ; non
+        //    diffusable, comme EcrireNoteAsync de l'instance). Une date illisible passe en rouge ; une note vide n'est pas ecrite.
+        var dateNoteSaisie = (geste.Valeur(SectionNotes, ChampDateNote) ?? "").Trim();
+        var origineNote = (geste.Valeur(SectionNotes, ChampOrigineNote) ?? "").Trim();
+        var texteNote = (geste.Valeur(SectionNotes, ChampTexteNote) ?? "").Trim();
+        DateTime? dateNote = null;
+        if (dateNoteSaisie.Length > 0)
+        {
+            if (!DateTime.TryParseExact(dateNoteSaisie, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateNoteLue))
+                return Rouge(ClefDateNote, $"« {ChampDateNote} » : date illisible ({dateNoteSaisie}).");
+            dateNote = dateNoteLue;
+        }
+        var ecrireNote = dateNote is not null || origineNote.Length > 0 || texteNote.Length > 0;
+
+        if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && !ecrireNote)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
         // 5. Une modification facturee ou tarifee porte ses articles : RIG v2 refuse une facture sans article (OPE_FACTURE_ARTICLES.cs:110).
@@ -350,16 +425,96 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             TracerMots(await MotsDirecteursV2.GenererPreventionAsync(geste, p.Id, ct));
         }
 
+        // Les evenements saisis (lot 30), ecrits comme RIG v2 les pose (OPE_EVENEMENT) : le survenu (EcrireSurvenuAsync : l'evenement, son texte,
+        // l'evenement a venir que son code porte, la renumerotation), son annonce BODACC (BDCCR_ID_EVNPR = l'evenement, EcrireAnnonceEvenementAsync),
+        // puis les a venir saisis (EcrireAVenirAsync). Le porteur : la PC (EVNPR_ID_PRCLL) ou la prevention (EVNPR_ID_PREVE).
+        var porteur = p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention;
+        var tracesAjouts = new List<TraceGeste>();
+        var messagesAjouts = new List<string>();
+        if (codeSurvenu is not null && dateSurvenu is { } dateEvenement)
+        {
+            var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, p.Id, codeSurvenu, dateEvenement, ct, porteur);
+            tracesAjouts.Add(new TraceGeste("affaire", $"l'évènement {codeSurvenu.Code} de {p.EnMots}", survenu.Id.ToString(CultureInfo.InvariantCulture),
+                "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
+                { ["Code"] = codeSurvenu.Code, ["Date"] = dateEvenement.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
+            var libelleSurvenu = $"l'évènement {codeSurvenu.Code} du {dateEvenement:dd/MM/yyyy}";
+            if (annonceSurvenu is not null)
+            {
+                var idAnnonce = await DepotsPcV2.EcrireAnnonceEvenementAsync(geste, annonceSurvenu,
+                    new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient), survenu.Id, dateEvenement, masse: false, ct);
+                tracesAjouts.Add(new TraceGeste("demande", $"l'annonce BODACC {annonceSurvenu.Type} de l'évènement {codeSurvenu.Code}",
+                    idAnnonce.ToString(CultureInfo.InvariantCulture), "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
+                    { ["Type"] = annonceSurvenu.Type, ["Tarif"] = annonceSurvenu.Tarif }));
+                libelleSurvenu += $", son annonce BODACC {annonceSurvenu.Type}";
+            }
+            messagesAjouts.Add(libelleSurvenu);
+        }
+        foreach (var (codeAVenir, maxi) in aVenir)
+        {
+            var idAVenir = await DepotsPcV2.EcrireAVenirAsync(geste, p.Id, codeAVenir, maxi, ct, porteur);
+            tracesAjouts.Add(new TraceGeste("affaire", $"l'évènement à venir {codeAVenir.Code} de {p.EnMots}", idAVenir.ToString(CultureInfo.InvariantCulture),
+                "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
+                { ["Code"] = codeAVenir.Code, ["Au plus tard le"] = maxi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
+        }
+        if (aVenir.Count > 0) messagesAjouts.Add($"{aVenir.Count} évènement{(aVenir.Count > 1 ? "s" : "")} à venir");
+
+        // La note (lot 30), ajoutee a la suite des notes de l'entite (NoteProcedure.Sauve) : son numero d'ordre = le suivant (NTPRC_NUM_ORDRE),
+        // non diffusable (EcrireNoteAsync de l'instance, EcrivainInstanceJudiciaire.cs). Le porteur : la PC (NTPRC_ID_PRCLL) ou la prevention (NTPRC_ID_PREVE).
+        if (ecrireNote)
+        {
+            var porteurNote = p.Pc ? "NTPRC_ID_PRCLL" : "NTPRC_ID_PREVE";
+            var numeroNote = 1;
+            await using (var r = await geste.LireAsync($"SELECT ISNULL(MAX(NTPRC_NUM_ORDRE), 0) + 1 FROM v2.NOTE_PROCEDURE WHERE {porteurNote} = @id", ct,
+                             new SqlParameter("@id", p.Id)))
+                if (await r.ReadAsync(ct)) numeroNote = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            var idNote = await geste.InsererAsync("v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
+            {
+                [porteurNote] = p.Id, ["NTPRC_NUM_ORDRE"] = (short)numeroNote, ["NTPRC_DATE"] = dateNote?.Date,
+                ["NTPRC_ORIGINE_NOTE"] = origineNote.Length == 0 ? null : origineNote, ["NTPRC_TEXTE_NOTE"] = texteNote.Length == 0 ? null : texteNote,
+                ["NTPRC_DIFFUSABLE"] = false,
+            }, ct);
+            tracesAjouts.Add(new TraceGeste("affaire", $"la note n° {numeroNote} de {p.EnMots}", idNote.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["Date"] = dateNote is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
+                    ["Origine"] = origineNote, ["Texte"] = texteNote,
+                }));
+            messagesAjouts.Add($"note n° {numeroNote} ajoutée");
+        }
+
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
         var message = $"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe : « {p.ChampModifiable} »";
         var trace = new TraceGeste("affaire", p.EnMots, idEcran, "a modifie", avant, apres);
-        if (demande is null || messageFacture is null)
-            return IssueGeste.Ecrit(message + ".", [idEcran], trace);
-        List<TraceGeste> traces = [trace, new TraceGeste("demande", $"la modification de {p.EnMots} - {demande.Numero}",
-            demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
-            { ["Procédure"] = p.Numero, ["Code processus"] = CodeProcessus })];
-        traces.AddRange(tracesFacture);
-        return new IssueGeste.Fait($"{message} ; {messageFacture}.", [.. traces], [idEcran])
+        if (messagesAjouts.Count == 0)
+        {
+            if (demande is null || messageFacture is null)
+                return IssueGeste.Ecrit(message + ".", [idEcran], trace);
+            List<TraceGeste> traces = [trace, new TraceGeste("demande", $"la modification de {p.EnMots} - {demande.Numero}",
+                demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
+                { ["Procédure"] = p.Numero, ["Code processus"] = CodeProcessus })];
+            traces.AddRange(tracesFacture);
+            return new IssueGeste.Fait($"{message} ; {messageFacture}.", [.. traces], [idEcran])
+            {
+                Editions = await EditionsV2.DuGesteAsync(geste, [demande.Id], ct),
+            };
+        }
+        // Avec un evenement : la trace « a modifie » ne sert que si la date ou la facturation ont changé ; sinon la PC n'a que des evenements.
+        var dateChangee = avantDate != date;
+        var textePc = dateChangee || demande is not null ? message : $"{(p.Pc ? "PC" : "Prévention")} {p.Numero} enregistrée dans la base du greffe";
+        var texteResultat = textePc + (messageFacture is null ? "" : $" ; {messageFacture}") + $" ; {string.Join(", ", messagesAjouts)}.";
+        List<TraceGeste> toutes = [];
+        if (dateChangee || demande is not null) toutes.Add(trace);
+        toutes.AddRange(tracesAjouts);
+        if (demande is not null)
+        {
+            toutes.Add(new TraceGeste("demande", $"la modification de {p.EnMots} - {demande.Numero}",
+                demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
+                { ["Procédure"] = p.Numero, ["Code processus"] = CodeProcessus }));
+            toutes.AddRange(tracesFacture);
+        }
+        if (demande is null)
+            return new IssueGeste.Fait(texteResultat, [.. toutes], [idEcran]);
+        return new IssueGeste.Fait(texteResultat, [.. toutes], [idEcran])
         {
             Editions = await EditionsV2.DuGesteAsync(geste, [demande.Id], ct),
         };

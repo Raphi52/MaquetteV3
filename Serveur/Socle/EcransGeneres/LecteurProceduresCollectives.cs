@@ -37,7 +37,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// autre demande (RIG v2 n'entre pas en saisie, PROC_MPC.cs:141-151 ; message OPE_SELECT_ENTITE_JUDICIAIRE.cs:122). Une PC FACTUREE
 /// (ProcedureLue.Facturable) s'ouvre en saisie : son etape Facturation se remplit (articles, client au compte de la PC).
 ///
-/// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, et la modification FACTUREE d'une PC. fix-ok: mesure le 26/11/2026 -- le
+/// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, la modification FACTUREE ou TARIFEE d'une PC, l'ajout d'un
+/// evenement (survenu, a venir, annonce BODACC) et d'une note (lot 30 du plan-0b5d53ce, 07/12/2026). fix-ok: mesure le 26/11/2026 -- le
 /// premier jet disait toute modification de PC facturee ; PROC_MPC.cs:482-503 ne facture qu'une PC hors forfait dont le reglage
 /// MPC_TYPE_FACTURATION_* vaut F ou T, jamais une PC au forfait ni une prevention (RIG_DEV : 10 272 PC au forfait sur 28 423,
 /// 2 338 preventions, les deux reglages a « F »).
@@ -60,6 +61,15 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
     /// <summary>La ligne d'information de l'étape Facturation : facturée ou non, et pourquoi (PROC_MPC.cs:382-386, :482-503).</summary>
     internal const string ChampFacturation = "Facturation de la modification";
+
+    /// <summary>La section « Événements » de la fiche : un évènement survenu (son code, sa date ; un code « avec BODACC » ajoute son annonce, comme
+    /// RIG v2, OPE_EVENEMENT.cs:579-589) et les évènements à venir, une ligne par évènement (« code jj/mm/aaaa », au plus tard le). Lot 30.</summary>
+    internal const string SectionEvenements = "Événements", ChampEvenementSurvenu = "Code de l'évènement survenu",
+                          ChampDateEvenement = "Date de l'évènement survenu", ChampEvenementsAVenir = "Évènements à venir";
+
+    /// <summary>La section « Notes » de la fiche : une note de la PC ou de la prévention, ajoutée à la suite de ses notes (NOTE_PROCEDURE,
+    /// NTPRC_ID_PRCLL / NTPRC_ID_PREVE ; RIG v2 : NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120). Lot 30 du plan-0b5d53ce, 07/12/2026.</summary>
+    internal const string SectionNotes = "Notes", ChampDateNote = "Date de la note", ChampOrigineNote = "Origine de la note", ChampTexteNote = "Texte de la note";
 
     /// <summary>Les codes sequenceurs de RIG v2 (ProcedureCollective.cs:23, Prevention.cs:23).</summary>
     internal const string SequenceurPc = "2P", SequenceurPrevention = "2R";
