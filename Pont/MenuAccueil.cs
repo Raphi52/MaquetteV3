@@ -230,6 +230,22 @@ public static class MenuAccueil
                 new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
                 new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
             ])
+        ]),
+        // CLIENTS EN COMPTE (lot 21 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste et la suppression des clients
+        // (PROC_GCLIENT), la fiche (PROC_FCLIENT), le releve de compte (PROC_RELCLI), les tiers payeurs (PROC_GESTTIERSPAYEURS),
+        // la relance des factures impayees (PROC_FIMP).
+        // fix-ok: PROC_FIMP range ici (lot 21) : un ecran hors menu est retire par le menage du 03/12 ; sa fiche proc_fimp.md atteste le code
+        // (MenuGestesCheck, « Atteste ») et l'operation garde 3 a 8 ecrans. Confirme par tests.ps1 -Filtre MenuGestesCheck (voir le compte rendu).
+        new("Clients en compte", "compta", "L",
+        [
+            new("",
+            [
+                new("Liste des clients",      "les clients et leur statut",         "PROC_GCLIENT"),
+                new("Fiche client",           "le detail d'un client",              "PROC_FCLIENT"),
+                new("Releve de compte",       "le compte d'un client",              "PROC_RELCLI"),
+                new("Tiers payeurs",          "qui regle a la place du client",     "PROC_GESTTIERSPAYEURS"),
+                new("Relance des factures impayees", "les factures impayees et leur niveau de relance", "PROC_FIMP")
+            ])
         ])
     ];
 
@@ -250,7 +266,6 @@ public static class MenuAccueil
         new("Modifier une creance",              "corriger une declaration",                "PROC_MODCREANCE"),
         new("Encaissements",                     "ce qui est rentre",                       "PROC_ENCAISS"),
         new("Acteurs judiciaires",               "juges, parquet, intervenants",            "PROC_ACTEUR_JUD"),
-        new("Fiche client",                      "le detail d'un client",                   "PROC_FCLIENT"),
         new("Actualites",                        "les messages de l'accueil",               "PROC_ACTUALITES"),
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
@@ -314,7 +329,6 @@ public static class MenuAccueil
         "PROC_STATCA", // Statistiques cour d'appel
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
-        "PROC_RELCLI", // Releve de compte
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -333,7 +347,6 @@ public static class MenuAccueil
         "PROC_GDEST_INST", // Destinataires institutionnels
         "PROC_RAPPACTEUR", // Rapprocher des acteurs
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
-        "PROC_GCLIENT", // Clients
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
         "PROC_GESTDATE", // Dates de travail
@@ -352,7 +365,6 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTTIERSPAYEURS", // Tiers payeurs
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

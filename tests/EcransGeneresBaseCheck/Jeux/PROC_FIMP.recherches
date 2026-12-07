@@ -1,0 +1,122 @@
+# « Relance des factures impayées » (LecteurRelancesFactures, PROC_FIMP), lot 21 : chaque bloc est une recherche de frmRelFacImp (« Charger »).
+# Les montants se calculent comme ImputationFacturesImpayees (RIG v2) sur les couples de PROC_FIMP.sql :
+#   couple A (FIMPA) : 900 + 500 + 300 facturés, 300 encaissés, reste dû 1 400 ; couple B (FIMPB) : 200 + 800 - 100 (avoir), reste 900 ;
+#   couple D (FIMPD) : 70 + 50 + 60, reste 180 ; le couple C (client en compte FIMPC) n'entre dans aucune liste.
+# Les dates « du {J+0} » se lisent au jour du banc. L'ordre est celui du numéro en texte (FIMPF10 avant FIMPF8).
+
+# 1. Recherche sans critère (période par défaut : le mois en cours, jusqu'à aujourd'hui). Hors période : FIMPF6 (15/06/2025) ne s'affiche pas,
+#    il pèse seulement sur le reste dû du couple A ; l'avoir FIMPF5 ne s'affiche pas (ce n'est pas une facture à relancer).
+texte: FIMP
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+
+---
+# 2. « Niveau de relance = 1 » : le filtre retient les AFFAIRES qui ont une facture à ce niveau (VB6 #LA :2557, RIG v2 #LA) ; les factures
+#    affichées sont celles de ces affaires. A (FIMPF2 est au niveau 1) et D (FIMPF9 est au niveau 1) ; B n'a aucune facture au niveau 1.
+texte: FIMP
+critere: Niveau de relance = 1
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+
+---
+# 3. « Montant minimum = 500 » : un couple se retient si son reste dû atteint 500 (A : 1 400, B : 900 ; D : 180 est écarté). Dans B, FIMPF3 (200)
+#    est SOLDÉE par l'avoir et le règlement (solde -100 > -500, comme RIG v2) : elle ne s'affiche pas ; FIMPF4 reste due pour 800.
+texte: FIMP
+critere: Montant minimum = 500
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+
+---
+# 4. « Montant maximum = 1000 » : le couple A (reste 1 400) sort ; B (900) et D (180) restent.
+texte: FIMP
+critere: Montant maximum = 1000
+lignes:
+FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+
+---
+# 5. « Client = FIMPB » : le client seul (son couple B). Son jumeau, la recherche 1, rend aussi les lignes de A et D.
+texte: FIMP
+critere: Client = FIMPB
+lignes:
+FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+
+---
+# 6. Texte « FIMPF2 » : le texte filtre les factures affichées (numéro ou client), sans toucher à l'imputation.
+texte: FIMPF2
+lignes:
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+
+---
+# 7. « Numéros de facture = FIMPF4 » : la recherche par numéro ignore la période et les autres critères ; l'affaire B entière est retenue
+#    (FIMPF3 aussi, elle est du même couple), et le seuil passe à 0,01 €.
+texte: FIMP
+critere: Numéros de facture = FIMPF4
+lignes:
+FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+
+---
+# 8. « Numéros de facture = FIMPF7 » : la facture est d'un client EN COMPTE (« C »), jamais relancée : aucune ligne.
+texte: FIMP
+critere: Numéros de facture = FIMPF7
+lignes:
+
+---
+# 9. « Niveau de relance = 3 » : l'affaire D (FIMPF8 est au niveau 3) ; ses trois factures s'affichent.
+texte: FIMP
+critere: Niveau de relance = 3
+lignes:
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+
+---
+# 10. Période du 01/06/2025 au 30/06/2025 : seule FIMPF6 (15/06/2025) est dans la période ; l'affaire A est retenue pour elle, et sa
+#     facture s'affiche seule (FIMPF1 et FIMPF2, datées d'aujourd'hui, ne sont pas dans la période).
+texte: FIMP
+critere: Date de début = 01/06/2025
+critere: Date de fin = 30/06/2025
+lignes:
+FIMPF6 | client FIMPA · DIVERS RELANCE A · du 15/06/2025 · montant 300,00 € · restant dû 300,00 € · niveau 0 | Factures impayées | AFaire | []
+
+---
+# 11. « Client = FIMPC » : un client en compte ne se relance pas (son jumeau, la recherche 5, rend ses couples divers). Aucune ligne.
+texte: FIMP
+critere: Client = FIMPC
+lignes:
+
+---
+# 12. Deux numéros, séparés par « ; » : les affaires A et D entières, la facture FIMPF6 hors période comprise (la recherche par numéro lève
+#     la période). L'ordre suit l'affaire puis le numéro.
+texte: FIMP
+critere: Numéros de facture = FIMPF1; FIMPF10
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF6 | client FIMPA · DIVERS RELANCE A · du 15/06/2025 · montant 300,00 € · restant dû 300,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+
+---
+# 13. « Montant minimum = 1000 » : le couple A est retenu (1 400), mais AUCUNE facture n'atteint 1 000 (900, 500, 300) : aucune ligne.
+texte: FIMP
+critere: Montant minimum = 1000
+lignes:

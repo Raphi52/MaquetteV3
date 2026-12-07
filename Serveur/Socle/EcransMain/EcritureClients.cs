@@ -106,6 +106,7 @@ public static class EcritureClients
             apres["SeuilCompte"] = provision.Length == 0 ? null : decimal.Parse(provision, NumberStyles.Number, CultureInfo.InvariantCulture);
         }
         if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampReleveFacture) is { } releve) apres["ReleveFacture"] = releve is "1" or "true" or "True" or "oui";
+        if (id is null) apres.TryAdd("ReleveFacture", false); // frmClient.frm : Releve_Facture = chkRelFact.Value (décoché = 0), jamais NULL à la création
         string Texte(string c) => apres.GetValueOrDefault(c) as string ?? "";
 
         // OPE_IDENTIFICATION : les obligatoires, l'état parmi A, B, S (OPE_CRITERES.cs:53-63), le compte et l'abrégé figés.
@@ -113,6 +114,19 @@ public static class EcritureClients
                                                  (RoutesClients.ChampEtat, "Statut") })
             if (Texte(colonne).Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(champ));
         if (Texte("NumeroCompte").Length == 0) return IssueGeste.Refuser("Le numéro du compte est obligatoire");
+        // frmClient.frm ValideNumCompte (:5118-5218) : le compte 41100000 est réservé au compte collectif (tout geste) ; à la création, il fait
+        // 8 caractères, ne commence pas par 8 (il sort du calcul de TVA) et n'existe pas déjà (rec.Client n'a pas d'index unique sur ce numéro).
+        // fix-ok: cause lue dans frmClient.frm (:5118-5218) : la V3 acceptait un numéro de 1 à 15 caractères, le 41100000 et les doublons.
+        if (Texte("NumeroCompte") == "41100000")
+            return IssueGeste.Refuser("L'usage du compte 41100000 est réservé au compte collectif client. Veuillez saisir un numéro de compte client différent.");
+        if (id is null)
+        {
+            if (Texte("NumeroCompte").Length != 8) return IssueGeste.Refuser("Le champs N° de compte doit obligatoirement être de 8 caractères.");
+            if (Texte("NumeroCompte").StartsWith('8'))
+                return IssueGeste.Refuser("Les comptes ayant un n° commençant par '8' ne sont pas pris en compte dans le calcul de TVA. Veuillez contacter votre administrateur AMITEL pour créer ce type de compte.");
+            await using var doublon = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE NumeroCompte = @c", ct, new SqlParameter("@c", Texte("NumeroCompte")));
+            if (await doublon.ReadAsync(ct)) return IssueGeste.Refuser("Le numéro de compte saisi existe déjà dans la base de données. Veuillez saisir un numéro différent.");
+        }
         if (Texte("Statut") is not ("A" or "B" or "S")) return IssueGeste.Refuser($"État du compte inconnu : « {Texte("Statut")} » (A actif, B bloqué, S en sommeil).");
         if (id is not null && Texte("NumeroCompte") != (avant["NumeroCompte"] as string ?? ""))
             return IssueGeste.Refuser("Le numéro du compte d'un client enregistré ne se modifie pas.");
