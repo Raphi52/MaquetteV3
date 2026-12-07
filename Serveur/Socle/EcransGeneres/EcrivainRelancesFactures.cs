@@ -1,0 +1,106 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+// ============================================================
+// ABAISSER LE NIVEAU DE RELANCE DES FACTURES COCHEES (PROC_FIMP, plan-0b5d53ce, lot 21, 04/12/2026). Lecteur : LecteurRelancesFactures.cs.
+//
+// SOURCE FAISANT FOI : le programme VB6 Expresso, frmRelFacImp.frm, DecrementerNiveau (m_DecrementerNiveau, :1262-1325) : chaque facture
+// cochée passe au niveau inférieur (1 -> 0, 2 -> 1, 3 -> 2, au-delà -> 3), puis l'UPDATE du niveau part par lot (m_MajNiveauLot,
+// :1326-1331 : « update FACTURE set FACTU_NIVEAU_RELANCE = n where ... »). Le bouton « Abaisser le niveau de relance des factures
+// sélectionnées » est le geste ; RIG v2 n'abaisse que depuis un niveau supérieur à 0 (menu contextuel, proc_fimp.md, « Abaisser le niveau »).
+//
+// ÉCRITURES : v2.FACTURE.FACTU_NIVEAU_RELANCE, seule colonne que le VB6 écrit pour cet écran. Dans la transaction du geste (EcrivainEcran.cs,
+// JouerAsync) ; une trace au journal des gestes par facture (famille « facture », verbe « a modifie »).
+//
+// TOUT OU RIEN, LIGNE PAR LIGNE : toutes les factures cochées sont contrôlées AVANT la première écriture. Une ligne refusée et rien n'est
+// écrit : chaque refus est en rouge sur sa ligne (IssueGeste.Ligne). Refus : facture introuvable ; niveau déjà 0 (rien à abaisser).
+// La lecture se fait sous verrou (UPDLOCK) : le niveau abaissé est celui de la transaction.
+//
+// ÉCART ASSUMÉ AU VB6 : le VB6 abaisse à partir du niveau affiché dans la liste ; la V3 le relit dans la transaction. Une facture relancée
+// par un autre poste entre la lecture et le geste est abaissée depuis son niveau actuel (RIG v2, lui, écarte la ligne périmée : non porté).
+//
+// NON REPRIS (nommés) : « Relancer » (lettres de relance et passage au niveau suivant : lot 40, les lettres sont des éditions Crystal, sans
+// service de rendu dans la V3, et le VB6 n'incrémente que si les lettres partent) ; le passage en perte (lot 22, un encaissement par facture,
+// frmRelFacImp.frm:2071) ; le courriel (services externes, à poser au chef).
+// Vérifié : le programme VB6 RIG_Factu_Expresso n'écrit nulle part dans FIMP_RELANCE (aucune occurrence dans ses .frm, .bas, .cls) : l'historique
+// des relances et l'avoir des frais de relance ne sont donc pas des écritures de l'abaissement, rien à reprendre ici.
+// ============================================================
+
+/// <summary>L'écrivain de la liste des factures impayées : ABAISSER le niveau de relance des factures cochées (Agir).</summary>
+internal sealed class EcrivainRelancesFactures : IEcrivainEcran
+{
+    public string Procedure => "PROC_FIMP";
+    public string Ecran => "Relance des factures impayées";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
+
+    /// <summary>Le geste de la liste : le bouton « Valider » de son descripteur (Pont/EcransGeneres/ExpressoClients.cs).</summary>
+    internal const string Abaisser = "Abaisser le niveau de relance des factures cochées";
+
+    /// <summary>Rien n'est coché : le VB6 ne fait rien (« Aucune facture n'est sélectionnée. »), la V3 le dit.</summary>
+    internal const string SelectionVide = "Sélection vide : aucune facture n'est cochée. Cochez au moins une facture.";
+
+    /// <summary>Le message de tout refus : une ligne refusée arrête le geste entier, les lignes rouges disent pourquoi.</summary>
+    internal const string RienAbaisse = "Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.";
+
+    public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Nom == Abaisser
+        ? AbaisserAsync(geste, ct)
+        : Task.FromResult(IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu de la liste des factures impayées."));
+
+    /// <summary>VB6 m_DecrementerNiveau (frmRelFacImp.frm:1283-1291) : 1 -> 0, 2 -> 1, 3 -> 2, au-delà -> 3. Le niveau 0 est refusé avant.</summary>
+    internal static int NiveauAbaisse(int niveau) => niveau switch
+    {
+        1 => 0,
+        2 => 1,
+        3 => 2,
+        _ => 3,
+    };
+
+    private static async Task<IssueGeste> AbaisserAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var numeros = geste.Demande.Ids;
+        if (numeros.Length == 0) return IssueGeste.Refuser(SelectionVide);
+
+        // Les contrôles de TOUTES les lignes d'abord : rien n'est écrit tant qu'une ligne est refusée.
+        var refus = new List<ChampEnErreur>();
+        var aAbaisser = new List<(string Numero, int Avant)>();
+        foreach (var numero in numeros)
+        {
+            await using var r = await geste.LireAsync("SELECT ISNULL(FACTU_NIVEAU_RELANCE, 0) FROM v2.FACTURE WITH (UPDLOCK) WHERE FACTU_NUMERO_FACTURE = @n",
+                ct, new SqlParameter("@n", numero));
+            if (!await r.ReadAsync(ct))
+            {
+                refus.Add(IssueGeste.Ligne(numero, "Cette facture n'existe plus : elle ne peut pas être relancée."));
+                continue;
+            }
+            var niveau = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            if (niveau == 0)
+            {
+                refus.Add(IssueGeste.Ligne(numero, "Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser."));
+                continue;
+            }
+            aAbaisser.Add((numero, niveau));
+        }
+        if (refus.Count > 0) return IssueGeste.Refuser(RienAbaisse, refus);
+
+        var traces = new List<TraceGeste>();
+        foreach (var (numero, avant) in aAbaisser)
+        {
+            var apres = NiveauAbaisse(avant);
+            var lignes = await geste.EcrireAsync(
+                "UPDATE v2.FACTURE SET FACTU_NIVEAU_RELANCE = @apres WHERE FACTU_NUMERO_FACTURE = @n AND ISNULL(FACTU_NIVEAU_RELANCE, 0) = @avant",
+                ct, new SqlParameter("@apres", apres), new SqlParameter("@n", numero), new SqlParameter("@avant", avant));
+            // Sous verrou, la ligne est toujours là au niveau lu : une autre valeur annule le geste (rien n'est gardé à moitié).
+            if (lignes != 1)
+                throw new InvalidOperationException($"Facture {numero} : niveau de relance modifié pendant l'abaissement ({lignes} ligne(s) touchée(s)).");
+            traces.Add(new TraceGeste("facture", $"la facture {numero}", numero, "a modifie", new { NiveauRelance = avant }, new { NiveauRelance = apres }));
+        }
+
+        var message = aAbaisser.Count == 1
+            ? $"Niveau de relance abaissé pour la facture {aAbaisser[0].Numero}."
+            : $"Niveau de relance abaissé pour {aAbaisser.Count} factures.";
+        return IssueGeste.Ecrit(message, aAbaisser.Select(a => a.Numero).ToArray(), traces.ToArray());
+    }
+}

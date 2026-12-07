@@ -107,3 +107,47 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
     (2200902, 8.00, ''20000103'', ''PAYEUR VALIDATION'', ''L12VE'', 7);
 ',
     N'@aujourdhui datetime', @aujourdhui;
+
+-- Les editions du releve (EcrivainRelevesClients, « Valider les soldes » suivi des releves, PROC_RELCLI.cs:796-850), lot 21 du
+-- plan-0b5d53ce (04/12/2026). Blocs 7 a 16 de PROC_RELCLI.gestes. Identifiants 22072xx (clients), factures « F21ED* ».
+-- La fin de periode des blocs est en 2099 : periode ouverte, aucune validation de soldes ; seules la completion des comptes retenus
+-- et les editions partent. Ces comptes sont en SOMMEIL (statut S) : la validation ne porte que sur les comptes actifs.
+--   2207231 CLI EDITION MAIL : debiteur (photo de juin 1999, facture de fev. 2000), adresse valide : par courriel si l'option est cochee ;
+--   2207232 CLI EDITION PAP  : debiteur sans adresse : pour impression ;
+--   2207233 CLI EDITION BAD  : debiteur, adresse invalide : pour impression ;
+--   2207234 CLI EDITION CRE  : CREDITEUR SANS MOUVEMENT (photo de +50 de juin 1999, aucune ecriture) : ecarte par defaut ;
+--   2207235 CLI EDITION SOL  : SOLDE A LA FIN (photo de +30 de juin 1999, facture de 30 de fev. 2000) : retenu, ecarte si « Exclure ... » est coche.
+-- Le modele RELCLI (EMAIL_MODEL) : ses colonnes sont ajoutees par ALTER, donc son INSERT passe par sp_executesql (une colonne ajoutee dans
+-- le meme lot n'est pas connue a la compilation, cf. PROC_MPC.sql).
+IF OBJECT_ID(N'v2.EMAIL_MODEL') IS NULL CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY);
+IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_SUJET') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_SUJET varchar(255) NULL;
+IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_CORPS') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_CORPS varchar(max) NULL;
+IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_FROM') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_FROM varchar(255) NULL;
+IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_CORPS_HTML') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_CORPS_HTML bit NULL;
+IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_COPY_TO') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_COPY_TO varchar(255) NULL;
+IF OBJECT_ID(N'v2.DEMANDE_EDITION_EMAIL') IS NULL
+    CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL,
+        DMEEE_TO varchar(255) NULL, DMEEE_FROM varchar(255) NULL, DMEEE_COPY_TO varchar(255) NULL, DMEEE_SUJET varchar(255) NULL,
+        DMEEE_CORPS varchar(max) NULL, DMEEE_CORPS_HTML bit NULL, DMEEE_TYPE varchar(50) NULL, DMEEE_DATE_CREATION datetime NULL,
+        DMEEE_DATE_ENVOI datetime NULL, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NULL);
+
+EXEC sp_executesql N'
+IF NOT EXISTS (SELECT 1 FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = ''RELCLI'')
+    INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO)
+    VALUES (''RELCLI'', ''Votre releve de compte'', ''Bonjour, veuillez trouver votre releve pour le compte * (piece jointe).'', ''noreply@exemple.fr'', 1, '''');
+SET IDENTITY_INSERT rec.Client ON;
+INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, Email) VALUES
+    (2207231, ''L12EDMAIL'', ''411L12EDMAIL'', ''CLI EDITION MAIL'', ''C'', ''S'', ''ST'', 1, 0, 0, ''releve.edition@exemple.fr''),
+    (2207232, ''L12EDPAP'', ''411L12EDPAP'', ''CLI EDITION PAP'', ''C'', ''S'', ''ST'', 1, 0, 0, NULL),
+    (2207233, ''L12EDBAD'', ''411L12EDBAD'', ''CLI EDITION BAD'', ''C'', ''S'', ''ST'', 1, 0, 0, ''pas-un-courriel''),
+    (2207234, ''L12EDCRE'', ''411L12EDCRE'', ''CLI EDITION CRE'', ''C'', ''S'', ''ST'', 1, 0, 0, ''credit.releve@exemple.fr''),
+    (2207235, ''L12EDSOL'', ''411L12EDSOL'', ''CLI EDITION SOL'', ''C'', ''S'', ''ST'', 1, 0, 0, NULL);
+SET IDENTITY_INSERT rec.Client OFF;
+INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
+    (''1999-06-01'', -30.00, 2207231, 1), (''1999-06-01'', -20.00, 2207232, 1), (''1999-06-01'', -25.00, 2207233, 1),
+    (''1999-06-01'', 50.00, 2207234, 1), (''1999-06-01'', 30.00, 2207235, 1);
+INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_ID_CLIEN) VALUES
+    (''F21ED001'', ''D21ED001'', 40.00, ''2000-02-10'', 2207231), (''F21ED002'', ''D21ED002'', 10.00, ''2000-02-05'', 2207232),
+    (''F21ED003'', ''D21ED003'', 15.00, ''2000-02-06'', 2207233), (''F21ED004'', ''D21ED004'', 30.00, ''2000-02-01'', 2207235);
+',
+    N'@aujourdhui datetime', @aujourdhui;

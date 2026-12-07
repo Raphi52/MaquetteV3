@@ -1,0 +1,99 @@
+# « Balance des clients » (PROC_CLIBALANCE, lot 21) : les lignes de la balance des clients en compte, selon les criteres saisis. Source :
+# frmBalanceClients.cmdImprimer_Click (:280-720). Periode de test : mars 1973 ; les soldes precedents sont au 15/02/1973 (PROC_CLIBALANCE.sql).
+# Colonnes (valeurs) : Abrégé ; Prix HT ; BODACC ; INPI ; Autres ; TVA ; Total TTC ; Total provisions ; Solde débit ; Solde crédit ;
+# Solde précédent ; Solde fin débit ; Solde fin crédit. Sans « Afficher les clients soldés », les soldes nuls sont ecartes (chkNonSoldees).
+# Attendus calcules A LA MAIN depuis la formule de la VB6 : fin = precedent + provisions - TTC ; debit/credit de la periode = TTC - provisions.
+# Premier bloc : les criteres par defaut de RIG v2 (PV inclus, soldes nuls ecartes, ni attente, ni sommeil).
+critere: Date de début = 01/03/1973
+critere: Date de fin = 31/03/1973
+critere: Compte attente inclus = Non
+critere: En sommeil inclus = Non
+critere: Exclure les paiements PV = Non
+critere: Afficher les clients soldés = Non
+critere: Non soldées ou soldées durant la période = Non
+lignes:
+BALA | compte 41973001 · débiteur 1 100,00 € | Standard | AFaire | [] | valeurs: BALA ; 1000.00 ; 15.00 ; 25.00 ; 5.00 ; 200.00 ; 1200.00 ; 0.00 ; 1200.00 ; 0.00 ; 100.00 ; 1100.00 ; 0.00
+BALB | compte 41973002 · créditeur 500,00 € | Standard | EnCours | [] | valeurs: BALB ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 500.00 ; 0.00 ; 500.00 ; 0.00 ; 0.00 ; 500.00
+BALC | compte 41973003 · débiteur 40,00 € | Standard | AFaire | [] | valeurs: BALC ; 300.00 ; 0.00 ; 0.00 ; 0.00 ; 60.00 ; 360.00 ; 360.00 ; 0.00 ; 0.00 ; -40.00 ; 40.00 ; 0.00
+BALD | compte 41973004 · créditeur 250,00 € | Standard | EnCours | [] | valeurs: BALD ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 250.00 ; 0.00 ; 250.00
+BALE | compte 41973005 · débiteur 80,00 € | Standard | AFaire | [] | valeurs: BALE ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -80.00 ; 80.00 ; 0.00
+BALNU | compte 41973013 · créditeur 10,00 € | Standard | EnCours | [] | valeurs: BALNU ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 10.00 ; 0.00 ; 10.00
+---
+# Compte d'attente (99999999) inclus : BALTH (provision 50, sans solde) s'ajoute. Jumeau : le bloc precedent (sans cette case, BALTH est exclu).
+critere: Date de début = 01/03/1973
+critere: Date de fin = 31/03/1973
+critere: Compte attente inclus = Oui
+critere: En sommeil inclus = Non
+critere: Exclure les paiements PV = Non
+critere: Afficher les clients soldés = Non
+critere: Non soldées ou soldées durant la période = Non
+lignes:
+BALA | compte 41973001 · débiteur 1 100,00 € | Standard | AFaire | [] | valeurs: BALA ; 1000.00 ; 15.00 ; 25.00 ; 5.00 ; 200.00 ; 1200.00 ; 0.00 ; 1200.00 ; 0.00 ; 100.00 ; 1100.00 ; 0.00
+BALB | compte 41973002 · créditeur 500,00 € | Standard | EnCours | [] | valeurs: BALB ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 500.00 ; 0.00 ; 500.00 ; 0.00 ; 0.00 ; 500.00
+BALC | compte 41973003 · débiteur 40,00 € | Standard | AFaire | [] | valeurs: BALC ; 300.00 ; 0.00 ; 0.00 ; 0.00 ; 60.00 ; 360.00 ; 360.00 ; 0.00 ; 0.00 ; -40.00 ; 40.00 ; 0.00
+BALD | compte 41973004 · créditeur 250,00 € | Standard | EnCours | [] | valeurs: BALD ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 250.00 ; 0.00 ; 250.00
+BALE | compte 41973005 · débiteur 80,00 € | Standard | AFaire | [] | valeurs: BALE ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -80.00 ; 80.00 ; 0.00
+BALNU | compte 41973013 · créditeur 10,00 € | Standard | EnCours | [] | valeurs: BALNU ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 10.00 ; 0.00 ; 10.00
+BALTH | compte 99999999 · créditeur 50,00 € | Standard | EnCours | [] | valeurs: BALTH ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 50.00 ; 0.00 ; 50.00 ; 0.00 ; 0.00 ; 50.00
+---
+# En sommeil inclus : BALSO (statut S, modifie en 1966, solde 30) s'ajoute ; BALNU (modifie en mars 1973) y etait deja. Jumeau : sans la case, BALSO est exclu.
+critere: Date de début = 01/03/1973
+critere: Date de fin = 31/03/1973
+critere: Compte attente inclus = Non
+critere: En sommeil inclus = Oui
+critere: Exclure les paiements PV = Non
+critere: Afficher les clients soldés = Non
+critere: Non soldées ou soldées durant la période = Non
+lignes:
+BALA | compte 41973001 · débiteur 1 100,00 € | Standard | AFaire | [] | valeurs: BALA ; 1000.00 ; 15.00 ; 25.00 ; 5.00 ; 200.00 ; 1200.00 ; 0.00 ; 1200.00 ; 0.00 ; 100.00 ; 1100.00 ; 0.00
+BALB | compte 41973002 · créditeur 500,00 € | Standard | EnCours | [] | valeurs: BALB ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 500.00 ; 0.00 ; 500.00 ; 0.00 ; 0.00 ; 500.00
+BALC | compte 41973003 · débiteur 40,00 € | Standard | AFaire | [] | valeurs: BALC ; 300.00 ; 0.00 ; 0.00 ; 0.00 ; 60.00 ; 360.00 ; 360.00 ; 0.00 ; 0.00 ; -40.00 ; 40.00 ; 0.00
+BALD | compte 41973004 · créditeur 250,00 € | Standard | EnCours | [] | valeurs: BALD ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 250.00 ; 0.00 ; 250.00
+BALE | compte 41973005 · débiteur 80,00 € | Standard | AFaire | [] | valeurs: BALE ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -80.00 ; 80.00 ; 0.00
+BALNU | compte 41973013 · créditeur 10,00 € | Standard | EnCours | [] | valeurs: BALNU ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 10.00 ; 0.00 ; 10.00
+BALSO | compte 41973012 · créditeur 30,00 € | Standard | EnCours | [] | valeurs: BALSO ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 30.00 ; 0.00 ; 30.00
+---
+# Exclure les paiements PV : la provision de BALC (360, payee en PV) disparait, son solde devient debiteur de 400. Jumeau : le bloc par defaut (PV inclus).
+critere: Date de début = 01/03/1973
+critere: Date de fin = 31/03/1973
+critere: Compte attente inclus = Non
+critere: En sommeil inclus = Non
+critere: Exclure les paiements PV = Oui
+critere: Afficher les clients soldés = Non
+critere: Non soldées ou soldées durant la période = Non
+lignes:
+BALA | compte 41973001 · débiteur 1 100,00 € | Standard | AFaire | [] | valeurs: BALA ; 1000.00 ; 15.00 ; 25.00 ; 5.00 ; 200.00 ; 1200.00 ; 0.00 ; 1200.00 ; 0.00 ; 100.00 ; 1100.00 ; 0.00
+BALB | compte 41973002 · créditeur 500,00 € | Standard | EnCours | [] | valeurs: BALB ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 500.00 ; 0.00 ; 500.00 ; 0.00 ; 0.00 ; 500.00
+BALC | compte 41973003 · débiteur 400,00 € | Standard | AFaire | [] | valeurs: BALC ; 300.00 ; 0.00 ; 0.00 ; 0.00 ; 60.00 ; 360.00 ; 0.00 ; 360.00 ; 0.00 ; -40.00 ; 400.00 ; 0.00
+BALD | compte 41973004 · créditeur 250,00 € | Standard | EnCours | [] | valeurs: BALD ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 250.00 ; 0.00 ; 250.00
+BALE | compte 41973005 · débiteur 80,00 € | Standard | AFaire | [] | valeurs: BALE ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -80.00 ; 80.00 ; 0.00
+BALNU | compte 41973013 · créditeur 10,00 € | Standard | EnCours | [] | valeurs: BALNU ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 10.00 ; 0.00 ; 10.00
+---
+# « Non soldées ou soldées durant la période » : BALT (facture et provision de 200, solde nul) est retenu car il a bouge dans la periode ;
+# BALZ (solde nul, sans mouvement) reste ecarte. « Afficher les clients soldés » reste decoche : la periode l'emporte (options exclusives, VB6 :268/:273).
+critere: Date de début = 01/03/1973
+critere: Date de fin = 31/03/1973
+critere: Compte attente inclus = Non
+critere: En sommeil inclus = Non
+critere: Exclure les paiements PV = Non
+critere: Afficher les clients soldés = Non
+critere: Non soldées ou soldées durant la période = Oui
+lignes:
+BALA | compte 41973001 · débiteur 1 100,00 € | Standard | AFaire | [] | valeurs: BALA ; 1000.00 ; 15.00 ; 25.00 ; 5.00 ; 200.00 ; 1200.00 ; 0.00 ; 1200.00 ; 0.00 ; 100.00 ; 1100.00 ; 0.00
+BALB | compte 41973002 · créditeur 500,00 € | Standard | EnCours | [] | valeurs: BALB ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 500.00 ; 0.00 ; 500.00 ; 0.00 ; 0.00 ; 500.00
+BALC | compte 41973003 · débiteur 40,00 € | Standard | AFaire | [] | valeurs: BALC ; 300.00 ; 0.00 ; 0.00 ; 0.00 ; 60.00 ; 360.00 ; 360.00 ; 0.00 ; 0.00 ; -40.00 ; 40.00 ; 0.00
+BALD | compte 41973004 · créditeur 250,00 € | Standard | EnCours | [] | valeurs: BALD ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 250.00 ; 0.00 ; 250.00
+BALE | compte 41973005 · débiteur 80,00 € | Standard | AFaire | [] | valeurs: BALE ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; -80.00 ; 80.00 ; 0.00
+BALNU | compte 41973013 · créditeur 10,00 € | Standard | EnCours | [] | valeurs: BALNU ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 10.00 ; 0.00 ; 10.00
+BALT | compte 41973007 · soldé | Standard | Validee | [] | valeurs: BALT ; 200.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 200.00 ; 200.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00 ; 0.00
+---
+# Periode vide : janvier 1970, AVANT le premier solde (15/02/1973) : aucune ligne (« Visualiser » refuse « Aucun élément trouvé », Jeux/PROC_CLIBALANCE.gestes).
+# Un janvier 1990 n'est PAS vide : les soldes de 1973 s'y reportent (solde precedent), et la balance liste 5 clients, comme la VB6.
+critere: Date de début = 01/01/1970
+critere: Date de fin = 31/01/1970
+lignes:
+---
+# Fin avant debut : aucune ligne (le critere est refuse en rouge sur « Date de fin », Jeux/PROC_CLIBALANCE.gestes).
+critere: Date de début = 31/03/1973
+critere: Date de fin = 01/03/1973
+lignes:

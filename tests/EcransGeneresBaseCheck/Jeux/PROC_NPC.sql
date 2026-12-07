@@ -384,3 +384,9 @@ INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_
      ''Jugement du <NomTC> en date du <DateEP> ouvrant la procédure de redressement  judiciaire.'' + CHAR(13) + CHAR(10) + ''<RepCrean><,|ADJ_M>. <DateCP>''),
     (''N15PA'', ''Poursuite du banc'', ''1'', 0, ''poursuite du banc'', ''C'', ''PA1'',
      ''Jugement du <NomTC> en date du <DateEP> autorisant la poursuite d''''activité jusqu''''au <DatePA>.'');';
+
+-- Lot 25 (plan-0b5d53ce) : le reglage qui donne la forme du NOM d'une PC et d'une prevention (PCPRV_LA_SOCIETE, ProcedureCollective.cs:3621,
+-- Prevention.cs:821). Vide ici : les blocs « reglage: » le posent (leur UPDATE ne touche qu'une ligne existante).
+INSERT INTO soc.Reglage (Code, Libelle, Valeur)
+SELECT 'PCPRV_LA_SOCIETE', 'Nom de la société de la procédure collective et de la prévention (nom proposé)', ''
+WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = 'PCPRV_LA_SOCIETE');

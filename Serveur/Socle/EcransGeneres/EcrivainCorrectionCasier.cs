@@ -249,7 +249,9 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
                                 ct, parametres);
 
         // La demande CJRECT validee, son affaire, son arrivee et sa ligne du rapport general.
-        var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, "CJRECT", "V", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande CJRECT creee ici posait son arrivee par un appel explicite apres
+        // la mise a jour ; CreerDemandeAvecArriveeAsync la pose a la creation, dans le meme geste (CreationV2.cs:386).
+        var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "CJRECT", "V", ct);
         if (demande is null) return IssueGeste.Refuser(refus ?? "Numérotation DMD : aucun numéro donné. Rien n'est enregistré.");
         var usage = V(EtapeIdentite, ChampUsage);
         var nom = $"{V(EtapeIdentite, ChampPatronyme)} {V(EtapeIdentite, ChampPrenoms)}" + (usage.Length > 0 ? $" {(sexe == "F" ? "née" : "né")} {usage}" : "");
@@ -258,8 +260,6 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@numero", numero), new SqlParameter("@casier", idCasier),
             new SqlParameter("@quand", geste.Maintenant), new SqlParameter("@id", demande.Id));
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, "CJRECT", "V", ct);
-        if (refusArrivee is not null) return IssueGeste.Refuser(refusArrivee);
 
         var avant = Correspondances.ToDictionary(c => c.Colonne, c => Actuelle(c.Colonne));
         var changes = apres.Where(p => (p.Value is DateTime d ? FormeLigne.DateFiche(d) : Convert.ToString(p.Value, CultureInfo.InvariantCulture) ?? "")

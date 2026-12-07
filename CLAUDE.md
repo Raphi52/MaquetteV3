@@ -68,14 +68,19 @@ $env:RIGV3_ETAT = "<dossier temporaire du fil>\accueil.json"
 # 2. Les données de dev, comme chez l'utilisateur (mode par défaut de dev.ps1 et
 #    lancer.ps1 depuis le 2026-11-24) : serveur V3 local, RIGV3_SERVEUR / _COMPTE /
 #    _GREFFES posées dans CE PowerShell. Sans cette ligne, l'app montre la démonstration.
-& D:\RigV3Desktop\donnees-dev.ps1
+#    Le script du DOSSIER PRINCIPAL, pas celui d'une copie de travail : il relance le
+#    serveur partagé (port 5080) sur le code de son propre dossier. Ce dossier change
+#    d'un poste à l'autre (D:\RigV3Desktop, D:\Sources\MaquetteV3...) : git le donne.
+$depot = Split-Path (git rev-parse --path-format=absolute --git-common-dir)
+& "$depot\donnees-dev.ps1"
 
-# 3. Le lanceur transmet cet environnement à l'app :
-powershell -NoProfile -File D:\AutoWinOS\scripts\hdesk-lancer.ps1 `
-  -Id <ton-id> -Executable "D:\RigV3Desktop\bin\Debug\net10.0-windows\RigV3Desktop.exe" `
+# 3. Le lanceur transmet cet environnement à l'app. <Autowin> = le dépôt d'Autowin de
+#    ce poste, que tes consignes nomment (« Dépôt du kit : ... ») :
+powershell -NoProfile -File <Autowin>\scripts\hdesk-lancer.ps1 `
+  -Id <ton-id> -Executable "$depot\bin\Debug\net10.0-windows\RigV3Desktop.exe" `
   -Travail "<ce que tu vérifies>"
 
-powershell -NoProfile -File D:\AutoWinOS\scripts\hdesk-observe.ps1 `
+powershell -NoProfile -File <Autowin>\scripts\hdesk-observe.ps1 `
   -InstanceId <ton-id> -Output <chemin.png>
 ```
 

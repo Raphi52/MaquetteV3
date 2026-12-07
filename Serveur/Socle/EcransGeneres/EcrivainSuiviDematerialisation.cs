@@ -152,7 +152,8 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
             if (await r.ReadAsync(ct)) imprimante = TexteJson(r.GetString(0));
 
         // 4. La demande du traitement, puis une demande par affaire et une demande d'edition par document.
-        var (traitement, refus) = await CreerDemandeAsync(geste, CodeProcessus, "V", ct);
+        // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : le traitement et les demandes d'affaire creees ici n'avaient ni arrivee ni ligne du rapport (CreationV2.cs:386)
+        var (traitement, refus) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
         if (traitement is null) return IssueGeste.Refuser(refus!);
         var n = affaires.Count;
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom WHERE DMND_ID_DMND = @id", ct,
@@ -163,7 +164,7 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
         var editions = 0;
         foreach (var a in affaires.Values)
         {
-            var (demande, refusDemande) = await CreerDemandeAsync(geste, CodeProcessus, "V", ct);
+            var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
             if (demande is null) return IssueGeste.Refuser(refusDemande!);
             await RattacherAsync(geste, demande, a.Nom, a.Numero, a.Numero, a.Sequenceur, a.Id.ToString(CultureInfo.InvariantCulture), ct);
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = @mere WHERE DMND_ID_DMND = @id", ct,
