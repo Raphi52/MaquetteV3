@@ -1,0 +1,13 @@
+# « Clients en compte » : la recherche par le texte (abrégé, nom ou compte, LIKE) et par les criteres « Abrégé », « Nom », « N° de compte ».
+# BCLI03 (compte PC) par son abrege ; BETA INDUSTRIE (BCLI02, bloque) par son nom ; BCLIX (debiteur, type D) n'est jamais liste.
+texte: BCLI03
+lignes:
+GAMMA PC | compte 41100103 · abrégé BCLI03 · PC · actif | Compte PC | Validee | []
+---
+critere: Nom = BETA INDUSTRIE
+lignes:
+BETA INDUSTRIE | compte 41100102 · abrégé BCLI02 · En compte · bloqué | Standard | EnCours | []
+---
+texte: DEBITEUR BANC
+lignes:
+---

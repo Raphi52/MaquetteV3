@@ -1,0 +1,2 @@
+# « Balance des clients » (PROC_CLIBALANCE) : RIG v2 n'ouvre que ses criteres (frmBalanceClients n'a pas de liste, seulement « Visualiser ») --
+# aucune ligne a l'ouverture (LecteurBalanceClients.LireAsync). Les lignes d'une recherche : PROC_CLIBALANCE.recherches.

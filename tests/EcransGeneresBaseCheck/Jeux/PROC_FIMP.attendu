@@ -1,0 +1,2 @@
+# « Relance des factures impayées » (LecteurRelancesFactures, PROC_FIMP), lot 21 : la liste s'ouvre VIDE (frmRelFacImp : rien n'est
+# chargé avant « Charger »). Aucune ligne à l'ouverture ; ce que la recherche rend se lit dans PROC_FIMP.recherches.
