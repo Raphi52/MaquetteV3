@@ -68,12 +68,12 @@ resultat: refuse
 message: « Demande reçue › Date d'arrivée » est obligatoire.
 erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arrivée » est obligatoire.
 ---
-# 2. Une demande d'une autre formalité (A1_C, commerçant : pas encore repris). Son refus est nommé : sa configuration est à relire dans RIG_DEV.
+# 2. Une demande d'une autre formalité (A1_C, commerçant : pas encore repris). Son refus est nommé : sa configuration est à relire dans la base de développement. fix-ok: cause mesurée (07/12/2026) -- le message du greffe citait RIG_DEV, nom que le greffe ne connaît pas : texte sans ce nom (commit d54b74a).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC sont à relire dans RIG_DEV. Rien n'est enregistré.
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC sont à relire dans RIG_DEV. Rien n'est enregistré.
+message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Ses étapes, sa facture et son annonce BODACC restent à reprendre. Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Ses étapes, sa facture et son annonce BODACC restent à reprendre. Rien n'est enregistré.
 ---
 # 2 bis. Une demande de transfert (B1_T, « IMMAT11 UN TRANSFERT ») : toute la saisie d'une création (bloc 8) et sa case « transfert » avec ses champs
 #    d'origine, tous valides. La validation se refuse EN ROUGE sur la case, sans rien écrire : son titre de facture RCSIMPMT1 et l'annonce BODACC de
@@ -118,8 +118,8 @@ valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Anc
 valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
 valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
 resultat: refuse
-message: Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
-erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
+message: Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB ne sont pas encore repris par la V3 : rien n'est enregistré.
+erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB ne sont pas encore repris par la V3 : rien n'est enregistré.
 ---
 # 2 ter. Un transfert (B1_T) au greffe d'origine à deux chiffres, sans date d'effet : deux champs en rouge, la validation n'va pas plus loin.
 #    Jumeau : bloc 2 bis, la même saisie complète.
@@ -229,8 +229,8 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001014
 valeur: Réclamation ou refus › Décision = Refuser
 resultat: refuse
-message: Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
-erreur: Réclamation ou refus › Décision = Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
+message: Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture de décision et son code processus ne sont pas encore repris par la V3 : rien n'est enregistré.
+erreur: Réclamation ou refus › Décision = Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture de décision et son code processus ne sont pas encore repris par la V3 : rien n'est enregistré.
 ---
 # 2 septies. « Vérifier » sur un transfert complet (jumeau : bloc 2 bis, « Valider ») : le refus de la case est le même, rien n'est écrit.
 geste: Creer
@@ -274,8 +274,8 @@ valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Anc
 valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
 valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
 resultat: refuse
-message: Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
-erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
+message: Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB ne sont pas encore repris par la V3 : rien n'est enregistré.
+erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB ne sont pas encore repris par la V3 : rien n'est enregistré.
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer

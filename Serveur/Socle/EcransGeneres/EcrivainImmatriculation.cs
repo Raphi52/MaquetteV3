@@ -204,15 +204,15 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
          ChampAutreAdresse, ChampPrincipalVoie, ChampPrincipalCp, ChampPrincipalCommune];
 
     /// <summary>Le refus d'une validation B1_T : son titre de facture et son annonce BODACC ne sont pas lus par la V3. Le message les nomme
-    /// et renvoie à RIG_DEV ; il part avant toute écriture, rien n'est enregistré (lot 29, 05/12/2026).</summary>
+    /// et dit qu'elles ne sont pas encore reprises ; il part avant toute écriture, rien n'est enregistré (lot 29, 05/12/2026). fix-ok: cause mesurée (07/12/2026) -- le refus du greffe citait RIG_DEV, base de développement que le greffe ne connaît pas : texte sans ce nom (décision de l'utilisateur, commit d54b74a).</summary>
     internal const string MessageTransfert = "Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son " +
-                                             "évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.";
+                                             "évènement ITRCB ne sont pas encore repris par la V3 : rien n'est enregistré.";
 
     /// <summary>Le refus d'une réclamation, d'une mise en attente ou d'un refus d'un transfert : même raison, la facture de décision et le code
-    /// processus restent à relire dans RIG_DEV (DeciderAsync écrit le code B1_C de la demande).</summary>
+    /// processus ne sont pas encore repris (DeciderAsync écrit le code B1_C de la demande).</summary>
     internal const string MessageDecisionTransfert = "Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture " +
-                                                     "de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas " +
-                                                     "encore : rien n'est enregistré.";
+                                                     "de décision et son code processus ne sont pas encore repris par la V3 : " +
+                                                     "rien n'est enregistré.";
 
     /// <summary>Les cases de l'etape « Éditions ».</summary>
     internal const string SansLettre = "Sans lettre d'envoi", SansFacture = "Sans facture", SansKbis = "Sans Kbis", SansCertificat = "Sans certificat de dépôt";
@@ -1435,8 +1435,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     private static string RefusCode(string numero, string code) => code switch
     {
         "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. " +
-                  "Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC " +
-                  "sont à relire dans RIG_DEV. Rien n'est enregistré.",
+                  "Ses étapes, sa facture et son annonce BODACC restent à reprendre. " +
+                  "Rien n'est enregistré.",
         _ => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C ou B1_T).",
     };
 
