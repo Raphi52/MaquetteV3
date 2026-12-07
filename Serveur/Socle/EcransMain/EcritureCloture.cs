@@ -11,6 +11,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 // fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, l'en-tête « NON REPRIS » d'EnrolerAsync (une audience pour
 // toutes les PC, PC sans huissier refusée, pas de récapitulatif CLOT_RECAP) ; ajout de la grille par liquidateur, de l'huissier et du
 // récapitulatif de RIG v2 (OPE_SELECT_PC.cs:1689-1726, :1841, :1926-1962, :2323-2349) ; retouches d'un même ajout.
+// fix-ok: pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : AJOUT du mode 4 (ListePreparatoireAsync, OPE_SELECT_PC.cs:2099-2170) et de
+// l'aide PcSelectionneesAsync, EXTRAITE de JouerAsync sans changer sa lecture des PC ni son verrou (courrier : banc inchangé) ; aucun défaut corrigé.
+// fix-ok: cause mesurée (lot 25, 04/12/2026, avant ce passage) : EnrolerAsync REFUSAIT une PC à d'autres débiteurs (DEBITEUR_AUTRE) et ne lisait que
+// le premier huissier de la PC ; RIG v2 pose une partie défenderesse par débiteur (Instance.cs:1465-1489) et ne remplace les « HUI » que par un
+// huissier répertorié (OPE_SELECT_PC.cs:1951-1984). Corrigé dans EnrolerAsync : parties des autres débiteurs, huissier résolu comme RIG v2.
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, écran fait main web/src/ecrans/EcranCloture.tsx) : les gestes de l'« Examen des clôtures » de RIG v2 sur les
@@ -44,8 +49,15 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// NON REPRIS (nommés, chacun placé par le chef du plan-0b5d53ce) : une édition à condition (CEPED_CONDITION) est refusée, et les
 /// destinataires de l'édition (LISTE_ENTITE_DESTINATION, les dirigeants « DIR » de CEP_EDITION) que le tableau des éditions de RIG v2 pose
 /// -- les éditions des évènements PC vont au lot 20 (msg-707bfd8e, 03/12/2026) ; les modes de clôture « Liste préparatoire » (4, une
-/// édition sans écriture), « Enrôlement sur requête » et « Convocations à imprimer » (2 et 3 : étapes 2-3 Enrolement
-/// Requete\OPE_ENROLEMENT_REQUETE.cs et OPE_RESULTATS.cs, une requête saisie PC par PC) -- lot 25 (msg-707bfd8e).
+/// édition sans écriture) et « Enrôlement sur requête » (2 : étapes 2 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs, une requête saisie PC par
+/// PC) restent NON REPRIS, lot 25 (msg-707bfd8e), pas faits dans ce passage. Le mode 3 « Convocations à imprimer » est fait :
+/// <see cref="ConvoquerRequetesAsync"/> (OPE_RESULTATS.cs:546-700, banc EcransMainBaseCheck/Lot25.cs). Le mode 4 « Liste préparatoire » est
+/// fait : <see cref="ListePreparatoireAsync"/> (OPE_SELECT_PC.cs:2099-2170, banc Lot25.cs section 7), contenu compris (ListePreparatoireXmlV2) ;
+/// le courriel au liquidateur reste NON REPRIS (envoi vers l'extérieur, décision de l'utilisateur).
+/// FAIT dans l'enrôlement (lot 25, parcours PROC_CLOT, étapes 2 bis, 5 et 6 de Sondes/Cloture.cs) : les AUTRES DÉBITEURS de la PC (DEBITEUR_AUTRE :
+/// une partie défenderesse par débiteur, Instance.cs:1465-1489, au lieu du refus) et une PC à DEUX HUISSIERS hors répertoire (la convocation va à
+/// chacun, OPE_SELECT_PC.cs:1951-1984 : un huissier répertorié seul remplace les « HUI » ; un « NON_REPERTORIE » ne remplace rien).
+/// Reste NON REPRIS, lot 25 (facture de l'enrôlement, JAL et dirigeants au dépôt PC, mode 2 « Enrôlement sur requête ») : voir EnrolerAsync.
 /// TRACE : famille « affaire », « a cree », une par PC.
 /// </summary>
 public static class EcritureCloture
@@ -107,34 +119,9 @@ public static class EcritureCloture
                 editions.Add(FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim());
             }
 
-        // Les PC cochées : celles de la grille « Sélection PC » (LectureCloture), puis leur verrou (une PC verrouillée est décochée).
-        var codes = new List<SqlParameter>();
-        foreach (var (nom, reglage) in new[] { ("@code1", LectureCloture.CodeAffaireSo), ("@code2", LectureCloture.CodeAffaire),
-                                              ("@code3", LectureCloture.CodeAffaireAv2006) })
-            codes.Add(new SqlParameter(nom, System.Data.SqlDbType.VarChar, 40)
-            {
-                Value = await ReglageAsync(geste, reglage.Code, ct) is { Length: > 0 } c ? c : DBNull.Value,
-            });
-        var aTraiter = new List<Pc>();
-        var decochees = new List<string>();
-        foreach (var id in ids)
-        {
-            Pc? pc = null;
-            await using (var r = await geste.LireAsync($"""
-                SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_FORFAIT_FACTURE FROM v2.PROCEDURE_COLLECTIVE AS p
-                WHERE p.PRCLL_ID_PRCLL = @id AND {LectureCloture.AExaminer}
-                """, ct, [new SqlParameter("@id", id), .. codes.Select(p => new SqlParameter(p.ParameterName, p.SqlDbType, p.Size) { Value = p.Value })]))
-                if (await r.ReadAsync(ct))
-                    pc = new Pc(id, FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(), r["PRCLL_FORFAIT_FACTURE"] is true);
-            if (pc is null)
-                return IssueGeste.Refuser($"La procédure collective {id} n'est pas dans la sélection de la clôture (PC du greffe, non clôturée, " +
-                                          "avec un examen de clôture à venir, sans instance de clôture) : rien n'est enregistré.");
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
-                                                 EditionsV2.Texte(id), ct) is { } verrou)
-                decochees.Add($"La PC n°{pc.Numero} a été décochée car verrouillée : {verrou}");
-            else aTraiter.Add(pc);
-        }
-        if (aTraiter.Count == 0) return IssueGeste.Refuser(string.Join(" ", [.. decochees, AucuneSelection]));
+        // Les PC cochées de la sélection, puis leur verrou (une PC verrouillée est décochée) : PcSelectionneesAsync.
+        var (aTraiter, decochees, refusPcs) = await PcSelectionneesAsync(geste, ids, ct);
+        if (refusPcs is not null) return IssueGeste.Refuser(refusPcs);
 
         // La facture (GenererFacture, :2352-2398) : bouton FACTURATION enfoncé, chaque PC hors forfait, préparée AVANT toute écriture.
         var factures = new Dictionary<int, DepotsPcV2.FacturePrevue>();
@@ -227,6 +214,147 @@ public static class EcritureCloture
         return IssueGeste.Ecrit(message, [.. aTraiter.Select(p => EditionsV2.Texte(p.Id))], [.. traces]);
     }
 
+    /// <summary>
+    /// Les PC cochées de la sélection de la clôture (<see cref="LectureCloture.AExaminer"/>), puis leur verrou : une PC verrouillée est DÉCOCHÉE
+    /// avec son avertissement (OPE_SELECT_PC.Verifier, :1667-1683), les autres sont traitées. <c>Refus</c> : une PC hors de la sélection, ou
+    /// aucune PC qui reste. Partagé par le courrier aux débiteurs et la liste préparatoire.
+    /// </summary>
+    private static async Task<(List<Pc> Traitees, List<string> Decochees, string? Refus)> PcSelectionneesAsync(GesteEnCours geste,
+        IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+        var codes = new List<SqlParameter>();
+        foreach (var (nom, reglage) in new[] { ("@code1", LectureCloture.CodeAffaireSo), ("@code2", LectureCloture.CodeAffaire),
+                                              ("@code3", LectureCloture.CodeAffaireAv2006) })
+            codes.Add(new SqlParameter(nom, System.Data.SqlDbType.VarChar, 40)
+            {
+                Value = await ReglageAsync(geste, reglage.Code, ct) is { Length: > 0 } c ? c : DBNull.Value,
+            });
+        var traitees = new List<Pc>();
+        var decochees = new List<string>();
+        foreach (var id in ids)
+        {
+            Pc? pc = null;
+            await using (var r = await geste.LireAsync($"""
+                SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_FORFAIT_FACTURE FROM v2.PROCEDURE_COLLECTIVE AS p
+                WHERE p.PRCLL_ID_PRCLL = @id AND {LectureCloture.AExaminer}
+                """, ct, [new SqlParameter("@id", id), .. codes.Select(p => new SqlParameter(p.ParameterName, p.SqlDbType, p.Size) { Value = p.Value })]))
+                if (await r.ReadAsync(ct))
+                    pc = new Pc(id, FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(), r["PRCLL_FORFAIT_FACTURE"] is true);
+            if (pc is null)
+                return (new List<Pc>(), decochees, $"La procédure collective {id} n'est pas dans la sélection de la clôture (PC du greffe, non clôturée, " +
+                                                   "avec un examen de clôture à venir, sans instance de clôture) : rien n'est enregistré.");
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
+                                                 EditionsV2.Texte(id), ct) is { } verrou)
+                decochees.Add($"La PC n°{pc.Numero} a été décochée car verrouillée : {verrou}");
+            else traitees.Add(pc);
+        }
+        if (traitees.Count == 0) return (new List<Pc>(), decochees, string.Join(" ", decochees.Append(AucuneSelection)));
+        return (traitees, decochees, null);
+    }
+
+    // ================================================================ LA LISTE PRÉPARATOIRE À L'ENRÔLEMENT (mode 4)
+
+    /// <summary>Le paramètre d'édition de la liste préparatoire (OPE_SELECT_PC.cs:2105, ParametreEdition.GetParametreEdition("CLOT_LIST_PREP")).</summary>
+    public const string ParametreListePreparatoire = "CLOT_LIST_PREP";
+
+    /// <summary>Le type de courriel de la liste (OPE_SELECT_PC.cs:2156, DMNED_EMAIL_TYPE = CLOT_LISTE_PREPARATOIRE).</summary>
+    public const string TypeCourrielListePreparatoire = "CLOT_LISTE_PREPARATOIRE";
+
+    // fix-ok: pas un correctif -- lot 18 (plan-0b5d53ce, 05/12/2026) : AJOUT du fichier de données de la fusion. Cause mesurée : l'appel
+    // DemandeEditionWordAsync ne passait aucun xmlFlux, donc la demande partait sans contenu (OPE_SELECT_PC.cs:2111-2119 écrit la page et une ligne par PC).
+    /// <summary>
+    /// LA LISTE PRÉPARATOIRE À L'ENRÔLEMENT (mode 4 de RIG v2, LISTE_PREP_ENROLEMENT, OPE_SELECT_PC.cs:2099-2170) : pour chaque liquidateur en
+    /// mission des PC cochées, une édition « CLOT_LIST_PREP » dans la file des éditions, à IMPRIMER, adressée au liquidateur (sa désignation).
+    /// Les PC de sa liste sont triées par numéro puis par date limite (le 4CLO futur le plus tardif, :2105-2117) ; une PC à deux liquidateurs
+    /// figure dans la liste de chacun (ListeMandatairesPC_PCFiltre("LIQ")). Une demande CLOT est posée pour le geste ; aucune procédure, aucun
+    /// évènement ni instance n'est écrit.
+    /// LE CONTENU : la page et une ligne par PC (le fichier de données de la fusion, ListePreparatoireXmlV2.XmlAsync, OPE_SELECT_PC.cs:2111-2119).
+    /// NON REPRIS (nommé) : le courriel au liquidateur -- RIG v2 l'envoie quand le liquidateur a une adresse, avec sa règle d'adresse des bancs :
+    /// un envoi vers l'extérieur, décision de l'utilisateur. L'édition part à l'impression.
+    /// </summary>
+    public static async Task<IssueGeste> ListePreparatoireAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var ids = new List<int>();
+        foreach (var texte in geste.Demande.Ids)
+        {
+            if (!int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                return IssueGeste.Refuser($"« {texte} » n'est pas l'identifiant d'une procédure collective.");
+            if (!ids.Contains(id)) ids.Add(id);
+        }
+        if (ids.Count == 0) return IssueGeste.Refuser(AucuneSelection);
+
+        var (traitees, decochees, refus) = await PcSelectionneesAsync(geste, ids, ct);
+        if (refus is not null) return IssueGeste.Refuser(refus);
+
+        // Les liquidateurs en mission de chaque PC, et sa date limite (le 4CLO futur le plus tardif, comme la colonne « Limite » de la sélection).
+        var liste = string.Join(",", traitees.Select(p => p.Id.ToString(CultureInfo.InvariantCulture)));
+        var liquidateurs = new Dictionary<int, List<string>>();
+        await using (var r = await geste.LireAsync($"""
+            SELECT g.GRRPC_ID_PRCLL AS IdPc, mp.MNDPC_CIVILITE, mp.MNDPC_NOM, mp.MNDPC_COMPLEMENT_NOM,
+                   {ListePreparatoireXmlV2.AbregeCivilite("mp.MNDPC_CIVILITE")} AS Abrege
+            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
+            WHERE g.GRRPC_ID_PRCLL IN ({liste}) AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0
+            ORDER BY g.GRRPC_ID_GRRPC
+            """, ct))
+            while (await r.ReadAsync(ct))
+            {
+                var idPc = Convert.ToInt32(r["IdPc"], CultureInfo.InvariantCulture);
+                if (!liquidateurs.TryGetValue(idPc, out var noms)) liquidateurs[idPc] = noms = new List<string>();
+                // Le NomComplet du liquidateur (MandatairePC.NomComplet, avec l'abrégé de sa civilité) : la désignation et la page de sa liste.
+                noms.Add(ListePreparatoireXmlV2.NomComplet(r["MNDPC_CIVILITE"] as string, r["Abrege"] as string,
+                                                           r["MNDPC_NOM"] as string, r["MNDPC_COMPLEMENT_NOM"] as string));
+            }
+        var limites = new Dictionary<int, DateTime?>();
+        await using (var r = await geste.LireAsync($"""
+            SELECT p.PRCLL_ID_PRCLL AS IdPc, lim.Limite FROM v2.PROCEDURE_COLLECTIVE AS p
+            CROSS APPLY (SELECT TOP (1) {LectureCloture.Limite} AS Limite FROM v2.EVENEMENT_PROCEDURE AS e
+                         WHERE {LectureCloture.Evenement4Clo} ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS lim
+            WHERE p.PRCLL_ID_PRCLL IN ({liste})
+            """, ct))
+            while (await r.ReadAsync(ct))
+                limites[Convert.ToInt32(r["IdPc"], CultureInfo.InvariantCulture)] = FormeLigne.DateDe(r, "Limite");
+
+        // Une liste par liquidateur, ses PC triées par numéro puis par date limite (la PC sans date vient en dernier).
+        var parLiquidateur = new SortedDictionary<string, List<Pc>>(StringComparer.Ordinal);
+        foreach (var pc in traitees.OrderBy(p => p.Numero, StringComparer.Ordinal).ThenBy(p => limites.GetValueOrDefault(p.Id) ?? DateTime.MaxValue))
+        {
+            if (!liquidateurs.TryGetValue(pc.Id, out var noms)) continue;
+            foreach (var nom in noms)
+            {
+                if (!parLiquidateur.TryGetValue(nom, out var pcs)) parLiquidateur[nom] = pcs = new List<Pc>();
+                pcs.Add(pc);
+            }
+        }
+        if (parLiquidateur.Count == 0)
+            return IssueGeste.Refuser(string.Join(" ", decochees.Append("Aucune procédure collective cochée n'a de liquidateur en mission : " +
+                                                                        "pas de liste à imprimer. Rien n'est enregistré.")));
+
+        var (idDemande, numero, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus,
+            "Liste préparatoire à l'enrôlement", ct);
+        if (refusDemande is not null) return IssueGeste.Refuser($"{refusDemande} Rien n'est enregistré.");
+
+        var traces = new List<TraceGeste>();
+        foreach (var (liquidateur, pcs) in parLiquidateur)
+        {
+            // Le fichier de données de la fusion : la page du liquidateur et une ligne par PC de sa liste (lecture seule, avant toute écriture).
+            var xml = await ListePreparatoireXmlV2.XmlAsync(geste, liquidateur, pcs.Select(p => p.Id).ToArray(), ct);
+            var (idEdition, refusEdition) = await EditionsV2.DemandeEditionWordAsync(geste, idDemande, ParametreListePreparatoire, ct,
+                new Dictionary<string, object?>
+                {
+                    ["DMNED_DESIGNATION_DESTINATAIRE"] = liquidateur, ["DMNED_EMAIL_TYPE"] = TypeCourrielListePreparatoire,
+                    ["DMNED_IMPRESSION"] = true, ["DMNED_ENVOI_PAR_MAIL"] = false,
+                }, xml);
+            if (refusEdition is not null) return IssueGeste.Refuser($"{refusEdition} Rien n'est enregistré.");
+            traces.Add(new TraceGeste("demande", $"la liste préparatoire de {liquidateur}", EditionsV2.Texte(idEdition), "a cree", null,
+                new { PC = pcs.Count }));
+        }
+
+        var message = $"Liste préparatoire à l'enrôlement (demande {numero}) : {parLiquidateur.Count} liste(s) de liquidateur à imprimer : " +
+                      string.Join(" ; ", parLiquidateur.Select(x => $"{x.Key} ({x.Value.Count} PC)")) + ". Aucune procédure n'est modifiée.";
+        if (decochees.Count > 0) message += " " + string.Join(" ", decochees);
+        return IssueGeste.Ecrit(message, [.. traitees.Select(p => EditionsV2.Texte(p.Id))], [.. traces]);
+    }
+
     // ================================================================ L'ENRÔLEMENT SUR SAISINE D'OFFICE (mode 1) : LE GESTE PRINCIPAL
 
     /// <summary>Le code processus des demandes d'enrôlement (Demande.CreateDemande(.., "EF", ..), OPE_SELECT_PC.cs:1832 ; les demandes
@@ -251,6 +379,12 @@ public static class EcritureCloture
     private sealed record PcAEnroler(int Id, string Numero, string Nom, bool AuForfait, string? DebiteurPrincipal, int? Adresse, int? Dossier,
                                      int? NonInscrit, int? Repertoire, string Liquidateur, int Liquidateurs, string? Huissier,
                                      int? HuissierRepertorie, string? SourceHuissier, int? AdresseHuissier);
+
+    /// <summary>Un autre débiteur de la PC (DEBITEUR_AUTRE) : son nom, son adresse, son dossier RCS, son non-inscrit et son répertoire.</summary>
+    private sealed record DebiteurAutre(string Nom, int? Adresse, int? Dossier, int? NonInscrit, int? Repertoire);
+
+    /// <summary>Une colonne entière lue, ou null quand elle est vide.</summary>
+    private static int? EntierOuNul(SqlDataReader r, string colonne) => r[colonne] is DBNull ? null : Convert.ToInt32(r[colonne], CultureInfo.InvariantCulture);
 
     /// <summary>
     /// L'ENRÔLEMENT SUR SAISINE D'OFFICE des PC <c>Ids</c> du geste : le mode 1 de RIG v2, celui qu'il présélectionne quand l'examen
@@ -283,7 +417,8 @@ public static class EcritureCloture
     ///     demande (:2466) ; son nom courant « demandeur # défendeur » (MAJNomInstance, :1826) ;
     ///   - les PARTIES (:1816-1824) : le demandeur du réglage (« D », ordre 1) ; le défendeur « F » = la PC (Instance.GetPartiesPossiblesFromPC,
     ///     Instance.cs:1437-1463) -- la désignation PRCLL_NOM_AFFAIRE (PRCLL_NOM_DEBITEUR_PRINCIPAL s'il y a d'autres débiteurs) sans sa
-    ///     civilité en tête, l'adresse, le dossier, le non-inscrit et le répertoire de la PC ;
+    ///     civilité en tête, l'adresse, le dossier, le non-inscrit et le répertoire de la PC, puis un « F » par autre débiteur (DEBITEUR_AUTRE,
+    ///     Instance.cs:1465-1489, ordre 2, 3...) avec ses propres adresse, dossier, non-inscrit et répertoire ;
     ///   - la DEMANDE validée « EF » : créée « Enrôl sur SO : … » (:1832) puis, à la sauvegarde, nommée du nom de l'instance, indicatif le rôle,
     ///     numéros « rôle répertoire » (:2471-2477 ; RIG_DEV, demande 7028286 : « SERRANO # La SAS SOMANE », « 2026F00671 2026003953 ») ;
     ///     ses liens 2J (instance), 2P (PC), 2V (convocation) ;
@@ -298,13 +433,14 @@ public static class EcritureCloture
     /// puis, une fois pour le geste, le RÉCAPITULATIF des enrôlements (RecapitulatifSaisine, :2323-2349) dans la file des éditions.
     /// NON REPRIS (nommés) : la création d'audience (un autre écran, PROC_AUDIENCE : refusé, l'audience doit exister) ; le dépôt d'un
     /// évènement « avec dépôt » (:1873-1878 : refusé) ; la civilité et le SIREN de l'entreprise de la PC (ENTREPRISE, que la base V3 ne lit
-    /// pas : civilité PM, la valeur de RIG v2 sans entreprise, :1443-1445) ; les autres débiteurs de la PC (refusé) ; une PC à plusieurs
-    /// huissiers hors répertoire (RIG v2 adresse la convocation à chacun ; la V3 au premier, celui que la grille montre, :644) ; le
-    /// courriel de l'huissier dans les destinataires (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
+    /// pas : civilité PM, la valeur de RIG v2 sans entreprise, :1443-1445) ; le courriel de l'huissier dans les destinataires
+    /// (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
     /// récapitulatif (son en-tête « Résumé des N enrôlements… » et son pied, :2328-2331 : EditionsV2.DemandeEditionWordAsync ne l'écrit
     /// pas) ; la facture de l'enrôlement (les articles d'INSTANCE, CEP_ARTICLE type I, au client des parties : la facture JUDICIAIRE, déjà
     /// dans le socle FacturationV2 par le lot 5 -- msg-8caca654 -- et que le lot 25 branche ici avec les manques de l'enrôlement,
-    /// msg-707bfd8e : refusée bouton enfoncé d'ici là). Ces manques de l'enrôlement sont tous au lot 25.
+    /// msg-707bfd8e : refusée bouton enfoncé d'ici là) : NON REPRIS, le refus est posé AVANT la boucle d'écriture (lecture du code), donc rien
+    /// n'est écrit. Piste lue : RIG v2 facture au COMPTE PC (GenererFacture, OPE_SELECT_PC.cs:2379-2412 : client de la PC, référence = son n°),
+    /// pas au client des parties ; le modèle V3 est le dépôt PC (DepotsPcV2.PreparerFactureAsync, lot 8). Non encore écrit ni prouvé.
     /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync) ; famille « demande », le récapitulatif.
     /// </summary>
     public static async Task<IssueGeste> EnrolerAsync(GesteEnCours geste, CancellationToken ct)
@@ -409,16 +545,31 @@ public static class EcritureCloture
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a {pc.Liquidateurs} liquidateurs : RIG v2 l'enrôle sans appel à l'audience (sa ligne « [{pc.Liquidateurs}] " +
                                           $"{pc.Liquidateur.Split('/')[0]} » ne rejoint aucun liquidateur de la grille d'enrôlement, OPE_SELECT_PC.cs:1841). Non repris par " +
                                           "RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
-            if (autresDebiteurs && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
-                                                                 new SqlParameter("@pc", id)) is int n && n > 0)
-                return IssueGeste.Refuser($"La PC n°{pc.Numero} a d'autres débiteurs : une partie défenderesse par débiteur (Instance.cs:1465-1489) n'est pas " +
-                                          "reprise par RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
             if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
                                                  EditionsV2.Texte(id), ct) is { } verrou)
                 decochees.Add($"La PC n°{pc.Numero} a été décochée car verrouillée : {verrou}");
             else aEnroler.Add(pc);
         }
         if (aEnroler.Count == 0) return IssueGeste.Refuser(string.Join(" ", [.. decochees, AucuneSelection]));
+        // LES AUTRES DÉBITEURS DE CHAQUE PC (DEBITEUR_AUTRE, Instance.cs:1465-1489) : une partie défenderesse par débiteur, dans leur ordre
+        // (DBTAT_NUM_ORDRE si la base le porte, puis DBTAT_ID_DBTAT, comme ListePcAsync). Une base sans la table : aucun autre débiteur.
+        var debiteursAutres = new Dictionary<int, List<DebiteurAutre>>();
+        if (autresDebiteurs)
+        {
+            var ordre = (await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_NUM_ORDRE") ? "d.DBTAT_NUM_ORDRE, " : "";
+            foreach (var pc in aEnroler)
+            {
+                var liste = new List<DebiteurAutre>();
+                await using (var r = await geste.LireAsync($"""
+                    SELECT d.DBTAT_NOM_DEBITEUR, d.DBTAT_ID_ADRBS, d.DBTAT_ID_DSRCS, d.DBTAT_ID_NINSC, d.DBTAT_ID_RPRTR
+                    FROM v2.DEBITEUR_AUTRE AS d WHERE d.DBTAT_ID_PRCLL = @pc ORDER BY {ordre}d.DBTAT_ID_DBTAT
+                    """, ct, new SqlParameter("@pc", pc.Id)))
+                    while (await r.ReadAsync(ct))
+                        liste.Add(new DebiteurAutre(FormeLigne.Texte(r, "DBTAT_NOM_DEBITEUR").Trim(), EntierOuNul(r, "DBTAT_ID_ADRBS"),
+                                                    EntierOuNul(r, "DBTAT_ID_DSRCS"), EntierOuNul(r, "DBTAT_ID_NINSC"), EntierOuNul(r, "DBTAT_ID_RPRTR")));
+                debiteursAutres[pc.Id] = liste;
+            }
+        }
         // Le répertoire des huissiers (la liste de colHuissier, :407 : INTERVENANT_PC_REPER de profession « HUI »), en mode huissier.
         var repertoireHuissiers = new Dictionary<int, (string Nom, int? Adresse)>();
         if (parHuissier && LectureCloture.RepertoireLisible(colonnes))
@@ -522,7 +673,9 @@ public static class EcritureCloture
             if (role is null) return IssueGeste.Refuser($"{refusRole} Rien n'est enregistré.");
             var (repertoire, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", geste.Maintenant.Year, ct);
             if (repertoire is null) return IssueGeste.Refuser($"{refusRep} Rien n'est enregistré.");
-            var defendeur = pc.DebiteurPrincipal ?? pc.Nom;
+            // La désignation du défendeur PC (Instance.cs:1437-1463) : le nom du débiteur principal s'il y a d'autres débiteurs, sinon le nom de l'affaire.
+            var autres = debiteursAutres.GetValueOrDefault(pc.Id) ?? [];
+            var defendeur = autres.Count > 0 ? pc.DebiteurPrincipal ?? pc.Nom : pc.Nom;
             foreach (var c in civilites)
                 if (defendeur.StartsWith(c, StringComparison.Ordinal)) defendeur = defendeur[c.Length..].Trim();
             var nom = CreationV2.NomCourant(demandeur, defendeur);
@@ -536,17 +689,27 @@ public static class EcritureCloture
                 ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom,
                 ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }, ct);
-            foreach (var (civilite, designation, qualif, liens) in new[]
-                     {
-                         (civiliteDemandeur, demandeur, "D", (Adresse: (int?)null, Dossier: (int?)null, NonInscrit: (int?)null, Repertoire: (int?)null)),
-                         ("PM", defendeur, "F", (pc.Adresse, pc.Dossier, pc.NonInscrit, pc.Repertoire)),
-                     })
+            // Les parties (Instance.cs:1437-1489) : le demandeur ; le défendeur PC (ordre 1) ; un défendeur par autre débiteur (ordre 2, 3...),
+            // avec son adresse, son dossier, son non-inscrit et son répertoire (RIG v2 : une partie par débiteur, LiaisonEntiteOrigine = le débiteur).
+            var parties = new List<(string Civilite, string Designation, string Qualif, short Ordre, int? Adresse, int? Dossier, int? NonInscrit, int? Repertoire)>
+            {
+                (civiliteDemandeur, demandeur, "D", 1, null, null, null, null),
+                ("PM", defendeur, "F", 1, pc.Adresse, pc.Dossier, pc.NonInscrit, pc.Repertoire),
+            };
+            for (var i = 0; i < autres.Count; i++)
+            {
+                var nomAutre = autres[i].Nom;
+                foreach (var civ in civilites)
+                    if (nomAutre.StartsWith(civ, StringComparison.Ordinal)) nomAutre = nomAutre[civ.Length..].Trim();
+                parties.Add(("PM", nomAutre, "F", (short)(i + 2), autres[i].Adresse, autres[i].Dossier, autres[i].NonInscrit, autres[i].Repertoire));
+            }
+            foreach (var (civilite, designation, qualif, ordre, adresseP, dossierP, nonInscritP, repertoireP) in parties)
                 await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
                 {
-                    ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
+                    ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = ordre, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
                     ["PRT_NOM"] = designation, ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                    ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_ID_ADRBS"] = liens.Adresse, ["PRT_ID_DSRCS"] = liens.Dossier,
-                    ["PRT_ID_NINSC"] = liens.NonInscrit, ["PRT_ID_RPRTR"] = liens.Repertoire,
+                    ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_ID_ADRBS"] = adresseP, ["PRT_ID_DSRCS"] = dossierP,
+                    ["PRT_ID_NINSC"] = nonInscritP, ["PRT_ID_RPRTR"] = repertoireP,
                 }, ct);
 
             var idInstance = instance.ToString(CultureInfo.InvariantCulture);
@@ -568,12 +731,13 @@ public static class EcritureCloture
                 {
                     ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
                 }, ct);
-            // « Remplaçement de l'Huissier dans les destinataires » (:1924-1962), en mode huissier : l'huissier de la PC s'il est du
-            // répertoire (sa fiche), sinon celui de la PC tel quel (« NON_REPERTORIE » : RIG v2 garde l'entité HUI de la PC, :1937 ;
-            // DestinatairesEditionsLot2.cs:1769-1790) ; une PC sans huissier prend celui de la ligne de son liquidateur (:1930-1934).
+            // « Remplaçement de l'Huissier dans les destinataires » (OPE_SELECT_PC.cs:1951-1984), en mode huissier. L'huissier de la PC, répertorié,
+            // REMPLACE tous les « HUI » de sa liste (sa fiche ; DestinatairesEditionsLot2.cs:1244-1250 : RemoveAll par code puis ajout). Un huissier
+            // NON répertorié ne remplace rien (OPE_SELECT_PC.cs:1955, « NON_REPERTORIE ») : la convocation va alors à CHAQUE « HUI » de la PC
+            // (ListePcAsync). Une PC sans huissier prend celui de la ligne de son liquidateur (:1930-1934, grille).
             EditionsEvenement.Remplacant? huissier = !parHuissier ? null
                 : pc.HuissierRepertorie is { } idPc && repertoireHuissiers.TryGetValue(idPc, out var fiche) ? new("HUI", "", fiche.Nom, fiche.Adresse)
-                : pc.Huissier is { } nomPc ? new("HUI", pc.SourceHuissier ?? "", nomPc, pc.AdresseHuissier)
+                : pc.Huissier is not null ? null
                 : ligne.Huissier is { } idLigne ? new("HUI", "", repertoireHuissiers[idLigne].Nom, repertoireHuissiers[idLigne].Adresse)
                 : null;
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct, huissier is null ? null : [huissier]));
@@ -638,6 +802,235 @@ public static class EcritureCloture
 
     /// <summary>La phrase de RIG v2 pour une PC sans liquidateur (OPE_SELECT_PC.cs:534), celle de la grille (Pont/EcranClotureBase.cs).</summary>
     private const string EcranClotureSansLiquidateur = "Pas de liquidateur présent dans la procédure collective.";
+
+    // ================================================================ LES CONVOCATIONS À IMPRIMER (mode 3 de RIG v2 ; lot 25 du plan-0b5d53ce)
+    // fix-ok: ajout, pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : le mode 3 « Convocations à imprimer » n'existait pas
+    // (mesuré par grep : aucune route ni écrivain de convocation des requêtes ; les modes 2 et 4 restent au lot 25, voir l'en-tête de cette classe).
+    // fix-ok: cause mesurée sur HEAD (git grep -i convoc, Serveur/Socle/EcransMain et Contrats/EcransMain) : aucun écrivain ni route de convocation des requêtes ; seules la lecture de l'instance et des commentaires.
+
+    /// <summary>Le refus d'un geste sans instance cochée dans la liste « Convocations à imprimer ».</summary>
+    public const string AucuneInstanceConvocation = "Aucune instance n'a été sélectionnée pour l'impression des convocations.";
+
+    /// <summary>Une instance à convoquer, relue dans la transaction du geste.</summary>
+    private sealed record Convoquee(int Id, int IdPc, string NumeroPc, int? IdAffaire, string Role, string Repertoire, string Nom, DateTime DateEnrolement,
+                                    string CodeAffaire, string CodeActe);
+
+    /// <summary>
+    /// LE MODE « CONVOCATIONS À IMPRIMER » (eModeCloture.CONVOCATIONS_TO_PRINT, OPE_RESULTATS.cs:600-700) : pour chaque instance cochée de la liste
+    /// (<see cref="LectureCloture.ConvocationsAImprimerAsync"/>) : une demande « Impr. Convocs : &lt;nom&gt; » (processus CLOT, numéros de l'instance),
+    /// l'évènement de convocation CLOT_EVE_PRO_CONV survenu à la DATE D'ENRÔLEMENT de l'instance, avec son futur lié (AddEvenementProcedureSurvenu,
+    /// OPE_RESULTATS.cs:652-656), les liens 2P (la PC) et 2V (l'évènement) de la demande, puis ses éditions dans la file (EditionsEvenement.CreerAsync).
+    /// L'instance est relue AVEC LA MÊME CONDITION que la liste (<see cref="LectureCloture.FiltreConvocations"/>) : une instance que la liste ne porte pas
+    /// (pas sur requête, enrôlée avant la livraison, déjà convoquée, ou ayant une décision) est refusée, et rien n'est enregistré (la transaction du geste).
+    /// LA REQUÊTE NUMÉRISÉE de l'instance est éditée avec sa convocation (<see cref="EcrireRequetesNumeriseesAsync"/>, OPE_RESULTATS.cs:676-716).
+    /// Ce geste n'a plus de NON REPRIS propre ; ceux du moteur d'éditions d'un évènement (lot 20) restent tracés dans <c>bilan.NonRepris</c>.
+    /// </summary>
+    public static async Task<IssueGeste> ConvoquerRequetesAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var ids = new List<int>();
+        foreach (var texte in geste.Demande.Ids)
+        {
+            if (!int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                return IssueGeste.Refuser($"« {texte} » n'est pas l'identifiant d'une instance de clôture.");
+            if (!ids.Contains(id)) ids.Add(id);
+        }
+        if (ids.Count == 0) return IssueGeste.Refuser(AucuneInstanceConvocation);
+
+        var codeConvocation = await ReglageAsync(geste, LectureCloture.ConvocationRequete.Code, ct);
+        if (codeConvocation.Length == 0)
+            return IssueGeste.Refuser($"L'évènement de convocation des requêtes n'est pas paramétré (réglage {LectureCloture.ConvocationRequete.Code}) : " +
+                                      "RIG v2 n'écrit alors rien. Rien n'est enregistré.");
+        await using (var lu = await geste.LireAsync("SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", codeConvocation)))
+            if (!await lu.ReadAsync(ct))
+                return IssueGeste.Refuser($"Le code d'évènement « {codeConvocation} » du réglage {LectureCloture.ConvocationRequete.Code} n'existe pas " +
+                                          "dans la base du greffe : rien n'est enregistré.");
+        var (livraison, erreurLivraison) = LectureCloture.Livraison(await ReglageAsync(geste, LectureCloture.DateLivraison.Code, ct));
+        if (erreurLivraison is not null) return IssueGeste.Refuser($"{erreurLivraison} Rien n'est enregistré.");
+        var codeRequete = await ReglageAsync(geste, LectureCloture.CodeAffaire.Code, ct);
+        var codeRequeteAv2006 = await ReglageAsync(geste, LectureCloture.CodeAffaireAv2006.Code, ct);
+        static object Valeur(string s) => s.Length == 0 ? DBNull.Value : s;
+
+        // Chaque instance : relue avec LA CONDITION de la liste (LectureCloture.FiltreConvocations), dans la transaction du geste.
+        var instances = new List<Convoquee>();
+        foreach (var id in ids)
+        {
+            await using var r = await geste.LireAsync($"""
+                SELECT i.INSTN_ID_INSTN, i.INSTN_ID_PRCLL, p.PRCLL_NUM_PC, i.INSTN_ID_AFFRE, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL,
+                       i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, i.INSTN_CODE_AFFAIRE, i.INSTN_CODE_ACTE_PROCE
+                FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+                WHERE i.INSTN_ID_INSTN = @id {LectureCloture.FiltreConvocations}
+                """, ct,
+                new SqlParameter("@id", id), new SqlParameter("@code2", System.Data.SqlDbType.VarChar, 40) { Value = Valeur(codeRequete) },
+                new SqlParameter("@code3", System.Data.SqlDbType.VarChar, 40) { Value = Valeur(codeRequeteAv2006) },
+                new SqlParameter("@liv", System.Data.SqlDbType.DateTime) { Value = livraison },
+                new SqlParameter("@conv1", System.Data.SqlDbType.VarChar, 40) { Value = codeConvocation });
+            if (!await r.ReadAsync(ct))
+                return IssueGeste.Refuser($"L'instance {id} n'est pas à imprimer en convocation : seules les instances sur requête, enrôlées depuis la " +
+                                          "date de livraison, sans convocation ni décision, sont listées. Rien n'est enregistré.");
+            if (r["INSTN_DATE_ENROLEMENT"] is not DateTime enrolement)
+                return IssueGeste.Refuser($"L'instance {id} n'a pas de date d'enrôlement : sa convocation ne peut pas être datée. Rien n'est enregistré.");
+            instances.Add(new Convoquee(Convert.ToInt32(r["INSTN_ID_INSTN"], CultureInfo.InvariantCulture),
+                Convert.ToInt32(r["INSTN_ID_PRCLL"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "PRCLL_NUM_PC"),
+                r["INSTN_ID_AFFRE"] is int a ? a : null, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
+                FormeLigne.Texte(r, "INSTN_NOM_COURANT"), enrolement, FormeLigne.Texte(r, "INSTN_CODE_AFFAIRE"),
+                FormeLigne.Texte(r, "INSTN_CODE_ACTE_PROCE")));
+        }
+
+        var traces = new List<TraceGeste>();
+        var faites = new List<string>();
+        var editions = 0;
+        var requetes = 0;
+        foreach (var c in instances)
+        {
+            var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus,
+                new EditionsV2.ObjetDemande(c.IdAffaire, "Impr. Convocs : " + c.Nom, c.Role, $"{c.Role} {c.Repertoire}",
+                                            VerrouDemandeV2.SequenceurInstance, c.Id.ToString(CultureInfo.InvariantCulture)), ct);
+            if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
+            var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, c.Id, codeConvocation, c.DateEnrolement, avecFutur: true, ct);
+            foreach (var (sequenceur, valeur) in new[] { (LecteurProceduresCollectives.SequenceurPc, EditionsV2.Texte(c.IdPc)),
+                                                         (SequenceurEvenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
+                await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+                {
+                    ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
+                }, ct);
+            var bilan = await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct);
+            editions += bilan.Editions.Count;
+            var (nombreRequetes, refusRequete) = await EcrireRequetesNumeriseesAsync(geste, c, idDemande, ct);
+            if (refusRequete is not null) return IssueGeste.Refuser($"{refusRequete} Rien n'est enregistré.");
+            requetes += nombreRequetes;
+            faites.Add($"{c.Role} (PC {c.NumeroPc})");
+            traces.Add(new TraceGeste("affaire", $"l'instance {c.Role}", EditionsV2.Texte(c.Id), "a cree", null, new
+            {
+                NumeroRole = c.Role, Pc = c.NumeroPc, Convocation = codeConvocation, IdConvocation = convocation.IdSurvenu,
+                DateConvocation = c.DateEnrolement.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Demande = numero,
+                Editions = bilan.Editions, NonRepris = bilan.NonRepris, RequetesNumerisees = nombreRequetes,
+            }));
+        }
+
+        var message = $"Convocations à imprimer : {instances.Count} instance(s) sur requête ({string.Join(", ", faites)}), évènement {codeConvocation} " +
+                      $"survenu à la date d'enrôlement, {editions} convocation(s) et {requetes} requête(s) numérisée(s) dans la file des éditions.";
+        return IssueGeste.Ecrit(message, [.. instances.Select(c => EditionsV2.Texte(c.Id))], [.. traces]);
+    }
+
+    /// <summary>Une pièce numérisée (v2.VIDIGED_INDEX) : son identifiant, son libellé, son GUID VidiGED (le GUID vide 00000000-… = aucun GUID).</summary>
+    private sealed record PieceNumerisee(int Id, string Libelle, string Guid);
+
+    /// <summary>Une ligne de destinataire d'une convocation de la demande : les colonnes de DEMANDE_EDITION que la requête recopie.</summary>
+    private sealed record DestinataireConvocation(string? LesNumeros, string? Code, string? Valeur, string? Type, string? Designation,
+                                                  string? Adresse, string? Courriel, string? Coffre);
+
+    /// <summary>
+    /// LA REQUÊTE NUMÉRISÉE DE L'INSTANCE (RIG v2 OPE_RESULTATS.cs:676-716) : pour chaque code d'évènement de création du code affaire
+    /// (<see cref="EcrivainInjonctionsDePayer.CodesCreationAsync"/>) que l'instance porte, la pièce numérisée de son premier évènement
+    /// (v2.VIDIGED_INDEX, VGIDX_ID_EVNPR) est rangée en GED (v2.GED_RIG : le GUID VidiGED, base judiciaire, comme
+    /// <c>EcrivainOrdonnancesASigner.Piece</c>), puis éditée dans la demande « Impr. Convocs », une ligne par destinataire de la convocation.
+    /// La ligne a la forme de celles de RIG_DEV (87 éditions VIDIGED : EMISSION_SIMPLE, phase E, papier NORMAL, sans processus).
+    /// Pas de requête pour le débiteur : code d'acte dont le lien d'entité est PC ou DIR (<see cref="RequeteDuDebiteurAsync"/>).
+    /// Une pièce sans GUID VidiGED est REFUSÉE : le geste n'enregistre rien. Écart assumé : RIG v2 ne recopie les destinataires que sur sa
+    /// dernière requête (quirk de la boucle, OPE_RESULTATS.cs:690-716) ; la V3 les recopie sur chacune.
+    /// </summary>
+    private static async Task<(int Nombre, string? Refus)> EcrireRequetesNumeriseesAsync(GesteEnCours geste, Convoquee c, int idDemande,
+                                                                                       CancellationToken ct)
+    {
+        if (await RequeteDuDebiteurAsync(geste, c.CodeActe, ct)) return (0, null);
+        var destinataires = await DestinatairesConvocationAsync(geste, idDemande, ct);
+        if (destinataires.Count == 0) return (0, null);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var nombre = 0;
+        foreach (var code in await EcrivainInjonctionsDePayer.CodesCreationAsync(geste, c.CodeAffaire, ct))
+        {
+            if (await RelancesRsurv.Scalaire(geste,
+                    "SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c ORDER BY EVNPR_ID_EVNPR",
+                    ct, new SqlParameter("@i", c.Id), new SqlParameter("@c", code)) is not int evenement) continue;
+            if (await PieceNumeriseeAsync(geste, evenement, ct) is not { } piece) continue;
+            if (!Guid.TryParse(piece.Guid, out var guid) || guid == Guid.Empty)
+                return (0, $"La requête numérisée de l'instance {c.Role} (pièce VIDIGED_INDEX {piece.Id}) n'a pas de GUID VidiGED : " +
+                           "elle ne peut pas être rangée en GED.");
+            var numeroGed = Guid.NewGuid().ToString("D").ToUpperInvariant();
+            var login = geste.Agent.CompteWindows;
+            await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+            {
+                ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_GUID_VIDIGED"] = piece.Guid, ["GDRG_BASE_VIDIGED"] = TitreExecutoireV2.BaseJudiciaire,
+                ["GDRG_EXTENSION"] = "PDF", ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION",
+                ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+            }, ct);
+            foreach (var d in destinataires)
+            {
+                var ligne = RelancesRsurv.ValeursEdition(geste, idDemande);
+                ligne["DMNED_LIBELLE_DOCUMENT"] = piece.Libelle.Length == 0 ? null : piece.Libelle;
+                ligne["DMNED_CODE_ENTITE_SOURCE"] = "VIDIGED_INDEX";
+                ligne["DMNED_VALEUR_ID_SOURCE"] = piece.Id.ToString(CultureInfo.InvariantCulture);
+                ligne["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed;
+                ligne["DMNED_TYPE_GENERATION"] = "EMISSION_SIMPLE";
+                ligne["DMNED_PHASE_TRAITEMENT"] = "E";
+                ligne["DMNED_RECTO_VERSO"] = true;
+                ligne["DMNED_ENVOI_PAR_MAIL"] = false;
+                ligne["DMNED_LES_NUMEROS"] = d.LesNumeros;
+                ligne["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code;
+                ligne["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur;
+                ligne["DMNED_TYPE_DESTINATAIRE"] = d.Type;
+                ligne["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation;
+                ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse;
+                ligne["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Courriel;
+                ligne["DMNED_NOM_COFFRE_FORT"] = d.Coffre;
+                await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+                    ligne.Where(x => colonnes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
+            }
+            nombre++;
+        }
+        return (nombre, null);
+    }
+
+    /// <summary>La pièce numérisée rangée à l'évènement (la première, comme VidigedIndexLie de RIG v2) ; null sans pièce ni table.</summary>
+    private static async Task<PieceNumerisee?> PieceNumeriseeAsync(GesteEnCours geste, int idEvenement, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.VIDIGED_INDEX", ct)) return null;
+        // Le GUID est un uniqueidentifier (VGIDX_GUID_DOCUMENT NOT NULL) : lu en texte, il n'est pas une chaîne pour le lecteur ; le GUID vide = aucun.
+        await using var r = await geste.LireAsync("SELECT TOP (1) VGIDX_ID_VGIDX, VGIDX_LIBELLE, CONVERT(varchar(36), VGIDX_GUID_DOCUMENT) AS VGIDX_GUID_DOCUMENT " +
+                                                  "FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_EVNPR = @e ORDER BY VGIDX_ID_VGIDX", ct,
+                                                  new SqlParameter("@e", idEvenement));
+        return await r.ReadAsync(ct)
+            ? new PieceNumerisee(Convert.ToInt32(r["VGIDX_ID_VGIDX"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "VGIDX_LIBELLE"),
+                                 FormeLigne.Texte(r, "VGIDX_GUID_DOCUMENT"))
+            : null;
+    }
+
+    /// <summary>
+    /// Les destinataires des convocations de la demande, une ligne par destinataire (dédoublonnée). La demande « Impr. Convocs » ne porte que
+    /// les convocations de son instance (une demande par instance) : toutes ses lignes en sont.
+    /// </summary>
+    private static async Task<List<DestinataireConvocation>> DestinatairesConvocationAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    {
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var lignes = new List<DestinataireConvocation>();
+        var vus = new HashSet<string>(StringComparer.Ordinal);
+        await using var r = await geste.LireAsync("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ct,
+                                                  new SqlParameter("@d", idDemande));
+        string? T(string nom) => colonnes.Contains(nom) && FormeLigne.Texte(r, nom) is { Length: > 0 } texte ? texte : null;
+        while (await r.ReadAsync(ct))
+        {
+            var d = new DestinataireConvocation(T("DMNED_LES_NUMEROS"), T("DMNED_CODE_ENTITE_DESTINATAIRE"), T("DMNED_VALEUR_ID_DESTINATAIRE"),
+                T("DMNED_TYPE_DESTINATAIRE"), T("DMNED_DESIGNATION_DESTINATAIRE"), T("DMNED_BLOC_ADRESSE_DESTINATAIRE"),
+                T("DMNED_ADRESSE_MAIL_DESTINATAIRE"), T("DMNED_NOM_COFFRE_FORT"));
+            if (vus.Add($"{d.Code}|{d.Valeur}|{d.Designation}")) lignes.Add(d);
+        }
+        return lignes;
+    }
+
+    /// <summary>
+    /// La requête du débiteur (RIG v2 OPE_RESULTATS.cs:676-681) : le code d'acte de l'instance dont le lien d'entité
+    /// (LIEN_CODEACTEPROCE_ENTITEPC, pris sur CODE_ACTE_PROCE.R_CODEACTEPR_ENTITEPC_DEMANDEUR) est PC ou DIR n'édite que sa convocation.
+    /// </summary>
+    private static async Task<bool> RequeteDuDebiteurAsync(GesteEnCours geste, string acte, CancellationToken ct)
+    {
+        if (acte.Length == 0) return false;
+        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_ENTITEPC_DEMANDEUR")) return false;
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.LIEN_CODEACTEPROCE_ENTITEPC", ct)) return false;
+        var entite = await RelancesRsurv.Scalaire(geste,
+            "SELECT l.LCAPE_CODE FROM v2.CODE_ACTE_PROCE AS ap JOIN v2.LIEN_CODEACTEPROCE_ENTITEPC AS l " +
+            "ON l.LCAPE_CODE = ap.R_CODEACTEPR_ENTITEPC_DEMANDEUR WHERE ap.R_CODEACTEPR_VALEUR = @a", ct, new SqlParameter("@a", acte));
+        return entite is string e && (e.Trim() is "PC" or "DIR");
+    }
 
     /// <summary>Le texte d'un réglage (soc.Reglage, reprise de PARAMETRAGE), lu dans la transaction du geste ; vide s'il manque.</summary>
     internal static async Task<string> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)

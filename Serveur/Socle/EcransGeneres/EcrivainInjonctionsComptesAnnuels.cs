@@ -106,22 +106,37 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
                 recapitulatif.Add([faite.Role, dossier.NumeroGestion, dossier.Siren ?? "", dossier.Designation, avecChef ? FormeLigne.Date(cloture) : "",
                                    faite.NumeroFacture]);
             }
-        var maintenant = geste.Maintenant;
-        var horodatage = maintenant.ToString(CultureInfo.GetCultureInfo("fr-FR")).Replace("/", "-").Replace(":", "-");
-        var fichier = $"Injonctions traitées le {horodatage} par {geste.Agent.CompteWindows}.doc";
-        return new IssueGeste.Fait(InjonctionsIsurv.Message(faites, dossiers.Count, contexte.Saisie, recapitulatif: true) + " Récapitulatif des injonctions enregistré sur le poste.",
+        return new IssueGeste.Fait(InjonctionsIsurv.Message(faites, dossiers.Count, contexte.Saisie) + " Récapitulatif des injonctions enregistré sur le poste.",
                                    [.. faites.SelectMany(f => f.Traces)], [.. faites.Select(f => f.IdInstance.ToString(CultureInfo.InvariantCulture))])
-        { Fichier = new FichierGeste(fichier, Recapitulatif(maintenant, recapitulatif)) };
+        { Fichier = FichierRecapitulatif(geste, recapitulatif, ColonnesRecapitulatif) };
     }
 
     /// <summary>Les colonnes du tableau du recapitulatif SDCA (PROC_ISURV.cs:830-846), au mot pres.</summary>
     internal static readonly string[] ColonnesRecapitulatif =
         ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Date clôture exercice(s)", "Numéro facture"];
 
+    /// <summary>Les colonnes du tableau du recapitulatif SDBE (le meme Word, sans la cloture d'exercice : hasSdca faux, PROC_ISURV.cs:830-846).</summary>
+    internal static readonly string[] ColonnesRecapitulatifBeneficiaires =
+        ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Numéro facture"];
+
+    /// <summary>
+    /// Le recapitulatif rendu au POSTE (ResultatGeste.Fichier, un .doc RTF que Word ouvre) : « Injonctions traitées le <date et heure> par <agent>.doc »
+    /// (PROC_ISURV.cs:893, le nom que RIG v2 donne au Word). <paramref name="colonnes"/> : celles de la nature.
+    /// </summary>
+    internal static FichierGeste FichierRecapitulatif(GesteEnCours geste, IReadOnlyList<string[]> lignes, IReadOnlyList<string> colonnes)
+    {
+        var maintenant = geste.Maintenant;
+        var horodatage = maintenant.ToString(CultureInfo.GetCultureInfo("fr-FR")).Replace("/", "-").Replace(":", "-");
+        return new FichierGeste($"Injonctions traitées le {horodatage} par {geste.Agent.CompteWindows}.doc", Recapitulatif(maintenant, lignes, colonnes));
+    }
+
     /// <summary>Le recapitulatif des injonctions du <paramref name="jour"/> en RTF : page en paysage, titre gras souligne centre en
     /// en-tete, puis le tableau (en-tete gras centre, une ligne par injonction).</summary>
-    internal static string Recapitulatif(DateTime jour, IReadOnlyList<string[]> lignes)
+    // fix-ok: extension, pas un correctif (lot 18, plan-0b5d53ce, 04/12/2026) -- cause mesuree : ce generateur figeait SIX colonnes (largeur 2 600
+    // chacune) ; RIG v2 n'en pose que CINQ pour SDBE (PROC_ISURV.cs:837-893, « hasSdca ? 6 : 5 »). Les colonnes sont desormais un parametre.
+    internal static string Recapitulatif(DateTime jour, IReadOnlyList<string[]> lignes, IReadOnlyList<string>? colonnes = null)
     {
+        colonnes ??= ColonnesRecapitulatif;
         static string Rtf(string texte)
         {
             var sb = new System.Text.StringBuilder();
@@ -134,11 +149,12 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
                 });
             return sb.ToString();
         }
-        const int largeur = 2600; // six colonnes sur la largeur d'une page A4 en paysage (16 838 twips moins les marges)
+        // La largeur d'une page A4 en paysage (16 838 twips moins les marges), partagee par les colonnes : six colonnes SDCA = 2 600 chacune.
+        var largeur = 15600 / colonnes.Count;
         string Ligne(IEnumerable<string> cellules, bool entete)
         {
             var sb = new System.Text.StringBuilder(@"\trowd\trgaph70");
-            for (var i = 1; i <= ColonnesRecapitulatif.Length; i++)
+            for (var i = 1; i <= colonnes.Count; i++)
                 sb.Append($@"\clbrdrt\brdrs\clbrdrl\brdrs\clbrdrb\brdrs\clbrdrr\brdrs\cellx{i * largeur}");
             foreach (var cellule in cellules)
                 sb.Append(entete ? $@"\pard\intbl\qc\b {Rtf(cellule)}\b0\cell" : $@"\pard\intbl {Rtf(cellule)}\cell");
@@ -147,7 +163,7 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
         var rtf = new System.Text.StringBuilder(@"{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\paperw16838\paperh11906\landscape\margl720\margr720\fs20");
         rtf.Append($@"{{\header\pard\qc\b\ul {Rtf($"RECAPITULATIF DES INJONCTIONS DU {FormeLigne.Date(jour)}")}\ul0\b0\par}}");
         rtf.Append(@"\pard\par\par\par");
-        rtf.Append(Ligne(ColonnesRecapitulatif, entete: true));
+        rtf.Append(Ligne(colonnes, entete: true));
         foreach (var l in lignes) rtf.Append(Ligne(l, entete: false));
         return rtf.Append(@"\pard\par}").ToString();
     }

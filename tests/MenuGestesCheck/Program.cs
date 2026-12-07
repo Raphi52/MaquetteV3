@@ -237,6 +237,9 @@ sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // PROC_ARTEDITTARIF (« Édition des tarifs », l'outil ARTEDITTARIF, frmEditionTarif.frm).
 // fix-ok: ajout d'un code, pas un correctif -- chaque ecran Expresso range au menu par le lot 15 s'inscrit ici (son outil VB6 n'a pas de fiche).
 sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PROC_GESTDROITSEXP", "PROC_ARTCAT", "PROC_ARTGROUPE", "PROC_ARTEDITTARIF"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (lot 21 du plan-0b5d53ce, 05/12/2026) : « Balance des clients » (PROC_CLIBALANCE) n'a pas de fiche
+// (D:\RigApplication\Documentation\reference\proc\proc_clibalance.md absente) ; son outil VB6 est CLIBALANCE, frmBalanceClients.frm. Même cas que les outils du lot 15.
+sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
 
 if (Directory.Exists(fiches))
 {

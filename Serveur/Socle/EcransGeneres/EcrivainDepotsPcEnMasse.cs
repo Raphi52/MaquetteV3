@@ -118,7 +118,7 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
         if (existant is not null) lot = existant.Demande;
         else
         {
-            var (creee, refusLot) = await CreerDemandeAsync(geste, "DEPPCM", "V", ct);
+            var (creee, refusLot) = await CreerDemandeAvecArriveeAsync(geste, "DEPPCM", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande DEPPCM creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (creee is null) return IssueGeste.Refuser(refusLot!);
             lot = creee;
         }
