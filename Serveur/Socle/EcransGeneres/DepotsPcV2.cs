@@ -490,7 +490,15 @@ internal static class DepotsPcV2
     /// 16 EUR tarif 5, etat 1, XML 1, annonce C, « 38012025RJ0478 » + source, flux &lt;jugement&gt;&lt;famille&gt;Avis de dépôt&lt;/famille&gt;...
     /// Rend l'id de l'annonce.
     /// </summary>
-    internal static async Task<int> EcrireAnnonceAsync(GesteEnCours geste, AnnoncePc a, Pc pc, DepotEcrit d, DateTime date, bool masse, CancellationToken ct)
+    internal static Task<int> EcrireAnnonceAsync(GesteEnCours geste, AnnoncePc a, Pc pc, DepotEcrit d, DateTime date, bool masse, CancellationToken ct)
+        => EcrireAnnonceEvenementAsync(geste, a, pc, d.IdEvenement, date, masse, ct);
+
+    /// <summary>
+    /// L'annonce BODACC liee a l'evenement <paramref name="idEvenement"/> (BDCCR_ID_EVNPR). Le depot (EcrireAnnonceAsync) s'en sert ; une PC
+    /// modifiee sans depot (PROC_MPC, l'ajout d'un evenement survenu) aussi : RIG v2 ajoute l'annonce a l'evenement (OPE_EVENEMENT.cs:579-589,
+    /// GestionMentions :1101-1104), sans depot. Lot 30 du plan-0b5d53ce, 07/12/2026.
+    /// </summary>
+    internal static async Task<int> EcrireAnnonceEvenementAsync(GesteEnCours geste, AnnoncePc a, Pc pc, int idEvenement, DateTime date, bool masse, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
         var source = Guid.NewGuid().ToString().ToUpperInvariant();
@@ -502,7 +510,7 @@ internal static class DepotsPcV2
             racine.AppendChild(xml.CreateElement(nom))!.InnerText = texte;
         return await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
         {
-            ["BDCCR_ID_EVNPR"] = d.IdEvenement, ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_TEXTE_BODACC"] = a.Texte,
+            ["BDCCR_ID_EVNPR"] = idEvenement, ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_TEXTE_BODACC"] = a.Texte,
             ["BDCCR_DATE_ENVOI"] = !masse && date.Date > jour ? date.Date : jour, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie,
             ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif, ["BDCCR_ETAT_BODACC"] = BodaccV2.AEnvoyer, ["BDCCR_ETAT_XML"] = "1", ["BDCCR_TYPE_ANNONCE"] = "C",
             ["BDCCR_NUMERO_SOURCE"] = source, ["BDCCR_IDENTIFIANT_CLIENT"] = a.CodeGreffe is null ? null : a.CodeGreffe + pc.Numero + source,

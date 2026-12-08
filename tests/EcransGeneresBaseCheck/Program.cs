@@ -1426,6 +1426,59 @@ File.Delete(supportVidiged);
         $"2e paquet du meme lot : {leLotPaquet2} (lots {lotsPaquet2}), parametres de la liste {parametresLot} ; autre lot : {leLotAutre} -- {Lignes(ecritPc)} | {Lignes(paquet2)} | {Lignes(autre)}");
 }
 
+// ============================================================ 3d-bis. LA FICHE « PROCEDURE COLLECTIVE » PAR LOT (lot 30 du plan-0b5d53ce, 07/12/2026)
+// La fiche se modifie aussi PAR LOT (route POST RoutesEcransGeneres.Lots, meme ecrivain, une transaction par ligne, valeurs communes du lot
+// et valeurs propres a la ligne) : (a) un lot melé : deux PC au forfait refusees (sans adresse, sans entreprise : champ en rouge sur leur
+// ligne), la PC au forfait complete ecrite, la PC facturee ecrite avec ses articles SUR SA LIGNE -- chaque ligne a son resultat, et un refus
+// n'annule pas les autres ; (b) « Vérifier » le MEME lot (date autre) : ses controles passent ligne par ligne, rien n'est ecrit.
+{
+    const string CleDateMpc = "Procédure › Date de cessation des paiements", CleArticlesMpc = "Facturation › Articles";
+    const string AdresseMpc = "L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.";
+    const string EntrepriseMpc = "L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.";
+    LigneLot LigneMpc(string cle, string id, Dictionary<string, string>? valeurs = null) => new(cle, [id], valeurs ?? new Dictionary<string, string>());
+    async Task<(HttpStatusCode Statut, ResultatLot? R)> JouerLotMpc(LotGestes lot)
+    {
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_MPC"), lot, json);
+        return (reponse.StatusCode, reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<ResultatLot>(json) : null);
+    }
+    static string ResumeMpc(ResultatGeste r) => r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
+    static string LignesMpc(ResultatLot? r) => r is null ? "illisible" : string.Join(" | ", r.Lignes.Select(l => $"{l.Cle} {ResumeMpc(l.Resultat)} « {l.Resultat.Message} »"
+        + string.Concat(l.Resultat.Erreurs.Select(e => $" [{e.Champ} = {e.Message}]"))));
+    const string Date = "2026-02-25";
+    var communesMpc = new Dictionary<string, string> { [CleDateMpc] = Date };
+    var lotMpc = new LotGestes(TypeGeste.Enregistrer, communesMpc,
+    [
+        LigneMpc("A", "P-1316104"),                                                       // au forfait, sans adresse : refuse
+        LigneMpc("B", "P-1316106", new Dictionary<string, string> { ["Chiffres économiques › Nombre de créances"] = "5" }), // au forfait, complete : ecrit, avec son chiffre propre (lot 30)
+        LigneMpc("C", "P-1316105"),                                                       // au forfait, sans entreprise : refuse
+        LigneMpc("D", "P-1316102", new Dictionary<string, string> { [CleArticlesMpc] = "21-42" }), // hors forfait, facturee : ecrite, sa facture
+    ]);
+    var (statutMpc, ecritMpc) = await JouerLotMpc(lotMpc);
+    var dateA = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316104");
+    var dateB = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106");
+    var dateC = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316105");
+    var dateD = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102");
+    var facturesD = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
+    Exiger(statutMpc == HttpStatusCode.OK && ecritMpc?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.Fait: true }, { Cle: "C", Resultat.Fait: false }, { Cle: "D", Resultat.Fait: true }]
+           && ecritMpc.Lignes[0].Resultat.Message == AdresseMpc
+           && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissement et chiffres › Établissement", Message: AdresseMpc }]
+           && ecritMpc.Lignes[2].Resultat.Erreurs is [{ Champ: "Entité judiciaire › Numéro de PC", Message: EntrepriseMpc }]
+           && ecritMpc.Lignes[3].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
+           && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == "2"
+           && await Valeur("SELECT ISNULL(CONVERT(varchar(10), CHFPC_NB_CREANCES), '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106") == "5",
+        $"PC par lot (le jeu pose les valeurs communes « {Date} ») : {LignesMpc(ecritMpc)} ; cessations relues A {dateA}, B {dateB}, C {dateC}, D {dateD} ; " +
+        $"factures au compte MPCDIV : {facturesD}");
+
+    // (b) « Vérifier » le meme lot, une AUTRE date : ses controles passent ligne par ligne, et rien n'est ecrit (B reste au 25/02).
+    var (statutVerif, verif) = await JouerLotMpc(new LotGestes(TypeGeste.Enregistrer, new Dictionary<string, string> { [CleDateMpc] = "2026-02-26" },
+        lotMpc.Lignes) { Verifier = true });
+    var dateBVerif = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106");
+    var facturesVerif = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
+    Exiger(statutVerif == HttpStatusCode.OK && verif?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.ControlesPasses: true, Resultat.Fait: false }, { Cle: "C", Resultat.Fait: false }, { Cle: "D", Resultat.ControlesPasses: true, Resultat.Fait: false }]
+           && dateBVerif == "20260225" && facturesVerif == facturesD,
+        $"PC par lot, « Vérifier » : {LignesMpc(verif)} ; cessation de B relue {dateBVerif} (rien d'ecrit), factures MPCDIV {facturesVerif} (inchangees : {facturesD})");
+}
+
 // ============================================================ 3e. LA FACTURE DU COURRIER AUX DEBITEURS DE LA CLOTURE (lot 8 du plan-0b5d53ce)
 // fix-ok: mesure le 03/12/2026 (lot 8) -- le controle de l'article lisait v2.LIGNE_FACTURE, que ni RIG v2 ni la V3 n'ecrivent (le banc a
 // leve « Invalid object name 'v2.LIGNE_FACTURE' ») : les articles factures sont dans v2.ARTICLE_UTILISE (ARTUT_NUMERO_FACTURE,
