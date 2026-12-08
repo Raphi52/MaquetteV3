@@ -74,9 +74,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// passe le champ en rouge. LES EDITIONS DE L'EVENEMENT DEPOSE (OPE_EVENEMENT, DoGenererLesEditions :1721-1735) : le calcul unique
 /// (EditionsEvenement.CreerPcAsync) -- maquettes « P » du code, « B » de son annonce BODACC, une ligne par destinataire.
 ///
-/// NON REPRIS (nommes ; confies par le chef du plan-0b5d53ce, msg-f42b1af6 du 03/12/2026) : la publicite JAL (OPE_PUBLICITE ; mesure sur
-/// RIG_DEV le 03/12/2026 : 28 publicites pour 12 778 depots PC depuis 2025) et la saisie des dirigeants (ETP_DIRIGEANTS_PC : refusee au
-/// controle 0, le champ en rouge) -> lot 25.
+/// LA PUBLICITE JAL DE L'EVENEMENT (lot 37 du plan-0b5d53ce, 08/12/2026, OPE_PUBLICITE) : le journal et le texte, controles avant toute
+/// ecriture (DepotsPcV2.PubliciteJalAsync) puis la ligne v2.PUBLICITE sur l'evenement (DepotsPcV2.EcrirePubliciteJalAsync) ; le texte de
+/// l'annonce BODACC lit le journal et la date d'envoi de cette publicite (NOMJAL, DATEENVJAL).
+/// NON REPRIS (nomme) : la saisie des dirigeants (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC) : refusee au controle 0, le champ en rouge. Reste du lot 37.
 /// </summary>
 internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
 {
@@ -95,6 +96,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         GesteEcran.Cle(EtapeProcedure, ChampNumero), GesteEcran.Cle(EtapeEvenement, ChampCode), GesteEcran.Cle(EtapeEvenement, ChampDate),
         GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampSansCertificat), GesteEcran.Cle(FacturationV2.Etape, DepotsPcV2.ChampSansFacture),
         GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampCategorie), GesteEcran.Cle(EtapeEvenement, MentionsOfficeV2.ChampTexte), GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampDeposant), GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampAutresDestinataires), GesteEcran.Cle(EtapeAVenir, ChampAVenir), GesteEcran.Cle(EtapeOrganes, ChampOrganesAjoutes), GesteEcran.Cle(EtapeOrganes, ChampFinsMission),
+        GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampJournal), GesteEcran.Cle(EtapeEvenement, DepotsPcV2.ChampTexteJal),
         .. FacturationV2.Saisies,
     ];
 
@@ -145,6 +147,12 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, EtapeEvenement, code, ct,
             surPrevention ? DepotsPcV2.ParametreCertificatPrevention : DepotsPcV2.ParametreCertificat);
         if (refusCertificat is not null) return refusCertificat;
+        // 5 bis. La publicite JAL de l'evenement (OPE_PUBLICITE, lot 37 du plan-0b5d53ce) : la PC comme la prevention, controlee avant toute ecriture.
+        // fix-ok: ordre (lot 37) -- la publicite JAL passe AVANT l'annonce BODACC : le texte BODACC lit le journal et la date d'envoi de la
+        // publicite de l'evenement (NOMJAL, DATEENVJAL : IPubliciteJudiciaire.cs:412-433) ; cause lue dans le code RIG v2 le 08/12/2026.
+        var (jal, refusJal) = await DepotsPcV2.PubliciteJalAsync(geste, pc, code, surPrevention, date, EtapeEvenement,
+            S(EtapeEvenement, DepotsPcV2.ChampJournal), S(EtapeEvenement, DepotsPcV2.ChampTexteJal), ct);
+        if (refusJal is not null) return refusJal;
         // L'annonce BODACC d'un evenement de prevention (MetierBODACCVisible, OPE_EVENEMENT.cs:579-589) : aucun code de depot sur prevention de
         // RIG_DEV n'en porte (0 sur 8, mesure le 03/12/2026) ; la V3 ne la redige pas -- un tel code passe en rouge, rien d'ecrit.
         DepotsPcV2.AnnoncePc? annonce = null;
@@ -153,7 +161,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
                                                     "d'un événement de prévention, rien n'est enregistré. Faites ce dépôt dans RIG v2.");
         if (!surPrevention)
         {
-            var (a, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, pc, code, EtapeEvenement, ChampCode, ct);
+            var (a, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, pc, code, EtapeEvenement, ChampCode, ct, jal?.Libelle, jal?.DateEnvoi);
             if (refusAnnonce is not null) return refusAnnonce;
             annonce = a;
         }
@@ -214,6 +222,8 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         var (depot, refus) = await DepotsPcV2.EcrireAsync(geste, processus, pc, code, date, mere: null, ct, porteur);
         if (depot is null) return IssueGeste.Refuser(refus!);
         if (deposant is not null) await DepotsPcV2.EcrireDeposantAsync(geste, depot.IdEvenement, deposant, ct);
+        // La publicite JAL, sur l'evenement qui vient d'etre ecrit (OPE_PUBLICITE l'enregistre avec lui).
+        int? idJal = jal is null ? null : await DepotsPcV2.EcrirePubliciteJalAsync(geste, jal, pc, depot, ct);
         var tracesOrganes = organes.Vide ? []
             : await DepotsPcV2.EcrireOrganesAsync(geste, surPrevention ? "PREVE" : "PRCLL", pc.Id, pc.Numero, organes, date, ct);
         var aVenirEcrits = new List<(int Id, string Code, DateTime Maxi)>();
@@ -260,6 +270,9 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
                    (deposant is null ? "document interne" : $"adressé au déposant {deposant.Fonction} {deposant.Designation}") +
                    string.Concat(autres.Select(a => $", et à {a.Code} {a.Libelle}")) + ".";
         if (annonce is not null) message += $" Annonce BODACC {annonce.Type} à envoyer.";
+        if (jal is not null)
+            message += $" Publicité JAL{(jal.TypeJal is null ? "" : " " + jal.TypeJal)}{(jal.Edi ? " à envoyer" : " enregistrée, sans envoi EDI")}" +
+                       $" ({jal.Journal ?? "journal non précisé"}, envoi le {jal.DateEnvoi.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}).";
         if (mof?.Message() is { Length: > 0 } posees) message += $" Texte de la mention enregistré ; {posees}.";
         else if (mention is not null) message += " Texte de la mention enregistré" + (mention.SansMention is { } sans ? $" ; {sans}." : ".");
         message += EditionsEvenement.Message([bilan]);
@@ -275,6 +288,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         traces.AddRange(idAutres.Select(a => new TraceGeste("demande", $"le {libelleCertificat} - {depot.NumeroDepot}", a.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new { Edition = certificat!.Code, Depot = depot.NumeroDepot, Demande = depot.NumeroDemande, Destinataire = $"{a.Destinataire.Code} {a.Destinataire.Valeur} {a.Destinataire.Libelle}" })));
         if (idAnnonce is { } bod) traces.Add(DepotsPcV2.TraceAnnonce(bod, annonce!, depot));
+        if (idJal is { } pubJal) traces.Add(DepotsPcV2.TraceJal(pubJal, jal!, depot));
         if (mof is not null) traces.AddRange(MentionsOfficeV2.Traces(mof, pc.Numero, code.Code));
         if (mots.Avant != mots.Apres)
             traces.Add(new TraceGeste("affaire", $"les mots directeurs de la {(surPrevention ? "prévention" : "procédure")} {pc.Numero}",
