@@ -448,6 +448,14 @@ Exiger(panne.Mode == "erreur" && panne.Lignes.SequenceEqual(descripteurDca.Ligne
 // ============================================================ 3b. LES JEUX DES LOTS SUIVANTS
 // Un fichier par procedure (voir l'en-tete), joues APRES les sections 2 et 3 : leurs lignes ne doivent pas changer
 // ce que la route et le pont lisent des lignes de PROC_DCA posees plus haut.
+// La complétion d'un numéro de facture saisi court (frmRelFacImp, CmdCharger_Click, ModGeneral.bas m_AutoCreeNumFactu ; lot 21 du
+// plan-0b5d53ce, 07/12/2026) : un calcul pur, sans base. Un numéro de 9 caractères ou plus, ou avec « / », reste tel quel.
+foreach (var (saisie, attendu) in new[] { ("650", "26-000650"), ("26-650", "26-000650"), ("1-5;650", "21-000005;26-000650"),
+                                          ("26FA123", "2026FA0000123"), ("26-000650", "26-000650"), ("F21/12", "F21/12") })
+{
+    var rendu = RigV3.Serveur.Socle.EcransGeneres.CompletionNumeroFacture.Completer(saisie, 2026);
+    Exiger(rendu == attendu, $"complétion de la saisie « {saisie} » : « {attendu} » attendu (rendu « {rendu} »)");
+}
 // D'abord les tables des BASES COMMUNES de la V2 (schema commun, Base/migrations/REC-001_base-commune.sql ; lot 3 du plan
 // « Copie de dev de RIG v3 enrichie ») : Jeux/Communs/<PROCEDURE>.sql, que plusieurs ecrans lisent par
 // Serveur/Recopie/LectureCommune.cs. Ni .attendu ni lecteur exiges ici : ces lectures sont prouvees par tests/RepriseCommuneCheck
@@ -748,6 +756,15 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {p.Ligne}").ToArray();
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les propositions « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
+        }
+        if (bloc.Remplacements.Count > 0 || bloc.RemplacementsAucun)
+        {
+            // « remplace: » (lot 21 du plan-0b5d53ce, 07/12/2026) : ce que le refus REMPLACE dans les champs saisis (ResultatGeste.Remplacements,
+            // « Compléter »). « remplace: aucun » : rien ne doit etre remplace.
+            var rendus = (r?.Remplacements ?? new Dictionary<string, string>()).Select(p => $"{p.Key} = {p.Value}").ToArray();
+            var attendus = bloc.Remplacements.Select(p => $"{p.Cle} = {p.Valeur}").ToArray();
+            Exiger(rendus.SequenceEqual(attendus),
+                $"{quoi} : les remplacements « {string.Join(" / ", attendus)} » (rendus : « {string.Join(" / ", rendus)} »)");
         }
         // L'ecran que le geste ouvre (lot 19 du plan-0b5d53ce) : celui du bloc, ou aucun.
         var ecranOuvert = r?.Ouvrir is { } ouvertRendu ? $"{ouvertRendu.Code} = {ouvertRendu.Groupe} › {ouvertRendu.Id} › {ouvertRendu.Nom}" : "aucun";

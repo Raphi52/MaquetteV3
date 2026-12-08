@@ -64,13 +64,11 @@ lignes:
 FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
 
 ---
-# 7. « Numéros de facture = FIMPF4 » : la recherche par numéro ignore la période et les autres critères ; l'affaire B entière est retenue
-#    (FIMPF3 aussi, elle est du même couple), et le seuil passe à 0,01 €.
+# 7. « Numéros de facture = FIMPF4 » : une saisie de moins de 9 caractères se COMPLÈTE comme le VB6 (CmdCharger_Click, m_AutoCreeNumFactu,
+#    lot 21 du 07/12/2026) : « FIMPF4 » devient « 26-FIMPF4 », que la base ne porte pas : aucune ligne. Avant ce lot, la V3 cherchait FIMPF4 tel quel.
 texte: FIMP
 critere: Numéros de facture = FIMPF4
 lignes:
-FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
-FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
 
 ---
 # 8. « Numéros de facture = FIMPF7 » : la facture est d'un client EN COMPTE (« C »), jamais relancée : aucune ligne.
@@ -119,4 +117,35 @@ FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · re
 # 13. « Montant minimum = 1000 » : le couple A est retenu (1 400), mais AUCUNE facture n'atteint 1 000 (900, 500, 300) : aucune ligne.
 texte: FIMP
 critere: Montant minimum = 1000
+lignes:
+---
+# 14. « INPI = non » et « Autres = non » : aucun type de relance coché, VB6 refuse la recherche (CmdCharger_Click : « Aucun type de relance
+#     n'est coché ») : aucune ligne. Son jumeau est le bloc 1, les deux types cochés par défaut.
+texte: FIMP
+critere: INPI = non
+critere: Autres = non
+lignes:
+---
+# 15. « INPI = oui » et « Autres = non » : seules les affaires dont le montant INPI reste dû. Aucune affaire de PROC_FIMP n'a de montant INPI :
+#     aucune ligne. Le filtre s'exécute pourtant en SQL (affaires, encaissements INPI, facturé de l'affaire).
+texte: FIMP
+critere: INPI = oui
+critere: Autres = non
+lignes:
+---
+# 16. « INPI = non » : la seule relance « Autres » (affaires sans montant INPI) : les lignes du bloc 1.
+texte: FIMP
+critere: INPI = non
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+---
+# 17. « Utilisateur = BANC-INCONNU » : aucun agent ne porte ce login : aucune ligne (la liste VB6 ne propose que des agents existants).
+texte: FIMP
+critere: Utilisateur = BANC-INCONNU
 lignes:
