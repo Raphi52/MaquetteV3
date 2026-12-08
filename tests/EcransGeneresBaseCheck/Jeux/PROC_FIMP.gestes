@@ -67,3 +67,27 @@ resultat: refuse
 message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
 erreur: ligne FIMPF8 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
 controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 0
+---
+# 8. Une facture rattachée à deux affaires (FIMPG00001 : deux lignes sur 2100705, une sur 2100706) s'abaisse UNE fois : VB6 écrit par numéro
+#    (m_MajNiveauLot). Le niveau 2 passe à 1 ; sans ce dédoublonnage, la seconde écriture échouerait sous verrou.
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPG00001|2100705|1,FIMPG00001|2100705|2,FIMPG00001|2100706|1
+resultat: fait
+message: Niveau de relance abaissé pour la facture FIMPG00001.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPG00001' => 1
+---
+# 9. Le même numéro, une ligne par affaire : FIMPG00001 passe de 1 à 0 (VB6 : 1 -> 0).
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPG00001|2100705|1,FIMPG00001|2100706|1
+resultat: fait
+message: Niveau de relance abaissé pour la facture FIMPG00001.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPG00001' => 0
+---
+# 10. Au niveau 0, les deux lignes de la facture sont refusées en rouge, chacune ; rien n'est écrit. Le contrôle prouve le niveau 0.
+geste: Agir Abaisser le niveau de relance des factures cochées
+ids: FIMPG00001|2100705|1,FIMPG00001|2100705|2
+resultat: refuse
+message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
+erreur: ligne FIMPG00001|2100705|1 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
+erreur: ligne FIMPG00001|2100705|2 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
+controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPG00001' => 0

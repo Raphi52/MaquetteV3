@@ -11,3 +11,14 @@ FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · r
 FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
 FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
 ---
+---
+# 2. « Numéros de facture = FIMPG00001 » en mode Créances : la date de fin (aujourd'hui) s'applique aux ventilations, en recherche par numéro comme
+#    en recherche normale (VB6 VENTI_DATE_VENTILATION <= dtpDateFin). La ventilation de 10 datée de 2099 (affaire 2100706) ne compte pas : 40 € dus
+#    sur chacune des trois lignes (en recherche normale, la ligne de 2100706 reste à 30 €, bloc 18 de PROC_FIMP.recherches).
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+lignes:
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+---
